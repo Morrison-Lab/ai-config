@@ -7,7 +7,8 @@ Its [Interactive Figures](https://morrison-lab.github.io/pdv/chapters/interactiv
 Put a figure's legend below its plotting area by default, so the figure keeps its width on a phone;
 the exceptions are direct labels, no groups to name, and an inset legend that covers no data
 (Ezra, 2026-12-07; [Placing Legends](https://morrison-lab.github.io/pdv/chapters/legends.html), [pdv#48](https://github.com/Morrison-Lab/pdv/pull/48)).
-`hooks/require-guide-rules.py` denies a figure edit until the session has read pdv's colors, interactive-figures and legends pages, and a code edit until it has read psc's coding-style and coding-practices pages.
+`hooks/require-guide-rules.py` denies a figure edit until the session has read pdv's colors, interactive-figures and legends pages, and a code edit until it has read psc's coding-style and coding-practices rules.
+psc's chapter `.qmd` files hold only include lines, so read the rendered page or the subfiles that cover the edit, not the chapter file ([ai-config#6825](https://github.com/Morrison-Lab/ai-config/issues/6825)).
 When authoring analysis figures, prefer `ggplot2` over base graphics wherever the dependency is available or appropriate to add.
 Title axes in words, not symbols; print ticks as plain numbers ([details](axis-tick-labels.md)).
 Start a bar chart's value axis at zero, and any axis readers judge size against, in every tool and output format, slides and Word included ([details](visuals-everywhere.md#axis-at-zero-in-every-format)).

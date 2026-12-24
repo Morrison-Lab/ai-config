@@ -41,6 +41,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-unpushed-worktrees.py",
+            "timeout": 30,
+            "script": "warn-unpushed-worktrees.py",
+            "why": "ai-config#5902 -- five commits of finished work sat unpushed for nine days in a locked, abandoned agent worktree and were found by accident: no-unshipped-commit.py reads only the session's own checkout and the cleanup skills skip locked worktrees. At session start, lists the repository's other worktrees, locked ones included, whose commits are on no remote and are at least two days old, leaving out work already on the default branch. Reads local refs only, and never pushes, unlocks or removes. SessionStart cannot refuse, so it warns."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" refresh-stale-plugin-pin-cloud.py",
             "timeout": 120,
             "script": "refresh-stale-plugin-pin-cloud.py",

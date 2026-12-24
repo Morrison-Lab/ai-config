@@ -1546,3 +1546,11 @@ On a diff that adds or edits an exam, a quiz or one of their questions, read the
 Where it allows a scientific calculator, flag a printed function value that gives away a step the key scores,
 and do not flag a question only because it needs such a calculator ([`exam-calculator`](../../shared/writing/exam-calculator.md), Ezra, 2026-12-24).
 Where the course allows a simpler calculator or none, its own instructions decide.
+
+## Locked worktree skipped without reading its commits
+
+On a transcript, script or skill that cleans up worktrees, flag one that skips a locked worktree without saying whether its commits are on a remote.
+An abandoned agent worktree stays locked, and finished work can sit there unseen.
+`python3 scripts/check-unpushed-worktrees.py --repo <repo>` lists each such worktree, and `hooks/warn-unpushed-worktrees.py` names the old ones at session start.
+Also flag a cleanup that unlocks or removes one of those worktrees without the user's word.
+([ai-config#5902](https://github.com/Morrison-Lab/ai-config/issues/5902))

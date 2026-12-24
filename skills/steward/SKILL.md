@@ -73,6 +73,10 @@ read the linked file before acting on that point.
   and re-run the check after the deploy.
   To confirm a deploy, read the other repo's `gh-pages` branch rather than
   fetching `*.github.io`, which some sandboxes block.
+- **A preview that returns 404 can already be deployed.**
+  The Pages CDN lags the `gh-pages` branch,
+  so read the page from the branch before you wait or report it missing.
+  See [`read-published-html-from-gh-pages`](../../shared/workflow/read-published-html-from-gh-pages.md).
 - **Batch fixes into one push.**
   See [`efficient-pr-babysitting`](../../shared/workflow/efficient-pr-babysitting.md).
 - **A review that cannot run is not a verdict.**

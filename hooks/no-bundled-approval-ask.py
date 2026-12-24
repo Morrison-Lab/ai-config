@@ -45,7 +45,8 @@ EXEMPT = re.compile(r"\bbare\s+(?:\"?yes\"?|ok(?:ay)?)\s+(?:covers|only\s+covers
                     r"|\b(?:yes|ok(?:ay)?)\s+(?:covers|means)\s+only\b", re.I)
 SENT = re.compile(r"(?<=[.!?])\s+|\n+")
 
-RC_CITES = re.compile(r"\b(?:yes|approved|approval|go-?ahead)\b", re.I)
+# Not the flag `--yes`, which cites nobody (ai-config#5434).
+RC_CITES = re.compile(r"\b(?<!--)(?:yes|approved|approval|go-?ahead)\b", re.I)
 RC_BUNDLE = re.compile(r"\b(?:both|all\s+(?:of\s+)?(?:these|them|three|two|the\s+above)|"
                        r"covers?\s+(?:both|all)|and\s+(?:also\s+)?(?:use|using))\b", re.I)
 

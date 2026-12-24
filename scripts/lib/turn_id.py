@@ -18,7 +18,7 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 try:
-    from transcript_meta import is_harness_meta, is_skill_load_meta
+    from transcript_meta import is_harness_meta, is_reminder_only, is_skill_load_meta
 except Exception:
     def is_skill_load_meta(entry):  # noqa: D103 -- fail-open fallback
         return bool(isinstance(entry, dict) and entry.get("isMeta") and entry.get("sourceToolUseID"))
@@ -30,6 +30,9 @@ except Exception:
             and not entry.get("sourceToolUseID")
             and entry.get("promptSource") != "sdk"
         )
+
+    def is_reminder_only(entry):  # noqa: D103 -- fail-open fallback
+        return False
 
 
 def extract_turn_id(payload: dict) -> str:
@@ -70,7 +73,7 @@ def extract_turn_id(payload: dict) -> str:
                 if not isinstance(event, dict):
                     continue
 
-                if is_skill_load_meta(event) or is_harness_meta(event):
+                if is_skill_load_meta(event) or is_harness_meta(event) or is_reminder_only(event):
                     continue
                 if event.get("isSidechain"):
                     continue

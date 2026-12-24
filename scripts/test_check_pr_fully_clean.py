@@ -1453,6 +1453,8 @@ def main() -> int:
             ("answered for another commit", stale_copilot, [copilot_answer(sha="2222222")]),
             ("answered by an outsider", stale_copilot, [copilot_answer(who="CONTRIBUTOR")]),
             ("answered with no list item", stale_copilot, [copilot_answer(item="All fixed.")]),
+            ("answered with only a - - - separator", stale_copilot, [copilot_answer(item="All fixed.\n\n- - -")]),
+            ("answered with only a * * * separator", stale_copilot, [copilot_answer(item="All fixed.\n\n* * *")]),
             ("answered with text after the footer", stale_copilot, [copilot_answer(tail="- more")]),
             ("on an unknown commit", no_oid, c_answer)):
         c_ok, _c = checker.check_latest_verdict(

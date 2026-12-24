@@ -775,6 +775,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-ready-stacked-pr.py'",
+            "timeout": 10,
+            "script": "warn-ready-stacked-pr.py",
+            "why": "ai-config#7111. A stacked PR's base is another PR's branch, which stays a live merge target after that PR merges: mds#928 (2026-11-30) was merged into one, and its commits never reached main. Warns, never blocks, when `gh pr create|new` or `gh api .../pulls` opens a PR that is not a draft against a base other than main, master or the checkout's own default branch. A warning, because an agent that merges the whole stack itself may leave it ready. See shared/workflow/surface-merge-order.md. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-unrequested-sweep-pr.py'",
             "timeout": 10,
             "script": "no-unrequested-sweep-pr.py",
@@ -1522,6 +1529,13 @@
             "timeout": 10,
             "script": "warn-sweep-pr-without-ask.py",
             "why": "The MCP half of the Bash entry (ai-config#4829): a remote session has no `gh`, so mcp__github__create_pull_request with \"sweep\" in the title is how it opens a sweep PR. Same script, same warn-only behaviour."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-ready-stacked-pr.py'",
+            "timeout": 10,
+            "script": "warn-ready-stacked-pr.py",
+            "why": "The MCP half of the Bash entry (ai-config#7111): mcp__github__create_pull_request with a stacked `base` and no `draft: true`. Same script, same warn-only behaviour."
           },
           {
             "type": "command",

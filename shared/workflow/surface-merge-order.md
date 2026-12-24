@@ -29,6 +29,7 @@ and its commits then never reach `main`
 ([mds#928](https://github.com/Morrison-Lab/mds/pull/928), 2026-11-30).
 [`stack-prs`](../../skills/stack-prs/SKILL.md) gives the command in step 2, and the case and the Do / Don't pair at the end of step 4.
 Request its reviews explicitly, since a draft does not start the review bot.
+`hooks/warn-ready-stacked-pr.py` warns when one is opened ready ([ai-config#7111](https://github.com/Morrison-Lab/ai-config/issues/7111)).
 
 For every other pair, draft-gating is the last resort, not the default, because it costs something real:
 converting a ready PR to draft **drops auto-merge and merge-queue membership**,

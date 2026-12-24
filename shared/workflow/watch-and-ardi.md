@@ -20,7 +20,7 @@ Re-arm it periodically, since webhooks can't fill that gap --- and word each re-
 Drive every review round to fully-clean.
 
 This watch process never formally invokes the `ardi` skill, so read `skills/ardi/SKILL.md` step 6 for the re-request-review mechanics before pushing a fix: after a push, the push itself already triggers the review --- don't also post "@claude review again" in the same round.
-On workflows with `concurrency: cancel-in-progress`, the two triggers race and cancel each other, leaving the latest commit's review canceled and `require-review` red for no code reason.
+On workflows with `concurrency: cancel-in-progress`, the two triggers race and cancel each other, which can leave the latest commit with a canceled review and no verdict.
 Only post the mention when a round pushed no code (all Rebut/Defer).
 
 Surface to me only when an item is ambiguous, architecturally significant, or deadlocked (the `ardi` skill's escalation rule still applies), or when the PR is clean.

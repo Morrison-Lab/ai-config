@@ -181,11 +181,12 @@ On [ai-config#3154](https://github.com/Morrison-Lab/ai-config/pull/3154) it rais
 - **Do:** before the first push, sweep each touched hunk for the corpus's mechanical rules, not only the added lines.
 - **Don't:** take a green added-line gate as covering the lines a hunk reviewer will read.
 
-## A second push while a review is running turns `require-review` red on the first commit
+## A second push while a review is running cancels that review
 
 Call this case push racing push.
-The review workflow cancels an in-flight review when a newer commit arrives, so the superseded commit's `require-review` has no verdict and concludes failure.
-Nothing is wrong with that commit, and the red check stays in the PR's history ([ai-config#1991](https://github.com/Morrison-Lab/ai-config/issues/1991), seen on [ai-config#1911](https://github.com/Morrison-Lab/ai-config/pull/1911)).
+The review workflow cancels an in-flight review when a newer commit arrives, so the superseded commit gets no verdict, and what that review had already spent is lost.
+Since [gha#585](https://github.com/Morrison-Lab/gha/issues/585) was fixed, its `require-review` ends `skipped` or `cancelled` (seen on seven such runs on 2026-12-23 and 2026-12-24).
+Before that fix it ended in failure, so an old PR can still show a red one on a commit with nothing wrong ([ai-config#1991](https://github.com/Morrison-Lab/ai-config/issues/1991), seen on [ai-config#1911](https://github.com/Morrison-Lab/ai-config/pull/1911)).
 Compare the failing check's `head_sha` with the PR's current head before investigating: a mismatch means the run was superseded, not rejected.
 
 Two waits look alike and differ in kind.

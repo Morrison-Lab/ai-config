@@ -7,8 +7,8 @@ import sys
 import tempfile
 import unittest
 
-HOOK = os.path.abspath(sys.argv.pop(1)) if len(sys.argv) > 1 else os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "remind-repeated-reply.py")
+HOOK = os.path.realpath(sys.argv.pop(1)) if len(sys.argv) > 1 else os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "remind-repeated-reply.py")
 
 # One unanswered question in slightly different words, the issue's shape.
 ASKS = [

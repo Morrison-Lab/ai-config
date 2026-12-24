@@ -57,7 +57,7 @@ class Denies(unittest.TestCase):
             G + "user.name Test 2>/dev/null",
             G + "user.name Test > /tmp/x 2>&1",
             "env -i " + G + "user.name Test",
-            "git init x && git config --global user.name Test",
+            "git init -b main x && git config --global user.name Test",
             "bash -c 'git config --global user.name Test'",
             "HOME=/tmp/x git config --system user.name Test",
             "ALLOW_GIT_IDENTITY_WRITE=0 " + G + "user.name Test",

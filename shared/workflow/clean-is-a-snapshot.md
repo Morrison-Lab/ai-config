@@ -91,6 +91,8 @@ The proof will read the required checks from `gh api --paginate "repos/<owner>/<
 
 The rule splits by merge mode: a direct merge from a session with `git` and `gh`, a direct merge from a remote session without `git`, a direct GitLab merge from a session with `git` and `glab`, a direct GitLab merge from a remote session without `git`, and, once [#3030](https://github.com/Morrison-Lab/ai-config/issues/3030) lands, a merge queue.
 GitLab uses `scripts/check-mr-fully-clean.py` for the equivalent gate.
+Run inside a job of the MR's own pipeline, it leaves out only that job and still blocks on every unfinished or failed sibling,
+except a failed or manual one marked `allow_failure`, which GitLab itself does not count.
 It reads the MR `sha` and `target_branch`, every pipeline on that SHA, every paginated note and discussion, and then re-reads the head before reporting a verdict.
 For a local session, it proves currency with `git merge-base --is-ancestor <target-branch> <head-sha>` after fetching the target.
 For a remote session, the agent gathers the same payload through the GitLab API and passes it with `--from-json`, including an explicit `base_ancestor` result and the final head re-read.

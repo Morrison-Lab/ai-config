@@ -2641,14 +2641,14 @@
         ]
       },
       {
-        "matcher": "Bash",
+        "matcher": "Bash|Write|Edit|MultiEdit",
         "hooks": [
           {
             "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-stale-body-file-post.py",
             "timeout": 10,
             "script": "no-stale-body-file-post.py",
-            "why": "ai-config#7208: a refused Write left a body file's old text, and the post beside it published it. Denies a post from a body file holding exactly the last post's text from that path."
+            "why": "ai-config#7208: a refused Write left a body file's old text, and the post beside it published it. Denies a post from a body file holding exactly the last post's text from that path. ai-config#7099: also denies a post from a file whose last Write or Edit, sent in this session, has not changed it."
           }
         ]
       },

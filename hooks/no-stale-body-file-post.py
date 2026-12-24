@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse (Bash): deny a post whose body file still holds the last post's text.
+"""PreToolUse (Bash, Write, Edit): deny a post whose body file still holds old text.
 
 ai-config#7208: an agent wrote a post's text to a scratch file and posted it in the
 same step. The file already existed and had not been read since the last context
@@ -7,7 +7,13 @@ compaction, so the Write tool refused, and the `gh api ... -F body=@<file>` call
 it posted what the file held before. It happened twice in one session on 2026-12-23
 (an lds issue and an lds PR comment each went out with an earlier post's text).
 
-PreToolUse denies a Bash call that posts from a body file when that file, read now,
+Two signals deny. The first (ai-config#7099) also covers a file that was never posted:
+a PreToolUse hook runs even for a Write the tool then refuses (measured 2026-12-24),
+so on Write, Edit and MultiEdit this hook records when the call was sent, and a post
+from that file is denied while the file's modification time is older. That Write was
+refused, or its result has not come back. `ALLOW_POST_BEFORE_WRITE=1` overrides.
+
+The second denies a Bash call that posts from a body file when that file, read now,
 holds exactly the text that the last post from the same path in this session sent.
 A refused Write leaves the old text in place, so the repeat is the signal; a file
 rewritten with new text passes. The body flags read are `gh` `-F`/`--field` with
@@ -32,6 +38,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 
 _LIB = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "scripts", "lib")
 sys.path.insert(0, _LIB)
@@ -44,6 +51,8 @@ except ImportError as exc:
 
 NAME = "no-stale-body-file-post"
 OVERRIDE = "ALLOW_REPEAT_POST_BODY=1"
+UNWRITTEN_OVERRIDE = "ALLOW_POST_BEFORE_WRITE=1"
+WRITE_TOOLS = {"Write", "Edit", "MultiEdit"}
 KEYWORDS = {"!", "{", "}", "if", "then", "elif", "else", "fi", "do", "done", "time"}
 WRAPPERS = {"env", "command", "nohup", "exec", "builtin", "timeout", "nice"}
 GH_VALUE_FLAGS = {"-R", "--repo", "--hostname"}
@@ -120,13 +129,13 @@ def body_files(rest):
 
 
 def posts(command):
-    """`(override, [paths])` for every body file a Bash command posts from."""
-    paths, override = [], False
+    """`(overrides present, [paths])` for every body file a Bash command posts from."""
+    paths, overrides = [], set()
     for argv in simple_commands(command) or []:
         env, rest = _peel(argv)
-        override = override or OVERRIDE in env
+        overrides |= {OVERRIDE, UNWRITTEN_OVERRIDE} & set(env)
         paths.extend(body_files(rest))
-    return override, paths
+    return overrides, paths
 
 
 def _digest(path):
@@ -156,6 +165,32 @@ def _resolve(path, cwd):
     return os.path.abspath(os.path.join(cwd or os.getcwd(), os.path.expanduser(path)))
 
 
+def _sent_path(session, full):
+    """Where the time of the last Write or Edit sent to a file is kept, one file each,
+    so parallel writes don't overwrite one another's record."""
+    key = hashlib.sha256(f"{session}\n{os.path.realpath(full)}".encode()).hexdigest()[:32]
+    return os.path.join(tempfile.gettempdir(), f".claude-body-write-{key}")
+
+
+def record_write(session, path, cwd):
+    with open(_sent_path(session, _resolve(path, cwd)), "w", encoding="utf-8") as fh:
+        fh.write(str(time.time_ns()))
+
+
+def unwritten(session, paths, cwd):
+    """The first path whose last Write or Edit has not changed the file, else None."""
+    for path in paths:
+        full = _resolve(path, cwd)
+        try:
+            with open(_sent_path(session, full), encoding="utf-8") as fh:
+                sent = int(fh.read())
+            if os.stat(full).st_mtime_ns < sent:
+                return path
+        except (FileNotFoundError, ValueError):
+            continue  # no write recorded, or no file to post
+    return None
+
+
 def stale(session, paths, cwd):
     """The first path whose text matches the last post from it in this session, else None."""
     log = _load(session)
@@ -181,22 +216,31 @@ def record(session, paths, cwd):
     os.replace(tmp, target)
 
 
-# The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
-REASON_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages",
-                           "no-stale-body-file-post.md")
-REASON_FALLBACK = (f"[hook: {NAME}] Denied: `{{path}}` holds the last post's text. Write the "
-                   "body to a new file, or prefix `{override}` (ai-config#7208).")
+# The deny texts live in hooks/messages/ (shared/coding/prose-in-files.md).
+MESSAGES = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages")
+REASON_FALLBACK = (f"[hook: {NAME}] Denied: `{{path}}` holds old text. Write the body to a "
+                   "new file, or prefix `{override}` (ai-config#7208, #7099).")
 
 
-def deny_text():
-    """The deny text, read from REASON_FILE; REASON_FALLBACK if it cannot be read."""
+def deny_text(override):
+    """The deny text for one override's case; REASON_FALLBACK if it cannot be read."""
+    name = NAME if override == OVERRIDE else f"{NAME}-unwritten"
+    path = os.path.join(MESSAGES, f"{name}.md")
     try:
-        with open(REASON_FILE, encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:
             return fh.read().strip()
     except OSError as exc:
-        print(f"{NAME}: cannot read {REASON_FILE} ({exc}); using the short message",
-              file=sys.stderr)
+        print(f"{NAME}: cannot read {path} ({exc}); using the short message", file=sys.stderr)
         return REASON_FALLBACK
+
+
+def find_stale(session, paths, cwd, overrides):
+    """`(path, override that lifts it)` for the first stale body file, else `(None, None)`."""
+    for check, override in ((unwritten, UNWRITTEN_OVERRIDE), (stale, OVERRIDE)):
+        hit = None if override in overrides else check(session, paths, cwd)
+        if hit:
+            return hit, override
+    return None, None
 
 
 def main() -> int:
@@ -204,15 +248,20 @@ def main() -> int:
         return 0
     try:
         payload = json.load(sys.stdin)
-        command = (payload.get("tool_input") or {}).get("command")
-        if payload.get("tool_name") != "Bash" or not isinstance(command, str):
-            return 0
+        tool_input = payload.get("tool_input") or {}
         session = str(payload.get("session_id") or "no-session")
         cwd = payload.get("cwd")
-        override, paths = posts(command)
+        if payload.get("tool_name") in WRITE_TOOLS:
+            if isinstance(tool_input.get("file_path"), str):
+                record_write(session, tool_input["file_path"], cwd)
+            return 0
+        command = tool_input.get("command")
+        if payload.get("tool_name") != "Bash" or not isinstance(command, str):
+            return 0
+        overrides, paths = posts(command)
         if not paths:
             return 0
-        hit = None if override else stale(session, paths, cwd)
+        hit, override = find_stale(session, paths, cwd, overrides)
         if not hit:
             record(session, paths, cwd)
     except Exception as exc:  # fail open, but say so
@@ -220,7 +269,7 @@ def main() -> int:
         return 0
     if not hit:
         return 0
-    reason = deny_text().replace("{path}", hit).replace("{override}", OVERRIDE)
+    reason = deny_text(override).replace("{path}", hit).replace("{override}", override)
     out = {"hookEventName": "PreToolUse", "permissionDecision": "deny",
            "permissionDecisionReason": reason}
     print(json.dumps({"hookSpecificOutput": out}))

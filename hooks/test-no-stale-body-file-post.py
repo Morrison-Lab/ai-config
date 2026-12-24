@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for hooks/no-stale-body-file-post.py (ai-config#7208).
+"""Tests for hooks/no-stale-body-file-post.py (ai-config#7208, #7099).
 
 Run: python3 hooks/test-no-stale-body-file-post.py [hooks/no-stale-body-file-post.py]
 """
@@ -16,9 +16,11 @@ TMP = tempfile.mkdtemp(prefix="test-no-stale-body-file-post-")
 FAILS = []
 
 
-def run(command, session, cwd=TMP, env=None):
-    payload = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": session,
-               "cwd": cwd, "tool_input": {"command": command}}
+def run(command, session, cwd=TMP, env=None, tool="Bash"):
+    """Run the hook; for a Write or Edit, `command` is the file's path."""
+    key = "command" if tool == "Bash" else "file_path"
+    payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "session_id": session,
+               "cwd": cwd, "tool_input": {key: command}}
     proc = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), text=True,
                           capture_output=True, env={**os.environ, **(env or {})},
                           check=False)
@@ -83,6 +85,32 @@ def main():
                     "git commit -m 'a message'"]:
         run(command, s)
         check(f"passes: {command}", run(command, s), False)
+
+    # A Write or Edit that was sent but has not changed the file (ai-config#7099).
+    for n, tool in enumerate(("Write", "Edit", "MultiEdit")):
+        path = write(f"w{n}.md", "text from before, never posted")
+        command = f"gh api repos/o/r/issues/8/comments -F body=@{path}"
+        check(f"{tool}: passes with no write sent", run(command, str(uuid.uuid4())), False)
+        check(f"{tool} itself is never denied", run(path, s, tool=tool), False)
+        check(f"{tool} refused, post denied", run(command, s), True)
+        check(f"{tool} refused, still denied", run(command, s), True)
+        check(f"{tool}: another session is not affected", run(command, str(uuid.uuid4())), False)
+        check(f"{tool}: the repeat override does not lift it",
+              run("ALLOW_REPEAT_POST_BODY=1 " + command, s), True)
+        write(f"w{n}.md", "the new text")
+        check(f"{tool} landed, post passes", run(command, s), False)
+        check(f"{tool} landed, its repeat is denied", run(command, s), True)
+    path = write("override.md", "kept on purpose")
+    run(path, s, tool="Write")
+    check("the write override passes",
+          run(f"ALLOW_POST_BEFORE_WRITE=1 git commit -F {path}", s), False)
+    link = os.path.join(TMP, "link.md")
+    os.symlink(path, link)
+    run(link, s, tool="Write")
+    check("a post through the file's other name is denied", run(f"git commit -F {path}", s), True)
+    run(os.path.join(TMP, "new.md"), s, tool="Write")
+    check("a file that does not exist is left to gh",
+          run("gh issue create -t x -F new.md", s), False)
 
     check("disabled", run(cmd, s, env={"AI_CONFIG_NO_STALE_BODY_GUARD": "1"}), False)
     if FAILS:

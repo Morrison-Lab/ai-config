@@ -286,6 +286,10 @@ It finds the library itself, as the macros submodule whose `.gitmodules` URL is 
 and extends the built-in rules with every operator macro the library defines.
 Pass `--macros <path>/macros.qmd` for a library that is not a submodule.
 It exits 1 and prints `file:line: raw -> use macro` for each hit.
+It also prints one `advisory:` line per file for each raw Greek letter except `\pi`, which never changes the exit status.
+Read each one: replace the letter with its concept macro, or keep it where the passage discusses the notation.
+A suggested macro must name your concept, not only print the same glyph:
+`\mathbb{F}_q` is a finite field (`\ffield{q}`), not the F distribution (`\dF`).
 `hooks/warn-raw-math-notation.py` runs the same rules at write time, from the edited file's repository, and warns, never blocks;
 with no library found, both fall back to the built-in rules alone.
 

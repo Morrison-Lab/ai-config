@@ -11,10 +11,14 @@ attachment list, so whoever merges reads the user's own words.
 DENIES a message to another session (message_thread, message_coordinator,
 start_thread) when no list in the call holds a message id ("cmsg_...") and a
 sentence has one of these exact forms, where USER is "Ezra" or "the user" and
-PR is "it", "them", "both", "the PR", "lds#12", a link or the sentence end:
-  - USER said, typed, wrote, gave or granted ... mwc or mwr;
-  - USER approved, authorized, okayed or cleared the merge, or merging;
-  - USER said to, told you to, or cleared you to merge PR, or USER said "merge PR";
+PR is a reference such as "lds#12", a pull request link, or "it", "them",
+"both" or "the PR" at the end of its clause:
+  - USER said, typed, wrote, gave or granted (an) mwc or mwr, ending the
+    clause or followed by "for", "on" or "all";
+  - USER approved, authorized, okayed or cleared the merge, the merge of PR,
+    or merging PR;
+  - USER said to, told you to, or cleared you to merge, or merge PR, and
+    USER said "merge PR";
   - "You may|can merge PR" or "You are cleared|authorized|free to merge PR",
     at the start of a sentence.
 A question passes, and so does a sentence with a negation or a condition
@@ -36,21 +40,25 @@ import sys
 RELAY_TOOLS = re.compile(r"^mcp__hearthbot__(?:message_thread|message_coordinator|start_thread)$")
 MESSAGE_ID = re.compile(r"^cmsg_\w+$")
 USER = r"\b(?:ezra|the\s+user)\s+(?:has\s+|just\s+|already\s+)*"
-MWC = r"\b(?:mwcs?|mwrs?)\b(?!\s+(?:skill|hook|guard|gate|rule|grant\s+hook)\b)"
+END = r"(?:\s+now)?\s*(?:[.,;!)]|$)"
+# A pull request named by number or link, or a bare word for one that ends its clause.
 PR = (
-    r"merge(?:\s*(?:[.,;!)]|$)"
-    r"|\s+(?:it|them|both|all|this|that)(?:\s+(?:all|now))?\s*(?:[.,;!)]|$)"
-    r"|\s+(?:(?:the|this|that|these|both|all)\s+)?(?:PRs?\b|[\w./-]*#\d|https?://))"
+    r"(?:(?:the\s+|both\s+)?(?:[\w./-]*#\d+|https?://\S+/pull/\d+)(?![\w'])"
+    r"|(?:it|them(?:\s+all)?|both|(?:the|this|that|these|both|all)\s+PRs?)" + END + ")"
 )
+MWC = r"(?:an?\s+|the\s+|his\s+)?(?:mwc|mwr)s?(?:\s+(?:for|on|all)\b|" + END + ")"
 CLAIM = re.compile(
-    USER + r"(?:said|says|typed|wrote|gave|granted)\b[^\n]{0,30}?" + MWC
-    + "|" + USER + r"(?:approved|authorized|okayed|ok'd|cleared)\s+(?:the\s+merge|merging)\b"
-    r"(?!\s+(?:order|conflict|queue|commit|of\s+`?(?:origin/)?main)\b)"
-    + "|" + USER + r"(?:(?:said|says)(?:\s+to|:)?|(?:told|cleared|authorized)\s+(?:you|me|us)\s+to)\s+" + PR
-    + r"|^\W*you\s+(?:(?:may|can)|are\s+(?:cleared|authorized|free|allowed)\s+to)\s+(?:now\s+)?" + PR,
+    USER + r"(?:said|says|typed|wrote|gave|granted)(?:\s+(?:you|me|us))?:?\s+" + MWC
+    + "|" + USER + r"(?:approved|authorized|okayed|cleared)\s+"
+    r"(?:the\s+merge(?:" + END + r"|\s+of\s+" + PR + r")|merging\s+" + PR + ")"
+    + "|" + USER + r"(?:(?:said|says)(?:\s+to|:)?|(?:told|cleared|authorized)\s+(?:you|me|us)\s+to)\s+"
+    r"merge(?:" + END + r"|\s+" + PR + ")"
+    + r"|^\W*you\s+(?:(?:may|can)|are\s+(?:cleared|authorized|free|allowed)\s+to)\s+(?:now\s+)?"
+    r"merge(?:" + END + r"|\s+" + PR + ")",
     re.I)
 EXEMPT = re.compile(
     r"\b(?:no|not|never|nothing|without|cannot|if|unless|until|once|when|after|before)\b|n't\b", re.I)
+LINK = re.compile(r"\[[^\]\n]*\]\((https?://[^)\s]+)\)")
 CODE = re.compile(r"```.*?```|`[^`\n]*`|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d", re.S)
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
 REASON_FILE = os.path.join(
@@ -58,14 +66,14 @@ REASON_FILE = os.path.join(
 
 
 def keep_grant_words(match):
-    """Quoted text becomes a placeholder unless it opens with a grant word: Ezra said "mwc"."""
+    """A quote that opens with a grant word (Ezra said "mwc") stays, as its own clause; others go."""
     inner = match.group(0).strip("`\"\u201c\u201d").strip()
-    return inner if re.match(r"(?:mwcs?|mwrs?|merge)\b", inner, re.I) else "quoted"
+    return inner + "." if re.match(r"(?:mwcs?|mwrs?|merge)\b", inner, re.I) else "quoted"
 
 
 def claimed_grant(text):
     """The first sentence of *text* that claims a merge grant, or None."""
-    for sentence in SENTENCE_END.split(CODE.sub(keep_grant_words, text)):
+    for sentence in SENTENCE_END.split(CODE.sub(keep_grant_words, LINK.sub(r"\1", text).replace("**", ""))):
         if sentence.rstrip().endswith("?") or EXEMPT.search(sentence):
             continue
         if CLAIM.search(sentence):

@@ -504,7 +504,8 @@ Issuing one operation per call is worth doing on that evidence, and it also make
 The budget is the rule Ezra settled on [#3008](https://github.com/Morrison-Lab/ai-config/issues/3008): one identical retry, never reworded or rerouted, then stop.
 Splitting a bundled chain into single-purpose calls is a different move, since it removes the shape the classifier may have objected to rather than repeating the refused call.
 Rephrasing the single-purpose form further is bypassing the intent.
-When the single-purpose form is still refused, that is the answer: [`mistake-patterns`](mistake-patterns.md)'s Pattern 43 governs from there --- retry the identical call once, then stop after its second denial and hand the user the decision, which may be a Bash permission rule.
+When the single-purpose form is still refused, that is the answer: [`mistake-patterns`](mistake-patterns.md)'s Pattern 43 governs from there.
+Any identical retry counts against the one allowed above, so after the second denial, stop and hand the user the decision, which may be a Bash permission rule.
 Its Don't half also rules out routing the refused action through a peer session, a separately-billed CLI, or the MCP write tools, each of which launders the user's decision rather than satisfying it.
 
 **A read-only call on a sensitive path is refused too, which is easy to misread as the write having failed.**

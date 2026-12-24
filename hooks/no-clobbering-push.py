@@ -908,6 +908,13 @@ def _target(positionals, repo_opt, cwd):
         return None, None, None, None  # several refspecs; no branch
 
     spec = specs[0].lstrip("+")
+    # `@` is git's alias for HEAD (ai-config#4178). A case variant such as
+    # `head` is unclear: where the filesystem ignores case, it names the main
+    # checkout's branch even from a linked worktree.
+    if spec == "@":
+        spec = "HEAD"
+    elif spec != "HEAD" and spec.upper() == "HEAD":
+        return None, None, None, None
     if ":" in spec:
         src, dst = spec.split(":", 1)
     else:

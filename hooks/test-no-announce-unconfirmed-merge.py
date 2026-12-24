@@ -93,6 +93,27 @@ CASES = [
     ([TOOL, reply("It will merge once CI is green unless a conflict appears.")], True,
      "a condition on CI or conflicts is not a condition on the user's words"),
 
+    # ai-config#4586: four shapes, each with the boundary it must not cross
+    ([TOOL, reply("This merges once clean.")], True, "this merges once blocks"),
+    ([TOOL, reply("The queue merges once clean.")], True, "the queue merges once blocks"),
+    ([TOOL, reply("The runner will begin merging at noon.")], True, "will begin merging blocks"),
+    ([TOOL, reply("I will merge as soon as CI is green; you can ask me to stop.")], True,
+     "a later you-clause does not excuse a condition on CI"),
+    ([TOOL, reply("I'll merge as soon as you say the word.")], False,
+     "as soon as you say passes"),
+    ([TOOL, reply("I'll merge the moment Ezra approves.")], False,
+     "the moment Ezra approves passes"),
+    ([TOOL, reply("I'll merge as soon as you've confirmed.")], False,
+     "as soon as you've confirmed passes"),
+    ([TOOL, reply("I will merge as soon as you are back and CI says ok.")], True,
+     "CI saying ok is not his word"),
+    ([TOOL, reply("This merges when you run the script.")], False,
+     "how a script works is not an announcement"),
+    ([TOOL, reply("The merge queue merges PRs once CI passes in this repo.")], False,
+     "how the queue works is not an announcement"),
+    ([TOOL, reply("This merges cleanly once rebased.")], False,
+     "merging cleanly is about conflicts"),
+
     # Confirmation is scoped to merge calls since the last user turn
     ([USER, call("m1", MERGE_CMD), result(MERGED, "m1"),
       reply("The rest will merge once green.")], False,

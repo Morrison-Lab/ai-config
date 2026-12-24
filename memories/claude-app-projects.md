@@ -31,10 +31,14 @@ The worker rejects any job that names a path or a git ref, because the session c
 A job-type allowlist limits job types, not code.
 A render executes the document's own R code with Terminal's full access, so the user must review the code at the pinned commit before approving.
 That SHA pins only the repository: R packages, input data, `.Rprofile`, and `renv` fetches sit outside it.
+It also does not pin the clone's own git config, hooks and filter drivers, which can run code during a checkout,
+so the worker checks out from a clean clone that it controls, outside any path the session can write.
+Moving the pin to a new commit needs a fresh review of the code at that commit.
 The worker's code, its configuration, and the pinned SHA must live where the Claude app cannot write, or the session could change what runs.
 The worker is also not a data-egress control.
 Limits on what the worker writes back (a status and exit code, and the project's normal rendered outputs, never logs or intermediate files that can echo restricted data) rest on the user's review of the code at the pinned commit, not on enforcement.
-Even aggregate outputs, such as a manuscript of aggregate results, can contain small cells that identify individuals.
+Even aggregate outputs, such as a manuscript of aggregate results, can contain small cells that identify individuals,
+so the user's review also covers how the rendered outputs suppress small cells and which folders they are written to.
 
 The abridge render worker under `~/Library/Application Support/abridge-render-queue/` on the user's Mac reportedly follows this pattern.
 The Claude Project's coordinator session (the session that routes work to threads) reported it on 2026-10-02, and this repo has not verified it: its existence, the queue folder, and the properties above are reported, not observed.

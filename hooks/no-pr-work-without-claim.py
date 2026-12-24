@@ -494,7 +494,7 @@ def push_target(args):
     """The branch a `git push` writes, from its first refspec.
 
     `None` when the push names no refspec (the current branch is meant),
-    `"HEAD"` for `HEAD` (also the current branch), `"!skip"` for a ref that is
+    `"HEAD"` for `HEAD` or its alias `@` (also the current branch), `"!skip"` for a ref that is
     not a branch (a tag), else the destination branch name. Only the first
     refspec is read; a push of several branches is judged by the first. Known
     limit.
@@ -520,6 +520,12 @@ def push_target(args):
     if spec.startswith(":"):
         return "!skip"  # `:old` deletes a remote branch
     dst = spec.split(":", 1)[1] if ":" in spec else spec
+    if spec == "@":
+        return "HEAD"
+    if spec != "HEAD" and spec.upper() == "HEAD":
+        # On macOS this names the main checkout's branch, even from a linked
+        # worktree, and elsewhere it names nothing (ai-config#4178).
+        raise Indeterminate(f"`{spec}` is not `HEAD`, and may name another checkout's branch")
     if dst in ("", "HEAD") or any(c in dst for c in "$`("):
         # `HEAD`, or a name built by the shell (`$BRANCH`, `$(git branch
         # --show-current)`) that cannot be read statically: the current branch.
@@ -586,8 +592,8 @@ def evaluate(payload):
     try:
         hit = matched_command(command, payload.get("cwd") or os.getcwd())
     except Indeterminate as exc:
-        return {"open_error": f"cannot tell which repository the command "
-                              f"runs in ({exc})"}
+        return {"open_error": f"cannot tell which repository or branch the "
+                              f"command writes ({exc})"}
     if hit is None:
         return None
     verb, cwd, target = hit

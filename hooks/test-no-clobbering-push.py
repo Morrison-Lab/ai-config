@@ -190,6 +190,18 @@ def incident_case(path, bare):
     return "git push --force origin HEAD"
 
 
+def head_alias_case(path, bare):
+    """A lone `@` pushes the current branch (ai-config#4178)."""
+    _remote_advances(path, bare, keep_object=True)
+    return "git push origin @"
+
+
+def head_case_variant_case(path, bare):
+    """`head` may name another checkout's branch, so no reading is given."""
+    _remote_advances(path, bare, keep_object=True)
+    return "git push origin head"
+
+
 def bare_force_case(path, bare):
     _local_advances(path)
     return "git push --force"
@@ -1287,6 +1299,7 @@ SHOULD_DENY = [
 ]
 
 SHOULD_WARN = [
+    ("W4178", head_alias_case, "`@` is git's alias for HEAD"),
     ("W1", diverged_known_case,
      "remote tip not an ancestor of HEAD, its object present locally"),
     ("W2", diverged_unknown_case,
@@ -1333,6 +1346,7 @@ SHOULD_WARN = [
 ]
 
 SHOULD_STAY_SILENT = [
+    ("S4178", head_case_variant_case, "a case variant of HEAD is unclear"),
     # The other half of ai-config#1973: resolving the program from ARGV's head
     # rather than by walking back from the `-c` is what keeps these silent.
     # Each was a hard DENY on a command that pushes nothing.

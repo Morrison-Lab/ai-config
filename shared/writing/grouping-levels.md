@@ -55,10 +55,10 @@ Before opening a pull request, list the headings of every page the diff changes,
 including pages it changes only through a file they include.
 As of 2026-12-23, no check flags a page with no headings.
 [gha#2819](https://github.com/Morrison-Lab/gha/pull/2819) adds one to `check-heading-siblings`,
-for a changed page over 500 words with fewer than two sections.
+for a changed page that runs past 500 words with fewer than two sections,
+or before its first section.
 Read the outline even after that check is live:
-it cannot judge a long opening stretch before the first heading,
-or whether each heading fits the content under it.
+it cannot judge whether each heading fits the content under it.
 
 - **Do:** give a new or changed page at least two sections,
   each named for what it holds.

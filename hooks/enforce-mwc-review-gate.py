@@ -1654,6 +1654,9 @@ OPENCODE_WAIVER_HINT = (
     "OpenCode waiver clears them; shared/workflow/strict-merge-policy.md has its forms."
 )
 OPENCODE_REVIEW_RE = re.compile(r"\A\s*## OpenCode review\b(?!\s+failed)", re.IGNORECASE)
+OPENCODE_FAILED_RE = re.compile(
+    r"\A(?:\s*>\s*\[!\w+\])?\W*(OpenCode review failed\b[^\n]*)", re.IGNORECASE)
+VIEW_RUN_RE = re.compile(r"\[View run\]\(https://github\.com/([^/\s]+/[^/\s]+)/actions/runs/(\d+)\)")
 
 
 def is_review_check(name):
@@ -1661,25 +1664,51 @@ def is_review_check(name):
     return (name or "").split(" / ")[-1].strip() in ("review", "require-review")
 
 
-def opencode_review_stands(pr_data, head_oid):
+def opencode_refusal_stands(body, repo, head_oid, get):
+    """True when *body* reports an OpenCode review of this head that gha refused.
+
+    gha posts the same kind of comment for a run that never finished, and only
+    `UNFINISHED_HEADLINE` tells the two apart. The comment's last "View run"
+    link says which head it read; when that cannot be read, it counts.
+    """
+    from opencode_lost import UNFINISHED_HEADLINE
+
+    failed = OPENCODE_FAILED_RE.search(body)
+    if not failed or UNFINISHED_HEADLINE.fullmatch(failed.group(1).strip(" *_\r")):
+        return False
+    links = VIEW_RUN_RE.findall(body)
+    if not links or links[-1][0].lower() != repo.lower():
+        return True
+    run = get(f"actions/runs/{links[-1][1]}")
+    sha = run.get("head_sha") if isinstance(run, dict) else None
+    return not sha or sha == head_oid
+
+
+def opencode_review_stands(pr_data, repo, head_oid, get):
     """True when a completed OpenCode review of this head is not clean.
 
     A waiver covers a run that failed to finish, not a review that asks for
-    changes. The latest review governs. One whose payload or commit cannot be
-    read is taken as a review of this head that is not clean.
+    changes or one that gha refused (`opencode_refusal_stands`). The latest
+    governs. One whose payload or commit cannot be read is taken as a review of
+    this head that is not clean.
     """
     latest = None
     for comment in pr_data.get("comments") or []:
         login = ((comment.get("author") or {}).get("login") or "").removesuffix("[bot]")
         body = comment.get("body") or ""
-        if login != "github-actions" or not OPENCODE_REVIEW_RE.search(body):
+        if login != "github-actions":
             continue
-        review, unreadable = read_payload_state(body)
-        sha = str((review or {}).get("commit_sha") or "").lower()
-        readable = not unreadable and re.fullmatch(r"[0-9a-f]{40}", sha)
-        if readable and sha != head_oid.lower():
+        clean = False
+        if OPENCODE_REVIEW_RE.search(body):
+            review, unreadable = read_payload_state(body)
+            sha = str((review or {}).get("commit_sha") or "").lower()
+            readable = not unreadable and re.fullmatch(r"[0-9a-f]{40}", sha)
+            if readable and sha != head_oid.lower():
+                continue
+            clean = bool(readable) and payload_is_clean(review)
+        elif not opencode_refusal_stands(body, repo, head_oid, get):
             continue
-        found = (comment.get("createdAt") or "", bool(readable) and payload_is_clean(review))
+        found = (comment.get("createdAt") or "", clean)
         if latest is None or found[0] >= latest[0]:
             latest = found
     return latest is not None and not latest[1]
@@ -1706,8 +1735,6 @@ def opencode_excused(payload, pr_data, cwd):
         # Loading the sibling also puts this repo's `scripts/lib` on `sys.path`.
         if not _block_merge_sibling("_sib_block_merge_opencode").opencode_waived(path, repo, num):
             return frozenset()
-        if opencode_review_stands(pr_data, head_oid):
-            return frozenset()
         from opencode_lost import check_lost
 
         read = {}
@@ -1717,6 +1744,9 @@ def opencode_excused(payload, pr_data, cwd):
                 result = run_gh(["api", f"repos/{repo}/{api_path}"], cwd)
                 read[api_path] = json.loads(result.stdout) if result.returncode == 0 else None
             return read[api_path]
+
+        if opencode_review_stands(pr_data, repo, head_oid, get):
+            return frozenset()
 
         def covered(check):
             url = check["detailsUrl"]

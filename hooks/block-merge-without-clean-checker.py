@@ -1290,30 +1290,75 @@ RX_OC_REF = re.compile(
 RX_WAIVE_STEM = re.compile(r"waiv", re.IGNORECASE)
 RX_OC_MENTION = re.compile(r"waiv|open\s?code", re.IGNORECASE)
 RX_NOT_TYPED = re.compile(
-    r"<pasted_content\b.*?</pasted_content[^>]*>|^\s*(```|~~~).*?(?:^\s*\1\s*$|\Z)",
+    r"<pasted_content\b.*?</pasted_content[^>]*>|^[ \t]*(```|~~~).*?(?:^[ \t]*\1[ \t]*$|\Z)",
     re.IGNORECASE | re.DOTALL | re.MULTILINE)
 # What the harness puts before or after an envelope or a typed message.
 RX_HARNESS_PART = re.compile(
-    r"\s*<(system-reminder|system-note|session-context|project-memory)\b[^>]*>.*?</\1\b[^>]*>\s*",
+    r"<(system-reminder|system-note|session-context|project-memory)\b[^>]*>.*?</\1\b[^>]*>",
     re.IGNORECASE | re.DOTALL)
+# The harness's own words before an envelope, each matched whole: the line before a
+# message that lands mid-turn, the introduction to a relay (which may come wrapped in
+# a system-reminder, and names `<cited author="user">` itself), and a relay's own wake.
+RX_LEAD = re.compile(
+    r"A message arrived in the bound thread while you were working:"
+    r"|(?:<system-reminder\b[^>]*>\s*)?A message from this project.s coordinator session\b"
+    r"(?:(?!<coordinator-relay\b|<note\b).){0,1500}(?=<coordinator-relay\b)"
+    r"|<wake\b[^>]*\breason=\"relay\"[^>]*>(?=\s*<coordinator-relay\b)", re.DOTALL)
 RX_ENVELOPE = re.compile(
-    r"\s*(<(wake|coordinator-relay)\b[^>]*>.*?</\2>)\s*", re.IGNORECASE | re.DOTALL)
-RX_OTHER_TAG = re.compile(r"\s*<(?!pasted_content\b)[a-z][\w-]*[\s/>]", re.IGNORECASE)
+    r"<(wake|coordinator-relay)\b[^>]*>.*?</\1>", re.IGNORECASE | re.DOTALL)
+# A longer record is not parsed, so it can only end a waiver: the patterns here would
+# take too long on it, and a hook that times out stops nothing.
+MAX_WAIVER_RECORD = 100_000
+# A record that opens this way is another agent's or a task's report.
+RX_AGENT_REPORT = re.compile(
+    r"\s*(?:<system-reminder\b[^>]*>\s*)?"
+    r"(?:<(?:agent-message|task-notification)\b|Another Claude session sent a message\b)",
+    re.IGNORECASE)
 RX_TRIGGER_MESSAGE = re.compile(
     r"\A<message\b(?=[^>]*\strigger=\"true\")(?=[^>]*\strust=\"principal\")"
     r"(?=[^>]*\sfrom=\"human\")", re.IGNORECASE)
 RX_CITED_USER = re.compile(r"\A<cited\b[^>]*\sauthor=\"user\"", re.IGNORECASE)
 
 
-def _user_prompt(rec):
-    """The prompt text of a user turn in *rec*, or "" when it is not one."""
+def _sender(rec):
+    """Who may be speaking in user record *rec*: the one test for every OpenCode waiver source.
+
+    * "user": the user's client sent it, so its text, wake or relay can waive.
+    * "relay": a record the harness injected. Only a relay that opens it can waive.
+    * "unsure": any source not listed here, such as a queued message that
+      states no origin. It can end a waiver, never give one.
+    * None: a tool result, another agent, a task report or a system notice. Ignored.
+    """
+    if rec.get("isSidechain") or rec.get("isCompactSummary") or rec.get("sourceToolUseID"):
+        return None
+    attachment = rec.get("attachment")
+    queued = isinstance(attachment, dict)
+    if queued:
+        if attachment.get("type") != "queued_command":
+            return None
+    elif (rec.get("type") or (rec.get("message") or {}).get("role")) not in ("user", "USER_INPUT"):
+        return None
+    carrier = attachment if queued else rec
+    origin = carrier.get("origin") if isinstance(carrier.get("origin"), dict) else {}
+    if origin.get("subkind") == "projects-relay":
+        return "relay"
+    if (origin.get("kind") in ("peer", "task-notification")
+            or carrier.get("commandMode") == "task-notification"
+            or "system" in (rec.get("promptSource"), carrier.get("promptSource"))):
+        return None
+    if transcript_meta.is_harness_meta(rec) or (queued and carrier.get("isMeta")):
+        return "relay"
+    if queued:
+        return "user" if origin.get("kind") == "human" else "unsure"
+    return "user" if push_delete_approval.record_source(rec) is not None else "unsure"
+
+
+def _record_text(rec):
+    """The prompt text of user record *rec*; "" for one that holds a tool result."""
     if isinstance(rec.get("attachment"), dict):
-        origin = rec["attachment"].get("origin")
-        human = isinstance(origin, dict) and origin.get("kind") == "human"
-        return card_answer.record_prompt(rec) if human else ""
-    role = rec.get("type") or (rec.get("message") or {}).get("role")
+        return card_answer.prompt_text(rec["attachment"].get("prompt"))
     blocks = _blocks(rec)
-    if role not in ("user", "USER_INPUT") or any(b.get("type") == "tool_result" for b in blocks):
+    if any(b.get("type") == "tool_result" for b in blocks):
         return ""
     return "\n".join(str(b.get("text") or "") for b in blocks if b.get("type") == "text")
 
@@ -1334,38 +1379,46 @@ def _envelope_words(envelope, kind):
 
 
 def _own_words(rec):
-    """(source, text) for each message in *rec* that the user wrote, narrower than `_typed_text`.
+    """([(source, text)], tap wake) of the user's in *rec*, narrower than `_typed_text`.
 
-    `direct` is typed in this session or this thread, `relay` is a coordinator
-    relay's `<cited author="user">`, and `unsure` may end a waiver but not give
-    one. An envelope counts only where the record opens with it, after nothing
-    but the harness's own blocks, since hook feedback can quote one. Plain text
-    counts only in a record the user sent. Pastes and fenced blocks become a
-    marker, so no waiver matches a message that holds one.
+    `_sender` decides what the record may do. `direct` is typed in this session
+    or this thread, `relay` is a coordinator relay's `<cited author="user">`,
+    and `unsure` may end a waiver but not give one. The record counts as an
+    envelope only when it opens with one, after nothing but the harness's own
+    parts, and only its first envelope can waive. Pastes and fenced blocks
+    become a marker, so no waiver matches a message that holds one. The tap
+    wake is (envelope, whether it can waive), with "" for none.
     """
-    text = _user_prompt(rec)
-    if (text.lstrip().startswith("This session is being continued")
+    sender, text = _sender(rec), _record_text(rec)
+    if (sender is None or RX_AGENT_REPORT.match(text)
+            or text.lstrip().startswith("This session is being continued")
             or transcript_meta.is_hook_feedback_text(text)):
-        return []
-    sent = not rec.get("isMeta") and (isinstance(rec.get("attachment"), dict)
-                                      or push_delete_approval.record_source(rec) is not None)
-    found, pos, plain = [], 0, "direct"
+        return [], ("", False)
+    if len(text) > MAX_WAIVER_RECORD:
+        return [("unsure", text)], ("", False)
+    pos, plain = 0, "direct" if sender == "user" else "unsure"
     while True:
-        part = RX_HARNESS_PART.match(text, pos)
-        envelope = None if part else RX_ENVELOPE.match(text, pos)
-        if envelope:
-            found += _envelope_words(envelope.group(1), envelope.group(2).lower())
-        elif not part:
+        pos += len(text[pos:]) - len(text[pos:].lstrip())
+        part = RX_LEAD.match(text, pos) or RX_HARNESS_PART.match(text, pos)
+        if not part:
             break
-        if envelope or part.group(1).lower() != "system-reminder":
+        if not part.group(0).lower().startswith("<system-reminder"):
             plain = "unsure"
-        pos = (part or envelope).end()
+        pos = part.end()
+    found, tap = [], ("", False)
+    envelope = RX_ENVELOPE.match(text, pos)
+    if envelope:
+        kind, pos, plain = envelope.group(1).lower(), envelope.end(), "unsure"
+        can_waive = sender == "user" or (sender == "relay" and kind != "wake")
+        if kind == "wake":
+            tap = (envelope.group(0), can_waive)
+        found = [(source if can_waive else "unsure", body)
+                 for source, body in _envelope_words(envelope.group(0), kind)]
     rest = RX_HARNESS_PART.sub(" ", text[pos:])
-    if (sent and rest.strip() and not RX_OTHER_TAG.match(rest)
-            and not transcript_meta.is_hook_feedback_text(rest)):
+    if sender != "relay" and rest.strip() and not transcript_meta.is_hook_feedback_text(rest):
         found.append((plain, rest))
     return [(source, RX_NOT_TYPED.sub("\0", html.unescape(body)))
-            for source, body in found if not _is_tap(body)]
+            for source, body in found if not _is_tap(body)], tap
 
 
 def _waiver_refs(message):
@@ -1418,12 +1471,14 @@ def opencode_waived(path, repo, num):
         if rec.get("isSidechain") or rec.get("isCompactSummary"):
             continue
         card_answer.track_cards(rec, pending, cards)
-        for opts, idx in _tapped_options(_user_prompt(rec), cards):
+        words, (tap, can_waive) = _own_words(rec)
+        for opts, idx in _tapped_options(tap, cards):
             if key in _waived_by_option(opts, idx, RX_WAIVE_OPENCODE_LABEL):
-                waived, ended = True, False
+                if can_waive:
+                    waived, ended = True, False
             elif not _offers_opencode_waiver(opts[idx]) and any(map(_offers_opencode_waiver, opts)):
                 waived, ended = False, True
-        for source, text in _own_words(rec):
+        for source, text in words:
             refs = _waiver_refs(text)
             if refs is None:
                 if RX_OC_MENTION.search(text):

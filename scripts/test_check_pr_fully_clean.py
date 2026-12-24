@@ -1530,7 +1530,8 @@ def main() -> int:
 
     def _surface(workflows=(), suites=(), head=_plain, base=_plain, default=_plain,
                  base_ref="rel/1", total=None, tip_suites=(), base_suites=(),
-                 head_statuses=(), statuses=(), tip_statuses=(), broken="", payload=False):
+                 head_statuses=(), statuses=(), tip_statuses=(), status_reply=None,
+                 broken="", payload=False):
         class _PR(_NoRunsPR):
             pass
         _PR.base_ref = base_ref
@@ -1549,6 +1550,8 @@ def main() -> int:
                     tip_suites if "/HEAD/" in url else base_suites)
                 return _json.dumps({"total_count": len(rows), "check_suites": list(rows)})
             if url.endswith("/status"):
+                if status_reply:
+                    return _json.dumps(status_reply)
                 rows = {"HEAD": tip_statuses, "rel%2F1": statuses,
                         _NoRunsPR.head_sha: head_statuses}[url.split("/")[-2]]
                 return _json.dumps({"total_count": len(rows), "statuses": list(rows)})
@@ -1583,6 +1586,13 @@ def main() -> int:
         ("a commit status on the base branch", False, {"suites": [_suite()], "statuses": _green}),
         ("a commit status on the default branch", False, {"tip_statuses": _green}),
         ("a passing commit status on the head", False, {"head_statuses": _green}),
+        ("a status list cut at one page", False,
+         {"status_reply": {"total_count": 41, "statuses": _green * 30}}),
+        ("a zero count beside a listed status", False,
+         {"status_reply": {"total_count": 0, "statuses": _green}}),
+        ("a tree entry with no path", False, {"head": {"tree": [{}], "truncated": False}}),
+        ("a suite whose app has no slug", False,
+         {"suites": [{"app": {}, "latest_check_runs_count": 0}]}),
         ("a suite row that is not an object", False, {"suites": ["x"]}),
         ("a CircleCI config on the head", False, {"head": _tree(".circleci/config.yml")}),
         ("a Jenkinsfile on the base", False, {"base": _tree("Jenkinsfile")}),

@@ -1273,9 +1273,9 @@ def _listed(data: object, key: str) -> Optional[list]:
     total = data.get("total_count") if isinstance(data, dict) else None
     if not isinstance(total, int) or isinstance(total, bool):
         return None
-    if total == 0:
-        return []
     rows = data.get(key)
+    if total == 0 and not rows:
+        return []
     if not isinstance(rows, list) or len(rows) != total:
         return None  # a count alone, or a list cut at one page
     return rows if all(isinstance(r, dict) for r in rows) else None
@@ -1311,9 +1311,9 @@ def _tree_has_ci_config(repo: str, ref: str) -> bool:
     tree = data.get("tree") if isinstance(data, dict) else None
     if not isinstance(tree, list) or data.get("truncated") is not False:
         raise ValueError(f"no complete tree for {ref}")
-    if not all(isinstance(e, dict) for e in tree):
+    if not all(isinstance(e, dict) and isinstance(e.get("path"), str) for e in tree):
         raise ValueError(f"malformed tree for {ref}")
-    return any(_is_ci_config(str(e.get("path", ""))) for e in tree)
+    return any(_is_ci_config(e["path"]) for e in tree)
 
 
 # Apps whose empty check suite says nothing about CI: each opens one on every

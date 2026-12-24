@@ -340,8 +340,7 @@ and a plain name never reaches it.
 
 Two consequences that were previously open questions (ai-config#2535).
 A plain name is not a substring test, so binding one script to `Write`, `Edit`, and `NotebookEdit` as three groups is three disjoint bindings rather than a triple invocation on a `NotebookEdit` call.
-And an alternation is usable rather than silently inert, so those three groups could be written as one.
-This repo keeps them apart anyway, per the Don't below.
+And an alternation is usable rather than silently inert, so those three groups are written as one, per the Do below.
 
 The `wide` flag is `fur.has(hook_event_name)`, and `PreToolUse` is a member of `fur`, so every matcher this repo binds takes the wide arm.
 There the fast-path class is `[A-Za-z0-9_|, -]` and the separator is `[|,]`, so `"Write, Edit"` is an alternation firing on `Write` and on `Edit`.
@@ -364,9 +363,11 @@ That is wasteful for a warn-only hook and is not benign for a blocking one.
 - **Don't:** expect a plain name to match a longer tool name --- it is compared by equality.
 - **Don't:** bind a comma-joined matcher such as `"Bash, Edit"` expecting it to be inert;
   on `PreToolUse` it fires on `Bash` and on `Edit` exactly like `"Bash|Edit"` does.
-- **Don't:** collapse a script's per-tool groups into one alternation on the strength of that being permitted.
-  One group per tool is this repo's convention, and `hooks/test-remind-brief-premises.py` asserts a per-tool matcher set,
-  `set(_matchers) >= {"Agent", "Task", "SendMessage"}`, which a single alternation group would fail.
+- **Do:** bind one script to several named tools with one group, `"Write|Edit|NotebookEdit"`, since `hooks.json` has a size budget
+  ([#7232](https://github.com/Morrison-Lab/ai-config/issues/7232));
+  `scripts/check-hook-budget.py` fails the same entry bound under two plain-name matchers.
+  A `Bash` entry for the same script stays its own group.
+- **Do:** split the matcher on `|` in a test that asserts which tools a hook is bound to, as `hooks/test-remind-brief-premises.py` does.
 
 **Catalog validator:** `scripts/check-hook-catalog.py` parses compound matcher entries (e.g. `PreToolUse (Bash, mcp__github__.*)`) using `ROW` regex matcher class `[A-Za-z0-9_.*, -]`, plus a backslash-escaped pipe for an alternation cell, and aggregates multiple matcher groups for the same script and event.
 

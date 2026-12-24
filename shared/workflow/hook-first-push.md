@@ -75,7 +75,10 @@ The forwarder does not run for a hook on another tool or event, such as `Bash` o
 A cloud session refuses every tool call when its hook list is over the host's unpublished cap, and one copy of ai-config's hooks is known to load while two are not ([#6752](https://github.com/Morrison-Lab/ai-config/issues/6752)).
 `scripts/check-hook-budget.py` fails `validate` when `hooks/hooks.json` outgrows its budget, and the reviewer checks for the same growth ([`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md)).
 
-- **Do:** make room for a new hook by merging it into an existing matcher group or retiring a superseded hook, and run `python3 scripts/check-hook-budget.py` before pushing.
+- **Do:** bind a hook that covers several named tools with one `|` matcher (`"Write|Edit|NotebookEdit"`), which is one entry.
+- **Don't:** repeat the same entry under `Write`, `Edit` and `NotebookEdit`, which is three.
+  The check fails that too ([#7232](https://github.com/Morrison-Lab/ai-config/issues/7232)).
+- **Do:** make room for a new hook by retiring a superseded one or shortening `why` texts, and run `python3 scripts/check-hook-budget.py` before pushing.
 - **Don't:** raise `MAX_ENTRIES` or `MAX_BYTES` without evidence that the larger list loads in a cloud session resumed after a worker restart.
 
 - **Do:** split a shell command into stages with `shlex` (`punctuation_chars=";&|\n"`), as [`least-flexible-tool`](../coding/least-flexible-tool.md) says, and test a quoted operator, a trailing operator and an unbalanced quote.

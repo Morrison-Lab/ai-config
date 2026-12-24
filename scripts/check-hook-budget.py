@@ -20,11 +20,16 @@ near the size known to load:
 it fails above MAX_ENTRIES hook entries or MAX_BYTES bytes. Raise a budget only
 with evidence that a larger list loads in a cloud session after a worker
 restart, and record that evidence in memories/claude-app-projects.md.
-Shrinking the list (merging PreToolUse matchers into a dispatcher, moving the
+Shrinking the list (retiring a superseded hook, merging matchers, moving the
 long `why` texts out of hooks.json) is the way to make room.
 
+It also fails when one PreToolUse entry is bound twice under matchers that are
+both plain tool-name lists (`Write` and `Edit`), since one `Write|Edit` group
+does the same work with one entry (ai-config#7232). A `Bash` matcher is left
+out: a hook's Bash entry usually has its own `why`, beside the file-tool one.
+
 Usage: check-hook-budget.py [PATH ...]   (default: hooks/hooks.json)
-Exit 0 within budget, 1 over budget, 2 unreadable or malformed input.
+Exit 0 within budget, 1 over budget or a split entry, 2 unreadable or malformed input.
 """
 from __future__ import annotations
 
@@ -38,6 +43,9 @@ DEFAULT = ROOT / "hooks" / "hooks.json"
 # Known-good size (335 entries, 342,216 bytes on 2026-12-16) plus about 8%.
 MAX_ENTRIES = 360
 MAX_BYTES = 370_000
+
+sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+from hook_matcher import fast_path_names  # noqa: E402
 
 
 def measure(path: Path) -> tuple[int, int]:
@@ -59,9 +67,27 @@ def measure(path: Path) -> tuple[int, int]:
     return entries, len(raw)
 
 
+def split_entries(path: Path) -> list[str]:
+    """Return one line per PreToolUse entry that a single name list could bind."""
+    groups = json.loads(path.read_bytes())["hooks"].get("PreToolUse", [])
+    matchers: dict[tuple, list[str]] = {}
+    for group in groups:
+        matcher = group.get("matcher") or ""
+        names = fast_path_names(matcher, "PreToolUse")
+        if not names or "Bash" in names:
+            continue
+        for hook in group["hooks"]:
+            key = tuple(sorted((k, json.dumps(v, sort_keys=True)) for k, v in hook.items()
+                               if k != "why" and not k.startswith("_")))
+            matchers.setdefault(key, []).append(matcher)
+    return [f"{json.loads(dict(key).get('command', 'null'))}: {', '.join(found)}"
+            for key, found in matchers.items() if len(found) > 1]
+
+
 def check(path: Path) -> int:
     try:
         entries, size = measure(path)
+        split = split_entries(path)
     except (OSError, ValueError) as err:
         print(f"check-hook-budget: {path}: {err}", file=sys.stderr)
         return 2
@@ -75,6 +101,13 @@ def check(path: Path) -> int:
               "grows past what is known to load can refuse every tool call (ai-config#6752). "
               "Shrink the list instead of raising the budget; see this script's "
               "docstring.")
+        return 1
+    if split:
+        print(f"FAIL {path}: the same hook is bound under several tool-name "
+              "matchers. Bind it once, with the names joined by `|` "
+              "(ai-config#7232):")
+        for line in split:
+            print(f"  {line}")
         return 1
     print(f"OK {path}: {entries}/{MAX_ENTRIES} hook entries, "
           f"{size}/{MAX_BYTES} bytes")

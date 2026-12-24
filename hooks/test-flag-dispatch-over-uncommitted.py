@@ -123,8 +123,8 @@ def main():
     # The manifest must bind BOTH names, or the code accepting them is
     # unreachable for the one it is not registered under.
     man = json.load(open(os.path.join(os.path.dirname(HOOK), "hooks.json"), encoding="utf-8"))
-    bound = {e["matcher"] for group in man["hooks"].values() for e in group
-             for h in e["hooks"]
+    bound = {tool for group in man["hooks"].values() for e in group
+             for h in e["hooks"] for tool in e.get("matcher", "").split("|")
              if h.get("script") == os.path.basename(HOOK)}
     check("registered for both Agent and Task",
           {"Agent", "Task"} <= bound, True)

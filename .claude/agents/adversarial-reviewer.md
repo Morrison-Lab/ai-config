@@ -444,7 +444,7 @@ See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-ca
 ## Repository deletion and access changes
 
 On a diff, script, workflow or command that deletes, archives, transfers or re-scopes a repository, deletes an issue, or changes who has access, check that the user's own words name that change and its target.
-Look for the routes the hook does not read: `curl`, a GraphQL mutation, a body passed with `--input`, an endpoint built from a variable set elsewhere, and a command run by `find -exec`, by process substitution, or from a heredoc.
+Look for the routes the hook does not read: `curl`, a GraphQL mutation, a body passed with `--input`, an endpoint built from a variable set elsewhere, a command run by `find -exec`, by process substitution, or from a heredoc, and an unquoted `$(...)` inside the `gh` arguments.
 Read the diff; do not report `hooks/no-unasked-repo-admin-change.py`'s verdict as your finding.
 See [`irreversible`](../../shared/workflow/irreversible.md).
 

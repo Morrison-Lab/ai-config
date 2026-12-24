@@ -16,14 +16,15 @@ DENIES these `gh` commands, directly, under a wrapper such as `xargs`, inside
   organization's `memberships`, `members`, `invitations`,
   `outside_collaborators` or `teams`.
 
-ALLOWS reads, `--help`, and a command that starts with
-`ALLOW_REPO_ADMIN_CHANGE=1`, for a change the user asked for in their own
-words, which the reply must quote.
+ALLOWS reads, `--help`, and a `gh` command that starts with
+`ALLOW_REPO_ADMIN_CHANGE=1` (inside the quotes of a `sh -c`), for a change the
+user asked for in their own words, which the reply must quote.
 
 NOT COVERED, by choice: merges, force pushes and branch deletions, which have
 their own guards; `curl`; GraphQL; a body passed with `--input`; an endpoint built
 in an earlier command; a command run by `find -exec`, by process substitution, or
-from a heredoc; and settings that leave access alone, such as secrets,
+from a heredoc; the other shell spellings listed in ai-config#7037, such as an
+unquoted `$(...)` inside the `gh` command's own arguments; and settings that leave access alone, such as secrets,
 rulesets and releases. It does not test whether the turn read untrusted text,
 since the user's own words are needed either way. Fails open on input it
 cannot parse.
@@ -144,8 +145,10 @@ def _change(argv):
         under_xargs.append(_change(inner))
         return bool(under_xargs[-1])
 
-    if _xargs_runs(argv, note) is not None:
-        return next(filter(None, under_xargs), None)
+    # On no hit, go on: `_program` still finds `gh` after options such as `-rn 1`,
+    # whose value the xargs reader takes for the command.
+    if _xargs_runs(argv, note):
+        return under_xargs[-1]
     words = _program(argv, "gh")
     if not words:
         return None

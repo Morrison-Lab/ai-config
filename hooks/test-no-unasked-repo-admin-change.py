@@ -85,6 +85,8 @@ class Denies(unittest.TestCase):
             ("cat l | xargs -r -n 1 -P 4 -I {} gh repo delete {} --yes", "deletes a repository"),
             ("cat l | xargs -r -n 1 -P 4 timeout 60 gh repo delete --yes", "deletes a repository"),
             ("cat l | xargs -I {} gh api -X DELETE repos/{}", "deletes a repository"),
+            ("cat l | xargs -rn 1 gh repo delete --yes", "deletes a repository"),
+            ("cat l | xargs -rI {} gh repo delete {}", "deletes a repository"),
             ("ALLOW_REPO_ADMIN_CHANGE=0 gh repo delete o/r", "deletes a repository"),
             ("ALLOW_REPO_ADMIN_CHANGE=1 true; gh repo delete o/r", "deletes a repository"),
         ):

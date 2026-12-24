@@ -64,6 +64,22 @@ class Launcher(shared.Fixture):
             input=b"\xff", capture_output=True, env=self.env, timeout=60)
         self.assertEqual(done.stdout.strip(), rb"'\udcff'")
 
+    def test_arguments_reach_the_hook_from_every_copy(self):
+        code = "import sys\nprint(*sys.argv[1:])\n"
+        write(self.loaded / "hooks" / "args.py", code)
+
+        def seen():
+            where = {"CLAUDE_PLUGIN_ROOT": str(self.loaded)}
+            return self.python(self.loaded / LAUNCHER, "args.py", "a", "b", stdin="", **where).stdout
+
+        self.assertEqual(seen(), "a b\n")
+        for newer, says in ((code + "print('main')\n", "a b\nmain\n"),
+                            ("raise ValueError\n", "a b\n")):
+            write(self.origin / "hooks" / "args.py", newer)
+            self.commit("args")
+            self.refresh("--now", "--loaded", str(self.loaded))
+            self.assertEqual(seen(), says)
+
     def test_a_hook_only_the_loaded_copy_has_still_runs(self):
         self.guards()
         write(self.loaded / "hooks" / "retired.py", "print('retired')")

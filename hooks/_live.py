@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run one hook, from the newer copy of ai-config `main` when this session has one.
 
-    python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_live.py" <hook>.py
+    python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_live.py" <hook>.py [argument ...]
 
 A cloud thread loads the plugin once and lives for days, so a hook fixed on
 `main` kept its old behaviour there until a restart (ai-config#6401). Every
@@ -10,7 +10,7 @@ Python hook in hooks.json starts through this file. It reads the note that
 from the snapshot that note names, or from this directory when there is none.
 Matchers, timeouts and new hooks still come from the list the session loaded.
 
-When the newer hook raises, or exits with a code other than 0 or 2, its output is
+When the newer hook raises, or exits with a code other than 0 or 2, its stdout is
 dropped and the loaded one runs on the same input. A hook that catches its own
 import error and allows the call looks like success from here, so
 `scripts/lib/snapshot_check.py` refuses a commit whose hooks cannot load before
@@ -55,7 +55,7 @@ def newer_hook(name):
 
 def run(path):
     """Run the hook at PATH as if it had been started directly."""
-    sys.argv = [path]
+    sys.argv = [path, *sys.argv[2:]]
     sys.path[0] = os.path.dirname(path)
     with open(path, "rb") as f:
         code = compile(f.read(), path, "exec")
@@ -79,7 +79,7 @@ def failure(path):
 
 
 def main():
-    name = os.path.basename(sys.argv[1])
+    name, arguments = os.path.basename(sys.argv[1]), sys.argv[2:]
     loaded = os.path.join(HERE, name)
     newer = None if name in LOADED_ONLY else newer_hook(name)
     if newer is None:
@@ -114,7 +114,7 @@ def main():
     print(f"_live: {name} from ai-config main failed ({failed}); running the loaded copy",
           file=sys.stderr)
     import subprocess
-    sys.exit(subprocess.run([sys.executable, "-X", "utf8", loaded],
+    sys.exit(subprocess.run([sys.executable, "-X", "utf8", loaded, *arguments],
                             input=payload, env=loaded_env).returncode)
 
 

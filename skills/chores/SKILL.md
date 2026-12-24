@@ -228,15 +228,13 @@ Record the printed literal as `TIP` the same way.
 Immediately before the merge command, require the live head to equal `$PINNED`, the live base name to equal `$BASE`, the live title to equal `$TITLE`, and the live base tip to equal `$TIP`, and if the tip moved, rerun `check-pr-fully-clean.py` and re-read GitHub's mergeable state (the moved base can add a gate or a conflict), or restart from step 2 if anything else did.
 A regenerated head that already contains the base would otherwise pass a currency check with CI never read for it.
 A base that moved only by content is merged as it stands ([#5675](https://github.com/Morrison-Lab/ai-config/issues/5675)).
-When the checker's base-drift check fails, or GitHub reports the PR `dirty` or `behind`, the bot-bump recovery is to update the branch pinned to `$PINNED`,
+When the checker's base-drift check fails, or GitHub reports the PR `dirty` or `behind`, the bot-bump recovery is to comment `@dependabot rebase` on a Dependabot PR, or tick the rebase checkbox on a Renovate one,
 wait until `headRefOid` differs from `$PINNED`, with a deadline of a few minutes (expiry is a failed update: stop and report it rather than restarting),
 and then start again from the top of step 2: re-record `$PINNED` and `$BASE`, re-classify the bump, and rerun the CI and conflict checks against the new pin (review stays skipped on bot PRs).
 The first different SHA is not necessarily the update's result, since Dependabot or another writer can replace the head in the same window, so re-classification is what keeps the merge pinned to a head this skill has actually judged.
-`gh api -X PUT "repos/$REPO/pulls/$N/update-branch" -f expected_head_sha="$PINNED"` merges the base in, pinned to the head whose CI was read.
-A `422` whose message names an expected-head mismatch (match on the substring `expected head sha`, since the live text carries a curly apostrophe and a trailing period that this ASCII rendering cannot show) means the bot or another writer already replaced that head only if `headRefOid` actually differs from `$PINNED` --- the identical message also appears when `$PINNED` itself was wrong (built from an abbreviation rather than read in full), so re-reading before touching the branch is what tells the two apart, not merely a precaution.
-Any other `422` is a failed update: stop and read the message.
-`@dependabot rebase` rewrites the head onto the base branch and also clears a conflict.
-It too replaces the head, so it is followed by the same bounded wait and restart from step 2, never by a direct merge on the old `$PINNED`.
+The rebase rewrites the head onto the base branch and also clears a conflict.
+On any other bot's PR, merge the base into a local checkout and push it, as [`sync-with-main`](../../shared/workflow/sync-with-main.md) says.
+Don't use GitHub's `update-branch` call: `hooks/no-routine-main-merge.py` refuses it, since it cannot say why the branch needs the base ([#6181](https://github.com/Morrison-Lab/ai-config/issues/6181)), and a pushed merge stops Dependabot from maintaining its own branch.
 With the pin current and the checks green, merge directly.
 Dependabot deletes its own branch on merge.
 

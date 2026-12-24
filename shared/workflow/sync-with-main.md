@@ -47,7 +47,7 @@ Reviewers flag a routine main merge the hook did not see, per the [adversarial r
 When one of the cases (a) to (e) holds, the merge needs no asking (Ezra, 2026-10-22: "yes, always").
 Say so after.
 
-- **Do:** merge `main` when the PR conflicts, when it needs a named fix, when the checker calls the head stale, or when its runs name a stacked base that merged and was deleted.
+- **Do:** merge `main` when the PR conflicts, when it needs a named fix, when the checker calls the head stale, when its runs name a stacked base that merged and was deleted, or when its CI never started.
 - **Don't:** merge `main` because it moved, to freshen a PR before review, or once per sweep.
 
 The rest of this page, which says to fetch and merge before every push, applies only when one of the cases (a) to (e) holds.

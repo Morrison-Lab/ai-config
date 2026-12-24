@@ -12,7 +12,8 @@ DENIES a message to another session (message_thread, message_coordinator,
 start_thread) when no list in the call holds a message id ("cmsg_...") and a
 sentence has one of these exact forms, where USER is "Ezra" or "the user" and
 PR is a reference such as "lds#12", a pull request link, or "it", "them",
-"both" or "the PR" at the end of its clause:
+"both" or "the PR" at the end of its clause (a comma ends one only before
+"so", since it may open a list of verbs):
   - USER said, typed, wrote, gave or granted (an) mwc or mwr, ending the
     clause or followed by "for", "on" or "all";
   - USER approved, authorized, okayed or cleared the merge, the merge of PR,
@@ -40,23 +41,22 @@ import sys
 RELAY_TOOLS = re.compile(r"^mcp__hearthbot__(?:message_thread|message_coordinator|start_thread)$")
 MESSAGE_ID = re.compile(r"^cmsg_\w+$")
 USER = r"\b(?:ezra|the\s+user)\s+(?:has\s+|just\s+|already\s+)*"
-END = r"(?:\s+now)?\s*(?:[.,;:!()]|$)"
-# After a bare "merge" or "mwc" a comma may open a list, so it ends the clause only before "so".
-BARE_END = r"(?:\s+now)?\s*(?:[.;:!()]|,\s+so\b|$)"
+# A comma may open a list of verbs, so it ends the clause only before "so".
+END = r"(?:\s+now)?\s*(?:[.;!)]|,\s+so\b|$)"
 # A pull request named by number or link, or a bare word for one that ends its clause.
 PR = (
-    r"(?:(?:the\s+|both\s+)?(?:[\w./-]*#\d+|https?://\S+/pull/\d+)(?![\w'])"
+    r"(?:(?:the\s+|both\s+)?(?:PR\s+)?(?:[\w./-]*#\d+|https?://\S+/pull/\d+)(?![\w'])"
     r"|(?:it|them(?:\s+all)?|both|(?:the|this|that|these|both|all)\s+PRs?)" + END + ")"
 )
-MWC = r"(?:an?\s+|the\s+|his\s+)?(?:mwc|mwr)s?(?:\s+(?:for|on|all)\b|" + BARE_END + ")"
+MWC = r"(?:an?\s+|the\s+|his\s+)?(?:mwc|mwr)s?(?:\s+(?:for|on|all)\b|:|" + END + ")"
 CLAIM = re.compile(
     USER + r"(?:said|says|typed|wrote|gave|granted)(?:\s+(?:you|me|us))?:?\s+" + MWC
     + "|" + USER + r"(?:approved|authorized|okayed|cleared)\s+"
-    r"(?:the\s+merge(?:" + BARE_END + r"|\s+of\s+" + PR + r")|merging\s+" + PR + ")"
+    r"(?:the\s+merge(?:" + END + r"|\s+of\s+" + PR + r")|merging\s+" + PR + ")"
     + "|" + USER + r"(?:(?:said|says)(?:\s+to|:)?|(?:told|cleared|authorized)\s+(?:you|me|us)\s+to)\s+"
-    r"merge(?:" + BARE_END + r"|\s+" + PR + ")"
+    r"merge(?:" + END + r"|\s+" + PR + ")"
     + r"|^\W*you\s+(?:(?:may|can)|are\s+(?:cleared|authorized|free|allowed)\s+to)\s+(?:now\s+)?"
-    r"merge(?:" + BARE_END + r"|\s+" + PR + ")",
+    r"merge(?:" + END + r"|\s+" + PR + ")",
     re.I)
 EXEMPT = re.compile(
     r"\b(?:no|not|never|nothing|without|cannot|if|unless|until|once|when|whether|after|before)\b|n't\b", re.I)

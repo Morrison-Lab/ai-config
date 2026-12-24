@@ -6883,6 +6883,10 @@ def main():
 
 
 if __name__ == "__main__":
+    # A session's plugin copy can predate a fix to this script, and then keeps
+    # failing a PR the fix clears (ai-config#6401).
+    from live_copy import rerun_from_newer  # noqa: E402
+    rerun_from_newer(__file__)
     # Unusable --from-json data must exit USAGE_EXIT, never 1. Exit 1 is this
     # script's "NOT fully clean" verdict, so a payload problem surfacing as 1
     # is indistinguishable from a finding about the PR -- the same conflation

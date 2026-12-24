@@ -44,6 +44,32 @@ document's top level.
   `#`/`##` wrapping the *whole* body is the wrapper case above, not an
   ordinary lead section.
 
+### Check the headings of every page you change
+
+The opposite defect is a long page with no headings at all,
+or with a single one, so its table of contents tells a reader nothing.
+A page split or a content move causes it most often:
+the moved units arrive without the heading they sat under.
+
+Before opening a pull request, list the headings of every page the diff changes,
+including pages it changes only through a file they include.
+gha's `check-heading-siblings` fails a changed page that runs past 500 words with fewer than two sections
+([gha#2817](https://github.com/Morrison-Lab/gha/issues/2817)).
+It cannot judge a long opening stretch before the first heading,
+or whether each heading fits the content under it,
+so read the outline as well.
+
+- **Do:** give a new or changed page two to seven sections,
+  each named for what it holds.
+- **Do:** put a section's old id on the heading that replaces it.
+  An empty `[]{#old-id}` span just before a heading makes a blank slide.
+- **Don't:** treat a page as checked because its definitions, links and figures passed.
+- **Don't:** move content to a page of its own and leave it as one unbroken run.
+
+(Ezra, 2026-12-23, after [lads#30](https://github.com/Morrison-Lab/lads/pull/30)
+added a page with no headings:
+"did you remember to check for top level headings in each changed page".)
+
 ### In a Quarto website or book chapter
 
 The YAML `title` renders as the page's `<h1>`, so body sections start at

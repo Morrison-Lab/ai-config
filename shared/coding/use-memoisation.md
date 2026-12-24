@@ -42,7 +42,10 @@ That bound is a backstop, not a plan: when the argument space is unbounded (user
 # expire cached results after an hour, and cap the cache at 64 MB
 mem_fetch <- memoise::memoise(
   fetch,
-  cache = cachem::cache_mem(max_size = 64 * 1024^2, max_age = 3600)
+  cache = cachem::cache_mem(
+    max_size = 64 * 1024^2,
+    max_age = 3600
+  )
 )
 ```
 
@@ -79,7 +82,11 @@ What makes it worth the switch is that **it hashes the values of the expression'
 
 ```r
 sim_cached <- function(n, seed) {
-  xfun::cache_exec(simulate(n, seed), path = "cache/", id = "sim")
+  xfun::cache_exec(
+    simulate(n, seed),
+    path = "cache/",
+    id = "sim"
+  )
 }
 ```
 

@@ -166,11 +166,11 @@ class RunScriptTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(len(result.outputs["results.json"].strip()), 32)
         self.assertIn("setup_seconds", result.outputs["node_info.txt"])
-        self.assertIn("home quota (after)", result.outputs["node_info.txt"])
+        self.assertIn("home usage (after)", result.outputs["node_info.txt"])
         key = result.outputs["results.json"].strip()
         self.assertIn(f"Authorization: Bearer {key}", result.outputs["curl_config.txt"])
 
-    def test_failure_leaves_an_error_marker_and_the_quota(self):
+    def test_failure_leaves_an_error_marker_and_the_home_record(self):
         cases = {
             "model server exited early": {
                 "apptainer": 'case "$*" in "run --nv"*) exit 1 ;; *) echo apptainer ;; esac',
@@ -196,7 +196,7 @@ class RunScriptTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertIn(message, result.stderr)
                 self.assertIn("error", json.loads(result.outputs["results.json"]))
-                self.assertIn("home quota (after)", result.outputs["node_info.txt"])
+                self.assertIn("home usage (after)", result.outputs["node_info.txt"])
 
     def test_unknown_mode_is_refused_before_any_work(self):
         result = self.run_script(mode="traige")
@@ -210,7 +210,19 @@ class RunScriptTest(unittest.TestCase):
                 result = self.run_script(fstype)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 for when in ("before", "after"):
-                    self.assertIn(f"home quota ({when})", result.outputs["node_info.txt"])
+                    self.assertIn(f"home usage ({when})", result.outputs["node_info.txt"])
+
+    def test_missing_quota_falls_back_to_df_on_the_cluster_home(self):
+        stubs = {
+            "quota": "exit 127",
+            "getent": "echo 'u:x:1:1::/cluster/home/u:/bin/bash'",
+            "df": 'case "$*" in "-h /cluster/home/u") echo homedf ;; '
+            "*) printf 'Filesystem Type\\n/dev/x ext4\\n' ;; esac",
+        }
+        result = self.run_script(stubs=stubs)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for when in ("before", "after"):
+            self.assertIn(f"home usage ({when}):\nhomedf", result.outputs["node_info.txt"])
 
     def test_network_scratch_is_refused(self):
         for fstype in ("nfs4", "lustre", "gpfs", "cifs", "ceph"):

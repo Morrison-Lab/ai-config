@@ -299,6 +299,9 @@ This check is prose because no hook yet decides "small workflow fix" from lds PR
 
 On a message or PR comment that calls a head final, check that the transcript or the PR shows a live read of that sha's check runs, every run complete and none failed, beside a Clean review naming that sha.
 A verdict alone is not that evidence.
+In a project thread that evidence comes before the post.
+A claim the user read first is a finding even when a later message corrects it.
+`hooks/no-unchecked-status-claim-in-post.py` denies only the wordings its three Stop hooks match, so judge the others by reading.
 See [`fully-clean`](../../shared/workflow/fully-clean.md#read-the-check-runs-before-calling-a-head-final).
 
 ## PR citations that disagree with the PR's state

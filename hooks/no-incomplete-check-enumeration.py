@@ -163,6 +163,9 @@ claim does.
 
 Fails OPEN on any parse trouble, and fires at most once per distinct message,
 so it cannot wedge a session.
+
+transcript-shapes-skip: post_message -- no-unchecked-status-claim-in-post.py
+runs this hook on a post before it is sent (ai-config#4830)
 """
 import hashlib
 import json

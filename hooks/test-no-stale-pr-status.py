@@ -19,6 +19,8 @@ HOOK = sys.argv[1]
 
 PUSH = {"type": "assistant", "message": {"content": [
     {"type": "tool_use", "input": {"command": "git push -q"}}]}}
+QUOTED_PUSH = {"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "input": {"command": "git 'pu'\"sh\" -q"}}]}}
 # A push RESULT that really ran, for the staleness-branch cost shape
 # below: `PUSH` alone is an ATTEMPT, and this hook deliberately reads a
 # refused attempt as no push at all, so the result part is load-bearing.
@@ -126,6 +128,8 @@ PUSH_PARTS_QUOTE_REFUSAL = {"type": "user", "message": {"content": [
 
 # (events, should_block, label)
 CASES = [
+    ([QUERY, QUOTED_PUSH, say("493 is green, conflict-free.")], True,
+     "a push whose verb is quoted in pieces (ai-config#4830)"),
     ([QUERY, PUSH, say("493 is green, conflict-free.")], True,
      "the real incident: queried, pushed, then claimed green"),
     ([QUERY, PUSH, say("11 pass, 0 fail -- ready to merge.")], True,

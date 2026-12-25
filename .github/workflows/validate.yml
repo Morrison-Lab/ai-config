@@ -1114,6 +1114,11 @@ jobs:
             exit 0
           fi
           exit "$STATUS"
+      - name: Check subprocess calls the PR adds for an explicit encoding
+        # ai-config#4159. Diff mode, because hundreds of older calls name none.
+        # A PR that adds no Python line passes; a diff that cannot be read
+        # exits 2 and fails the job.
+        run: python3 scripts/check-text-encoding.py --diff --allow-empty --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
       - name: Check memory notes that state a changing condition carry an expiry date
         # ai-config#5018. Diff mode: only a note unit the PR touches is checked.
         # Exit 2 (git diff failed, or no memory files) fails the job too, so the

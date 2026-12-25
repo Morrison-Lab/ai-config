@@ -17,6 +17,10 @@ Operations checked:
 - `Path.read_text(...)` / `*.read_text(...)`
 - `Path.write_text(...)` / `*.write_text(...)`
 - `tempfile.NamedTemporaryFile(...)` / `TemporaryFile(...)` (when text mode, e.g. `mode='w'`)
+- In diff mode only, `subprocess` calls that decode their output (ai-config#4159):
+  `run`, `check_output`, `check_call`, `call` and `Popen` with `text=`,
+  `universal_newlines=` or `errors=`, plus every `getoutput` and `getstatusoutput`.
+  The tree holds hundreds of older calls, so whole-tree mode does not report them.
 
 Exemptions:
 - Calls on a line carrying `# noqa: text-encoding` or `# pragma: no-encoding`.
@@ -28,7 +32,8 @@ Modes:
 Exit codes:
   0: Clean --- files examined (> 0 search space) and no encoding violations.
   1: Violations found --- one or more text I/O calls omit explicit encoding.
-  2: Error / empty search space --- search space is 0 in diff mode, invalid
+  2: Error / empty search space --- search space is 0 in diff mode (unless
+     `--allow-empty`), invalid
      arguments, unreadable paths, or execution failure.
 """
 from __future__ import annotations
@@ -60,6 +65,35 @@ IGNORED_DIRS = {
     ".gemini",
     "vendor",
 }
+
+
+# A byte-for-byte copy of a file another repository owns, so a call in it is fixed there.
+MIRRORED_FILES = {"scripts/triage-backlog.py"}
+
+SUBPROCESS_KIND = "subprocess"
+SUBPROCESS_FUNCS = {"run", "check_output", "check_call", "call", "Popen", "getoutput", "getstatusoutput"}
+
+
+def is_subprocess_call(node: ast.Call, imported: Set[str]) -> bool:
+    """Return True for `subprocess.<func>(...)`, or a bare name imported from subprocess."""
+    func = node.func
+    if isinstance(func, ast.Attribute):
+        return (isinstance(func.value, ast.Name) and func.value.id == "subprocess"
+                and func.attr in SUBPROCESS_FUNCS)
+    return isinstance(func, ast.Name) and func.id in imported
+
+
+def decodes_output(node: ast.Call, name: str) -> bool:
+    """Return True when the subprocess call decodes its child's output as text."""
+    if name in ("getoutput", "getstatusoutput"):
+        return True
+    for kw in node.keywords:
+        if kw.arg == "errors" and not is_none_literal(kw.value):
+            return True
+        if kw.arg in ("text", "universal_newlines"):
+            if not (isinstance(kw.value, ast.Constant) and not kw.value.value):
+                return True
+    return False
 
 
 class Violation(NamedTuple):
@@ -155,11 +189,17 @@ class TextIOVisitor(ast.NodeVisitor):
         self.lines = lines
         self.calls_count = 0
         self.violations: List[Violation] = []
+        self.subprocess_names: Set[str] = set()  # names bound by `from subprocess import`
 
     def _line_text(self, lineno: int) -> str:
         if 1 <= lineno <= len(self.lines):
             return self.lines[lineno - 1]
         return ""
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        if node.module == "subprocess":
+            self.subprocess_names |= {a.name for a in node.names if a.name in SUBPROCESS_FUNCS}
+        self.generic_visit(node)
 
     def visit_Call(self, node: ast.Call) -> None:
         lineno = getattr(node, "lineno", 0)
@@ -324,6 +364,25 @@ class TextIOVisitor(ast.NodeVisitor):
                         )
                     )
 
+        # 5. subprocess calls that decode their output; scan_tree drops these
+        elif is_subprocess_call(node, self.subprocess_names):
+            func_name = node.func.attr if isinstance(node.func, ast.Attribute) else node.func.id
+            if decodes_output(node, func_name):
+                self.calls_count += 1
+                if not is_explicit_encoding_provided(node)[0]:
+                    self.violations.append(
+                        Violation(
+                            file_path=self.file_path,
+                            line_number=lineno,
+                            column_number=col,
+                            call_kind=SUBPROCESS_KIND,
+                            message=(f"subprocess {func_name}() decodes its output without explicit "
+                                     'encoding; pass encoding="utf-8", errors="replace"'),
+                            line_content=line_text.strip(),
+                            end_line_number=end_lineno,
+                        )
+                    )
+
         self.generic_visit(node)
 
 
@@ -354,7 +413,7 @@ def tracked_python_files(root: Path) -> List[Path]:
         proc = subprocess.run(
             ["git", "-C", str(root), "ls-files", "-z", "--", "*.py"],
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
             check=True,
         )
     except (OSError, subprocess.CalledProcessError) as exc:
@@ -406,7 +465,7 @@ def scan_tree(targets: List[Path], root: Path) -> ScanResult:
         total_calls += calls_count
         if error:
             errors.append(error)
-        all_violations.extend(violations)
+        all_violations.extend(v for v in violations if v.call_kind != SUBPROCESS_KIND)
 
     if not files:
         return ScanResult(
@@ -456,7 +515,7 @@ def resolve_base_ref(repo_root: Path, requested_base: Optional[str]) -> str:
             ["git", "rev-parse", "--verify", "--quiet", ref],
             cwd=repo_root,
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
         )
         if proc.returncode == 0:
             return ref
@@ -497,7 +556,7 @@ def get_untracked_python_files(repo_root: Path) -> List[Path]:
         ["git", "ls-files", "--others", "--exclude-standard", "--", "*.py"],
         cwd=repo_root,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     if proc.returncode != 0:
         return []
@@ -517,12 +576,27 @@ def get_untracked_python_files(repo_root: Path) -> List[Path]:
 
 
 def scan_diff(repo_root: Path, base_ref: str) -> ScanResult:
-    """Scan added lines in Python files relative to base_ref."""
-    diff_proc = subprocess.run(
-        ["git", "diff", "--unified=0", base_ref],
+    """Scan the lines this branch adds in Python files since it left base_ref."""
+    merge_base = subprocess.run(
+        ["git", "merge-base", base_ref, "HEAD"],
         cwd=repo_root,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
+    )
+    if merge_base.returncode != 0:
+        return ScanResult(
+            files_count=0,
+            lines_count=0,
+            calls_count=0,
+            violations=[],
+            status="error",
+            message=f"no merge base with {base_ref}: {merge_base.stderr.strip()}",
+        )
+    diff_proc = subprocess.run(
+        ["git", "diff", "--unified=0", merge_base.stdout.strip()],
+        cwd=repo_root,
+        capture_output=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     if diff_proc.returncode != 0:
         return ScanResult(
@@ -558,6 +632,8 @@ def scan_diff(repo_root: Path, base_ref: str) -> ScanResult:
         if error:
             errors.append(error)
         for v in file_violations:
+            if v.call_kind == SUBPROCESS_KIND and rel_path in MIRRORED_FILES:
+                continue
             end_l = v.end_line_number or v.line_number
             if any(l in added_set for l in range(v.line_number, end_l + 1)):
                 violations.append(v)
@@ -638,6 +714,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="Exit with code 2 if 0 files or 0 lines were examined",
     )
     parser.add_argument(
+        "--allow-empty",
+        action="store_true",
+        help="In diff mode, exit 0 when the diff adds no Python line (an unreadable diff still exits 2)",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         dest="as_json",
@@ -699,10 +780,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         if result.status == "error":
             print(f"error: {result.message}", file=sys.stderr)
         elif result.status == "empty":
-            prefix = "error: " if (args.diff or args.fail_if_empty) else "notice: "
+            is_error = args.fail_if_empty or (args.diff and not args.allow_empty)
+            prefix = "error: " if is_error else "notice: "
             print(
                 f"{prefix}{result.message or 'No Python files or lines were examined.'}",
-                file=sys.stderr if (args.diff or args.fail_if_empty) else sys.stdout,
+                file=sys.stderr if is_error else sys.stdout,
             )
         elif result.status == "violations":
             print(
@@ -726,7 +808,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
     if result.status == "violations":
         return 1
-    if result.status == "empty" and (args.diff or args.fail_if_empty):
+    if result.status == "empty" and (args.fail_if_empty or (args.diff and not args.allow_empty)):
         return 2
     return 0
 

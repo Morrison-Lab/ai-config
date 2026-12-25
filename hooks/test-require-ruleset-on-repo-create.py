@@ -193,7 +193,7 @@ ALLOW = [
 
 def output(payload, cloud="false"):
     out = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
-                         capture_output=True, text=True, check=False,
+                         capture_output=True, encoding="utf-8", errors="replace", check=False,
                          env={**os.environ, "CLAUDE_CODE_REMOTE": cloud})
     return out.stdout
 

@@ -21,7 +21,8 @@ moves blocks into new subfiles included where they stood
 changes only Quarto filter lists besides (quarto_filters_applies,
 ai-config#6309), or that adds a shared site script copied from
 Morrison-Lab/qwt with its post-render entry (site_script_applies,
-ai-config#7068).
+ai-config#7068), or that otherwise changes only Python docstrings
+(docstring_only_applies, ai-config#6630).
 """
 from __future__ import annotations
 
@@ -2813,6 +2814,18 @@ INFRA_GRANT_DISABLE_ENV = "NO_UNAUTHORIZED_MERGE_DISABLE_INFRA_GRANT"
 # fetch allowed to outlast it would turn a slow network into an allowed merge;
 # running out of budget here returns None, which denies.
 INFRA_FETCH_BUDGET_S = 6.0
+# The checks in infra_grant_applies run one after another, so their budgets
+# add up to more than those 20 s. Every fetch any of them makes also stops
+# here, which leaves 4 s for reading the answers (review of ai-config#6630).
+INFRA_GRANT_TOTAL_S = 16.0
+_grant_stop = float("inf")
+
+
+def _fetch_deadline(budget: float) -> float:
+    """When a check with `budget` seconds must stop fetching."""
+    return min(time.monotonic() + budget, _grant_stop)
+
+
 # GitHub's "list pull request files" endpoint returns at most 3000 files, so
 # a list that long may be truncated and cannot prove every file is infra.
 GITHUB_PR_FILES_CAP = 3000
@@ -3002,7 +3015,7 @@ def fetch_pr_changed_paths(target: str, number: int) -> tuple[list[str], str] | 
     """
     if number <= 0:
         return None
-    deadline = time.monotonic() + INFRA_FETCH_BUDGET_S
+    deadline = _fetch_deadline(INFRA_FETCH_BUDGET_S)
 
     if shutil.which("gh"):
         def gh_api(*args: str) -> tuple[bool, str | None]:
@@ -3059,6 +3072,8 @@ def fetch_pr_changed_paths(target: str, number: int) -> tuple[list[str], str] | 
 
 def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str | None) -> bool:
     """True only when PR `number` in `target` is provably an infra PR and `pinned_sha` matches."""
+    global _grant_stop
+    _grant_stop = time.monotonic() + INFRA_GRANT_TOTAL_S
     if os.environ.get(INFRA_GRANT_DISABLE_ENV):
         return False
     if not target or number is None or number <= 0 or not pinned_sha:
@@ -3099,6 +3114,8 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
         if gha_copy_applies(target.lower(), number, set(paths), head_sha):
             return True
         if site_script_applies(target.lower(), number, set(paths), head_sha):
+            return True
+        if docstring_only_applies(target.lower(), number, set(paths), head_sha):
             return True
         return pure_move_applies(target.lower(), number, set(paths), head_sha)
     except Exception:
@@ -3149,7 +3166,7 @@ def gha_copy_applies(target: str, number: int, paths: set, head_sha: str = "") -
     rest = sorted(p for p in paths if not is_infra_path(p))
     if not rest or len(rest) > GHA_COPY_MAX_FILES:
         return False
-    deadline = time.monotonic() + GHA_COPY_FETCH_BUDGET_S
+    deadline = _fetch_deadline(GHA_COPY_FETCH_BUDGET_S)
     for path in rest:
         head_text = fetch_file_text(target, path, head_sha, deadline)
         if not head_text:
@@ -3290,7 +3307,7 @@ def macros_include_applies(target: str, number: int, paths: set, head_sha: str) 
     but lines that load the shared macros file (`macros_added_only`)."""
     if not all(is_infra_path(p) or p.endswith(".qmd") for p in paths):
         return False
-    deadline = time.monotonic() + MACROS_FETCH_BUDGET_S
+    deadline = _fetch_deadline(MACROS_FETCH_BUDGET_S)
     text = fetch_pr_text(target, number, "diff", deadline)
     if not text or not _diff_names_all(text, paths):
         return False
@@ -3353,7 +3370,7 @@ def submodule_bump_applies(target: str, number: int, paths: set) -> bool:
     # time under its timeout, which would otherwise end in an allow.
     if not rest or any("." in p.rsplit("/", 1)[-1] for p in rest):
         return False
-    deadline = time.monotonic() + SUBMODULE_FETCH_BUDGET_S
+    deadline = _fetch_deadline(SUBMODULE_FETCH_BUDGET_S)
     text = fetch_pr_text(target, number, "diff", deadline)
     if not text or not _diff_names_all(text, paths):
         return False
@@ -3499,7 +3516,7 @@ def submodule_removal_applies(target: str, number: int, paths: set) -> bool:
     lines that named them (`submodule_removal_paths`)."""
     if ".gitmodules" not in paths:
         return False
-    deadline = time.monotonic() + SUBMODULE_FETCH_BUDGET_S
+    deadline = _fetch_deadline(SUBMODULE_FETCH_BUDGET_S)
     text = fetch_pr_text(target, number, "diff", deadline)
     if not text or not _diff_names_all(text, paths):
         return False
@@ -3657,7 +3674,7 @@ def quarto_filters_applies(target: str, number: int, paths: set, head_sha: str) 
     but Quarto filter lists (`quarto_filters_only`)."""
     if not all(is_infra_path(p) or _ROOT_QUARTO_CONFIG.fullmatch(p) for p in paths):
         return False
-    deadline = time.monotonic() + QUARTO_FILTERS_FETCH_BUDGET_S
+    deadline = _fetch_deadline(QUARTO_FILTERS_FETCH_BUDGET_S)
     text = fetch_pr_text(target, number, "diff", deadline)
     if not text or not _diff_names_all(text, paths):
         return False
@@ -3765,7 +3782,7 @@ def site_script_applies(target: str, number: int, paths: set, head_sha: str) -> 
     configs = {p for p in rest if _ROOT_QUARTO_CONFIG.fullmatch(p)}
     if target == SITE_SCRIPT_REPO or not head_sha or not rest or rest - configs - SITE_SCRIPTS:
         return False
-    deadline = time.monotonic() + SITE_SCRIPT_FETCH_BUDGET_S
+    deadline = _fetch_deadline(SITE_SCRIPT_FETCH_BUDGET_S)
     # A config entry runs the script the head holds, so that copy is checked
     # even when the PR leaves it alone.
     for name in sorted(SITE_SCRIPTS if configs else rest):
@@ -3782,6 +3799,161 @@ def site_script_applies(target: str, number: int, paths: set, head_sha: str) -> 
         _diff_without(text, SITE_SCRIPTS),
         lambda p: fetch_file_text(target, p, head_sha, deadline),
         _site_script_line, lambda lines, i: False)
+
+
+# --- Docstring-only PRs count as infra (ai-config#6630) --------------------
+#
+# Ezra, 2026-12-10, of csci201#120: "docstrings are infra". The rest of the
+# PR must be Python files edited in place, whose two versions parse to the
+# same syntax tree without their docstrings and have the same lines, blank
+# ones included, once the docstrings are dropped. So a changed comment or a
+# reformatted line is still content. So is a docstring in a script Quarto or
+# Jupytext renders from cell markers, and one under a page directory, whose
+# code a page shows.
+#
+# A docstring something reads can change what a program does. The libraries
+# that read one are an open family (click, typer, docopt, fire, PLY), so the
+# file may import only DOC_SAFE_IMPORTS, and may name `__doc__` only as an
+# argparse help text. This is not a proof: a read by another file, or an
+# indirect read by this one (`np.info(f)`, or a script that scans its own
+# folder), is accepted as a residue and not listed spelling by spelling.
+DOCSTRING_FETCH_BUDGET_S = 4.0
+_PAGE_DIRS = frozenset({"chapters", "_subfiles", "exercises", "slides"})
+_CELL_MARKER = re.compile(r"[ \t]*#[ \t]*(?:%%|---[ \t]*$|\+(?:[ \t]*$|-))")
+_DOC_READERS = frozenset({"__doc__", "help"})
+DOC_SAFE_IMPORTS = (frozenset(getattr(sys, "stdlib_module_names", ())) | {"yaml", "numpy", "pandas"}) - {
+    "ast", "cmd", "doctest", "idlelib", "importlib", "inspect", "linecache", "pdb", "pkgutil", "pydoc",
+    "runpy", "symtable", "tokenize", "trace", "unittest", "xmlrpc"}
+_PLAIN_SECTION_HEAD = ("diff --git ", "index ", "--- ", "+++ ")
+
+
+def _names_docstring_reader(tree) -> bool:
+    """True when the code can read a docstring: it imports a module outside
+    DOC_SAFE_IMPORTS, or names `help`, or names `__doc__` other than as an
+    argparse help text or `__file__` other than as `Path(__file__).parent`."""
+    import ast
+    fine = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            func = node.func
+            if func.attr == "add_parser" or ast.unparse(func) == "argparse.ArgumentParser":
+                fine |= {id(k.value) for k in node.keywords if k.arg in ("description", "epilog")}
+        elif isinstance(node, ast.Attribute) and node.attr in ("parent", "parents"):
+            if ast.unparse(node.value) in ("Path(__file__)", "Path(__file__).resolve()"):
+                fine |= {id(x) for x in ast.walk(node.value)}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            modules = [x.name for x in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            modules = ["." if node.level else node.module]
+        else:
+            modules = []
+        if any(m.split(".")[0] not in DOC_SAFE_IMPORTS for m in modules):
+            return True
+        names = {getattr(node, x, None) for x in ("id", "attr", "name")}
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            # A format string, such as "%(__doc__)s", names it too.
+            names |= {x for x in ("__doc__", "__file__") if x in node.value}
+        if names & (_DOC_READERS | {"__file__", "__import__"}) and id(node) not in fine:
+            return True
+    return False
+
+
+def _without_docstrings(lines: list) -> tuple | None:
+    """(a dump of the syntax tree, the lines, the comments on lines 1 and 2) of
+    a Python file, the first two without its docstrings; or None when it does
+    not parse, can read a docstring, or has code on a docstring's lines."""
+    import ast
+    import warnings
+    text = "\n".join(lines) + "\n"
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        try:
+            tree = ast.parse(text)
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
+            return None
+    # Tools read a PEP 723 `# /// script` block from the raw text, so one
+    # inside a docstring counts too.
+    if "# ///" in text:
+        return None
+    dropped = set()
+    for node in ast.walk(tree):
+        if (isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+                and ast.get_docstring(node, clean=False) is not None):
+            doc = node.body[0]
+            own = "\n".join(lines[doc.lineno - 1:doc.end_lineno])
+            if own.strip() != ast.get_source_segment(text, doc):
+                return None
+            dropped |= set(range(doc.lineno - 1, doc.end_lineno))
+            node.body = node.body[1:]
+    # After the docstrings are out, since one may name `__doc__` in its text.
+    if _names_docstring_reader(tree):
+        return None
+    # A shebang works only on line 1, and an encoding comment on line 1 or 2.
+    top = [x if x.lstrip().startswith("#") else "" for x in lines[:2]]
+    return ast.dump(tree), [x for i, x in enumerate(lines) if i not in dropped], top
+
+
+def _hunks_whole(part: str) -> bool:
+    """True when each hunk of a file's diff holds as many lines as its header
+    says, so a diff cut short is not read as a smaller change."""
+    for hunk in re.split(r"(?m)^(?=@@ )", part)[1:]:
+        m = re.match(r"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@", hunk)
+        body = [x[:1] for x in hunk.split("\n")[1:]]
+        # The text after the last newline is empty, not a context line.
+        if body and body[-1] == "":
+            body.pop()
+        both = body.count(" ") + body.count("")
+        if (not m or both + body.count("-") != int(m.group(1) or 1)
+                or both + body.count("+") != int(m.group(2) or 1)):
+            return False
+    return True
+
+
+def docstrings_only(text: str, rest: set, head_text) -> bool:
+    """True when diff `text` changes each file in `rest` in place, and only in
+    its docstrings."""
+    for part in re.split(r"(?m)^(?=diff --git )", text):
+        m = _DIFF_HEADER.fullmatch(part.split("\n", 1)[0])
+        if not part or (m and not {m.group(1), m.group(2)} & rest):
+            continue
+        top = part.split("\n@@", 1)
+        if (not m or m.group(1) != m.group(2) or len(top) != 2
+                or not all(x.startswith(_PLAIN_SECTION_HEAD) for x in top[0].split("\n"))
+                or _odd_space(part) or not _hunks_whole(part)):
+            return False
+    for path in sorted(rest):
+        got = head_text(path)
+        if not got or _odd_space(got):
+            return False
+        head = got.splitlines()
+        built = _base_ordered(text, path, head)
+        if not built or any(_CELL_MARKER.match(x) for x in built[0] + head):
+            return False
+        base_code, head_code = _without_docstrings(built[0]), _without_docstrings(head)
+        if base_code is None or base_code != head_code:
+            return False
+    return True
+
+
+def _odd_space(text: str) -> bool:
+    """True when a line of `text` holds whitespace other than spaces and tabs,
+    which can end a line for one reader and not for another."""
+    return any(_OTHER_SPACE.search(x) for x in text.split("\n"))
+
+
+def docstring_only_applies(target: str, number: int, paths: set, head_sha: str) -> bool:
+    """True when PR `number` in `target` changes nothing outside infra paths
+    but Python docstrings."""
+    rest = {p for p in paths if not is_infra_path(p)}
+    if not head_sha or not rest or any(
+            not p.endswith(".py") or _PAGE_DIRS & set(p.split("/")[:-1]) for p in rest):
+        return False
+    deadline = _fetch_deadline(DOCSTRING_FETCH_BUDGET_S)
+    text = fetch_pr_text(target, number, "diff", deadline)
+    if not text or not _diff_names_all(text, paths):
+        return False
+    return docstrings_only(text, rest, lambda p: fetch_file_text(target, p, head_sha, deadline))
 
 
 # --- Pure-move PRs count as infra (ai-config#6189) ------------------------
@@ -7096,7 +7268,7 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
     detector = _load_move_detector()
     if detector is None:
         return False
-    deadline = time.monotonic() + PURE_MOVE_FETCH_BUDGET_S
+    deadline = _fetch_deadline(PURE_MOVE_FETCH_BUDGET_S)
     own_text = fetch_pr_text(target, number, "diff", deadline)
     if not own_text or _OTHER_BREAK.search(own_text):
         return False

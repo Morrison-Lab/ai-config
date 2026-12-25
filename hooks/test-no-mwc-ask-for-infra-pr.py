@@ -3,11 +3,15 @@
 
 Run: python3 hooks/test-no-mwc-ask-for-infra-pr.py
 """
+import difflib
+import importlib.util
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import time
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from shell_fixtures import write_fake_exe  # noqa: E402
@@ -490,6 +494,32 @@ def state_cases():
     return fails
 
 
+def docstring_cases():
+    """ai-config#6630: a content repo's docstring-only PR needs no word either."""
+    spec = importlib.util.spec_from_file_location("mwc_ask_hook", HOOK)
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    merge_hook = hook.load_merge_hook()
+    old, sha = '"""Old."""\nx = 1\n', "a" * 40
+    fails = 0
+    for name, new, infra in (("docstring", '"""New."""\nx = 1\n', True),
+                             ("code", '"""New."""\nx = 2\n', False)):
+        diff = "".join(difflib.unified_diff(old.splitlines(True), new.splitlines(True),
+                                            "a/src/a.py", "b/src/a.py"))
+        diff = "diff --git a/src/a.py b/src/a.py\nindex 1..2 100644\n" + diff
+        with mock.patch.dict(os.environ), mock.patch.multiple(
+                hook, load_merge_hook=lambda: merge_hook), mock.patch.multiple(
+                merge_hook, fetch_pr_changed_paths=lambda *a: (["src/a.py"], sha),
+                fetch_pr_text=lambda *a, diff=diff: diff,
+                fetch_file_text=lambda *a, new=new: new):
+            os.environ.pop("NO_MWC_INFRA_HOOK_DISABLE_FETCH", None)
+            why = hook.classify("morrison-lab", "csci201", 120, time.monotonic() + 10)
+        ok = bool(why) == infra
+        print(("  ok      " if ok else "  FAIL    ") + f"a PR that changes only a {name}: {why}")
+        fails += 0 if ok else 1
+    return fails
+
+
 def main():
     fails = 0
     for name, tool, text, deny in CASES:
@@ -505,10 +535,11 @@ def main():
     fails += blind_fails
     fails += refusal_cases()
     fails += state_cases()
+    fails += docstring_cases()
     rc, out = run(POST, "a-mwc-" * 30000 + "~", timeout=5)
     print(("  ok      " if rc == 0 else "  FAIL    ") + "a long hyphenated token stays fast")
     fails += 0 if rc == 0 else 1
-    total = len(CASES) + 2 + blind_ran + 3 * len(REFUSAL_CASES) + len(STATE_CASES)
+    total = len(CASES) + 4 + blind_ran + 3 * len(REFUSAL_CASES) + len(STATE_CASES)
     print(f"\n{total - fails}/{total} correct")
     return 1 if fails else 0
 

@@ -475,7 +475,7 @@ cookieconsent.run({
 <p>Report every repo it names. Then rotate the copies with <code>--apply</code>, or ask the user whether to delete them. A deleted secret’s value cannot be read back, so each deletion needs the user’s own word (<a href="../../memories/github-actions-secrets.md"><code>github-actions-secrets</code></a>).</p>
 <ul>
 <li><strong>Do:</strong> name the repos that hold a copy, and each copy’s <code>updated_at</code>, in the step 5 report.</li>
-<li><strong>Don’t:</strong> report an org rotation as done while a repo in that org holds an older copy.</li>
+<li><strong>Don’t:</strong> report an org rotation as in effect everywhere while any repo in that org holds its own copy. A freshly rotated copy wins over the org secret too, and goes stale at the next rotation by hand.</li>
 </ul>
 </section>
 <section id="verify-the-new-token-authenticates" class="level3">

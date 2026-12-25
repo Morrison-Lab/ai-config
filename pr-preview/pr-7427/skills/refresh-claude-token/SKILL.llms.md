@@ -107,7 +107,7 @@ python3 scripts/rotate-claude-token.py --owners <org> --secret ANTHROPIC_API_KEY
 Report every repo it names. Then rotate the copies with `--apply`, or ask the user whether to delete them. A deleted secret’s value cannot be read back, so each deletion needs the user’s own word ([`github-actions-secrets`](../../memories/github-actions-secrets.md)).
 
 - **Do:** name the repos that hold a copy, and each copy’s `updated_at`, in the step 5 report.
-- **Don’t:** report an org rotation as done while a repo in that org holds an older copy.
+- **Don’t:** report an org rotation as in effect everywhere while any repo in that org holds its own copy. A freshly rotated copy wins over the org secret too, and goes stale at the next rotation by hand.
 
 ### 4. Verify the new token authenticates
 

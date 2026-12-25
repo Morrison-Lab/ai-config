@@ -6,7 +6,8 @@ local and remote branches, with a `status` and an `action` per row, by the
 rules of `skills/clean-worktrees` and `skills/clean-branches`. It changes
 nothing; run `git fetch --prune` first, after saving a ref snapshot.
 Actions: `skip`, `flag` (a person decides), `prune` (stale worktree record),
-`remove` (worktree), `delete-d`/`delete-D` (local) and `delete` (remote).
+`remove` (worktree), `remove-force` (worktree whose submodules git refuses to
+remove without `--force`, every one checked clean and pushed), `delete-d`/`delete-D` (local) and `delete` (remote).
 A branch an open PR comes from or targets is always `skip` (#3515).
 Claim comments and remote PR authors are checked by `clean-git-execute.py`.
 """
@@ -20,6 +21,8 @@ from datetime import datetime
 
 WEEK = 7 * 86400
 LIVE = 600  # a worktree directory touched this recently may have a live owner
+PER_PAGE = 100  # GitHub's largest REST page
+REMOVES = ("remove", "remove-force")
 KEEP = {"main", "master", "HEAD", "develop", "gh-pages"}
 
 
@@ -30,8 +33,30 @@ def git(repo, *args):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
+def load_prs_rest(slug):
+    """Every PR of the repository over REST, in the shape `gh pr list` gives.
+    Oldest first, so a PR opened meanwhile cannot shift one off a page."""
+    prs, page = [], 1
+    while True:
+        r = subprocess.run(
+            ["gh", "api", f"repos/{slug}/pulls?state=all&sort=created&direction=asc"
+                          f"&per_page={PER_PAGE}&page={page}"],
+            capture_output=True, check=False, text=True, encoding="utf-8")
+        if r.returncode != 0:
+            sys.exit(f"clean-git-plan: gh api pulls page {page} failed for {slug}: {r.stderr.strip()}")
+        rows = json.loads(r.stdout)
+        prs += [{"number": p["number"], "headRefName": p["head"]["ref"],
+                 "baseRefName": p["base"]["ref"], "mergedAt": p["merged_at"],
+                 "state": "MERGED" if p["merged_at"] else p["state"].upper(),
+                 "author": {"login": (p["user"] or {}).get("login", "")}} for p in rows]
+        if len(rows) < PER_PAGE:
+            return prs
+        page += 1
+
+
 def load_prs(repo, prs_json, limit):
-    """Every PR of the repository, from a file or from `gh pr list`."""
+    """Every PR of the repository, from a file, `gh pr list`, or REST when
+    that fails: GraphQL answers 503 on a big repository (ai-config#6118)."""
     if prs_json:
         with open(prs_json, encoding="utf-8") as fh:
             return json.load(fh)
@@ -42,11 +67,41 @@ def load_prs(repo, prs_json, limit):
          "--json", "number,headRefName,baseRefName,state,mergedAt,author"],
         capture_output=True, check=False, text=True, encoding="utf-8")
     if r.returncode != 0:
-        sys.exit(f"clean-git-plan: gh pr list failed for {slug}: {r.stderr.strip()}")
+        print(f"clean-git-plan: gh pr list failed for {slug} ({r.stderr.strip()}); using REST",
+              file=sys.stderr)
+        return load_prs_rest(slug)
     prs = json.loads(r.stdout)
     if len(prs) >= limit:  # a truncated list would mark live branches as PR-less
         sys.exit(f"clean-git-plan: {slug} returned {len(prs)} PRs, the --limit; raise it")
     return prs
+
+
+def submodule_blocker(path):
+    """(has submodule repositories, why removing them would lose work or None).
+
+    Git keeps a worktree's submodule repositories in its `modules` directory,
+    and refuses to remove the worktree while that exists. A repository there
+    is safe to lose when its work tree is clean and a remote-tracking branch
+    holds every commit its HEAD, branches and stash reach."""
+    modules = git(path, "rev-parse", "--path-format=absolute", "--git-path", "modules")
+    if modules is None:
+        return True, "submodules unreadable"
+    if not os.path.isdir(modules):
+        return False, None
+    for gitdir, dirs, files in os.walk(modules):
+        if "HEAD" not in files or "objects" not in dirs:
+            continue
+        # A nested submodule's repository sits in this one's own `modules`.
+        dirs[:] = [d for d in dirs if d == "modules"]
+        name = os.path.relpath(gitdir, modules)
+        if git(gitdir, "rev-list", "-n1", "HEAD", "--all", "--not", "--remotes") != "":
+            return True, f"submodule {name} has unpushed or unreadable commits"
+        tree = git(gitdir, "config", "core.worktree")
+        tree = tree and os.path.join(gitdir, tree)
+        if tree and os.path.isdir(tree) and git(
+                tree, "status", "--porcelain", "--ignore-submodules=none") != "":
+            return True, f"submodule {name} has uncommitted changes"
+    return True, None
 
 
 class Repo:
@@ -115,6 +170,15 @@ class Repo:
         return rows[1:]  # the first is the main worktree
 
     def classify_worktree(self, w):
+        row = self.classify_checkout(w)
+        if row["action"] != "remove":
+            return row
+        populated, blocker = submodule_blocker(row["path"])
+        if blocker:
+            return {**row, "status": f"{row['status']}, but {blocker}", "action": "flag"}
+        return {**row, "action": "remove-force"} if populated else row
+
+    def classify_checkout(self, w):
         path = w["worktree"]
         name = str(w.get("branch", "")).removeprefix("refs/heads/") or None
         row = {"path": path, "branch": name}
@@ -146,7 +210,7 @@ class Repo:
 
     def plan(self):
         worktrees = [self.classify_worktree(w) for w in self.worktrees()]
-        held = {w["branch"] for w in worktrees if w["action"] != "remove"}
+        held = {w["branch"] for w in worktrees if w["action"] not in REMOVES}
         current = git(self.path, "branch", "--show-current")
         local = []
         for name in (git(self.path, "for-each-ref", "--format=%(refname:short)",

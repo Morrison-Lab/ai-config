@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """Tests for clean-git-plan.py on a real throwaway repository and origin.
 Run: python3 scripts/test_clean_git_plan.py"""
+import contextlib
+import importlib.util
+import io
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import types
+from unittest import mock
 
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "clean-git-plan.py")
 OLD = "2026-01-01T00:00:00Z"
@@ -95,6 +100,42 @@ with tempfile.TemporaryDirectory() as root:
     check("one --prs-json file refused for two repositories",
           subprocess.run([sys.executable, SCRIPT, "--repo", root, "--prs-json", prs_file],
                          capture_output=True, check=False, text=True).returncode != 0, True)
+
+spec = importlib.util.spec_from_file_location("clean_git_plan", SCRIPT)
+planner = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(planner)
+
+
+def rest_row(n, merged=None, state="closed"):
+    return {"number": n, "head": {"ref": f"b{n}"}, "base": {"ref": "main"},
+            "state": state, "merged_at": merged, "user": {"login": "t"}}
+
+
+ROWS = [rest_row(1, merged=OLD), rest_row(2), rest_row(3, state="open"), rest_row(4)]
+
+
+def fake_gh(argv, **_kwargs):
+    """GraphQL answers 503; REST serves ROWS two to a page."""
+    if argv[0] == "git":
+        return types.SimpleNamespace(returncode=0, stdout="https://github.com/o/r.git", stderr="")
+    if argv[1] == "pr":
+        return types.SimpleNamespace(returncode=1, stdout="", stderr="HTTP 503")
+    page = int(argv[2].rsplit("page=", 1)[1])
+    return types.SimpleNamespace(returncode=0, stderr="",
+                                 stdout=json.dumps(ROWS[2 * page - 2:2 * page]))
+
+
+with mock.patch.object(planner.subprocess, "run", fake_gh), \
+        mock.patch.object(planner, "PER_PAGE", 2), \
+        contextlib.redirect_stderr(io.StringIO()) as said:
+    got = planner.load_prs(".", None, 4000)
+check("REST fallback reads every page", [p["number"] for p in got], [1, 2, 3, 4])
+check("REST states match gh pr list's", [p["state"] for p in got],
+      ["MERGED", "CLOSED", "OPEN", "CLOSED"])
+check("REST rows carry the fields the plan reads", got[0],
+      {"number": 1, "headRefName": "b1", "baseRefName": "main", "state": "MERGED",
+       "mergedAt": OLD, "author": {"login": "t"}})
+check("the fallback is announced", "using REST" in said.getvalue(), True)
 
 if FAILS:
     print("\n".join(FAILS))

@@ -294,7 +294,9 @@ python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api us
 It classifies again before each pass and acts only on rows whose action is still the confirmed one.
 It keeps a branch with a claim comment from the last 24 hours on one of its PRs,
 and deletes a remote branch only when it is 0 commits ahead of main or every PR from it is in scope by [`scripts/pr-scope.py`](../../scripts/pr-scope.py) (pass `--alias` for the user's other logins).
-A failed worktree removal stops the branch pass, and no worktree removal uses `--force`.
+A failed worktree removal is reported, and that worktree's branch is kept while the rest of the plan goes on.
+It passes `--force` only for a row the plan marks `remove-force`:
+a worktree that holds submodules, which git refuses to remove any other way, with every submodule clean and pushed (ai-config#6118).
 A local branch is force-deleted (`git branch -D`) only when its fresh row is `delete-D`: a PR from it merged and its tip predates the merge.
 Its `kept` list is the input to step 4's report, including the `Survived both passes --- needs a person` rows.
 
@@ -328,11 +330,11 @@ git worktree list --porcelain | grep -Fqx "worktree $path" \
   Report it as `Survived both passes --- needs a human`, since silently
   leaving it is what makes a sweep look complete when it is not.
 - **The worktree is still there.**
-  Then removal genuinely failed, which stops the branch pass.
+  Then removal genuinely failed, so keep that worktree's branch and report both.
 
-Distinguishing them matters because the safety rule stops the branch pass on a
-worktree failure.
-Reading every surviving branch as a failure would abort the whole sweep on the
+Distinguishing them matters because the safety rule keeps the branch of a
+worktree that could not be removed.
+Reading every surviving branch as a failure would leave behind the
 commonest outcome there is.
 
 ### 4. Report
@@ -353,9 +355,10 @@ Three that the combined form makes easier to get wrong:
   It covers the plan as presented.
   Anything the re-derivation in step 3 turns up that was not in that plan
   needs its own confirmation.
-- **A failure in the worktree pass stops the branch pass.**
-  The branch pass's plan was computed assuming the worktree pass succeeded.
-  Do not carry on into a sweep whose premise just failed.
+- **A worktree that could not be removed keeps its branch.**
+  The branch pass's plan was computed assuming the worktree pass succeeded,
+  so leave that one branch alone, locally and on the remote, and report it.
+  The other rows do not depend on it, so carry on with them.
 - **Never `--force` a dirty worktree to keep the combined run tidy.**
   A half-finished sweep is the correct outcome there.
 
@@ -386,4 +389,4 @@ this skill is deliberately **not** called `clean-all`.
 - Presenting two separate confirmations and calling that a combined sweep.
 - Dropping the inline-deleted branches from the plan silently, so the branch count looks wrong.
 - Re-stating either skill's classification table here, which guarantees the copies drift.
-- Continuing into the branch pass after a worktree removal failed.
+- Deleting a branch whose worktree could not be removed.

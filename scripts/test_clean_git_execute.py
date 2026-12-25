@@ -4,6 +4,7 @@ Run: python3 scripts/test_clean_git_execute.py"""
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -123,6 +124,78 @@ with tempfile.TemporaryDirectory() as root:
     check("claimed row says why", "claim comment" in kept.get(("local", "claimed"), ""), True)
     check("a row that changed since the plan is kept", "unmerged" in local, True)
     check("the changed row says what it is now", kept.get(("local", "unmerged")), "now flag")
+
+with tempfile.TemporaryDirectory() as root:
+    # Worktrees holding a real submodule, which git removes only with --force.
+    library, origin, repo = (os.path.join(root, d) for d in ("library", "origin.git", "repo"))
+    git(root, "init", "-q", "-b", "main", library)
+    commit(library, "l")
+    git(root, "init", "-q", "--bare", "-b", "main", origin)
+    git(root, "clone", "-q", "-c", "init.defaultBranch=main", origin, repo)
+    LOCAL = ("-c", "protocol.file.allow=always")
+    git(repo, *LOCAL, "submodule", "add", "-q", library, "sub")
+    git(repo, "commit", "-q", "-m", "sub")
+    git(repo, "push", "-q", "origin", "main")
+    git(repo, "fetch", "-q", "origin")
+    names = ("clean", "stuck", "late", "dirty", "unpushed", "stashed")
+    for name in names:
+        tree = os.path.join(root, name)
+        git(repo, "worktree", "add", "-q", tree, "-b", name)
+        git(tree, *LOCAL, "submodule", "update", "-q", "--init")
+    commit(os.path.join(root, "unpushed", "sub"), "only-here")
+    git(os.path.join(root, "unpushed"), "commit", "-q", "-am", "bump")
+    git(os.path.join(root, "unpushed"), "push", "-q", "origin", "unpushed:main")
+    git(repo, "fetch", "-q", "origin")
+    with open(os.path.join(root, "stashed", "sub", "l"), "w", encoding="utf-8") as fh:
+        fh.write("changed")
+    git(os.path.join(root, "stashed", "sub"), "stash", "-q")
+    git(os.path.join(root, "dirty"), "config", "submodule.sub.ignore", "all")
+
+    def scribble(name):
+        with open(os.path.join(root, name, "sub", "new"), "w", encoding="utf-8") as fh:
+            fh.write("x")
+
+    scribble("dirty")
+    long_ago = time.time() - 3600
+    for name in names:
+        os.utime(os.path.join(root, name), (long_ago, long_ago))
+    prs_file, plan_file = os.path.join(root, "prs.json"), os.path.join(root, "plan.json")
+    with open(prs_file, "w", encoding="utf-8") as fh:
+        json.dump([], fh)
+    made = subprocess.run([sys.executable, PLAN, "--repo", repo, "--prs-json", prs_file],
+                          capture_output=True, check=True, text=True).stdout
+    with open(plan_file, "w", encoding="utf-8") as fh:
+        fh.write(made)
+    actions = {os.path.basename(r["path"]): r["action"]
+               for r in json.loads(made)[0]["worktrees"]}
+    check("a submodule worktree is forced only when nothing in it would be lost", actions,
+          {"clean": "remove-force", "stuck": "remove-force", "late": "remove-force",
+           "dirty": "flag", "unpushed": "flag", "stashed": "flag"})
+
+    scribble("late")  # after the plan was confirmed
+    # One removal fails: a wrapper git refuses the worktree named "stuck".
+    shim = os.path.join(root, "bin")
+    os.mkdir(shim)
+    real_git = shutil.which("git")
+    with open(os.path.join(shim, "git"), "w", encoding="utf-8") as fh:
+        fh.write(f'#!/bin/sh\ncase "$*" in *"worktree remove"*/stuck) echo busy >&2; exit 1;; esac\n'
+                 f'exec "{real_git}" "$@"\n')
+    os.chmod(os.path.join(shim, "git"), 0o755)
+    r = subprocess.run([sys.executable, EXECUTE, "--plan", plan_file, "--prs-json", prs_file,
+                        "--user", "t", "--execute"],
+                       env={**os.environ, "PATH": shim + os.pathsep + os.environ["PATH"]},
+                       capture_output=True, check=False, text=True)
+    if not r.stdout:
+        sys.exit(f"clean-git-execute failed: {r.stderr}")
+    left = {n for n in names if os.path.isdir(os.path.join(root, n))}
+    check("a failed removal exits 1", r.returncode, 1)
+    check("the clean submodule worktree is removed, the others stay", left, set(names) - {"clean"})
+    local = branches(repo, "refs/heads")
+    check("the branch of the removed worktree goes, past an earlier failure", "clean" in local, False)
+    check("the branch of the worktree that failed stays", "stuck" in local, True)
+    why = {(k["kind"], k["name"]): k["why"] for k in json.loads(r.stdout)["repos"][0]["kept"]}
+    check("work added after the plan was confirmed keeps its worktree",
+          why.get(("worktree", os.path.join(root, "late"))), "now flag, was remove-force")
 
 spec = importlib.util.spec_from_file_location("clean_git_execute", EXECUTE)
 executor = importlib.util.module_from_spec(spec)

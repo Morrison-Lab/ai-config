@@ -22,9 +22,11 @@ be deleted:
   opened by the Actions app (AGENTS.md, "Only work PRs scoped to the user or
   Actions app"). An unresolved identity fails closed.
 
-A failed worktree removal stops that repository's branch pass, since the
-branch plan assumed the worktree pass succeeded. No worktree removal uses
-`--force`. A local branch is force-deleted (`git branch -D`) only when its
+A failed worktree removal is reported and its branch is kept, locally and on
+the remote; the rest of the plan goes on. A worktree is removed with
+`--force` only when its row is `remove-force`, both as confirmed and as read
+again right before the removal: git refuses to remove a worktree that holds
+submodules any other way (ai-config#6118). A local branch is force-deleted (`git branch -D`) only when its
 fresh row is `delete-D`: a PR from it merged and its tip predates the merge,
 so a squash or rebase merge left its commits unreachable from main.
 
@@ -102,6 +104,7 @@ class Executor:
         self.path, self.prs, self.args, self.now = path, prs, args, now
         self.comments_for = comments_for
         self.ids = {scope_mod.normalize_login(i) for i in [args.user, *args.alias] if i}
+        self.stuck = set()  # branches whose worktree could not be removed
         self.report = {"repo": path, "done": [], "kept": [], "failed": []}
 
     def fresh(self):
@@ -124,6 +127,8 @@ class Executor:
 
     def blocked(self, branch, remote):
         """Why a branch must not be deleted, or None."""
+        if branch in self.stuck:
+            return "its worktree could not be removed"
         prs = self.prs_from(branch)
         for p in prs:
             if claimed(self.comments_for(p["number"]), self.now):
@@ -142,7 +147,7 @@ class Executor:
 
     def worktree_pass(self, confirmed):
         fresh = {w["path"]: w for w in self.fresh()["worktrees"]}
-        wanted = [w for w in confirmed["worktrees"] if w["action"] in ("prune", "remove")]
+        wanted = [w for w in confirmed["worktrees"] if w["action"] in ("prune", *plan_mod.REMOVES)]
         removed = []
         if any(w["action"] == "prune" for w in wanted):
             if all(fresh.get(w["path"], {}).get("action") == "prune"
@@ -151,15 +156,20 @@ class Executor:
             else:
                 self.keep("worktree", "stale records", "a record changed since the plan")
         for w in wanted:
-            if w["action"] != "remove":
+            if w["action"] not in plan_mod.REMOVES:
                 continue
+            forced = w["action"] == "remove-force"
+            if forced:  # git's own refusal does not guard this one, so read it last
+                fresh = {r["path"]: r for r in self.fresh()["worktrees"]}
             now = fresh.get(w["path"], {}).get("action")
-            if now != "remove":
-                self.keep("worktree", w["path"], f"now {now or 'gone'}, was remove")
+            if now != w["action"]:
+                self.keep("worktree", w["path"], f"now {now or 'gone'}, was {w['action']}")
                 continue
-            if not self.act("worktree", w["path"], ["worktree", "remove", w["path"]]):
-                return None  # the branch plan assumed this succeeded
-            removed.append(w["branch"])
+            command = ["worktree", "remove", *(["--force"] if forced else []), w["path"]]
+            if self.act("worktree", w["path"], command):
+                removed.append(w["branch"])
+            else:
+                self.stuck.add(w["branch"])
         return [b for b in removed if b]
 
     def branch_pass(self, confirmed, inline):
@@ -197,11 +207,7 @@ class Executor:
             self.act("remote", branch, ["push", "origin", "--delete", branch])
 
     def execute(self, confirmed):
-        inline = self.worktree_pass(confirmed)
-        if inline is None:
-            self.keep("branches", "all", "a worktree removal failed, so the branch pass stopped")
-        else:
-            self.branch_pass(confirmed, inline)
+        self.branch_pass(confirmed, self.worktree_pass(confirmed))
         return self.report
 
 

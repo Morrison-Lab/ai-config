@@ -373,7 +373,8 @@ Only `--force` after the user explicitly OKs discarding that worktree's changes.
 **Exception — a worktree containing a submodule:** the error `fatal: working
 trees containing submodules cannot be moved or removed` is a *different*
 refusal, triggered by the submodule's presence alone, not by dirty state. If
-`git -C <path> status --short` is empty (genuinely clean), `--force` here is
+`git -C <path> status --short` is empty (genuinely clean) and every submodule's
+commits are pushed, `--force` here is
 correct and safe — it isn't the dirty-tree case above, so don't treat it as a
 misclassification signal.
 

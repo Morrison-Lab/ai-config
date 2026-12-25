@@ -102,31 +102,43 @@ check("short reason denied",
                    "model": "sonnet"}), "deny")
 check("no Fable field denied",
       verdict(ST, {"prompt": GOOD_SONNET.split("; Fable:")[0], "model": "sonnet"}), "deny")
-check("Fable pick without a recorded yes denied",
-      verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable"), "model": "fable"}),
-      "deny")
-check("Fable pick with a recorded yes silent",
-      verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable").replace(
-          "Fable: not the best fit because nothing here needs long careful reading",
-          "Fable: asked, yes given by Ezra at 00:40"), "model": "fable"}), None)
+def fable_pick(field):
+    return GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable").replace(
+        "Fable: not the best fit because nothing here needs long careful reading", field)
 
-check("Fable pick whose Fable field negates the yes denied",
-      verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable").replace(
-          "Fable: not the best fit because nothing here needs long careful reading",
-          "Fable: permission not given yet"), "model": "fable"}), "deny")
 
-check("a yes 'without conditions' is still a yes",
-      verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable").replace(
-          "Fable: not the best fit because nothing here needs long careful reading",
-          "Fable: asked, yes given without conditions at 00:40"), "model": "fable"}), None)
-check("a yes beside an unrelated 'not' is still a yes",
-      verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable").replace(
-          "Fable: not the best fit because nothing here needs long careful reading",
-          "Fable: asked, yes given, not a default choice here"), "model": "fable"}), None)
+def fable_verdict(field, ask=False):
+    if ask:
+        os.environ["AI_CONFIG_FABLE_ASK_FIRST"] = "1"
+    try:
+        return verdict(ST, {"prompt": fable_pick(field), "model": "fable"})
+    finally:
+        os.environ.pop("AI_CONFIG_FABLE_ASK_FIRST", None)
+
+
+os.environ.pop("AI_CONFIG_FABLE_ASK_FIRST", None)
+check("Fable pick that explains itself needs no yes",
+      fable_verdict("Fable: best fit because the proof spans six files at once"), None)
+check("Fable pick saying it is not the best fit denied",
+      fable_verdict("Fable: not the best fit because nothing here needs long careful reading"), "deny")
+check("Fable pick with a yes but no reason denied",
+      fable_verdict("Fable: asked, yes given by Ezra at 00:40"), "deny")
+check("Fable pick with an empty reason denied",
+      fable_verdict("Fable: chosen here, best fit because hard"), "deny")
+check("ask-first: Fable pick without a recorded yes denied",
+      fable_verdict("Fable: best fit because the proof spans six files at once", ask=True), "deny")
+check("ask-first: Fable pick with a recorded yes silent",
+      fable_verdict("Fable: asked, yes given by Ezra at 00:40", ask=True), None)
+check("ask-first: a field that negates the yes denied",
+      fable_verdict("Fable: permission not given yet", ask=True), "deny")
+check("ask-first: a yes 'without conditions' is still a yes",
+      fable_verdict("Fable: asked, yes given without conditions at 00:40", ask=True), None)
+check("ask-first: a yes beside an unrelated 'not' is still a yes",
+      fable_verdict("Fable: asked, yes given, not a default choice here", ask=True), None)
 check("the template pasted with its placeholders denied",
       verdict(ST, {"prompt": "x\nModel-fit: sonnet -- <why it fits this task, in words>; "
                              "Alternative: opus -- <why it was rejected for this task>; "
-                             "Fable: <asked, yes given | not the best fit because ...>",
+                             "Fable: <best fit because ... | not the best fit because ...>",
                    "model": "sonnet"}), "deny")
 check("a real reason that mentions <model> in its own words is allowed",
       verdict(ST, {"prompt": GOOD_SONNET.replace(

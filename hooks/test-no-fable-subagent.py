@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test no-fable-subagent.py: a subagent never runs on Fable without a grant.
+"""Test no-fable-subagent.py: a Fable launch says why, and nothing inherits Fable.
 
 Run:  python3 hooks/test-no-fable-subagent.py hooks/no-fable-subagent.py
 """
@@ -25,6 +25,7 @@ def transcript(model):
 def run(payload, env_extra=None):
     env = dict(os.environ)
     env.pop("FABLE_SUBAGENT_OK", None)
+    env.pop("AI_CONFIG_FABLE_ASK_FIRST", None)
     env.update(env_extra or {})
     res = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
                          capture_output=True, encoding="utf-8", env=env)
@@ -59,10 +60,32 @@ def decision(out):
 
 
 rc, out = run(agent(model="fable", tpath=SONNET))
-check("model=fable is denied even in a non-Fable session", decision(out) == "deny")
-check("the denial names the override and the cheaper tiers",
-      "FABLE_SUBAGENT_OK" in out["hookSpecificOutput"]["permissionDecisionReason"]
+check("model=fable with no reason is denied", decision(out) == "deny")
+check("the denial names the reason line and the cheaper tiers",
+      "Fable-reason:" in out["hookSpecificOutput"]["permissionDecisionReason"]
       and "sonnet" in out["hookSpecificOutput"]["permissionDecisionReason"])
+
+WHY = "review\nFable-reason: a subtle concurrency bug survived two Opus passes"
+for tpath in (SONNET, FABLE):
+    rc, out = run(agent(model="fable", tpath=tpath, prompt=WHY))
+    check("model=fable with a stated reason needs no permission", out == {})
+
+for bad in ("Fable-reason: hard task", "Fable-reason: <why Fable fits this task>",
+            "Fable-reason:\nthe next line is not the reason at all"):
+    rc, out = run(agent(model="fable", prompt=bad))
+    check(f"{bad!r} is not a reason", decision(out) == "deny")
+
+rc, out = run(agent(prompt=WHY))
+check("a reason does not stand in for naming the model", decision(out) == "deny")
+
+rc, out = run(agent(model="fable", tpath=SONNET), {"FABLE_SUBAGENT_OK": "1"})
+check("outside ask-first the old override does not replace the reason", decision(out) == "deny")
+
+ASK = {"AI_CONFIG_FABLE_ASK_FIRST": "1"}
+rc, out = run(agent(model="fable", prompt=WHY), ASK)
+check("ask-first denies Fable even with a reason", decision(out) == "deny")
+check("the ask-first denial names the override",
+      "FABLE_SUBAGENT_OK" in out["hookSpecificOutput"]["permissionDecisionReason"])
 
 rc, out = run(agent())
 check("no model in a Fable session is denied (inherit is the violation)", decision(out) == "deny")
@@ -86,10 +109,10 @@ check("no model and no transcript adds a note",
 rc, out = run(agent(tpath="/nonexistent/transcript.jsonl"))
 check("no model and an unreadable transcript is not denied", decision(out) is None)
 
-rc, out = run(agent(model="fable"), {"FABLE_SUBAGENT_OK": "1"})
+rc, out = run(agent(model="fable"), {**ASK, "FABLE_SUBAGENT_OK": "1"})
 check("FABLE_SUBAGENT_OK=1 lets an explicit fable launch through", out == {})
 
-rc, out = run(agent(), {"FABLE_SUBAGENT_OK": "1"})
+rc, out = run(agent(), {**ASK, "FABLE_SUBAGENT_OK": "1"})
 check("FABLE_SUBAGENT_OK=1 lets an inherited launch through", out == {})
 
 rc, out = run(agent(model="Claude Fable 5.1"))
@@ -127,7 +150,7 @@ rc, out = run(agent(model=""))
 check("an empty-string model is treated as absent and denied in a Fable session", decision(out) == "deny")
 
 for val in ("true", "yes", "0"):
-    rc, out = run(agent(model="fable"), {"FABLE_SUBAGENT_OK": val})
+    rc, out = run(agent(model="fable"), {**ASK, "FABLE_SUBAGENT_OK": val})
     check(f"FABLE_SUBAGENT_OK={val} is not a grant", decision(out) == "deny")
 
 fd, big = tempfile.mkstemp(suffix=".jsonl")

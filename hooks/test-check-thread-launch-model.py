@@ -63,6 +63,15 @@ check("a completed check leaves a marker", marked, True)
 ctx, _ = run(transcript(FULL, model="claude-sonnet-5-5"))
 check("running model differs from the note: flagged", bool(ctx and "running on `claude-sonnet-5-5`" in ctx), True)
 
+ON_FABLE = FULL.replace("claude-opus-5-5 --", "claude-fable-5-2 --")
+os.environ.pop("AI_CONFIG_FABLE_ASK_FIRST", None)
+ctx, _ = run(transcript(ON_FABLE, model="claude-fable-5-2"))
+check("on Fable with no stated reason: flagged", bool(ctx and "does not say why" in ctx), True)
+ctx, _ = run(transcript(ON_FABLE.replace("Fable: not the best fit because bounded",
+                                         "Fable: best fit because the proof spans six files"),
+                        model="claude-fable-5-2"))
+check("on Fable with a stated reason: silent", ctx, None)
+
 ctx, _ = run(transcript(FULL.replace("Alternative: sonnet -- missed edge cases before; ", "")))
 check("no Alternative: flagged", bool(ctx and "no rejected alternative" in ctx), True)
 

@@ -21,7 +21,10 @@ Not a spawned thread -> silent. Otherwise it adds context (never blocks) when:
 
   - the note has no `Model-fit:` line;
   - the line's model is not the running model;
-  - the line names no `Alternative: <model> -- <why>`.
+  - the line names no `Alternative: <model> -- <why>`;
+  - the thread runs on Fable and the line's `Fable:` field does not read
+    `best fit because <why>` (skipped under `AI_CONFIG_FABLE_ASK_FIRST=1`,
+    where the launch hook checks for the user's yes).
 
 It runs once per session (a marker under `AI_CONFIG_THREAD_MODEL_STATE`, else
 `~/.cache/ai-config/thread-launch-model/`), so later tool calls cost one stat.
@@ -113,6 +116,10 @@ def problems_for(opening, running, launch):
     if not alt_model.strip() or not alt_why.strip():
         out.append("the launch note names no rejected alternative "
                    "(`Alternative: <model> -- <why>`)")
+    if (launch.model_key(running)[0] == "fable" and not launch.ask_first()
+            and not launch.says_best_fit(fields.get("fable", ""))):
+        out.append("this thread runs on Fable and the launch note does not say why "
+                   "(`Fable: best fit because <why>`)")
     return out
 
 

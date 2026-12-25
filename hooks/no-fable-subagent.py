@@ -1,27 +1,26 @@
 #!/usr/bin/env python3
-"""PreToolUse guard: no subagent runs on Fable without explicit permission.
+"""PreToolUse guard: a Fable subagent launch says why, and nothing inherits Fable.
 
-User directive, 2026-09-01 (ai-config#2927): "don't ever [spawn subagents
-using Fable] without my explicit specific permission."
+User directive, 2026-12-24: "use fable without my approval when appropriate;
+just explain your reasoning". It replaces the 2026-09-01 directive
+(ai-config#2927) that every Fable launch needed explicit, specific permission.
 
-The launch that violates it never names Fable. An `Agent` call with no
-`model` inherits the conductor's model, so in a Fable session the cheapest
-thing to type -- omit the parameter -- is the most expensive thing to run,
-and nothing reports the substitution. Measured in the session that received
-the directive: 10 `Agent` launches, 8 of them inherited `claude-fable-5-1`
-this way (six adversarial reviews, two sidecars), and the account then hit
-its usage limit. The two launches that set `model: sonnet` were the only
-ones that did not.
+What the older directive caught still matters. An `Agent` call with no `model`
+inherits the conductor's model, so in a Fable session the cheapest thing to
+type is the most expensive thing to run, and nothing reports the substitution
+(measured: 8 of 10 launches in one session, then the account's usage limit).
+Nobody chose that launch, so it has no reasoning to explain.
 
 ## What it decides
 
 For an `Agent` launch (also reported as `Task`, `invoke_subagent`, Codex's
 `spawn_agent`, or any other name `scripts/lib/tool_names.py` lists):
 
-  - `model` names Fable (`fable` anywhere in the value, case-insensitive)
-    -> DENY, unless `FABLE_SUBAGENT_OK=1` is set.
-  - `model` is absent and the session's own model is Fable -> DENY on the
-    same terms, because inheriting is how the violation happens.
+  - `model` names Fable (`fable` anywhere in the value, case-insensitive) and
+    the launch has a `Fable-reason: <why>` line of four words or more -> silent.
+  - `model` names Fable with no such line -> DENY.
+  - `model` is absent and the session's own model is Fable -> DENY: name a
+    model, and a `Fable-reason:` line if it is Fable.
   - `model` names any other tier -> silent.
   - `model` is absent and the session model cannot be read -> silent, with
     an `additionalContext` note saying the check could not run. Failing
@@ -39,17 +38,17 @@ record that carries `message.model` decides. No other hook reads that
 field; `no-unmeasured-clock-claim.py` reads the same file for its clock
 text, and that is the precedent for reading the transcript at all.
 
-## The override is a grant, not a habit
+## Opting back into ask-first
 
-`FABLE_SUBAGENT_OK=1` exists so that a launch the user explicitly approved
-can proceed. Set it for that launch, in that command, after the user has
-said yes to that launch; a session-wide export is the anti-pattern the
-directive names, wearing an environment variable.
+`AI_CONFIG_FABLE_ASK_FIRST=1` restores the older rule: a Fable launch, named
+or inherited, is denied unless `FABLE_SUBAGENT_OK=1` records the user's yes
+for that one command.
 
 Run with `--dry-run '<payload json>'` to see the verdict without acting.
 """
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -63,12 +62,24 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
+    from fable_choice import ask_first, is_reason  # noqa: E402
+except Exception as exc:  # broken install: fail closed, so no reason is accepted
+    print(f"no-fable-subagent: scripts/lib/fable_choice.py is missing ({exc}); "
+          "every Fable launch is denied until the install is repaired", file=sys.stderr)
+
+    def ask_first():  # noqa: D103
+        return os.environ.get("AI_CONFIG_FABLE_ASK_FIRST") == "1"
+
+    def is_reason(text):  # noqa: D103
+        return False
+try:
     from tool_names import is_subagent_tool
 except Exception:  # broken install: the launch tools named in ai-config#3740
     def is_subagent_tool(name):  # noqa: D103
         return str(name or "").lower() in {
             "agent", "task", "invoke_subagent", "spawn_agent", "collaboration.spawn_agent"}
 TAIL_BYTES = 400_000
+REASON_LINE = re.compile(r"^[ \t]*Fable-reason:(.*)$", re.M | re.I)
 
 
 def _read_payload():
@@ -124,6 +135,15 @@ def is_fable(model):
     return isinstance(model, str) and "fable" in model.lower()
 
 
+def states_reason(value):
+    """True when any string in the launch holds a `Fable-reason: <why>` line."""
+    if isinstance(value, str):
+        return any(is_reason(m.group(1)) for m in REASON_LINE.finditer(value))
+    if isinstance(value, dict):
+        value = list(value.values())
+    return isinstance(value, list) and any(states_reason(v) for v in value)
+
+
 def decide(payload):
     """(decision, text): decision in {"deny", "warn", None}."""
     tool = payload.get("tool_name") or ""
@@ -146,26 +166,39 @@ def decide(payload):
             if not is_fable(sess):
                 return None, ""
             what = f"no `model` is set, so the launch inherits the session model `{sess}`"
-        if os.environ.get(OVERRIDE_ENV) == "1":
+        if ask_first():
+            if os.environ.get(OVERRIDE_ENV) == "1":
+                return None, ""
+            return "deny", (
+                "MECHANISTIC PROHIBITION: ask-first is on, so no subagent runs on "
+                "Fable without the user's explicit, specific permission.\n\n"
+                f"    This launch: {what}.\n\n"
+                "Pass `model: \"sonnet\"` (or `haiku`) for mechanical or bounded "
+                "work. If Fable would be the best fit, ask on a decision card "
+                "(request_decision); if the user has said yes to running THIS launch "
+                f"on Fable, re-run it with {OVERRIDE_ENV}=1 set for that one command. "
+                "Do not export the override for the session.")
+        named = isinstance(model, str) and bool(model.strip())
+        if named and states_reason(inp):
             return None, ""
         return "deny", (
-            "MECHANISTIC PROHIBITION: no subagent runs on Fable without the "
-            "user's explicit, specific permission (ai-config#2927).\n\n"
+            "MECHANISTIC REQUIREMENT: a subagent runs on Fable only when the launch "
+            "names it and says why (Ezra, 2026-12-24).\n\n"
             f"    This launch: {what}.\n\n"
-            "Pass `model: \"sonnet\"` (or `haiku`) for mechanical or bounded "
-            "work. If Fable would be the best fit, ask Ezra on a decision card "
-            "(request_decision) whether to use it; if he has said yes to running THIS launch on "
-            f"Fable, re-run it with {OVERRIDE_ENV}=1 set for that one command. "
-            "Do not export the override for the session.")
+            "Pass `model: \"sonnet\"` (or `haiku`) for mechanical or bounded work. "
+            "If Fable is the best fit, pass `model: \"fable\"`, put a line "
+            "`Fable-reason: <why Fable fits this task>` (four words or more) in the "
+            "prompt, and tell the user the reason. No permission is needed.")
     if tool == "Workflow":
         sess = session_model(payload)
         if is_fable(sess):
             return "warn", (
                 f"no-fable-subagent: this session runs on `{sess}`, so every "
                 "`agent()` call in the workflow script that omits `model` will "
-                "run on Fable. The user's standing directive (ai-config#2927) "
-                "forbids that without explicit permission; set `model` on each "
-                "`agent()` call or get the grant before running.")
+                "run on Fable without anyone choosing it. Set `model` on each "
+                "`agent()` call, and tell the user why for any that use Fable."
+                + (" Ask-first is on: get the user's yes before running."
+                   if ask_first() else ""))
     return None, ""
 
 

@@ -511,11 +511,11 @@ Nothing parallelizable should ever sit "queued" --- writing "queued", "next up",
 Sidecar delegation (independent investigation, verification, a disjoint slice, an owed UMS pass, a routed `cai`) is pre-authorized and never worth asking about; keep only the blocking critical-path edit local.
 Research and reading are dispatchable too, sized by how much comprehension the result needs rather than by how small the fetch looks --- the fragment above covers why that category of work is easy to route wrong without anything in the artifact showing it.
 
-## Consider Fable for every model choice; launch on it only with explicit, specific permission
+## Consider Fable for every model choice; say why when you use it
 
-Pass `model` on every `Agent` call and `Workflow` `agent()` call, always consider Fable, and when it would be the best fit ask the user on a decision card whether to use it;
-launch a subagent on Fable only with the user's explicit permission for that launch (`hooks/no-fable-subagent.py`;
-`FABLE_SUBAGENT_OK=1` on the approved command only).
+Pass `model` on every `Agent` call and `Workflow` `agent()` call, always consider Fable, and when it is the best fit use it without asking.
+State why: a `Fable-reason: <why>` line in an `Agent` prompt, `Fable: best fit because <why>` in a thread's `Model-fit:` line, and the same reason in your reply to the user
+(`hooks/no-fable-subagent.py`, `hooks/require-model-choice.py`).
 Detail, rationale, and cases: [`shared/workflow/no-fable-subagents.md`](shared/workflow/no-fable-subagents.md).
 
 ## Choose each launch's model deliberately, and weigh a new thread before messaging an old one

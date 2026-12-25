@@ -717,12 +717,14 @@ I don't care if they run on this computer or in the cloud."
   a failed cheap attempt plus a retry costs more than starting at the
   right tier once.
 
-## Never dispatch a subagent on Fable without explicit, specific permission
+## A Fable subagent launch names Fable and says why
 
-The rule, its guard (`hooks/no-fable-subagent.py`), and the
-`FABLE_SUBAGENT_OK=1` grant mechanism live in `CLAUDE.md`'s section of the
-same rule ([#2927](https://github.com/Morrison-Lab/ai-config/issues/2927));
+The rule and its guard (`hooks/no-fable-subagent.py`) are in
+[`no-fable-subagents`](../shared/workflow/no-fable-subagents.md);
 read them there rather than here.
+The cases below date from the earlier ask-first directive
+([#2927](https://github.com/Morrison-Lab/ai-config/issues/2927)),
+and still show how a launch inherits a model nobody chose.
 This entry adds the one inferred step the rule does not spell out,
 and keeps the case records behind it.
 

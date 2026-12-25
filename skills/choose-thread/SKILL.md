@@ -35,7 +35,7 @@ Answer each criterion from live state (the thread's latest message, its open PRs
    Yes: start a new thread on the right model.
    Examples: a bounded edit sent to an Opus thread, or a large content pass sent to a Sonnet thread.
 5. **Decide and record.**
-   - New thread: start it with `model` set and a `Model-fit: <model> -- <why>; Alternative: <model> -- <why not>; Default-fit: <default picks only>; Fable: <asked, yes given | not the best fit because ...>` line, every reason written for this task ([`select-model`](../select-model/SKILL.md)).
+   - New thread: start it with `model` set and a `Model-fit: <model> -- <why>; Alternative: <model> -- <why not>; Default-fit: <default picks only>; Fable: <best fit because ... | not the best fit because ...>` line, every reason written for this task ([`select-model`](../select-model/SKILL.md)).
    - Existing thread: add `Why-not-new-thread: <the criterion that decided it>` to the message.
    - A message that assigns no new work (relaying an answer, pinning a sha, routing a head): add `No-new-work: <what it carries>`.
    - A new thread or new work also carries the intake record from [`triage-new-asks`](../../shared/workflow/triage-new-asks.md): `Intake: accurate -- <evidence>; Filed: <issue links>; Priority: <P1|P2|P3>`, plus `; Starts-now: nothing open outranks or ties it -- <the query and its result>` for P2 or P3;
@@ -48,7 +48,7 @@ Answer each criterion from live state (the thread's latest message, its open PRs
      In a project whose memory names core repos, add `; Tier: 1|2|3`, and for tier 3 `; Tier-1-clear: <the open core PRs and threads you checked>`.
      Answer questions at once, and start side-repo (tier 3) work only when no tier 1 item waits ([tiers](../../shared/workflow/triage-new-asks.md#rank-change-work-by-tier-in-a-project-with-core-repos)).
 
-Never choose Fable without the user's explicit permission for that launch ([`no-fable-subagents`](../../shared/workflow/no-fable-subagents.md)).
+Choose Fable without asking when it is the best fit, and tell the user why ([`no-fable-subagents`](../../shared/workflow/no-fable-subagents.md)).
 
 ## Example
 

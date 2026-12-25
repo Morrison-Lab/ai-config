@@ -297,8 +297,13 @@ Do not use the pay-as-you-go path `/zen/v1`, which has no funds and returns 402 
   On [#5940](https://github.com/Morrison-Lab/ai-config/pull/5940) (2026-11-19) three free reads of a bare diff returned only false findings about code outside it, and the same model read the same head CLEAN once it had the functions' source.
   On [mlg#432](https://github.com/Morrison-Lab/mlg/pull/432) (2026-11-24) a free read invented the parameters that an exercise's key depends on, because the hunks left them out.
   `scripts/diff-with-context.py` prints the diff, then the full source of each Python function it touches with the functions in that file they call, and each other changed file.
+  For a Markdown file over 60 KB it prints each section a hunk touches in full.
+  [#5879](https://github.com/Morrison-Lab/ai-config/pull/5879) took nine reads to come back clean, mostly because the reviewer never saw the steps around the new text ([#5899](https://github.com/Morrison-Lab/ai-config/issues/5899)).
   - **Do:** build `diff.txt` with it for every read by a model without tools, and paste any function from another file that the change depends on.
   - **Do:** check any value or line a finding cites that the diff does not show before you act on the finding.
+  - **Do:** write the brief's note of verified facts for the PR in hand.
+  - **Do:** after a second round of findings on wording, stop and follow [`avoid-rabbit-holes`](../../shared/workflow/avoid-rabbit-holes.md) rather than spend the shared weekly quota on a third.
+  - **Don't:** reuse a context note from another PR: the one sent with #5879 described #5880's step numbers.
   - **Don't:** send a bare `git diff`, or describe the missing code in your own words in the brief.
 - `cat-jam-free` and `longcat-2.5-preview-free` answered through the proxy on 2026-10-15 while the Go quota was exhausted.
   On 2026-11-09 both returned "Upstream request failed: Model is unavailable".

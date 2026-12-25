@@ -646,6 +646,12 @@ def without_stale_allow(output: str) -> str:
                      if not (ln.startswith(("::error", "::warning")) and "[stale-allow]" in ln))
 
 
+# What a run whose only findings were stale markers may still print: blank lines,
+# workflow commands that report nothing, and a line counting what it read or found.
+ROUTINE = re.compile(r"\s*$|::(?:notice|group|endgroup|debug)\b"
+                     r"|(?!::)[^\n]*\b\d+ (?:finding|error|warning|problem|issue|file|line)s?\b", re.I)
+
+
 def findings(output: str, limit: int = 25) -> str:
     lines = [ln for ln in output.splitlines() if ln.startswith("::error") or ln.startswith("::warning")]
     lines = lines or output.splitlines()[-limit:]
@@ -810,8 +816,8 @@ def evaluate(command: str):
         for (call, _), (n, status, out) in zip(runnable, results):
             if n == "check-term-links" and unfetched.intersection(terms_from(git_root, call)):
                 kept = without_stale_allow(out)
-                if kept != out and not re.search(r"^(?:::error|::warning|Traceback)", kept, re.M):
-                    continue  # nothing else failed, a crash included, and the note above says why
+                if kept != out and all(ROUTINE.match(line) for line in kept.split("\n")):
+                    continue  # nothing else was reported, and the note above says why
                 out = kept
             if status == "fail" and only_uncommitted(git_root, out):
                 notes.append(f"{n} reports only uncommitted text, which this push does not carry. Fix it before "

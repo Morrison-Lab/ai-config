@@ -244,6 +244,12 @@ expect("T36f a crash after a stale marker still denies, and shows the crash",
        (verdict, "KeyError" in str(out), "stale-allow" in str(out)), ("DENY", True, False))
 verdict, _ = run("git push origin feat", lds, 1, extra={**NO_TERMS, "STUB_FINDINGS": f"{STALE}\nTraceback: broken"})
 expect("T36g so does a crash line with no space after Traceback", verdict, "DENY")
+verdict, out = run("git push origin feat", lds, 1, extra={**NO_TERMS, "STUB_FINDINGS": f"{STALE}\nKeyError: 1"})
+expect("T36h so does any other line the check does not normally print",
+       (verdict, "KeyError" in str(out)), ("DENY", True))
+verdict, _ = run("git push origin feat", lds, 1,
+                 extra={**NO_TERMS, "STUB_FINDINGS": f"{STALE}\n::notice::read 3 sites\ncheck-term-links: 1 finding"})
+expect("T36i a notice and a count line do not deny", verdict, "NOTE")
 sds = make_repo({"check-term-links.yml": WORKFLOW})
 git(sds, "remote", "add", "origin", "git@github.com:Morrison-Lab/sds.git")
 run("git push origin feat", sds, 0, extra={"PUSH_CHECK_TERMS_ROOT": terms_root})

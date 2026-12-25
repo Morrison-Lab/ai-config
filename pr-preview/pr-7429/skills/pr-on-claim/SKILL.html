@@ -415,7 +415,7 @@ cookieconsent.run({
 <section id="what-it-does" class="level2">
 <h2 class="anchored" data-anchor-id="what-it-does">What it does</h2>
 <p>Before any PR creation — including a repair PR that was not opened through this skill — apply the complete preflight in <a href="../../shared/workflow/check-open-prs-before-duplicating.md"><code>check-open-prs-before-duplicating</code></a>. Run it again after a context compaction: the summary can leave out a PR this same session opened or merged.</p>
-<p>When the preflight finds a draft for the same issue with no changed files, follow <a href="#resume-an-unfinished-claim-draft">Resume an unfinished claim draft</a> instead of the steps below.</p>
+<p>When the preflight finds a draft for the same issue with no changed files, skip the steps below and test it against <a href="#resume-an-unfinished-claim-draft">Resume an unfinished claim draft</a>.</p>
 <ol type="1">
 <li>Fetch <code>origin/main</code> and check out a clean branch: <code>feat/&lt;slug&gt;</code> or <code>fix/&lt;slug&gt;</code> (inferred from issue title)</li>
 <li>Create an empty commit with message: <code>"start: &lt;issue title&gt; (refs #&lt;N&gt;)"</code></li>
@@ -439,6 +439,8 @@ cookieconsent.run({
 <li>its claim has expired under <a href="../../shared/workflow/claim-pr.md"><code>claim-pr</code></a>: no push or comment for over 2 hours.</li>
 </ul>
 <p><code>changed_files: 0</code> alone proves nothing, because every live claim starts that way (<a href="../../memories/github.md"><code>memories/github.md</code></a>).</p>
+<p>If any of them fails, treat the issue as in flight: leave the draft alone and open no second PR.</p>
+<p>When all of them hold:</p>
 <ul>
 <li><strong>Do:</strong> when the PR passes the scope test in <a href="../../skills/gi/SKILL.html#4-check-the-issue-isnt-already-in-flight"><code>gi</code> step 4</a>, claim it with a comment, check out its branch, and push the implementation there.</li>
 <li><strong>Do:</strong> when it fails that test, leave it untouched and report it to the user.</li>

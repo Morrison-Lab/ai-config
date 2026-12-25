@@ -87,9 +87,21 @@ check("dry-run counts one call for a label, two for a close, none for a row alre
 check("a labelled issue with an older title twin is still a duplicate",
       by[15]["disposition"] == "duplicate" and by[15]["labels"] == ["P3"])
 check("not-planned close carries a reason comment",
-      "issues/1/comments -X POST -f body=Closed by the triage pass: junk title.\n"
+      "issues/1/comments -X POST -f body=Closed by the triage pass: junk title.\n\n"
+      "_Posted by Claude Code (AI agent) --- not written by a human._\n"
       "DRY-RUN: gh api repos/{owner}/{repo}/issues/1 -X PATCH -f state=closed -f state_reason=not_planned"
       in buf.getvalue())
+
+check("every closing comment, duplicates included, ends with the authorship line",
+      buf.getvalue().count(f"\n\n{tb.AUTHORSHIP}\n") == fixture_closes
+      and "body=Duplicate of #7.\n\n_Posted" in buf.getvalue())
+_gate_spec = importlib.util.spec_from_file_location(
+    "gate", Path(__file__).resolve().parent / "check-pr-fully-clean.py")
+gate = importlib.util.module_from_spec(_gate_spec)
+_gate_spec.loader.exec_module(gate)
+check("the authorship line is not read as a review by the merge gate",
+      not any(m.lower() in tb.AUTHORSHIP.lower()
+              for m in (*gate.REVIEW_BODY_MARKERS, *gate.REVIEW_AGENT_MARKERS)))
 
 # --labels-only: the close rows are skipped, neither closed nor labelled, and
 # every label row still runs.

@@ -56,17 +56,19 @@ Generic Actions-authoring material stays there.
   SHA-pinning is the pattern for third-party actions only.
   **Which** major tag is per-capability, not a repo-wide default --- read the README's Versioning section.
   Corrected 2026-08-24 (ai-config#2126): this bullet previously read `@v1` repo-wide, which the `@v1` freeze made stale.
-  Measured the same day, ai-config's own callers are eight `@v2`, one `@v1` (`sync-shared-fragments`, one of the three capabilities still current there), and two deliberately SHA-pinned to a gha commit.
-- **gha's major tag slides ONLY on a manual `workflow_dispatch`, NOT on every merge to main**
-  (`slide-major-tag.yml`; `on: workflow_dispatch:` only, gated `if: github.ref == 'refs/heads/main'`).
-  It re-points the major derived from the latest `vX.Y.Z` tag to HEAD when dispatched.
-  So merging a fix or a new capability to `main` does **not** roll it out to `@v1`/`@v2` consumers on its own --- the tag stays put until someone runs the workflow.
-  This is deliberate (the workflow's own header comment: "the slide is a deliberate manual step, not an automatic reaction to every push" --- merge, optionally canary a consumer at `@main`, then dispatch once confident).
-  Practical consequence: after merging a PR that adds/fixes a capability, a consumer PR that calls it at `@v2` keeps running the **pre-merge** tagged version until the human dispatches the slide --- the same "can't self-verify before merge" bootstrapping gap gha's own `CLAUDE.md` describes, but persisting *after* merge too until the dispatch.
-  (serocalculator#564 called gha's new `lint-changed-lines.yml@v2` right after gha#276 merged;
-  it only picked up the real capability once the user manually dispatched `slide-major-tag`.)
-  Because the slide is manual, a **breaking** change merging to main does NOT silently slide `v1` onto it --- but when you DO dispatch after a breaking change, guard it with TWO tag moves so the slide doesn't break `v1`: (1) force `v1` back to the last non-breaking commit (`git tag -f v1 <sha>; git push --force origin refs/tags/v1`), and (2) create `v2.0.0` + `v2` at HEAD.
-  Once `v2.0.0` exists it's the latest semver, so the slide moves `v2` thereafter and `v1` stays frozen.
+  Counted 2026-12-24: 202 of the refs in gha's `examples/` pin `@v3`, 14 pin `@v2` and one pins `@v1`, so copy the tag from the capability's own stub.
+- **gha's active major tag slides by itself, and only onto a green `main`**.
+  This has held since [gha#2292](https://github.com/Morrison-Lab/gha/issues/2292) (read from `slide-major-tag.yml` on 2026-12-24).
+  The workflow runs when `main`'s selftests finish, twice an hour as a backstop (minutes 7 and 37), and on a manual `workflow_dispatch`.
+  It re-points the major derived from the latest `vX.Y.Z` tag, `v3` on that date, so `v1` and `v2` no longer move.
+  An automatic run holds while any check on `main`'s tip is pending or red, or while a PR merged since the tag carries the `hold-slide` label.
+  It fails when a reusable workflow gained a permission.
+  - **Do:** read `git ls-remote origin refs/tags/v3` in gha before calling a merged change live for consumers: until the tag moves, they still run the old commit.
+  - **Do:** label a gha PR `hold-slide` before merging it when its callers must change first.
+  - **Don't:** wait for a person to dispatch the slide.
+    To roll out sooner, dispatch it yourself with [`slide-tag`](../skills/slide-tag/SKILL.md).
+  A **breaking** change needs a new major: create `vN.0.0` and `vN` at its commit, and the slide moves `vN` from then on.
+  If the slide already carried the change, moving the old major back to the last non-breaking commit repairs its callers, and needs Ezra's explicit approval (`git tag -f v3 <sha>; git push --force origin refs/tags/v3`).
   There is NO MCP tool to create tags/releases --- use `git` (but see the 403 caveat below).
   Notify registered consumers in `REVDEPS.md` (e.g. `Lacaedemon/sparta`).
 - **`@v1` can trail `main` in practice --- verify against the TAGGED file, not `main` or `examples/`.**
@@ -128,7 +130,7 @@ Generic Actions-authoring material stays there.
 - **Input-forwarding checklist when adding an input to a gha composite action.**
   Adding a new `inputs:` entry to `<name>/action.yml` requires four coordinated updates:
   1. Expose it in the wrapping reusable workflow (`.github/workflows/<name>.yml`) under `on: workflow_call: inputs:`.
-  2. Forward it in the reusable workflow's `uses: Morrison-Lab/gha/<name>@v1` step's `with:` block.
+  2. Forward it in the reusable workflow's `uses: Morrison-Lab/gha/<name>@<tag>` step's `with:` block.
   3. Update `examples/<name>.yml` (the caller stub) if the input is consumer-visible.
   4. Update the README table row for `<name>.yml` to list the new input under "Key inputs".
   Missing any of these leaves the input wired only partway --- consumers can't pass it through the reusable workflow even though it exists in the composite.

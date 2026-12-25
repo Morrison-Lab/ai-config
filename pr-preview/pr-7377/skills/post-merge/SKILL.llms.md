@@ -339,19 +339,19 @@ GitHub ignores a closing keyword in the body of a PR that merges into a branch o
 
 If the PR’s review loop deferred or acknowledged anything, make sure each has a follow-up issue (preferences: *never leave deferred items untracked*). List them, linked. File any that slipped through.
 
-### 3.5. Check whether delivery is gated on a further human action
+### 3.5. Check whether delivery is gated on a further release step
 
-In most repos the merge *is* the delivery, and this step is a no-op. In a repo whose artifact reaches consumers only through a separate, human-gated release step, the merge is the midpoint, and the gap between the two is a window in which the repo’s own documentation is wrong.
+In most repos the merge *is* the delivery, and this step is a no-op. In a repo whose artifact reaches consumers only through a separate release step, the merge is the midpoint, and the gap between the two is a window in which the repo’s own documentation is wrong.
 
-`Morrison-Lab/gha` is the case to recognize. A capability ships with `examples/<name>.yml` and `website/reference/<name>.qmd` stubs pinning `@v2`, but `@v2` moves only when someone dispatches `slide-major-tag.yml` — so a consumer who copies a stub literally between merge and slide gets `workflow-not-found`, per that repo’s own README. The same holds for any tag-, registry-, or release-gated artifact: a version bump merged but unpublished, a submodule pin not yet bumped in its consumer.
+`Morrison-Lab/gha` is the case to recognize. A capability ships with `examples/<name>.yml` and `website/reference/<name>.qmd` stubs pinning `@v3`, but `@v3` moves only when `slide-major-tag.yml` runs on a green `main` (by itself since [gha#2292](https://github.com/Morrison-Lab/gha/issues/2292), or by dispatch) — so a consumer who copies a stub literally between merge and slide gets `workflow-not-found`, per that repo’s own README. The same holds for any tag-, registry-, or release-gated artifact: a version bump merged but unpublished, a submodule pin not yet bumped in its consumer.
 
 Two things make this the step that gets skipped rather than deferred. Nothing turns red — CI passed, the PR is green and merged, and the failure lands on a consumer who is not in the room. And the slide force-moves a tag, which once read as needing a human’s word, so it was left out of the tidy and evaporated. It needs no word: for an infra repo’s forward slide, Ezra’s standing rule is “never ask me before sliding an infra tag; always just do it” (2026-11-20, [ai-config#6052](https://github.com/Morrison-Lab/ai-config/issues/6052)). So when a slide is owed, run [`slide-tag`](../../skills/slide-tag/SKILL.llms.md) yourself once its gates pass, as part of this step.
 
 Decide it mechanically rather than from memory of what the PR touched — two lookups settle it, so this is an [`algorithmatize-checks`](../../shared/workflow/algorithmatize-checks.md) case:
 
 ``` bash
-git fetch origin --tags
-git rev-parse 'v2^{}' origin/main   # equal means current; different means a slide is owed
+git fetch origin --tags --force
+git rev-parse 'v3^{}' origin/main   # equal means current; different means a slide is owed
 ```
 
 Keep the `^{}`. It peels a tag to the commit it names, and without it an **annotated** tag resolves to its own tag-object SHA instead — which never equals a commit SHA, so the check would report a slide owed on every run and become noise rather than an instrument. A lightweight tag resolves the same either way, so the peeled form is correct for both and there is no case where dropping it helps. (`slide-tag` reads a tag with `git log --oneline -1 <tag>`, which peels for the same reason.)

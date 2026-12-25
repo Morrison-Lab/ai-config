@@ -426,6 +426,7 @@ cookieconsent.run({
 </section>
 <section id="pre-push-checks" class="level2">
 <h2 class="anchored" data-anchor-id="pre-push-checks">Pre-push checks</h2>
+<p>When the repository ships <code>.githooks/pre-push</code>, check first that git runs it (<a href="../../shared/workflow/read-canonical-doc-before-starting.md#switch-on-the-repositorys-own-pre-push-hook">how</a>).</p>
 <p>Run these in order. Stop at the first one that fires and ask the user (see <a href="#asking-for-guidance">Asking for guidance</a>).</p>
 <section id="a-separate-subagent-reviewed-this-diff-and-cleared-it" class="level3">
 <h3 class="anchored" data-anchor-id="a-separate-subagent-reviewed-this-diff-and-cleared-it">0. A separate subagent reviewed this diff and cleared it</h3>

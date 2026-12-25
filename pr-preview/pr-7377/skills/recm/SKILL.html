@@ -563,6 +563,7 @@ cookieconsent.run({
 <ul>
 <li><strong>Never</strong> run Ollama, LM Studio, llama.cpp, or on-device local models.</li>
 <li>Local inference can crash the user’s computer.</li>
+<li>A call to Ollama Cloud’s API (<code>api.ollama.com</code>) runs the model on Ollama’s servers, so the ban is read as not reaching it (inferred; the user has not ruled on it). <a href="../../skills/delegate-to-opencode/SKILL.html"><code>delegate-to-opencode</code></a> says when to use it.</li>
 <li>Exception: <a href="../../memories/wwu-cs-it-instructions.md#llm-batch-jobs">batch jobs on the WWU CS cluster</a> (Ezra, 2026-12-22).</li>
 <li>“Local” strictly means <em>reachable through this computer’s CLI</em> (hosted/cloud models), not running on local hardware.</li>
 </ul></li>

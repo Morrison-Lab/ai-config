@@ -24,6 +24,8 @@ Session worktree: <output of git rev-parse --show-toplevel>
 _Posted by Claude Code (AI agent) --- not written by a human._"      # COMMENT_PR
 gh issue comment <N> --body "Claude Code CLI (local session) is working on this — please hold off until I'm done.
 
+Session worktree: <output of git rev-parse --show-toplevel>
+
 _Posted by Claude Code (AI agent) --- not written by a human._"   # COMMENT_ISSUE
 ```
 
@@ -33,6 +35,8 @@ A review-only session uses the same `hold off` invariant so existing detectors s
 
 ``` bash
 gh pr comment <N> --body "<agent> is reviewing this PR --- please hold off on pushing to this branch until the review comment lands.
+
+Session worktree: <output of git rev-parse --show-toplevel>
 
 _Posted by <agent> (AI agent) --- not written by a human._"      # COMMENT_PR
 ```
@@ -48,6 +52,8 @@ On GitLab, post the claim as a **resolvable discussion** (not a plain note) so i
 ``` bash
 glab mr note create <N> --message "Claude Code CLI (local session) is working on this — please hold off on pushing to this branch until I'm done.
 
+Session worktree: <output of git rev-parse --show-toplevel>
+
 _Posted by Claude Code (AI agent) --- not written by a human._"
 ```
 
@@ -55,6 +61,8 @@ A review-only session on GitLab uses the same resolvable discussion, with review
 
 ``` bash
 glab mr note create <N> --message "<agent> is reviewing this MR --- please hold off on pushing to this branch until the review comment lands.
+
+Session worktree: <output of git rev-parse --show-toplevel>
 
 _Posted by <agent> (AI agent) --- not written by a human._"
 ```

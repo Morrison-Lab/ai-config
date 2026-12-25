@@ -269,7 +269,7 @@ cancel-in-progress`, a push followed immediately by `gh pr ready` fires two
 runs a second apart: the ready-event run (recorded against the pre-push head)
 and the push's synchronize run (recorded against the new head). The
 cancellation can land on the **newer** run, leaving the current head with a
-cancelled review job and a red require-review check --- while the surviving
+cancelled review job and no verdict --- while the surviving
 older run can still post a genuine, current verdict: a reviewer that fetches
 the PR's diff at review time (sparta's does, via `gh pr diff` per its own run
 transcript) sees the pushed code even though the run is nominally tied to the

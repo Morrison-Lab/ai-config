@@ -53,6 +53,8 @@ git log --oneline -5 origin/main           # what actually landed on main
   `gh pr view <N> --json state,mergedAt` (or `gh issue view`; abstract tokens:
   `VIEW_PR` / `VIEW_ISSUE`). A PR you think you left open may have been merged
   by the user, and vice-versa.
+- Call a PR ready only when its verdict is posted on the PR for the current head.
+  An agent's own report of "Ready" is not that verdict ([`fully-clean`](../../shared/workflow/fully-clean.md)).
 - If the session touched **other repos** (e.g. an upstream dependency),
   check those too — `gh pr list --repo <owner>/<repo> --state open
   --json number,title,headRefName,author,assignees,mergeable,mergeStateStatus,comments`

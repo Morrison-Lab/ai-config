@@ -23,7 +23,7 @@ a message, so the choice only exists at launch. A reminder would be read past
 ## What it decides
 
   - `Agent` / `Task` / `invoke_subagent` with no non-blank `model`  -> DENY.
-    (`no-fable-subagent.py` separately denies Fable unless the user said yes.)
+    (`no-fable-subagent.py` separately denies a Fable launch that gives no reason.)
   - `mcp__hearthbot__start_thread` -> DENY unless ALL of:
       1. `model` is set (non-blank);
       2. a line
@@ -44,7 +44,9 @@ a message, so the choice only exists at launch. A reminder would be read past
          another hook or the user then denied never happened, so its corrected
          retry keeps its reasons (ai-config#6905). Gap: two launches sent
           side by side are both judged before either is written;
-      6. when the pick is Fable, the Fable field records the user's yes.
+      6. when the pick is Fable, the Fable field says why Fable fits, not that it
+         does not (Ezra, 2026-12-25: "use fable without my approval when
+         appropriate; just explain your reasoning"; it used to need his yes).
   - `__create_session` -> the same checks, except that `model` may be absent
     (the tool may not expose it); the Model-fit line then records the choice.
   - `message_thread` with neither a `Why-not-new-thread: <reason>` line nor a
@@ -85,8 +87,8 @@ PREVIEW_LINK =re.compile(r"pr-preview/pr-\d+", re.I)
 PREVIEW_SCOPE = re.compile(r"^[ \t]*Preview-scope:[ \t]*\S.*\S", re.M | re.I)
 TEMPLATE = ("`Model-fit: <model> -- <why it fits this task>; Alternative: <another model> -- "
             "<why it was rejected for this task>; Default-fit: <only when the pick is the "
-            "default: why the default suits this task>; Fable: <asked, yes given | not the "
-            "best fit because ...>`")
+            "default: why the default suits this task>; Fable: <why Fable fits this task | "
+            "not the best fit because ...>`")
 
 
 def _payload():
@@ -240,16 +242,22 @@ def check_default(fields, chosen):
 
 
 def check_fable(fields, chosen):
+    """The Fable field: why Fable fits, or why it does not.
+
+    Ezra, 2026-12-25: "use fable without my approval when appropriate; just
+    explain your reasoning". A Fable pick needs no recorded yes, only a reason,
+    and `reason_problems` holds that reason to the same length and no-copy
+    rules as every other field. A Fable pick whose Fable field rejects Fable
+    contradicts itself, so it is denied.
+    """
     fable = fields.get("fable", "")
     if not fable:
-        return ["no `Fable: <asked, yes given | not the best fit because ...>` field"]
-    said_yes = re.search(r"\b(yes|approved|permission)\b", fable, re.I)
-    negated = re.search(r"\b(not|never)\s+(yet\s+)?(given|granted|approved|asked)\b"
-                        r"|\b(denied|declined|pending)\b|\bno\s+(yes|permission|approval)\b",
+        return ["no `Fable: <why Fable fits this task | not the best fit because ...>` field"]
+    rejects = re.search(r"\bnot\s+(the\s+)?best\s+fit\b|\bnot\s+needed\b|\bnot\s+worth\b",
                         fable, re.I)
-    if model_key(chosen)[0] == "fable" and (not said_yes or negated):
-        return ["the pick is Fable, which launches only with the user's explicit yes for this "
-                "launch; record it in the Fable field (`Fable: asked, yes given <when>`)"]
+    if model_key(chosen)[0] == "fable" and rejects:
+        return ["the pick is Fable, but the Fable field says Fable is not the best fit; "
+                "say why Fable fits this task (`Fable: <why it fits>`)"]
     return []
 
 
@@ -328,8 +336,8 @@ def decide(payload, record=False):
                 "fit with the select-model / recm criteria and pass it: "
                 "`sonnet` or `haiku` for bounded edits, lookups and "
                 "mechanical work; `opus` for large content passes and hard "
-                "reasoning. Consider Fable too: when it would be the best fit, ask "
-                "the user on a decision card whether to use it (it needs their yes).")
+                "reasoning. Consider Fable too: when it would be the best fit, pick "
+                "it and say why in the launch (no-fable-subagent.py checks the reason).")
     if tool.endswith(THREAD_SUFFIX) or tool.endswith(SESSION_SUFFIX):
         problems = check_launch(inp, text, need_model=tool.endswith(THREAD_SUFFIX),
                                 record=record)

@@ -511,11 +511,12 @@ Nothing parallelizable should ever sit "queued" --- writing "queued", "next up",
 Sidecar delegation (independent investigation, verification, a disjoint slice, an owed UMS pass, a routed `cai`) is pre-authorized and never worth asking about; keep only the blocking critical-path edit local.
 Research and reading are dispatchable too, sized by how much comprehension the result needs rather than by how small the fetch looks --- the fragment above covers why that category of work is easy to route wrong without anything in the artifact showing it.
 
-## Consider Fable for every model choice; launch on it only with explicit, specific permission
+## Consider Fable for every model choice; explain every Fable pick
 
-Pass `model` on every `Agent` call and `Workflow` `agent()` call, always consider Fable, and when it would be the best fit ask the user on a decision card whether to use it;
-launch a subagent on Fable only with the user's explicit permission for that launch (`hooks/no-fable-subagent.py`;
-`FABLE_SUBAGENT_OK=1` on the approved command only).
+Pass `model` on every `Agent` call and `Workflow` `agent()` call, always consider Fable, and when it would be the best fit pick it without asking;
+a Fable launch carries a `Fable-fit: <why this task needs Fable>` line in its prompt, and the reply says the same reason (Ezra, 2026-12-25: "use fable without my approval when appropriate;
+just explain your reasoning").
+`hooks/no-fable-subagent.py` denies a Fable launch with no such line, and any launch that inherits Fable by omitting `model`.
 Detail, rationale, and cases: [`shared/workflow/no-fable-subagents.md`](shared/workflow/no-fable-subagents.md).
 
 ## Choose each launch's model deliberately, and weigh a new thread before messaging an old one
@@ -526,7 +527,7 @@ A message cannot change a running thread's model, so before giving new work to a
 It also denies a `message_thread` with neither a `Why-not-new-thread:` line (new work) nor a `No-new-work:` line (a relay or a sha).
 `hooks/check-thread-launch-model.py` is the in-thread layer: a spawned thread whose running model or launch note does not match is told to flag it.
 
-- **Do:** write `Model-fit: sonnet -- one-file typo fix; Alternative: opus -- deep reasoning is wasted on a one-word edit; Fable: not the best fit because ...` with reasons about this task.
+- **Do:** write `Model-fit: sonnet -- one-file typo fix; Alternative: opus -- deep reasoning is wasted on a one-word edit; Fable: not the best fit because ...` with reasons about this task, or, for a Fable pick, `Fable: <why this task needs Fable>`.
 - **Don't:** pass the default with a reason copied from the last launch, or write the alternative as prose ("rejected Sonnet because ...") outside the `Alternative:` field.
 
 ## Derive a set of work items; never hand over an enumeration of it

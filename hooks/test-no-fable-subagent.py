@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test no-fable-subagent.py: a subagent never runs on Fable without a grant.
+"""Test no-fable-subagent.py: a subagent runs on Fable only when its launch says why.
 
 Run:  python3 hooks/test-no-fable-subagent.py hooks/no-fable-subagent.py
 """
@@ -60,9 +60,28 @@ def decision(out):
 
 rc, out = run(agent(model="fable", tpath=SONNET))
 check("model=fable is denied even in a non-Fable session", decision(out) == "deny")
-check("the denial names the override and the cheaper tiers",
-      "FABLE_SUBAGENT_OK" in out["hookSpecificOutput"]["permissionDecisionReason"]
+check("the denial names the Fable-fit line and the cheaper tiers",
+      "Fable-fit:" in out["hookSpecificOutput"]["permissionDecisionReason"]
       and "sonnet" in out["hookSpecificOutput"]["permissionDecisionReason"])
+
+REASON = "Fable-fit: the proof has three interacting invariants a smaller tier missed\n"
+rc, out = run(agent(model="fable", prompt=REASON + "do it"))
+check("model=fable with a Fable-fit reason is silent", out == {})
+
+rc, out = run(agent(model="fable", prompt="do it\n  Fable-fit: the bug spans four hooks and two harnesses"))
+check("a Fable-fit line anywhere in the prompt counts", out == {})
+
+rc, out = run(agent(model="fable", prompt="Fable-fit: hard task\ndo it"))
+check("a Fable-fit reason under four words is denied", decision(out) == "deny")
+
+rc, out = run(agent(model="fable", prompt="Fable-fit: <why this task needs Fable here>\ndo it"))
+check("an unfilled Fable-fit template is denied", decision(out) == "deny")
+
+rc, out = run(agent(model="fable", prompt="do it; Fable-fit: the proof has three hard invariants"))
+check("Fable-fit must start its own line", decision(out) == "deny")
+
+rc, out = run(agent(prompt=REASON + "do it"))
+check("an inherited Fable launch is denied even with a Fable-fit reason", decision(out) == "deny")
 
 rc, out = run(agent())
 check("no model in a Fable session is denied (inherit is the violation)", decision(out) == "deny")
@@ -87,10 +106,7 @@ rc, out = run(agent(tpath="/nonexistent/transcript.jsonl"))
 check("no model and an unreadable transcript is not denied", decision(out) is None)
 
 rc, out = run(agent(model="fable"), {"FABLE_SUBAGENT_OK": "1"})
-check("FABLE_SUBAGENT_OK=1 lets an explicit fable launch through", out == {})
-
-rc, out = run(agent(), {"FABLE_SUBAGENT_OK": "1"})
-check("FABLE_SUBAGENT_OK=1 lets an inherited launch through", out == {})
+check("the retired FABLE_SUBAGENT_OK=1 no longer stands in for a reason", decision(out) == "deny")
 
 rc, out = run(agent(model="Claude Fable 5.1"))
 check("a display-name model containing Fable is denied", decision(out) == "deny")
@@ -126,9 +142,6 @@ for name in ("Task", "invoke_subagent", "spawn_agent", "collaboration.spawn_agen
 rc, out = run(agent(model=""))
 check("an empty-string model is treated as absent and denied in a Fable session", decision(out) == "deny")
 
-for val in ("true", "yes", "0"):
-    rc, out = run(agent(model="fable"), {"FABLE_SUBAGENT_OK": val})
-    check(f"FABLE_SUBAGENT_OK={val} is not a grant", decision(out) == "deny")
 
 fd, big = tempfile.mkstemp(suffix=".jsonl")
 with os.fdopen(fd, "w") as fh:

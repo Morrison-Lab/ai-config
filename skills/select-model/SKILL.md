@@ -89,8 +89,10 @@ Choose explicitly and consciously each time (Ezra, 2026-12-02: "what can ensure 
 4. When the pick is the project default, say what about this task makes the default right;
    "it is the default" is not a reason.
 5. Consider Fable every time.
-   When it would be the best fit (hard reasoning, a large content pass, adversarial review), ask Ezra on a decision card whether to use it, and launch on it only after his explicit yes for that launch (Ezra, 2026-11-18).
-6. Pass `model`, and for a thread put this line in the instructions, with reasons written for this task: `Model-fit: <model> -- <why>; Alternative: <model> -- <why not>; Default-fit: <default picks only>; Fable: <asked, yes given | not the best fit because ...>`.
+   When it would be the best fit (hard reasoning, a large content pass, adversarial review), pick it without asking, give a reason about this task, and say that reason in your reply (Ezra, 2026-12-25: "use fable without my approval when appropriate;
+   just explain your reasoning").
+   An `Agent` launch on Fable carries a `Fable-fit: <reason>` line in its prompt, which `hooks/no-fable-subagent.py` checks.
+6. Pass `model`, and for a thread put this line in the instructions, with reasons written for this task: `Model-fit: <model> -- <why>; Alternative: <model> -- <why not>; Default-fit: <default picks only>; Fable: <why Fable fits this task | not the best fit because ...>`.
 
 Four layers enforce this, each without the others ([psc, Defense in Depth](https://morrison-lab.github.io/psc/chapters/coding-practices.html#sec-defense-in-depth);
 ai-config#6328):

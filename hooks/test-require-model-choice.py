@@ -102,31 +102,27 @@ check("short reason denied",
                    "model": "sonnet"}), "deny")
 check("no Fable field denied",
       verdict(ST, {"prompt": GOOD_SONNET.split("; Fable:")[0], "model": "sonnet"}), "deny")
-check("Fable pick without a recorded yes denied",
+check("Fable pick whose Fable field rejects Fable denied",
       verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable"), "model": "fable"}),
       "deny")
-check("Fable pick with a recorded yes silent",
+check("Fable pick with a task-specific reason and no yes silent (Ezra, 2026-12-25)",
       verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable").replace(
           "Fable: not the best fit because nothing here needs long careful reading",
-          "Fable: asked, yes given by Ezra at 00:40"), "model": "fable"}), None)
-
-check("Fable pick whose Fable field negates the yes denied",
+          "Fable: the merge proof needs every interleaving of four hooks checked"), "model": "fable"}), None)
+check("Fable pick with a too-short Fable reason denied",
       verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable").replace(
           "Fable: not the best fit because nothing here needs long careful reading",
-          "Fable: permission not given yet"), "model": "fable"}), "deny")
-
-check("a yes 'without conditions' is still a yes",
+          "Fable: deep work"), "model": "fable"}), "deny")
+check("Fable pick whose Fable field says it is not needed denied",
       verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable").replace(
           "Fable: not the best fit because nothing here needs long careful reading",
-          "Fable: asked, yes given without conditions at 00:40"), "model": "fable"}), None)
-check("a yes beside an unrelated 'not' is still a yes",
-      verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable").replace(
-          "Fable: not the best fit because nothing here needs long careful reading",
-          "Fable: asked, yes given, not a default choice here"), "model": "fable"}), None)
+          "Fable: not needed for this one-file typo fix"), "model": "fable"}), "deny")
+check("a non-Fable pick saying Fable is not the best fit stays silent",
+      verdict(ST, {"prompt": GOOD_SONNET, "model": "sonnet"}), None)
 check("the template pasted with its placeholders denied",
       verdict(ST, {"prompt": "x\nModel-fit: sonnet -- <why it fits this task, in words>; "
                              "Alternative: opus -- <why it was rejected for this task>; "
-                             "Fable: <asked, yes given | not the best fit because ...>",
+                             "Fable: <why Fable fits this task | not the best fit because ...>",
                    "model": "sonnet"}), "deny")
 check("a real reason that mentions <model> in its own words is allowed",
       verdict(ST, {"prompt": GOOD_SONNET.replace(

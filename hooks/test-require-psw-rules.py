@@ -97,24 +97,25 @@ check("missing transcript fails open", run(edit(PAGE, "/nonexistent")) is None)
 check("malformed payload fails open", run(None, raw="not json") is None)
 
 # ai-config#5632, #7330: exercises and solutions also need the exercise rules.
-RULES = ("Bash", {"command": "cat " + PSW + "exercises/*.qmd"})
-ONE_ASK = ("Read", {"file_path": PSW + "assessment/one-ask.qmd"})
+RULES = ("Read", {"file_path": PSW + "exercises/pair-with-solution.qmd"})
 EXR = "/repo/mcs/chapters/_subfiles/t/_boolean_exr.qmd"
 ex = run(edit(EXR, transcript(ALL)))
-reason = ex["hookSpecificOutput"]["permissionDecisionReason"] if ex else ""
-check("exercise denied without the exercise rules, with a link to each",
-      "psw/chapters/exercises.html" in reason
-      and "psw/chapters/assessment.html#ask-for-one-task-per-question" in reason)
-check("exercise allowed after both reads", run(edit(EXR, transcript(ALL + [RULES, ONE_ASK]))) is None)
-check("exercise denied without the one-ask rule", run(edit(EXR, transcript(ALL + [RULES]))) is not None)
-check("exercise denied without the exercises chapter", run(edit(EXR, transcript(ALL + [ONE_ASK]))) is not None)
+check("exercise denied without the exercise rules, with a link to them",
+      ex is not None and "psw/chapters/exercises.html#pair-each-exercise-with-its-solution"
+      in ex["hookSpecificOutput"]["permissionDecisionReason"])
+check("exercise allowed after the rules", run(edit(EXR, transcript(ALL + [RULES]))) is None)
+for label, read in {
+        "a glob over the chapter's files": ("Bash", {"command": "cat " + PSW + "exercises/*.qmd"}),
+        "the path as the deny prints it": (
+            "Bash", {"command": "cat psw/chapters/exercises/pair-with-solution.qmd"}),
+        "the page the deny links": ("WebFetch", {
+            "url": "https://morrison-lab.github.io/psw/chapters/exercises.html#pair-each-exercise-with-its-solution"}),
+}.items():
+    check("exercise allowed after reading " + label, run(edit(EXR, transcript(ALL + [read]))) is None)
 check("the exercises chapter file only includes the rules, so it does not count",
-      run(edit(EXR, transcript(ALL + [ONE_ASK, ("Read", {"file_path": PSW + "exercises.qmd"})]))) is not None)
-check("nor does the assessment chapter file",
-      run(edit(EXR, transcript(ALL + [RULES, ("Read", {"file_path": PSW + "assessment.qmd"})]))) is not None)
-pages = [("WebFetch", {"url": "https://morrison-lab.github.io/psw/chapters/%s" % n}) for n in (
-    "exercises.html", "assessment.html#ask-for-one-task-per-question")]
-check("reading the exercise pages the deny links discharges", run(edit(EXR, transcript(ALL + pages))) is None)
+      run(edit(EXR, transcript(ALL + [("Read", {"file_path": PSW + "exercises.qmd"})]))) is not None)
+check("nor does another file of that chapter",
+      run(edit(EXR, transcript(ALL + [("Read", {"file_path": PSW + "exercises/fading.qmd"})]))) is not None)
 check("solution file gated",
       run(edit("/repo/mcs/chapters/_subfiles/t/_boolean_sol.qmd", transcript(ALL))) is not None)
 check("mds-style _exr- name gated",
@@ -122,7 +123,7 @@ check("mds-style _exr- name gated",
 check("exercise outside chapters/ gated",
       run(edit("/repo/mcsg/exercises/logic/_exr-boolean.qmd", transcript(ALL))) is not None)
 check("the exercise rules alone do not discharge an exercise",
-      run(edit(EXR, transcript([RULES, ONE_ASK]))) is not None)
+      run(edit(EXR, transcript([RULES]))) is not None)
 div = {"tool_name": "Write", "transcript_path": transcript(ALL),
        "tool_input": {"file_path": PAGE, "content": ":::{#exr-x}\nAsk.\n:::\n"}}
 check("exr div in content gated", run(div) is not None)

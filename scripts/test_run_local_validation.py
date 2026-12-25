@@ -492,6 +492,13 @@ def test_missing_pytest_is_not_a_failure():
         check("a pytest step that fails with pytest installed is still FAILED",
               rc == 1 and "FAILED: Suites" in out)
 
+        wf.write_text("jobs:\n  validate:\n    steps:\n      - name: Suites\n"
+                      "        run: python3 -m pytest ${{ matrix.dir }}\n", encoding="utf-8")
+        rc, out, err = run(False)
+        check("a step that cannot run for another reason keeps that reason",
+              "not run: Suites" in out and "cannot import pytest" not in out
+              and "leaves no stamp" not in err)
+
 
 def test_list_shows_availability_note():
     """Under --list a step with a requires probe says availability is unchecked."""

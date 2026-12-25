@@ -71,6 +71,9 @@ ARDI's wait for CI is where the loop moves on:
 once the PR is pushed and its check-in is armed, start the next issue,
 and return to the PR's ARDI when that check-in or a PR event wakes you
 ([`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#a-waiting-thread-takes-the-next-issue)).
+When a finished branch must wait for its PR, claim the issue and name the branch there,
+and read the branch behind any `held` line before redoing its work
+([Holding a finished branch](../../shared/workflow/keep-agent-on-backlog.md#holding-a-finished-branch)).
 
 After ARDI completes clean on the current MR/PR:
 

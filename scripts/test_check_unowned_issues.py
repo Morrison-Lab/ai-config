@@ -42,6 +42,48 @@ check("claim comment owns the issue",
       cui.find_unowned([issue(4, ["P1"], comments=["Claimed by thread X"])], NOW) == [])
 check("unlabeled issue is ignored", cui.find_unowned([issue(5, ["bug"])], NOW) == [])
 
+# A held branch, in the shape GitHub returned for Morrison-Lab/lds#2342.
+COMMIT = "repos/Morrison-Lab/lds/commits/4826923792803770084cba2924bb1b81bdd28bd4"
+
+
+def referenced(created="2026-11-06T00:03:16Z", path=COMMIT):
+    return {"event": "referenced", "created_at": created,
+            "commit_url": f"https://api.github.com/{path}"}
+
+
+def reader(heads, pulls=()):
+    answers = {f"{COMMIT}/branches-where-head": [{"name": n} for n in heads],
+               f"{COMMIT}/pulls": list(pulls)}
+
+    def read(path):
+        if path not in answers:
+            raise cui.subprocess.CalledProcessError(1, ["gh"], stderr="HTTP 404")
+        return answers[path]
+    return read
+
+
+def held(events, read):
+    return cui.held_branch(events, NOW, read)
+
+
+BRANCH = "claude/project-thread-3fpv8u"
+check("a pushed branch with no PR holds the issue", held([referenced()], reader([BRANCH])) == BRANCH)
+check("a commit with a PR holds nothing", held([referenced()], reader([BRANCH], [{"number": 1}])) == "")
+check("the default branch holds nothing", held([referenced()], reader(["main"])) == "")
+check("a commit that ends no branch holds nothing", held([referenced()], reader([])) == "")
+check("an old commit holds nothing",
+      held([referenced("2026-10-20T00:00:00Z")], reader([BRANCH])) == "")
+check("an unreadable commit is passed over",
+      held([referenced(path="repos/x/y/commits/1"), referenced("2026-11-05T00:00:00Z")],
+           reader([BRANCH])) == BRANCH)
+check("other events are not read",
+      held([{"event": "referenced", "created_at": "2026-11-06T00:00:00Z", "commit_url": None},
+            {"event": "labeled", "created_at": "2026-11-06T00:00:00Z"}], reader([BRANCH])) == "")
+unowned, held_items = cui.split_held(cui.find_unowned(
+    [{**issue(70, ["P1"]), "held_branch": BRANCH}, issue(71, ["P1"])], NOW))
+check("a held issue is listed apart from the unowned ones",
+      [i["number"] for i in unowned] == [71] and [i["number"] for i in held_items] == [70])
+
 found = cui.find_unowned([issue(6, ["P2"])], NOW)
 check("old P2 is reported but never overdue", len(found) == 1 and not found[0]["overdue"])
 

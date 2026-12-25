@@ -221,14 +221,10 @@ so silence proves nothing and the read-back in the next sentence stays required.
 And a loop that posts to a forge should read one posted body back before posting the rest,
 since the first body is where the corruption shows.
 
-No guard was built at this occurrence, and that is a gap rather than a discharge:
-`shared/workflow/fixing-mistakes-is-top-priority.md` makes the prevention mechanism the next priority after the fix,
-and the condition is decidable,
-a `PreToolUse` regex over the Bash command for an unquoted delimiter with a backtick or dollar sign in the heredoc body,
-so `hooks/no-mistake-without-a-hook.py`'s one discharge (a mistake that cannot be mechanized) does not apply,
-and `shared/principles/deterministic-tools.md`'s third-occurrence bar is about repeated work, not a repeated mistake.
-Issue #3230's done-when asks only that a guard be considered, for a stderr-conditioned check;
-the `PreToolUse` regex above is the decidable half of that check, and building it is what closes the gap.
+`hooks/no-backtick-in-unquoted-heredoc.py` now refuses the command itself (2026-12-25):
+an unquoted heredoc whose body holds a backtick no backslash escapes.
+It leaves `$VAR` and `$(...)` alone, since those are how a wanted expansion is written,
+so a literal dollar sign in an unquoted body is still yours to catch.
 
 - **Do:** compose the bodies in one tool call and post them in a second,
   and treat `command not found` or `No such file or directory` on the first call's stderr as the payload probably having been substituted,

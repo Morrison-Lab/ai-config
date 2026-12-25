@@ -468,7 +468,7 @@ A clean automated review from every available provider evaluating the current HE
   the 2026-08-30 ([#2668](https://github.com/Morrison-Lab/ai-config/pull/2668)) and 2026-08-31 ([#2736](https://github.com/Morrison-Lab/ai-config/pull/2736)) cases.
   In #2668 the united file passed both sides' suites and still carried two defects: a negated sentence read as resolved, and a regex whose branches overlapped backtracked for 51 seconds.
   In #2736 the merge had no conflict in the file, and its review still found twelve defects.
-- **Canonical Rule**: [`batch-merge-and-resolve.md`](../shared/workflow/batch-merge-and-resolve.md)'s "Five silent failure modes arrive through a merge nothing flags" section establishes that defects arrive through cleanly-resolved merges and clean auto-merges;
+- **Canonical Rule**: [`batch-merge-and-resolve.md`](../shared/workflow/batch-merge-and-resolve.md)'s "Six silent failure modes arrive through a merge nothing flags" section establishes that defects arrive through cleanly-resolved merges and clean auto-merges;
   this pattern covers both the case where the conflict *was* seen and resolved, and the clean auto-merge where no conflict was raised.
   [`fact-check-code-logic.md`](../shared/coding/fact-check-code-logic.md) covers verifying the implementation rather than trusting its green suite.
 - **Fix**: Treat a union resolution or clean auto-merge of independently grown logic as new code with zero targeted coverage: derive probes from the cross product of the two sides' extensions (each new prefix with each new verb with each new branch), include negated and failing inputs, and time the regex on a pathological non-matching input before committing.

@@ -6,7 +6,7 @@ not use `ALLOW_UNREVIEWED_PUSH=1`, then used it on the fourth. The new reason
 may have been sound, but the user had been told otherwise and was never asked.
 
 It WARNS, never blocks, when both hold:
-  - the command uses an override: an `ALLOW_...=` or `FABLE_SUBAGENT_OK=`
+  - the command uses an override: an `ALLOW_...=`
     assignment before a command or in an `export`, or `--force`, `-f` or
     `--no-verify` on `git push`, or `-n` or `--no-verify` on `git commit`;
   - the latest reply in the transcript that names that override says, in the
@@ -50,7 +50,7 @@ except Exception as _exc:  # broken install: say so, then allow
           "not evaluating", file=sys.stderr)
     simple_commands = None
 
-VARIABLE = re.compile(r"(ALLOW_[A-Z0-9_]+|FABLE_SUBAGENT_OK)=(?!0?$)")
+VARIABLE = re.compile(r"(ALLOW_[A-Z0-9_]+)=(?!0?$)")
 GIT_FLAGS = {
     "push": {"--force": "--force", "-f": "--force", "--no-verify": "--no-verify"},
     "commit": {"--no-verify": "--no-verify", "-n": "--no-verify"},

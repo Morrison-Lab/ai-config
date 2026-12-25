@@ -112,9 +112,7 @@ get_current_model() {
 recommend_model() {
     local score="$1"
 
-    if [[ "$score" -le 1 ]]; then
-        echo "fable"
-    elif [[ "$score" -le 2 ]]; then
+    if [[ "$score" -le 2 ]]; then
         echo "haiku"
     elif [[ "$score" -le 5 ]]; then
         echo "sonnet"
@@ -126,10 +124,10 @@ recommend_model() {
 model_tier() {
     local model="$1"
     case "$model" in
-        fable|fable5|claude-fable-5) echo 0 ;;
         haiku|claude-haiku*|claude-3-haiku*) echo 1 ;;
         sonnet|claude-sonnet*|claude-3-sonnet*) echo 2 ;;
         opus|claude-opus*|claude-3-opus*) echo 3 ;;
+        fable|fable5|claude-fable-5*) echo 4 ;;
         *) echo -1 ;; # unknown
     esac
 }

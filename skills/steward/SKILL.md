@@ -58,6 +58,10 @@ read the linked file before acting on that point.
   re-run the whole review workflow ("Re-run all jobs") or push,
   so a fresh verdict posts.
   See [`review-verdict-pitfalls`](../../shared/workflow/review-verdict-pitfalls.md).
+- **Clear a NOT CLEAN you posted with `### Verdict: CLEAN` and a `Reviewed-Commit: <full sha>` line.**
+  Post it only after a new review of the current head.
+  A plainer clean comment does not replace the earlier verdict.
+  See [`adversarial-self-review`](../../shared/workflow/adversarial-self-review.md#a-relayed-not-clean-round-is-a-standing-verdict-under-your-login-so-close-it-with-a-clean-one-on-the-new-head).
 
 ## CI
 

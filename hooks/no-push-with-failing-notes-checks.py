@@ -37,14 +37,20 @@ as CI does through its `terms-dirs` input. The hook picks the same sites per rep
 in the caller workflow overrides it), shallow-clones them into
 `~/.cache/ai-config/terms-from/`, and passes them as `TERM_LINKS_TERMS_DIRS`. Without
 them the hook knew 823 terms to CI's 1909 and passed pushes CI then failed (ai-config#5022).
+When a site cannot be fetched, the check also calls an opt-out marker stale if the term it
+covers is defined there. Deleting nine such markers made CI fail (ai-config#5921), so those
+findings are dropped then.
 
 Bypass: prefix the command with `AI_CONFIG_SKIP_PUSH_CHECKS='<reason>'`. The
 reason must be real text (not `1`/`true`); every bypass is appended to
 `~/.cache/ai-config/push-check-bypass.log` as one JSON line.
 
+Runs no check when a tracked symlink leads out of the repository's files, since a check
+would read and print what the link points at (ai-config#5948).
+
 Fails OPEN, with a visible systemMessage, when the checker cannot be fetched,
-times out, or the base ref is missing: an unverifiable check must not wedge a
-push, but it must not pass silently either.
+times out, the base ref is missing, or such a symlink exists: an unverifiable check
+must not wedge a push, but it must not pass silently either.
 """
 from __future__ import annotations
 
@@ -637,6 +643,23 @@ def only_uncommitted(git_root: str, output: str) -> bool:
     return True
 
 
+STALE_FINDING = re.compile(r"(?:::(?:error|warning)\b[^\n]*::| +[^\n]+:\d+: )\[stale-allow\]")
+
+
+def without_stale_allow(output: str) -> str:
+    """`output` without the findings that call an opt-out marker stale.
+
+    gha's script prints each finding twice: a `  path:line: [rule] text` line and an
+    annotation."""
+    return "\n".join(ln for ln in output.split("\n") if not STALE_FINDING.match(ln))
+
+
+# What a run whose only findings were stale markers may still print: blank lines,
+# workflow commands that report nothing, and the check's own count of its findings.
+ROUTINE = re.compile(r"\s*$|::(?:notice|group|endgroup|debug)\b"
+                     r"|check-term-links: \d+ finding\(s\); \d+ known term\(s\)\.$")
+
+
 def findings(output: str, limit: int = 25) -> str:
     lines = [ln for ln in output.splitlines() if ln.startswith("::error") or ln.startswith("::warning")]
     lines = lines or output.splitlines()[-limit:]
@@ -727,6 +750,28 @@ def pushed_other_than_head(argv, git_root: str, head: str | None) -> str | None:
     return None
 
 
+def links_leaving(git_root: str) -> list[str] | None:
+    """The tracked symlinks that resolve outside the repository's files, or None when git
+    cannot list them (ai-config#5948).
+
+    The checks read whatever a path leads to and print lines from it, so a committed
+    `m.qmd -> ~/.netrc` would show a private file. `.git` counts as outside: its config can
+    hold a credential."""
+    listed = _git(["ls-files", "-s", "-z"], cwd=git_root)
+    if listed is None:
+        return None
+    root = os.path.realpath(git_root)
+    leaving = []
+    for entry in listed.split("\0"):
+        meta, _, path = entry.partition("\t")
+        if not meta.startswith("120000 "):
+            continue
+        target = os.path.relpath(os.path.realpath(os.path.join(root, path)), root)
+        if target.split(os.sep)[0] in (os.pardir, ".git"):
+            leaving.append(path)
+    return leaving
+
+
 def evaluate(command: str):
     """Return ("deny", reason) | ("note", message) | None."""
     if _SIBLING is None:
@@ -769,6 +814,13 @@ def evaluate(command: str):
             continue
         if head and head == _git(["rev-parse", base + "^{commit}"], cwd=git_root):
             continue
+        links = links_leaving(git_root)
+        if links != []:
+            why = (f"the tracked symlink `{links[0]}` points outside the repository's files" if links
+                   else "git could not list the tracked symlinks")
+            notes.append(f"Doc checks skipped: {why}, and a check would read what it points at. "
+                         + unrun_summary(git_root, [c["name"] for c in calls]))
+            continue
         by_ref: dict[str, str | None] = {}
         runnable = []
         for call in calls:
@@ -787,17 +839,23 @@ def evaluate(command: str):
                          for r in terms_from(git_root, c)})
         with ThreadPoolExecutor(max_workers=max(1, len(runnable), len(wanted))) as pool:
             fetched = dict(zip(wanted, pool.map(ensure_terms_repo, wanted)))
-            for slug in wanted:
-                if not fetched[slug]:
-                    notes.append(f"check-term-links: could not fetch {slug} for its terms, "
-                                 "so it knows fewer terms than CI.")
+            unfetched = {slug for slug in wanted if not fetched[slug]}
+            for slug in sorted(unfetched):
+                notes.append(f"check-term-links: could not fetch {slug} for its terms, "
+                             "so it knows fewer terms than CI. Keep every opt-out marker: this run "
+                             "cannot tell a stale one.")
             results = list(pool.map(
                 lambda cg: run_check(
                     git_root, cg[1], cg[0], base,
                     " ".join(fetched[r] for r in terms_from(git_root, cg[0]) if fetched.get(r))),
                 runnable))
         failed = []
-        for n, status, out in results:
+        for (call, _), (n, status, out) in zip(runnable, results):
+            if n == "check-term-links" and unfetched.intersection(terms_from(git_root, call)):
+                kept = without_stale_allow(out)
+                if kept != out and all(ROUTINE.match(line) for line in kept.split("\n")):
+                    continue  # nothing else was reported, and the note above says why
+                out = kept
             if status == "fail" and only_uncommitted(git_root, out):
                 notes.append(f"{n} reports only uncommitted text, which this push does not carry. Fix it before "
                              f"you commit it; CI still checks the committed text:\n{findings(out)}")

@@ -166,6 +166,21 @@ state what the options share before picking one.
 An option set has a presupposition, and naming it is what makes rejecting it
 possible; unnamed, it is simply the shape of the question.
 
+Then check that the set is complete before you choose within it.
+Look for an option outside the set that reaches the goal better, and recommend it when it wins.
+Common ones are:
+
+- treat the phrase as its own term: define it, or link a definition that exists;
+- do both;
+- do neither, or remove the thing;
+- move it elsewhere;
+- reframe the goal ([`proactively-suggest-alternatives`](../principles/proactively-suggest-alternatives.md)).
+
+On 2026-12-17 Ezra asked whether "a held-out set" in an lds theorem should link to the validation-set or the test-set definition.
+The agent picked one.
+"Held-out set" is a term of its own, which sds already defines, and Ezra had to propose that link
+([ai-config#6852](https://github.com/Morrison-Lab/ai-config/issues/6852)).
+
 For a question that asserts its premise, add a fourth: name the premise the
 question's grammar asserts, and check it against the artifact the question
 is about before answering --- a "why did you rewrite X" against the file
@@ -188,12 +203,14 @@ checkable by a reader, and a resolution to be thoughtful is not.
   or not.
 - **Do:** name what a posed choice's options presuppose, before answering
   within them.
+- **Do:** say which option outside the set you considered, when someone offers "A or B".
 - **Do:** re-derive a supplied measurement --- check the conditions under
   which it was taken --- rather than accepting the number and reasoning only
   from it.
 - **Do:** check a "why did you X" question's premise against the artifact X
   names before answering why, whenever X is a claim about your own past
   action.
+- **Don't:** choose between two offered link targets before you check whether the phrase itself is a defined term.
 - **Don't:** work around a wrong brief silently --- delivering something that
   quietly repairs the instruction reads as competence and leaves the error in
   place for the next reader.

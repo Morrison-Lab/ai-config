@@ -20,7 +20,7 @@ Re-arm it periodically, since webhooks can't fill that gap --- and word each re-
 Drive every review round to fully-clean.
 
 This watch process never formally invokes the `ardi` skill, so read `skills/ardi/SKILL.md` step 6 for the re-request-review mechanics before pushing a fix: after a push, the push itself already triggers the review --- don't also post "@claude review again" in the same round.
-On workflows with `concurrency: cancel-in-progress`, the two triggers race and cancel each other, leaving the latest commit's review canceled and `require-review` red for no code reason.
+On workflows with `concurrency: cancel-in-progress`, the two triggers race and cancel each other, which can leave the latest commit with a canceled review and no verdict.
 Only post the mention when a round pushed no code (all Rebut/Defer).
 
 Surface to me only when an item is ambiguous, architecturally significant, or deadlocked (the `ardi` skill's escalation rule still applies), or when the PR is clean.
@@ -44,6 +44,18 @@ See also [`report-mistakes-proactively`](report-mistakes-proactively.md).
   passing the exact number returned by the create call.
 - **Don't:** batch a PR subscription tool call with the PR creation call.
 - **Don't:** compute or predict a PR number based on recent repo activity.
+
+**Blocked on another PR.**
+When your PR waits on a PR that another thread owns, watch that PR yourself
+([ai-config#6931](https://github.com/Morrison-Lab/ai-config/issues/6931), from [lds#4127](https://github.com/Morrison-Lab/lds/pull/4127) waiting on [lds#4032](https://github.com/Morrison-Lab/lds/pull/4032) on 2026-12-18).
+
+- **Do:** subscribe to the blocking PR, and arm a wake every few hours that reads its state, since no webhook reports a merge.
+- **Do:** when it merges, bring `main` into your branch as a named fix (case (b) of [`sync-with-main`](sync-with-main.md), naming the blocking PR), rerun the checks, and post the result in the same turn.
+- **Do:** when it closes without merging, say so, and say what your PR does without it.
+- **Don't:** ask the user to tell you when the blocking PR merges.
+  The state is one read away.
+- **Don't:** push to the blocking PR or drive it because yours waits on it.
+  Message its thread if it is stuck.
 
 **Review-only.**
 Do not start ARDI, do not push fixes, and do not merge.

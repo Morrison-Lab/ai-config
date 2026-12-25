@@ -135,9 +135,12 @@ What does not distinguish them is anything the blocked session is shown: the mes
 - **Do:** read a verbatim-repeating block message as a candidate gap in the message, once the blocked action's own output says it succeeded.
 - **Don't:** infer from a successful POST and an arriving review that the obligation discharged --- neither is what the hook measures.
 
-Tracked as [ai-config#3017](https://github.com/Morrison-Lab/ai-config/issues/3017), whose suggested fix states the constraint in the request's own instruction;
-that issue was still open when this was written, so the message on `main` is unchanged.
-Third occurrence rather than a new lesson, so it meets [`deterministic-tools`](../principles/deterministic-tools.md)'s bar for building something --- and the something is the message, since the rule was already written down twice and the message is what a blocked session actually reads.
+Third occurrence rather than a new lesson, so it met [`deterministic-tools`](../principles/deterministic-tools.md)'s bar for building something --- and the something was the message, since the rule was already written down twice and the message is what a blocked session actually reads.
+[ai-config#3017](https://github.com/Morrison-Lab/ai-config/issues/3017), closed 2026-09-03, tracked that fix: the message now says to request the review "as the only command in this call".
+
+**Fourth occurrence, 2026-09-05, two days after that fix** ([ai-config#3300](https://github.com/Morrison-Lab/ai-config/issues/3300)).
+The request was written `gh api ... >/tmp/rr.txt 2>&1; echo "POST rc=$?"; head -c 400 /tmp/rr.txt`, so two commands followed it, and the hook refused the Stop three times.
+The issue does not say which version of the hook that session ran, so this does not show that the new message fails.
 
 See [`pr-on-claim.cases.md`](pr-on-claim.cases.md), "The blocking message prescribes a non-dischargeable shape".
 
@@ -212,7 +215,7 @@ See [`pr-on-claim.cases.md`](pr-on-claim.cases.md),
 "A redaction PR must not get an AI reviewer".
 
 **Don't mark ready within seconds of the final push --- the two review runs race and the WRONG one can get cancelled.**
-On repos whose review workflow runs on `pull_request` (`synchronize`, `ready_for_review`) with `concurrency: cancel-in-progress`, a push followed immediately by `gh pr ready` fires two runs a second apart, and the cancellation can land on the newer one, leaving the current head with a cancelled review job and a red require-review check while an older, nominally-stale run posts the real verdict.
+On repos whose review workflow runs on `pull_request` (`synchronize`, `ready_for_review`) with `concurrency: cancel-in-progress`, a push followed immediately by `gh pr ready` fires two runs a second apart, and the cancellation can land on the newer one, leaving the current head with a cancelled review job and no verdict while an older, nominally-stale run posts the real verdict.
 See [`pr-on-claim.rationale.md`](pr-on-claim.rationale.md) for the full mechanism and the recovery command.
 
 **The race has a second, sharper failure direction, and it is worse than a cancellation: no `ready_for_review` run at all.**

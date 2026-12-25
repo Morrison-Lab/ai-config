@@ -1587,4 +1587,6 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
+    from lib.provenance import print_provenance  # noqa: E402
+    print_provenance(__file__)
     sys.exit(main())

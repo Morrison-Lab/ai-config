@@ -555,6 +555,82 @@ check(
     out,
 )
 
+# --- workflow_run runs that belong to another branch (ai-config#4651) -------
+
+
+def timed(name, event, conclusion, created, finished, attempt=1, status="completed"):
+    return {
+        **run(name),
+        "event": event,
+        "status": status,
+        "conclusion": conclusion,
+        "run_attempt": attempt,
+        "created_at": f"2026-11-28T{created}Z",
+        "run_started_at": f"2026-11-28T{created}Z",
+        "updated_at": f"2026-11-28T{finished}Z",
+    }
+
+
+PUSH = timed("Quarto Publish", "push", "success", "10:00:00", "10:10:00")
+
+
+def gate(created, conclusion="failure"):
+    return timed("Annotation gate", "workflow_run", conclusion, created, "11:00:00")
+
+
+code, out = capture_evaluate([PUSH, gate("10:05:00")])
+check("a red gate another branch triggered is not counted", code == 0, out)
+check("the uncounted gate is still named", "Not counted: Annotation gate" in out, out)
+
+for label, created in [
+    ("just after the push run finished", "10:10:02"),
+    ("just after the push run started", "10:00:02"),
+]:
+    code, out = capture_evaluate([PUSH, gate(created)])
+    check(f"a red gate created {label} is counted", code == mod.NOT_CLEAN_EXIT, out)
+
+code, out = capture_evaluate([gate("10:10:02"), PUSH])
+check("the order of the list does not matter", code == mod.NOT_CLEAN_EXIT, out)
+
+code, out = capture_evaluate([PUSH, gate("09:59:59")])
+check("a gate created before the push cannot be its own", code == 0, out)
+
+rerun = timed("Quarto Publish", "push", "success", "10:00:00", "10:40:00", attempt=2)
+code, out = capture_evaluate([rerun, gate("10:10:02")])
+check("a re-run push run's gate is counted", code == mod.NOT_CLEAN_EXIT, out)
+
+deploy = timed("Deploy", "workflow_run", "success", "10:10:02", "10:20:00")
+code, out = capture_evaluate([PUSH, deploy, gate("10:20:02")])
+check("a gate its own deploy triggered is counted", code == mod.NOT_CLEAN_EXIT, out)
+
+foreign_deploy = timed("Deploy", "workflow_run", "success", "10:05:00", "10:20:00")
+code, out = capture_evaluate([PUSH, foreign_deploy, gate("10:20:02")])
+check("a gate another branch's deploy triggered is not counted", code == 0, out)
+
+comment = timed("Claude Code", "issue_comment", "skipped", "10:04:50", "10:04:59")
+code, out = capture_evaluate([PUSH, comment, gate("10:05:00")])
+check("a comment run does not make a gate this commit's own", code == 0, out)
+
+for event in ("workflow_dispatch", "schedule"):
+    manual = timed("Quarto Publish", event, "success", "10:30:00", "10:40:00")
+    code, out = capture_evaluate([PUSH, manual, gate("10:40:02")])
+    check(f"a gate a {event} run triggered is counted", code == mod.NOT_CLEAN_EXIT, out)
+
+undated = {**gate("10:05:00"), "created_at": None}
+code, out = capture_evaluate([undated])
+check("a gate with no creation time is counted with no trigger", code == mod.NOT_CLEAN_EXIT, out)
+code, out = capture_evaluate([PUSH, undated])
+check("a gate with no creation time is counted", code == mod.NOT_CLEAN_EXIT, out)
+
+running = timed("Quarto Publish", "push", None, "10:00:00", "10:05:00", status="in_progress")
+code, out = capture_evaluate([running, gate("10:05:02", "success")])
+check("an unfinished push run is still reported", code == mod.NOT_CLEAN_EXIT, out)
+check("an unfinished push run has not triggered a gate", "Not counted" in out, out)
+
+code, out = capture_evaluate([gate("10:05:00", "success")])
+check("only another branch's runs -> exit 3, not clean", code == mod.NO_RUNS_EXIT, out)
+check("only another branch's runs -> says so", "none of its own yet" in out, out)
+
 # --- parse_runs() tests ----------------------------------------------------
 
 check("parse_runs: empty string returns empty list", mod.parse_runs("") == [])

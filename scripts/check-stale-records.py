@@ -126,7 +126,7 @@ def _clean_target(target: str) -> str | None:
 
 def link_targets(text: str) -> list[str]:
     """Relative markdown-link targets in `text`, ignoring code."""
-    stripped = strip_code_spans(strip_fences(text), replacement="")
+    stripped = strip_code_spans(strip_fences(text, swallow_unclosed=True), replacement="")
     targets = []
     for target in LINK.findall(stripped):
         cleaned = _clean_target(target)
@@ -137,7 +137,7 @@ def link_targets(text: str) -> list[str]:
 
 def import_targets(text: str) -> list[str]:
     """Every Claude Code auto-load import (`@path` in col 1) in `text`."""
-    stripped = strip_code_spans(strip_fences(text), replacement="")
+    stripped = strip_code_spans(strip_fences(text, swallow_unclosed=True), replacement="")
     targets = []
     for match in AUTOLOAD.finditer(stripped):
         target = match.group(1).strip()
@@ -493,4 +493,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    from lib.provenance import print_provenance  # noqa: E402
+    print_provenance(__file__)
     sys.exit(main())

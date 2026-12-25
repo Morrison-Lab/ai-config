@@ -1055,15 +1055,18 @@ Filed as [ai-config#3662](https://github.com/Morrison-Lab/ai-config/issues/3662)
 
 Three occurrences of a rule written down in two places is the
 [`deterministic-tools`](../principles/deterministic-tools.md) third-occurrence
-bar, so the instrument is proposed rather than the sentence sharpened:
-[ai-config#3666](https://github.com/Morrison-Lab/ai-config/issues/3666) is a
-warn-only `Stop` guard for a reply calling a SHA nonexistent with no
-forge-side lookup behind it.
+bar, so an instrument holds it rather than a sharper sentence:
+`hooks/warn-link-target-nonexistence.py` also warns on a post that calls a SHA
+nonexistent or made up with no forge lookup of it earlier in the session
+([ai-config#3666](https://github.com/Morrison-Lab/ai-config/issues/3666)).
+The reviewer layer is "Commit called nonexistent from a clone" in
+[`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#commit-called-nonexistent-from-a-clone).
 
 - **Do:** read every SHA a review reports --- the structured payload and the
   prose trailer --- before treating either as the commit it reviewed.
 - **Do:** run `git rev-parse --is-shallow-repository` before reading any
   local absence, existence queries included.
+- **Do:** ask the forge (`gh api repos/<owner>/<repo>/commits/<sha>`) before writing that a commit does not exist, or write "not in this clone".
 - **Don't:** count a second local query as corroboration; both answer for the
   clone, which was never the question.
 
@@ -1077,6 +1080,9 @@ Ezra asked "did you check mds and mcs history?", and the fix, mds#989, repointed
 - **Do:** search the linking repository and the target repository, with their history, before calling a link target nonexistent.
 - **Don't:** read "the target site has no such id" as "no such definition exists";
   it says only where the link should not point.
+
+`hooks/warn-link-target-nonexistence.py` warns on a post that makes the claim with no history search behind it (ai-config#6560);
+the reviewer layer is "Link target called nonexistent after one search" in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#link-target-called-nonexistent-after-one-search).
 
 ## The invoking process is itself a member of the population a filter scopes, and reading the filter's prose does not check that
 

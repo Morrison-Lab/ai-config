@@ -231,8 +231,14 @@ def _simple_commands(text):
     return cmds
 
 
+# `-c`, alone or at the end of a cluster of Python's short flags that take no
+# value (`-uc`). `-W` and `-X` take a value and `-m` ends the options, so a `c`
+# after one of those belongs to its value.
+_DASH_C_RE = re.compile(r"-[bBdEiIOPqsSuvx]*c(.*)", re.DOTALL)
+
+
 def _dash_c_scripts(text):
-    """Script text passed via a bare `python`/`python3` `-c`/`-e` in TEXT."""
+    """Script text passed to a bare `python`/`python3` through `-c` in TEXT."""
     out = []
     for argv in _simple_commands(_blank_heredocs(text)):
         if not argv:
@@ -246,14 +252,12 @@ def _dash_c_scripts(text):
         j = 1
         while j < len(rest):
             arg = rest[j]
-            if arg == "-c" and j + 1 < len(rest):
+            dash_c = _DASH_C_RE.match(arg)
+            if dash_c and dash_c[1]:
+                out.append(dash_c[1])
+            elif dash_c and j + 1 < len(rest):
                 out.append(rest[j + 1])
-                j += 2
-                continue
-            if arg.startswith("-c") and len(arg) > 2:
-                out.append(arg[2:])
                 j += 1
-                continue
             j += 1
     return out
 

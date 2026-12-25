@@ -106,6 +106,58 @@ def main():
         check(f"a scoped exclusion still warns ({phrase[:26]}...)",
               run_hook({"prompt": f"Work in {dirty}. {phrase}"}, clean), True)
 
+    # `read-only` has to describe the agent or its task (ai-config#3354).
+    for phrase in ("The staging DB connection is read-only for safety. Fix f.txt and commit.",
+                   "Run the read-only queries first, then fix f.txt.",
+                   "docs/ is read only, so edit src/ instead.",
+                   "The archive must stay read-only. Fix f.txt.",
+                   "Open the database in read-only mode, then fix f.txt.",
+                   "Fix the spread-only layout."):
+        check(f"read-only said of something else still warns ({phrase[:26]}...)",
+              run_hook({"prompt": f"Work in {dirty}. {phrase}"}, clean), True)
+    for phrase in ("You are read-only.", "This is a read-only review.", "This task is strictly read-only.",
+                   "Read only.", "**Read-only**: report what you find.", "Stay read-only throughout.",
+                   "- read-only\n- report findings", "Work in read-only mode."):
+        check(f"read-only said of the agent does not warn ({phrase[:26]}...)",
+              run_hook({"prompt": f"Review {dirty}. {phrase}"}, clean), False)
+
+    # A Workflow's agents are not visible here, so only the cwd is checked (ai-config#3355).
+    script = f"await agent('Fix the bug in {dirty}')"
+    check("a Workflow over a dirty cwd warns", run_hook({"script": script}, dirty, tool="Workflow"), True)
+    check("a Workflow over a clean cwd does not", run_hook({"script": script}, clean, tool="Workflow"), False)
+    check("a Workflow whose script isolates its agents does not warn",
+          run_hook({"script": "await agent('Fix it', {isolation: 'worktree'})"}, dirty, tool="Workflow"), False)
+
+    # A brief that reviews a diff which is empty (ai-config#3118).
+    def with_origin(committed, dirty_too=False):
+        d = make_repo(False)
+        git = lambda *a: subprocess.run(["git", "-C", d, *a], capture_output=True, check=True)
+        git("update-ref", "refs/remotes/origin/main", "HEAD")
+        if committed or dirty_too:
+            with open(os.path.join(d, "f.txt"), "w", encoding="utf-8") as fh:
+                fh.write("three\n")
+        if committed:
+            git("commit", "-qam", "work")
+        return d
+
+    brief = "Read-only review. Run `git diff origin/main...HEAD` in "
+    uncommitted, unstarted = with_origin(False, dirty_too=True), with_origin(False)
+    done = with_origin(True)
+    check("the incident: a read-only review of uncommitted work",
+          run_hook({"prompt": f"{brief}{uncommitted}."}, clean), True)
+    check("a review of a branch with no work",
+          run_hook({"prompt": brief + "your cwd."}, unstarted), True)
+    check("a review of committed work", run_hook({"prompt": f"{brief}{done}."}, unstarted), False)
+    check("the path after `git -C` wins over another path",
+          run_hook({"prompt": f"Read-only. See {done}. `git -C {unstarted} diff --stat origin/main`"},
+                   clean), True)
+    check("an empty diff with isolation", run_hook(
+        {"prompt": brief + "your cwd.", "isolation": "worktree"}, unstarted), False)
+    check("a base the repository does not have", run_hook(
+        {"prompt": "Read-only. `git diff origin/nope...HEAD`"}, unstarted), False)
+    check("a placeholder is not a base", run_hook(
+        {"prompt": "Read-only. `git diff origin/<default-branch>...HEAD`"}, unstarted), False)
+
     # `remote` isolation runs the agent elsewhere entirely, so the local
     # dirty tree is unreachable and a warning would be spurious.
     check("an isolation:remote launch does not warn",
@@ -126,8 +178,8 @@ def main():
     bound = {tool for group in man["hooks"].values() for e in group
              for h in e["hooks"] for tool in e.get("matcher", "").split("|")
              if h.get("script") == os.path.basename(HOOK)}
-    check("registered for both Agent and Task",
-          {"Agent", "Task"} <= bound, True)
+    check("registered for Agent, Task and Workflow",
+          {"Agent", "Task", "Workflow"} <= bound, True)
 
     # A path in the prompt that is not a repo must not crash or warn.
     check("a non-repo path in the prompt does not warn",
@@ -187,8 +239,9 @@ def main():
     check("every registration carries the same timeout",
           bool(registered) and len(set(registered)) == 1, True)
     budget = min(registered) if registered else 0
-    check(f"worst-case status time fits the registered {budget}s budget",
-          hookmod.STATUS_TIMEOUT_S * hookmod.MAX_CANDIDATES < budget, True)
+    # Plus one `git diff` for the empty-diff check.
+    check(f"worst-case git time fits the registered {budget}s budget",
+          hookmod.STATUS_TIMEOUT_S * (hookmod.MAX_CANDIDATES + 1) < budget, True)
     check("the cap keeps prompt paths ahead of the cwd",
           got[0] in many, True)
 

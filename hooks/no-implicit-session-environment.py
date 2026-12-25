@@ -24,7 +24,7 @@ For a `create_session` call:
 Denying rather than warning is deliberate: the remedy is one parameter, and
 a warning arrives after the call has already created the session in the
 wrong environment, which cannot be changed afterwards. There is no override
-variable, also on purpose: unlike `no-fable-subagent.py`, the compliant call
+variable, also on purpose: the compliant call
 always exists and costs nothing more -- pass the caller's own id when it
 really is the right one.
 

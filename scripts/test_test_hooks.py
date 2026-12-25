@@ -376,6 +376,12 @@ with tempfile.TemporaryDirectory(prefix="hook-runner-") as tmp:
         (cov, stdout, _) = _capture(th.check_coverage)
         check("an allowlist entry naming no hook in hooks/ fails",
               cov[0] == 1 and "ghost.py is in KNOWN_UNTESTED but is not a hook" in stdout, repr(stdout))
+        th.KNOWN_UNTESTED = {"untested.py"}
+        # A mutant that an interrupted suite left behind (ai-config#5744).
+        (hooks / "tmph5wj4k5r.py").write_text("pass\n", encoding="utf-8")
+        (cov, stdout, _) = _capture(th.check_coverage)
+        check("a leftover tmp*.py mutant is not counted as a hook",
+              cov[0] == 0 and "tmph5wj4k5r" not in stdout, repr(stdout))
     finally:
         th.HOOKS, th.KNOWN_UNTESTED = old_hooks, old_allow
 

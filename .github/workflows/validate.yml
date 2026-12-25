@@ -430,6 +430,8 @@ jobs:
         # ai-config#2992: scripts/lib/shellcmd.py argv splitting, heredoc
         # blanking, and git-invocation classification.
         run: python3 scripts/test_shellcmd.py
+      - name: Test the retry of a command Windows fails to start
+        run: python3 scripts/test_start_retry.py
       - name: Run shell-fixture library tests
         # ai-config#5704: scripts/lib/shell_fixtures.py and findbash.py, which
         # give the hook suites a shell and fake commands that start on Windows,
@@ -525,6 +527,8 @@ jobs:
         # sweep in CI would prove nothing. Its classification logic is pure
         # over the GraphQL payload shape, so the tests cover it offline.
         run: python3 scripts/test_pr_sweep.py
+      - name: Run script provenance tests
+        run: python3 scripts/test_provenance.py
       - name: Run closing-keyword close audit tests
         # Only the tests run here, for the same reason as pr-sweep: the audit
         # queries GitHub via `gh`, while its classifier is pure over the
@@ -945,6 +949,11 @@ jobs:
         # a fragment once and then names it bare is the miss this corpus
         # states in prose and, before this step, had no instrument for.
         run: python3 scripts/check-bare-fragment-mentions.py
+      - name: List Do/Don't pairs that render as part of the list above (advisory)
+        # ai-config#4282. Always exits 0: the corpus held 53 on 2026-12-25.
+        run: python3 scripts/check-merged-lists.py
+      - name: Run check-merged-lists tests
+        run: python3 scripts/test_check_merged_lists.py
       - name: Check bare repo#N references on added prose lines (advisory)
         # ai-config#5132. Advisory because the corpus already holds many bare
         # references (14 on the last 40 commits of main, 2026-11-09), so a gate
@@ -964,12 +973,16 @@ jobs:
         run: python3 scripts/check-personal-identifiers.py
       - name: Run check-personal-identifiers tests
         run: python3 scripts/test_check_personal_identifiers.py
-      - name: Check Do/Don't bullet ordering (advisory)
+      - name: Check Do/Don't bullet ordering in the blocks this branch touches
         # ai-config#3751: in any contiguous block of guidance bullets, all
         # `- **Do:**` bullets must appear before any `- **Don't:**` bullets.
-        # Advisory: reports examined blocks and violations, exiting 0 until
-        # historical violations are cleaned up in a separate sweep PR.
-        run: python3 scripts/check-do-dont-order.py
+        # Strict on touched blocks, because the advisory full scan let new ones
+        # through (ai-config#3980). Older blocks fail once a branch edits them.
+        # Needs history to diff, so it fetches the base.
+        run: |
+          git fetch --quiet --unshallow origin || true
+          git fetch --quiet origin "${{ github.base_ref || github.event.repository.default_branch }}"
+          python3 scripts/check-do-dont-order.py --strict --base-ref FETCH_HEAD
       - name: Run check-do-dont-order tests
         run: python3 scripts/test_check_do_dont_order.py
       - name: Check for chained commit-and-push in fenced blocks
@@ -1056,6 +1069,12 @@ jobs:
           # when the base commit is absent, so a shallow clone here would turn
           # the gate vacuous without turning anything red.
           fetch-depth: 0
+      - name: Check that the base branch was fetched
+        # Every step below diffs against this ref, and two of them only warn
+        # when it is missing, so its absence fails the job here (ai-config#7412).
+        run: >-
+          git rev-parse --verify
+          "origin/${{ github.base_ref || github.event.repository.default_branch }}^{commit}"
       - name: Check new markdown lines for missing semantic breaks
         uses: Morrison-Lab/gha/check-new-line-breaks@f7de7d78ed6d4e2a53bb45ed66d32a052fd54eca # v3 on 2026-12-24
         with:
@@ -1071,10 +1090,12 @@ jobs:
           fail: 'true'
           # Lines added relative to the PR base. The job-level `if:` above
           # already restricts this job to pull_request events, so the
-          # expression can name the base SHA directly; the action's own
-          # skip-with-a-warning path (no base ref) is no longer reachable
-          # from here.
-          base-ref: ${{ github.event.pull_request.base.sha }}
+          # base is never empty; the action's own skip-with-a-warning path (no
+          # base ref) is no longer reachable from here. The base is the branch,
+          # not `pull_request.base.sha`: this job checks out a merge with the
+          # branch's tip, and that SHA can be older, so every PR merged in
+          # between counted as lines this PR added (ai-config#7412).
+          base-ref: origin/${{ github.base_ref || github.event.repository.default_branch }}
       - name: Check lines the PR adds for non-ASCII punctuation
         # ai-config#735. The tree-mode step in the validate job covers only
         # .py and .R, and 2.7K em-dashes already sit in .md, so a whole-tree
@@ -1086,7 +1107,7 @@ jobs:
         run: |
           STATUS=0
           python3 scripts/check-ascii-punctuation.py --diff \
-            --base "${{ github.event.pull_request.base.sha }}" || STATUS=$?
+            --base "origin/${{ github.base_ref || github.event.repository.default_branch }}" || STATUS=$?
           if [ "$STATUS" -eq 2 ]; then
             echo "::warning::ascii-punctuation diff check examined nothing" \
               "or could not run (exit 2); it did not check this PR."
@@ -1097,15 +1118,15 @@ jobs:
         # ai-config#5018. Diff mode: only a note unit the PR touches is checked.
         # Exit 2 (git diff failed, or no memory files) fails the job too, so the
         # gate cannot pass without having looked.
-        run: python3 scripts/check-dynamic-note-expiry.py --base "${{ github.event.pull_request.base.sha }}"
+        run: python3 scripts/check-dynamic-note-expiry.py --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
       - name: Check memory notes that say a check or hook is owed link its issue
         # ai-config#5049. Diff mode: only a note unit the PR touches is checked.
         # Exit 2 (git diff failed, or no memory files) fails the job too, so the
         # gate cannot pass without having looked.
-        run: python3 scripts/check-owed-mechanism.py --base "${{ github.event.pull_request.base.sha }}"
+        run: python3 scripts/check-owed-mechanism.py --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
       - name: Check a PR that adds a check also adds a writer and a reviewer instruction
         # ai-config#5174 (defense in depth, ai-config#5171). Diff mode against the
-        # base SHA; exit 2 (diff unreadable) fails the job, so the gate cannot
+        # base branch; exit 2 (diff unreadable) fails the job, so the gate cannot
         # pass without having looked. The self-test pins each branch, including
         # that an empty diff passes only as "no check added".
         env:
@@ -1113,9 +1134,9 @@ jobs:
           PR_BODY_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/check-check-has-instructions.py --self-test
-          python3 scripts/check-check-has-instructions.py --base "${{ github.event.pull_request.base.sha }}"
+          python3 scripts/check-check-has-instructions.py --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
       - name: Check a PR that changes a rule or a check also updates a skill
-        # ai-config#6583. Diff mode against the base SHA; exit 2 (diff
+        # ai-config#6583. Diff mode against the base branch; exit 2 (diff
         # unreadable) fails the job, so the gate cannot pass without having
         # looked. The self-test pins each branch, including that an empty diff
         # passes only as "no rule or check changed".
@@ -1124,7 +1145,7 @@ jobs:
           PR_BODY_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/check-skill-impact.py --self-test
-          python3 scripts/check-skill-impact.py --base "${{ github.event.pull_request.base.sha }}"
+          python3 scripts/check-skill-impact.py --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
       - name: Check every correction in the registry names three layers
         # Ezra, 2026-12-02: "why aren't you practicing defense in depth
         # consistently?" (shared/workflow/layer-every-correction.md). Whole-file
@@ -1137,7 +1158,7 @@ jobs:
         # ai-config#3660. Rides this job for its full-history checkout and its
         # pull_request gate. Non-blocking: main() returns 0 whatever it finds,
         # since the checks are heuristics over prose.
-        run: python3 scripts/check-prose-citations.py --base "${{ github.event.pull_request.base.sha }}"
+        run: python3 scripts/check-prose-citations.py --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
         continue-on-error: true
       - name: Check PR-number citations against live PR state (advisory)
         # ai-config#1445. Flags an unhedged citation of an open PR and a stale
@@ -1149,7 +1170,7 @@ jobs:
           PR_BODY_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/check-pr-citations.py --self-test
-          python3 scripts/check-pr-citations.py --base "${{ github.event.pull_request.base.sha }}"
+          python3 scripts/check-pr-citations.py --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
 
   lint-markdown:
     uses: Morrison-Lab/gha/.github/workflows/lint-markdown.yml@v3

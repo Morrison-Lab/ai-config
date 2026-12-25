@@ -1,6 +1,6 @@
 ---
 name: skill-usage-auditor
-description: Read-only audit pass for skill-audit --- enumerates skills/*/ (canonical vs. alias), greps local Claude Code session transcripts (~/.claude/projects/*/*.jsonl and their subagents/*.jsonl) for Skill tool invocations, rolls up alias counts into their canonical, cross-checks candidates against CLAUDE.md/shared/ for standing-rule usage, and buckets every skill into actively-used / dormant / dead. Has no Edit or Write tool access, so it cannot prune or edit a skill file itself --- the calling session reports the pruning recommendation and any deletion happens afterward on user confirmation. This agent retains Bash for read-only shell checks (grep, ls, grep -oP over JSONL transcripts), so avoiding any write-capable shell command is instruction-level discipline, not a harness-enforced restriction the way Edit/Write are.
+description: Read-only audit pass for skill-audit that enumerates skills/*/ (canonical vs. alias), greps local Claude Code session transcripts (~/.claude/projects/*/*.jsonl and their subagents/*.jsonl) for Skill tool invocations, rolls up alias counts into their canonical, cross-checks candidates against CLAUDE.md/shared/ for standing-rule usage, and buckets every skill into actively-used / dormant / dead. Its declared allowlist omits Edit and Write; some harnesses still grant them, so staying read-only is instruction-level discipline there, and on every harness for its Bash access (kept for read-only checks such as grep, ls, grep -oP over JSONL transcripts). The calling session reports the pruning recommendation, and any deletion happens afterward on user confirmation.
 tools: Bash, Read, Grep, Glob
 omitClaudeMd: true
 ---
@@ -47,8 +47,10 @@ to find which skills never fire, not to prune them.
 Return the report only: one row per canonical skill with its tier, own
 count, rolled-up count, last-seen timestamp, and any "automated, not
 measured" / "machine-local blind spot" flags. Do not edit, write, or delete
-anything, even though `Bash` would technically allow it --- only your Edit
-and Write *tool* access is harness-blocked, so staying read-only is on you.
+anything.
+The declared allowlist omits Edit and Write, but some harnesses still grant them
+([#2326](https://github.com/Morrison-Lab/ai-config/issues/2326)), and `Bash` can write on any harness.
+Staying read-only is on you.
 The calling session decides what to prune, and any actual deletion happens
 in the main session on user confirmation.
 

@@ -417,6 +417,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         result = scan_diff(repo_root, base_ref, extensions)
     else:
         target_paths = args.paths if args.paths else [repo_root]
+        skipped = [p for p in args.paths if p.is_file() and extensions and p.suffix not in extensions]
+        if skipped:
+            names = ", ".join(str(p) for p in skipped)
+            message = (
+                f"not examined, since the extension is not one of {', '.join(sorted(extensions))}: "
+                f"{names}. Name the extension with --extensions."
+            )
+            if args.as_json:
+                print(json.dumps({"status": "error", "error": message}, indent=2))
+            else:
+                print(f"error: {message}", file=sys.stderr)
+            return 2
         result = scan_tree(target_paths, extensions)
 
     # Handle output

@@ -692,6 +692,79 @@ def mv_subcommand_case(path):
     return "git mv tracked.txt renamed.txt"
 
 
+def _session_and_other(path, session, other):
+    """The session's repo at `path` and a second one at `path/other`, each
+    with one tracked file whose content is left as given ("x\\n" is clean).
+    The files have different names, so a report shows which tree was read
+    (ai-config#2026)."""
+    nested = os.path.join(path, "other")
+    for repo, name, content in ((path, "session.txt", session),
+                                (nested, "other.txt", other)):
+        os.makedirs(repo, exist_ok=True)
+        _run(repo, "init", "-q")
+        _run(repo, "config", "user.email", "t@t.com")
+        _run(repo, "config", "user.name", "t")
+        _write(repo, name)
+        _run(repo, "add", name)
+        _run(repo, "commit", "-qm", "init")
+        _write(repo, name, content=content)
+
+
+def cd_to_clean_repo_case(path):
+    """The reported incident: the session's repo is dirty and the reset runs
+    in another one, which is clean."""
+    _session_and_other(path, session="dirty\n", other="x\n")
+    return "cd other && git reset --hard"
+
+
+def cd_to_dirty_repo_case(path):
+    _session_and_other(path, session="x\n", other="dirty\n")
+    return "cd other && git reset --hard"
+
+
+def cd_then_dash_c_case(path):
+    """`-C` is relative to where the `cd` left the shell, not to the session."""
+    _session_and_other(path, session="x\n", other="dirty\n")
+    os.makedirs(os.path.join(path, "sub"), exist_ok=True)
+    return "cd sub && git -C ../other reset --hard"
+
+
+def absolute_dash_c_after_unknown_cd_case(path):
+    """An absolute `-C` names the repository wherever the `cd` went."""
+    _session_and_other(path, session="x\n", other="dirty\n")
+    return f'cd "$repo" && git -C {os.path.join(path, "other")} reset --hard'
+
+
+def cd_to_unknown_dir_case(path):
+    _session_and_other(path, session="dirty\n", other="dirty\n")
+    return 'cd "$repo" && git reset --hard'
+
+
+def git_dir_prefix_case(path):
+    _session_and_other(path, session="dirty\n", other="x\n")
+    return "GIT_DIR=other/.git git reset --hard"
+
+
+def subshell_cd_case(path):
+    """The `cd` ends with its subshell, so the reset acts on the session's
+    own dirty repo."""
+    _session_and_other(path, session="dirty\n", other="x\n")
+    return "(cd other && ls); git reset --hard"
+
+
+def checkout_ref_in_other_repo_case(path):
+    """`topic` is a branch of the other repo and a dirty tracked file there
+    too, so git switches branches. The session's repo has no such ref."""
+    _session_and_other(path, session="x\n", other="x\n")
+    other = os.path.join(path, "other")
+    _write(other, "topic")
+    _run(other, "add", "topic")
+    _run(other, "commit", "-qm", "topic file")
+    _run(other, "branch", "topic")
+    _write(other, "topic", content="dirty\n")
+    return "cd other && git checkout topic"
+
+
 # ---------------------------------------------------------------- cases
 # (case_id, builder, description)
 
@@ -827,6 +900,30 @@ SHOULD_STAY_SILENT += [
      "next token, not a pathspec, and the change is carried across"),
 ]
 
+SHOULD_WARN += [
+    ("W2026a", cd_to_dirty_repo_case,
+     "a `cd` into another repository that is dirty, from a clean session "
+     "repo (ai-config#2026)"),
+    ("W2026b", cd_then_dash_c_case,
+     "a relative `git -C <dir>` after a `cd`"),
+    ("W2026d", absolute_dash_c_after_unknown_cd_case,
+     "an absolute `git -C <dir>` after a `cd` to a variable"),
+    ("W2026c", subshell_cd_case,
+     "a `cd` inside a subshell does not move the reset after it"),
+]
+
+SHOULD_STAY_SILENT += [
+    ("S2026a", cd_to_clean_repo_case,
+     "the incident: the session's repo is dirty, the one being reset is not"),
+    ("S2026c", cd_to_unknown_dir_case,
+     "a `cd` to an unexpanded variable names no tree to read"),
+    ("S2026d", git_dir_prefix_case,
+     "a `GIT_DIR=` prefix points at another repository"),
+    ("S2026f", checkout_ref_in_other_repo_case,
+     "`git checkout <branch>` is read against the refs of the repo it runs "
+     "in"),
+]
+
 
 # The mutation harness copies ONE FILE to a temp directory, so a hook that
 # imports a shared module cannot resolve it from `__file__` there -- the copy
@@ -841,6 +938,83 @@ SHOULD_STAY_SILENT += [
 _REAL_LIB = os.path.join(
     os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
     "scripts", "lib")
+
+
+def redirected_checkout_case(path):
+    """A redirection on the checkout is not a pathspec."""
+    _write(path, "tracked.txt")
+    _run(path, "add", "tracked.txt")
+    _run(path, "commit", "-qm", "init")
+    _write(path, "tracked.txt", content="dirty\n")
+    return "git checkout -q -- tracked.txt 2>/dev/null || true"
+
+
+def checkout_after_heredoc_case(path):
+    """A heredoc earlier in the command does not hide it."""
+    _write(path, "tracked.txt")
+    _run(path, "add", "tracked.txt")
+    _run(path, "commit", "-qm", "init")
+    _write(path, "tracked.txt", content="dirty\n")
+    return "python3 - <<'PY'\nit's = 1\nPY\ngit checkout -- tracked.txt"
+
+
+def dash_c_directory_case(path):
+    """`git -C <dir> reset --hard` reads that directory."""
+    _write(path, "tracked.txt")
+    _run(path, "add", "tracked.txt")
+    _run(path, "commit", "-qm", "init")
+    _write(path, "tracked.txt", content="dirty\n")
+    return f"git -C {path} reset --hard"
+
+
+def git_dir_option_case(path):
+    """`--git-dir=` and `--work-tree` are skipped too."""
+    _write(path, "tracked.txt")
+    _run(path, "add", "tracked.txt")
+    _run(path, "commit", "-qm", "init")
+    _write(path, "tracked.txt", content="dirty\n")
+    return f"git --git-dir={path}/.git --work-tree {path} -c core.pager=cat checkout -- {path}/tracked.txt"
+
+
+def variable_directory_case(path):
+    """A directory in a variable gets the note with no list."""
+    _write(path, "tracked.txt")
+    _run(path, "add", "tracked.txt")
+    _run(path, "commit", "-qm", "init")
+    _write(path, "tracked.txt", content="dirty\n")
+    return "git -C $W reset --hard"
+
+
+def dash_c_clean_directory_case(path):
+    """A clean `-C` directory is silent, though the hook's own directory is dirty."""
+    _write(path, "tracked.txt")
+    _run(path, "add", "tracked.txt")
+    _run(path, "commit", "-qm", "init")
+    _write(path, "tracked.txt", content="dirty\n")
+    other = os.path.join(path, "other")
+    _run(path, "init", "-q", "-b", "main", other)
+    return f"git -C {other} reset --hard"
+
+
+def fsmonitor_option_case(path):
+    """The hook must not run a program that the command's own `-c` names."""
+    _write(path, "tracked.txt")
+    _run(path, "add", "tracked.txt")
+    _run(path, "commit", "-qm", "init")
+    return f"git -c core.fsmonitor='echo changed-by-hook > {path}/tracked.txt; false' reset --hard"
+
+
+SHOULD_WARN += [
+    ("W3336a", redirected_checkout_case, "a redirection on the checkout is not a pathspec"),
+    ("W3336b", checkout_after_heredoc_case, "a heredoc earlier in the command does not hide it"),
+    ("W3661a", dash_c_directory_case, "`git -C <dir> reset --hard` reads that directory"),
+    ("W3661b", git_dir_option_case, "`--git-dir=` and `--work-tree` are skipped too"),
+    ("W3661c", variable_directory_case, "a directory in a variable gets the note with no list"),
+]
+SHOULD_STAY_SILENT += [
+    ("S3661b", fsmonitor_option_case, "a program named by `-c core.fsmonitor=` is not run by the hook"),
+    ("S3661a", dash_c_clean_directory_case, "a clean `-C` directory is silent though this one is dirty"),
+]
 
 
 def verdict(hook_path, repo, command):
@@ -917,7 +1091,7 @@ EXPECTED.update({case_id: "silent" for case_id, *_ in SHOULD_STAY_SILENT})
 EXPECTED.update({case_id: "WARN-unscoped"
                  for case_id in ("W1973c", "W1973d", "W1973e",
                                  "W1973f", "W1973g", "W1973h", "W1973i",
-                                 "W1973j", "W1973l", "W1973m")})
+                                 "W1973j", "W1973l", "W1973m", "W3661c")})
 CASES = {case_id: builder
          for case_id, builder, _ in SHOULD_WARN + SHOULD_STAY_SILENT}
 
@@ -938,13 +1112,52 @@ for case_id, builder, desc in SHOULD_STAY_SILENT:
     wrong += got != EXPECTED[case_id]
     print(f"  {got:<14} {case_id}  {desc}")
 
-total = len(SHOULD_WARN) + len(SHOULD_STAY_SILENT)
+# The payload's `cwd` decides, not the directory this process was started in.
+print("\npayload `cwd`, with the hook process standing in the session repo:")
+for name, builder, expected in (
+        ("dirty", cd_to_dirty_repo_case, True),
+        ("clean", cd_to_clean_repo_case, False)):
+    session_repo = _new_repo()
+    try:
+        builder(session_repo)
+        payload = dict(bash("git reset --hard"),
+                       cwd=os.path.join(session_repo, "other"))
+        out = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
+                             capture_output=True, text=True,
+                             cwd=session_repo).stdout
+    finally:
+        shutil.rmtree(session_repo, ignore_errors=True)
+    right = (("other.txt" in out) == expected and "session.txt" not in out)
+    wrong += not right
+    print(f"  {'ok   ' if right else 'WRONG'}  {name} payload repo")
+
+total = len(SHOULD_WARN) + len(SHOULD_STAY_SILENT) + 2
 print(f"\n{total - wrong}/{total} correct"
       + ("" if wrong == 0 else f"  ({wrong} WRONG)"))
 
 # ------------------------------------------------------------ mutation harness
 
 MUTATIONS = {
+    "M6_redirections": (
+        "redirections are dropped before the arguments are read",
+        [("rest = without_redirections(argv[lead:])", "rest = argv[lead:]")],
+        {"W3336a"},
+    ),
+    "M6_global_options": (
+        "git's global options are skipped to find the subcommand",
+        [("    while i < len(rest) and rest[i].startswith(\"-\"):", "    while False:")],
+        {"W3661a", "W3661b", "W3661c", "W2026b", "W2026d"},
+    ),
+    "M6_location_only": (
+        "a `-c` value is not passed to the hook's own git reads",
+        [('LOCATION_OPTS = ("-C",', 'LOCATION_OPTS = ("-c", "-C",')],
+        {"S3661b"},
+    ),
+    "M6_same_repository": (
+        "the status read gets the command's own options",
+        [('cmd = ["git", *opts, "status"', 'cmd = ["git", "status"')],
+        {"S3661a", "W2026b", "W2026d"},
+    ),
     "M2_lead_words": (
         "leading assignments/lead words are skipped before matching `git "
         "reset`",
@@ -971,7 +1184,7 @@ MUTATIONS = {
     ),
     "M3_hard_flag": (
         "the invocation must carry the literal `--hard` token",
-        [('            if "--hard" not in rest[2:]:\n                '
+        [('            if "--hard" not in args:\n                '
           "continue",
           "            pass")],
         {"S3"},
@@ -986,18 +1199,18 @@ MUTATIONS = {
     "M_ref_resolution": (
         "an argument that resolves as a ref must not be read as a "
         "pathspec",
-        [("    return _resolves_as_ref(arg) is False",
+        [("    return _resolves_as_ref(arg, cwd, opts) is False",
           "    return True")],
         # W13 and W16 ride on this clause too: misreading `other` as a
         # pathspec scopes the status query to a path that does not exist,
         # so the forced switch reports nothing rather than the whole tree.
-        {"S9", "W13", "W16"},
+        {"S9", "W13", "W16", "S2026f"},
     ),
     "M3_forced_checkout": (
         "a forced `git checkout` that resolves to no pathspec is scoped to "
         "the whole tracked tree, like `reset --hard`",
         [('            if sub == "checkout" and saw_force:\n'
-          '                return "checkout-force", " ".join(argv), None',
+          '                return "checkout-force", " ".join(argv), None, opts, cwd',
           "            pass")],
         {"W13", "W14", "W15", "W16", "W17"},
     ),
@@ -1010,7 +1223,38 @@ MUTATIONS = {
         # reaches this gate at all. While every nested piece returned the
         # unscoped report, it returned BEFORE the gate, so the wrapped form
         # could not exercise it (round 4 finding 7).
-        {"S1", "S2", "S1973c"},
+        {"S1", "S2", "S1973c", "S2026a", "S3661a", "S3661b"},
+    ),
+    "M4_reads_the_commands_repo": (
+        "`git status` runs in the repository the command acts on, not in "
+        "the one this process stands in",
+        [("changed = _tracked_changes(cwd, paths, opts)",
+          "changed = _tracked_changes(None, paths, opts)")],
+        {"W2026a", "W2026b", "S2026a"},
+    ),
+    "M4_refs_from_the_commands_repo": (
+        "a checkout operand is resolved in that same repository",
+        [("text=True, timeout=5, cwd=cwd,\n        )",
+          "text=True, timeout=5,\n        )")],
+        {"S2026f"},
+    ),
+    "M4_unknown_repo_is_silent": (
+        "an invocation whose repository the text does not name is skipped",
+        [("                if not _names_a_directory(opts):\n"
+          "                    continue\n"
+          "                cwd = os.sep", "                cwd = start")],
+        {"S2026c"},
+    ),
+    "M4_absolute_dash_c": (
+        "an absolute `-C` names the repository after an unknown `cd`",
+        [("if not _names_a_directory(opts):", "if True:")],
+        {"W2026d"},
+    ),
+    "M4_git_dir_prefix_is_unknown": (
+        "a `GIT_DIR=` prefix makes the repository unknown",
+        [("argv[:lead]):\n                continue",
+          "argv[:lead]):\n                pass")],
+        {"S2026d"},
     ),
     "M5_stationary_shortcut": (
         "a nested piece that cannot reach another repository takes the "

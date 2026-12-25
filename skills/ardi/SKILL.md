@@ -240,7 +240,7 @@ How depends on the repo's review trigger first, and on whether this round pushed
      The push fires **nothing**, so you must dispatch explicitly, **after the round's last push** rather than once when the PR opened: `gh workflow run <review-workflow>.yml -R <owner>/<repo> --ref <PR-branch> -f pr_number=<N>`, taking the input's name from that workflow's own file.
      **There IS a cancel-in-progress race here, and it is one you create yourself** --- dispatching after each push means each dispatch cancels the last, since the group is keyed on the PR number rather than on the trigger.
      Finish pushing, then dispatch once.
-     Pass `--ref` as well, or the cancelled run's failing review gate attaches to the default branch and never appears on the PR.
+     Pass `--ref` as well, or the cancelled run's review gate attaches to the default branch and never appears on the PR.
      See [`ardi`](../../shared/workflow/ardi.md)'s "Dispatch once, after the round's LAST push".
      This is the branch that fails silently: CI still goes green on each push, so watching CI to green feels like watching the PR, and a verdict from an earlier head stands unchallenged for as long as you keep pushing.
      (UCD-SERG/serocalculator, 2026-08-07: `claude-code-review.yml` has its `pull_request:` trigger commented out with the note "reviews are on request only".
@@ -377,7 +377,7 @@ Delegate that via the `Agent` tool and keep driving the round itself (ARD,
 push, post summary, re-request review) on the main thread.
 
 For a judgment-heavy sidecar task (a subtle root-cause hunt, adjudicating a deadlocked rebuttal before escalating to a human), give the subagent a stronger model via the `Agent` tool's `model` parameter (e.g. `model: 'opus'`).
-Symmetrically, drop to a cheaper/faster tier (`model: 'fable'` or `'haiku'`) for a mechanical sidecar task --- see [`select-model`](../../skills/select-model/SKILL.md)'s decision tree for both directions.
+Symmetrically, drop to a cheaper/faster tier (`model: 'haiku'` or `'sonnet'`) for a mechanical sidecar task --- see [`select-model`](../../skills/select-model/SKILL.md)'s decision tree for both directions.
 For a heavy fan-out investigation/verification pass, prefer a separately-billed provider (e.g. the `codex` CLI, in UCDH projects only) first when available --- see [`delegate-to-codex`](../delegate-to-codex/SKILL.md).
 
 ## The bar: "fully clean"

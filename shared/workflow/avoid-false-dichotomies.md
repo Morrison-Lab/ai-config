@@ -41,6 +41,19 @@ Writing that sentence is the whole discipline.
 It converts an unexamined default into a decision, which is the only
 part that was ever missing.
 
+## Menus of designs hide it best
+
+A menu of layouts does not feel like an either/or, so the check is easy to skip there.
+Two navigation choices in one session, on 2026-09-28, show the shape ([ai-config#4046](https://github.com/Morrison-Lab/ai-config/issues/4046)):
+
+- A single-select question offered "Split + sidebar" and "Split + 4 dropdowns", although one site can have both a sidebar and menu-bar dropdowns.
+- A recommendation said "sidebar only", and named duplication as the cost without asking what that cost was.
+  The user replied "why not both?", and both was right: the cost was keeping two short lists in step, which one comment handles.
+
+The tell in the option labels is a shared part, such as "Split" in both, or one label that combines two others.
+Offer the shared part once and ask about the rest as a multi-select.
+No hook checks this, because many exclusive options share a word too ("Merge now", "Merge later").
+
 ## The limit
 
 Genuinely exclusive options exist, and presenting those as combinable is

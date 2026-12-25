@@ -254,7 +254,7 @@ def check_target(target: str, md: Path, root: Path = ROOT) -> None:
 
 def check_file(md: Path, root: Path = ROOT) -> None:
     text = md.read_text(encoding="utf-8")
-    text = strip_fences(text)
+    text = strip_fences(text, swallow_unclosed=True)
     text = strip_code_spans(text)
     text = strip_math(text)
 
@@ -310,4 +310,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    from lib.provenance import print_provenance  # noqa: E402
+    print_provenance(__file__)
     main()

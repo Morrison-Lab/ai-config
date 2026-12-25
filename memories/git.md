@@ -755,7 +755,7 @@ that check fails, only alongside the PR number, per the section below.
 
 **A pre-squash SHA is unreachable, not absent, and the difference decides the
 remedy.**
-`refs/pull/<N>/head` survives the squash and the branch deletion.
+`refs/pull/<N>/head` survives the squash and the branch deletion: `git ls-remote origin refs/pull/3060/head` still returned `f9068299` on 2026-12-25, months after that PR was squashed.
 What a squash removes is *ancestry*: nothing under `refs/heads/*` reaches those
 objects, and the default fetch refspec is `+refs/heads/*:refs/remotes/origin/*`,
 so a fresh clone never downloads them and `git show <sha>` fails there with an
@@ -819,19 +819,17 @@ anyway.
 
 (Morrison-Lab/ai-config#3180, 2026-09-04, which broke this rule in two of its
 own passages --- `fully-clean.md` and `check-pr-fully-clean.py` both cited
-`16544c50` and `7e1294b0`, pre-squash heads of #3167, caught in `7a797d3f8`,
-which is itself pre-squash on #3180 --- so the two SHAs and the commit that
-caught them are fetched from different refs.
+`16544c50` and `7e1294b0`, pre-squash commits of #3167, caught in `7a797d3f8`,
+which is itself pre-squash on #3180.
+Fetch `refs/pull/3167/head` before running `git show` on the first two, and
+`refs/pull/3180/head` before the third.
 A pre-existing instance is open as
 [#3275](https://github.com/Morrison-Lab/ai-config/issues/3275), whose
 conclusion stands and whose stated reasoning does not: it argues from a
 `for-each-ref` reading that the object survives only in one checkout, which is
 the misconception this section corrects.
-[`grep-is-not-coverage`](../shared/workflow/grep-is-not-coverage.md) carries
-the measured recipe on a different PR: `git ls-remote origin
-refs/pull/3060/head` returns `f9068299`, the default refspec is
-`+refs/heads/*:refs/remotes/origin/*` in the measuring clone so that ref is
-not brought down, and the record anchors instead on commits that
+[`grep-is-not-coverage`](../shared/workflow/grep-is-not-coverage.md) works
+through the same steps on #3060, and anchors its record on commits that
 `git merge-base --is-ancestor ... origin/main` accepts.)
 
 Another occurrence, Morrison-Lab/ai-config#3650, 2026-09-14, and an earlier-stage

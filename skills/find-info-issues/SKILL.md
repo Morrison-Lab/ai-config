@@ -124,8 +124,8 @@ Do not edit or write anything, even with `Bash`.
 
 This whole skill runs isolated as the `info-quality-auditor` custom agent (`context: fork` + `agent: info-quality-auditor`), as `check-prose-claims` does with `prose-claim-auditor`.
 Every step above needs only that agent's tools (`Bash`, `Read`, `Grep`, `Glob`, `WebFetch`).
-The harness gives the fork no Edit or Write tool;
-the agent keeps `Bash` for its checks, so avoiding a write-capable shell command is still instruction-level.
+The agent's allowlist omits Edit and Write, which Claude Code enforces and some other harnesses do not;
+the agent also keeps `Bash` for its checks, so staying read-only is still partly instruction-level.
 `background: false` returns the report before the caller continues, because the caller acts on it.
 
 ## Relationship to other skills

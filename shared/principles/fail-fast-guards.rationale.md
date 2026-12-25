@@ -648,14 +648,17 @@ pre-rewrite snapshot looks like from the inside.
 A realign only moves a local ref, so the discarded tip stays recoverable
 via `git reflog` either way.
 
-**A history rewrite is the exotic cause of that zero; a squash merge is the routine one, and it makes the subject test fail by construction.**
+**A history rewrite is the exotic cause of that zero;
+a squash merge is the routine one, and on a branch of several commits it makes the subject test fail by construction.**
 The case above reached its zero through a rewritten history, which is rare enough to read as a special case --- so the proxy looks weak rather than broken, and a reader can reasonably expect it to work on an ordinary repo.
 It does not.
-A squash merge writes **one** commit whose subject is the PR title, so a merged branch's own subjects never appear as subjects on `origin/main` at all.
+A squash merge writes **one** commit.
+Under GitHub's `COMMIT_OR_PR_TITLE` setting (this repo's, read 2026-12-25), its default subject is the PR title when the branch has two or more commits, so none of that branch's own subjects need appear as a subject on `origin/main`.
+A one-commit branch is the exception: its own subject is the default, so the subject test can hit there, and a hit or a miss then depends on how many commits the branch had.
 No rewrite is required, and nothing about the repo has to be unusual.
 
-The two scans differ, which is why the failure is deterministic rather than merely likely.
-A subject-scoped scan (`git log origin/main --oneline | grep`) reads only subjects, so it returns zero for **every** squash-merged branch commit.
+The two scans differ, which is why the failure on a branch of several commits is deterministic rather than merely likely.
+A subject-scoped scan (`git log origin/main --oneline | grep`) reads only subjects, so it returns zero for every commit of a squash-merged branch that had two or more, unless a commit happens to share the PR title.
 A message-scoped scan (`git log --grep`) also reads the body, so it hits when the squash body kept GitHub's default bullet list of branch messages, and misses when that body was rewritten.
 Measured on `Morrison-Lab/ai-config`, 2026-08-09, against PR #1283's branch commit `bd9bd5ae` (subject `fix: close the bare-form residual rather than tracking it`), squash-merged as `0e86ac34`:
 

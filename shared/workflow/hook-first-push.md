@@ -1,5 +1,16 @@
 # Run these checks before the first push of a new hook
 
+A pull request that adds a hook changes all of these files ([#5834](https://github.com/Morrison-Lab/ai-config/issues/5834)):
+
+- `hooks/<name>.py`, and `hooks/messages/<name>.md` when its message has eight lines or more.
+- `hooks/test-<name>.py`.
+- `hooks/hooks.json`, and the copy that `python3 scripts/gen-hooks-plugin.py` writes from it.
+- The hook's rows in `README.md` and in [`memories/hooks.md`](../../memories/hooks.md).
+- The writer rule, in a `shared/**/*.md` fragment, `AGENTS.md`, `CLAUDE.md` or a `skills/*/SKILL.md`.
+- `docs/topic-map.md`, when the writer rule is a new `shared/` file or changes the opening of one (`python3 scripts/gen-topic-map.py` writes it).
+- The reviewer rule, in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md).
+- One `skills/*/SKILL.md`, or a `skill-impact: none - <reason>` line in the pull request's description.
+
 [ai-config#5117](https://github.com/Morrison-Lab/ai-config/pull/5117) took four pushes because scripts that decide each miss ran only in CI and review (2026-11-08).
 
 - **Do:** run `python3 scripts/check-text-encoding.py` (every `open()` takes `encoding="utf-8"`), `python3 scripts/check-hook-output-shape.py` (a Stop hook's test parses the output and asserts `decision` and `reason`), and `python3 scripts/check-hook-catalog.py` before pushing.
@@ -36,7 +47,9 @@ Four more misses sent [#5615](https://github.com/Morrison-Lab/ai-config/pull/561
 - **Do:** change a `shared/**/*.md` fragment, `AGENTS.md`, `CLAUDE.md` or `skills/*/SKILL.md` as the writer rule, and a `.claude/agents/*.md` file as the reviewer rule, since `check-check-has-instructions.py` counts only those paths.
   [#5807](https://github.com/Morrison-Lab/ai-config/pull/5807) failed `new-line-breaks` once for lacking both (2026-11-18).
   3rd occurrence: [#6319](https://github.com/Morrison-Lab/ai-config/pull/6319) added two hooks with no reviewer section (2026-12-01).
-  A rule missed three times needs a gate: [#6320](https://github.com/Morrison-Lab/ai-config/issues/6320) proposes denying the first push of a new hook until `scripts/run-local-validation.py --changed` has run.
+  A rule missed three times needs a gate, so `hooks/no-unvalidated-hook-push.py` denies the first push of a new hook until local validation passed on that exact content ([#6320](https://github.com/Morrison-Lab/ai-config/issues/6320)).
+- **Do:** commit, run `python3 scripts/run-local-validation.py --changed --base origin/main`, and push that commit.
+- **Don't:** narrow that run with `--only` or your own `--skip`, or edit after it: neither run counts for the push.
 - **Do:** after adding any file under `shared/`, run `python3 scripts/gen-topic-map.py` and commit `docs/topic-map.md`, which `validate` checks with `--check`.
 - **Don't:** leave the regenerated topic map for CI to demand (#5807 failed `validate` on it).
 - **Do:** run `python3 scripts/check_regex_patterns.py` on a new regex and flatten any nested quantifier (a repeat inside a repeat).
@@ -95,6 +108,9 @@ A cloud session refuses every tool call when its hook list is over the host's un
 - **Don't:** split on `&&`, `|` or `;` with a regex that cannot see quoting, as #5631 first did and broke on `rg "a|b" f` and `grep x f;`.
 - **Do:** when a hook judges a git command by reading local refs, test each command that fetches before it acts (`git pull`, `git fetch ... && git merge FETCH_HEAD`) on a repo that has not fetched the new commits, since there the local ref is stale.
 - **Don't:** fetch in every test before running the case, which hid exactly that gap in #5990 until agy's second round.
+- **Do:** when a hook runs a check script on the repository a `git push` command targets, decline the command if it sets `--git-dir`, `--work-tree`, `GIT_DIR=` or `GIT_WORK_TREE=`, as [`no-clobbering-push.py`](../../hooks/no-clobbering-push.py) does.
+- **Do:** find the repository that holds the script by walking up from the directory the push runs in to the nearest one that contains the script, and run the script there (this walk-up is in [`no-push-with-personal-identifiers.py`](../../hooks/no-push-with-personal-identifiers.py), not in `no-clobbering-push.py`).
+- **Don't:** probe only the push's own directory, which let a push from a subdirectory through, or patch each new redirect spelling in turn (git 2.43.0 answers an attached `-C<dir>` with `unknown option: -C<dir>`, measured 2026-12-24, so a push written that way never runs and needs no handling) ([#7243](https://github.com/Morrison-Lab/ai-config/pull/7243)).
 
 A hook that parses a CLI's argv (`gh`, `glab`) needs the CLI's complete flag and placeholder table before its first commit.
 The hook for [#5784](https://github.com/Morrison-Lab/ai-config/issues/5784) (branch `claude/5784-unnamed-repo-api-paths`) took four adversarial review rounds with 17 findings before its PR opened (session record, 2026-11-18), largely undeclared flags (`glab` `--form`, `--output`, `--placeholder`), placeholder forms, and endpoint forms (query string, fragment, full URL, leading `//`).

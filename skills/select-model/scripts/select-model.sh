@@ -21,18 +21,14 @@ show_procedural_mode() {
 
 | Model | ID | Speed | Reasoning | Cost | Best For |
 |-------|----|----|-----------|------|----------|
-| Fable 5 | claude-fable-5 | ⭐⭐⭐⭐⭐ | ⭐ | ⭐ | Trivial, high-volume |
 | Haiku 4.5 | claude-haiku-4-5-20251001 | ⭐⭐⭐⭐ | ⭐⭐ | ⭐⭐ | Simple queries, code gen |
 | Sonnet 4.6 | claude-sonnet-4-6 | ⭐⭐⭐ | ⭐⭐⭐ | ⭐⭐⭐ | Multi-step, code review |
 | Opus 4.8 | claude-opus-4-8 | ⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐ | Complex design, security |
+| Fable 5 | claude-fable-5 | ⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ | The hardest tasks, with a stated reason |
 
 ## Decision Tree
 
 ```
-Is this a trivial task (single query, no reasoning)?
-  ├─ YES → Fable 5
-  └─ NO ↓
-
 Does this fit in narrow scope (single file, <5 steps)?
   ├─ YES → Haiku 4.5
   └─ NO ↓
@@ -46,14 +42,14 @@ Deep reasoning, sophisticated design, or rigorous code review needed?
   └─ UNCLEAR → Sonnet 4.6 (safe default)
 ```
 
+Fable 5 sits above Opus. Use it without asking when the task needs it, and say why.
+
 ## Task Examples
 
-**Use Fable 5:**
+**Use Haiku 4.5:**
 - Translate text
 - Format data
 - Run simple commands
-
-**Use Haiku 4.5:**
 - Answer a question
 - Generate simple code
 - Fix obvious bugs
@@ -125,9 +121,7 @@ score_task_complexity() {
 recommend_model_by_score() {
     local score="$1"
 
-    if [[ $score -le 1 ]]; then
-        echo "fable"
-    elif [[ $score -le 2 ]]; then
+    if [[ $score -le 2 ]]; then
         echo "haiku"
     elif [[ $score -le 5 ]]; then
         echo "sonnet"
@@ -209,11 +203,6 @@ show_executable_mode() {
 
     # Provide reasoning
     case "$recommended_key" in
-        fable)
-            echo -e "${GREEN}Fable 5 is recommended.${NC}"
-            echo "This task is trivial and doesn't require deep reasoning."
-            echo "Fable 5 is fastest and cheapest."
-            ;;
         haiku)
             echo -e "${GREEN}Haiku 4.5 is recommended.${NC}"
             echo "This task has low-to-moderate complexity and fits a narrow scope."
@@ -260,9 +249,6 @@ show_executable_mode() {
     echo "And update it to:"
     echo "  \`\`\`json"
     case "$recommended_key" in
-        fable)
-            echo '  "model": "claude-fable-5"'
-            ;;
         haiku)
             echo '  "model": "claude-haiku-4-5-20251001"'
             ;;

@@ -74,7 +74,11 @@ misfires is worse than a missing one" -- no `permissionDecision`, ever.
       or to the resolved pathspecs for `checkout`/`restore`, reports at
       least one entry that is NOT untracked (`??`) -- i.e. at least one
       tracked file in scope has a staged or unstaged change relative to
-      HEAD, which the command will discard
+      HEAD, which the command will discard. The tree read is the one the
+      command acts in: the payload's `cwd`, then the command's own `cd`s, then
+      M6's options. When the text does not say which that is (`cd "$d"`, a
+      `GIT_DIR=` prefix), the hook is silent rather than reporting another
+      repository's files (ai-config#2026)
   M5  a command line nested in a shell's `-c` argument is matched too, via
       `scripts/lib/shellcmd.py`'s `shell_c_expansions`. A nested piece
       contributes only the kinds decided LEXICALLY -- `reset-hard` and
@@ -88,6 +92,13 @@ misfires is worse than a missing one" -- no `permissionDecision`, ever.
       `cd`", which is about the shell's directory: `GIT_DIR=` redirects the
       repository without moving the shell, and `eval` moves the shell without
       a `cd` token. `_may_change_repository` decides it
+
+  M6  the command's redirections are dropped before its arguments are read
+      (`git checkout -- f 2>/dev/null`), and git's global options are skipped
+      to find the subcommand. The two git reads this hook makes get the ones
+      that name a repository (`-C`, `--git-dir`, `--work-tree`), so `git -C <dir> reset --hard` lists that directory's files. A
+      directory named by a shell variable cannot be read here, and gets a
+      note with no list (ai-config#3336, ai-config#3661)
 
 ## Ref-vs-path disambiguation
 
@@ -171,6 +182,9 @@ try:
         os.path.realpath(__file__))), "scripts", "lib")
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
+    from shellcmd import GIT_VALUE_OPTS, without_redirections
+    from shellcmd import commands_with_dir as _commands_with_dir
+    from shellcmd import payload_dir as _payload_dir
     from shellcmd import simple_commands as _simple_commands
 except Exception as _exc:  # broken install: degrade, never block
     print(f"flag-reset-hard-uncommitted-work: cannot load "
@@ -180,6 +194,14 @@ except Exception as _exc:  # broken install: degrade, never block
     def _simple_commands(_cmd):
         """Parse nothing when the shared splitter is missing."""
         return None
+
+    def _commands_with_dir(_cmd, _start):
+        """Parse nothing when the shared splitter is missing."""
+        return None
+
+    def _payload_dir(_payload):
+        """Nothing is checked in this state, so any directory will do."""
+        return os.getcwd()
 
 
 # Boolean (no separate value) flags shared or specific to checkout/restore.
@@ -298,26 +320,26 @@ def _checkout_restore_targets(subcommand, args):
     return pre, post, saw_sep, staged_no_worktree, saw_force
 
 
-def _resolves_as_ref(arg):
+def _resolves_as_ref(arg, cwd, opts=()):
     """Whether `arg` names a commit-ish (branch, tag, SHA, `HEAD`, ...) in
-    this repo. None if git could not even be asked (missing, timeout) --
+    the repo that `opts` names from `cwd`. None if git could not even be asked (missing, timeout) --
     the caller treats that the same as "yes, a ref", the same fail-open
     direction `_tracked_changes` takes on an unreachable git."""
     try:
         out = subprocess.run(
-            ["git", "rev-parse", "--quiet", "--verify", f"{arg}^{{commit}}"],
-            capture_output=True, text=True, timeout=5,
+            ["git", *opts, "rev-parse", "--quiet", "--verify", f"{arg}^{{commit}}"],
+            capture_output=True, text=True, timeout=5, cwd=cwd,
         )
     except (OSError, subprocess.SubprocessError):
         return None
     return out.returncode == 0
 
 
-def _looks_like_path(arg):
+def _looks_like_path(arg, cwd, opts=()):
     """True only when `arg` demonstrably does NOT resolve as a ref -- the
     one case git itself (and this hook) reads as a pathspec rather than a
     branch switch."""
-    return _resolves_as_ref(arg) is False
+    return _resolves_as_ref(arg, cwd, opts) is False
 
 
 def _lead_index(argv):
@@ -340,10 +362,43 @@ def _lead_index(argv):
     return i
 
 
-def offending_here(command, lexical_only=False):
+# The global options that say which repository a command acts on. Only these are
+# passed on to the hook's own git reads. A `-c` value is not: git runs some of
+# them as programs (`core.fsmonitor`), and this hook runs before the user has
+# approved the command.
+LOCATION_OPTS = ("-C", "--git-dir", "--work-tree")
+
+
+def _split_global_options(rest):
+    """For the words after `git`: (the options in LOCATION_OPTS with their
+    values, the subcommand and its arguments)."""
+    location = []
+    i = 0
+    while i < len(rest) and rest[i].startswith("-"):
+        width = 2 if rest[i] in GIT_VALUE_OPTS else 1
+        if rest[i].partition("=")[0] in LOCATION_OPTS:
+            location += rest[i:i + width]
+        i += width
+    return location, rest[i:]
+
+
+def _names_a_directory(location):
+    """Whether LOCATION (from `_split_global_options`) says where git acts
+    whatever directory the shell stands in: an absolute `-C`, or one held in a
+    shell variable, which gets its own note."""
+    return any(opt == "-C" and (os.path.isabs(value) or value[:1] in ("$", "`"))
+               for opt, value in zip(location, location[1:]))
+
+
+def offending_here(command, start, lexical_only=False):
     """The matched destructive-discard invocation in `command`, or None.
 
-    Returns (kind, segment, paths). `kind` is "reset-hard" or
+    Returns (kind, segment, paths, opts, cwd). `opts` names the repository the
+    command acts on, as `_split_global_options` returns it, and `cwd` is the
+    directory the shell stands in then, worked out from `start` and the
+    command's own `cd`s. An invocation whose repository the text does not give
+    is skipped, since the only tree left to read belongs to another repository
+    (ai-config#2026). `kind` is "reset-hard" or
     "checkout-force" (paths is None -- the whole tracked tree is in scope)
     or "checkout"/"restore" (paths is the resolved pathspec list that
     invocation would revert).
@@ -357,28 +412,39 @@ def offending_here(command, lexical_only=False):
     (ai-config#1973 review, round 4 finding 3). Relabelling the result
     afterwards did not help, because the resolution had already happened.
     """
-    cmds = _simple_commands(command)
+    cmds = _commands_with_dir(command, start)
     if cmds is None:
         return None
-    for argv in cmds:
-        rest = argv[_lead_index(argv):]
+    for argv, cwd in cmds:
+        lead = _lead_index(argv)
+        rest = without_redirections(argv[lead:])
         if len(rest) < 2 or rest[0] != "git":
             continue
-        sub = rest[1]
-        if sub == "reset":
-            if "--hard" not in rest[2:]:
+        opts, words = _split_global_options(rest[1:])
+        if not words:
+            continue
+        if not lexical_only:
+            if any(tok.startswith(_REPO_REDIRECT_ENV) for tok in argv[:lead]):
                 continue
-            return "reset-hard", " ".join(argv), None
+            if cwd is None:
+                if not _names_a_directory(opts):
+                    continue
+                cwd = os.sep
+        sub, args = words[0], words[1:]
+        if sub == "reset":
+            if "--hard" not in args:
+                continue
+            return "reset-hard", " ".join(argv), None, opts, cwd
         if sub not in ("checkout", "restore"):
             continue
         (pre, post, saw_sep, staged_no_worktree,
-         saw_force) = _checkout_restore_targets(sub, rest[2:])
+         saw_force) = _checkout_restore_targets(sub, args)
         if lexical_only:
             # `--force` is decided by the flag alone, so it survives here.
             # Everything below this point needs a repository to resolve a
             # pathspec against, and a nested piece does not have one.
             if sub == "checkout" and saw_force and not staged_no_worktree:
-                return "checkout-force", " ".join(argv), None
+                return "checkout-force", " ".join(argv), None, opts, cwd
             continue
         if staged_no_worktree:
             continue
@@ -391,14 +457,14 @@ def offending_here(command, lexical_only=False):
         elif pre[0] == "-":
             paths = pre[1:]
         elif len(pre) == 1:
-            paths = pre if _looks_like_path(pre[0]) else []
+            paths = pre if _looks_like_path(pre[0], cwd, opts) else []
         else:
-            paths = pre if _looks_like_path(pre[0]) else pre[1:]
+            paths = pre if _looks_like_path(pre[0], cwd, opts) else pre[1:]
         if not paths:
             if sub == "checkout" and saw_force:
-                return "checkout-force", " ".join(argv), None
+                return "checkout-force", " ".join(argv), None, opts, cwd
             continue
-        return sub, " ".join(argv), paths
+        return sub, " ".join(argv), paths, opts, cwd
     return None
 
 
@@ -483,7 +549,7 @@ def _may_change_repository(text):
     return False
 
 
-def offending(command):
+def offending(command, start):
     """`offending_here` over COMMAND and every shell `-c` nested command line.
 
     This hook compares exact tokens, so an interpreter wrapper bypassed it
@@ -537,11 +603,11 @@ def offending(command):
     # `reset-hard` and `checkout-force` discard the whole tracked tree wherever
     # they run, and carry no resolved pathspec. `checkout`/`restore` with a
     # pathspec list do, and are skipped for nested pieces.
-    match = offending_here(command)
+    match = offending_here(command, start)
     if match is not None:
         return match
     for piece in pieces[1:]:
-        match = offending_here(piece, lexical_only=True)
+        match = offending_here(piece, start, lexical_only=True)
         if match is None:
             continue
         # NESTED_UNSCOPED, not the matched kind. The `paths is None` filter
@@ -571,7 +637,7 @@ def offending(command):
         if (not _may_change_repository(command)
                 and not _may_change_repository(piece)):
             return match
-        return "nested-unscoped", match[1], None
+        return "nested-unscoped", match[1], None, match[3], None
     return None
 
 
@@ -594,16 +660,27 @@ Running the discard in its own Bash call, unwrapped, lets this guard answer
 properly."""
 
 
-def _tracked_changes(paths=None):
+NOTE_VARIABLE_DIR = """\
+A destructive discard names its repository through a shell variable:
+
+    {segment}
+
+This guard cannot list what would be lost, since it cannot read the variable.
+Name the directory literally, or first run `git -C <dir> status --porcelain`."""
+
+
+def _tracked_changes(cwd, paths=None, opts=()):
     """Every path from `git status --porcelain=v1 -z`, optionally scoped to
-    `paths`, that is NOT untracked -- i.e. has a staged or unstaged change
+    `paths`, in the repository `opts` names from `cwd`,
+    that is NOT untracked -- i.e. has a staged or unstaged change
     to a tracked file -- or None if `git status` cannot be run (not a repo,
     git missing, timeout)."""
     try:
-        cmd = ["git", "status", "--porcelain=v1", "-z"]
+        cmd = ["git", *opts, "status", "--porcelain=v1", "-z"]
         if paths:
             cmd += ["--", *paths]
-        out = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=5,
+                             cwd=cwd)
     except (OSError, subprocess.SubprocessError):
         return None
     if out.returncode != 0:
@@ -723,7 +800,7 @@ def main() -> int:
         return 0
 
     try:
-        match = offending(command)
+        match = offending(command, _payload_dir(payload))
     except Exception as exc:  # fail open on any parse trouble
         print(f"flag-reset-hard-uncommitted-work: could not parse command "
               f"({exc})", file=sys.stderr)
@@ -733,7 +810,7 @@ def main() -> int:
         if is_dry_run:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse"}}))
         return 0
-    kind, segment, paths = match
+    kind, segment, paths, opts, cwd = match
 
     if kind == "nested-unscoped":
         # A destructive discard inside a nested shell. No file list, because
@@ -751,11 +828,17 @@ def main() -> int:
         print(summary, file=sys.stderr)
         return 0
 
+    if any("$" in opt or "`" in opt for opt in opts):
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "additionalContext": NOTE_VARIABLE_DIR.format(segment=segment)}}))
+        return 0
+
     sim_dirty = os.environ.get("SIMULATE_DIRTY")
     if sim_dirty is not None:
         changed = [f.strip() for f in sim_dirty.split(",") if f.strip()]
     else:
-        changed = _tracked_changes(paths)
+        changed = _tracked_changes(cwd, paths, opts)
     if not changed:
         return 0  # None (git unreachable) or empty (clean tree) -- fail open
 

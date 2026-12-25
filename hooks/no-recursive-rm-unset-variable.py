@@ -6,9 +6,11 @@ earlier call runs on `/` (anthropics/claude-code#75859). CC Safety Net passes
 that at its standard level (ai-config#5476, part of #5317).
 
 DENIES a recursive `rm`, or a `find` with `-delete` or `-exec rm`, when a
-target uses `$D` and D is empty here (the Bash call inherits this environment)
+target (for `-exec rm -r`, also an argument of that `rm`) uses `$D` and D is
+empty here (the Bash call inherits this environment)
 and not assigned earlier in the command. `D=/x rm ...` does not assign: bash
-expands the arguments first. `${D:-x}` and `${D:?}` pass. Not read: positional
+expands the arguments first. `${D:-x}` and `${D:?}` pass; `${D:-}` does not.
+Not read: a reference inside `$(...)`, whose output is unknown, positional
 parameters, `${!D}`, `xargs rm`, function bodies, whether an assignment runs,
 and anything after `source`, `.` or `eval`. Escape hatch: a leading
 `ALLOW_RM_UNSET_VARIABLE=1`, with the reason in the reply. Fails open.
@@ -34,7 +36,7 @@ ASSIGNMENT = re.compile(r"\A([A-Za-z_][A-Za-z0-9_]*)\+?=")
 RECURSIVE = re.compile(r"\A(--recursive|-[^-]*[rR].*)\Z")
 REFERENCE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)([^}]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 SUBSTITUTION = re.compile(r"\$\([^()]*\)|`[^`]*`")  # innermost first, so applied until stable
-KEEPS_VALUE = (":-", "-", ":=", "=", ":?", "?")  # a default, or bash stops first
+KEEPS_VALUE = re.compile(r":?(?:\?|[-=](?![\"']*\Z))")  # a non-empty default, or bash stops first
 MASK = chr(0xE000)  # a `$` bash does not expand (single-quoted or escaped)
 DECLARE = {"export", "local", "declare", "readonly", "typeset"}
 READERS = {"read", "mapfile", "readarray", "getopts"}
@@ -73,7 +75,7 @@ def _unset_reference(token, assigned):
         token = SUBSTITUTION.sub("", token)
     for match in REFERENCE.finditer(token):
         name, op = match.group(1) or match.group(3), match.group(2) or ""
-        if not op.startswith(KEEPS_VALUE) and name not in assigned and not os.environ.get(name):
+        if not KEEPS_VALUE.match(op) and name not in assigned and not os.environ.get(name):
             return match.group(0), name
     return None
 
@@ -123,7 +125,8 @@ def _record_assignments(argv, assigned):
 
 
 def _targets(head):
-    """The operands of a recursive `rm`, or the starting points of a deleting `find`."""
+    """The operands of a recursive `rm`, or the starting points of a deleting `find`
+    and the operands of each recursive `rm` it runs."""
     program, rest = os.path.basename(head[0]), head[1:]
     if program == "rm":
         end = rest.index("--") if "--" in rest else len(rest)
@@ -141,6 +144,10 @@ def _targets(head):
         if tok.startswith(("-", "(", "!", ",")):
             break
         starts.append(tok)
+    for k, tok in enumerate(rest[:-1]):
+        if tok in FIND_EXEC and os.path.basename(rest[k + 1]) == "rm":
+            end = next((j for j in range(k + 2, len(rest)) if rest[j] in (";", "+")), len(rest))
+            starts += _targets(rest[k + 1:end])
     return starts
 
 

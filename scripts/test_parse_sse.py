@@ -2,6 +2,7 @@
 """Unit tests for skills/delegate-to-opencode/scripts/parse-sse.py (ai-config#4469)."""
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import io
 import subprocess
@@ -57,6 +58,30 @@ class TestParseSSE(unittest.TestCase):
         out = io.StringIO()
         code = parse_sse.parse_sse_stream(input_data, out=out)
         self.assertEqual(code, 1)
+
+    def test_reasoning_used_the_whole_budget(self) -> None:
+        input_data = [
+            'data: {"choices":[{"delta":{"reasoning_content":"Let me think"}}]}\n',
+            'data: {"choices":[{"delta":{},"finish_reason":"length"}]}\n',
+            "data: [DONE]\n",
+        ]
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = parse_sse.parse_sse_stream(input_data, out=out)
+        self.assertEqual(code, 1)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("max_tokens", err.getvalue())
+
+    def test_done_with_no_answer(self) -> None:
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = parse_sse.parse_sse_stream(["data: [DONE]\n"], out=io.StringIO())
+        self.assertEqual(code, 1)
+        self.assertNotIn("max_tokens", err.getvalue())
+
+    def test_truncated_answer_is_still_an_answer(self) -> None:
+        input_data = ['data: {"choices":[{"delta":{"content":"Part"},"finish_reason":"length"}]}\n']
+        self.assertEqual(parse_sse.parse_sse_stream(input_data, out=io.StringIO()), 0)
 
     def test_cli_stdin(self) -> None:
         raw_input = 'data: {"choices":[{"delta":{"content":"From STDIN"}}]}\ndata: [DONE]\n'

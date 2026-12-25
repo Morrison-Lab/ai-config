@@ -165,9 +165,11 @@ a cost estimate first.
 Step 3's fan-out workers have no need for Edit, Write, or Bash access.
 Spawn the `community-demand-scout` custom agent
 (`.claude/agents/community-demand-scout.md`) for each surface instead of a
-general-purpose subagent, for a hard, harness-enforced guarantee that no
-worker can file an issue or commit on its own --- rather than relying on
-this skill's own instruction-only discipline. Dedupe, rank, and file issues
+general-purpose subagent.
+Its allowlist holds no Edit, Write, or Bash, so on Claude Code no worker can
+file an issue or commit on its own.
+Some other harnesses still grant write tools, and there it is instruction-level discipline.
+Dedupe, rank, and file issues
 (§6--7) in the main session afterward.
 
 ## Relationship to other skills

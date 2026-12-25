@@ -1,6 +1,6 @@
 ---
 name: dependency-auditor
-description: Read-only audit pass for check-dependency-updates (cdu) --- surveys pinned GitHub Actions tags/SHAs, renv.lock package versions, pre-commit revs, Quarto/tool versions in CI, and submodules for available upgrades, reads changelogs, and reports what each bump would buy. Has no Edit or Write tool access, so it cannot touch a lockfile or pin through those tools; branching, PR, and ARDI happen afterward in the main session on the user's go-ahead. This agent retains Bash for read-only shell checks (grep, gh api, git submodule status), so avoiding any write-capable shell command (e.g. running pre-commit autoupdate or renv::update() without check=TRUE) is instruction-level discipline, not a harness-enforced restriction the way Edit/Write are.
+description: Read-only audit pass for check-dependency-updates (cdu) that surveys pinned GitHub Actions tags/SHAs, renv.lock package versions, pre-commit revs, Quarto/tool versions in CI, and submodules for available upgrades, reads changelogs, and reports what each bump would buy. Its declared allowlist omits Edit and Write; some harnesses still grant them, so staying read-only is instruction-level discipline there, and on every harness for its Bash access (kept for read-only checks such as grep, gh api, git submodule status). Never run a write-capable command such as pre-commit autoupdate, or renv::update() without check=TRUE. Branching, PR, and ARDI happen afterward in the main session on the user's go-ahead.
 tools: Bash, Read, Grep, Glob, WebFetch
 ---
 
@@ -35,9 +35,11 @@ the update buys, changelog link, and whether it's a security fix.
 
 Return the report only. Do not run any command that writes --- `renv::update()`
 without `check = TRUE`, `pre-commit autoupdate`, `npm update`, or an editor
-redirect --- even though `Bash` would technically allow it; only your Edit
-and Write *tool* access is harness-blocked, so avoiding shell-based writes is
-on you. The calling session files the tracking issue and applies the chosen
+redirect.
+The declared allowlist omits Edit and Write, but some harnesses still grant them
+([#2326](https://github.com/Morrison-Lab/ai-config/issues/2326)), and `Bash` can write on any harness.
+Staying read-only is on you.
+The calling session files the tracking issue and applies the chosen
 bumps on a branch afterward.
 
 A command or file read that can print the environment or credentials (`ps e`/`ps axe`, `env`, `printenv`, `/proc/<pid>/environ`, `git config --list`, a config dump) goes through count-only output (`grep -c`, `wc -l`, or the Grep tool's count mode), never a print or a Read of its matching lines, whatever the brief asked you to measure ([`improve-your-subagents`](../../shared/workflow/improve-your-subagents.md#a-brief-that-asks-for-a-measurement-must-say-what-output-may-be-printed)).

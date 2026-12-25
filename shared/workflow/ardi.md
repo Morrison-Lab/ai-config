@@ -99,13 +99,16 @@ SUBSCRIBED to it, and the second is the dangerous direction.**
 
 The bullet above is scoped to the check-run list deliberately.
 GitHub lists check runs for the **head commit**, so a run cancelled after the
-head moved leaves a `require-review` failure hanging off the superseded SHA,
+head moved leaves its `require-review` check on the superseded SHA,
 where a session reading the PR will not find it.
 
 The webhook stream is a different surface and it does not filter that way.
-The cancel fires a `check_run.completed` with `conclusion: failure`, so a
-session subscribed to PR activity is woken by a red **required** check on its
-own PR.
+Where `require-review` fails on a cancelled review, the cancel fires a
+`check_run.completed` with `conclusion: failure`, so a session subscribed to PR
+activity is woken by a red **required** check on its own PR.
+The lab's own review workflow did this until [gha#585](https://github.com/Morrison-Lab/gha/issues/585)
+was fixed; its `require-review` now ends `skipped` or `cancelled`.
+A repo pinned to an older copy, or with its own gate, can still do it.
 
 That inverts the risk the bullet above describes.
 An invisible failure costs you a verdict you thought you had, and you find out
@@ -150,7 +153,7 @@ The right response is to do nothing --- the cancellation is benign, since the ne
   Its existence and its head are the whole explanation.
 - **Do:** re-fetch the PR branch head before concluding a dispatch failed --- a head that moved without you pushing explains a cancellation the per-push rule above cannot.
 - **Don't:** re-dispatch to "fix" a cancelled run that a newer, better-placed run already superseded --- that cancels the survivor instead.
-- **Don't:** read `require-review: failure` on the cancelled run as a live problem.
+- **Don't:** read a `require-review` that did not pass on the cancelled run as a live problem, whether it reads `skipped`, `cancelled` or, on an older workflow, `failure`.
   It is a side effect of the superseded run, and the newer run supplies the real verdict.
 
 See [`ardi.cases.md`](ardi.cases.md), "A third-party push cancels an idle-dispatched review".

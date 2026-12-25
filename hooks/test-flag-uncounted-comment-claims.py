@@ -429,6 +429,14 @@ MIXED_BARE_SEGMENT_CITATIONS_THREE_ITEM_EXTENSION_LESS_LAST_MUST_NOT_FIRE = (
 ACCEPTED_MISFIRE_EXTENSION_LESS_BESIDE_ALL_TOKEN = (
     "No matches in local-bin/encrypt-gh-token.sh, Morrison-Lab/gha were found."
 )
+# A second residual (ai-config#3261): an extension-less all-TOKEN directory
+# path beside a file citation. `codex-skills/sync-pr-branch` has the shape of
+# `cycle-charge-flee/main`, so no rule keyed on shape can silence this list
+# and still report `COINCIDENTAL_SLASH_BRANCH_SUFFIX`, and reporting that one
+# is worth more than silence here.
+ACCEPTED_MISFIRE_ALL_TOKEN_DIRECTORY_BESIDE_FILE = (
+    "No matches in memories/mistake-patterns.md, codex-skills/sync-pr-branch were found."
+)
 # The price of `ENUM_SEPARATOR` reading an unspaced `/` as path structure:
 # a list of recalled identifiers joined that way is no longer parsed as a
 # list at all.
@@ -1233,6 +1241,9 @@ def unit_checks(mod):
     enum_claims = [c for c in claims if c[0] == "enumeration"]
     check("find_claims ACCEPTS misfiring on an extension-less citation beside an all-TOKEN one",
           bool(enum_claims), True)
+    claims = mod.find_claims(ACCEPTED_MISFIRE_ALL_TOKEN_DIRECTORY_BESIDE_FILE)
+    check("find_claims ACCEPTS misfiring on an all-TOKEN directory beside a file citation",
+          [c[0] for c in claims], ["enumeration"])
     check("find_claims ACCEPTS missing an unspaced slash-joined identifier list",
           mod.find_claims(ACCEPTED_MISS_UNSPACED_SLASH_IDENTIFIER_LIST), [])
     # The separator half of the same fix: an unspaced `/` is path

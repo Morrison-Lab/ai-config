@@ -1,5 +1,5 @@
 ---
-description: Read-only audit pass for find-reproducibility-gaps, the forked audit phase of reproducibility-audit --- surveys a project for hidden/undocumented dependencies, hardcoded absolute paths, undocumented prerequisites, environment assumptions, and output traceability, plus a `sources/` library audit, scoped per project type (R package, Quarto book/site, general script repo). Has no Edit or Write tool access, so it cannot touch any file it finds a gap in.
+description: Read-only audit pass for find-reproducibility-gaps, the forked audit phase of reproducibility-audit; it surveys a project for hidden/undocumented dependencies, hardcoded absolute paths, undocumented prerequisites, environment assumptions, and output traceability, plus a `sources/` library audit, scoped per project type (R package, Quarto book/site, general script repo). Has no Edit or Write tool access, so it cannot touch any file it finds a gap in.
 mode: subagent
 permission:
   edit: deny

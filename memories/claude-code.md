@@ -200,13 +200,28 @@ subagent — confirmed against the real docs
 commands (`sed -i`, `echo >`, `git commit`, `renv::update()` without
 `check = TRUE`) write to the filesystem regardless of which Claude tools are
 in the allowlist. Only an agent with *no* `Bash` (e.g. `WebSearch, WebFetch,
-Read, Grep, Glob`) gets a genuine harness-enforced read-only guarantee.
+Read, Grep, Glob`) gets a genuine harness-enforced read-only guarantee,
+and only on Claude Code: Cursor Cloud Task still granted write tools to an agent
+whose allowlist omits them (measured 2026-08-25 PDT,
+[#2281](https://github.com/Morrison-Lab/ai-config/issues/2281)).
 When an agent needs `Bash` for read-only shell checks (`grep`, `gh api`,
 `git status`), describe the isolation honestly as "no Edit/Write tool use;
 avoiding write-capable shell commands is instruction-level discipline" —
 don't claim an unconditional "nothing can be modified" guarantee. (Caught
-across three review rounds on ai-config#341, `hallucination-detector` and
+across three review rounds on
+[ai-config#341](https://github.com/Morrison-Lab/ai-config/pull/341), `hallucination-detector` and
 `dependency-auditor`.)
+
+**Three dashes in a row inside the front matter end it early.**
+Claude Code stops reading there, even inside a `description:` value, and drops every later key.
+An agent that loses `tools:` gets every tool, `Edit` and `Write` included, and nothing warns.
+All ten read-only agents here loaded that way until [#7296](https://github.com/Morrison-Lab/ai-config/issues/7296) (measured 2026-12-25 on Claude Code 2.1.358).
+Two dashes and a Unicode em-dash are safe.
+Quoting the value is not: the quoted probe agent did not load at all.
+
+- **Do:** read the `(Tools: ...)` part of the session's agent list to confirm what an agent really has.
+- **Do:** write a semicolon or "that" where the description would take a dash.
+- **Don't:** trust the `tools:` line in the file, or a YAML parser that accepts it.
 
 ## Wiring ai-config skills/memories into a consumer repo's `claude` bots
 

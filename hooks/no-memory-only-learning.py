@@ -18,7 +18,9 @@ per message. "Reached a repo" means any of:
     CLAUDE.md, `check-*/` or `.github/`,
     or a Bash `git add|commit|push` naming one (a mention in an echo, a todo
     item or a search pattern does not count);
-  * a GitHub tool call that files an issue, opens a PR or pushes files;
+  * a tool call that files an issue, opens a PR or pushes files, through a
+    GitHub tool, `gh` or `curl` (`scripts/lib/pr_create.py` decides). Closing,
+    relabelling, commenting on or merging one records no learning;
   * a line of its own starting "Mechanism: <issue or PR URL>"; or
   * a plain statement that the fact is not repo-worthy, with the reason
     ("memory only: ...").
@@ -41,34 +43,25 @@ try:
 except ImportError as _exc:  # broken install: miss a renamed server's calls only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
     standard_lines = iter
+from pr_create import creates_issue, creates_pr, pushes  # noqa: E402
 
-MEMORY_PATH = re.compile(r"(?:/memory/|(?:^|/)MEMORY\.md$)", re.I)
+MEMORY_PATH = re.compile(r"(?:^|/)(?:memory/|MEMORY\.md$)", re.I)
 REPO_WORK = re.compile(
     r"hooks/[\w-]+\.py|hooks\.json|shared/[\w/.-]+\.md|AGENTS\.md|CLAUDE\.md"
     r"|skills/[\w-]+/SKILL\.md|check-[\w-]+/|\.github/",
     re.I,
 )
-GITHUB_WRITE = re.compile(r"^mcp__github__(?:issue_write|create_pull_request|push_files|create_or_update_file)$")
 GIT_WRITE = re.compile(r"\bgit\s+(?:add|commit|push)\b")
 MECHANISM_LINE = re.compile(r"^\s*Mechanism:\s*https?://\S+", re.M)
 MEMORY_ONLY_REASON = re.compile(r"\bmemory only:\s*\S", re.I)
 FILE_TOOLS = {"Write", "Edit", "NotebookEdit"}
 # The hosted project-memory tools write a document by `path`, under a memory
 # folder such as `/channel_private/`, not under a `/memory/` directory, so the
-# file-tool test above never saw them. A coordinator and a thread both
+# file-tool test above never saw them. Every such write is a memory write,
+# however its path is spelled (ai-config#6566). A coordinator and a thread both
 # recorded a rule that way and ended the turn with no repo change
 # (Ezra, 2026-12-07: "save it in both project memory and ai-config").
 MEMORY_TOOLS = re.compile(r"^mcp__memory__memory_(?:write|append|str_replace)$")
-MEMORY_FOLDER = re.compile(r"^/(?:channel_private|channel_public)/")
-# A PR or issue created through the REST API, which cloud sessions use
-# where no `mcp__github__` tool exists. Only the collection endpoint creates
-# one: a merge (`pulls/N/merge`), a comment (`issues/N/comments`) or a label
-# also takes `-f`, and counting those let a turn that merged PRs and saved
-# its lessons only to project memory pass as repo work (Ezra, 2026-12-15,
-# on a CSCI 201 thread: "I saved the merge notes to project memory" was
-# "insufficient", "and no ums?").
-GH_API_WRITE = re.compile(
-    r"\bgh\s+api\b[^|;&\n]*\brepos/[^\s/]+/[^\s/]+/(?:pulls|issues)(?![\w/-])")
 
 
 def human_text(record):
@@ -95,21 +88,22 @@ def reached(name, inp, target):
     """
     if name in FILE_TOOLS:
         return bool(REPO_WORK.search(target)) and not MEMORY_PATH.search(target)
-    if name.startswith("mcp__github__"):
-        return bool(GITHUB_WRITE.search(name))
+    # Counting a merge or a comment let a turn that merged PRs and saved its
+    # lessons only to project memory pass as repo work (Ezra, 2026-12-15, on a
+    # CSCI 201 thread: "insufficient", "and no ums?").
+    if creates_issue(name, inp) or creates_pr(name, inp):
+        return True
     if name == "Bash":
         command = str(inp.get("command") or "")
-        if GH_API_WRITE.search(command) and re.search(r"(?:-X\s+POST|\s-[fF]\s)", command):
-            return True
         return bool(GIT_WRITE.search(command) and REPO_WORK.search(command))
-    return False
+    return pushes(name, inp)
 
 
 def wrote_memory_store(name, inp, target):
     """True for a file tool in a memory directory or a hosted memory-tool write."""
     if name in FILE_TOOLS and MEMORY_PATH.search(target):
         return True
-    return bool(MEMORY_TOOLS.search(name) and MEMORY_FOLDER.search(str(inp.get("path") or "")))
+    return bool(MEMORY_TOOLS.search(name))
 
 
 def failed_calls(records):
@@ -156,8 +150,8 @@ def owed(path):
                 target = str(inp.get("file_path") or inp.get("path") or "")
                 if wrote_memory_store(name, inp, target):
                     wrote_memory = wrote_memory or b.get("id") is None or b.get("id") not in failed
-                elif reached(name, inp, target):
-                    reached_repo = True
+                elif not reached_repo:
+                    reached_repo = reached(name, inp, target)
             elif b.get("type") == "text":
                 text = b.get("text") or ""
                 if MECHANISM_LINE.search(text) or MEMORY_ONLY_REASON.search(text):

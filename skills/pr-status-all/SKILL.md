@@ -153,7 +153,7 @@ Fill in `<N>`, `<headRefName>`, `<isDraft>`, `<owner>`, `<repo>` for each PR (re
 >    The `.state != "DISMISSED"` exclusion is load-bearing: GitHub's dismiss action flips the review's own `state` in place rather than adding a new review, and retracts neither its body nor its inline threads.
 >    The `group_by(.user.login)` reduces **per reviewer** before taking each one's latest: two humans can review the same head, and a bare `| last` over the combined list would let a later clean "LGTM" from one reviewer silently drop an earlier reviewer's body-only findings.
 >    Filter on `.user.type == "User"`, not on a login list -- a bot's REST user object carries `type: "Bot"`, so the type field needs no bot-login blocklist (measured 2026-08-15).
->    Judge each matched review by **substance, not state**: 106 of 106 formal reviews across 60 merged PRs on this repo are `COMMENTED`, zero `APPROVED` (measured 2026-07-30 on #668).
+>    Judge each matched review by **substance, not state**: every formal review on this repo's 200 most recently merged PRs was `COMMENTED`, zero `APPROVED` (measured 2026-12-25).
 >    Fetch each matched review's body and inline comments.
 >    An affirmative zero-findings read across every matched human review means a genuine external verdict at the head.
 >    Findings in any of them, or unanswered Copilot findings, mean `N open`.

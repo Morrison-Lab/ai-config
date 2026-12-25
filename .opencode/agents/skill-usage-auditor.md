@@ -1,5 +1,5 @@
 ---
-description: Read-only audit pass for skill-audit --- enumerates skills/*/ (canonical vs. alias), greps local session transcripts for skill invocations, rolls up alias counts into their canonical, cross-checks candidates against CLAUDE.md/shared/ for standing-rule usage, and buckets every skill into actively-used / dormant / dead. Has no Edit or Write tool access, so it cannot prune or edit a skill file itself.
+description: Read-only audit pass for skill-audit that enumerates skills/*/ (canonical vs. alias), greps local session transcripts for skill invocations, rolls up alias counts into their canonical, cross-checks candidates against CLAUDE.md/shared/ for standing-rule usage, and buckets every skill into actively-used / dormant / dead. Has no Edit or Write tool access, so it cannot prune or edit a skill file itself.
 mode: subagent
 permission:
   edit: deny

@@ -72,6 +72,14 @@ Command-position matching plus heredoc-body stripping follow
 constantly, and an unanchored matcher would fire on (or, worse, discharge
 on) prose about the rule it enforces.
 
+INSIDE A SUBAGENT
+-----------------
+The payload's `transcript_path` names the PARENT's file (ai-config#2496). Read
+there, the check asked about the parent's issue, and none of the subagent's own
+checks could clear the note, so it came back on every edit (ai-config#3026).
+With an `agent_id`, the hook reads the subagent's own transcript, whose first
+message is its brief. It stays silent when that file cannot be found.
+
 FAILS OPEN
 ----------
 Unreadable stdin, a missing transcript, or any parse trouble prints nothing
@@ -98,6 +106,13 @@ try:
 except ImportError as _exc:  # broken install: miss a renamed server's calls only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
     standard_lines = iter
+try:
+    from subagent_transcript import own_subagent_transcript
+except ImportError as _exc:  # broken install: no note inside a subagent
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/subagent_transcript.py ({_exc})", file=sys.stderr)
+
+    def own_subagent_transcript(transcript_path, agent_id):  # noqa: D103
+        return ""
 try:
     from transcript_meta import (
         is_harness_meta,
@@ -887,7 +902,10 @@ def main():
             if is_dry_run:
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse"}}))
             return 0
-        entries = load_entries(payload.get("transcript_path") or "")
+        transcript = payload.get("transcript_path") or ""
+        if payload.get("agent_id"):
+            transcript = own_subagent_transcript(transcript, payload["agent_id"])
+        entries = load_entries(transcript)
         if entries is None:
             return 0
         verdict = evaluate(entries)

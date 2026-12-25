@@ -52,7 +52,9 @@ It applies equally to the CSCI 481 assessments in `Morrison-Lab/dlg`, which copy
 
    If the instructions allow nothing, the student gets the paper and no tools;
    do its arithmetic by hand and say so in the report.
-   If they allow a calculator and the student has none, record that the test is harder than the real exam on arithmetic.
+   If they allow a calculator, let the student run Python for one-line arithmetic only, as the scientific calculator that
+   [`exam-calculator`](../../shared/writing/exam-calculator.md) says exams may expect.
+   If they allow a calculator and the student cannot run Python, record that the test is harder than the real exam on arithmetic.
    Record the tools each item allowed in the report.
 4. **The student flags every doubt.**
    Where a question is ambiguous or seems to lack information it states the reading it chose, carries on, and ends with a "Confusions" list.
@@ -85,7 +87,7 @@ It applies equally to the CSCI 481 assessments in `Morrison-Lab/dlg`, which copy
 
 Run the students and graders on Sonnet-tier models;
 one pair per item cost roughly 90k to 120k tokens each in the pilot.
-Never use Fable (see [`no-fable-subagents`](../../shared/workflow/no-fable-subagents.md)).
+Fable is not a fit for these bounded runs (see [`fable-subagents`](../../shared/workflow/fable-subagents.md)).
 
 ## Relationship to other skills
 

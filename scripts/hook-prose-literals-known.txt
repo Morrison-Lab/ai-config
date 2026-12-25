@@ -45,10 +45,8 @@ no-clean-stop-with-live-agent.py 1
 no-clobbering-push.py 2
 no-commit-chained-to-push.py 1
 no-commit-with-conflict-markers.py 1
-no-delete-branch-under-stacked-pr.py 1
 no-delete-flagged-term.py 1
 no-empty-promise.py 6
-no-fable-subagent.py 1
 no-field-unsafe-merge-runs.py 1
 no-final-head-unread-checks.py 1
 no-find-root-on-windows.py 1
@@ -107,7 +105,6 @@ remind-start-or-file-on-question.py 2
 remind-treat-wording-as-draft.py 1
 remind-ums-after-error.py 4
 remind-ums-on-scrutiny.py 3
-require-agent-disclosure.py 2
 require-gh-repo-flag.py 1
 require-ruleset-on-repo-create.py 1
 require-ums-before-resolve.py 1
@@ -130,7 +127,7 @@ warn-merge-without-cross-harness-review.py 1
 warn-merge-without-fully-clean.py 1
 warn-nonglobal-substitution.py 1
 warn-paginate-without-slurp.py 1
-warn-partial-validation-before-push.py 2
+warn-partial-validation-before-push.py 1
 warn-pr-create-without-dupe-check.py 2
 warn-pr-without-thread-link.py 1
 warn-raw-math-notation.py 1

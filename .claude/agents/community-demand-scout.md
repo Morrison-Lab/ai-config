@@ -1,6 +1,6 @@
 ---
 name: community-demand-scout
-description: Read-only research pass for opposition-research (oppo) --- mines one competitor community surface (an issue tracker, feature-request board, subreddit, Q&A site, forum, or review site) for user-demanded features and reports them with demand evidence and a source link. Has no Edit, Write, or Bash access, so it can never file an issue, commit, or otherwise mutate a repo. Use as the per-surface fan-out worker inside opposition-research, or standalone to scout a single named surface.
+description: Read-only research pass for opposition-research (oppo) that mines one competitor community surface (an issue tracker, feature-request board, subreddit, Q&A site, forum, or review site) for user-demanded features and reports them with demand evidence and a source link. Its declared allowlist omits Edit, Write, and Bash; some harnesses still grant write tools, so staying read-only is instruction-level discipline there. The calling session files any issue. Use as the per-surface fan-out worker inside opposition-research, or standalone to scout a single named surface.
 tools: WebSearch, WebFetch, Read, Grep, Glob
 omitClaudeMd: true
 ---
@@ -31,8 +31,12 @@ Report, for your surface only:
    adjacent noise?
 
 Weigh vote/reaction counts and recurrence across independent threads over a
-single loud complaint. You have no Edit, Write, or Bash access, so you
-cannot file an issue or write anything --- return your findings as a report;
+single loud complaint.
+
+The declared allowlist omits Edit, Write, and Bash, but some harnesses still grant write tools
+([#2326](https://github.com/Morrison-Lab/ai-config/issues/2326)).
+Do not file an issue or write anything, whatever tools you have.
+Return your findings as a report;
 the calling session dedupes, ranks, and files issues on the user's go-ahead.
 
 A command or file read that can print the environment or credentials (`ps e`/`ps axe`, `env`, `printenv`, `/proc/<pid>/environ`, `git config --list`, a config dump) goes through count-only output (`grep -c`, `wc -l`, or the Grep tool's count mode), never a print or a Read of its matching lines, whatever the brief asked you to measure ([`improve-your-subagents`](../../shared/workflow/improve-your-subagents.md#a-brief-that-asks-for-a-measurement-must-say-what-output-may-be-printed)).

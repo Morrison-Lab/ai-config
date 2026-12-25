@@ -32,7 +32,10 @@ edits feel finished because they are verified.
 
   M1  the tool is `Agent` or `Task` -- the harness reports a subagent
       dispatch under either name, and registering for only one is a false
-      negative that `remind-brief-premises.py` already had and fixed
+      negative that `remind-brief-premises.py` already had and fixed -- or
+      `Workflow`, whose script starts agents this hook cannot see one by one.
+      For a `Workflow` only the session cwd is checked, and a script that
+      sets `isolation` anywhere is taken to set it for all (ai-config#3355)
   M2  the launch is write-capable: `isolation` is not `worktree` (which
       hands the agent a fresh tree of its own) and the prompt does not
       declare the agent read-only
@@ -42,13 +45,24 @@ edits feel finished because they are verified.
       that lost work named a worktree in a DIFFERENT repository from the
       cwd, which a cwd-only check would have missed.
 
+## The empty diff
+
+Before M2, a prompt that names a diff against the remote (`git diff
+origin/main...HEAD`) is checked: when that diff is empty in the target
+repository, the agent has nothing to review and comes back clean. It happened
+twice on 2026-09-03, both times because the work was not committed yet
+(ai-config#3118). A read-only reviewer is the usual victim, so M2 does not
+exempt it. An `isolation` value does, since that agent's tree is not this one.
+The target is the prompt's `git -C` path, else the first candidate of M3.
+
 ## Why this warns rather than blocks
 
 Handing an agent a dirty tree is legitimate and common: asking one to review
 an uncommitted patch is exactly that, and this corpus's own `ardia` step 2
 has workers emit uncommitted patch files by design. A blocking form would
 refuse correct work and be switched off, per README's "A hook that misfires
-is worse than a missing one".
+is worse than a missing one". An empty diff can be the point too, as when a
+review confirms a revert (ai-config#3118).
 """
 import json
 import os
@@ -58,12 +72,18 @@ import sys
 
 # An absolute POSIX or Windows path in the prompt. Trailing punctuation is trimmed so a
 # path at the end of a sentence still resolves.
-# regex-safe: worst case 100k-char prompt of path segments 0.004s vs hook timeout 10s (ai-config#3989)
+# regex-safe[bb8b9dd6]: worst case 100k-char prompt of `C:/` repeats 0.008s vs hook timeout 10s (ai-config#4194)
 RX_ABS_PATH = re.compile(
     r"((?:/(?:[\w.@+-]+/)+[\w.@+-]*"
     # `~` too: a Windows short name (`C:\Users\RUNNER~1`) carries one.
     r"|[A-Za-z]:[/\\](?:[\w.@+~-]+[/\\])*[\w.@+~-]*))"
 )
+
+# A diff against the remote, as a brief writes it. A `<default-branch>`
+# placeholder does not match, so a template quoted in a brief is not run.
+RX_REMOTE_DIFF = re.compile(
+    r"\bgit(?:[ \t]+-C[ \t]+(?P<repo>/[^\s`'\"]+))?[ \t]+diff[ \t]+"
+    r"(?:--[\w=-]+[ \t]+)*(?P<spec>origin/[\w./-]*\w)")
 
 # Phrases by which a brief declares the agent must not write AT ALL. Matched
 # on the prompt, because the tool input carries no capability field a hook
@@ -73,11 +93,22 @@ RX_ABS_PATH = re.compile(
 # had to go: it matches "do not edit the tests, only the source", a common
 # way to narrow what an agent may touch, and reading that as fully read-only
 # silenced the guard on exactly the write-capable dispatch it exists for.
-# The phrases kept either stand alone (`read-only`) or carry their own
-# universal object (`anything`, `any files`, `no changes`).
+# The phrases kept carry their own universal object (`anything`, `any files`,
+# `no changes`), or are a `read-only` that describes the agent or its task:
+# one that stands as its own clause, follows "you" or an order to the agent
+# ("work read-only"), or comes before a word for the task. "The staging DB is read-only"
+# describes something else, and read as a brief it silenced the guard on a
+# dispatch told to edit and commit (ai-config#3354). A wording this misses
+# costs one spurious warning.
+JOB = r"(?:agent|task|review|audit|job|dispatch|investigation|research|survey|brief)"
+ADVERB = r"(?:(?:strictly|fully|entirely|completely|purely)\s+)?"
+CLAUSE_START = r"(?:^|[.;:!?,]\s|\n)[\s>*_#-]*"
 RX_READ_ONLY = re.compile(
-    r"read-only"
-    r"|read only"
+    CLAUSE_START + ADVERB + r"read[- ]only\b(?=[\s*_]*(?:[.;:,!\n]|$|--))"
+    r"|(?:" + CLAUSE_START + r"|\b(?:you|please)\s+(?:must\s+|should\s+)?)"
+    r"(?:work|stay|remain|operate|act|be|are)\s+(?:in\s+)?" + ADVERB + r"read[- ]only\b"
+    r"|\b(?:you're|(?:this|your)\s+(?:" + JOB + r"\s+)?is)\s+" + ADVERB + r"read[- ]only\b"
+    r"|\bread[- ]only\s+(?:\w+\s+)?" + JOB + r"\b"
     r"|do(?:es)? not (?:edit|modify|write|change) any(?:thing| files?)?\b"
     r"|don't (?:edit|modify|write|change) any(?:thing| files?)?\b"
     r"|make no changes"
@@ -122,7 +153,7 @@ def _dirty(path):
 # prevent. 3 x 2 = 6s leaves headroom. Missing a warning because the hook
 # died is strictly worse than missing the fourth candidate.
 # The tool names a subagent dispatch arrives under. See main().
-DISPATCH_TOOLS = {"Agent", "Task"}
+DISPATCH_TOOLS = {"Agent", "Task", "Workflow"}
 
 MAX_CANDIDATES = 3
 STATUS_TIMEOUT_S = 2
@@ -142,6 +173,27 @@ def candidates(prompt, cwd):
     if cwd and os.path.isdir(cwd) and cwd not in out:
         out.append(cwd)
     return out[:MAX_CANDIDATES]
+
+
+def _empty_diff(prompt, cwd):
+    """(repository, diff spec) when the diff a brief names is empty, else None."""
+    named = RX_REMOTE_DIFF.search(prompt)
+    if not named:
+        return None
+    path = named.group("repo") or next(iter(candidates(prompt, cwd)), None)
+    try:
+        done = subprocess.run(
+            ["git", "-C", path, "diff", "--quiet", named.group("spec"), "--"],
+            capture_output=True, timeout=STATUS_TIMEOUT_S)
+    except Exception:
+        return None
+    # 0 is an empty diff, 1 a diff, and anything else a spec git cannot read.
+    return (path, named.group("spec")) if done.returncode == 0 else None
+
+
+def _note(text):
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse", "additionalContext": text}}))
 
 
 def main() -> int:
@@ -172,38 +224,43 @@ def main() -> int:
         return 0
 
     prompt = str(ti.get("prompt") or "")
+    cwd = payload.get("cwd") or os.getcwd()
+    empty = _empty_diff(prompt, cwd)
+    if empty:
+        path, spec = empty
+        _note(f"[flag-dispatch-over-uncommitted] `git diff {spec}` is empty in {path}, so this "
+              "agent has nothing to read, and a review of nothing comes back clean "
+              "(ai-config#3118). Commit the work, or name the right worktree, then send the "
+              "brief. Disregard this if an empty diff is what the agent should confirm.")
+        return 0
     if RX_READ_ONLY.search(prompt):
         return 0
+    if payload["tool_name"] == "Workflow" and "isolation" in json.dumps(ti):
+        return 0
 
-    cwd = payload.get("cwd") or os.getcwd()
     for path in candidates(prompt, cwd):
         lines = _dirty(path)
         if not lines:
             continue
         shown = "\n".join("      " + L for L in lines[:6])
         more = "" if len(lines) <= 6 else f"\n      ... and {len(lines) - 6} more"
-        print(json.dumps({
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "additionalContext": (
-                    "[flag-dispatch-over-uncommitted] This dispatch can write, "
-                    f"and {path} holds uncommitted work:\n\n{shown}{more}\n\n"
-                    "An agent told it may edit files cannot tell your "
-                    "uncommitted changes from its own scratch edits. A review "
-                    "agent that was permitted to mutate files 'provided it "
-                    "restores them' resolved that by running "
-                    "`git checkout -- .`, which destroyed a round of verified "
-                    "fixes; the next round then reported them as still "
-                    "outstanding, plus a commit message claiming a fix its "
-                    "tree no longer had.\n"
-                    "Commit first if this work should survive the dispatch. A "
-                    "commit is cheap and a lost tree is not.\n"
-                    "Disregard this when the dirty tree IS the subject -- "
-                    "asking an agent to review an uncommitted patch is exactly "
-                    "that, and is why this warns rather than blocks."
-                ),
-            }
-        }))
+        _note(
+            "[flag-dispatch-over-uncommitted] This dispatch can write, "
+            f"and {path} holds uncommitted work:\n\n{shown}{more}\n\n"
+            "An agent told it may edit files cannot tell your "
+            "uncommitted changes from its own scratch edits. A review "
+            "agent that was permitted to mutate files 'provided it "
+            "restores them' resolved that by running "
+            "`git checkout -- .`, which destroyed a round of verified "
+            "fixes; the next round then reported them as still "
+            "outstanding, plus a commit message claiming a fix its "
+            "tree no longer had.\n"
+            "Commit first if this work should survive the dispatch. A "
+            "commit is cheap and a lost tree is not.\n"
+            "Disregard this when the dirty tree IS the subject -- "
+            "asking an agent to review an uncommitted patch is exactly "
+            "that, and is why this warns rather than blocks."
+        )
         return 0
     return 0
 

@@ -41,6 +41,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-unpushed-worktrees.py",
+            "timeout": 30,
+            "script": "warn-unpushed-worktrees.py",
+            "why": "ai-config#5902 -- five commits of finished work sat unpushed for nine days in a locked, abandoned agent worktree and were found by accident: no-unshipped-commit.py reads only the session's own checkout and the cleanup skills skip locked worktrees. At session start, lists the repository's other worktrees, locked ones included, whose commits are on no remote and are at least two days old, leaving out work already on the default branch. Reads local refs only, and never pushes, unlocks or removes. SessionStart cannot refuse, so it warns."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" refresh-stale-plugin-pin-cloud.py",
             "timeout": 120,
             "script": "refresh-stale-plugin-pin-cloud.py",
@@ -733,6 +740,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-out-of-order-stack-merge.py",
+            "timeout": 25,
+            "script": "no-out-of-order-stack-merge.py",
+            "why": "ai-config#5793: on 2026-11-17 lds#2777 was squash-merged into the branch of the open lds#2775 instead of main, and on 2026-11-19 lds#2856 was squash-merged while lds#2860 was stacked on it. No merge gate read the base branch. DENIES a gh or gh api merge when the PR's base is not the default branch and is the head of an open PR, or when a squash or rebase merge hits a PR whose head branch is the base of an open PR. ALLOW_STACK_MERGE=1 overrides. A failed GitHub read denies nothing and says so."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-delete-branch-under-stacked-pr.py",
             "timeout": 25,
             "script": "no-delete-branch-under-stacked-pr.py",
@@ -761,6 +775,20 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-push-with-prepush-hook-off.py",
+            "timeout": 20,
+            "script": "no-push-with-prepush-hook-off.py",
+            "why": "ai-config#5715. DENIES a git push when the checkout tracks .githooks/pre-push and git would not run it (core.hooksPath unset in a fresh clone): three pushes to gha#2065 skipped the diff-scoped checks that way and failed CI. Clear with ALLOW_PREPUSH_HOOK_OFF=1. Fails open otherwise."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unvalidated-hook-push.py",
+            "timeout": 40,
+            "script": "no-unvalidated-hook-push.py",
+            "why": "ai-config#6320. DENIES the first git push of a branch that adds a hook until scripts/run-local-validation.py passed on that exact content; three new hooks went red in CI on checks it runs. Clear with ALLOW_UNVALIDATED_HOOK_PUSH=1. Fails open otherwise."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-push-with-personal-identifiers.py",
             "timeout": 70,
             "script": "no-push-with-personal-identifiers.py",
@@ -771,7 +799,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-override-reversal.py",
             "timeout": 10,
             "script": "warn-override-reversal.py",
-            "why": "ai-config#3817. An agent told the user three times that it would not use ALLOW_UNREVIEWED_PUSH=1, then used it without asking. WARNS, never denies, when a command puts an ALLOW_... or FABLE_SUBAGENT_OK override, or --force or --no-verify on git push or git commit, into effect and the latest reply naming it says in the first person that the agent will not use it. A later mention by the user, or by the agent without a refusal, settles it. Silent without a readable transcript."
+            "why": "ai-config#3817. An agent told the user three times that it would not use ALLOW_UNREVIEWED_PUSH=1, then used it without asking. WARNS, never denies, when a command puts an ALLOW_... override, or --force or --no-verify on git push or git commit, into effect and the latest reply naming it says in the first person that the agent will not use it. A later mention by the user, or by the agent without a refusal, settles it. Silent without a readable transcript."
           },
           {
             "type": "command",
@@ -814,6 +842,13 @@
             "timeout": 10,
             "script": "warn-duplicate-key-blind-verification.py",
             "why": "shared/workflow/algorithmatize-checks.md. yaml.safe_load/load/full_load silently keeps the LAST of a duplicate mapping key, so a check that only inspects the parsed mapping's keys or their count (.keys(), len(...), a membership test, ==set(...)) cannot see a duplicate-key defect -- the duplicate is already gone by the time either analysis runs. Measured on gha#839: a sweep asking which caller stubs would uncomment into a DUPLICATE `with:` key used exactly this shape and reported 1 broken file where the true count, under a duplicate-rejecting loader, was 5. WARNS, never blocks, and only when a Bash command actually EXECUTES python (a -c argument, a heredoc piped to python's stdin, or a heredoc that writes a .py file the same command then runs) -- parsed with `ast`, not text search, so a phrase merely quoted inside a string literal (this corpus's own docs discussing the rule) cannot trip it, and a load already guarded by a registered add_constructor is silent, since that IS the fix this hook recommends."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-backtick-in-unquoted-heredoc.py",
+            "timeout": 10,
+            "script": "no-backtick-in-unquoted-heredoc.py",
+            "why": "ai-config#3230: the shell ran each backtick span of an unquoted heredoc body and emptied the code spans of 21 posted bodies, the second time with the rule loaded. Denies an unescaped backtick there; quoting the delimiter or writing $(...) always satisfies it. Fails open."
           },
           {
             "type": "command",
@@ -1245,6 +1280,18 @@
         ]
       },
       {
+        "matcher": "Bash|mcp__github__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-commit-after-refused-edit.py",
+            "timeout": 10,
+            "script": "no-commit-after-refused-edit.py",
+            "why": "ai-config#5831: on 2026-11-18 a hook refused `python3 <edit>; git add; git commit; git push` whole, the session took the edit as made, and lds#2809 opened with a body listing a change its diff did not hold. DENIES a git commit, a git push or a new PR while an earlier Bash call that held an edit and a git write never ran. It keeps one note per call, so it needs no transcript; the PostToolUse and PostToolUseFailure entries remove the note of a call that ran. A `git diff` or `git show` in its own call clears every note. Fails open."
+          }
+        ]
+      },
+      {
         "matcher": "Bash",
         "hooks": [
           {
@@ -1294,7 +1341,7 @@
         ]
       },
       {
-        "matcher": "Agent|Task",
+        "matcher": "Agent|Task|Workflow",
         "hooks": [
           {
             "type": "command",
@@ -1313,9 +1360,9 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-fable-subagent.py",
             "timeout": 10,
             "script": "no-fable-subagent.py",
-            "why": "Denies an Agent launch that names Fable, or that omits `model` in a session whose own model is Fable (the inherit path is how the violation happens), unless FABLE_SUBAGENT_OK=1 records the user's explicit grant for that launch; warns on a Workflow launch in a Fable session, whose agent() calls inherit the session model unless each sets `model`, and whose script it cannot inspect. User directive 2026-09-01, ai-config#2927: 8 of 10 launches in one session inherited Fable and the account hit its usage limit.",
+            "why": "Denies an Agent launch that names Fable without a `Fable: <why>` line, or that omits `model` in a session whose own model is Fable (an inherited model is not a choice); warns on a Workflow launch in a Fable session, whose agent() calls inherit the session model unless each sets `model`, and whose script it cannot inspect. User directive 2026-12-24: use Fable without approval, judiciously, and explain it. 8 of 10 launches in one session once inherited Fable and the account hit its usage limit (ai-config#2927).",
             "_note_blocks": [
-              "Emits `permissionDecision: deny` only for the two Fable cases above;",
+              "Emits `permissionDecision: deny` only for the two Agent cases above;",
               "every other Agent launch is untouched, and an unreadable transcript",
               "adds a note rather than a denial, so a missing file never stops work.",
               "Never emits `allow`.",
@@ -1438,6 +1485,13 @@
             "timeout": 20,
             "script": "block-redo-denied-write-via-other-tool.py",
             "why": "ai-config#5121, 2026-11-08: a thread's `gh api` POST/PATCH closing gha#1631 and gha#1635 was denied by the auto-mode classifier, and the same writes then succeeded through `mcp__github__add_issue_comment` and `mcp__github__issue_write`. remind-retry-before-declaring-blocked.py keys on the identical command and only reminds, so a tool switch was invisible to it. DENIES a GitHub write (comment, close, reopen, edit, merge or review, through gh, gh api or the MCP tools) whose number and verb match a classifier-denied write earlier in the transcript, until a typed user message after the denial names the number with a go-ahead word, or the permission layer later let the same target and verb through. An unparseable number records and denies nothing, leaving the reminder as the fallback."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-out-of-order-stack-merge.py",
+            "timeout": 25,
+            "script": "no-out-of-order-stack-merge.py",
+            "why": "The MCP half of the Bash entry (ai-config#5793): mcp__github__merge_pull_request. Same script, same denial; an MCP call has no override."
           },
           {
             "type": "command",
@@ -1698,7 +1752,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-raw-math-notation.py",
             "timeout": 10,
             "script": "warn-raw-math-notation.py",
-            "why": "User directive 2026-10-02: any LaTeX math, in any repo or format, uses the shared semantic macros (d-morrison/macros) wherever a macro names the concept. Broken in a manuscript whose first equation spelled an expectation in raw LaTeX; the rule is broken at composition time inside a Write or Edit, which prose cannot reach. Warns, never blocks: a raw spelling can be deliberate. Patterns live in scripts/lib/raw_math.py, shared with the scripts/check-raw-math.py lint. Tracked as #4221."
+            "why": "User directive 2026-10-02: any LaTeX math, in any repo or format, uses the shared semantic macros (Morrison-Lab/macros) wherever a macro names the concept. Broken in a manuscript whose first equation spelled an expectation in raw LaTeX; the rule is broken at composition time inside a Write or Edit, which prose cannot reach. Warns, never blocks: a raw spelling can be deliberate. Patterns live in scripts/lib/raw_math.py, shared with the scripts/check-raw-math.py lint. Tracked as #4221."
           },
           {
             "type": "command",
@@ -1850,6 +1904,13 @@
             "timeout": 15,
             "script": "warn-cross-drive-toolchain-move.py",
             "why": "memories/storage-media-placement.md -- warns, never blocks, when a relocation verb moves a package library, depot or VM disk image across drive letters (the wsl --import/--move arm excepted: the verb supplies both the operation and the subject, so one drive letter and no recognised toolchain path still warn) and no media-type query (Get-PhysicalDisk, lsblk ROTA) appears earlier in the session. Toolchain data on a spinning disk is ~100x slower at random reads and NOTHING FAILS to say so. Narrowed four ways: silent for a cross-drive copy naming no toolchain path, for one naming a backup/archive location (an HDD is correct for both; on the wsl arm the SOURCE tar is exempt from this test, so an export into a backup dir does not silence the import beside it), for a rehearsal (/L, -WhatIf, rsync -n), and for tokens belonging to a neighbouring command segment."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-kill-by-name.py",
+            "timeout": 10,
+            "script": "warn-kill-by-name.py",
+            "why": "ai-config#4267: on 2026-10-03 a session ran `taskkill //F //IM python3.exe` to stop one server it had started, on a machine where other sessions had python3 running. Warns, never denies, on killall, a pkill with none of -f, -P and -F, taskkill /IM and Stop-Process -Name, in Bash or PowerShell, and names the handle to use instead (memories/shell.md). Whether a name matches another session's process is not in the command."
           }
         ]
       },
@@ -2044,6 +2105,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-model-route-ask-before-subagent.py",
+            "timeout": 10,
+            "script": "no-model-route-ask-before-subagent.py",
+            "why": "ai-config#6938. Ezra, 2026-12-19: \"why not use claude as a big model?\", after a thread asked for an OpenRouter key and then credit. Denies asking the user for a model-provider key, credit or route when no `Agent` call set `model` in the session and the message gives no subagent reason. ALLOW_MODEL_ROUTE_ASK=1 overrides. Fails open."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-stuck-without-ai-config-search.py",
             "timeout": 10,
             "script": "no-stuck-without-ai-config-search.py",
@@ -2191,31 +2259,10 @@
           },
           {
             "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-ask-to-start-rc.py",
-            "timeout": 10,
-            "script": "no-ask-to-start-rc.py",
-            "why": "Ezra, 2026-10-15: \"you can launch sessions on that machine without me; stop forgetting.\" On 2026-10-29 the coordinator still asked him to start Remote Control on cf463-02, and he replied \"you can run remote control yourself\" and \"you should have known that\". Blocks (deny) an outgoing hearthbot reply, message_thread or message_coordinator call that asks the user to start, run or launch Remote Control or claude remote-control, and points at start_remote_control. See shared/workflow/lab-operating-rules.md. Fails open on any parse trouble."
-          },
-          {
-            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-single-computer-blocker.py",
             "timeout": 10,
             "script": "no-single-computer-blocker.py",
             "why": "Ezra, 2026-12-04, \"cai: when one computer is unavailable try another\". A thread requested Remote Control on the MacBook with the app closed and waited while cf463-02 was online. Blocks (deny) a hearthbot reply, relay or card that says a device is offline, closed or unreachable and that work waits on it, unless this session's transcript shows start_remote_control aimed at two different devices; points at list_devices and cf463-02. See shared/workflow/lab-operating-rules.md. Fails open on any parse trouble, including a missing transcript."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unfixed-preexisting-failure.py",
-            "timeout": 10,
-            "script": "no-unfixed-preexisting-failure.py",
-            "why": "Ezra, 2026-11-24, psw#703: \"why didn't you fix the missing curl package?\" An agent noted a lint failure as pre-existing and stopped while psw#707 had already fixed it on main. Blocks (deny) a reply, relay, PR body or forge comment whose paragraph calls a failure pre-existing, not this PR's, or also failing on main, unless the same paragraph names the fix (a PR or issue reference, or a merge of main). See shared/workflow/persistent-pr-loop.md. Fails open."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unsettled-question-prose.py",
-            "timeout": 10,
-            "script": "no-unsettled-question-prose.py",
-            "why": "Ezra, 2026-12-02, on the lds#3507 review sentence \"Whether the earlier findings are still open is not settled by this review.\": apply psw's rules to review comments. Blocks (deny) a reply, relay, PR body, review or forge comment holding a sentence that opens with a comma-free Whether clause and calls the question open (is not settled, is unclear, remains open), or a phrase that hands the question to nobody (not settled by this review, remains for the author to settle). Quoted text is skipped. psw: Settle each question you raise; Make the actor the subject, not a clause. See shared/writing/plain-prose.md. Fails open."
           },
           {
             "type": "command",
@@ -2353,14 +2400,14 @@
         ]
       },
       {
-        "matcher": "mcp__github__add_issue_comment|mcp__github__update_issue_comment|mcp__github__add_reply_to_pull_request_comment|mcp__github__add_comment_to_pending_review|mcp__github__pull_request_review_write|mcp__github__create_pull_request|mcp__github__update_pull_request|mcp__github__issue_write",
+        "matcher": "mcp__hearthbot__.*|mcp__github__add_issue_comment|mcp__github__update_issue_comment|mcp__github__add_reply_to_pull_request_comment|mcp__github__add_comment_to_pending_review|mcp__github__pull_request_review_write|mcp__github__create_pull_request|mcp__github__update_pull_request|mcp__github__issue_write",
         "hooks": [
           {
             "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-ask-to-start-rc.py",
             "timeout": 10,
             "script": "no-ask-to-start-rc.py",
-            "why": "Same rule as the hearthbot entry (Ezra, 2026-10-29: \"you can run remote control yourself\"): a forge comment, PR body or issue body that asks the user to start Remote Control is denied, and the denial points at start_remote_control."
+            "why": "Ezra, 2026-10-15: \"you can launch sessions on that machine without me; stop forgetting.\" On 2026-10-29 the coordinator still asked him to start Remote Control on cf463-02, and he replied \"you can run remote control yourself\" and \"you should have known that\". Blocks (deny) an outgoing hearthbot reply, message_thread or message_coordinator call, forge comment, PR body or issue body that asks the user to start, run or launch Remote Control or claude remote-control, and points at start_remote_control. See shared/workflow/lab-operating-rules.md. Fails open on any parse trouble."
           },
           {
             "type": "command",
@@ -2718,6 +2765,13 @@
         "hooks": [
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-github-math-macro.py",
+            "timeout": 10,
+            "script": "warn-github-math-macro.py",
+            "why": "ai-config#3366: GitHub replaced a whole formula with an error because it held \\operatorname (serocalculator#679, #687). Warns when math in an issue, PR or comment body uses a macro seen to fail. Fails open."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-misfired-bot-command.py",
             "timeout": 10,
             "script": "no-misfired-bot-command.py",
@@ -2736,6 +2790,18 @@
             "timeout": 10,
             "script": "no-untracked-deferral.py",
             "why": "ai-config#6966: an agent answered an optional review suggestion (mcs#447) with 'skipping it', linked only the blocking issue, and filed nothing until Ezra asked 'did you file it?'. Denies a forge comment about a review that puts a finding off in a block that does not name the issue tracking it. ALLOW_UNTRACKED_DEFERRAL='<reason>' overrides. Fails open on parse trouble or an unreadable body."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|mcp__github__.*|mcp__hearthbot__post_message|mcp__hearthbot__edit_message|mcp__hearthbot__message_thread|mcp__hearthbot__message_coordinator",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-link-target-nonexistence.py",
+            "timeout": 10,
+            "script": "warn-link-target-nonexistence.py",
+            "why": "ai-config#6560. Ezra, 2026-12-08: \"are you sure? did you check mds and mcs history?\" An issue said link ids never existed after a search of the target site alone (Morrison-Lab/mds#987). Warns when a posted body says a link target does not exist and no `git log -S` for it ran in the session. Fails open."
           }
         ]
       }
@@ -2757,6 +2823,13 @@
             "timeout": 20,
             "script": "warn-merge-left-deletions.py",
             "why": "ai-config#6007. On 2026-11-20 a merge in a partial clone failed on a promisor fetch, wrote no MERGE_HEAD and left four tracked files deleted, with nothing in its output to say so. After a git merge or git pull whose output names the promisor remote, names the tracked files missing from the tree when no merge is in progress, and gives the recovery steps. Registered on PostToolUseFailure, where a failed command goes, and on PostToolUse, for a merge piped into another command. Adds context only: neither event can stop a command that already ran. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-commit-after-refused-edit.py",
+            "timeout": 10,
+            "script": "no-commit-after-refused-edit.py",
+            "why": "Removes the note that the PreToolUse entry wrote for a Bash call, since the call ran (ai-config#5831). Prints nothing."
           }
         ]
       },
@@ -2819,6 +2892,13 @@
             "timeout": 20,
             "script": "warn-merge-left-deletions.py",
             "why": "The failed-command half of the PostToolUse entry: a merge that exits non-zero reaches only this event (ai-config#6007)."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-commit-after-refused-edit.py",
+            "timeout": 10,
+            "script": "no-commit-after-refused-edit.py",
+            "why": "The failed-command half of the PostToolUse entry: a call that ran and failed was not refused (ai-config#5831). Prints nothing."
           }
         ]
       }

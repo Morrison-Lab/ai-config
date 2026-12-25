@@ -216,5 +216,5 @@ Measured 2026-12-03 on ai-config#6456.
   The same job fails an em dash on an added line.
   Check with `python3 scripts/check-ascii-punctuation.py --diff --base origin/main`.
 - After a squash-merge, run `git fetch origin main` alone, then `git checkout -q -B <work branch> origin/main`, before opening the next PR on the same branch.
-- Pushing a second commit while a review runs turns `require-review` red on the first commit.
+- Pushing a second commit while a review runs cancels the first review, so that commit gets no verdict.
   See [`efficient-pr-babysitting.md`](https://github.com/Morrison-Lab/ai-config/blob/main/shared/workflow/efficient-pr-babysitting.md) ("push racing push").

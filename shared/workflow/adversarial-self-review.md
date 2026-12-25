@@ -565,10 +565,15 @@ A base you resolve from a *local* branch name silently widens the diff whenever 
 Resolve it from a remote-tracking ref after fetching that remote, and state the merge-base SHA and the file and insertion counts in the brief so the scope is checkable rather than asserted.
 [`verify-comparisons`](verify-comparisons.md)'s "A comparison's base is an artifact too" carries the direction of the error and the forge cross-check that settles it.
 
-- **Do:** hand over `git diff <base>...HEAD`, the applicable rules, and the question.
+**The head is a claim too.**
+An isolated reviewer's worktree starts at the default branch, so `HEAD` there is not your `HEAD`, and `git diff <base>...HEAD` shows it something other than your change ([ai-config#3757](https://github.com/Morrison-Lab/ai-config/issues/3757)).
+[`git-worktrees`](../../memories/git-worktrees.md) carries the measured case, under "Same repo, still the wrong commit".
+
+- **Do:** hand over `git diff <base sha>...<head sha>` with both commits written out, the applicable rules, and the question.
 - **Do:** resolve `<base>` from a fetched remote-tracking ref, and state the merge-base SHA and the diff's counts alongside it.
 - **Don't:** hand over the case for the change.
   If it is not persuasive from the diff alone, that is the finding.
+- **Don't:** write `HEAD` in the range you give a reviewer that runs in its own worktree.
 - **Don't:** name a bare local branch as `<base>` --- one behind its remote widens the diff so the reviewer works on already-merged code, and one that is ahead of or diverged from its remote in commits the head branch also carries narrows it so part of the change is never reviewed.
 - **Don't:** read a clean verdict as covering the whole change when the base was local;
   the narrowing direction produces exactly that.
@@ -977,6 +982,17 @@ So the PR reads not-clean under `mwc` however many CLEAN bot rounds follow, unti
 The fix is cheap and it is the honest one anyway: once the findings are addressed, run the adversarial reviewer again on the new head and post its verdict, with a `### Verdict` line and the reviewed commit, under the same login.
 That is the same-reviewer clean the rule asks for, and it is a real re-review rather than an edit to the old comment.
 
+Write the verdict in this exact shape, with the word on the heading's own line and the full commit id:
+
+```markdown
+### Verdict: CLEAN
+
+Reviewed-Commit: <40-character sha>
+```
+
+Three plainer clean comments left [gha#2015](https://github.com/Morrison-Lab/gha/pull/2015) not clean until a fourth used this shape ([ai-config#5646](https://github.com/Morrison-Lab/ai-config/issues/5646)).
+Measured on the checker 2026-12-25: a comment with no `Reviewed-Commit:` line is not read as a review, and `**CLEAN**` on a line below the heading is read as no verdict.
+
 - **Do:** post a fresh adversarial verdict on the head that carries the fixes, in the same voice and login as the round that found them.
 - **Don't:** rely on "all findings addressed in <sha>" inside the not-clean comment, or on later bot verdicts, to clear a not-clean you relayed.
 
@@ -1102,6 +1118,10 @@ Any instrument that reports on a population will report clean over an empty one,
 Measured 2026-09-03 within one hour, on two surfaces: a repo-wide scan reported zero invalid escapes while a hand-confirmed instance sat in the tree, because it wrote to `/dev/null`, every compile raised, and a bare `except: continue` swallowed all 238 ([ai-config#3114](https://github.com/Morrison-Lab/ai-config/issues/3114));
 and an adversarial review returned clean over a branch carrying no commits ([ai-config#3118](https://github.com/Morrison-Lab/ai-config/issues/3118), which also tracks the mechanisms, since writing this rule did not prevent its second occurrence one message later).
 Different surfaces, one shape, and neither announced itself.
+
+`hooks/flag-dispatch-over-uncommitted.py` warns when a brief names `git diff origin/<base>` and that diff is empty,
+and the [reviewer agent](../../.claude/agents/adversarial-reviewer.md) itself stops on an empty target.
+Neither knows which files you meant, so naming them in the brief is still yours to do.
 
 - **Do:** commit, then confirm the diff is non-empty, before dispatching a review.
 - **Do:** name the files the diff should touch in the brief, and instruct the reviewer to report an empty or unexpected diff instead of reviewing it.

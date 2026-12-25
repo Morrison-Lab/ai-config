@@ -27,6 +27,9 @@ check in that case.
 
 ## Pre-push checks
 
+When the repository ships `.githooks/pre-push`, check first that git runs it
+([how](../../shared/workflow/read-canonical-doc-before-starting.md#switch-on-the-repositorys-own-pre-push-hook)).
+
 Run these in order. Stop at the first one that fires and ask the user (see
 [Asking for guidance](#asking-for-guidance)).
 
@@ -106,8 +109,8 @@ It also skips a path-filtered job, such as `new-line-breaks`, when the branch to
 A hand-picked slice is not a pre-push run, so run the full `--changed` set before the push.
 Never pass `--skip` for the test suites to save time:
 a changed hook or script can break a test file the branch does not touch (ai-config#6413).
-`hooks/warn-partial-validation-before-push.py` notes a push made with no run of `run-local-validation.py` this session (ai-config#3533).
-It does not yet tell a slice from a full run (ai-config#5428).
+`hooks/warn-partial-validation-before-push.py` notes a push whose commit no clean run of `run-local-validation.py` covers (ai-config#3533).
+It reads the stamp that script leaves in the worktree's Git directory, so a slice, a failed run, a run in another worktree and a run from before the last commit do not count (ai-config#3698, ai-config#5428).
 Any non-zero row is a red CI job waiting to happen: fix it before pushing,
 per [`fully-clean`](../../shared/workflow/fully-clean.md).
 (ai-config#1940, #1262.)

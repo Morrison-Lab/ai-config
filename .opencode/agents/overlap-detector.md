@@ -1,5 +1,5 @@
 ---
-description: Read-only detection pass for find-overlap --- clusters comparable units (skills, memories, docs, code, prose) by similarity, classifies each cluster as intentional-alias / adjacent-but-distinct / genuine-duplicate, and reports each with evidence and a recommended disposition. Has no Edit or Write tool access, so it cannot merge, cross-link, or delete anything.
+description: Read-only detection pass for find-overlap that clusters comparable units (skills, memories, docs, code, prose) by similarity, classifies each cluster as intentional-alias / adjacent-but-distinct / genuine-duplicate, and reports each with evidence and a recommended disposition. Has no Edit or Write tool access, so it cannot merge, cross-link, or delete anything.
 mode: subagent
 permission:
   edit: deny

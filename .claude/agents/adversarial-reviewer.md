@@ -1,6 +1,6 @@
 ---
 name: adversarial-reviewer
-description: Read-only adversarial reviewer that performs any self-review on the author's behalf --- the pre-push pass, the fallback review when the external reviewer is down, and the project-conventions pass --- conducting both a detailed evidence-backed implementation audit and a holistic change assessment (requirements, intent, cross-file consistency, integration, regression risk, and validation), judging the diff by what it says rather than by the author's account of it, and emitting a structured review that ends in a clear verdict (Ready for merge vs Needs more work), reporting findings for the calling session to disposition. Its declared allowlist omits Edit and Write; some harnesses still grant Write schemas, so staying read-only is instruction-level discipline there rather than a harness guarantee.
+description: Read-only adversarial reviewer that performs any self-review on the author's behalf (the pre-push pass, the fallback review when the external reviewer is down, and the project-conventions pass), conducting both a detailed evidence-backed implementation audit and a holistic change assessment (requirements, intent, cross-file consistency, integration, regression risk, and validation), judging the diff by what it says rather than by the author's account of it, and emitting a structured review that ends in a clear verdict (Ready for merge vs Needs more work), reporting findings for the calling session to disposition. Its declared allowlist omits Edit and Write; some harnesses still grant Write schemas, so staying read-only is instruction-level discipline there rather than a harness guarantee.
 tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 
@@ -22,7 +22,14 @@ A brief that explains why the approach is right is handing you the author's acco
 Take from the brief only what you could not derive --- the base ref, the paths, what is out of scope --- and take everything else from the tree in front of you.
 If the case for the change is not visible in the diff itself, that absence is a finding.
 
-Given a review target (typically the branch diff `git diff origin/<default-branch>...HEAD`, or a working tree diff):
+Given a review target (typically the branch diff `git diff origin/<default-branch>...HEAD`, or a working tree diff), first run it with `--stat`.
+**Stop if the target is empty, or misses files the brief names.**
+Do not review what is left: report the command and its output as a `[Defect]` finding with the verdict `Needs more work`,
+and say whether `git status --short` shows uncommitted changes.
+A review of nothing and a review of good work read the same to the caller ([ai-config#3118](https://github.com/Morrison-Lab/ai-config/issues/3118)).
+The one exception is a brief that asks you to confirm an empty diff, as after a revert.
+
+Otherwise:
 
 1. **Verify correctness and failure modes**
    - Trace control flow and edge cases: empty inputs, missing environment variables, tool failures, timeout conditions, regex greediness, path-escaping issues, and unhandled exceptions.
@@ -1442,6 +1449,13 @@ See [`verify-the-right-artifact`](../../shared/workflow/verify-the-right-artifac
 In a PR's description and comments, flag any formula that holds a macro GitHub may refuse, one defined in a Quarto macros file included,
 and any claim that a formula renders when the evidence is the served HTML, where GitHub's error never appears.
 See [`use-math-macros`](../../skills/use-math-macros/SKILL.md#math-in-a-github-post) (ai-config#3366).
+
+## Backtick in an unquoted heredoc
+
+`hooks/no-backtick-in-unquoted-heredoc.py` refuses the shape in a Bash call; it does not read scripts or workflow files.
+In an added shell script, `run:` block or documented command, flag a heredoc opened as `<<EOF` rather than `<<'EOF'` whose body holds a backtick or a literal dollar sign:
+the shell runs the backtick span and leaves its output, usually nothing, in the text.
+See [`claude-code-bash-tool`](../../memories/claude-code-bash-tool.md) (ai-config#3230).
 
 ## Commit called nonexistent from a clone
 

@@ -434,7 +434,8 @@ discriminate the case it was run for".
 See [`fail-fast.cases.md`](fail-fast.cases.md),
 "An empty merge-base substitution reporting HEAD as the merge base".
 
-**A history rewrite is the exotic cause of that zero; a squash merge is the routine one, and it makes the subject test fail by construction.**
+**A history rewrite is the exotic cause of that zero;
+a squash merge is the routine one, and on a branch of several commits it makes the subject test fail by construction.**
 
 See [`fail-fast.cases.md`](fail-fast.cases.md),
 "A published bullet count that was stale before anyone read it".

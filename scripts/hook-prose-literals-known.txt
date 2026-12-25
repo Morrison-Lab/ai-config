@@ -107,7 +107,6 @@ remind-start-or-file-on-question.py 2
 remind-treat-wording-as-draft.py 1
 remind-ums-after-error.py 4
 remind-ums-on-scrutiny.py 3
-require-agent-disclosure.py 2
 require-gh-repo-flag.py 1
 require-ruleset-on-repo-create.py 1
 require-ums-before-resolve.py 1
@@ -130,7 +129,7 @@ warn-merge-without-cross-harness-review.py 1
 warn-merge-without-fully-clean.py 1
 warn-nonglobal-substitution.py 1
 warn-paginate-without-slurp.py 1
-warn-partial-validation-before-push.py 2
+warn-partial-validation-before-push.py 1
 warn-pr-create-without-dupe-check.py 2
 warn-pr-without-thread-link.py 1
 warn-raw-math-notation.py 1

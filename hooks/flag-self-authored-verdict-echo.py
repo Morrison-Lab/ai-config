@@ -145,6 +145,12 @@ except ImportError as _exc:
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/sibling.py "
           f"({_exc}); running without its sibling hooks", file=sys.stderr)
     load_sibling = None
+try:
+    from shell_segments import split_segments
+except ImportError as _exc:
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/shell_segments.py "
+          f"({_exc}); splitting commands without reading quotes", file=sys.stderr)
+    split_segments = None
 
 
 def _sibling(name, key):
@@ -421,18 +427,14 @@ NOTE = (
 
 
 def _split_segments(text):
-    """Split a command into shell segments, preferring the sibling's splitter.
+    """Split a command into shell segments, preferring the quote-aware splitter.
 
     Never a bare `re.split` on newlines: a `--body "..."` literal routinely
     spans lines, so splitting on `\n` cuts the body in half and the posting
     segment stops matching. Measured while writing this hook.
     """
-    splitter = getattr(_disclosure, "split_segments", None)
-    if callable(splitter):
-        try:
-            return list(splitter(text))
-        except Exception:
-            pass
+    if split_segments is not None:
+        return split_segments(text)
     return [seg for seg in re.split(r"(?<![\\])[;&|]+", text) if seg.strip()]
 
 

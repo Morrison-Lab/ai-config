@@ -7327,4 +7327,6 @@ if __name__ == "__main__":
     # failing a PR the fix clears (ai-config#6401).
     from live_copy import rerun_from_newer  # noqa: E402
     rerun_from_newer(__file__)
+    from lib.provenance import print_provenance  # noqa: E402
+    print_provenance(__file__)
     run_main()

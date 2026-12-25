@@ -109,7 +109,7 @@ USERS = (
     ("flag-blocker-without-retry.py", {
         "_copout": "flag-cop-out-offer.py", "_retry": "remind-retry-before-declaring-blocked.py"}),
     ("warn-title-only-issue-edit.py", {
-        "_stale": "warn-stale-issue-edit.py", "_disclosure": "require-agent-disclosure.py"}),
+        "_stale": "warn-stale-issue-edit.py"}),
     ("flag-uncounted-comment-claims.py", {
         "_premises": "remind-brief-premises.py", "_rebuttal": "flag-uncited-rebuttal.py"}),
     ("flag-unmeasured-digest.py", {

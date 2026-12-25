@@ -527,6 +527,36 @@ def main() -> int:
         len(errs) == 1 and "gone.md" in errs[0],
     )
 
+    def frontmatter_errors(folder: str, body: str) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / folder).mkdir(parents=True)
+            (repo / folder / "a.md").write_text(body, encoding="utf-8")
+            original_root = vs.ROOT
+            vs.ROOT = repo
+            vs.errors.clear()
+            try:
+                vs.check_agent_frontmatter()
+                return list(vs.errors)
+            finally:
+                vs.ROOT = original_root
+                vs.errors.clear()
+
+    for folder in (".claude/agents", ".opencode/agents"):
+        for desc in ("Probe --- tail", "Probe a---b", ">-\n  Probe ---- b\n  tail"):
+            errs = frontmatter_errors(
+                folder, f"---\nname: a\ndescription: {desc}\ntools: Read\n---\n\nx\n")
+            check(
+                f"three dashes in {folder} frontmatter are one error: {desc!r}",
+                len(errs) == 1 and f"{folder}/a.md" in errs[0] and "#7296" in errs[0],
+            )
+    check(
+        "two dashes in the frontmatter, and three in the body, are clean",
+        frontmatter_errors(
+            ".claude/agents",
+            "---\nname: a\ndescription: Probe -- tail\n---\n\nx --- y\n\n---\n") == [],
+    )
+
     check(
         "descriptive trailing parenthetical on a cli value is flagged",
         vs.trailing_description("gh api graphql (addDiscussionComment)"),

@@ -208,6 +208,17 @@ don't claim an unconditional "nothing can be modified" guarantee. (Caught
 across three review rounds on ai-config#341, `hallucination-detector` and
 `dependency-auditor`.)
 
+**Three dashes in a row inside the front matter end it early.**
+Claude Code stops reading there, even inside a `description:` value, and drops every later key.
+An agent that loses `tools:` gets every tool, `Edit` and `Write` included, and nothing warns.
+All ten read-only agents here loaded that way until [#7296](https://github.com/Morrison-Lab/ai-config/issues/7296) (measured 2026-12-25 on Claude Code 2.1.358).
+Two dashes and a Unicode em-dash are safe.
+Quoting the value is not: the quoted probe agent did not load at all.
+
+- **Do:** read the `(Tools: ...)` part of the session's agent list to confirm what an agent really has.
+- **Do:** write a semicolon or "that" where the description would take a dash.
+- **Don't:** trust the `tools:` line in the file, or a YAML parser that accepts it.
+
 ## Wiring ai-config skills/memories into a consumer repo's `claude` bots
 
 This topic now lives in

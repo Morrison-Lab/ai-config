@@ -310,4 +310,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    from lib.provenance import print_provenance  # noqa: E402
+    print_provenance(__file__)
     main()

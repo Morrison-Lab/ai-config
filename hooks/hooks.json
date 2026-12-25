@@ -824,6 +824,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-backtick-in-unquoted-heredoc.py",
+            "timeout": 10,
+            "script": "no-backtick-in-unquoted-heredoc.py",
+            "why": "ai-config#3230: the shell ran each backtick span of an unquoted heredoc body and emptied the code spans of 21 posted bodies, the second time with the rule loaded. Denies an unescaped backtick there; quoting the delimiter or writing $(...) always satisfies it. Fails open."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-interpreter-heredoc.py",
             "timeout": 20,
             "script": "no-interpreter-heredoc.py",

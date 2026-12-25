@@ -311,6 +311,14 @@ def main():
     if proc.returncode != 0 or proc.stdout.strip() or proc.stderr.strip():
         failures.append("with no gh on PATH the guard must exit 0 and stay silent")
 
+    # A dry run whose lookup finds nothing still answers, in the allow shape.
+    proc = subprocess.run([sys.executable, HOOK, "--dry-run",
+                           "gh pr merge 749 -R ucdavis/bcs --squash --delete-branch"],
+                          capture_output=True, text=True, timeout=30,
+                          env={**os.environ, "PATH": os.devnull})
+    if proc.stdout.strip() != '{"hookSpecificOutput": {"hookEventName": "PreToolUse"}}':
+        failures.append(f"a dry run with no stacked PR printed {proc.stdout!r}")
+
     # Malformed stdin must not raise either.
     proc = subprocess.run([sys.executable, HOOK], input="not json",
                           capture_output=True, text=True, timeout=30)
@@ -322,9 +330,9 @@ def main():
         for f in failures:
             print("  - " + f)
         return 1
-    total = len(SHOULD_DENY) + len(SHOULD_STAY_SILENT) + 2
+    total = len(SHOULD_DENY) + len(SHOULD_STAY_SILENT) + 3
     print(f"ok - {total} cases "
-          f"({len(SHOULD_DENY)} deny, {len(SHOULD_STAY_SILENT)} silent, 2 degraded)")
+          f"({len(SHOULD_DENY)} deny, {len(SHOULD_STAY_SILENT)} silent, 1 dry run, 2 degraded)")
     return 0
 
 

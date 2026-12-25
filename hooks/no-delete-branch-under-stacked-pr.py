@@ -355,6 +355,8 @@ def main():
                 },
             }))
             return 0
+    if is_dry_run:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse"}}))
     return 0
 
 

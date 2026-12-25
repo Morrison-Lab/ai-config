@@ -277,7 +277,9 @@ That is equally consistent with "merged and cleaned up" and with "merged,
 then you committed something else locally", and only the second is unsafe.
 
 **A detached worktree has no `<branch>` to run `gh pr list --head` against, so find `<N>` from the commit instead.**
-A squash merge preserves the PR title as the squash commit's subject line (GitHub's default template is `"<title> (#N)"`), and the PR title need not match any single one of the branch's own commit messages --- so try each of the worktree's own unique commits, not just `HEAD`'s, since any one of them could be the match:
+A squash merge writes one commit whose default subject ends in `(#N)`.
+Under GitHub's default squash-title setting that subject is the commit's own when the branch had one commit, and the PR title when it had more.
+The PR title need not match any single one of the branch's own commit messages --- so try each of the worktree's own unique commits, not just `HEAD`'s, since any one of them could be the match:
 
 ```bash
 h=$(git -C <path> rev-parse HEAD)

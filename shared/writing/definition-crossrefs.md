@@ -177,8 +177,6 @@ one of:
   An answer on 2026-11-12 rested on a search of lds alone,
   and Ezra had to ask "are you sure there's no definition even in sds?"
   ([ai-config#5586](https://github.com/Morrison-Lab/ai-config/issues/5586)).
-  - **Do:** write "No definition of *design vector* in mcs, mds, pds, sds, lds or rme (searched each for `#def-design` and the bold term)."
-  - **Don't:** write "it isn't defined" after searching the site you are working in.
   In a series of related documents, such as course sites, first look for a
   definition in an earlier document and link to it if one exists;
   otherwise write the definition in the earliest document that needs the
@@ -189,6 +187,10 @@ one of:
   The checklist bullet's "no formal definition yet" case is this one, and
   [`informal-definitions.md`](informal-definitions.md) covers a concept
   defined only in plain prose.
+  - **Do:** write "No definition of *design vector* in mcs, mds, pds, ids, acc, sds, lds, rme, win or cie:
+    I searched each for a `#def-` id, a `#def-` div title and the bolded term.
+    I did not search lads or vcods, which are not published yet."
+  - **Don't:** write "it isn't defined" after searching the site you are working in.
 - **Missing definition link** --- a `#thm-`, `#lem-`, `#cor-`, or `#prp-` div
   links no definition; link each defined term it uses to its definition,
   or add the `check-result-definition-links: allow: reason` comment when it has none.

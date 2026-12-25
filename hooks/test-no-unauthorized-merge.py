@@ -2508,6 +2508,8 @@ for _why, _want, _old, _new in (
         ("calls help", "BLOCK", _DS_F + "help(f)\n", None),
         ("prints its docstring by a format string", "BLOCK",
          '"""Old."""\nprint("%(__doc__)s" % globals())\n', None),
+        ("names __doc__ and __file__ in a docstring", "allow",
+         'def f():\n    """Old."""\n', 'def f():\n    """New, not read from __doc__ or __file__."""\n'),
         ("reads its own file", "BLOCK", _DS_F + "open(__file__)\n", None),
         ("holds a script block tools read", "BLOCK", '"""Old.\n# /// script\n# ///\n"""\n', None),
         ("finds its own folder", "allow",

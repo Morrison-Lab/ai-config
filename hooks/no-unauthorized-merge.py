@@ -3874,7 +3874,7 @@ def _without_docstrings(lines: list) -> tuple | None:
             return None
     # Tools read a PEP 723 `# /// script` block from the raw text, so one
     # inside a docstring counts too.
-    if "# ///" in text or _names_docstring_reader(tree):
+    if "# ///" in text:
         return None
     dropped = set()
     for node in ast.walk(tree):
@@ -3886,6 +3886,9 @@ def _without_docstrings(lines: list) -> tuple | None:
                 return None
             dropped |= set(range(doc.lineno - 1, doc.end_lineno))
             node.body = node.body[1:]
+    # After the docstrings are out, since one may name `__doc__` in its text.
+    if _names_docstring_reader(tree):
+        return None
     # A shebang works only on line 1, and an encoding comment on line 1 or 2.
     top = [x if x.lstrip().startswith("#") else "" for x in lines[:2]]
     return ast.dump(tree), [x for i, x in enumerate(lines) if i not in dropped], top

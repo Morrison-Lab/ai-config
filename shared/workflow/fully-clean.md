@@ -90,6 +90,13 @@ this adds the tool's page size.
 - **Do:** call `get_check_runs` with `perPage: 30` and `page: 2, 3, ...` until the number listed equals `total_count`, confirm none is pending or failed, and state the counted total in the report.
 - **Don't:** use `perPage: 100` (page 2 came back empty), and don't merge or report green from a partial listing.
 
+**A red `annotation-gate` check reads annotation messages and never PR comments.**
+A dispositions comment therefore satisfies `check-pr-fully-clean.py` and leaves the check red ([ai-config#5643](https://github.com/Morrison-Lab/ai-config/issues/5643)).
+
+- **Do:** clear it with the pragma or the fix that the annotation's own message offers, or with an allow pattern in the caller's gate configuration.
+- **Don't:** re-run the annotated job, or post another dispositions comment, to turn it green.
+  On [sds#619](https://github.com/Morrison-Lab/sds/pull/619) both left it red until the page carried the `<!-- no-figure: reason -->` pragma.
+
 **A forge's `mergeable` result is an integration-state signal, not a review verdict.**
 It can be true while a reviewer has left resolvable findings open.
 Do not report a PR/MR fully clean, ready to merge, or merge it until the review thread sweep is also clear.

@@ -514,6 +514,7 @@ The lint and the hook flag each of them, and a rewrite uses the macro that names
   A one-sided delimiter with no matching macro, such as a half-open interval, needs a macro named for the concept.
   Add one when it is needed.
 - **A raw transpose** (`^\top`, `^{\top}`): write `\tp{X}`, or `\pt{...}` for a parenthesized expression.
+  A row vector inside one takes `\sb`, which sizes the brackets: `\tp{\sb{x_1, x_2}}`, not `\tp{[x_1, x_2]}`.
   Write the product of two vectors as `\dprod{a}{b}` and a matrix with itself as `\stprod{X}`;
   a matrix times a different factor stays `\tp{X}` followed by that factor, because it is not a dot product.
 - **A font command used as a symbol** (`\mathbb`, `\mathcal`, `\mathscr`, `\mathfrak`): search `macros.qmd` for the concept (`\reals`, `\Nat`, `\Lik`, `\Ep`) and add one named for the concept when none exists.

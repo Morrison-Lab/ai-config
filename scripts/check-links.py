@@ -254,7 +254,7 @@ def check_target(target: str, md: Path, root: Path = ROOT) -> None:
 
 def check_file(md: Path, root: Path = ROOT) -> None:
     text = md.read_text(encoding="utf-8")
-    text = strip_fences(text)
+    text = strip_fences(text, swallow_unclosed=True)
     text = strip_code_spans(text)
     text = strip_math(text)
 

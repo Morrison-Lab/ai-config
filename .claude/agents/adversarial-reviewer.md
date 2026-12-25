@@ -1328,6 +1328,9 @@ See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defa
 
 ## Do bullet placed after a Don't
 
+Flag a new Do/Don't pair that only a blank line separates from a bullet list above it, since the two render as one list.
+`python3 scripts/check-merged-lists.py <file>...` names each one ([ai-config#4282](https://github.com/Morrison-Lab/ai-config/issues/4282)).
+
 Flag a new `- **Do:**` bullet that comes after a `- **Don't:**` bullet in the same block.
 The usual cause is a rule appended at the end of an existing list.
 `scripts/check-do-dont-order.py --strict --base-ref origin/main` decides it, and CI runs it on the blocks a branch touches.
@@ -1552,3 +1555,10 @@ Where the course allows a simpler calculator or none, its own instructions decid
 When a diff changes the digest in a `# regex-safe[<digest>]:` comment, check that its reason changed too, and time the pattern on the input the reason names.
 `scripts/check_regex_patterns.py` checks only that the digest matches the pattern ([ai-config#4194](https://github.com/Morrison-Lab/ai-config/issues/4194)).
 Flag a new digest beside an old time.
+
+## Unclosed fence in a file that a script strips
+
+On a diff that calls `strip_fences` or `strip_code`, check which text the call reads.
+A script or hook that reads a Markdown file passes `swallow_unclosed=True`, and one that reads a chat message passes `False`
+([claude-code-hooks](../../memories/claude-code-hooks.md), [ai-config#4216](https://github.com/Morrison-Lab/ai-config/issues/4216)).
+`scripts/test_fences.py` sees only a script that leaves the argument out, so a wrong value, and a hook that leaves it out, are yours to catch.

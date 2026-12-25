@@ -130,9 +130,10 @@ Split out of [`tools.md`](tools.md) on 2026-09-01 when that file crossed the 125
   and indented lines continue the current bullet.
   Interleaving a Do bullet after a Don't bullet breaks visual scanning and convention consistency.
   `scripts/check-do-dont-order.py` provides an automated checker reporting examined blocks alongside flagged blocks.
-  It runs advisory in `validate.yml` and pre-commit until historical blocks are addressed in a dedicated sweep.
+  In `validate.yml` it fails a branch on any block the branch touches, older misordered blocks included.
+  The pre-commit run stays advisory over the whole corpus.
   - **Do:** place every `- **Do:**` bullet before any `- **Don't:**` bullet in a guidance block.
-  - **Do:** run `python3 scripts/check-do-dont-order.py` locally to verify guidance block bullet order.
+  - **Do:** run `python3 scripts/check-do-dont-order.py --strict --base-ref origin/main` after committing, and reorder what it names.
   - **Don't:** interleave `- **Do:**` bullets after `- **Don't:**` bullets within the same contiguous guidance block.
   (Morrison-Lab/ai-config#3751, 2026-09-17.)
 

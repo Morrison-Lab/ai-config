@@ -966,12 +966,16 @@ jobs:
         run: python3 scripts/check-personal-identifiers.py
       - name: Run check-personal-identifiers tests
         run: python3 scripts/test_check_personal_identifiers.py
-      - name: Check Do/Don't bullet ordering (advisory)
+      - name: Check Do/Don't bullet ordering in the blocks this branch touches
         # ai-config#3751: in any contiguous block of guidance bullets, all
         # `- **Do:**` bullets must appear before any `- **Don't:**` bullets.
-        # Advisory: reports examined blocks and violations, exiting 0 until
-        # historical violations are cleaned up in a separate sweep PR.
-        run: python3 scripts/check-do-dont-order.py
+        # Strict on touched blocks, because the advisory full scan let new ones
+        # through (ai-config#3980). Older blocks fail once a branch edits them.
+        # Needs history to diff, so it fetches the base.
+        run: |
+          git fetch --quiet --unshallow origin || true
+          git fetch --quiet origin "${{ github.base_ref || github.event.repository.default_branch }}"
+          python3 scripts/check-do-dont-order.py --strict --base-ref FETCH_HEAD
       - name: Run check-do-dont-order tests
         run: python3 scripts/test_check_do_dont_order.py
       - name: Check for chained commit-and-push in fenced blocks

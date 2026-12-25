@@ -239,7 +239,7 @@ If `git worktree remove` reports the tree is dirty, that worktree was misclassif
 
 **This rules out a blanket fallback, written as either an explicit `||` retry or a loop that forces every iteration** — `git worktree remove <path> || git worktree remove --force <path>` discards the refusal’s own signal before anyone reads it, which is the same mistake as skipping the re-check above, just moved one line down. (`hooks/warn-blanket-worktree-force-remove.py` warns on exactly this shape in a Bash command.)
 
-**Exception — a worktree containing a submodule:** the error `fatal: working trees containing submodules cannot be moved or removed` is a *different* refusal, triggered by the submodule’s presence alone, not by dirty state. If `git -C <path> status --short` is empty (genuinely clean), `--force` here is correct and safe — it isn’t the dirty-tree case above, so don’t treat it as a misclassification signal.
+**Exception — a worktree containing a submodule:** the error `fatal: working trees containing submodules cannot be moved or removed` is a *different* refusal, triggered by the submodule’s presence alone, not by dirty state. If `git -C <path> status --short` is empty (genuinely clean) and every submodule’s commits are pushed, `--force` here is correct and safe — it isn’t the dirty-tree case above, so don’t treat it as a misclassification signal.
 
 If `git branch -d` refuses (squash/rebase merge can hide the merge), confirm the PR merged (`gh pr list --head <branch> --state merged`) before `git branch -D`.
 

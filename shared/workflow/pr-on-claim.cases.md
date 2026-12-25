@@ -42,11 +42,11 @@ That gap is itself the lesson the record is about: a session in this loop is sho
 
 The first two occurrences were a session composing the wrong shape on its own.
 This one had the rule written down twice already, in `pr-on-claim.md` and in `pr-on-claim.rationale.md`, while the message a blocked session actually reads stated it for `gh pr edit --add-label` and not for the request.
-That is why [ai-config#3017](https://github.com/Morrison-Lab/ai-config/issues/3017) proposes fixing the message rather than adding another sentence of prose.
+That is why [ai-config#3017](https://github.com/Morrison-Lab/ai-config/issues/3017) proposed fixing the message rather than adding another sentence of prose.
 
-One smaller finding from the same turns: the message's verification query counts Copilot reviews on the PR rather than on the head, and returned 1 over a review that predated a force-push.
+One smaller finding from the same turns: the message's verification query then counted Copilot reviews on the PR rather than on the head, and returned 1 over a review that predated a force-push.
 
-Tracked as [ai-config#3017](https://github.com/Morrison-Lab/ai-config/issues/3017), open at the time of writing.
+Both were fixed in the message under [ai-config#3017](https://github.com/Morrison-Lab/ai-config/issues/3017), closed 2026-09-03.
 The PR was open when this was written, so the endpoints' totals keep growing;
 the figures above are what they returned for the `15:00Z`--`17:30Z` window on 2026-09-02, which is why the query above filters rather than counts.
 A whole-day bound would already be wrong: a request at `18:27:05Z` and a review at `18:30:15Z` fall on the same date and outside the window.)

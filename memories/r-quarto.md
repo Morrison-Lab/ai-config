@@ -619,7 +619,7 @@ source(".Rprofile")
 .libPaths(c(Sys.getenv("BRANCH_LIB"), .libPaths()))
 EOF
 export R_PROFILE_USER="$BRANCH_LIB/profile.R"
-Rscript -e 'stopifnot(startsWith(find.package("<pkg>"), Sys.getenv("BRANCH_LIB")))'
+Rscript -e 'lib <- Sys.getenv("BRANCH_LIB"); stopifnot(nzchar(lib), startsWith(find.package("<pkg>"), lib))'
 quarto render <page>.qmd
 ```
 

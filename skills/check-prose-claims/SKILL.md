@@ -132,8 +132,8 @@ Step 2's converted book and Step 5's scratch render both go there.
 
 This whole skill runs isolated as the `prose-claim-auditor` custom agent (`context: fork` + `agent: prose-claim-auditor`), as `find-reproducibility-gaps` does with `reproducibility-auditor`.
 Every step above needs only that agent's tools (`Bash`, `Read`, `Grep`, `Glob`, `WebFetch`).
-The harness gives the fork no Edit or Write tool;
-the agent keeps `Bash` for its checks, so avoiding a write-capable shell command is still instruction-level.
+The agent's allowlist omits Edit and Write, which Claude Code enforces and some other harnesses do not;
+the agent also keeps `Bash` for its checks, so staying read-only is still partly instruction-level.
 The agent has no `Agent` tool either, so a forked run checks every unit itself;
 the per-claim `prose-fact-checker` fan-out stays a main-session option.
 `background: false` returns the report before the caller continues, because the caller acts on it.

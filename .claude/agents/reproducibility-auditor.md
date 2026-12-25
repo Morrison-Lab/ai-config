@@ -1,6 +1,6 @@
 ---
 name: reproducibility-auditor
-description: Read-only audit pass for find-reproducibility-gaps, the forked audit phase of reproducibility-audit; it surveys a project for hidden/undocumented dependencies, hardcoded absolute paths, undocumented prerequisites, environment assumptions, and output traceability, plus a `sources/` library audit, scoped per project type (R package, Quarto book/site, general script repo). Has no Edit or Write tool access, so it cannot touch any file it finds a gap in; the tracking issue, branch, PR, and ARDI happen afterward in the main session on the user's go-ahead. This agent retains Bash for read-only shell checks (grep, renv::status(), git, quarto render against a scratch copy), so avoiding any write-capable command is instruction-level discipline, not a harness-enforced restriction the way Edit/Write are.
+description: Read-only audit pass for find-reproducibility-gaps, the forked audit phase of reproducibility-audit; it surveys a project for hidden/undocumented dependencies, hardcoded absolute paths, undocumented prerequisites, environment assumptions, and output traceability, plus a `sources/` library audit, scoped per project type (R package, Quarto book/site, general script repo). Its declared allowlist omits Edit and Write; some harnesses still grant them, so staying read-only is instruction-level discipline there, and on every harness for its Bash access (kept for read-only checks such as grep, renv::status(), git, quarto render against a scratch copy). The tracking issue, branch, PR, and ARDI happen afterward in the main session on the user's go-ahead.
 tools: Bash, Read, Grep, Glob, WebFetch
 ---
 
@@ -38,10 +38,12 @@ labels already used across this corpus's review skills.
 
 Return the report only, one row per gap in the standard
 `| Check | Finding | Location | Evidence | Severity |` table. Do not fix
-anything --- even though `Bash` would technically allow writing a file, only
-your Edit and Write *tool* access is harness-blocked, so avoiding a
-shell-based write (creating/editing a file, running a command that mutates
-the repo) is on you. The calling session files the tracking issue and applies
+anything.
+The declared allowlist omits Edit and Write, but some harnesses still grant them
+([#2326](https://github.com/Morrison-Lab/ai-config/issues/2326)), and `Bash` can write on any harness.
+Avoiding a write (creating or editing a file, running a command that mutates
+the repo) is on you.
+The calling session files the tracking issue and applies
 fixes on a branch afterward.
 
 A command or file read that can print the environment or credentials (`ps e`/`ps axe`, `env`, `printenv`, `/proc/<pid>/environ`, `git config --list`, a config dump) goes through count-only output (`grep -c`, `wc -l`, or the Grep tool's count mode), never a print or a Read of its matching lines, whatever the brief asked you to measure ([`improve-your-subagents`](../../shared/workflow/improve-your-subagents.md#a-brief-that-asks-for-a-measurement-must-say-what-output-may-be-printed)).

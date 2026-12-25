@@ -185,8 +185,8 @@ No step here needs Edit/Write, so nothing is lost by forking the whole
 procedure rather than only steps 1-5 --- unlike an audit skill that also
 files an issue or opens a PR, this skill has no write/PR follow-through to
 leave behind in the main session, and forking the whole run makes the
-harness-enforced no-Edit/Write guarantee cover step 6 too, not just the
-counting steps.
+agent's no-Edit/Write allowlist cover step 6 too, not just the counting steps.
+Claude Code enforces that allowlist; some other harnesses do not.
 
 Two further reasons this is worth doing, and the second is the one that
 matters: **context cost** (the skill body never enters the calling

@@ -20,7 +20,7 @@ that a link would look padded.
 
 **Write from the source, rather than looking for a source afterward.**
 Checking claims after drafting finds errors, but the draft already holds them.
-These three steps come from Anthropic's [Reduce hallucinations](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations) guide, and apply while writing:
+The three "Do" steps come from Anthropic's [Reduce hallucinations](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations) guide, and apply while writing:
 
 - **Do:** say "I don't know" or "the source does not say" when that is the case, and name what is missing.
 - **Do:** when the work rests on a long document, copy out the exact passages that matter first, and write from those passages.

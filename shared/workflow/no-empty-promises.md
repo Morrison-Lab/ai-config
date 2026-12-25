@@ -192,6 +192,8 @@ Tracked as ai-config#1946.)
 [`hooks/no-empty-promise.py`](../../hooks/no-empty-promise.py) matches this form too, anchored on a first-person **owner** rather than on the word alone, and applies the debt discharge set above to it rather than the rule one.
 That anchoring is load-bearing rather than fussy: this corpus says "an owed UMS pass" and "the pass is owed" in ordinary rule prose, so a matcher keyed on bare `owed` would block every reply that cites those rules --- the trap [`hooks/no-placeholder-reply.py`](../../hooks/no-placeholder-reply.py) avoids by anchoring on the whole message rather than a substring.
 So "an owed UMS pass" stays clean, and "owed by me" does not.
+A rule or record put off until later, "I'll encode it in ai-config once this PR is pushed", is the same debt ([ai-config#1985](https://github.com/Morrison-Lab/ai-config/issues/1985)):
+file the issue in that turn, or write the rule now.
 
 - **Do:** file the issue, write the memory, arm the next step, or do the work, then say the debt is discharged.
 - **Do:** say plainly that something was not done, and name what tracks it, when nothing durable followed.

@@ -1231,6 +1231,27 @@ def _is_quoted_mention(text, hit):
     return bool(RX_MENTION_AFTER.match(text, hit.end()))
 
 
+# "I said #5 was fully clean. I never ran the checker on it." withdraws the
+# claim in a second sentence (ai-config#3053). Both halves are required: a
+# report of the agent's own words before the phrase, and an unperformed check
+# in the same sentence or the next one.
+RX_OWN_REPORT = re.compile(
+    r"\bI\s+(?:had\s+)?(?:earlier\s+|just\s+)?(?:said|wrote|told|called|reported|claimed|declared)\b", re.I)
+RX_NEVER_CHECKED = re.compile(
+    r"\bI\s+(?:never|did\s+not|didn['\u2019]t|had\s+not|hadn['\u2019]t)\s+(?:actually\s+)?"
+    r"(?:ran|run|read|check|checked|verify|verified)\b", re.I)
+WITHDRAWAL_WINDOW = 250
+
+
+def _is_withdrawn(text, hit, starts=None):
+    """True when the phrase is the agent's own earlier claim, taken back right after."""
+    if not RX_OWN_REPORT.search(text, _sentence_start(text, hit, starts), hit.start()):
+        return False
+    after = text[hit.end():hit.end() + WITHDRAWAL_WINDOW]
+    found = RX_NEVER_CHECKED.search(after)
+    return bool(found) and len(RX_SENTENCE_BREAK.findall(after[:found.start()])) <= 1
+
+
 def _is_negated(text, hit, starts=None, index=None):
     """True if the ASSERT match is negated or retracted within its sentence.
 
@@ -1240,7 +1261,7 @@ def _is_negated(text, hit, starts=None, index=None):
     trailing negation is about something else entirely. Only the retraction
     vocabulary reads in both directions, and only when it attaches.
     """
-    if _is_quoted_mention(text, hit):
+    if _is_quoted_mention(text, hit) or _is_withdrawn(text, hit, starts):
         return True
     start = _sentence_start(text, hit, starts)
     if _first_match_after(RX_NEGATION, text, start, hit.start(), index):

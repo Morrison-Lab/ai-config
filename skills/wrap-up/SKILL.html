@@ -441,7 +441,7 @@ cookieconsent.run({
 <h3 class="anchored" data-anchor-id="surface-anything-still-open-or-dangling">2. Surface anything still open or dangling</h3>
 <p>List, don’t bury:</p>
 <ul>
-<li><strong>Open PRs</strong> — every one, linked. Flag any you didn’t expect (e.g.&nbsp;a <code>@claude</code>-bot-opened PR) instead of silently passing over it.</li>
+<li><strong>Open PRs</strong> — every one, linked. Flag any you didn’t expect (e.g.&nbsp;a <code>@claude</code>-bot-opened PR) instead of silently passing over it. List a draft with a claim commit and no changed files as a claim that may be unfinished, not as an issue nobody has claimed. Call it ready to resume only when it meets <a href="../../skills/pr-on-claim/SKILL.html#resume-an-unfinished-claim-draft"><code>pr-on-claim</code>’s conditions</a>.</li>
 <li><strong>Open issues</strong>, <strong>uncommitted working-tree changes</strong>, <strong>unmerged local branches</strong>, and any <strong>deferred follow-up issues</strong> filed this session.</li>
 <li><strong>Leftover git worktrees</strong> — agent isolation and <code>session-lock</code> leave worktrees behind (esp.&nbsp;ones whose PR already merged). Flag them and offer to run <code>clean-worktrees</code> (<code>cw</code>) to sweep the dead ones.</li>
 <li>Never report “all done” or that the session is done when there are uncommitted, unpushed, or un-PRed changes, or open PRs authored by that session — name what remains and say whose call it is (e.g.&nbsp;“PR #25 is the bot’s; yours to merge or close”).</li>

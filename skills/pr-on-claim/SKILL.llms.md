@@ -12,6 +12,8 @@ Operationalizes the strong form of the claim workflow: branch → empty commit �
 
 Before any PR creation — including a repair PR that was not opened through this skill — apply the complete preflight in [`check-open-prs-before-duplicating`](../../shared/workflow/check-open-prs-before-duplicating.md). Run it again after a context compaction: the summary can leave out a PR this same session opened or merged.
 
+When the preflight finds a draft for the same issue with no changed files, skip the steps below and test it against [Resume an unfinished claim draft](#resume-an-unfinished-claim-draft).
+
 1.  Fetch `origin/main` and check out a clean branch: `feat/<slug>` or `fix/<slug>` (inferred from issue title)
 2.  Create an empty commit with message: `"start: <issue title> (refs #<N>)"`
 3.  Push the branch with `-u origin HEAD`
@@ -19,6 +21,27 @@ Before any PR creation — including a repair PR that was not opened through thi
     - Title: issue title (or override)
     - Body: `"Closes #<N>\n\nWIP — opened up front to claim the issue; implementing now."`
 5.  Post a claim comment on the issue, whose body is the claim line, a `Session worktree:` line naming this checkout, and the agent-disclosure marker every agent-posted comment carries (see [`disclose-agent-authorship`](../../shared/workflow/disclose-agent-authorship.md)). `\n` here is notation for a real newline, as in step 4 — inside a bash double-quoted string those two characters stay two characters, so [`pr-on-claim.sh`](pr-on-claim.sh) writes the body with actual line breaks: `"Claude Code CLI (local session) is working on this --- please hold off until I'm done.\n\nSession worktree: <path>\n\n_Posted by Claude Code (AI agent) --- not written by a human._"`
+
+## Resume an unfinished claim draft
+
+A session can stop after step 5 and leave a draft that holds only its claim commit ([ai-config#2337](https://github.com/Morrison-Lab/ai-config/issues/2337)). The next session finishes that PR.
+
+The draft is unfinished when all of these hold:
+
+- it is a draft, its body says `Closes #<N>`, and `changed_files` is 0;
+- its commit list shows only the claim commit and merges of `main`;
+- its body gives no reason that the work is waiting;
+- its claim has expired under [`claim-pr`](../../shared/workflow/claim-pr.md): no push or comment for over 2 hours.
+
+`changed_files: 0` alone proves nothing, because every live claim starts that way ([`memories/github.md`](../../memories/github.md)).
+
+If any of them fails, treat the issue as in flight: leave the draft alone and open no second PR.
+
+When all of them hold:
+
+- **Do:** when the PR passes the scope test in [`gi` step 4](../../skills/gi/SKILL.llms.md#4-check-the-issue-isnt-already-in-flight), claim it with a comment, check out its branch, and push the implementation there.
+- **Do:** when it fails that test, leave it untouched and report it to the user.
+- **Don’t:** open a second PR for the issue, or close the draft to start again.
 
 ## Why draft?
 

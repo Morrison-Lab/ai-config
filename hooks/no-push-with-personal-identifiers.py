@@ -98,11 +98,19 @@ def push_dirs(command, cwd):
 
 def findings(where):
     """The script's finding text for repository `where`, or None."""
-    script = os.path.join(where, SCRIPT)
-    if not os.path.isdir(where) or not os.path.isfile(script):
+    # A push from a subdirectory checks the repository it belongs to, so look
+    # for the script in `where` and each directory above it.
+    root = os.path.abspath(where)
+    while not os.path.isfile(os.path.join(root, SCRIPT)):
+        parent = os.path.dirname(root)
+        if parent == root:
+            return None
+        root = parent
+    if not os.path.isdir(where):
         return None
+    script = os.path.join(root, SCRIPT)
     p = subprocess.run([sys.executable, script], capture_output=True, text=True,
-                       timeout=60)
+                       timeout=60, cwd=root)
     # The script prints `::error file=...` for each finding; a crash also exits
     # 1 but prints a traceback, which must not block a push.
     if p.returncode != 1 or "::error" not in p.stdout:

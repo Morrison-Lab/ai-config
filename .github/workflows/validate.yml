@@ -475,6 +475,9 @@ jobs:
       - name: Run clean-git-plan tests
         # ai-config#4170: the read-only worktree and branch sweep classifier.
         run: python3 scripts/test_clean_git_plan.py
+      - name: Run diff-with-context tests
+        # ai-config#5958: the diff and its surrounding source for a reviewer with no tools.
+        run: python3 scripts/test_diff_with_context.py
       - name: Run clean-git-execute tests
         # ai-config#4170: the executor that carries out a confirmed plan.
         run: python3 scripts/test_clean_git_execute.py

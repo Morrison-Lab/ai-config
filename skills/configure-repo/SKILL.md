@@ -45,6 +45,9 @@ If the repository does not exist yet, pick the matching lab template from the li
 Run the create as one chained command.
 For `qwt`, `qbt`, `qmt` and `qet`, use the chain in that same section, which applies the ruleset and turns on Pages, so steps 4 and 5 only confirm them.
 For any other template, chain only [the ruleset](../../shared/workflow/repo-templates.md#set-a-branch-ruleset-that-follows-the-templates-example).
+An R package's repository (`rpt`) also builds a documentation site and PR previews, which stay unpublished until Pages is on.
+Ask the owner whether to turn Pages on for it, since that can make a private package's documentation public,
+and add the Pages steps to the chain if the owner agrees.
 `hooks/require-ruleset-on-repo-create.py` refuses a create without the ruleset, and also one without Pages from the templates it lists as sites.
 Unless the owner has already typed a line such as "create Morrison-Lab/qwx", ask for one before running the create,
 and name in the same request every admin step the repository needs: the ruleset, and Pages for a site or a Quarto extension.
@@ -89,7 +92,8 @@ A relayed card tap was not enough on 2026-12-17: auto mode refused the create un
    a bare "use a local session" gave the session too little to tie the settings change to (2026-12-08, fp and dsc).
    Confirm `gh api repos/<owner>/<name>/rules/branches/main` lists the rules.
 5. **Turn on GitHub Pages** for a site (`qwt`, `qbt`, `qmt`) and for a Quarto extension (`qet`),
-   which publishes its example page and its PR previews the same way:
+   which publishes its example page and its PR previews the same way,
+   and for an R package (`rpt`) whose owner agreed to a documentation site:
    publish from the `gh-pages` branch once the first publish run has pushed it.
    While Pages is off, the preview links are dead, and `check-pr-fully-clean.py` can pass anyway,
    since it exempts a PR whose preview was never deployed in a repository with no Pages site.
@@ -121,7 +125,9 @@ A relayed card tap was not enough on 2026-12-17: auto mode refused the create un
    Correct the prompt in a second, draft PR stacked on this one,
    because the Claude review skips a PR that edits that workflow file, and this PR needs its review.
    Review the second PR with the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md) instead.
-   [qwx#3](https://github.com/Morrison-Lab/qwx/pull/3), stacked on [qwx#2](https://github.com/Morrison-Lab/qwx/pull/2), is a worked example.
+   Merge this PR first, then point the second PR at `main` and merge it.
+   Merging the second PR into this one's branch puts the workflow edit back into this PR,
+   as happened when [qwx#3](https://github.com/Morrison-Lab/qwx/pull/3) merged into the branch of [qwx#2](https://github.com/Morrison-Lab/qwx/pull/2) (2026-12-17).
 
 ## Changing the cloud environment's setup script
 
@@ -142,7 +148,7 @@ quote the user's words in the reply when you use it ([`irreversible`](../../shar
 - Every baseline workflow exists, or the PR body says why it was left out.
 - The repository's own instructions name its build and test commands.
 - A notes site's sidebar and navbar group its pages into modules that list the same pages in the same order.
-- `gh api repos/<owner>/<name>/rules/branches/main` is not `[]`, and a site or a Quarto extension has a `github-pages` deployment.
+- `gh api repos/<owner>/<name>/rules/branches/main` is not `[]`, and a repository with Pages on (step 5) has a `github-pages` deployment.
 
 ## A repository split out of another one
 

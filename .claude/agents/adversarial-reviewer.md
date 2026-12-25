@@ -1021,6 +1021,10 @@ See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-c
 On a transcript or a set of PRs from one session, list each open PR whose base is another open PR's branch.
 Report one that is not a draft, unless its author, and no person, merges the whole stack.
 Read the base and draft state from the PR itself, since `hooks/warn-ready-stacked-pr.py` only sees the call that opens a PR, and not a base in a variable or a file, or a base changed later.
+Report also a stacked PR that merged into its base's branch while the base's own PR was still open,
+and a squash or rebase merge of a PR that another open PR was based on
+([surface-merge-order](../../shared/workflow/surface-merge-order.md), [ai-config#5793](https://github.com/Morrison-Lab/ai-config/issues/5793)).
+`hooks/no-out-of-order-stack-merge.py` denies both for the merges it can read, and not a merge made on github.com.
 See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-config#7111](https://github.com/Morrison-Lab/ai-config/issues/7111)).
 
 ## Unrequested sweeps
@@ -1549,6 +1553,32 @@ On a diff that adds or edits an exam, a quiz or one of their questions, read the
 Where it allows a scientific calculator, flag a printed function value that gives away a step the key scores,
 and do not flag a question only because it needs such a calculator ([`exam-calculator`](../../shared/writing/exam-calculator.md), Ezra, 2026-12-24).
 Where the course allows a simpler calculator or none, its own instructions decide.
+
+## Change that the PR body claims and the diff does not hold
+
+List each change that the PR body says was made, and find it in the diff.
+Report one that is not there: a hook that refuses a chained command drops the edit in it, and the message speaks only of the commit or push
+([check-before-pushing](../../shared/workflow/check-before-pushing.md), [ai-config#5831](https://github.com/Morrison-Lab/ai-config/issues/5831)).
+`hooks/no-commit-after-refused-edit.py` sees only a refused shell command, so a claim that is wrong for another reason is yours to catch.
+
+## Locked worktree skipped without reading its commits
+
+On a transcript, script or skill that cleans up worktrees, flag one that skips a locked worktree without saying whether its commits are on a remote.
+An abandoned agent worktree stays locked, and finished work can sit there unseen.
+`python3 scripts/check-unpushed-worktrees.py --repo <repo>` lists each such worktree, and `hooks/warn-unpushed-worktrees.py` names the old ones at session start.
+Also flag a cleanup that unlocks or removes one of those worktrees without the user's word.
+([ai-config#5902](https://github.com/Morrison-Lab/ai-config/issues/5902))
+
+## Pre-push hook skipped
+
+On a session or a pull request in a repository that ships `.githooks/pre-push`, look for a push prefixed `ALLOW_PREPUSH_HOOK_OFF=1`.
+Flag one with no reason given, and a red CI check that the skipped hook runs ([`read-canonical-doc-before-starting`](../../shared/workflow/read-canonical-doc-before-starting.md#switch-on-the-repositorys-own-pre-push-hook), [ai-config#5715](https://github.com/Morrison-Lab/ai-config/issues/5715)).
+
+## A `regex-safe` digest changed without a new measurement
+
+When a diff changes the digest in a `# regex-safe[<digest>]:` comment, check that its reason changed too, and time the pattern on the input the reason names.
+`scripts/check_regex_patterns.py` checks only that the digest matches the pattern ([ai-config#4194](https://github.com/Morrison-Lab/ai-config/issues/4194)).
+Flag a new digest beside an old time.
 
 ## Unclosed fence in a file that a script strips
 

@@ -843,8 +843,14 @@ Nothing about that felt like editing the file: it was a temporary probe it inten
 So say where the checking goes, not only what the writing may not touch.
 The two need separate sentences because a "do not edit X" line is heard as a constraint on the deliverable.
 
-- **Do:** brief a deliberately unisolated sidecar to copy anything it wants to mutate, run, or break into the scratchpad first, and name that as a separate instruction from the do-not-touch list.
+- **Do:** brief a deliberately unisolated sidecar to copy anything it wants to mutate, run, or break into a new directory from `mktemp -d` first, and name that as a separate instruction from the do-not-touch list.
+- **Do:** give a sidecar that only reads and runs repository files `isolation: "worktree"`, since nothing it makes has to land in the parent's tree.
+- **Do:** before you restore a file with `git show HEAD:<path> > <path>`, run `git status --porcelain <path>` on it and look at the diff.
+  The restore discards any uncommitted change in the file, and a clean status afterwards does not show that there was none.
 - **Do:** say in the launch why isolation was declined, so the decision reads as made rather than forgotten (`flag-unassigned-worktree.py` asks for exactly this).
+- **Don't:** copy into a fixed name such as `base` in the session scratchpad.
+  Every agent in the session shares the scratchpad, and an earlier agent may have left that name pointing at the checkout.
+  On 2026-09-17 `cp -r` reported 170 files as "the same file", and a write to the "copy" changed the checkout ([ai-config#3753](https://github.com/Morrison-Lab/ai-config/issues/3753)).
 - **Don't:** read a do-not-touch list as covering a temporary probe -- the agent that wrote the probe did not, and it was not being careless.
 - **Don't:** reach for `isolation: "worktree"` on a sidecar whose deliverable is edits to the parent's tree;
   that strands the deliverable to close a hazard a scratch copy closes for free.

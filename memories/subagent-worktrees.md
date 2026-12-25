@@ -844,13 +844,7 @@ So say where the checking goes, not only what the writing may not touch.
 The two need separate sentences because a "do not edit X" line is heard as a constraint on the deliverable.
 
 - **Do:** brief a deliberately unisolated sidecar to copy anything it wants to mutate, run, or break into a new directory from `mktemp -d` first, and name that as a separate instruction from the do-not-touch list.
-- **Do:** give a sidecar that only reads and runs repository files `isolation: "worktree"`, since nothing it makes has to land in the parent's tree.
-- **Do:** before you restore a file with `git show HEAD:<path> > <path>`, run `git status --porcelain <path>` on it and look at the diff.
-  The restore discards any uncommitted change in the file, and a clean status afterwards does not show that there was none.
 - **Do:** say in the launch why isolation was declined, so the decision reads as made rather than forgotten (`flag-unassigned-worktree.py` asks for exactly this).
-- **Don't:** copy into a fixed name such as `base` in the session scratchpad.
-  Every agent in the session shares the scratchpad, and an earlier agent may have left that name pointing at the checkout.
-  On 2026-09-17 `cp -r` reported 170 files as "the same file", and a write to the "copy" changed the checkout ([ai-config#3753](https://github.com/Morrison-Lab/ai-config/issues/3753)).
 - **Don't:** read a do-not-touch list as covering a temporary probe -- the agent that wrote the probe did not, and it was not being careless.
 - **Don't:** reach for `isolation: "worktree"` on a sidecar whose deliverable is edits to the parent's tree;
   that strands the deliverable to close a hazard a scratch copy closes for free.
@@ -867,8 +861,8 @@ A scratch copy is the right instrument only when it is a copy of the *tree*, not
 
 **The scratchpad is shared by every agent in the session, so a leftover directory from an earlier sidecar can alias the checkout it was copied from.**
 
-The rule above tells a deliberately unisolated sidecar to copy anything it wants to mutate into the scratchpad first, and that reads as achieving isolation.
-It does not, when a sibling already owns the path it picks.
+The rule above used to tell a deliberately unisolated sidecar to copy anything it wants to mutate "into the scratchpad first", and that read as achieving isolation.
+It did not, when a sibling already owned the path the sidecar picked, so the rule now names a new directory from `mktemp -d`.
 
 Measured 2026-09-17 in a project-thread session on `Morrison-Lab/ai-config`.
 A sidecar created `<scratchpad>/base` at 19:38.

@@ -36,6 +36,12 @@ command's other steps applies a ruleset to that same repository:
   whatever checkout it runs in, so it does not count; or
 * a `gh api` POST or PUT to `repos/<owner>/<name>/rulesets`.
 
+A create from a Quarto template that publishes to `gh-pages` (`PAGES_TEMPLATES`;
+not `rpt`, whose owner is asked first) is also DENIED unless the same command
+turns on GitHub Pages for that repository, with a `gh api` POST or PUT to
+`repos/<owner>/<name>/pages` that sets the source branch or `public`, or sends a
+body with `--input`.
+
 A create with no owner lands in the account `gh` is signed in to, which the
 hook cannot see, so it could not tell whether the ruleset reaches it.
 
@@ -161,15 +167,23 @@ VALUE_FLAGS = frozenset({
 })
 # The organization apply-all.sh works on unless it is given --org.
 APPLIER_ORG = "Morrison-Lab"
-# Templates whose repositories are websites, so Pages is part of creating them
-# (2026-12-13, data571: created and protected without Pages).
-SITE_TEMPLATES = frozenset({"qwt", "qbt"})
+# Quarto templates whose repositories publish to gh-pages, so Pages is part of
+# creating them (2026-12-13, data571: created and protected without Pages). `qet`
+# publishes an example page and its PR previews (2026-12-17, qwx: ai-config#7388).
+# `rpt` is left out because its owner is asked first.
+PAGES_TEMPLATES = frozenset({"qwt", "qbt", "qmt", "qet"})
 
 HOOK_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 
 
 def applier_path() -> str:
-    """The applier beside this hook, quoted for a shell, or a placeholder if this copy has none."""
+    """The applier beside this hook, quoted for a shell, or a placeholder if this copy has none.
+
+    A cloud session hands the command to another computer, where its own path is wrong,
+    so it gets a placeholder too.
+    """
+    if os.environ.get("CLAUDE_CODE_REMOTE", "").lower() == "true":
+        return "<plugin root on the host that runs this>/examples/branch-rulesets/apply-all.sh"
     path = os.path.join(HOOK_ROOT, "examples", "branch-rulesets", "apply-all.sh")
     if os.path.isfile(path):
         return shlex.quote(path.replace(os.sep, "/"))
@@ -222,7 +236,7 @@ DENY_MCP = (
 )
 # The Pages deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
 DENY_PAGES_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages", "require-ruleset-pages.md")
-DENY_PAGES_FALLBACK = ("BLOCKED: creating {full} from the site template {tmpl} with no Pages setup in the "
+DENY_PAGES_FALLBACK = ("BLOCKED: creating {full} from the template {tmpl} with no Pages setup in the "
                        "same command. Turn Pages on in this session (shared/workflow/repo-templates.md).")
 
 
@@ -359,14 +373,19 @@ def _is_api_create(args):
 
 
 def _template(args):
-    """Short name of the template a create copies, or None."""
+    """Lower-case short name of the template a create copies, or None."""
     args = _split_short_flags(args)
     for i, tok in enumerate(args):
         if tok in ("--template", "-p") and i + 1 < len(args):
-            return args[i + 1].split("/")[-1]
+            return _short_name(args[i + 1])
         if tok.startswith("--template="):
-            return tok.split("=", 1)[1].split("/")[-1]
+            return _short_name(tok.split("=", 1)[1])
     return None
+
+
+def _short_name(repo):
+    """Lower-case name of a repository, without its owner, for any form gh takes."""
+    return _split_path(_full_name(repo))[-1].lower()
 
 
 def _fold(name):
@@ -446,7 +465,7 @@ def _scan_bash(command):
                                             full=full, owner=owner, short=short,
                                             applier=applier_path()))
         tmpl = _template(args)
-        if (tmpl in SITE_TEMPLATES
+        if (tmpl in PAGES_TEMPLATES
                 and not any(_sets_pages(p, a, full) for p, a in parsed)):
             reasons.append(deny_pages_template().format(
                 full=full, tmpl=tmpl, owner=owner, short=short, applier=applier_path()))

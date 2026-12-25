@@ -1031,7 +1031,7 @@ Read the transcript yourself; do not report the output of `hooks/require-ruleset
 On a change to `org-rulesets.yml`, check that it never passes `--show-private`, because its log is public.
 See [`repo-templates`](../../shared/workflow/repo-templates.md#set-a-branch-ruleset-that-follows-the-templates-example).
 
-For a repository made from a site template (`qwt`, `qbt`), also check that the same session turned on Pages (`repos/<owner>/<name>/pages`, source gh-pages, `public: true` for a site readers use) and confirmed its `html_url`.
+For a repository made from a template that publishes a site (`qwt`, `qbt`, `qmt`, `qet`), also check that the same session turned on Pages (`repos/<owner>/<name>/pages`, source gh-pages, `public: true` for a site readers use) and confirmed its `html_url`.
 A publish run does not turn it on, and a later Remote Control run for it is a finding (data571, 2026-12-13).
 
 ## Merge-queue claims in thread replies

@@ -11,7 +11,7 @@ allowed-tools:
 
 # select-model — Choose the right Claude model
 
-Determine which Claude model (Fable 5, Haiku 4.5, Sonnet 4.6, or Opus 4.8) is
+Determine which Claude model (Fable, Haiku, Sonnet, or Opus) is
 best for your task. Runs in **procedural mode** (decision tree reference) or
 **executable mode** (analyze a task and recommend a model with optional config update).
 
@@ -19,19 +19,23 @@ best for your task. Runs in **procedural mode** (decision tree reference) or
 
 ### Model tiers at a glance
 
-**Fable 5 / Opus 4.8** (Tier 1: Conductor & Deep Reasoning)
+Name a family (`fable`, `opus`, `sonnet`, `haiku`), not a version.
+Claude Code [resolves the alias to a recommended version of that family](https://code.claude.com/docs/en/model-config), so a setting with an alias does not go stale.
+Pin a full model id only when a result must be reproduced.
+
+**Fable / Opus** (Tier 1: Conductor & Deep Reasoning)
 - Highest reasoning depth, strategic planning, adversarial review
 - Handles ambiguous requirements, complex architectural refactors, multi-step dependencies
 - Best for: Orchestrator session conductor, adversarial self-review, subtle debugging, security analysis
 - Strategy: Use for high-leverage judgment, planning, and final auditing
 
-**Sonnet 4.6 / 5** (Tier 2: High-Velocity Execution)
+**Sonnet** (Tier 2: High-Velocity Execution)
 - Balanced: strong coding capability, fast execution, cost-effective
 - Handles task execution, test generation, refactoring, boilerplate
 - Best for: Subagent worker execution, feature implementation from clear specs, documentation
 - Strategy: Delegate bounded implementation sub-tasks to maximize speed and token efficiency
 
-**Haiku 4.5** (Tier 3: Fast Verification & Scans)
+**Haiku** (Tier 3: Fast Verification & Scans)
 - Speed + lightweight focused reasoning
 - Best for: Simple queries, single-file regex/syntax checks, triage, shallow unit tests
 - Limitations: Not suited for cross-file architecture or deep review
@@ -46,29 +50,29 @@ When orchestrating complex or multi-step work:
 ### Decision tree: Pick your model
 
 1. **Is the task trivial or a fast scan?** (single query, shallow check)
-   - YES → **Haiku 4.5** (save cost)
+   - YES → **Haiku** (save cost)
    - NO → Continue
 
 2. **Is the task bounded implementation from a clear spec?** (writing code, generating tests, refactoring)
-   - YES → **Sonnet 4.6 / 5** (high-velocity executor)
+   - YES → **Sonnet** (high-velocity executor)
    - NO → Continue
 
 3. **Does the task require high-level orchestration, deep design, or adversarial review?** (architectural decisions, subtle bugs, security audit, orchestrator loop)
-   - YES → **Fable 5 / Opus 4.8** (most capable)
+   - YES → **Fable / Opus** (most capable)
 
 ### Task → Model mapping
 
 | Task Category | Complexity | Recommended Tier | Rationale |
 |---|---|---|---|
-| Simple query / scan | ⭐ | Tier 3 (Haiku 4.5) | Minimal reasoning; speed matters |
-| Code snippet / boilerplate | ⭐ | Tier 2 (Sonnet 4.6) | Fast and accurate generation |
-| Bug fix (clear pattern) | ⭐ | Tier 2 (Sonnet 4.6) | Clear problem, straightforward fix |
-| Refactor (bounded) | ⭐⭐ | Tier 2 (Sonnet 4.6) | Follows established architecture |
-| Subagent execution | ⭐⭐ | Tier 2 (Sonnet 4.6) | High throughput, token efficient |
-| Multi-file architecture | ⭐⭐⭐ | Tier 1 (Fable 5 / Opus 4.8) | Needs high reasoning; conductor tier |
-| Subtle bug hunt | ⭐⭐⭐ | Tier 1 (Fable 5 / Opus 4.8) | Deep lateral reasoning required |
-| Adversarial review | ⭐⭐⭐ | Tier 1 (Fable 5 / Opus 4.8) | Strict verification against subtle issues |
-| Orchestration & planning | ⭐⭐⭐ | Tier 1 (Fable 5 / Opus 4.8) | Decomposes task DAGs with stop criteria |
+| Simple query / scan | ⭐ | Tier 3 (Haiku) | Minimal reasoning; speed matters |
+| Code snippet / boilerplate | ⭐ | Tier 2 (Sonnet) | Fast and accurate generation |
+| Bug fix (clear pattern) | ⭐ | Tier 2 (Sonnet) | Clear problem, straightforward fix |
+| Refactor (bounded) | ⭐⭐ | Tier 2 (Sonnet) | Follows established architecture |
+| Subagent execution | ⭐⭐ | Tier 2 (Sonnet) | High throughput, token efficient |
+| Multi-file architecture | ⭐⭐⭐ | Tier 1 (Fable / Opus) | Needs high reasoning; conductor tier |
+| Subtle bug hunt | ⭐⭐⭐ | Tier 1 (Fable / Opus) | Deep lateral reasoning required |
+| Adversarial review | ⭐⭐⭐ | Tier 1 (Fable / Opus) | Strict verification against subtle issues |
+| Orchestration & planning | ⭐⭐⭐ | Tier 1 (Fable / Opus) | Decomposes task DAGs with stop criteria |
 
 ### Model selection factors
 
@@ -130,7 +134,7 @@ to use the recommended model for future sessions.
 
 ## FAQ
 
-**Q: I'm using Haiku 4.5 but it keeps failing.
+**Q: I'm using Haiku but it keeps failing.
 What now?**
 A: Escalate to Sonnet (Tier 2) or Fable/Opus (Tier 1).
 Use this skill to confirm the better tier for your task.
@@ -139,12 +143,12 @@ Use this skill to confirm the better tier for your task.
 Can I use Sonnet instead?**
 A: Yes.
 If your task doesn't need deep architectural design, use Sonnet for execution.
-For orchestration or review, stay on Opus, or use Fable 5 when the task needs more than Opus, at a higher cost.
+For orchestration or review, stay on Opus, or use Fable when the task needs more than Opus, at a higher cost.
 
 **Q: Should I always use the highest model?**
 A: No—higher models are costlier.
 Match the model to task complexity.
-Use Haiku 4.5 for simple work, Sonnet for execution, and Fable 5 or Opus for orchestration and adversarial review.
+Use Haiku for simple work, Sonnet for execution, and Fable or Opus for orchestration and adversarial review.
 
 **Q: Can I pick a model manually without using this skill?**
 A: Yes. This skill is advisory. You can always override and choose your own model.

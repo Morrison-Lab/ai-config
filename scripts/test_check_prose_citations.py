@@ -207,6 +207,9 @@ d = run('`hooks/guard.py`: it says "refuses every pull while blocking".\n')
 check("a colon plus a verb reports once", kinds(d) == ["quote-in-file"])
 d = run('`hooks/guard.py` has two rules: "refuses every pull while blocking" is not one.\n')
 check("a colon that does not follow the file name is left alone", kinds(d) == [])
+d = run('`hooks/guard.py`: "refuses every push while blocking" but it says '
+        '"refuses every pull while blocking".\n')
+check("an accurate colon quote does not hide a misquote of the same file", kinds(d) == ["quote-in-file"])
 
 # A quoted Markdown label loses its marks and its colon (ai-config#7085).
 d = run('`rules.md` says "Don\'t reach for the relay tool first".\n',

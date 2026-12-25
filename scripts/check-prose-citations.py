@@ -261,12 +261,13 @@ def check_line(root: Path, citing: str, text: str, issues: bool,
         # A line naming several sources (files, and #N with --issues) may
         # quote only one of them, so a quote is reported only when NONE of
         # the named sources contains it.
-        sources = []
-        for f in FILE_RE.finditer(text):
-            target = resolve(root, citing, f.group("path"))
-            if target is not None and f.start() not in judged:
-                sources.append((f"`{f.group('path')}`",
-                                target.read_text(encoding="utf-8", errors="replace")))
+        files = [(f, target) for f in FILE_RE.finditer(text)
+                 if (target := resolve(root, citing, f.group("path"))) is not None]
+        # A file whose own quote was judged above is a source for another quote
+        # only when the line names no other file.
+        sources = [(f"`{f.group('path')}`",
+                    target.read_text(encoding="utf-8", errors="replace"))
+                   for f, target in ([x for x in files if x[0].start() not in judged] or files)]
         has_issue = False
         if issues:
             for i in ISSUE_RE.finditer(text):

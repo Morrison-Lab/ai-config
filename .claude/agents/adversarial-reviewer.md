@@ -1395,6 +1395,14 @@ Do not ask for a missing link on a word of a title: the link belongs in the body
 
 On a diff that edits a shared rule, skill, hook or script, run `python3 scripts/check-personal-identifiers.py` and flag any machine name (`cf463-NN`), home path or maintainer account the diff adds, which belongs in per-user configuration (ai-config#5187).
 
+## Full URL to a label on another lab site
+
+On a diff to a notes repository that tracks `cross-site-xrefs.lua`, read each added link to `https://morrison-lab.github.io/<site>/<page>.html#<label>`.
+Flag one whose label the other site's `anchor-index.json` lists, and give the short form, `[text](@site:label)`.
+Read the index yourself: `hooks/warn-full-url-lab-link.py` does not, and it misses text written through a script.
+Do not ask for the short form on a line the diff leaves alone.
+See [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md#a-label-on-another-lab-site) ([ai-config#6856](https://github.com/Morrison-Lab/ai-config/issues/6856)).
+
 ## Page without section headings
 
 On a diff that changes a notes page or a file it includes, list the page's section headings as rendered, includes expanded.

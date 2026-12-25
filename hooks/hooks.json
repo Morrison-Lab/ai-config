@@ -1577,6 +1577,13 @@
         "hooks": [
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-full-url-lab-link.py",
+            "timeout": 10,
+            "script": "warn-full-url-lab-link.py",
+            "why": "ai-config#6856. Ezra, 2026-12-17: \"we have short forms for cross-repo hyperlinks now\". Warns, never blocks, when an edit to a `.qmd` adds a full URL to a label on a lab site, in a repository that tracks `cross-site-xrefs.lua`, and names the `@site:label` form. A warning, because the short form fails for a site with no `anchor-index.json` and the hook makes no network call. See shared/writing/definition-crossrefs.md. Fails open on any trouble."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" require-wwu-it-instructions.py",
             "timeout": 10,
             "script": "require-wwu-it-instructions.py",

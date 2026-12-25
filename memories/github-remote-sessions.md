@@ -577,6 +577,14 @@ Widening the clone before the push avoids the problem: `git remote set-branches 
 - **Do:** verify a push by checking that `git ls-remote --heads origin <branch>` prints the same sha as `git rev-parse HEAD`.
 - **Don't:** trust `git status -sb` or the Stop hook alone in this environment.
 
+The added refspec outlives the branch it names.
+Once the branch is deleted on merge, a plain `git fetch origin` fails with `fatal: couldn't find remote ref refs/heads/<branch>`, and whatever was chained after it does not run
+(2026-11-14, after [#5657](https://github.com/Morrison-Lab/ai-config/pull/5657) merged, [#5660](https://github.com/Morrison-Lab/ai-config/issues/5660)).
+
+- **Do:** after the branch's pull request merges, remove its refspec with
+  `git config --fixed-value --unset remote.origin.fetch '+refs/heads/<branch>:refs/remotes/origin/<branch>'`, and then fetch.
+- **Don't:** read that failure as a network or sign-in error and retry it.
+
 ## A command handed to the user must run where the user is, not in the container
 
 A cloud session's files live in its container:

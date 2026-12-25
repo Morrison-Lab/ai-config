@@ -125,7 +125,8 @@ A relayed card tap was not enough on 2026-12-17: auto mode refused the create un
    Correct the prompt in a second, draft PR stacked on this one,
    because the Claude review skips a PR that edits that workflow file, and this PR needs its review.
    Review the second PR with the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md) instead.
-   Merge this PR first, then point the second PR at `main` and merge it.
+   Merge this PR first, then move the second PR onto `main` by [`stack-prs` step 4](../stack-prs/SKILL.md#4-when-the-base-pr-merges-re-point-the-dependent-pr-at-main),
+   which covers the squash-merge rebuild and the fresh checks, mark it ready, and merge it.
    Merging the second PR into this one's branch puts the workflow edit back into this PR,
    as happened when [qwx#3](https://github.com/Morrison-Lab/qwx/pull/3) merged into the branch of [qwx#2](https://github.com/Morrison-Lab/qwx/pull/2) (2026-12-17).
 

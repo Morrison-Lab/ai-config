@@ -3947,6 +3947,14 @@ for _desc, _want, _above, _col in (
         ("after raw HTML in its item", "BLOCK", ["-   First.", "    <pre>", ""], 4),
         ("in a pre block above the list", "BLOCK", ["<pre>", "", "-   First.", ""], 4),
         ("after a footnote in its item", "BLOCK", ["-   First.", "", "    [^1]: note", ""], 4),
+        ("in a fence opened on its item's line", "BLOCK", ["-   ```"], 4),
+        ("in a classed fence opened on its item's line", "BLOCK", ["1.  ``` {.r}"], 4),
+        ("in a fence opened on a nested item's line", "BLOCK", ["- a", "  - ~~~"], 4),
+        ("in a tag left open on its item's line", "BLOCK", ['-   <div title="'], 4),
+        ("in a tag left open inside its item's text", "BLOCK", ['-   First <b title="'], 4),
+        ("in a TeX environment opened on its item's line", "BLOCK", ["-   \\begin{verbatim}"], 4),
+        ("in a code span its item's line opens", "BLOCK", ["-   First `x"], 4),
+        ("under an item with a closed code span", "allow", ["-   First `x`,"], 4),
         ("after a tab-indented line", "BLOCK", ["-   First.", "\tmore", ""], 4),
         ("under a letter marker, which is not read", "BLOCK", ["(a) First.", ""], 4)):
     _pad = " " * _col
@@ -3966,6 +3974,9 @@ _link_case("a word change on a list line is not infra", "BLOCK",
 _link_case("a list line whose base was code is not infra", "BLOCK",
            ["- First.", "    see the docs"], ["-   First.", "    see the [docs](#def-docs)"],
            file_text=_HEAD + "-   First.\n    see the [docs](#def-docs)\n", start=5)
+# A marker followed by code is still a list item to the list-formatting rule.
+_link_case("a list line whose item held code is not infra", "BLOCK",
+           ["-      foo", "b"], ["foo", "- b"], file_text=_HEAD + "foo\n- b\n", start=5)
 _link_case("a link change beside an edited word is not infra", "BLOCK",
            ["The BART exercises use the method of @chipman2010bart."],
            ["The [BART](#def-bart) labs use the method of @chipman2010bart."])

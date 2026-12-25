@@ -4321,17 +4321,15 @@ def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, lis
     return numbers, added, deleted
 
 
-def _indent(line: str) -> int:
-    return len(line) - len(line.lstrip(" "))
-
-
 # A bullet or decimal marker, one to three spaces, then text. Pandoc's other
 # markers ((a), i., #., (@x)) are not read, so a line under one denies.
-_LIST_MARKER = re.compile(r"( *)([-*+]|[0-9]{1,9}[.)])( {1,3})(?=[^ ])")
+_ITEM_START = re.compile(r"( *)([-*+]|[0-9]{1,9}[.)])( {1,3})(?=[^ ])")
 _THEMATIC_BREAK = re.compile(r"[ ]*([-*])(?:[ ]*\1)+[ ]*")
 # A line that can open or close another block inside a list: a fence, raw
 # HTML or a comment, a definition or footnote, or a line of rule characters.
-_OTHER_BLOCK = re.compile(r"[ ]*(?:```|~~~|<|:|\[[^\]]*\]:|[-*_=+| ]+$)")
+_OTHER_BLOCK = re.compile(r"```|~~~|<|:|\[[^\]]*\]:|[-*_=+| ]+$")
+# A TeX environment or an HTML tag that this line leaves open.
+_LEFT_OPEN = re.compile(r"\\begin\b|<[^<>]*$")
 # The markers CommonMark lets start a list right under a line of text.
 _INTERRUPTS = re.compile(r"[ ]*(?:[-*+]|1[.)]) ")
 # HTML elements whose content runs across blank lines.
@@ -4341,10 +4339,25 @@ _RAW_HTML = re.compile(r"<(?:pre|script|style|textarea)\b", re.IGNORECASE)
 def _list_marker(line: str) -> tuple | None:
     """(marker column, text column) of the list item that `line` opens, or
     None."""
-    m = _LIST_MARKER.match(line)
+    m = _ITEM_START.match(line)
     if m is None or _THEMATIC_BREAK.fullmatch(line):
         return None
     return len(m.group(1)), m.end()
+
+
+def _opens_other_block(line: str) -> bool:
+    """True when `line`, or the text after its list markers, can open a block
+    or a span that a later line of the item would be inside."""
+    text = line.lstrip(" ")
+    if _OTHER_BLOCK.match(text) or _LEFT_OPEN.search(text):
+        return True
+    if text.count("`") % 2 or text.count("$") % 2:
+        return True
+    while (m := _ITEM_START.match(text)) is not None:
+        text = text[m.end():]
+        if _OTHER_BLOCK.match(text):
+            return True
+    return False
 
 
 def _list_item_at(lines: list, blocked: set, i: int, depth: int = 0) -> bool:
@@ -4352,11 +4365,11 @@ def _list_item_at(lines: list, blocked: set, i: int, depth: int = 0) -> bool:
     above is blank or another item, its own marker is not deep enough to be
     code, and any item it nests under is one too."""
     here = _list_marker(lines[i])
-    if here is None or i in blocked or depth > 20:
+    if here is None or i in blocked or depth > 20 or _opens_other_block(lines[i]):
         return False
     j = i - 1
     while j >= 0 and lines[j].strip():
-        if _OTHER_BLOCK.match(lines[j]):
+        if _opens_other_block(lines[j]):
             return False
         above = _list_marker(lines[j]) if j not in blocked else None
         if above is not None and above[0] == here[0]:
@@ -4394,7 +4407,7 @@ def list_continuation(lines: list, blocked: set, i: int, depth: int = 0) -> bool
         line = lines[j]
         if not line.strip():
             continue
-        if "\t" in line[:_indent(line) + 1] or "-->" in line or _OTHER_BLOCK.match(line):
+        if "\t" in line[:_indent(line) + 1] or "-->" in line or _opens_other_block(line):
             return False
         marker = _list_marker(line) if j not in blocked else None
         if marker is not None and marker[1] == column:
@@ -6600,6 +6613,10 @@ def links_outside_code(target: str, links: dict, sha: str, deadline: float,
         lines = text.split("\n")
         for n in numbers:
             if isinstance(n, tuple) and n[0] == "deep":
+                # Each line is read against the lines above it, so many in a
+                # long file could outrun the hook's timeout, which allows.
+                if time.monotonic() > deadline:
+                    return False
                 if n[1] - 1 in blocked or not list_continuation(lines, blocked, n[1] - 1):
                     return False
             elif isinstance(n, tuple):

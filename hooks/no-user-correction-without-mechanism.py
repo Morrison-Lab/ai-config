@@ -55,12 +55,15 @@ except ImportError as _exc:
     load_sibling = None
 
 try:
-    from tool_names import posted_text  # ai-config#5075
+    from tool_names import posted_text, posts_replies  # ai-config#5075
 except ImportError as _exc:  # broken install: read text blocks only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
 
     def posted_text(_block):
         return None
+
+    def posts_replies(_records):
+        return False
 
 
 def _sibling(name):
@@ -109,6 +112,7 @@ def owed(path):
     # those and skips bot authors), and a later non-correction record
     # (a CI notification, "thanks") does not clear it.
     pending = None
+    posts = posts_replies(records)
     for m in records:
         role = m.get("type") or m.get("role")
         if role == "user":
@@ -128,9 +132,10 @@ def owed(path):
                 if not isinstance(b, dict):
                     continue
                 # A project thread cites its mechanism in a post_message call.
-                # Its text is judged as prose, the same as a text block's.
+                # Its text is judged as prose, the same as a text block's,
+                # and its text blocks, which the user never sees, cite nothing.
                 said = posted_text(b)
-                if said is None and b.get("type") == "text":
+                if said is None and b.get("type") == "text" and not posts:
                     said = b.get("text") or ""
                 if said is not None:
                     if _mist.discharges(_mist.visible_prose(said)):

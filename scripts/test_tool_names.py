@@ -186,6 +186,15 @@ for name, inp, want in (
 ):
     check(f"text posted to the user by {name} {inp}",
           tool_names.posted_text({"type": "tool_use", "name": name, "input": inp}), want)
+POST = {"type": "tool_use", "name": "mcp__hearthbot__post_message", "input": {"text": "hi"}}
+for label, records, want in (
+    ("a nested post", [{"type": "assistant", "message": {"content": [POST]}}], True),
+    ("a flat post", [{"role": "assistant", "content": [POST]}], True),
+    ("text only", [{"type": "assistant", "message": {"content": [{"type": "text", "text": "hi"}]}}], False),
+    ("a user record", [{"type": "user", "message": {"content": [POST]}}], False),
+    ("odd records", [None, {"type": "assistant", "message": "x"}, {"type": "assistant", "content": "x"}], False),
+):
+    check(f"posts_replies: {label}", tool_names.posts_replies(records), want)
 check("a text block posts nothing", tool_names.posted_text({"type": "text", "text": "hi"}), None)
 check("a name quoted in text is left alone", tool_names.standard_line(quoted), quoted)
 antigravity = '{"name": "call_mcp_tool", "args": {"ServerName": "github-local"}}'

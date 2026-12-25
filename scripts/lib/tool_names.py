@@ -168,6 +168,18 @@ def posted_text(block):
     return text if isinstance(text, str) else ""
 
 
+def posts_replies(records) -> bool:
+    """True when an assistant record posts a reply, so plain text is only narration."""
+    for record in records:
+        if not isinstance(record, dict) or (record.get("type") or record.get("role")) != "assistant":
+            continue
+        message = record.get("message")
+        blocks = (message.get("content") if isinstance(message, dict) else None) or record.get("content")
+        if isinstance(blocks, list) and any(posted_text(b) is not None for b in blocks):
+            return True
+    return False
+
+
 # The prefix a server registered as `github` gives its tools, and the hooks'
 # standard spelling of a GitHub MCP tool.
 GITHUB_PREFIX = "mcp__github__"

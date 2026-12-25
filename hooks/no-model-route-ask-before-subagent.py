@@ -13,7 +13,9 @@ the user to add, buy or allow a key, credit or route for a model provider, unles
 - the message itself speaks of a subagent, as it must when it says why Claude
   cannot stand in (a small model under test, for one).
 
-A report that a key was added is not an ask and passes. A session with no readable
+A report that a key was added is not an ask and passes. The provider and the ask
+have to share a sentence: "We could use OpenRouter. Can you add the key?" passes,
+since pairing words across sentences would deny posts about any other key. A session with no readable
 transcript passes, since the call cannot be looked for.
 ALLOW_MODEL_ROUTE_ASK=1 overrides. Fails open on any trouble, and says so on stderr.
 """
@@ -32,7 +34,7 @@ PROVIDER = (r"(?:open\s?router|open\s?code(?:\s+zen)?|databricks|openai|gemini|m
             r"|(?:model|llm|inference)[ -](?:api|provider)s?)")
 GOODS = r"(?:api\s+keys?|keys?|credits?|balance|tokens?|(?:spending|credit)\s+limit|routes?|account|access)"
 ROUTE = re.compile(rf"\b{PROVIDER}\b.*\b{GOODS}\b|\b{GOODS}\b.*\b{PROVIDER}(?!\w)", re.I)
-VERB = r"(?:add|buy|purchase|save|create|set\s+up|top\s+up|raise|allow|enable|give|provide|put|fund|send)"
+VERB = r"(?:add|get|obtain|grab|find|sign\s+up\s+for|buy|purchase|save|create|set\s+up|top\s+up|raise|allow|enable|give|provide|put|fund|send)"
 ASK = re.compile(
     rf"^\W*(?:please\s+)?{VERB}\b"
     rf"|\b(?:please|(?:could|can|would|will)\s+you|you\s+(?:to|need\s+to|can|could|should)|if\s+you|once\s+you|until\s+you)"

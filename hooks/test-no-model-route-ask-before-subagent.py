@@ -47,6 +47,8 @@ def main():
         ("a key", ASK),
         ("credit", "Could you buy some OpenRouter credit so the trial can finish?"),
         ("a decision-style line", "Add $5 of credit to OpenCode Zen"),
+        ("a key to be got", "Could you get an OpenRouter API key?"),
+        ("a sign-up", "Please sign up for an OpenAI account and send me the key."),
         ("a stated need", "I need an API key for a model provider before the comparison can run."),
         ("a hand-off", "The trial resumes once you raise the OpenRouter credit limit."),
     ):
@@ -66,6 +68,7 @@ def main():
         ("a finding", "OpenRouter's free models share a daily limit per key."),
         ("another key", "Please add a deploy key to the repository."),
         ("a quoted command", "The step is `please add an OpenRouter key`."),
+        ("a provider and an ask in two sentences", "We could use OpenRouter for the baseline. Can you add the key?"),
         ("two unrelated sentences", "The OpenRouter key works. Please add a reviewer."),
     ):
         check(f"{label}: passes", run(POST, {"text": text}), False)

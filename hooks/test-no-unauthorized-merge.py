@@ -3922,6 +3922,50 @@ _link_case("a link change that keeps a hard break is infra", "allow",
            ["see the docs  "], ["see the [docs](#def-docs)  "])
 _link_case("a link change indented as code is not infra", "BLOCK",
            ["    see the docs"], ["    see the [docs](#def-docs)"])
+# A line indented to the text of its list item is prose, not code
+# (ai-config#7055, shaped on dds#137). The head file decides.
+_HEAD = "---\ntitle: x\n---\n\n"
+_DEEP_OLD = ["see the docs"]
+_DEEP_NEW = ["see the [docs](#def-docs)"]
+for _desc, _want, _above, _col in (
+        ("under a wide bullet", "allow", ["-   First,"], 4),
+        ("after a blank line in its item", "allow", ["1.  First.", ""], 4),
+        ("under a nested item", "allow", ["- Outer:", "  - inner,"], 4),
+        ("under a second-level number", "allow", ["1. Outer:", "", "   1. inner,"], 6),
+        ("after a sibling item", "allow", ["-   First,", "    more.", "-   Second,"], 4),
+        ("with no list above", "BLOCK", ["Prose.", ""], 4),
+        ("indented past its item's text", "BLOCK", ["- First.", ""], 6),
+        ("indented as code inside a wide item", "BLOCK", ["-   First.", ""], 8),
+        ("after the list ended", "BLOCK", ["-   First.", "", "Prose.", ""], 4),
+        ("under a marker that a paragraph continues", "BLOCK", ["Prose", "-   dash,", ""], 4),
+        ("under an indented paragraph's marker", "BLOCK", ["  Prose", "-   dash,", ""], 4),
+        ("under a marker that is itself code", "BLOCK", ["Prose.", "", "    - x"], 6),
+        ("under a rule", "BLOCK", ["- - -", ""], 4),
+        ("under a number that starts no list", "BLOCK", ["10. Outer", "    10. inner", ""], 8),
+        ("after a fence in its item", "BLOCK", ["-   First.", "    ```", "    x", "    ```", ""], 4),
+        ("inside a fence in its item", "BLOCK", ["-   First.", "    ```"], 4),
+        ("after raw HTML in its item", "BLOCK", ["-   First.", "    <pre>", ""], 4),
+        ("in a pre block above the list", "BLOCK", ["<pre>", "", "-   First.", ""], 4),
+        ("after a footnote in its item", "BLOCK", ["-   First.", "", "    [^1]: note", ""], 4),
+        ("after a tab-indented line", "BLOCK", ["-   First.", "\tmore", ""], 4),
+        ("under a letter marker, which is not read", "BLOCK", ["(a) First.", ""], 4)):
+    _pad = " " * _col
+    _tail = ["    ```", ""] if "inside a fence" in _desc else [""]
+    _link_case(f"a link change on a line {_desc} is " + ("infra" if _want == "allow" else "not infra"),
+               _want, [_pad + _DEEP_OLD[0]], [_pad + _DEEP_NEW[0]],
+               file_text=_HEAD + "\n".join(_above + [_pad + _DEEP_NEW[0]] + _tail),
+               start=5 + len(_above))
+_LIST_HEAD = _HEAD + "-   First,\n    see the [docs](#def-docs)\n"
+_link_case("a link change that also indents its list line is not infra", "BLOCK",
+           ["  see the docs"], ["    see the [docs](#def-docs)"], file_text=_LIST_HEAD, start=6)
+_link_case("a link change that indents its list line with a tab is not infra", "BLOCK",
+           ["\tsee the docs"], ["\tsee the [docs](#def-docs)"],
+           file_text=_HEAD + "-   First,\n\tsee the [docs](#def-docs)\n", start=6)
+_link_case("a word change on a list line is not infra", "BLOCK",
+           ["    see the docs"], ["    read the [docs](#def-docs)"], file_text=_LIST_HEAD, start=6)
+_link_case("a list line whose base was code is not infra", "BLOCK",
+           ["- First.", "    see the docs"], ["-   First.", "    see the [docs](#def-docs)"],
+           file_text=_HEAD + "-   First.\n    see the [docs](#def-docs)\n", start=5)
 _link_case("a link change beside an edited word is not infra", "BLOCK",
            ["The BART exercises use the method of @chipman2010bart."],
            ["The [BART](#def-bart) labs use the method of @chipman2010bart."])

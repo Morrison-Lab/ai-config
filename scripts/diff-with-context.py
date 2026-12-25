@@ -86,7 +86,7 @@ def python_spans(source, lines):
     touched = [f for f in every if lines & set(range(first_line(f), f.end_lineno + 1))]
     inside = {n for f in touched for n in range(first_line(f), f.end_lineno + 1)}
     text = source.splitlines()
-    if any(n not in inside and n <= len(text) and text[n - 1].strip() for n in lines):
+    if any(n not in inside and 0 < n <= len(text) and text[n - 1].strip() for n in lines):
         return None
     names = set().union(*(called_names(f) for f in touched))
     wanted = [f for f in every if f in touched or f.name in names]

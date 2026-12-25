@@ -107,6 +107,9 @@ check("a method without the rest of its class", has(rest, "TOP OF METHOD", "OTHE
 _, _, rest, _ = context({"code.py": swap("    result = helper(value)\n", "")})
 check("a pure deletion", has(rest, "FIRST LINE OF TOUCHED", "UNRELATED BODY"), [True, False])
 
+code, patch, _, err = context({"code.py": lambda _: ""})
+check("an emptied file does not crash the script", (code, "-def touched" in patch, err), (0, True, ""))
+
 _, _, rest, _ = context({"code.py": swap('"""Module."""', '"""Module two."""')})
 check("a change outside functions sends the file", has(rest, "whole file", "UNRELATED BODY"),
       [True] * 2)

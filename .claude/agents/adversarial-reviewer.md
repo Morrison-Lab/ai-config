@@ -1436,6 +1436,13 @@ Run the search yourself in both, `git grep` and `git log --all -S '<id>'`;
 do not report silence from `hooks/warn-link-target-nonexistence.py` as a pass, since it sees only that some history search ran, never which repository it ran in.
 See [`verify-the-right-artifact`](../../shared/workflow/verify-the-right-artifact.md) ([ai-config#6560](https://github.com/Morrison-Lab/ai-config/issues/6560)).
 
+## Backtick in an unquoted heredoc
+
+`hooks/no-backtick-in-unquoted-heredoc.py` refuses the shape in a Bash call; it does not read scripts or workflow files.
+In an added shell script, `run:` block or documented command, flag a heredoc opened as `<<EOF` rather than `<<'EOF'` whose body holds a backtick or a literal dollar sign:
+the shell runs the backtick span and leaves its output, usually nothing, in the text.
+See [`claude-code-bash-tool`](../../memories/claude-code-bash-tool.md) (ai-config#3230).
+
 ## Post sent beside the Write of its body
 
 On a transcript or script that posts a comment, issue, PR body or commit message from a file, check that each post's file has a name of its own and that the post runs after the Write of that file returned, not in the same step.

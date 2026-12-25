@@ -1556,3 +1556,9 @@ On a diff that calls `strip_fences` or `strip_code`, check which text the call r
 A script or hook that reads a Markdown file passes `swallow_unclosed=True`, and one that reads a chat message passes `False`
 ([claude-code-hooks](../../memories/claude-code-hooks.md), [ai-config#4216](https://github.com/Morrison-Lab/ai-config/issues/4216)).
 `scripts/test_fences.py` sees only a script that leaves the argument out, so a wrong value, and a hook that leaves it out, are yours to catch.
+
+## Script or instruction that stops programs by name
+
+On a diff that adds a script, a workflow or an instruction with `killall`, `pkill`, `taskkill /IM` or `Stop-Process -Name`, ask which other programs the name matches on a machine shared with other sessions.
+Flag one that could use the PID saved at launch ([`terminate-superseded-tasks`](../../shared/workflow/terminate-superseded-tasks.md), [ai-config#4267](https://github.com/Morrison-Lab/ai-config/issues/4267)).
+`hooks/warn-kill-by-name.py` reads only the commands an agent runs, so one inside a file is yours to catch.

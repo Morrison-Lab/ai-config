@@ -554,7 +554,7 @@ why it matched nothing was not established,
 and the discarded output left the agent unable to tell what it had done.
 It then stopped the server correctly with the harness's `TaskStop` on the background task's own id.
 No issue tracks the incident itself;
-the hook proposal is [ai-config#4267](https://github.com/Morrison-Lab/ai-config/issues/4267).
+`hooks/warn-kill-by-name.py` warns on the four forms that name a program ([ai-config#4267](https://github.com/Morrison-Lab/ai-config/issues/4267)).
 
 - **Do:** stop a process you started by its own handle: `TaskStop` on the background task id.
 - **Do:** otherwise use a PID captured at launch, as that bullet says, and pass each tool the PID kind it takes.

@@ -290,7 +290,10 @@ for line in sys.stdin:
 '
 ```
 
-**Model reliability for large prompts in cloud sessions:** - `deepseek-v4-pro`: Verified reliable on 2026-10-12 with `"stream": true` on review-sized prompts, returning complete reviews over several minutes. On 2026-11-17 a streamed ~25 KB prompt combining five PRs returned no `delta.content` (see below). - `glm-5.3`: Unreliable on large prompts even when streaming. In testing, it sent ~4.8 MB of deltas in 290 seconds with no `delta.content` before timing out, or returned `upstream request failed`. Prefer `deepseek-v4-pro` for review-sized or multi-KB prompts, but see the 2026-11-17 measurement below, where `kimi-k3` succeeded more often.
+**Model reliability for large prompts in cloud sessions:**
+
+- `deepseek-v4-pro`: Verified reliable on 2026-10-12 with `"stream": true` on review-sized prompts, returning complete reviews over several minutes. On 2026-11-17 a streamed ~25 KB prompt combining five PRs returned no `delta.content` (see below).
+- `glm-5.3`: Unreliable on large prompts even when streaming. In testing, it sent ~4.8 MB of deltas in 290 seconds with no `delta.content` before timing out, or returned `upstream request failed`. Prefer `deepseek-v4-pro` for review-sized or multi-KB prompts, but see the 2026-11-17 measurement below, where `kimi-k3` succeeded more often.
 
 **From a 2026-11-17 measurement in a claude.ai cloud session, the recommendation is to send one payload per PR, one at a time, through the model fallback loop, and to retry later when every model fails.** This measurement qualifies the `deepseek-v4-pro` preference above: on that day no model handled the combined prompt, and only `kimi-k3` and `deepseek-v4-pro` are recorded handling a per-PR prompt, and each only some of the time. The attempts, in order:
 
@@ -340,12 +343,28 @@ rm -f "$PAYLOAD_FILE"
 - **Don’t:** send non-streaming requests for anything longer than a short prompt; the roughly 30-second gateway cutoff returns 502 or upstream request failure.
 - **Don’t:** rely on `glm-5.3` for large prompts; it can stream megabytes of empty deltas or fail upstream.
 
-Measured in a claude.ai cloud session on 2026-11-12, while merging [ai-config#5482](https://github.com/Morrison-Lab/ai-config/pull/5482): - `hooks/warn-merge-without-cross-harness-review.py` did not recognise an OpenCode Go review whose `curl` ran inside a Python wrapper script. The merge went through only after `curl -sS -N --max-time 1500 https://opencode.ai/zen/go/v1/chat/completions ... --data-binary @req.json -o out.sse` ran directly in a Bash call. - The same hook counts only a cross-harness review run in the merging session’s own transcript, so a Gemini Flash read that another session posted on the PR did not satisfy it. - The merge gate that requires a `check-pr-fully-clean.py` pass did not accept a run whose output was filtered through `grep`, and accepted it once the output was unpiped. - With every Go model at its weekly `GoUsageLimitError`, `iceman-contributor-free` returned a bare `VERDICT: CLEAN`, `beam-free` returned no text, and `longcat-2.5-free` spent all 30,000 `max_tokens` on reasoning with no text. Treat the bare verdict as weak evidence and the empty answers as no verdict.
+Measured in a claude.ai cloud session on 2026-11-12, while merging [ai-config#5482](https://github.com/Morrison-Lab/ai-config/pull/5482):
+
+- `hooks/warn-merge-without-cross-harness-review.py` did not recognise an OpenCode Go review whose `curl` ran inside a Python wrapper script. The merge went through only after `curl -sS -N --max-time 1500 https://opencode.ai/zen/go/v1/chat/completions ... --data-binary @req.json -o out.sse` ran directly in a Bash call.
+
+- The same hook counts only a cross-harness review run in the merging session’s own transcript, so a Gemini Flash read that another session posted on the PR did not satisfy it.
+
+- The merge gate that requires a `check-pr-fully-clean.py` pass did not accept a run whose output was filtered through `grep`, and accepted it once the output was unpiped.
+
+- With every Go model at its weekly `GoUsageLimitError`, `iceman-contributor-free` returned a bare `VERDICT: CLEAN`, `beam-free` returned no text, and `longcat-2.5-free` spent all 30,000 `max_tokens` on reasoning with no text. Treat the bare verdict as weak evidence and the empty answers as no verdict.
 
 - **Do:** run the OpenCode `curl` directly in Bash, and run `check-pr-fully-clean.py` unpiped, before a merge.
+
 - **Don’t:** wrap the `curl` in a script, or count another session’s posted read, as the merge hook’s cross-harness review.
 
-Measured in a claude.ai cloud session on 2026-11-19, reviewing [ai-config#5881](https://github.com/Morrison-Lab/ai-config/pull/5881), [\#5887](https://github.com/Morrison-Lab/ai-config/pull/5887) and [\#5888](https://github.com/Morrison-Lab/ai-config/pull/5888): - A request sent without the `x-opencode-session` header that the endpoint list above requires came back as a 206-byte `MissingSessionID` error body with curl exit 0, so the stream parser printed nothing. - A `kimi-k3` stream stalled mid-reasoning with no content, and the same patch sent to `deepseek-v4-pro` with “keep reasoning brief” returned a full review. - The Go reads found real defects on heads that the Claude CI review had already called CLEAN, among them a command allowlist that still ran arbitrary code. - Later that day Go returned the weekly `GoUsageLimitError`. `deepseek-v4.1-flash-free` and `beam-free` both returned `FreeUsageLimitError` on a one-word probe. Neither tier could give a read, so the coordinator’s router thread was asked for one instead. - **Do:** when the parser prints nothing, read the raw body (`out.sse`) for an `error` object before retrying, and resend a stalled `kimi-k3` read to `deepseek-v4-pro`. - **Don’t:** read an empty parse, or curl exit 0, as an empty model answer, or skip the Go read because the Claude review is already clean.
+Measured in a claude.ai cloud session on 2026-11-19, reviewing [ai-config#5881](https://github.com/Morrison-Lab/ai-config/pull/5881), [\#5887](https://github.com/Morrison-Lab/ai-config/pull/5887) and [\#5888](https://github.com/Morrison-Lab/ai-config/pull/5888):
+
+- A request sent without the `x-opencode-session` header that the endpoint list above requires came back as a 206-byte `MissingSessionID` error body with curl exit 0, so the stream parser printed nothing.
+- A `kimi-k3` stream stalled mid-reasoning with no content, and the same patch sent to `deepseek-v4-pro` with “keep reasoning brief” returned a full review.
+- The Go reads found real defects on heads that the Claude CI review had already called CLEAN, among them a command allowlist that still ran arbitrary code.
+- Later that day Go returned the weekly `GoUsageLimitError`. `deepseek-v4.1-flash-free` and `beam-free` both returned `FreeUsageLimitError` on a one-word probe. Neither tier could give a read, so the coordinator’s router thread was asked for one instead.
+- **Do:** when the parser prints nothing, read the raw body (`out.sse`) for an `error` object before retrying, and resend a stalled `kimi-k3` read to `deepseek-v4-pro`.
+- **Don’t:** read an empty parse, or curl exit 0, as an empty model answer, or skip the Go read because the Claude review is already clean.
 
 Reuse one UUID across the turns of a conversation. Prefer Go models for bulk and mechanical work while Claude quota is low. The data rules above still apply: no student data (FERPA records) and no PHI to any hosted model. Review work must also meet the model-and-harness independence rule in [`adversarial-self-review`](../../shared/workflow/adversarial-self-review.md). When posting an OpenCode review result to a PR comment under a user login (e.g. from local or Remote Control sessions), wrap the output in a standardized envelope:
 

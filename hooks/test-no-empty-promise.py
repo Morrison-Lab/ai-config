@@ -935,8 +935,47 @@ def run(events):
         shutil.rmtree(td, ignore_errors=True)
 
 
+def post_denied(text, events, tool="mcp__hearthbot__post_message", again=False):
+    """Whether the hook denies posting TEXT after EVENTS (ai-config#6900)."""
+    td = tempfile.mkdtemp()
+    try:
+        path = os.path.join(td, "transcript.jsonl")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("".join(json.dumps(e) + "\n" for e in events))
+        env = dict(os.environ, TMPDIR=td, TEMP=td, TMP=td, CLAUDE_CODE_PROJECTS_SESSION="1")
+        for _ in range(2 if again else 1):
+            r = subprocess.run([sys.executable, HOOK], input=json.dumps({
+                "hook_event_name": "PreToolUse", "transcript_path": path,
+                "tool_name": tool, "tool_input": {"text": text}}),
+                capture_output=True, encoding="utf-8", env=env)
+            assert r.returncode == 0, r.stderr
+        out = json.loads(r.stdout)["hookSpecificOutput"] if r.stdout.strip() else {}
+        return out.get("permissionDecision") == "deny"
+    finally:
+        shutil.rmtree(td, ignore_errors=True)
+
+
+ASKED = {"type": "user", "message": {"content": "search the catalogue"}}
+OWES = "The first half is done. I still owe you the second search."
+LINK_ONLY = {"type": "pr-link", "prNumber": 5}
+POSTS = [
+    (True, "an owed action with nothing armed", (OWES, [ASKED, UNRELATED]), {}),
+    (True, "an edit of a post", (OWES, [ASKED]), {"tool": "mcp__hearthbot__update_message"}),
+    (False, "an owed action with an issue filed", (OWES, [ASKED, FILED_ISSUE]), {}),
+    (False, "a post that owes nothing", ("Both searches are done.", [ASKED]), {}),
+    (False, "a quoted debt", ('The hook flags "I owe you the search".', [ASKED]), {}),
+    (False, "a transcript that does not hold the turn", (OWES, [LINK_ONLY]), {}),
+    (False, "another tool", (OWES, [ASKED]), {"tool": "mcp__hearthbot__react"}),
+    (False, "the same post sent again", (OWES, [ASKED]), {"again": True}),
+]
+
+
 def main():
     passes = failures = 0
+    for expected, label, args, kwargs in POSTS:
+        ok = post_denied(*args, **kwargs) is expected
+        print(f"{'PASS' if ok else 'FAIL'}: post: {label}")
+        passes, failures = passes + ok, failures + (not ok)
     for events, expected, label in CASES:
         try:
             got = run(events)

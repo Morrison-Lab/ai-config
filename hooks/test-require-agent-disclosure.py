@@ -810,17 +810,17 @@ def _run():
             failed += not ok
             print(("PASS" if ok else "FAIL") + ": " + label)
 
-    # Only the MCP branch may deny (ai-config#4966); the Bash path stays advisory
-    # because its body is not always visible. The runtime cases below pin both.
+    # A body that was read and lacks the marker is denied (ai-config#4966, #5856);
+    # one that could not be read draws a note. The runtime cases below pin both.
 
     # End-to-end through stdin, because `verdict()` returning a string proves
     # only that the text was COMPUTED. Whether the harness ever surfaces it is a
     # fact about the emitted JSON, and a test asserting bool(verdict) cannot
     # tell a surfaced warning from discarded output.
     for label, payload, expect_warning in (
-        ("a bare comment emits additionalContext",
+        ("a comment whose body cannot be read emits additionalContext",
          {"tool_name": "Bash",
-          "tool_input": {"command": 'gh pr comment 12 --body "Working on this."'}},
+          "tool_input": {"command": 'gh pr comment 12 --body "$BODY"'}},
          True),
         ("a disclosed comment emits nothing",
          {"tool_name": "Bash",
@@ -861,6 +861,39 @@ def _run():
             ok = proc.returncode == 0 and out == ""
         failed += not ok
         print(f"{'PASS' if ok else 'FAIL'}: {label}")
+
+    # ai-config#5856: a readable Bash body with no marker is denied.
+    with tempfile.TemporaryDirectory() as tmp:
+        near = pathlib.Path(tmp) / "near.md"
+        near.write_text("Review.\n\n_This comment was posted by Claude (an AI agent)._\n", encoding="utf-8")
+        signed = pathlib.Path(tmp) / "signed.md"
+        signed.write_text(f"Review.\n\n{MARKER}\n", encoding="utf-8")
+        new = sh_path(pathlib.Path(tmp) / "new.md")
+        near, signed = sh_path(near), sh_path(signed)
+        post = "gh pr comment 40 --body-file "
+        for label, command, want in (
+            ("a bare inline body", 'gh pr comment 12 --body "Working on this."', "deny"),
+            ("a file with a near miss of the marker", post + near, "deny"),
+            ("a file with the marker", post + signed, None),
+            ("a file written from an unmarked heredoc",
+             f"cat > {new} <<'EOF'\nReview.\nEOF\n{post}{new}", "deny"),
+            ("a file written from a marked heredoc",
+             f"cat > {new} <<'EOF'\nReview.\n\n{MARKER}\nEOF\n{post}{new}", None),
+            ("a marked heredoc over an unmarked file",
+             f"cat > {near} <<'EOF'\nReview.\n\n{MARKER}\nEOF\n{post}{near}", None),
+            ("a file the same command edits first", f"python3 fix.py {near} && {post}{near}", "note"),
+            ("a file appended to first", f"echo x >> {near}; {post}{near}", "note"),
+            ("a file that does not exist", post + new, "note"),
+            ("the override", "ALLOW_UNDISCLOSED_COMMENT=1 " + post + near, "note"),
+        ):
+            proc = subprocess.run(
+                [sys.executable, str(pathlib.Path(__file__).with_name("require-agent-disclosure.py"))],
+                input=json.dumps({"tool_name": "Bash", "tool_input": {"command": command}}),
+                capture_output=True, text=True, encoding="utf-8")
+            out = json.loads(proc.stdout)["hookSpecificOutput"] if proc.stdout.strip() else {}
+            got = out.get("permissionDecision") or ("note" if out else None)
+            failed += got != want
+            print(f"{'PASS' if got == want else 'FAIL'}: Bash: {label} (got={got}, want={want})")
 
     # Review finding 10: a remote/web session has no `gh`, so MCP is its only
     # path -- a Bash-only guard is silent exactly where the CLI is absent.
@@ -965,9 +998,6 @@ def _run():
         ("MCP marked comment is allowed",
          {"tool_name": "mcp__github__add_issue_comment",
           "tool_input": {"body": "Done.\n\n" + MARKER}}, False),
-        ("Bash unmarked comment still only warns",
-         {"tool_name": "Bash",
-          "tool_input": {"command": 'gh pr comment 1 --body "Done."'}}, False),
     ):
         proc = subprocess.run(
             [sys.executable, str(pathlib.Path(__file__).with_name("require-agent-disclosure.py"))],

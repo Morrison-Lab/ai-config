@@ -21,6 +21,7 @@ def make_repo(rule_text, with_script=True, baseline="{}"):
     d = tempfile.mkdtemp()
     os.makedirs(os.path.join(d, "scripts"))
     os.makedirs(os.path.join(d, "shared"))
+    os.makedirs(os.path.join(d, "sub"))
     if with_script:
         shutil.copy(os.path.join(ROOT, "scripts", "check-personal-identifiers.py"),
                     os.path.join(d, "scripts"))
@@ -74,6 +75,26 @@ def main():
          run(f"git -C {os.path.dirname(dirty)} -C {os.path.basename(dirty)} push", clean),
          True),
         ("quoted -C path is denied", run(f'git -C "{dirty}" push', clean), True),
+        ("--git-dir=<dir> redirection is declined",
+         run(f"git --git-dir={dirty}/.git push", dirty), False),
+        ("--git-dir <dir> redirection is declined",
+         run(f"git --git-dir {dirty}/.git push", dirty), False),
+        ("--work-tree=<dir> redirection is declined",
+         run(f"git --work-tree={dirty} push", dirty), False),
+        ("--work-tree <dir> redirection is declined",
+         run(f"git --work-tree {dirty} push", dirty), False),
+        ("GIT_DIR= prefix redirection is declined",
+         run(f"GIT_DIR={dirty}/.git git push", dirty), False),
+        ("GIT_WORK_TREE= prefix redirection is declined",
+         run(f"GIT_WORK_TREE={dirty} git push", dirty), False),
+        ("redirected stage does not hide a later plain push",
+         run(f"git --git-dir={clean}/.git push; git push", dirty), True),
+        ("push from a subdirectory of a dirty repo is denied",
+         run("git push", os.path.join(dirty, "sub")), True),
+        ("cd into a subdirectory of a dirty repo then push is denied",
+         run("cd sub && git push", dirty), True),
+        ("push from a subdirectory of a clean repo passes",
+         run("git push", os.path.join(clean, "sub")), False),
         ("clean tree passes", run("git push", clean), False),
         ("stale baseline is denied", run("git push", stale), True),
         ("override prefix passes", run("ALLOW_PERSONAL_IDENTIFIERS=1 git push", dirty), False),

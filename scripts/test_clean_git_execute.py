@@ -146,7 +146,7 @@ with tempfile.TemporaryDirectory() as root:
     gitdirs = os.path.join(repo, ".git", "worktrees")
     # A repository that no longer says where its work tree is.
     git(os.path.join(gitdirs, "unlocated", "modules", "sub"), "config", "--unset", "core.worktree")
-    # A modules folder with no repository in it, which git still refuses to remove.
+    # A modules folder with no repository in it: git refuses the removal, and a person looks.
     os.makedirs(os.path.join(gitdirs, "junk", "modules", "leftover"))
     commit(os.path.join(root, "unpushed", "sub"), "only-here")
     git(os.path.join(root, "unpushed"), "commit", "-q", "-am", "bump")
@@ -177,7 +177,7 @@ with tempfile.TemporaryDirectory() as root:
     check("a submodule worktree is forced only when nothing in it would be lost", actions,
           {"clean": "remove-force", "stuck": "remove-force", "late": "remove-force",
            "dirty": "flag", "unpushed": "flag", "stashed": "flag",
-           "unlocated": "flag", "junk": "remove"})
+           "unlocated": "flag", "junk": "flag"})
 
     scribble("late")  # after the plan was confirmed
     # One removal fails: a wrapper git refuses the worktree named "stuck".

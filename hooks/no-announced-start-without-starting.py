@@ -143,6 +143,7 @@ PATTERNS = [
     r"I'?ll (?:begin|kick off|get started on) (?:it|that|this|the|a|an)\b",
     r"I'?ll (?:do|handle|tackle|take) (?:it|that|this) now\b",
     r"(?:I am|I'?m) (?:now )?(?:beginning|kicking off) (?:it|that|this|the)\b",
+    r"^[\s*_]*continuing\s+with\b",
     r"(?:continuing|continue with)\s+(?:gia|gii|the\s+next|next\s+task|next\s+issue|phase\s+\d)\b",
     r"(?:I am|I'?m)\s+(?:now\s+)?continuing\s+(?:with\s+)?(?:gia|gii|the\s+next|next\s+task|next\s+issue|phase\s+\d)\b",
     # ai-config#5050: "Next I'm opening the first workflow PR", sent as a
@@ -156,6 +157,11 @@ PATTERNS = [
     # "Next, I'm uncertain", "Next, I'll not touch it") are not listed, so
     # they pass without being enumerated.
     r"^[\s*_>-]*next(?: up)?(?:\s+(?:in|on|for|with|from|after)\s+[\w#.-]+(?:\s+[\w#.-]+){0,3})?,?:?\s+(?:I am|I'?m|I'?ll|I will)\s+(?:now\s+)?" + _LEAD_IN + r"(?=" + _WORK_VERB_RX + r")[a-z]+",
+    # ai-config#6710: work announced as going on, not as starting. "Next I'll
+    # keep working the gap issues in priority order." closed a turn that armed
+    # nothing (2026-12-18).
+    r"(?:I'?ll|I will)\s+(?:keep\s+(?:on\s+)?(?:working|going\s+through)|"
+    r"continue\s+(?:working|with|through))\b",
     r"(?:I am|I'?m)\s+now\s+(?!" + _STATIVE + r")[a-z]+ing\s+(?:it|that|this|the|a|an|my|our|them)\b",
 ]
 # `start WITH` was dropped from the two `I'll start` alternatives above.

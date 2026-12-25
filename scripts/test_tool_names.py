@@ -156,6 +156,27 @@ try:
                                  "tool_input": {"model": "fable", "prompt": "x"}})
         check(f"broken install: no-fable-subagent still denies a Fable {name}",
               (rc, '"deny"' in out), (0, True))
+
+    # A valid reason cannot be checked without fable_choice.py, so both launch
+    # hooks deny and say the install is the problem.
+    rc, out, err = run_hook(tmp, "no-fable-subagent.py",
+                            {"tool_name": "Agent", "tool_input": {
+                                "model": "fable",
+                                "prompt": "Fable-reason: six hooks share one race"}})
+    check("broken install: a reasoned Fable launch is told the install is broken",
+          (rc, '"deny"' in out, "BROKEN INSTALL" in out), (0, True, True))
+    shutil.copy(os.path.join(HOOKS, "require-model-choice.py"), tmp)
+    line = ("Model-fit: {m} -- the race spans six hooks and their state; Alternative: opus -- "
+            "two passes on it already failed here; Fable: {f}")
+    for model, field, want in (
+        ("fable", "best fit because six hooks share one race", (0, True, True)),
+        ("sonnet", "not the best fit because the edit is one line", (0, False, False)),
+    ):
+        rc, out, err = run_hook(tmp, "require-model-choice.py",
+                                {"tool_name": "mcp__hearthbot__start_thread", "tool_input": {
+                                    "model": model, "prompt": line.format(m=model, f=field)}})
+        check(f"broken install: require-model-choice on a {model} start",
+              (rc, '"deny"' in out, "fable_choice.py is missing" in out), want)
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

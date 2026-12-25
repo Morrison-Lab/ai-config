@@ -138,7 +138,7 @@ recommend_model_by_score() {
 get_model_display_name() {
     local model_key="$1"
     case "$model_key" in
-        fable|fable5|claude-fable-5)
+        fable|fable5|claude-fable-5*)
             echo "Fable 5 (claude-fable-5)"
             ;;
         haiku|claude-haiku*|claude-3-haiku*)

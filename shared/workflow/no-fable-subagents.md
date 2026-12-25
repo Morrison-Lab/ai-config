@@ -26,6 +26,10 @@ Nobody chose those launches, so there was no reasoning to explain.
 `hooks/no-fable-subagent.py` denies an `Agent` launch that names Fable without a reason, or that omits `model` while the session's own model is Fable, and warns on a `Workflow` launch in a Fable session, whose `agent()` calls it cannot inspect.
 The persona files under `.claude/agents/` and `.opencode/agents/` deliberately carry no `model:` (per `skills/agent-builder/SKILL.md`, the tier is pinned at the call site so one persona serves every tier), which is exactly why the call site has to name it.
 
+## Workflow calls
+
+A `Workflow` `agent()` call inherits the same way, so each one passes `model`, with the reason stated for Fable.
+
 ## Going back to ask-first
 
 Set `AI_CONFIG_FABLE_ASK_FIRST=1` to require the user's yes for each launch again.

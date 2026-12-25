@@ -116,8 +116,10 @@ def problems_for(opening, running, launch):
     if not alt_model.strip() or not alt_why.strip():
         out.append("the launch note names no rejected alternative "
                    "(`Alternative: <model> -- <why>`)")
-    if (launch.model_key(running)[0] == "fable" and not launch.ask_first()
-            and not launch.says_best_fit(fields.get("fable", ""))):
+    on_fable = launch.model_key(running)[0] == "fable" and not launch.ask_first()
+    if on_fable and launch.BROKEN_INSTALL:
+        out.append(f"this thread runs on Fable and its reason cannot be checked: {launch.BROKEN_INSTALL}")
+    elif on_fable and not launch.says_best_fit(fields.get("fable", "")):
         out.append("this thread runs on Fable and the launch note does not say why "
                    "(`Fable: best fit because <why>`)")
     return out

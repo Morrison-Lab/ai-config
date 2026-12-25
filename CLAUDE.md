@@ -516,6 +516,7 @@ Research and reading are dispatchable too, sized by how much comprehension the r
 Pass `model` on every `Agent` call and `Workflow` `agent()` call, always consider Fable, and when it is the best fit use it without asking (Ezra, 2026-12-24).
 Put the reasoning in the subagent's prompt as `Model-fit: fable -- <why>; Alternative: <model> -- <why not>`;
 `hooks/no-fable-subagent.py` denies a Fable subagent without that line, and one that inherits Fable because `model` was left out.
+Say so in your next message to the user too, with the reason.
 Detail, rationale, and cases: [`shared/workflow/no-fable-subagents.md`](shared/workflow/no-fable-subagents.md).
 
 ## Choose each launch's model deliberately, and weigh a new thread before messaging an old one

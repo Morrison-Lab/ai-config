@@ -87,6 +87,7 @@ def check(name: str, condition: bool):
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from scripts.lib.proc_stub import make_proc, recording_run
 from scripts.lib.pull_request import CheckRun, PullRequest, Review
 
 original_check_ci_runs = checker.check_ci_runs
@@ -7058,18 +7059,8 @@ def main() -> int:
     # returncode guard passes and the caller sees an AttributeError instead of a
     # decode error. Asserting on the kwarg rather than on behaviour because the
     # failure only reproduces under a cp1252 locale, which CI does not run.
-    class _FakeCompleted:
-        returncode = 0
-        stdout = "{}"
-        stderr = ""
-
-    recorded_kwargs = {}
-
-    def _fake_run(cmd, **kwargs):
-        recorded_kwargs.update(kwargs)
-        return _FakeCompleted()
-
-    with patch.object(checker.subprocess, "run", _fake_run):
+    run, recorded_kwargs = recording_run(make_proc(stdout="{}"))
+    with patch.object(checker.subprocess, "run", run):
         checker.run_cmd(["gh", "api", "whatever"])
     check("run_cmd decodes subprocess output as UTF-8 explicitly",
           recorded_kwargs.get("encoding") == "utf-8")
@@ -7087,12 +7078,7 @@ def main() -> int:
     # `_resolve_run_head_sha` catches RuntimeError and returns None, which would
     # convert this environment failure into a plausible-looking finding bullet;
     # and exit 1 is this script's "not clean" code.
-    class _NoneStdout:
-        returncode = 0
-        stdout = None
-        stderr = ""
-
-    with patch.object(checker.subprocess, "run", lambda cmd, **kw: _NoneStdout()):
+    with patch.object(checker.subprocess, "run", lambda cmd, **kw: make_proc(stdout=None)):
         try:
             checker.run_cmd(["gh", "api", "whatever"])
             outcome = "returned normally"
@@ -7111,7 +7097,7 @@ def main() -> int:
     # RuntimeError from run_cmd is swallowed by _resolve_run_head_sha, so the
     # environment failure would surface as an ordinary "no review at this HEAD"
     # finding. Pin that it escapes instead.
-    with patch.object(checker.subprocess, "run", lambda cmd, **kw: _NoneStdout()):
+    with patch.object(checker.subprocess, "run", lambda cmd, **kw: make_proc(stdout=None)):
         try:
             checker._resolve_run_head_sha(
                 "See the run: https://github.com/o/r/actions/runs/123", "o/r"
@@ -7128,12 +7114,7 @@ def main() -> int:
     # non-zero exit whose stderr came back None must still report the real
     # failure (the command failed) rather than crashing on the diagnostic or
     # interpolating a bare "None" as the reason.
-    class _NoneStderr:
-        returncode = 1
-        stdout = ""
-        stderr = None
-
-    with patch.object(checker.subprocess, "run", lambda cmd, **kw: _NoneStderr()):
+    with patch.object(checker.subprocess, "run", lambda cmd, **kw: make_proc(1, stderr=None)):
         try:
             checker.run_cmd(["gh", "api", "whatever"])
             outcome = "returned normally"
@@ -7156,12 +7137,8 @@ def main() -> int:
     # failure into a hard exit. Without this the assertion above passes for a
     # script that dies on all failures, which would break callers entitled to
     # degrade gracefully on a genuine 404.
-    class _RealStderr:
-        returncode = 1
-        stdout = ""
-        stderr = "gh: Not Found (HTTP 404)\n"
-
-    with patch.object(checker.subprocess, "run", lambda cmd, **kw: _RealStderr()):
+    not_found = make_proc(1, stderr="gh: Not Found (HTTP 404)\n")
+    with patch.object(checker.subprocess, "run", lambda cmd, **kw: not_found):
         try:
             checker.run_cmd(["gh", "api", "whatever"])
             outcome2 = "returned normally"

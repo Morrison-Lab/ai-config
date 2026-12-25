@@ -91,10 +91,13 @@ if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
 try:
-    from tool_names import standard_lines  # ai-config#7004
+    from tool_names import posted_text, standard_lines  # ai-config#7004, #5075
 except ImportError as _exc:  # broken install: miss a renamed server's calls only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
     standard_lines = iter
+
+    def posted_text(_block):
+        return None
 
 # How far a PR number may sit from the phrase for the phrase to be a claim
 # about that PR.
@@ -384,9 +387,14 @@ def query_lines(name: str, tool_input):
 
 
 def scan(path: str):
-    """Return (query lines, last assistant text) from the transcript."""
+    """Return (query lines, last message the user read) from the transcript.
+
+    A project thread replies only through a posting tool (`post_message`), so
+    once one is seen the plain text blocks are narration nobody reads.
+    """
     calls = []
     text = ""
+    posts = False
     if not path or not os.path.isfile(path):
         return calls, text
     with open(path, encoding="utf-8", errors="replace") as handle:
@@ -406,7 +414,7 @@ def scan(path: str):
             role = message.get("role") or record.get("role") or ""
             blocks = message.get("content")
             if isinstance(blocks, str):
-                if role == "assistant" and blocks.strip():
+                if role == "assistant" and blocks.strip() and not posts:
                     text = blocks
                 continue
             if not isinstance(blocks, list):
@@ -416,11 +424,16 @@ def scan(path: str):
                     continue
                 kind = block.get("type")
                 if kind == "tool_use":
+                    posted = posted_text(block)
+                    if posted is not None:
+                        posts = True
+                        text = posted
+                        continue
                     name = (block.get("name") or "")
                     if not RX_QUERY_TOOL.match(name):
                         continue
                     calls.extend(query_lines(name, block.get("input")))
-                elif kind == "text" and role == "assistant":
+                elif kind == "text" and role == "assistant" and not posts:
                     if block.get("text", "").strip():
                         text = block["text"]
     return calls, text

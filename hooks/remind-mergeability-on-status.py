@@ -43,10 +43,13 @@ if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
 try:
-    from tool_names import standard_lines  # ai-config#7004
+    from tool_names import posted_text, standard_lines  # ai-config#7004, #5075
 except ImportError as _exc:  # broken install: miss a renamed server's calls only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
     standard_lines = iter
+
+    def posted_text(_block):
+        return None
 
 _LIB = os.path.join(
     os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
@@ -131,8 +134,13 @@ def _is_real_prompt(entry):
 
 
 def scan(path):
-    """Return (final_assistant_text, queried_mergeability_since_last_prompt)."""
+    """Return (final_message_text, queried_mergeability_since_last_prompt).
+
+    A project thread replies only through a posting tool (`post_message`), so
+    once one is seen the plain text blocks are narration nobody reads.
+    """
     text = ""
+    posts = False
     queried = False
     with open(path, encoding="utf-8", errors="ignore") as fh:
         for line in standard_lines(fh):
@@ -147,15 +155,19 @@ def scan(path):
                 continue
             content = _blocks(entry)
             if isinstance(content, str):
-                text = content
+                text = text if posts else content
                 continue
             if not isinstance(content, list):
                 continue
             for block in content:
                 if not isinstance(block, dict):
                     continue
-                if block.get("type") == "text":
-                    text = block.get("text") or ""
+                posted = posted_text(block)
+                if posted is not None:
+                    posts = True
+                    text = posted
+                elif block.get("type") == "text":
+                    text = text if posts else block.get("text") or ""
                 elif block.get("type") == "tool_use":
                     inp = block.get("input") or {}
                     cmd = inp.get("command") if isinstance(inp, dict) else None

@@ -39,10 +39,13 @@ _LIB = os.path.join(
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
-    from tool_names import standard_lines  # ai-config#7004
+    from tool_names import posted_text, standard_lines  # ai-config#7004, #5075
 except ImportError as _exc:  # broken install: miss a renamed server's calls only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
     standard_lines = iter
+
+    def posted_text(_block):
+        return None
 from pr_create import creates_issue, creates_pr, pushes  # noqa: E402
 
 MEMORY_PATH = re.compile(r"(?:^|/)(?:memory/|MEMORY\.md$)", re.I)
@@ -144,7 +147,14 @@ def owed(path):
         for b in blocks if isinstance(blocks, list) else []:
             if not isinstance(b, dict):
                 continue
-            if b.get("type") == "tool_use":
+            # A project thread says its reason in a post_message call.
+            said = posted_text(b)
+            if said is None and b.get("type") == "text":
+                said = b.get("text") or ""
+            if said is not None:
+                if MECHANISM_LINE.search(said) or MEMORY_ONLY_REASON.search(said):
+                    reached_repo = True
+            elif b.get("type") == "tool_use":
                 name = b.get("name") or ""
                 inp = b.get("input") or {}
                 target = str(inp.get("file_path") or inp.get("path") or "")
@@ -152,10 +162,6 @@ def owed(path):
                     wrote_memory = wrote_memory or b.get("id") is None or b.get("id") not in failed
                 elif not reached_repo:
                     reached_repo = reached(name, inp, target)
-            elif b.get("type") == "text":
-                text = b.get("text") or ""
-                if MECHANISM_LINE.search(text) or MEMORY_ONLY_REASON.search(text):
-                    reached_repo = True
     if wrote_memory and not reached_repo:
         return hashlib.sha256(f"{path}:{turn_start}".encode()).hexdigest()[:16]
     return None

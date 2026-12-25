@@ -36,6 +36,13 @@ def tool(name, inp):
         {"type": "tool_use", "id": "t1", "name": name, "input": inp}]}}
 
 
+def post(text):
+    """A project thread's reply, which only this tool delivers (#5075)."""
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "p1", "name": "mcp__hearthbot__post_message",
+         "input": {"text": text, "update_type": "result"}}]}}
+
+
 def bash(cmd):
     return tool("Bash", {"command": cmd})
 
@@ -63,6 +70,15 @@ CASES = [
      "'still needs your call' is a state claim"),
     ([PROMPT, READ_OTHER_COMMENTS, say(CLAIM)], True,
      "reading a DIFFERENT issue's comments does not discharge #1566"),
+
+    # --- a project thread replies through post_message (#5075) ---------------
+    ([PROMPT, READ_BODY_ONLY, post(CLAIM)], True, "the claim made in a posted reply warns"),
+    ([PROMPT, READ_COMMENTS, post(CLAIM)], False, "a comments read discharges a posted claim"),
+    ([PROMPT, post("Done."), say(CLAIM)], False,
+     "text after a posted reply is narration the user never reads"),
+    ([PROMPT, READ_BODY_ONLY,
+      tool("mcp__hearthbot__message_coordinator", {"text": CLAIM})], False,
+     "a message to another agent is not the reply"),
 
     # --- reading the comments discharges it -----------------------------------
     ([PROMPT, READ_COMMENTS, say(CLAIM)], False,

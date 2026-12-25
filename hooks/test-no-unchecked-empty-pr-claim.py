@@ -69,6 +69,13 @@ def call(name, tool_input):
         "content": [{"type": "tool_use", "name": name, "input": tool_input}]}}
 
 
+def post(text):
+    """A project thread's reply, which only this tool delivers (#5075)."""
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "p1", "name": "mcp__hearthbot__post_message",
+         "input": {"text": text, "update_type": "result"}}]}}
+
+
 def result(text):
     """A tool result, which is content and never counts."""
     return {"type": "user", "message": {
@@ -276,7 +283,8 @@ CASES = [
     (PRIOR_PR_TRAFFIC + [INCIDENT], True,
      "the session's real prior PR traffic, commit reads included, does not "
      "discharge a claim about a DIFFERENT PR"),
-    ([OWN_REPLY, READ_NOT_DONE], True,
+    ([OWN_REPLY, post("I have not run get_commits, but PR #3737 is empty "
+                      "with no activity -- closing.")], True,
      "the session's own reply quoting the token is not a read"),
     ([OWN_STATUS, PLAIN_EMPTY], True,
      "a status checklist quoting the token is not a read"),
@@ -284,6 +292,13 @@ CASES = [
      "a PR comment body quoting the token is not a read"),
     ([OWN_ISSUE_COMMENT, PLAIN_EMPTY], True,
      "an issue comment body quoting the token is not a read"),
+
+    # --- a project thread replies through post_message (#5075) -------------
+    ([post("PR #3737 is empty, so I closed it.")], True, "the claim in a posted reply"),
+    ([pr_read("get_commits", 3737), post("PR #3737 is empty, so I closed it.")], False,
+     "a commit read discharges a posted claim"),
+    ([post("Done."), PLAIN_EMPTY], False,
+     "text after a posted reply is narration the user never reads"),
 
     # --- plainer phrasings of the same defect ------------------------------
     ([PLAIN_EMPTY], True, "the plainest phrasing: empty, so I closed it"),

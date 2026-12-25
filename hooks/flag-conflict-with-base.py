@@ -65,8 +65,10 @@ alone. Measured on git 2.43.0: the tracking ref stayed where it was, and the
 lease was still rejected as stale. An older git that lacks either option fails
 the fetch, and the hook falls back to the tracking ref as it stands.
 
-Neither call may stop to ask for a password: the terminal prompt is turned off
-and `ssh` runs in batch mode.
+No git call here may stop at a terminal prompt for a password: git's prompt is
+turned off and `ssh` runs in batch mode. That covers `merge-tree` too, which can
+download missing files in a partial clone. An askpass program the user has set
+up may still open its own window, as it would for the push that follows.
 
 ## The match condition
 
@@ -83,7 +85,8 @@ and `ssh` runs in batch mode.
       `fatal: invalid reference: origin/main` on a repo whose default is
       named otherwise
   M3b the pushed commit is read off the refspec (`<branch>`, `<src>:<dst>`,
-      or HEAD when none is given). Skipped: a tag, a deletion, a wildcard,
+      or HEAD when none is given, or when the branch is a shell variable or
+      substitution this hook cannot expand). Skipped: tags, a deletion, a wildcard,
       and `--all`, `--branches` or `--mirror`, which name no one branch
   M4  the destination is not the base branch itself. This half is
       load-bearing: without it, pushing the base warns about its own
@@ -133,6 +136,8 @@ MAX_PATHS_SHOWN = 10
 # Shared by every git call of one run; `hooks.json` allows 50 seconds.
 BUDGET_SECONDS = 40
 _deadline = None
+# The no-prompt environment for the repository being checked; None inherits.
+_env = None
 
 # Push modes that send many refs and name no one branch to check.
 _MANY_REFS = {"--all", "--branches", "--mirror"}
@@ -168,7 +173,7 @@ _SIBLING = _load_sibling()
 _NEXT = object()
 
 
-def _git(args, cwd=None, timeout=10, env=None):
+def _git(args, cwd=None, timeout=10):
     """Run git; `(returncode, stdout)`, or `None` when it could not run."""
     if _deadline is not None:
         timeout = min(timeout, _deadline - time.monotonic())
@@ -178,7 +183,7 @@ def _git(args, cwd=None, timeout=10, env=None):
         res = subprocess.run(["git"] + args, capture_output=True, text=True,
                              encoding="utf-8", errors="replace",
                              stdin=subprocess.DEVNULL,
-                             cwd=cwd, timeout=timeout, env=env)
+                             cwd=cwd, timeout=timeout, env=_env)
     except (OSError, subprocess.SubprocessError):
         return None
     return res.returncode, res.stdout
@@ -190,6 +195,11 @@ def _git_ok(args, cwd=None, timeout=10):
     if got is None or got[0] != 0:
         return None
     return got[1].strip()
+
+
+def _is_branch(name, git_root):
+    return _git_ok(["rev-parse", "--verify", "--quiet", f"refs/heads/{name}"],
+                   cwd=git_root) is not None
 
 
 def _git_root(directory):
@@ -362,19 +372,23 @@ def pushed_refs(argv, git_root):
     current = _current_branch(git_root)
     specs = push_positionals(argv)[0][1:]
     if not specs:
-        return [("HEAD", current)]
-    if specs[0] == "tag":
-        return []
+        # `--tags` alone sends only tags.
+        return [] if "--tags" in argv else [("HEAD", current)]
     found = []
+    after_tag = False
     for spec in specs:
+        if after_tag or spec == "tag":
+            after_tag = not after_tag  # `tag <name>` is one refspec in two words
+            continue
         source, colon, target = spec.lstrip("+").partition(":")
+        if "$" in source or "`" in source:
+            source = "HEAD"  # `"$BRANCH"`: almost always the one checked out
         if not source or "*" in source:
             continue  # a deletion, `:` (matching branches), or a wildcard
         if not colon:
             target = current if source in ("HEAD", "@") else source
-            if source not in ("HEAD", "@") and not _git_ok(
-                    ["rev-parse", "--verify", "--quiet",
-                     f"refs/heads/{source.removeprefix('refs/heads/')}"], cwd=git_root):
+            if source not in ("HEAD", "@") and not _is_branch(
+                    source.removeprefix("refs/heads/"), git_root):
                 continue  # a tag, or nothing git could push
         if target and target.startswith("refs/") and not target.startswith("refs/heads/"):
             continue
@@ -412,17 +426,16 @@ def conflicting_paths(git_root, base, pushed="HEAD"):
 
 
 def _quiet_env(git_root):
-    """The environment for a remote read that must not stop to ask.
+    """The environment for git calls that must not stop to ask.
 
     `GIT_ASKPASS` is left alone: editors set it to a helper that answers by
     itself, and the push that follows would ask the same program anyway."""
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
     ssh = (env.get("GIT_SSH_COMMAND")
-           or _git_ok(["config", "--get", "core.sshCommand"], cwd=git_root))
-    if not ssh and not env.get("GIT_SSH"):
-        ssh = "ssh"
+           or _git_ok(["config", "--get", "core.sshCommand"], cwd=git_root)
+           or shlex.quote(env.get("GIT_SSH") or "ssh"))
     try:
-        program = shlex.split(ssh or "")[:1]
+        program = shlex.split(ssh)[:1]
     except ValueError:
         program = []
     # Another program, such as PuTTY's plink, may not take `-o`.
@@ -436,9 +449,8 @@ def live_base(git_root, base, remote="origin"):
     None. Moves no ref: see "Why it reads the remote" above."""
     if os.environ.get(NO_FETCH_ENV, "").strip() == "1":
         return None
-    env = _quiet_env(git_root)
     ref = f"refs/heads/{base}"
-    got = _git(["ls-remote", remote, ref], cwd=git_root, timeout=10, env=env)
+    got = _git(["ls-remote", remote, ref], cwd=git_root, timeout=10)
     if got is None or got[0] != 0:
         return None
     sha = next((line.split("\t")[0] for line in got[1].splitlines()
@@ -449,7 +461,7 @@ def live_base(git_root, base, remote="origin"):
     if _git_ok(present, cwd=git_root) is None:
         _git(["fetch", "--quiet", "--no-tags", "--no-prune",
               "--no-recurse-submodules", "--no-write-fetch-head", "--refmap=",
-              remote, ref], cwd=git_root, timeout=20, env=env)
+              remote, ref], cwd=git_root, timeout=20)
         if _git_ok(present, cwd=git_root) is None:
             return None
     return sha
@@ -471,6 +483,7 @@ NOTE = (
     "A deferral to another open PR is a claim about LIVE STATE, and it "
     "expires. The record of the decision survives; its premise does not.\n\n"
     "Before pushing, merge the base in and read what the merge did:\n\n"
+    "{switch}"
     "    git fetch {remote} {base}\n"
     "    git merge {base_ref}\n"
     "    git diff <pre-merge-tip> HEAD -- <each conflicting path>\n\n"
@@ -490,6 +503,8 @@ FRESH_STALE = (
 
 def _conflict_note(git_root, argv, live):
     """`(note, summary)` for one push, or None. `live` caches remote reads."""
+    global _env
+    _env = _quiet_env(git_root)
     remote = push_remote(argv, git_root)
     base = resolve_base_branch(git_root, remote)  # M3
     if not base:
@@ -523,9 +538,13 @@ def _conflict_note(git_root, argv, live):
         if len(paths) > len(shown):
             listing += f"\n    ... and {len(paths) - len(shown)} more"
 
+        branch = pushed.removeprefix("refs/heads/")
+        elsewhere = (branch not in ("HEAD", "@", _current_branch(git_root))
+                     and _is_branch(branch, git_root))
         names = {"base": base, "base_ref": base_ref, "remote": remote}
         note = NOTE.format(
             **names, pushed=pushed, count=len(paths), paths=listing,
+            switch=f"    git switch {branch}\n" if elsewhere else "",
             freshness=FRESH_OK if live[key] else FRESH_STALE.format(**names))
         summary = (
             f"`git push` carries a branch that conflicts with `{base}` in "
@@ -550,7 +569,7 @@ def evaluate(command):
     _deadline = time.monotonic() + BUDGET_SECONDS
     redirected = getattr(_SIBLING, "REDIRECTED", object())
     live = {}
-    for _env, rest, directory in pushes:
+    for _assigned, rest, directory in pushes:
         if directory is redirected:
             continue  # M2: the sibling could not say which repository
         git_root = _git_root(directory if directory is not None else os.getcwd())

@@ -908,7 +908,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" flag-conflict-with-base.py",
             "timeout": 50,
             "script": "flag-conflict-with-base.py",
-            "why": "shared/workflow/sync-with-main.md, ai-config#3174 (ucdavis/bcs#913, 2026-09-03): a branch deferred to an open PR on one sentence, that PR merged mid-session, and the branch went on to propose putting the old sentence back. Warns, never blocks, before a `git push` that sends a branch conflicting with the default branch by `git merge-tree --write-tree`, naming the files, because resolving the conflict toward the branch would revert the merged PR. It reads the base's current commit from the remote without moving any ref, so a --force-with-lease keeps its protection, and it never stops to ask for a password. Written by ai-config#3175 and registered by ai-config#3174."
+            "why": "shared/workflow/sync-with-main.md, ai-config#3174 (ucdavis/bcs#913, 2026-09-03): a branch deferred to an open PR on one sentence, that PR merged mid-session, and the branch went on to propose putting the old sentence back. Warns, never blocks, before a `git push` that sends a branch conflicting with the default branch by `git merge-tree --write-tree`, naming the files, because resolving the conflict toward the branch would revert the merged PR. It reads the base's current commit from the remote without moving any ref, so a --force-with-lease keeps its protection, and it never stops at a terminal password prompt. Written by ai-config#3175 and registered by ai-config#3174."
           },
           {
             "type": "command",

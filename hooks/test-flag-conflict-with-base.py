@@ -213,6 +213,12 @@ SHOULD_WARN = [
      "the branch the push names is checked, not the clean one checked out"),
     ("W9", "git push origin feat/clean feat/estimand:renamed", REPO_MANY, None,
      "every refspec is checked, and `<src>:<dst>` by its source"),
+    ("W10", 'git push -u origin "$BRANCH"', REPO_CONFLICT, None,
+     "a variable cannot be expanded here, so HEAD is checked"),
+    ("W11", 'git push origin "$(git branch --show-current)"', REPO_CONFLICT, None,
+     "nor can a command substitution"),
+    ("W12", "git push origin tag v1 feat/estimand", REPO_MANY, None,
+     "a branch after a `tag <name>` pair is still checked"),
 ]
 
 SHOULD_STAY_SILENT = [
@@ -247,6 +253,8 @@ SHOULD_STAY_SILENT = [
      "`--all` names no one branch"),
     ("S13", "git push origin :feat/estimand", REPO_CONFLICT, None,
      "a deletion refspec sends nothing"),
+    ("S14", "git push --tags origin", REPO_CONFLICT, None,
+     "`--tags` alone sends no branch"),
 ]
 
 NON_COMMAND_PAYLOADS = [
@@ -371,33 +379,43 @@ def test_moves_no_ref():
 
 
 def test_never_prompts():
-    """The remote read runs without a terminal prompt, and one read serves
-    several pushes. `git` is replaced on PATH by a script that records both."""
+    """No remote read stops at a terminal prompt, and one read serves several
+    pushes. `git` is replaced on PATH by a script that records each call."""
+    stale = build(fetch_into_clone=False)
+    read = ["ls-remote", "fetch", "merge-tree"]
     shim = tempfile.mkdtemp(prefix="base-conflict-shim-")
     TEMP_DIRS.append(shim)
     log = os.path.join(shim, "log")
     path = os.path.join(shim, "git")
     with open(path, "w", encoding="utf-8") as handle:
         handle.write("#!/bin/sh\n"
-                     'case "$1" in ls-remote) echo "$GIT_TERMINAL_PROMPT|'
+                     'case "$1" in ls-remote|fetch|merge-tree) echo "$1|$GIT_TERMINAL_PROMPT|'
                      f'$GIT_SSH_COMMAND" >> "{log}";; esac\n'
                      f'exec "{shutil.which("git")}" "$@"\n')
     os.chmod(path, 0o755)
     env = {k: v for k, v in ENV.items() if k not in ("GIT_SSH", "GIT_SSH_COMMAND")}
     wrong = 0
     print("\nremote read:")
-    for own_ssh, want in ((None, "0|ssh -o BatchMode=yes"),
-                          ("ssh -i key", "0|ssh -i key -o BatchMode=yes"),
-                          ("plink -batch", "0|plink -batch")):
-        extra = {"PATH": shim + os.pathsep + env["PATH"], "GIT_SSH_COMMAND": own_ssh or ""}
-        run_hook("git push origin v1 feat/clean && git push origin feat/clean",
-                 cwd=REPO_MANY, extra_env=extra)
+    once = "git push origin v1 feat/clean && git push origin feat/clean"
+    twice = ["ls-remote", "merge-tree", "merge-tree"]
+    for own, value, cmd, repo, calls, want in (
+            ("GIT_SSH", "", "git push origin feat/estimand", stale, read,
+             "ssh -o BatchMode=yes"),
+            ("GIT_SSH", "/opt/my ssh/ssh", once, REPO_MANY, twice,
+             "'/opt/my ssh/ssh' -o BatchMode=yes"),
+            ("GIT_SSH_COMMAND", "ssh -i key", once, REPO_MANY, twice,
+             "ssh -i key -o BatchMode=yes"),
+            ("GIT_SSH_COMMAND", "plink -batch", once, REPO_MANY, twice,
+             "plink -batch")):
+        extra = {"PATH": shim + os.pathsep + env["PATH"],
+                 "GIT_SSH": "", "GIT_SSH_COMMAND": "", own: value}
+        run_hook(cmd, cwd=repo, extra_env=extra)
         with open(log, encoding="utf-8") as handle:
             got = handle.read().splitlines()
         os.unlink(log)
-        ok = got == [want]
+        ok = got == [f"{call}|0|{want}" for call in calls]
         wrong += not ok
-        print(f"  {'ok   ' if ok else 'WRONG'} GIT_SSH_COMMAND={own_ssh!r}: {got}")
+        print(f"  {'ok   ' if ok else 'WRONG'} {own}={value!r}: {got}")
     return wrong
 
 
@@ -408,12 +426,29 @@ def test_budget():
     ok = module._git(["--version"]) is None
     module._deadline = None
     ok = ok and module._git(["--version"])[0] == 0
+    module.evaluate(f"git -C {REPO_CONFLICT} push origin feat/estimand")
+    ok = ok and module._deadline is not None
     with open(os.path.join(ROOT, "hooks", "hooks.json"), encoding="utf-8") as handle:
         entries = [h for groups in json.load(handle)["hooks"].values()
                    for group in groups for h in group["hooks"]
                    if h.get("script") == os.path.basename(HOOK)]
     ok = ok and all(h["timeout"] > module.BUDGET_SECONDS for h in entries)
     print(f"\n{'ok   ' if ok else 'WRONG'} the time budget stops git calls, below the hook's timeout")
+    return not ok
+
+
+def test_advice_and_bytes():
+    """The advice names the branch to switch to only when another is checked
+    out, and output that is not UTF-8 is still read."""
+    module = _load_hook_module()
+    notes = [module.evaluate(f"git -C {repo} push origin feat/estimand")[0]
+             for repo in (REPO_MANY, REPO_CONFLICT)]
+    blob = subprocess.run(["git", "-C", REPO_MANY, "hash-object", "-w", "--stdin"],
+                          input=b"caf\xe9", capture_output=True, check=True,
+                          env=ENV).stdout.decode("ascii").strip()
+    ok = (["git switch feat/estimand" in note for note in notes] == [True, False]
+          and module._git(["cat-file", "blob", blob], cwd=REPO_MANY)[1] == "caf\ufffd")
+    print(f"{'ok   ' if ok else 'WRONG'} advice names the pushed branch; non-UTF-8 output is read")
     return not ok
 
 
@@ -471,7 +506,7 @@ MUTATIONS = {
         "its status can never fire",
         [('["merge-tree", "--write-tree", base, pushed]',
           '["merge-tree", base, base, pushed]')],
-        {"W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9"},
+        {f"W{n}" for n in range(1, 13)},
     ),
     "fetch the base": (
         "without the fetch, a stale clone reports clean",
@@ -521,7 +556,7 @@ MUTATIONS = {
         "checking HEAD instead of what the push names misses the branch and "
         "misjudges a push onto the base",
         [("    specs = push_positionals(argv)[0][1:]\n", "    specs = []\n")],
-        {"W8", "W9", "S13"},
+        {"W8", "W9", "W12", "S13"},
     ),
 }
 
@@ -573,7 +608,8 @@ def test_mutations():
 if __name__ == "__main__":
     w0 = test_push_remote()
     w1 = (test_merge_tree_status() + test_main() + test_moves_no_ref()
-          + test_never_prompts() + test_budget())
+          + test_never_prompts() + test_budget()
+          + test_advice_and_bytes())
     w2 = test_mutations()
     for d in TEMP_DIRS:
         shutil.rmtree(d, ignore_errors=True)

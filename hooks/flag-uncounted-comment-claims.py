@@ -1150,7 +1150,10 @@ def looks_like_one_path(group_text, continuation=""):
     `TOKEN`-shaped one, in a list whose other piece carries an extension --
     so no rule keyed on shape can separate a repo citation from a recalled
     identifier here. It is pinned rather than guessed at, on the same
-    reasoning route 7 gives for leaving `/main` unclassified.
+    reasoning route 7 gives for leaving `/main` unclassified. An all-TOKEN
+    directory beside a file citation (`memories/mistake-patterns.md,
+    codex-skills/sync-pr-branch`) is pinned for the same reason, as
+    `ACCEPTED_MISFIRE_ALL_TOKEN_DIRECTORY_BESIDE_FILE` (ai-config#3261).
     """
     pieces = COMMA_SPLIT_RE.split(group_text)
     if len(pieces) > 1 and all(

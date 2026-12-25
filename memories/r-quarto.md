@@ -404,6 +404,14 @@ file is correctly formatted), and rebut Copilot citing the
 tool's own emitted order — the rebuttal stuck (Copilot dropped it on
 subsequent rounds; [ucdavis/win#69](https://github.com/ucdavis/win/pull/69), 2026-07-16).
 
+## A name added to a WORDLIST does not cover its possessive
+
+Hunspell does not add `'s` to a custom word.
+With `Zorblax` as an added word, `hunspell::hunspell()` accepts `Zorblax` and still flags `Zorblax's` (measured 2026-12-24).
+
+- **Do:** when you add a name to `inst/WORDLIST`, search the prose for its possessive, then follow [`r-pkg-spellcheck`](../skills/r-pkg-spellcheck/SKILL.md): reword the possessive, and add it to the list only if rewording hurts clarity.
+- **Don't:** read a pass on the bare name as covering `Zorblax's`.
+
 ## CI failure on untouched files: diff the installed-package line between last-green and first-red logs
 
 When a CI job fails on files the PR never touched, suspect toolchain drift
@@ -601,6 +609,38 @@ Separating the two cases needs a second call --- `find.package("pkg")` errors wi
 (Measured 2026-09-01 on [ucdavis/hac.sap#9](https://github.com/ucdavis/hac.sap/pull/9) at commit `e6d9e8a`, where `R/format_sap_table.R` exported two one-line helpers --- `sap_reference_docx()` and `sap_asset_path(name)` --- each returning a bare `system.file(...)` with no `mustWork` and no emptiness check, so a renamed or unbundled asset reached the caller as `""`.
 Cite the commit rather than the file: review caught it, and by `d2befcf` (2026-09-02) both helpers carry an `nzchar()`/`file.exists()` guard and a `cli::cli_abort()`, so the current head shows the fix rather than the defect.
 Tracked as [ai-config#2984](https://github.com/Morrison-Lab/ai-config/issues/2984).)
+
+## A render can load an older installed copy of the package you are editing
+
+A report that calls the package's own functions loads the copy in the library, not the source in the worktree.
+So package tests pass while the render stops with `object 'helper' not found`, or worse, renders the old results.
+In an renv project, setting `R_LIBS_USER` does not help, because renv replaces the library paths when the profile runs
+([ai-config#3712](https://github.com/Morrison-Lab/ai-config/issues/3712)).
+
+Install the branch into a temporary library, and put that library first after the project's profile has run:
+
+```bash
+export BRANCH_LIB="$(mktemp -d)"
+R CMD INSTALL --library="$BRANCH_LIB" <worktree>
+cat > "$BRANCH_LIB/profile.R" <<'EOF'
+source(".Rprofile")
+.libPaths(c(Sys.getenv("BRANCH_LIB"), .libPaths()))
+EOF
+export R_PROFILE_USER="$BRANCH_LIB/profile.R"
+Rscript -e 'lib <- Sys.getenv("BRANCH_LIB"); stopifnot(nzchar(lib), startsWith(find.package("<pkg>"), lib))'
+quarto render <page>.qmd
+```
+
+Run it from the project's root, where `.Rprofile` is.
+The project's renv library is not touched.
+
+Run on 2026-12-25 with R 4.6.2: the wrapper profile made `quarto render` (1.11.10) use the branch's copy where the plain render and `R_LIBS_USER` alone both failed, in a project whose profile sets the library itself.
+In a project that renv 1.3.1 had activated, the same wrapper made `Rscript` find the branch's copy, and `R_LIBS_USER` alone did not.
+
+- **Do:** check `find.package()` before the render whenever a report calls the package under review.
+- **Do:** say in the review which copy the render used.
+  Testing the released copy on purpose is a different check.
+- **Don't:** install the branch into the project's renv library to get past the error.
 
 ## A container with no R at all is not a blocker: apt for R, P3M for the packages, a tarball for Quarto
 

@@ -78,6 +78,9 @@ def stub_dir():
                       ("check-quarto-links", "check-quarto-links.py")):
         os.makedirs(os.path.join(g, sub))
         open(os.path.join(g, sub, name), "w", encoding="utf-8").write(STUB)
+    for sub, prefix in (("check-avoided-words", "CAW_"), ("check-new-line-breaks", "NLB_")):
+        open(os.path.join(g, sub, "action.yml"), "w", encoding="utf-8").write(
+            f"runs:\n  steps:\n    - env:\n        {prefix}BASE_REF: ${{{{ inputs.base-ref }}}}\n")
     return g
 
 
@@ -524,6 +527,27 @@ expect("T72 interpreter flags are allowed, and any argument after the script is 
        [hook.gha_script_command(f"python3 -I -u .gha/check-x/check-x.py{a}".split(), "check-x") for a in ("", " -o x")], [True, False])
 expect("T78 a check name not of the form check-<words> runs nothing",
        hook.gha_script_command("python3 .gha/quarto-publish/quarto-publish.py".split(), "quarto-publish"), False)
+# ai-config#5955: read a bundled line as gha's run-check.sh does, and say so when it cannot run.
+LINE = next(ln for ln in BUNDLED.splitlines(True) if "check-avoided-words" in ln)
+for case, text, reason in (
+        ("T101 another check's prefix", BUNDLED.replace("CAW_", "XYZ_"), "XYZ_BASE_REF is not a variable check-avoided-words/action.yml sets"),
+        ("T102 a token before -- that is not VAR=value", BUNDLED.replace(FAIL, FAIL + " stray"), "stray is not VAR=value"),
+        ("T103 a line with no --", BUNDLED.replace(" -- " + CMD, " " + CMD), "it has no '--' before its command"),
+        ("T104 a # inside a word", BUNDLED.replace(CMD, CMD + "#x"), "check-avoided-words.py#x")):
+    verdict, out = run("git push origin feat", make_repo({"cluster-checks.yml": text}), 0)
+    expect(f"{case} gets a note, and does not run", (verdict, reason in out.get("systemMessage", "")), ("NOTE", True))
+expect("T105 a line that starts ./.gha/ is read like one that starts .gha/",
+       hook.parse_run_check_lines(BUNDLED.replace(" .gha/run-check", " ./.gha/run-check")), hook.parse_run_check_lines(BUNDLED))
+_, out = run("git push origin feat", make_repo({"cluster-checks.yml": BUNDLED.replace(CMD, "bash -c `" + "z" * 5000)}), 0)
+expect("T106 a note holds a short piece of the line's text, with no backtick from it",
+       (len(out["systemMessage"]) < 1200, "bash -c 'zz" in out["systemMessage"]), (True, True))
+twice = make_repo({"cluster-checks.yml": BUNDLED.replace(LINE, LINE.replace(FAIL, FAIL + " stray") + LINE)})
+verdict, out = run("git push origin feat", twice, 1)
+expect("T107 a refused line does not hide a later runnable one with the same name",
+       (verdict, "check-avoided-words failed" in out["hookSpecificOutput"].get("permissionDecisionReason", "")), ("DENY", True))
+expect("T108 an exact repeat of a line runs once",
+       [c["name"] for c in hook.find_calls(make_repo({"cluster-checks.yml": BUNDLED.replace(LINE, LINE * 2)}))],
+       ["check-avoided-words", "check-new-line-breaks"])
 no_fail = make_repo({"cluster-checks.yml": BUNDLED.replace(" CAW_FAIL=false", ""), "annotation-gate.yml": GATE})
 run("git push origin feat", no_fail, 0)
 env_caw = json.load(open(os.path.join(LOG, "check-avoided-words.py.env"), encoding="utf-8"))

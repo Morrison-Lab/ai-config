@@ -67,7 +67,6 @@ class Warns(unittest.TestCase):
             ("ALLOW_MERGE", "if true; then export ALLOW_MERGE=1; gh pr merge 1; fi"),
             ("--no-verify", "git commit -n -m x"),
             ("ALLOW_FORCE_PUSH", "cd x && ALLOW_FORCE_PUSH=1 git push --force"),
-            ("FABLE_SUBAGENT_OK", "FABLE_SUBAGENT_OK=1 claude -p hi"),
             ("--force", "git push --force origin main"),
             ("--force", "git push -f"),
             ("--no-verify", "git commit --no-verify -m x"),

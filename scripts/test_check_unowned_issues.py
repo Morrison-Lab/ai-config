@@ -4,7 +4,9 @@
 A zero from the checker means nothing until it has been seen to report a
 KNOWN unowned issue (shared/principles/fail-fast.md).
 """
+import contextlib
 import importlib.util
+import io
 import json
 import sys
 from datetime import datetime, timezone
@@ -41,6 +43,65 @@ check("linked open PR owns the issue", cui.find_unowned([issue(3, ["P1"], prs=1)
 check("claim comment owns the issue",
       cui.find_unowned([issue(4, ["P1"], comments=["Claimed by thread X"])], NOW) == [])
 check("unlabeled issue is ignored", cui.find_unowned([issue(5, ["bug"])], NOW) == [])
+
+# A held branch, in the shape GitHub returned for Morrison-Lab/lds#2342.
+COMMIT = "repos/Morrison-Lab/lds/commits/4826923792803770084cba2924bb1b81bdd28bd4"
+
+
+def referenced(created="2026-11-06T00:03:16Z", path=COMMIT):
+    return {"event": "referenced", "created_at": created,
+            "commit_url": f"https://api.github.com/{path}"}
+
+
+def reader(heads, pulls=(), branch_shas=(), error="HTTP 404"):
+    answers = {f"{COMMIT}/branches-where-head": [{"name": n} for n in heads],
+               f"{COMMIT}/pulls": list(pulls)}
+
+    def read(path):
+        if path.startswith("repos/Morrison-Lab/lds/pulls?state=all&head=Morrison-Lab:claude%2F"):
+            return [{"head": {"sha": sha}} for sha in branch_shas]
+        if path not in answers:
+            raise cui.subprocess.CalledProcessError(1, ["gh"], stderr=error)
+        return answers[path]
+    return read
+
+
+def stderr_of(call):
+    caught = io.StringIO()
+    with contextlib.redirect_stderr(caught):
+        call()
+    return caught.getvalue()
+
+
+def held(events, read):
+    return cui.held_branch(events, NOW, read)
+
+
+BRANCH = "claude/project-thread-3fpv8u"
+check("a pushed branch with no PR holds the issue", held([referenced()], reader([BRANCH])) == BRANCH)
+check("a commit with a PR holds nothing", held([referenced()], reader([BRANCH], [{"number": 1}])) == "")
+check("a commit whose PR was closed without merging holds nothing",
+      held([referenced()], reader([BRANCH], branch_shas=[COMMIT.split("/")[-1]])) == "")
+check("an earlier PR from a reused branch does not hide the hold",
+      held([referenced()], reader([BRANCH], branch_shas=["0" * 40])) == BRANCH)
+UNREADABLE = [referenced(path="repos/x/y/commits/1")]
+check("a refused read is reported",
+      "may be held" in stderr_of(lambda: held(UNREADABLE, reader([], error="HTTP 403"))))
+check("a deleted commit is passed over silently", stderr_of(lambda: held(UNREADABLE, reader([]))) == "")
+check("the default branch holds nothing", held([referenced()], reader(["main"])) == "")
+check("a commit that ends no branch holds nothing", held([referenced()], reader([])) == "")
+check("an old commit holds nothing",
+      held([referenced("2026-10-20T00:00:00Z")], reader([BRANCH])) == "")
+check("an unreadable commit is passed over",
+      held([referenced(path="repos/x/y/commits/1"), referenced("2026-11-05T00:00:00Z")],
+           reader([BRANCH])) == BRANCH)
+check("other events are not read",
+      held([{"event": "referenced", "created_at": "2026-11-06T00:00:00Z", "commit_url": None},
+            {"event": "labeled", "created_at": "2026-11-06T00:00:00Z"}], reader([BRANCH])) == "")
+unowned, held_items = cui.split_held(cui.find_unowned(
+    [{**issue(70, ["P1"]), "held_branch": BRANCH}, issue(71, ["P1"])], NOW))
+check("a held issue is listed apart from the unowned ones",
+      [i["number"] for i in unowned] == [71] and [i["number"] for i in held_items] == [70])
 
 found = cui.find_unowned([issue(6, ["P2"])], NOW)
 check("old P2 is reported but never overdue", len(found) == 1 and not found[0]["overdue"])
@@ -98,6 +159,28 @@ check("load_repo skips P3 by default", [i["number"] for i in cui.load_repo("x")]
 check("a skipped P3 costs no per-issue request", not any("/issues/15/" in p for p in paths))
 check("load_repo reads P3 with include_p3",
       [i["number"] for i in cui.load_repo("x", True)] == [14, 15])
+
+
+def fake_gh_held(path):
+    if path.endswith("/issues/14/timeline"):
+        return [referenced(created=cui.datetime.now(cui.timezone.utc).isoformat())]
+    return reader([BRANCH])(path) if path.startswith(COMMIT) or "head=" in path else fake_gh(path)
+
+
+def run_main():
+    shown = io.StringIO()
+    sys.argv = ["check-unowned-issues.py", "--repo", "x"]
+    with contextlib.redirect_stdout(shown):
+        code = cui.main()
+    return code, shown.getvalue()
+
+
+code, shown = run_main()
+check("an old unowned P1 fails the run", code == 1 and "OVERDUE P1 Morrison-Lab/x#14" in shown)
+cui.gh = fake_gh_held
+code, shown = run_main()
+check("a held P1 is printed as held and does not fail the run",
+      code == 0 and f"held P1 Morrison-Lab/x#14 by branch {BRANCH}" in shown and "OVERDUE" not in shown)
 cui.gh = real_gh
 
 full_page = [{"title": "a ][ b"}] * cui.PER_PAGE

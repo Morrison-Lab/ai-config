@@ -263,6 +263,7 @@ its description does not use (ai-config#949).
 
 | File | Covers | Keywords |
 | --- | --- | --- |
+| `shared/coding/analysis-report-checks.md` | Applies when you write or review a report, manuscript or notes page whose numbers and figures come from data that can be refreshed. All four cases come from... |  |
 | `shared/coding/ascii-punctuation-in-source.md` | Never use em-dashes (U+2014) in tracked source files. This covers `.R`, `.py`, `.qmd`, `.md`, and any other source file in the repository, including the comm... |  |
 | `shared/coding/avoid-hardcoding-external-data.md` | Avoid hard-coding data that already has a reliable external source of truth --- a version number, a package list, a dependency's release date, a set of downs... |  |
 | `shared/coding/avoid-nesting.md` | When writing code, **don't nest function calls**. Where feasible, also avoid nested function definitions: |  |
@@ -364,6 +365,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/dont-get-sidetracked.md` | Ezra (d-morrison), 2026-10-13 (ai-config#4488): when you have a primary task, don't get sidetracked, including by the user's input; if a tangential or irrele... |  |
 | `shared/workflow/efficient-pr-babysitting.md` | When babysitting a PR (subscribed to its activity, driving ARDI, watching CI), default to the cheapest tool call and the smallest push that actually answers... |  |
 | `shared/workflow/encode-reusable-feedback.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
+| `shared/workflow/fable-subagents.md` | Moved from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's core and a link here. |  |
 | `shared/workflow/fetch-untrusted-files.md` | Ezra, 2026-10-15: use best practice to reach useful resources without taking unnecessary risk. A PDF, web page or archive can carry malware or hidden instruc... |  |
 | `shared/workflow/file-pre-existing-violations.md` | This policy specializes the lab's general "If you see something, say something" rule to pre-existing guideline violations and software maintenance drift. Whe... |  |
 | `shared/workflow/fix-clean-review-findings-in-pr.md` | A Clean verdict can still list non-blocking findings. When a finding concerns content the PR touches or documents, fix it in that PR before reporting the hea... | clean review, non-blocking finding, same PR, sibling PRs, final head |
@@ -410,7 +412,6 @@ its description does not use (ai-config#949).
 | `shared/workflow/no-cant-from-session-excuses.md` | Never answer "I can't do that from this session" when a way exists to do it. |  |
 | `shared/workflow/no-cop-out-offers.md` | A **cop-out offer** is a sentence that converts work you have already been authorized to do back into a request for permission. |  |
 | `shared/workflow/no-empty-promises.md` | A promise about my own future behaviour is not work. It is a claim that work will happen later, made in a conversation that will not outlive it. |  |
-| `shared/workflow/no-fable-subagents.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/no-history-reads-in-shallow-clones.md` | A shallow clone answers history questions wrongly and exits 0. Its cut-off commits, listed in `<common-dir>/shallow`, look parentless, so a walk that reaches... |  |
 | `shared/workflow/no-sweeps-by-default.md` | Ezra, 2026-10-29 (ai-config#4829): "don't sweep new rules unless I explicitly tell you to sweep; by default, just fix incrementally when you are editing a pa... |  |
 | `shared/workflow/notes-pre-review-pass.md` | A notes PR (psw, rme, mds, lds, pds, sds, win, araomm) reaches the maintainer already checked against the notes rules, so he reviews the ideas and not the wo... |  |

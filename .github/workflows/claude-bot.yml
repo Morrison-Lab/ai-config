@@ -5,12 +5,12 @@ on:
     types: [created]
   pull_request_review_comment:
     types: [created]
-  # Deliberately NOT `opened`: the upstream gate in claude.yml is a plain
-  # substring match on the bot mention, with no regard for code-span
-  # formatting, so filing an issue that merely *discusses* the bot dispatched
-  # a full agent run (#682 -> #683). Summon the agent explicitly instead:
-  # assign the issue (the upstream gate still requires the mention in the
-  # body or title), or mention the bot in a comment.
+  # `opened` is left out on purpose. The callee's `mention-filter` job ignores a
+  # quoted or code-span mention (gha#554), but agents file many issues here
+  # under a trusted login, and a plain mention in one that only discusses the
+  # bot would start a full agent run (#682 -> #683). To summon the agent,
+  # mention the bot in a comment, or assign an issue by a trusted author whose
+  # title or body mentions the bot.
   issues:
     types: [assigned]
   pull_request_review:
@@ -18,6 +18,14 @@ on:
 
 jobs:
   claude:
+    # Call the reusable workflow, which gets write permissions and secrets, only
+    # for a mention by a trusted author. Copied from gha's examples/claude.yml.
+    # The callee applies the same test again and then strips quoted mentions.
+    if: |
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association)) ||
+      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')) && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association))
     permissions:
       contents: write
       pull-requests: write

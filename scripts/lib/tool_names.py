@@ -145,6 +145,41 @@ def reply_text(name, inp) -> str:
     return value if isinstance(value, str) else ""
 
 
+# The tools that post a message the USER reads. `REPLY_TOOLS` above also holds
+# edits and messages to other agents, which a guard on the final reply must
+# not read as that reply.
+REPLY_TOOL_RX = re.compile(r"(^|__)(reply|post_message|update_message)$", re.I)
+
+
+def posted_text(block):
+    """The text a `tool_use` block posts to the user, or None if it posts none.
+
+    None means the block is not a posting call at all. A posting call with no
+    readable text gives "", since the call alone shows that this session's
+    plain text blocks never reach the user.
+    """
+    if not isinstance(block, dict) or block.get("type") != "tool_use":
+        return None
+    name = block.get("name")
+    if not isinstance(name, str) or not REPLY_TOOL_RX.search(name):
+        return None
+    inp = block.get("input")
+    text = inp.get("text") if isinstance(inp, dict) else None
+    return text if isinstance(text, str) else ""
+
+
+def posts_replies(records) -> bool:
+    """True when an assistant record posts a reply, so plain text is only narration."""
+    for record in records:
+        if not isinstance(record, dict) or (record.get("type") or record.get("role")) != "assistant":
+            continue
+        message = record.get("message")
+        blocks = (message.get("content") if isinstance(message, dict) else None) or record.get("content")
+        if isinstance(blocks, list) and any(posted_text(b) is not None for b in blocks):
+            return True
+    return False
+
+
 # The prefix a server registered as `github` gives its tools, and the hooks'
 # standard spelling of a GitHub MCP tool.
 GITHUB_PREFIX = "mcp__github__"
@@ -188,11 +223,37 @@ def standard_line(line):
     return line
 
 
+def _record_uuid(line):
+    """The record's own `uuid`, or None when the line has none or is not a JSON object."""
+    if '"uuid"' not in line:
+        return None
+    try:
+        record = json.loads(line)
+    except ValueError:
+        return None
+    uuid = record.get("uuid") if isinstance(record, dict) else None
+    return uuid if isinstance(uuid, str) and uuid else None
+
+
 def standard_lines(lines):
-    """Each transcript line, with standard GitHub tool names (ai-config#7004).
+    """Each transcript line once, with standard GitHub tool names (ai-config#7004).
 
     A hook that looks in the transcript for an `mcp__github__...` call reads the
     file through this, so that a call made through a server registered under
     another name (`mcp__github-local__...`) counts too.
+
+    After a compaction the file can repeat its earlier lines under the same
+    `uuid` (4000 of 5135, ai-config#2996), and a hook that counts events or pairs
+    them would count each one twice. A line whose `uuid` was already read becomes
+    an empty line, so `enumerate` still gives line numbers in the file. A line
+    with no `uuid` is kept, since nothing marks it as a repeat (ai-config#4390).
     """
-    return map(standard_line, lines)
+    seen = set()
+    for line in lines:
+        uuid = _record_uuid(line)
+        if uuid in seen:
+            yield "\n"
+            continue
+        if uuid:
+            seen.add(uuid)
+        yield standard_line(line)

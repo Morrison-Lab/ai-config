@@ -35,6 +35,21 @@ Diffing from any other base drags main's newer commits in as reversions.
   Ezra granted any number of branches (2026-12-01).
 - **Don't:** hold the second PR back for a merge of the first.
 
+## Test a hook that asks whether an earlier call ran
+
+These come from the review rounds on the cross-harness merge deny, [ai-config#5356](https://github.com/Morrison-Lab/ai-config/pull/5356), and the per-commit verdict map, [ai-config#5507](https://github.com/Morrison-Lab/ai-config/pull/5507) (2026-11-11 and 2026-11-12).
+
+- **Do:** count a failed tool result as a run only when its text carries the harness's own mark of one: `Exit code N` or `Command timed out` in Claude Code, `Command exited with code N.` in Antigravity.
+- **Do:** test the result text of every harness the hook says it supports.
+- **Do:** give a negative fixture everything the earlier checks need, so that only the condition under test can refuse it.
+  Then change that condition and see the case go red.
+- **Do:** match the subcommand anywhere in a fake `git`'s arguments, as in `case " $* " in *" merge-base "*)`.
+- **Do:** when a new decision path sits in front of an older one, test the refusal text of every case as well as whether it refuses.
+- **Don't:** read "not a success" as "ran and failed".
+  A call that a hook or a permission rule refused never ran.
+- **Don't:** key a fake `git` on `$1`.
+  A hook runs `git -C <dir> merge-base`, so `$1` is `-C` and the fake never answers.
+
 ## Write hook suites that also run on Windows
 
 The weekly [`cross-platform.yml`](../.github/workflows/cross-platform.yml) run is the only place a hook suite meets Windows, so a POSIX assumption shows up a week later, and it can hide a hook that guards nothing there.

@@ -305,3 +305,21 @@ exited 2 on a missing PyYAML; the log's own `EXIT=2` line was correct and
 unread.
 Nearly led to filing a fail-open bug against a script that had failed
 correctly.)
+
+## `$TMPDIR` can be empty in the Bash tool
+
+On a Windows 11 machine `$TMPDIR` was empty in the Bash tool (2026-09-02), so `> "$TMPDIR/x"` became `> /x` and failed at the filesystem root.
+The message named a permission problem, not an unset variable ([ai-config#2995](https://github.com/Morrison-Lab/ai-config/issues/2995)).
+A Linux cloud container has it set to `/tmp` (2026-12-25).
+
+- **Do:** write to the session's scratchpad path, or create a directory with `mktemp -d`.
+- **Do:** write `"${TMPDIR:?}/x"` in a script that needs the variable, so an unset one stops with its name.
+- **Don't:** write `"$TMPDIR/x"` on a machine where you have not read the variable.
+
+## A doubled backslash in a `--jq` filter can collapse too
+
+The collapse described in [`heredoc-backslash-collapse`](../shared/coding/heredoc-backslash-collapse.md) is not limited to heredocs.
+On the same machine `test("\\*\\*Claude finished")` reached `jq` with single backslashes, and `jq` refused the filter with `invalid escape`.
+
+- **Do:** use a filter with no backslash, such as `startswith("**Claude finished")` or `test("Claude finished")`.
+- **Don't:** add more backslashes until the filter passes.

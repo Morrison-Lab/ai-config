@@ -148,13 +148,13 @@ try:
     check("broken install: the merge reminder says the resolve check is off",
           "did not load" in out, True)
 
-    # ai-config#3740: the Fable prohibition must not switch off with the module.
+    # ai-config#3740: the Fable reason check must not switch off with the module.
     shutil.copy(os.path.join(HOOKS, "no-fable-subagent.py"), tmp)
     for name in ("Agent", "spawn_agent"):
         rc, out, err = run_hook(tmp, "no-fable-subagent.py",
                                 {"tool_name": name,
                                  "tool_input": {"model": "fable", "prompt": "x"}})
-        check(f"broken install: no-fable-subagent still denies a Fable {name}",
+        check(f"broken install: no-fable-subagent still denies an unexplained Fable {name}",
               (rc, '"deny"' in out), (0, True))
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
@@ -174,7 +174,53 @@ renamed_line = '{"type": "tool_use", "name": "mcp__github-local__get_commit"}'
 check("a tool_use line gets the standard name",
       list(tool_names.standard_lines([renamed_line, "Bash"])),
       [renamed_line.replace("github-local", "github"), "Bash"])
+
+# A compacted transcript repeats its earlier lines under the same `uuid` (ai-config#4390).
+FIRST, SECOND = json.dumps({"uuid": "a", "n": 1}), json.dumps({"uuid": "b", "n": 2})
+check("a line whose uuid was already read becomes an empty line, so line numbers hold",
+      list(tool_names.standard_lines([FIRST, SECOND, FIRST, SECOND, renamed_line])),
+      [FIRST, SECOND, "\n", "\n", renamed_line.replace("github-local", "github")])
+# These count, pair or list events, so each of their transcript loops goes through it.
+for hook, loops in (
+    ("no-idle-wait-on-stalled-ci", 1), ("no-push-without-self-review", 2), ("no-stall-with-work-in-flight", 1),
+    ("no-unrequested-sweep-pr", 1), ("no-unreviewed-pr", 1), ("remind-both-sides-from-git", 1),
+    ("remind-brief-premises", 1), ("remind-ci-crosscheck-sim-verdict", 1),
+    ("remind-retry-before-declaring-blocked", 1), ("require-stopping-point", 1),
+):
+    with open(os.path.join(HOOKS, hook + ".py"), encoding="utf-8") as fh:
+        check(f"{hook} reads each transcript record once", len(re.findall(r"^ *for line in standard_lines\(", fh.read(), re.M)), loops)
+for label, line in (
+    ("a line with no uuid", json.dumps({"n": 1})),
+    ("a line with an empty uuid", json.dumps({"uuid": ""})),
+    ("a line with a uuid that is not text", json.dumps({"uuid": 3})),
+    ("a line that only quotes a uuid deeper down", json.dumps({"message": {"uuid": "a"}})),
+    ("a line that is not JSON", '{"uuid": "a", '),
+    ("a line whose JSON is a list", '["uuid"]'),
+):
+    check(f"{label} is kept when it repeats", list(tool_names.standard_lines([FIRST, line, line])),
+          [FIRST, line, line])
 quoted = json.dumps({"text": renamed_line})
+for name, inp, want in (
+    ("mcp__hearthbot__post_message", {"text": "hi"}, "hi"),
+    ("mcp__hearthbot__reply", {"text": "hi"}, "hi"),
+    ("mcp__hearthbot__post_message", {}, ""),
+    ("mcp__hearthbot__post_message", None, ""),
+    ("mcp__hearthbot__message_coordinator", {"text": "hi"}, None),
+    ("mcp__hearthbot__no_reply_needed", {}, None),
+    ("Bash", {"text": "hi"}, None), (None, {"text": "hi"}, None),
+):
+    check(f"text posted to the user by {name} {inp}",
+          tool_names.posted_text({"type": "tool_use", "name": name, "input": inp}), want)
+POST = {"type": "tool_use", "name": "mcp__hearthbot__post_message", "input": {"text": "hi"}}
+for label, records, want in (
+    ("a nested post", [{"type": "assistant", "message": {"content": [POST]}}], True),
+    ("a flat post", [{"role": "assistant", "content": [POST]}], True),
+    ("text only", [{"type": "assistant", "message": {"content": [{"type": "text", "text": "hi"}]}}], False),
+    ("a user record", [{"type": "user", "message": {"content": [POST]}}], False),
+    ("odd records", [None, {"type": "assistant", "message": "x"}, {"type": "assistant", "content": "x"}], False),
+):
+    check(f"posts_replies: {label}", tool_names.posts_replies(records), want)
+check("a text block posts nothing", tool_names.posted_text({"type": "text", "text": "hi"}), None)
 check("a name quoted in text is left alone", tool_names.standard_line(quoted), quoted)
 antigravity = '{"name": "call_mcp_tool", "args": {"ServerName": "github-local"}}'
 check("Antigravity's server name is standardized", tool_names.standard_line(antigravity),
@@ -238,7 +284,7 @@ READERS = [
     # Its own reader, for when the sibling hook it borrows one from is missing.
     ("flag-unread-commit-citation", lambda m, p: setattr(m, "_iter_records", None) or m._discharged_since(p, 0),
      "get_commit", {"sha": SHA}, "ok", []),
-    ("no-final-head-unread-checks", lambda m, p: m.read_check_runs_this_turn(p),
+    ("no-final-head-unread-checks", lambda m, p: m.reads_this_turn(p)[0],
      "pull_request_read", dict(PULL, method="get_check_runs"), "ok", []),
     ("no-idle-stop-with-open-pr", lambda m, p: m.scan(p), "create_pull_request", {}, PR_URL, []),
     ("no-macro-claim-without-definition", lambda m, p: m.defined_names(p),

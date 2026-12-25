@@ -2,6 +2,10 @@
 """List open issues that nothing owns (ai-config#5056, ai-config#6999).
 
 An issue is owned when a linked open PR references it or a comment claims it.
+It is also held when a pushed branch with no PR ends in a commit that names it,
+made in the last `HELD_DAYS` days (ai-config#5697): finished work can wait there
+for a PR slot.  Held issues print as `held` lines and do not change the exit code,
+so read each line: a commit that only mentions the issue also makes it held.
 The check cannot see coordinator threads; the caller checks those for each
 reported issue.  It is a plain report plus an exit code, not a warning: exit 1
 when a P1 issue or an `owed-followup` issue has been unowned for more than
@@ -10,8 +14,8 @@ such issue, exit 2 when a repo could not be read, naming each one.
 
 `--any` also reads P3 issues and exits 1 when any unowned P1, P2, P3 or
 `owed-followup` issue exists, whatever its age.  Pair it with `--repo`: each
-issue read costs two more API requests, so P3 across every repo is left out of
-the default.
+issue read costs two more API requests, and an unowned one a few more for each
+recent commit that names it, so P3 across every repo is left out of the default.
 
 Data comes from `gh api`; tests inject it through `find_unowned(issues, ...)`.
 """
@@ -24,6 +28,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from claim_text import (  # noqa: E402
@@ -37,6 +42,10 @@ NAMED_CLAIM = re.compile(
     r"^\W*(?:(?:claimed by\b|owner:)(?!\W*(?:nobody|no[ -]?one|none|unassigned|tbd)\b)"
     r"|I(?:'ll| will) claim\b|claiming\s+\[?[\w/.-]*#\d)", re.I | re.M)
 PRIORITY = {"P1": 1, "P2": 2, "P3": 3}
+HELD_DAYS = 14
+DEFAULT_BRANCHES = {"main", "master"}
+# GitHub's answers for a commit that was deleted or that this token cannot see.
+GONE = re.compile(r"HTTP (?:404|422)")
 
 
 def priority(labels: list[str]) -> int | None:
@@ -65,6 +74,58 @@ def is_claimed(comments: list[str]) -> bool:
         elif is_release(words):
             claimed = False
     return claimed
+
+
+def recent_references(events: list[dict], now: datetime) -> list[str]:
+    """API paths of the commits, newest first, that named the issue in the last HELD_DAYS days."""
+    recent = [e for e in events
+              if e.get("event") == "referenced" and e.get("commit_url")
+              and (now - parse_time(e["created_at"])).days < HELD_DAYS]
+    recent.sort(key=lambda e: e["created_at"], reverse=True)
+    return [e["commit_url"].split("api.github.com/")[-1] for e in recent]
+
+
+def held_branch(events: list[dict], now: datetime, read=None) -> str:
+    """The pushed branch, with no PR, whose last commit names the issue, or ''.
+
+    GitHub records a `referenced` event when a commit that names an issue is
+    pushed to any branch.  A commit that is no branch's last one is old work,
+    and a commit with a PR, whatever its state, is that PR's to report.
+    """
+    read = read or gh
+    for path in recent_references(events, now):
+        try:
+            for branch in read(f"{path}/branches-where-head"):
+                name = branch["name"]
+                if name not in DEFAULT_BRANCHES and not has_pr(path, name, read):
+                    return name
+        except subprocess.CalledProcessError as err:
+            stderr = (err.stderr or "").strip()
+            if not GONE.search(stderr):
+                print(f"WARNING could not read {path}, so an issue it names may be held: "
+                      f"{stderr[:200]}", file=sys.stderr)
+    return ""
+
+
+def has_pr(path: str, branch: str, read) -> bool:
+    """True when a PR, open, merged or closed, has the commit at `path`.
+
+    A commit's own `pulls` list leaves out a PR closed without merging, so the
+    branch's PRs are read too.  They are matched by commit, because a thread
+    reuses its branch name for one PR after another.
+    """
+    repo, sha = path.split("/commits/")
+    if read(f"{path}/pulls"):
+        return True
+    owner = repo.split("/")[1]
+    pulls = read(f"{repo}/pulls?state=all&head={owner}:{quote(branch, safe='')}")
+    return any(pull["head"]["sha"] == sha for pull in pulls)
+
+
+def split_held(found: list[dict]) -> tuple[list[dict], list[dict]]:
+    """(unowned, held) from what `find_unowned` returned."""
+    return ([i for i in found if not i.get("held_branch")],
+            [i for i in found if i.get("held_branch")])
 
 
 def find_unowned(issues: list[dict], now: datetime, grace_minutes: int = 60,
@@ -137,9 +198,12 @@ def load_repo(repo: str, include_p3: bool = False) -> list[dict]:
             and e["source"]["issue"].get("pull_request")
             and e["source"]["issue"]["state"] == "open"
         )
+        bodies = [c["body"] for c in comments]
+        owned = refs > 0 or is_claimed(bodies)
+        held = "" if owned else held_branch(events, datetime.now(timezone.utc))
         issues.append({"repo": repo, "number": row["number"], "title": row["title"],
                        "labels": label_names, "created_at": row["created_at"],
-                       "open_pr_refs": refs, "comments": [c["body"] for c in comments]})
+                       "open_pr_refs": refs, "comments": bodies, "held_branch": held})
     return issues
 
 
@@ -180,12 +244,15 @@ def main() -> int:
                         help="include P3 and exit 1 on any unowned P1, P2, P3 or owed issue")
     args = parser.parse_args()
     issues, failed = load(args.repo or REPOS, args.any)
-    found = find_unowned(issues, datetime.now(timezone.utc), args.grace_minutes,
-                         args.any)
+    found, held = split_held(find_unowned(issues, datetime.now(timezone.utc),
+                                          args.grace_minutes, args.any))
     for item in found:
         flag = "OVERDUE" if item["overdue"] else "unowned"
         print(f"{flag} P{item['rank']} {ORG}/{item['repo']}#{item['number']} "
               f"({int(item['age_minutes'])} min) {item['title']}")
+    for item in held:
+        print(f"held P{item['rank']} {ORG}/{item['repo']}#{item['number']} "
+              f"by branch {item['held_branch']}, which has no PR: {item['title']}")
     if not found:
         print("No unowned issues in the priorities read.")
     # A finding in the repos that were read outranks an unread one (ai-config#5247).

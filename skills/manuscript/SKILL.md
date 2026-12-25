@@ -224,6 +224,8 @@ Check the EQUATOR page for the current version before citing one.
 - Numbers in the text, tables, figures, and abstract must agree.
   Generate them from code (inline R in Quarto), never by retyping.
 
+Before you report a direction, draw a log axis, show retention over time or compare two estimators, run the checks in [`analysis-report-checks`](../../shared/coding/analysis-report-checks.md).
+
 ## 9. Supplement
 
 - A separate document (or a clearly separated part after a page break) with its own title, the paper's title and authors, and a table of contents.

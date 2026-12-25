@@ -4,7 +4,7 @@
 Usage: python3 scripts/split-qmd.py DIR/CHAPTER.qmd
 Writes DIR/_subfiles/CHAPTER/_*.qmd and rewrites CHAPTER.qmd as a spine
 whose include lines point there. The leading underscore keeps Quarto from
-rendering the subfiles on their own. d-morrison/rme keeps one _subfiles/
+rendering the subfiles on their own. Morrison-Lab/rme keeps one _subfiles/
 tree at the project root instead; move the directory and adjust the include
 prefix if a project wants that layout.
 

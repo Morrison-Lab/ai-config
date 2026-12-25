@@ -15,7 +15,7 @@ Make a repository ready for agents from any harness:
 point its `AGENTS.md` at ai-config,
 give it the lab's baseline CI,
 and add the review workflows,
-all in one PR
+in one PR, plus a small separate one when the review prompt needs an edit
 ([ai-config#2238](https://github.com/Morrison-Lab/ai-config/issues/2238)).
 Each step below runs a tool or skill that already exists;
 this skill only puts them in order.
@@ -39,6 +39,20 @@ Use two checkouts: an up-to-date ai-config checkout, which supplies the scripts,
 and a new branch of the target repository, which receives every change.
 Step 2 runs from the ai-config checkout and names the target's directory as `<repo-dir>`.
 Every other step reads, edits and commits in the target's checkout.
+
+If the repository does not exist yet, pick the matching lab template from the list in
+[`repo-templates`](../../shared/workflow/repo-templates.md#do) and create the repository from it before step 1.
+Run the create as one chained command.
+For `qwt`, `qbt`, `qmt` and `qet`, use the chain in that same section, which applies the ruleset and turns on Pages, so steps 4 and 5 only confirm them.
+For any other template, chain only [the ruleset](../../shared/workflow/repo-templates.md#set-a-branch-ruleset-that-follows-the-templates-example).
+An R package's repository (`rpt`) also builds a documentation site and PR previews, which stay unpublished until Pages is on.
+Ask the owner whether to turn Pages on for it, since that can make a private package's documentation public,
+and add the Pages steps to the chain if the owner agrees.
+`hooks/require-ruleset-on-repo-create.py` refuses a create without the ruleset, and also one without Pages from those four templates.
+Unless the owner has already typed a line such as "create Morrison-Lab/qwx", ask for one before running the create,
+and name in the same request every admin step the repository needs: the ruleset, and Pages for a site or a Quarto extension.
+A relayed card tap was not enough on 2026-12-17: auto mode refused the create until Ezra typed that line
+([ai-config#6858](https://github.com/Morrison-Lab/ai-config/issues/6858)).
 
 1. **Read the target's own instructions first:**
    its `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md` and `.github/` directory,
@@ -73,15 +87,21 @@ Every other step reads, edits and commits in the target's checkout.
    [pre-commit hook](../../shared/workflow/generated-artifact-precommit-hook.md).
 4. **Set the branch ruleset** from the template's example
    ([repo-templates](../../shared/workflow/repo-templates.md#set-a-branch-ruleset-that-follows-the-templates-example)):
-   `examples/branch-rulesets/apply-all.sh <name>` for a dry run, then `--apply <name>`.
+   `<plugin root>/examples/branch-rulesets/apply-all.sh <name>` for a dry run, then `--apply <name>`,
+   where `<plugin root>` is the ai-config plugin's folder.
    Use this script, not a hand-written `gh api -X POST .../rulesets` copied from a sibling repository,
    which can carry that sibling's bypass actors or a stricter rule the template does not have.
+   Outside a cloud session, the refusal from `hooks/require-ruleset-on-repo-create.py` prints its full path.
    Applying needs repo admin, so a cloud session (403) hands it to a Remote Control session,
    whose brief quotes the owner's request naming the repositories;
    a bare "use a local session" gave the session too little to tie the settings change to (2026-12-08, fp and dsc).
    Confirm `gh api repos/<owner>/<name>/rules/branches/main` lists the rules.
-5. **Turn on GitHub Pages** for a site (`qwt`, `qbt`, `qmt`):
+5. **Turn on GitHub Pages** for a site (`qwt`, `qbt`, `qmt`) and for a Quarto extension (`qet`),
+   which publishes its example page and its PR previews the same way,
+   and for an R package (`rpt`) whose owner agreed to a documentation site:
    publish from the `gh-pages` branch once the first publish run has pushed it.
+   While Pages is off, the preview links are dead, and `check-pr-fully-clean.py` can pass anyway,
+   since it exempts a PR whose preview was never deployed in a repository with no Pages site.
    The Pages settings API is also admin-only, so ask the owner or a Remote Control session,
    and check that a `github-pages` deployment follows before linking the site from elsewhere.
 6. **Group a notes site's pages into modules** (`qwt`, `qbt`),
@@ -101,10 +121,18 @@ Every other step reads, edits and commits in the target's checkout.
    outside the managed block:
    how to build and test, what the directories hold, and any rule that applies only here.
    Leave cross-project rules to ai-config, which the block already points at.
-8. **Open one PR** with all of it, and drive it to clean
+8. **Open one PR** with all of it except a review-prompt edit, and drive it to clean
    ([`ardi`](../ardi/SKILL.md)).
    The PR's own CI is the first run of the new workflows,
    so read each new check's log rather than trusting a green badge.
+   In a repository made from a template, the prompt in `claude-code-review.yml` can still describe the template
+   (`qet`'s names itself and its `myextension` placeholder).
+   Correct the prompt in a second PR of its own from `main`,
+   because the Claude review skips a PR that edits that workflow file, and this PR needs its review.
+   Do not stack one on the other: neither needs the other's changes, so they can merge in either order.
+   (2026-12-17: [qwx#3](https://github.com/Morrison-Lab/qwx/pull/3) was stacked on [qwx#2](https://github.com/Morrison-Lab/qwx/pull/2) and merged into its branch,
+   which put the workflow edit back into the setup PR.)
+   Review the second PR with the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md) instead.
 
 ## Changing the cloud environment's setup script
 
@@ -125,7 +153,7 @@ quote the user's words in the reply when you use it ([`irreversible`](../../shar
 - Every baseline workflow exists, or the PR body says why it was left out.
 - The repository's own instructions name its build and test commands.
 - A notes site's sidebar and navbar group its pages into modules that list the same pages in the same order.
-- `gh api repos/<owner>/<name>/rules/branches/main` is not `[]`, and a site has a `github-pages` deployment.
+- `gh api repos/<owner>/<name>/rules/branches/main` is not `[]`, and a repository with Pages on (step 5) has a `github-pages` deployment.
 
 ## A repository split out of another one
 

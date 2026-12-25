@@ -75,6 +75,8 @@ Worked-example case records for the rules below live in
   spot-check by hand, or construct a small worked example with a known
   answer and compare it against the code's output.
 
+For a report built from data that can be refreshed, also run the four checks in [`analysis-report-checks`](analysis-report-checks.md): signs, log scales, retention windows and estimands.
+
 ## Check tests the same way, especially for assertions that cannot fail
 
 Vacuous assertions, mutation testing of a fix, and negative controls are covered in

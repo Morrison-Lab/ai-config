@@ -47,6 +47,19 @@ mcs -> mds -> lads -> vcods -> pds -> sds -+-> lds   (prediction-focused statist
   acc assumes mds.
   sds and rme do not rely on either, but may cite them as further reading.
 
+## A measurement over "our notes repos" covers all of them
+
+Scan every site in the diagram above, plus dds, psw, psc and pdv, not only the repositories attached to the session.
+On 2026-11-12 an agent measured macro coverage on the seven attached repositories alone.
+Adding rme, win, cie and dds moved the macros in use from 644 to 834, and the ones with no definition div from 193 to 322 ([ai-config#5571](https://github.com/Morrison-Lab/ai-config/issues/5571)).
+
+- **Do:** add each missing repository with `add_repo`, or clone a public one, before you count.
+- **Do:** name in the result the repositories you scanned and any you could not reach.
+- **Don't:** report a count over the attached repositories as a count over "the notes repos".
+
+This says what a measurement covers once you were asked for one.
+It does not license a sweep ([`no-sweeps-by-default`](../workflow/no-sweeps-by-default.md)).
+
 ## Where content goes
 
 - Put each topic in the earliest site whose readers need it.

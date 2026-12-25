@@ -20,6 +20,9 @@ What it does, for each `git push` in the command:
      sds, pds, mds and rme; psw and ids once they adopt the two checks).
      It also runs each diff-scoped `.gha/run-check/run-check.sh` line of a
      bundled-checks workflow such as lds's `cluster-checks.yml` (ai-config#4986).
+     Such a line runs only when the named check's own `action.yml` sets the line's
+     `<prefix>BASE_REF`, and a line the wrapper itself would refuse gets a note
+     instead of running or being skipped silently (ai-config#5955).
   2. Runs gha's own scripts at the ref the workflow pins (`@v3`) from a cached
      shallow clone in `~/.cache/ai-config/gha/` (refetched whenever `git ls-remote`
      shows the tag or branch moved, since `v3` slides; the daily stamp is the
@@ -142,7 +145,7 @@ USES = re.compile(
     re.IGNORECASE,
 )
 KEY_VALUE = re.compile(r"^(?P<indent>\s*)(?P<key>[\w-]+):\s*(?P<value>.*?)\s*$")
-RUN_CHECK = re.compile(r"^\s*\.gha/run-check/run-check\.sh\s+(?P<rest>\S.*)$")
+RUN_CHECK = re.compile(r"^\s*(?:\./)?\.gha/run-check/run-check\.sh\s+(?P<rest>\S.*)$")
 GHA_REPOSITORY = re.compile(r"^(?P<indent>\s*)repository:\s*['\"]?Morrison-Lab/gha['\"]?\s*(?:#.*)?$", re.IGNORECASE)
 EXPR = re.compile(r"'\$\{\{.*?\}\}'")
 BASE_PLACEHOLDER = "@@PUSH_CHECK_BASE@@"
@@ -154,10 +157,11 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
     from sibling import load_sibling
+    from shellcmd import _comment_free
 except ImportError as _exc:
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/sibling.py "
           f"({_exc}); running without its sibling hooks", file=sys.stderr)
-    load_sibling = None
+    load_sibling = _comment_free = None  # evaluate() stops early without the sibling
 
 
 def _load_sibling():
@@ -256,9 +260,8 @@ def find_calls(git_root: str) -> list[dict]:
         gated = gated or bool(ANNOTATION_GATE.search(text))
     # A check that has its own caller workflow runs from that caller's inputs, once.
     named = {c["name"] for c in calls}
-    for call in bundled:
-        if call["name"] not in named:
-            named.add(call["name"])
+    for call in bundled:  # CI runs every bundled line, so only an exact repeat is dropped (#5955)
+        if call["name"] not in named and call not in calls:
             calls.append(call)
     for call in calls:
         call["gated"] = gated
@@ -292,6 +295,18 @@ def gha_checkout_ref(text: str) -> str | None:
     return None
 
 
+def clip(text: str, limit: int = 200) -> str:
+    """Text from the pushed repo, cut to one short line before it enters a note."""
+    text = " ".join(text.replace("`", "'").split())
+    return text if len(text) <= limit else text[:limit] + "..."
+
+
+def unread_line(rest: str, ref: str, why: str) -> dict:
+    """The call for a line that cannot be parsed: it runs nothing, and a note says why."""
+    return {"name": clip(rest.split()[0], 60), "ref": ref, "kind": "bundled", "inputs": {},
+            "assigns": {}, "command": [], "unhandled": [why]}
+
+
 def parse_run_check_lines(text: str) -> list[dict]:
     """Return [{name, ref, kind: "bundled", assigns, command, unhandled}] for each
     `.gha/run-check/run-check.sh <name> VAR=value ... -- <command>` line (lds#1839).
@@ -323,15 +338,17 @@ def parse_run_check_lines(text: str) -> list[dict]:
         rest = m.group("rest")
         rest = rest.replace("@BASE_REF@", BASE_PLACEHOLDER)
         rest = rest.replace("@WHOLE_TREE@", "false")
+        diff_scoped = "_BASE_REF=" in rest
         try:
-            # comments=True drops a trailing shell comment, but also cuts at a mid-word '#' (#5955).
-            argv = shlex.split(EXPR.sub(placeholder, rest), comments=True)
+            # shlex's own comments=True would also cut at a mid-word '#', which bash keeps (#5955).
+            argv = shlex.split(_comment_free(EXPR.sub(placeholder, rest)))
         except ValueError as exc:  # an unclosed quote: note a diff-scoped line (#5955)
-            if "_BASE_REF=" in m.group("rest"):  # RUN_CHECK makes rest start with a word
-                calls.append({"name": m.group("rest").split()[0], "ref": ref, "kind": "bundled", "inputs": {},
-                              "assigns": {}, "command": [], "unhandled": [f"shell words do not split: {exc}"]})
+            if diff_scoped:
+                calls.append(unread_line(rest, ref, f"shell words do not split: {exc}"))
             continue
         if not argv or "--" not in argv:
+            if argv and diff_scoped:
+                calls.append(unread_line(rest, ref, "it has no '--' before its command"))
             continue
         name, split = argv[0], argv.index("--")
         assigns = {}
@@ -339,6 +356,8 @@ def parse_run_check_lines(text: str) -> list[dict]:
             key, sep, value = token.partition("=")
             if sep and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
                 assigns[key] = value
+            else:  # run-check.sh exits 64 on most of these, so CI fails where a dropped token passed
+                unhandled.append(f"{token} is not VAR=value")
         if not any(k.endswith("_BASE_REF") for k in assigns):
             continue
         command = argv[split + 1:]
@@ -359,7 +378,7 @@ def parse_run_check_lines(text: str) -> list[dict]:
         if not gha_script_command(command, name):
             unhandled.append(f"command is not python on .gha/{name}/{name}.py: "
                              + (" ".join(command) or "(empty)"))
-        calls.append({"name": name, "ref": ref, "kind": "bundled", "inputs": {},
+        calls.append({"name": clip(name, 60), "ref": ref, "kind": "bundled", "inputs": {},
                       "assigns": assigns, "command": command, "unhandled": unhandled})
     return calls
 
@@ -398,7 +417,7 @@ def unsafe_value(key: str, value: str) -> bool:
 
 
 def check_prefixes(assigns: dict) -> tuple:
-    """The prefixes of a line's *_BASE_REF keys, not yet tied to the named check (#5955)."""
+    """The prefixes of a line's *_BASE_REF keys; run_bundled ties the one to the named check."""
     return tuple(k[:-len("BASE_REF")] for k in assigns if k.endswith("_BASE_REF"))
 
 
@@ -577,11 +596,20 @@ def run_check(git_root: str, gha_dir: str, call: dict, base: str, terms_dirs: st
     return call["name"], ("ok" if proc.returncode == 0 else "fail"), out
 
 
+def sets_variable(action_yml: str, key: str) -> bool:
+    """True when the check's action.yml sets `key` in a step's `env:`."""
+    try:
+        with open(action_yml, encoding="utf-8") as fh:
+            return bool(re.search(rf"^\s+{re.escape(key)}:", fh.read(), re.MULTILINE))
+    except OSError:
+        return False
+
+
 def run_bundled(git_root: str, gha_dir: str, call: dict, base: str):
     """Run one `run-check.sh` line's command with its assignments, as the wrapper does,
     against the cached gha checkout in place of `.gha/`."""
     if call["unhandled"]:
-        return call["name"], "error", "line not runnable locally: " + call["unhandled"][0]
+        return call["name"], "error", "line not runnable locally: " + clip(call["unhandled"][0])
     name, (prefix,) = call["name"], check_prefixes(call["assigns"])
     assigns = {k: v.replace(BASE_PLACEHOLDER, base) for k, v in call["assigns"].items()}
     if call.get("gated"):
@@ -590,6 +618,9 @@ def run_bundled(git_root: str, gha_dir: str, call: dict, base: str):
     script = os.path.join(gha_dir, name, name + ".py")
     if not os.path.isfile(script):
         return name, "error", f"{name}/{name}.py not found in gha checkout"
+    # The check's action.yml sets its real variables, so another prefix is another program's (#5955).
+    if not sets_variable(os.path.join(gha_dir, name, "action.yml"), prefix + "BASE_REF"):
+        return name, "error", f"{clip(prefix)}BASE_REF is not a variable {name}/action.yml sets"
     # Inherited variables with the check's own prefix are dropped; nothing else is touched.
     env = {k: v for k, v in os.environ.items() if not k.startswith(prefix)}
     env.update(assigns)

@@ -553,6 +553,10 @@ jobs:
         # `batch-merge-and-resolve.md` warns about, and it is what the
         # hand-run prototype this script replaces actually had.
         run: python3 scripts/test_pr_overlap.py
+      - name: Run stack-need tests
+        # check-stack-need.py says whether a stacked PR needs its base
+        # (ai-config#5605). The tests build throwaway repositories.
+        run: python3 scripts/test_check_stack_need.py
       - name: Run unstarted-unblocked-asks tests
         # find-unstarted-unblocked-asks.py reads issues through `gh`, so only
         # its pure parsing and verdict run here, with `scan` fed by stubs.
@@ -657,6 +661,10 @@ jobs:
         run: python3 scripts/check-hook-file-resolution.py
       - name: Run hook-file-resolution check tests
         run: python3 scripts/test_check_hook_file_resolution.py
+      - name: Check hook tests' fake commands read their arguments
+        run: python3 scripts/check-hook-test-argv.py
+      - name: Run hook-test-argv check tests
+        run: python3 scripts/test_check_hook_test_argv.py
       - name: Check hooks read long prose from files (ratchet)
         run: python3 scripts/check-hook-prose-literals.py
       - name: Check hooks use the shared turn predicates, not a bare isMeta test (ratchet)
@@ -1114,6 +1122,18 @@ jobs:
             exit 0
           fi
           exit "$STATUS"
+      - name: Check subprocess calls the PR adds for an explicit encoding
+        # ai-config#4159. Diff mode, because hundreds of older calls name none.
+        # A PR that adds no Python line passes; a diff that cannot be read
+        # exits 2 and fails the job.
+        run: python3 scripts/check-text-encoding.py --diff --allow-empty --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
+      - name: Check that changed Stop hook tests send a posted reply
+        # ai-config#7164. Renames post_message in a copy of the hooks and runs
+        # the tests of the Stop hooks this PR changes: a test that still passes
+        # would not notice a hook reading the wrong channel. Exit 2 fails too.
+        # This job checks out full history and checks that the base ref exists.
+        # A change to scripts/lib/tool_names.py runs every hook's test (about 4 minutes).
+        run: python3 scripts/check-stop-hook-shapes.py --blind --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
       - name: Check memory notes that state a changing condition carry an expiry date
         # ai-config#5018. Diff mode: only a note unit the PR touches is checked.
         # Exit 2 (git diff failed, or no memory files) fails the job too, so the

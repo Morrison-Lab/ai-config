@@ -17,6 +17,9 @@ hook rather than a rule to remember:
 
 Fails OPEN on any parse trouble, and fires at most once per distinct message,
 so it cannot wedge a session.
+
+transcript-shapes-skip: post_message -- no-unchecked-status-claim-in-post.py
+runs this hook on a post before it is sent (ai-config#4830)
 """
 import bisect
 import hashlib
@@ -661,6 +664,9 @@ RX_MCP_PUSH = re.compile(
 # A push invalidates any earlier reading. Kept for unparseable-command fallback.
 RX_PUSH = re.compile(r"git\s+push|create_or_update_file|push_files", re.I)
 
+# Quoting the shell drops, so `git "pu"sh` still reads as a push.
+RX_QUOTING = re.compile(r"[\\'\"\n]")
+
 LOCAL_FILE_TOOLS = {
     "view_file", "read_file", "grep_search", "list_dir", "find_by_name",
     "write_to_file", "replace_file_content", "edit", "write", "str_replace_editor",
@@ -689,6 +695,9 @@ def _check_push(tool_name: str, args: any) -> tuple[bool, str]:
         cmd_str = args
 
     if cmd_str and isinstance(cmd_str, str):
+        # Parsing every command in a long transcript took seconds (ai-config#4830).
+        if "push" not in RX_QUOTING.sub("", cmd_str).lower():
+            return False, ""
         if simple_commands is not None and git_subcommand is not None:
             cmds = simple_commands(cmd_str)
             if cmds is not None:
@@ -1231,6 +1240,29 @@ def _is_quoted_mention(text, hit):
     return bool(RX_MENTION_AFTER.match(text, hit.end()))
 
 
+# "I said #5 was fully clean. I never ran the checker on it." withdraws the
+# claim in a second sentence (ai-config#3053). Both halves are required: a
+# report of the agent's own words before the phrase, and an unperformed check
+# in the same sentence or the next one.
+RX_OWN_REPORT = re.compile(
+    r"\bI\s+(?:had\s+)?(?:earlier\s+|just\s+)?(?:said|wrote|told|called|reported|claimed|declared)\b", re.I)
+RX_NEVER_CHECKED = re.compile(
+    r"\bI\s+(?:never|did\s+not|didn['\u2019]t|had\s+not|hadn['\u2019]t)\s+(?:actually\s+)?"
+    r"(?:ran|run|read|check|checked|verify|verified)\b", re.I)
+WITHDRAWAL_WINDOW = 250
+
+
+def _is_withdrawn(text, hit, starts=None):
+    """True when the phrase is the agent's own earlier claim, taken back right after."""
+    # Bounded on both sides: one long sentence can hold thousands of hits.
+    start = max(_sentence_start(text, hit, starts), hit.start() - WITHDRAWAL_WINDOW)
+    if not RX_OWN_REPORT.search(text, start, hit.start()):
+        return False
+    after = text[hit.end():hit.end() + WITHDRAWAL_WINDOW]
+    found = RX_NEVER_CHECKED.search(after)
+    return bool(found) and len(RX_SENTENCE_BREAK.findall(after[:found.start()])) <= 1
+
+
 def _is_negated(text, hit, starts=None, index=None):
     """True if the ASSERT match is negated or retracted within its sentence.
 
@@ -1240,7 +1272,7 @@ def _is_negated(text, hit, starts=None, index=None):
     trailing negation is about something else entirely. Only the retraction
     vocabulary reads in both directions, and only when it attaches.
     """
-    if _is_quoted_mention(text, hit):
+    if _is_quoted_mention(text, hit) or _is_withdrawn(text, hit, starts):
         return True
     start = _sentence_start(text, hit, starts)
     if _first_match_after(RX_NEGATION, text, start, hit.start(), index):

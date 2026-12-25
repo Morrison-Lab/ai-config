@@ -853,3 +853,16 @@ Existing text is not a source for a placement
 
 - **Do:** write "an **operation** on $S$ ... is a function from ... to $S$ [@wikipedia_operation_mathematics]:".
 - **Don't:** write "an **operation** on $S$ [@wikipedia_operation_mathematics] is a function ...", or copy that placement from an existing definition.
+
+## Tie a scripted `.bib` edit to one entry {#bib-edit-scope}
+
+A field line such as `year = {2024},` repeats across a bibliography, so a replace of its first match can change a different work, and nothing fails.
+It happened twice on 2026-11-09: a wrong `year` landed in `hutchinson2024data471` on Morrison-Lab/pds#391 and in `bera2024score` on Morrison-Lab/sds#568.
+
+- **Do:** edit with a tool that refuses text that is not unique, with the entry's `@type{key,` line in the text to replace.
+- **Do:** scope a script by key, as in `sed -i '/@book{evans2023,/,/^}/ s/2024/2023/' references.bib`, or assert that the text occurs once.
+- **Do:** read `git diff` on the file before committing, and check that only the entries you meant changed.
+- **Don't:** run `sed -i 's/year = {2024}/year = {2023}/' references.bib`, or a Python `.replace(old, new, 1)` with no count check.
+
+`hooks/no-unscoped-bib-edit.py` denies the scripted forms, unless the command starts with `ALLOW_BIB_BULK_EDIT=1` for a change meant for every entry.
+**Reviewers:** on a diff that changes a `.bib` file, name the key of each changed entry and check that the pull request means to change it.

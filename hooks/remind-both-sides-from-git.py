@@ -161,6 +161,15 @@ import re
 import sys
 import tempfile
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+try:
+    from tool_names import standard_lines  # ai-config#7004, #4390
+except ImportError as _exc:  # broken install: a repeated line counts twice
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+    standard_lines = iter
+
 # A revision-qualified extraction of a path: `<rev>:<path>` as the argument to
 # a command that prints a blob. `[^\s:]+` for the revision so `origin/main:p`
 # works while a merge-stage read (`git show :2:file`) does not match -- that
@@ -360,7 +369,7 @@ def tool_blob(name, inp):
 
 def records(path):
     with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
+        for line in standard_lines(fh):
             try:
                 yield json.loads(line)
             except Exception:

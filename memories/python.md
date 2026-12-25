@@ -446,7 +446,9 @@ repo-wide audit and mechanical lint guard shipped in #4121.)
 
 The same default applies to `subprocess` in text mode: `run`, `check_output` or `Popen` with `text=True`, `universal_newlines=True` or a bare `errors=`, and no `encoding=`, decode the child's output with cp1252.
 A `git diff` holding a U+201D then raises `UnicodeDecodeError` in the reader thread, `stdout` comes back `None`, and the caller crashes on the next line (ai-config#4154).
-`scripts/check-text-encoding.py` does not cover subprocess calls as of 2026-09-30, and ai-config#4159 tracks extending it.
+`scripts/check-text-encoding.py --diff` flags such a call on a line a PR adds, and CI runs it that way ([ai-config#4159](https://github.com/Morrison-Lab/ai-config/issues/4159)).
+Whole-tree mode does not report the older calls.
+Hooks run under `python3 -X utf8`, so only scripts run by hand still need the argument.
 
 - **Do:** pass `encoding="utf-8", errors="replace"` to every text-mode subprocess call that can see git output, file paths, or commit messages.
 - **Don't:** read a green CI run as covering an encoding fix, since CI's UTF-8 locale never exercises the cp1252 path (and see the em-dash fixture note above).

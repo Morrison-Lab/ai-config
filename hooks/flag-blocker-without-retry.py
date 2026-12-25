@@ -136,10 +136,11 @@ def _sibling(name):
 # Final-message extraction. Reused from flag-cop-out-offer.py rather than
 # re-derived, because that file's `last_visible_texts` already carries a real
 # fix: in a project-thread session the user-visible text is the payload of a
-# reply-tool call (`mcp__hearthbot__reply` and similar), never a plain
+# reply-tool call (`mcp__hearthbot__post_message` and similar), never a plain
 # assistant text block, and a reader that only walks text blocks is blind to
 # the whole reply -- measured against `flag-cop-out-offer.py` itself on
-# 2026-09-19 (see that file's own docstring). A plain-text-only fallback is
+# 2026-09-19 (see that file's own docstring). It reads Antigravity's
+# `PLANNER_RESPONSE` records too (ai-config#5075). A plain-text-only fallback is
 # kept for a checkout where that sibling is missing or has changed shape, on
 # the same fail-open contract every hook here carries.
 _copout = _sibling("flag-cop-out-offer.py")

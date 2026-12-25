@@ -9,26 +9,17 @@ forge cannot say it; the body has to.
 
 See `shared/workflow/disclose-agent-authorship.md` for the rule and the marker.
 
-The Bash path WARNS, never blocks; the MCP comment tools are DENIED when the
-body lacks the marker (ai-config#4966), because an MCP body is always inline,
-so the second reason below does not apply, and a reminder was read past (an
-unmarked comment reached check-pr-fully-clean.py as maintainer feedback).
-For the Bash path, two reasons, and the second is the load-bearing one:
+A body this hook has read and found unmarked is DENIED, on the MCP comment tools
+(ai-config#4966) and on Bash (ai-config#5856). Bash used to warn only. On
+2026-11-18 a comment signed "(an AI agent)" went out past the warning, read as
+unanswered feedback from the account holder, and blocked a merge they had
+already ordered; the fix was one resend. `ALLOW_UNDISCLOSED_COMMENT=1` on the
+command lifts the Bash denial.
 
-  * A missing disclosure is cheap to repair with a follow-up comment, while a
-    blocked `gh pr comment` interrupts the one action that makes a claim
-    visible to other sessions -- which is the collision the claim convention
-    exists to prevent. Blocking would trade a labelling defect for a
-    correctness one.
-  * The body is not always visible. `--body-file`, `--editor`, `-F <file>` and
-    `$VAR` expansion all put the text somewhere a literal scan cannot read, so
-    the check decides the question only for the inline-literal case. A deny
-    built on a check that sees a fraction of its population would refuse
-    compliant commands, which is why this stays advisory. (The kindred
-    incident in `README.md`'s hook section is the opposite shape: an early
-    `require-gh-repo-flag.py` matched too MUCH, firing on a heredoc that merely
-    documented a gated command. Both directions end in a guard that refuses
-    correct work; they arrive by different routes.)
+A body this hook CANNOT read still only draws a note: `--editor`, `$VAR`, stdin
+from another program, a file that is not on disk yet, or one the same command
+names elsewhere, since that part may rewrite it. A file the same command writes
+from a heredoc is read from the heredoc.
 
 MARKER, not emoji. The disclosure marker deliberately avoids the robot emoji:
 `scripts/check-pr-fully-clean.py` matches that emoji as a `REVIEW_BODY_MARKERS`
@@ -46,8 +37,8 @@ posted under a genuine bot token, where the forge already reports `type: Bot`
 and the marker adds nothing. Whether a token is an app's or a person's is not in
 the command text, so no lexical check can decide it -- which is why the rule
 carries it and the instrument does not. The visible consequence is that
-`skills/claude-agent-workflow/SKILL.md`'s in-workflow reply draws a warning it
-should not. Warn-only, so the cost is a note rather than a refusal.
+`skills/claude-agent-workflow/SKILL.md`'s in-workflow reply needs the marker or
+the override.
 
 PER SEGMENT, not per call. A batched round posting several comments in one
 Bash call is the encouraged shape (`shared/workflow/efficient-pr-babysitting.md`),
@@ -392,6 +383,10 @@ EMOJI = (
 )
 
 
+OVERRIDE = re.compile(r"\bALLOW_UNDISCLOSED_COMMENT=1\b")
+OVERRIDE_NOTE = "\n\nOverride: ALLOW_UNDISCLOSED_COMMENT=1 before the command. (ai-config#5856)"
+
+
 # Placeholder standing in for a heredoc body. Carries no shell separator, so it
 # stays with the ONE command that opened it.
 SLOT = "\x00HEREDOC{}\x00"
@@ -681,8 +676,26 @@ def judge_text(text):
     return EMOJI if EMOJI_DISCLOSURE_RE.search(text) else MISSING
 
 
-def judge_post(body, path, heredoc):
+def body_from(path, stripped, bodies):
+    """The text `path` will hold when the post runs, or None when this cannot tell.
+
+    A file the command names a second time may be rewritten before the post, so
+    its text on disk is not evidence, unless that other place is a redirect from
+    a heredoc, whose text is in hand.
+    """
+    if not path or stripped.count(path) < 2:
+        return file_body(path)
+    writes = [line for line in stripped.split("\n")
+              if re.search(r">\s*[\"']?" + re.escape(path) + r"[\"']?(?=[\s;&|)]|$)", line)]
+    if stripped.count(path) == 2 and len(writes) == 1 and len(SLOT_RE.findall(writes[0])) == 1:
+        return bodies_for(writes[0], bodies)
+    return None
+
+
+def judge_post(body, path, heredoc, read=file_body):
     """Return a warning for one comment post, or None.
+
+    `read` turns a body file's path into its text.
 
     `heredoc` is supplied ONLY when this command opened one. Passing every
     heredoc body to every command let a doc-writing heredoc that merely QUOTED
@@ -698,7 +711,7 @@ def judge_post(body, path, heredoc):
     if heredoc:
         # Unreadable BY FLAG (`--body-file -`) and in hand all the same.
         return judge_text(heredoc)
-    text = file_body(path)
+    text = read(path)
     return UNREADABLE if text is None else judge_text(text)
 
 
@@ -714,7 +727,8 @@ def verdict_bash(command):
         post = comment_post(argv)
         if post is None:
             continue
-        found = judge_post(*post, bodies_for(" ".join(argv), bodies))
+        found = judge_post(*post, bodies_for(" ".join(argv), bodies),
+                           lambda path: body_from(path, stripped, bodies))
         if found and found not in warnings:
             warnings.append(found)
     return "\n\n".join(warnings) or None
@@ -781,6 +795,7 @@ def main() -> int:
     tool_input = payload.get("tool_input")
     if not isinstance(tool_input, dict):
         return 0
+    cmd_str = ""
     if tool_name in ("Bash", "bash", "run_command", "execute_command", "terminal", "shell"):
         cmd_str = tool_input.get("command") or tool_input.get("CommandLine") or tool_input.get("cmd") or tool_input.get("script") or ""
         reason = verdict_bash(cmd_str)
@@ -790,10 +805,12 @@ def main() -> int:
         if is_dry_run:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse"}}))
         return 0
-    if tool_name in MCP_POST_TOOLS:
-        # An MCP body is always inline, so the "body not visible" reason for
-        # staying advisory does not apply; a reminder is context sessions read
-        # past (ai-config#4741, #4966). The resend is one call.
+    read_unmarked = tool_name not in MCP_POST_TOOLS and (MISSING in reason or EMOJI in reason) and not OVERRIDE.search(cmd_str)
+    if read_unmarked:
+        reason += OVERRIDE_NOTE
+    if tool_name in MCP_POST_TOOLS or read_unmarked:
+        # A reminder is context sessions read past (ai-config#4741, #4966), and
+        # the resend is one call.
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",

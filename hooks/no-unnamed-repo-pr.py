@@ -327,6 +327,8 @@ def read_session(path, prompt_text, user_bodies):
                     and (att.get("origin") or {}).get("kind") != "peer":
                 prompts.append(str(att.get("prompt") or ""))
                 card_texts += card_answer.answers_in_record(rec, cards)  # a tap that arrived mid-turn
+            if rec.get("type") == "queue-operation" and not rec.get("isSidechain"):
+                card_texts += card_answer.answers_in_record(rec, cards)  # its other form (ai-config#5989)
             msg = rec.get("message")
             if not rec.get("isSidechain"):
                 card_answer.track_cards(rec, cards_pending, cards)

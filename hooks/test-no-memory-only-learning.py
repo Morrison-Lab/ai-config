@@ -31,6 +31,13 @@ def call(name, error, **inp):
         {"type": "tool_result", "tool_use_id": "t1", "is_error": error, "content": "x"}]}}]
 
 
+def post(text):
+    """A project thread's reply, which only this tool delivers (#5075)."""
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "p1", "name": "mcp__hearthbot__post_message",
+         "input": {"text": text, "update_type": "result"}}]}}
+
+
 def say(text):
     return {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}}
 
@@ -57,6 +64,16 @@ CASES = [
      False, "mechanism cited"),
     ([user("learn this"), tool("Write", file_path=MEM), say("memory only: a one-off device path")],
      False, "memory-only reason stated"),
+    ([user("learn this"), tool("Write", file_path=MEM), post("Done.\nMechanism: https://github.com/o/r/pull/1")],
+     False, "mechanism cited in a posted reply (#5075)"),
+    ([user("learn this"), tool("Write", file_path=MEM), post("memory only: a one-off device path")],
+     False, "memory-only reason in a posted reply (#5075)"),
+    ([user("learn this"), tool("Write", file_path=MEM), post("Saved it to memory.")],
+     True, "a posted reply with no reason (#5075)"),
+    ([user("learn this"), tool("Write", file_path=MEM), say("memory only: a one-off device path"), post("Saved it.")],
+     True, "a reason in narration the user never sees, before the post"),
+    ([user("learn this"), tool("Write", file_path=MEM), post("Saved it."), say("memory only: a one-off device path")],
+     True, "a reason in narration the user never sees, after the post"),
     ([user("old"), tool("Write", file_path=MEM), say("ok"), user("next"), say("hi")], False,
      "an earlier turn's memory write is not this turn's"),
     ([user("hi"), say("hello")], False, "no memory write"),

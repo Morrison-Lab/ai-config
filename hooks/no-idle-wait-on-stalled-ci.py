@@ -45,6 +45,15 @@ import os
 import re
 import sys
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+try:
+    from tool_names import standard_lines  # ai-config#7004, #4390
+except ImportError as _exc:  # broken install: a repeated line counts twice
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+    standard_lines = iter
+
 TOOL_RX = re.compile(
     r"^mcp__hearthbot__(reply|post_message|update_message|edit_message"
     r"|message_coordinator|message_thread)$")
@@ -357,7 +366,7 @@ def transcript_events(path):
     pending = {}
     events = []
     with open(path, encoding="utf-8") as fh:
-        for line in fh:
+        for line in standard_lines(fh):
             try:
                 entry = json.loads(line)
             except ValueError:

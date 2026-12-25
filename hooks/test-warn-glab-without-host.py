@@ -158,7 +158,9 @@ NON_COMMAND_PAYLOADS = [
 
 def make_fake_glab(config_host):
     d = tempfile.mkdtemp(prefix="fake-glab-", dir=ROOT)
-    write_fake_exe(d, "glab", "#!/bin/sh\necho " + config_host + "\n")
+    write_fake_exe(d, "glab", "#!/bin/sh\n"
+                   '[ "$*" = "config get host" ] || exit 1\n'
+                   "echo " + config_host + "\n")
     return d
 
 

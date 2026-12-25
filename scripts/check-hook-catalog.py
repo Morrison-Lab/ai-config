@@ -128,7 +128,7 @@ SECTION_HEADING = "## Enforcement hooks"
 ROW = re.compile(
     r"^\|\s*`(?P<script>[A-Za-z0-9._-]+\.(?:py|sh))`\s*"
     r"\|\s*`(?P<event>[A-Za-z0-9_, ]+)`\s*"
-    r"(?:\((?P<matcher>(?:[A-Za-z0-9_.*, -]|\\\|)+)\))?\s*"
+    r"(?:\((?P<matcher>(?:[A-Za-z0-9_.*,^$ -]|\\\|)+)\))?\s*"
     r"\|(?P<rest>.*)\|\s*$"
 )
 

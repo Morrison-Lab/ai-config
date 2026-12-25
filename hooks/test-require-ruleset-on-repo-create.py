@@ -8,6 +8,7 @@ as one token (the guard inspects Bash command text).
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 
@@ -17,6 +18,9 @@ from findbash import native_bash  # noqa: E402
 HOOK = sys.argv[1]
 C = "gh repo " + "create"
 APPLY = "examples/branch-rulesets/apply-all.sh"
+# The refusals name the applier by the path it has on this machine (ai-config#6691).
+PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(HOOK)))
+APPLIER = shlex.quote(PLUGIN_ROOT.replace(os.sep, "/") + "/" + APPLY)
 ORG = "gh api orgs/Morrison-Lab/repos"
 GEN = "gh api repos/Morrison-Lab/qmt/generate"
 SITE = C + " Morrison-Lab/x --template Morrison-Lab/qwt"
@@ -99,6 +103,16 @@ BLOCK = [
      "applier names the template, joined flags"),
     (C + " Morrison-Lab/x -pMorrison-Lab/qwt && " + APPLY + " --apply x",
      "site template in an attached flag, no Pages"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/QWT && " + APPLY + " --apply x",
+     "site template in another case, no Pages (ai-config#7044)"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/qwt/ && " + APPLY + " --apply x",
+     "site template with a trailing slash, no Pages (ai-config#7044)"),
+    (C + " Morrison-Lab/x --template=https://github.com/Morrison-Lab/qbt.git && " + APPLY + " --apply x",
+     "site template by clone URL, no Pages"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/qet && " + APPLY + " --apply x",
+     "extension template, which publishes an example page, no Pages (ai-config#7388)"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/qmt && " + APPLY + " --apply x",
+     "manuscript template, no Pages (ai-config#7388)"),
 ]
 
 ALLOW = [
@@ -146,6 +160,12 @@ ALLOW = [
     ("ls", "unrelated"),
     (C + " Morrison-Lab/x --template Morrison-Lab/rpt && " + APPLY + " --apply x",
      "package template needs no Pages"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/qet && " + APPLY + " --apply x" + PAGES,
+     "extension template, with Pages"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/qmt && " + APPLY + " --apply x" + PAGES,
+     "manuscript template, with Pages"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/rpt && env bash /plugin/" + APPLY
+     + " --org Morrison-Lab --apply x=rpt", "the form a brief gives (ai-config#6691)"),
     (C + " other/x && bash " + APPLY + " --org other --apply x", "another organization through bash"),
     ("gh api graphql -f query='{viewer{login}} # repos'", "a GraphQL read"),
     ("gh api graphql -f query='{repository(name:\"createRepository\"){id}}'",
@@ -171,10 +191,15 @@ ALLOW = [
 ]
 
 
-def output(payload):
+def output(payload, cloud="false"):
     out = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
-                         capture_output=True, text=True, check=False)
+                         capture_output=True, encoding="utf-8", errors="replace", check=False,
+                         env={**os.environ, "CLAUDE_CODE_REMOTE": cloud})
     return out.stdout
+
+
+def reason_text(payload, cloud="false"):
+    return json.loads(output(payload, cloud))["hookSpecificOutput"]["permissionDecisionReason"]
 
 
 def run(payload):
@@ -193,6 +218,8 @@ MESSAGES = [
     # ai-config#6947: one refusal names both missing steps.
     (SITE, "without naming its owner and applying a branch ruleset"),
     (SITE, "with no Pages setup in the same command"),
+    (C + " other/x", f"{APPLIER} --org other --apply x"),
+    (ORG + " -f name=x", f"{APPLIER} --org <owner> --apply <name>"),
 ]
 
 
@@ -303,26 +330,40 @@ for tool in MUST_REACH:
         fails += 1
         print(f"FAIL (hooks.json never sends the hook): {tool}")
 
+# ai-config#6691: every refusal names the applier beside the hook by its full path.
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(HOOK)))
+FULL_APPLY = shlex.quote(os.path.join(ROOT, *APPLY.split("/")).replace(os.sep, "/"))
 REFUSALS = [(bash(cmd), text) for cmd, text in MESSAGES]
+REFUSALS += [(call, FULL_APPLY) for call in (
+    bash(C + " other/x"), bash(ORG + " -f name=x"), pwsh(PS_BLOCK[0][0]), {"tool_name": MCP_BLOCK[0]},
+    bash(SITE + " && " + APPLY + " --apply x"))]
 REFUSALS.append(({"tool_name": MCP_BLOCK[0]}, "--org <owner> --apply <name>"))
 REFUSALS.append((pwsh(PS_BLOCK[0][0]), "Run it in the Bash tool"))
 for payload, text in REFUSALS:
-    if text not in output(payload):
+    if text not in reason_text(payload):
         fails += 1
         print(f"FAIL (refusal should say {text!r}): {payload}")
 
 # The chain the Pages refusal prints must itself pass, wait for the gh-pages
 # branch before turning Pages on, and match the guide (ai-config#6947).
-reason = json.loads(output(bash(SITE)))["hookSpecificOutput"]["permissionDecisionReason"]
+reason = reason_text(bash(SITE))
+# A cloud session's refusals go into a brief for another computer (ai-config#6691).
+cloud_reasons = [reason_text(payload, "true")
+                 for payload in (bash(SITE), bash(ORG + " -f name=x"), {"tool_name": MCP_BLOCK[0]})]
 chain = [line[2:] for line in reason.split("The whole chain")[1].splitlines() if line.startswith("  ")]
 GUIDE = os.path.join(os.path.dirname(HOOK), "..", "shared", "workflow", "repo-templates.md")
 with open(GUIDE, encoding="utf-8") as fh:
     guide = [line.strip() for line in fh]
 start = next((i for i, line in enumerate(guide) if line.startswith(C) and line.endswith("&&")), 0)
 guide_chain = [line.replace("<name>", "x").replace("<template>", "qwt")
+               .replace("<plugin root>/" + APPLY, APPLIER)
                for line in guide[start:start + len(chain)]]
 order = [next((i for i, line in enumerate(chain) if text in line), -1)
          for text in (C, "apply-all.sh", "branches/gh-pages", "-X POST", "-X PUT")]
+# The guide names the templates that the hook refuses without Pages.
+with open(HOOK, encoding="utf-8") as fh:
+    pages_templates = re.search(r"^PAGES_TEMPLATES = .*$", fh.read(), re.M).group()
+guide_pages = next((line for line in guide if line.startswith("- For a site template")), "")
 syntax = subprocess.run([native_bash(), "-n", "-c", "\n".join(chain)], capture_output=True, check=False)
 
 
@@ -344,7 +385,7 @@ def run_chain(reads_before_branch):
           esac
         }
     """
-    script = fakes + "\n".join(chain).replace(APPLY, "applier")
+    script = fakes + "\n".join(chain).replace(APPLIER, "applier")
     done = subprocess.run([native_bash(), "-c", script], capture_output=True, text=True, check=False,
                           env={**os.environ, "MISSES": str(reads_before_branch)})
     calls = done.stdout.split()
@@ -353,6 +394,10 @@ def run_chain(reads_before_branch):
 
 late_branch, no_branch = run_chain(2), run_chain(1000)
 PRINTED = [
+    ("the printed applier is a file on this machine", os.path.isfile(shlex.split(APPLIER)[0])),
+    ("a cloud refusal prints no path of its own machine",
+     all("<plugin root on the host that runs this>/" + APPLY in r and APPLIER not in r
+         for r in cloud_reasons)),
     ("the chain turns Pages on once the branch appears", late_branch == (0, 3, ["POST", "PUT"])),
     ("the chain stops waiting and fails if the branch never appears",
      no_branch[0] != 0 and no_branch[1:] == (40, ["POST"])),
@@ -361,6 +406,8 @@ PRINTED = [
     ("the printed chain is valid bash", syntax.returncode == 0),
     ("the printed chain has every step in order", order == [0, 1, 2, 3, 4]),
     ("the guide's chain matches the printed one", guide_chain == chain),
+    ("the guide lists the templates the hook does",
+     set(re.findall(r"`(\w+)`", guide_pages)) == set(re.findall(r'"(\w+)"', pages_templates))),
 ]
 for why, passed in PRINTED:
     if not passed:

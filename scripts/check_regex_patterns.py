@@ -12,9 +12,8 @@ for vulnerability to catastrophic backtracking and self-ambiguous partitioning:
 
 Recorded-safe patterns:
   A pattern the linter flags but that has been measured safe is silenced with a
-  `regex-safe:` comment (the marker is the literal text `regex-safe:` after a
-  hash) on the line the report names (the first line of the call) or in the
-  unbroken block of comment lines directly above it. The linter checks only that
+  `regex-safe[<digest>]:` comment (after a hash sign) on the line the report
+  names (the first line of the call) or in the unbroken block of comment lines directly above it. The linter checks only that
   three tokens are PRESENT in the reason: the phrase `worst case` (or
   `worst-case`), a time such as `0.01s`, and `timeout` followed by a time or
   `none`, e.g. `worst case 10k-char line of spaces 0.01s, hook timeout 10s`. It
@@ -23,8 +22,13 @@ Recorded-safe patterns:
   any token (a bare `tested 1s` included) is itself a
   `marker_without_measurement` finding and silences nothing. A valid
   marker that no finding uses is an `unused_marker` finding, so a marker cannot
-  outlive the pattern it described. The marker binds to a line, not to the
-  pattern's text. `--no-markers` ignores markers and reports every finding (the
+  outlive the pattern it described.
+
+  The digest is the first 8 hex digits of the SHA-256 of the pattern's text. A
+  marker whose digest is missing or belongs to another pattern silences nothing
+  and is a `marker_pattern_changed` finding (ai-config#4194), so an edited
+  pattern has to be measured again. The finding prints the digest to write once
+  that is done. `--no-markers` ignores markers and reports every finding (the
   negative control).
 
   A file copied byte for byte from another repository cannot take a marker.
@@ -70,7 +74,9 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SCAN_DIRS = ["hooks", "scripts", "plugins"]
 DEFAULT_TIMEOUT = 0.25  # seconds per dynamic probe
-SAFE_MARKER = "regex-safe:"
+SAFE_MARKER = "regex-safe"
+RE_SAFE_MARKER = re.compile(SAFE_MARKER + r"(?:\[([^\]]*)\])?:")
+DIGEST_LEN = 8  # hex digits of a pattern's SHA-256 that a marker carries
 # A reason must carry all of: `worst case`, a measured time, and `timeout` plus a
 # time or `none`, so a marker cannot be a bare assertion.
 _TIME = r"\d+(?:\.\d+)?\s*(?:ms|s)\b"
@@ -637,26 +643,30 @@ def check_dynamic_probes(
 # --- Recorded-safe markers ---
 
 
-def collect_safe_markers(content: str) -> dict[int, str]:
-    """Map line number -> reason text for every real comment carrying the marker.
+def pattern_digest(pattern: str) -> str:
+    return hashlib.sha256(pattern.encode("utf-8")).hexdigest()
+
+
+def collect_safe_markers(content: str) -> dict[int, tuple[str, str]]:
+    """Map line number -> (digest, reason) for every real comment carrying the marker.
 
     Reads COMMENT tokens, so marker text inside a string or docstring (this
     module's own usage notes) is never mistaken for a marker.
     """
-    markers: dict[int, str] = {}
+    markers: dict[int, tuple[str, str]] = {}
     try:
         for tok in tokenize.generate_tokens(iter(content.splitlines(keepends=True)).__next__):
             if tok.type != tokenize.COMMENT:
                 continue
             body = tok.string.lstrip("#").strip()
-            if body.startswith(SAFE_MARKER):
-                markers[tok.start[0]] = body[len(SAFE_MARKER):].strip()
+            if found := RE_SAFE_MARKER.match(body):
+                markers[tok.start[0]] = found[1] or "", body[found.end():].strip()
     except (tokenize.TokenError, IndentationError, StopIteration):
         pass
     return markers
 
 
-def marker_lines_for(line_number: int, lines: list[str], markers: dict[int, str]) -> list[int]:
+def marker_lines_for(line_number: int, lines: list[str], markers: dict[int, tuple[str, str]]) -> list[int]:
     """Marker lines that apply to a pattern reported at `line_number`.
 
     The reported line itself, then each line of the unbroken run of comment
@@ -710,7 +720,8 @@ def scan_file(
     lines = content.splitlines()
     vendored = vendored_reasons(file_path) if use_markers else {}
 
-    for line_number, reason in [*sorted(markers.items()), *((0, r) for r in vendored.values())]:
+    reasons = [(n, reason) for n, (_, reason) in sorted(markers.items())]
+    for line_number, reason in [*reasons, *((0, r) for r in vendored.values())]:
         if not is_valid_reason(reason):
             reports.append(
                 RegexReport(
@@ -745,13 +756,25 @@ def scan_file(
         applicable = [
             n
             for n in marker_lines_for(inst.line_number, lines, markers)
-            if is_valid_reason(markers[n])
+            if is_valid_reason(markers[n][1])
         ]
+        digest = pattern_digest(inst.pattern_str)
         if findings and applicable:
             used_markers.update(applicable)
-            continue
+            if any(markers[n][0] == digest[:DIGEST_LEN] for n in applicable):
+                continue
+            findings.append(
+                Finding(
+                    kind="marker_pattern_changed",
+                    message=f"`{SAFE_MARKER}` marker was not written for this pattern",
+                    severity="vulnerability",
+                    details=(
+                        "Measure this pattern again, update the reason, then write "
+                        f"`# {SAFE_MARKER}[{digest[:DIGEST_LEN]}]: <reason>`."
+                    ),
+                )
+            )
 
-        digest = hashlib.sha256(inst.pattern_str.encode("utf-8")).hexdigest()
         if findings and is_valid_reason(vendored.get(digest, "")):
             used_digests.add(digest)
             continue
@@ -770,7 +793,7 @@ def scan_file(
             )
 
     # A vendored record has no line of its own, so it is reported at line 0.
-    unused = [n for n, r in sorted(markers.items()) if is_valid_reason(r) and n not in used_markers]
+    unused = [n for n, r in reasons if is_valid_reason(r) and n not in used_markers]
     unused += [0 for d, r in vendored.items() if is_valid_reason(r) and d not in used_digests]
     for line_number in unused:
         reports.append(

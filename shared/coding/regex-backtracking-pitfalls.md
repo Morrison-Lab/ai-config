@@ -50,6 +50,12 @@ The shipped hook uses alternatives that do not overlap.
 - **Do:** time a regex on a repeated-token non-matching input before proposing it in a brief or review, with `scripts/check_regex_patterns.py` or a short timing loop.
 - **Don't:** propose a pattern with overlapping alternatives under `(...)*` on the strength of its matching cases alone.
 
+A flagged pattern that you measured to be safe takes a `# regex-safe[<digest>]: worst case ..., timeout ...` comment.
+The digest ties the measurement to the pattern's text, so an edited pattern is reported until it is measured again ([ai-config#4194](https://github.com/Morrison-Lab/ai-config/issues/4194)).
+
+- **Do:** time the edited pattern on its new worst input, update the reason, and only then write the digest that the check prints.
+- **Don't:** paste the new digest beside the old measurement.
+
 ## Backtracking through an optional group can defeat a following negative lookahead
 
 Catastrophic backtracking wastes time; this failure wastes correctness while

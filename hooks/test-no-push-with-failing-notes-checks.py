@@ -45,7 +45,7 @@ open(os.path.join(os.environ["STUB_LOG"], os.path.basename(__file__) + ".env"), 
     json.dumps({k: v for k, v in os.environ.items() if k.startswith(("TERM_LINKS_", "NLB_", "CTR_", "RC_", "CAW_", "QL_"))}))
 code = int(open(".stub-exit", encoding="utf-8").read().strip()) if os.path.exists(".stub-exit") else 0
 if code:
-    print("::error file=chapters/a.qmd,line=3::unlinked-first-use: model")
+    print(os.environ.get("STUB_FINDINGS") or "::error file=chapters/a.qmd,line=3::unlinked-first-use: model")
 sys.exit(code)
 """
 
@@ -222,6 +222,22 @@ expect("T35 lds gets mds, pds and sds as terms dirs, as CI does",
        env_tl.get("TERM_LINKS_TERMS_DIRS"), " ".join(os.path.join(terms_root, s) for s in ("mds", "pds", "sds")))
 verdict, _ = run("git push origin feat", lds, 0, extra={"PUSH_CHECK_TERMS_ROOT": "/nonexistent-terms"})
 expect("T36 unfetchable terms repos fail open with a note", verdict, "NOTE")
+# ai-config#5921: without a site's terms, the check calls a marker for one of them stale.
+STALE = "::error file=a.qmd,line=1::[stale-allow] This opt-out pragma suppresses no finding on its line; delete it."
+UNLINKED = "::error file=a.qmd,line=1::[unlinked-first-use] model"
+NO_TERMS = {"PUSH_CHECK_TERMS_ROOT": "/nonexistent-terms"}
+verdict, out = run("git push origin feat", lds, 1, extra={**NO_TERMS, "STUB_FINDINGS": STALE})
+expect("T36b only stale markers and no terms: the push goes through, with a note to keep them",
+       (verdict, "Keep every opt-out marker" in out.get("systemMessage", ""), "stale-allow" in str(out)),
+       ("NOTE", True, False))
+verdict, out = run("git push origin feat", lds, 1, extra={**NO_TERMS, "STUB_FINDINGS": f"{STALE}\n{UNLINKED}"})
+expect("T36c a real finding still denies, without the stale one",
+       (verdict, "unlinked-first-use" in str(out), "stale-allow" in str(out)), ("DENY", True, False))
+verdict, out = run("git push origin feat", lds, 1,
+                   extra={"PUSH_CHECK_TERMS_ROOT": terms_root, "STUB_FINDINGS": STALE})
+expect("T36d with every site's terms, a stale marker denies", (verdict, "stale-allow" in str(out)), ("DENY", True))
+verdict, _ = run("git push origin feat", lds, 1, extra={**NO_TERMS, "STUB_FINDINGS": "Traceback: broken"})
+expect("T36e a failure with no finding still denies", verdict, "DENY")
 sds = make_repo({"check-term-links.yml": WORKFLOW})
 git(sds, "remote", "add", "origin", "git@github.com:Morrison-Lab/sds.git")
 run("git push origin feat", sds, 0, extra={"PUSH_CHECK_TERMS_ROOT": terms_root})

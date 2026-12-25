@@ -37,6 +37,9 @@ as CI does through its `terms-dirs` input. The hook picks the same sites per rep
 in the caller workflow overrides it), shallow-clones them into
 `~/.cache/ai-config/terms-from/`, and passes them as `TERM_LINKS_TERMS_DIRS`. Without
 them the hook knew 823 terms to CI's 1909 and passed pushes CI then failed (ai-config#5022).
+When a site cannot be fetched, the check also calls an opt-out marker stale if the term it
+covers is defined there. Deleting nine such markers made CI fail (ai-config#5921), so those
+findings are dropped then.
 
 Bypass: prefix the command with `AI_CONFIG_SKIP_PUSH_CHECKS='<reason>'`. The
 reason must be real text (not `1`/`true`); every bypass is appended to
@@ -637,6 +640,12 @@ def only_uncommitted(git_root: str, output: str) -> bool:
     return True
 
 
+def without_stale_allow(output: str) -> str:
+    """`output` without the findings that call an opt-out marker stale."""
+    return "\n".join(ln for ln in output.split("\n")
+                     if not (ln.startswith(("::error", "::warning")) and "[stale-allow]" in ln))
+
+
 def findings(output: str, limit: int = 25) -> str:
     lines = [ln for ln in output.splitlines() if ln.startswith("::error") or ln.startswith("::warning")]
     lines = lines or output.splitlines()[-limit:]
@@ -787,17 +796,23 @@ def evaluate(command: str):
                          for r in terms_from(git_root, c)})
         with ThreadPoolExecutor(max_workers=max(1, len(runnable), len(wanted))) as pool:
             fetched = dict(zip(wanted, pool.map(ensure_terms_repo, wanted)))
-            for slug in wanted:
-                if not fetched[slug]:
-                    notes.append(f"check-term-links: could not fetch {slug} for its terms, "
-                                 "so it knows fewer terms than CI.")
+            unfetched = {slug for slug in wanted if not fetched[slug]}
+            for slug in sorted(unfetched):
+                notes.append(f"check-term-links: could not fetch {slug} for its terms, "
+                             "so it knows fewer terms than CI. Keep every opt-out marker: this run "
+                             "cannot tell a stale one.")
             results = list(pool.map(
                 lambda cg: run_check(
                     git_root, cg[1], cg[0], base,
                     " ".join(fetched[r] for r in terms_from(git_root, cg[0]) if fetched.get(r))),
                 runnable))
         failed = []
-        for n, status, out in results:
+        for (call, _), (n, status, out) in zip(runnable, results):
+            if n == "check-term-links" and unfetched.intersection(terms_from(git_root, call)):
+                kept = without_stale_allow(out)
+                if kept != out and not re.search(r"^::(?:error|warning)", kept, re.M):
+                    continue  # nothing else failed, and the note above says why
+                out = kept
             if status == "fail" and only_uncommitted(git_root, out):
                 notes.append(f"{n} reports only uncommitted text, which this push does not carry. Fix it before "
                              f"you commit it; CI still checks the committed text:\n{findings(out)}")

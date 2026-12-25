@@ -45,10 +45,8 @@ no-clean-stop-with-live-agent.py 1
 no-clobbering-push.py 2
 no-commit-chained-to-push.py 1
 no-commit-with-conflict-markers.py 1
-no-delete-branch-under-stacked-pr.py 1
 no-delete-flagged-term.py 1
 no-empty-promise.py 6
-no-fable-subagent.py 1
 no-field-unsafe-merge-runs.py 1
 no-final-head-unread-checks.py 1
 no-find-root-on-windows.py 1

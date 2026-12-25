@@ -77,8 +77,11 @@ Body shape: an opening line "You are the `<role>` half of the `<skill>` skill.",
 a numbered procedure for what to check/verify/mine, an explicit output-shape
 spec (what to return, in what order), and a closing reminder of exactly which
 mutating tools are absent and why avoiding shell-based writes with the tools it
-does have is instruction-level discipline, not harness-enforced. Match the tone
-and structure of the three existing agents — they read almost as a template.
+does have is instruction-level discipline, not harness-enforced.
+Say too that some harnesses grant Edit and Write despite the allowlist.
+Match the tone
+and structure of the existing scouts, such as
+[`dependency-auditor`](../../.claude/agents/dependency-auditor.md) --- they read almost as a template.
 
 ## Conventions (match the existing family)
 
@@ -89,8 +92,9 @@ and structure of the three existing agents — they read almost as a template.
   `hallucination-detector`, `community-demand-scout`) — not a verb phrase, not
   a generic name like `helper` or `worker`.
 - **Default to read-only.** Omit `Edit` and `Write` from `tools:` unless the
-  agent's entire purpose is to mutate files (rare — none of the three existing
-  agents do). If `Bash` is present without `Edit`/`Write`, say explicitly in the
+  agent's entire purpose is to mutate files
+  (rare --- the bounded workers below are the only existing agents that do).
+  If `Bash` is present without `Edit`/`Write`, say explicitly in the
   `description` that `Bash` could still write and that avoiding write-capable
   shell commands is instruction-level, not harness-enforced — `dependency-auditor`
   and `hallucination-detector` both carry this caveat (they have `Bash`).
@@ -122,13 +126,17 @@ and structure of the three existing agents — they read almost as a template.
 
 ## Worker-role archetypes (beyond the read-only default)
 
-The six existing agents are all one archetype — a **scout**: read-only,
+Most existing agents are one archetype --- a **scout**: read-only,
 reports back to the calling session, no authority to act on its own
-findings. That's still the right default (see Conventions above), but three
+findings.
+That's still the right default (see Conventions above), but three
 other roles are legitimate reasons to deviate from it:
 
 - **Bounded worker** — granted `Edit`/`Write` to perform one scoped
-  implementation task, not just an investigation. Still rare (see
+  implementation task, not just an investigation, as
+  [`code-editor`](../../.claude/agents/code-editor.md) and
+  [`prose-editor`](../../.claude/agents/prose-editor.md) are.
+  Still rare (see
   Conventions), but when a task genuinely needs it: name the exact file(s) or
   path glob it may touch in the `description`, state what it must NOT touch,
   and have it report back what it changed — the same output-shape discipline
@@ -164,7 +172,7 @@ stays on the naming, tool-scoping, and reuse-check decisions in Step 0. The
 fan-out workers this skill creates are deliberately read-only in part so they
 *can't* self-modify or spawn siblings unsupervised. Keep authoring inline;
 reserve spawned agents for the narrow, read-only, single-purpose jobs the
-existing three model.
+existing scouts model.
 
 ## Register the new agent with its calling skill
 

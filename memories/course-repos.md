@@ -77,7 +77,7 @@ the fourth and later where a lab takes the third, and the third and later where 
   "maybe we should keep the toy examples in https://github.com/Morrison-Lab/lds/pull/2913 as exercises?
   only definitions and results really need examples?",
   then "Both stay as exercises" on the follow-up card.
-  Human-facing copy: [psw#682](https://github.com/Morrison-Lab/psw/pull/682), the section "Keep each question an exercise, and give examples to definitions and results" in psw's `chapters/teaching.qmd`.)
+  Human-facing copy: [psw#682](https://github.com/Morrison-Lab/psw/pull/682), the section "Keep each question an exercise, and give examples to definitions and results" in psw's [Writing exercises](https://morrison-lab.github.io/psw/chapters/exercises.html#keep-each-question-an-exercise-and-give-examples-to-definitions-and-results) chapter.)
 - No exact detector exists, since a repeat need not share a slug, a source item or a heading.
   lds has `tools/check_redundant_examples.py`, a warn-only list that compares wording after masking numbers, math and code,
   and marks `LAB` a lab exercise (`#exr-lab-`) that reuses a lecture item (same dataset, or word for word).

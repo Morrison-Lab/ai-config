@@ -90,6 +90,13 @@ this adds the tool's page size.
 - **Do:** call `get_check_runs` with `perPage: 30` and `page: 2, 3, ...` until the number listed equals `total_count`, confirm none is pending or failed, and state the counted total in the report.
 - **Don't:** use `perPage: 100` (page 2 came back empty), and don't merge or report green from a partial listing.
 
+**A red `annotation-gate` check reads annotation messages and never PR comments.**
+A dispositions comment therefore satisfies `check-pr-fully-clean.py` and leaves the check red ([ai-config#5643](https://github.com/Morrison-Lab/ai-config/issues/5643)).
+
+- **Do:** clear it with the pragma or the fix that the annotation's own message offers, or with an allow pattern in the caller's gate configuration.
+- **Don't:** re-run the annotated job, or post another dispositions comment, to turn it green.
+  On [sds#619](https://github.com/Morrison-Lab/sds/pull/619) both left it red until the page carried the `<!-- no-figure: reason -->` pragma.
+
 **A forge's `mergeable` result is an integration-state signal, not a review verdict.**
 It can be true while a reviewer has left resolvable findings open.
 Do not report a PR/MR fully clean, ready to merge, or merge it until the review thread sweep is also clear.
@@ -1029,7 +1036,9 @@ next reply wrongly said it would not remove the request.)
 
 ## Read the check runs before calling a head final
 
-`hooks/no-final-head-unread-checks.py` ([ai-config#5198](https://github.com/Morrison-Lab/ai-config/issues/5198)) denies a reply that calls a head final when no read of that head's check runs returned without error since the last user turn.
+`hooks/no-final-head-unread-checks.py` ([ai-config#5198](https://github.com/Morrison-Lab/ai-config/issues/5198)) denies a reply that calls a head final when no read of any head's check runs, or none of any PR's `mergeable_state`, returned without error since the last user turn ([ai-config#5252](https://github.com/Morrison-Lab/ai-config/issues/5252)).
+Read both in the turn that calls a head final.
+The hook does not match either read to this PR, and it does not judge the value, so a `dirty` state still means the head is not final.
 rme#1450 had `build` still running and ai-config#5186 was reported before its CI was read.
 
 - **Do:** read the check runs live (`get_check_runs`, or `gh api repos/<r>/commits/<sha>/check-runs?per_page=100`), count them against `total_count`, and only then write "final".

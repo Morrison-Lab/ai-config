@@ -210,6 +210,14 @@ try:
 except Exception:  # pragma: no cover - only where the shared library is absent
     strip_code = None
 
+try:
+    from tool_names import posted_text  # ai-config#5075
+except ImportError as _exc:  # broken install: read text blocks only
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+
+    def posted_text(_block):
+        return None
+
 if strip_code is None:
     def strip_code(text, fence_replacement=" ", span_replacement=" "):
         """Fallback for a checkout without the shared library.
@@ -573,8 +581,13 @@ def comments_were_read(number, uses):
 
 
 def last_assistant_text(transcript_path):
-    """The final assistant message's visible text, or ''."""
+    """The text of the last message the user read, or ''.
+
+    A project thread replies only through a posting tool (`post_message`), so
+    once one is seen the plain text blocks are narration nobody reads.
+    """
     text = ""
+    posts = False
     if not transcript_path or not os.path.exists(transcript_path):
         return text
     try:
@@ -591,10 +604,16 @@ def last_assistant_text(transcript_path):
                 blocks = (rec.get("message") or {}).get("content") or rec.get("content") or []
                 if isinstance(blocks, list):
                     for b in blocks:
-                        if (isinstance(b, dict) and b.get("type") == "text"
+                        posted = posted_text(b) if role == "assistant" else None
+                        if posted is not None:
+                            if posted.strip() or not posts:  # an empty post hides nothing
+                                text = posted
+                            posts = True
+                        elif (not posts and isinstance(b, dict) and b.get("type") == "text"
                                 and role == "assistant" and (b.get("text") or "").strip()):
                             text = b["text"]
-                elif isinstance(blocks, str) and role == "assistant" and blocks.strip():
+                elif (isinstance(blocks, str) and role == "assistant"
+                        and blocks.strip() and not posts):
                     text = blocks
     except Exception:
         return ""

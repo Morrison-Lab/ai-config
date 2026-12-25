@@ -263,6 +263,13 @@ case("a catch-all beside a regex group names the regex, not every tool",
      want_fail=True,
      needle="which both fire on every tool 'mcp__github__.*' fires on")
 
+# A joined matcher that holds a pattern anchors its short tool names, so the
+# README row has to be readable with `^` and `$` in it.
+case("a row whose matcher anchors a tool name is read",
+     [("a.py", "PreToolUse", "^Write$|mcp__github__.*")],
+     [("a.py", "PreToolUse", "^Write$\\|mcp__github__.*", "warns")] + ALLOW_ROWS,
+     want_fail=False)
+
 # Two catch-alls really do overlap on everything, so the unqualified wording
 # survives for the one pair it is true of.
 case("two catch-all groups do fire on every tool",

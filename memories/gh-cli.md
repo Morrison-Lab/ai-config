@@ -1049,6 +1049,12 @@ one update-plus-rerun cycle each.)
 - **Don't:** batch-update the whole queue without a merge queue --- every PR but the next one
   goes `BEHIND` again before its turn, and its re-run is wasted.
 
+When the review quota is used up ("session limit, resets HH:MM (UTC)"), the queue can move by one PR at most: the one that is already current and already reviewed on its head.
+Any other PR needs an update first, the update starts a review that is skipped for quota, and the old head's verdict is lost ([ai-config#4290](https://github.com/Morrison-Lab/ai-config/issues/4290)).
+
+- **Do:** merge that one PR if there is one, then schedule the next branch update for just after the reset time.
+- **Don't:** update the other branches during the outage.
+
 ## `gh pr merge` can land with no output surfaced at all
 
 Measured 2026-09-03 on `Morrison-Lab/ai-config` through the Claude Code Bash tool: `gh pr merge <N> --squash --delete-branch` came back with no stdout, no stderr, and no error surfaced, and the merge had in fact landed.

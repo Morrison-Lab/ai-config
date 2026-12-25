@@ -31,11 +31,11 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
-    from shellcmd import simple_commands, strip_env
+    from shellcmd import GIT_VALUE_OPTS, simple_commands, strip_env
 except ImportError as exc:
     print(f"no-chained-edit-and-commit-in-cloud: cannot load scripts/lib/shellcmd.py ({exc}); "
           "not gating", file=sys.stderr)
-    simple_commands = strip_env = None
+    GIT_VALUE_OPTS = simple_commands = strip_env = None
 
 OVERRIDE = "ALLOW_CHAINED_EDIT_COMMIT=1"
 SHELLS = {"bash", "sh", "zsh", "dash"}
@@ -44,8 +44,6 @@ REDIRECTS = {">", ">>", "&>", "&>>", ">|"}
 INPLACE_SHORT = re.compile(r"^-[A-Za-z]*i")
 # Redirect targets that are not files a commit would pick up.
 SCRATCH_TARGET = re.compile(r"^(?:/dev/|/tmp/|\$TMPDIR/|\$\{TMPDIR\}/)|(?:^|/)scratchpad/")
-# git's global options that take a separate value.
-GIT_VALUE_OPTS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 
 
 def _inplace_edit(rest):

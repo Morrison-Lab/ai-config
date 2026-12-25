@@ -12284,6 +12284,34 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     check("check_base_drift: a new workflow beside a step edit blocks, naming only it (#4911)",
           not ok and "new.yml" in issues[0] and "annotation-gate" not in issues[0])
 
+    # ai-config#7307: name the files both sides changed, since no conflict shows them.
+    def both_sides(pr_files, base_files):
+        pr = SimpleNamespace(state="OPEN", base_ref="main", head_sha="sha123",
+                             repo=TEST_REPO, pr_num=7)
+
+        def fake_fetch(cmd):
+            if "/files" not in cmd[2]:
+                return json.dumps({"ahead_by": 1, "files": base_files})
+            if pr_files is None:
+                raise RuntimeError("HTTP 502")
+            return pr_files
+
+        with patch.object(checker, "fetch", side_effect=fake_fetch):
+            return checker.check_base_drift(pr)
+
+    both = {"filename": "tests/a.py"}
+    ok, issues = both_sides("tests/a.py\nb.py", [both, {"filename": "c.py"}])
+    check("check_base_drift: a file both sides changed is a NOTE naming it (#7307)",
+          ok and len(issues) == 2 and issues[1].startswith("NOTE")
+          and "tests/a.py" in issues[1] and "c.py" not in issues[1])
+    ok, issues = both_sides("tests/b.py", [both])
+    check("check_base_drift: a neighbouring file is not named (#7307)", ok and len(issues) == 1)
+    ok, issues = both_sides("old.py", [{"filename": "new.py", "previous_filename": "old.py"}])
+    check("check_base_drift: a file the base renamed is named (#7307)", ok and "old.py" in issues[-1])
+    ok, issues = both_sides(None, [both])
+    check("check_base_drift: an unreadable file list says so and does not block (#7307)",
+          ok and "not checked" in issues[-1])
+
     # ai-config#7049: a new workflow that could not have run on this PR is no gate.
     def new_wf(on, pr_files="scripts/a.py", status="added", name="new.yml", cut=False):
         lines = ["name: n", *on.splitlines(), "jobs: {}"]

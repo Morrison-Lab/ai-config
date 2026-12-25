@@ -754,17 +754,17 @@ If the PR's review loop deferred or acknowledged anything, make sure each has a
 follow-up issue (preferences: *never leave deferred items untracked*). List
 them, linked. File any that slipped through.
 
-### 3.5. Check whether delivery is gated on a further human action
+### 3.5. Check whether delivery is gated on a further release step
 
 In most repos the merge *is* the delivery, and this step is a no-op.
-In a repo whose artifact reaches consumers only through a separate,
-human-gated release step, the merge is the midpoint, and the gap between the
+In a repo whose artifact reaches consumers only through a separate
+release step, the merge is the midpoint, and the gap between the
 two is a window in which the repo's own documentation is wrong.
 
 `Morrison-Lab/gha` is the case to recognize.
 A capability ships with `examples/<name>.yml` and
-`website/reference/<name>.qmd` stubs pinning `@v2`, but `@v2` moves only when
-someone dispatches `slide-major-tag.yml` --- so a consumer who copies a stub
+`website/reference/<name>.qmd` stubs pinning `@v3`, but `@v3` moves only when
+`slide-major-tag.yml` runs on a green `main` (by itself since [gha#2292](https://github.com/Morrison-Lab/gha/issues/2292), or by dispatch) --- so a consumer who copies a stub
 literally between merge and slide gets `workflow-not-found`, per that repo's
 own README.
 The same holds for any tag-, registry-, or release-gated artifact: a version
@@ -784,8 +784,8 @@ lookups settle it, so this is an
 case:
 
 ```bash
-git fetch origin --tags
-git rev-parse 'v2^{}' origin/main   # equal means current; different means a slide is owed
+git fetch origin --tags --force
+git rev-parse 'v3^{}' origin/main   # equal means current; different means a slide is owed
 ```
 
 Keep the `^{}`.

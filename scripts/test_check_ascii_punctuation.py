@@ -220,47 +220,6 @@ def main() -> int:
         check("merge-base prevents main branch changes from polluting diff", code == 0)
         check("...and only scans feature branch added lines", "Checked 1 file(s), 1 added line(s)" in out)
 
-    # 6. Every text-mode subprocess call names its encoding (ai-config#4154).
-    # Without it Python decodes with the locale codepage, which on Windows is
-    # cp1252: a UTF-8 right double quote (bytes e2 80 9d; 0x9d is undefined
-    # in cp1252) in `git diff` output raises UnicodeDecodeError in the reader
-    # thread, stdout comes back None, and the script crashes on exactly the
-    # input it exists to flag (5e2 exercises it). CI's UTF-8 locale cannot
-    # reproduce that, so also check the calls statically.
-    import ast
-    subprocess_funcs = {"run", "check_output", "check_call", "call", "Popen"}
-    tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
-    calls = []
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
-        func = node.func
-        name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
-        if name in ("getoutput", "getstatusoutput"):
-            # Always decode with the locale codepage; no encoding= exists.
-            calls.append((node.lineno, name, False))
-            continue
-        if name not in subprocess_funcs:
-            continue
-        kwargs = {kw.arg: kw.value for kw in node.keywords}
-        if None in kwargs:
-            # **kwargs hides whether the call decodes text; refuse to guess.
-            calls.append((node.lineno, name, False))
-            continue
-        decodes = any(
-            not (isinstance(kwargs.get(k), ast.Constant) and kwargs[k].value is False)
-            for k in ("text", "universal_newlines")
-            if k in kwargs
-        )
-        if not decodes and "encoding" not in kwargs and "errors" not in kwargs:
-            continue  # bytes mode: nothing to decode (errors= alone means text mode)
-        enc = kwargs.get("encoding")
-        utf8 = isinstance(enc, ast.Constant) and str(enc.value).lower().replace("_", "-") in ("utf-8", "utf8")
-        calls.append((node.lineno, name, utf8))
-    check("script has text-mode subprocess calls to inspect", len(calls) > 0)
-    for lineno, name, utf8 in calls:
-        check(f"subprocess.{name} at line {lineno} decodes as encoding='utf-8'", utf8)
-
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0
 

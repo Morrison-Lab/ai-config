@@ -140,6 +140,7 @@ committed pass.
      Write the principle as one sentence in your working list for this pass, not yet in any file,
      at the scope [`read-instructions-fully`](../../shared/workflow/read-instructions-fully.md)'s
      "Record a rule at the scope of the user's words" sets,
+     in the user's words as its "Keep to the user's words when you record a rule" says,
      and carry the sentence into step 3's search and step 5's report.
      Step 3 searches for the principle, not only for the subject
      ([ai-config#3157](https://github.com/Morrison-Lab/ai-config/issues/3157)).
@@ -369,6 +370,8 @@ committed pass.
    After the commit and before the push, run `python3 scripts/check-prose-citations.py --base origin/main`,
    and open the cited file for each `quote-in-file` finding (ai-config#1196).
    It checks a quotation only, so reread the source of every paraphrased citation yourself.
+  Run `python3 scripts/check-merged-lists.py` on the changed Markdown files,
+  and put a sentence before each Do/Don't pair that it names (ai-config#4282).
    Run `python3 scripts/check-copied-constants.py`, which fails a note whose copied number no longer matches the named file;
    name the constant instead of copying its value (ai-config#6534).
    An entry recording where a fact was measured names the machine by its kind,
@@ -613,6 +616,8 @@ committed pass.
   Give that evidence in a `Why not deny:` line of its docstring, per [`hook-deny-default`](../../shared/workflow/hook-deny-default.md),
   since `scripts/check-hook-deny-default.py` fails a warn-only hook without one.
   Never copy the choice from neighbouring hooks.
+- [ ] Did this pass add or edit a Stop hook that reads the final message? → give its test a case whose text arrives in a `mcp__hearthbot__post_message` tool call, the only way a project thread replies.
+  `python3 scripts/check-stop-hook-shapes.py --blind --base origin/main` fails a test that would not notice the hook missing such a reply.
 - [ ] Did the user correct my behavior? → Encode as preference + skill update
 - [ ] Did I discover a tool quirk? → the matching topical file under
   `/memories/` (`memories/MEMORY.md` lists the current set; `tools.md` when

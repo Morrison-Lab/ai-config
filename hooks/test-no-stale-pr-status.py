@@ -19,6 +19,8 @@ HOOK = sys.argv[1]
 
 PUSH = {"type": "assistant", "message": {"content": [
     {"type": "tool_use", "input": {"command": "git push -q"}}]}}
+QUOTED_PUSH = {"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "input": {"command": "git 'pu'\"sh\" -q"}}]}}
 # A push RESULT that really ran, for the staleness-branch cost shape
 # below: `PUSH` alone is an ATTEMPT, and this hook deliberately reads a
 # refused attempt as no push at all, so the result part is load-bearing.
@@ -126,6 +128,8 @@ PUSH_PARTS_QUOTE_REFUSAL = {"type": "user", "message": {"content": [
 
 # (events, should_block, label)
 CASES = [
+    ([QUERY, QUOTED_PUSH, say("493 is green, conflict-free.")], True,
+     "a push whose verb is quoted in pieces (ai-config#4830)"),
     ([QUERY, PUSH, say("493 is green, conflict-free.")], True,
      "the real incident: queried, pushed, then claimed green"),
     ([QUERY, PUSH, say("11 pass, 0 fail -- ready to merge.")], True,
@@ -890,6 +894,13 @@ CASES = [
      "the measured sentence: a retraction quoting the phrase it retracts"),
     ([QUERY, PUSH, say('My earlier "ready to merge" call was incorrect.')], False,
      "retraction vocabulary AFTER the phrase, in the same sentence"),
+    # ai-config#3053: the retraction can be the next sentence, naming the check never run.
+    ([QUERY, PUSH, say("I said #5 was fully clean at merge. I never ran check-pr-fully-clean.py on it.")], False,
+     "an own claim withdrawn in the next sentence"),
+    ([QUERY, PUSH, say("I said #5 was fully clean at merge. It still is. I never ran it twice.")], True,
+     "negative control: the unperformed check is two sentences on"),
+    ([QUERY, PUSH, say("#5 is fully clean. I never ran the optional linter.")], True,
+     "negative control: a live claim followed by an unrelated check not run"),
     # ai-config#2016: a quoted mention of an earlier report is not an assertion,
     # but a quoted phrase with no speech verb, and an unquoted report, still are.
     ([QUERY, PUSH, say('The "fully clean" I reported earlier was about #2013.')], False,

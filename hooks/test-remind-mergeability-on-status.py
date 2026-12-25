@@ -30,6 +30,13 @@ def say(text):
         {"type": "text", "text": text}]}}
 
 
+def post(text):
+    """A project thread's reply, which only this tool delivers (#5075)."""
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "p1", "name": "mcp__hearthbot__post_message",
+         "input": {"text": text, "update_type": "result"}}]}}
+
+
 def tool(command):
     return {"type": "assistant", "message": {"content": [
         {"type": "tool_use", "id": "t1", "input": {"command": command}}]}}
@@ -60,6 +67,14 @@ STATUS = ("MR !125 (https://gitlab.example.com/g/p/-/merge_requests/125) "
           "is open and the pipeline is green.")
 
 CASES = [
+    # A project thread replies through post_message (#5075).
+    ([user("status?"), post(STATUS)], True, "posted status, no mergeability query -> fires"),
+    ([user("status?"), tool("gh pr view 9 --json mergeable"), tool_result(), post(STATUS)], False,
+     "posted status after a mergeable query -> silent"),
+    ([user("status?"), post(STATUS), post("")], True,
+     "an empty post after it does not hide a posted status -> fires"),
+    ([user("status?"), post("Done."), say(STATUS)], False,
+     "text after a posted reply is narration -> silent"),
     ([user("status?"), say(STATUS)], True,
      "status reply, no mergeability query -> fires"),
     ([user("status?"), tool("glab mr view 125 --output json | jq .state"),

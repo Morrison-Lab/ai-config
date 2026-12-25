@@ -1,4 +1,4 @@
-"""Recognize a tool call that opens a pull request, or a shell command that pushes.
+"""Recognize a tool call that opens a pull request or an issue, or one that pushes.
 
 Shared by hooks/no-resolve-with-open-pr.py and
 hooks/no-open-work-in-resolved-thread.py. Cloud sessions cannot run
@@ -49,9 +49,13 @@ except ImportError:  # pragma: no cover
 # Both match the standard name, which `standard_github_name` gives a tool of a
 # GitHub server registered under another name (ai-config#7004).
 CREATE_PR_TOOL = re.compile(r"^mcp__github__create_pull_request(?:_with_copilot)?$")
+CREATE_ISSUE_TOOL = re.compile(r"^mcp__github__create_issue$")
+# Creates or updates, by its `method` argument.
+ISSUE_WRITE_TOOL = re.compile(r"^mcp__github__issue_write$")
 # MCP tools that write commits to a branch, the push route cloud sessions use.
 PUSH_TOOL = re.compile(r"^mcp__github__(?:push_files|create_or_update_file|delete_file)$")
-GH_PR_CREATE_WORDS = ("create", "new")  # `gh pr new` is a documented alias.
+# `gh pr new` and `gh issue new` are documented aliases.
+GH_CREATE_WORDS = ("create", "new")
 WRAPPERS = COMMAND_WRAPPERS | {"xargs"}
 # gh api options that take a value, so their value is not the endpoint.
 GH_API_LONG_VALUE = frozenset({
@@ -71,7 +75,11 @@ REPO_PART = r"(?:(?P<owner>[^/?\s$]+)/(?P<repo>[^/?\s]+)|\$\{?\w+\}?|[^/?\s]+/[^
 PULLS_ENDPOINT = re.compile(
     r"^/?(?:https://api\.github\.com/)?repos/" + REPO_PART + r"/pulls/?(?:\?.*)?$"
 )
-CURL_PULLS_URL = re.compile(r"^https://api\.github\.com/repos/" + REPO_PART + r"/pulls/?(?:\?.*)?$")
+ISSUES_ENDPOINT = re.compile(
+    r"^/?(?:https://api\.github\.com/)?repos/" + REPO_PART + r"/issues/?(?:\?.*)?$"
+)
+CREATE_ENDPOINTS = {"pr": PULLS_ENDPOINT, "issue": ISSUES_ENDPOINT}
+API_HOST = "https://api.github.com/"
 SEARCH_ISSUES_ENDPOINT = re.compile(r"^/?(?:https://api\.github\.com/)?search/issues/?$")
 ISSUES_ONLY = re.compile(r"\b(?:is|type)(?::|%3A)issue\b", re.IGNORECASE)
 LISTS_PRS_HINT = re.compile(r"/pulls\b(?!/\d)|search/issues")
@@ -85,8 +93,12 @@ XARGS_VALUE_CLUSTER = re.compile(r"\A-[0oprtx]+[InLPdEsaJRS]\Z")
 # Same shape as shellcmd's DASH_C_FLAG: `-c`, `-lc`, `-ce`.
 SHELL_C_FLAG = re.compile(r"\A[-+][A-Za-z]*c[A-Za-z]*\Z")
 # Fallbacks for a command shlex cannot split (an unbalanced quote).
-FALLBACK_PR_CREATE = re.compile(r"\bgh\s+pr\s+(?:create|new)\b")
-FALLBACK_API_CREATE = re.compile(r"\bgh\s+api\b[^\n]*\brepos/\S+/pulls\b(?!/)[^\n]*\s-[fF]")
+FALLBACK_CREATE = {
+    "pr": re.compile(r"\bgh\s+pr\s+(?:create|new)\b"
+                     r"|\bgh\s+api\b[^\n]*\brepos/\S+/pulls\b(?!/)[^\n]*\s-[fF]"),
+    "issue": re.compile(r"\bgh\s+issue\s+(?:create|new)\b"
+                        r"|\bgh\s+api\b[^\n]*\brepos/\S+/issues\b(?!/)[^\n]*\s-[fF]"),
+}
 FALLBACK_PUSH = re.compile(r"\bgit\b[^\n;&|]*\spush\b")
 
 
@@ -250,10 +262,10 @@ def _gh_api_endpoint(args):
     return endpoint, method, fields
 
 
-def _gh_api_creates_pr(args):
-    """True when `gh api <args>` POSTs to a repository's pulls endpoint."""
+def _gh_api_creates(args, noun="pr"):
+    """True when `gh api <args>` POSTs to a repository's pulls (or issues) endpoint."""
     endpoint, method, fields = _gh_api_endpoint(args)
-    if endpoint is None or not PULLS_ENDPOINT.match(endpoint):
+    if endpoint is None or not CREATE_ENDPOINTS[noun].match(endpoint):
         return False
     # gh api sends POST when it has fields and no explicit method.
     return method.upper() == "POST" if method else bool(fields)
@@ -280,18 +292,24 @@ def command_lists_prs(command):
                if (gh := _program(argv, "gh")) and gh[1:2] == ["api"])
 
 
-def _curl_creates_pr(args):
-    """True when `curl <args>` POSTs to api.github.com's pulls endpoint."""
-    if not any(CURL_PULLS_URL.match(a) for a in args):
+def _curl_creates(args, noun):
+    """True when `curl <args>` POSTs to api.github.com's pulls (or issues) endpoint.
+
+    As in curl, the last `-X` decides the method; with none, data makes the
+    request a POST unless `-G` puts that data in the query string."""
+    if not any(a.startswith(API_HOST) and CREATE_ENDPOINTS[noun].match(a) for a in args):
         return False
+    method, data, in_query = None, False, False
     for i, tok in enumerate(args):
-        if tok in ("-X", "--request") and i + 1 < len(args) and args[i + 1].upper() == "POST":
-            return True
-        if tok in ("-XPOST", "--request=POST"):
-            return True
-        if tok in ("-d", "--data", "--data-raw", "--data-binary", "--json") or tok.startswith("--data"):
-            return True
-    return False
+        if tok in ("-X", "--request"):
+            method = args[i + 1] if i + 1 < len(args) else method
+        elif tok.startswith(("-X", "--request=")):
+            method = tok.removeprefix("--request=").removeprefix("-X")
+        elif tok in ("-G", "--get"):
+            in_query = True
+        elif tok in ("-d", "--json") or tok.startswith("--data"):
+            data = True
+    return method.upper() == "POST" if method else data and not in_query
 
 
 def _argvs(command, fallback):
@@ -330,23 +348,32 @@ def _xargs_runs(argv, test):
     return test(inner)
 
 
-def _creates_pr_argv(argv):
-    via_xargs = _xargs_runs(argv, _creates_pr_argv)
+def _creates_argv(argv, noun):
+    via_xargs = _xargs_runs(argv, lambda inner: _creates_argv(inner, noun))
     if via_xargs is not None:
         return via_xargs
     gh = _program(argv, "gh")
-    if gh and len(gh) > 2 and gh[1] == "pr" and gh[2] in GH_PR_CREATE_WORDS:
+    if gh and len(gh) > 2 and gh[1] == noun and gh[2] in GH_CREATE_WORDS:
         return True
-    if gh and len(gh) > 1 and gh[1] == "api" and _gh_api_creates_pr(gh[2:]):
+    if gh and len(gh) > 1 and gh[1] == "api" and _gh_api_creates(gh[2:], noun):
         return True
     curl = _program(argv, "curl")
-    return bool(curl and _curl_creates_pr(curl[1:]))
+    return bool(curl and _curl_creates(curl[1:], noun))
+
+
+def _command_creates(command, noun):
+    argvs = _argvs(command, FALLBACK_CREATE[noun].search)
+    return argvs is None or any(_creates_argv(a, noun) for a in argvs)
 
 
 def command_creates_pr(command):
     """True when a shell command opens a PR (gh pr create/new, gh api POST .../pulls, curl POST)."""
-    argvs = _argvs(command, lambda t: FALLBACK_PR_CREATE.search(t) or FALLBACK_API_CREATE.search(t))
-    return argvs is None or any(_creates_pr_argv(a) for a in argvs)
+    return _command_creates(command, "pr")
+
+
+def command_creates_issue(command):
+    """True when a shell command files an issue, in the same forms as `command_creates_pr`."""
+    return _command_creates(command, "issue")
 
 
 def _is_true(value):
@@ -360,14 +387,14 @@ def _created_pr_target(argv):
     BASE is None when the call names no base or sends it in an `--input` body."""
     gh = _program(argv, "gh")
     base, draft = None, False
-    if gh and len(gh) > 2 and gh[1] == "pr" and gh[2] in GH_PR_CREATE_WORDS:
+    if gh and len(gh) > 2 and gh[1] == "pr" and gh[2] in GH_CREATE_WORDS:
         for name, value in _gh_options(gh[3:], PR_CREATE_LONG_VALUE, PR_CREATE_SHORT_VALUE):
             if name in ("-B", "--base"):
                 base = value
             elif name in ("-d", "--draft"):
                 draft = _is_true(value or "true")
         return base, draft
-    if gh and len(gh) > 1 and gh[1] == "api" and _gh_api_creates_pr(gh[2:]):
+    if gh and len(gh) > 1 and gh[1] == "api" and _gh_api_creates(gh[2:]):
         for field in _gh_api_endpoint(gh[2:])[2]:
             key, _, value = field.partition("=")
             if key == "base":
@@ -403,7 +430,7 @@ def created_pr_repo(command):
     left to the caller's attribution search."""
     for argv in _argvs(command, lambda t: False) or []:
         gh = _program(argv, "gh")
-        if not (gh and len(gh) > 1 and gh[1] == "api" and _gh_api_creates_pr(gh[2:])):
+        if not (gh and len(gh) > 1 and gh[1] == "api" and _gh_api_creates(gh[2:])):
             continue
         m = PULLS_ENDPOINT.match(_gh_api_endpoint(gh[2:])[0])
         # `{owner}/{repo}` is gh's placeholder, filled from the cwd the PR was
@@ -453,3 +480,17 @@ def creates_pr(tool, args):
     if tool == "Bash" and isinstance(args, dict):
         return command_creates_pr(args.get("command"))
     return False
+
+
+def creates_issue(tool, args):
+    """True when the tool call (name, input dict) files an issue.
+
+    `issue_write` also closes, relabels and edits, which files nothing."""
+    name = standard_github_name(tool) or str(tool or "")
+    if CREATE_ISSUE_TOOL.match(name):
+        return True
+    if not isinstance(args, dict):
+        return False
+    if ISSUE_WRITE_TOOL.match(name):
+        return args.get("method", "create") == "create"
+    return tool == "Bash" and command_creates_issue(args.get("command"))

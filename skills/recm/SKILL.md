@@ -121,6 +121,10 @@ Always enforce these strict repository principles:
 1. **Local Inference Prohibited**:
    - **Never** run Ollama, LM Studio, llama.cpp, or on-device local models.
    - Local inference can crash the user's computer.
+   - A call to Ollama Cloud's API (`api.ollama.com`) runs the model on Ollama's servers, so the ban is read as not reaching it
+     (inferred;
+     the user has not ruled on it).
+     [`delegate-to-opencode`](../delegate-to-opencode/SKILL.md) says when to use it.
    - Exception: [batch jobs on the WWU CS cluster](../../memories/wwu-cs-it-instructions.md#llm-batch-jobs) (Ezra, 2026-12-22).
    - "Local" strictly means *reachable through this computer's CLI* (hosted/cloud models), not running on local hardware.
 2. **No LLM Algorithmic Thinking**:
@@ -181,8 +185,8 @@ When evaluating a repository, issue, or task, follow these steps:
 
 ## Relationship to Other Skills
 
-- Always consider Fable in the Claude tier, and ask Ezra on a decision card when it would be the best fit;
-  it needs his explicit yes for each launch ([`no-fable-subagents`](../../shared/workflow/no-fable-subagents.md)).
+- Always consider Fable in the Claude tier, use it without asking when the task needs it,
+  and tell the user why ([`fable-subagents`](../../shared/workflow/fable-subagents.md)).
 - **[`select-model`](../select-model/SKILL.md)**: Focuses narrowly on choosing among Claude model tiers (Fable, Haiku, Sonnet, Opus).
 - **[`assess-model-fit`](../assess-model-fit/SKILL.md)**: Assesses whether the active model tier is struggling and warrants escalation.
 - **[`delegate-to-codex`](../delegate-to-codex/SKILL.md) (`dtc`)**: Operationalizes background dispatch, schema enforcement, and fallback mechanics for Codex.

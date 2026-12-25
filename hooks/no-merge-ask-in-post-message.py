@@ -40,6 +40,10 @@ THREAD_SESSION = "You are a Thread Session"
 _VERB = (r"(?:say|type|write|reply|respond|send|post|give|grant|issue|need|needs|"
          r"needed|want|wants|require|requires|awaiting|await|waiting\s+(?:for|on)|"
          r"ask(?:ing)?(?:\s+\w+)?\s+for|request(?:ing)?)")
+_WAITS = r"\b(?:awaiting|waiting\s+(?:for|on)|needs?)\s+(?:your|ezra'?s?)\s+"
+_OK = r"(?:approval|ok|okay|go-ahead)\b"
+_CLAUSE = r"(?:[^.;\n?!]|\.(?=\w))*"  # a dot inside a URL or a file name ends no clause
+_PR_OR_MERGE = r"(?:\bmerg(?:e[sd]?|ing)\b|\bPRs?\b|\bpull\s+requests?\b|#\d|/pull/\d)"
 ASKS = [
     re.compile(rf"\b{_VERB}\b[^.\n?!]{{0,40}}?\bmwc\b", re.I),
     re.compile(r"\bmwc\b[^.\n]{0,20}\b(?:please|needed|required|from you|from ezra)\b", re.I),
@@ -48,9 +52,13 @@ ASKS = [
     re.compile(r"\b(?:ok|okay|fine|good)\s+to\s+merge\s*\?", re.I),
     re.compile(r"\b(?:permission|approval|go-ahead|ok|okay)\s+(?:to|for)\s+(?:the\s+)?merge\b", re.I),
     re.compile(r"\bplease\s+merge\b", re.I),
-    re.compile(
-        r"\b(?:awaiting|waiting\s+(?:for|on)|needs?)\s+(?:your|ezra'?s?)\s+"
-        r"(?:merge|approval|ok|okay|go-ahead)\b", re.I),
+    re.compile(_WAITS + r"merge\b", re.I),
+    # "Needs your OK" alone may ask for a push or another step (ai-config#5638), so
+    # it needs a form of "merge" or a PR in the same clause, on either side. The clause
+    # ends at . ; ? ! or a line end. Nothing else about the wording is read, so a
+    # clause that names one of them beside an OK for something else is denied too.
+    re.compile(rf"{_PR_OR_MERGE}{_CLAUSE}{_WAITS}{_OK}", re.I),
+    re.compile(rf"{_WAITS}{_OK}{_CLAUSE}{_PR_OR_MERGE}", re.I),
     re.compile(r"\b(?:waiting|awaiting)\s+(?:for\s+)?(?:you|ezra)\s+to\s+merge\b", re.I),
     # The line he types is a merge ask under another name, and so is the line
     # itself printed for him to paste (ai-config#6017). It needs a word that asks

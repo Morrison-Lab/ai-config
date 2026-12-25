@@ -235,7 +235,11 @@ Two calls cost one extra round trip and make the commit durable before anything 
 
 - **Do:** commit in one Bash call, then push in the next.
 - **Do:** check `git rev-parse HEAD` against what you expected whenever a push is refused, rather than assuming only the push was lost.
+- **Do:** after a refused call that held an edit, run `git diff` in its own call and look for each change before you commit or describe it.
+  `hooks/no-commit-after-refused-edit.py` denies the commit, the push and the PR until you do ([ai-config#5831](https://github.com/Morrison-Lab/ai-config/issues/5831)).
 - **Don't:** read a push refusal as a statement about the push alone when the same call carried a commit.
+- **Don't:** list a change in a PR body because you wrote the command that makes it.
+  List what the diff holds.
 - **Don't:** expect a hook to stop the chained form -- [`no-commit-chained-to-push.py`](../../hooks/no-commit-chained-to-push.py) refused it until [#4177](https://github.com/Morrison-Lab/ai-config/issues/4177) unregistered it on 2026-10-01, and [`flag-chained-push.py`](../../hooks/flag-chained-push.py) only warns.
 
 These hooks look at `git push` only.
@@ -299,6 +303,10 @@ An agent must never route around a push block by publishing through an alternati
 - **Do:** when `ls-remote` is empty, query
   `gh pr list --state all --head <branch>` before treating the next push as a first publish.
   MERGED means do not recreate.
+- **Do:** never pass an empty reading to a later command: write `${sha:?ls-remote returned nothing}` where the command uses it, so an empty value stops the line there,
+  and then run the `gh pr list` check in the bullet above.
+  With `$sha` empty, `git fetch origin $sha && git merge $sha` fetches the remote's default refs and merges whichever one `FETCH_HEAD` names
+  (it merged another PR's commit on 2026-11-12, [ai-config#5456](https://github.com/Morrison-Lab/ai-config/issues/5456)).
 - **Do:** re-read a file before editing it whenever a checkout, pull, or
   reset has happened since your last read of it.
 - **Don't:** treat an earlier fetch, sync, or green CI run as the check --- each was a reading of a moment that has passed.

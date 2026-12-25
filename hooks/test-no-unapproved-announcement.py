@@ -117,6 +117,7 @@ os.mkdir(os.path.join(TMP, "sub"))
 os.makedirs(os.path.join(TMP, "repo", "hooks"))
 for name, code in [("sub/post.py", "import canvasapi\nc.create_discussion_topic(is_announcement=True)"), ("p.R",
                    "httr::PUT(u_topic_announcement)"), ("read.py", "print(canvasapi.get_announcements())"),
+                   ("helper.py", "def post(text):\n    return text\nCASES = [('class announcement', post('x'))]\n"),
                    ("notes.py", "# post the weekly summary\nprint('announcement')"), ("test-x.py", "is_announcement=True"), ("copy.py", open(SUBJECT, encoding="utf-8").read()),
                    ("test_post.py", "requests.post(u_announcement)"), ("rq.py", "from requests import post\npost(u_announcement)"),
                    ("ul.py", "urllib.request.Request(u_discussion_topic, data=b)"), ("dn.ts", "fetch('https://x/api/v1/announcement', {method: 'POST'})"),
@@ -137,7 +138,7 @@ for name, code in [("sub/post.py", "import canvasapi\nc.create_discussion_topic(
     with open(os.path.join(TMP, name), "w", encoding="utf-8") as fh:
         fh.write(code)
 SCRIPTS = {"python3 sub/post.py": "deny", "cd sub && python3 post.py": "deny", "python3.12 sub/post.py": "deny",
-           "Rscript p.R": "deny", "python3 read.py": None, "python3 notes.py": None, "python3 test-x.py": None, "python3 copy.py": None,
+           "Rscript p.R": "deny", "python3 read.py": None, "python3 notes.py": None, "python3 helper.py": None, "python3 test-x.py": None, "python3 copy.py": None,
            "python3 gone/announcement.py": "deny", "python3 -m pytest -k announcement": None, "python3 -c 'print(1)'": None,
            "python3 <sub/post.py": "deny", "sub/post.py": "deny", "python3 -W ignore sub/post.py": "deny", "deno run dn.ts": "deny",
            "cd sub && python3 -c 'import post'": "deny", "python3 test_post.py": "deny", "python3 rq.py": "deny", "python3 ul.py": "deny",

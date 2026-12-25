@@ -31,6 +31,13 @@ def call(name, error, **inp):
         {"type": "tool_result", "tool_use_id": "t1", "is_error": error, "content": "x"}]}}]
 
 
+def post(text):
+    """A project thread's reply, which only this tool delivers (#5075)."""
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "p1", "name": "mcp__hearthbot__post_message",
+         "input": {"text": text, "update_type": "result"}}]}}
+
+
 def say(text):
     return {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}}
 
@@ -57,6 +64,16 @@ CASES = [
      False, "mechanism cited"),
     ([user("learn this"), tool("Write", file_path=MEM), say("memory only: a one-off device path")],
      False, "memory-only reason stated"),
+    ([user("learn this"), tool("Write", file_path=MEM), post("Done.\nMechanism: https://github.com/o/r/pull/1")],
+     False, "mechanism cited in a posted reply (#5075)"),
+    ([user("learn this"), tool("Write", file_path=MEM), post("memory only: a one-off device path")],
+     False, "memory-only reason in a posted reply (#5075)"),
+    ([user("learn this"), tool("Write", file_path=MEM), post("Saved it to memory.")],
+     True, "a posted reply with no reason (#5075)"),
+    ([user("learn this"), tool("Write", file_path=MEM), say("memory only: a one-off device path"), post("Saved it.")],
+     True, "a reason in narration the user never sees, before the post"),
+    ([user("learn this"), tool("Write", file_path=MEM), post("Saved it."), say("memory only: a one-off device path")],
+     True, "a reason in narration the user never sees, after the post"),
     ([user("old"), tool("Write", file_path=MEM), say("ok"), user("next"), say("hi")], False,
      "an earlier turn's memory write is not this turn's"),
     ([user("hi"), say("hello")], False, "no memory write"),
@@ -95,6 +112,45 @@ CASES = [
      False, "memory-tool write with a stated reason"),
     ([user("learn this"), tool("mcp__memory__memory_read", path="/channel_private/a.md")],
      False, "a memory read is not a write"),
+]
+
+# ai-config#6566: which calls file an issue, open a PR or push, after a memory write.
+MEMORY_WRITE = tool("mcp__memory__memory_write", path="/channel_private/a.md", content="x")
+API = "https://api.github.com/repos/o/r"
+CASES += [
+    ([user("learn this"), MEMORY_WRITE, tool(name, **inp)], block, f"{label} ({name})")
+    for block, label, name, inp in [
+        (True, "closing an issue", "mcp__github__issue_write", {"method": "update", "state": "closed"}),
+        (False, "filing an issue", "mcp__github__issue_write", {"method": "create", "title": "x"}),
+        (False, "filing an issue", "mcp__github__create_issue", {"title": "x"}),
+        (False, "issue_write creates by default", "mcp__github__issue_write", {"title": "x"}),
+        (False, "pushing files", "mcp__github__push_files", {"branch": "b", "files": []}),
+        (True, "a push that names no repo-work path", "Bash", {"command": "git push -u origin b"}),
+        (False, "opening a PR", "mcp__github__create_pull_request_with_copilot", {"title": "x"}),
+        (False, "deleting a repo file", "mcp__github__delete_file", {"path": "a.md"}),
+        (False, "writing a repo file", "mcp__github__create_or_update_file", {"path": "a.md"}),
+        (False, "gh issue new", "Bash", {"command": "gh issue new --title t --body-file b.md"}),
+        (True, "listing issues with fields", "Bash", {"command": "gh api -X GET repos/o/r/issues -f state=open"}),
+        (True, "a command inside an echo", "Bash", {"command": "echo 'gh api repos/o/r/issues -f title=t'"}),
+        (False, "--field", "Bash", {"command": "gh api repos/o/r/issues --field title=t"}),
+        (False, "--input", "Bash", {"command": "gh api repos/o/r/issues --input body.json"}),
+        (False, "gh issue create", "Bash", {"command": "gh issue create --title t --body-file b.md"}),
+        (False, "gh pr new, wrapped", "Bash", {"command": "timeout 60 gh pr new --title t --body-file b.md"}),
+        (True, "gh issue close", "Bash", {"command": "gh issue close 5"}),
+        (False, "curl with data", "Bash", {"command": f"curl -d @b.json {API}/issues"}),
+        (True, "curl -G with data", "Bash", {"command": f"curl -G -d state=open {API}/issues"}),
+        (True, "curl whose last -X is GET", "Bash", {"command": f"curl -X POST -X GET -d @b.json {API}/pulls"}),
+        (True, "curl comment", "Bash", {"command": f"curl -d @b.json {API}/issues/5/comments"}),
+    ]
+]
+CASES += [
+    ([user("learn this"), tool(name, **{key: path})], True, f"memory path {path!r} ({name})")
+    for name, key, path in [
+        ("mcp__memory__memory_write", "path", "channel_private/a.md"),
+        ("mcp__memory__memory_append", "path", "./memory/a.md"),
+        ("mcp__memory__memory_str_replace", "path", "memories/a.md"),
+        ("Write", "file_path", "memory/a.md"),
+    ]
 ]
 
 

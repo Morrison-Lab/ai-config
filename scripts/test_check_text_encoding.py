@@ -55,7 +55,7 @@ def run_script(*args: str) -> tuple[int, str, str]:
         [sys.executable, str(SCRIPT), *args],
         cwd=REPO,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     return proc.returncode, proc.stdout, proc.stderr
 
@@ -243,7 +243,7 @@ def main() -> int:
             [sys.executable, str(SCRIPT), "--diff", "--base", "HEAD", "--repo-root", str(repo_dir)],
             cwd=repo_dir,
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
         )
         check("diff mode clean change passes", proc.returncode == 0)
         check("diff mode clean reports verified", "explicit encoding verified" in proc.stdout)
@@ -254,7 +254,7 @@ def main() -> int:
             [sys.executable, str(SCRIPT), "--diff", "--base", "HEAD", "--repo-root", str(repo_dir)],
             cwd=repo_dir,
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
         )
         check("diff mode flags uncommitted bad text I/O", proc.returncode == 1)
         check("diff mode error names bare open", "bare open()" in proc.stderr)
@@ -265,7 +265,7 @@ def main() -> int:
             [sys.executable, str(SCRIPT), "--diff", "--base", "HEAD", "--repo-root", str(repo_dir)],
             cwd=repo_dir,
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
         )
         check("diff mode flags multi-line bare read_text", proc.returncode == 1)
 
@@ -277,9 +277,77 @@ def main() -> int:
             [sys.executable, str(SCRIPT), "--diff", "--base", "HEAD", "--repo-root", str(repo_dir)],
             cwd=repo_dir,
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
         )
         check("diff mode honors multi-line exemption comment", proc.returncode == 0)
+
+        # 7. Subprocess calls that decode their output (ai-config#4159)
+        def diff_of(body: str, name: str = "sub.py", base: str = "HEAD") -> tuple[int, str]:
+            (repo_dir / name).parent.mkdir(exist_ok=True)
+            write_file(repo_dir, name, body)
+            code, _, err = run_script("--diff", "--base", base, "--repo-root", str(repo_dir))
+            (repo_dir / name).unlink()
+            return code, err
+
+        head = "import subprocess\nfrom subprocess import check_output\n"
+        for label, call in [
+            ("run(text=True)", 'subprocess.run(["git"], text=True)'),
+            ("Popen(universal_newlines=True)", 'subprocess.Popen(["git"], universal_newlines=True)'),
+            ("errors= alone", 'subprocess.run(["git"], errors="replace")'),
+            ("a bare imported name", 'check_output(["git"], text=True)'),
+            ("getoutput", 'subprocess.getoutput("git")'),
+            ("encoding=None", 'subprocess.run(["git"], text=True, encoding=None)'),
+        ]:
+            code, err = diff_of(head + call + "\n")
+            check(f"diff mode flags {label}", code == 1 and "uses text mode" in err)
+        for label, call in [
+            ("a named encoding", 'subprocess.run(["git"], text=True, encoding="utf-8", errors="replace")'),
+            ("bytes output", 'subprocess.run(["git"], capture_output=True)'),
+            ("text=False", 'subprocess.run(["git"], text=False)'),
+            ("another object's run", 'app.run(["git"], text=True)'),
+        ]:
+            check(f"diff mode allows {label}", diff_of(head + call + "\n")[0] == 0)
+
+        bad = 'import subprocess\nsubprocess.run(["git"], text=True)\n'
+        old = write_file(d, "old_sub.py", bad)
+        check("whole-tree mode does not report older subprocess calls", run_script(str(old))[0] == 0)
+
+        def git(*args: str) -> None:
+            subprocess.run(["git", *args], cwd=repo_dir, capture_output=True, check=True)
+
+        git("add", "-A")
+        git("commit", "-m", "clean tree")
+        empty = ["--diff", "--base", "HEAD", "--repo-root", str(repo_dir)]
+        check("an empty diff exits 2", run_script(*empty)[0] == 2)
+        check("--allow-empty passes an empty diff", run_script(*empty, "--allow-empty")[0] == 0)
+        empty[2] = "no-such-ref"
+        check("--allow-empty still fails on a base it cannot read",
+              run_script(*empty, "--allow-empty")[0] == 2)
+
+        # A mirrored file is fixed in the repository that owns it.
+        (repo_dir / "scripts").mkdir()
+        write_file(repo_dir, "scripts/triage-backlog.py", bad)
+        code, _, _ = run_script("--diff", "--base", "HEAD", "--repo-root", str(repo_dir))
+        check("diff mode skips an untracked mirrored file's subprocess calls", code == 0)
+        write_file(repo_dir, "scripts/triage-backlog.py", "x = 1\n")
+        git("add", "scripts")
+        git("commit", "-m", "mirror")
+        write_file(repo_dir, "scripts/triage-backlog.py", bad)
+        code, _, _ = run_script("--diff", "--base", "HEAD", "--repo-root", str(repo_dir))
+        check("diff mode skips a mirrored file's subprocess calls", code == 0)
+        git("checkout", "--", "scripts")
+
+        # What the base changed after the branch left it is not the branch's.
+        write_file(repo_dir, "moved.py", bad)
+        git("add", "moved.py")
+        git("commit", "-m", "old call")
+        git("checkout", "-b", "feature")
+        git("checkout", "main")
+        write_file(repo_dir, "moved.py", "x = 1\n")
+        git("commit", "-am", "fix on main")
+        git("checkout", "feature")
+        check("diff mode ignores lines the base changed since the branch point",
+              diff_of("y = 1\n", base="main")[0] == 0)
 
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0

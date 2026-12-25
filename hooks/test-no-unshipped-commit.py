@@ -112,7 +112,7 @@ handle, reply_path = tempfile.mkstemp()
 with os.fdopen(handle, "w") as stream:
     stream.write(json.dumps({"type": "assistant", "message": {"content": [
         {"type": "text", "text": "internal narration nobody saw"},
-        {"type": "tool_use", "name": "mcp__hearthbot__reply", "input": {"text": "delivered reply text"}},
+        {"type": "tool_use", "name": "mcp__hearthbot__post_message", "input": {"text": "delivered reply text"}},
     ]}}) + "\n")
 
 
@@ -2135,3 +2135,56 @@ wt_quoted = {"type": "user", "message": {"content": [{
 assert wt_in_flight([wt_result, wt_quoted]) is True, \
     "a Read result quoting a hand-back must not discharge"
 print("PASS: Read result quoting a hand-back is refused (ai-config#3045)")
+
+# --- ai-config#4913: the session stands outside any repository ---------------
+# The commit was made in a scratch clone, so that clone decides the verdict.
+OUTSIDE = tempfile.mkdtemp()
+
+
+def outside_verdict(target):
+    recorded = transcript([f"git -C {target} commit -m x"])
+    try:
+        return subject.decide(OUTSIDE, recorded)
+    finally:
+        os.unlink(recorded)
+
+
+def scratch_clone(*steps):
+    return gitrepo(BASE, "git remote add origin BARE", "git push -q -u origin main",
+                   "git checkout -q -b topic",
+                   "echo a > a && git add a && git commit -q -m work", *steps)[0]
+
+
+SQUASH_MERGED = ("git push -q -u origin topic",
+                 "git checkout -q main && git merge -q --squash topic",
+                 "git commit -q -m squashed && git push -q origin main",
+                 "git checkout -q topic && git push -q origin --delete topic")
+gone_branch = scratch_clone(*SQUASH_MERGED)
+assert subject.unpushed_count(gone_branch) is None, "the fixture's upstream must be gone"
+assert outside_verdict(gone_branch) == "", \
+    "a squash-merged branch deleted on the remote must not block"
+_after_merge = scratch_clone(*SQUASH_MERGED,
+                             "echo b > b && git add b && git commit -q -m later")
+assert "undefined" in outside_verdict(_after_merge), \
+    "a commit made after the merge is not shipped, so it still blocks"
+_closed_unmerged = scratch_clone("git push -q -u origin topic",
+                                 "git push -q origin --delete topic")
+assert "undefined" in outside_verdict(_closed_unmerged), \
+    "a branch deleted without merging is not shipped, so it still blocks"
+assert outside_verdict(scratch_clone("git push -q -u origin topic")) == "", \
+    "a pushed scratch clone must not block"
+assert outside_verdict(os.path.join(OUTSIDE, "deleted-clone")) == "", \
+    "a deleted scratch clone must not block"
+_never_pushed = scratch_clone()
+_reason = outside_verdict(_never_pushed)
+assert f"1 in '{_never_pushed}'" in _reason, _reason
+_no_remote = gitrepo(BASE, HOOK)[0]
+assert "undefined" in outside_verdict(_no_remote), \
+    "a clone with no remote cannot be shown shipped, so it still blocks"
+assert "undefined" in outside_verdict("relative/clone"), \
+    "a relative path cannot be placed, so it still blocks"
+_unnamed = transcript(["git commit -m x"])
+assert "undefined" in subject.decide(OUTSIDE, _unnamed), \
+    "a commit that names no directory still blocks"
+os.unlink(_unnamed)
+print("PASS: outside a repository, the clone committed in decides (ai-config#4913)")

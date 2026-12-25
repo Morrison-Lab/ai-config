@@ -11,8 +11,10 @@ Tests:
 """
 
 import importlib.util
+import io
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, mock_open, patch
@@ -331,6 +333,23 @@ class TestPrePushReview(unittest.TestCase):
             mentioned, expected_commit_sha=commit)
         self.assertTrue(is_valid)
         self.assertTrue(is_clean)
+
+    def test_a_rejected_report_is_kept_for_diagnosis(self):
+        # ai-config#6504: only one line of the rejection survived, so its cause was unknown.
+        raw = "Looks good to me \u2014 no headings here."
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(reviewer.tempfile, "tempdir", tmp), \
+                patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertFalse(reviewer.validate_review_output(raw, expected_commit_sha="12345678abcdef00"))
+            kept = os.listdir(tmp)
+            self.assertEqual(len(kept), 1)
+            path = os.path.join(tmp, kept[0])
+            self.assertIn(path, err.getvalue())
+            with open(path, encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), raw)
+            self.assertFalse(reviewer.validate_review_output("  "))
+            self.assertEqual(os.listdir(tmp), kept)
+            self.assertIn("output was empty", err.getvalue())
 
     def test_validate_review_output(self):
         commit = "12345678abcdef00"

@@ -159,9 +159,10 @@ Recommend removing the submodule entirely per [`remove-redundant-plugin-submodul
 
 The "What to audit" and changelog-reading steps have no need for Edit/Write
 access. Delegate them to the `dependency-auditor` custom agent
-(`.claude/agents/dependency-auditor.md`) for a hard, harness-enforced
-guarantee against Edit/Write tool use before the report is reviewed ---
-tighter than this skill's own instruction-only discipline, though the agent
+(`.claude/agents/dependency-auditor.md`), whose allowlist omits Edit and Write.
+Claude Code enforces that allowlist;
+some other harnesses still grant both tools.
+It is tighter than this skill's own instruction-only discipline, though the agent
 retains `Bash` for read-only checks, so avoiding a write-capable shell
 command (`renv::update()` without `check = TRUE`, `pre-commit autoupdate`)
 is still instruction-level. Run the "Reporting and follow-through" steps

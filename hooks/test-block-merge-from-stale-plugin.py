@@ -235,7 +235,8 @@ try:
     # 14. The repo's own hooks.json registers this hook for both merge
     # surfaces, with the script field matching_hooks uses to skip itself.
     spec = json.loads((HOOK.parent / "hooks.json").read_text(encoding="utf-8"))
-    groups = [g.get("matcher") for g in spec["hooks"]["PreToolUse"]
+    groups = [part for g in spec["hooks"]["PreToolUse"]
+              for part in str(g.get("matcher")).split("|")
               if any(h.get("script") == HOOK.name for h in g.get("hooks", []))]
     check("14 registered for Bash and mcp__github__.*",
           "Bash" in groups and "mcp__github__.*" in groups, f"{groups}")

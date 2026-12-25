@@ -25,6 +25,9 @@ A plain `gh repo create` produces an empty repository that lacks the lab's workf
 - Create from it:
   `gh repo create Morrison-Lab/<name> --template Morrison-Lab/<template> --private` (or `--public`).
 - Name the template in the brief when a Remote Control session does the creating, because a cloud session cannot create organization repositories (it gets a 403).
+  Write the whole chained command below into that brief, with the `apply-all.sh` step, and not a bare `gh repo create`.
+  The hook refuses a bare create in the session that runs it, so the brief's author never sees the refusal
+  (2026-12-11 and 2026-12-13, [ai-config#6691](https://github.com/Morrison-Lab/ai-config/issues/6691)).
 - Creating the repository is only the first step: run the [`configure-repo`](../../skills/configure-repo/SKILL.md) skill on it next.
   Its first PR wires `AGENTS.md` to ai-config and adds the baseline CI, the review workflows and the repository's own notes.
 - For a site template (`qwt`, `qbt`), turn on Pages in the same Remote Control session that creates the repository, never as a later ask.

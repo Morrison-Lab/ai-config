@@ -1,19 +1,33 @@
 # Run these checks before the first push of a new hook
 
+A pull request that adds a hook changes all of these files ([#5834](https://github.com/Morrison-Lab/ai-config/issues/5834)):
+
+- `hooks/<name>.py`, and `hooks/messages/<name>.md` when its message has eight lines or more.
+- `hooks/test-<name>.py`.
+- `hooks/hooks.json`, and the copy that `python3 scripts/gen-hooks-plugin.py` writes from it.
+- The hook's rows in `README.md` and in [`memories/hooks.md`](../../memories/hooks.md).
+- The writer rule, in a `shared/**/*.md` fragment, `AGENTS.md`, `CLAUDE.md` or a `skills/*/SKILL.md`.
+- `docs/topic-map.md`, when the writer rule is a new `shared/` file or changes the opening of one (`python3 scripts/gen-topic-map.py` writes it).
+- The reviewer rule, in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md).
+- One `skills/*/SKILL.md`, or a `skill-impact: none - <reason>` line in the pull request's description.
+
 [ai-config#5117](https://github.com/Morrison-Lab/ai-config/pull/5117) took four pushes because scripts that decide each miss ran only in CI and review (2026-11-08).
 
 - **Do:** run `python3 scripts/check-text-encoding.py` (every `open()` takes `encoding="utf-8"`), `python3 scripts/check-hook-output-shape.py` (a Stop hook's test parses the output and asserts `decision` and `reason`), and `python3 scripts/check-hook-catalog.py` before pushing.
+- **Do:** make a test's fake `gh`, `glab` or other program exit 1 on a call it does not expect, so a hook that asks the wrong question fails its test.
+  A reviewer asks which argument the fake would reject.
+  `scripts/check-hook-test-argv.py` fails a test whose fakes all ignore their arguments ([#2458](https://github.com/Morrison-Lab/ai-config/issues/2458)).
 - **Do:** block a Stop through `stop_notice` in `scripts/lib/agent_notice.py`, which blocks once per turn, keeps the temp sentinel out of the project, and shows the user the message.
 - **Do:** run `python3 scripts/check-ascii-punctuation.py <hook>` too.
   Write a curly quote in a regex as the escape `\u201c`, which `re` reads inside a raw string.
   [#5686](https://github.com/Morrison-Lab/ai-config/pull/5686) went red on its first push because the glyph itself landed in the file (2026-11-15).
   2nd occurrence: [#6319](https://github.com/Morrison-Lab/ai-config/pull/6319), U+2019 in a regex and its test (2026-12-01).
-- **Don't:** trust that an escape typed in an edit reached the file as an escape.
-  A Write or Edit call can turn it into the glyph, so print the line back with `cat -A`.
 - **Do:** run each checker on its own and read its exit status before any `| tail`.
   `check-hook-catalog.py` prints a clean-looking summary line on failure too (ai-config#5125).
 - **Do:** write an alternation matcher in a README hook row with `\|` and no `[...]` character class, which the catalog checker's row regex cannot parse.
 - **Do:** count a tool call as an event only when its paired `tool_result` carries no `is_error`, as `hooks/warn-red-own-pr-at-stop.py` does.
+- **Don't:** trust that an escape typed in an edit reached the file as an escape.
+  A Write or Edit call can turn it into the glyph, so print the line back with `cat -A`.
 - **Don't:** assert a block by searching stdout for the word, or take state from `tool_use` blocks alone.
 - **Don't:** keep a block-once marker beside the transcript.
 
@@ -79,7 +93,10 @@ A GitHub MCP server can be registered under a name other than `github`, and its 
 The forwarder does not run for a hook on another tool or event, such as `Bash` or `Stop`, so that hook's transcript still has the other names ([#7004](https://github.com/Morrison-Lab/ai-config/issues/7004)).
 
 - **Do:** read the transcript through `standard_lines` in `scripts/lib/tool_names.py` (`for line in standard_lines(fh):`) in any hook that looks there for a GitHub MCP call, and add the hook to `READERS` in `scripts/test_tool_names.py`.
+- **Do:** read the transcript the same way in any hook that counts, pairs or lists its events.
+  After a compaction the file can repeat its earlier lines under the same `uuid`, and `standard_lines` gives each line once ([#4390](https://github.com/Morrison-Lab/ai-config/issues/4390)).
 - **Do:** when a hook gains an import from `scripts/lib`, keep what it did before when that one file is missing, and say on stderr that the file is missing, as the hooks in `READERS` do.
+- **Don't:** count a raw transcript line, or keep a hook's own set of seen `uuid`s.
 - **Don't:** compare a name from a raw transcript line with `mcp__github__...`.
   `scripts/test_tool_names.py` fails on a hook that writes such a name in a string and reads a transcript with no `standard_lines` call, unless `EXEMPT` there gives the reason.
   It does not see a name put together from parts, or a second, raw read beside a standardized one.
@@ -87,10 +104,10 @@ The forwarder does not run for a hook on another tool or event, such as `Bash` o
 A cloud session refuses every tool call when its hook list is over the host's unpublished cap, and one copy of ai-config's hooks is known to load while two are not ([#6752](https://github.com/Morrison-Lab/ai-config/issues/6752)).
 `scripts/check-hook-budget.py` fails `validate` when `hooks/hooks.json` outgrows its budget, and the reviewer checks for the same growth ([`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md)).
 
-- **Do:** bind a hook that covers several named tools with one `|` matcher (`"Write|Edit|NotebookEdit"`), which is one entry.
-- **Don't:** repeat the same entry under `Write`, `Edit` and `NotebookEdit`, which is three.
-  The check fails that too ([#7232](https://github.com/Morrison-Lab/ai-config/issues/7232)).
+- **Do:** bind a hook that covers several named tools with one `|` matcher (`"Write|Edit|NotebookEdit"`, `"mcp__github__.*|Bash"`), which is one entry.
 - **Do:** make room for a new hook by retiring a superseded one or shortening `why` texts, and run `python3 scripts/check-hook-budget.py` before pushing.
+- **Don't:** repeat the same entry under `Write`, `Edit` and `NotebookEdit`, which is three.
+  The check fails that too, for `Bash` and pattern matchers as well ([#7232](https://github.com/Morrison-Lab/ai-config/issues/7232)).
 - **Don't:** raise `MAX_ENTRIES` or `MAX_BYTES` without evidence that the larger list loads in a cloud session resumed after a worker restart.
 
 - **Do:** split a shell command into stages with `shlex` (`punctuation_chars=";&|\n"`), as [`least-flexible-tool`](../coding/least-flexible-tool.md) says, and test a quoted operator, a trailing operator and an unbalanced quote.

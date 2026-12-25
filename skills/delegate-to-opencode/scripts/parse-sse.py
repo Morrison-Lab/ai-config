@@ -18,11 +18,12 @@ def parse_sse_stream(stream: Iterable[str], out: TextIO = sys.stdout) -> int:
     """Parse SSE lines from stream and write delta content to out.
 
     Returns:
-        0 on success or clean [DONE].
-        1 if an upstream error was encountered or no content was produced.
+        0 when content was produced.
+        1 if an upstream error was encountered or no content was produced,
+        even when the stream ended with a clean [DONE] (ai-config#4514).
     """
     received_any_content = False
-    saw_done = False
+    finish_reason = None
 
     for raw_line in stream:
         line = raw_line.strip()
@@ -40,7 +41,6 @@ def parse_sse_stream(stream: Iterable[str], out: TextIO = sys.stdout) -> int:
         if line.startswith("data:"):
             payload = line[5:].strip()
             if payload == "[DONE]":
-                saw_done = True
                 break
 
             try:
@@ -58,6 +58,7 @@ def parse_sse_stream(stream: Iterable[str], out: TextIO = sys.stdout) -> int:
                 if isinstance(choices, list) and choices:
                     first = choices[0]
                     if isinstance(first, dict):
+                        finish_reason = first.get("finish_reason") or finish_reason
                         delta = first.get("delta")
                         if isinstance(delta, dict):
                             content = delta.get("content")
@@ -66,7 +67,14 @@ def parse_sse_stream(stream: Iterable[str], out: TextIO = sys.stdout) -> int:
                                 out.flush()
                                 received_any_content = True
 
-    return 0 if (received_any_content or saw_done) else 1
+    if received_any_content:
+        return 0
+    hint = (
+        ": the model spent its whole max_tokens budget on reasoning, so raise max_tokens or ask for brief reasoning"
+        if finish_reason == "length" else ""
+    )
+    sys.stderr.write(f"error: no answer text in the stream (finish_reason {finish_reason}){hint}\n")
+    return 1
 
 
 def main(argv: list[str] | None = None) -> int:

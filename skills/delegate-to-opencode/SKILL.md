@@ -297,8 +297,13 @@ Do not use the pay-as-you-go path `/zen/v1`, which has no funds and returns 402 
   On [#5940](https://github.com/Morrison-Lab/ai-config/pull/5940) (2026-11-19) three free reads of a bare diff returned only false findings about code outside it, and the same model read the same head CLEAN once it had the functions' source.
   On [mlg#432](https://github.com/Morrison-Lab/mlg/pull/432) (2026-11-24) a free read invented the parameters that an exercise's key depends on, because the hunks left them out.
   `scripts/diff-with-context.py` prints the diff, then the full source of each Python function it touches with the functions in that file they call, and each other changed file.
+  For a Markdown file over 60 KB it prints each section a hunk touches in full.
+  [#5879](https://github.com/Morrison-Lab/ai-config/pull/5879) took nine reads to come back clean, mostly because the reviewer never saw the steps around the new text ([#5899](https://github.com/Morrison-Lab/ai-config/issues/5899)).
   - **Do:** build `diff.txt` with it for every read by a model without tools, and paste any function from another file that the change depends on.
   - **Do:** check any value or line a finding cites that the diff does not show before you act on the finding.
+  - **Do:** write the brief's note of verified facts for the PR in hand.
+  - **Do:** after a second round of findings on wording, stop and follow [`avoid-rabbit-holes`](../../shared/workflow/avoid-rabbit-holes.md) rather than spend the shared weekly quota on a third.
+  - **Don't:** reuse a context note from another PR: the one sent with #5879 described #5880's step numbers.
   - **Don't:** send a bare `git diff`, or describe the missing code in your own words in the brief.
 - `cat-jam-free` and `longcat-2.5-preview-free` answered through the proxy on 2026-10-15 while the Go quota was exhausted.
   On 2026-11-09 both returned "Upstream request failed: Model is unavailable".
@@ -366,6 +371,7 @@ Do not use the pay-as-you-go path `/zen/v1`, which has no funds and returns 402 
 
   On 2026-12-01 `beam-contributor`, sent the 37 KB diff of [gha#2257](https://github.com/Morrison-Lab/gha/pull/2257), streamed 266 reasoning tokens that planned to "list files" with tools it does not have, then stopped with `finish_reason: stop` and no `content` at all.
   `parse-sse.py` printed nothing, which reads like a hung call rather than a missing verdict.
+  Since [ai-config#4514](https://github.com/Morrison-Lab/ai-config/issues/4514) it exits 1 there and prints the `finish_reason` on stderr.
   The same request with "You have no tools and cannot read the repository;
   judge from the diff alone and answer now" in the prompt returned `VERDICT: CLEAN` ([gha#2257 relay](https://github.com/Morrison-Lab/gha/pull/2257#issuecomment-7330697734)).
 
@@ -459,6 +465,7 @@ for line in sys.stdin:
 ```
 
 **Model reliability for large prompts in cloud sessions:**
+
 - `deepseek-v4-pro`: Verified reliable on 2026-10-12 with `"stream": true` on review-sized prompts, returning complete reviews over several minutes.
   On 2026-11-17 a streamed ~25 KB prompt combining five PRs returned no `delta.content` (see below).
 - `glm-5.3`: Unreliable on large prompts even when streaming.
@@ -530,6 +537,7 @@ rm -f "$PAYLOAD_FILE"
   it can stream megabytes of empty deltas or fail upstream.
 
 Measured in a claude.ai cloud session on 2026-11-12, while merging [ai-config#5482](https://github.com/Morrison-Lab/ai-config/pull/5482):
+
 - `hooks/warn-merge-without-cross-harness-review.py` did not recognise an OpenCode Go review whose `curl` ran inside a Python wrapper script.
   The merge went through only after `curl -sS -N --max-time 1500 https://opencode.ai/zen/go/v1/chat/completions ... --data-binary @req.json -o out.sse` ran directly in a Bash call.
 - The same hook counts only a cross-harness review run in the merging session's own transcript, so a Gemini Flash read that another session posted on the PR did not satisfy it.
@@ -541,6 +549,7 @@ Measured in a claude.ai cloud session on 2026-11-12, while merging [ai-config#54
 - **Don't:** wrap the `curl` in a script, or count another session's posted read, as the merge hook's cross-harness review.
 
 Measured in a claude.ai cloud session on 2026-11-19, reviewing [ai-config#5881](https://github.com/Morrison-Lab/ai-config/pull/5881), [#5887](https://github.com/Morrison-Lab/ai-config/pull/5887) and [#5888](https://github.com/Morrison-Lab/ai-config/pull/5888):
+
 - A request sent without the `x-opencode-session` header that the endpoint list above requires came back as a 206-byte `MissingSessionID` error body with curl exit 0, so the stream parser printed nothing.
 - A `kimi-k3` stream stalled mid-reasoning with no content, and the same patch sent to `deepseek-v4-pro` with "keep reasoning brief" returned a full review.
 - The Go reads found real defects on heads that the Claude CI review had already called CLEAN, among them a command allowlist that still ran arbitrary code.

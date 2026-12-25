@@ -73,6 +73,8 @@ WARN = [
     ("Write", {"file_path": "a.qmd", "content": "$\\left( x \\right)$"}, "\\paren"),
     ("Write", {"file_path": "a.qmd", "content": "$X^\\top y$"}, "\\tp"),
     ("Write", {"file_path": "a.qmd", "content": "$X^{\\top}$"}, "\\tp"),
+    ("Write", {"file_path": "a.qmd", "content": "$\\tp{[\\vx_1, \\ldots, \\vx_n]}$"}, "sizes its brackets"),
+    ("Write", {"file_path": "a.qmd", "content": "$\\tp { [a, b]}$"}, "sizes its brackets"),
     ("Write", {"file_path": "a.qmd", "content": "$\\mathcal{L}(\\theta)$"}, "concept macro"),
     ("Write", {"file_path": "a.qmd", "content": "$\\mathbb{R}^n$"}, "concept macro"),
     ("Write", {"file_path": "a.qmd", "content": "$n \\in \\mathbb{N}$"}, "\\nonnegints"),
@@ -110,6 +112,7 @@ QUIET = [
     ("Write", {"file_path": "main.py", "content": "s = '\\\\mathbb{E}'"}, "not a math-bearing file type"),
     ("Write", {"file_path": "macros/macros.qmd", "content": "\\def\\Ep{\\mathbb{E}}"}, "the library itself"),
     ("Write", {"file_path": "x.qmd", "content": "\\def\\Ex{\\operatorname{E}}"}, "a definition line"),
+    ("Write", {"file_path": "x.qmd", "content": "$\\tp{\\sb{x_1, x_2}} [0, 1]$"}, "sized brackets inside a transpose"),
     ("Write", {"file_path": "x.qmd", "content": "$\\operatorname{rank}(A)$"}, "an operator with no macro rule"),
     ("Write", {"file_path": "x.qmd", "content": "$\\operatorname{Exp}(x)$"}, "a longer name sharing a prefix"),
     ("Write", {"file_path": "x.qmd", "content": "$\\llik(\\theta)$"}, "the macro already used"),
@@ -303,6 +306,20 @@ with tempfile.TemporaryDirectory() as d:
                        capture_output=True, text=True, cwd=repo)
     check(r.returncode == 1 and "\\ESEt" in r.stdout,
           "lint finds a latex-macros/ submodule through .gitmodules without --macros")
+
+    # Each path gets its own repository's library, wherever the lint runs (ai-config#4794).
+    second = make_repo(os.path.join(d, "second"), lib="\\def\\sinc{\\operatorname{sinc}}\n")
+    page = os.path.join(second, "b.qmd")
+    with open(page, "w", encoding="utf-8") as f:
+        f.write("$\\mathrm{ESE}(x)$ and $\\operatorname{sinc}(x)$\n")
+    r = subprocess.run([sys.executable, LINT, os.path.join(repo, "chapters"), page],
+                       capture_output=True, text=True, cwd=d)
+    check(r.returncode == 1 and r.stdout.count("\\ESEt") == 1 and r.stdout.count("use \\sinc") == 1
+          and "2 file(s) scanned" in r.stdout,
+          "lint reads each path's own library from outside both repositories")
+    r = subprocess.run([sys.executable, LINT, page], capture_output=True, text=True, cwd=repo)
+    check("\\ESEt" not in r.stdout and "use \\sinc" in r.stdout,
+          "the current directory's library does not reach another repository's file")
 
     # The library must stay inside the repo: no `..` path, no symlink out.
     outside = os.path.join(d, "outside")

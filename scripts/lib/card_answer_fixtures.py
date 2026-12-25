@@ -44,3 +44,8 @@ def relayed_tap(option, question, note="relaying his card answer"):
     text = (f'<coordinator-relay><relay from="coordinator"><cited author="user">{body}</cited>'
             f"<note>{note}</note></relay></coordinator-relay>")
     return {"type": "user", "message": {"role": "user", "content": text}}
+
+
+def dequeued(rec, operation="remove", before=""):
+    """The message of `rec` as the `queue-operation` record some sessions store instead (ai-config#5989)."""
+    return {"type": "queue-operation", "operation": operation, "content": before + rec["message"]["content"]}

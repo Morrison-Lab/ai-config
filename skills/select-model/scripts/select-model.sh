@@ -19,53 +19,49 @@ show_procedural_mode() {
 
 ## Model Tiers
 
-| Model | ID | Speed | Reasoning | Cost | Best For |
+| Model | Alias | Speed | Reasoning | Cost | Best For |
 |-------|----|----|-----------|------|----------|
-| Fable 5 | claude-fable-5 | ⭐⭐⭐⭐⭐ | ⭐ | ⭐ | Trivial, high-volume |
-| Haiku 4.5 | claude-haiku-4-5-20251001 | ⭐⭐⭐⭐ | ⭐⭐ | ⭐⭐ | Simple queries, code gen |
-| Sonnet 4.6 | claude-sonnet-4-6 | ⭐⭐⭐ | ⭐⭐⭐ | ⭐⭐⭐ | Multi-step, code review |
-| Opus 4.8 | claude-opus-4-8 | ⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐ | Complex design, security |
+| Haiku | `haiku` | ⭐⭐⭐⭐ | ⭐⭐ | ⭐⭐ | Simple queries, code gen |
+| Sonnet | `sonnet` | ⭐⭐⭐ | ⭐⭐⭐ | ⭐⭐⭐ | Multi-step, code review |
+| Opus | `opus` | ⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐ | Complex design, security |
+| Fable | `fable` | ⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ | The hardest tasks, with a stated reason |
 
 ## Decision Tree
 
 ```
-Is this a trivial task (single query, no reasoning)?
-  ├─ YES → Fable 5
-  └─ NO ↓
-
 Does this fit in narrow scope (single file, <5 steps)?
-  ├─ YES → Haiku 4.5
+  ├─ YES → Haiku
   └─ NO ↓
 
 Does this involve multi-step reasoning or moderate complexity?
-  ├─ YES → Sonnet 4.6
+  ├─ YES → Sonnet
   └─ NO ↓
 
 Deep reasoning, sophisticated design, or rigorous code review needed?
-  ├─ YES → Opus 4.8
-  └─ UNCLEAR → Sonnet 4.6 (safe default)
+  ├─ YES → Opus
+  └─ UNCLEAR → Sonnet (safe default)
 ```
+
+Fable sits above Opus. Use it without asking when the task needs it, and say why.
 
 ## Task Examples
 
-**Use Fable 5:**
+**Use Haiku:**
 - Translate text
 - Format data
 - Run simple commands
-
-**Use Haiku 4.5:**
 - Answer a question
 - Generate simple code
 - Fix obvious bugs
 - Write documentation
 
-**Use Sonnet 4.6:**
+**Use Sonnet:**
 - Refactor multi-file code
 - Write comprehensive tests
 - Moderate code review
 - Problem decomposition
 
-**Use Opus 4.8:**
+**Use Opus:**
 - Complex architecture design
 - Subtle bug analysis
 - Security review
@@ -125,9 +121,7 @@ score_task_complexity() {
 recommend_model_by_score() {
     local score="$1"
 
-    if [[ $score -le 1 ]]; then
-        echo "fable"
-    elif [[ $score -le 2 ]]; then
+    if [[ $score -le 2 ]]; then
         echo "haiku"
     elif [[ $score -le 5 ]]; then
         echo "sonnet"
@@ -137,23 +131,22 @@ recommend_model_by_score() {
 }
 
 get_model_display_name() {
-    local model_key="$1"
-    case "$model_key" in
-        fable|fable5|claude-fable-5)
-            echo "Fable 5 (claude-fable-5)"
-            ;;
-        haiku|claude-haiku*|claude-3-haiku*)
-            echo "Haiku 4.5 (claude-haiku-4-5-20251001)"
-            ;;
-        sonnet|claude-sonnet*|claude-3-sonnet*)
-            echo "Sonnet 4.6 (claude-sonnet-4-6)"
-            ;;
-        opus|claude-opus*|claude-3-opus*)
-            echo "Opus 4.8 (claude-opus-4-8)"
-            ;;
+    # Family name, plus the exact id when the setting pins one. Never a
+    # version written here, which would go stale at the next release.
+    local family
+    case "$1" in
+        *fable*) family="Fable" ;;
+        *haiku*) family="Haiku" ;;
+        *sonnet*) family="Sonnet" ;;
+        *opus*) family="Opus" ;;
         *)
-            echo "Unknown ($model_key)"
+            echo "Unknown ($1)"
+            return
             ;;
+    esac
+    case "$1" in
+        claude-*) echo "$family ($1)" ;;
+        *) echo "$family" ;;
     esac
 }
 
@@ -209,25 +202,20 @@ show_executable_mode() {
 
     # Provide reasoning
     case "$recommended_key" in
-        fable)
-            echo -e "${GREEN}Fable 5 is recommended.${NC}"
-            echo "This task is trivial and doesn't require deep reasoning."
-            echo "Fable 5 is fastest and cheapest."
-            ;;
         haiku)
-            echo -e "${GREEN}Haiku 4.5 is recommended.${NC}"
+            echo -e "${GREEN}Haiku is recommended.${NC}"
             echo "This task has low-to-moderate complexity and fits a narrow scope."
-            echo "Haiku 4.5 offers good speed with sufficient reasoning depth."
+            echo "Haiku offers good speed with sufficient reasoning depth."
             ;;
         sonnet)
-            echo -e "${YELLOW}Sonnet 4.6 is recommended.${NC}"
+            echo -e "${YELLOW}Sonnet is recommended.${NC}"
             echo "This task involves multi-step reasoning or moderate complexity."
-            echo "Sonnet 4.6 balances reasoning capability and speed."
+            echo "Sonnet balances reasoning capability and speed."
             ;;
         opus)
-            echo -e "${RED}Opus 4.8 is recommended.${NC}"
+            echo -e "${RED}Opus is recommended.${NC}"
             echo "This task requires deep reasoning, architectural decisions, or rigorous analysis."
-            echo "Opus 4.8 is the most capable model; speed is secondary here."
+            echo "Opus reasons more deeply than Sonnet; speed is secondary here."
             ;;
     esac
 
@@ -259,20 +247,7 @@ show_executable_mode() {
     echo ""
     echo "And update it to:"
     echo "  \`\`\`json"
-    case "$recommended_key" in
-        fable)
-            echo '  "model": "claude-fable-5"'
-            ;;
-        haiku)
-            echo '  "model": "claude-haiku-4-5-20251001"'
-            ;;
-        sonnet)
-            echo '  "model": "claude-sonnet-4-6"'
-            ;;
-        opus)
-            echo '  "model": "claude-opus-4-8"'
-            ;;
-    esac
+    echo "  \"model\": \"$recommended_key\""
     echo "  \`\`\`"
     echo ""
     echo "Then save and restart your Claude Code session for changes to take effect."

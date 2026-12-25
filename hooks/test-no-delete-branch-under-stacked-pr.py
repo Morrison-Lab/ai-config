@@ -7,7 +7,7 @@ command was:
 
 and the sibling `no-unauthorized-merge` guard requires an explicit `-R`, so
 every merge this corpus issues carries one. That is why a missing `-R` is
-treated as "cannot determine" rather than as a case to warn on.
+treated as "cannot determine" rather than as a case to deny.
 
 The network is stubbed. `gh` is replaced by a shim on PATH whose behaviour is
 chosen by an env var, so the test asserts the guard's *decision* rather than
@@ -105,7 +105,9 @@ def run(command, mode="child", with_gh=True, capture_argv=False):
     return (proc, calls) if capture_argv else proc
 
 
-SHOULD_WARN = [
+SHOULD_DENY = [
+    ("ALLOW_STACKED_BASE_DELETE=1 gh pr merge 1 -R ucdavis/bcs -d; gh pr merge 749 -R ucdavis/bcs -d", "child",
+     "the override covers only the command it prefixes"),
     ("gh pr merge 749 -R ucdavis/bcs --squash --delete-branch", "child",
      "the incident command verbatim"),
     ("gh pr merge 749 -R ucdavis/bcs --squash -d", "child",
@@ -118,7 +120,7 @@ SHOULD_WARN = [
      "several stacked children"),
     ("gh pr merge 749 -R ucdavis/bcs --squash --delete-branch && "
      "git checkout main", "child",
-     "the real flag still warns when the command is chained"),
+     "the real flag is still refused when the command is chained"),
     ("gh pr merge 749 --repo=ucdavis/bcs --squash --delete-branch", "child",
      "--repo=owner/name with an equals sign"),
     # Review finding: pflag accepts clustered boolean shorthand, so `-sd` is a
@@ -193,6 +195,8 @@ SHOULD_STAY_SILENT = [
      "an entry whose `number` is explicitly null"),
     # A clustered flag with no `d` in it is not a delete. Without this the
     # cluster branch can be mutated to fire on ANY cluster and stay green.
+    ("ALLOW_STACKED_BASE_DELETE=1 gh pr merge 749 -R ucdavis/bcs --squash -d", "child",
+     "the override prefix lets a deliberate delete through"),
     ("gh pr merge 749 -R ucdavis/bcs -sm", "child",
      "a clustered flag carrying no d is not a delete"),
     ("gh pr view 749 -R ucdavis/bcs --delete-branch", "child",
@@ -203,28 +207,25 @@ SHOULD_STAY_SILENT = [
 def main():
     failures = []
 
-    for command, mode, why in SHOULD_WARN:
+    for command, mode, why in SHOULD_DENY:
         proc = run(command, mode)
         if proc.returncode != 0:
-            failures.append(f"WARN case exited {proc.returncode}: {why}")
+            failures.append(f"DENY case exited {proc.returncode}: {why}")
             continue
         # Assert the PAYLOAD SHAPE, not just that something was printed: a
-        # hook whose output is not the shape the harness reads is inert, and
-        # a stderr-only version of this guard was exactly that.
+        # hook whose output is not the shape the harness reads is inert.
         try:
             emitted = json.loads(proc.stdout or "{}")
         except json.JSONDecodeError:
-            failures.append(f"warn output is not JSON: {why}\n  {proc.stdout[:120]}")
+            failures.append(f"deny output is not JSON: {why}\n  {proc.stdout[:120]}")
             continue
         hso = emitted.get("hookSpecificOutput") or {}
         if hso.get("hookEventName") != "PreToolUse":
             failures.append(f"missing/incorrect hookEventName: {why}")
-        if "additionalContext" not in hso:
-            failures.append(f"missing additionalContext: {why}")
-        if "systemMessage" not in emitted:
-            failures.append(f"missing systemMessage: {why}")
-        if "#750" not in json.dumps(emitted):
-            failures.append(f"warning does not name the child PR: {why}")
+        if hso.get("permissionDecision") != "deny":
+            failures.append(f"not denied: {why}")
+        if "#750" not in hso.get("permissionDecisionReason", ""):
+            failures.append(f"refusal does not name the child PR: {why}")
 
     for command, mode, why in SHOULD_STAY_SILENT:
         proc = run(command, mode)
@@ -269,7 +270,7 @@ def main():
             failures.append(
                 f"the list must be restricted to OPEN PRs: {l}")
 
-    # The value-flag cases must be checked on the ARGV, not on warn-vs-silent:
+    # The value-flag cases must be checked on the ARGV, not on deny-vs-silent:
     # the shim's `gh pr view` ignores its argument, so dropping "-t" from
     # VALUE_FLAGS misparses the target and the outcome never changes. This is
     # the test whose stated purpose was previously unenforced.
@@ -304,11 +305,19 @@ def main():
     if not [c for c in calls if "view" in c]:
         failures.append("gh pr close --delete-branch issued no query at all")
 
-    # `gh` absent entirely: the guard must not raise, and must not warn.
+    # `gh` absent entirely: the guard must not raise, and must not deny.
     proc = run("gh pr merge 749 -R ucdavis/bcs --squash --delete-branch",
                with_gh=False)
     if proc.returncode != 0 or proc.stdout.strip() or proc.stderr.strip():
         failures.append("with no gh on PATH the guard must exit 0 and stay silent")
+
+    # A dry run whose lookup finds nothing still answers, in the allow shape.
+    proc = subprocess.run([sys.executable, HOOK, "--dry-run",
+                           "gh pr merge 749 -R ucdavis/bcs --squash --delete-branch"],
+                          capture_output=True, text=True, timeout=30,
+                          env={**os.environ, "PATH": os.devnull})
+    if proc.stdout.strip() != '{"hookSpecificOutput": {"hookEventName": "PreToolUse"}}':
+        failures.append(f"a dry run with no stacked PR printed {proc.stdout!r}")
 
     # Malformed stdin must not raise either.
     proc = subprocess.run([sys.executable, HOOK], input="not json",
@@ -321,9 +330,9 @@ def main():
         for f in failures:
             print("  - " + f)
         return 1
-    total = len(SHOULD_WARN) + len(SHOULD_STAY_SILENT) + 2
+    total = len(SHOULD_DENY) + len(SHOULD_STAY_SILENT) + 3
     print(f"ok - {total} cases "
-          f"({len(SHOULD_WARN)} warn, {len(SHOULD_STAY_SILENT)} silent, 2 degraded)")
+          f"({len(SHOULD_DENY)} deny, {len(SHOULD_STAY_SILENT)} silent, 1 dry run, 2 degraded)")
     return 0
 
 

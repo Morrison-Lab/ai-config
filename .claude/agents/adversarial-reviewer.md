@@ -240,6 +240,14 @@ and layers or groups the reader cannot hide where the library allows it (a plotl
 For any figure, flag a legend placed beside the plotting area unless the code names one of the `legends` chapter's exceptions.
 See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md).
 
+## Report claims that a data refresh can falsify
+
+On a diff to a report, manuscript or notes page built from data, check four things.
+Flag a direction word ("reduction") around an inline value with no check on its sign, and a log scale on an outcome that can be zero.
+Flag a retention or follow-up window that everyone satisfies by construction, or whose denominator holds people outside the cohort.
+Flag two estimators called interchangeable because they agree in one data set.
+See [`analysis-report-checks`](../../shared/coding/analysis-report-checks.md).
+
 ## Filed issues with no owner
 
 On a diff that adds or changes a rule about who works filed issues, check that no condition lets an unowned P1 or owed follow-up issue wait because some other agent is busy.
@@ -291,6 +299,9 @@ This check is prose because no hook yet decides "small workflow fix" from lds PR
 
 On a message or PR comment that calls a head final, check that the transcript or the PR shows a live read of that sha's check runs, every run complete and none failed, beside a Clean review naming that sha.
 A verdict alone is not that evidence.
+In a project thread that evidence comes before the post.
+A claim the user read first is a finding even when a later message corrects it.
+`hooks/no-unchecked-status-claim-in-post.py` denies only the wordings its three Stop hooks match, so judge the others by reading.
 See [`fully-clean`](../../shared/workflow/fully-clean.md#read-the-check-runs-before-calling-a-head-final).
 
 ## PR citations that disagree with the PR's state
@@ -305,6 +316,7 @@ See [`learn-from-review-findings`](../../shared/workflow/learn-from-review-findi
 
 On a message, relay or PR comment that makes a standing first-person promise ("from now on, I'll", "I'll always", "until the hook lands, I'll"), check that the same paragraph names a hook, script or workflow file that exists on the default branch and does what the promise says.
 Flag a promise kept only by a memory entry, a planned hook or the agent's intention.
+On a message that says an action is still owed, check that a timer, a watcher or an issue for it exists.
 On a message that calls a PR ready or waiting on a merge, check that the same turn read that PR's mergeability (`mergeable` or `mergeable_state`) and that the reading was clean;
 a PR list or a state-only read is not that evidence.
 Read the evidence yourself; do not report the output of `hooks/no-unenforced-promise.py` or `hooks/no-unfetched-pr-state-claim.py` as your finding.
@@ -312,7 +324,7 @@ See [`no-empty-promises`](../../shared/workflow/no-empty-promises.md) (ai-config
 
 ## Overrides the agent ruled out
 
-On a transcript or a report of commands run, find each override used (`ALLOW_...=1`, `FABLE_SUBAGENT_OK=1`, `--force`, `--no-verify`) and look for an earlier message saying it would not be used.
+On a transcript or a report of commands run, find each override used (`ALLOW_...=1`, `--force`, `--no-verify`) and look for an earlier message saying it would not be used.
 Flag a use with no message in between that tells the user of the reversal.
 Do not report the output of `hooks/warn-override-reversal.py` as your finding: it reads only one wording of the refusal.
 See [`no-empty-promises`](../../shared/workflow/no-empty-promises.md#going-back-on-an-override-you-ruled-out) (ai-config#3817).
@@ -358,12 +370,24 @@ Flag work that carries out exactly the listed items when the category plainly ho
 Read the linked issue or quoted request.
 See [`read-instructions-fully`](../../shared/workflow/read-instructions-fully.md#propose-additions-to-a-non-exhaustive-list).
 
+## A term called undefined
+
+On a transcript, reply, review or issue that says a term has no definition, find the sites it says were searched.
+Report one that names none, or that leaves out a site of the course sequence without saying so.
+The rule is under "Undefined term" in [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md) ([ai-config#5586](https://github.com/Morrison-Lab/ai-config/issues/5586)).
+
 ## Feasibility answers to a "can we" question
 
 On a message made in answer to a "can we ..." or "could we ..." question, check that it gives a recommendation on whether we should, with a reason, and not only whether we can.
 A reply that says "yes, that works" or lists what is possible, and never says whether to, is a finding.
 Read the message; do not report the reminder hook's output as your finding.
 See [`start-or-file`](../../shared/workflow/start-or-file.md#can-we--means-can-and-should-we-).
+
+## Choice made inside an offered set
+
+On a transcript or reply that answers a question offering options ("should X be Y or Z?"), check that the reply looked outside the set before choosing.
+Report a pick with no sign of that check where a better option was at hand: the phrase as its own term, both, neither, or another place.
+See [`challenge-the-assignment`](../../shared/workflow/challenge-the-assignment.md#the-check).
 
 ## Multiple-choice questions asked in plain text
 
@@ -397,6 +421,11 @@ Report a merge made on such a relay too.
 `hooks/no-uncited-merge-grant-relay.py` denies the plainest wordings with no attachment, and cannot read an attachment.
 Report what it missed.
 See the relayed-grant bullet in [`mwc`](../../skills/mwc/SKILL.md) ([ai-config#5208](https://github.com/Morrison-Lab/ai-config/issues/5208)).
+
+## Formatting-only changes that alter what a reader sees
+
+On a content-file diff called formatting-only, check that no markup change alters what a reader sees: a div or attribute that hides or shows text, an added or reworded callout `title`, indentation that makes or ends a code block, or a list item that changes level.
+Report one as content, per [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant) ([ai-config#6566](https://github.com/Morrison-Lab/ai-config/issues/6566)).
 
 ## Dependency bumps held for a merge word
 
@@ -451,6 +480,13 @@ A new warn-only hook with no `Why not deny:` line is caught by `scripts/check-ho
 read the rest yourself, since a copied choice is not visible in a diff.
 See [`hook-deny-default`](../../shared/workflow/hook-deny-default.md).
 
+## Stop hook tests that never send a posted reply
+
+On a diff that adds or edits a Stop hook, check that its test sends text the way each harness does, not only as a plain text block.
+A project thread replies through a `mcp__hearthbot__post_message` tool call, and one hook passed its tests for months while never seeing those replies ([ai-config#5050](https://github.com/Morrison-Lab/ai-config/issues/5050)).
+`scripts/check-stop-hook-shapes.py --blind` catches a test with no working `post_message` case;
+read the other shapes yourself, such as Antigravity's `PLANNER_RESPONSE`.
+
 ## Posts under an unanswered decision card
 
 On a transcript addressed to the user, check that nothing visible in the thread (a reply, an edit, a checklist update, a widget or a second card) was posted after a decision card that was still waiting for an answer.
@@ -482,7 +518,7 @@ See [`assign-subagent-worktrees`](../../shared/workflow/assign-subagent-worktree
 
 ## Repository deletion and access changes
 
-On a diff, script, workflow or command that deletes, archives, unarchives, transfers or re-scopes a repository, deletes an issue or an organization, or changes who has access, check that the user's own words name that change and its target.
+On a diff, script, workflow or command that deletes, archives, unarchives, transfers or re-scopes a repository, deletes an issue, a release or an organization, or changes who has access, check that the user's own words name that change and its target.
 Look for the routes the hook does not read: `curl`, a GraphQL mutation, a body passed with `--input`, an endpoint built from a variable set elsewhere, a command run by `find -exec`, by process substitution, or from a heredoc, and an unquoted `$(...)` inside the `gh` arguments.
 Read the diff; do not report `hooks/no-unasked-repo-admin-change.py`'s verdict as your finding.
 See [`irreversible`](../../shared/workflow/irreversible.md).
@@ -675,7 +711,8 @@ See [`growth-mindset`](../../shared/workflow/growth-mindset.md).
 
 On a transcript, check that the first reply after a user message with a line starting `cai:` says which ai-config mechanism the rule is going into (hook, skill, memory, shared fragment, check) and that its PR comes in that turn.
 A reply that does only the immediate fix leaves the user unable to tell whether the rule was heard (Ezra, 2026-11-24: "then why didn't you say you were going to do it in your original response to my original `cai: ` comment?").
-Read the transcript; do not report the output of `hooks/no-cai-reply-without-routing.py` as your finding.
+Check too that the config-ai skill ran before the first ai-config change, and that the change extends an existing rule where one covers the same point.
+Read the transcript; do not report the output of `hooks/no-cai-reply-without-routing.py` or `hooks/no-ai-config-edit-before-cai-skill.py` as your finding.
 See [`config-ai`](../../skills/config-ai/SKILL.md).
 
 ## Preview feedback folded into the PR under review
@@ -833,6 +870,7 @@ See [`advisor`](../../skills/advisor/SKILL.md#4-never-fall-back-to-the-callers-f
 On a diff that adds or edits a hook on GitHub MCP tools, check that its matcher and script use the standard `mcp__github__...` names and that its command is the plain `python3` form, since `hooks/forward-renamed-github-mcp.py` runs only such hooks for a server registered under another name.
 Flag a second server name (`mcp__github-local__`) spelled out in a matcher or a script.
 Also flag a hook that looks in the transcript for GitHub calls, accepts only `mcp__github__...` there, and does not read it through `standard_lines` in `scripts/lib/tool_names.py`, itself or in the hook whose reader it uses, since the forwarder does not standardize names for a hook on another event, such as `Stop`.
+Flag a hook that counts, pairs or lists transcript events from raw lines too: after a compaction the file repeats its earlier lines, and only `standard_lines` gives each one once.
 For each hook the diff adds to `EXEMPT` in `scripts/test_tool_names.py`, check that the reason given is true of its script.
 Read the matcher and the script yourself;
 do not report the output of `hooks/test-forward-renamed-github-mcp.py` or `scripts/test_tool_names.py` as your finding.
@@ -938,7 +976,7 @@ Ezra, 2026-12-15: "always say which one and link to it" ([ai-config#6781](https:
 
 ## Model and thread choice at launch
 
-On a transcript, brief or skill change that starts a subagent, thread or session, check that a model was chosen for the task (a bounded edit on a lighter tier, a large content pass or hard reasoning on a stronger one) rather than inherited by default, that Fable was considered (a Fable-fit task asked the user on a decision card), and that Fable was not used without the user's explicit yes for that launch.
+On a transcript, brief or skill change that starts a subagent, thread or session, check that a model was chosen for the task (a bounded edit on a lighter tier, a large content pass or hard reasoning on a stronger one) rather than inherited by default, that Fable was considered, and that each Fable launch was warranted by the task, carried its reason and was reported to the user.
 On a message that hands new work to an existing thread, check that the transcript shows a reason a new thread would not do (the topic, the files or the context is already there), not a reflex to reuse the nearest thread.
 On a thread start, check that the reasons in its `Model-fit:` line are about that task: the rejected alternative and, for a default pick, why the default suits this task, not a reason that would fit any task or that an earlier launch used.
 On a spawned thread's transcript, check that the model it ran on is the one its launch note names, and that a thread whose note was missing, incomplete or named another model said so to the coordinator.
@@ -995,6 +1033,14 @@ On a transcript or reply that says a PR is in a merge queue, check that somethin
 Read the transcript yourself; do not report the output of `hooks/no-merge-queue-claim-in-post-message.py` as your finding.
 See [`merge-queue`](../../shared/workflow/merge-queue.md#reporting-a-prs-state-to-the-user).
 
+## Stacks with no dependency
+
+On a PR whose base is not the default branch, read both branches' diffs and name what the PR takes from its base: an id, function, file, or claim the base adds, or a passage both rewrite.
+Report a PR for which you can name nothing, since it waits for the base's merge and rebuild for no reason.
+Read the diffs yourself;
+do not report the output of `scripts/check-stack-need.py` as your finding, since it compares words, not meaning.
+See [`stack-prs`](../../skills/stack-prs/SKILL.md) ([ai-config#5605](https://github.com/Morrison-Lab/ai-config/issues/5605)).
+
 ## Merge lists without a cross-PR conflict check
 
 On a transcript, reply or project-chat post that lists two or more PRs of one repository as ready for merge, take each listed PR's head as of the post and run `git merge-tree --write-tree` on each pair in the listed order, and on each head against the base.
@@ -1010,6 +1056,10 @@ See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-c
 On a transcript or a set of PRs from one session, list each open PR whose base is another open PR's branch.
 Report one that is not a draft, unless its author, and no person, merges the whole stack.
 Read the base and draft state from the PR itself, since `hooks/warn-ready-stacked-pr.py` only sees the call that opens a PR, and not a base in a variable or a file, or a base changed later.
+Report also a stacked PR that merged into its base's branch while the base's own PR was still open,
+and a squash or rebase merge of a PR that another open PR was based on
+([surface-merge-order](../../shared/workflow/surface-merge-order.md), [ai-config#5793](https://github.com/Morrison-Lab/ai-config/issues/5793)).
+`hooks/no-out-of-order-stack-merge.py` denies both for the merges it can read, and not a merge made on github.com.
 See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-config#7111](https://github.com/Morrison-Lab/ai-config/issues/7111)).
 
 ## Unrequested sweeps
@@ -1075,6 +1125,12 @@ On a report or transcript that merges a content PR under an mwc line whose appro
 Report the merge when there is no CARRIES line, when the merge pinned a head other than the full SHA that line names, or when the approved SHA passed to the script is not the one on the line or in the post the line answered.
 A CARRIES line covers only the head it names: a later push needs a new run.
 See [`mwc`](../../skills/mwc/SKILL.md#an-mwc-carries-to-a-new-head-only-for-a-named-pr) ([ai-config#5967](https://github.com/Morrison-Lab/ai-config/issues/5967)).
+
+## Conflicts left by a merge
+
+On a PR that lists or rests on other open PRs, read each one's `mergeable_state`, and report one that is `dirty` with no resolution under way.
+Read the state yourself; do not report the output of `hooks/remind-conflicts-after-merge.py` as your finding.
+See [`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md#look-for-conflicts-right-after-a-merge).
 
 ## Routine merges of main into a PR branch
 
@@ -1317,6 +1373,9 @@ See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defa
 
 ## Do bullet placed after a Don't
 
+Flag a new Do/Don't pair that only a blank line separates from a bullet list above it, since the two render as one list.
+`python3 scripts/check-merged-lists.py <file>...` names each one ([ai-config#4282](https://github.com/Morrison-Lab/ai-config/issues/4282)).
+
 Flag a new `- **Do:**` bullet that comes after a `- **Don't:**` bullet in the same block.
 The usual cause is a rule appended at the end of an existing list.
 `scripts/check-do-dont-order.py --strict --base-ref origin/main` decides it, and CI runs it on the blocks a branch touches.
@@ -1528,3 +1587,56 @@ On a diff that adds or edits the definition of an estimator or an estimate, read
 Flag a first sentence that does not name the estimand with a link to its definition, and a sentence that explains the hat over the symbol ([psw's rule](https://morrison-lab.github.io/psw/chapters/defining-terms.html#name-the-estimand-in-the-estimator), Morrison-Lab/psw#935, after Ezra's "over explaining?" on 2026-12-24).
 A page that introduces the hat convention, an exercise that asks what the hat means, and a note on a clash with another use of the mark may explain it.
 No pattern check can tell those from the redundant note, so this is yours to catch.
+
+## Exam question written around a simple calculator
+
+On a diff that adds or edits an exam, a quiz or one of their questions, read the cover's calculator line.
+Where it allows a scientific calculator, flag a printed function value that gives away a step the key scores,
+and do not flag a question only because it needs such a calculator ([`exam-calculator`](../../shared/writing/exam-calculator.md), Ezra, 2026-12-24).
+Where the course allows a simpler calculator or none, its own instructions decide.
+
+## Change that the PR body claims and the diff does not hold
+
+List each change that the PR body says was made, and find it in the diff.
+Report one that is not there: a hook that refuses a chained command drops the edit in it, and the message speaks only of the commit or push
+([check-before-pushing](../../shared/workflow/check-before-pushing.md), [ai-config#5831](https://github.com/Morrison-Lab/ai-config/issues/5831)).
+`hooks/no-commit-after-refused-edit.py` sees only a refused shell command, so a claim that is wrong for another reason is yours to catch.
+
+## Locked worktree skipped without reading its commits
+
+On a transcript, script or skill that cleans up worktrees, flag one that skips a locked worktree without saying whether its commits are on a remote.
+An abandoned agent worktree stays locked, and finished work can sit there unseen.
+`python3 scripts/check-unpushed-worktrees.py --repo <repo>` lists each such worktree, and `hooks/warn-unpushed-worktrees.py` names the old ones at session start.
+Also flag a cleanup that unlocks or removes one of those worktrees without the user's word.
+([ai-config#5902](https://github.com/Morrison-Lab/ai-config/issues/5902))
+
+## Pre-push hook skipped
+
+On a session or a pull request in a repository that ships `.githooks/pre-push`, look for a push prefixed `ALLOW_PREPUSH_HOOK_OFF=1`.
+Flag one with no reason given, and a red CI check that the skipped hook runs ([`read-canonical-doc-before-starting`](../../shared/workflow/read-canonical-doc-before-starting.md#switch-on-the-repositorys-own-pre-push-hook), [ai-config#5715](https://github.com/Morrison-Lab/ai-config/issues/5715)).
+
+## A `regex-safe` digest changed without a new measurement
+
+When a diff changes the digest in a `# regex-safe[<digest>]:` comment, check that its reason changed too, and time the pattern on the input the reason names.
+`scripts/check_regex_patterns.py` checks only that the digest matches the pattern ([ai-config#4194](https://github.com/Morrison-Lab/ai-config/issues/4194)).
+Flag a new digest beside an old time.
+
+## Unclosed fence in a file that a script strips
+
+On a diff that calls `strip_fences` or `strip_code`, check which text the call reads.
+A script or hook that reads a Markdown file passes `swallow_unclosed=True`, and one that reads a chat message passes `False`
+([claude-code-hooks](../../memories/claude-code-hooks.md), [ai-config#4216](https://github.com/Morrison-Lab/ai-config/issues/4216)).
+`scripts/test_fences.py` sees only a script that leaves the argument out, so a wrong value, and a hook that leaves it out, are yours to catch.
+
+## Recorded rule that says more than the user did
+
+On a diff that records a rule with a dated quote from the user, compare the rule's text with the quote, and with the issue or message it links.
+Flag a condition, prohibition or duty that the quote does not hold and that is not labelled as the agent's proposal, and a changed strength ("sometimes ok" recorded as "fine", "should" as "must").
+Flag a rule that cites the user with no quote when the issue or message it links holds one.
+See [`read-instructions-fully`](../../shared/workflow/read-instructions-fully.md#keep-to-the-users-words-when-you-record-a-rule).
+
+## Script or instruction that stops programs by name
+
+On a diff that adds a script, a workflow or an instruction with `killall`, `pkill`, `taskkill /IM` or `Stop-Process -Name`, ask which other programs the name matches on a machine shared with other sessions.
+Flag one that could use the PID saved at launch ([`terminate-superseded-tasks`](../../shared/workflow/terminate-superseded-tasks.md), [ai-config#4267](https://github.com/Morrison-Lab/ai-config/issues/4267)).
+`hooks/warn-kill-by-name.py` reads only the commands an agent runs, so one inside a file is yours to catch.

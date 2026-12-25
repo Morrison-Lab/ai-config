@@ -17,6 +17,7 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 from poll_errors import record_poll_error  # noqa: E402
+from start_retry import run_retrying_start  # noqa: E402
 
 POLL_SECONDS = 120
 # How much of a CLI's own output an error entry keeps. The entry reaches the
@@ -58,6 +59,15 @@ IS_WINDOWS = os.name == "nt"
 # session lived. The flag was only ever applied to the daemon's own launch.
 NO_WINDOW = ({"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)}
              if IS_WINDOWS else {})
+
+
+def _run_once(command, **kwargs):
+    return subprocess.run(command, **kwargs, **NO_WINDOW)
+
+
+def run_cli(command, **kwargs):
+    """Run one `gh` or `glab` command, retrying when Windows fails to start it."""
+    return run_retrying_start(_run_once, command, **kwargs)
 
 
 def write_state(value):
@@ -150,13 +160,107 @@ def require_cli():
                  "start a monitor that can only error every poll")
 
 
+# A cloud session's proxy refuses `gh search prs` and `user/orgs`, with these
+# words, on every call; it allows the REST search (ai-config#4733).
+REFUSED_SEARCH = "GraphQL is not available"
+REFUSED_PATH = "This GitHub API path is not available"
+# `gh search prs` option -> REST search qualifier. Two `user:` terms mean either.
+REST_QUALIFIERS = {"--author": "author", "--assignee": "assignee", "--owner": "user"}
+REST_PAGE = 100
+REST_PAGES = 10  # GitHub's search returns at most 1000 results
+
+
+def _refused(error, words):
+    """True when a failed `gh` call was refused by the cloud proxy in `words`."""
+    return words in _captured_text(error.stderr) + _captured_text(error.stdout)
+
+
+def rest_page(query, page=1):
+    """One page of REST search items. A search GitHub cut short raises ValueError."""
+    result = run_cli(
+        [GH_PATH, "api", "-X", "GET", "search/issues", "-f", f"q={query}",
+         "-F", f"per_page={REST_PAGE}", "-F", f"page={page}"],
+        capture_output=True, text=True, timeout=60, check=True)
+    answer = json.loads(result.stdout)
+    if answer.get("incomplete_results"):
+        raise ValueError(f"GitHub returned incomplete results for the search {query!r}")
+    return answer["items"]
+
+
+def rest_search(*qualifiers):
+    """The search items for the open PRs `gh search prs QUALIFIERS` would list, read over REST."""
+    terms = [f"{REST_QUALIFIERS[option]}:{value}"
+             for option, value in zip(qualifiers[::2], qualifiers[1::2])]
+    query = " ".join(["is:pr", "is:open", *terms])
+    found = []
+    for page in range(1, REST_PAGES + 1):
+        items = rest_page(query, page)
+        found.extend(items)
+        if len(items) < REST_PAGE:
+            break
+    return found
+
+
+def rest_pr(item):
+    """One REST search item as the object `gh search prs --json` writes."""
+    name = item["repository_url"].split("/repos/", 1)[1]
+    return {"number": item["number"], "title": item["title"], "url": item["html_url"],
+            "updatedAt": item["updated_at"],
+            "repository": {"name": name.split("/")[1], "nameWithOwner": name}}
+
+
+def one_shape(read):
+    """`read`, with an answer of another shape raising ValueError.
+
+    poll_once() records a ValueError as that source's error. The KeyError or
+    TypeError it starts as would instead end the daemon.
+    """
+    @functools.wraps(read)
+    def checked(*arguments):
+        try:
+            return read(*arguments)
+        except (KeyError, IndexError, TypeError, AttributeError) as shape:
+            raise ValueError(f"unexpected shape in the REST search answer: {shape!r}") from shape
+    return checked
+
+
+@one_shape
+def rest_prs(*qualifiers):
+    """`rest_search(*qualifiers)` as the objects `gh search prs --json` writes."""
+    return [rest_pr(item) for item in rest_search(*qualifiers)]
+
+
+@one_shape
+def rest_owners(known):
+    """The other owners the user belongs to and ever opened a PR under, read over REST.
+
+    Each search leaves out the owners already seen, so a busy one cannot hide
+    the rest, and the last search comes back empty.
+    """
+    seen, mine = set(known), set()
+    for _ in range(REST_PAGES):
+        items = rest_page(" ".join(["is:pr", "author:@me", *(f"-user:{name}" for name in sorted(seen))]))
+        if not items:
+            return sorted(mine - set(known))
+        found = {(rest_pr(item)["repository"]["nameWithOwner"].split("/")[0], item.get("author_association"))
+                 for item in items}
+        seen |= {name for name, _ in found}
+        mine |= {name for name, how in found if how in ("OWNER", "MEMBER", "COLLABORATOR")}
+    raise ValueError(f"more owners than {REST_PAGES} REST searches could list")
+
+
 def gh_search_prs(*qualifiers):
     """One `gh search prs` arm, as a list of PR objects."""
-    result = subprocess.run(
-        [GH_PATH, "search", "prs", "--state", "open", "--limit", "1000",
-         "--json", "number,repository,title,updatedAt,url", *qualifiers],
-        capture_output=True, text=True, timeout=60, check=True, **NO_WINDOW)
-    pull_requests = json.loads(result.stdout)
+    try:
+        result = run_cli(
+            [GH_PATH, "search", "prs", "--state", "open", "--limit", "1000",
+             "--json", "number,repository,title,updatedAt,url", *qualifiers],
+            capture_output=True, text=True, timeout=60, check=True)
+        pull_requests = json.loads(result.stdout)
+    except subprocess.CalledProcessError as error:
+        if not _refused(error, REFUSED_SEARCH):
+            raise
+        pull_requests = rest_prs(*qualifiers)
     # `gh search prs --json` writes an array of objects. Anything else
     # is refused rather than stored: poll_once() catches ValueError
     # into the source's error entry, where the AttributeError a
@@ -178,6 +282,10 @@ def gh_search_prs(*qualifiers):
 def gh_owners():
     """The user's own login, then every organization login they belong to.
 
+    A cloud session may not list organizations. There the owners the user ever
+    opened a PR under stand in for them, without the ones the user only
+    contributes to, whose bot PRs are not the user's.
+
     Derived per poll rather than written down, so a new organization is
     covered without editing this file. An empty result is an error: it
     would silently turn the workflow-bot arm below into a search of
@@ -186,9 +294,14 @@ def gh_owners():
     owners = []
     for arguments in (["api", "user", "--jq", ".login"],
                       ["api", "--paginate", "user/orgs", "--jq", ".[].login"]):
-        result = subprocess.run([GH_PATH, *arguments],
-                                capture_output=True, text=True, timeout=60, check=True,
-                                **NO_WINDOW)
+        try:
+            result = run_cli([GH_PATH, *arguments],
+                             capture_output=True, text=True, timeout=60, check=True)
+        except subprocess.CalledProcessError as error:
+            if not _refused(error, REFUSED_PATH):
+                raise
+            owners.extend(rest_owners(owners))
+            continue
         owners.extend(line.strip() for line in result.stdout.splitlines() if line.strip())
     if not owners:
         raise OSError("gh api resolved no owner to scope the workflow-bot PR search to")
@@ -282,9 +395,9 @@ def glab_hosts():
     cut_short = None
     cmd_name = "glab auth status --all"
     try:
-        result = subprocess.run(
+        result = run_cli(
             [GLAB_PATH, "auth", "status", "--all"],
-            capture_output=True, text=True, timeout=POLL_SECONDS, **NO_WINDOW)
+            capture_output=True, text=True, timeout=POLL_SECONDS)
         output = (result.stdout or "") + (result.stderr or "")
         none_listed = f"(exit {result.returncode})"
     except subprocess.TimeoutExpired as error:
@@ -301,9 +414,9 @@ def glab_hosts():
     if "unknown flag: --all" in output:
         cmd_name = "glab auth status"
         try:
-            result = subprocess.run(
+            result = run_cli(
                 [GLAB_PATH, "auth", "status"],
-                capture_output=True, text=True, timeout=POLL_SECONDS, **NO_WINDOW)
+                capture_output=True, text=True, timeout=POLL_SECONDS)
             output = (result.stdout or "") + (result.stderr or "")
             none_listed = f"(exit {result.returncode})"
             cut_short = None
@@ -332,12 +445,12 @@ def _captured_text(captured):
 
 def host_merge_requests(host):
     """Every open merge request the user authored on one GitLab host."""
-    response = subprocess.run(
+    response = run_cli(
         [
             GLAB_PATH, "api", "--hostname", host, "--paginate",
             "merge_requests?scope=created_by_me&state=opened&per_page=100"
         ],
-        capture_output=True, text=True, timeout=60, check=True, **NO_WINDOW)
+        capture_output=True, text=True, timeout=60, check=True)
     merge_requests = []
     for page in json_documents(response.stdout):
         # A page is a JSON array of merge requests. glab exits non-zero on

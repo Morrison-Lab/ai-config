@@ -27,6 +27,11 @@ Merging a Pull Request or Merge Request is strictly controlled across all agents
   `check-pr-fully-clean.py` fails such a PR through `scripts/lib/maintainer_feedback.py`, the merge gate denies it, and `hooks/no-unfetched-pr-state-claim.py` refuses a "ready" claim whose checker run showed the unanswered comment.
   In a cloud container the maintainer logins include the login the container's token acts as, since the user comments from that account there ([ai-config#6321](https://github.com/Morrison-Lab/ai-config/issues/6321)).
   A list sent before the comment is stale, so re-run the checker on each PR right before listing it.
+- **Compare the base with the one the checks ran on, right before merging an older clean head.**
+  Two green pull requests can break the base together with no conflict:
+  one merged nine hours after its clean check and broke a test another had added meanwhile ([ai-config#7307](https://github.com/Morrison-Lab/ai-config/issues/7307)).
+  - **Do:** re-run `check-pr-fully-clean.py`, and when its note names a file the base also changed, run the repository's quick tests on the merged tree.
+  - **Don't:** merge on a clean result from hours ago, or merge the base into every branch to avoid the comparison.
 - **Revert premature or defective merges immediately.**
   If a PR is merged incorrectly, prematurely, or without clean external review approval,
   open a revert PR on `main` immediately and continue on the original PR branch per [`revert-premature-merge.md`](revert-premature-merge.md).
@@ -169,6 +174,15 @@ the run must gain or lose a list item, and with the list markers, the indentatio
 A reworded item, edited math, a nested list or a list made inside code is content.
 Formatting in general counts as infrastructure too, beyond lists (Ezra, 2026-12-07: "formatting counts as infra", of [mcs#245](https://github.com/Morrison-Lab/mcs/pull/245), which wrapped three existing video lines in a callout div).
 A formatting change keeps every word, link text, code span and math span, and changes only markup: a wrapping div or callout, line breaks, emphasis, indentation, with the one exception for headings turned into divs that follows.
+The test is what a reader sees, so these markup changes are content even though every word stays in the source:
+
+- a div or attribute that hides or shows text for some readers or formats: `.content-hidden`, `.content-visible`, `.hidden`, `when-format`, `unless-format`, `when-meta`, `display: none`;
+- an attribute whose value is itself shown, such as a callout's `title`, when the change adds or rewords it;
+- indentation that makes text a code block, or takes it out of one;
+- indentation that nests a list item under another, or takes it out.
+
+([ai-config#6566](https://github.com/Morrison-Lab/ai-config/issues/6566).)
+
 Turning headings into typed divs is formatting too (Ezra, 2026-12-20: "formatting is infra", of the mcsg lab conversions [mcsg#339](https://github.com/Morrison-Lab/mcsg/pull/339) and [mcsg#341](https://github.com/Morrison-Lab/mcsg/pull/341), which turned each `#### Task N` heading into an exercise div).
 This is the one exception to keeping every word:
 such a change may also rename the label word that the div type replaces ("Task" to "Exercise") and repoint cross-references to the new ids.
@@ -357,6 +371,10 @@ apart from a page split's renamed headings and reworded overview, a changed word
   It also denies a decision card or a coordinator relay that asks to merge infra PRs, such as "Merge the six caller PRs?",
   because Ezra answered that card with "infra has permanent mwc in all repos" (2026-11-21, ai-config#6054).
   The one exception is an ask about a single PR whose merge auto mode refused ([`ask-for-manual-approval`](ask-for-manual-approval.md#a-refused-merge-under-a-standing-grant), ai-config#7077).
+- **List the changed paths again after each review round.**
+  A review fix can push a content edit into an infra PR.
+  The PR is then mixed, and the infra grant no longer covers it, so name in the report the content file that made it mixed.
+  `hooks/no-unauthorized-merge.py` reads the paths at merge time and refuses such a PR, but no hook can tell that an earlier report has become wrong ([ai-config#5189](https://github.com/Morrison-Lab/ai-config/issues/5189)).
 - **Do:** merge a caller, workflow or other infra PR with its number and head SHA written literally, as exactly `gh api -X PUT repos/<owner>/<repo>/pulls/2174/merge -f merge_method=squash -f sha=<40-hex>` and nothing else in the command.
   The infra grant covers no other Bash shape (ai-config#6814).
   The merge guard reads both to fetch the changed paths and pin the head, so a loop over `pulls/$n/merge`, or `sha=$(...)`, fails closed and reads as a missing grant

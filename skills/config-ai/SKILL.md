@@ -33,6 +33,7 @@ Every message that starts with `cai:` or `ca:` runs this skill, in whichever ses
 A coordinator session has no repository clone, so repo skills never load for it.
 A coordinator must therefore send every `cai:` message to a thread that has the clone and invokes this skill, and must not answer it itself.
 Step 2's reuse check is the part that gets skipped when the skill is not invoked ([ai-config#5219](https://github.com/Morrison-Lab/ai-config/issues/5219)).
+`hooks/no-ai-config-edit-before-cai-skill.py` denies a write or a commit in an ai-config checkout until it is.
 
 - **Do:** say in the first reply to a `cai:` message which mechanism the rule is going into and that its PR comes this turn, alongside any immediate fix.
 - **Don't:** answer only the immediate fix and route the rule silently.

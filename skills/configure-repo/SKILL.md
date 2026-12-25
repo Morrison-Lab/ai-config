@@ -52,6 +52,9 @@ Every other step reads, edits and commits in the target's checkout.
    and adds `.Rbuildignore` entries in an R package.
    Pass `--enable-plugin` only for a repository whose sessions get the plugin no other way,
    since a second copy fires every hook twice (the script's docstring explains).
+   When it reports that `.gitignore` hides a wired file,
+   run the `git add -f` command that it prints,
+   since a plain `git add -A` leaves that file out of the commit.
    Then run it again with `--check`, which must exit 0.
 3. **Add the baseline CI** that
    [`upgrade-to-gha`](../../shared/workflow/upgrade-to-gha.md#the-baseline-set) lists,
@@ -73,6 +76,8 @@ Every other step reads, edits and commits in the target's checkout.
    `examples/branch-rulesets/apply-all.sh <name>` for a dry run, then `--apply <name>`.
    Use this script, not a hand-written `gh api -X POST .../rulesets` copied from a sibling repository,
    which can carry that sibling's bypass actors or a stricter rule the template does not have.
+   Where a checkout has no `examples/branch-rulesets/`, run the copy in the installed ai-config plugin;
+   the refusal from `hooks/require-ruleset-on-repo-create.py` prints its full path.
    Applying needs repo admin, so a cloud session (403) hands it to a Remote Control session,
    whose brief quotes the owner's request naming the repositories;
    a bare "use a local session" gave the session too little to tie the settings change to (2026-12-08, fp and dsc).

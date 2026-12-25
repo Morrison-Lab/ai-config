@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""PreToolUse guard: refuse repository deletion and access changes on GitHub.
+"""PreToolUse guard: refuse deletions that cannot be undone, and access changes, on GitHub and GitLab.
 
 Text an agent reads in an issue, a comment or a web page can ask it to delete
 a repository or let someone in (ai-config#5334). Deleting one cannot be
 undone (ai-config#5326), and making one public or adding a collaborator
 exposes what it holds at once.
 
-DENIES these `gh` commands, directly, under a wrapper such as `xargs`, inside
+DENIES these `gh` and `glab` commands, directly, under a wrapper such as `xargs`, inside
 `sh -c`, or inside a backtick or `$(...)` substitution:
 - `gh repo delete`, `archive` or `unarchive`, `gh repo edit --visibility ...`,
   `gh repo deploy-key add` or `delete`, `gh issue delete`;
@@ -17,7 +17,15 @@ DENIES these `gh` commands, directly, under a wrapper such as `xargs`, inside
   `outside_collaborators`, `teams`, `organization-roles`, `security-managers`
   or `personal-access-token-requests`, or under the older `teams/ID`;
 - `gh api` with DELETE on `orgs/O`, which deletes its repositories too, and any
-  other write to it with a `default_repository_permission` field.
+  other write to it with a `default_repository_permission` field;
+- `gh release delete` or `delete-asset`, and `gh api` with DELETE on
+  `repos/O/R/releases/ID` or `releases/assets/ID`: an uploaded asset may have no
+  other copy (ai-config#5384);
+- `glab repo delete` (or `project`), `glab issue delete`, `glab mr delete` and
+  `glab release delete`, and `glab api` with DELETE on `projects/ID`,
+  `groups/ID`, or one issue, merge request or release under a project. GitLab
+  documents the first as "cannot be undone" (gitlab-org/cli,
+  docs/source/repo/delete.md, read 2026-12-25).
 
 `repos/O/R/teams` accepts only GET in GitHub's published route list
 (github.com/github/rest-api-description, version 1.1.4, read 2026-12-24). A
@@ -39,7 +47,7 @@ deliberately not followed into the quotes, so that command is refused, which is
 the safe error. The refusal names the spelling that works, with the override
 inside the quotes.
 
-NOT COVERED, by choice: merges, force pushes and branch deletions, which have
+NOT COVERED, by choice: `glab` access changes; merges, force pushes and branch deletions, which have
 their own guards; `gh repo rename`, which GitHub redirects; `curl`; GraphQL; a
 body passed with `--input`; an endpoint built in an earlier command or fed to
 `xargs` on its input; a command run by `find -exec`, by process substitution,
@@ -79,7 +87,18 @@ SUBCOMMANDS = {
     ("repo", "archive"): "archives a repository",
     ("repo", "unarchive"): "takes a repository out of its archive",
     ("issue", "delete"): "deletes an issue, which GitHub cannot restore",
+    ("release", "delete"): "deletes a release and its assets, which may have no other copy",
+    ("release", "delete-asset"): "deletes a release asset, which may have no other copy",
 }
+RELEASE = re.compile(r"\Areleases/(?:assets/)?[^/]+\Z")
+GLAB_NOUNS = {"repo": "a repository", "project": "a repository", "issue": "an issue",
+              "mr": "a merge request", "release": "a release"}
+# A project's or group's path is one URL-encoded word (`projects/g%2Fp`).
+GLAB_PATH = re.compile(r"\A(projects|groups)/[^/]+(?:/(issues|merge_requests|releases)/[^/]+)?\Z")
+GLAB_API_NOUNS = {"issues": "an issue", "merge_requests": "a merge request", "releases": "a release",
+                  "projects": "a repository", "groups": "a group and its repositories"}
+COMMAND_GROUPS = ([["repo", "deploy-key"]]
+                  + [[noun] for noun in ("repo", "issue", "release", "project", "mr")])
 # `repos/O/R`, then the rest. A leading variable, or the `{}` of `xargs -I {}`,
 # may also hold both halves (`repos/$REPO/keys`), so such a path is read both ways.
 REPO_ENDPOINTS = (re.compile(r"\Arepos/(?P<owner>[^/]+)/(?P<name>[^/]+)(?:/(?P<rest>.+))?\Z"),
@@ -96,7 +115,7 @@ ORG_ACCESS = re.compile(
     r"|teams|organization-roles|security-managers|personal-access-token-requests)(?:/|\Z))")
 ORG = re.compile(r"\Aorgs/[^/]+\Z")
 # Options with no value, so a `--help` after one is a request for help.
-BOOLEAN_OPTS = {"-y", "--yes", "--confirm", "-w", "--allow-write"}
+BOOLEAN_OPTS = {"-y", "--yes", "--confirm", "-w", "--allow-write", "--cleanup-tag", "--with-tag"}
 SETTING = re.compile(r"\A(?:private|visibility|archived)=")
 # The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
 MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
@@ -159,6 +178,8 @@ def _repo_change(method, fields, owner, name, rest):
         return None
     if rest.split("/", 1)[0] in ACCESS_PATHS:
         return "changes who has access to a repository"
+    if method == "DELETE" and RELEASE.match(rest):
+        return "deletes a release or one of its assets, which may have no other copy"
     if method == "POST" and rest == "transfer":
         return "transfers a repository to another owner"
     return None
@@ -181,7 +202,7 @@ def _command_first(args):
             rest.append(arg)
             takes_next = ("=" not in arg and arg not in ("-h", "--help")
                           and (arg.startswith("--") or len(arg) == 2))
-        elif not path or path in (["repo"], ["issue"], ["repo", "deploy-key"]):
+        elif not path or path in COMMAND_GROUPS:
             path.append(arg)
         else:
             rest.append(arg)
@@ -210,6 +231,21 @@ def _asks_for_help(args):
     return asked
 
 
+def _glab_change(args):
+    """What `glab ARGS` deletes for good, or None."""
+    args = _command_first(args)
+    if _asks_for_help(args):
+        return None
+    if args[:1] == ["api"]:
+        endpoint, method, _fields = _gh_api_endpoint(args[1:])
+        found = GLAB_PATH.match((endpoint or "").split("?", 1)[0].strip("/"))
+        if (method or "").upper() != "DELETE" or not found:
+            return None
+        return f"deletes {GLAB_API_NOUNS[found[2] or found[1]]} on GitLab"
+    noun = GLAB_NOUNS.get(args[0]) if args else None
+    return f"deletes {noun} on GitLab" if noun and args[1:2] in (["delete"], ["del"]) else None
+
+
 def _change(argv):
     """What the simple command ARGV changes, or None."""
     if env_value(strip_env(argv)[0], OVERRIDE) == "1":
@@ -226,7 +262,8 @@ def _change(argv):
         return under_xargs[-1]
     words = _program(argv, "gh")
     if not words:
-        return None
+        glab = _program(argv, "glab")
+        return _glab_change(glab[1:]) if glab else None
     args = _command_first(words[1:])
     if args[:1] == ["api"]:
         return _api_change(args[1:])

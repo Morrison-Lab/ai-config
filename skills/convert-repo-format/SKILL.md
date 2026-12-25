@@ -192,7 +192,7 @@ the body, and ARDI it to clean.
 - **`macros/` is a git submodule** in `qwt`/`qbt` — add it with
   `git submodule add <url> macros`, don't copy the files. Read `<url>` from the
   target template's `.gitmodules` (currently
-  `https://github.com/d-morrison/macros`).
+  `https://github.com/Morrison-Lab/macros`).
 - **Generated files** (`man/`, `NAMESPACE`, `README.md`, `_site/`/`docs/`/
   `_manuscript/`) are build outputs — regenerate them, don't hand-edit.
 - When the conversion is between the two **light-package** Quarto formats

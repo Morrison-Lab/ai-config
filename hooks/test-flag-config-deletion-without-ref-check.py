@@ -894,7 +894,7 @@ for _verb in sorted(set(_BARE) | set(_PATTERN)):
           % ("ok" if _ok else "WRONG", _verb,
              "" if _ok else (": " + ", ".join(_overlap))))
 
-def run_reply_tool(reply, narration="", prior_commands=()):
+def run_reply_tool(reply, narration="", prior_commands=(), tool="mcp__hearthbot__post_message"):
     """Return WARN or silent for a project-thread transcript ending in reply tool."""
     fd, path = tempfile.mkstemp(suffix=".jsonl")
     os.close(fd)
@@ -913,7 +913,7 @@ def run_reply_tool(reply, narration="", prior_commands=()):
                 blocks.append({"type": "text", "text": narration})
             blocks.append({
                 "type": "tool_use",
-                "name": "mcp__hearthbot__reply",
+                "name": tool,
                 "input": {"text": reply},
             })
             stream.write(json.dumps({
@@ -948,6 +948,12 @@ total += 1
 _ok = _verdict == "WARN"
 wrong += not _ok
 print("%-7s undischarged deletion in reply-tool payload WARNs" % _verdict)
+
+_verdict = run_reply_tool(DELETE_REPLY, tool="mcp__hearthbot__reply")
+total += 1
+_ok = _verdict == "WARN"
+wrong += not _ok
+print("%-7s undischarged deletion in the older reply tool WARNs" % _verdict)
 
 _verdict = run_reply_tool("Safe completion text.")
 total += 1

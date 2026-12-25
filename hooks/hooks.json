@@ -2243,6 +2243,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unread-repo-visibility-claim.py",
+            "timeout": 10,
+            "script": "no-unread-repo-visibility-claim.py",
+            "why": "ai-config#7348, ai-config#5205: an agent called a private repository public because its page loaded through a proxy that adds credentials. Denies a git commit message, or an issue, pull request, comment or review body, whose sentence calls a named repository (OWNER/REPO or its GitHub address) public when scripts/repo-visibility.py has not read private=false for it in the last 24 hours. Code, quoted lines, questions and conditions pass. ALLOW_REPO_PUBLIC_CLAIM=1 overrides. Fails open on parse trouble or an unreadable text."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-untracked-deferral.py",
             "timeout": 10,
             "script": "no-untracked-deferral.py",

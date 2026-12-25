@@ -14,6 +14,7 @@ Independent investigation, verification, a disjoint implementation slice, an owe
 This section is the user instruction that settles it, so a harness default of the form "do not call the Agent tool unless the user requested it" is already satisfied: the request is here, standing, and does not need restating each session.
 Asking anyway costs a round trip and returns the answer already written down.
 
+- **Do:** dispatch the adversarial review of a subagent's change yourself, since the subagent may have no Agent tool ([`separate-reviewer-dispatch`](separate-reviewer-dispatch.md)).
 - **Do:** launch the subagent at the moment you would otherwise have typed "queued", and say in the recap what it is working on.
 - **Do:** treat an owed UMS pass, a routed `cai`, or an editor agent style revision pass as delegable sidecar work rather than as a wrap-up step to reach later.
 - **Don't:** report an item as queued, next up, or deferred to later in the session when nothing actually blocks it.

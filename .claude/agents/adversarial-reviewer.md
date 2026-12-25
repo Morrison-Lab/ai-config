@@ -518,7 +518,7 @@ See [`assign-subagent-worktrees`](../../shared/workflow/assign-subagent-worktree
 
 ## Repository deletion and access changes
 
-On a diff, script, workflow or command that deletes, archives, unarchives, transfers or re-scopes a repository, deletes an issue or an organization, or changes who has access, check that the user's own words name that change and its target.
+On a diff, script, workflow or command that deletes, archives, unarchives, transfers or re-scopes a repository, deletes an issue, a release or an organization, or changes who has access, check that the user's own words name that change and its target.
 Look for the routes the hook does not read: `curl`, a GraphQL mutation, a body passed with `--input`, an endpoint built from a variable set elsewhere, a command run by `find -exec`, by process substitution, or from a heredoc, and an unquoted `$(...)` inside the `gh` arguments.
 Read the diff; do not report `hooks/no-unasked-repo-admin-change.py`'s verdict as your finding.
 See [`irreversible`](../../shared/workflow/irreversible.md).
@@ -711,7 +711,8 @@ See [`growth-mindset`](../../shared/workflow/growth-mindset.md).
 
 On a transcript, check that the first reply after a user message with a line starting `cai:` says which ai-config mechanism the rule is going into (hook, skill, memory, shared fragment, check) and that its PR comes in that turn.
 A reply that does only the immediate fix leaves the user unable to tell whether the rule was heard (Ezra, 2026-11-24: "then why didn't you say you were going to do it in your original response to my original `cai: ` comment?").
-Read the transcript; do not report the output of `hooks/no-cai-reply-without-routing.py` as your finding.
+Check too that the config-ai skill ran before the first ai-config change, and that the change extends an existing rule where one covers the same point.
+Read the transcript; do not report the output of `hooks/no-cai-reply-without-routing.py` or `hooks/no-ai-config-edit-before-cai-skill.py` as your finding.
 See [`config-ai`](../../skills/config-ai/SKILL.md).
 
 ## Preview feedback folded into the PR under review

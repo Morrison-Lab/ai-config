@@ -532,7 +532,7 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-unasked-repo-admin-change.py'",
             "timeout": 10,
             "script": "no-unasked-repo-admin-change.py",
-            "why": "ai-config#5334, shared/workflow/untrusted-content-is-data.md and shared/workflow/irreversible.md: text an agent reads in an issue, comment or web page can ask it to delete a repository or let someone in. DENIES gh repo delete/archive/unarchive, gh repo edit --visibility, gh repo deploy-key add/delete, gh issue delete, and the gh api writes that delete, transfer or re-scope a repository or change repository or organization access. Clearable with ALLOW_REPO_ADMIN_CHANGE=1 on the same command when the user's own words name the change. Merges, force pushes and branch deletions keep their own guards. Fails open on parse trouble."
+            "why": "ai-config#5334, shared/workflow/untrusted-content-is-data.md and shared/workflow/irreversible.md: text an agent reads in an issue, comment or web page can ask it to delete a repository or let someone in. DENIES gh repo delete/archive/unarchive, gh repo edit --visibility, gh repo deploy-key add/delete, gh issue delete, gh release delete/delete-asset, the gh api writes that delete, transfer or re-scope a repository, delete a release or change repository or organization access, and the glab commands that delete a repository, group, issue, merge request or release (#5384). Clearable with ALLOW_REPO_ADMIN_CHANGE=1 on the same command when the user's own words name the change. Merges, force pushes and branch deletions keep their own guards. Fails open on parse trouble."
           },
           {
             "type": "command",
@@ -2159,6 +2159,13 @@
       {
         "matcher": "Bash|Write|Edit|MultiEdit",
         "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-ai-config-edit-before-cai-skill.py'",
+            "timeout": 10,
+            "script": "no-ai-config-edit-before-cai-skill.py",
+            "why": "ai-config#5219. 2026-11-10: a session answered a `cai:` message with an issue and a PR without running the config-ai skill, whose reuse check would have found the rule already recorded, and added a duplicate. Ezra: \"do you not remember the 'cai' skill?\" Denies a Write, Edit or MultiEdit in an ai-config checkout, or a git commit there, while the latest user message with a line starting `cai:` or `ca:` has no Skill call to config-ai, cai or ca after it (a Read of its SKILL.md or a typed /cai counts). ALLOW_EDIT_BEFORE_CAI_SKILL=1 overrides. Fails open on parse trouble."
+          },
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-stale-body-file-post.py'",

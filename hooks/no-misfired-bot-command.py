@@ -39,6 +39,8 @@ import sys
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
 
+# No trailing boundary: the workflows test contains(body, name), so a longer
+# name that begins with a bot's name wakes that bot too.
 MENTION = re.compile(r"@(?:claude|antigravity|agy|jules)", re.I)
 REVIEW_BODY = re.compile(r"/review(?:\s|$)")
 REVIEW_LINE = re.compile(r"^[ \t]*/review[ \t]*$", re.M)

@@ -30,6 +30,7 @@ CASES = [
     ("a name in a heading", "## Why the @claude review was skipped", "`@claude`"),
     ("a name in running text", "The @Antigravity run failed.", "`@antigravity`"),
     ("a name in an HTML comment", "Done.\n<!-- @claude -->", "`@claude`"),
+    ("a longer name that begins with the bot's", "Thanks @claudette.", "@claude"),
     ("one bot called, another mentioned", "@claude review\n\nThe @jules run failed.", "`@jules`"),
     ("a call", "@claude review", None),
     ("a call after the answer", "Fixed both findings.\n\n@claude please check the second one.", None),

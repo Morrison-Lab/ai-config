@@ -1428,6 +1428,14 @@ Flag wording the hook cannot parse too, such as a claim that names the PR only b
 Read the transcript; do not report `hooks/no-unreviewed-claim-without-comments-read.py`'s verdict as your finding.
 See [`recheck-review-findings`](../../shared/workflow/recheck-review-findings.md).
 
+## Link target called nonexistent after one search
+
+For any claim that a link target, a section id or a label does not exist, ask which repositories were searched, and whether their history was.
+Report a claim that searched only the site the link points at: the repository holding the link can define the target itself.
+Run the search yourself in both, `git grep` and `git log --all -S '<id>'`;
+do not report silence from `hooks/warn-link-target-nonexistence.py` as a pass, since it sees only that some history search ran, never which repository it ran in.
+See [`verify-the-right-artifact`](../../shared/workflow/verify-the-right-artifact.md) ([ai-config#6560](https://github.com/Morrison-Lab/ai-config/issues/6560)).
+
 ## Post sent beside the Write of its body
 
 On a transcript or script that posts a comment, issue, PR body or commit message from a file, check that each post's file has a name of its own and that the post runs after the Write of that file returned, not in the same step.

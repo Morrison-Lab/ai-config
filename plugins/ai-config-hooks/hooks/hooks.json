@@ -2738,6 +2738,18 @@
             "why": "ai-config#6966: an agent answered an optional review suggestion (mcs#447) with 'skipping it', linked only the blocking issue, and filed nothing until Ezra asked 'did you file it?'. Denies a forge comment about a review that puts a finding off in a block that does not name the issue tracking it. ALLOW_UNTRACKED_DEFERRAL='<reason>' overrides. Fails open on parse trouble or an unreadable body."
           }
         ]
+      },
+      {
+        "matcher": "Bash|mcp__github__.*|mcp__hearthbot__post_message|mcp__hearthbot__edit_message|mcp__hearthbot__message_thread|mcp__hearthbot__message_coordinator",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-link-target-nonexistence.py'",
+            "timeout": 10,
+            "script": "warn-link-target-nonexistence.py",
+            "why": "ai-config#6560. Ezra, 2026-12-08: \"are you sure? did you check mds and mcs history?\" An issue said link ids never existed after a search of the target site alone (Morrison-Lab/mds#987). Warns when a posted body says a link target does not exist and no `git log -S` for it ran in the session. Fails open."
+          }
+        ]
       }
     ],
     "PostToolUse": [

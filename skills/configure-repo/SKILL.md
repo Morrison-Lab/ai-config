@@ -15,7 +15,7 @@ Make a repository ready for agents from any harness:
 point its `AGENTS.md` at ai-config,
 give it the lab's baseline CI,
 and add the review workflows,
-in one PR, plus a small stacked one when the review prompt needs an edit
+in one PR, plus a small separate one when the review prompt needs an edit
 ([ai-config#2238](https://github.com/Morrison-Lab/ai-config/issues/2238)).
 Each step below runs a tool or skill that already exists;
 this skill only puts them in order.
@@ -122,13 +122,12 @@ A relayed card tap was not enough on 2026-12-17: auto mode refused the create un
    so read each new check's log rather than trusting a green badge.
    In a repository made from a template, the prompt in `claude-code-review.yml` can still describe the template
    (`qet`'s names itself and its `myextension` placeholder).
-   Correct the prompt in a second, draft PR stacked on this one,
+   Correct the prompt in a second PR of its own from `main`,
    because the Claude review skips a PR that edits that workflow file, and this PR needs its review.
+   Do not stack one on the other: neither needs the other's changes, so they can merge in either order.
+   (2026-12-17: [qwx#3](https://github.com/Morrison-Lab/qwx/pull/3) was stacked on [qwx#2](https://github.com/Morrison-Lab/qwx/pull/2) and merged into its branch,
+   which put the workflow edit back into the setup PR.)
    Review the second PR with the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md) instead.
-   Merge this PR first, then move the second PR onto `main` by [`stack-prs` step 4](../stack-prs/SKILL.md#4-when-the-base-pr-merges-re-point-the-dependent-pr-at-main),
-   which covers the squash-merge rebuild and the fresh checks, mark it ready, and merge it.
-   Merging the second PR into this one's branch puts the workflow edit back into this PR,
-   as happened when [qwx#3](https://github.com/Morrison-Lab/qwx/pull/3) merged into the branch of [qwx#2](https://github.com/Morrison-Lab/qwx/pull/2) (2026-12-17).
 
 ## Changing the cloud environment's setup script
 

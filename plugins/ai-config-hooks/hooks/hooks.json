@@ -1273,6 +1273,18 @@
         ]
       },
       {
+        "matcher": "Bash|mcp__github__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-commit-after-refused-edit.py'",
+            "timeout": 10,
+            "script": "no-commit-after-refused-edit.py",
+            "why": "ai-config#5831: on 2026-11-18 a hook refused `python3 <edit>; git add; git commit; git push` whole, the session took the edit as made, and lds#2809 opened with a body listing a change its diff did not hold. DENIES a git commit, a git push or a new PR while an earlier Bash call that held an edit and a git write never ran. It keeps one note per call, so it needs no transcript; the PostToolUse and PostToolUseFailure entries remove the note of a call that ran. A `git diff` or `git show` in its own call clears every note. Fails open."
+          }
+        ]
+      },
+      {
         "matcher": "Bash",
         "hooks": [
           {
@@ -2797,6 +2809,13 @@
             "timeout": 20,
             "script": "warn-merge-left-deletions.py",
             "why": "ai-config#6007. On 2026-11-20 a merge in a partial clone failed on a promisor fetch, wrote no MERGE_HEAD and left four tracked files deleted, with nothing in its output to say so. After a git merge or git pull whose output names the promisor remote, names the tracked files missing from the tree when no merge is in progress, and gives the recovery steps. Registered on PostToolUseFailure, where a failed command goes, and on PostToolUse, for a merge piped into another command. Adds context only: neither event can stop a command that already ran. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-commit-after-refused-edit.py'",
+            "timeout": 10,
+            "script": "no-commit-after-refused-edit.py",
+            "why": "Removes the note that the PreToolUse entry wrote for a Bash call, since the call ran (ai-config#5831). Prints nothing."
           }
         ]
       },
@@ -2859,6 +2878,13 @@
             "timeout": 20,
             "script": "warn-merge-left-deletions.py",
             "why": "The failed-command half of the PostToolUse entry: a merge that exits non-zero reaches only this event (ai-config#6007)."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-commit-after-refused-edit.py'",
+            "timeout": 10,
+            "script": "no-commit-after-refused-edit.py",
+            "why": "The failed-command half of the PostToolUse entry: a call that ran and failed was not refused (ai-config#5831). Prints nothing."
           }
         ]
       }

@@ -1554,6 +1554,13 @@ Where it allows a scientific calculator, flag a printed function value that give
 and do not flag a question only because it needs such a calculator ([`exam-calculator`](../../shared/writing/exam-calculator.md), Ezra, 2026-12-24).
 Where the course allows a simpler calculator or none, its own instructions decide.
 
+## Change that the PR body claims and the diff does not hold
+
+List each change that the PR body says was made, and find it in the diff.
+Report one that is not there: a hook that refuses a chained command drops the edit in it, and the message speaks only of the commit or push
+([check-before-pushing](../../shared/workflow/check-before-pushing.md), [ai-config#5831](https://github.com/Morrison-Lab/ai-config/issues/5831)).
+`hooks/no-commit-after-refused-edit.py` sees only a refused shell command, so a claim that is wrong for another reason is yours to catch.
+
 ## Locked worktree skipped without reading its commits
 
 On a transcript, script or skill that cleans up worktrees, flag one that skips a locked worktree without saying whether its commits are on a remote.

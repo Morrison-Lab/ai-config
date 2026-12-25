@@ -60,10 +60,10 @@ def merge_dirs(command, cwd):
         if not rest or rest[0] != "git":
             continue
         i = 1
-        while i + 1 < len(rest) and rest[i] in ("-C", "-c"):
-            if rest[i] == "-C":
+        while i < len(rest) and rest[i].startswith("-"):
+            if rest[i] == "-C" and i + 1 < len(rest):
                 cur = move_dir(["cd", "--", rest[i + 1]], cur)
-            i += 2
+            i += 2 if rest[i] in ("-C", "-c") else 1
         if rest[i:i + 1] in (["merge"], ["pull"]) and cur is not None:
             path = os.path.join(cwd, cur)
             # The payload's cwd can already include the command's own `cd`.

@@ -58,13 +58,13 @@ def new_repo(path):
     return path
 
 
-def run_hook(command, cwd, error=FAILED, event="PostToolUseFailure", tool="Bash", stdout=None):
+def run_hook(command, cwd, error=FAILED, event="PostToolUseFailure", tool="Bash", stdout=None, response=None):
     payload = {"hook_event_name": event, "tool_name": tool, "cwd": cwd,
                "tool_input": {"command": command}}
     if stdout is None:
         payload["error"] = error
     else:
-        payload["tool_response"] = {"stdout": stdout, "stderr": ""}
+        payload["tool_response"] = response or {"stdout": stdout, "stderr": ""}
     done = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), capture_output=True,
                           text=True, encoding="utf-8", timeout=30)
     check(f"exit 0 for {command!r}", done.returncode, 0)
@@ -87,8 +87,12 @@ def main():
         out = run_hook("git pull 2>&1 | tail -5", repo, event="PostToolUse", stdout=FAILED) or {}
         check("a piped pull reaches PostToolUse", out.get("hookEventName"), "PostToolUse")
 
+        check("a response that is plain text is read", bool(run_hook(
+            "git pull | tail -5", repo, event="PostToolUse", stdout="", response=FAILED)), True)
+
         for label, command, cwd in (
             ("git -C", "git -C repo merge origin/main", root),
+            ("another global option", "git --no-pager -c a.b=c merge origin/main", repo),
             ("cd first", "cd repo && git merge origin/main", root),
             ("cwd already moved by the command's cd", "cd repo && git merge origin/main", repo),
             ("run from a subfolder", "git merge origin/main", os.path.join(repo, "sub")),

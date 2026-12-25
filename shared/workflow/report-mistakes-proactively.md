@@ -842,6 +842,31 @@ So when you cite your own earlier filing as an example, re-read that filing agai
 - **Don't:** treat an unchanged conclusion as evidence the body is still accurate.
 - **Don't:** cite your own issue as a worked instance without checking that the instance still works the way the issue says.
 
+## Do the fix instead of giving a reason not to
+
+Some sentences explain why a defect stays when the fix was in reach.
+Before you post one, do the work it excuses, then report the work.
+
+| Excuse | What to do |
+|---|---|
+| "I left it, since a push would restart the checks" | Make the fix and push it. |
+| "The finding is non-blocking", or "pre-existing" | Fix it, or link the issue that tracks it. |
+| "This cannot be verified from the cloud" | Try the other routes, then say which you tried and who will check it. |
+| "The check never matches this case" | Widen the check, or link the issue that tracks the gap. |
+| "I did not read the log, so I cannot say" | Read it, or say why it is out of reach and who will read it. |
+| "I had no good reason" | Name the cause: what you did, and what let it happen. |
+
+`hooks/warn-excuse-instead-of-fix.py` warns on these wordings
+when neither the sentence nor its neighbours name a fix, an issue, a cause or a blocker.
+It cannot tell whether a fix was possible, so its silence proves nothing.
+
+- **Do:** write "I fixed the typo the review found and pushed it".
+- **Do:** write "The runner is on your computer, and it waits for you to turn it on".
+- **Don't:** write "The remaining finding is non-blocking" and stop there.
+
+(Ezra asked "what other lame excuses should we block?",
+[ai-config#6971](https://github.com/Morrison-Lab/ai-config/issues/6971).)
+
 ## Relationship to existing rules
 
 - [`issue-first`](issue-first.md) governs work you're about to **start**;

@@ -330,7 +330,7 @@ from 14.18s at 45 characters to 0.36ms at 4000 characters.)
 These are correctness faults rather than slow patterns.
 Each cost a review round on the contrast check of [ai-config#5409](https://github.com/Morrison-Lab/ai-config/pull/5409) (2026-11-11).
 
-- **Do:** when `[.!?]` and a space ends a sentence, exempt "e.g.", "i.e.", "vs.", "cf.", "Fig." and single letters from the start, and test each one.
+- **Do:** when `[.!?]` and a space ends a sentence, exempt "e.g.", "i.e.", "vs.", "cf.", "Fig." and single letters in the first version of the pattern, and test each one.
 - **Do:** give every alternate in the pattern at least one test.
   A loop such as `tuple(f"None, {w} ..." for w in WORDS)` covers many in one line.
 - **Do:** when one list holds words inside a sentence and another holds words that open one, check that each word able to do both is in both lists.

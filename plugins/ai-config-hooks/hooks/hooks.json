@@ -2606,6 +2606,18 @@
     ],
     "PostToolUse": [
       {
+        "matcher": "Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" flag-old-value-elsewhere.py'",
+            "timeout": 10,
+            "script": "flag-old-value-elsewhere.py",
+            "why": "ai-config#3458. On 2026-09-08 a figure in ai-config#3457 went from 46 to 45 minutes in one sentence, and a second '46 minutes' stayed three paragraphs down until CI's reviewer found it. After an Edit that replaces a distinctive value (a number with its unit, a tag, a version, an owner/repo pair), names the lines of the same file that still hold the old one. Warns, never blocks."
+          }
+        ]
+      },
+      {
         "matcher": "ReadNotifications",
         "hooks": [
           {

@@ -376,8 +376,9 @@ MISSING = (
 )
 UNREADABLE = (
     "This posts a forge comment whose body this check cannot read (it comes "
-    "from a file, an editor, or a variable, or the command's quoting could not "
-    "be followed). Confirm the body ends with the "
+    "from a file, an editor, or a variable), or it is a command this check "
+    "could not split into words and that may post one. If it posts a comment, "
+    "confirm the body ends with the "
     "agent-disclosure marker:\n\n    " + MARKER_TEXT + "\n\n" + SEE
 )
 EMOJI = (
@@ -411,8 +412,8 @@ def strip_heredocs(command):
 
     An opener whose terminator never comes is left as text, which covers most
     shifts (`1<<n`) and quoted openers (`"<<EOF"`). Known limit: this does not
-    track quotes, so one of those is still read as a heredoc when a later line
-    is exactly its delimiter word, and a post in between is missed.
+    track quotes, so one of those is still read as a heredoc when `_heredoc_end`
+    finds its delimiter word on a later line, and a post in between is missed.
     """
     out, bodies, pos = [], [], 0
     while pos < len(command):
@@ -556,7 +557,9 @@ def plain_words(text):
                 out.append(text[i:end].replace("\n", _QUOTED_NEWLINE))
                 i = end
                 continue
-            if ch == "#" and (i == 0 or text[i - 1] in " \t\n;&|("):
+            # An escaped character is one two-character piece of `out`, so it
+            # never counts as the blank or separator a comment follows.
+            if ch == "#" and (not out or out[-1] in tuple(" \t\n;&|(")):
                 end = text.find("\n", i)
                 i = len(text) if end < 0 else end
                 continue
@@ -579,11 +582,12 @@ def commands(text, nesting=0):
     unparsed = [text] if split is None else []
     found = [[word.replace(_QUOTED_NEWLINE, "\n").replace(_LEFT_SHIFT, "<<")
               for word in argv] for argv in split or []]
-    if nesting < _MAX_NESTING:
-        for command in inner:
-            deeper, failed = commands(command, nesting + 1)
-            found += deeper
-            unparsed += failed
+    if nesting >= _MAX_NESTING:
+        return found, unparsed + inner
+    for command in inner:
+        deeper, failed = commands(command, nesting + 1)
+        found += deeper
+        unparsed += failed
     return found, unparsed
 
 

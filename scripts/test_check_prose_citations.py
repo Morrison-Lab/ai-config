@@ -195,6 +195,24 @@ check("accurate quote (whitespace differs) is not reported", kinds(d) == [])
 d = run('`hooks/guard.py` is short; "a phrase nobody attributed" stands alone.\n')
 check("a quote with no quotation verb is not attributed", kinds(d) == [])
 
+# The colon form carries no verb either (ai-config#5465).
+RULE = '- **Canonical Rule**: `hooks/guard.py` ("Pushes", "Refusal" bullet): '
+d = run(RULE + '"refuses every pull while blocking"\n')
+check("a misquote after a file name, a section and a colon is reported", kinds(d) == ["quote-in-file"])
+d = run(RULE + '"refuses every push while blocking"\n')
+check("an accurate quote after a colon is not reported", kinds(d) == [])
+d = run('Its rule is in [`hooks/guard.py`](hooks/guard.py): "refuses every pull while blocking".\n')
+check("a linked file before the colon is checked", kinds(d) == ["quote-in-file"])
+d = run('`hooks/guard.py`: it says "refuses every pull while blocking".\n')
+check("a colon plus a verb reports once", kinds(d) == ["quote-in-file"])
+d = run('`hooks/guard.py` has two rules: "refuses every pull while blocking" is not one.\n')
+check("a colon that does not follow the file name is left alone", kinds(d) == [])
+
+# A quoted Markdown label loses its marks and its colon (ai-config#7085).
+d = run('`rules.md` says "Don\'t reach for the relay tool first".\n',
+        {"rules.md": "- **Don't:** reach for the relay tool first.\n"})
+check("a quoted label without its bold and colon is not reported", kinds(d) == [])
+
 d = run("`hooks/guard.py` says \u201crefuses every pull while blocking\u201d.\n")
 check("curly-quoted misquote is reported", kinds(d) == ["quote-in-file"])
 

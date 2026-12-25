@@ -22,7 +22,9 @@ on what the corpus already said.
 * ``quote-in-file`` --- a sentence that names a file, uses a verb of quotation
   (says, reads, states, ...), and carries a double-quoted phrase.  The phrase
   must appear in that file, compared with whitespace collapsed.
-  The possessive form, `file`'s "phrase" (linked or not), needs no verb.
+  Two forms need no verb: the possessive, `file`'s "phrase", and the colon,
+  `file`: "phrase" or `file` (section): "phrase" (ai-config#5465).  The file
+  may be linked in both.
 * ``quote-in-issue`` --- the same shape naming `#N` instead of a file.  This
   one needs the network, so it runs only with `--issues` and reads the issue
   body through `gh api`.
@@ -72,12 +74,16 @@ QUOTED_RE = re.compile(
     "\"(?P<text>[^\"]*)\"|\u201c(?P<curly>[^\u201c\u201d]*)\u201d"
 )
 MIN_QUOTE = 12
-# `file.md`'s "phrase", linked or not: a quotation with no verb to mark it.
-POSSESSIVE_RE = re.compile(
+# A quotation with no verb to mark it: `file.md`'s "phrase", linked or not, and
+# `file.md` ("Section" bullet): "phrase", whose parenthesis is optional.
+NAMED_FILE = (
     "`(?P<path>[\\w.-]+(?:/[\\w.-]+)*\\.[A-Za-z]{1,5})(?::\\d+(?:-\\d+)?)?`"
-    "(?:\\]\\((?P<link>[^)\\s#]*)(?:#[^)\\s]*)?\\))?['\u2019]s\\s+"
-    "(?:(?:own|section|heading|rule)\\s+)?[*_]{0,3}"
-    "(?:\"(?P<text>[^\"]*)\"|\u201c(?P<curly>[^\u201c\u201d]*)\u201d)"
+    "(?:\\]\\((?P<link>[^)\\s#]*)(?:#[^)\\s]*)?\\))?"
+)
+QUOTED = "(?:\"(?P<text>[^\"]*)\"|\u201c(?P<curly>[^\u201c\u201d]*)\u201d)"
+ATTRIBUTED_RES = (
+    re.compile(NAMED_FILE + "['\u2019]s\\s+(?:(?:own|section|heading|rule)\\s+)?[*_]{0,3}" + QUOTED),
+    re.compile(NAMED_FILE + r"\s*(?:\([^()]*\))?:\s+" + QUOTED),
 )
 # Where a quotation is elided, and the blockquote markers a wrap leaves behind.
 ELLIPSIS_RE = re.compile("\\[?(?:\\.\\.\\.|\u2026)\\]?")
@@ -152,12 +158,13 @@ def squash(text: str) -> str:
 
 def loose(text: str) -> str:
     """Ignore differences that do not change what was quoted: case, wrapping,
-    markdown emphasis and links, curly quotes, and the em-dash spelling."""
+    markdown emphasis and links, curly quotes, the em-dash spelling, and colons,
+    since `**Don't:** reach for x` is quoted as "Don't reach for x"."""
     text = BLOCKQUOTE_RE.sub("", text)
     text = re.sub(r"\[([^\]\n]*)\]\([^)\s]*\)", r"\1", text)
     text = text.replace("\u2014", "---").replace("\u2019", "'")
     text = text.replace("\u201c", '"').replace("\u201d", '"')
-    return squash(re.sub(r"[*`]", "", text)).casefold()
+    return squash(re.sub(r"[*`:]", "", text)).casefold()
 
 
 def quoted_in(quote: str, body: str) -> bool:
@@ -226,12 +233,13 @@ def check_line(root: Path, citing: str, text: str, issues: bool,
         elif last > count:
             findings.append(("path-line",
                              f"`{cited}:{last}` is past the end ({count} lines)"))
-    checked: set[int] = set()  # where a possessive quote opens: judged here
+    checked: set[int] = set()  # where an attributed quote opens: judged here
+    judged: set[int] = set()  # where the file such a quote names is written
     # The quotation may wrap: read on, but only for a match starting here.
     joined = f"{text} {BLOCKQUOTE_RE.sub('', next_line).strip()}"
-    for m in POSSESSIVE_RE.finditer(joined):
+    for m in (m for pattern in ATTRIBUTED_RES for m in pattern.finditer(joined)):
         if m.start() >= len(text):
-            break
+            continue
         quote = m.group("text") or m.group("curly") or ""
         target = possessive_target(root, citing, m.group("path"),
                                    m.group("link"))
@@ -239,6 +247,7 @@ def check_line(root: Path, citing: str, text: str, issues: bool,
             continue
         group = "curly" if m.group("curly") is not None else "text"
         checked.add(m.start(group) - 1)
+        judged.add(m.start())
         name = target.resolve().relative_to(root.resolve()).as_posix()
         finding = ("quote-in-file", f"\"{quote}\" is not in `{name}`")
         if (len(quote) >= MIN_QUOTE and finding not in findings
@@ -255,9 +264,9 @@ def check_line(root: Path, citing: str, text: str, issues: bool,
         sources = []
         for f in FILE_RE.finditer(text):
             target = resolve(root, citing, f.group("path"))
-            if target is not None:
-                sources.append((f"`{f.group('path')}`", squash(
-                    target.read_text(encoding="utf-8", errors="replace"))))
+            if target is not None and f.start() not in judged:
+                sources.append((f"`{f.group('path')}`",
+                                target.read_text(encoding="utf-8", errors="replace")))
         has_issue = False
         if issues:
             for i in ISSUE_RE.finditer(text):
@@ -267,10 +276,10 @@ def check_line(root: Path, citing: str, text: str, issues: bool,
                                      f"#{i.group('num')} could not be read"))
                     continue
                 has_issue = True
-                sources.append((f"#{i.group('num')}", squash(body)))
+                sources.append((f"#{i.group('num')}", body))
         kind = "quote-in-issue" if has_issue else "quote-in-file"
         for q in quotes:
-            if sources and not any(squash(q) in body for _, body in sources):
+            if sources and not any(quoted_in(q, body) for _, body in sources):
                 names = ", ".join(name for name, _ in sources)
                 findings.append((kind, f"\"{q}\" is not in {names}"))
     if CORPUS_STATE_RE.search(text) and not DERIVED_RE.search(text):

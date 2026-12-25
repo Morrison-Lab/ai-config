@@ -33,7 +33,7 @@ git log --oneline -5 origin/main           # what actually landed on main
 
 List, don’t bury:
 
-- **Open PRs** — every one, linked. Flag any you didn’t expect (e.g. a `@claude`-bot-opened PR) instead of silently passing over it.
+- **Open PRs** — every one, linked. Flag any you didn’t expect (e.g. a `@claude`-bot-opened PR) instead of silently passing over it. List a draft with a claim commit and no changed files as a claim that may be unfinished, not as an issue nobody has claimed. Call it ready to resume only when it meets [`pr-on-claim`’s conditions](../../skills/pr-on-claim/SKILL.llms.md#resume-an-unfinished-claim-draft).
 - **Open issues**, **uncommitted working-tree changes**, **unmerged local branches**, and any **deferred follow-up issues** filed this session.
 - **Leftover git worktrees** — agent isolation and `session-lock` leave worktrees behind (esp. ones whose PR already merged). Flag them and offer to run `clean-worktrees` (`cw`) to sweep the dead ones.
 - Never report “all done” or that the session is done when there are uncommitted, unpushed, or un-PRed changes, or open PRs authored by that session — name what remains and say whose call it is (e.g. “PR \#25 is the bot’s; yours to merge or close”).

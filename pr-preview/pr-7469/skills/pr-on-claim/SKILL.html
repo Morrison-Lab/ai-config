@@ -388,6 +388,7 @@ cookieconsent.run({
   <ul class="collapse">
   <li><a href="#usage" id="toc-usage" class="nav-link" data-scroll-target="#usage">Usage</a></li>
   <li><a href="#what-it-does" id="toc-what-it-does" class="nav-link" data-scroll-target="#what-it-does">What it does</a></li>
+  <li><a href="#resume-an-unfinished-claim-draft" id="toc-resume-an-unfinished-claim-draft" class="nav-link" data-scroll-target="#resume-an-unfinished-claim-draft">Resume an unfinished claim draft</a></li>
   <li><a href="#why-draft" id="toc-why-draft" class="nav-link" data-scroll-target="#why-draft">Why draft?</a></li>
   <li><a href="#request-reviewer-before-reporting-status" id="toc-request-reviewer-before-reporting-status" class="nav-link" data-scroll-target="#request-reviewer-before-reporting-status">Request reviewer before reporting status</a></li>
   <li><a href="#workflow-order" id="toc-workflow-order" class="nav-link" data-scroll-target="#workflow-order">Workflow order</a></li>
@@ -414,6 +415,7 @@ cookieconsent.run({
 <section id="what-it-does" class="level2">
 <h2 class="anchored" data-anchor-id="what-it-does">What it does</h2>
 <p>Before any PR creation — including a repair PR that was not opened through this skill — apply the complete preflight in <a href="../../shared/workflow/check-open-prs-before-duplicating.md"><code>check-open-prs-before-duplicating</code></a>. Run it again after a context compaction: the summary can leave out a PR this same session opened or merged.</p>
+<p>When the preflight finds a draft for the same issue with no changed files, skip the steps below and test it against <a href="#resume-an-unfinished-claim-draft">Resume an unfinished claim draft</a>.</p>
 <ol type="1">
 <li>Fetch <code>origin/main</code> and check out a clean branch: <code>feat/&lt;slug&gt;</code> or <code>fix/&lt;slug&gt;</code> (inferred from issue title)</li>
 <li>Create an empty commit with message: <code>"start: &lt;issue title&gt; (refs #&lt;N&gt;)"</code></li>
@@ -425,6 +427,25 @@ cookieconsent.run({
 </ul></li>
 <li>Post a claim comment on the issue, whose body is the claim line, a <code>Session worktree:</code> line naming this checkout, and the agent-disclosure marker every agent-posted comment carries (see <a href="../../shared/workflow/disclose-agent-authorship.md"><code>disclose-agent-authorship</code></a>). <code>\n</code> here is notation for a real newline, as in step 4 — inside a bash double-quoted string those two characters stay two characters, so <a href="pr-on-claim.sh"><code>pr-on-claim.sh</code></a> writes the body with actual line breaks: <code>"Claude Code CLI (local session) is working on this --- please hold off until I'm done.\n\nSession worktree: &lt;path&gt;\n\n_Posted by Claude Code (AI agent) --- not written by a human._"</code></li>
 </ol>
+</section>
+<section id="resume-an-unfinished-claim-draft" class="level2">
+<h2 class="anchored" data-anchor-id="resume-an-unfinished-claim-draft">Resume an unfinished claim draft</h2>
+<p>A session can stop after step 5 and leave a draft that holds only its claim commit (<a href="https://github.com/Morrison-Lab/ai-config/issues/2337">ai-config#2337</a>). The next session finishes that PR.</p>
+<p>The draft is unfinished when all of these hold:</p>
+<ul>
+<li>it is a draft, its body says <code>Closes #&lt;N&gt;</code>, and <code>changed_files</code> is 0;</li>
+<li>its commit list shows only the claim commit and merges of <code>main</code>;</li>
+<li>its body gives no reason that the work is waiting;</li>
+<li>its claim has expired under <a href="../../shared/workflow/claim-pr.md"><code>claim-pr</code></a>: no push or comment for over 2 hours.</li>
+</ul>
+<p><code>changed_files: 0</code> alone proves nothing, because every live claim starts that way (<a href="../../memories/github.md"><code>memories/github.md</code></a>).</p>
+<p>If any of them fails, treat the issue as in flight: leave the draft alone and open no second PR.</p>
+<p>When all of them hold:</p>
+<ul>
+<li><strong>Do:</strong> when the PR passes the scope test in <a href="../../skills/gi/SKILL.html#4-check-the-issue-isnt-already-in-flight"><code>gi</code> step 4</a>, claim it with a comment, check out its branch, and push the implementation there.</li>
+<li><strong>Do:</strong> when it fails that test, leave it untouched and report it to the user.</li>
+<li><strong>Don’t:</strong> open a second PR for the issue, or close the draft to start again.</li>
+</ul>
 </section>
 <section id="why-draft" class="level2">
 <h2 class="anchored" data-anchor-id="why-draft">Why draft?</h2>

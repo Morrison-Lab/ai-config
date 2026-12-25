@@ -54,7 +54,9 @@ from RLV_CHANGED_FILES (#5087). A test that lists a directory always runs,
 since what it reads cannot be told from its text. CI still runs every suite.
 
 Steps whose name matches --skip (default: the dependency install, which needs
-the network and is already satisfied locally) are skipped and counted.
+the network and is already satisfied locally) are skipped and counted. Where
+pytest cannot be imported, the steps that call it are listed as not run, and
+the run leaves no stamp for the push hook (ai-config#5524).
 
 A dirty working tree is reported before anything runs: a check measured
 against a tree an edit is about to change expires with the edit (#1262).
@@ -113,6 +115,8 @@ from git_config_env import add_git_config, disable_signing, drop_caller_checkout
 import validation_stamp  # noqa: E402
 
 _REQUIRES_CACHE = {}
+PYTEST_STEP = re.compile(r"\bpython3 -m pytest\b")
+PYTEST_MISSING = "python3 cannot import pytest, which the workflow installs; fix: python3 -m pip install pytest"
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_WORKFLOW = ROOT / ".github" / "workflows" / "validate.yml"
@@ -715,6 +719,14 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 
 
 
+def probe_passes(command: str) -> bool:
+    """Whether COMMAND exits 0 in the shell the steps use, asked once per run."""
+    if command not in _REQUIRES_CACHE:
+        proc = subprocess.run([bash(), "-c", command], capture_output=True, text=True)
+        _REQUIRES_CACHE[command] = (proc.returncode == 0)
+    return _REQUIRES_CACHE[command]
+
+
 def availability_note(step):
     """The parenthetical a listed step carries when its tool was not probed."""
     if step.note == "availability checked at run time":
@@ -766,13 +778,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         if not skipped and s.requires:
             if args.list:
                 s.note = "availability checked at run time"
-            else:
-                if s.requires not in _REQUIRES_CACHE:
-                    proc = subprocess.run([bash(), "-c", s.requires], capture_output=True, text=True)
-                    _REQUIRES_CACHE[s.requires] = (proc.returncode == 0)
-                if not _REQUIRES_CACHE[s.requires]:
-                    skipped = True
-                    reason = f"missing tool; fix: {s.install_hint}"
+            elif not probe_passes(s.requires):
+                skipped = True
+                reason = f"missing tool; fix: {s.install_hint}"
+
+        # The step that installs pytest is skipped here, and a step that cannot
+        # start says nothing about the change under review (ai-config#5524).
+        if (s.runnable and not skipped and not args.list and PYTEST_STEP.search(s.command)
+                and not probe_passes("python3 -c 'import pytest'")):
+            s.runnable = False
+            s.note = PYTEST_MISSING
 
         plan.append((s, skipped, reason))
 
@@ -840,7 +855,10 @@ def _run_plan(plan, root: Path, changed: Optional[List[str]], args: argparse.Nam
                 listing = str(Path(aside) / "changed-files.txt")
                 Path(listing).write_text("\n".join(changed) + "\n", encoding="utf-8")
             rc = _execute(plan, run_root, tmpdir, listing, args)
-            if rc == 0 and unnarrowed(args) and _has_commit(run_root):
+            if any(s.note == PYTEST_MISSING for s, _, _ in plan):
+                print("warning: the pytest steps did not run, so this run leaves no stamp "
+                      "for the push hook", file=sys.stderr)
+            elif rc == 0 and unnarrowed(args) and _has_commit(run_root):
                 # What passed, for hooks/no-unvalidated-hook-push.py (ai-config#6320).
                 try:
                     validation_stamp.write(root, validation_stamp.tree(run_root))

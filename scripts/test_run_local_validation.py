@@ -461,6 +461,45 @@ def test_missing_tool_skips():
         text_out = out.getvalue()
         check("gate skipped when requires exits 1", "skipped: lint-markdown (missing tool; fix:" in text_out)
 
+def test_missing_pytest_is_not_a_failure():
+    """ai-config#5524: a pytest step that cannot start is not run, and leaves no stamp."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        wf = Path(tmp) / "wf.yml"
+        wf.write_text("jobs:\n  validate:\n    steps:\n      - name: Suites\n"
+                      "        run: python3 -m pytest no-such-dir\n", encoding="utf-8")
+        repo = Path(tmp) / "repo"
+        repo.mkdir()
+        for cmd in (["init", "-q", "-b", "main"], ["commit", "-q", "--allow-empty", "-m", "init"]):
+            subprocess.run(["git", *cmd], cwd=repo, check=True, env={**os.environ, **GIT_IDENTITY})
+
+        def run(importable):
+            rlv._REQUIRES_CACHE.clear()
+            rlv._REQUIRES_CACHE["python3 -c 'import pytest'"] = importable
+            out, err = io.StringIO(), io.StringIO()
+            try:
+                with redirect_stdout(out), redirect_stderr(err):
+                    rc = rlv.main(["--workflow", str(wf), "--root", str(repo), "--no-other-workflows"])
+            finally:
+                rlv._REQUIRES_CACHE.clear()
+            return rc, out.getvalue(), err.getvalue()
+
+        rc, out, err = run(False)
+        check("a step that needs a missing pytest is not run, not FAILED",
+              rc == 0 and "not run: Suites (python3 cannot import pytest" in out and "FAILED" not in out)
+        check("a run without its pytest steps leaves no stamp, and says so",
+              not rlv.validation_stamp.covers_head(repo) and "leaves no stamp" in err)
+        rc, out, _ = run(True)
+        check("a pytest step that fails with pytest installed is still FAILED",
+              rc == 1 and "FAILED: Suites" in out)
+
+        wf.write_text("jobs:\n  validate:\n    steps:\n      - name: Suites\n"
+                      "        run: python3 -m pytest ${{ matrix.dir }}\n", encoding="utf-8")
+        rc, out, err = run(False)
+        check("a step that cannot run for another reason keeps that reason",
+              "not run: Suites" in out and "cannot import pytest" not in out
+              and "leaves no stamp" not in err)
+
+
 def test_list_shows_availability_note():
     """Under --list a step with a requires probe says availability is unchecked."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -1085,6 +1124,8 @@ def main():
     test_missing_tool_skips()
     print('running test_scope_matching()', flush=True)
     test_scope_matching()
+    print('running test_missing_pytest_is_not_a_failure()', flush=True)
+    test_missing_pytest_is_not_a_failure()
     print('running test_list_shows_availability_note()', flush=True)
     test_list_shows_availability_note()
     print('running test_slow_steps_run_last_and_each_step_reports()', flush=True)

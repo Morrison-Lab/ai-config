@@ -189,10 +189,14 @@ If the issue is a new feature or architectural change, also consider running `sc
 # GitHub
 gh issue comment <N> --body "Claude Code CLI (local session) is working on this — please hold off until I'm done.
 
+Session worktree: <output of git rev-parse --show-toplevel>
+
 _Posted by Claude Code (AI agent) --- not written by a human._"   # COMMENT_ISSUE
 
 # GitLab
 glab issue note <N> --message "Claude Code CLI (local session) is working on this — please hold off until I'm done.
+
+Session worktree: <output of git rev-parse --show-toplevel>
 
 _Posted by Claude Code (AI agent) --- not written by a human._"
 ```

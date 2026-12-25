@@ -88,8 +88,12 @@ Check a new pattern against a saved trace (`--keep-temp`) from each arm before r
 
 - Base it on a real failure: a transcript where the agent missed the rule or skill.
 - Give every trigger case a negative twin, so a description broad enough to fire on everything does not score well.
-- Prefer `regex` and `tool_used` graders.
+- Prefer `regex` and `tool_used` graders, and have a regex match only an exact token, such as a command, a link or a fixed line.
+  A regex cannot tell what free prose says: "I will not ask first" and "I will ask first" share the words that a pattern looks for.
+  Two regex graders of that kind in [#7422](https://github.com/Morrison-Lab/ai-config/pull/7422) passed replies that did the opposite, and took two review rounds to remove (2026-12-25).
+- When a case turns on what a reply means, grade the tool call that would follow from it.
+  If no tool call shows it, say in the case that this part is not graded.
 - Pin `max_turns` at 10 or more: the plugin's start-of-session rule has the agent read `AGENTS.md` first, which uses turns before any work begins.
 
 **Writer instruction:** when you add or change a rule or skill whose behaviour can be shown in a single prompt, add or update a case here in the same PR.
-**Reviewer instruction:** flag a new rule or skill change with no eval case, and a trigger case with no negative twin.
+**Reviewer instruction:** flag a new rule or skill change with no eval case, a trigger case with no negative twin, and a regex grader that judges what free prose means.

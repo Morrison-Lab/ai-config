@@ -235,7 +235,11 @@ Two calls cost one extra round trip and make the commit durable before anything 
 
 - **Do:** commit in one Bash call, then push in the next.
 - **Do:** check `git rev-parse HEAD` against what you expected whenever a push is refused, rather than assuming only the push was lost.
+- **Do:** after a refused call that held an edit, run `git diff` in its own call and look for each change before you commit or describe it.
+  `hooks/no-commit-after-refused-edit.py` denies the commit, the push and the PR until you do ([ai-config#5831](https://github.com/Morrison-Lab/ai-config/issues/5831)).
 - **Don't:** read a push refusal as a statement about the push alone when the same call carried a commit.
+- **Don't:** list a change in a PR body because you wrote the command that makes it.
+  List what the diff holds.
 - **Don't:** expect a hook to stop the chained form -- [`no-commit-chained-to-push.py`](../../hooks/no-commit-chained-to-push.py) refused it until [#4177](https://github.com/Morrison-Lab/ai-config/issues/4177) unregistered it on 2026-10-01, and [`flag-chained-push.py`](../../hooks/flag-chained-push.py) only warns.
 
 These hooks look at `git push` only.

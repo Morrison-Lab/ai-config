@@ -629,17 +629,20 @@ That asymmetry is the one worth remembering, because a hand-rolled pre-push
 scan naturally applies one length floor to both and then passes a line the
 gate rejects --- which is the specific way this was rediscovered, on the PR
 that added this very paragraph.
-Run it locally before pushing and fix what it names.
-This repo vendors that script at the SHA `validate.yml` pins, so a
-gha checkout is not required:
+Run it locally before pushing and fix what it names:
 
 ```bash
-NLB_BASE_REF=origin/main \
-NLB_PATHS_IGNORE='codex-skills/**,docs/**,_site/**,.quarto/**' \
-  python3 scripts/vendor/gha-check-new-line-breaks.py
+python3 scripts/run-local-validation.py --only 'new-line-breaks$'
 ```
 
-That path is the file `scripts/lib/nlb_gate.py` loads.
+That runs `scripts/vendor/gha-check-new-line-breaks.py`, vendored at the SHA `validate.yml` pins, with the settings CI uses, on a snapshot that includes files you have not added yet.
+
+- **Do:** use the command above, so a new file is read before its first `git add`.
+- **Don't:** run the vendored script by itself on a new file.
+  It reads `git diff`, so it names the untracked file in a warning, examines none of it and exits 0
+  (measured 2026-12-25; [ai-config#3196](https://github.com/Morrison-Lab/ai-config/issues/3196) records the miss this caused).
+
+The vendored script is the file `scripts/lib/nlb_gate.py` loads.
 Refreshing it after an action-pin bump is `python3 scripts/sync-nlb-checker.py`.
 
 **That script used to run the sync on any invocation, including `--help`.**

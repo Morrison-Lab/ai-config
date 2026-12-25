@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse warning: a post says a link target never existed, with no history search behind it.
+"""PreToolUse warning: a post says a link target or a commit never existed, with no lookup behind it.
 
 ai-config#6560. Ezra, 2026-12-08: "are you sure? did you check mds and mcs
 history?" An issue said two mds links pointed at mcs ids that "never existed",
@@ -13,15 +13,20 @@ does not exist or never did, and no earlier command in the session searched
 history for it. A search is `git log` with `-S` or `-G`; when the sentence names
 the id, the search has to name it too.
 
+Warns too when a sentence says a commit SHA does not exist, or was made up, and
+no earlier command or call asked the forge for that SHA (ai-config#3666). Three
+such claims, one of them told to the user, rested on `git cat-file` or `git log`
+in a clone that did not hold the commit. A sentence that speaks of the clone
+("not in this clone", "locally") passes.
+
 It reads project posts, GitHub MCP calls, and `gh` commands that post a comment
 or open an issue or a pull request.
 
 Why not deny: the claim can be true, and a search made in another session is invisible here (ai-config#6560).
 
 It cannot tell which repository a search ran in, so the note names both. A
-session with no readable transcript gets the note every time. A missing commit
-SHA is a different claim (ai-config#3666). Fails open: trouble prints a line to
-stderr and adds nothing.
+session with no readable transcript gets the note every time. Fails open:
+trouble prints a line to stderr and adds nothing.
 """
 import json
 import os
@@ -33,6 +38,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
 
 # The note's text lives in hooks/messages/ (shared/coding/prose-in-files.md).
 MESSAGE = os.path.join(HERE, "messages", "warn-link-target-nonexistence.md")
+COMMIT_MESSAGE = os.path.join(HERE, "messages", "warn-commit-nonexistence.md")
 SLUG = re.compile(
     r"\b(?:(?:sec|def|thm|lem|cor|prp|cnj|exm|exr|sol|rem|fig|tbl|eq|lst|nte|tip|wrn)-[\w-]*\w"
     r"|(?<=\.html#)[\w-]+)")
@@ -43,9 +49,17 @@ GONE = re.compile(
     r"\b(?:never\s+existed|exists?\s+nowhere|no\s+longer\s+exists?"
     r"|(?:do|does|did)(?:\s+not|n't)\s+exist|(?:was|were)\s+never\s+defined"
     r"|(?:is|are)\s+(?:defined\s+nowhere|not\s+defined\s+anywhere))\b", re.I)
+# A digit and a letter are both required, so neither a run id nor a word such as "defaced" is a SHA.
+SHA = re.compile(r"\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
+COMMIT_GONE = re.compile(
+    GONE.pattern + r"|\bno\s+such\s+commit\b|\bnot\s+a\s+real\s+commit\b"
+    r"|\b(?:is|was|are|were)\s+(?:fabricated|invented|made[- ]up|hallucinated|not\s+real)\b", re.I)
+LOCAL = re.compile(r"\b(?:clone|checkout|worktree|local(?:ly)?)\b", re.I)
 FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,}).*?^[ \t]*\1", re.S | re.M)
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n\s*\n|\n(?=\s*[-*] )")
 HISTORY_SEARCH = re.compile(r"\bgit\b[^\n;|&]*\blog\b[^\n;|&]*\s-[SG]")
+# `gh api .../commits/<sha>` (also under `git/` and `pulls/N/`), or a fetch of the SHA itself.
+FORGE_COMMIT = re.compile(r"\bcommits?/|\bgit\b[^\n;|&]*\bfetch\b")
 
 
 def posted_bodies(payload):
@@ -76,35 +90,66 @@ def claims(body):
             yield flat, ids
 
 
-def history_searches(path):
-    """The commands in the transcript that search Git history for a string."""
+def commit_claims(body):
+    """(sentence, SHAs it names) for each claim that a commit does not exist anywhere."""
+    for sentence in SENTENCE_END.split(FENCE.sub(" ", body)):
+        flat = " ".join(sentence.split())
+        shas = set(SHA.findall(flat))
+        if shas and COMMIT_GONE.search(flat) and not LOCAL.search(flat):
+            yield flat, shas
+
+
+def forge_lookup(name, tool_input):
+    """The text of a call that asks the forge for a commit, else None."""
+    if name.startswith("mcp__github__") and name.endswith("get_commit"):
+        return str(tool_input.get("sha") or "")
+    command = tool_input.get("command")
+    return command if isinstance(command, str) and FORGE_COMMIT.search(command) else None
+
+
+def lookups(path):
+    """(commands that search Git history for a string, calls that ask the forge for a commit)."""
     if not path or not os.path.isfile(path):
-        return []
-    found = []
+        return [], []
+    from tool_names import standard_lines
+    searches, asked = [], []
     with open(path, encoding="utf-8", errors="replace") as fh:
-        for line in fh:
+        for line in standard_lines(fh):
             if '"tool_use"' not in line:
                 continue
             content = (json.loads(line).get("message") or {}).get("content")
             for block in content if isinstance(content, list) else []:
-                command = (block.get("input") or {}).get("command") if isinstance(block, dict) else None
+                if not isinstance(block, dict) or block.get("type") != "tool_use":
+                    continue
+                tool_input = block.get("input") or {}
+                command = tool_input.get("command")
                 if isinstance(command, str) and HISTORY_SEARCH.search(command):
-                    found.append(command)
-    return found
+                    searches.append(command)
+                asked.append(forge_lookup(str(block.get("name") or ""), tool_input))
+    return searches, [text for text in asked if text]
+
+
+def note(path, sentence):
+    with open(path, encoding="utf-8") as fh:
+        return fh.read().rstrip("\n").replace("{sentence}", sentence[:200])
 
 
 def main():
     try:
         payload = json.load(sys.stdin)
-        found = [claim for body in posted_bodies(payload) for claim in claims(body)]
-        searches = history_searches(payload.get("transcript_path")) if found else []
+        bodies = posted_bodies(payload)
+        found = [claim for body in bodies for claim in claims(body)]
+        commits = [claim for body in bodies for claim in commit_claims(body)]
+        searches, asked = lookups(payload.get("transcript_path")) if found or commits else ([], [])
         unbacked = [sentence for sentence, ids in found
                     if not searches or not all(any(i in command for command in searches) for i in ids)]
-        if unbacked:
-            with open(MESSAGE, encoding="utf-8") as fh:
-                note = fh.read().rstrip("\n").replace("{sentence}", unbacked[0][:200])
+        # Seven characters, since the claim and the lookup can abbreviate the SHA differently.
+        unasked = [sentence for sentence, shas in commits
+                   if not all(any(sha[:7] in text for text in asked) for sha in shas)]
+        notes = [note(MESSAGE, s) for s in unbacked[:1]] + [note(COMMIT_MESSAGE, s) for s in unasked[:1]]
+        if notes:
             print(json.dumps({"hookSpecificOutput": {
-                "hookEventName": "PreToolUse", "additionalContext": note}}))
+                "hookEventName": "PreToolUse", "additionalContext": "\n\n".join(notes)}}))
     except Exception as exc:  # fail open: a note must never break a tool call
         print(f"warn-link-target-nonexistence: could not check ({exc!r})", file=sys.stderr)
     return 0

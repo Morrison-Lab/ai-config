@@ -118,7 +118,7 @@ except Exception as _exc:  # broken install: degrade, never block
 # missed `perl -0777pi -e 's/a/b/'` entirely -- slurp mode plus a
 # non-global substitution being the worst-case form of the bug this hook
 # exists to catch.
-# regex-safe: worst case 100k-char flag token of 0s 0.001s vs hook timeout 20s; was exponential, >20s at 1k (ai-config#3989)
+# regex-safe[19122e27]: worst case 100k-char flag token of 0s 0.001s vs hook timeout 20s; was exponential, >20s at 1k (ai-config#3989)
 _PERL_INPLACE_CLUSTER = re.compile(
     r"^-(?:[np]|0[0-7]*(?![0-7]))*i(?:[npi]|0[0-7]*(?![0-7]))*(\.\S*)?$"
 )

@@ -1546,3 +1546,9 @@ On a diff that adds or edits an exam, a quiz or one of their questions, read the
 Where it allows a scientific calculator, flag a printed function value that gives away a step the key scores,
 and do not flag a question only because it needs such a calculator ([`exam-calculator`](../../shared/writing/exam-calculator.md), Ezra, 2026-12-24).
 Where the course allows a simpler calculator or none, its own instructions decide.
+
+## A `regex-safe` digest changed without a new measurement
+
+When a diff changes the digest in a `# regex-safe[<digest>]:` comment, check that its reason changed too, and time the pattern on the input the reason names.
+`scripts/check_regex_patterns.py` checks only that the digest matches the pattern ([ai-config#4194](https://github.com/Morrison-Lab/ai-config/issues/4194)).
+Flag a new digest beside an old time.

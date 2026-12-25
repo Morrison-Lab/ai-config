@@ -843,7 +843,7 @@ Nothing about that felt like editing the file: it was a temporary probe it inten
 So say where the checking goes, not only what the writing may not touch.
 The two need separate sentences because a "do not edit X" line is heard as a constraint on the deliverable.
 
-- **Do:** brief a deliberately unisolated sidecar to copy anything it wants to mutate, run, or break into the scratchpad first, and name that as a separate instruction from the do-not-touch list.
+- **Do:** brief a deliberately unisolated sidecar to copy anything it wants to mutate, run, or break into a new directory from `mktemp -d` first, and name that as a separate instruction from the do-not-touch list.
 - **Do:** say in the launch why isolation was declined, so the decision reads as made rather than forgotten (`flag-unassigned-worktree.py` asks for exactly this).
 - **Don't:** read a do-not-touch list as covering a temporary probe -- the agent that wrote the probe did not, and it was not being careless.
 - **Don't:** reach for `isolation: "worktree"` on a sidecar whose deliverable is edits to the parent's tree;
@@ -861,8 +861,8 @@ A scratch copy is the right instrument only when it is a copy of the *tree*, not
 
 **The scratchpad is shared by every agent in the session, so a leftover directory from an earlier sidecar can alias the checkout it was copied from.**
 
-The rule above tells a deliberately unisolated sidecar to copy anything it wants to mutate into the scratchpad first, and that reads as achieving isolation.
-It does not, when a sibling already owns the path it picks.
+The rule above used to tell a deliberately unisolated sidecar to copy anything it wants to mutate "into the scratchpad first", and that read as achieving isolation.
+It did not, when a sibling already owned the path the sidecar picked, so the rule now names a new directory from `mktemp -d`.
 
 Measured 2026-09-17 in a project-thread session on `Morrison-Lab/ai-config`.
 A sidecar created `<scratchpad>/base` at 19:38.

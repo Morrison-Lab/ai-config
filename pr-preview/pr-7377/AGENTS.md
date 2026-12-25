@@ -234,13 +234,14 @@ Use no robot emoji anywhere in the footer, since review parsers can misinterpret
 When mentioning PRs or issues, format them as clickable hyperlinks to forge URLs, never bare `#NNN` (except `Closes #123`).
 Follow [`file-formatting-and-links`](shared/writing/file-formatting-and-links.md) for the rest: markdown flavour, liberal hyperlinking of tools, forge items and policies, links to files and symbols, the displayed-`#NNN` exception, and line breaks.
 
-## Consider Fable for every model choice, and launch on it only with explicit, specific permission
+## Consider Fable for every model choice, and use it judiciously with a stated reason
 
 Name the model on every dispatch, cheaper tiers for mechanical work.
-Always consider Fable;
-when it would be the best fit, ask Ezra on a decision card, and dispatch on it only after his explicit yes for that launch (Ezra, 2026-11-18: "you can and should ask me whether to use Fable when it would be the best fit for a task").
+Always consider Fable, and launch on it without asking when the task needs it, never for bounded or mechanical work.
+Explain the choice in the launch and to Ezra.
+This rule dates from 2026-12-24.
 Choose each thread's model with reasons for its task (Ezra, 2026-12-02: "what can ensure you actually choose explicitly and consciously each time?").
-See [`no-fable-subagents`](shared/workflow/no-fable-subagents.md) and [`select-model`](skills/select-model/SKILL.md).
+See [`fable-subagents`](shared/workflow/fable-subagents.md) and [`select-model`](skills/select-model/SKILL.md).
 
 ## Work iteratively with editor agents on drafting
 

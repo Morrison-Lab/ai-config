@@ -42,6 +42,20 @@ The tension between these two is the whole game: include enough to reproduce, bu
 
 7.  **Clean up.** Delete the scratch file (it lives in `/tmp`, so it never touches the repo). If the bug was subtle, consider promoting the reprex into a real regression test (`testthat`) instead of discarding it.
 
+## When one file is not enough: use a test repo
+
+Some problems show only in a whole project or on GitHub: a website or book render, a cross-page reference, a workflow, a Pages deploy. Reproduce those in a test repo, not in the real one (Ezra, [ai-config#4274](https://github.com/Morrison-Lab/ai-config/issues/4274): “use test repos for exploring technical issues”).
+
+- Quarto website problems: [test.quarto.website](https://github.com/Morrison-Lab/test.quarto.website).
+- Quarto book problems: [quarto.test.book](https://github.com/Morrison-Lab/quarto.test.book).
+- Anything else: as Ezra put it in the same issue, “create new repos as needed”. Make it private unless the problem needs a public one, and put no real data in it.
+
+Work on a branch there, link the branch or run from the issue you are solving, and port the fix back as in step 6.
+
+- **Do:** try a Quarto option, an extension or a workflow change in the test repo first when each attempt in the real repo costs a full render or a CI round.
+- **Don’t:** push trial commits to a real repo’s pull request to find out what a tool does.
+- **Don’t:** recommend archiving or deleting the two Quarto repos. Ezra decided on 2026-11-11 that both stay as scratch space.
+
 ## Minimizing the data
 
 - Prefer a **built-in dataset** (`mtcars`, `mpg`) or a hand-built tiny frame over the real data.

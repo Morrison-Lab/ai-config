@@ -108,6 +108,8 @@ def main() -> int:
         code, out, err = run_script(str(tmp / "bad.md"))
         check("a named file with an extension that is not scanned exits 2", code == 2)
         check("...and stderr names the file and the option to use", "bad.md" in err and "--extensions" in err)
+        code, out, err = run_script("--json", str(tmp / "bad.md"))
+        check("...as JSON when --json is given", code == 2 and "bad.md" in json.loads(out)["error"])
         code, out, err = run_script(str(tmp / "clean.py"), str(tmp / "bad.md"))
         check("...also when another named file is scanned", code == 2 and "bad.md" in err)
         code, out, err = run_script("-e", "md", str(tmp / "bad.md"))

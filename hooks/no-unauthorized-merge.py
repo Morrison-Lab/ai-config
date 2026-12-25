@@ -3809,7 +3809,8 @@ def site_script_applies(target: str, number: int, paths: set, head_sha: str) -> 
 # stands alone or rides on a moved line (ai-config#6063). A file passes as a
 # hyperlink change only line for line: each run of deleted lines is replaced
 # by as many added lines, each reading the same as its partner, none indented
-# four spaces or more, and none inside a fenced code block or a `$$` display
+# four spaces or more unless it continues a list item (list_continuation,
+# ai-config#7055), and none inside a fenced code block or a `$$` display
 # block of the head file (read with scripts/lib/fences.py). A joined
 # paragraph, an indentation change or a link-shaped edit in code all deny,
 # except a run that only turns prose into a list or back (list_reformat), and
@@ -4217,17 +4218,31 @@ def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, lis
     ignores order within a run, so a reorder there passes too; a reorder is
     a move, which is infra anyway. Front matter and raw HTML blocks are not
     told apart from prose: a link edit inside one passes. Returns
-    (head line numbers, unmatched added texts, unmatched deleted texts), or
-    None when an in-place line is indented four spaces or a tab, which can
-    make an indented code block. With `xref_subs`, a line left over that
+    (head line numbers, unmatched added texts, unmatched deleted texts).
+    An in-place line indented four spaces is a ("deep", number) entry, which
+    the caller passes only where the head reads it as list text
+    (list_continuation, ai-config#7055). Returns None when such a line starts
+    with a tab, or shares the file with any other kind of change, which could
+    have moved the list around it. With `xref_subs`, a line left over that
     differs from a deleted partner only in crossref ids pairs too, and its id
     changes are appended to `xref_subs` for xref_renames_consistent."""
     numbers, added, deleted = [], [], []
+    plain = True  # every run so far only swaps lines in place
+
+    def in_place(no, new, old):
+        nonlocal plain
+        plain = plain and _indent(new) == _indent(old) and _list_marker(new) == _list_marker(old)
+        if not new.startswith(("    ", "\t")) and not old.startswith(("    ", "\t")):
+            return no
+        same = _indent(new) == _indent(old)
+        return ("deep", no) if same and "\t" not in new[:_indent(new) + 1] else None
+
     for minus, plus in runs:
         # A list-only formatting change keeps every word; its added lines
         # still go through the caller's code and math check (pds#538).
         if list_reformat(minus, plus):
             numbers.extend(no for no, _ in plus)
+            plain = False
             continue
         # A rewrap keeps the run's exact text and moves only its line breaks
         # and spacing (Ezra, 2026-12-17, ai-config#6919); its added lines
@@ -4235,6 +4250,7 @@ def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, lis
         texts = [new for _, new in plus]
         if rewrap_only(minus, texts) or rewrap_only(minus, texts, cited=True):
             numbers.extend(no for no, _ in plus)
+            plain = False
             continue
         # Added lint-pragma comments, with blank lines between them, render
         # nothing (ai-config#6921). A blank line could split a paragraph, so
@@ -4245,6 +4261,7 @@ def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, lis
             numbers.extend(no for no, t in plus if t.strip())
             if any(not t.strip() for t in texts):
                 numbers.append(("gap", plus[0][0], plus[-1][0]))
+            plain = False
             continue
         pending = {}
         for old in minus:
@@ -4254,9 +4271,7 @@ def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, lis
             key = visible_text(new)
             if pending.get(key):
                 old = pending[key].pop()
-                if new.startswith(("    ", "\t")) or old.startswith(("    ", "\t")):
-                    return None
-                numbers.append(no)
+                numbers.append(in_place(no, new, old))
             else:
                 left.append((no, new, key))
         # A line that differs from a deleted partner only in its citations and
@@ -4273,16 +4288,17 @@ def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, lis
             if cands:
                 k, old = cands.pop()
                 pending[k].remove(old)
-                if new.startswith(("    ", "\t")) or old.startswith(("    ", "\t")):
-                    return None
-                numbers.append(no)
+                numbers.append(in_place(no, new, old))
             elif citation_only(new):
                 numbers.append(no)
+                plain = False
             else:
                 unpaired.append((no, new, key))
         left = unpaired
         for k in list(pending):
-            pending[k] = [old for old in pending[k] if not citation_only(old)]
+            kept = [old for old in pending[k] if not citation_only(old)]
+            plain = plain and len(kept) == len(pending[k])
+            pending[k] = kept
         by_xref = {}
         if xref_subs is not None:
             for k, olds in pending.items():
@@ -4294,14 +4310,119 @@ def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, lis
             if cands:
                 k, old = cands.pop()
                 pending[k].remove(old)
-                if new.startswith(("    ", "\t")) or old.startswith(("    ", "\t")):
-                    return None
-                numbers.append(no)
+                numbers.append(in_place(no, new, old))
                 xref_subs.extend(_xref_subs(k, key))
             else:
                 added.append(key)
         deleted.extend(k for k, olds in pending.items() for _ in olds)
+    deep = any(isinstance(n, tuple) and n[0] == "deep" for n in numbers)
+    if None in numbers or (deep and (added or deleted or not plain)):
+        return None
     return numbers, added, deleted
+
+
+# A bullet or decimal marker, one to three spaces, then text. Pandoc's other
+# markers ((a), i., #., (@x)) are not read, so a line under one denies.
+_ITEM_START = re.compile(r"( *)([-*+]|[0-9]{1,9}[.)])( {1,3})(?=[^ ])")
+# Read with the line's spaces dropped.
+_THEMATIC_BREAK = re.compile(r"-{2,}|\*{2,}")
+# A line that can open or close another block inside a list: a fence, raw
+# HTML or a comment, a definition or footnote, or a line of rule characters.
+_OTHER_BLOCK = re.compile(r"```|~~~|<|:|\[[^\]]*\]:|[-*_=+| ]+$")
+# A TeX environment or an HTML tag that this line leaves open.
+_LEFT_OPEN = re.compile(r"\\begin\b|<[^<>]*$")
+# The markers CommonMark lets start a list right under a line of text.
+_INTERRUPTS = re.compile(r"[ ]*(?:[-*+]|1[.)]) ")
+# HTML elements whose content runs across blank lines.
+_RAW_HTML = re.compile(r"<(?:pre|script|style|textarea)\b", re.IGNORECASE)
+
+
+def _list_marker(line: str) -> tuple | None:
+    """(marker column, text column) of the list item that `line` opens, or
+    None."""
+    m = _ITEM_START.match(line)
+    if m is None or _THEMATIC_BREAK.fullmatch(line.replace(" ", "")):
+        return None
+    return len(m.group(1)), m.end()
+
+
+def _opens_other_block(line: str) -> bool:
+    """True when `line`, or the text after its list markers, can open a block
+    or a span that a later line of the item would be inside."""
+    text = line.lstrip(" ")
+    if _OTHER_BLOCK.match(text) or _LEFT_OPEN.search(text):
+        return True
+    if text.count("`") % 2 or text.count("$") % 2:
+        return True
+    while (m := _ITEM_START.match(text)) is not None:
+        text = text[m.end():]
+        if _OTHER_BLOCK.match(text):
+            return True
+    return False
+
+
+def _list_item_at(lines: list, blocked: set, i: int, depth: int = 0) -> bool:
+    """True when line `i`, which looks like a list item, is one: the line
+    above is blank or another item, its own marker is not deep enough to be
+    code, and any item it nests under is one too."""
+    here = _list_marker(lines[i])
+    if here is None or i in blocked or depth > 20 or _opens_other_block(lines[i]):
+        return False
+    j = i - 1
+    while j >= 0 and lines[j].strip():
+        if _opens_other_block(lines[j]):
+            return False
+        above = _list_marker(lines[j]) if j not in blocked else None
+        if above is not None and above[0] == here[0]:
+            # The item before it at the same level.
+            return _list_item_at(lines, blocked, j, depth + 1)
+        if above is not None and above[1] == here[0] and j == i - 1:
+            # The parent item, directly above.
+            return bool(_INTERRUPTS.match(lines[i])) and _list_item_at(lines, blocked, j, depth + 1)
+        if _indent(lines[j]) <= here[0]:
+            return False
+        j -= 1
+    if j != i - 1:
+        # Indented text directly above, under no item of this list: a
+        # paragraph, which the marker line continues.
+        return False
+    if here[0] == 0:
+        return True
+    # A blank line above an indented marker: it must nest under a real item.
+    return list_continuation(lines, blocked, i, depth + 1)
+
+
+_OTHER_SPACE = re.compile(r"[^\S \t]|\ufeff")
+
+
+def list_continuation(lines: list, blocked: set, i: int, depth: int = 0) -> bool:
+    """True when line `i` (0-based) is text of a list item, at the column where
+    the item's text starts, so its indentation does not make it code
+    (ai-config#7055).
+
+    Reads up from the line to the nearest item whose text column is the line's
+    own indentation. Every line between must be blank or indented at least
+    that far. Anything less exact is False, which denies. `blocked` holds the
+    fenced code and display math lines, whose text opens no item. Pandoc reads
+    a space character other than a space or a tab as text, where Python's
+    `strip` and `\\s` read it as blank, so a file holding one is refused.
+    So is one holding a byte order mark, which Pandoc drops from the first line."""
+    column = _indent(lines[i])
+    if depth == 0 and (any(_RAW_HTML.search(line) for line in lines[:i])
+                       or any(_OTHER_SPACE.search(line) for line in lines)):
+        return False
+    for j in range(i - 1, -1, -1):
+        line = lines[j]
+        if not line.strip():
+            continue
+        if "\t" in line[:_indent(line) + 1] or "-->" in line or _opens_other_block(line):
+            return False
+        marker = _list_marker(line) if j not in blocked else None
+        if marker is not None and marker[1] == column:
+            return _list_item_at(lines, blocked, j, depth + 1)
+        if _indent(line) < column:
+            return False
+    return False
 
 
 def _load_fences():
@@ -6488,7 +6609,7 @@ def links_outside_code(target: str, links: dict, sha: str, deadline: float,
                        head_text=None) -> bool:
     """True when every hyperlink-change line sits outside fenced code and `$$`
     display math in the head file at `sha` (read through `head_text` when
-    given)."""
+    given), and a line indented four spaces is list text, not code."""
     for path, numbers in links.items():
         text = (head_text(path) if head_text is not None
                 else fetch_file_text(target, path, sha, deadline))
@@ -6499,7 +6620,14 @@ def links_outside_code(target: str, links: dict, sha: str, deadline: float,
             return False
         lines = text.split("\n")
         for n in numbers:
-            if isinstance(n, tuple):
+            if isinstance(n, tuple) and n[0] == "deep":
+                # Each line is read against the lines above it, so many in a
+                # long file could outrun the hook's timeout, which allows.
+                if time.monotonic() > deadline:
+                    return False
+                if n[1] - 1 in blocked or not list_continuation(lines, blocked, n[1] - 1):
+                    return False
+            elif isinstance(n, tuple):
                 # A ("gap", first, last) run of added comments and blank lines
                 # passes only beside a blank line, an ATX heading, a div fence
                 # or the file's edge, where a block already breaks, so it

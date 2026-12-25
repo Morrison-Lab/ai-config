@@ -357,7 +357,10 @@ apart from a page split's renamed headings and reworded overview, a changed word
   A citation may also take a sentence's closing punctuation onto a line of its own, and a lint-pragma comment may sit on a line of its own,
   with blank lines beside it where they split no paragraph ([ai-config#6921](https://github.com/Morrison-Lab/ai-config/issues/6921), shaped on rme#1550).
   A block moved into a new subfile also passes when its old file takes such edits too, as long as each page, expanded through its includes, reads the same at base and head.
-  Code spans and `$` math are compared as written, and a changed line inside a fenced code block, a `$$` display block, or indented four spaces denies.
+  Code spans and `$` math are compared as written, and a changed line inside a fenced code block or a `$$` display block denies.
+  A changed line indented four spaces or more denies too, unless it is a link edit in a list:
+  the line keeps its indentation, starts at the column where its list item's text starts, and only other in-place edits share the file
+  ([ai-config#7055](https://github.com/Morrison-Lab/ai-config/issues/7055)).
   Fixing a cross-reference counts too (Ezra, 2026-11-28: "fixing hyperlinks and/or crossrefs counts as infra";
   [ai-config#6197](https://github.com/Morrison-Lab/ai-config/issues/6197)).
   The guard passes a changed label (`{#def-x}`) when it follows a label rename the same PR makes, one to one.

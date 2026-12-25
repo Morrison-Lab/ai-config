@@ -248,6 +248,11 @@ def main():
     ):
         check("a sweep via " + label + " before the push silences the hook",
               silent(spelling + " && " + PUSH, [CHECKER]))
+    for option in ("--list", "--only links", "--skip=tests", "--help"):
+        check(f"a sweep with {option} before the push covers nothing",
+              run(f"python3 scripts/run-local-validation.py {option} && " + PUSH, [CHECKER])[0])
+    check("a --changed sweep before the push covers it",
+          silent("python3 scripts/run-local-validation.py --changed && " + PUSH, [CHECKER]))
     check("...but one inside bash -c is not seen (accepted cost)",
           run('bash -c "python3 scripts/run-local-validation.py" && ' + PUSH, [CHECKER])[0])
     check("a push wrapped in bash -c is still seen as a push",

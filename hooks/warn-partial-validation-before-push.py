@@ -249,11 +249,23 @@ def _invoked_scripts(command):
     return found
 
 
+# Options with which the sweep leaves steps out, or runs none of them. The
+# stamp has its own test for this; a sweep in the push's own command has not
+# written one yet.
+NARROWING = ("--only", "--skip", "--list", "--help", "-h")
+
+
+def _is_full_sweep(rest):
+    """Whether this command runs the sweep with every step in it."""
+    return (_script_after_runner(rest) == DERIVED
+            and not any(token.split("=", 1)[0] in NARROWING for token in rest))
+
+
 def _pushes_unchecked(command):
-    """True when *command* pushes and no sweep runs earlier in it."""
+    """True when *command* pushes and no full sweep runs earlier in it."""
     for line in shell_c_expansions(command):
         for argv in simple_commands(line):
-            if _script_after_runner(strip_env(argv)[1]) == DERIVED:
+            if _is_full_sweep(strip_env(argv)[1]):
                 return False
             parsed = git_subcommand(argv)
             if parsed and parsed[0] == "push":

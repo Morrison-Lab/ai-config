@@ -1533,3 +1533,10 @@ On a diff that adds or edits the definition of an estimator or an estimate, read
 Flag a first sentence that does not name the estimand with a link to its definition, and a sentence that explains the hat over the symbol ([psw's rule](https://morrison-lab.github.io/psw/chapters/defining-terms.html#name-the-estimand-in-the-estimator), Morrison-Lab/psw#935, after Ezra's "over explaining?" on 2026-12-24).
 A page that introduces the hat convention, an exercise that asks what the hat means, and a note on a clash with another use of the mark may explain it.
 No pattern check can tell those from the redundant note, so this is yours to catch.
+
+## Exam question written around a simple calculator
+
+On a diff that adds or edits an exam, a quiz or one of their questions, read the cover's calculator line.
+Where it allows a scientific calculator, flag a printed function value that gives away a step the key scores,
+and do not flag a question only because it needs such a calculator ([`exam-calculator`](../../shared/writing/exam-calculator.md), Ezra, 2026-12-24).
+Where the course allows a simpler calculator or none, its own instructions decide.

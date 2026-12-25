@@ -30,7 +30,7 @@ sys.path.insert(0, os.path.join(
     os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 
 REFUSED = re.compile(r"\\operatorname(?![A-Za-z])")
-MATH_FENCE = re.compile(r"^[ \t]*```math[ \t]*\n(.*?)^[ \t]*```", re.S | re.M)
+FENCE_LINE = re.compile(r"[ \t]*(`{3,}|~{3,})([^`]*)$")
 BACKTICKED = re.compile(r"\$`([^`\n]+)`\$")
 
 MCP_POST = re.compile(r"^mcp__github__(?:issue_write|create_issue|update_issue"
@@ -39,13 +39,34 @@ GH_WRITE = {("issue", "create"), ("issue", "edit"), ("pr", "create"), ("pr", "ed
 API_WRITE = re.compile(r"(?:^|/)repos/[^/]+/[^/]+/(?:pulls|issues)(?:/\d+)?/?$")
 
 
+def split_fences(body):
+    """The text of each `math` fence, and the body with every fence left out."""
+    math, prose, run, is_math = [], [], None, False
+    for line in body.splitlines():
+        mark = FENCE_LINE.match(line)
+        if run is None and mark:
+            run, is_math = mark[1], mark[2].strip() == "math"
+            if is_math:
+                math.append("")
+        elif run is None:
+            prose.append(line)
+        elif mark and mark[1].startswith(run) and not mark[2].strip():
+            run = None
+        elif is_math:
+            math[-1] += line + "\n"
+    return math, "\n".join(prose)
+
+
 def math_in(body):
     """Each piece of math in a GitHub body, code left out."""
-    from fences import DISPLAY_MATH_RE, INLINE_MATH_RE, strip_code, strip_display_math
-    for pattern in (MATH_FENCE, BACKTICKED):
-        yield from pattern.findall(body)
-        body = pattern.sub(" ", body)
-    prose = strip_code(body)
+    from fences import (CODE_SPAN_RE, DISPLAY_MATH_RE, INLINE_MATH_RE, strip_code,
+                        strip_display_math)
+    math, prose = split_fences(body)
+    yield from math
+    # A longer run of backticks around the dollar signs makes them code.
+    single = {span.start() for span in CODE_SPAN_RE.finditer(prose) if span[1] == "`"}
+    yield from (hit[1] for hit in BACKTICKED.finditer(prose) if hit.start() + 1 in single)
+    prose = strip_code(BACKTICKED.sub(" ", prose))
     yield from DISPLAY_MATH_RE.findall(prose)
     yield from INLINE_MATH_RE.findall(strip_display_math(prose))
 

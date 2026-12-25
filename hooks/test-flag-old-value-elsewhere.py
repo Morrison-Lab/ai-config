@@ -66,6 +66,10 @@ EDITS_THAT_WARN = [
     ("an estimate", "about ~46 minutes", "about ~45 minutes", "46 minutes ago",
      "46 minutes"),
     ("a percentage", "about 50% of runs", "about 60% of runs", "the 50% figure", "50%"),
+    ("a one-digit percentage", "about 5% of runs", "about 8% of runs", "the 5% figure", "5%"),
+    ("a bare major tag", "slide v3 now", "slide v4 now", "after v3 moved", "v3"),
+    ("a tag after what it pins", "pin it at `@v1` for now", "pin it at `@v2` for now",
+     "uses: o/r/x.yml@v1", "@v1"),
 ]
 SILENT = [
     ("a number with no word after it", "the cap is 6.", "the cap is 20.",
@@ -91,6 +95,14 @@ SILENT = [
      "the first round"),
     ("a slashed word pair", "the text and/or the code", "the text or the code",
      "this and/or that"),
+    ("a renamed file", "see hooks/a-hook.py here", "see hooks/b-hook.py here",
+     "hooks/a-hook.py"),
+    ("one slashed pair for another", "input/output", "input/result", "input/output"),
+    ("part of a number with a comma", "It has 500 lines.", "It has 400 lines.",
+     "1,500 lines"),
+    ("an issue's address", "https://github.com/o/r/pull/3457",
+     "https://github.com/o/r/pull/3458", "https://github.com/o/r/pull/3457"),
+    ("a priority label", "file it as P2 today", "file it as P3 today", "the P2 list"),
     ("a step number", "see step 3 then stop", "see step 4 then stop",
      "after step 3 then wait"),
     ("a value dropped while another kind arrives", "It was 46 minutes old.",
@@ -113,6 +125,8 @@ OLD, NEW = "It was 46 minutes old.", "It was 45 minutes old."
 got = run(OLD, NEW, NEW + "\n" + "46 minutes\n" * 7)
 check("names five lines and counts the rest", "line 2, 3, 4, 5, 6 and 2 more" in got, got)
 many = " ".join(f"take {n} minutes then" for n in range(20, 25))
+got = run(OLD, NEW, "46 minutes, then 46 minutes")
+check("names a line once", "line 1, 1" not in got and "on line 1" in got, got)
 got = run(many, many.replace("2", "3"), many)
 check("names at most three values", got.count("` on line") == 3, got)
 
@@ -127,7 +141,7 @@ for raw in ("", "[]", "null", '{"tool_name": "Edit"}',
 
 start = time.monotonic()
 words = " ".join(f"{n} minutes" for n in range(100, 300))
-run(words, words.replace("1", "7"), "46 minutes of it\n" * 100_000)
+run(words, words.replace("1", "7"), "110 minutes of it\n" * 100_000)
 check("a large edit in a large file is quick", time.monotonic() - start < 8)
 
 print(f"{failures} failure(s)")

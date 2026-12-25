@@ -10,14 +10,15 @@ The hook lists the distinctive values of `old_string` and `new_string`: a number
 with the word after it (`46 minutes`), a percentage, a tag or version (`@v1`,
 `1.2.3`), or an `owner/repo` pair. A value was replaced when the edit dropped it
 and brought in another of the same kind: the same unit, the same shape of tag, or
-a pair that shares its owner or its repository. A number alone, code punctuation
-and issue references never count.
+the same repository under another owner. A number alone, code punctuation, a full
+web address and an issue reference never count.
 
 Measured 2026-12-25 with each changed hunk of the last 330 commits of ai-config
-and of gha standing for one edit: 13 notes in 8,167 hunks. One was a test's
-placeholder name; the rest pointed at a real earlier tag or owner.
+and of gha standing for one edit: 13 notes in 8,161 hunks, each naming a
+real earlier tag or owner.
 
-Limits: a change made by a shell command carries no old text to compare, and
+Limits: a two-part version such as `3.10` counts only with a word after it, a date
+never counts, and `46-minute` is not a copy of `46 minutes`. A change made by a shell command carries no old text to compare, and
 other files are not read.
 
 Why not deny: the edit has already run, and a changelog or a case record rightly keeps an old value (ai-config#3458).
@@ -37,6 +38,7 @@ CODE = re.compile(r"[(){}\[\]=$<>\\\"'`|#]")
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 UNIT = re.compile(r"[A-Za-z][\w-]*")
 OWNER_REPO = re.compile(r"[A-Za-z][\w.-]*/[\w.-]*[A-Za-z][\w.-]*")
+SHORT = re.compile(r"\S{3}|v\d|\d%")  # `P2` and `x1` are too common to follow
 NOT_UNITS = {"a", "an", "and", "are", "as", "at", "but", "by", "for", "from",
              "if", "in", "is", "of", "on", "or", "so", "that", "the", "then",
              "to", "was", "were", "when", "which", "with"}
@@ -49,11 +51,10 @@ def kinds(token: str, raw: str, following: str) -> tuple[str, set[str]]:
         if raw[-1] in ".,;:)" or not UNIT.fullmatch(unit) or unit.lower() in NOT_UNITS:
             return "", set()
         return f"{token} {unit}", {"unit " + unit.lower().rstrip("s")}
-    if len(token) < 3 or CODE.search(token):
+    if CODE.search(token) or "://" in token or not SHORT.fullmatch(token[:3]):
         return "", set()
     if OWNER_REPO.fullmatch(token):
-        owner, repo = token.lower().split("/", 1)
-        return token, {f"owner {owner}", f"repo {repo}"}
+        return token, {"repo " + token.lower().split("/", 1)[1]}
     if re.search(r"\d", token) and (re.search(r"[A-Za-z@%]", token)
                                     or token.count(".") >= 2):
         return token, {"shape " + re.sub(r"\d+", "0", token)}
@@ -80,7 +81,9 @@ def old_values(old: str, new: str) -> list[str]:
 
 
 def pattern(value: str) -> re.Pattern:
-    return re.compile(r"(?<![\w./-])" + r"\s+".join(map(re.escape, value.split()))
+    """Whole copies of a value; a tag's `@` also follows what it pins (`x.yml@v2`)."""
+    before = "" if value.startswith("@") else r"(?<![\w./-])(?<!\d,)"
+    return re.compile(before + r"\s+".join(map(re.escape, value.split()))
                       + r"(?![\w/-]|\.\w)")
 
 
@@ -88,9 +91,12 @@ def leftovers(old: str, new: str, body: str) -> list[tuple[str, list[int]]]:
     """Each replaced value `body` still holds, with its line numbers."""
     found = []
     for value in old_values(old, new):
-        copy = pattern(value)
-        lines = sorted({body.count("\n", 0, hit.start()) + 1
-                        for hit in copy.finditer(body)})
+        lines, line, read = [], 1, 0
+        for hit in pattern(value).finditer(body):
+            line += body.count("\n", read, hit.start())
+            read = hit.start()
+            if line not in lines[-1:]:
+                lines.append(line)
         if lines:
             found.append((value, lines))
     return found

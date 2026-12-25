@@ -1531,7 +1531,7 @@
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-unchecked-status-claim-in-post.py'",
-            "timeout": 10,
+            "timeout": 20,
             "script": "no-unchecked-status-claim-in-post.py",
             "why": "ai-config#4830. In a project thread the reply goes out through post_message before the turn ends, so the Stop hooks that judge a PR-status claim fire after the user has read it. DENIES a post_message, edit_message, reply or update_message whose text no-incomplete-check-enumeration.py, no-stale-pr-status.py or no-announce-unconfirmed-merge.py would block, by running those hooks' own main() on a transcript that ends with the text, so the layers cannot drift. A hook that only warns lets the post through and hands the agent the warning. The same text is denied once, so a false alarm cannot stop a post forever. Fails open on trouble."
           },

@@ -15,8 +15,8 @@ names `git push` or the checker is neither a push nor a check.
 
 A hook that blocks denies the post, with that hook's reason. A hook that only
 warns lets the post through and gives the agent the warning. A text is denied
-once: the three hooks match by text and time, so a false alarm must not stop
-the same post forever. Fails open on any trouble.
+once on a machine: the three hooks match by text and time, so a false alarm must
+not stop the same post forever. Fails open on any trouble.
 """
 import contextlib
 import hashlib
@@ -42,13 +42,16 @@ POSTING_TOOLS = frozenset(f"mcp__hearthbot__{t}" for t in
                           ("post_message", "edit_message", "reply", "update_message"))
 
 
-def makes_claim(stale, enumeration, merge, text):
-    """True when one of the three hooks' own matchers hits, so the slow reads are worth it."""
-    return bool(
-        (merge and merge.find_announcement(merge.strip_code(text)))
-        or (enumeration and enumeration._find_all_claims(text))
-        or (stale and stale.find_unnegated_assert(stale.visible_prose(text)))
-    )
+def hooks_to_run(text):
+    """The Stop hooks whose own matcher hits `text`: each reads the whole transcript, so run no other."""
+    enumeration = load_sibling(__file__, "no-incomplete-check-enumeration.py")
+    stale = load_sibling(__file__, "no-stale-pr-status.py")
+    merge = load_sibling(__file__, "no-announce-unconfirmed-merge.py")
+    return [hook for hook, hit in (
+        (enumeration, enumeration and enumeration._find_all_claims(text)),
+        (stale, stale and stale.find_unnegated_assert(stale.visible_prose(text))),
+        (merge, merge and merge.find_announcement(merge.strip_code(text))),
+    ) if hit]
 
 
 def is_post(line):
@@ -106,17 +109,15 @@ def already_denied(text):
 
 def judge(payload, text):
     """(blocking reasons, warnings) the three hooks give for `text` as the reply."""
-    stale = load_sibling(__file__, "no-stale-pr-status.py")
-    enumeration = load_sibling(__file__, "no-incomplete-check-enumeration.py")
-    merge = load_sibling(__file__, "no-announce-unconfirmed-merge.py")
-    if not makes_claim(stale, enumeration, merge, text):
+    hooks = hooks_to_run(text)
+    if not hooks:
         return [], []
     with tempfile.TemporaryDirectory() as tmp:
         trial = os.path.join(tmp, "transcript.jsonl")
         with open(trial, "w", encoding="utf-8") as out:
             write_trial(payload.get("transcript_path"), text, out)
         stop = {**payload, "hook_event_name": "Stop", "transcript_path": trial}
-        found = [verdict_of(h, stop) for h in (enumeration, stale, merge) if h]
+        found = [verdict_of(h, stop) for h in hooks]
     reasons = [f["reason"] for f in found if f.get("decision") == "block" and f.get("reason")]
     warnings = [f["systemMessage"] for f in found if f.get("systemMessage")]
     return reasons, warnings

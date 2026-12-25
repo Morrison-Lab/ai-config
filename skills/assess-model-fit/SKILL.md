@@ -24,9 +24,11 @@ or **executable mode** (analyze a task and auto-recommend).
    Do not guess it: run `python3 scripts/check-session-runtime.py`, which reads the session's own transcript
    (see [`verify-running-model`](../../shared/workflow/verify-running-model.md)).
    Common tiers:
-   - Tier 1: Fable 5 (`claude-fable-5`), Opus 4.8 (`claude-opus-4-8`)
-   - Tier 2: Sonnet 4.6 / 5 (`claude-sonnet-4-6`)
-   - Tier 3: Haiku 4.5 (`claude-haiku-4-5-20251001`)
+   - Tier 1: Fable (`fable`), Opus (`opus`)
+   - Tier 2: Sonnet (`sonnet`)
+   - Tier 3: Haiku (`haiku`)
+
+   Each name in code is an alias that Claude Code resolves to a current version of that family.
 
 2. **Score your task against these criteria.**
    A task needs escalation or orchestrator-worker delegation if it hits any of these:

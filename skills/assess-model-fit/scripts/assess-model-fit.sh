@@ -127,29 +127,28 @@ model_tier() {
         haiku|claude-haiku*|claude-3-haiku*) echo 1 ;;
         sonnet|claude-sonnet*|claude-3-sonnet*) echo 2 ;;
         opus|claude-opus*|claude-3-opus*) echo 3 ;;
-        fable|fable5|claude-fable-5*) echo 4 ;;
+        fable*|claude-fable*) echo 4 ;;
         *) echo -1 ;; # unknown
     esac
 }
 
 get_model_display_name() {
-    local model_key="$1"
-    case "$model_key" in
-        fable|fable5|claude-fable-5)
-            echo "Fable 5 (claude-fable-5)"
-            ;;
-        haiku|claude-haiku*|claude-3-haiku*)
-            echo "Haiku 4.5 (claude-haiku-4-5-20251001)"
-            ;;
-        sonnet|claude-sonnet*|claude-3-sonnet*)
-            echo "Sonnet 4.6 (claude-sonnet-4-6)"
-            ;;
-        opus|claude-opus*|claude-3-opus*)
-            echo "Opus 4.8 (claude-opus-4-8)"
-            ;;
+    # Family name, plus the exact id when the setting pins one. Never a
+    # version written here, which would go stale at the next release.
+    local family
+    case "$1" in
+        *fable*) family="Fable" ;;
+        *haiku*) family="Haiku" ;;
+        *sonnet*) family="Sonnet" ;;
+        *opus*) family="Opus" ;;
         *)
-            echo "Unknown ($model_key)"
+            echo "Unknown ($1)"
+            return
             ;;
+    esac
+    case "$1" in
+        claude-*) echo "$family ($1)" ;;
+        *) echo "$family" ;;
     esac
 }
 

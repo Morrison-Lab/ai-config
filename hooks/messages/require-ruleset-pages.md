@@ -22,6 +22,6 @@ read the publish run, and run the last two lines again once the branch exists.
 Run the chain in the background or with a timeout longer than 10 minutes.
 The last step opens a private repository's site to everyone.
 In Morrison-Lab, drop it when readers outside the repository should not see the site, such as an unpublished manuscript.
-For an owner without GitHub Enterprise Cloud, turning Pages on already makes the site public,
-so ask the owner before creating the repository if it will hold unpublished work.
+Only an organization with GitHub Enterprise Cloud, such as Morrison-Lab, can keep the site private:
+ask any other owner before creating a repository that will hold unpublished work.
 For a public repository, write --public and drop the last step.

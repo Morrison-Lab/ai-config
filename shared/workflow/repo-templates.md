@@ -52,8 +52,8 @@ A plain `gh repo create` produces an empty repository that lacks the lab's workf
   Without the wait the Pages call can fail with a 422, "The gh-pages branch must exist before GitHub Pages can be built" (2026-12-19, csci481, [#6947](https://github.com/Morrison-Lab/ai-config/issues/6947)).
   The last step opens a private repository's site to everyone.
   In Morrison-Lab, drop it when readers outside the repository should not see the site, such as an unpublished manuscript.
-  For an owner without GitHub Enterprise Cloud, turning Pages on already makes the site public,
-  so ask the owner before creating the repository if it will hold unpublished work.
+  Only an organization with GitHub Enterprise Cloud, such as Morrison-Lab, can keep the site private:
+  ask any other owner before creating a repository that will hold unpublished work.
   For a public repository, write `--public` and drop the last step.
   Do not add `https_enforced=true` there: right after the POST it returned a 404, "The certificate does not exist yet", and the POST had already turned HTTPS on.
   A publish run does not turn Pages on, a cloud session gets a 403 from the Pages API, and a private repository's site stays private unless `public` is set

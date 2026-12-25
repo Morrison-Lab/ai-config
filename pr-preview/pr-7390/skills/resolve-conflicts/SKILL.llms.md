@@ -92,7 +92,7 @@ If you can’t see why a side changed the hunk, you’re not ready to resolve it
 
 5.  **Run the repo’s pre-commit checks before committing the resolution.** A merge where each side compiled *separately* can still break *combined*. Build / lint / test / spellcheck per the current repo (use its `render` / `lint` / `spell` / `test` skills if it ships them). Don’t commit a resolution that fails checks.
 
-6.  **Stage the resolved files, then finish the operation** — never `--abort` or `--skip` away a conflict you were asked to resolve. The finish command matches the operation `git status` names, **not** the command you typed (a `git pull` is a merge *or* a rebase underneath — check which):
+6.  **Stage the resolved files, then finish the operation** — never `--abort` or `--skip` away a conflict you were asked to resolve. The finish command matches the operation `git status` names, **not** the command you typed (a `git pull` is a merge *or* a rebase underneath — check which). Run any script that resolves the markers in a call of its own, before the call that commits: `hooks/no-commit-with-conflict-markers.py` reads the files before the command starts, so it refuses a chained `resolve && git add && git commit` whole, and the resolver never runs ([ai-config#5938](https://github.com/Morrison-Lab/ai-config/issues/5938)):
 
     ``` bash
     git add <file> …

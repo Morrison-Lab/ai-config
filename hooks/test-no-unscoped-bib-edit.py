@@ -6,6 +6,7 @@ Every case feeds the hook a JSON payload. No command runs and no file changes.
 import json
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -52,6 +53,8 @@ class Shell(unittest.TestCase):
             "sed -i -e 's/2024/2023/' references.bib",
             "sed -i --expression='s/2024/2023/' references.bib",
             "sed -i '/year/ s/2024/2023/' references.bib",
+            "sed -i '0,/year = {2024}/s//year = {2023}/' references.bib",
+            "sed -i '1,$ s/2024/2023/' references.bib",
             "sed -i 's/{Smith/{Smyth/' references.bib",
             "sed -i 's/{Smith,/{Smyth,/' references.bib",
             "perl -pi -e 's/2024/2023/' references.bib",
@@ -68,6 +71,7 @@ class Shell(unittest.TestCase):
             "sed -i '/@.*{evans2023,/,/^}/s/2024/2023/' references.bib",
             "sed -i '/{evans2023,/,/^}/ s/2024/2023/' references.bib",
             "sed -i '42s/2024/2023/' references.bib",
+            "sed -i '40,48 s/2024/2023/' references.bib",
             "sed -i 's/@book{evans2023,/@book{evans2004,/' references.bib",
             "perl -0pi -e 's/(@book\\{evans2023,.*?year = \\{)2024/${1}2023/s' references.bib",
             "sed 's/2024/2023/' references.bib",
@@ -93,7 +97,9 @@ class Python(unittest.TestCase):
         regex = FIRST_MATCH.replace('t.replace("  year = {2024},", "  year = {2023},", 1)',
                                     're.sub(r"year = .2024.", "year = {2023}", t, count=1)')
         self.assertIn("re.sub", regex)
-        for text in (FIRST_MATCH, regex):
+        printed = FIRST_MATCH.replace("t = t.replace(", "print(t.count('@'))\nt = t.replace(")
+        self.assertIn("print", printed)
+        for text in (FIRST_MATCH, regex, printed):
             with self.subTest(text=text):
                 self.assertIn("Python replacement", bash(heredoc(text)))
                 self.assertIn("Python replacement",
@@ -102,7 +108,7 @@ class Python(unittest.TestCase):
     def test_allows_checked_or_unrelated_python(self):
         counted = FIRST_MATCH.replace("t = t.replace(", 'assert t.count("year") == 1\nt = t.replace(')
         keyed = FIRST_MATCH.replace('"  year = {2024},"', '"@book{evans2023,\\n  year = {2024},"')
-        for text in (counted, keyed,
+        for text in (counted, keyed, "# ALLOW_BIB_BULK_EDIT=1\n" + FIRST_MATCH,
                      FIRST_MATCH.replace(".bib", ".yml"),
                      FIRST_MATCH.replace("p.write_text(t, encoding=\"utf-8\")", "print(t)"),
                      FIRST_MATCH.replace("  year = {2024},", "--")
@@ -119,6 +125,12 @@ class Python(unittest.TestCase):
         self.assertEqual(run("Edit", {"file_path": "references.bib",
                                       "old_string": "year = {2024}",
                                       "new_string": "year = {2023}"}), "")
+
+    def test_many_python_commands_stay_fast(self):
+        # Scanning the text once per command took 14 s at 8000 lines.
+        start = time.monotonic()
+        self.assertEqual(bash("echo r.bib\n" + "python3 x.py\n" * 2000), "")
+        self.assertLess(time.monotonic() - start, 8)
 
     def test_bad_input_is_allowed(self):
         for raw in ("not json", "[]", "{}", '{"tool_name": "Bash", "tool_input": null}',

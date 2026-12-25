@@ -9,16 +9,20 @@ DENIES, on a file whose name ends in `.bib`:
 
 - `sed -i` or `perl -i` with an `s` command and no scope. A scope is an entry
   key in the script (`/@book{evans2023,/,/^}/ s/.../.../`) or, for sed, a line
-  number (`42s/.../.../`).
+  number or a numbered range (`42s/.../.../`, `40,48s/.../.../`).
 - Python, in the command or written to a `.py` file, that names a `.bib` file,
   replaces a literal holding a field (`year = `) and writes, with neither an
-  entry key nor a `.count(` check that the text occurs once.
+  entry key nor a `.count(...) == 1` check.
 
 ALLOWS the Edit tool, which refuses text that is not unique, and a command
 that starts with `ALLOW_BIB_BULK_EDIT=1`, for a change meant for every entry.
+In Python, the comment line `# ALLOW_BIB_BULK_EDIT=1` does the same.
 
-NOT READ, by choice: `sed -f`, a file named by a shell variable, a script run
-by path, and languages other than these. Fails open on input it cannot parse.
+NOT READ, by choice: `sed -f`, a script joined to its flag (`-pe's/.../'`), a
+command run through another (`find -exec`, `uv run`), a file named by a shell
+variable, a script run by path, and other languages. A Python text that names a
+`.bib` file and replaces a field of some other file is denied too, and the
+comment clears it. Fails open on input it cannot parse.
 """
 from __future__ import annotations
 
@@ -45,7 +49,8 @@ OVERRIDE = "ALLOW_BIB_BULK_EDIT"
 EDITORS = {"sed", "gsed", "perl"}
 # An entry key: `@book{evans2023`, or the sed address `/{evans2023,/,/^}/`.
 KEY = re.compile(r"@[^\s{/]{0,40}\{[\w:.+-]+|\{[\w:.+-]+,?/\s*,\s*[/+\d]")
-LINE_NUMBER = re.compile(r"\s*\d")
+# Not `0,/re/` or `1,$`, which reach the first match or the whole file.
+LINE_NUMBER = re.compile(r"\s*[1-9]\d*(?:,[1-9]\d*)?\s*s")
 SUBSTITUTE = re.compile(r"(?<![\w\\])s[/|#,:!%@~{]")
 IN_PLACE = re.compile(r"-[a-zA-Z0-9]*i|--in-place")
 SCRIPT_FLAG = re.compile(r"-[a-zA-Z0-9]*e|--expression")
@@ -54,6 +59,8 @@ FIELD = (r"(?:address|author|booktitle|doi|edition|editor|isbn|journal|month|"
 FIELD_LITERAL = re.compile(r"""["'][^"'\n]{0,40}\b""" + FIELD + r"""\s{0,20}=""", re.I)
 REPLACES = re.compile(r"\.replace\(|\bre\.subn?\(")
 WRITES = re.compile(r"\.write_text\(|\.write\(|\.writelines\(")
+ONE_MATCH = re.compile(r"\.count\([^\n]{0,200}\)\s*[!=]=\s*1\b")
+MARKER = re.compile(r"^\s*#\s*" + OVERRIDE + r"=1\b", re.M)
 PYTHON = re.compile(r"python[\d.]*$")
 # The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
 DENY_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
@@ -106,7 +113,8 @@ def _unscoped_python(text):
     """True when Python TEXT replaces a .bib field with no key or count check."""
     return bool(".bib" in text and REPLACES.search(text) and WRITES.search(text)
                 and FIELD_LITERAL.search(text)
-                and ".count(" not in text and not KEY.search(text))
+                and not ONE_MATCH.search(text) and not KEY.search(text)
+                and not MARKER.search(text))
 
 
 def _runs_python(argv):
@@ -120,12 +128,13 @@ def _shell_hit(command):
     """What to refuse in COMMAND, or None."""
     if ".bib" not in command:
         return None
+    python_hit = _unscoped_python(command)
     for line in shell_c_expansions(command):
         for argv in simple_commands(line) or []:
             what = _unscoped_editor(argv)
             if what:
                 return what
-            if _runs_python(argv) and _unscoped_python(command):
+            if python_hit and _runs_python(argv):
                 return "Python replacement"
     return None
 

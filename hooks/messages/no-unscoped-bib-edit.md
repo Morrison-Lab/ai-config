@@ -5,4 +5,5 @@ It refuses text that is not unique.
 Or name the key in the script: `sed -i '/@book{{evans2023,/,/^}}/ s/2024/2023/' references.bib`.
 In Python, assert `text.count(old) == 1` with the key in `old`.
 Then read `git diff` on the file: only the entry you meant may change.
-If every entry should change, start the command with `{override}=1` and say why (shared/writing/citations.md).
+If every entry should change, start the command with `{override}=1`, or put the line `# {override}=1` in the Python script,
+and say why (shared/writing/citations.md).

@@ -156,6 +156,8 @@ If an open PR already exists for the issue:
   adding `--alias`, `--requested` and `--excluded` as `ardia` step 1 defines them), take it over:
   check it out (use the existing PR branch), claim the PR, and ARDI it
   rather than starting fresh.
+- A draft with no changed files that meets every condition in [`pr-on-claim`](../pr-on-claim/SKILL.md#resume-an-unfinished-claim-draft) is the same case: push the implementation to its branch, and never open a second PR.
+  One that fails any of them may be a live claim, so skip the issue.
 - A stalled PR that fails that test is not yours to take over: skip the
   issue, leave the PR untouched, and report it so the user can assign or
   name it.

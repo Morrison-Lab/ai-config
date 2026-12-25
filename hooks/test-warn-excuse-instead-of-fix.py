@@ -64,6 +64,14 @@ class Warns(unittest.TestCase):
             with self.subTest(tail=tail):
                 self.assertTrue(run({"text": f"The check never matches this case. {tail}"}))
 
+    def test_an_excuse_that_opens_with_no(self):
+        for text in ("I made no change since the finding is non-blocking.",
+                     "No fix was pushed because the finding is non-blocking.",
+                     "I had no time for the non-blocking finding.",
+                     "I left it on purpose, since a push would restart the checks."):
+            with self.subTest(text=text):
+                self.assertTrue(run({"text": text}))
+
     def test_a_fix_far_away_does_not_answer_it(self):
         text = ("I fixed the link. The page is live. It has two tabs. "
                 "The check never matches this case.")
@@ -98,6 +106,8 @@ class Silent(unittest.TestCase):
                          "I folded it in.", "I pushed the change.", "I corrected it.",
                          "I repaired it.", "I widened it.", "I resolved it.",
                          "It is tracked.", "I did not wait, but fixed it.",
+                         "I did not wait but fixed it.", "I did not wait and fixed it.",
+                         "I could not wait so fixed it.", "It is waiting on the runner.",
                          "The root cause is a stale cache.", "The blocker is the runner.",
                          "It is blocked by the outage.", "It is in ai-config#12.",
                          "It is held by #12.", "(ai-config#12)", "#12 tracks it.",
@@ -127,6 +137,9 @@ class Silent(unittest.TestCase):
                      "The review found no new non-blocking issues.",
                      "The review found no blocking or non-blocking findings.",
                      "The review has 0 non-blocking findings.",
+                     "The review has zero open non-blocking findings.",
+                     "The review has no remaining non-blocking items.",
+                     "The review found no other non-blocking issues.",
                      "None of these are pre-existing.",
                      "The hook does not fire on it, by design.",
                      "The hook does not flag it, which is correct.",

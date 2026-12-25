@@ -4,7 +4,8 @@
 Ezra asked "what other lame excuses should we block?" (ai-config#6971, which
 also holds #6968 and #6970). `EXCUSES` lists one pattern for each. A pattern
 warns when neither its sentence nor the sentence on either side says what was
-done about it (`settled`).
+done about it (`settled`), or that the gap is "by design". A count of none,
+such as "no new non-blocking issues", is no excuse (`NONE_FOUND`).
 
 Why not deny: ai-config#6971 asks for a warning first, and a deny for each
 phrase once its false-positive rate is measured. Whether a fix was possible,
@@ -83,6 +84,11 @@ EXCUSES = (
      "Name the cause: what you did, and what let it happen."),
 )
 
+# A review that found none: only these exact words, so an excuse that merely
+# opens with "no" still warns.
+NONE_FOUND = re.compile(
+    r"\b(?:no|zero|0)\s+(?:(?:new|other|remaining|open|blocking|or)\s+){0,3}" + MINOR + r"\b"
+    r"|\bnone\s+of\s+(?:these|those|them)\s+(?:is|are|was|were)\s+" + MINOR + r"\b", re.I)
 ISSUE_LINK = " (issue link) "
 # What was done. NEGATED, in the same clause before it, cancels it.
 DONE = re.compile(
@@ -90,12 +96,11 @@ DONE = re.compile(
     r"|(?:re)?opened\s+(?:an?\s+)?(?:issue|PR))\b", re.I)
 NEGATED = re.compile(r"\b(?:no|not|never|nothing|none|be|until|once)\b|n't\b", re.I)
 CLAUSE_END = re.compile(r"[.!?;:,]|\b(?:and|but|so)\b", re.I)
-# Where it is tracked, what stands in the way, or that there is nothing to fix.
+# Where it is tracked, what stands in the way, or that the gap is meant.
 NAMED = re.compile(
     re.escape(ISSUE_LINK.strip()) + r"|\b(?:issue|see|in|by)\s+[\w./-]*#\d+"
-    r"|\([\w./-]*#\d+\)|#\d+\s+(?:tracks|covers|holds)\b"
-    r"|\b(?:no|zero|0|none|neither)\b[^.;,]{0,40}\b" + MINOR + r"\b"
-    r"|\b(?:by\s+design|on\s+purpose|which\s+is\s+(?:correct|right|intended))\b"
+    r"|\([\w./-]*#\d+\)|#\d+\s+tracks\b"
+    r"|\b(?:by\s+design|which\s+is\s+correct)\b"
     r"|\b(?:the|root)\s+(?:root\s+)?(?:cause|blocker)\s+(?:is|was)\b"
     r"|\b(?:refused|denied|returned\s+(?:an?\s+)?(?:error|[45]\d\d)|blocked\s+by)\b"
     r"|\b(?:waits?|waiting)\s+(?:on|for)\b(?!\s+your\s+(?:reply|answer|word))", re.I)
@@ -128,7 +133,7 @@ def sentences(text: str) -> list[str]:
     text = re.sub(r"\]\([^()\s]*/issues/\d+[^()\s]*\)", "]" + ISSUE_LINK, text)
     text = re.sub(r"\]\([^()\s]*\)", "]", text)
     text = re.sub(r"https?://[\w.-]{1,100}/[\w./-]{0,200}?issues/\d+", ISSUE_LINK, text)
-    text = QUOTED_RX.sub(" ", text).replace("*", "")
+    text = NONE_FOUND.sub(" ", QUOTED_RX.sub(" ", text).replace("*", ""))
     return [s for s in re.split(r"(?<=[.!?])\s+|\n+", text) if s.strip()]
 
 

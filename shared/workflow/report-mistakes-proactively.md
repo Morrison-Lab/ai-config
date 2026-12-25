@@ -858,6 +858,7 @@ Before you post one, do the work it excuses, then report the work.
 
 `hooks/warn-excuse-instead-of-fix.py` warns on these wordings
 when neither the sentence nor its neighbours name a fix, an issue, a cause or a blocker.
+A gap called "by design" passes, and so does a review that found no such findings.
 It cannot tell whether a fix was possible, so its silence proves nothing.
 
 - **Do:** write "I fixed the typo the review found and pushed it".

@@ -81,7 +81,7 @@ Reproduce those in a test repo, not in the real one (Ezra, [ai-config#4274](http
 
 - Quarto website problems: [test.quarto.website](https://github.com/Morrison-Lab/test.quarto.website).
 - Quarto book problems: [quarto.test.book](https://github.com/Morrison-Lab/quarto.test.book).
-- Anything else: "create new repos as needed", in the same words of Ezra's.
+- Anything else: as Ezra put it in the same issue, "create new repos as needed".
   Make it private unless the problem needs a public one, and put no real data in it.
 
 Work on a branch there, link the branch or run from the issue you are solving, and port the fix back as in step 6.

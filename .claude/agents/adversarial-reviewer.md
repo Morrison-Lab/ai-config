@@ -711,7 +711,8 @@ See [`growth-mindset`](../../shared/workflow/growth-mindset.md).
 
 On a transcript, check that the first reply after a user message with a line starting `cai:` says which ai-config mechanism the rule is going into (hook, skill, memory, shared fragment, check) and that its PR comes in that turn.
 A reply that does only the immediate fix leaves the user unable to tell whether the rule was heard (Ezra, 2026-11-24: "then why didn't you say you were going to do it in your original response to my original `cai: ` comment?").
-Read the transcript; do not report the output of `hooks/no-cai-reply-without-routing.py` as your finding.
+Check too that the config-ai skill ran before the first ai-config change, and that the change extends an existing rule where one covers the same point.
+Read the transcript; do not report the output of `hooks/no-cai-reply-without-routing.py` or `hooks/no-ai-config-edit-before-cai-skill.py` as your finding.
 See [`config-ai`](../../skills/config-ai/SKILL.md).
 
 ## Preview feedback folded into the PR under review

@@ -6,9 +6,9 @@ also holds #6968 and #6970). `EXCUSES` lists one pattern for each. A pattern
 warns when neither its sentence nor the sentence on either side says what was
 done about it (`SETTLED`).
 
-Why not deny: whether a fix was possible, or a blocker real, is not in the
-words. ai-config#6971 asks for a warning first, and a deny for each phrase
-once its false-positive rate is measured.
+Why not deny: ai-config#6971 asks for a warning first, and a deny for each
+phrase once its false-positive rate is measured. Whether a fix was possible,
+or a blocker real, is not in the words.
 
 NOT READ, by choice: quoted text, code spans, replies that are not posted
 through a project tool, and the same excuse in other words. The rule is
@@ -47,7 +47,7 @@ EXCUSES = (
     ("a fix held back to keep the checks from restarting", re.compile(
         r"\b(?:(?:would|will|to avoid|avoids?|without)\s+(?:only\s+|just\s+)?"
         r"(?:re-?start(?:ing)?|re-?trigger(?:ing)?|re-?set(?:ting)?|chang(?:e|ing)|mov(?:e|ing))"
-        r"\s+(?:(?:the|all|its|every)\s+)*(?:PR's\s+)?(?:checks?|CI|reviews?|head)\b)", re.I),
+        r"\s+(?:all\s+)?(?:(?:the|its|every)\s+)?(?:PR's\s+)?(?:checks?|CI|reviews?|head)\b)", re.I),
      "Make the fix and push it."),
     ("a fixable finding called non-blocking or pre-existing", re.compile(
         r"\b(?:non-?blocking|pre-?existing)\s+(?:\w+\s+)?" + FINDING + r"\b"
@@ -84,7 +84,7 @@ SETTLED = re.compile(
 
 def message_text(tool_input: dict) -> str:
     """The words a post or a decision card shows."""
-    parts = [tool_input.get(k) for k in ("text", "message", "question", "reason")]
+    parts = [v for k, v in tool_input.items() if not k.endswith("_id")]
     for option in tool_input.get("options") or []:
         if isinstance(option, dict):
             parts += [option.get("label"), option.get("consequence")]

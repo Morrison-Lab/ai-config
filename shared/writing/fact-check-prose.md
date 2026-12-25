@@ -1088,8 +1088,14 @@ live state.
 - **Don't:** infer current visibility from a config file's URL field, or from
   what similar projects usually do.
 
-A script and a deny hook for this claim are tracked in
-[ai-config#7348](https://github.com/Morrison-Lab/ai-config/issues/7348).
+Before you call a repository public, run
+[`python3 scripts/repo-visibility.py OWNER/REPO`](../../scripts/repo-visibility.py),
+which prints its `private` field and exits 1 when the field cannot be read.
+[`hooks/no-unread-repo-visibility-claim.py`](../../hooks/no-unread-repo-visibility-claim.py)
+denies a commit message or forge post that calls a named repository public
+with no `private=false` read by that script in the last 24 hours.
+A reviewer runs the same script on each such claim in a diff,
+since the hook does not read the files a commit holds.
 
 ## A legal claim needs every level of government that could regulate it
 

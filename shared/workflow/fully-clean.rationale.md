@@ -339,7 +339,7 @@ for p in 1 2 3; do
   gh api "repos/Morrison-Lab/ai-config/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=$p" \
     --jq '.[] | select(.merged_at) | "\(.merged_at) \(.number)"'
 done | sort -r | head -200 | cut -d' ' -f2 |
-  xargs -I{} gh api "repos/Morrison-Lab/ai-config/pulls/{}/reviews?per_page=100" \
+  xargs -I{} gh api --paginate "repos/Morrison-Lab/ai-config/pulls/{}/reviews?per_page=100" \
     --jq '.[] | "\(.user.type) \(.state)"' | sort | uniq -c
 #=>  27 Bot COMMENTED
 #=>   1 User COMMENTED

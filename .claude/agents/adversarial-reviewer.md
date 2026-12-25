@@ -1554,6 +1554,11 @@ Where it allows a scientific calculator, flag a printed function value that give
 and do not flag a question only because it needs such a calculator ([`exam-calculator`](../../shared/writing/exam-calculator.md), Ezra, 2026-12-24).
 Where the course allows a simpler calculator or none, its own instructions decide.
 
+## Pre-push hook skipped
+
+On a session or a pull request in a repository that ships `.githooks/pre-push`, look for a push prefixed `ALLOW_PREPUSH_HOOK_OFF=1`.
+Flag one with no reason given, and a red CI check that the skipped hook runs ([`read-canonical-doc-before-starting`](../../shared/workflow/read-canonical-doc-before-starting.md#switch-on-the-repositorys-own-pre-push-hook), [ai-config#5715](https://github.com/Morrison-Lab/ai-config/issues/5715)).
+
 ## A `regex-safe` digest changed without a new measurement
 
 When a diff changes the digest in a `# regex-safe[<digest>]:` comment, check that its reason changed too, and time the pattern on the input the reason names.

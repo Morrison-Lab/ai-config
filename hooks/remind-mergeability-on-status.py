@@ -164,8 +164,9 @@ def scan(path):
                     continue
                 posted = posted_text(block)
                 if posted is not None:
+                    if posted.strip() or not posts:  # an empty post hides nothing
+                        text = posted
                     posts = True
-                    text = posted
                 elif block.get("type") == "text":
                     text = text if posts else block.get("text") or ""
                 elif block.get("type") == "tool_use":

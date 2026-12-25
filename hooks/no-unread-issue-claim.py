@@ -606,8 +606,9 @@ def last_assistant_text(transcript_path):
                     for b in blocks:
                         posted = posted_text(b) if role == "assistant" else None
                         if posted is not None:
+                            if posted.strip() or not posts:  # an empty post hides nothing
+                                text = posted
                             posts = True
-                            text = posted
                         elif (not posts and isinstance(b, dict) and b.get("type") == "text"
                                 and role == "assistant" and (b.get("text") or "").strip()):
                             text = b["text"]

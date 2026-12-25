@@ -426,8 +426,9 @@ def scan(path: str):
                 if kind == "tool_use":
                     posted = posted_text(block)
                     if posted is not None:
+                        if posted.strip() or not posts:  # an empty post hides nothing
+                            text = posted
                         posts = True
-                        text = posted
                         continue
                     name = (block.get("name") or "")
                     if not RX_QUERY_TOOL.match(name):

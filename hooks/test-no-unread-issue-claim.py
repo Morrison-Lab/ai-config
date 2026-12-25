@@ -74,6 +74,8 @@ CASES = [
     # --- a project thread replies through post_message (#5075) ---------------
     ([PROMPT, READ_BODY_ONLY, post(CLAIM)], True, "the claim made in a posted reply warns"),
     ([PROMPT, READ_COMMENTS, post(CLAIM)], False, "a comments read discharges a posted claim"),
+    ([PROMPT, READ_BODY_ONLY, post(CLAIM), post("")], True,
+     "an empty post after it does not hide a posted claim"),
     ([PROMPT, post("Done."), say(CLAIM)], False,
      "text after a posted reply is narration the user never reads"),
     ([PROMPT, READ_BODY_ONLY,

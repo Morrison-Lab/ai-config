@@ -71,6 +71,8 @@ CASES = [
     ([user("status?"), post(STATUS)], True, "posted status, no mergeability query -> fires"),
     ([user("status?"), tool("gh pr view 9 --json mergeable"), tool_result(), post(STATUS)], False,
      "posted status after a mergeable query -> silent"),
+    ([user("status?"), post(STATUS), post("")], True,
+     "an empty post after it does not hide a posted status -> fires"),
     ([user("status?"), post("Done."), say(STATUS)], False,
      "text after a posted reply is narration -> silent"),
     ([user("status?"), say(STATUS)], True,

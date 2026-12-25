@@ -297,6 +297,9 @@ CASES = [
     ([post("PR #3737 is empty, so I closed it.")], True, "the claim in a posted reply"),
     ([pr_read("get_commits", 3737), post("PR #3737 is empty, so I closed it.")], False,
      "a commit read discharges a posted claim"),
+    ([post("PR #3737 is empty, so I closed it."), post("")], True,
+     "an empty post after it does not hide a posted claim"),
+    ([PLAIN_EMPTY, post("")], False, "an empty post still marks earlier text as narration"),
     ([post("Done."), PLAIN_EMPTY], False,
      "text after a posted reply is narration the user never reads"),
 

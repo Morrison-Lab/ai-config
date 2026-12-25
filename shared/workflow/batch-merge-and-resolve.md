@@ -502,10 +502,10 @@ direction --- see
 [`ultracode-merge-conflicts`](ultracode-merge-conflicts.md), which owns that
 fact.
 
-## Five silent failure modes arrive through a merge nothing flags
+## Six silent failure modes arrive through a merge nothing flags
 
 The reason "no conflict" is not an all-clear.
-All five landed through merges that left nothing in the PR diff to point at and no check turning red --- four through merges git resolved cleanly, and one through a marked conflict resolved the wrong way.
+All six landed through merges that left nothing in the PR diff to point at and no check turning red --- five in regions git resolved cleanly, and one through a marked conflict resolved the wrong way.
 
 **Version parity.**
 A clean merge of `main` can leave an R package's `DESCRIPTION` `Version:` at
@@ -601,6 +601,36 @@ review of the cleanly merged files (`scripts/check-pr-fully-clean.py` and
 newly combined review-matching, payload-extraction, and disclosure-footer mechanisms.
 See Pattern 28 in [`mistake-patterns.md`](../../memories/mistake-patterns.md).)
 
+**A reference to a file the other side deleted.**
+One side of the merge deletes or renames a file, and the other side adds text that links to it.
+Git sees no conflict, because the two changes touch different paths.
+Both parents were correct, and only the merged tree holds a dead link.
+Measured in `Morrison-Lab/mln#18`: the branch deleted ten chapters while `main` gained a lecture that links to three of them.
+The merge raised two conflicts, both in list files, and neither named the dead links.
+Quarto does not fail a build over a link to a missing page, so the render stayed green too ([ai-config#3990](https://github.com/Morrison-Lab/ai-config/issues/3990)).
+
+List what either side removed since the merge base, then search the merged tree for each name.
+On a merge commit:
+
+```bash
+merge=HEAD
+base="$(git merge-base "$merge^1" "$merge^2")"
+LC_ALL=C comm -23 \
+  <(git ls-tree -r --name-only "$base" | LC_ALL=C sort) \
+  <(git ls-tree -r --name-only "$merge" | LC_ALL=C sort) |
+  while IFS= read -r path; do
+    git grep -nF -e "${path##*/}" "$merge" --
+  done
+```
+
+The search uses the file's base name, because a relative link does not carry the full path.
+A common name such as `index.qmd` therefore also finds links to other files, so read each hit.
+A link written without its extension is not found.
+In this repository, `python3 scripts/check-links.py` on the merged tree already covers relative links in Markdown files.
+
+- **Do:** point each dead reference at the place the content moved to, which the deleting commit shows.
+- **Don't:** delete the sentence that holds the reference, or the other side's new file, to make the merge consistent with your rewrite.
+
 ### The instrument lesson, which is the transferable part
 
 A check keyed on **added lines** is blind to the splice by construction.
@@ -673,7 +703,7 @@ predicate runs on both sides.
 
 ## A merge can delete the detector, and the suite then passes for that reason
 
-The five modes above are defects a merge introduces into the *content*.
+The six modes above are defects a merge introduces into the *content*.
 This one is a defect a merge introduces into the *instrument*, and it inverts
 what a green suite means: the cases that would have failed are the cases the
 merge removed, so the run is green **because** of the damage rather than

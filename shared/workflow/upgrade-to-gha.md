@@ -87,7 +87,7 @@ That split moves as capabilities are added, so read gha's README "Versioning" se
 
 A stub that resolves is not yet a stub that runs.
 One precondition and three traps, the traps being specific to migration rather than to gha in general.
-[`gha-reusable-workflow-permissions.md`](../../memories/gha-reusable-workflow-permissions.md) carries the first two traps in full.
+[`gha-reusable-workflow-permissions.md`](../../memories/gha-reusable-workflow-permissions.md) carries the first trap in full, and [`gha-caller-concurrency.md`](../../memories/gha-caller-concurrency.md) the second.
 
 - **A private consumer must be granted access first.** gha is public, so public repos can call its reusable workflows automatically.
   A private repo cannot until someone allows access under Settings, Actions, General, Access --- a human step, so establish it before the migration rather than after the first red run.

@@ -121,7 +121,8 @@ out of caution on every single call:
 - **Mechanical, bounded work** --- a single-file edit, a doc/changelog sync, a
   formatting sweep, a read-only survey/grep pass, the same verification check
   repeated across many targets --- clears the confidence bar for a cheaper
-  tier (Haiku, sometimes Fable) and/or `effort: 'low'`. This is most of a
+  tier (Haiku or Sonnet) and/or `effort: 'low'`.
+  This is most of a
   Survey phase and most Verify passes in a `pipeline()`.
 - **Judgment-heavy work** --- architecture, a subtle-bug hunt, security
   review, synthesizing several agents' findings into a design --- inherit the

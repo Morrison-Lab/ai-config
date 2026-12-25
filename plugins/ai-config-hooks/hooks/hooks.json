@@ -2037,6 +2037,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-model-route-ask-before-subagent.py'",
+            "timeout": 10,
+            "script": "no-model-route-ask-before-subagent.py",
+            "why": "ai-config#6938. Ezra, 2026-12-19: \"why not use claude as a big model?\", after a thread asked for an OpenRouter key and then credit. Denies asking the user for a model-provider key, credit or route when no `Agent` call set `model` in the session and the message gives no subagent reason. ALLOW_MODEL_ROUTE_ASK=1 overrides. Fails open."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-stuck-without-ai-config-search.py'",
             "timeout": 10,
             "script": "no-stuck-without-ai-config-search.py",

@@ -53,7 +53,9 @@ When a task needs a model to answer, compare against or grade with, the session'
 Try it before asking the user for an external route such as an OpenRouter key, provider credit or a new allowed host (Ezra, 2026-12-19: "why not use claude as a big model?").
 For a comparison, brief the subagent with the prompts only, never the answer key, so its answers are blind.
 An external route is still the right ask when the task needs a model Claude cannot stand in for, such as the small model under test.
-The gate and audit for this rule are filed in [ai-config#6938](https://github.com/Morrison-Lab/ai-config/issues/6938).
+Say in the message why a Claude subagent will not do.
+`hooks/no-model-route-ask-before-subagent.py` denies an ask with neither that reason nor an `Agent` call with `model` set in the session ([ai-config#6938](https://github.com/Morrison-Lab/ai-config/issues/6938));
+the reviewer layer is "Outside model route asked for when a Claude subagent would do" in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#outside-model-route-asked-for-when-a-claude-subagent-would-do).
 
 - **Do:** run the "big model" baseline as a Claude subagent with `model` set and no answer key, then report it beside the external models.
 - **Don't:** ask the user to add a key or buy credit for a frontier model when a Claude subagent answers the same prompts.

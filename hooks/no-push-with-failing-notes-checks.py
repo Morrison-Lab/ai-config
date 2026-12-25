@@ -647,9 +647,9 @@ def without_stale_allow(output: str) -> str:
 
 
 # What a run whose only findings were stale markers may still print: blank lines,
-# workflow commands that report nothing, and a line counting what it read or found.
+# workflow commands that report nothing, and the check's own count of its findings.
 ROUTINE = re.compile(r"\s*$|::(?:notice|group|endgroup|debug)\b"
-                     r"|(?!::)[^\n]*\b\d+ (?:finding|error|warning|problem|issue|file|line)s?\b", re.I)
+                     r"|check-term-links: \d+ (?:finding|error|warning)(?:s|\(s\))?\.?$")
 
 
 def findings(output: str, limit: int = 25) -> str:

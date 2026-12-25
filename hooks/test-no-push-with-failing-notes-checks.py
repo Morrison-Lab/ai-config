@@ -249,7 +249,15 @@ expect("T36h so does any other line the check does not normally print",
        (verdict, "KeyError" in str(out)), ("DENY", True))
 verdict, _ = run("git push origin feat", lds, 1,
                  extra={**NO_TERMS, "STUB_FINDINGS": f"{STALE}\n::notice::read 3 sites\ncheck-term-links: 1 finding"})
-expect("T36i a notice and a count line do not deny", verdict, "NOTE")
+expect("T36i a notice and the check's own count do not deny", verdict, "NOTE")
+verdict, _ = run("git push origin feat", lds, 1, extra={**NO_TERMS, "STUB_FINDINGS": f"{STALE}\nWARNING: 2 errors found"})
+expect("T36j any other line that counts errors denies", verdict, "DENY")
+with tempfile.TemporaryDirectory() as partial_root:
+    os.makedirs(os.path.join(partial_root, "mds"))
+    verdict, out = run("git push origin feat", lds, 1,
+                       extra={"PUSH_CHECK_TERMS_ROOT": partial_root, "STUB_FINDINGS": STALE})
+expect("T36k one site's terms of three: the marker is kept",
+       (verdict, "stale-allow" in str(out)), ("NOTE", False))
 sds = make_repo({"check-term-links.yml": WORKFLOW})
 git(sds, "remote", "add", "origin", "git@github.com:Morrison-Lab/sds.git")
 run("git push origin feat", sds, 0, extra={"PUSH_CHECK_TERMS_ROOT": terms_root})

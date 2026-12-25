@@ -278,6 +278,18 @@ except Exception as _exc:  # fail open on broken install
           f"({_exc}); not evaluating", file=sys.stderr)
     env_value = git_subcommand = simple_commands = None
 
+try:
+    from transcript_meta import is_harness_meta, is_skill_load_meta
+except Exception as _exc:  # every record then counts as typed, as before #3861
+    print(f"no-mutation-in-read-only-reviewer: cannot load scripts/lib/transcript_meta.py "
+          f"({_exc}); reading injected records as the brief", file=sys.stderr)
+
+    def is_harness_meta(entry: dict) -> bool:
+        return False
+
+    def is_skill_load_meta(entry: dict) -> bool:
+        return False
+
 
 def is_mutating_stash(rest: list[str]) -> bool:
     """True if `git stash <rest>` mutates working tree or stash stack."""
@@ -340,6 +352,34 @@ def is_subagent_transcript_path(path: str) -> bool:
     )
 
 
+def brief_is_read_only(content: str) -> bool:
+    """True when a subagent's brief asks it to review or inspect without writing."""
+    if not content or RX_NOT_READ_ONLY.search(content):
+        return False
+    if RX_EXPLICIT_READ_ONLY.search(content):
+        return True
+    asks = (
+        RX_PROHIBITION.search(content)
+        or REVIEW_PROMPT_RE.search(content)
+        or (re.search(r"\bread[- ]only\b", content, re.I)
+            and not RX_SCOPED_READ_ONLY.search(content))
+    )
+    return bool(asks) and not has_affirmative_write(content)
+
+
+def record_text(record: dict) -> str:
+    """The text of a user record, or "" for one that only carries tool results."""
+    msg = record.get("message")
+    content = msg.get("content") if isinstance(msg, dict) else None
+    if content is None:
+        content = record.get("content")
+    if isinstance(content, list):
+        content = "\n".join(
+            block["text"] for block in content
+            if isinstance(block, dict) and isinstance(block.get("text"), str))
+    return content.strip() if isinstance(content, str) else ""
+
+
 def is_read_only_persona(payload: dict) -> tuple[bool, str]:
     """Determine if execution is in a read-only persona or review context.
 
@@ -390,13 +430,16 @@ def is_read_only_persona(payload: dict) -> tuple[bool, str]:
         if is_sub:
             try:
                 with open(transcript_path, "r", encoding="utf-8", errors="replace") as f:
-                    for idx, line in enumerate(f):
+                    brief = injected = ""
+                    for line in f:
                         line_str = line.strip()
                         if not line_str:
                             continue
                         try:
                             record = json.loads(line_str)
                         except Exception:
+                            continue
+                        if not isinstance(record, dict):
                             continue
 
                         # Scan for attributionAgent or persona in subagent transcript
@@ -420,24 +463,20 @@ def is_read_only_persona(payload: dict) -> tuple[bool, str]:
                             if isinstance(msg_attr, str) and (msg_attr.lower().strip() in READ_ONLY_PERSONA_NAMES or READ_ONLY_NAME_RE.match(msg_attr.strip())):
                                 return True, msg_attr
 
-                        # Initial prompt / instruction inspection for subagent transcripts
-                        if idx in (0, 1):
-                            content = ""
-                            if record.get("type") in ("user", "USER_INPUT"):
-                                if isinstance(msg, dict) and isinstance(msg.get("content"), str):
-                                    content = msg["content"]
-                                elif isinstance(record.get("content"), str):
-                                    content = record["content"]
-                            if content and not RX_NOT_READ_ONLY.search(content):
-                                if RX_EXPLICIT_READ_ONLY.search(content):
-                                    return True, "read-only reviewer subagent"
-                                if RX_PROHIBITION.search(content) and not has_affirmative_write(content):
-                                    return True, "read-only reviewer subagent"
-                                if re.search(r"\bread[- ]only\b", content, re.I):
-                                    if not RX_SCOPED_READ_ONLY.search(content) and not has_affirmative_write(content):
-                                        return True, "read-only reviewer subagent"
-                                if REVIEW_PROMPT_RE.search(content) and not has_affirmative_write(content):
-                                    return True, "read-only reviewer subagent"
+                        if record.get("type") not in ("user", "USER_INPUT"):
+                            continue
+                        content = record_text(record)
+                        if not content:
+                            continue
+                        if is_skill_load_meta(record) or is_harness_meta(record):
+                            injected = injected or content
+                        else:
+                            brief = brief or content
+                # A skill body the harness injected is a user record too, and is
+                # not what the caller asked for (#3861). It is the brief only
+                # when nothing else is.
+                if brief_is_read_only(brief or injected):
+                    return True, "read-only reviewer subagent"
             except Exception:
                 pass
 

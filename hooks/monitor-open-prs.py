@@ -160,13 +160,62 @@ def require_cli():
                  "start a monitor that can only error every poll")
 
 
+# A cloud session's proxy refuses `gh search prs` and `user/orgs`, with these
+# words, on every call; it allows the REST search (ai-config#4733).
+REFUSED_SEARCH = "GraphQL is not available"
+REFUSED_PATH = "This GitHub API path is not available"
+# `gh search prs` option -> REST search qualifier. Two `user:` terms mean either.
+REST_QUALIFIERS = {"--author": "author", "--assignee": "assignee", "--owner": "user"}
+REST_PAGE = 100
+REST_PAGES = 10  # GitHub's search returns at most 1000 results
+
+
+def _refused(error, words):
+    """True when a failed `gh` call was refused by the cloud proxy in `words`."""
+    return words in _captured_text(error.stderr) + _captured_text(error.stdout)
+
+
+def rest_search(*qualifiers):
+    """The search items for the open PRs `gh search prs QUALIFIERS` would list, read over REST."""
+    terms = [f"{REST_QUALIFIERS[option]}:{value}"
+             for option, value in zip(qualifiers[::2], qualifiers[1::2])]
+    query = " ".join(["is:pr", "is:open", *terms])
+    found = []
+    for page in range(1, REST_PAGES + 1):
+        result = run_cli(
+            [GH_PATH, "api", "-X", "GET", "search/issues", "-f", f"q={query}",
+             "-F", f"per_page={REST_PAGE}", "-F", f"page={page}"],
+            capture_output=True, text=True, timeout=60, check=True)
+        items = json.loads(result.stdout)["items"]
+        found.extend(items)
+        if len(items) < REST_PAGE:
+            break
+    return found
+
+
+def rest_pr(item):
+    """One REST search item as the object `gh search prs --json` writes."""
+    name = item["repository_url"].split("/repos/", 1)[1]
+    return {"number": item["number"], "title": item["title"], "url": item["html_url"],
+            "updatedAt": item["updated_at"],
+            "repository": {"name": name.split("/")[1], "nameWithOwner": name}}
+
+
 def gh_search_prs(*qualifiers):
     """One `gh search prs` arm, as a list of PR objects."""
-    result = run_cli(
-        [GH_PATH, "search", "prs", "--state", "open", "--limit", "1000",
-         "--json", "number,repository,title,updatedAt,url", *qualifiers],
-        capture_output=True, text=True, timeout=60, check=True)
-    pull_requests = json.loads(result.stdout)
+    try:
+        result = run_cli(
+            [GH_PATH, "search", "prs", "--state", "open", "--limit", "1000",
+             "--json", "number,repository,title,updatedAt,url", *qualifiers],
+            capture_output=True, text=True, timeout=60, check=True)
+        pull_requests = json.loads(result.stdout)
+    except subprocess.CalledProcessError as error:
+        if not _refused(error, REFUSED_SEARCH):
+            raise
+        try:
+            pull_requests = [rest_pr(item) for item in rest_search(*qualifiers)]
+        except (KeyError, IndexError, TypeError, AttributeError) as shape:
+            raise ValueError(f"unexpected shape in the REST search answer: {shape!r}") from shape
     # `gh search prs --json` writes an array of objects. Anything else
     # is refused rather than stored: poll_once() catches ValueError
     # into the source's error entry, where the AttributeError a
@@ -188,6 +237,10 @@ def gh_search_prs(*qualifiers):
 def gh_owners():
     """The user's own login, then every organization login they belong to.
 
+    A cloud session may not list organizations. There the owners of the
+    repositories where the user has an open PR stand in for them, without the
+    ones the user only contributes to, whose bot PRs are not the user's.
+
     Derived per poll rather than written down, so a new organization is
     covered without editing this file. An empty result is an error: it
     would silently turn the workflow-bot arm below into a search of
@@ -196,8 +249,17 @@ def gh_owners():
     owners = []
     for arguments in (["api", "user", "--jq", ".login"],
                       ["api", "--paginate", "user/orgs", "--jq", ".[].login"]):
-        result = run_cli([GH_PATH, *arguments],
-                         capture_output=True, text=True, timeout=60, check=True)
+        try:
+            result = run_cli([GH_PATH, *arguments],
+                             capture_output=True, text=True, timeout=60, check=True)
+        except subprocess.CalledProcessError as error:
+            if not _refused(error, REFUSED_PATH):
+                raise
+            named = {rest_pr(item)["repository"]["nameWithOwner"].split("/")[0]
+                     for item in rest_search("--author", "@me")
+                     if item.get("author_association") in ("OWNER", "MEMBER", "COLLABORATOR")}
+            owners.extend(sorted(named - set(owners)))
+            continue
         owners.extend(line.strip() for line in result.stdout.splitlines() if line.strip())
     if not owners:
         raise OSError("gh api resolved no owner to scope the workflow-bot PR search to")

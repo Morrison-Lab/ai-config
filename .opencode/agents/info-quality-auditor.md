@@ -1,5 +1,5 @@
 ---
-description: Read-only audit pass for find-info-issues, the forked detect phase split out of check-info-quality --- reads a whole document, PR diff or pasted text, runs its three relational checks (out-of-date, irrelevant, misleading or out-of-context), and returns one findings table with a proposed fix per row. Has no Edit or Write access, so it can never apply a fix.
+description: Read-only audit pass for find-info-issues, the forked detect phase split out of check-info-quality; it reads a whole document, PR diff or pasted text, runs its three relational checks (out-of-date, irrelevant, misleading or out-of-context), and returns one findings table with a proposed fix per row. Has no Edit or Write access, so it can never apply a fix.
 mode: subagent
 permission:
   edit: deny

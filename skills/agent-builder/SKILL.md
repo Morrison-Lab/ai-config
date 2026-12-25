@@ -82,6 +82,9 @@ and structure of the three existing agents — they read almost as a template.
 
 ## Conventions (match the existing family)
 
+- **No `---` inside the front matter**, the `description:` included.
+  Claude Code ends the front matter there and drops `tools:`, so the agent gets every tool ([#7296](https://github.com/Morrison-Lab/ai-config/issues/7296)).
+  `scripts/validate-skills.py` fails on it.
 - **Naming:** `<domain>-<role>` compound noun (`dependency-auditor`,
   `hallucination-detector`, `community-demand-scout`) — not a verb phrase, not
   a generic name like `helper` or `worker`.

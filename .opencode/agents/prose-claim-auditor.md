@@ -1,5 +1,5 @@
 ---
-description: Read-only audit pass for check-prose-claims, the forked check phase of fact-check-prose --- reads a whole document, PR diff or pasted text, extracts its factual claims, reasoning chains, computed values and citations, checks each against local sources, a re-derivation or the rendered output, and returns one verdict table. Has no Edit or Write access, so it can never apply a correction.
+description: Read-only audit pass for check-prose-claims, the forked check phase of fact-check-prose; it reads a whole document, PR diff or pasted text, extracts its factual claims, reasoning chains, computed values and citations, checks each against local sources, a re-derivation or the rendered output, and returns one verdict table. Has no Edit or Write access, so it can never apply a correction.
 mode: subagent
 permission:
   edit: deny

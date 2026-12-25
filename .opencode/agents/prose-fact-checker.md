@@ -1,5 +1,5 @@
 ---
-description: Read-only verification worker for fact-check-prose --- checks one factual claim, reasoning step, or computed value/figure against domain knowledge, an external source, or a rendered artifact and returns a verdict with the specific source it checked. Has no Edit or Write access, so it can never apply a correction.
+description: Read-only verification worker for fact-check-prose that checks one factual claim, reasoning step, or computed value/figure against domain knowledge, an external source, or a rendered artifact and returns a verdict with the specific source it checked. Has no Edit or Write access, so it can never apply a correction.
 mode: subagent
 permission:
   edit: deny

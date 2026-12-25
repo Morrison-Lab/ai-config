@@ -947,6 +947,11 @@ jobs:
         # a fragment once and then names it bare is the miss this corpus
         # states in prose and, before this step, had no instrument for.
         run: python3 scripts/check-bare-fragment-mentions.py
+      - name: List Do/Don't pairs that render as part of the list above (advisory)
+        # ai-config#4282. Always exits 0: the corpus held 53 on 2026-12-25.
+        run: python3 scripts/check-merged-lists.py
+      - name: Run check-merged-lists tests
+        run: python3 scripts/test_check_merged_lists.py
       - name: Check bare repo#N references on added prose lines (advisory)
         # ai-config#5132. Advisory because the corpus already holds many bare
         # references (14 on the last 40 commits of main, 2026-11-09), so a gate

@@ -53,6 +53,8 @@ CASES = [
     ("OK for a push",
      "Needs your OK: push the page move with `ALLOW_LARGE_PR=1`, which auto mode refused.", False),
     ("approval for a deletion", "Deleting that branch needs your approval.", False),
+    ("OK for a push that is not a merge", "Needs your OK to push; merge is not involved.", False),
+    ("OK to squash and merge", "Needs your OK to squash and merge.", True),
     ("the merge needs an OK", "The merge needs your OK.", True),
     ("OK before a merge", "It needs your go-ahead before I merge.", True),
     ("a PR needs an OK", "PR #12 still needs your OK.", True),

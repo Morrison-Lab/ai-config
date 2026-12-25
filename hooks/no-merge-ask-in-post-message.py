@@ -52,9 +52,9 @@ ASKS = [
     re.compile(r"\bplease\s+merge\b", re.I),
     re.compile(_WAITS + r"merge\b", re.I),
     # "Needs your OK" alone may ask for a push or another step (ai-config#5638), so
-    # it needs the word "merge" in the same sentence, or a PR as what waits.
-    re.compile(rf"\bmerge\b[^.\n?!]{{0,60}}?{_WAITS}{_OK}", re.I),
-    re.compile(rf"{_WAITS}{_OK}[^.\n?!]{{0,40}}?\bmerge\b", re.I),
+    # it needs a merge named before it, a merge as what it is for, or a PR as what waits.
+    re.compile(rf"\bmerg(?:e|ing)\b[^.\n?!]{{0,60}}?{_WAITS}{_OK}", re.I),
+    re.compile(rf"{_WAITS}{_OK}\s+(?:to|for|on|before)\s+(?:\w+\s+){{0,2}}merg(?:e|ing)\b", re.I),
     re.compile(rf"(?:\bPR|#\d+|/pull/\d+\))\s+(?:(?:is|still|now)\s+){{0,2}}{_WAITS}{_OK}", re.I),
     re.compile(r"\b(?:waiting|awaiting)\s+(?:for\s+)?(?:you|ezra)\s+to\s+merge\b", re.I),
     # The line he types is a merge ask under another name, and so is the line

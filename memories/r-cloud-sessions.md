@@ -329,7 +329,7 @@ which keeps the R-toolchain and R-package material that applies anywhere.
   `snapr::expect_snapshot_data()` silently skips snapshot generation/comparison when
   `NOT_CRAN` is unset (respects the standard CRAN-skip convention):
   `NOT_CRAN=true Rscript -e 'devtools::test()'`.
-- The `latex-macros` submodule (d-morrison/macros) is uninitialized on a fresh
+- The `latex-macros` submodule (Morrison-Lab/macros) is uninitialized on a fresh
   clone → `git submodule update --init latex-macros` before any render, else
   `{{< include latex-macros/macros.qmd >}}` fails for every chapter.
 - More generally, when Quarto errors with `Include directive failed` / `could

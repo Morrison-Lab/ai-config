@@ -52,6 +52,9 @@ Every other step reads, edits and commits in the target's checkout.
    and adds `.Rbuildignore` entries in an R package.
    Pass `--enable-plugin` only for a repository whose sessions get the plugin no other way,
    since a second copy fires every hook twice (the script's docstring explains).
+   When it reports that `.gitignore` hides a wired file,
+   run the `git add -f` command that it prints,
+   since a plain `git add -A` leaves that file out of the commit.
    Then run it again with `--check`, which must exit 0.
 3. **Add the baseline CI** that
    [`upgrade-to-gha`](../../shared/workflow/upgrade-to-gha.md#the-baseline-set) lists,

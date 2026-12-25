@@ -187,7 +187,7 @@ IS_ANCESTOR = re.compile(r"--is-ancestor\s+(\S+)\s+(\S+)")
 
 # Revision suffixes that select a RELATIVE commit. Stripped when asking "same
 # commit?" (D-A) and preserved when asking "two distinct sides?" (D-B).
-# regex-safe: worst case 256-char window (norm_rev scans no more) of ^ 0.001s, 100k-char rev 0.000s; hook timeout 10s (ai-config#3989)
+# regex-safe[7c337f82]: worst case 256-char window (norm_rev scans no more) of ^ 0.001s, 100k-char rev 0.000s; hook timeout 10s (ai-config#3989)
 REV_SUFFIX = re.compile(r"(?:\^\{[^}]*\}|\^[0-9]*|~[0-9]*|@\{[^}]*\})+$")
 REV_SUFFIX_SCAN = 256
 # The last character of every REV_SUFFIX unit: `}`, a digit, `^` or `~`.

@@ -322,6 +322,16 @@ def test_synthetic_files() -> None:
             f"out={out!r}",
         )
 
+        # Test a scanned re.DEBUG written as its number, 128 (ai-config#5514)
+        debug_file = tmp_path / "debug.py"
+        debug_file.write_text('import re\nRX = re.compile(r"a+b", 128 | re.I)\n', encoding="utf-8")
+        rc, out, err = run_script(["--paths", str(debug_file), "--json"])
+        check(
+            "a scanned DEBUG flag prints no parse tree into --json",
+            rc == 0 and out.startswith("{") and '"status": "clean"' in out,
+            f"rc={rc} out={out!r} err={err!r}",
+        )
+
         # Test vulnerable file with scoped pattern
         rc, out, err = run_script(["--paths", str(vuln_file)])
         check(
@@ -456,7 +466,8 @@ test_cp1252_encoding()
 # --- 7. Recorded-safe markers (ai-config#3989) ---
 
 BAD_CALL = 'import re\nRX = re.compile(r"(a+)+")\n'
-MARKER = "# regex-safe: worst case 1k-char run of a 0.001s, hook timeout 10s"
+DIGEST = hashlib.sha256(b"(a+)+").hexdigest()[:8]
+MARKER = f"# regex-safe[{DIGEST}]: worst case 1k-char run of a 0.001s, hook timeout 10s"
 
 
 def scan_text(text: str, *extra: str) -> tuple[int, dict]:
@@ -535,7 +546,7 @@ def test_safe_markers() -> None:
         "no measured time (only the timeout's)": "worst case 1k-char run, hook timeout 10s",
     }
     for label, reason in weak_reasons.items():
-        rc, data = scan_text(f"import re\n# regex-safe: {reason}\nRX = re.compile(r\"(a+)+\")\n")
+        rc, data = scan_text(f"import re\n# regex-safe[{DIGEST}]: {reason}\nRX = re.compile(r\"(a+)+\")\n")
         kinds = {f["kind"] for r in data["reports"] for f in r["findings"]}
         check(
             f"marker reason with {label} is a marker_without_measurement finding",
@@ -545,7 +556,7 @@ def test_safe_markers() -> None:
 
     # `timeout none` and the hyphenated phrase are accepted.
     rc, data = scan_text(
-        "import re\n# regex-safe: worst-case 1k-char run of a 0.001s; timeout none (CLI)\n"
+        f"import re\n# regex-safe[{DIGEST}]: worst-case 1k-char run of a 0.001s; timeout none (CLI)\n"
         "RX = re.compile(r\"(a+)+\")\n"
     )
     check(
@@ -594,6 +605,19 @@ def test_safe_markers() -> None:
         rc == 1 and data["vulnerabilities_count"] > 0,
         f"rc={rc} data={data!r}",
     )
+
+    # The marker belongs to one pattern's text (ai-config#4194).
+    changed = hashlib.sha256(b"(b+)+").hexdigest()[:8]
+    for label, marker in {"another pattern's digest": MARKER,
+                          "no digest": MARKER.replace(f"[{DIGEST}]", "")}.items():
+        rc, data = scan_text(f"import re\n{marker}\nRX = re.compile(r\"(b+)+\")\n")
+        found = {f["kind"]: f["details"] for r in data["reports"] for f in r["findings"]}
+        check(
+            f"a marker with {label} silences nothing and is told the right one",
+            rc == 1 and "nested_quantifier" in found and "unused_marker" not in found
+            and f"regex-safe[{changed}]:" in found.get("marker_pattern_changed", ""),
+            f"rc={rc} found={found!r}",
+        )
 
 
 test_safe_markers()

@@ -121,6 +121,10 @@ Always enforce these strict repository principles:
 1. **Local Inference Prohibited**:
    - **Never** run Ollama, LM Studio, llama.cpp, or on-device local models.
    - Local inference can crash the user's computer.
+   - A call to Ollama Cloud's API (`api.ollama.com`) runs the model on Ollama's servers, so the ban is read as not reaching it
+     (inferred;
+     the user has not ruled on it).
+     [`delegate-to-opencode`](../delegate-to-opencode/SKILL.md) says when to use it.
    - Exception: [batch jobs on the WWU CS cluster](../../memories/wwu-cs-it-instructions.md#llm-batch-jobs) (Ezra, 2026-12-22).
    - "Local" strictly means *reachable through this computer's CLI* (hosted/cloud models), not running on local hardware.
 2. **No LLM Algorithmic Thinking**:

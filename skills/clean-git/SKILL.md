@@ -93,7 +93,11 @@ the conservative reading is the one that keeps it.
 
 [`scripts/clean-git-plan.py`](../../scripts/clean-git-plan.py) computes both passes' classification as JSON, read-only, for one repository or for each repository under a directory that is not one (ai-config#4170).
 Run it after the snapshot and the `git fetch --prune` below, and build the plan from its rows rather than re-deriving each row by hand.
-It does not check claim comments (`clean-branches` step e) or whose PR a remote branch came from;
+After that fetch, also run `python3 scripts/check-unpushed-worktrees.py --repo <repo>` and copy its rows into the plan.
+It lists every worktree, **locked ones included**, whose commits are on no remote, which the planner's "Locked, skip" row would hide (ai-config#5902).
+Read those commits and say whether they look finished;
+never unlock or remove such a worktree without the user's word.
+The planner does not check claim comments (`clean-branches` step e) or whose PR a remote branch came from;
 step 3's executor checks both before each deletion.
 
 Everything in this step shares a scratch directory, so create it **first**.

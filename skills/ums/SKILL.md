@@ -369,6 +369,8 @@ committed pass.
    After the commit and before the push, run `python3 scripts/check-prose-citations.py --base origin/main`,
    and open the cited file for each `quote-in-file` finding (ai-config#1196).
    It checks a quotation only, so reread the source of every paraphrased citation yourself.
+  Run `python3 scripts/check-merged-lists.py` on the changed Markdown files,
+  and put a sentence before each Do/Don't pair that it names (ai-config#4282).
    Run `python3 scripts/check-copied-constants.py`, which fails a note whose copied number no longer matches the named file;
    name the constant instead of copying its value (ai-config#6534).
    An entry recording where a fact was measured names the machine by its kind,

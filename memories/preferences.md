@@ -75,6 +75,8 @@
 - **Don't:** run Ollama, LM Studio, llama.cpp, or any other local/on-device model.
   Local inference can crash the user's computer.
   (User directive, 2026-08-30.)
+  A call to Ollama Cloud's API (`api.ollama.com`) runs the model on Ollama's servers, so the ban is read as not reaching it
+  (inferred; the user has not ruled on it: [`delegate-to-opencode`](../skills/delegate-to-opencode/SKILL.md)).
   [Batch jobs on the WWU CS cluster](wwu-cs-it-instructions.md#llm-batch-jobs) are the exception (Ezra, 2026-12-22).
 - **Never use LLMs for algorithmic thinking --- use validated algorithmic software**:
   Do not rely on probabilistic language model reasoning in-context for arithmetic, counting, algebra, derivatives, integrals, linear algebra, sorting, or mathematical proof verification.

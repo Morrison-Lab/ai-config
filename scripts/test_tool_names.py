@@ -167,6 +167,8 @@ try:
           (rc, '"deny"' in out, "BROKEN INSTALL" in out), (0, True, True))
     shutil.copy(os.path.join(HOOKS, "require-model-choice.py"), tmp)
     shutil.copy(os.path.join(HOOKS, "check-thread-launch-model.py"), tmp)
+    # A fresh marker directory, so the once-per-session check runs on every test run.
+    os.environ["AI_CONFIG_THREAD_MODEL_STATE"] = os.path.join(tmp, "markers")
     spawned = os.path.join(tmp, "spawned.jsonl")
     with open(spawned, "w", encoding="utf-8") as fh:
         for rec in (

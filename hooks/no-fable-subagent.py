@@ -55,7 +55,7 @@ import sys
 from pathlib import Path
 
 REASON_LINE = re.compile(r"^[ \t]*Fable:(.*)$", re.M | re.I)
-AGAINST = re.compile(r"^\W*(not|no|never)\b|\bnot\s+(the\s+)?best\s+fit\b", re.I)
+AGAINST = re.compile(r"^\W*not\s+((the\s+best|a)\s+fit|needed|worth)\b", re.I)
 MIN_REASON_WORDS = 4
 # The subagent-launch tool has a different name in each harness, and the
 # adapters forward the payload's own `tool_name` unchanged, so a Codex
@@ -152,7 +152,8 @@ def decide(payload):
                 f"no-fable-subagent: `model: {model}` names Fable and the launch "
                 "gives no reason. Fable needs no permission, but use it judiciously "
                 "and explain the choice: add a line `Fable: <why this task needs "
-                f"it>` (at least {MIN_REASON_WORDS} words) to the prompt, and tell "
+                f"it>` (at least {MIN_REASON_WORDS} words, not opening with 'not "
+                "needed' or 'not the best fit') to the prompt, and tell "
                 "the user in your reply that you launched on Fable and why. For "
                 "bounded or mechanical work pass `model: \"sonnet\"` (or `haiku`).")
         sess = session_model(payload)

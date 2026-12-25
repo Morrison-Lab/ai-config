@@ -77,6 +77,11 @@ for label, prompt in (
     rc, out = run(agent(model="fable", prompt=prompt))
     check(f"{label} is denied", decision(out) == "deny")
 
+for reason in ("No cheaper tier can hold this whole proof",
+               "Sonnet is not the best fit for this proof"):
+    rc, out = run(agent(model="fable", prompt="Fable: " + reason))
+    check(f"a valid reason is allowed: {reason}", out == {})
+
 rc, out = run(agent(prompt=WHY))
 check("a reason line does not license an inherited model", decision(out) == "deny")
 

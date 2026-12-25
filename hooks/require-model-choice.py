@@ -243,7 +243,7 @@ def check_fable(fields, chosen):
     fable = fields.get("fable", "")
     if not fable:
         return ["no `Fable: <why this task needs it | not the best fit because ...>` field"]
-    against = re.search(r"^\W*(not|no|never)\b|\bnot\s+(the\s+)?best\s+fit\b", fable, re.I)
+    against = re.search(r"^\W*not\s+((the\s+best|a)\s+fit|needed|worth)\b", fable, re.I)
     if model_key(chosen)[0] == "fable" and against:
         return ["the pick is Fable but the Fable field argues against it; say why this task "
                 "needs Fable"]

@@ -238,7 +238,8 @@ Follow [`file-formatting-and-links`](shared/writing/file-formatting-and-links.md
 
 Name the model on every dispatch, cheaper tiers for mechanical work.
 Always consider Fable, and launch on it without asking when the task needs it, never for bounded or mechanical work.
-Explain the choice in the launch and to Ezra (Ezra, 2026-12-24: "you can use fable without my approval; just be judicious and explain yourself").
+Explain the choice in the launch and to Ezra.
+This rule dates from 2026-12-24.
 Choose each thread's model with reasons for its task (Ezra, 2026-12-02: "what can ensure you actually choose explicitly and consciously each time?").
 See [`fable-subagents`](shared/workflow/fable-subagents.md) and [`select-model`](skills/select-model/SKILL.md).
 

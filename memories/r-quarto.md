@@ -410,7 +410,7 @@ Hunspell does not add `'s` to a custom word.
 With `Zorblax` as an added word, `hunspell::hunspell()` accepts `Zorblax` and still flags `Zorblax's` (measured 2026-12-24).
 
 - **Do:** when you add a name to `inst/WORDLIST`, search the prose for its possessive, then follow [`r-pkg-spellcheck`](../skills/r-pkg-spellcheck/SKILL.md): reword the possessive, and add it to the list only if rewording hurts clarity.
-- **Don't:** read a pass on the bare name as covering `Ng's`.
+- **Don't:** read a pass on the bare name as covering `Zorblax's`.
 
 ## CI failure on untouched files: diff the installed-package line between last-green and first-red logs
 

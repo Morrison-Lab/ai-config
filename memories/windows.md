@@ -159,4 +159,5 @@ A Python script saved that way exits 1 with `SyntaxError: Non-UTF-8 code startin
 
 - **Do:** save hook scripts with the Write or Edit tool, or with Python and `encoding="utf-8"`.
 - **Don't:** write or patch a hook script with PowerShell 5.1's `>` or `Out-File`.
-  There, `Out-File -Encoding utf8` still adds a byte order mark, which stops a `#!` line from working.
+  There, `Out-File -Encoding utf8` still adds a byte order mark.
+  Python itself accepts the mark, but Linux then ignores the `#!` line, and an executable script run by its path exits 2 with `#!/usr/bin/env: not found` (measured 2026-12-25, WSL2).

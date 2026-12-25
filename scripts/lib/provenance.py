@@ -32,9 +32,10 @@ def provenance(script):
     if copy:
         return f"{path.name} @ {copy[1][:9]} (a copy of that commit)"
     # Tracked, not merely inside a checkout: a plugin copy can sit in someone else's repository.
-    if _git(path.parent, "ls-files", "--error-unmatch", "--", path.name) is None:
-        return f"{path.name} @ unknown version (this file is not tracked in a git checkout)"
-    head = _git(path.parent, "rev-parse", "--short=9", "HEAD")
+    tracked = _git(path.parent, "ls-files", "--error-unmatch", "--", path.name)
+    head = _git(path.parent, "rev-parse", "--verify", "--short=9", "HEAD")
+    if tracked is None or head is None:
+        return f"{path.name} @ unknown version (this file is not in a commit of a git checkout)"
     behind = _git(path.parent, "rev-list", "--count", "HEAD..origin/main", "--", path.name)
     if behind is None:
         state = "no origin/main to compare with"

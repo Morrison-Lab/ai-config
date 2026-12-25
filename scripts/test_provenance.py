@@ -57,7 +57,14 @@ def main():
         loose = repo / "loose.py"
         loose.write_text("x", encoding="utf-8")
         check("a file the surrounding repository does not track", provenance(loose),
-              "loose.py @ unknown version (this file is not tracked in a git checkout)")
+              "loose.py @ unknown version (this file is not in a commit of a git checkout)")
+        unborn = Path(tmp).resolve() / "unborn"
+        unborn.mkdir()
+        (unborn / "tool.py").write_text("x", encoding="utf-8")
+        for args in (["init", "-q", "-b", "main"], ["add", "tool.py"]):
+            subprocess.run(["git", "-C", str(unborn), *args], check=True, capture_output=True)
+        check("a file staged before the first commit", provenance(unborn / "tool.py"),
+              "tool.py @ unknown version (this file is not in a commit of a git checkout)")
         outside = Path(tmp).resolve() / "tool.py"
         outside.write_text("x", encoding="utf-8")
         check("a file outside any checkout", "unknown version" in provenance(outside), True)

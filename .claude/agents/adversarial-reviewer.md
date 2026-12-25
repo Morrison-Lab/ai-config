@@ -1443,6 +1443,13 @@ Run the search yourself in both, `git grep` and `git log --all -S '<id>'`;
 do not report silence from `hooks/warn-link-target-nonexistence.py` as a pass, since it sees only that some history search ran, never which repository it ran in.
 See [`verify-the-right-artifact`](../../shared/workflow/verify-the-right-artifact.md) ([ai-config#6560](https://github.com/Morrison-Lab/ai-config/issues/6560)).
 
+## Math GitHub will not draw
+
+`hooks/warn-github-math-macro.py` warns when math in an issue, pull request or comment uses `\operatorname`, the one macro seen to fail.
+In a PR's description and comments, flag any formula that holds a macro GitHub may refuse, one defined in a Quarto macros file included,
+and any claim that a formula renders when the evidence is the served HTML, where GitHub's error never appears.
+See [`use-math-macros`](../../skills/use-math-macros/SKILL.md#math-in-a-github-post) (ai-config#3366).
+
 ## Backtick in an unquoted heredoc
 
 `hooks/no-backtick-in-unquoted-heredoc.py` refuses the shape in a Bash call; it does not read scripts or workflow files.

@@ -554,6 +554,22 @@ os.makedirs(os.path.join(stale, ".git"))
 expect("T87 a commit pin is refused, even one an older version cached (ai-config#5933)",
        (hook.ensure_gha(new_sha), hook.ensure_gha(old_sha), hook.ensure_gha(new_sha.upper())), (None, None, None))
 
+# ai-config#5948: a check reads what a committed symlink points at.
+outside = os.path.join(tempfile.mkdtemp(prefix="npc-outside-"), "secret")
+open(outside, "w", encoding="utf-8").write("x\n")
+for label, target, want in (
+    ("T88 a symlink to a file outside the repository", outside, "NOTE"),
+    ("T89 a relative one", os.path.relpath(outside, tempfile.gettempdir()).join(("../", "")), "NOTE"),
+    ("T90 one into .git, whose config can hold a credential", ".git/config", "NOTE"),
+    ("T91 one inside the repository", "a.qmd", "DENY"),
+    ("T92 one to a missing file inside the repository", "gone.qmd", "DENY"),
+):
+    r = make_repo({"check-new-line-breaks.yml": NLB})
+    os.symlink(target, os.path.join(r, "m.qmd"))
+    git(r, "add", "m.qmd"); git(r, "commit", "-qm", "link")
+    verdict, out = run("git push origin feat", r, 1)
+    expect(label, (verdict, "`m.qmd`" in out.get("systemMessage", "")), (want, want == "NOTE"))
+
 real = os.environ.get("GHA_REAL_DIR")
 if real:
     r = make_repo({"check-new-line-breaks.yml": NLB})

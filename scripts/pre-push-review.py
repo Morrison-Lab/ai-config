@@ -677,7 +677,19 @@ def validate_review_output(report: Optional[str], expected_commit_sha: str = "")
     is_valid, _, reason = parse_review_verdict(report, expected_commit_sha=expected_commit_sha)
     if not is_valid:
         print(f"Notice: Rejected invalid report: {reason}", file=sys.stderr)
+        _keep_rejected_report(report)
     return is_valid
+
+
+def _keep_rejected_report(report: Optional[str]) -> None:
+    """Save the engine's raw output and print its path, so the rejection can be diagnosed (ai-config#6504)."""
+    if not (report or "").strip():
+        print("Notice: The engine's output was empty.", file=sys.stderr)
+        return
+    with tempfile.NamedTemporaryFile(mode="w", prefix="pre-push-review-rejected-", suffix=".md",
+                                     delete=False, encoding="utf-8") as kept:
+        kept.write(report or "")
+    print(f"Notice: Its raw output is in {kept.name}", file=sys.stderr)
 
 
 def resolve_engine_executable(name: str) -> Optional[str]:

@@ -13,10 +13,12 @@ read the same way. It fires only when ALL hold:
   1. the reply announces a future merge ("merges as soon as", "I'll merge",
      "will merge", "each thread merges automatically") in prose, outside code
      spans;
-  2. the same sentence does not make the merge conditional on the user's own
-     say-so, and the merger is not the user; and
+  2. the same sentence is not a question, does not make the merge conditional
+     on the user's own say-so, does not only say what "whichever PRs merge"
+     later will need, and the merger is not the user; and
   3. since the last user turn, no result of a MERGE call (the merge tool, or a
      `gh pr merge` / `glab mr merge` / `.../merge` command) reports a merge.
+     A subagent's report that names a PR it merged counts too (ai-config#4546).
      Results of other calls never count: reading a merged PR's state or a
      file that quotes "successfully merged" is not a merge.
 
@@ -89,13 +91,17 @@ CONDITIONAL_RX = re.compile(
     # first-person refusal or deferral: the stance the block asks for
     r"|\b(will not|won't|never|cannot|can't|nothing)\b[^.!?\n]{0,30}?\bmerg"
     r"|\bmerg[^.!?\n]{0,20}?\b(without|nothing)\b"
+    # "whichever PRs merge after the first will need main": no merge is promised
+    r"|\b(whichever|whatever|any)\b[^.!?\n,;]{0,30}?\bmerges?\b"
     r"|\b(wait for|ask|before)\b[^.!?\n]{0,15}?\b" + USER_SUBJECT + r"\b|\bbefore i merge\b",
     re.I,
 )
 
 # What a merge call reads as when it ran.
 CONFIRMED_RX = re.compile(
-    r"successfully merged|merged pull request|squashed and merged"
+    r"successfully merged|merged pull request|(squashed|rebased) and merged"
+    # `glab mr merge` (gitlab-org/cli, mr_merge.go, read 2026-12-25)
+    r"|\bmerged!"
     r"|\"merged\"\s*:\s*true",
     re.I,
 )
@@ -105,10 +111,23 @@ MERGE_CALL_RX = re.compile(
 )
 
 
+AGENT_TOOLS = {"Agent", "Task", "Workflow"}
+_PR = r"(?:#\d+|/pull/\d+|/merge_requests/\d+)"
+AGENT_MERGED_RX = re.compile(
+    rf"(?<!not )\bmerged\b[^.\n]{{0,40}}{_PR}|{_PR}\b[^.\n]{{0,40}}(?<!not )\bmerged\b", re.I)
+
+
+def _is_question(prose, end):
+    """True when the sentence holding position `end` closes with a question mark."""
+    stop = re.compile(r"[.!?](?=\s|$)|\n").search(prose, end)
+    return bool(stop) and stop.group() == "?"
+
+
 def find_announcement(prose):
     """The first unconditional future-merge announcement in `prose`, or None."""
     for m in ANNOUNCE_RX.finditer(prose):
-        if not CONDITIONAL_RX.search(sentence_around(prose, m.start(), m.end())):
+        if (not CONDITIONAL_RX.search(sentence_around(prose, m.start(), m.end()))
+                and not _is_question(prose, m.end())):
             return m
     return None
 
@@ -136,9 +155,17 @@ def _result_text(block):
     return ""
 
 
+def _reports_merge(text, from_agent):
+    """True when a merge call's (or a subagent's) result says a merge happened."""
+    if from_agent:
+        return bool(AGENT_MERGED_RX.search(text))
+    # `gh api -X PUT .../merge --jq .merged` prints only this word.
+    return text.strip() == "true" or bool(CONFIRMED_RX.search(text))
+
+
 def merge_confirmed(path):
-    """True when, since the last user turn, a non-error MERGE call reported a merge."""
-    merge_ids = set()
+    """True when, since the last user turn, a merge call or a subagent reported a merge."""
+    merge_ids, agent_ids = set(), set()
     confirmed = False
     try:
         with open(path, encoding="utf-8", errors="ignore") as fh:
@@ -148,17 +175,19 @@ def merge_confirmed(path):
                 except Exception:
                     continue
                 if _is_user_turn(m):
-                    merge_ids, confirmed = set(), False
+                    merge_ids, agent_ids, confirmed = set(), set(), False
                 for b in _blocks(m):
                     if not isinstance(b, dict):
                         continue
                     if b.get("type") == "tool_use" and _is_merge_call(b):
                         merge_ids.add(b.get("id"))
+                    elif b.get("type") == "tool_use" and b.get("name") in AGENT_TOOLS:
+                        agent_ids.add(b.get("id"))
                     elif (
                         b.get("type") == "tool_result"
-                        and b.get("tool_use_id") in merge_ids
+                        and b.get("tool_use_id") in merge_ids | agent_ids
                         and not b.get("is_error")
-                        and CONFIRMED_RX.search(_result_text(b))
+                        and _reports_merge(_result_text(b), b.get("tool_use_id") in agent_ids)
                     ):
                         confirmed = True
     except Exception:

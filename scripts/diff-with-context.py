@@ -10,8 +10,10 @@ After the diff this prints, from the head commit:
 - for a Python file, the full source of each function a hunk touches, and of
   each function in the same file that those call by name;
 - for any other text file, and for a Python file changed outside its
-  functions, the whole file, or the lines near each hunk when the file is over
-  the size limit.
+  functions, the whole file;
+- for a file over the size limit, each whole section a hunk touches in a Markdown
+  file, from its heading to the next one (ai-config#5899), and the lines near
+  each hunk in any other file or where such a section is over the limit too.
 
 A new file is not repeated, since the diff already shows all of it.
 A piece still over the size limit is left out and named, on stderr and in the output,
@@ -93,6 +95,28 @@ def python_spans(source, lines):
     return sorted((first_line(f), f.end_lineno) for f in wanted)
 
 
+MARKDOWN = (".md", ".qmd", ".rmd")
+HEADING = re.compile(r"^ {0,3}#{1,6}(?:\s|$)")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+
+
+def section_spans(text, lines):
+    """(first, last) of each Markdown section, heading to next heading, that `lines` touch."""
+    starts, fence = [1], None
+    for number, line in enumerate(text, start=1):
+        mark = FENCE.match(line)
+        if fence:
+            # Only a bare run of the same character, at least as long, closes a fence.
+            if mark and mark[1].startswith(fence) and not line.strip().strip(fence[0]):
+                fence = None
+        elif mark:
+            fence = mark[1]
+        elif HEADING.match(line) and number > 1:
+            starts.append(number)
+    ends = [start - 1 for start in starts[1:]] + [len(text)]
+    return [(a, b) for a, b in zip(starts, ends) if any(a <= n <= b for n in lines)]
+
+
 def nearby_spans(lines, last_line, around):
     """(first, last) of the lines within `around` of a changed line, merged."""
     spans = []
@@ -122,6 +146,10 @@ def sections(repo, span, head, limit, around):
         if spans is None and kilobytes(source) <= limit:
             yield f"{path}, whole file", source
             continue
+        if spans is None and path.lower().endswith(MARKDOWN):
+            spans = section_spans(text, lines)
+            if any(kilobytes("\n".join(text[a - 1:b])) > limit for a, b in spans):
+                spans = None  # a section over the limit would be left out whole
         if spans is None:
             spans = nearby_spans(lines, len(text), around)
         for first, last in spans:
@@ -136,7 +164,7 @@ def main():
     ap.add_argument("--max-source-kb", type=int, default=60,
                     help="send no single piece larger than this (default 60)")
     ap.add_argument("--around", type=int, default=40,
-                    help="lines to send on each side of a hunk in a file over the limit (default 40)")
+                    help="lines to send on each side of a hunk where no whole function or section fits (default 40)")
     args = ap.parse_args()
     head = git(args.repo, "rev-parse", "--verify", f"{args.head}^{{commit}}").strip()
     span = f"{args.base}...{head}"

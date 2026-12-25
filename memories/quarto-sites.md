@@ -517,7 +517,7 @@ Its own input description offers `'pdf docx revealjs html'` as the example.
 
 **But the trigger is narrower than the mechanism**, and the counter-example is a
 live production site.
-`d-morrison/rme` renders by hand, in its own `publish.yml` run block, the
+`Morrison-Lab/rme` renders by hand, in its own `publish.yml` run block, the
 sequence `--to pdf`, `--to docx --no-clean`, `--to revealjs --no-clean`,
 `--to html --no-clean` --- the same shape that pruned `site_libs/revealjs` in
 the measurement above.
@@ -626,7 +626,7 @@ plausibility.
 Quarto typesets HTML math client-side with MathJax and PDF math with LaTeX, so
 a multi-format project renders the same expression through two engines that
 accept different commands.
-**This applies to any repo rendering both HTML and PDF, `d-morrison/rme`
+**This applies to any repo rendering both HTML and PDF, `Morrison-Lab/rme`
 included --- not only to a conversion.**
 
 - **MathJax-only**, such as `\bbox`: renders on the website and **fails the

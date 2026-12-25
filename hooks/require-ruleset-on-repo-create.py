@@ -165,6 +165,17 @@ APPLIER_ORG = "Morrison-Lab"
 # (2026-12-13, data571: created and protected without Pages).
 SITE_TEMPLATES = frozenset({"qwt", "qbt"})
 
+HOOK_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+
+
+def applier_path() -> str:
+    """The applier beside this hook, quoted for a shell, or a placeholder if this copy has none."""
+    path = os.path.join(HOOK_ROOT, "examples", "branch-rulesets", "apply-all.sh")
+    if os.path.isfile(path):
+        return shlex.quote(path.replace(os.sep, "/"))
+    return "<ai-config>/examples/branch-rulesets/apply-all.sh"
+
+
 DENY_BASH = (
     "BLOCKED: creating a repository{name} without naming its owner and applying a "
     "branch ruleset to that same repository in the same command.\n\n"
@@ -175,7 +186,7 @@ DENY_BASH = (
     "Chain the applier onto the create, from a host with repo admin (a cloud "
     "session gets 403 on ruleset writes):\n"
     "  gh repo create {full} ... && "
-    "<ai-config>/examples/branch-rulesets/apply-all.sh --org {owner} --apply {short}\n"
+    "{applier} --org {owner} --apply {short}\n"
     "or, for a repo made from a template, run the template's own "
     "`.github/scripts/apply-rulesets.sh {full}` in the same chain. Then verify "
     "with `gh api repos/{full}/rules/branches/main` (not `[]`).\n\n"
@@ -185,7 +196,7 @@ DENY_BASH = (
 )
 CHAIN = (
     "  gh repo create <owner>/<name> ... && "
-    "<ai-config>/examples/branch-rulesets/apply-all.sh --org <owner> --apply <name>\n"
+    f"{applier_path()} --org <owner> --apply <name>\n"
     "using the matching template (shared/workflow/repo-templates.md)."
 )
 DENY_API = (
@@ -432,12 +443,13 @@ def _scan_bash(command):
         reasons = []
         if not any(_applies(p, a, full) for p, a in parsed):
             reasons.append(DENY_BASH.format(name=f" {target}" if target else "",
-                                            full=full, owner=owner, short=short))
+                                            full=full, owner=owner, short=short,
+                                            applier=applier_path()))
         tmpl = _template(args)
         if (tmpl in SITE_TEMPLATES
                 and not any(_sets_pages(p, a, full) for p, a in parsed)):
             reasons.append(deny_pages_template().format(
-                full=full, tmpl=tmpl, owner=owner, short=short))
+                full=full, tmpl=tmpl, owner=owner, short=short, applier=applier_path()))
         if reasons:
             return "\n\n".join(reasons), []
         created.append(target)

@@ -2200,6 +2200,13 @@
             "timeout": 10,
             "script": "no-cross-repo-copy.py",
             "why": "Ezra, 2026-11-16: \"don't copy; decompose\" (ai-config#5709). A session proposed copying lds and mlg's cluster render setup into mcsg instead of factoring it into one reusable component. DENIES a Write of a new file whose content mostly repeats (15+ shared lines, 70%+ of its lines over 3 characters) a same-named file in a sibling repository, or a Bash cp, rsync or install that copies a file of 15+ lines from one repository to a new path in another, a repository being identified by its common git dir so a linked worktree is not another repository. Vendored paths, a thin caller of a gha reusable workflow, a remote or existing destination, and a '# decompose: allow <reason>' comment pass. Fails open on any parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unscoped-bib-edit.py",
+            "timeout": 10,
+            "script": "no-unscoped-bib-edit.py",
+            "why": "ai-config#5229: a first-match replace on a field such as year changed a different entry of references.bib in Morrison-Lab/pds#391 and Morrison-Lab/sds#568, because the line was not unique. DENIES sed -i and perl -i substitutions on a .bib file whose script names no entry key or line number, and Python, in the command or written to a .py file, that replaces a field literal in a .bib file with no key and no .count( check. The Edit tool passes, since it refuses text that is not unique. Clearable with ALLOW_BIB_BULK_EDIT=1 on the same command. Fails open on parse trouble."
           }
         ]
       },

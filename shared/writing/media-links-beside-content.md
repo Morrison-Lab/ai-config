@@ -23,6 +23,15 @@ The same reader at the end of the page has to guess which link goes with which s
   The list may stay as a supplement.
   A link with no sensible home goes to an outtakes file, not the bin.
 
+## Look up a video's title before writing about it
+
+YouTube's oEmbed endpoint returns a video's title and channel without a login:
+`https://www.youtube.com/oembed?url=<video URL>&format=json` (checked 2026-12-24).
+The need came from an issue that held only a video link ([wai#244](https://github.com/Morrison-Lab/wai/issues/244)).
+
+- **Do:** read the title there before naming a chapter, branch or commit after the video.
+- **Don't:** infer a video's topic from a web search for its URL.
+
 ## Where each repository states it
 
 - `Morrison-Lab/psw`: the prose rule, proposed for `chapters/paper-organization.qmd` as "Links to videos and other media" in [psw#83](https://github.com/Morrison-Lab/psw/pull/83) (still open as of 2026-10-03).

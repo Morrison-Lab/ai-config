@@ -151,3 +151,11 @@ Passing such a file to CLI tools expecting UTF-8 via `--body-file` or `gh api -F
 
 - **Do:** write payload files as BOM-free UTF-8 using .NET (`[System.IO.File]::WriteAllText($path, $content, [System.Text.UTF8Encoding]::new($false))`) or Python before passing to `--body-file` or `-F body=@<file>`.
 - **Don't:** redirect output with `>` in PowerShell 5.1 for API payload files, and don't pass multi-line or Markdown text inline via `--body "..."` or `-f body="..."` where shells expand backticks.
+
+## A Python hook script saved as UTF-16LE does not start
+
+Windows PowerShell 5.1's `>` and `Out-File` write UTF-16LE by default.
+A Python script saved that way exits 1 with `SyntaxError: Non-UTF-8 code starting with '\xff'` (measured 2026-12-24, Python 3.13 on Windows 11).
+
+- **Do:** save hook scripts with the Write or Edit tool, or with Python and `encoding="utf-8"`.
+- **Don't:** write or patch a hook script with PowerShell 5.1's `>` or `Out-File` without `-Encoding utf8`.

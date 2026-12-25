@@ -84,7 +84,12 @@ def is_subprocess_call(node: ast.Call, imported: Set[str]) -> bool:
 
 
 def decodes_output(node: ast.Call, name: str) -> bool:
-    """Return True when the subprocess call decodes its child's output as text."""
+    """Return True when the subprocess call opens its child's streams as text.
+
+    A call that pipes nothing is flagged too: naming the encoding there is
+    harmless, and it stays right if someone adds `capture_output` later.
+    """
+    # Always text. Both accept `encoding` and `errors` since Python 3.11.
     if name in ("getoutput", "getstatusoutput"):
         return True
     for kw in node.keywords:
@@ -376,7 +381,7 @@ class TextIOVisitor(ast.NodeVisitor):
                             line_number=lineno,
                             column_number=col,
                             call_kind=SUBPROCESS_KIND,
-                            message=(f"subprocess {func_name}() decodes its output without explicit "
+                            message=(f"subprocess {func_name}() uses text mode without explicit "
                                      'encoding; pass encoding="utf-8", errors="replace"'),
                             line_content=line_text.strip(),
                             end_line_number=end_lineno,

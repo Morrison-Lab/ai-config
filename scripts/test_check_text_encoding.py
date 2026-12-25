@@ -299,7 +299,7 @@ def main() -> int:
             ("encoding=None", 'subprocess.run(["git"], text=True, encoding=None)'),
         ]:
             code, err = diff_of(head + call + "\n")
-            check(f"diff mode flags {label}", code == 1 and "decodes its output" in err)
+            check(f"diff mode flags {label}", code == 1 and "uses text mode" in err)
         for label, call in [
             ("a named encoding", 'subprocess.run(["git"], text=True, encoding="utf-8", errors="replace")'),
             ("bytes output", 'subprocess.run(["git"], capture_output=True)'),

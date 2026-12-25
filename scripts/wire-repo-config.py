@@ -229,6 +229,8 @@ def hidden_by_gitignore(repo: Path, names: list[str]) -> list[str]:
     """The names git ignores and does not track. None outside a git checkout."""
     if not any((p / ".git").exists() for p in (repo.resolve(), *repo.resolve().parents)):
         return []
+    # check-ignore leaves tracked files out unless it gets --no-index:
+    # https://git-scm.com/docs/git-check-ignore#_description
     result = subprocess.run(["git", "-C", str(repo), "check-ignore", "--", *names],
                             capture_output=True, encoding="utf-8")
     if result.returncode not in (0, 1):  # 1 means that no name is ignored

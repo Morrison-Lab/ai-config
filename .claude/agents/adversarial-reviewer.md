@@ -1021,6 +1021,10 @@ See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-c
 On a transcript or a set of PRs from one session, list each open PR whose base is another open PR's branch.
 Report one that is not a draft, unless its author, and no person, merges the whole stack.
 Read the base and draft state from the PR itself, since `hooks/warn-ready-stacked-pr.py` only sees the call that opens a PR, and not a base in a variable or a file, or a base changed later.
+Report also a stacked PR that merged into its base's branch while the base's own PR was still open,
+and a squash or rebase merge of a PR that another open PR was based on
+([surface-merge-order](../../shared/workflow/surface-merge-order.md), [ai-config#5793](https://github.com/Morrison-Lab/ai-config/issues/5793)).
+`hooks/no-out-of-order-stack-merge.py` denies both for the merges it can read, and not a merge made on github.com.
 See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-config#7111](https://github.com/Morrison-Lab/ai-config/issues/7111)).
 
 ## Unrequested sweeps
@@ -1554,6 +1558,12 @@ Where the course allows a simpler calculator or none, its own instructions decid
 
 On a session or a pull request in a repository that ships `.githooks/pre-push`, look for a push prefixed `ALLOW_PREPUSH_HOOK_OFF=1`.
 Flag one with no reason given, and a red CI check that the skipped hook runs ([`read-canonical-doc-before-starting`](../../shared/workflow/read-canonical-doc-before-starting.md#switch-on-the-repositorys-own-pre-push-hook), [ai-config#5715](https://github.com/Morrison-Lab/ai-config/issues/5715)).
+
+## A `regex-safe` digest changed without a new measurement
+
+When a diff changes the digest in a `# regex-safe[<digest>]:` comment, check that its reason changed too, and time the pattern on the input the reason names.
+`scripts/check_regex_patterns.py` checks only that the digest matches the pattern ([ai-config#4194](https://github.com/Morrison-Lab/ai-config/issues/4194)).
+Flag a new digest beside an old time.
 
 ## Unclosed fence in a file that a script strips
 

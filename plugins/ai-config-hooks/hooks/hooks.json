@@ -726,6 +726,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-out-of-order-stack-merge.py'",
+            "timeout": 25,
+            "script": "no-out-of-order-stack-merge.py",
+            "why": "ai-config#5793: on 2026-11-17 lds#2777 was squash-merged into the branch of the open lds#2775 instead of main, and on 2026-11-19 lds#2856 was squash-merged while lds#2860 was stacked on it. No merge gate read the base branch. DENIES a gh or gh api merge when the PR's base is not the default branch and is the head of an open PR, or when a squash or rebase merge hits a PR whose head branch is the base of an open PR. ALLOW_STACK_MERGE=1 overrides. A failed GitHub read denies nothing and says so."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-delete-branch-under-stacked-pr.py'",
             "timeout": 25,
             "script": "no-delete-branch-under-stacked-pr.py",
@@ -1452,6 +1459,13 @@
             "timeout": 20,
             "script": "block-redo-denied-write-via-other-tool.py",
             "why": "ai-config#5121, 2026-11-08: a thread's `gh api` POST/PATCH closing gha#1631 and gha#1635 was denied by the auto-mode classifier, and the same writes then succeeded through `mcp__github__add_issue_comment` and `mcp__github__issue_write`. remind-retry-before-declaring-blocked.py keys on the identical command and only reminds, so a tool switch was invisible to it. DENIES a GitHub write (comment, close, reopen, edit, merge or review, through gh, gh api or the MCP tools) whose number and verb match a classifier-denied write earlier in the transcript, until a typed user message after the denial names the number with a go-ahead word, or the permission layer later let the same target and verb through. An unparseable number records and denies nothing, leaving the reminder as the fallback."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-out-of-order-stack-merge.py'",
+            "timeout": 25,
+            "script": "no-out-of-order-stack-merge.py",
+            "why": "The MCP half of the Bash entry (ai-config#5793): mcp__github__merge_pull_request. Same script, same denial; an MCP call has no override."
           },
           {
             "type": "command",

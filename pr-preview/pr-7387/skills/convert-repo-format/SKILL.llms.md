@@ -100,7 +100,7 @@ Then open the PR (`Closes #<issue>`), explain the source → target conversion i
 ## Notes
 
 - **Scope the diff honestly.** A conversion is large; keep it to the format change. Don’t smuggle in content rewrites beyond what the new format requires (e.g. splitting prose into chapters for a book, or into a vignette for a package).
-- **`macros/` is a git submodule** in `qwt`/`qbt` — add it with `git submodule add <url> macros`, don’t copy the files. Read `<url>` from the target template’s `.gitmodules` (currently `https://github.com/d-morrison/macros`).
+- **`macros/` is a git submodule** in `qwt`/`qbt` — add it with `git submodule add <url> macros`, don’t copy the files. Read `<url>` from the target template’s `.gitmodules` (currently `https://github.com/Morrison-Lab/macros`).
 - **Generated files** (`man/`, `NAMESPACE`, `README.md`, `_site/`/`docs/`/ `_manuscript/`) are build outputs — regenerate them, don’t hand-edit.
 - When the conversion is between the two **light-package** Quarto formats (website ↔︎ manuscript), the R skeleton and most workflows are already right — the change is mostly the `_quarto.yml` project block and the content entrypoints.
 

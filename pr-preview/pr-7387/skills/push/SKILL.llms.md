@@ -11,6 +11,8 @@ It does **not** need to fire for a brand-new branch that has never been pushed a
 
 ## Pre-push checks
 
+When the repository ships `.githooks/pre-push`, check first that git runs it ([how](../../shared/workflow/read-canonical-doc-before-starting.md#switch-on-the-repositorys-own-pre-push-hook)).
+
 Run these in order. Stop at the first one that fires and ask the user (see [Asking for guidance](#asking-for-guidance)).
 
 ### 0. A separate subagent reviewed this diff and cleared it

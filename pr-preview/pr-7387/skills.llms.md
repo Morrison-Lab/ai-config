@@ -82,7 +82,7 @@ Most skills also respond to plain-English triggers listed in their `description`
 | [`fix-forward-references`](skills/fix-forward-references/SKILL.llms.md) | `ffr` | Detect and rearrange/reword forward-pointing references (“see below”) in prose |
 | [`detect-informal-definitions`](skills/detect-informal-definitions/SKILL.llms.md) |  | Find concepts defined with definitional precision that never got wrapped in a formal definition div |
 | [`detect-hypothetical-examples`](skills/detect-hypothetical-examples/SKILL.llms.md) |  | Find worked examples using invented numbers when a real dataset is already available |
-| [`use-math-macros`](skills/use-math-macros/SKILL.llms.md) | `macroize` | Rewrite manuscript math onto the shared d-morrison/macros submodule |
+| [`use-math-macros`](skills/use-math-macros/SKILL.llms.md) | `macroize` | Rewrite manuscript math onto the shared Morrison-Lab/macros submodule |
 | [`tidy`](skills/tidy/SKILL.llms.md) |  | Clean up code or prose without changing behavior |
 | [`simplify`](skills/simplify/SKILL.llms.md) |  | Reduce a file or function to its essential parts |
 

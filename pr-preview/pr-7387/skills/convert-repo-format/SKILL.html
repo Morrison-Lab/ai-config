@@ -554,7 +554,7 @@ cookieconsent.run({
 <h2 class="anchored" data-anchor-id="notes">Notes</h2>
 <ul>
 <li><strong>Scope the diff honestly.</strong> A conversion is large; keep it to the format change. Don’t smuggle in content rewrites beyond what the new format requires (e.g.&nbsp;splitting prose into chapters for a book, or into a vignette for a package).</li>
-<li><strong><code>macros/</code> is a git submodule</strong> in <code>qwt</code>/<code>qbt</code> — add it with <code>git submodule add &lt;url&gt; macros</code>, don’t copy the files. Read <code>&lt;url&gt;</code> from the target template’s <code>.gitmodules</code> (currently <code>https://github.com/d-morrison/macros</code>).</li>
+<li><strong><code>macros/</code> is a git submodule</strong> in <code>qwt</code>/<code>qbt</code> — add it with <code>git submodule add &lt;url&gt; macros</code>, don’t copy the files. Read <code>&lt;url&gt;</code> from the target template’s <code>.gitmodules</code> (currently <code>https://github.com/Morrison-Lab/macros</code>).</li>
 <li><strong>Generated files</strong> (<code>man/</code>, <code>NAMESPACE</code>, <code>README.md</code>, <code>_site/</code>/<code>docs/</code>/ <code>_manuscript/</code>) are build outputs — regenerate them, don’t hand-edit.</li>
 <li>When the conversion is between the two <strong>light-package</strong> Quarto formats (website ↔︎ manuscript), the R skeleton and most workflows are already right — the change is mostly the <code>_quarto.yml</code> project block and the content entrypoints.</li>
 </ul>

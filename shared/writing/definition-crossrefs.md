@@ -73,6 +73,31 @@ gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/
 It cannot see a same-page citation in prose outside those divs, and by default it matches only terms of two or more words, once per page, so its findings are leads for a hand count rather than the count.
 Where such a reference has to stay, [keep the crossref](forward-references.md#keep-the-crossref) and signpost it.
 
+## A label on another lab site
+
+Link a label on another lab notes site by its short form, not by its full URL
+(Ezra, 2026-12-17: "we have short forms for cross-repo hyperlinks now"):
+
+- `[standardized](@sds:def-standardization)` links your own words;
+- `@mcs:def-function` alone prints the label's number, page and site.
+
+qwt's [Cross-site references](https://morrison-lab.github.io/qwt/chapters/theorem-examples.html#cross-site-references) shows both forms rendered.
+A Quarto filter, `cross-site-xrefs.lua`, looks the label up in the other site's published `anchor-index.json`,
+so the link still works after the label moves to another page there.
+
+Keep the full URL in three cases:
+
+- your own repository does not have the filter;
+- the other site publishes no `anchor-index.json` (`https://morrison-lab.github.io/<site>/anchor-index.json` answers 404);
+- that file does not list the label.
+
+Replace a full URL only on a line you are editing anyway.
+`hooks/warn-full-url-lab-link.py` warns when an edit adds a full URL to a label in a repository that has the filter.
+
+- **Do:** write `[standardized](@sds:def-standardization)`.
+- **Don't:** write `[standardized](https://morrison-lab.github.io/sds/exploratory-descriptive.html#def-standardization)`,
+  which breaks when the definition moves.
+
 ## What to check
 
 - For each technical term or named result mentioned in the prose, find its

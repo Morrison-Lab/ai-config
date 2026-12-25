@@ -11,6 +11,8 @@ GitHub keeps at most 10 annotations per step at each level, so a job with 10 or
 more at one level can have printed others. Its log is read, and each message the
 annotations lack is listed as LOG ONLY (scripts/lib/annotation_log.py, ai-config#6883).
 A log that cannot be read is a NOTE.
+Run it once every check has finished: an unfinished run is INCOMPLETE even with no
+annotations yet, since they can still come (ai-config#6368).
 Exit 0 all read; 2 a failed, unfinished or short read; 3 stopped at the floor."""
 import argparse
 import collections
@@ -88,12 +90,13 @@ def main(argv=None, api=gh_api, sleep=time.sleep, cache_dir=None, log=annotation
     groups = collections.defaultdict(lambda: {"n": 0, "labels": set(), "unknown": []})
     done, bad, stopped, hidden = [], [], None, {}
     try:
-        runs = [r for r in pages(api, f"repos/{args.repo}/commits/{args.sha}/check-runs",
-                                 "check_runs")
-                if (r.get("output") or {}).get("annotations_count")]
-        bad = [f"run {r['id']} is {r.get('status')}; its annotations may not exist yet"
-               for r in runs if r.get("status") != "completed"]
-        for n, run in enumerate(r for r in runs if r.get("status") == "completed"):
+        listed = pages(api, f"repos/{args.repo}/commits/{args.sha}/check-runs", "check_runs")
+        unfinished = [r for r in listed if r.get("status") != "completed"]
+        bad = [f"run {r['id']} ({r.get('name')}) is {r.get('status')}; "
+               "its annotations may not exist yet" for r in unfinished]
+        runs = [r for r in listed if r.get("status") == "completed"
+                and (r.get("output") or {}).get("annotations_count")]
+        for n, run in enumerate(runs):
             rid, count = run["id"], run["output"]["annotations_count"]
             anns = annotation_cache.cached(cache_dir, args.repo, run)
             if anns is None:
@@ -129,7 +132,7 @@ def main(argv=None, api=gh_api, sleep=time.sleep, cache_dir=None, log=annotation
     except (ReadError, KeyError, ValueError) as exc:
         print(f"ERROR: incomplete read: {exc}", file=sys.stderr)
         return 2
-    print(f"read {len(done)} of {len(runs)} run(s), "
+    print(f"read {len(done)} of {len(runs)} finished run(s) with annotations, "
           f"{sum(g['n'] for g in groups.values())} annotation(s) in {len(groups)} group(s)")
     for (level, msg), g in sorted(groups.items(), key=lambda kv: (not kv[1]["unknown"], -kv[1]["n"])):
         tag = "UNKNOWN" if g["unknown"] else "known: " + ", ".join(sorted(g["labels"]))
@@ -143,7 +146,8 @@ def main(argv=None, api=gh_api, sleep=time.sleep, cache_dir=None, log=annotation
         print(f"INCOMPLETE: {why}; not listed for --annotations-read", file=sys.stderr)
     if stopped:
         print(f"STOPPED: {stopped[0]} core request(s) left, floor {args.floor}; "
-              f"budget resets at {stopped[1]}; {len(runs) - len(done) - len(bad)} run(s) unread",
+              f"budget resets at {stopped[1]}; "
+              f"{len(runs) - len(done) - len(bad) + len(unfinished)} run(s) unread",
               file=sys.stderr)
     print(",".join(str(r) for r in done))
     return 3 if stopped else 2 if bad else 0

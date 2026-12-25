@@ -25,6 +25,7 @@ warns on stderr, see below). The maintainer logins come from
 `_configured_maintainers` (MAINTAINER_LOGINS, else the local config file, else
 `d-morrison`); see its docstring.
 """
+import functools
 import hashlib
 import json
 import os
@@ -58,8 +59,9 @@ def _configured_maintainers():
     behaviour, plus `_session_login()` in a cloud container. A missing file
     or an absent or empty list is "unconfigured"; a file that exists but is
     unreadable, is not a JSON object, or holds anything but a list of
-    non-empty strings warns on stderr and falls back too. Standalone: hooks are staged one file at a time and cannot import
-    a sibling module."""
+    non-empty strings warns on stderr and falls back too.
+    Standalone: hooks are staged one file at a time and cannot import a
+    sibling module."""
     raw = os.environ.get("MAINTAINER_LOGINS")
     if raw is not None:
         return raw
@@ -79,6 +81,7 @@ def _configured_maintainers():
     return ",".join(x for x in ("d-morrison", _session_login()) if x)
 
 
+@functools.lru_cache(maxsize=None)
 def _session_login():
     """The GitHub login a cloud session acts as, or "" outside one.
 
@@ -88,7 +91,8 @@ def _session_login():
     unconfigured default missed the user's comments from that account, and a
     PR they had commented on still read as clean (ai-config#6321). Any `gh`
     trouble warns on stderr and adds nothing, so the default is never worse
-    than `d-morrison` alone."""
+    than `d-morrison` alone. Asked once per process, a failure included, since a
+    hung `gh` costs 15 s each time (ai-config#6338)."""
     if os.environ.get("CLAUDE_CODE_REMOTE", "").lower() != "true":
         return ""
     try:

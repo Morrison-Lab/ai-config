@@ -606,6 +606,8 @@ jobs:
         # runner itself had no test, so a missing timeout would only show
         # up as a Windows hang.
         run: python3 scripts/test_test_hooks.py
+      - name: Run hook-test share tests
+        run: python3 scripts/test_hook_test_times.py
       - name: Run agent-notice helper tests
         # scripts/lib/agent_notice.py is how a warning hook reaches the agent
         # rather than only the user; these pin its block-once-per-turn and

@@ -84,12 +84,15 @@ rather than exposing it. Caught in review on #1749.
 
 WHAT DISCHARGES IT
 ------------------
-PR create --- any earlier command that could surface an existing PR:
+PR create --- any earlier command that lists or searches PRs:
 
-    gh pr list, gh pr view, gh pr status, gh search prs
-    glab mr list, glab mr view
-    mcp__github__list_pull_requests, mcp__github__search_pull_requests,
-    mcp__github__pull_request_read
+    gh pr list, gh pr status, gh search prs
+    glab mr list
+    mcp__github__list_pull_requests, mcp__github__search_pull_requests
+
+A read of one PR (`gh pr view`, `glab mr view`, `pull_request_read`) does not
+count: it cannot show a PR the session did not already know about, and a
+session driving a PR makes that call all the time (ai-config#2001).
 
 Issue create --- a qualifying tracker search, not a listing of open issues:
 
@@ -111,7 +114,7 @@ which that case's timeline happens not to exercise.
 The hook prompts that search. It does not adjudicate whether the terms were
 good --- that is [`grep-is-not-coverage`](../shared/workflow/grep-is-not-coverage.md).
 
-PR discharge stays generous --- session-wide rather than per-topic.
+Otherwise PR discharge stays generous --- session-wide rather than per-topic.
 [`algorithmatize-checks`](../shared/workflow/algorithmatize-checks.md) warns
 that an over-broad discharge makes a guard go silent, and that is a real cost
 here: a session that listed PRs once at the start is discharged for every PR it
@@ -159,7 +162,7 @@ RX_CREATE = re.compile(
     re.MULTILINE,
 )
 
-# A CLI command that could have surfaced an already-open PR. Anchored to a
+# A CLI command that lists or searches PRs, so could have surfaced a duplicate. Anchored to a
 # command position and applied to heredoc-stripped text, as RX_CREATE is: an
 # unanchored discharge is strictly worse than an unanchored trigger, because
 # prose that merely mentions `gh pr list` would silence the guard for the rest
@@ -179,9 +182,9 @@ RX_CREATE = re.compile(
 RX_DISCHARGE = re.compile(
     r"(?:^|[;&|\n])\s*"
     r"(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*"
-    r"(?:gh\s+pr\s+(?:list|view|status)\b"
+    r"(?:gh\s+pr\s+(?:list|status)\b"
     r"|gh\s+search\s+prs\b"
-    r"|glab\s+mr\s+(?:list|view)\b)",
+    r"|glab\s+mr\s+list\b)",
     re.MULTILINE,
 )
 
@@ -189,7 +192,6 @@ RX_DISCHARGE = re.compile(
 MCP_DISCHARGE = (
     "mcp__github__list_pull_requests",
     "mcp__github__search_pull_requests",
-    "mcp__github__pull_request_read",
 )
 
 # `gh issue create` / `glab issue create` at a command position. Same

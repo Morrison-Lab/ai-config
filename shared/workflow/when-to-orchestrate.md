@@ -118,15 +118,9 @@ confident" a different tier fits. Use [`select-model`](../../skills/select-model
 decision tree to make that call concretely, instead of defaulting to inherit
 out of caution on every single call:
 
-- **Mechanical, bounded work** --- a single-file edit, a doc/changelog sync, a
-  formatting sweep, a read-only survey/grep pass, the same verification check
-  repeated across many targets --- clears the confidence bar for a cheaper
-  tier (Haiku or Sonnet) and/or `effort: 'low'`. This is most of a
-  Survey phase and most Verify passes in a `pipeline()`.
-- **Judgment-heavy work** --- architecture, a subtle-bug hunt, security
-  review, synthesizing several agents' findings into a design --- pass `opus`,
-  or `fable` with a stated reason ([`no-fable-subagents`](no-fable-subagents.md)),
-  and set `effort: 'high'`/`'xhigh'` where the depth calls for it.
+- **Mechanical, bounded work** --- a single-file edit, a doc/changelog sync, a formatting sweep, a read-only survey/grep pass, the same verification check repeated across many targets --- clears the confidence bar for a cheaper tier (Haiku or Sonnet) and/or `effort: 'low'`.
+  This is most of a Survey phase and most Verify passes in a `pipeline()`.
+- **Judgment-heavy work** --- architecture, a subtle-bug hunt, security review, synthesizing several agents' findings into a design --- pass `opus`, or `fable` with a stated reason ([`no-fable-subagents`](no-fable-subagents.md)), and set `effort: 'high'`/`'xhigh'` where the depth calls for it.
   This is almost always a Design/Synthesize phase, not a Survey/Verify one.
 
 Don't build a per-task-type routing matrix beyond this two-bucket split ---

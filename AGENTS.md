@@ -238,7 +238,8 @@ Follow [`file-formatting-and-links`](shared/writing/file-formatting-and-links.md
 
 Name the model on every dispatch, cheaper tiers for mechanical work.
 Always consider Fable;
-when it is the best fit, launch on it without asking, state why in the launch, and tell Ezra (Ezra, 2026-12-24: "use fable without my approval when appropriate; just explain your reasoning").
+when it is the best fit, launch on it without asking, state why in the launch, and tell Ezra (Ezra, 2026-12-24: "use fable without my approval when appropriate;
+just explain your reasoning").
 Choose each thread's model with reasons for its task (Ezra, 2026-12-02: "what can ensure you actually choose explicitly and consciously each time?").
 See [`no-fable-subagents`](shared/workflow/no-fable-subagents.md) and [`select-model`](skills/select-model/SKILL.md).
 

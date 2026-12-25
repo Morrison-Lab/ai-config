@@ -3,7 +3,8 @@
 Moved whole from [`CLAUDE.md`](../../CLAUDE.md#consider-fable-for-every-model-choice-say-why-when-you-use-it) to keep it out of the always-loaded context;
 that section keeps the rule's core and a link here.
 
-The rule is the user's, verbatim: "use fable without my approval when appropriate; just explain your reasoning" (Ezra, 2026-12-24).
+The rule is the user's, verbatim: "use fable without my approval when appropriate;
+just explain your reasoning" (Ezra, 2026-12-24).
 It applies to subagents, `Workflow` `agent()` calls, threads and sessions.
 It replaces the 2026-09-01 directive that every Fable launch needed explicit, specific permission ([ai-config#2927](https://github.com/Morrison-Lab/ai-config/issues/2927)).
 

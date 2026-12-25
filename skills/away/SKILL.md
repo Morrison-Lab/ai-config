@@ -93,23 +93,12 @@ Distinguish from [`daytb`](../daytb/SKILL.md), or a one-off "just proceed" on a 
    already bypasses-and-notes a blocked or ambiguous issue within one
    sweep; `away` extends that same skip-and-note default across the whole
    session and to any kind of work choice, not just issue-grabbing.
-3. **Hitting a judgment call mid-task:** before treating it as blocking,
-   check whether a **stronger model than the one currently running this
-   session** is available. In this harness that means a higher tier than
-   your current one (Haiku < Sonnet < Opus / Fable, per `select-model`'s
-   tier table; a Fable consult carries a `Fable-reason:` line) — prefer the **highest** available tier, not just the next
-   step up, since the whole point is the best perspective available, and a
-   mid-tier consult that still can't resolve the ambiguity just wastes a
-   round-trip. If a stronger tier exists, spawn a foreground `Agent` call
-   with `model` set to that tier, hand it the specific decision (not the
-   whole task — just enough context to weigh in: the options, the
-   constraints, why it's ambiguous), and use its answer to proceed. Note in
-   your recap that you consulted it and what it said. If you're already
-   running the top available tier (no stronger model to ask), or the
-   question is the information/authorization kind from Scope and limits
-   above, don't fabricate certainty — make the most conservative,
-   easiest-to-reverse choice, and flag the assumption
-   clearly in your recap rather than silently picking one.
+3. **Hitting a judgment call mid-task:** before treating it as blocking, check whether a **stronger model than the one currently running this session** is available.
+   In this harness that means a higher tier than your current one (Haiku < Sonnet < Opus / Fable, per `select-model`'s tier table;
+   a Fable consult carries a `Fable-reason:` line) — prefer the **highest** available tier, not just the next step up, since the whole point is the best perspective available, and a mid-tier consult that still can't resolve the ambiguity just wastes a round-trip.
+   If a stronger tier exists, spawn a foreground `Agent` call with `model` set to that tier, hand it the specific decision (not the whole task — just enough context to weigh in: the options, the constraints, why it's ambiguous), and use its answer to proceed.
+   Note in your recap that you consulted it and what it said.
+   If you're already running the top available tier (no stronger model to ask), or the question is the information/authorization kind from Scope and limits above, don't fabricate certainty — make the most conservative, easiest-to-reverse choice, and flag the assumption clearly in your recap rather than silently picking one.
 4. **Keep a running log of judgment calls made**, not just a final summary
    — each time you resolve something you'd normally have asked about, add
    one line (what the question was, what you decided, why) so the

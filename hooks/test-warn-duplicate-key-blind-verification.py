@@ -130,6 +130,12 @@ SHOULD_WARN = [
                     "ok = d == set()\"",
      "a bare `== set(...)` comparison with no assert/len/keys/in -- "
      "isolates the set-equality clause"),
+    ("W_cluster", "python3 -uc \"import yaml; d = yaml.safe_load(open('f')); "
+                  "print(len(d))\"",
+     "`-c` stacked onto a flag that takes no value (ai-config#3345)"),
+    ("W_cluster_attached", "python3 -Buc\"import yaml; "
+                           "d = yaml.safe_load(open('f')); print(len(d))\"",
+     "the same cluster with the script attached to it"),
 ]
 
 SHOULD_STAY_SILENT = [
@@ -189,6 +195,12 @@ SHOULD_STAY_SILENT = [
                         "assert len(d) >= 1\"",
      "invalid Python (unbalanced paren) -- ast.parse must fail closed "
      "rather than falling back to a textual scan that tolerates it"),
+    ("S_value_flag", "python3 -Wc \"import yaml; "
+                     "d = yaml.safe_load(open('f')); print(len(d))\"",
+     "`-W` takes the `c` as its value, so the next argument is a file name"),
+    ("S_module_flag", "python3 -mc \"import yaml; "
+                      "d = yaml.safe_load(open('f')); print(len(d))\"",
+     "`-m` takes the `c` as a module name, so no script is given"),
     ("S_not_bash", "echo not-a-bash-payload",
      "placeholder; the real non-Bash-tool case is exercised via "
      "NON_COMMAND_PAYLOADS below"),
@@ -349,7 +361,7 @@ MUTATIONS = {
           "        return True")],
         {"W1", "W1_semicolon", "W2", "W3", "W4", "W6", "W7", "W8",
          "W_assert_only", "W_keys_only", "W_len_only", "W_in_only",
-         "W_set_only"},
+         "W_set_only", "W_cluster", "W_cluster_attached"},
     ),
     "M2_bare_name_load_call": (
         "a bare `safe_load(...)` NAME call (from `from yaml import "
@@ -396,7 +408,7 @@ MUTATIONS = {
         # len(...))`), leaving `len` as its only key-assertion signal. The
         # printing form is the more natural shell one-liner, which is the
         # whole reason that case exists, so it stays as written.
-        {"W_len_only", "W1_semicolon"},
+        {"W1_semicolon", "W_len_only", "W_cluster", "W_cluster_attached"},
     ),
     "M6b_position_is_a_pair": (
         "statement order must compare (lineno, col_offset), not lineno "
@@ -411,7 +423,7 @@ MUTATIONS = {
         # has distinct linenos, so zeroing the column changes nothing for
         # them -- which is exactly why the bug survived a 31-case suite and
         # a 15-mutation sweep before this case existed.
-        {"W1_semicolon"},
+        {"W1_semicolon", "W_cluster", "W_cluster_attached"},
     ),
     "M7_in_clause": (
         "a membership test (`ast.Compare` with an `In` op) must count as "
@@ -487,21 +499,30 @@ MUTATIONS = {
     "M13_dash_c_extraction": (
         "a `-c`/`-e` argument must be extracted as executed python "
         "script text",
-        [('            if arg == "-c" and j + 1 < len(rest):\n'
+        [('            dash_c = _DASH_C_RE.match(arg)\n'
+          '            if dash_c and dash_c[1]:\n'
+          '                out.append(dash_c[1])\n'
+          '            elif dash_c and j + 1 < len(rest):\n'
           '                out.append(rest[j + 1])\n'
-          '                j += 2\n'
-          '                continue\n'
-          '            if arg.startswith("-c") and len(arg) > 2:\n'
-          '                out.append(arg[2:])\n'
-          '                j += 1\n'
-          '                continue\n',
+          '                j += 1\n',
           '')],
         {"W1", "W1_semicolon", "W4", "W5", "W6", "W7", "W_assert_only",
-         "W_keys_only", "W_len_only", "W_in_only", "W_set_only"},
+         "W_keys_only", "W_len_only", "W_in_only", "W_set_only",
+         "W_cluster", "W_cluster_attached"},
         # Every -c-based WARN case goes silent (no script text is
         # ever extracted for it); the -c-based SILENT cases stay
         # silent -- they were never WARNing, so removing extraction
         # cannot flip them.
+    ),
+    "M13b_dash_c_cluster": (
+        "`-c` at the end of a cluster of no-value short flags must be read",
+        [('r"-[bBdEiIOPqsSuvx]*c(.*)"', 'r"-c(.*)"')],
+        {"W_cluster", "W_cluster_attached"},
+    ),
+    "M13c_value_flag": (
+        "a `c` inside the value of `-W` or `-X` must not start a script",
+        [('r"-[bBdEiIOPqsSuvx]*c(.*)"', 'r"-[A-Za-z]*?c(.*)"')],
+        {"S_value_flag", "S_module_flag"},
     ),
     "M14_heredoc_stdin_extraction": (
         "a heredoc attached directly to a `python`/`python3` command word "

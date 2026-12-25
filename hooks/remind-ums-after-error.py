@@ -140,7 +140,7 @@ _ADMISSION_RE = re.compile(
     # brings in another subject or a passive ends the search. An "it" or
     # "you" that is the object of "I"'s own verb is passed over first.
     | \bi\s+(?:(?:\w+\s+it(?=\s+(?:by|to|in|into|on|from|with)\b)|(?:sent|gave|showed)\s+you)\s+)?
-        (?:(?!\b(?:that|which|who|he|she|they|it|you|was|were)\b)[^\n.!?]){0,120}?
+        (?:(?!\b(?:that|which|who|he|she|they|we|it|you|was|were)\b)[^\n.!?]){0,120}?
         \bby\s+mistake\b
     # An answer to "why did you ...?". It must open a sentence and end there,
     # so "there is no good reason to keep it" stays silent.

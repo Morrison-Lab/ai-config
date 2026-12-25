@@ -253,6 +253,7 @@ SILENT = [
     ([txt("The API caused a timeout.")], "someone else caused it"),
     ([txt("I made the error message clearer.")], "an error message is not an error"),
     ([txt("I think it deleted the file by mistake.")], "it is the subject"),
+    ([txt("I think we deleted the file by mistake.")], "we is the subject"),
     ([txt("I saw you deleted the file by mistake.")], "you is the subject"),
     ([txt("I noticed that the bot closed it by mistake.")], "a that-clause"),
     ([txt("I made an error-prone config safer.")], "a hyphenated error word"),

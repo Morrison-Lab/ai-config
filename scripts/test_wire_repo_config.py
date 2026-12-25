@@ -256,6 +256,12 @@ class WireRepoConfig(unittest.TestCase):
         self.assertIn("todo  .gitignore hides .claude/settings.json; ", out)
         self.assertFalse((self.repo / ".claude").exists(), "--check wrote a file")
 
+    def test_hidden_rbuildignore_of_a_package_is_reported(self):
+        self.git("init", "-q", "-b", "main")
+        (self.repo / "DESCRIPTION").write_text("Package: x\n", encoding="utf-8")
+        (self.repo / ".gitignore").write_text(".Rbuildignore\n", encoding="utf-8")
+        self.assertIn("todo  .gitignore hides .Rbuildignore; ", self.run_main()[1])
+
     def test_unrelated_gitignore_entries_are_quiet(self):
         self.git("init", "-q", "-b", "main")
         (self.repo / ".gitignore").write_text("_site/\n", encoding="utf-8")

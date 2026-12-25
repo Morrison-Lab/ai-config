@@ -87,9 +87,21 @@ check("dry-run counts one call for a label, two for a close, none for a row alre
 check("a labelled issue with an older title twin is still a duplicate",
       by[15]["disposition"] == "duplicate" and by[15]["labels"] == ["P3"])
 check("not-planned close carries a reason comment",
-      "issues/1/comments -X POST -f body=Closed by the triage pass: junk title.\n"
+      "issues/1/comments -X POST -f body=Closed by the triage pass: junk title.\n\n"
+      "_Posted by Claude Code (AI agent) --- not written by a human._\n"
       "DRY-RUN: gh api repos/{owner}/{repo}/issues/1 -X PATCH -f state=closed -f state_reason=not_planned"
       in buf.getvalue())
+
+check("every closing comment, duplicates included, ends with the authorship line",
+      buf.getvalue().count(f"\n\n{tb.AUTHORSHIP}\n") == fixture_closes
+      and "body=Duplicate of #7.\n\n_Posted" in buf.getvalue())
+_gate_spec = importlib.util.spec_from_file_location(
+    "gate", Path(__file__).resolve().parent / "check-pr-fully-clean.py")
+gate = importlib.util.module_from_spec(_gate_spec)
+_gate_spec.loader.exec_module(gate)
+check("the authorship line is not read as a review by the merge gate",
+      not any(m.lower() in tb.AUTHORSHIP.lower()
+              for m in (*gate.REVIEW_BODY_MARKERS, *gate.REVIEW_AGENT_MARKERS)))
 
 # --labels-only: the close rows are skipped, neither closed nor labelled, and
 # every label row still runs.
@@ -174,6 +186,10 @@ with tempfile.TemporaryDirectory() as tmp:
         [sys.executable, SCRIPT, "--input", fixture_path, "--ceiling", "5"],
         capture_output=True, text=True, timeout=30,
     )
+    saved = Path(tmp) / "rest.json"
+    saved.write_text(json.dumps([{"number": 1, "title": "Fix it", "pull_request": {}}, {"number": 2, "title": "Fix x"}]), encoding="utf-8")
+    rest = subprocess.run([sys.executable, str(SCRIPT), "--input", str(saved), "--json"], capture_output=True, text=True)
+    check("a saved REST page loses its pull requests", [row["number"] for row in json.loads(rest.stdout)] == [2])
     check("--ceiling over the bound still exits 0", run.returncode == 0)
     check("--ceiling reports the count on stderr",
           f"this run: {len(FIXTURE)}, over the ceiling of 5 by {len(FIXTURE) - 5}" in run.stderr)
@@ -196,6 +212,36 @@ with tempfile.TemporaryDirectory() as tmp:
     check("it says how many closes it held back",
           "left 3 proposed closes for the attended pass" in run.stderr)
     check("and prints no close command", " close " not in run.stdout)
+
+# A label swap that stopped halfway leaves two priority labels (gha#2636).
+both = [{"number": 9, "title": "Slow render", "labels": ["P2", "P3"]}]
+unsettled = tb.classify(both, {})
+sent = []
+tb.apply_plan(unsettled, None, dry_run=False, api=lambda *call: sent.append(call))
+check("two priority labels are left alone and named", sent == [] and "P2 and P3" in unsettled[0]["reason"])
+tb.apply_plan(tb.classify(both, {9: "P3"}), None, dry_run=False, api=lambda *call: sent.append(call))
+check("an override removes the other priority label",
+      sent == [("repos/{owner}/{repo}/issues/9/labels/P2", "-X", "DELETE")])
+
+
+def gh_answer(code, stderr, *args):
+    """What gh_api does when gh exits with this code and message."""
+    real = tb.subprocess.run
+    tb.subprocess.run = lambda cmd, **kw: subprocess.CompletedProcess(cmd, code, "", stderr)
+    try:
+        with contextlib.redirect_stderr(io.StringIO()) as said:
+            tb.gh_api("repos/x/y/issues/9/labels/P2", *args)
+        return "done"
+    except subprocess.CalledProcessError:
+        return said.getvalue()
+    finally:
+        tb.subprocess.run = real
+
+
+GONE = "gh: Label does not exist (HTTP 404)"
+check("deleting a label that is gone is done", gh_answer(1, GONE, "-X", "DELETE") == "done")
+check("another failed delete stops the run", gh_answer(1, "gh: (HTTP 403)", "-X", "DELETE") == "gh: (HTTP 403)")
+check("a 404 on any other call stops the run", gh_answer(1, GONE, "-X", "POST") == GONE)
 
 # `gh api` itself replaces {owner} and {repo} with the checkout's repository
 # (https://cli.github.com/manual/gh_api), so the literal braces are correct.

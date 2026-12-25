@@ -103,7 +103,7 @@ Blocking hooks deny execution (exit code 2), while warning hooks emit actionable
 | [`no-plain-text-choice.py`](../hooks/no-plain-text-choice.py) | `post_message`, `reply`, `update_message`, `edit_message` | Block | Denies a plain-text multiple-choice question (lettered or numbered options, Option A/B, "start now or file?") (Ezra, 2026-11-18, ai-config#5826). | Post it with `request_decision`: one question, 2 to 4 options, one recommended. Set `ALLOW_PLAIN_CHOICE=1` only for a question with no fixed answers. |
 | [`remind-brief-premises.py`](../hooks/remind-brief-premises.py) | `Agent`, `Task`, `SendMessage` | Warn / Reminder | Reminds when subagent briefs assert corpus facts or file counts not derived in the session. | Include verified derivation commands or concrete file paths in subagent briefs rather than unverified assertions. |
 
-### 2.3 MCP Tool Interceptors (`mcp__github__.*`)
+### 2.3 MCP Tool Interceptors (`mcp__github__.*`, `mcp__hearthbot__.*`)
 
 | Hook Script | Type | Trigger / Purpose | Proactive Compliance Rule |
 |---|---|---|---|

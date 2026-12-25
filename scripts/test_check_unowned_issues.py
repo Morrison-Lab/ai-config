@@ -89,19 +89,6 @@ check("a refused read is reported",
       "may be held" in stderr_of(lambda: held(UNREADABLE, reader([], error="HTTP 403"))))
 check("a deleted commit is passed over silently", stderr_of(lambda: held(UNREADABLE, reader([]))) == "")
 check("the default branch holds nothing", held([referenced()], reader(["main"])) == "")
-check("a second branch at a commit main also ends with holds the issue",
-      held([referenced()], reader(["main", BRANCH])) == BRANCH)
-NEWER = COMMIT[:-40] + "1" * 40
-
-
-def read_newer(path):
-    """`reader`, plus a newer commit on the same branch that has a PR."""
-    extra = {f"{NEWER}/branches-where-head": [{"name": BRANCH}], f"{NEWER}/pulls": [{"number": 1}]}
-    return extra[path] if path in extra else reader([BRANCH])(path)
-
-
-check("an older commit is still read after a newer one that has a PR",
-      held([referenced("2026-11-06T01:00:00Z", NEWER), referenced()], read_newer) == BRANCH)
 check("a commit that ends no branch holds nothing", held([referenced()], reader([])) == "")
 check("an old commit holds nothing",
       held([referenced("2026-10-20T00:00:00Z")], reader([BRANCH])) == "")

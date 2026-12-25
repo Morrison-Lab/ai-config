@@ -11,6 +11,14 @@ Actively query the current head's CI/pipeline runs and review verdicts (`gh` for
 - **Do:** actively poll and re-arm monitoring after every push until CI and review reach a terminal state at the current head.
 - **Don't:** stop polling while CI or reviews are in flight, or assume automated pipelines completed without querying the forge.
 
+**A verdict counts only once it is posted on the PR and names the current head.**
+A "Ready" in an agent's report, a session transcript or a local notebook is invisible to the checker and to everyone reading the PR.
+On 2026-08-26, several cloud agents reported "Ready" that way with no matching comment on the PR ([ai-config#2336](https://github.com/Morrison-Lab/ai-config/issues/2336)).
+
+- **Do:** before passing on an agent's "Ready", run the checker, and confirm that a comment or review on the PR names the live head commit.
+- **Do:** when none does, post that agent's full report with its `Reviewed-Commit:` line, or request a new review.
+- **Don't:** post a verdict for a head that the reviewer did not read.
+
 **A PR/MR does not count as clean for MWC if there are reviews still running.**
 Consensus clean verdicts across all active and dispatched reviewers are strictly required to merge.
 If one reviewer (such as Claude Code Review) has reviewed a commit and reported clean,

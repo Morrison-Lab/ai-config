@@ -92,8 +92,9 @@ and structure of the existing scouts, such as
   `hallucination-detector`, `community-demand-scout`) — not a verb phrase, not
   a generic name like `helper` or `worker`.
 - **Default to read-only.** Omit `Edit` and `Write` from `tools:` unless the
-  agent's entire purpose is to mutate files (rare — none of the three existing
-  agents do). If `Bash` is present without `Edit`/`Write`, say explicitly in the
+  agent's entire purpose is to mutate files
+  (rare --- the bounded workers below are the only existing agents that do).
+  If `Bash` is present without `Edit`/`Write`, say explicitly in the
   `description` that `Bash` could still write and that avoiding write-capable
   shell commands is instruction-level, not harness-enforced — `dependency-auditor`
   and `hallucination-detector` both carry this caveat (they have `Bash`).
@@ -171,7 +172,7 @@ stays on the naming, tool-scoping, and reuse-check decisions in Step 0. The
 fan-out workers this skill creates are deliberately read-only in part so they
 *can't* self-modify or spawn siblings unsupervised. Keep authoring inline;
 reserve spawned agents for the narrow, read-only, single-purpose jobs the
-existing three model.
+existing scouts model.
 
 ## Register the new agent with its calling skill
 

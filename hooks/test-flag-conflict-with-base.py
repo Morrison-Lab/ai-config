@@ -255,6 +255,12 @@ SHOULD_STAY_SILENT = [
      "a deletion refspec sends nothing"),
     ("S14", "git push --tags origin", REPO_CONFLICT, None,
      "`--tags` alone sends no branch"),
+    ("S15", 'git push origin "v$VERSION"', REPO_CONFLICT, None,
+     "`v` and a variable is a version tag"),
+    ("S16", 'git push origin "refs/tags/$TAG"', REPO_CONFLICT, None,
+     "a tag whose name is a variable"),
+    ("S17", 'git push origin "$SHA:refs/tags/v1"', REPO_CONFLICT, None,
+     "a variable pushed to a tag"),
 ]
 
 NON_COMMAND_PAYLOADS = [
@@ -446,7 +452,10 @@ def test_advice_and_bytes():
     blob = subprocess.run(["git", "-C", REPO_MANY, "hash-object", "-w", "--stdin"],
                           input=b"caf\xe9", capture_output=True, check=True,
                           env=ENV).stdout.decode("ascii").strip()
+    guessed = module.evaluate(f'git -C {REPO_CONFLICT} push origin "$REF"')[0]
     ok = (["git switch feat/estimand" in note for note in notes] == [True, False]
+          and ["cannot expand" in note for note in (*notes, guessed)]
+          == [False, False, True]
           and module._git(["cat-file", "blob", blob], cwd=REPO_MANY)[1] == "caf\ufffd")
     print(f"{'ok   ' if ok else 'WRONG'} advice names the pushed branch; non-UTF-8 output is read")
     return not ok
@@ -556,7 +565,7 @@ MUTATIONS = {
         "checking HEAD instead of what the push names misses the branch and "
         "misjudges a push onto the base",
         [("    specs = push_positionals(argv)[0][1:]\n", "    specs = []\n")],
-        {"W8", "W9", "W12", "S13"},
+        {"W8", "W9", "W12", "S13", "S15", "S16", "S17"},
     ),
 }
 

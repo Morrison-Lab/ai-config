@@ -66,7 +66,8 @@ lease was still rejected as stale. An older git that lacks either option fails
 the fetch, and the hook falls back to the tracking ref as it stands.
 
 No git call here may stop at a terminal prompt for a password: git's prompt is
-turned off and `ssh` runs in batch mode. That covers `merge-tree` too, which can
+turned off and OpenSSH's `ssh` runs in batch mode. (Another ssh program, such as
+PuTTY's `plink`, is run as configured and may still ask.) That covers `merge-tree` too, which can
 download missing files in a partial clone. An askpass program the user has set
 up may still open its own window, as it would for the push that follows.
 
@@ -363,6 +364,11 @@ def _current_branch(git_root):
     return None if not name or name == "HEAD" else name
 
 
+def _unexpanded(source):
+    """Whether the shell has yet to expand part of this refspec source."""
+    return "$" in source or "`" in source
+
+
 def pushed_refs(argv, git_root):
     """`[(source, destination branch)]` for each branch a push updates.
 
@@ -381,13 +387,15 @@ def pushed_refs(argv, git_root):
             after_tag = not after_tag  # `tag <name>` is one refspec in two words
             continue
         source, colon, target = spec.lstrip("+").partition(":")
-        if "$" in source or "`" in source:
-            source = "HEAD"  # `"$BRANCH"`: almost always the one checked out
         if not source or "*" in source:
             continue  # a deletion, `:` (matching branches), or a wildcard
+        if source.startswith(("refs/tags/", "v$", "v`")):
+            continue  # a tag, even one such as `"v$VERSION"`
+        # `"$BRANCH"` is almost always the branch checked out.
+        is_head = source in ("HEAD", "@") or _unexpanded(source)
         if not colon:
-            target = current if source in ("HEAD", "@") else source
-            if source not in ("HEAD", "@") and not _is_branch(
+            target = current if is_head else source
+            if not is_head and not _is_branch(
                     source.removeprefix("refs/heads/"), git_root):
                 continue  # a tag, or nothing git could push
         if target and target.startswith("refs/") and not target.startswith("refs/heads/"):
@@ -468,7 +476,7 @@ def live_base(git_root, base, remote="origin"):
 
 
 NOTE = (
-    "`git merge-tree` reports that what this push sends (`{pushed}`) "
+    "`git merge-tree` reports that `{pushed}`, which this push sends, "
     "CONFLICTS with `{base}` on `{remote}`, in {count} file(s):\n\n"
     "{paths}\n\n"
     "{freshness}"
@@ -493,6 +501,11 @@ NOTE = (
     "matches the base again, so it produces no diff at all."
 )
 
+GUESSED = (
+    "(The push names `{written}`, which this hook cannot expand, so it checked "
+    "`HEAD` instead. If that is a tag or another branch, this does not apply.)"
+    "\n\n"
+)
 FRESH_OK = ""
 FRESH_STALE = (
     "(`{base}` could not be read from `{remote}`, so this compares "
@@ -510,7 +523,8 @@ def _conflict_note(git_root, argv, live):
     if not base:
         return None
     base_ref = f"{remote}/{base}"
-    for pushed, target in pushed_refs(argv, git_root):  # M3b
+    for written, target in pushed_refs(argv, git_root):  # M3b
+        pushed = "HEAD" if _unexpanded(written) else written
         if target == base:
             continue  # M4: pushing the base itself; nothing to compare
         key = (git_root, remote, base)
@@ -545,7 +559,8 @@ def _conflict_note(git_root, argv, live):
         note = NOTE.format(
             **names, pushed=pushed, count=len(paths), paths=listing,
             switch=f"    git switch {branch}\n" if elsewhere else "",
-            freshness=FRESH_OK if live[key] else FRESH_STALE.format(**names))
+            freshness=(FRESH_OK if live[key] else FRESH_STALE.format(**names))
+            + (GUESSED.format(written=written) if written != pushed else ""))
         summary = (
             f"`git push` carries a branch that conflicts with `{base}` in "
             f"{len(paths)} file(s); resolving toward this branch could revert "

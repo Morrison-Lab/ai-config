@@ -699,7 +699,7 @@ In course notes and other teaching material,
 present a derivation as one or more exercises,
 each followed by its solution,
 then the theorem that records the result,
-with a short proof that cites the exercises.
+with a complete proof that does not send the reader back through the exercises.
 The reader meets each question before its answer,
 and the result itself is easy to find without searching through the working.
 
@@ -708,9 +708,12 @@ and the result itself is easy to find without searching through the working.
   put each solution right after its exercise with a matching id
   (`#exr-foo`, `#sol-foo` in Quarto),
   define notation the exercises use before them,
-  and make the proof a few sentences citing the exercises.
-- **Don't:** state a theorem and then derive it inside one long proof block,
-  or copy the exercises' working into the proof.
+  and make the proof complete:
+  it derives the result step by step, or cites result divs stated earlier (`@thm-`, `@lem-`).
+  When one solution just before the theorem derives this same result, the proof may say only "By `@sol-foo`."
+  (psw, [Pair each exercise with its solution](https://morrison-lab.github.io/psw/chapters/exercises.html#pair-each-exercise-with-its-solution)).
+- **Don't:** state a theorem and derive it in one long proof block with no exercise before it,
+  or write a proof that cites the exercises or strings several solutions together.
 
 Give each theorem, corollary or lemma block one result.
 Two results joined by a semicolon,

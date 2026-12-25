@@ -137,11 +137,17 @@ with tempfile.TemporaryDirectory() as root:
     git(repo, "commit", "-q", "-m", "sub")
     git(repo, "push", "-q", "origin", "main")
     git(repo, "fetch", "-q", "origin")
-    names = ("clean", "stuck", "late", "dirty", "unpushed", "stashed")
+    names = ("clean", "stuck", "late", "dirty", "unpushed", "stashed", "unlocated", "junk")
     for name in names:
         tree = os.path.join(root, name)
         git(repo, "worktree", "add", "-q", tree, "-b", name)
-        git(tree, *LOCAL, "submodule", "update", "-q", "--init")
+        if name != "junk":
+            git(tree, *LOCAL, "submodule", "update", "-q", "--init")
+    gitdirs = os.path.join(repo, ".git", "worktrees")
+    # A repository that no longer says where its work tree is.
+    git(os.path.join(gitdirs, "unlocated", "modules", "sub"), "config", "--unset", "core.worktree")
+    # A modules folder with no repository in it, which git still refuses to remove.
+    os.makedirs(os.path.join(gitdirs, "junk", "modules", "leftover"))
     commit(os.path.join(root, "unpushed", "sub"), "only-here")
     git(os.path.join(root, "unpushed"), "commit", "-q", "-am", "bump")
     git(os.path.join(root, "unpushed"), "push", "-q", "origin", "unpushed:main")
@@ -170,7 +176,8 @@ with tempfile.TemporaryDirectory() as root:
                for r in json.loads(made)[0]["worktrees"]}
     check("a submodule worktree is forced only when nothing in it would be lost", actions,
           {"clean": "remove-force", "stuck": "remove-force", "late": "remove-force",
-           "dirty": "flag", "unpushed": "flag", "stashed": "flag"})
+           "dirty": "flag", "unpushed": "flag", "stashed": "flag",
+           "unlocated": "flag", "junk": "remove"})
 
     scribble("late")  # after the plan was confirmed
     # One removal fails: a wrapper git refuses the worktree named "stuck".

@@ -86,11 +86,11 @@ def submodule_blocker(path):
     modules = git(path, "rev-parse", "--path-format=absolute", "--git-path", "modules")
     if modules is None:
         return True, "submodules unreadable"
-    if not os.path.isdir(modules):
-        return False, None
+    found = False
     for gitdir, dirs, files in os.walk(modules):
         if "HEAD" not in files or "objects" not in dirs:
             continue
+        found = True
         # A nested submodule's repository sits in this one's own `modules`.
         dirs[:] = [d for d in dirs if d == "modules"]
         name = os.path.relpath(gitdir, modules)
@@ -98,10 +98,11 @@ def submodule_blocker(path):
             return True, f"submodule {name} has unpushed or unreadable commits"
         tree = git(gitdir, "config", "core.worktree")
         tree = tree and os.path.join(gitdir, tree)
-        if tree and os.path.isdir(tree) and git(
-                tree, "status", "--porcelain", "--ignore-submodules=none") != "":
+        if not tree or not os.path.isdir(tree):
+            return True, f"submodule {name} has no work tree to check"
+        if git(tree, "status", "--porcelain", "--ignore-submodules=none") != "":
             return True, f"submodule {name} has uncommitted changes"
-    return True, None
+    return found, None
 
 
 class Repo:

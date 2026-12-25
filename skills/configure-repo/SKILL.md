@@ -43,9 +43,9 @@ Every other step reads, edits and commits in the target's checkout.
 If the repository does not exist yet, pick the matching lab template from the list in
 [`repo-templates`](../../shared/workflow/repo-templates.md#do) and create the repository from it before step 1.
 Run the create as one chained command.
-For `qwt`, `qbt` and `qet`, use the chain in that same section, which applies the ruleset and turns on Pages, so steps 4 and 5 only confirm them.
+For `qwt`, `qbt`, `qmt` and `qet`, use the chain in that same section, which applies the ruleset and turns on Pages, so steps 4 and 5 only confirm them.
 For any other template, chain only [the ruleset](../../shared/workflow/repo-templates.md#set-a-branch-ruleset-that-follows-the-templates-example).
-`hooks/require-ruleset-on-repo-create.py` refuses a create without the ruleset, and one from `qwt` or `qbt` without Pages.
+`hooks/require-ruleset-on-repo-create.py` refuses a create without the ruleset, and also one without Pages from the templates it lists as sites.
 Unless the owner has already typed a line such as "create Morrison-Lab/qwx", ask for one before running the create,
 and name in the same request every admin step the repository needs: the ruleset, and Pages for a site or a Quarto extension.
 A relayed card tap was not enough on 2026-12-17: auto mode refused the create until Ezra typed that line

@@ -27,7 +27,7 @@ A plain `gh repo create` produces an empty repository that lacks the lab's workf
 - Name the template in the brief when a Remote Control session does the creating, because a cloud session cannot create organization repositories (it gets a 403).
 - Creating the repository is only the first step: run the [`configure-repo`](../../skills/configure-repo/SKILL.md) skill on it next.
   Its first PR wires `AGENTS.md` to ai-config and adds the baseline CI, the review workflows and the repository's own notes.
-- For a site template (`qwt`, `qbt`) or the extension template (`qet`), turn on Pages in the same Remote Control session that creates the repository, never as a later ask.
+- For a site template (`qwt`, `qbt`, `qmt`) or the extension template (`qet`), turn on Pages in the same Remote Control session that creates the repository, never as a later ask.
   Run the whole chain from an ai-config checkout, in the background or with a timeout over 10 minutes:
 
   ```bash

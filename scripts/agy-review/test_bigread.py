@@ -109,6 +109,48 @@ def test_main_writes_clean_only_when_every_part_is_a_short_clean(monkeypatch, tm
     assert out.read_text(encoding="utf-8").rstrip().endswith("VERDICT: CLEAN")
 
 
+EXPLAINED = ("No findings. I checked each include in this part against the old file list, and every exercise "
+             "still appears once.")
+
+
+def test_main_counts_an_explained_clean_part_as_clean(monkeypatch, tmp_path, capsys):
+    out = _setup_main(monkeypatch, tmp_path, 2, [("CLEAN", EXPLAINED + "\nVERDICT: CLEAN")])
+    bigread.main()
+    assert out.read_text(encoding="utf-8").rstrip().endswith("VERDICT: CLEAN")
+    assert "part 1, clean: " + EXPLAINED in capsys.readouterr().err
+
+
+def test_main_names_the_parts_with_nothing_to_report(monkeypatch, tmp_path):
+    finding = "1. `teh` is a typo.\nVERDICT: FINDINGS"
+    out = _setup_main(monkeypatch, tmp_path, 2, [
+        ("CLEAN", EXPLAINED + "\nVERDICT: CLEAN"), ("FINDINGS", finding), ("CLEAN", "Nothing found.\nVERDICT: CLEAN")])
+    monkeypatch.setattr(bigread, "pack", lambda items: [(["a.qmd"], "x")] * 3)
+    bigread.main()
+    text = out.read_text(encoding="utf-8")
+    assert "Parts with nothing to report: 1, 3." in text
+    assert "Part 2 of 3" in text and "Part 1 of 3" not in text
+
+
+@pytest.mark.parametrize("body, expected", [
+    (EXPLAINED, True),
+    ("I compared every list with its source. **Nothing was found.**", True),
+    ("No issues, but the title has a typo.", False),
+    ("No findings.\n- `teh` in the title", False),
+    ("Non-blocking: a typo. No findings", False),
+    ("The title has a typo.", False),
+])
+def test_says_nothing_found(body, expected):
+    assert bigread.says_nothing_found(body) is expected
+
+
+def test_read_chunk_retries_findings_that_say_nothing_was_found(monkeypatch):
+    answers = [EXPLAINED + "\nVERDICT: FINDINGS", EXPLAINED + "\nVERDICT: CLEAN"]
+    monkeypatch.setattr(bigread.subprocess, "run", lambda *a, **k: bigread.subprocess.CompletedProcess(
+        a, 0, stdout=answers.pop(0), stderr=""))
+    assert bigread.read_chunk(0, 1, ["a.qmd"], "x", "o/r", "7", "", "")[1] == "CLEAN"
+    assert not answers
+
+
 def test_clean_part_drops_the_repeated_answer_and_status_lines():
     out = "1. problem\n\nVERDICT: FINDINGS\n1. problem\n\n**Stopping Point**: done\n\nVERDICT: FINDINGS"
     assert bigread.clean_part(out) == "1. problem"

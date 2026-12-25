@@ -27,6 +27,9 @@ with open(os.path.join(HERE, "error-patterns.txt"), encoding="utf-8") as _efh:
         re.I | re.M,
     )
 FINDING_LINE_RX = re.compile(r"^\s*(?:\d+\.|[-*>])")
+_NOTHING = r"(?:no (?:findings|issues)|nothing (?:was )?found)"
+NOTHING_RX = re.compile(r"\A\W*%s\b|\b%s\W*\Z" % (_NOTHING, _NOTHING), re.I)
+NOTE_RX = re.compile(r"non-blocking|\b(?:except|but|however|although|though|other than|apart from)\b", re.I)
 
 
 def has_agy_error(text):
@@ -35,6 +38,23 @@ def has_agy_error(text):
         l for l in text.splitlines() if not FINDING_LINE_RX.match(l)
     )
     return bool(ERROR_RX.search(non_finding))
+
+
+def says_nothing_found(body):
+    """True when a part's text opens or ends by saying nothing was found, and adds no note.
+
+    A model that explains why a part is clean runs past CLEAN_NOTE_CHARS (ai-config#4815).
+    """
+    return (bool(NOTHING_RX.search(body)) and not NOTE_RX.search(body)
+            and not any(FINDING_LINE_RX.match(l) for l in body.splitlines()))
+
+
+def is_clean(verdict, body):
+    """True when a part reports nothing: a CLEAN part that lists notes is not clean."""
+    return verdict == "CLEAN" and (says_nothing_found(body) or (
+        len(body) <= CLEAN_NOTE_CHARS and not re.search("non-blocking", body, re.I)))
+
+
 TAIL = (
     " Do not write a plan, do not create artifacts, do not ask questions or request approval:"
     " answer in one pass with the review itself. List every finding, wording and style nits"
@@ -137,7 +157,8 @@ def read_chunk(idx, total, names, text, repo, pr, meta, focus):
         ok = (lines and lines[-1].strip() in ("VERDICT: CLEAN", "VERDICT: FINDINGS")
               and not has_agy_error(out)
               and not re.search(r"awaiting (your )?(approval|confirmation)|implementation plan", out, re.I))
-        if ok and lines[-1].strip() == "VERDICT: FINDINGS" and len(clean_part(out)) < 60:
+        if ok and lines[-1].strip() == "VERDICT: FINDINGS" and (
+                len(clean_part(out)) < 60 or says_nothing_found(clean_part(out))):
             ok = False  # FINDINGS with no findings text is not a usable part
         if ok:
             return idx, lines[-1].strip()[9:], out.strip()
@@ -177,13 +198,18 @@ def main():
     now = json.loads(run(["gh", "pr", "view", pr, "-R", repo, "--json", "headRefOid"]))["headRefOid"]
     if now != head:
         sys.stderr.write("WARNING: head moved from %s to %s during the read\n" % (head[:8], now[:8]))
-    findings = []
+    findings, clean = [], []
     for idx, verdict, out in results:
         body = clean_part(out)
-        if verdict == "FINDINGS" or len(body) > CLEAN_NOTE_CHARS or re.search("non-blocking", body, re.I):
-            # a CLEAN part that lists notes is not clean
+        if is_clean(verdict, body):
+            clean.append(str(idx + 1))
+            if len(body) > CLEAN_NOTE_CHARS:  # dropped from the comment, so show it to the caller
+                sys.stderr.write("part %d, clean: %s\n" % (idx + 1, body))
+        else:
             findings.append("**Part %d of %d (%s ... %s)**\n\n%s" % (
                 idx + 1, len(chunks), chunks[idx][0][0], chunks[idx][0][-1], body))
+    if findings and clean:
+        findings.append("Parts with nothing to report: %s." % ", ".join(clean))
     verdict = "FINDINGS" if findings else "CLEAN"
     body = ("\n\n".join(findings) if findings else
             "Read in %d parts covering all %d files; nothing found in any part." % (len(chunks), len(items)))

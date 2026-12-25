@@ -1245,7 +1245,9 @@ WITHDRAWAL_WINDOW = 250
 
 def _is_withdrawn(text, hit, starts=None):
     """True when the phrase is the agent's own earlier claim, taken back right after."""
-    if not RX_OWN_REPORT.search(text, _sentence_start(text, hit, starts), hit.start()):
+    # Bounded on both sides: one long sentence can hold thousands of hits.
+    start = max(_sentence_start(text, hit, starts), hit.start() - WITHDRAWAL_WINDOW)
+    if not RX_OWN_REPORT.search(text, start, hit.start()):
         return False
     after = text[hit.end():hit.end() + WITHDRAWAL_WINDOW]
     found = RX_NEVER_CHECKED.search(after)

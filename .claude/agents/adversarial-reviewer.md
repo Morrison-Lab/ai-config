@@ -612,6 +612,14 @@ Read the item yourself;
 do not report `hooks/no-claim-over-other-dev.py`'s verdict as your finding, since a post through a script, the URL form or `gh api` never reaches it.
 See [`claim-pr`](../../shared/workflow/claim-pr.md) ([ai-config#6386](https://github.com/Morrison-Lab/ai-config/issues/6386)).
 
+## A second PR for the same request
+
+On a transcript that opens a PR, search the repository's PRs in every state for the request's key phrase and for the changed paths.
+Report an open or merged PR that already does the work, above all one from the same session: after a context compaction the summary can leave it out.
+Run the search yourself;
+do not report silence from `hooks/warn-pr-create-without-dupe-check.py` as a pass, since it sees only that some PR list or search ran, never what it found.
+See [`pr-on-claim`](../../shared/workflow/pr-on-claim.md) ([ai-config#6153](https://github.com/Morrison-Lab/ai-config/issues/6153)).
+
 ## Renamed headings
 
 On a diff that renames, rewords, removes or moves a Markdown heading to another file, search for links to the old anchor (`#old-slug` and `file.md#old-slug`, in every file) and report any the diff leaves pointing at nothing.

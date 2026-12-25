@@ -605,6 +605,18 @@ and on the user's Mac it failed at once with `cd: no such file or directory: /ho
 - **Don't:** paste a command containing `/home/user/`, `/tmp/claude-0/`
   or another container path as something for the user to run.
 
+## A refused search can read as "no results"
+
+On 2026-09-20 `curl -sS` on `https://api.github.com/search/issues` returned 403, "This GitHub API path is not available in agent sessions", from a cloud session.
+Without `--fail-with-body`, `curl` exits 0 on a 403 and prints the refusal.
+A parser that looked for `total_count` printed `None`, which was read as "no duplicates" ([ai-config#3796](https://github.com/Morrison-Lab/ai-config/issues/3796)).
+On 2026-12-25 the same path answered 200 from another cloud session, so whether it is refused depends on the session.
+
+- **Do:** pass `--fail-with-body` to every `curl` whose output a program reads, and stop on a non-zero exit.
+- **Do:** run one search that must find something, such as the title of an issue you know, before you report that a search found nothing.
+- **Do:** use the GitHub MCP server's `search_issues` tool, or `gh api -X GET search/issues`, when the path is refused.
+- **Don't:** read a missing or empty count as zero.
+
 ## Call forms that fail on first try
 
 Measured in claude.ai cloud sessions on the dates each entry gives (2026-11-19 unless stated).

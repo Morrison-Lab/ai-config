@@ -36,10 +36,11 @@ command's other steps applies a ruleset to that same repository:
   whatever checkout it runs in, so it does not count; or
 * a `gh api` POST or PUT to `repos/<owner>/<name>/rulesets`.
 
-A create from a template that publishes to `gh-pages` (`PAGES_TEMPLATES`) is also
-DENIED unless the same command turns on GitHub Pages for that repository, with a
-`gh api` POST or PUT to `repos/<owner>/<name>/pages` that sets the source branch
-or `public`, or sends a body with `--input`.
+A create from a Quarto template that publishes to `gh-pages` (`PAGES_TEMPLATES`;
+not `rpt`, whose owner is asked first) is also DENIED unless the same command
+turns on GitHub Pages for that repository, with a `gh api` POST or PUT to
+`repos/<owner>/<name>/pages` that sets the source branch or `public`, or sends a
+body with `--input`.
 
 A create with no owner lands in the account `gh` is signed in to, which the
 hook cannot see, so it could not tell whether the ruleset reaches it.
@@ -166,9 +167,10 @@ VALUE_FLAGS = frozenset({
 })
 # The organization apply-all.sh works on unless it is given --org.
 APPLIER_ORG = "Morrison-Lab"
-# Templates whose repositories publish to gh-pages, so Pages is part of creating
-# them (2026-12-13, data571: created and protected without Pages). `qet` publishes
-# an example page and its PR previews (2026-12-17, qwx: ai-config#7388).
+# Quarto templates whose repositories publish to gh-pages, so Pages is part of
+# creating them (2026-12-13, data571: created and protected without Pages). `qet`
+# publishes an example page and its PR previews (2026-12-17, qwx: ai-config#7388).
+# `rpt` is left out because its owner is asked first.
 PAGES_TEMPLATES = frozenset({"qwt", "qbt", "qmt", "qet"})
 # Shown in the refusals as a path the agent can run (ai-config#6691): forward
 # slashes work in Bash on Windows, and quoting covers a folder with a space.

@@ -56,7 +56,7 @@ A plain `gh repo create` produces an empty repository that lacks the lab's workf
   ask any other owner before creating a repository that will hold unpublished work.
   For a public repository, write `--public` and drop the last step.
   Do not add `https_enforced=true` there: right after the POST it returned a 404, "The certificate does not exist yet", and the POST had already turned HTTPS on.
-  A publish run does not turn Pages on, a cloud session gets a 403 from the Pages API, and a private repository's site stays private unless `public` is set
+  A publish run does not turn Pages on, a cloud session gets a 403 from the Pages API, and the site of a private Morrison-Lab repository stays private unless `public` is set
   (lds and data571 are private repositories with public sites).
   Confirm with `gh api repos/Morrison-Lab/<name>/pages` that `html_url` is `https://morrison-lab.github.io/<name>/`.
   (2026-12-13: data571 was created and protected in one Mac session without Pages, and Ezra asked "why didn't you do that in the first place".)

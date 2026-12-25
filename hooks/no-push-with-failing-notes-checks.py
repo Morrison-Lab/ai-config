@@ -640,16 +640,21 @@ def only_uncommitted(git_root: str, output: str) -> bool:
     return True
 
 
+STALE_FINDING = re.compile(r"(?:::(?:error|warning)\b[^\n]*::| +[^\n]+:\d+: )\[stale-allow\]")
+
+
 def without_stale_allow(output: str) -> str:
-    """`output` without the findings that call an opt-out marker stale."""
-    return "\n".join(ln for ln in output.split("\n")
-                     if not (ln.startswith(("::error", "::warning")) and "[stale-allow]" in ln))
+    """`output` without the findings that call an opt-out marker stale.
+
+    gha's script prints each finding twice: a `  path:line: [rule] text` line and an
+    annotation."""
+    return "\n".join(ln for ln in output.split("\n") if not STALE_FINDING.match(ln))
 
 
 # What a run whose only findings were stale markers may still print: blank lines,
 # workflow commands that report nothing, and the check's own count of its findings.
 ROUTINE = re.compile(r"\s*$|::(?:notice|group|endgroup|debug)\b"
-                     r"|check-term-links: \d+ (?:finding|error|warning)(?:s|\(s\))?\.?$")
+                     r"|check-term-links: \d+ finding\(s\); \d+ known term\(s\)\.$")
 
 
 def findings(output: str, limit: int = 25) -> str:

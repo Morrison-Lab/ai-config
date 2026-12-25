@@ -44,6 +44,7 @@ Body shape: an opening line “You are the `<role>` half of the `<skill>` skill.
 
 ## Conventions (match the existing family)
 
+- **No `---` inside the front matter**, the `description:` included. Claude Code ends the front matter there and drops `tools:`, so the agent gets every tool ([\#7296](https://github.com/Morrison-Lab/ai-config/issues/7296)). `scripts/validate-skills.py` fails on it.
 - **Naming:** `<domain>-<role>` compound noun (`dependency-auditor`, `hallucination-detector`, `community-demand-scout`) — not a verb phrase, not a generic name like `helper` or `worker`.
 - **Default to read-only.** Omit `Edit` and `Write` from `tools:` unless the agent’s entire purpose is to mutate files (rare — none of the three existing agents do). If `Bash` is present without `Edit`/`Write`, say explicitly in the `description` that `Bash` could still write and that avoiding write-capable shell commands is instruction-level, not harness-enforced — `dependency-auditor` and `hallucination-detector` both carry this caveat (they have `Bash`). `community-demand-scout` sidesteps the issue entirely by omitting `Bash` from `tools:` — prefer that when the agent’s job doesn’t need shell access at all.
 - **Pair 1:1 with the skill that spawns it.** Name that skill in the opening clause of `description` (“Read-only audit pass for check-dependency-updates (cdu)”).

@@ -27,7 +27,7 @@ this skill --- apply the complete preflight in
 [`check-open-prs-before-duplicating`](../../shared/workflow/check-open-prs-before-duplicating.md).
 Run it again after a context compaction: the summary can leave out a PR this same session opened or merged.
 
-When the preflight finds a draft for the same issue with no changed files, follow [Resume an unfinished claim draft](#resume-an-unfinished-claim-draft) instead of the steps below.
+When the preflight finds a draft for the same issue with no changed files, skip the steps below and test it against [Resume an unfinished claim draft](#resume-an-unfinished-claim-draft).
 
 1. Fetch `origin/main` and check out a clean branch: `feat/<slug>` or `fix/<slug>` (inferred from issue title)
 2. Create an empty commit with message: `"start: <issue title> (refs #<N>)"`
@@ -51,6 +51,10 @@ The draft is unfinished when all of these hold:
 - its claim has expired under [`claim-pr`](../../shared/workflow/claim-pr.md): no push or comment for over 2 hours.
 
 `changed_files: 0` alone proves nothing, because every live claim starts that way ([`memories/github.md`](../../memories/github.md)).
+
+If any of them fails, treat the issue as in flight: leave the draft alone and open no second PR.
+
+When all of them hold:
 
 - **Do:** when the PR passes the scope test in [`gi` step 4](../gi/SKILL.md#4-check-the-issue-isnt-already-in-flight), claim it with a comment, check out its branch, and push the implementation there.
 - **Do:** when it fails that test, leave it untouched and report it to the user.

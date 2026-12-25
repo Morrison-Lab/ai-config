@@ -622,7 +622,7 @@ carries `<!-- check-precedence-parens: allow -->`.
 A subscript holds an index and parentheses hold a function's input
 (Ezra, 2026-11-29: "why don't we write y_i and yhat_i instead of y(i) etc").
 The style rule is the "Scripts" list on psw's
-[Delimiters and scripts](https://morrison-lab.github.io/psw/chapters/notation/delimiters-and-scripts.html),
+[Delimiters and scripts](https://morrison-lab.github.io/psw/chapters/notation.html#choosing-delimiters-and-scripts),
 and the macros repository's `notation-choices.qmd` ("Subscripts and parentheses");
 this section is the agent's writer and reviewer instruction for it.
 

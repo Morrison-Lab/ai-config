@@ -124,7 +124,7 @@ cited individually below.
     "which", "then", and "toward" when a line holds two clauses.
     Link the first use of every defined term in a div to its definition.
 
-12. **Explain a misnomer where it is defined** (PSW, "Guidelines for defining terms").
+12. **Explain a misnomer where it is defined** (PSW, ["Keep an entrenched misnomer, and clarify it once"](https://morrison-lab.github.io/psw/chapters/naming-terms.html#keep-an-entrenched-misnomer)).
     Put the explanation in the definition div or a remark right after it: [`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined).
 
 ## Filler and jargon to cut or swap

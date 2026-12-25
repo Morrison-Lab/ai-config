@@ -79,7 +79,7 @@ This fragment is the agent-facing copy: follow the rules, and link to psw instea
   See [`hypothetical-examples`](hypothetical-examples.md).
   The rule holds in every notes repository (`mds`, `pds`, `sds`, `mcs`, `lds`, `rme`), not only in lds, whose `CLAUDE.md` first stated it.
   A typed number goes stale when the data or the code changes, and nothing on the page shows that it did.
-  The wording is canonical in psw's "Writing for teaching" chapter, and gha's `check-typed-output` flags a comment in a code chunk that stands in for a printed value (`# ->`, `#>`).
+  The wording is canonical in psw's [Use real data and compute every number](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#use-real-data-and-compute-every-number) section, and gha's `check-typed-output` flags a comment in a code chunk that stands in for a printed value (`# ->`, `#>`).
   - **Do:** run the code in an executable chunk, and take each number in the prose from inline code.
   - **Don't:** type the result as a comment under the code, or write a computed value into a sentence by hand.
 - **Give every topic an applied example on real data and at least one figure.**
@@ -97,7 +97,7 @@ This fragment is the agent-facing copy: follow the rules, and link to psw instea
 - **Keep only the definition in a `#def-` div.**
   Put the properties of the defined object in a separate `#thm-`, `#lem-` or `#prp-` div after it, with a proof where one is known (Ezra, 2026-10-09).
   The rule holds in every repository, including `mds`, `pds`, `sds`, `lds` and `rme`.
-  The wording is canonical in psw's "Writing for teaching" chapter.
+  The wording is canonical in psw's [Give each defined term its own div](https://morrison-lab.github.io/psw/chapters/note-units.html#give-each-defined-term-its-own-div) section.
 - **Define one term per `#def-` div.**
   Never combine two terms, such as a population and its distribution, in one definition (Ezra, 2026-10-12).
   Give each term its own div and its own id, and let the second link to the first.

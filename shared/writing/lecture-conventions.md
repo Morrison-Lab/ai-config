@@ -2,7 +2,11 @@
 
 Rules for writing lecture notes, slides and teaching pages in any Morrison-Lab course repository.
 They come from Ezra's directions for DATA 571, recorded in the private `Morrison-Lab/lds` repository's `AUTHORING.md`, and apply to every course site.
-The prose wording of each rule is canonical in [psw's "Writing for teaching" chapter](https://github.com/Morrison-Lab/psw/blob/main/chapters/teaching.qmd), which also carries the examples.
+The prose wording of each rule is canonical in psw, which also carries the examples.
+Most of them are in three chapters:
+[Writing for teaching](https://morrison-lab.github.io/psw/chapters/teaching.html),
+[Writing exercises](https://morrison-lab.github.io/psw/chapters/exercises.html),
+and [Writing code for teaching](https://morrison-lab.github.io/psw/chapters/teaching-code.html).
 This fragment is the agent-facing copy: follow the rules, and link to psw instead of restating its text.
 
 ## Structure
@@ -131,7 +135,7 @@ This fragment is the agent-facing copy: follow the rules, and link to psw instea
   A real-data version of the same question follows it as a second exercise in the notes,
   because the two practice different skills.
   They are not redundant versions under the bullet above.
-  See psw's teaching chapter, section "Keep each question an exercise, and give examples to definitions and results".
+  See the section "Keep each question an exercise, and give examples to definitions and results" in psw's [Writing exercises](https://morrison-lab.github.io/psw/chapters/exercises.html#keep-each-question-an-exercise-and-give-examples-to-definitions-and-results) chapter.
 - **Do not answer graded work in student-facing notes.**
   Check the grading repository before writing a solution, and use a different example when an exercise is graded.
 - **Never name a private repository or its paths on a student-facing page, not even in an HTML comment.**

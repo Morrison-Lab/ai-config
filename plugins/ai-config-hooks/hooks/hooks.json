@@ -1365,7 +1365,7 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-stepwise-approval-ask.py'",
             "timeout": 10,
             "script": "no-stepwise-approval-ask.py",
-            "why": "ai-config#6881: the hearthbot entry's check for a grant asked for twice, for the claude-code-remote send_message relay."
+            "why": "ai-config#6881: the hearthbot entry's check for a grant asked for twice, for a claude-code-remote send_message or create_session."
           },
           {
             "type": "command",

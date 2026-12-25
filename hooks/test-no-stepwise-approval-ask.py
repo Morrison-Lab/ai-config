@@ -43,6 +43,11 @@ CASES = [
      "Ask Ezra to repeat his go-ahead for the push.", True),
     ("relayed to another session", "mcp__claude-code-remote__send_message",
      "Tell him to send the grant again.", True),
+    ("in a new session's brief", "mcp__claude-code-remote__create_session",
+     "Start by asking Ezra to send the grant again.", True),
+    ("in the other spelling of that tool", "mcp__Claude_Code_Remote__create_session",
+     "Tell Ezra to repeat the merge approval.", True),
+    ("once more", POST, "Please send your approval once more.", True),
     ("on a card", "mcp__hearthbot__request_decision", "Repeat your merge approval?", True),
     ("a first ask", POST, "Type `mwc` to merge it.", False),
     ("no need to", POST, "You do not need to type mwc again.", False),
@@ -59,6 +64,8 @@ CASES = [
 
 def run(tool, text):
     field = {"mcp__claude-code-remote__send_message": "message",
+             "mcp__Claude_Code_Remote__create_session": "prompt",
+             "mcp__claude-code-remote__create_session": "prompt",
              "mcp__hearthbot__request_decision": "question"}.get(tool, "text")
     payload = {"tool_name": tool, "tool_input": {field: text} if text is not None else {}}
     p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), capture_output=True, text=True)

@@ -18,7 +18,8 @@ post_message, update_message, edit_message) whose text
 The denial points at the substitute: do the step, report it in the past tense,
 and make any real approval ask one line that covers the whole remaining job.
 
-Also blocks a post, a decision card or a message to another session that asks
+Also blocks a post, a decision card, a message to another session or the brief
+of a new one that asks
 him to give a grant again ("send your merge grant again, worded as before").
 Ezra, 2026-12-17, asked that way 74 minutes after his `mwc pr 14`: "always
 just give it to me directly" (ai-config#6881). Whoever holds his message
@@ -35,7 +36,7 @@ REPLY_TOOL = re.compile(r"^mcp__hearthbot__(?:reply|post_message|update_message|
 # A grant can also be asked for on a card, or through another session.
 RELAY_TOOL = re.compile(
     r"^mcp__(?:hearthbot__(?:request_decision|message_thread|message_coordinator)"
-    r"|claude[-_]code[-_]remote__send_message)$", re.I)
+    r"|claude[-_]code[-_]remote__(?:send_message|create_session))$", re.I)
 
 APPROVAL = r"(?:yes|approve[ds]?|approval|confirm(?:ed)?|proceed|continue|ok(?:ay)?|allow(?:ed)?)"
 DELIVERABLE = r"(?:pdf|key|sheet|upload(?:ed)?|posted|answers?|canvas|attachment|announcement)"
@@ -65,7 +66,7 @@ GRANT = (
 )
 GRANT_AGAIN = re.compile(
     ASKED + r"(?:(?:re-?(?:send|type|post|paste|state|issue|write)|repeat)\s+" + GRANT
-    + r"|(?:send|type|give|say|write|paste|post|grant)\s+" + GRANT + r"[^.!?\n]{0,80}\bagain\b)", re.I)
+    + r"|(?:send|type|give|say|write|paste|post|grant)\s+" + GRANT + r"[^.!?\n]{0,80}\b(?:again|once\s+more|(?:a\s+second|one\s+more)\s+time)\b)", re.I)
 NEGATED = re.compile(r"(?:\b(?:no|not|never|without|nobody)\b|n't\b)[^,;:]*$", re.I)
 SHA = re.compile(r"\b(?=[a-f]*\d)[0-9a-f]{7,40}\b")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
@@ -98,8 +99,8 @@ def deny(reason) -> int:
 
 
 def written(tool_input):
-    """The prose of the call: a post, a message, or a card with its options."""
-    parts = [tool_input.get(k) for k in ("text", "message", "question", "reason")]
+    """The prose of the call: a post, a message, a new session's brief, or a card with its options."""
+    parts = [tool_input.get(k) for k in ("text", "message", "question", "reason", "prompt")]
     options = tool_input.get("options")
     for option in options if isinstance(options, list) else []:
         if isinstance(option, dict):

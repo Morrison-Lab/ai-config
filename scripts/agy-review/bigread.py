@@ -44,6 +44,7 @@ def says_nothing_found(body):
     """True when a part's text opens or ends by saying nothing was found, and adds no note.
 
     A model that explains why a part is clean runs past CLEAN_NOTE_CHARS (ai-config#4815).
+    A defect told in plain prose after "No findings." passes too, so main() shows the text.
     """
     return (bool(NOTHING_RX.search(body)) and not NOTE_RX.search(body)
             and not any(FINDING_LINE_RX.match(l) for l in body.splitlines()))
@@ -198,18 +199,21 @@ def main():
     now = json.loads(run(["gh", "pr", "view", pr, "-R", repo, "--json", "headRefOid"]))["headRefOid"]
     if now != head:
         sys.stderr.write("WARNING: head moved from %s to %s during the read\n" % (head[:8], now[:8]))
-    findings, clean = [], []
+    findings, clean, explained = [], [], []
     for idx, verdict, out in results:
         body = clean_part(out)
         if is_clean(verdict, body):
             clean.append(str(idx + 1))
-            if len(body) > CLEAN_NOTE_CHARS:  # dropped from the comment, so show it to the caller
-                sys.stderr.write("part %d, clean: %s\n" % (idx + 1, body))
+            if len(body) > CLEAN_NOTE_CHARS:  # says_nothing_found is a guess, so show the text it judged
+                explained.append("Part %d, counted as clean: %s" % (idx + 1, body))
         else:
             findings.append("**Part %d of %d (%s ... %s)**\n\n%s" % (
                 idx + 1, len(chunks), chunks[idx][0][0], chunks[idx][0][-1], body))
     if findings and clean:
         findings.append("Parts with nothing to report: %s." % ", ".join(clean))
+        findings += explained
+    elif explained:  # post.sh refuses a CLEAN comment that carries text like this
+        sys.stderr.write("\n".join(explained) + "\n")
     verdict = "FINDINGS" if findings else "CLEAN"
     body = ("\n\n".join(findings) if findings else
             "Read in %d parts covering all %d files; nothing found in any part." % (len(chunks), len(items)))

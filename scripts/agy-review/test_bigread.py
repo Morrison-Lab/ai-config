@@ -117,7 +117,7 @@ def test_main_counts_an_explained_clean_part_as_clean(monkeypatch, tmp_path, cap
     out = _setup_main(monkeypatch, tmp_path, 2, [("CLEAN", EXPLAINED + "\nVERDICT: CLEAN")])
     bigread.main()
     assert out.read_text(encoding="utf-8").rstrip().endswith("VERDICT: CLEAN")
-    assert "part 1, clean: " + EXPLAINED in capsys.readouterr().err
+    assert "Part 1, counted as clean: " + EXPLAINED in capsys.readouterr().err
 
 
 def test_main_names_the_parts_with_nothing_to_report(monkeypatch, tmp_path):
@@ -129,6 +129,7 @@ def test_main_names_the_parts_with_nothing_to_report(monkeypatch, tmp_path):
     text = out.read_text(encoding="utf-8")
     assert "Parts with nothing to report: 1, 3." in text
     assert "Part 2 of 3" in text and "Part 1 of 3" not in text
+    assert "Part 1, counted as clean: " + EXPLAINED in text and "Part 3, counted" not in text
 
 
 @pytest.mark.parametrize("body, expected", [
@@ -138,6 +139,8 @@ def test_main_names_the_parts_with_nothing_to_report(monkeypatch, tmp_path):
     ("No findings.\n- `teh` in the title", False),
     ("Non-blocking: a typo. No findings", False),
     ("The title has a typo.", False),
+    # A known miss: nothing here marks the second sentence as a defect.
+    ("No findings.\nThe heading is misspelled.", True),
 ])
 def test_says_nothing_found(body, expected):
     assert bigread.says_nothing_found(body) is expected

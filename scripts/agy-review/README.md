@@ -7,6 +7,9 @@ These scripts run a cross-harness adversarial review of a pull request with `agy
   `gh pr diff` fails with HTTP 406 above 300 changed files, and an unchecked failure used to reach the model as an empty diff.
 - `bigread.py owner/repo PR [focus]` reads a PR that `argon.sh` cannot, through the paginated files API, in parts of about 22000 characters, and joins the parts into one verdict.
   A FINDINGS result ends with the numbers of the parts that had nothing to report.
+  A part whose verdict is CLEAN and whose text opens or ends with "no findings" counts as clean, which is a guess about prose:
+  it misses a defect described in a plain sentence after those words.
+  Read the explanations it prints, in the comment for a FINDINGS result and on standard error for a CLEAN one.
   A part without a real verdict, a file without patch text, or a PR with no files is an error, not a pass.
 - `rf.sh owner/repo PR [focus]` runs `argon.sh` on a model chain (Gemini Argon, Gemini Flash, Claude, GPT-OSS) and posts the first real read.
   Set `MODEL` to use that one model instead of the chain; `bigread.py` reads the same variable.

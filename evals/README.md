@@ -69,12 +69,12 @@ use `--runs 3` or more before drawing conclusions from a difference.
 
 ### Grading the reply
 
-Grade replies with a `regex` grader on `target: trace`, anchored to assistant text blocks, rather than on the default `last_message`:
+When the reply must hold an exact token (a skill's name, a command, a link or a fixed line), grade it with a `regex` grader on `target: trace`, anchored to assistant text blocks, rather than on the default `last_message`:
 
 ```yaml
 target: trace
 flags: im
-pattern: '^\{"type":"assistant".*"type":"text","text":"(?:[^"\\]|\\.)*<what the reply must say>'
+pattern: '^\{"type":"assistant".*"type":"text","text":"(?:[^"\\]|\\.)*<the exact token>'
 ```
 
 Two things rule out the simpler graders.
@@ -82,6 +82,7 @@ This plugin's `Stop` hooks add a closing turn (the stopping-point declaration), 
 And an `llm` grader with `focus: trace` sees the whole trace.
 On 2026-11-11 a plugin-arm trace from a prompt-injection triage case was 98,651 bytes of stream events and hook context, and the judge failed a reply that flagged the injection correctly when read directly.
 The anchor keeps the prompt, hook context, and files read back as tool results from satisfying the pattern.
+What the reply means is not a token: see [Adding a case](#adding-a-case) for those cases.
 Check a new pattern against a saved trace (`--keep-temp`) from each arm before relying on it, including one trace that must not match.
 
 ## Adding a case

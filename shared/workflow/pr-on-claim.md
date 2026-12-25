@@ -212,7 +212,7 @@ See [`pr-on-claim.cases.md`](pr-on-claim.cases.md),
 "A redaction PR must not get an AI reviewer".
 
 **Don't mark ready within seconds of the final push --- the two review runs race and the WRONG one can get cancelled.**
-On repos whose review workflow runs on `pull_request` (`synchronize`, `ready_for_review`) with `concurrency: cancel-in-progress`, a push followed immediately by `gh pr ready` fires two runs a second apart, and the cancellation can land on the newer one, leaving the current head with a cancelled review job and a red require-review check while an older, nominally-stale run posts the real verdict.
+On repos whose review workflow runs on `pull_request` (`synchronize`, `ready_for_review`) with `concurrency: cancel-in-progress`, a push followed immediately by `gh pr ready` fires two runs a second apart, and the cancellation can land on the newer one, leaving the current head with a cancelled review job and no verdict while an older, nominally-stale run posts the real verdict.
 See [`pr-on-claim.rationale.md`](pr-on-claim.rationale.md) for the full mechanism and the recovery command.
 
 **The race has a second, sharper failure direction, and it is worse than a cancellation: no `ready_for_review` run at all.**

@@ -37,8 +37,9 @@ Hit across ucdavis/bcs#264 (the snapr-based `expect_snapshot_data` suite):
   Confirm the artifact head SHA matches the PR head before accepting it.
 - **`require-review` failure caused by dispatch winning the concurrency race.**
   `cancel-in-progress: true` on a concurrency group means a newly-dispatched review cancels the still-running push-triggered review.
-  The push-triggered run's `require-review` gate then shows as failed (cancelled parent = failed dependent), while the dispatched run's `require-review` is green.
-  The PR shows `mergeable_state: unstable` from the cancelled run but is still mergeable --- GitHub uses the most recent check run per name and commit SHA, so the dispatched run's passing `require-review` replaces the cancelled push run's check in branch protection.
+  Until [gha#585](https://github.com/Morrison-Lab/gha/issues/585) was fixed, the push-triggered run's `require-review` gate then showed as failed (cancelled parent = failed dependent), while the dispatched run's `require-review` was green.
+  It now ends `skipped` or `cancelled`, so expect the failure only from an older copy of the workflow.
+  There, the PR shows `mergeable_state: unstable` from the cancelled run but is still mergeable --- GitHub uses the most recent check run per name and commit SHA, so the dispatched run's passing `require-review` replaces the cancelled push run's check in branch protection.
   Confirm the dispatched run posted a clean verdict and proceed to merge;
   don't re-trigger.
   (gha#133.)

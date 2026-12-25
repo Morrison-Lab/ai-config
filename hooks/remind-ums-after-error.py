@@ -132,13 +132,15 @@ _ADMISSION_RE = re.compile(
     # "I made" need an object, and an "error message" is not an error.
     | \bi\s+caused\s+(?:a|an|the|this|that|it)\b
     | \bi\s+made\s+(?:a|an|the|this|that)\s+(?:\w+\s+)?
-        (?:mistake|error(?!\s+(?:message|handler|page|class|type|code|check|log|text)))\b
+        (?:mistake|error(?!\s+(?:message|handler|page|class|type|code|check|log|text)))\b(?!-)
     # The one exception to the first-person rule above: the issue names it,
     # so it also fires on a sentence about someone else's work.
     | \bthat\s+was\s+a\s+mistake\b
     # "by mistake", with "I" as the subject of the same clause: a word that
-    # brings in another subject or a passive ends the search.
-    | \bi\s+(?:(?!\b(?:that|which|who|he|she|they|it|you|was|were)\b)[^\n.!?]){1,120}?
+    # brings in another subject or a passive ends the search. An "it" or
+    # "you" that is the object of "I"'s own verb is passed over first.
+    | \bi\s+(?:(?:\w+\s+it(?=\s+(?:by|to|in|into|on|from|with)\b)|(?:sent|gave|showed)\s+you)\s+)?
+        (?:(?!\b(?:that|which|who|he|she|they|it|you|was|were)\b)[^\n.!?]){0,120}?
         \bby\s+mistake\b
     # An answer to "why did you ...?". It must open a sentence and end there,
     # so "there is no good reason to keep it" stays silent.

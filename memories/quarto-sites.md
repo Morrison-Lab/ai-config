@@ -528,10 +528,11 @@ Why rme escapes it is not established --- candidate differences include the
 explicit `--output-dir` and `--profile` flags the measurement used and rme's CI
 does not, and the Quarto version.
 
-**Three more shared outputs are lost the same way**, measured 2026-12-25 on itds (35 pages, Quarto 1.11.10):
+**Three more outputs are lost the same way**, measured 2026-12-25 on itds (35 pages, Quarto 1.11.10):
 
-- `sitemap.xml` and `llms.txt` hold only the last pass's pages.
-  After `--to html` then `--to revealjs`, the site map listed 35 slide decks and no page, and `llms.txt` was empty.
+- `sitemap.xml` holds only the last pass's pages.
+  After `--to html` then `--to revealjs`, it listed 35 slide decks and no page.
+- `llms.txt` is rewritten the same way, and listed no page after those two passes.
 - Figures: after `--to revealjs` then `--to html`, the slides pointed at `<page>_files/figure-revealjs/`, which the html pass had removed.
   With html first, both formats share `figure-html/` and nothing is missing.
 

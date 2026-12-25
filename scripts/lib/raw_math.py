@@ -100,6 +100,11 @@ SYMBOL_RULES: list[tuple[re.Pattern[str], str]] = [
     # A raw transpose.
     (re.compile(r"\^\s*(?:\{\s*" + _BS + r"top\s*\}|" + _BS + r"top(?![A-Za-z]))"),
      r"\tp{X}, \pt{...}, \dprod{a}{b} (a dot product) or \stprod{X}"),
+    # Hand-written brackets around a row vector inside a transpose, as in
+    # \tp{[x_1, x_2]} (ai-config#4793). A raw [ anywhere else is usually an
+    # interval, a citation or an optional argument, so only this one is reported.
+    (re.compile(_BS + r"tp\s*\{\s*\["),
+     r"\tp{\sb{...}} (\sb sizes its brackets)"),
     # The natural numbers, or the integers with a "+" script: sources disagree
     # about whether either holds 0 (Ezra, 2026-12-01). gha's check-number-sets
     # is the blocking half; shared/writing/math-derivation-steps.md the rule.

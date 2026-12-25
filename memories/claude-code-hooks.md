@@ -918,6 +918,7 @@ a file is not that.
 - **Do:** pass `strip_fences(text, swallow_unclosed=True)` before matching a line-level construct in a Markdown file.
 - **Do:** test the detector with both a closed and an unclosed fence holding the construct (`scripts/test_fences.py` section 13 shows the pair).
 - **Don't:** copy `swallow_unclosed=False` from a message-reading hook into a file-reading detector, or rely on the default.
+  `scripts/test_fences.py` fails when a script does the second ([ai-config#4216](https://github.com/Morrison-Lab/ai-config/issues/4216)).
 
 ## Hook output is capped at 10,000 characters per field
 

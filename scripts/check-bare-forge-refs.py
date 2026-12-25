@@ -90,7 +90,7 @@ def scan(text: str, wanted: set[int]) -> list[tuple[int, str, bool]]:
     # Blank comments over the whole text, newlines kept, so a comment whose
     # delimiters sit on different lines hides what is inside it.
     blanked = COMMENT.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
-    fenced = strip_fences(blanked).split("\n")
+    fenced = strip_fences(blanked, swallow_unclosed=True).split("\n")
     raw = text.split("\n")
     for number in sorted(wanted):
         if number > len(fenced) or ALLOW in raw[number - 1]:

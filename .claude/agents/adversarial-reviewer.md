@@ -1328,6 +1328,9 @@ See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defa
 
 ## Do bullet placed after a Don't
 
+Flag a new Do/Don't pair that only a blank line separates from a bullet list above it, since the two render as one list.
+`python3 scripts/check-merged-lists.py <file>...` names each one ([ai-config#4282](https://github.com/Morrison-Lab/ai-config/issues/4282)).
+
 Flag a new `- **Do:**` bullet that comes after a `- **Don't:**` bullet in the same block.
 The usual cause is a rule appended at the end of an existing list.
 `scripts/check-do-dont-order.py --strict --base-ref origin/main` decides it, and CI runs it on the blocks a branch touches.
@@ -1551,3 +1554,10 @@ Where the course allows a simpler calculator or none, its own instructions decid
 
 On a session or a pull request in a repository that ships `.githooks/pre-push`, look for a push prefixed `ALLOW_PREPUSH_HOOK_OFF=1`.
 Flag one with no reason given, and a red CI check that the skipped hook runs ([`read-canonical-doc-before-starting`](../../shared/workflow/read-canonical-doc-before-starting.md#switch-on-the-repositorys-own-pre-push-hook), [ai-config#5715](https://github.com/Morrison-Lab/ai-config/issues/5715)).
+
+## Unclosed fence in a file that a script strips
+
+On a diff that calls `strip_fences` or `strip_code`, check which text the call reads.
+A script or hook that reads a Markdown file passes `swallow_unclosed=True`, and one that reads a chat message passes `False`
+([claude-code-hooks](../../memories/claude-code-hooks.md), [ai-config#4216](https://github.com/Morrison-Lab/ai-config/issues/4216)).
+`scripts/test_fences.py` sees only a script that leaves the argument out, so a wrong value, and a hook that leaves it out, are yours to catch.

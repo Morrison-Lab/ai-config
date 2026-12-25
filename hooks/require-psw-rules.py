@@ -24,10 +24,11 @@ of each chapter in `REQUIRED`:
     so a new or edited rule reaches writers through this page without a
     per-rule edit here.
 
-An exercise or solution also needs `EXERCISE_REQUIRED`, the chapter that holds
-the exercise rules (one ask per exercise, a solution per exercise):
+An exercise or solution also needs `EXERCISE_REQUIRED`, the psw file that holds
+the core exercise rules (one ask per exercise, a solution per exercise):
 
-  * teaching.qmd
+  * pair-with-solution.qmd (exercises/). `chapters/exercises.qmd` only includes
+    it, so reading that file shows no rule and does not count (ai-config#7330).
 
 The edit counts as an exercise or solution when the file's name has an `exr`
 or `sol` part (`_boolean_exr.qmd`, `_exr-boolean.qmd`) or the written text opens
@@ -81,10 +82,18 @@ REQUIRED = {
     "summary.qmd": "chapters/summary.qmd",
 }
 EXERCISE_REQUIRED = {
-    "teaching.qmd": "chapters/teaching.qmd",
+    "pair-with-solution.qmd": "chapters/exercises/pair-with-solution.qmd",
 }
-# psw includes this chapter in a parent page, so it has no page of its own (ai-config#6285).
-PUBLISHED = {"relative-pronouns.qmd": "chapters/grammar.html#relative-pronouns"}
+# psw includes these files in a parent page, so they have no page of their own (ai-config#6285).
+PUBLISHED = {
+    "relative-pronouns.qmd": "chapters/grammar.html#relative-pronouns",
+    "pair-with-solution.qmd": "chapters/exercises.html#pair-each-exercise-with-its-solution",
+}
+# Reads that count, where the file's own name does not decide it (ai-config#7330).
+READ_RES = {
+    "pair-with-solution.qmd": re.compile(
+        r"chapters/exercises(?:\.html|/pair-with-solution\.qmd|/\*)"),
+}
 EDIT_TOOLS = {"Write", "Edit", "MultiEdit"}
 READ_TOOLS = {"Read", "WebFetch", "mcp__github__get_file_contents"}
 READ_CMD_RE = re.compile(
@@ -93,7 +102,7 @@ PAGE_RE = re.compile(r"(?:^|/)(?:chapters|_subfiles)/(?:[^/]+/)*[^/]+\.qmd$")
 EXERCISE_NAME_RE = re.compile(r"(?:^|/)_?(?:[^/]*[_-])?(?:exr|sol)(?:[_-][^/]*)?\.qmd$")
 EXERCISE_DIV_RE = re.compile(r"\{\s*#(?:exr|sol)-")
 EXEMPT_RE = re.compile(r"(?:^|/)(?:hooks|memories|shared|outtakes)/")
-SOURCE_RE = re.compile(r"(?:morrison-lab\.github\.io/psw|Morrison-Lab/psw|(?:^|/)psw/)", re.I)
+SOURCE_RE = re.compile(r"(?:morrison-lab\.github\.io/psw|Morrison-Lab/psw|(?<![\w-])psw/)", re.I)
 
 REASON = (
     "[hook: require-psw-rules] This edit changes a notes page "
@@ -125,6 +134,12 @@ def tool_uses(transcript_path, own=False):
                     yield block
 
 
+def read_re(name):
+    """The pattern that a read of the psw file `name` matches."""
+    return READ_RES.get(name) or re.compile(
+        r"(?<![\w-])" + re.escape(name[:-4]) + r"(?:\.qmd|\.html)?(?![\w-])")
+
+
 def chapters_read(transcript_path, own=False):
     seen = set()
     for block in tool_uses(transcript_path, own):
@@ -140,8 +155,7 @@ def chapters_read(transcript_path, own=False):
         if not SOURCE_RE.search(text):
             continue
         for name in {**REQUIRED, **EXERCISE_REQUIRED}:
-            stem = name[:-4]
-            if re.search(r"(?<![\w-])" + re.escape(stem) + r"(?:\.qmd|\.html)?(?![\w-])", text):
+            if read_re(name).search(text):
                 seen.add(name)
     return seen
 

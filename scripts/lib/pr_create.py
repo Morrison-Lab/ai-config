@@ -72,6 +72,9 @@ PULLS_ENDPOINT = re.compile(
     r"^/?(?:https://api\.github\.com/)?repos/" + REPO_PART + r"/pulls/?(?:\?.*)?$"
 )
 CURL_PULLS_URL = re.compile(r"^https://api\.github\.com/repos/" + REPO_PART + r"/pulls/?(?:\?.*)?$")
+SEARCH_ISSUES_ENDPOINT = re.compile(r"^/?(?:https://api\.github\.com/)?search/issues/?$")
+ISSUES_ONLY = re.compile(r"\b(?:is|type)(?::|%3A)issue\b", re.IGNORECASE)
+LISTS_PRS_HINT = re.compile(r"/pulls\b(?!/\d)|search/issues")
 SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
 # xargs options that take a separate value (`-i`, `-e`, `-l` take only an attached one).
 XARGS_VALUE_OPTS = frozenset({"-I", "-n", "-L", "-P", "-d", "-E", "-s", "-a", "-J", "-R", "-S",
@@ -254,6 +257,27 @@ def _gh_api_creates_pr(args):
         return False
     # gh api sends POST when it has fields and no explicit method.
     return method.upper() == "POST" if method else bool(fields)
+
+
+def _gh_api_lists_prs(args):
+    """True when `gh api <args>` lists a repository's PRs or searches issues and PRs."""
+    endpoint, method, fields = _gh_api_endpoint(args)
+    if endpoint is None or (method or ("POST" if fields else "GET")).upper() != "GET":
+        return False
+    path, _, query = endpoint.partition("?")
+    if PULLS_ENDPOINT.match(path):
+        return True
+    return bool(SEARCH_ISSUES_ENDPOINT.match(path)
+                and not any(ISSUES_ONLY.search(text) for text in [query, *fields]))
+
+
+def command_lists_prs(command):
+    """True when a shell command lists or searches PRs through `gh api`."""
+    if not LISTS_PRS_HINT.search(str(command or "")):
+        return False  # a transcript holds thousands of commands; parse only these
+    argvs = _argvs(command, lambda _t: False) or []
+    return any(_gh_api_lists_prs(gh[2:]) for argv in argvs
+               if (gh := _program(argv, "gh")) and gh[1:2] == ["api"])
 
 
 def _curl_creates_pr(args):

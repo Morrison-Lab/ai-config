@@ -36,3 +36,8 @@ and flag it when every top-level expression is an assignment,
 a function definition, a loop,
 or a call that returns invisibly
 (`library()`, `set.seed()`, `options()`, `invisible()`).
+
+gha's [check-silent-chunks](https://morrison-lab.github.io/gha/reference/check-silent-chunks.html)
+does this on the chunks a pull request changes.
+Fix what it reports before pushing,
+and in review, ask for a result on each chunk it still flags.

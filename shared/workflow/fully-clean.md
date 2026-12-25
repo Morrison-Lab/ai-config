@@ -34,6 +34,10 @@ and requiring consensus clean verdicts at the current HEAD.
   GitHub puts a platform notice on every Actions job, so the checker cannot tell a notice you can ignore from a warning you cannot).
 - **Do:** before that rerun, post a PR comment beginning `Annotation dispositions for head <sha7>:` that names each warning or failure annotation as fixed or as a false positive, with the reason, and may group routine notices (Ezra, 2026-11-12, ai-config#4893).
   The checker fails while runs are marked read and no such comment, newer than the head commit, names the head.
+- **Do:** clear a red `annotation-gate` check with the pragma or the fix that the annotation's own message offers, or with an allow pattern in the caller's gate configuration.
+  That check reads annotation messages and never PR comments, so a dispositions comment satisfies `check-pr-fully-clean.py` and leaves the check red ([ai-config#5643](https://github.com/Morrison-Lab/ai-config/issues/5643)).
+- **Don't:** re-run the annotated job, or post another dispositions comment, to turn `annotation-gate` green.
+  On [sds#619](https://github.com/Morrison-Lab/sds/pull/619) both left it red until the page carried the `<!-- no-figure: reason -->` pragma.
 - **Do:** pass `--annotations-base auto` (or a base sha) when the base tip already carries most of the head's annotations, as Morrison-Lab/gha PRs do from their selftest negative controls (on [gha#2564](https://github.com/Morrison-Lab/gha/pull/2564), 2026-12-21, 654 of 660 warnings and failures matched the base;
   Ezra's `daytb`, [ai-config#6972](https://github.com/Morrison-Lab/ai-config/issues/6972)).
   The checker compares warnings and failures per check-run name, pooling same-name runs, with `diff-annotations-vs-base.py`'s reader and normalizers.

@@ -1230,6 +1230,14 @@ On a transcript, reply or PR where the author finds that a repository has no rev
 Flag a self-review, a hand-run check or a request that a person merge that stands in for the missing caller with no PR adding it.
 See [`no-cheap-fixes`](../../shared/principles/no-cheap-fixes.md#a-missing-reviewer-or-ci-is-a-defect-to-fix) ([ai-config#6537](https://github.com/Morrison-Lab/ai-config/issues/6537)).
 
+## Outside model route asked for when a Claude subagent would do
+
+On a transcript, reply or decision card that asks the user for a model key, provider credit or a new model host, check that the session first ran the task with an `Agent` call that set `model`.
+Flag the ask when it did not and the message gives no reason why a Claude subagent cannot stand in, and flag a stated reason that does not hold.
+`hooks/no-model-route-ask-before-subagent.py` denies the plain form;
+it passes any message that speaks of a subagent, so the reason itself is yours to judge.
+See [`research-before-asking`](../../shared/workflow/research-before-asking.md#count-claude-among-the-models-you-can-run) ([ai-config#6938](https://github.com/Morrison-Lab/ai-config/issues/6938)).
+
 ## Stuck without checking ai-config
 
 On a transcript, reply or PR where the author says a step is blocked or hands it to the user, check that the author searched ai-config for the blocked action first.

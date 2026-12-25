@@ -101,7 +101,7 @@ def scan_content(
     findings: list[ReferenceFinding] = []
 
     # Strip fenced code blocks
-    stripped_text = strip_fences(content)
+    stripped_text = strip_fences(content, swallow_unclosed=True)
 
     # Process line by line for accurate line numbering and context
     lines = stripped_text.split("\n")

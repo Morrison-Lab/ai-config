@@ -1546,3 +1546,10 @@ On a diff that adds or edits an exam, a quiz or one of their questions, read the
 Where it allows a scientific calculator, flag a printed function value that gives away a step the key scores,
 and do not flag a question only because it needs such a calculator ([`exam-calculator`](../../shared/writing/exam-calculator.md), Ezra, 2026-12-24).
 Where the course allows a simpler calculator or none, its own instructions decide.
+
+## Unclosed fence in a file that a script strips
+
+On a diff that calls `strip_fences` or `strip_code`, check which text the call reads.
+A script or hook that reads a Markdown file passes `swallow_unclosed=True`, and one that reads a chat message passes `False`
+([claude-code-hooks](../../memories/claude-code-hooks.md), [ai-config#4216](https://github.com/Morrison-Lab/ai-config/issues/4216)).
+`scripts/test_fences.py` sees only a script that leaves the argument out, so a wrong value, and a hook that leaves it out, are yours to catch.

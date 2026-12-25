@@ -3814,14 +3814,15 @@ def site_script_applies(target: str, number: int, paths: set, head_sha: str) -> 
 # A docstring something reads can change what a program does. The libraries
 # that read one are an open family (click, typer, docopt, fire, PLY), so the
 # file may import only DOC_SAFE_IMPORTS, and may name `__doc__` only as an
-# argparse help text. Another file that reads this one's docstrings cannot be
-# seen from here.
+# argparse help text. This is not a proof: a read by another file, or an
+# indirect read by this one (`np.info(f)`, or a script that scans its own
+# folder), is accepted as a residue and not listed spelling by spelling.
 DOCSTRING_FETCH_BUDGET_S = 4.0
 _PAGE_DIRS = frozenset({"chapters", "_subfiles", "exercises", "slides"})
 _CELL_MARKER = re.compile(r"[ \t]*#[ \t]*(?:%%|---[ \t]*$|\+(?:[ \t]*$|-))")
 _DOC_READERS = frozenset({"__doc__", "help"})
 DOC_SAFE_IMPORTS = (frozenset(getattr(sys, "stdlib_module_names", ())) | {"yaml", "numpy", "pandas"}) - {
-    "ast", "cmd", "doctest", "idlelib", "importlib", "inspect", "linecache", "pkgutil", "pydoc",
+    "ast", "cmd", "doctest", "idlelib", "importlib", "inspect", "linecache", "pdb", "pkgutil", "pydoc",
     "runpy", "symtable", "tokenize", "trace", "unittest", "xmlrpc"}
 _PLAIN_SECTION_HEAD = ("diff --git ", "index ", "--- ", "+++ ")
 
@@ -3851,7 +3852,8 @@ def _names_docstring_reader(tree) -> bool:
             return True
         names = {getattr(node, x, None) for x in ("id", "attr", "name")}
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
-            names.add(node.value)
+            # A format string, such as "%(__doc__)s", names it too.
+            names |= {x for x in ("__doc__", "__file__") if x in node.value}
         if names & (_DOC_READERS | {"__file__", "__import__"}) and id(node) not in fine:
             return True
     return False

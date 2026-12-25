@@ -628,8 +628,9 @@ so copy it from qwt and not from a sibling site, whose copy can be older.
 (Ezra, 2026-12-10, of [csci201#120](https://github.com/Morrison-Lab/csci201/pull/120): "docstrings are infra";
 [ai-config#6630](https://github.com/Morrison-Lab/ai-config/issues/6630)).
 A changed comment, a reformatted line, a blank line outside a docstring, or a file under a page folder such as `chapters/` denies.
-A file that can read its own docstrings denies too, unless it only passes `__doc__` to `argparse` as `description` or `epilog`:
+A file that names its own docstrings denies too, unless it only passes `__doc__` to `argparse` as `description` or `epilog`:
 its imports must all be in `DOC_SAFE_IMPORTS` (most of the standard library, plus `yaml`, `numpy` and `pandas`).
+The guard cannot see an indirect read, such as `np.info(f)`, so check for one when you review a docstring PR.
 
 `submodule_removal_applies` counts removing a submodule as infra
 (Ezra, 2026-12-22, of [ifp#75](https://github.com/Morrison-Lab/ifp/pull/75): "make it infra";

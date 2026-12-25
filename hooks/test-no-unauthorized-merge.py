@@ -2506,6 +2506,8 @@ for _why, _want, _old, _new in (
         ("imports doctest", "BLOCK", "import doctest\n" + _DS_F, None),
         ("imports a neighboring module", "BLOCK", "from . import a\n" + _DS_F, None),
         ("calls help", "BLOCK", _DS_F + "help(f)\n", None),
+        ("prints its docstring by a format string", "BLOCK",
+         '"""Old."""\nprint("%(__doc__)s" % globals())\n', None),
         ("reads its own file", "BLOCK", _DS_F + "open(__file__)\n", None),
         ("holds a script block tools read", "BLOCK", '"""Old.\n# /// script\n# ///\n"""\n', None),
         ("finds its own folder", "allow",

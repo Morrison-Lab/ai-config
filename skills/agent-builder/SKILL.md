@@ -80,7 +80,8 @@ mutating tools are absent and why avoiding shell-based writes with the tools it
 does have is instruction-level discipline, not harness-enforced.
 Say too that some harnesses grant Edit and Write despite the allowlist.
 Match the tone
-and structure of the three existing agents — they read almost as a template.
+and structure of the existing scouts, such as
+[`dependency-auditor`](../../.claude/agents/dependency-auditor.md) --- they read almost as a template.
 
 ## Conventions (match the existing family)
 
@@ -124,13 +125,17 @@ and structure of the three existing agents — they read almost as a template.
 
 ## Worker-role archetypes (beyond the read-only default)
 
-The six existing agents are all one archetype — a **scout**: read-only,
+Most existing agents are one archetype --- a **scout**: read-only,
 reports back to the calling session, no authority to act on its own
-findings. That's still the right default (see Conventions above), but three
+findings.
+That's still the right default (see Conventions above), but three
 other roles are legitimate reasons to deviate from it:
 
 - **Bounded worker** — granted `Edit`/`Write` to perform one scoped
-  implementation task, not just an investigation. Still rare (see
+  implementation task, not just an investigation, as
+  [`code-editor`](../../.claude/agents/code-editor.md) and
+  [`prose-editor`](../../.claude/agents/prose-editor.md) are.
+  Still rare (see
   Conventions), but when a task genuinely needs it: name the exact file(s) or
   path glob it may touch in the `description`, state what it must NOT touch,
   and have it report back what it changed — the same output-shape discipline

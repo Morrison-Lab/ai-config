@@ -50,7 +50,7 @@ Give each assessment to a “student” agent that has no access to the solution
 
 ## Model and cost
 
-Run the students and graders on Sonnet-tier models; one pair per item cost roughly 90k to 120k tokens each in the pilot. Never use Fable (see [`no-fable-subagents`](../../shared/workflow/no-fable-subagents.md)).
+Run the students and graders on Sonnet-tier models; one pair per item cost roughly 90k to 120k tokens each in the pilot. Fable is not a fit for these bounded runs (see [`fable-subagents`](../../shared/workflow/fable-subagents.md)).
 
 ## Relationship to other skills
 

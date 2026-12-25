@@ -244,6 +244,8 @@ quarto render
 quarto check
 ```
 
+Render every format of a website in one bare `quarto render`. Separate `--to <format>` passes, even with `--no-clean`, overwrite the site map and `llms.txt` and can remove the other formats’ files. See [`memories/quarto-sites.md`](../../memories/quarto-sites.md) before you split a site’s formats.
+
 ### Creating an HTML Document
 
 ``` yaml

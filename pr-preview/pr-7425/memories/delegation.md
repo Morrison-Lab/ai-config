@@ -717,14 +717,14 @@ I don't care if they run on this computer or in the cloud."
   a failed cheap attempt plus a retry costs more than starting at the
   right tier once.
 
-## Never dispatch a subagent on Fable without explicit, specific permission
+## Dispatch a subagent on Fable judiciously, with a stated reason
 
-The rule, its guard (`hooks/no-fable-subagent.py`), and the
-`FABLE_SUBAGENT_OK=1` grant mechanism live in `CLAUDE.md`'s section of the
-same rule ([#2927](https://github.com/Morrison-Lab/ai-config/issues/2927));
+The rule and its guard (`hooks/no-fable-subagent.py`) live in
+[`fable-subagents`](../shared/workflow/fable-subagents.md);
 read them there rather than here.
+Since 2026-12-24 a Fable launch needs a reason and no permission.
 This entry adds the one inferred step the rule does not spell out,
-and keeps the case records behind it.
+and keeps the case records from when permission was required.
 
 - **Do (inferred):** before dispatching an agent from a definition file under
   `.claude/agents/`, read its frontmatter for `model:`;

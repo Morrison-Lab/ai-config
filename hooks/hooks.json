@@ -1726,7 +1726,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-raw-math-notation.py",
             "timeout": 10,
             "script": "warn-raw-math-notation.py",
-            "why": "User directive 2026-10-02: any LaTeX math, in any repo or format, uses the shared semantic macros (d-morrison/macros) wherever a macro names the concept. Broken in a manuscript whose first equation spelled an expectation in raw LaTeX; the rule is broken at composition time inside a Write or Edit, which prose cannot reach. Warns, never blocks: a raw spelling can be deliberate. Patterns live in scripts/lib/raw_math.py, shared with the scripts/check-raw-math.py lint. Tracked as #4221."
+            "why": "User directive 2026-10-02: any LaTeX math, in any repo or format, uses the shared semantic macros (Morrison-Lab/macros) wherever a macro names the concept. Broken in a manuscript whose first equation spelled an expectation in raw LaTeX; the rule is broken at composition time inside a Write or Edit, which prose cannot reach. Warns, never blocks: a raw spelling can be deliberate. Patterns live in scripts/lib/raw_math.py, shared with the scripts/check-raw-math.py lint. Tracked as #4221."
           },
           {
             "type": "command",

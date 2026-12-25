@@ -7,7 +7,7 @@ Usage:
 Scans `.qmd`, `.Rmd`, `.tex`, `.md`, `.R`, `.Rd`, `.Rnw` and `.ipynb` files
 (directories recursively) for hand-spelled operators such as
 `\\mathbb{E}`, `\\operatorname{Var}` or `\\text{logit}`, and names the macro
-from the shared macros library (`d-morrison/macros`) to use instead.
+from the shared macros library (`Morrison-Lab/macros`) to use instead.
 In Markdown-like files, fenced code blocks and inline code spans are
 skipped, so prose can quote a raw form.
 

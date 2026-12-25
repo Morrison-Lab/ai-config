@@ -40,6 +40,8 @@ THREAD_SESSION = "You are a Thread Session"
 _VERB = (r"(?:say|type|write|reply|respond|send|post|give|grant|issue|need|needs|"
          r"needed|want|wants|require|requires|awaiting|await|waiting\s+(?:for|on)|"
          r"ask(?:ing)?(?:\s+\w+)?\s+for|request(?:ing)?)")
+_WAITS = r"\b(?:awaiting|waiting\s+(?:for|on)|needs?)\s+(?:your|ezra'?s?)\s+"
+_OK = r"(?:approval|ok|okay|go-ahead)\b"
 ASKS = [
     re.compile(rf"\b{_VERB}\b[^.\n?!]{{0,40}}?\bmwc\b", re.I),
     re.compile(r"\bmwc\b[^.\n]{0,20}\b(?:please|needed|required|from you|from ezra)\b", re.I),
@@ -48,9 +50,12 @@ ASKS = [
     re.compile(r"\b(?:ok|okay|fine|good)\s+to\s+merge\s*\?", re.I),
     re.compile(r"\b(?:permission|approval|go-ahead|ok|okay)\s+(?:to|for)\s+(?:the\s+)?merge\b", re.I),
     re.compile(r"\bplease\s+merge\b", re.I),
-    re.compile(
-        r"\b(?:awaiting|waiting\s+(?:for|on)|needs?)\s+(?:your|ezra'?s?)\s+"
-        r"(?:merge|approval|ok|okay|go-ahead)\b", re.I),
+    re.compile(_WAITS + r"merge\b", re.I),
+    # "Needs your OK" alone may ask for a push or another step (ai-config#5638), so
+    # it needs the word "merge" in the same sentence, or a PR as what waits.
+    re.compile(rf"\bmerge\b[^.\n?!]{{0,60}}?{_WAITS}{_OK}", re.I),
+    re.compile(rf"{_WAITS}{_OK}[^.\n?!]{{0,40}}?\bmerge\b", re.I),
+    re.compile(rf"(?:\bPR|#\d+|/pull/\d+\))\s+(?:(?:is|still|now)\s+){{0,2}}{_WAITS}{_OK}", re.I),
     re.compile(r"\b(?:waiting|awaiting)\s+(?:for\s+)?(?:you|ezra)\s+to\s+merge\b", re.I),
     # The line he types is a merge ask under another name, and so is the line
     # itself printed for him to paste (ai-config#6017). It needs a word that asks

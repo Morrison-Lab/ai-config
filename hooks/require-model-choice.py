@@ -254,7 +254,8 @@ def check_fable(fields, chosen):
     picked = FABLE_CHOSEN.match(fable)
     if not picked:
         return ["the pick is Fable, which needs no approval but does need its reasoning; write "
-                "`Fable: chosen because <what this task needs from it>`"]
+                "`Fable: chosen because <what this task needs from it>`, and tell the user too, in "
+                "your next message"]
     why = picked.group(1)
     if _words(why) < MIN_REASON_WORDS:
         return ["`Fable: chosen because` gives no reason about this task "

@@ -26,7 +26,7 @@ show_procedural_mode() {
 | Opus 4.8 | claude-opus-4-8 | ⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐ | Complex design, security |
 
 Fable is in the top tier with Opus, not a cheap tier.
-Consider it for the hardest tasks, and write down why the task needs it (see SKILL.md).
+Consider it for the hardest tasks, and tell the user why the task needs it (see SKILL.md).
 
 ## Decision Tree
 
@@ -216,7 +216,7 @@ show_executable_mode() {
         opus)
             echo -e "${RED}Opus 4.8 is recommended.${NC}"
             echo "This task requires deep reasoning, architectural decisions, or rigorous analysis."
-            echo "Consider Fable too, and write down why if you pick it (SKILL.md)."
+            echo "Consider Fable too, and tell the user why if you pick it (SKILL.md)."
             ;;
     esac
 

@@ -125,7 +125,7 @@ out of caution on every single call:
   This is most of a Survey phase and most Verify passes in a `pipeline()`.
 - **Judgment-heavy work** --- architecture, a subtle-bug hunt, security
   review, synthesizing several agents' findings into a design --- set `model`
-  to a top-tier model (with a comment saying why when it is Fable),
+  to a top-tier model (saying why in a comment and to the user when it is Fable),
   and set `effort: 'high'`/`'xhigh'` explicitly if it needs more.
   This is almost always a Design/Synthesize phase, not a Survey/Verify one.
 

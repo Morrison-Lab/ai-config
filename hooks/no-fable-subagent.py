@@ -69,6 +69,10 @@ except Exception:  # broken install: the launch tools named in ai-config#3740
         return str(name or "").lower() in {
             "agent", "task", "invoke_subagent", "spawn_agent", "collaboration.spawn_agent"}
 TAIL_BYTES = 400_000
+FIT_LINE = ("`Model-fit: fable -- <why it fits this task>; "
+            "Alternative: <another model> -- <why it was rejected for this task>`")
+CLOSING = ("Tell the user too, in your next message. For mechanical or bounded work pass "
+           "`model: \"sonnet\"` (or `haiku`) instead. See shared/workflow/no-fable-subagents.md.")
 
 
 def _read_payload():
@@ -164,13 +168,8 @@ def decide(payload):
             return "deny", (
                 "This subagent launch names Fable without explaining why. Fable needs no "
                 "approval when it is the best fit, but the reasoning has to be written down "
-                "(Ezra, 2026-12-24, ai-config#7415).\n\nPut this line in the prompt, with "
-                "reasons about this task:\n\n`Model-fit: fable -- <why it fits this task>; "
-                "Alternative: <another model> -- <why it was rejected for this task>`\n\n"
-                "Problems:\n- " + "\n- ".join(problems) + "\n\nFor mechanical or bounded "
-                "work pass `model: \"sonnet\"` (or `haiku`) instead. "
-                "Tell the user too, in your next message. "
-            "See shared/workflow/no-fable-subagents.md.")
+                f"(Ezra, 2026-12-24, ai-config#7415).\n\nPut {FIT_LINE} in the prompt.\n\n"
+                "Problems:\n- " + "\n- ".join(problems) + f"\n\n{CLOSING}")
         sess = session_model(payload)
         if sess is None:
             return "note", (
@@ -182,13 +181,9 @@ def decide(payload):
             return None, ""
         return "deny", (
             f"No `model` is set, so this launch inherits the session model `{sess}`: a "
-            "Fable launch nobody chose (ai-config#2927).\n\n"
-            "Pass `model: \"sonnet\"` (or `haiku`) for mechanical or bounded work. If Fable "
-            "is the best fit, no approval is needed: pass `model: \"fable\"` and put "
-            "`Model-fit: fable -- <why it fits this task>; Alternative: <another model> -- "
-            "<why it was rejected for this task>` in the prompt. "
-            "Tell the user too, in your next message. "
-            "See shared/workflow/no-fable-subagents.md.")
+            "Fable launch nobody chose (ai-config#2927).\n\nIf Fable is the best fit, no "
+            f"approval is needed: pass `model: \"fable\"` and put {FIT_LINE} in the prompt. "
+            f"{CLOSING}")
     if tool == "Workflow":
         sess = session_model(payload)
         if is_fable(sess):
@@ -197,7 +192,8 @@ def decide(payload):
                 "`agent()` call in the workflow script that omits `model` will "
                 "run on Fable without anyone choosing it (ai-config#2927). Set "
                 "`model` on each `agent()` call, and explain each one that "
-                "names Fable in a comment beside it.")
+                "names Fable in a comment beside it and in your next "
+                "message to the user.")
     return None, ""
 
 

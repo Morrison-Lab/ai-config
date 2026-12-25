@@ -792,7 +792,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-override-reversal.py",
             "timeout": 10,
             "script": "warn-override-reversal.py",
-            "why": "ai-config#3817. An agent told the user three times that it would not use ALLOW_UNREVIEWED_PUSH=1, then used it without asking. WARNS, never denies, when a command puts an ALLOW_... or FABLE_SUBAGENT_OK override, or --force or --no-verify on git push or git commit, into effect and the latest reply naming it says in the first person that the agent will not use it. A later mention by the user, or by the agent without a refusal, settles it. Silent without a readable transcript."
+            "why": "ai-config#3817. An agent told the user three times that it would not use ALLOW_UNREVIEWED_PUSH=1, then used it without asking. WARNS, never denies, when a command puts an ALLOW_... override, or --force or --no-verify on git push or git commit, into effect and the latest reply naming it says in the first person that the agent will not use it. A later mention by the user, or by the agent without a refusal, settles it. Silent without a readable transcript."
           },
           {
             "type": "command",
@@ -1341,9 +1341,9 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-fable-subagent.py",
             "timeout": 10,
             "script": "no-fable-subagent.py",
-            "why": "Denies an Agent launch that names Fable, or that omits `model` in a session whose own model is Fable (the inherit path is how the violation happens), unless FABLE_SUBAGENT_OK=1 records the user's explicit grant for that launch; warns on a Workflow launch in a Fable session, whose agent() calls inherit the session model unless each sets `model`, and whose script it cannot inspect. User directive 2026-09-01, ai-config#2927: 8 of 10 launches in one session inherited Fable and the account hit its usage limit.",
+            "why": "Denies an Agent launch that names Fable without a `Fable: <why>` line, or that omits `model` in a session whose own model is Fable (an inherited model is not a choice); warns on a Workflow launch in a Fable session, whose agent() calls inherit the session model unless each sets `model`, and whose script it cannot inspect. User directive 2026-12-24: use Fable without approval, judiciously, and explain it. 8 of 10 launches in one session once inherited Fable and the account hit its usage limit (ai-config#2927).",
             "_note_blocks": [
-              "Emits `permissionDecision: deny` only for the two Fable cases above;",
+              "Emits `permissionDecision: deny` only for the two Agent cases above;",
               "every other Agent launch is untouched, and an unreadable transcript",
               "adds a note rather than a denial, so a missing file never stops work.",
               "Never emits `allow`.",

@@ -87,8 +87,7 @@ straight to the WARN above, unchanged) -- same "fail open" posture as the
 rest of this hook, just narrowed to the one path that can refuse a launch.
 
 `ALLOW_UNISOLATED_AGENT_LAUNCH=1`, set for the single approved launch (never
-exported for the session -- see `no-fable-subagent.py`'s
-`FABLE_SUBAGENT_OK=1`, the same convention), clears the deny and falls
+exported for the session), clears the deny and falls
 through to the WARN above unchanged.
 
 ## The opposite mistake: `isolation: "worktree"` for another repository

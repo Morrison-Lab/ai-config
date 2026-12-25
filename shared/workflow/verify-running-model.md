@@ -37,4 +37,4 @@ Review skills do not, because they run on several models by design.
 - `requestedModel` is in some transcripts and not others (measured 2026-11-05).
   Without it the reroute check cannot fire and passes.
 - It checks the session that runs it, not a subagent's model.
-  Set a subagent's `model` explicitly instead ([`no-fable-subagents`](no-fable-subagents.md)).
+  Set a subagent's `model` explicitly instead ([`fable-subagents`](fable-subagents.md)).

@@ -299,8 +299,9 @@ An agent must never route around a push block by publishing through an alternati
 - **Do:** when `ls-remote` is empty, query
   `gh pr list --state all --head <branch>` before treating the next push as a first publish.
   MERGED means do not recreate.
-- **Do:** stop on an empty reading before a later command uses it, as in `[ -n "$sha" ] || exit 1`.
-  With `$sha` empty, `git fetch origin $sha && git merge $sha` fetches and merges whatever the defaults name
+- **Do:** never pass an empty reading to a later command: write `${sha:?ls-remote returned nothing}` where the command uses it, so an empty value stops the line there,
+  and then run the `gh pr list` check in the bullet above.
+  With `$sha` empty, `git fetch origin $sha && git merge $sha` fetches the remote's default refs and merges whichever one `FETCH_HEAD` names
   (it merged another PR's commit on 2026-11-12, [ai-config#5456](https://github.com/Morrison-Lab/ai-config/issues/5456)).
 - **Do:** re-read a file before editing it whenever a checkout, pull, or
   reset has happened since your last read of it.

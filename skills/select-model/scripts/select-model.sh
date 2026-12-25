@@ -42,7 +42,7 @@ Does this involve multi-step reasoning or moderate complexity?
   └─ NO ↓
 
 Deep reasoning, sophisticated design, or rigorous code review needed?
-  ├─ YES → Opus 4.8
+  ├─ YES → Opus 4.8, or Fable 5 when it is the best fit (say why)
   └─ UNCLEAR → Sonnet 4.6 (safe default)
 ```
 
@@ -221,7 +221,7 @@ show_executable_mode() {
         opus)
             echo -e "${RED}Opus 4.8 is recommended.${NC}"
             echo "This task requires deep reasoning, architectural decisions, or rigorous analysis."
-            echo "Opus 4.8 is the most capable model; speed is secondary here."
+            echo "Consider Fable 5 too: use it when it is the best fit, and say why."
             ;;
     esac
 

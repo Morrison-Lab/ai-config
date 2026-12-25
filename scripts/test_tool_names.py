@@ -148,7 +148,7 @@ try:
     check("broken install: the merge reminder says the resolve check is off",
           "did not load" in out, True)
 
-    # ai-config#3740: the Fable prohibition must not switch off with the module.
+    # ai-config#3740: the Fable launch check must not switch off with the module.
     shutil.copy(os.path.join(HOOKS, "no-fable-subagent.py"), tmp)
     for name in ("Agent", "spawn_agent"):
         rc, out, err = run_hook(tmp, "no-fable-subagent.py",

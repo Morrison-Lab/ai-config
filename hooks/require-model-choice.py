@@ -72,7 +72,18 @@ from pathlib import Path
 _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
-from fable_choice import ask_first, says_best_fit  # noqa: E402
+try:
+    from fable_choice import ask_first, says_best_fit  # noqa: E402
+    BROKEN_INSTALL = ""
+except Exception as exc:  # fail closed on Fable picks; every other check still runs
+    BROKEN_INSTALL = (f"scripts/lib/fable_choice.py is missing ({exc}), so no Fable reason "
+                      "can be accepted until the install is repaired")
+
+    def ask_first():  # noqa: D103
+        return os.environ.get("AI_CONFIG_FABLE_ASK_FIRST") == "1"
+
+    def says_best_fit(field):  # noqa: D103
+        return False
 
 AGENT_TOOLS = ("Agent", "Task", "invoke_subagent")
 THREAD_SUFFIX = "mcp__hearthbot__start_thread"
@@ -254,6 +265,8 @@ def check_fable(fields, chosen):
     if not ask_first():
         if says_best_fit(fable):
             return []
+        if BROKEN_INSTALL:
+            return [BROKEN_INSTALL]
         return ["the pick is Fable, so the Fable field must explain it: "
                 "`Fable: best fit because <why, for this task>`; tell the user the reason too"]
     said_yes = re.search(r"\b(yes|approved|permission)\b", fable, re.I)

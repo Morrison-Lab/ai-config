@@ -10,8 +10,9 @@ import re
 # Set to 1 to go back to asking the user before each Fable launch.
 ASK_FIRST_ENV = "AI_CONFIG_FABLE_ASK_FIRST"
 MIN_REASON_WORDS = 4
-_NOT_BEST = re.compile(r"\bnot\s+(?:the\s+)?best\s+fit\b", re.I)
-_BEST_BECAUSE = re.compile(r"\bbest\s+fit\s+because\b(.*)", re.I | re.S)
+# Anchored at the start, so no negation before it needs listing, and a reason may
+# say that some other model is not the best fit.
+_BEST_BECAUSE = re.compile(r"^\s*(?:the\s+)?best\s+fit\s+because\b(.*)", re.I | re.S)
 
 
 def ask_first():
@@ -26,7 +27,5 @@ def is_reason(text):
 
 def says_best_fit(field):
     """True when a Model-fit `Fable:` field reads `best fit because <reason>`."""
-    if _NOT_BEST.search(field or ""):
-        return False
-    m = _BEST_BECAUSE.search(field or "")
+    m = _BEST_BECAUSE.match(field or "")
     return bool(m) and is_reason(m.group(1))

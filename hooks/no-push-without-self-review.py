@@ -291,7 +291,7 @@ REVIEW_PROMPT_RE = re.compile(
 # That earlier revision also claimed this was the only missing half of the
 # alias. It is not: sibling hooks gate on their own hard-coded subagent
 # tool-name sets that omit `spawn_agent` entirely, so they are silently inert
-# in a Codex session -- the Fable prohibition among them. Tracked as
+# in a Codex session -- the Fable launch check among them. Tracked as
 # ai-config#3740 rather than fixed here.
 #
 # The adapter's copy and this one are deliberately not shared: the adapter maps

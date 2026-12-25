@@ -63,9 +63,13 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
     from fable_choice import ask_first, is_reason  # noqa: E402
+    BROKEN_INSTALL = ""
 except Exception as exc:  # broken install: fail closed, so no reason is accepted
     print(f"no-fable-subagent: scripts/lib/fable_choice.py is missing ({exc}); "
           "every Fable launch is denied until the install is repaired", file=sys.stderr)
+    BROKEN_INSTALL = ("BROKEN INSTALL: scripts/lib/fable_choice.py is missing, so no "
+                      "reason can be accepted. Repair the ai-config install, or pass "
+                      "`sonnet` / `haiku` meanwhile.\n\n")
 
     def ask_first():  # noqa: D103
         return os.environ.get("AI_CONFIG_FABLE_ASK_FIRST") == "1"
@@ -182,7 +186,7 @@ def decide(payload):
         if named and states_reason(inp):
             return None, ""
         return "deny", (
-            "MECHANISTIC REQUIREMENT: a subagent runs on Fable only when the launch "
+            BROKEN_INSTALL + "MECHANISTIC REQUIREMENT: a subagent runs on Fable only when the launch "
             "names it and says why (Ezra, 2026-12-24).\n\n"
             f"    This launch: {what}.\n\n"
             "Pass `model: \"sonnet\"` (or `haiku`) for mechanical or bounded work. "

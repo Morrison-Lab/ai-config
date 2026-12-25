@@ -125,6 +125,12 @@ check("Fable pick with a yes but no reason denied",
       fable_verdict("Fable: asked, yes given by Ezra at 00:40"), "deny")
 check("Fable pick with an empty reason denied",
       fable_verdict("Fable: chosen here, best fit because hard"), "deny")
+check("a reason may say another model is not the best fit",
+      fable_verdict("Fable: best fit because Opus is not the best fit for six files"), None)
+check("an isn't-the-best-fit field denied",
+      fable_verdict("Fable: isn't the best fit because nothing here needs it"), "deny")
+check("a never-the-best-fit field denied",
+      fable_verdict("Fable: never the best fit because nothing here needs it"), "deny")
 check("ask-first: Fable pick without a recorded yes denied",
       fable_verdict("Fable: best fit because the proof spans six files at once", ask=True), "deny")
 check("ask-first: Fable pick with a recorded yes silent",

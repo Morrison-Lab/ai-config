@@ -33,7 +33,8 @@ A plain `gh repo create` produces an empty repository that lacks the lab's workf
   (2026-12-11 and 2026-12-13: two briefs gave a bare create, and the session had to repair each one, [#6691](https://github.com/Morrison-Lab/ai-config/issues/6691).)
 - Creating the repository is only the first step: run the [`configure-repo`](../../skills/configure-repo/SKILL.md) skill on it next.
   Its first PR wires `AGENTS.md` to ai-config and adds the baseline CI, the review workflows and the repository's own notes.
-- For a site template (`qwt`, `qbt`), turn on Pages in the same Remote Control session that creates the repository, never as a later ask.
+- For a site template (`qwt`, `qbt`, `qmt`) or the extension template (`qet`), turn on Pages in the same Remote Control session that creates the repository, never as a later ask.
+  For an R package (`rpt`), whose documentation site needs Pages too, ask the owner first, then use the same chain if they agree.
   Run the whole chain from an ai-config checkout, in the background or with a timeout over 10 minutes:
 
   ```bash

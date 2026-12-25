@@ -29,12 +29,14 @@ A plain `gh repo create` produces an empty repository that lacks the lab's workf
   `gh repo create Morrison-Lab/<name> --template Morrison-Lab/<template> --private && env bash <plugin root>/examples/branch-rulesets/apply-all.sh --org Morrison-Lab --apply <name>=<template>`,
   or the longer chain with the Pages steps, given later in this list, for a template that needs them.
   `<plugin root>` is the ai-config plugin's folder on the machine that runs the command,
-  since a clone there can lack `examples/branch-rulesets/`; the hook's refusal prints the full path.
+  since a clone there can lack `examples/branch-rulesets/`.
+  The hook's refusal prints the full path, except in a cloud session, whose own path is wrong on the other machine.
   (2026-12-11 and 2026-12-13: two briefs gave a bare create, and the session had to repair each one, [#6691](https://github.com/Morrison-Lab/ai-config/issues/6691).)
 - Creating the repository is only the first step: run the [`configure-repo`](../../skills/configure-repo/SKILL.md) skill on it next.
   Its first PR wires `AGENTS.md` to ai-config and adds the baseline CI, the review workflows and the repository's own notes.
 - For a site template (`qwt`, `qbt`, `qmt`) or the extension template (`qet`), turn on Pages in the same Remote Control session that creates the repository, never as a later ask.
   For an R package (`rpt`), whose documentation site needs Pages too, ask the owner first, then use the same chain if they agree.
+  The hook refuses a create from one of those four templates when the command has no Pages step.
   Run the whole chain in the background or with a timeout over 10 minutes:
 
   ```bash
@@ -109,13 +111,13 @@ When you configure a repository, always give it a branch ruleset, and follow the
   It covers private repositories only when the `RULESET_AUDIT_TOKEN` secret is set, and only the ones that token can see.
   It fails when that leaves fewer than the workflow's `--min-private`, but it cannot tell when just a few are missing.
 
-- **Do:** create a repository and apply its ruleset in one command, `gh repo create Morrison-Lab/<name> ... && examples/branch-rulesets/apply-all.sh --apply <name>`, from a host with repo admin, then confirm `gh api repos/Morrison-Lab/<name>/rules/branches/main` is not `[]`.
+- **Do:** create a repository and apply its ruleset in one command, `gh repo create Morrison-Lab/<name> ... && <plugin root>/examples/branch-rulesets/apply-all.sh --apply <name>`, from a host with repo admin, then confirm `gh api repos/Morrison-Lab/<name>/rules/branches/main` is not `[]`.
   For another owner, add `--org <owner>` to `apply-all.sh`, which otherwise looks in Morrison-Lab.
   The `rules/branches/main` call lists the rules in force on `main`, so it also catches a ruleset that exists but covers no branch (2026-12-21: one private lab repository had the right rules and an empty list of branches).
 - **Don't:** create the repository first and plan to protect it later.
   Answer-space sat unprotected until Ezra asked why.
 - Apply it with the template's `apply-rulesets.sh` (idempotent by ruleset name), or audit and apply across the org with
-  `examples/branch-rulesets/apply-all.sh` (a dry run unless `--apply`).
+  `<plugin root>/examples/branch-rulesets/apply-all.sh` (a dry run unless `--apply`).
 - Naming repos on the command line restricts the run to those repos, so after an override run such as `mcs=qwt mcsg=grt --apply`, rerun `--apply` with no names, then a final dry run must show 0 `MISSING` (2026-10-22: 20 repos applied in two runs).
 - Applying needs repo admin, which a cloud session lacks (403).
   Run it in a Remote Control session with the owner's typed go, and prepare the exact command in the brief.

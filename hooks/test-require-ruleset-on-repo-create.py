@@ -191,10 +191,15 @@ ALLOW = [
 ]
 
 
-def output(payload):
+def output(payload, cloud="false"):
     out = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
-                         capture_output=True, text=True, check=False)
+                         capture_output=True, text=True, check=False,
+                         env={**os.environ, "CLAUDE_CODE_REMOTE": cloud})
     return out.stdout
+
+
+def reason_text(payload, cloud="false"):
+    return json.loads(output(payload, cloud))["hookSpecificOutput"]["permissionDecisionReason"]
 
 
 def run(payload):
@@ -329,13 +334,16 @@ REFUSALS = [(bash(cmd), text) for cmd, text in MESSAGES]
 REFUSALS.append(({"tool_name": MCP_BLOCK[0]}, "--org <owner> --apply <name>"))
 REFUSALS.append((pwsh(PS_BLOCK[0][0]), "Run it in the Bash tool"))
 for payload, text in REFUSALS:
-    if text not in json.loads(output(payload))["hookSpecificOutput"]["permissionDecisionReason"]:
+    if text not in reason_text(payload):
         fails += 1
         print(f"FAIL (refusal should say {text!r}): {payload}")
 
 # The chain the Pages refusal prints must itself pass, wait for the gh-pages
 # branch before turning Pages on, and match the guide (ai-config#6947).
-reason = json.loads(output(bash(SITE)))["hookSpecificOutput"]["permissionDecisionReason"]
+reason = reason_text(bash(SITE))
+# A cloud session's refusals go into a brief for another computer (ai-config#6691).
+cloud_reasons = [reason_text(payload, "true")
+                 for payload in (bash(SITE), bash(ORG + " -f name=x"), {"tool_name": MCP_BLOCK[0]})]
 chain = [line[2:] for line in reason.split("The whole chain")[1].splitlines() if line.startswith("  ")]
 GUIDE = os.path.join(os.path.dirname(HOOK), "..", "shared", "workflow", "repo-templates.md")
 with open(GUIDE, encoding="utf-8") as fh:
@@ -381,6 +389,9 @@ def run_chain(reads_before_branch):
 late_branch, no_branch = run_chain(2), run_chain(1000)
 PRINTED = [
     ("the printed applier is a file on this machine", os.path.isfile(shlex.split(APPLIER)[0])),
+    ("a cloud refusal prints no path of its own machine",
+     all("<plugin root on the host that runs this>/" + APPLY in r and APPLIER not in r
+         for r in cloud_reasons)),
     ("the chain turns Pages on once the branch appears", late_branch == (0, 3, ["POST", "PUT"])),
     ("the chain stops waiting and fails if the branch never appears",
      no_branch[0] != 0 and no_branch[1:] == (40, ["POST"])),

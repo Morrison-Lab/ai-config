@@ -172,9 +172,12 @@ APPLIER_ORG = "Morrison-Lab"
 PAGES_TEMPLATES = frozenset({"qwt", "qbt", "qmt", "qet"})
 # Shown in the refusals as a path the agent can run (ai-config#6691): forward
 # slashes work in Bash on Windows, and quoting covers a folder with a space.
+# A cloud session hands the command to another computer, where its own path is wrong.
 APPLIER = shlex.quote(os.path.join(
     os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
     "examples", "branch-rulesets", "apply-all.sh").replace(os.sep, "/"))
+if os.environ.get("CLAUDE_CODE_REMOTE", "").lower() == "true":
+    APPLIER = "<plugin root on the host that runs this>/examples/branch-rulesets/apply-all.sh"
 
 DENY_BASH = (
     "BLOCKED: creating a repository{name} without naming its owner and applying a "

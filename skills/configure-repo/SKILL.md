@@ -84,7 +84,8 @@ A relayed card tap was not enough on 2026-12-17: auto mode refused the create un
    [pre-commit hook](../../shared/workflow/generated-artifact-precommit-hook.md).
 4. **Set the branch ruleset** from the template's example
    ([repo-templates](../../shared/workflow/repo-templates.md#set-a-branch-ruleset-that-follows-the-templates-example)):
-   `examples/branch-rulesets/apply-all.sh <name>` for a dry run, then `--apply <name>`.
+   `<plugin root>/examples/branch-rulesets/apply-all.sh <name>` for a dry run, then `--apply <name>`,
+   where `<plugin root>` is the ai-config plugin's folder.
    Use this script, not a hand-written `gh api -X POST .../rulesets` copied from a sibling repository,
    which can carry that sibling's bypass actors or a stricter rule the template does not have.
    Applying needs repo admin, so a cloud session (403) hands it to a Remote Control session,

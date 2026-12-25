@@ -612,6 +612,14 @@ Read the item yourself;
 do not report `hooks/no-claim-over-other-dev.py`'s verdict as your finding, since a post through a script, the URL form or `gh api` never reaches it.
 See [`claim-pr`](../../shared/workflow/claim-pr.md) ([ai-config#6386](https://github.com/Morrison-Lab/ai-config/issues/6386)).
 
+## Files lost to a failed merge
+
+On a diff or transcript that follows a failed `git merge` or `git pull`, check that no tracked file is deleted that the task did not ask to delete.
+A merge that fails on a fetch in a partial clone removes files and leaves no `MERGE_HEAD`, so a later commit records the deletions.
+Read the deletions in the diff yourself;
+do not report silence from `hooks/warn-merge-left-deletions.py` as a pass, since a merge run by a script never reaches it.
+See [`git-fetch`](../../memories/git-fetch.md) ([ai-config#6007](https://github.com/Morrison-Lab/ai-config/issues/6007)).
+
 ## Renamed headings
 
 On a diff that renames, rewords, removes or moves a Markdown heading to another file, search for links to the old anchor (`#old-slug` and `file.md#old-slug`, in every file) and report any the diff leaves pointing at nothing.

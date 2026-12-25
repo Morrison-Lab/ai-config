@@ -105,6 +105,10 @@ If the merge has conflicts, resolve them, run the project's standard pre-commit
 checks (render / lint / spell / tests), commit, then push. Don't push a
 half-resolved merge.
 
+If the merge fails on a fetch from a promisor remote (a partial clone), run `git status --porcelain` before anything else and restore each tracked file it lists as deleted:
+that failure removes files and leaves no merge to abort ([`git-fetch`](../../memories/git-fetch.md)).
+`hooks/warn-merge-left-deletions.py` names the files ([ai-config#6007](https://github.com/Morrison-Lab/ai-config/issues/6007)).
+
 **A sync-only push invalidates the previous commit's review verdict --- never arm auto-merge after syncing.**
 Merging `origin/main` in and pushing creates a new HEAD commit ref that is unreviewed until fresh reviews land.
 Arming `gh pr merge --auto` after a sync push risks merging an unreviewed head as soon as CI passes ([`fully-clean`](fully-clean.md), [Pattern 12](../../memories/mistake-patterns.md)).

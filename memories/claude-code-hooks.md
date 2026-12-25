@@ -460,6 +460,15 @@ it adds context with `{"hookSpecificOutput": {"hookEventName": "PostToolUse", "a
 `hooks/warn-untracked-in-behind-checkout.py` is the repo's first reader of `tool_response` (ai-config#4360);
 per Claude Code's hooks documentation, not yet confirmed against a live transcript here, so treat a silent hook as a prompt to print the raw payload.
 
+A Bash command that exits non-zero reaches `PostToolUseFailure` rather than `PostToolUse`:
+its payload has no `tool_response`, and its `error` string starts with `Exit code N` and then the output
+([hooks documentation](https://code.claude.com/docs/en/hooks), read 2026-12-25).
+No live payload has confirmed that here yet.
+A hook about failed commands therefore registers on both events, as `hooks/warn-merge-left-deletions.py` does ([ai-config#6007](https://github.com/Morrison-Lab/ai-config/issues/6007)).
+
+- **Do:** register a hook that reads a failed command's output on `PostToolUseFailure`.
+- **Don't:** register it on `PostToolUse` alone, where a failed command never arrives.
+
 ## Advanced hook capabilities in the native schema
 
 Measured 2026-08 against Claude Code v2.1 CLI runtime (v2.1.236):

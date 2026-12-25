@@ -77,3 +77,18 @@ citation is invisible to an agent that doesn't take the extra step of
 reading the fragment on demand."
 This fragment exists so the rule is wired into the auto-loaded surface
 instead of sitting one grep away from every session that needed it.)
+
+## Switch on the repository's own pre-push hook
+
+Some repositories ship a `.githooks/pre-push` that runs their checks before a push,
+as [gha](https://github.com/Morrison-Lab/gha) does.
+Git runs it only after `core.hooksPath` is set, and a fresh clone never sets it.
+
+- **Do:** read `.githooks/pre-push` when you start in a clone that has one,
+  then run `git config core.hooksPath .githooks` once.
+- **Don't:** push from a fresh clone and take a red check in CI for news.
+  Three pushes to [gha#2065](https://github.com/Morrison-Lab/gha/pull/2065) did that on 2026-11-16
+  ([ai-config#5715](https://github.com/Morrison-Lab/ai-config/issues/5715)).
+
+Read the hook first, because switching it on runs the repository's own code at every push.
+`hooks/no-push-with-prepush-hook-off.py` denies a push that would skip the hook.

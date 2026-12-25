@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test no-fable-subagent.py: a subagent never runs on Fable without a grant.
+"""Test no-fable-subagent.py: a subagent runs on Fable only with a stated reason.
 
 Run:  python3 hooks/test-no-fable-subagent.py hooks/no-fable-subagent.py
 """
@@ -22,12 +22,9 @@ def transcript(model):
     return path
 
 
-def run(payload, env_extra=None):
-    env = dict(os.environ)
-    env.pop("FABLE_SUBAGENT_OK", None)
-    env.update(env_extra or {})
+def run(payload):
     res = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
-                         capture_output=True, encoding="utf-8", env=env)
+                         capture_output=True, encoding="utf-8")
     out = json.loads(res.stdout) if res.stdout.strip() else {}
     return res.returncode, out
 
@@ -60,9 +57,33 @@ def decision(out):
 
 rc, out = run(agent(model="fable", tpath=SONNET))
 check("model=fable is denied even in a non-Fable session", decision(out) == "deny")
-check("the denial names the override and the cheaper tiers",
-      "FABLE_SUBAGENT_OK" in out["hookSpecificOutput"]["permissionDecisionReason"]
+check("the denial asks for a reason line and names the cheaper tiers",
+      "Fable: <why" in out["hookSpecificOutput"]["permissionDecisionReason"]
       and "sonnet" in out["hookSpecificOutput"]["permissionDecisionReason"])
+
+WHY = "do it\nFable: the proof spans many files and Opus missed a case"
+rc, out = run(agent(model="fable", tpath=SONNET, prompt=WHY))
+check("model=fable with a reason line is silent", out == {})
+
+rc, out = run(agent(model="Claude Fable 5.1", prompt=WHY))
+check("a display-name Fable model with a reason line is silent", out == {})
+
+for label, prompt in (
+        ("a short reason", "do it\nFable: hard task"),
+        ("an unfilled template", "do it\nFable: <why this task needs it>"),
+        ("a reason against Fable", "do it\nFable: not the best fit because it is bounded"),
+        ("an empty line followed by prose", "Fable:\nrename every variable in the module"),
+        ("a mention in mid-sentence", "Ask whether Fable: the model, suits this kind of work")):
+    rc, out = run(agent(model="fable", prompt=prompt))
+    check(f"{label} is denied", decision(out) == "deny")
+
+for reason in ("No cheaper tier can hold this whole proof",
+               "Sonnet is not the best fit for this proof"):
+    rc, out = run(agent(model="fable", prompt="Fable: " + reason))
+    check(f"a valid reason is allowed: {reason}", out == {})
+
+rc, out = run(agent(prompt=WHY))
+check("a reason line does not license an inherited model", decision(out) == "deny")
 
 rc, out = run(agent())
 check("no model in a Fable session is denied (inherit is the violation)", decision(out) == "deny")
@@ -85,12 +106,6 @@ check("no model and no transcript adds a note",
 
 rc, out = run(agent(tpath="/nonexistent/transcript.jsonl"))
 check("no model and an unreadable transcript is not denied", decision(out) is None)
-
-rc, out = run(agent(model="fable"), {"FABLE_SUBAGENT_OK": "1"})
-check("FABLE_SUBAGENT_OK=1 lets an explicit fable launch through", out == {})
-
-rc, out = run(agent(), {"FABLE_SUBAGENT_OK": "1"})
-check("FABLE_SUBAGENT_OK=1 lets an inherited launch through", out == {})
 
 rc, out = run(agent(model="Claude Fable 5.1"))
 check("a display-name model containing Fable is denied", decision(out) == "deny")
@@ -125,10 +140,6 @@ for name in ("Task", "invoke_subagent", "spawn_agent", "collaboration.spawn_agen
 
 rc, out = run(agent(model=""))
 check("an empty-string model is treated as absent and denied in a Fable session", decision(out) == "deny")
-
-for val in ("true", "yes", "0"):
-    rc, out = run(agent(model="fable"), {"FABLE_SUBAGENT_OK": val})
-    check(f"FABLE_SUBAGENT_OK={val} is not a grant", decision(out) == "deny")
 
 fd, big = tempfile.mkstemp(suffix=".jsonl")
 with os.fdopen(fd, "w") as fh:

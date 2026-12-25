@@ -1146,6 +1146,15 @@ On a PR that lists or rests on other open PRs, read each one's `mergeable_state`
 Read the state yourself; do not report the output of `hooks/remind-conflicts-after-merge.py` as your finding.
 See [`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md#look-for-conflicts-right-after-a-merge).
 
+## Text a merged PR removed
+
+On a branch that conflicts with its base, or whose diff merges the base in, check whether the branch puts back text that a PR merged since the branch point removed.
+Run `git merge-tree --write-tree <base> HEAD` after a fresh fetch, then read each conflicting file's commits on the base since `git merge-base`.
+A sentence, function or setting that one of those commits deleted and this branch still carries is a finding, unless the PR says that it reverts the change.
+Read the commits yourself;
+do not report the output of `hooks/flag-conflict-with-base.py` as your finding.
+See [`sync-with-main`](../../shared/workflow/sync-with-main.md) ([ai-config#3174](https://github.com/Morrison-Lab/ai-config/issues/3174)).
+
 ## Routine merges of main into a PR branch
 
 On a PR, transcript or report, find each commit that merges `main` into the PR branch, including a server-side branch update.

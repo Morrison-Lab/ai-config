@@ -11,7 +11,7 @@ gets each one wrong silently:
 
   * the base branch is resolved FROM THE REPOSITORY (`REPO_TRUNK`, whose
     default branch is `trunk`), not assumed to be `main`;
-  * the fetch is load-bearing (`REPO_STALE`, where the conflicting commit
+  * reading the remote is load-bearing (`REPO_STALE`, where the conflicting commit
     exists on the remote but not yet in the clone's remote-tracking ref) --
     without it the check compares against the base as cloned and reports
     clean, which is a detector that never ran;
@@ -135,7 +135,7 @@ REPO_CONFLICT = build()
 # Same, but the default branch is named `trunk`.
 REPO_TRUNK = build(default_branch="trunk")
 # Conflicting branch whose clone has NOT fetched the sibling's merge. Only the
-# hook's own fetch can see the conflict here.
+# hook's own read of the remote can see the conflict here.
 REPO_STALE = build(fetch_into_clone=False)
 # Branch edits a different file: merges cleanly.
 REPO_CLEAN = build(conflict=False)
@@ -146,19 +146,23 @@ REPO_BEHIND = build(branch_commits=False)
 # Conflicting branch pushed to `upstream`; `origin` exists but is empty.
 REPO_UPSTREAM = build_upstream_remote()
 
-# The hook's own fetch ADVANCES `REPO_STALE`'s remote-tracking ref, so the
-# fixture stops being stale the first time any case runs against it -- and the
-# mutation harness runs every case once per mutation. Left uncorrected, the
-# negative control (S8) and the positive case (W5) both silently stop
-# depending on the fetch, which is precisely the coincident-fixture failure
-# `shared/coding/fact-check-tests.md` names. Caught here by the mutation
-# run, not by reading the suite.
-STALE_BASE_SHA = _git(REPO_STALE, "rev-parse", "refs/remotes/origin/main")
+# The hook's read leaves the new base commit in the clone's object store and
+# moves no ref, so `REPO_STALE` stays stale however often it runs.
 
 
-def restale():
-    """Put `REPO_STALE`'s remote-tracking ref back where the clone left it."""
-    _git(REPO_STALE, "update-ref", "refs/remotes/origin/main", STALE_BASE_SHA)
+def build_many_refs():
+    """A clone on a CLEAN branch that also holds a conflicting branch, a tag
+    on it, and a conflicting local `main`-tracking detached commit."""
+    work = build()
+    _git(work, "tag", "v1")
+    _git(work, "checkout", "-q", "-b", "feat/clean", "origin/main")
+    _write(work, "other.qmd", "Edited somewhere else entirely.\n")
+    _git(work, "commit", "-qam", "clean work")
+    return work
+
+
+# HEAD merges cleanly; `feat/estimand` in the same clone does not.
+REPO_MANY = build_many_refs()
 
 
 def run_hook(command, cwd, hook_path=HOOK, extra_env=None):
@@ -184,53 +188,79 @@ def run_hook(command, cwd, hook_path=HOOK, extra_env=None):
     return ("WARN" if hso.get("additionalContext") else "silent"), out
 
 
-# (id, command, cwd, extra_env, prepare, description). `prepare` runs
-# immediately before the hook, so a fixture the hook itself mutates can be
-# put back; `None` means the fixture is already in the right state.
+# (id, command, cwd, extra_env, description)
 SHOULD_WARN = [
-    ("W1", "git push origin feat/estimand", REPO_CONFLICT, None, None,
+    ("W1", "git push origin feat/estimand", REPO_CONFLICT, None,
      "branch conflicting with the base warns"),
-    ("W2", f"git -C {REPO_CONFLICT} push origin feat/estimand", ROOT, None, None,
+    ("W2", f"git -C {REPO_CONFLICT} push origin feat/estimand", ROOT, None,
      "the push's own -C selects the repository"),
-    ("W3", f"cd {REPO_CONFLICT} && git push", ROOT, None, None,
+    ("W3", f"cd {REPO_CONFLICT} && git push", ROOT, None,
      "a cd followed by a bare push warns"),
-    ("W4", "git push origin feat/estimand", REPO_TRUNK, None, None,
+    ("W4", "git push origin feat/estimand", REPO_TRUNK, None,
      "a repository whose default branch is `trunk` still warns"),
-    ("W5", "git push origin feat/estimand", REPO_STALE, None, restale,
+    ("W5", "git push origin feat/estimand", REPO_STALE, None,
      "the hook's own fetch surfaces a conflict the clone could not yet see"),
-    ("W6", "git push upstream feat/estimand", REPO_UPSTREAM, None, None,
+    ("W6", "git push upstream feat/estimand", REPO_UPSTREAM, None,
      "the base is resolved against the remote the push names, not `origin`"),
     # No positional here, deliberately. `git push --repo upstream
     # feat/estimand` would target a remote NAMED `feat/estimand`, because
     # git's manual gives the positional precedence over `--repo`; written
     # that way this case asserted the opposite of git's behaviour and passed
     # only because the parser had the same inversion.
-    ("W7", "git push --repo upstream", REPO_UPSTREAM, None, None,
+    ("W7", "git push --repo upstream", REPO_UPSTREAM, None,
      "`--repo <remote>` names the remote when no positional one does"),
+    ("W8", "git push origin feat/estimand", REPO_MANY, None,
+     "the branch the push names is checked, not the clean one checked out"),
+    ("W9", "git push origin feat/clean feat/estimand:renamed", REPO_MANY, None,
+     "every refspec is checked, and `<src>:<dst>` by its source"),
+    ("W10", 'git push -u origin "$BRANCH"', REPO_CONFLICT, None,
+     "a variable cannot be expanded here, so HEAD is checked"),
+    ("W11", 'git push origin "$(git branch --show-current)"', REPO_CONFLICT, None,
+     "nor can a command substitution"),
+    ("W12", "git push origin tag v1 feat/estimand", REPO_MANY, None,
+     "a branch after a `tag <name>` pair is still checked"),
 ]
 
 SHOULD_STAY_SILENT = [
-    ("S1", "git push origin feat/estimand", REPO_CLEAN, None, None,
+    ("S1", "git push origin feat/estimand", REPO_CLEAN, None,
      "a branch that merges cleanly with the base stays silent"),
-    ("S2", "git push origin main", REPO_ON_BASE, None, None,
+    ("S2", "git push origin main", REPO_ON_BASE, None,
      "pushing the base branch itself stays silent"),
-    ("S3", "git push origin feat/estimand", REPO_BEHIND, None, None,
+    ("S3", "git push origin feat/estimand", REPO_BEHIND, None,
      "a branch merely behind the base is staleness, not divergence"),
-    ("S4", "git push --dry-run origin feat/estimand", REPO_CONFLICT, None, None,
+    ("S4", "git push --dry-run origin feat/estimand", REPO_CONFLICT, None,
      "a --dry-run push transfers nothing and stays silent"),
-    ("S5", "git push --delete origin feat/estimand", REPO_CONFLICT, None, None,
+    ("S5", "git push --delete origin feat/estimand", REPO_CONFLICT, None,
      "a --delete push stays silent"),
-    ("S6", "git status", REPO_CONFLICT, None, None,
+    ("S6", "git status", REPO_CONFLICT, None,
      "a non-push git command stays silent"),
-    ("S7", "echo 'git push origin main'", REPO_CONFLICT, None, None,
+    ("S7", "echo 'git push origin main'", REPO_CONFLICT, None,
      "a command merely quoting a push stays silent"),
     # The negative control for W5, and the reason the fetch is not decoration:
     # with the fetch suppressed, the same repository and the same command
     # report clean. A guard without the fetch would look exactly like this on
     # every stale clone.
     ("S8", "git push origin feat/estimand", REPO_STALE,
-     {"BASE_CONFLICT_NO_FETCH": "1"}, restale,
+     {"BASE_CONFLICT_NO_FETCH": "1"},
      "without the fetch, the stale clone reports clean (negative control)"),
+    ("S9", "git push origin", REPO_MANY, None,
+     "a clean HEAD stays silent though another branch conflicts"),
+    ("S10", "git push origin v1", REPO_MANY, None,
+     "a tag is not a branch headed for the base"),
+    ("S11", "git push origin feat/estimand:main", REPO_MANY, None,
+     "any branch pushed onto the base itself stays silent"),
+    ("S12", "git push --all origin", REPO_CONFLICT, None,
+     "`--all` names no one branch"),
+    ("S13", "git push origin :feat/estimand", REPO_CONFLICT, None,
+     "a deletion refspec sends nothing"),
+    ("S14", "git push --tags origin", REPO_CONFLICT, None,
+     "`--tags` alone sends no branch"),
+    ("S15", 'git push origin "v$VERSION"', REPO_CONFLICT, None,
+     "`v` and a variable is a version tag"),
+    ("S16", 'git push origin "refs/tags/$TAG"', REPO_CONFLICT, None,
+     "a tag whose name is a variable"),
+    ("S17", 'git push origin "$SHA:refs/tags/v1"', REPO_CONFLICT, None,
+     "a variable pushed to a tag"),
 ]
 
 NON_COMMAND_PAYLOADS = [
@@ -328,12 +358,113 @@ def test_merge_tree_status():
     return wrong
 
 
+LEASE_PUSH = "git push --force-with-lease origin HEAD:main"
+
+
+def test_moves_no_ref():
+    """A push the lease rejects is still rejected after the hook has run."""
+    work = build(fetch_into_clone=False)
+    head = os.path.join(work, ".git", "FETCH_HEAD")
+    before = _git(work, "for-each-ref")
+    state, _ = run_hook("git push origin feat/estimand", cwd=work)
+    run_hook(LEASE_PUSH, cwd=work)
+    push = subprocess.run(["git", "-C", work, *LEASE_PUSH.split()[1:]],
+                          capture_output=True, text=True, encoding="utf-8",
+                          env=ENV)
+    checks = {
+        "the hook read the remote and warned": state == "WARN",
+        "no ref moved": _git(work, "for-each-ref") == before,
+        "FETCH_HEAD was not written": not os.path.exists(head),
+        "the lease still rejects the push":
+            push.returncode != 0 and "stale info" in push.stderr,
+    }
+    print("\nleaves the clone alone:")
+    for desc, ok in checks.items():
+        print(f"  {'ok   ' if ok else 'WRONG'} {desc}")
+    return sum(not ok for ok in checks.values())
+
+
+def test_never_prompts():
+    """No remote read stops at a terminal prompt, and one read serves several
+    pushes. `git` is replaced on PATH by a script that records each call."""
+    stale = build(fetch_into_clone=False)
+    read = ["ls-remote", "fetch", "merge-tree"]
+    shim = tempfile.mkdtemp(prefix="base-conflict-shim-")
+    TEMP_DIRS.append(shim)
+    log = os.path.join(shim, "log")
+    path = os.path.join(shim, "git")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write("#!/bin/sh\n"
+                     'case "$1" in ls-remote|fetch|merge-tree) echo "$1|$GIT_TERMINAL_PROMPT|'
+                     f'$GIT_SSH_COMMAND" >> "{log}";; esac\n'
+                     f'exec "{shutil.which("git")}" "$@"\n')
+    os.chmod(path, 0o755)
+    env = {k: v for k, v in ENV.items() if k not in ("GIT_SSH", "GIT_SSH_COMMAND")}
+    wrong = 0
+    print("\nremote read:")
+    once = "git push origin v1 feat/clean && git push origin feat/clean"
+    twice = ["ls-remote", "merge-tree", "merge-tree"]
+    for own, value, cmd, repo, calls, want in (
+            ("GIT_SSH", "", "git push origin feat/estimand", stale, read,
+             "ssh -o BatchMode=yes"),
+            ("GIT_SSH", "/opt/my ssh/ssh", once, REPO_MANY, twice,
+             "'/opt/my ssh/ssh' -o BatchMode=yes"),
+            ("GIT_SSH_COMMAND", "ssh -i key", once, REPO_MANY, twice,
+             "ssh -i key -o BatchMode=yes"),
+            ("GIT_SSH_COMMAND", "plink -batch", once, REPO_MANY, twice,
+             "plink -batch")):
+        extra = {"PATH": shim + os.pathsep + env["PATH"],
+                 "GIT_SSH": "", "GIT_SSH_COMMAND": "", own: value}
+        run_hook(cmd, cwd=repo, extra_env=extra)
+        with open(log, encoding="utf-8") as handle:
+            got = handle.read().splitlines()
+        os.unlink(log)
+        ok = got == [f"{call}|0|{want}" for call in calls]
+        wrong += not ok
+        print(f"  {'ok   ' if ok else 'WRONG'} {own}={value!r}: {got}")
+    return wrong
+
+
+def test_budget():
+    """Once the shared budget is spent, no further git call starts."""
+    module = _load_hook_module()
+    module._deadline = module.time.monotonic() - 1
+    ok = module._git(["--version"]) is None
+    module._deadline = None
+    ok = ok and module._git(["--version"])[0] == 0
+    module.evaluate(f"git -C {REPO_CONFLICT} push origin feat/estimand")
+    ok = ok and module._deadline is not None
+    with open(os.path.join(ROOT, "hooks", "hooks.json"), encoding="utf-8") as handle:
+        entries = [h for groups in json.load(handle)["hooks"].values()
+                   for group in groups for h in group["hooks"]
+                   if h.get("script") == os.path.basename(HOOK)]
+    ok = ok and all(h["timeout"] > module.BUDGET_SECONDS for h in entries)
+    print(f"\n{'ok   ' if ok else 'WRONG'} the time budget stops git calls, below the hook's timeout")
+    return not ok
+
+
+def test_advice_and_bytes():
+    """The advice names the branch to switch to only when another is checked
+    out, and output that is not UTF-8 is still read."""
+    module = _load_hook_module()
+    notes = [module.evaluate(f"git -C {repo} push origin feat/estimand")[0]
+             for repo in (REPO_MANY, REPO_CONFLICT)]
+    blob = subprocess.run(["git", "-C", REPO_MANY, "hash-object", "-w", "--stdin"],
+                          input=b"caf\xe9", capture_output=True, check=True,
+                          env=ENV).stdout.decode("ascii").strip()
+    guessed = module.evaluate(f'git -C {REPO_CONFLICT} push origin "$REF"')[0]
+    ok = (["git switch feat/estimand" in note for note in notes] == [True, False]
+          and ["cannot expand" in note for note in (*notes, guessed)]
+          == [False, False, True]
+          and module._git(["cat-file", "blob", blob], cwd=REPO_MANY)[1] == "caf\ufffd")
+    print(f"{'ok   ' if ok else 'WRONG'} advice names the pushed branch; non-UTF-8 output is read")
+    return not ok
+
+
 def test_main():
     wrong = 0
     print("should WARN:")
-    for case_id, command, cwd, extra_env, prepare, desc in SHOULD_WARN:
-        if prepare:
-            prepare()
+    for case_id, command, cwd, extra_env, desc in SHOULD_WARN:
         got, out = run_hook(command, cwd=cwd, extra_env=extra_env)
         is_ok = got == "WARN"
         if is_ok and out:
@@ -348,9 +479,7 @@ def test_main():
         print(f"  {got:<6} {case_id:<4} {desc}")
 
     print("\nshould STAY SILENT:")
-    for case_id, command, cwd, extra_env, prepare, desc in SHOULD_STAY_SILENT:
-        if prepare:
-            prepare()
+    for case_id, command, cwd, extra_env, desc in SHOULD_STAY_SILENT:
         got, _ = run_hook(command, cwd=cwd, extra_env=extra_env)
         is_ok = got == "silent"
         wrong += not is_ok
@@ -384,14 +513,14 @@ MUTATIONS = {
     "M5 exit status": (
         "the legacy three-argument merge-tree always exits 0, so keying on "
         "its status can never fire",
-        [('["merge-tree", "--write-tree", base_ref, "HEAD"]',
-          '["merge-tree", base_ref, base_ref, "HEAD"]')],
-        {"W1", "W2", "W3", "W4", "W5", "W6", "W7"},
+        [('["merge-tree", "--write-tree", base, pushed]',
+          '["merge-tree", base, base, pushed]')],
+        {f"W{n}" for n in range(1, 13)},
     ),
     "fetch the base": (
         "without the fetch, a stale clone reports clean",
-        [('got = _git(["fetch", "--quiet", remote, base], cwd=git_root, timeout=20)',
-          'got = None')],
+        [("            live[key] = live_base(git_root, base, remote)",
+          "            live[key] = None")],
         {"W5"},
     ),
     "M3 resolve base": (
@@ -407,22 +536,22 @@ MUTATIONS = {
     "resolve the pushed remote": (
         "without reading the remote off the push, the base is looked up "
         "under `origin`, which in these fixtures is empty",
-        [("        remote = push_remote(rest, git_root)",
-          '        remote = "origin"')],
+        [("    remote = push_remote(argv, git_root)",
+          '    remote = "origin"')],
         {"W6", "W7"},
     ),
     "M4 skip the base": (
         "without the base-branch skip, pushing the base itself warns about "
         "its own divergence",
-        [("        if _current_branch(git_root) == base:\n            continue",
+        [("        if target == base:\n            continue",
           "        if False:\n            continue")],
-        {"S2"},
+        {"S2", "S11"},
     ),
     "M4b skip contained": (
         "the ancestor skip is a performance short-circuit, not a "
         "correctness guard: merge-tree cannot report a conflict when "
         "HEAD is an ancestor of the base, so nothing flips",
-        [('        if _git_ok(["merge-base", "--is-ancestor", "HEAD", base_ref],\n'
+        [('        if _git_ok(["merge-base", "--is-ancestor", commit, tip],\n'
           '                   cwd=git_root) is not None:\n            continue',
           '        if False:\n            continue')],
         # Deliberately empty, and the one clause here that is meant to be:
@@ -431,6 +560,12 @@ MUTATIONS = {
         # something flip here means the skip has acquired a correctness
         # role and both this entry and M4b need rewriting.
         set(),
+    ),
+    "M3b read the refspec": (
+        "checking HEAD instead of what the push names misses the branch and "
+        "misjudges a push onto the base",
+        [("    specs = push_positionals(argv)[0][1:]\n", "    specs = []\n")],
+        {"W8", "W9", "W12", "S13", "S15", "S16", "S17"},
     ),
 }
 
@@ -457,16 +592,12 @@ def test_mutations():
 
         try:
             flipped = set()
-            for case_id, cmd, cwd, extra_env, prepare, _ in SHOULD_WARN:
-                if prepare:
-                    prepare()
+            for case_id, cmd, cwd, extra_env, _ in SHOULD_WARN:
                 got, _out = run_hook(cmd, cwd=cwd, hook_path=path,
                                      extra_env=extra_env)
                 if got != "WARN":
                     flipped.add(case_id)
-            for case_id, cmd, cwd, extra_env, prepare, _ in SHOULD_STAY_SILENT:
-                if prepare:
-                    prepare()
+            for case_id, cmd, cwd, extra_env, _ in SHOULD_STAY_SILENT:
                 got, _out = run_hook(cmd, cwd=cwd, hook_path=path,
                                      extra_env=extra_env)
                 if got != "silent":
@@ -485,7 +616,9 @@ def test_mutations():
 
 if __name__ == "__main__":
     w0 = test_push_remote()
-    w1 = test_merge_tree_status() + test_main()
+    w1 = (test_merge_tree_status() + test_main() + test_moves_no_ref()
+          + test_never_prompts() + test_budget()
+          + test_advice_and_bytes())
     w2 = test_mutations()
     for d in TEMP_DIRS:
         shutil.rmtree(d, ignore_errors=True)

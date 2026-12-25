@@ -430,6 +430,8 @@ jobs:
         # ai-config#2992: scripts/lib/shellcmd.py argv splitting, heredoc
         # blanking, and git-invocation classification.
         run: python3 scripts/test_shellcmd.py
+      - name: Test the retry of a command Windows fails to start
+        run: python3 scripts/test_start_retry.py
       - name: Run shell-fixture library tests
         # ai-config#5704: scripts/lib/shell_fixtures.py and findbash.py, which
         # give the hook suites a shell and fake commands that start on Windows,

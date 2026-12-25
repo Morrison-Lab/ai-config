@@ -17,6 +17,7 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 from poll_errors import record_poll_error  # noqa: E402
+from start_retry import run_retrying_start  # noqa: E402
 
 POLL_SECONDS = 120
 # How much of a CLI's own output an error entry keeps. The entry reaches the
@@ -58,6 +59,15 @@ IS_WINDOWS = os.name == "nt"
 # session lived. The flag was only ever applied to the daemon's own launch.
 NO_WINDOW = ({"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)}
              if IS_WINDOWS else {})
+
+
+def _run_once(command, **kwargs):
+    return subprocess.run(command, **kwargs, **NO_WINDOW)
+
+
+def run_cli(command, **kwargs):
+    """Run one `gh` or `glab` command, retrying when Windows fails to start it."""
+    return run_retrying_start(_run_once, command, **kwargs)
 
 
 def write_state(value):
@@ -152,10 +162,10 @@ def require_cli():
 
 def gh_search_prs(*qualifiers):
     """One `gh search prs` arm, as a list of PR objects."""
-    result = subprocess.run(
+    result = run_cli(
         [GH_PATH, "search", "prs", "--state", "open", "--limit", "1000",
          "--json", "number,repository,title,updatedAt,url", *qualifiers],
-        capture_output=True, text=True, timeout=60, check=True, **NO_WINDOW)
+        capture_output=True, text=True, timeout=60, check=True)
     pull_requests = json.loads(result.stdout)
     # `gh search prs --json` writes an array of objects. Anything else
     # is refused rather than stored: poll_once() catches ValueError
@@ -186,9 +196,8 @@ def gh_owners():
     owners = []
     for arguments in (["api", "user", "--jq", ".login"],
                       ["api", "--paginate", "user/orgs", "--jq", ".[].login"]):
-        result = subprocess.run([GH_PATH, *arguments],
-                                capture_output=True, text=True, timeout=60, check=True,
-                                **NO_WINDOW)
+        result = run_cli([GH_PATH, *arguments],
+                         capture_output=True, text=True, timeout=60, check=True)
         owners.extend(line.strip() for line in result.stdout.splitlines() if line.strip())
     if not owners:
         raise OSError("gh api resolved no owner to scope the workflow-bot PR search to")
@@ -282,9 +291,9 @@ def glab_hosts():
     cut_short = None
     cmd_name = "glab auth status --all"
     try:
-        result = subprocess.run(
+        result = run_cli(
             [GLAB_PATH, "auth", "status", "--all"],
-            capture_output=True, text=True, timeout=POLL_SECONDS, **NO_WINDOW)
+            capture_output=True, text=True, timeout=POLL_SECONDS)
         output = (result.stdout or "") + (result.stderr or "")
         none_listed = f"(exit {result.returncode})"
     except subprocess.TimeoutExpired as error:
@@ -301,9 +310,9 @@ def glab_hosts():
     if "unknown flag: --all" in output:
         cmd_name = "glab auth status"
         try:
-            result = subprocess.run(
+            result = run_cli(
                 [GLAB_PATH, "auth", "status"],
-                capture_output=True, text=True, timeout=POLL_SECONDS, **NO_WINDOW)
+                capture_output=True, text=True, timeout=POLL_SECONDS)
             output = (result.stdout or "") + (result.stderr or "")
             none_listed = f"(exit {result.returncode})"
             cut_short = None
@@ -332,12 +341,12 @@ def _captured_text(captured):
 
 def host_merge_requests(host):
     """Every open merge request the user authored on one GitLab host."""
-    response = subprocess.run(
+    response = run_cli(
         [
             GLAB_PATH, "api", "--hostname", host, "--paginate",
             "merge_requests?scope=created_by_me&state=opened&per_page=100"
         ],
-        capture_output=True, text=True, timeout=60, check=True, **NO_WINDOW)
+        capture_output=True, text=True, timeout=60, check=True)
     merge_requests = []
     for page in json_documents(response.stdout):
         # A page is a JSON array of merge requests. glab exits non-zero on

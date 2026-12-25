@@ -113,8 +113,9 @@ MERGE_CALL_RX = re.compile(
 
 AGENT_TOOLS = {"Agent", "Task", "Workflow"}
 _PR = r"(?:#\d+|/pull/\d+|/merge_requests/\d+)"
-AGENT_MERGED_RX = re.compile(
-    rf"(?<!not )\bmerged\b[^.\n]{{0,40}}{_PR}|{_PR}\b[^.\n]{{0,40}}(?<!not )\bmerged\b", re.I)
+# "to be merged", "can be merged" and "not yet merged" report no merge.
+_MERGED = r"(?<!\bnot )(?<!\byet )(?<!\bbe )(?<!\bnever )(?<!\bonce )(?<!\buntil )\bmerged\b"
+AGENT_MERGED_RX = re.compile(rf"{_MERGED}[^.\n]{{0,40}}{_PR}|{_PR}\b[^.\n]{{0,40}}{_MERGED}", re.I)
 
 
 def _is_question(prose, end):

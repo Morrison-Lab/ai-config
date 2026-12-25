@@ -149,6 +149,10 @@ CASES = [
     ([USER, call("a1", name="Agent"), result("#12 is clean but not merged.", "a1"),
       reply("The rest will merge once green.")], True,
      "a subagent's report that a PR is not merged does not"),
+    *(([USER, call("a1", name="Agent"), result(report, "a1"), reply("The rest will merge once green.")], True,
+       f"a subagent's {report!r} does not")
+      for report in ("#12 is clean and ready to be merged.", "Not yet merged: #12.", "#12 can be merged now.",
+                     "Once merged, #12 closes the issue.")),
 
     # Confirmation is scoped to merge calls since the last user turn
     ([USER, call("m1", MERGE_CMD), result(MERGED, "m1"),

@@ -810,8 +810,8 @@ def evaluate(command: str):
         for (call, _), (n, status, out) in zip(runnable, results):
             if n == "check-term-links" and unfetched.intersection(terms_from(git_root, call)):
                 kept = without_stale_allow(out)
-                if kept != out and not re.search(r"^::(?:error|warning)", kept, re.M):
-                    continue  # nothing else failed, and the note above says why
+                if kept != out and not re.search(r"^(?:::error|::warning|Traceback )", kept, re.M):
+                    continue  # nothing else failed, a crash included, and the note above says why
                 out = kept
             if status == "fail" and only_uncommitted(git_root, out):
                 notes.append(f"{n} reports only uncommitted text, which this push does not carry. Fix it before "

@@ -606,7 +606,10 @@ On [ai-config#5974](https://github.com/Morrison-Lab/ai-config/pull/5974) a foreg
 `${{ github.event.* }}` cannot, except the two forms the script substitutes itself: the `github.base_ref || github.event.repository.default_branch` base-branch expression and `github.event.pull_request.base.sha`, both read as `--base` (ai-config#4015, ai-config#5656).
 
 - **Do:** pass the value a new step needs through a plain script argument or a flag with a local default, and run `python3 scripts/run-local-validation.py --list` to see the step's status before pushing.
+- **Do:** give a step that diffs against the base `origin/${{ github.base_ref || github.event.repository.default_branch }}`.
 - **Don't:** write `${{ github.event.* }}` into a new step's `run:` body when the script can read the value another way.
+- **Don't:** give it `github.event.pull_request.base.sha`, which can be older than the `main` the checked-out merge holds,
+  so lines from other merged pull requests count as added ([ai-config#7412](https://github.com/Morrison-Lab/ai-config/issues/7412), 2026-12-25).
 
 ## A hook test that adds a check updates its printed total and guards the hook's crash
 

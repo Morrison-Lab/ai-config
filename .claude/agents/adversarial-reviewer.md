@@ -1436,6 +1436,13 @@ Run the search yourself in both, `git grep` and `git log --all -S '<id>'`;
 do not report silence from `hooks/warn-link-target-nonexistence.py` as a pass, since it sees only that some history search ran, never which repository it ran in.
 See [`verify-the-right-artifact`](../../shared/workflow/verify-the-right-artifact.md) ([ai-config#6560](https://github.com/Morrison-Lab/ai-config/issues/6560)).
 
+## Math GitHub will not draw
+
+`hooks/warn-github-math-macro.py` warns when math in an issue, pull request or comment uses `\operatorname`, the one macro seen to fail.
+In a PR's description and comments, flag any formula that holds a macro GitHub may refuse, one defined in a Quarto macros file included,
+and any claim that a formula renders when the evidence is the served HTML, where GitHub's error never appears.
+See [`use-math-macros`](../../skills/use-math-macros/SKILL.md#math-in-a-github-post) (ai-config#3366).
+
 ## Post sent beside the Write of its body
 
 On a transcript or script that posts a comment, issue, PR body or commit message from a file, check that each post's file has a name of its own and that the post runs after the Write of that file returned, not in the same step.

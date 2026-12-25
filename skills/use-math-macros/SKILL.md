@@ -301,6 +301,19 @@ Rscript -e 'print(spelling::spell_check_package())'   # must be 0 rows
 Commit the rewritten `.qmd`, the `include` line, the submodule pointer, and the
 `WORDLIST` on a branch, open a PR, and drive it to clean.
 
+## Math in a GitHub post
+
+GitHub draws the math in an issue, pull request or comment itself, from a list of allowed macros, and it knows none of the shared ones.
+Write such math in plain LaTeX, and never use `\operatorname`: one refused macro replaces the whole formula with "The following macros are not allowed"
+(measured 2026-09-08, [ai-config#3366](https://github.com/Morrison-Lab/ai-config/issues/3366)).
+`hooks/warn-github-math-macro.py` warns on the macros seen to fail; GitHub publishes no list.
+
+- **Do:** write `p(x)`, or `\text{logit}(p)`, and look at the posted page in a browser.
+- **Don't:** copy the expansion of a Quarto macro, such as `\operatorname{p}(x)`, into a post.
+- **Don't:** search the page's HTML for the error message.
+  GitHub draws the message in the browser, so the served HTML never holds it.
+  Search instead for the macro's name inside an element that has a `data-run-id` attribute.
+
 ## Install LaTeX packages to test macros in a cloud session without a prompt
 
 A new or changed macro needs a PDF check, since MathJax accepts what LaTeX rejects (`tools/check_latex.py` in `Morrison-Lab/macros`).

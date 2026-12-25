@@ -2732,6 +2732,13 @@
         "hooks": [
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-github-math-macro.py",
+            "timeout": 10,
+            "script": "warn-github-math-macro.py",
+            "why": "ai-config#3366: GitHub replaced a whole formula with an error because it held \\operatorname (serocalculator#679, #687). Warns when math in an issue, PR or comment body uses a macro seen to fail. Fails open."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-misfired-bot-command.py",
             "timeout": 10,
             "script": "no-misfired-bot-command.py",

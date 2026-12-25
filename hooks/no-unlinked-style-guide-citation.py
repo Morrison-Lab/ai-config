@@ -147,10 +147,16 @@ def read_file(path, cwd, heredocs):
         return None
 
 
-def api_bodies(argv, cwd, heredocs):
+def is_post_path(word, more_paths):
+    """Whether a `gh api` word is an endpoint whose body the caller reads."""
+    path = word.split("?")[0]
+    return not word.startswith("-") and any(
+        pattern.search(path) for pattern in (API_PATH, more_paths) if pattern)
+
+
+def api_bodies(argv, cwd, heredocs, more_paths=None):
     """Bodies a `gh api` call to a comment or review endpoint would post."""
-    paths = [a for a in argv[2:] if not a.startswith("-") and API_PATH.search(a.split("?")[0])]
-    if not paths:
+    if not any(is_post_path(a, more_paths) for a in argv[2:]):
         return []
     bodies = []
     for flag, value in zip(argv, argv[1:]):
@@ -265,8 +271,11 @@ def segment_words(segment):
     return segment.split()
 
 
-def bash_bodies(command, cwd):
+def bash_bodies(command, cwd, more_verbs=frozenset(), more_paths=None):
     """Each comment body a Bash command would post.
+
+    A caller that also reads issue or pull request bodies names their `gh`
+    verbs in `more_verbs` and their API paths in the pattern `more_paths`.
 
     A body built from a command substitution over a heredoc
     (`--body "$(cat <<'EOF' ... EOF)"`) cannot be read from the argv, so
@@ -289,11 +298,10 @@ def bash_bodies(command, cwd):
             if words[:1] == ["cd"] and len(words) > 1:
                 cwd = os.path.join(cwd, os.path.expanduser(words[1]))
             elif words[:2] == ["gh", "api"]:
-                found = api_bodies(words, cwd, heredocs)
-                posts = posts or any(API_PATH.search(w.split("?")[0]) for w in words[2:]
-                                     if not w.startswith("-"))
+                found = api_bodies(words, cwd, heredocs, more_paths)
+                posts = posts or any(is_post_path(w, more_paths) for w in words[2:])
                 bodies += found
-            elif words[:1] == ["gh"] and tuple(words[1:3]) in GH_POST:
+            elif words[:1] == ["gh"] and tuple(words[1:3]) in GH_POST | more_verbs:
                 bodies += cli_bodies(words, cwd, heredocs)
                 posts = True
             argv = []

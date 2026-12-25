@@ -443,6 +443,14 @@ def classify(owner, repo, number, deadline):
     paths = res[0] if isinstance(res, tuple) else res
     if paths and all(mod.is_infra_path(p) for p in paths):
         return f"all {len(paths)} changed paths are CI, tooling or agent configuration"
+    # The grant covers a docstring-only PR too (ai-config#6630).
+    head_sha = res[1] if isinstance(res, tuple) else ""
+    mod.DOCSTRING_FETCH_BUDGET_S = deadline - time.monotonic()
+    try:
+        if mod.docstring_only_applies(f"{owner}/{repo}", number, set(paths), head_sha):
+            return "it changes only Python docstrings"
+    except Exception:
+        return None
     return None
 
 

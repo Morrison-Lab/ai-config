@@ -624,6 +624,11 @@ and it also passes the `post-render` entry in `_quarto*.yml` that runs the scrip
 The script has to equal qwt's current copy, apart from `# check-<name>: allow` lines,
 so copy it from qwt and not from a sibling site, whose copy can be older.
 
+`docstring_only_applies` counts a PR whose other changes are all Python docstrings as infra
+(Ezra, 2026-12-10, of [csci201#120](https://github.com/Morrison-Lab/csci201/pull/120): "docstrings are infra";
+[ai-config#6630](https://github.com/Morrison-Lab/ai-config/issues/6630)).
+A changed comment, a reformatted line, a docstring the script prints, or a file under a page folder such as `chapters/` denies.
+
 `submodule_removal_applies` counts removing a submodule as infra
 (Ezra, 2026-12-22, of [ifp#75](https://github.com/Morrison-Lab/ifp/pull/75): "make it infra";
 [ai-config#7071](https://github.com/Morrison-Lab/ai-config/issues/7071)):

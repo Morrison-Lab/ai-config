@@ -142,6 +142,12 @@ A shared site script that changes no page is infrastructure, together with the `
 The scripts are listed by name in the guard's `SITE_SCRIPTS`, which holds `anchor-index.py`.
 Copy the script from the current `main` of [`Morrison-Lab/qwt`](https://github.com/Morrison-Lab/qwt), not from another site,
 because the guard compares the copy with that one and ignores only `# check-<name>: allow` lines.
+A docstring fix counts as infrastructure too (Ezra, 2026-12-10, of [csci201#120](https://github.com/Morrison-Lab/csci201/pull/120): "docstrings are infra";
+[ai-config#6630](https://github.com/Morrison-Lab/ai-config/issues/6630)).
+The guard passes a PR whose other changed lines are all docstrings in Python files,
+outside the folders whose code a page shows (`chapters/`, `_subfiles/`, `exercises/`, `slides/`).
+Merge such a PR once it is fully clean, and do not hand Ezra a merge line for it.
+A changed code comment is still content, so keep it out of a docstring PR.
 Every other rule in this section still binds, including the clean automated review on the current head,
 so a quota-skipped review still holds the merge.
 The test is effect rather than file type: infrastructure is whatever does not directly change the repo's consumer's experience.

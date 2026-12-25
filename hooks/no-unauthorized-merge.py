@@ -21,7 +21,8 @@ moves blocks into new subfiles included where they stood
 changes only Quarto filter lists besides (quarto_filters_applies,
 ai-config#6309), or that adds a shared site script copied from
 Morrison-Lab/qwt with its post-render entry (site_script_applies,
-ai-config#7068).
+ai-config#7068), or that otherwise changes only Python docstrings
+(docstring_only_applies, ai-config#6630).
 """
 from __future__ import annotations
 
@@ -3100,6 +3101,8 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
             return True
         if site_script_applies(target.lower(), number, set(paths), head_sha):
             return True
+        if docstring_only_applies(target.lower(), number, set(paths), head_sha):
+            return True
         return pure_move_applies(target.lower(), number, set(paths), head_sha)
     except Exception:
         return False
@@ -3782,6 +3785,102 @@ def site_script_applies(target: str, number: int, paths: set, head_sha: str) -> 
         _diff_without(text, SITE_SCRIPTS),
         lambda p: fetch_file_text(target, p, head_sha, deadline),
         _site_script_line, lambda lines, i: False)
+
+
+# --- Docstring-only PRs count as infra (ai-config#6630) --------------------
+#
+# Ezra, 2026-12-10, of csci201#120: "docstrings are infra". The rest of the
+# PR must be Python files edited in place, whose two versions parse to the
+# same syntax tree without their docstrings and have the same lines once the
+# docstrings and blank lines are dropped. So a changed comment or a
+# reformatted line is still content. So is a docstring whose text the file
+# reads (other than as an argparse help text), one in a script Quarto or
+# Jupytext renders from cell markers, and one under a page directory, whose
+# code a page shows.
+DOCSTRING_FETCH_BUDGET_S = 4.0
+_PAGE_DIRS = frozenset({"chapters", "_subfiles", "exercises", "slides"})
+_CELL_MARKER = re.compile(r"[ \t]*#[ \t]*(?:%%|---[ \t]*$|\+(?:[ \t]*$|-))")
+_DOC_READERS = frozenset({"__doc__", "getdoc", "getcomments", "getsource", "getsourcelines"})
+_PLAIN_SECTION_HEAD = ("diff --git ", "index ", "--- ", "+++ ")
+
+
+def _without_docstrings(lines: list) -> tuple | None:
+    """(a dump of the syntax tree, the nonblank lines) of a Python file, both
+    without its docstrings; or None when it does not parse, reads a docstring
+    other than as a help text, or has code on a docstring's lines."""
+    import ast
+    import warnings
+    text = "\n".join(lines) + "\n"
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        try:
+            tree = ast.parse(text)
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
+            return None
+    help_text = {id(k.value) for k in ast.walk(tree)
+                 if isinstance(k, ast.keyword) and k.arg in ("description", "epilog")}
+    dropped = set()
+    for node in ast.walk(tree):
+        names = {getattr(node, x, None) for x in ("id", "attr", "name")}
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            names.add(node.value)
+        if names & _DOC_READERS and id(node) not in help_text:
+            return None
+        if (isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+                and ast.get_docstring(node, clean=False) is not None):
+            doc = node.body[0]
+            own = "\n".join(lines[doc.lineno - 1:doc.end_lineno])
+            if own.strip() != ast.get_source_segment(text, doc):
+                return None
+            dropped |= set(range(doc.lineno - 1, doc.end_lineno))
+            node.body = node.body[1:]
+    return ast.dump(tree), [x for i, x in enumerate(lines) if i not in dropped and x.strip()]
+
+
+def docstrings_only(text: str, rest: set, head_text) -> bool:
+    """True when diff `text` changes each file in `rest` in place, and only in
+    its docstrings."""
+    for part in re.split(r"(?m)^(?=diff --git )", text):
+        m = _DIFF_HEADER.fullmatch(part.split("\n", 1)[0])
+        if not part or (m and not {m.group(1), m.group(2)} & rest):
+            continue
+        top = part.split("\n@@", 1)
+        if (not m or m.group(1) != m.group(2) or len(top) != 2
+                or not all(x.startswith(_PLAIN_SECTION_HEAD) for x in top[0].split("\n"))
+                or _odd_space(part)):
+            return False
+    for path in sorted(rest):
+        got = head_text(path)
+        if not got or _odd_space(got):
+            return False
+        head = got.splitlines()
+        built = _base_ordered(text, path, head)
+        if not built or any(_CELL_MARKER.match(x) for x in built[0] + head):
+            return False
+        base_code, head_code = _without_docstrings(built[0]), _without_docstrings(head)
+        if base_code is None or base_code != head_code:
+            return False
+    return True
+
+
+def _odd_space(text: str) -> bool:
+    """True when a line of `text` holds whitespace other than spaces and tabs,
+    which can end a line for one reader and not for another."""
+    return any(_OTHER_SPACE.search(x) for x in text.split("\n"))
+
+
+def docstring_only_applies(target: str, number: int, paths: set, head_sha: str) -> bool:
+    """True when PR `number` in `target` changes nothing outside infra paths
+    but Python docstrings."""
+    rest = {p for p in paths if not is_infra_path(p)}
+    if not head_sha or not rest or any(
+            not p.endswith(".py") or _PAGE_DIRS & set(p.split("/")[:-1]) for p in rest):
+        return False
+    deadline = time.monotonic() + DOCSTRING_FETCH_BUDGET_S
+    text = fetch_pr_text(target, number, "diff", deadline)
+    if not text or not _diff_names_all(text, paths):
+        return False
+    return docstrings_only(text, rest, lambda p: fetch_file_text(target, p, head_sha, deadline))
 
 
 # --- Pure-move PRs count as infra (ai-config#6189) ------------------------

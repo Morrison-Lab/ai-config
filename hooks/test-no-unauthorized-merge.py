@@ -2455,6 +2455,49 @@ _ss_case("a site script plus a page is content", "BLOCK", files=[_QF_P, _SS, "in
          diff=_qf_diff([" project:"], start=1) + _SS_DIFF + _born_line("index.qmd"))
 
 
+# A PR that changes only Python docstrings is infra (Ezra, 2026-12-10,
+# "docstrings are infra"; ai-config#6630, csci201#120's shape).
+def _ds_case(desc, want, path, base, head, status=""):
+    old, new = base.splitlines(), head.splitlines()
+    diff = (f"diff --git a/{path} b/{path}\n{status}index 1111111..2222222 100644\n--- a/{path}\n+++ b/{path}\n"
+            f"@@ -1,{len(old)} +1,{len(new)} @@\n" + "".join(f"-{x}\n" for x in old)
+            + "".join(f"+{x}\n" for x in new))
+    _move_case(desc, want, [path], {(_L, 15, "diff"): diff, (_L, path, TEST_HEAD_SHA): head})
+
+
+_DS_PY = ('#!/usr/bin/env python3\n"""Old text."""\nimport argparse\n\n\ndef f(x):\n    """Old."""\n'
+          '    # Old note.\n    return x  # old\n\n\nP = argparse.ArgumentParser(description=__doc__)\n')
+_DS_NEW = _DS_PY.replace("Old text", "New\n\ntext").replace("Old.", "New.")
+_ds_case("a docstring fix in a Python tool is infra", "allow", "src/course.py", _DS_PY, _DS_NEW)
+_ds_case("a docstring added to a function is infra", "allow", "src/a.py",
+         "def f():\n    return 1\n", 'def f():\n    """One."""\n    return 1\n')
+_ds_case("a docstring fix plus a code change is content", "BLOCK", "src/a.py", _DS_PY,
+         _DS_NEW.replace("return x", "return x + 1"))
+_ds_case("a changed string that is not a docstring is content", "BLOCK", "src/a.py",
+         'def f():\n    x = """Old."""\n    return x\n', 'def f():\n    x = """New."""\n    return x\n')
+_ds_case("a docstring the program writes out is content", "BLOCK", "src/a.py",
+         '"""Old."""\nprint(__doc__)\n', '"""New."""\nprint(__doc__)\n')
+_ds_case("a docstring read through inspect is content", "BLOCK", "src/a.py",
+         'import inspect\ndef f():\n    """Old."""\nprint(inspect.getdoc(f))\n',
+         'import inspect\ndef f():\n    """New."""\nprint(inspect.getdoc(f))\n')
+_ds_case("a changed shebang is content", "BLOCK", "src/a.py", _DS_PY, _DS_PY.replace("env python3", "env python2"))
+_ds_case("a changed code comment is content", "BLOCK", "src/a.py", _DS_PY, _DS_NEW.replace("# old", "# new"))
+_ds_case("a reformatted line is content", "BLOCK", "src/a.py", _DS_PY, _DS_NEW.replace("f(x):", "f( x ):"))
+_ds_case("a script Quarto renders by cell markers is content", "BLOCK", "src/a.py",
+         '# %% [markdown]\n"""Old."""\n', '# %% [markdown]\n"""New."""\n')
+_ds_case("a blank line added inside another string is content", "BLOCK", "src/a.py",
+         '"""Old."""\nx = """a\nb"""\n', '"""New."""\nx = """a\n\nb"""\n')
+_ds_case("code on a docstring's line is content", "BLOCK", "src/a.py",
+         '"""Old."""\nx = 1\n', '"""New."""; x = 1\n')
+_ds_case("Python that does not parse is content", "BLOCK", "src/a.py", '"""Old."""\nif:\n', '"""New."""\nif:\n')
+_ds_case("a docstring in code a page shows is content", "BLOCK", "chapters/a.py", _DS_PY, _DS_NEW)
+_ds_case("a docstring fix with a mode change is content", "BLOCK", "src/a.py", _DS_PY, _DS_NEW,
+         status="old mode 100644\nnew mode 100755\n")
+_ds_case("a new file with only a docstring is content", "BLOCK", "src/a.py", "", '"""New."""\n', status="new file mode 100644\n")
+_ds_case("a docstring in a file of another language is content", "BLOCK", "src/a.jl",
+         '"""Old."""\nf(x) = x\n', '"""New."""\nf(x) = x\n')
+
+
 # A file reorganization counts as infra (ai-config#6274): subfiles move into
 # a topic folder, and the include lines naming them follow, written through
 # mds's link to its own root.

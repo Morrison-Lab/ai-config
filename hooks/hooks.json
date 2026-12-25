@@ -740,6 +740,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-out-of-order-stack-merge.py",
+            "timeout": 25,
+            "script": "no-out-of-order-stack-merge.py",
+            "why": "ai-config#5793: on 2026-11-17 lds#2777 was squash-merged into the branch of the open lds#2775 instead of main, and on 2026-11-19 lds#2856 was squash-merged while lds#2860 was stacked on it. No merge gate read the base branch. DENIES a gh or gh api merge when the PR's base is not the default branch and is the head of an open PR, or when a squash or rebase merge hits a PR whose head branch is the base of an open PR. ALLOW_STACK_MERGE=1 overrides. A failed GitHub read denies nothing and says so."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-delete-branch-under-stacked-pr.py",
             "timeout": 25,
             "script": "no-delete-branch-under-stacked-pr.py",
@@ -1462,6 +1469,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-out-of-order-stack-merge.py",
+            "timeout": 25,
+            "script": "no-out-of-order-stack-merge.py",
+            "why": "The MCP half of the Bash entry (ai-config#5793): mcp__github__merge_pull_request. Same script, same denial; an MCP call has no override."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" block-merge-without-clean-checker.py",
             "timeout": 20,
             "script": "block-merge-without-clean-checker.py",
@@ -1719,7 +1733,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-raw-math-notation.py",
             "timeout": 10,
             "script": "warn-raw-math-notation.py",
-            "why": "User directive 2026-10-02: any LaTeX math, in any repo or format, uses the shared semantic macros (d-morrison/macros) wherever a macro names the concept. Broken in a manuscript whose first equation spelled an expectation in raw LaTeX; the rule is broken at composition time inside a Write or Edit, which prose cannot reach. Warns, never blocks: a raw spelling can be deliberate. Patterns live in scripts/lib/raw_math.py, shared with the scripts/check-raw-math.py lint. Tracked as #4221."
+            "why": "User directive 2026-10-02: any LaTeX math, in any repo or format, uses the shared semantic macros (Morrison-Lab/macros) wherever a macro names the concept. Broken in a manuscript whose first equation spelled an expectation in raw LaTeX; the rule is broken at composition time inside a Write or Edit, which prose cannot reach. Warns, never blocks: a raw spelling can be deliberate. Patterns live in scripts/lib/raw_math.py, shared with the scripts/check-raw-math.py lint. Tracked as #4221."
           },
           {
             "type": "command",

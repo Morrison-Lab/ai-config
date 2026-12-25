@@ -31,6 +31,17 @@ and its commits then never reach `main`
 Request its reviews explicitly, since a draft does not start the review bot.
 `hooks/warn-ready-stacked-pr.py` warns when one is opened ready ([ai-config#7111](https://github.com/Morrison-Lab/ai-config/issues/7111)).
 
+**Merge a stack from the bottom, and merge every PR that has another stacked on it with a merge commit.**
+A stacked PR merged first lands on its base's branch instead of `main`
+([lds#2777](https://github.com/Morrison-Lab/lds/pull/2777), 2026-11-17),
+and a squash gives the bottom PR's commits new ids, so each PR above it conflicts
+([lds#2856](https://github.com/Morrison-Lab/lds/pull/2856), 2026-11-19).
+Read the PR's base, and list the open PRs based on its head branch, before you write the merge command.
+`hooks/no-out-of-order-stack-merge.py` denies both mistakes ([ai-config#5793](https://github.com/Morrison-Lab/ai-config/issues/5793)).
+
+- **Do:** merge the bottom PR with `--merge`, check that the next one now targets `main`, then merge that one.
+- **Don't:** squash-merge a PR because its own checks are clean, without reading its base branch.
+
 For every other pair, draft-gating is the last resort, not the default, because it costs something real:
 converting a ready PR to draft **drops auto-merge and merge-queue membership**,
 and a draft doesn't trigger the `@claude` review bot (see `shared/workflow/pr-on-claim.md`),

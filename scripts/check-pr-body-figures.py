@@ -316,7 +316,7 @@ def get_link_counts(repo_root: Path) -> Optional[Tuple[int, int]]:
                     continue
                 seen_files.add(md)
                 text = md.read_text(encoding="utf-8")
-                text = strip_fences(text)
+                text = strip_fences(text, swallow_unclosed=True)
                 text = inline_re.sub("", text)
                 files_checked += 1
                 for m in link_re.finditer(text):

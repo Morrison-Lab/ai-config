@@ -197,8 +197,10 @@ STALE_FILE = """\
 """
 
 
-def _run_hook(repo, command, extra_env=None):
+def _run_hook(repo, command, extra_env=None, payload_cwd=None):
     payload = {"tool_name": "Bash", "tool_input": {"command": command}}
+    if payload_cwd:
+        payload["cwd"] = payload_cwd
     env = {k: v for k, v in os.environ.items() if k != "ANTIGRAVITY_AGENT"}
     if extra_env:
         env.update(extra_env)
@@ -244,6 +246,42 @@ def end_to_end_results():
         shutil.rmtree(stale_repo, ignore_errors=True)
         shutil.rmtree(clean_repo, ignore_errors=True)
     return stale, clean, non_commit, stale_antigravity
+
+
+def other_repo_results():
+    """(cases, failures) for commits that act on a repository other than the one
+    the hook process stands in (ai-config#2026)."""
+    stale_repo = _scratch_repo("6", "20")
+    clean_repo = _scratch_repo("6", "6\n#SBATCH --time=01:00:00")
+    cases = [  # name, where the hook runs, payload cwd, command, warns?
+        ("cd to a clean repo", stale_repo, None,
+         f"cd {clean_repo} && git commit -m x", False),
+        ("cd to a stale repo", clean_repo, None,
+         f"cd {stale_repo} && git commit -m x", True),
+        ("git -C a clean repo", stale_repo, None,
+         f"git -C {clean_repo} commit -m x", False),
+        ("git -C a stale repo", clean_repo, None,
+         f"git -C {stale_repo} commit -m x", True),
+        ("payload cwd is clean", stale_repo, clean_repo,
+         "git commit -m x", False),
+        ("payload cwd is stale", clean_repo, stale_repo,
+         "git commit -m x", True),
+        ("cd to an unexpanded variable", stale_repo, None,
+         'cd "$repo" && git commit -m x', False),
+        ("GIT_DIR= prefix", stale_repo, None,
+         f"GIT_DIR={clean_repo}/.git git commit -m x", False),
+    ]
+    failures = 0
+    try:
+        for name, repo, payload_cwd, command, warns in cases:
+            got = bool(_run_hook(repo, command, payload_cwd=payload_cwd))
+            failures += got != warns
+            print(f"{'PASS' if got == warns else 'FAIL'}: other repo: {name} "
+                  f"({'warned' if got else 'silent'})")
+    finally:
+        shutil.rmtree(stale_repo, ignore_errors=True)
+        shutil.rmtree(clean_repo, ignore_errors=True)
+    return len(cases), failures
 
 
 # --------------------------------------------------------------------------
@@ -400,11 +438,14 @@ def main():
     else:
         print("PASS: hook silent on a non-commit command")
 
+    other_repo_cases, other_repo_failed = other_repo_results()
+    failures += other_repo_failed
+
     failures += run_mutations(baseline)
 
     # +6: 2 incident-literal checks and 4 end-to-end checks (stale, stale_antigravity,
     # clean, non_commit).
-    total = len(CASES) + len(MUTATIONS) + 6
+    total = len(CASES) + len(MUTATIONS) + other_repo_cases + 6
     if failures:
         print(f"{failures} failure(s) across {total} checks")
         return 1

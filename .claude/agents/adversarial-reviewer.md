@@ -1021,6 +1021,10 @@ See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-c
 On a transcript or a set of PRs from one session, list each open PR whose base is another open PR's branch.
 Report one that is not a draft, unless its author, and no person, merges the whole stack.
 Read the base and draft state from the PR itself, since `hooks/warn-ready-stacked-pr.py` only sees the call that opens a PR, and not a base in a variable or a file, or a base changed later.
+Report also a stacked PR that merged into its base's branch while the base's own PR was still open,
+and a squash or rebase merge of a PR that another open PR was based on
+([surface-merge-order](../../shared/workflow/surface-merge-order.md), [ai-config#5793](https://github.com/Morrison-Lab/ai-config/issues/5793)).
+`hooks/no-out-of-order-stack-merge.py` denies both for the merges it can read, and not a merge made on github.com.
 See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-config#7111](https://github.com/Morrison-Lab/ai-config/issues/7111)).
 
 ## Unrequested sweeps
@@ -1328,6 +1332,9 @@ See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defa
 
 ## Do bullet placed after a Don't
 
+Flag a new Do/Don't pair that only a blank line separates from a bullet list above it, since the two render as one list.
+`python3 scripts/check-merged-lists.py <file>...` names each one ([ai-config#4282](https://github.com/Morrison-Lab/ai-config/issues/4282)).
+
 Flag a new `- **Do:**` bullet that comes after a `- **Don't:**` bullet in the same block.
 The usual cause is a rule appended at the end of an existing list.
 `scripts/check-do-dont-order.py --strict --base-ref origin/main` decides it, and CI runs it on the blocks a branch touches.
@@ -1554,3 +1561,16 @@ An abandoned agent worktree stays locked, and finished work can sit there unseen
 `python3 scripts/check-unpushed-worktrees.py --repo <repo>` lists each such worktree, and `hooks/warn-unpushed-worktrees.py` names the old ones at session start.
 Also flag a cleanup that unlocks or removes one of those worktrees without the user's word.
 ([ai-config#5902](https://github.com/Morrison-Lab/ai-config/issues/5902))
+
+## A `regex-safe` digest changed without a new measurement
+
+When a diff changes the digest in a `# regex-safe[<digest>]:` comment, check that its reason changed too, and time the pattern on the input the reason names.
+`scripts/check_regex_patterns.py` checks only that the digest matches the pattern ([ai-config#4194](https://github.com/Morrison-Lab/ai-config/issues/4194)).
+Flag a new digest beside an old time.
+
+## Unclosed fence in a file that a script strips
+
+On a diff that calls `strip_fences` or `strip_code`, check which text the call reads.
+A script or hook that reads a Markdown file passes `swallow_unclosed=True`, and one that reads a chat message passes `False`
+([claude-code-hooks](../../memories/claude-code-hooks.md), [ai-config#4216](https://github.com/Morrison-Lab/ai-config/issues/4216)).
+`scripts/test_fences.py` sees only a script that leaves the argument out, so a wrong value, and a hook that leaves it out, are yours to catch.

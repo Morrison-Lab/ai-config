@@ -471,7 +471,7 @@ def parse_review_verdict(report: Optional[str], expected_commit_sha: str = "") -
         return False, False, "Unbalanced or unterminated markdown code fence detected."
 
     # Strip fenced code blocks using CommonMark rules (handles nested same-character fences correctly)
-    unfenced_report = strip_fences(report)
+    unfenced_report = strip_fences(report, swallow_unclosed=False)
 
     # Strip HTML comments to prevent hiding clean skeletons or blockers
     unfenced_report = re.sub(r"<!--.*?-->", "", unfenced_report, flags=re.DOTALL)

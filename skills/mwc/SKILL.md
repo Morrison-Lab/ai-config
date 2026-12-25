@@ -476,7 +476,7 @@ A clean scorer exit is not the hold-off, and neither is a standing merge grant.)
 
 ## The standing per-repository grant
 
-These repositories carry the grant **standing**, with no session step at all: PRs targeting `Morrison-Lab/ai-config` (ai-config#1352), PRs targeting the shared math-macros repo, `d-morrison/macros` (also reachable as `Morrison-Lab/macros`;
+These repositories carry the grant **standing**, with no session step at all: PRs targeting `Morrison-Lab/ai-config` (ai-config#1352), PRs targeting the shared math-macros repo, `Morrison-Lab/macros` (formerly `d-morrison/macros`, which redirects to it;
 user directive, 2026-10-02), PRs targeting `Morrison-Lab/gha` (user directive, 2026-10-16),
 PRs targeting the lab's template repositories, `Morrison-Lab/qwt`, `qbt`, `qmt`, `qet`, `rpt`, `grt` and `slidebreak` (Ezra, 2026-12-08: "all template repos count as infra"),
 and PRs targeting the lab's Quarto extension repositories, `Morrison-Lab/answer-space`, `rainbow-parens`, `div-anchors`, `quarto-callouty-theorem`, `authors-block`, `racket-doc-links`, `qwx` (Ezra, 2026-12-17: swapping in or bumping it is infra) and `d-morrison/code-language-labels` (Ezra, 2026-12-10: "quarto extensions count as infra";

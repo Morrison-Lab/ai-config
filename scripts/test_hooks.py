@@ -160,12 +160,16 @@ def test_for(subject_basename):
 
 
 def subjects():
-    """Every hook script (not a test, not the manifest)."""
+    """Every hook script: not a test, the manifest, or a leftover mutant.
+
+    Several suites write a mutant of their hook as `hooks/tmp*.py`, which
+    .gitignore names, and an interrupted run leaves it there (ai-config#5744).
+    """
     out = []
     for path in sorted(glob.glob(os.path.join(HOOKS, "*.py"))
                        + glob.glob(os.path.join(HOOKS, "*.sh"))):
         name = os.path.basename(path)
-        if name.startswith("test-"):
+        if name.startswith("test-") or (name.startswith("tmp") and name.endswith(".py")):
             continue
         out.append(name)
     return out

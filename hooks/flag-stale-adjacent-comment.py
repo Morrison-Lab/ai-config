@@ -56,7 +56,10 @@ commits and get switched off.
       re-commits the same tree
   M2  the diff examined is `git diff --cached -U{WINDOW}`, or `git diff HEAD
       -U{WINDOW}` when the commit carries `-a`/`--all`, so what is checked is
-      exactly what the commit will record
+      exactly what the commit will record. It is read in the directory the
+      commit acts in: the payload's `cwd`, then the command's own `cd`s and
+      `git -C`. When the text does not give that directory, the hook is
+      silent rather than reading another repository (ai-config#2026)
   M3  within one hunk, OLD literals are those appearing on removed (`-`)
       lines and on NO added (`+`) line of that hunk -- a value that went away
   M4  a literal is narrow by construction: a number, a short or long flag, or
@@ -96,6 +99,9 @@ MAX_REPORTED = 12
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 LEAD_WORDS = {"then", "do", "else", "!", "time", "sudo", "command", "exec",
               "nohup", "env"}
+# Assignments that point git at another repository than the directory does.
+GIT_REDIRECTS = ("GIT_DIR=", "GIT_WORK_TREE=", "GIT_COMMON_DIR=",
+                 "GIT_INDEX_FILE=")
 
 # M4: the three literal classes. Deliberately narrow -- see the docstring.
 RX_NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])")
@@ -136,40 +142,56 @@ try:
         os.path.realpath(__file__))), "scripts", "lib")
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
-    from shellcmd import simple_commands as _simple_commands
+    from shellcmd import commands_with_dir as _commands_with_dir
+    from shellcmd import git_target as _git_target
+    from shellcmd import payload_dir as _payload_dir
 except Exception as _exc:  # broken install: degrade, never block
     print(f"flag-stale-adjacent-comment: cannot load "
           f"scripts/lib/shellcmd.py ({_exc}); "
           "no command will be checked", file=sys.stderr)
 
-    def _simple_commands(_cmd):
+    def _commands_with_dir(_cmd, _start):
         """Parse nothing when the shared splitter is missing."""
         return None
 
+    def _payload_dir(_payload):
+        """Nothing is checked in this state, so any directory will do."""
+        return os.getcwd()
 
-def commit_invocation(command):
-    """M1: (argv, stages_tracked) for the first `git commit` in `command`.
+
+def commit_invocation(command, start):
+    """M1: (cwd, stages_tracked) for the first `git commit` in `command`.
+
+    `cwd` is the directory the commit acts in, from `start` and the command's
+    own `cd`s and `git -C`. A commit whose directory the text does not give is
+    skipped: the only diff left to read is another repository's
+    (ai-config#2026).
 
     `stages_tracked` is True when `-a`/`--all` is present, which decides
     which diff M2 examines. Returns None when there is no `git commit`.
     """
-    cmds = _simple_commands(command)
+    cmds = _commands_with_dir(command, start)
     if cmds is None:
         return None
-    for argv in cmds:
+    for argv, cwd in cmds:
         i = 0
         while i < len(argv) and (ASSIGNMENT.match(argv[i])
                                  or argv[i] in LEAD_WORDS):
             i += 1
         rest = argv[i:]
-        if len(rest) < 2 or rest[0] != "git" or rest[1] != "commit":
+        if not rest or rest[0] != "git":
+            continue
+        rest, cwd = _git_target(rest, cwd)
+        if any(tok.startswith(GIT_REDIRECTS) for tok in argv[:i]):
+            cwd = None
+        if cwd is None or rest[1:2] != ["commit"]:
             continue
         flags = [a for a in rest[2:] if a.startswith("-")]
         stages_tracked = any(
             f in ("-a", "--all") or (re.fullmatch(r"-[a-zA-Z]+", f) and "a" in f[1:])
             for f in flags
         )
-        return rest, stages_tracked
+        return cwd, stages_tracked
     return None
 
 
@@ -309,7 +331,7 @@ def findings(diff_text):
     return out
 
 
-def _git_diff(stages_tracked):
+def _git_diff(cwd, stages_tracked):
     args = ["git", "diff", f"-U{WINDOW}"]
     args.append("HEAD" if stages_tracked else "--cached")
     try:
@@ -320,7 +342,7 @@ def _git_diff(stages_tracked):
         # ValueError, which the except below does not catch -- and crash the
         # hook, breaking the fail-open guarantee the docstring promises.
         out = subprocess.run(args, capture_output=True, text=True,
-                             timeout=10, errors="replace")
+                             timeout=10, errors="replace", cwd=cwd)
     except (OSError, subprocess.SubprocessError):
         return None
     if out.returncode != 0:
@@ -427,16 +449,14 @@ def main() -> int:
         return 0
 
     try:
-        hit = commit_invocation(command)
+        hit = commit_invocation(command, _payload_dir(payload))
     except Exception as exc:  # fail open on any parse trouble
         print(f"flag-stale-adjacent-comment: could not parse command ({exc})",
               file=sys.stderr)
         return 0
     if hit is None:
         return 0
-    _argv, stages_tracked = hit
-
-    diff_text = _git_diff(stages_tracked)
+    diff_text = _git_diff(*hit)
     if not diff_text:
         return 0  # nothing staged, not a repo, or git unreachable -- fail open
 

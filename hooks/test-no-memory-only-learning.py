@@ -97,6 +97,45 @@ CASES = [
      False, "a memory read is not a write"),
 ]
 
+# ai-config#6566: which calls file an issue, open a PR or push, after a memory write.
+MEMORY_WRITE = tool("mcp__memory__memory_write", path="/channel_private/a.md", content="x")
+API = "https://api.github.com/repos/o/r"
+CASES += [
+    ([user("learn this"), MEMORY_WRITE, tool(name, **inp)], block, f"{label} ({name})")
+    for block, label, name, inp in [
+        (True, "closing an issue", "mcp__github__issue_write", {"method": "update", "state": "closed"}),
+        (False, "filing an issue", "mcp__github__issue_write", {"method": "create", "title": "x"}),
+        (False, "filing an issue", "mcp__github__create_issue", {"title": "x"}),
+        (False, "issue_write creates by default", "mcp__github__issue_write", {"title": "x"}),
+        (False, "pushing files", "mcp__github__push_files", {"branch": "b", "files": []}),
+        (True, "a push that names no repo-work path", "Bash", {"command": "git push -u origin b"}),
+        (False, "opening a PR", "mcp__github__create_pull_request_with_copilot", {"title": "x"}),
+        (False, "deleting a repo file", "mcp__github__delete_file", {"path": "a.md"}),
+        (False, "writing a repo file", "mcp__github__create_or_update_file", {"path": "a.md"}),
+        (False, "gh issue new", "Bash", {"command": "gh issue new --title t --body-file b.md"}),
+        (True, "listing issues with fields", "Bash", {"command": "gh api -X GET repos/o/r/issues -f state=open"}),
+        (True, "a command inside an echo", "Bash", {"command": "echo 'gh api repos/o/r/issues -f title=t'"}),
+        (False, "--field", "Bash", {"command": "gh api repos/o/r/issues --field title=t"}),
+        (False, "--input", "Bash", {"command": "gh api repos/o/r/issues --input body.json"}),
+        (False, "gh issue create", "Bash", {"command": "gh issue create --title t --body-file b.md"}),
+        (False, "gh pr new, wrapped", "Bash", {"command": "timeout 60 gh pr new --title t --body-file b.md"}),
+        (True, "gh issue close", "Bash", {"command": "gh issue close 5"}),
+        (False, "curl with data", "Bash", {"command": f"curl -d @b.json {API}/issues"}),
+        (True, "curl -G with data", "Bash", {"command": f"curl -G -d state=open {API}/issues"}),
+        (True, "curl whose last -X is GET", "Bash", {"command": f"curl -X POST -X GET -d @b.json {API}/pulls"}),
+        (True, "curl comment", "Bash", {"command": f"curl -d @b.json {API}/issues/5/comments"}),
+    ]
+]
+CASES += [
+    ([user("learn this"), tool(name, **{key: path})], True, f"memory path {path!r} ({name})")
+    for name, key, path in [
+        ("mcp__memory__memory_write", "path", "channel_private/a.md"),
+        ("mcp__memory__memory_append", "path", "./memory/a.md"),
+        ("mcp__memory__memory_str_replace", "path", "memories/a.md"),
+        ("Write", "file_path", "memory/a.md"),
+    ]
+]
+
 
 def run(events):
     path = os.path.join(tempfile.gettempdir(), f"test-nmol-{uuid.uuid4().hex}.jsonl")

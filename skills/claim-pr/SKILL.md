@@ -72,6 +72,8 @@ can push again:
 ```bash
 gh pr comment <N> --body "<agent> is reviewing this PR --- please hold off on pushing to this branch until the review comment lands.
 
+Session worktree: <output of git rev-parse --show-toplevel>
+
 _Posted by <agent> (AI agent) --- not written by a human._"      # COMMENT_PR
 ```
 
@@ -91,6 +93,8 @@ so it can be resolved later:
 ```bash
 glab mr note create <N> --message "Claude Code CLI (local session) is working on this — please hold off on pushing to this branch until I'm done.
 
+Session worktree: <output of git rev-parse --show-toplevel>
+
 _Posted by Claude Code (AI agent) --- not written by a human._"
 ```
 
@@ -99,6 +103,8 @@ with review-shaped wording:
 
 ```bash
 glab mr note create <N> --message "<agent> is reviewing this MR --- please hold off on pushing to this branch until the review comment lands.
+
+Session worktree: <output of git rev-parse --show-toplevel>
 
 _Posted by <agent> (AI agent) --- not written by a human._"
 ```

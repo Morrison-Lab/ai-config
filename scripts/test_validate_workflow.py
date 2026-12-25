@@ -17,6 +17,7 @@ try:
 except ImportError:  # pragma: no cover
     sys.exit("PyYAML is required: pip install pyyaml")
 
+BASE = "origin/${{ github.base_ref || github.event.repository.default_branch }}"
 passes = 0
 failures = 0
 
@@ -41,8 +42,13 @@ if job is not None:
     check("the job calls the check-new-line-breaks action", step is not None)
     if step is not None:
         base_ref = str((step.get("with") or {}).get("base-ref", ""))
-        check("base-ref names the PR base directly (no push-event fallback to an empty string)",
-              base_ref.strip() == "${{ github.event.pull_request.base.sha }}", repr(base_ref))
+        # Not `pull_request.base.sha`, which lags the merge commit this job
+        # checks out and so counts other PRs' lines as added (ai-config#7412).
+        check("base-ref names the PR's base branch",
+              base_ref.strip() == BASE, repr(base_ref))
+    stale = [st.get("name") for st in job.get("steps", [])
+             if "pull_request.base.sha" in str(st.get("run", ""))]
+    check("no step diffs against the event's base SHA", not stale, repr(stale))
 
 print(f"\n{passes} passed, {failures} failed")
 sys.exit(1 if failures else 0)

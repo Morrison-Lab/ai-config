@@ -23,10 +23,11 @@ restart, and record that evidence in memories/claude-app-projects.md.
 Shrinking the list (retiring a superseded hook, merging matchers, moving the
 long `why` texts out of hooks.json) is the way to make room.
 
-It also fails when one PreToolUse entry is bound twice under matchers that are
-both plain tool-name lists (`Write` and `Edit`), since one `Write|Edit` group
-does the same work with one entry (ai-config#7232). A `Bash` matcher is left
-out: a hook's Bash entry usually has its own `why`, beside the file-tool one.
+It also fails when one PreToolUse entry is bound twice, since one group with a
+joined matcher (`Write|Edit`, `mcp__github__.*|Bash`) does the same work with
+one entry (ai-config#7232). A joined matcher that holds `.*` is an unanchored
+regex, so anchor a short tool name in it: `^Write$|mcp__github__.*`, or
+`TodoWrite` fires the hook too.
 
 Usage: check-hook-budget.py [PATH ...]   (default: hooks/hooks.json)
 Exit 0 within budget, 1 over budget or a split entry, 2 unreadable or malformed input.
@@ -43,9 +44,6 @@ DEFAULT = ROOT / "hooks" / "hooks.json"
 # Known-good size (335 entries, 342,216 bytes on 2026-12-16) plus about 8%.
 MAX_ENTRIES = 360
 MAX_BYTES = 370_000
-
-sys.path.insert(0, str(ROOT / "scripts" / "lib"))
-from hook_matcher import fast_path_names  # noqa: E402
 
 
 def measure(path: Path) -> tuple[int, int]:
@@ -68,14 +66,11 @@ def measure(path: Path) -> tuple[int, int]:
 
 
 def split_entries(path: Path) -> list[str]:
-    """Return one line per PreToolUse entry that a single name list could bind."""
+    """Return one line per PreToolUse entry that a single matcher could bind."""
     groups = json.loads(path.read_bytes())["hooks"].get("PreToolUse", [])
     matchers: dict[tuple, list[str]] = {}
     for group in groups:
         matcher = group.get("matcher") or ""
-        names = fast_path_names(matcher, "PreToolUse")
-        if not names or "Bash" in names:
-            continue
         for hook in group["hooks"]:
             key = tuple(sorted((k, json.dumps(v, sort_keys=True)) for k, v in hook.items()
                                if k != "why" and not k.startswith("_")))

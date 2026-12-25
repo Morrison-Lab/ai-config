@@ -80,11 +80,13 @@ class HookBudget(unittest.TestCase):
             with self.subTest(matcher=matcher):
                 self.assertEqual(self.split((matcher, {}), ("NotebookEdit", {})).returncode, 1)
 
-    def test_entries_that_one_name_list_cannot_bind_pass(self):
+    def test_a_bash_or_pattern_entry_joins_too(self):
+        for pair in (("Bash", "Write|Edit"), ("Bash", "mcp__github__.*"), ("mcp__github__.*", "Write")):
+            with self.subTest(pair=pair):
+                self.assertEqual(self.split(*((m, {"why": m}) for m in pair)).returncode, 1)
+
+    def test_entries_that_one_matcher_cannot_bind_pass(self):
         for groups in ((("Write|Edit", {}),),
-                       (("Bash", {}), ("Write|Edit", {})),
-                       (("", {}), ("Write", {})),
-                       (("mcp__github__.*", {}), ("Write", {})),
                        (("Write", {"timeout": 5}), ("Edit", {"timeout": 9}))):
             with self.subTest(groups=groups):
                 out = self.split(*groups)

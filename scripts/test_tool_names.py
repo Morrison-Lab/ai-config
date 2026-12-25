@@ -180,6 +180,7 @@ try:
             fh.write(json.dumps(rec) + "\n")
     rc, out, err = run_hook(tmp, "check-thread-launch-model.py",
                             {"session_id": "broken-fable", "transcript_path": spawned})
+    del os.environ["AI_CONFIG_THREAD_MODEL_STATE"]
     check("broken install: the thread check blames the install, not the launch note",
           (rc, "fable_choice.py is missing" in out, "does not say why" in out), (0, True, False))
     line = ("Model-fit: {m} -- the race spans six hooks and their state; Alternative: opus -- "

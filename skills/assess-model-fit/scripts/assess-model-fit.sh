@@ -127,6 +127,7 @@ model_tier() {
         haiku|claude-haiku*|claude-3-haiku*) echo 1 ;;
         sonnet|claude-sonnet*|claude-3-sonnet*) echo 2 ;;
         opus|claude-opus*|claude-3-opus*) echo 3 ;;
+        # recommend_model never returns fable; this only ranks a current Fable session.
         fable|fable5|claude-fable-5*) echo 4 ;;
         *) echo -1 ;; # unknown
     esac

@@ -63,6 +63,8 @@ Measured 2026-11-20 in a cloud lds clone made with `--filter=blob:none`.
 That fetch failed with `upload-pack: not our ref` and `could not fetch <sha> from promisor remote`.
 The merge stopped without writing `MERGE_HEAD`, so `git merge --abort` had nothing to abort, and four tracked files were missing from the working tree.
 Nothing in the merge's output says files were removed: the only sign is a ` D` line in `git status --porcelain`.
+`hooks/warn-merge-left-deletions.py` names those files after such a merge or pull run through Bash ([ai-config#6007](https://github.com/Morrison-Lab/ai-config/issues/6007));
+a merge run by a script or in a terminal gets no note.
 
 - **Do:** after any failed merge in a partial clone, run `git status --porcelain` before anything else.
   Restore each ` D` path with `git show HEAD:<path> > <path>`, since the Safety Net hook blocks `git checkout <path>`.

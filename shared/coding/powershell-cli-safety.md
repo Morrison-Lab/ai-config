@@ -12,6 +12,10 @@ link here.
   (a `ms` code span runs `ms` as a command and vanishes).
   Use `--body-file` / `-F body=@<file>` for comment and review-reply bodies too, in any shell, and `git commit -F <file>` for a commit message.
   See `memories/git-commit-push.md`'s "`gh pr comment` / `gh api ... -f body=` run backtick spans too" and "`git commit -m "..."` runs backtick spans as shell commands" sections.
+- **An unquoted heredoc does it too.**
+  After `<<EOF` the shell runs each backtick span of the body, so writing a body file that way empties its code spans.
+  Quote the delimiter (`<<'EOF'`), or write the file with the Write tool.
+  `hooks/no-backtick-in-unquoted-heredoc.py` refuses the live form.
 - **`git commit -m` is the surface that enumeration hides**, because every other entry posts to GitHub, so a commit message reads as a different kind of thing while the shell treats it identically.
   Measured 2026-08-17: an unescaped span inside a bash double-quoted string runs, so `` `echo SUBSTITUTED` `` became `SUBSTITUTED` in the resulting message.
   The same day a `-m` message quoting a merge command in backticks was refused by `hooks/no-unauthorized-merge.py`; those backticks were backslash-escaped, so what actually matched is unverified, and blocking is the safe direction rather than a defect.

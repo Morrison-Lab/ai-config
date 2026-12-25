@@ -238,7 +238,7 @@ Follow [`file-formatting-and-links`](shared/writing/file-formatting-and-links.md
 
 Name the model on every dispatch, cheaper tiers for mechanical work.
 Always consider Fable;
-when it is the best fit, launch on it without asking, and tell him why this task needs it (Ezra, 2026-12-24: "use fable without my approval when appropriate;
+when it is the best fit, launch on it without asking, and tell the user why this task needs it (Ezra, 2026-12-24: "use fable without my approval when appropriate;
 just explain your reasoning").
 Never inherit it by leaving `model` out.
 Choose each thread's model with reasons for its task (Ezra, 2026-12-02: "what can ensure you actually choose explicitly and consciously each time?").

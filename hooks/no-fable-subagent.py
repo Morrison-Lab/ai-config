@@ -169,7 +169,8 @@ def decide(payload):
                 "Alternative: <another model> -- <why it was rejected for this task>`\n\n"
                 "Problems:\n- " + "\n- ".join(problems) + "\n\nFor mechanical or bounded "
                 "work pass `model: \"sonnet\"` (or `haiku`) instead. "
-                "See shared/workflow/no-fable-subagents.md.")
+                "Tell the user too, in your next message. "
+            "See shared/workflow/no-fable-subagents.md.")
         sess = session_model(payload)
         if sess is None:
             return "note", (
@@ -186,6 +187,7 @@ def decide(payload):
             "is the best fit, no approval is needed: pass `model: \"fable\"` and put "
             "`Model-fit: fable -- <why it fits this task>; Alternative: <another model> -- "
             "<why it was rejected for this task>` in the prompt. "
+            "Tell the user too, in your next message. "
             "See shared/workflow/no-fable-subagents.md.")
     if tool == "Workflow":
         sess = session_model(payload)

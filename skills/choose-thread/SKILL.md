@@ -48,7 +48,7 @@ Answer each criterion from live state (the thread's latest message, its open PRs
      In a project whose memory names core repos, add `; Tier: 1|2|3`, and for tier 3 `; Tier-1-clear: <the open core PRs and threads you checked>`.
      Answer questions at once, and start side-repo (tier 3) work only when no tier 1 item waits ([tiers](../../shared/workflow/triage-new-asks.md#rank-change-work-by-tier-in-a-project-with-core-repos)).
 
-Choose Fable without asking when it is the best fit, and explain why in that line ([`no-fable-subagents`](../../shared/workflow/no-fable-subagents.md)).
+Choose Fable without asking when it is the best fit, and explain why in that line and in your next message to the user ([`no-fable-subagents`](../../shared/workflow/no-fable-subagents.md)).
 
 ## Example
 

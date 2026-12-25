@@ -186,7 +186,7 @@ When evaluating a repository, issue, or task, follow these steps:
 ## Relationship to Other Skills
 
 - Always consider Fable in the Claude tier, and recommend it without asking when it is the best fit;
-  say why the task needs it ([`no-fable-subagents`](../../shared/workflow/no-fable-subagents.md)).
+  tell the user why the task needs it ([`no-fable-subagents`](../../shared/workflow/no-fable-subagents.md)).
 - **[`select-model`](../select-model/SKILL.md)**: Focuses narrowly on choosing among Claude model tiers (Fable, Haiku, Sonnet, Opus).
 - **[`assess-model-fit`](../assess-model-fit/SKILL.md)**: Assesses whether the active model tier is struggling and warrants escalation.
 - **[`delegate-to-codex`](../delegate-to-codex/SKILL.md) (`dtc`)**: Operationalizes background dispatch, schema enforcement, and fallback mechanics for Codex.

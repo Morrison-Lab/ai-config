@@ -89,7 +89,7 @@ Choose explicitly and consciously each time (Ezra, 2026-12-02: "what can ensure 
 4. When the pick is the project default, say what about this task makes the default right;
    "it is the default" is not a reason.
 5. Consider Fable every time.
-   When it is the best fit (hard reasoning, a large content pass, adversarial review), use it without asking, and explain why this task needs it (Ezra, 2026-12-24;
+   When it is the best fit (hard reasoning, a large content pass, adversarial review), use it without asking, and tell the user why this task needs it (Ezra, 2026-12-24;
    [`no-fable-subagents`](../../shared/workflow/no-fable-subagents.md)).
 6. Pass `model`, and for a thread put this line in the instructions, with reasons written for this task: `Model-fit: <model> -- <why>; Alternative: <model> -- <why not>; Default-fit: <default picks only>; Fable: <chosen because ... | not the best fit because ...>`.
    A subagent on Fable needs the `Model-fit:` and `Alternative:` parts of that line in its prompt.

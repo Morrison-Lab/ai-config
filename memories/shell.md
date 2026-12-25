@@ -292,12 +292,16 @@ A `python3 - <<EOF` with an empty body and a long chained `for ... gh ...` loop 
 the loop's file descriptor 0 to every command in the body, not just to
 `read`.
 If the body runs something that reads stdin with no explicit redirect of
-its own (any interactive-shaped `gh`/`git`/`ssh`/`curl` call lacking a
-`< /dev/null` or its own `< file`), that command consumes whatever lines
+its own (`cat`, `ssh` without `-n`, `ffmpeg`, `python3 -`, or `gh api --input -`),
+that command consumes whatever lines
 are still buffered on the loop's stdin --- so the loop appears to run to
 completion, exits cleanly, and reports nothing wrong, while having
 actually processed only the lines that arrived before the first
 stdin-reading child ran.
+
+A `gh api` call with no `--input -` leaves the loop's input alone.
+Measured 2026-12-25 with gh 2.89.0 over three input lines: a plain `gh api rate_limit` in the body ran three times, and the same call with `--input -` ran once.
+Redirect it anyway, since whether a given command reads stdin is easy to misremember.
 
 - **Do:** redirect every other stdin use inside the loop body explicitly
   (`< /dev/null` for a command that reads none, or its own `< file`), so

@@ -43,7 +43,7 @@ Within each tier, **more recently updated** beats older.
 
 ## Step 4 — Present one at a time
 
-Apply the “Present decisions one at a time” rule (proposed in [ai-config#584](https://github.com/Morrison-Lab/ai-config/pull/584) — once merged, follow that `CLAUDE.md` section directly; until then, apply the same logic inline): pose only the single most pressing candidate — quote or paraphrase the actual question, link the issue/PR, state how many more are queued — then wait for the answer before moving to the next. Fold each answer into the framing of the next question, and drop any later candidate the answer already mooted.
+Apply the “Present decisions one at a time” rule (proposed in [ai-config#584](https://github.com/Morrison-Lab/ai-config/pull/584) — once merged, follow that `CLAUDE.md` section directly; until then, apply the same logic inline): pose only the single most pressing candidate — quote or paraphrase the actual question, link the issue/PR, state how many more are queued — then wait for the answer before moving to the next. When the candidate is a decision card already open in a project thread, reprint it (`close_decision`, then `request_decision` as the last call) or link the card itself, per [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#deliverables-and-approvals). Fold each answer into the framing of the next question, and drop any later candidate the answer already mooted.
 
 ## Step 5 — Close the loop
 

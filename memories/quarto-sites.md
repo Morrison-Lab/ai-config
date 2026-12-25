@@ -803,6 +803,8 @@ Put the justification in the prose around the equation, or in a plain-text `\tex
 
 ([`Morrison-Lab/sds#54`](https://github.com/Morrison-Lab/sds/pull/54), 2026-10-05: caught on the rendered preview, not by the build.)
 
+A Markdown link inside `\text{}` fails the same way: `\text{([Theorem](page.qmd#id))}` prints its brackets and URL as typed (measured 2026-12-24).
+
 ## A markdown link whose target is `@sec-...` is not a cross-reference; confirm a link form against the rendered HTML
 
 Quarto resolves `@sec-foo` written as running text, and `[text](#sec-foo)` is a plain in-page anchor.

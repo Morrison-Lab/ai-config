@@ -24,7 +24,7 @@ place.
 - "macroize", "macroize the math", "use macros", "use the macros submodule",
   "convert math to macros", "polish the math with macros".
 - **Every time you write, edit, or review LaTeX math anywhere**: any project or repo, and any format (Quarto, R Markdown, LaTeX, roxygen and `.Rd`, slides, Markdown docs, notebooks), a manuscript or a single equation alike --- this is mandatory, not a polish pass.
-  Use the semantic macro for each concept the library names (`\Ep` for a bare expectation operator, `\E{x}` for one subscripted by `x`, `\Var`, `\Cov`, `\P`, …) rather than writing its raw LaTeX, and when no macro names the concept, add one (step 6) rather than writing raw LaTeX (standing rule;
+  Use the semantic macro for each concept the library names (`\Ep` for a bare expectation operator, `\E{X}` for the expectation of `X`, brackets included, `\Var`, `\Cov`, `\P`, …) rather than writing its raw LaTeX, and when no macro names the concept, add one (step 6) rather than writing raw LaTeX (standing rule;
   see `memories/preferences.md`).
 
 ## Procedure
@@ -415,6 +415,10 @@ fixed by changing to `\exp{-\frac{x^2}{2}}` and `\exp{x^8}`.
   use the semantic macro for that vector, such as a bias vector's, and add one to `Morrison-Lab/macros` if none exists,
   rather than the generic `\vecf{b}`.
   ([`Morrison-Lab/mds#48`](https://github.com/Morrison-Lab/mds/pull/48), 2026-09-29.)
+- **Square brackets after `\E`**: `\E` takes one braced argument and prints the brackets itself.
+  In `\E[X]` the argument is the single character `[`, so the output is E, a bracketed `[`, then a stray `X]`.
+  Write `\E{X}`.
+  (Measured 2026-12-24.)
 
 ## No Greek letters in math source: name macros for meaning
 

@@ -1,6 +1,6 @@
 ---
 name: hallucination-detector
-description: Read-only detection pass for purge-hallucinations (ph) that verifies concrete, checkable references (files, functions, action refs, URLs, citations, config keys) against ground truth and reports each as Resolves / Fabricated / Unverifiable. Has no Edit or Write access, so it cannot apply a fix; the calling session proposes and applies fixes afterward on user confirmation. Use when purge-hallucinations needs its detect phase run with a hard, harness-enforced guarantee against Edit/Write tool use before the report is reviewed; the agent retains Bash for verification checks, so avoiding write-capable shell commands is instruction-level.
+description: Read-only detection pass for purge-hallucinations (ph) that verifies concrete, checkable references (files, functions, action refs, URLs, citations, config keys) against ground truth and reports each as Resolves / Fabricated / Unverifiable. Its declared allowlist omits Edit and Write; some harnesses still grant them, so staying read-only is instruction-level discipline there, and on every harness for its Bash access (kept for read-only checks such as grep, gh api, test -e). The calling session proposes and applies fixes afterward on user confirmation.
 tools: Bash, Read, Grep, Glob, WebFetch
 omitClaudeMd: true
 ---
@@ -26,9 +26,12 @@ Given a target (a file, directory, PR diff, or pasted text):
    checked).
 
 Return the report only --- file + line for each reference, its bucket, and
-the evidence. Do not edit or write anything, even though `Bash` would
-technically allow it; only your Edit and Write *tool* access is
-harness-blocked, so staying read-only is on you. Do not propose specific fix
+the evidence.
+Do not edit or write anything.
+The declared allowlist omits Edit and Write, but some harnesses still grant them
+([#2326](https://github.com/Morrison-Lab/ai-config/issues/2326)), and `Bash` can write on any harness.
+Staying read-only is on you.
+Do not propose specific fix
 text beyond naming the likely correct target when one is an obvious
 near-match. The calling session applies fixes after the user confirms.
 

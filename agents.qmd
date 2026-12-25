@@ -80,8 +80,7 @@ so the Bash discipline is instructed where it is relied on rather than
 only asserted here.
 The Claude Code versus other-harness split for `Edit`/`Write` is in
 [Why read-only fan-out workers](#why-read-only-fan-out-workers) above.
-`adversarial-reviewer` is the persona that currently carries the
-Write-schema hedge.
+Every read-only persona under `.claude/agents/` carries the Write-schema hedge.
 The `.opencode/` mirrors are not all the same: opencode's own permission block
 can deny `bash` outright, in which case the Bash restriction is
 harness-enforced there.

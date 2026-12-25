@@ -109,7 +109,7 @@ from typing import Any, Dict, List, Optional
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from changed_selection import Selector  # noqa: E402
 from findbash import probe_bash  # noqa: E402
-from git_config_env import add_git_config, disable_signing  # noqa: E402
+from git_config_env import add_git_config, disable_signing, drop_caller_checkout  # noqa: E402
 
 _REQUIRES_CACHE = {}
 
@@ -538,6 +538,8 @@ def run_step(step: Step, root: Path, timeout: Optional[float], tmpdir: Optional[
     if tmpdir:
         for name in ("TMPDIR", "TEMP", "TMP"):
             env[name] = tmpdir
+    # A step's git must reach only the tree the step runs in.
+    drop_caller_checkout(env, tmpdir or tempfile.gettempdir())
     # --changed hands its file list to suites that select their own cases
     # (scripts/test_hooks.py); CI never sets it, so CI runs everything.
     env.pop("RLV_CHANGED_FILES", None)
@@ -567,6 +569,13 @@ def _has_commit(root: Path) -> bool:
     except (subprocess.CalledProcessError, FileNotFoundError):
         return False
     return True
+
+
+def checkout_head(root: Path) -> Optional[str]:
+    """The checkout's branch and commit, or None when root has no commit."""
+    if not _has_commit(root):
+        return None
+    return _git(root, "rev-parse", "--abbrev-ref", "HEAD") + " " + _git(root, "rev-parse", "HEAD")
 
 
 def _populated_submodules(top: Path) -> List[str]:
@@ -800,6 +809,20 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 2
         print(f"warning: {msg}", file=sys.stderr)
 
+    before = checkout_head(root)
+    rc = _run_plan(plan, root, changed, args)
+    after = checkout_head(root)
+    if after == before:
+        return rc
+    # A test once committed the caller's work tree as "fix" (ai-config#6363).
+    print(f"FAIL: this checkout moved during the run, from {before} to {after}. "
+          "A step ran git here instead of in its own fixture, or another session "
+          "worked in this checkout meanwhile; `git reflog` shows which. "
+          "`git reset --soft <old commit>` undoes a stray commit and keeps its changes.")
+    return 1
+
+
+def _run_plan(plan, root: Path, changed: Optional[List[str]], args: argparse.Namespace) -> int:
     place = contextlib.nullcontext(root) if args.in_place else snapshot(root)
     try:
         with exit_on_termination(), place as run_root, \

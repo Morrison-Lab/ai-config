@@ -31,6 +31,11 @@ DENIED = [
     ("a public repository", "o/r is a public repository."),
     ("a claim wrapped over two lines", "The repository o/r\nis public."),
     ("a claim in a list item", "- first\n- o/r is public\n- last"),
+    ("its visibility", "o/r's visibility is public."),
+    ("a repository that stays public", "o/r stays public."),
+    ("a repository that remains public", "o/r remains public."),
+    ("a negation after the claim", "o/r is public, so do not hide it."),
+    ("a negation in another sentence", "That was not checked. o/r is public."),
     ("a claim after a closed fence", "```\nx\n```\no/r is public."),
 ]
 PASSED = [
@@ -49,6 +54,16 @@ PASSED = [
     ("a claim shown in a code span", "The hook denies `o/r is public`."),
     ("a claim shown in a fence", "```\no/r is public.\n```\n"),
     ("a quoted claim", "> o/r is public.\n\nThat was wrong."),
+    ("a correction", "o/r was public, and is now private."),
+    ("a corrected statement", "I said o/r was public, but it is private."),
+    ("a statement called untrue", "It is not true that o/r is public."),
+    ("a check that did not happen", "I didn't check that o/r is public."),
+    ("whether or not", "Say whether or not o/r is public."),
+    ("a condition with an address", "If the repo at o/r is public, link it."),
+    ("an assumption", "Assuming o/r is public, link it."),
+    ("an instruction to make one", "Create a public repo o/r first."),
+    ("a branch", "The branch origin/main is public."),
+    ("an endpoint", "GET api/users (public) returns 200, and v1/health is public."),
     ("an issue link", "https://github.com/o/r/issues/5 is public."),
 ]
 
@@ -110,11 +125,23 @@ def main():
             ("an override before the command", f"ALLOW_REPO_PUBLIC_CLAIM=1 git commit -m '{BAD}'", False),
             ("the override named in the message",
              f"git commit -m 'Add ALLOW_REPO_PUBLIC_CLAIM=1 now. {BAD}'", True),
+            ("the override on a line of the message",
+             f"git commit -m 'Add it.\n\nALLOW_REPO_PUBLIC_CLAIM=1 is there. {BAD}'", True),
+            ("the override in a heredoc message",
+             f"git commit -F - <<'EOF'\nALLOW_REPO_PUBLIC_CLAIM=1 x\n{BAD}\nEOF", True),
+            ("the override set to 0", f"ALLOW_REPO_PUBLIC_CLAIM=0 git commit -m '{BAD}'", True),
+            ("the override after another variable",
+             f"git add . && A=b ALLOW_REPO_PUBLIC_CLAIM=1 git commit -m '{BAD}'", False),
+            ("a commit continued on the next line", f"git commit \\\n  -m '{BAD}'", True),
+            ("a continued commit with a heredoc", f"git commit \\\n  -F - <<'EOF'\n{BAD}\nEOF", True),
             ("an echo", f"echo '{BAD}'", False),
             ("a heredoc for a file", f"cat > x <<'EOF'\n{BAD}\nEOF\ngit commit -m ok", False),
             ("a message file that is missing", "git commit -F none.md", False),
         ]:
             check(name, run("Bash", {"command": command}, cache, tmp), denied)
+        for tool, key in [("create_or_update_file", "message"), ("push_files", "message"),
+                          ("merge_pull_request", "commit_message"), ("merge_pull_request", "commit_title")]:
+            check(f"{tool}'s {key}", run(f"mcp__github__{tool}", {key: BAD}, cache), True)
         check("a file write", run("Write", {"content": BAD}, cache), False)
         check("the override in the environment", run(comment, {"body": BAD}, cache, override="1"), False)
 

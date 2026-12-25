@@ -4,12 +4,15 @@
 Background (ai-config#5205, #7348): an agent called a private repository public
 because its page loaded through a proxy that adds credentials.
 
-Reads the message of a `git commit`, and the body of an issue, pull request,
-comment or review posted with `gh` or a GitHub MCP tool. A claim is a sentence
+Reads the message of a `git commit` or of a commit made through a GitHub MCP
+tool, and the body of an issue, pull request, comment or review posted with
+`gh` or a GitHub MCP tool. A claim is a sentence
 that names a repository as OWNER/REPO, or by its GitHub address, and says it is
 public: "O/R is public", "O/R (public)", "O/R, a public repository", or "the
 public repository O/R". Code, quoted lines, questions and conditions ("if O/R
 is public") pass, and so does "public" about anything else ("public data").
+So does a sentence that also says "private", or that has a negation before the
+claim, since those are how a wrong claim is corrected.
 
 The claim passes once `scripts/repo-visibility.py OWNER/REPO` has read
 `private=false` in the last 24 hours. It leaves a file, because a cloud
@@ -29,7 +32,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
 
 OVERRIDE = "ALLOW_REPO_PUBLIC_CLAIM"
-PREFIX = re.compile(rf"(?:^|[;&|\n]\s*){OVERRIDE}=[^\s;&|]+\s")
+PREFIX = re.compile(rf"\s*(?:[A-Za-z_]\w*=[^\s;&|]*\s+)*{OVERRIDE}=1\s")
+CONTINUED = re.compile(r"\\\n")
 
 NAME = r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]*[A-Za-z0-9_-]"
 WHOLE_NAME = re.compile(NAME)
@@ -50,10 +54,16 @@ CLAIM = re.compile(
     rf"(?:public{CLAUSE_END}|a public {REPO_NOUN})"
     rf"|,\s+a public {REPO_NOUN})"
     rf"|\bpublic {REPO_NOUN}[,:]?\s+(?:at |named |called )?(?P<before>{NAME})(?![\w/])", re.I)
-CONDITION = re.compile(r"\b(?:if|whether|once|when|unless|until|before|after)\s+(?:the\s+)?"
-                       r"(?:repo(?:sitory)?\s+)?$", re.I)
+CONDITION = re.compile(r"\b(?:if|whether(?: or not)?|once|when|unless|until|before|after|assuming)\s+"
+                       r"(?:the\s+)?(?:repo(?:sitory)?\s+)?(?:at\s+)?$"
+                       r"|\b(?:create|make|start)\s+an?\s+(?:new\s+)?$", re.I)
+CONDITION_WIDTH = 60
+# Where create_or_update_file, push_files and merge_pull_request put a commit's message.
+MCP_COMMIT_TEXTS = ("message", "commit_message", "commit_title")
+NEGATION = re.compile(r"\b(?:not|never|cannot|false|wrong|wrongly|untrue|incorrect|incorrectly)\b|n't\b", re.I)
 # A path or "and/or" has the shape of OWNER/REPO.
 FILE = re.compile(r"\.(?:py|md|qmd|R|Rmd|yml|yaml|json|sh|csv|html|js|lua|txt)$", re.I)
+NOT_OWNERS = re.compile(r"(?:origin|upstream|api|v\d+)/", re.I)
 NOT_REPOS = {"and/or", "either/or", "read/write", "public/private", "private/public"}
 
 
@@ -77,12 +87,16 @@ def claims(text):
     # A paragraph or list item is one line, and a sentence ends at its mark.
     for block in re.split(r"\n[ \t]*\n|\n(?=[ \t]*(?:[-+#|]|\d+\.)\s?)", prose(text)):
         for sentence in re.split(r"(?<=[.!?])\s+", " ".join(block.split())):
-            if sentence.endswith("?"):
+            if sentence.endswith("?") or re.search(r"\bprivate\b", sentence, re.I):
                 continue
+            negation = NEGATION.search(sentence)
             for m in CLAIM.finditer(sentence):
                 repo = m["after"] or m["before"]
+                if negation and negation.start() < m.start():
+                    break
                 if (not FILE.search(repo) and repo.lower() not in NOT_REPOS
-                        and not CONDITION.search(sentence[:m.start()])):
+                        and not NOT_OWNERS.match(repo)
+                        and not CONDITION.search(sentence[max(0, m.start() - CONDITION_WIDTH):m.start()])):
                     out.append((repo, sentence))
     return out
 
@@ -93,6 +107,7 @@ def commit_messages(command, cwd):
     from sibling import load_sibling
     commits = load_sibling(__file__, "flag-positional-figure-in-commit-message.py", required=True)
     posts = load_sibling(__file__, "no-unlinked-style-guide-citation.py", required=True)
+    command = CONTINUED.sub(" ", command)
     for heredoc in posts.HEREDOC.finditer(command):
         line = command[command.rfind("\n", 0, heredoc.start()) + 1:heredoc.start()]
         if COMMIT.search("\n" + line):
@@ -100,6 +115,17 @@ def commit_messages(command, cwd):
     for segment in commits.split_segments(command):
         if COMMIT.search("\n" + segment):
             yield commits.extract_message(segment, cwd) or ""
+
+
+def overridden(command):
+    """Whether a command in the call starts with the override. A line of a message does not count."""
+    from sibling import load_sibling
+    if OVERRIDE not in command:
+        return False
+    commits = load_sibling(__file__, "flag-positional-figure-in-commit-message.py", required=True)
+    posts = load_sibling(__file__, "no-unlinked-style-guide-citation.py", required=True)
+    outside = posts.HEREDOC.sub("", command)
+    return any(PREFIX.match(segment) for segment in commits.split_segments(outside))
 
 
 def texts(payload):
@@ -111,9 +137,11 @@ def texts(payload):
         return
     if is_shell_tool(str(payload.get("tool_name") or "")):
         command = shell_command(tool_input)
-        if PREFIX.search(command):
+        if overridden(command):
             return
         yield from commit_messages(command, str(payload.get("cwd") or os.getcwd()))
+    else:
+        yield from (tool_input[key] for key in MCP_COMMIT_TEXTS if isinstance(tool_input.get(key), str))
     yield from load_sibling(__file__, "warn-github-math-macro.py", required=True).bodies_of(payload)
 
 
@@ -136,7 +164,7 @@ def denial(payload):
 
 
 def main() -> int:
-    if os.environ.get(OVERRIDE):
+    if os.environ.get(OVERRIDE) == "1":
         return 0
     try:
         reason = denial(json.load(sys.stdin))

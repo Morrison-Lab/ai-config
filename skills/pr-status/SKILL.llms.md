@@ -19,6 +19,7 @@ python3 scripts/pr-status.py <N> -R <owner>/<repo>   # add --maintainer <login> 
 It reads everything below over REST only, so it works in a cloud session where `gh pr view` and `gh api graphql` are refused. It prints the *Output* table row, with the Next Step computed from this skill’s matrix in its order, then every review to read in full. It does not judge whether a review body carries findings. When no mechanical blocker remains, its Next Step names [`scripts/check-pr-fully-clean.py`](../../scripts/check-pr-fully-clean.py), which owns that verdict. The sections below are what the script implements and why; use their commands only to check a result the script printed.
 
 - **Do:** run the script, read every review it lists, then run the checker it names.
+- **Do:** in a project thread, run the checker after the last push and before the post that calls the PR clean; `hooks/no-unchecked-status-claim-in-post.py` denies a post whose claim rests on less.
 - **Don’t:** report a PR ready from the script’s row alone; it never prints “ready” on its own authority.
 
 Commands below are annotated with their abstract operation token (e.g. `VIEW_PR`, `PR_CHECKS`) — resolve to your model’s tool via [`tool-mappings.md`](../../tool-mappings.md) instead of the `gh` command shown if this session doesn’t have `gh`.

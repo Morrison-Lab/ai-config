@@ -430,6 +430,7 @@ cookieconsent.run({
 <p>It reads everything below over REST only, so it works in a cloud session where <code>gh pr view</code> and <code>gh api graphql</code> are refused. It prints the <em>Output</em> table row, with the Next Step computed from this skill’s matrix in its order, then every review to read in full. It does not judge whether a review body carries findings. When no mechanical blocker remains, its Next Step names <a href="../../scripts/check-pr-fully-clean.py"><code>scripts/check-pr-fully-clean.py</code></a>, which owns that verdict. The sections below are what the script implements and why; use their commands only to check a result the script printed.</p>
 <ul>
 <li><strong>Do:</strong> run the script, read every review it lists, then run the checker it names.</li>
+<li><strong>Do:</strong> in a project thread, run the checker after the last push and before the post that calls the PR clean; <code>hooks/no-unchecked-status-claim-in-post.py</code> denies a post whose claim rests on less.</li>
 <li><strong>Don’t:</strong> report a PR ready from the script’s row alone; it never prints “ready” on its own authority.</li>
 </ul>
 <p>Commands below are annotated with their abstract operation token (e.g. <code>VIEW_PR</code>, <code>PR_CHECKS</code>) — resolve to your model’s tool via <a href="../../tool-mappings.md"><code>tool-mappings.md</code></a> instead of the <code>gh</code> command shown if this session doesn’t have <code>gh</code>.</p>

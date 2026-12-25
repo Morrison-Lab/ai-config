@@ -166,6 +166,20 @@ try:
     check("broken install: a reasoned Fable launch is told the install is broken",
           (rc, '"deny"' in out, "BROKEN INSTALL" in out), (0, True, True))
     shutil.copy(os.path.join(HOOKS, "require-model-choice.py"), tmp)
+    shutil.copy(os.path.join(HOOKS, "check-thread-launch-model.py"), tmp)
+    spawned = os.path.join(tmp, "spawned.jsonl")
+    with open(spawned, "w", encoding="utf-8") as fh:
+        for rec in (
+            {"type": "user", "message": {"content": 'reason="spawn"\nModel-fit: fable -- six hooks '
+             "share one race; Alternative: opus -- two passes failed already; "
+             "Fable: best fit because six hooks share one race"}},
+            {"type": "assistant", "message": {"model": "claude-fable-5-2"}},
+        ):
+            fh.write(json.dumps(rec) + "\n")
+    rc, out, err = run_hook(tmp, "check-thread-launch-model.py",
+                            {"session_id": "broken-fable", "transcript_path": spawned})
+    check("broken install: the thread check blames the install, not the launch note",
+          (rc, "fable_choice.py is missing" in out, "does not say why" in out), (0, True, False))
     line = ("Model-fit: {m} -- the race spans six hooks and their state; Alternative: opus -- "
             "two passes on it already failed here; Fable: {f}")
     for model, field, want in (

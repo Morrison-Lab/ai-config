@@ -47,6 +47,46 @@ def GQL(body):
 
 # (label, command, expect_warning)
 CASES = [
+    # --- a heredoc never hides a post beside it (#7277 review) ---------------
+    ("a hyphenated heredoc delimiter does not hide the body it closes",
+     """gh pr comment 1 --body "$(cat <<'PR-BODY'\nhi\nPR-BODY\n)\"""", "missing"),
+    ("a hyphenated delimiter, body piped to --body-file -",
+     "gh pr comment 1 --body-file - <<'END-OF-BODY'\nhi\nEND-OF-BODY", "missing"),
+    ("a disclosed body under a hyphenated delimiter is silent",
+     f"gh pr comment 1 --body-file - <<'END-OF-BODY'\nhi\n\n{MARKER}\nEND-OF-BODY",
+     False),
+    ("a dotted delimiter on an earlier heredoc does not hide a later post",
+     "cat > /tmp/b <<'EOF.1'\ndoc\nEOF.1\ngh pr comment 1 --body hi", "missing"),
+    ("two heredocs on one line do not hide the post after them",
+     "cat <<A > f && cat <<B > g\nit's\nA\nit's\nB\ngh pr comment 1 --body hi",
+     "missing"),
+    ("a quoted << opens no heredoc",
+     'grep "<<EOF" f\ngh pr comment 1 -b hi\necho EOF', "missing"),
+    ("a left shift opens no heredoc",
+     'python3 -c "print(1<<n)"\ngh pr comment 1 -b hi\necho n', "missing"),
+    ("a post in a command this check cannot split still warns",
+     "echo 'open\ngh pr comment 1 -b hi", None),
+    ("an unsplittable command with a post after an assignment still warns",
+     "cat <<'E O' >f\nit's\nE O\nGH_TOKEN=x gh pr comment 1 -b hi", None),
+    ("an unsplittable command with a post after a keyword still warns",
+     "echo 'open\nif true; then gh issue close 1 -c hi; fi", None),
+    ("substitutions nested past the recursion limit still warn",
+     "echo " + '"$(' * 1500 + " x " + ')"' * 1500 + "; gh pr comment 1 -b hi",
+     None),
+    ("substitutions nested past the parsing limit still warn",
+     "echo " + "$(echo " * 6 + "$(gh pr comment 1 -b hi)" + ")" * 6, None),
+    ("an escaped blank before a hash starts no comment",
+     "echo see\\ #12; gh pr comment 1 -b hi", "missing"),
+    ("an escaped separator before a hash starts no comment",
+     "echo x\\;#; gh pr comment 1 -b hi", "missing"),
+    ("a real comment is still not a command",
+     "ls # it's: gh pr comment 1 -b hi", False),
+    ("a post in a function defined with the keyword",
+     "function f { gh pr comment 1 -b hi; }; f", "missing"),
+    ("a shift is no heredoc when a later line only starts with its operand",
+     "echo $((1<<n))\ngh pr comment 1 -b hi\nn=1", "missing"),
+    ("an unsplittable command that posts nothing is silent",
+     "echo 'open\ngh pr view 1", False),
     # --- must warn -----------------------------------------------------------
     ("bare pr comment",
      'gh pr comment 12 --body "Working on this."', True),
@@ -431,8 +471,7 @@ CASES = [
     # inside an EARLIER flag's quoted value ended the tail before `--comment`
     # and the command went undetected. `gh issue close` really does take a
     # free-text `--duplicate-of`, so this is a shape the corpus can produce.
-    # Every other matcher in the guard routes through `split_segments` for this
-    # reason; these now do too.
+    # The guard now reads each command's words, so a quoted `;` is only text.
     ("a semicolon in an earlier flag does not hide --comment",
      'gh issue close 5 -R o/r --duplicate-of "see issue #3; also #4" '
      '--comment "Closing without disclosure."', "missing"),
@@ -597,23 +636,43 @@ CASES = [
     ("a slash before a hyphenated value",
      'gh issue close 5 -R o/r --duplicate-of "foo/-config"', False),
 
-    # --- #2185 round 4: multiple fields where one quotes a flag name ---------
+    # --- #2189: questions are asked of the argv, not of the text --------------
     #
-    # Tracked by #2189: the regex-based tokenization matches `-m` inside the
-    # title's value, extracting the word after it ("flag") as the body, and
-    # reporting the real (correctly disclosed) body as missing its marker.
-    # This is a known false positive to be fixed by the #2189 rewrite.
-    ("a short flag inside a prior field's value false-positives (tracked in #2189)",
-     'gh api repos/o/r/issues/5/comments -f title="Fix -m flag parsing" -f body="' + MARKER + '"', "missing"),
-
-    # Tracked by #2189: a comment body legitimately opening with a literal `--` or `---`
-    # (e.g. an em-dash) is misclassified by `_looks_like_flag` as a boolean flag, which
-    # causes `inline_body` to drop it and fall back to the segment-wide check. If another
-    # flag follows it, the segment-wide check fails because the marker is no longer at
-    # the exact end of the command string.
-    ("a body starting with a double hyphen false-positives if a flag follows (tracked in #2189)",
-     'gh pr comment 1 --body "--- see the linked issue for context.\\n\\n' + MARKER + '\" --repo o/r', "missing"),
-
+    # The first two were pinned as known false positives of the pattern-matching
+    # version, which read `-m` inside the title as a flag and a body opening
+    # with `---` as the next option.
+    ("a short flag inside a prior field's value is part of that value",
+     'gh api repos/o/r/issues/5/comments -f title="Fix -m flag parsing" -f body="' + MARKER + '"', False),
+    ("a body opening with a double hyphen is a body, whatever follows it",
+     'gh pr comment 1 --body "--- see the linked issue for context.\n\n' + MARKER + '\" --repo o/r', False),
+    ("the same body with no marker still warns",
+     'gh pr comment 1 --body "--- see the linked issue." --repo o/r', "missing"),
+    ("a flag inside a prior value does not hide a missing marker",
+     'gh api repos/o/r/issues/5/comments -f title="Fix -m flag" -f body="Done."', "missing"),
+    ("options before the noun",
+     'gh -R o/r pr comment 1 --body "Done."', "missing"),
+    ("options between the noun and the verb",
+     'gh pr -R o/r comment 1 --body "Done."', "missing"),
+    ("a short cluster ending in the body flag",
+     'gh pr review 1 -cb "Done."', "missing"),
+    ("a wrapper before the command",
+     'env A=1 gh pr comment 1 --body "Done."', "missing"),
+    ("an assignment holding a substitution before the command",
+     'GH_TOKEN=$(cat t) gh pr comment 1 --body "Done."', "missing"),
+    ("a post inside a substitution",
+     'url="$(gh pr comment 1 --body "Done.")"', "missing"),
+    ("a command inside a case branch",
+     'case x in a) gh pr comment 1 --body "Done.";; esac', "missing"),
+    ("an unquoted substitution as the body stays one unreadable word",
+     'gh pr comment 1 --body $(cat f) --repo o/r', None),
+    ("backticks in the body run a command, so the body is not known",
+     'gh pr comment 1 --body "see `date`; done"', None),
+    ("a marker in an ANSI-C string joined to a variable",
+     "gh pr comment 1 --body \"$B\"$'\\n\\n" + MARKER + "'", False),
+    ("the last of two bodies is the one posted",
+     'gh pr comment 1 --body "' + MARKER + '" --body "Done."', "missing"),
+    ("an unterminated quote cannot be read, so the author is asked to look",
+     "gh pr comment 1 --body 'Done.", None),
 
     # --- unreadable vs missing must not be confused (review finding 9) -------
     ("gh pr comment -F <file> is a body-file, reported unreadable",
@@ -776,7 +835,7 @@ def _run():
         proc = subprocess.run(
             [sys.executable,
              str(pathlib.Path(__file__).with_name("require-agent-disclosure.py"))],
-            input=stdin, capture_output=True, text=True)
+            input=stdin, capture_output=True, text=True, encoding="utf-8")
         out = proc.stdout.strip()
         if expect_warning:
             try:
@@ -873,6 +932,31 @@ def _run():
         print(f"{'PASS' if ok else 'FAIL'}: {label} "
               f"(warned={got}, expected={expect})")
 
+    extra = 0
+    # ai-config#2189: a quoted newline is text, never a command separator.
+    footer = "\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n"
+    post = "gh pr comment 1 --body "
+    for label, command, expect in (
+        ("double-quoted body ending in a newline", f'{post}"Done.\n\n{MARKER}\n"', False),
+        ("single-quoted body ending in a newline", f"{post}'Done.\n\n{MARKER}\n'", False),
+        ("double-quoted body with the footer", f'{post}"Done.\n\n{MARKER}{footer}"', False),
+        ("gh api body ending in a newline",
+         f"gh api repos/o/r/issues/1/comments -f body='Done.\n\n{MARKER}\n'", False),
+        ("bot command ending in a newline", post + '"@' + 'dependabot rebase\n"', False),
+        ("unmarked multi-line body", post + '"Done.\n\nThanks.\n"', True),
+        ("post on the line after a marked one",
+         f'{post}"Done.\n\n{MARKER}\n"\n{post}"Bare."', True),
+        ("post in an input process substitution", f'cat <({post}"Bare.")', True),
+        ("post in an output process substitution", f'ls > >({post}"Bare.")', True),
+        ("quoted process substitution is text", f"echo '<({post}Bare.)'", False),
+        ("options before the noun do not crash", "gh -b pr comment", False),
+    ):
+        extra += 1
+        got = guard.verdict(command) is not None
+        ok = got == expect
+        failed += not ok
+        print(f"{'PASS' if ok else 'FAIL'}: {label} (warned={got}, expected={expect})")
+
     # ai-config#4966: an unmarked MCP comment is denied, a Bash one only warned.
     for label, payload, expect_deny in (
         ("MCP unmarked comment is denied",
@@ -887,13 +971,13 @@ def _run():
     ):
         proc = subprocess.run(
             [sys.executable, str(pathlib.Path(__file__).with_name("require-agent-disclosure.py"))],
-            input=json.dumps(payload), capture_output=True, text=True)
+            input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8")
         got = "permissionDecision" in proc.stdout and '"deny"' in proc.stdout
         ok = got == expect_deny and proc.returncode == 0
         failed += not ok
         print(f"{'PASS' if ok else 'FAIL'}: {label} (denied={got}, expected={expect_deny})")
 
-    total = len(CASES) + 2 + len(INDIRECT_CASES) + 1 + 4 + 13 + 9 + 3
+    total = len(CASES) + 2 + len(INDIRECT_CASES) + 1 + 4 + 13 + 9 + 3 + extra
     print(f"\n{total - failed} passed, {failed} failed")
     return 1 if failed else 0
 

@@ -107,7 +107,6 @@ remind-start-or-file-on-question.py 2
 remind-treat-wording-as-draft.py 1
 remind-ums-after-error.py 4
 remind-ums-on-scrutiny.py 3
-require-agent-disclosure.py 2
 require-gh-repo-flag.py 1
 require-ruleset-on-repo-create.py 1
 require-ums-before-resolve.py 1

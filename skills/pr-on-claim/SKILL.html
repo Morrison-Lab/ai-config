@@ -423,7 +423,7 @@ cookieconsent.run({
 <li>Title: issue title (or override)</li>
 <li>Body: <code>"Closes #&lt;N&gt;\n\nWIP — opened up front to claim the issue; implementing now."</code></li>
 </ul></li>
-<li>Post a claim comment on the issue, whose body is the claim line, a blank line, and the agent-disclosure marker every agent-posted comment carries (see <a href="../../shared/workflow/disclose-agent-authorship.md"><code>disclose-agent-authorship</code></a>). <code>\n</code> here is notation for a real newline, as in step 4 — inside a bash double-quoted string those two characters stay two characters, so <a href="pr-on-claim.sh"><code>pr-on-claim.sh</code></a> writes the body with actual line breaks: <code>"Claude Code CLI (local session) is working on this — please hold off until I'm done.\n\n_Posted by Claude Code (AI agent) --- not written by a human._"</code></li>
+<li>Post a claim comment on the issue, whose body is the claim line, a <code>Session worktree:</code> line naming this checkout, and the agent-disclosure marker every agent-posted comment carries (see <a href="../../shared/workflow/disclose-agent-authorship.md"><code>disclose-agent-authorship</code></a>). <code>\n</code> here is notation for a real newline, as in step 4 — inside a bash double-quoted string those two characters stay two characters, so <a href="pr-on-claim.sh"><code>pr-on-claim.sh</code></a> writes the body with actual line breaks: <code>"Claude Code CLI (local session) is working on this --- please hold off until I'm done.\n\nSession worktree: &lt;path&gt;\n\n_Posted by Claude Code (AI agent) --- not written by a human._"</code></li>
 </ol>
 </section>
 <section id="why-draft" class="level2">

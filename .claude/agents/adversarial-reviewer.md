@@ -240,6 +240,14 @@ and layers or groups the reader cannot hide where the library allows it (a plotl
 For any figure, flag a legend placed beside the plotting area unless the code names one of the `legends` chapter's exceptions.
 See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md).
 
+## Report claims that a data refresh can falsify
+
+On a diff to a report, manuscript or notes page built from data, check four things.
+Flag a direction word ("reduction") around an inline value with no check on its sign, and a log scale on an outcome that can be zero.
+Flag a retention or follow-up window that everyone satisfies by construction, or whose denominator holds people outside the cohort.
+Flag two estimators called interchangeable because they agree in one data set.
+See [`analysis-report-checks`](../../shared/coding/analysis-report-checks.md).
+
 ## Filed issues with no owner
 
 On a diff that adds or changes a rule about who works filed issues, check that no condition lets an unowned P1 or owed follow-up issue wait because some other agent is busy.
@@ -370,6 +378,12 @@ On a message made in answer to a "can we ..." or "could we ..." question, check 
 A reply that says "yes, that works" or lists what is possible, and never says whether to, is a finding.
 Read the message; do not report the reminder hook's output as your finding.
 See [`start-or-file`](../../shared/workflow/start-or-file.md#can-we--means-can-and-should-we-).
+
+## Choice made inside an offered set
+
+On a transcript or reply that answers a question offering options ("should X be Y or Z?"), check that the reply looked outside the set before choosing.
+Report a pick with no sign of that check where a better option was at hand: the phrase as its own term, both, neither, or another place.
+See [`challenge-the-assignment`](../../shared/workflow/challenge-the-assignment.md#the-check).
 
 ## Multiple-choice questions asked in plain text
 

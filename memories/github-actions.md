@@ -621,6 +621,18 @@ removed.
   (In the incident above it did not: `d-morrison/gha` redirects to
   `Morrison-Lab/gha`, one transferred repository.)
 
+## A setup action's version-not-found error is often the workflow's own pin
+
+On 2026-11-08 `setup-python` failed on a private runner with "The version '3.12' ... was not found for Debian 13".
+It was first put down to an open runner issue, and the pull request was held.
+The runner had only the system Python 3.13, and the workflow pinned `python-version: '3.12'` although nothing needed 3.12
+([ai-config#5118](https://github.com/Morrison-Lab/ai-config/issues/5118)).
+Changing the pin to `3.x` was the fix.
+
+- **Do:** compare the version in the error with the workflow's pin, and look for what needs that exact version.
+  Relax the pin when nothing does.
+- **Don't:** file or cite a runner defect for this error before you have read the pin.
+
 ## A job's step list identifies which version of a reusable workflow ran
 
 The `referenced_workflows[].sha` field ([`gha-reusable-workflows.md`](gha-reusable-workflows.md))

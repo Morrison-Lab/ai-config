@@ -15,6 +15,8 @@ The whole chain, run from an ai-config checkout by an account with repo admin:
   gh api -X PUT repos/{full}/pages -F public=true
 ```
 
+If that checkout has no `examples/branch-rulesets/`, use the applier's full path, `{applier}`.
+
 The loop waits up to 10 minutes for the copy's first publish run to make the gh-pages branch,
 because Pages cannot be turned on before that branch exists.
 If the branch is still missing then, the Pages call fails with GitHub's error:

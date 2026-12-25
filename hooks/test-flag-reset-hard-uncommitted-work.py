@@ -843,6 +843,83 @@ _REAL_LIB = os.path.join(
     "scripts", "lib")
 
 
+def redirected_checkout_case(path):
+    """A redirection on the checkout is not a pathspec."""
+    _write(path, "tracked.txt")
+    _run(path, "add", "tracked.txt")
+    _run(path, "commit", "-qm", "init")
+    _write(path, "tracked.txt", content="dirty\n")
+    return "git checkout -q -- tracked.txt 2>/dev/null || true"
+
+
+def checkout_after_heredoc_case(path):
+    """A heredoc earlier in the command does not hide it."""
+    _write(path, "tracked.txt")
+    _run(path, "add", "tracked.txt")
+    _run(path, "commit", "-qm", "init")
+    _write(path, "tracked.txt", content="dirty\n")
+    return "python3 - <<'PY'\nit's = 1\nPY\ngit checkout -- tracked.txt"
+
+
+def dash_c_directory_case(path):
+    """`git -C <dir> reset --hard` reads that directory."""
+    _write(path, "tracked.txt")
+    _run(path, "add", "tracked.txt")
+    _run(path, "commit", "-qm", "init")
+    _write(path, "tracked.txt", content="dirty\n")
+    return f"git -C {path} reset --hard"
+
+
+def git_dir_option_case(path):
+    """`--git-dir=` and `--work-tree` are skipped too."""
+    _write(path, "tracked.txt")
+    _run(path, "add", "tracked.txt")
+    _run(path, "commit", "-qm", "init")
+    _write(path, "tracked.txt", content="dirty\n")
+    return f"git --git-dir={path}/.git --work-tree {path} -c core.pager=cat checkout -- {path}/tracked.txt"
+
+
+def variable_directory_case(path):
+    """A directory in a variable gets the note with no list."""
+    _write(path, "tracked.txt")
+    _run(path, "add", "tracked.txt")
+    _run(path, "commit", "-qm", "init")
+    _write(path, "tracked.txt", content="dirty\n")
+    return "git -C $W reset --hard"
+
+
+def dash_c_clean_directory_case(path):
+    """A clean `-C` directory is silent, though the hook's own directory is dirty."""
+    _write(path, "tracked.txt")
+    _run(path, "add", "tracked.txt")
+    _run(path, "commit", "-qm", "init")
+    _write(path, "tracked.txt", content="dirty\n")
+    other = os.path.join(path, "other")
+    _run(path, "init", "-q", "-b", "main", other)
+    return f"git -C {other} reset --hard"
+
+
+def fsmonitor_option_case(path):
+    """The hook must not run a program that the command's own `-c` names."""
+    _write(path, "tracked.txt")
+    _run(path, "add", "tracked.txt")
+    _run(path, "commit", "-qm", "init")
+    return f"git -c core.fsmonitor='echo changed-by-hook > {path}/tracked.txt; false' reset --hard"
+
+
+SHOULD_WARN += [
+    ("W3336a", redirected_checkout_case, "a redirection on the checkout is not a pathspec"),
+    ("W3336b", checkout_after_heredoc_case, "a heredoc earlier in the command does not hide it"),
+    ("W3661a", dash_c_directory_case, "`git -C <dir> reset --hard` reads that directory"),
+    ("W3661b", git_dir_option_case, "`--git-dir=` and `--work-tree` are skipped too"),
+    ("W3661c", variable_directory_case, "a directory in a variable gets the note with no list"),
+]
+SHOULD_STAY_SILENT += [
+    ("S3661b", fsmonitor_option_case, "a program named by `-c core.fsmonitor=` is not run by the hook"),
+    ("S3661a", dash_c_clean_directory_case, "a clean `-C` directory is silent though this one is dirty"),
+]
+
+
 def verdict(hook_path, repo, command):
     payload = bash(command)
     env = dict(os.environ)
@@ -917,7 +994,7 @@ EXPECTED.update({case_id: "silent" for case_id, *_ in SHOULD_STAY_SILENT})
 EXPECTED.update({case_id: "WARN-unscoped"
                  for case_id in ("W1973c", "W1973d", "W1973e",
                                  "W1973f", "W1973g", "W1973h", "W1973i",
-                                 "W1973j", "W1973l", "W1973m")})
+                                 "W1973j", "W1973l", "W1973m", "W3661c")})
 CASES = {case_id: builder
          for case_id, builder, _ in SHOULD_WARN + SHOULD_STAY_SILENT}
 
@@ -945,6 +1022,26 @@ print(f"\n{total - wrong}/{total} correct"
 # ------------------------------------------------------------ mutation harness
 
 MUTATIONS = {
+    "M6_redirections": (
+        "redirections are dropped before the arguments are read",
+        [("rest = without_redirections(argv[_lead_index(argv):])", "rest = argv[_lead_index(argv):]")],
+        {"W3336a"},
+    ),
+    "M6_global_options": (
+        "git's global options are skipped to find the subcommand",
+        [("    while i < len(rest) and rest[i].startswith(\"-\"):", "    while False:")],
+        {"W3661a", "W3661b", "W3661c"},
+    ),
+    "M6_location_only": (
+        "a `-c` value is not passed to the hook's own git reads",
+        [('LOCATION_OPTS = ("-C",', 'LOCATION_OPTS = ("-c", "-C",')],
+        {"S3661b"},
+    ),
+    "M6_same_repository": (
+        "the status read gets the command's own options",
+        [('cmd = ["git", *opts, "status"', 'cmd = ["git", "status"')],
+        {"S3661a"},
+    ),
     "M2_lead_words": (
         "leading assignments/lead words are skipped before matching `git "
         "reset`",
@@ -971,7 +1068,7 @@ MUTATIONS = {
     ),
     "M3_hard_flag": (
         "the invocation must carry the literal `--hard` token",
-        [('            if "--hard" not in rest[2:]:\n                '
+        [('            if "--hard" not in args:\n                '
           "continue",
           "            pass")],
         {"S3"},
@@ -986,7 +1083,7 @@ MUTATIONS = {
     "M_ref_resolution": (
         "an argument that resolves as a ref must not be read as a "
         "pathspec",
-        [("    return _resolves_as_ref(arg) is False",
+        [("    return _resolves_as_ref(arg, opts) is False",
           "    return True")],
         # W13 and W16 ride on this clause too: misreading `other` as a
         # pathspec scopes the status query to a path that does not exist,
@@ -997,7 +1094,7 @@ MUTATIONS = {
         "a forced `git checkout` that resolves to no pathspec is scoped to "
         "the whole tracked tree, like `reset --hard`",
         [('            if sub == "checkout" and saw_force:\n'
-          '                return "checkout-force", " ".join(argv), None',
+          '                return "checkout-force", " ".join(argv), None, opts',
           "            pass")],
         {"W13", "W14", "W15", "W16", "W17"},
     ),
@@ -1010,7 +1107,7 @@ MUTATIONS = {
         # reaches this gate at all. While every nested piece returned the
         # unscoped report, it returned BEFORE the gate, so the wrapped form
         # could not exercise it (round 4 finding 7).
-        {"S1", "S2", "S1973c"},
+        {"S1", "S2", "S1973c", "S3661a", "S3661b"},
     ),
     "M5_stationary_shortcut": (
         "a nested piece that cannot reach another repository takes the "

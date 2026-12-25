@@ -158,6 +158,10 @@ stray mention spawns a run that cancels the push-triggered review on
 `cancel-in-progress` setups. On some mention-bot setups it also starts a
 session whose residual-commit sweep can churn the branch.
 
+**Post `/review` as a comment of its own, never as a line of the summary.**
+The review workflow starts only when a comment begins with `/review`, so a `/review` line under an answer starts nothing and says nothing ([ai-config#6438](https://github.com/Morrison-Lab/ai-config/issues/6438)).
+`hooks/no-misfired-bot-command.py` denies both misses.
+
 Summary format:
 
 ```

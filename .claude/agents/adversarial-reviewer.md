@@ -410,6 +410,13 @@ The hook refuses a maintainer's name (surname included) or login in any phrasing
 Report what it missed.
 See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#merge-gate-comments) ([ai-config#6372](https://github.com/Morrison-Lab/ai-config/issues/6372)).
 
+## Comments that wake a bot, or fail to
+
+On a pull request, match each bot run started by a comment to the comment that started it, and flag one that did not mean to call the bot, such as a comment posted by a script or a workflow.
+Also flag a request for a review that no run followed.
+Do not report the output of `hooks/no-misfired-bot-command.py` as your finding: it sees only comments posted through `gh` or the GitHub MCP tools.
+See [`mention-triggers`](../../memories/mention-triggers.md) ([ai-config#6421](https://github.com/Morrison-Lab/ai-config/issues/6421)).
+
 ## Replies that open with a status line
 
 On a transcript or message draft that answers a user's question ("why", "did you", "have you"), check that the reply's first sentence answers that question.
@@ -611,6 +618,14 @@ Ezra, 2026-12-02: "always make sure to deconflict with other devs on prs and iss
 Read the item yourself;
 do not report `hooks/no-claim-over-other-dev.py`'s verdict as your finding, since a post through a script, the URL form or `gh api` never reaches it.
 See [`claim-pr`](../../shared/workflow/claim-pr.md) ([ai-config#6386](https://github.com/Morrison-Lab/ai-config/issues/6386)).
+
+## Files lost to a failed merge
+
+On a diff or transcript that follows a failed `git merge` or `git pull`, check that no tracked file is deleted that the task did not ask to delete.
+A merge that fails on a fetch in a partial clone removes files and leaves no `MERGE_HEAD`, so a later commit records the deletions.
+Read the deletions in the diff yourself;
+do not report silence from `hooks/warn-merge-left-deletions.py` as a pass, since a merge run by a script never reaches it.
+See [`git-fetch`](../../memories/git-fetch.md) ([ai-config#6007](https://github.com/Morrison-Lab/ai-config/issues/6007)).
 
 ## A second PR for the same request
 
@@ -1446,3 +1461,10 @@ A pull request that adds a hook needs a clean `scripts/run-local-validation.py` 
 
 - **Check:** when the session or the pull request shows `ALLOW_UNVALIDATED_HOOK_PUSH=1`, look for the step that could not pass and the reason it has nothing to do with the branch.
 - **Flag:** an override with no step named, or one whose step fails because of the branch's own files.
+
+## Hat explained in an estimator's or estimate's definition
+
+On a diff that adds or edits the definition of an estimator or an estimate, read its first sentence and the sentences after it, in the div and in a remark right after it.
+Flag a first sentence that does not name the estimand with a link to its definition, and a sentence that explains the hat over the symbol ([psw's rule](https://morrison-lab.github.io/psw/chapters/defining-terms.html#name-the-estimand-in-the-estimator), Morrison-Lab/psw#935, after Ezra's "over explaining?" on 2026-12-24).
+A page that introduces the hat convention, an exercise that asks what the hat means, and a note on a clash with another use of the mark may explain it.
+No pattern check can tell those from the redundant note, so this is yours to catch.

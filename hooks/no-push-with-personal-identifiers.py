@@ -17,7 +17,11 @@ here; the hook catches the common miss, a push made without running the script.
 Push spellings covered: `git push` as a simple command stage, after any git
 global options (`-C <dir>`, accumulated, quoted or relative; `-c k=v`;
 `--no-pager`), inside `cd <dir> && ...` and subshell scopes, and any number of
-pushes in one command. Out of scope, and so allowed: a push built by shell
+pushes in one command. A stage that redirects the repository with
+`--git-dir`, `--work-tree` (either spelling) or a `GIT_DIR=` or `GIT_WORK_TREE=`
+prefix is declined and so allowed, as `no-clobbering-push.py` does. (Git rejects
+an attached `-C<dir>`, so that spelling needs no handling.) Out of scope, and so
+allowed: a push built by shell
 expansion or `eval`, through an alias, wrapper script or `xargs`, or made by a
 tool other than the git CLI. That family is open-ended (ai-config#7188 review
 rounds), so CI's `validate` remains the backstop.
@@ -38,6 +42,11 @@ import sys
 # A cheap prefilter only; push_dirs() decides from the parsed argv.
 PUSH = re.compile(r"\bgit\b.*\bpush\b", re.S)
 SCRIPT = os.path.join("scripts", "check-personal-identifiers.py")
+# Git options and environment variables that choose the repository other than
+# by `-C`: a stage carrying one is declined (allowed), since the hook cannot
+# tell which tree the push reads.
+REDIRECT_OPTS = ("--git-dir", "--work-tree")
+REDIRECT_ENV = ("GIT_DIR", "GIT_WORK_TREE")
 HERE = os.path.dirname(os.path.realpath(__file__))
 
 # Shell parsing and the directory each stage runs in (`cd <repo> && git push`,
@@ -72,23 +81,36 @@ def push_dirs(command, cwd):
         # moves the repository, cumulatively, and `-c`, `--git-dir` and the
         # like take a value (shellcmd.GIT_VALUE_OPTS).
         here, i = cur, 1
+        redirected = any(env_value(env, k) for k in REDIRECT_ENV)
         while i < len(rest) and rest[i].startswith("-"):
             if rest[i] == "-C" and i + 1 < len(rest):
                 here = os.path.join(here, rest[i + 1]) if here else None
+            redirected = redirected or rest[i].split("=", 1)[0] in REDIRECT_OPTS
             i += 2 if rest[i] in GIT_VALUE_OPTS else 1
         if rest[i:i + 1] == ["push"]:
-            if env_value(env, "ALLOW_PERSONAL_IDENTIFIERS") != "1" and here:
+            # A stage that points git at another repository without a path the
+            # hook can follow is declined, as no-clobbering-push.py does.
+            if (env_value(env, "ALLOW_PERSONAL_IDENTIFIERS") != "1" and here
+                    and not redirected):
                 dirs.append(here)
     return dirs
 
 
 def findings(where):
     """The script's finding text for repository `where`, or None."""
-    script = os.path.join(where, SCRIPT)
-    if not os.path.isdir(where) or not os.path.isfile(script):
+    # A push from a subdirectory checks the repository it belongs to, so look
+    # for the script in `where` and each directory above it.
+    root = os.path.abspath(where)
+    while not os.path.isfile(os.path.join(root, SCRIPT)):
+        parent = os.path.dirname(root)
+        if parent == root:
+            return None
+        root = parent
+    if not os.path.isdir(where):
         return None
+    script = os.path.join(root, SCRIPT)
     p = subprocess.run([sys.executable, script], capture_output=True, text=True,
-                       timeout=60)
+                       timeout=60, cwd=root)
     # The script prints `::error file=...` for each finding; a crash also exits
     # 1 but prints a traceback, which must not block a push.
     if p.returncode != 1 or "::error" not in p.stdout:

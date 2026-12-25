@@ -110,3 +110,15 @@ where it already sits.
   as the boundary of the rule; they name the incidents that produced them.
 - **Don't:** answer a recurrence by restating the rule in a file that already
   carries it --- that is the move which had already failed five times.
+
+## The gate, after a seventh instance
+
+On ai-config#6375 (2026-12-02) a review posted word for word quoted the bot's name in a code span.
+The bot woke, and pushed an untested fix while the thread's tested one was still local ([ai-config#6421](https://github.com/Morrison-Lab/ai-config/issues/6421)).
+
+`hooks/no-misfired-bot-command.py` now denies a comment that holds a review bot's at-mention when no line begins with that name.
+It covers the Claude, Antigravity and Jules bots, whose workflows all test for the name anywhere in the body.
+It does not read comments posted by a script, a workflow or `curl`.
+
+- **Do:** drop the at-sign inside a quoted review too, and say that you changed the quote.
+- **Don't:** post a reviewer's text word for word without looking for a bot's name in it.

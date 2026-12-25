@@ -105,6 +105,9 @@ EVENT_MAPPING: dict[str, list[str]] = {
     # and Cursor's postToolUse payload has no translated equivalent. See
     # docs/cursor-hook-mapping.md.
     "PostToolUse": [],
+    # Not bridged either: Claude sends a failed command here, and its scripts
+    # read `error`, which Cursor's payload has no translated equivalent for.
+    "PostToolUseFailure": [],
     # Cursor has no subagent-start event that can inject context
     # (ai-config#4698); inject-subagent-rules.py is Claude-only.
     "SubagentStart": [],

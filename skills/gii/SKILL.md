@@ -130,7 +130,7 @@ call within one iteration, not a way to run whole issues concurrently --- for
 that, see [`gip`](../gip/SKILL.md).
 
 When the sidecar task is judgment-heavy (a tricky bug hunt, an architecturally significant call, an adversarial review pass before the implementation goes out for real review), give the subagent a stronger model via the `Agent` tool's `model` parameter (e.g. `model: 'opus'`) instead of leaving it at the session default.
-Symmetrically, override to a cheaper/faster tier (`model: 'fable'` or `'haiku'`) for mechanical, bounded sidecar work --- a lookup, a formatting check, a repeated verification --- rather than defaulting to the session's own tier;
+Symmetrically, override to a cheaper/faster tier (`model: 'haiku'` or `'sonnet'`) for mechanical, bounded sidecar work --- a lookup, a formatting check, a repeated verification --- rather than defaulting to the session's own tier;
 see [`select-model`](../../skills/select-model/SKILL.md)'s decision tree for both directions.
 When the sidecar task is a heavy fan-out read/draft/verify pass and a separately-billed provider is available (e.g. the `codex` CLI, in UCDH projects only), prefer spending that budget first and keep Claude/Agent-tool quota in reserve --- see [`delegate-to-codex`](../delegate-to-codex/SKILL.md).
 

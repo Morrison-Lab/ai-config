@@ -39,6 +39,8 @@ NOT_EXHAUSTED = re.compile(
     r"\b(?:not|isn'?t|aren'?t|never|no\s+longer)\s+(?:been\s+)?"
     r"(?:exhausted|unavailable|waiv\w*|rate[- ]limited|out\s+of\s+quota|"
     r"over\s+(?:its\s+|the\s+)?(?:quota|limit))\b", re.I)
+# "Run the agy review, no waiver" asks for the review (ai-config#5600).
+NO_WAIVER = re.compile(r"\b(?:no|without(?:\s+(?:a|any))?)\s+waivers?\b", re.I)
 
 
 # A cluster of at most four of bash's argument-less single-letter flags that
@@ -72,7 +74,7 @@ def claimed_routes(text):
     """Routes ('agy', 'opencode') that a sentence calls waived, exhausted or
     unavailable. A cross-harness claim names both. Empty when nothing is claimed."""
     routes = set()
-    for s in sentences(text):
+    for s in sentences(NO_WAIVER.sub(" ", text)):
         ms = list(TARGET.finditer(s))
         # Each mention owns the text up to the next mention. One with no claim
         # word shares the claim of the mention after it ("agy and OpenCode are

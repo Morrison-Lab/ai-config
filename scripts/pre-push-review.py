@@ -46,7 +46,7 @@ def get_git_root() -> str:
     res = subprocess.run(
         ["git", "rev-parse", "--show-toplevel"],
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     if res.returncode != 0:
         log_error("Not inside a git repository.")
@@ -90,7 +90,7 @@ def resolve_diff(head_sha: str, pr_number: Optional[int] = None, explicit_base: 
         else:
             cands = [f"origin/{explicit_base}", explicit_base]
         for cand in cands:
-            r = subprocess.run(["git", "rev-parse", "--verify", cand], capture_output=True, text=True)
+            r = subprocess.run(["git", "rev-parse", "--verify", cand], capture_output=True, text=True, encoding="utf-8", errors="replace")
             if r.returncode == 0:
                 base_ref = cand
                 break
@@ -103,7 +103,7 @@ def resolve_diff(head_sha: str, pr_number: Optional[int] = None, explicit_base: 
         if pr_base:
             subprocess.run(["git", "fetch", "origin", pr_base], capture_output=True)
             for cand in [f"origin/{pr_base}", pr_base]:
-                r = subprocess.run(["git", "rev-parse", "--verify", cand], capture_output=True, text=True)
+                r = subprocess.run(["git", "rev-parse", "--verify", cand], capture_output=True, text=True, encoding="utf-8", errors="replace")
                 if r.returncode == 0:
                     base_ref = cand
                     break
@@ -114,7 +114,7 @@ def resolve_diff(head_sha: str, pr_number: Optional[int] = None, explicit_base: 
         r_origin_head = subprocess.run(
             ["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
         )
         if r_origin_head.returncode == 0:
             sym_ref = r_origin_head.stdout.strip()
@@ -123,7 +123,7 @@ def resolve_diff(head_sha: str, pr_number: Optional[int] = None, explicit_base: 
 
         candidates.extend(["origin/main", "origin/master", "main", "master"])
         for cand in candidates:
-            r = subprocess.run(["git", "rev-parse", "--verify", cand], capture_output=True, text=True)
+            r = subprocess.run(["git", "rev-parse", "--verify", cand], capture_output=True, text=True, encoding="utf-8", errors="replace")
             if r.returncode == 0:
                 base_ref = cand
                 break
@@ -131,9 +131,9 @@ def resolve_diff(head_sha: str, pr_number: Optional[int] = None, explicit_base: 
             log_error("Could not determine base branch (tried origin/main, origin/master, main, master). Please provide PR branch or ensure main exists.")
             sys.exit(1)
 
-    mb_res = subprocess.run(["git", "merge-base", head_sha, base_ref], capture_output=True, text=True)
+    mb_res = subprocess.run(["git", "merge-base", head_sha, base_ref], capture_output=True, text=True, encoding="utf-8", errors="replace")
     base_sha = mb_res.stdout.strip() if mb_res.returncode == 0 else base_ref
-    diff_res = subprocess.run(["git", "diff", base_sha, head_sha], capture_output=True, text=True)
+    diff_res = subprocess.run(["git", "diff", base_sha, head_sha], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if diff_res.returncode != 0:
         log_error(f"Could not compute diff against {base_ref}: {diff_res.stderr}")
         sys.exit(1)
@@ -145,7 +145,7 @@ def resolve_diff(head_sha: str, pr_number: Optional[int] = None, explicit_base: 
 def get_repo_guidelines(base_ref: str) -> str:
     """Load universal repository guidelines from AGENTS.md at the base revision."""
     try:
-        r = subprocess.run(["git", "show", f"{base_ref}:AGENTS.md"], capture_output=True, text=True)
+        r = subprocess.run(["git", "show", f"{base_ref}:AGENTS.md"], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode == 0:
             content = r.stdout.strip()
             if content:
@@ -274,7 +274,7 @@ def verify_working_state(repo_dir: str = ".", expected_commit_sha: str = "") -> 
         ["git", "rev-parse", "--show-toplevel"],
         cwd=repo_dir,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     if res_git.returncode != 0:
         return False, f"Not inside a git repository: {repo_dir}"
@@ -284,7 +284,7 @@ def verify_working_state(repo_dir: str = ".", expected_commit_sha: str = "") -> 
         ["git", "status", "--porcelain", "-uno"],
         cwd=repo_dir,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     if status_res.returncode != 0:
         return False, f"Failed to check git status in {repo_dir}: {status_res.stderr.strip()}"
@@ -301,7 +301,7 @@ def verify_working_state(repo_dir: str = ".", expected_commit_sha: str = "") -> 
         ["git", "rev-parse", "HEAD"],
         cwd=repo_dir,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     if head_res.returncode != 0:
         return False, f"Failed to resolve HEAD in {repo_dir}: {head_res.stderr.strip()}"
@@ -471,7 +471,7 @@ def parse_review_verdict(report: Optional[str], expected_commit_sha: str = "") -
         return False, False, "Unbalanced or unterminated markdown code fence detected."
 
     # Strip fenced code blocks using CommonMark rules (handles nested same-character fences correctly)
-    unfenced_report = strip_fences(report)
+    unfenced_report = strip_fences(report, swallow_unclosed=False)
 
     # Strip HTML comments to prevent hiding clean skeletons or blockers
     unfenced_report = re.sub(r"<!--.*?-->", "", unfenced_report, flags=re.DOTALL)
@@ -677,7 +677,19 @@ def validate_review_output(report: Optional[str], expected_commit_sha: str = "")
     is_valid, _, reason = parse_review_verdict(report, expected_commit_sha=expected_commit_sha)
     if not is_valid:
         print(f"Notice: Rejected invalid report: {reason}", file=sys.stderr)
+        _keep_rejected_report(report)
     return is_valid
+
+
+def _keep_rejected_report(report: Optional[str]) -> None:
+    """Save the engine's raw output and print its path, so the rejection can be diagnosed (ai-config#6504)."""
+    if not (report or "").strip():
+        print("Notice: The engine's output was empty.", file=sys.stderr)
+        return
+    with tempfile.NamedTemporaryFile(mode="w", prefix="pre-push-review-rejected-", suffix=".md",
+                                     delete=False, encoding="utf-8") as kept:
+        kept.write(report or "")
+    print(f"Notice: Its raw output is in {kept.name}", file=sys.stderr)
 
 
 def resolve_engine_executable(name: str) -> Optional[str]:
@@ -774,7 +786,7 @@ def run_antigravity_review(prompt: str, model: str = "", expected_commit_sha: st
     label_suffix = f" (model: {model})" if model else ""
     print(f"Running local adversarial review via Google Antigravity (plan mode){label_suffix}...")
     try:
-        res = subprocess.run(_prepare_subprocess_cmd(cmd), input=prompt, capture_output=True, text=True, timeout=360)
+        res = subprocess.run(_prepare_subprocess_cmd(cmd), input=prompt, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=360)
     except subprocess.TimeoutExpired:
         print("Notice: Antigravity review timed out after 360s.", file=sys.stderr)
         return None
@@ -803,7 +815,7 @@ def run_claude_review(prompt: str, model: str = "", expected_commit_sha: str = "
     label_suffix = f" (model: {model})" if model else ""
     print(f"Running local adversarial review via Claude CLI (plan mode){label_suffix}...")
     try:
-        res = subprocess.run(_prepare_subprocess_cmd(cmd), input=prompt, capture_output=True, text=True, timeout=600)
+        res = subprocess.run(_prepare_subprocess_cmd(cmd), input=prompt, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
     except subprocess.TimeoutExpired:
         print("Notice: Claude review timed out after 600s.", file=sys.stderr)
         return None
@@ -835,7 +847,7 @@ def run_cursor_review(prompt: str, model: str = "", expected_commit_sha: str = "
     label_suffix = f" (model: {model})" if model else ""
     print(f"Running local adversarial review via Cursor Agent (plan mode){label_suffix}...")
     try:
-        res = subprocess.run(_prepare_subprocess_cmd(cmd), input=prompt, capture_output=True, text=True, timeout=360)
+        res = subprocess.run(_prepare_subprocess_cmd(cmd), input=prompt, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=360)
     except subprocess.TimeoutExpired:
         print("Notice: Cursor review timed out after 360s.", file=sys.stderr)
         return None
@@ -864,7 +876,7 @@ def run_codex_review(prompt: str, model: str = "", expected_commit_sha: str = ""
     cmd.append("-")
 
     try:
-        res = subprocess.run(_prepare_subprocess_cmd(cmd), input=prompt, capture_output=True, text=True, timeout=360)
+        res = subprocess.run(_prepare_subprocess_cmd(cmd), input=prompt, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=360)
     except subprocess.TimeoutExpired:
         print("Notice: Codex review timed out after 360s.", file=sys.stderr)
         return None
@@ -916,7 +928,7 @@ def run_opencode_review(prompt: str, model: str = "", expected_commit_sha: str =
             cmd.extend(["-m", model])
         cmd.extend(["Review the attached diff.", "--file", prompt_file])
 
-        res = subprocess.run(_prepare_subprocess_cmd(cmd), capture_output=True, text=True, timeout=360)
+        res = subprocess.run(_prepare_subprocess_cmd(cmd), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=360)
     except subprocess.TimeoutExpired:
         print("Notice: OpenCode review timed out after 360s.", file=sys.stderr)
         return None
@@ -1189,7 +1201,7 @@ def post_review_to_github(pr_number: int, report: str, engine_name: str, commit_
     res_comment = subprocess.run(
         ["gh", "pr", "comment", str(pr_number), "--body", formatted_body],
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     if res_comment.returncode == 0:
         print(f"Successfully posted review comment to PR #{pr_number} via `gh pr comment`.")
@@ -1203,7 +1215,7 @@ def build_review_prompt(diff: str, ref_name: str, guidelines: str, head_sha: str
     branch_name = subprocess.run(
         ["git", "rev-parse", "--abbrev-ref", "HEAD"],
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     ).stdout.strip()
 
     prompt_parts = [
@@ -1329,7 +1341,7 @@ def main():
         res_h = subprocess.run(
             ["git", "rev-parse", "--verify", f"{args.head}^{{commit}}"],
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
         )
         if res_h.returncode != 0:
             log_error(f"Could not resolve commit ref '{args.head}': {res_h.stderr.strip()}")
@@ -1339,7 +1351,7 @@ def main():
         initial_head = subprocess.run(
             ["git", "rev-parse", "HEAD"],
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
         ).stdout.strip()
         is_clean_state, state_msg = verify_working_state(git_root, expected_commit_sha=initial_head)
         if not is_clean_state:
@@ -1355,7 +1367,7 @@ def main():
     guidelines = get_repo_guidelines(base_ref)
     full_prompt = build_review_prompt(diff, ref_name, guidelines, initial_head)
 
-    repo_root = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
+    repo_root = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()
     # Decide Codex scope here: the sandbox clone below has a local-path origin,
     # so codex_allowed() run inside it would always refuse (ai-config#5084).
     codex_ok = codex_allowed(repo_root)
@@ -1381,7 +1393,7 @@ def main():
         current_head = subprocess.run(
             ["git", "rev-parse", args.head],
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
         ).stdout.strip()
         if current_head != initial_head and not (len(initial_head) >= 7 and current_head.startswith(initial_head)):
             log_error(f"Target ref {args.head} moved during review (from {initial_head[:8]} to {current_head[:8]}). Verdict is bound to the old commit and cannot be posted/accepted.")

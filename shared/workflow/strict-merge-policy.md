@@ -27,6 +27,11 @@ Merging a Pull Request or Merge Request is strictly controlled across all agents
   `check-pr-fully-clean.py` fails such a PR through `scripts/lib/maintainer_feedback.py`, the merge gate denies it, and `hooks/no-unfetched-pr-state-claim.py` refuses a "ready" claim whose checker run showed the unanswered comment.
   In a cloud container the maintainer logins include the login the container's token acts as, since the user comments from that account there ([ai-config#6321](https://github.com/Morrison-Lab/ai-config/issues/6321)).
   A list sent before the comment is stale, so re-run the checker on each PR right before listing it.
+- **Compare the base with the one the checks ran on, right before merging an older clean head.**
+  Two green pull requests can break the base together with no conflict:
+  one merged nine hours after its clean check and broke a test another had added meanwhile ([ai-config#7307](https://github.com/Morrison-Lab/ai-config/issues/7307)).
+  - **Do:** re-run `check-pr-fully-clean.py`, and when its note names a file the base also changed, run the repository's quick tests on the merged tree.
+  - **Don't:** merge on a clean result from hours ago, or merge the base into every branch to avoid the comparison.
 - **Revert premature or defective merges immediately.**
   If a PR is merged incorrectly, prematurely, or without clean external review approval,
   open a revert PR on `main` immediately and continue on the original PR branch per [`revert-premature-merge.md`](revert-premature-merge.md).
@@ -366,6 +371,10 @@ apart from a page split's renamed headings and reworded overview, a changed word
   It also denies a decision card or a coordinator relay that asks to merge infra PRs, such as "Merge the six caller PRs?",
   because Ezra answered that card with "infra has permanent mwc in all repos" (2026-11-21, ai-config#6054).
   The one exception is an ask about a single PR whose merge auto mode refused ([`ask-for-manual-approval`](ask-for-manual-approval.md#a-refused-merge-under-a-standing-grant), ai-config#7077).
+- **List the changed paths again after each review round.**
+  A review fix can push a content edit into an infra PR.
+  The PR is then mixed, and the infra grant no longer covers it, so name in the report the content file that made it mixed.
+  `hooks/no-unauthorized-merge.py` reads the paths at merge time and refuses such a PR, but no hook can tell that an earlier report has become wrong ([ai-config#5189](https://github.com/Morrison-Lab/ai-config/issues/5189)).
 - **Do:** merge a caller, workflow or other infra PR with its number and head SHA written literally, as exactly `gh api -X PUT repos/<owner>/<repo>/pulls/2174/merge -f merge_method=squash -f sha=<40-hex>` and nothing else in the command.
   The infra grant covers no other Bash shape (ai-config#6814).
   The merge guard reads both to fetch the changed paths and pin the head, so a loop over `pulls/$n/merge`, or `sha=$(...)`, fails closed and reads as a missing grant

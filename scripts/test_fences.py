@@ -2,6 +2,7 @@
 """Tests for scripts/lib/fences.py (CommonMark fence/code stripper, ai-config#1567)."""
 from __future__ import annotations
 
+import ast
 import re
 import sys
 from pathlib import Path
@@ -174,6 +175,30 @@ check(
     "default swallow_unclosed=False leaves an unclosed fence's import line matchable",
     bool(IMPORT_LINE.search(strip_fences(doc_unclosed_import))),
 )
+
+# 14. A script that imports the strippers says what an unclosed fence does (ai-config#4216).
+# The default suits a chat message, which hooks read; most scripts read files, where it is wrong.
+def calls_on_default(source: str) -> list[int]:
+    """Lines of SOURCE that call an imported stripper with no `swallow_unclosed=`."""
+    tree = ast.parse(source)
+    names = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
+             and (n.module or "").endswith("fences") for a in n.names
+             if a.name in ("strip_fences", "strip_code")}
+    return [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Call)
+            and getattr(n.func, "id", None) in names
+            and "swallow_unclosed" not in [k.arg for k in n.keywords]]
+
+
+IMPORTED = "from lib.fences import strip_fences\n"
+check("a call on the default is found", calls_on_default(IMPORTED + "strip_fences(t)\n") == [2])
+check("a call that says is not",
+      calls_on_default(IMPORTED + "strip_fences(t, swallow_unclosed=False)\n") == [])
+check("a local function of the same name is not",
+      calls_on_default("def strip_code(t): pass\nstrip_code(t)\n") == [])
+silent = {p.name: found for p in Path(__file__).resolve().parent.glob("*.py")
+          if p.name != Path(__file__).name
+          and (found := calls_on_default(p.read_text(encoding="utf-8")))}
+check(f"every script passes swallow_unclosed, not {silent}", not silent)
 
 print(f"\n{passed} passed, {failed} failed")
 if failed:

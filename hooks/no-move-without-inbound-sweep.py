@@ -72,6 +72,16 @@ import shlex
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
+    os.path.realpath(__file__))), "scripts", "lib"))
+try:
+    from shellcmd import GIT_VALUE_OPTS
+except ImportError as exc:
+    print(f"no-move-without-inbound-sweep: cannot load scripts/lib/shellcmd.py "
+          f"({exc}); a command after a git option such as -C is not read",
+          file=sys.stderr)
+    GIT_VALUE_OPTS = frozenset()
+
 # A move has to be substantial before it is worth a warning. Calibrated by
 # running `moves()` against the two diffs that prompted this guard, rather than
 # from their diffstats -- the two disagree, and the figure that matters is this
@@ -107,14 +117,6 @@ TRIVIAL = re.compile(r"""
 # markdown-only remediation command, neither of which fits what moved.
 PROSE_SUFFIXES = (".md", ".markdown", ".qmd", ".rmd", ".txt", ".rst")
 
-# `git` options that sit BEFORE the subcommand. The ones listed here take a
-# separate value, so the value has to be skipped too or it reads as the
-# subcommand -- `git -C /repo commit` would otherwise look like `git /repo`.
-GIT_OPTS_WITH_VALUE = {
-    "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path",
-    "--config-env",
-}
-
 # Programs that search a tree by default, so no recursion flag is needed.
 RECURSIVE_BY_DEFAULT = {"rg", "ag", "ack"}
 
@@ -127,12 +129,12 @@ GREP_RECURSIVE_LONG = {"--recursive", "--dereference-recursive"}
 def skip_git_options(words: list, i: int) -> int:
     """Index of the subcommand, stepping over git's pre-subcommand options.
 
-    The options in `GIT_OPTS_WITH_VALUE` take a separate value, so the value
+    The options in `GIT_VALUE_OPTS` take a separate value, so the value
     has to be skipped too -- otherwise `git -C /repo commit` reads as
     `git /repo`.
     """
     while i < len(words) and words[i].startswith("-"):
-        takes_value = words[i] in GIT_OPTS_WITH_VALUE
+        takes_value = words[i] in GIT_VALUE_OPTS
         i += 1
         if takes_value and i < len(words):
             i += 1

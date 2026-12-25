@@ -50,7 +50,8 @@ Split out of [`github.md`](github.md) (ai-config#694 pattern) at the 1200-line g
     The advantage over the `raw.githubusercontent.com` probe in [`gh-cli.md`](gh-cli.md)'s "`raw.githubusercontent.com` FOLLOWS repository-rename redirects" bullet is narrower than "proof": that probe has to be run under the *new* name with a known-moved control or it answers backwards, whereas comparing two shas needs no control at all --- it just settles less on its own.
     And `fatal: could not read Username for 'https://github.com'` is how an **absent or private** repo presents on an anonymous read: git falls back to asking for credentials rather than reporting a 404.
     Set `GIT_TERMINAL_PROMPT=0` so that case fails immediately instead of blocking on a prompt.
-    Note the pair `d-morrison/macros` resolving while `Morrison-Lab/macros` does not --- the opposite direction from `ai-config`, which is why a blanket owner rewrite across both would break a working reference.
+    Note the pair `d-morrison/macros` resolving while `Morrison-Lab/macros` did not --- on that date, the opposite direction from `ai-config`, which is why a blanket owner rewrite across both would have broken a working reference.
+    The macros repository has since moved: as of 2026-10-05, `d-morrison/macros` redirects to `Morrison-Lab/macros`, so write the new name ([ai-config#4295](https://github.com/Morrison-Lab/ai-config/issues/4295)).
     (`Morrison-Lab/wai#54`, 2026-08-09: a `.gitmodules` still naming `d-morrison/ai-config` resolved only through the rename redirect, so nothing was visibly broken;
     `macros` was correctly left pointed at `the repository owner`.)
 - **The proxy allows branch creation/push but BLOCKS branch deletion.**
@@ -576,6 +577,14 @@ Widening the clone before the push avoids the problem: `git remote set-branches 
 - **Do:** verify a push by checking that `git ls-remote --heads origin <branch>` prints the same sha as `git rev-parse HEAD`.
 - **Don't:** trust `git status -sb` or the Stop hook alone in this environment.
 
+The added refspec outlives the branch it names.
+Once the branch is deleted on merge, a plain `git fetch origin` fails with `fatal: couldn't find remote ref refs/heads/<branch>`, and whatever was chained after it does not run
+(2026-11-14, after [#5657](https://github.com/Morrison-Lab/ai-config/pull/5657) merged, [#5660](https://github.com/Morrison-Lab/ai-config/issues/5660)).
+
+- **Do:** after the branch's pull request merges, remove its refspec with
+  `git config --fixed-value --unset remote.origin.fetch '+refs/heads/<branch>:refs/remotes/origin/<branch>'`, and then fetch.
+- **Don't:** read that failure as a network or sign-in error and retry it.
+
 ## A command handed to the user must run where the user is, not in the container
 
 A cloud session's files live in its container:
@@ -595,6 +604,18 @@ and on the user's Mac it failed at once with `cd: no such file or directory: /ho
   and name the setting or permission rule that would let the session run it.
 - **Don't:** paste a command containing `/home/user/`, `/tmp/claude-0/`
   or another container path as something for the user to run.
+
+## A refused search can read as "no results"
+
+On 2026-09-20 `curl -sS` on `https://api.github.com/search/issues` returned 403, "This GitHub API path is not available in agent sessions", from a cloud session.
+Without `--fail-with-body`, `curl` exits 0 on a 403 and prints the refusal.
+A parser that looked for `total_count` printed `None`, which was read as "no duplicates" ([ai-config#3796](https://github.com/Morrison-Lab/ai-config/issues/3796)).
+On 2026-12-25 the same path answered 200 from another cloud session, so whether it is refused depends on the session.
+
+- **Do:** pass `--fail-with-body` to every `curl` whose output a program reads, and stop on a non-zero exit.
+- **Do:** run one search that must find something, such as the title of an issue you know, before you report that a search found nothing.
+- **Do:** use the GitHub MCP server's `search_issues` tool, or `gh api -X GET search/issues`, when the path is refused.
+- **Don't:** read a missing or empty count as zero.
 
 ## Call forms that fail on first try
 

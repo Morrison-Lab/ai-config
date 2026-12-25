@@ -104,11 +104,13 @@ try:
         os.path.realpath(__file__))), "scripts", "lib")
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
-    from shellcmd import shell_c_expansions
+    from shellcmd import GIT_VALUE_OPTS, shell_c_expansions
 except Exception as _exc:  # broken install: degrade, never block
     print(f"flag-unchained-branch-switch: cannot load scripts/lib/shellcmd.py "
-          f"({_exc}); a shell's -c argument will not be scanned",
+          f"({_exc}); a shell's -c argument will not be scanned, "
+          "nor a command after a git option such as -C",
           file=sys.stderr)
+    GIT_VALUE_OPTS = frozenset()
 
     def shell_c_expansions(command):
         """No descent when the shared module is missing."""
@@ -118,12 +120,6 @@ except Exception as _exc:  # broken install: degrade, never block
 # leaves a commit, a merge, or a published ref behind.
 MUTATING = {
     "merge", "commit", "rebase", "push", "reset", "cherry-pick", "am",
-}
-
-# `git` global options that consume the NEXT token, so the subcommand is not
-# simply the token after them.
-GLOBAL_OPTS_WITH_ARG = {
-    "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path",
 }
 
 # Words that can precede a real command without changing which command it is.
@@ -300,7 +296,7 @@ def _subcommand(text):
         return None, [], guarded
     i = 1
     while i < len(tokens) and tokens[i].startswith("-"):
-        i += 2 if tokens[i] in GLOBAL_OPTS_WITH_ARG else 1
+        i += 2 if tokens[i] in GIT_VALUE_OPTS else 1
     if i >= len(tokens):
         return None, [], guarded
     return tokens[i], tokens[i + 1:], guarded

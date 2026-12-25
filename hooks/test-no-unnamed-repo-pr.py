@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
-from card_answer_fixtures import card, relayed_tap, tap  # noqa: E402
+from card_answer_fixtures import card, dequeued, relayed_tap, tap  # noqa: E402
 from shell_fixtures import sh_path  # noqa: E402
 
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "no-unnamed-repo-pr.py")
@@ -305,6 +305,16 @@ CASES = [
     ("an unverified queued tap does not name the repo", MCP, "epi204", transcript("go", {
         "type": "attachment", "attachment": {"type": "queued_command", "prompt": tap(
             "Open it", "Open the PR in epi204?", verified=False)["message"]["content"]}}), "deny"),
+    # Some sessions store that tap only as a queue-operation record (ai-config#5989).
+    ("a dequeued mid-turn tap names the repo", MCP, "epi204", transcript("go", dequeued(
+        tap("Open it", "Open the PR in epi204?"),
+        before="A message arrived in the bound thread while you were working:\n")), "pass"),
+    ("an unverified dequeued tap does not name the repo", MCP, "epi204", transcript("go", dequeued(
+        tap("Open it", "Open the PR in epi204?", verified=False))), "deny"),
+    ("a tap still in the queue does not name the repo", MCP, "epi204", transcript("go", dequeued(
+        tap("Open it", "Open the PR in epi204?"), operation="enqueue")), "deny"),
+    ("a tap quoted in another dequeued message does not name the repo", MCP, "epi204", transcript("go", dequeued(
+        tap("Open it", "Open the PR in epi204?"), before="From another session:\n")), "deny"),
     # ai-config#6072: any Morrison-Lab GitHub repo passes unnamed; other owners and GitLab stay gated.
     ("an unnamed Morrison-Lab repo passes by MCP", MCP, "Morrison-Lab/epi204", GO, "pass"),
     ("an unnamed Morrison-Lab repo passes by gh pr create", "Bash", "gh pr create -R morrison-lab/mlg", GO, "pass"),

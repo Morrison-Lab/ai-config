@@ -517,7 +517,7 @@ Its own input description offers `'pdf docx revealjs html'` as the example.
 
 **But the trigger is narrower than the mechanism**, and the counter-example is a
 live production site.
-`d-morrison/rme` renders by hand, in its own `publish.yml` run block, the
+`Morrison-Lab/rme` renders by hand, in its own `publish.yml` run block, the
 sequence `--to pdf`, `--to docx --no-clean`, `--to revealjs --no-clean`,
 `--to html --no-clean` --- the same shape that pruned `site_libs/revealjs` in
 the measurement above.
@@ -527,6 +527,26 @@ nothing was pruned there.
 Why rme escapes it is not established --- candidate differences include the
 explicit `--output-dir` and `--profile` flags the measurement used and rme's CI
 does not, and the Quarto version.
+
+**Three more outputs are lost the same way**, measured 2026-12-25 on itds (35 pages, Quarto 1.11.10):
+
+- `sitemap.xml` holds only the last pass's pages.
+  After `--to html` then `--to revealjs`, it listed 35 slide decks and no page.
+- `llms.txt` is rewritten the same way, and listed no page after those two passes.
+- Figures: after `--to revealjs` then `--to html`, the slides pointed at `<page>_files/figure-revealjs/`, which the html pass had removed.
+  With html first, both formats share `figure-html/` and nothing is missing.
+
+`gha`'s scripts put `site_libs` back, but not these ([gha#2875](https://github.com/Morrison-Lab/gha/issues/2875)).
+A preview can live with a wrong site map, so list html first there.
+A published site should keep the bare render.
+
+`quarto render --to html,revealjs` renders both in one pass and matched the bare render exactly,
+but only because every itds page declares both formats, with its own `output-file` for the slides.
+A page with no `format:` of its own fails with `Unknown format html,revealjs`,
+and a page that declares only html fails when its slides take the same file name.
+
+- **Do:** compare the site map and every figure path, as well as the pages, when you change how formats are split.
+- **Don't:** take equal pages and an equal file list for an equal site.
 
 So treat a per-format split as **suspect rather than broken**: check the rendered
 output of the specific site rather than inferring from the command sequence, in
@@ -606,7 +626,7 @@ plausibility.
 Quarto typesets HTML math client-side with MathJax and PDF math with LaTeX, so
 a multi-format project renders the same expression through two engines that
 accept different commands.
-**This applies to any repo rendering both HTML and PDF, `d-morrison/rme`
+**This applies to any repo rendering both HTML and PDF, `Morrison-Lab/rme`
 included --- not only to a conversion.**
 
 - **MathJax-only**, such as `\bbox`: renders on the website and **fails the

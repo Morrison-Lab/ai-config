@@ -9,7 +9,8 @@ lost a function or stopped consulting `_can_merge`.
 Part 2 runs the real docx skill end to end on the paragraph
 `memories/office-open-xml.md` measured, when the skill is installed
 (`$DOCX_SKILL_SCRIPTS`, else `/mnt/skills/public/docx/scripts`), and says
-plainly when it is not.
+plainly when it is not, or when a package the skill imports is missing
+(ai-config#7420).
 """
 import importlib.util
 import os
@@ -129,19 +130,30 @@ def run_counts(path):
     return sum(wrapper.has_field_marker(r) for r in runs), len(runs)
 
 
+def missing_package(skill):
+    """Name of a package the skill's script imports and this Python lacks, or ''."""
+    probe = ("import sys\n"
+             "try:\n    import merge_runs\n"
+             "except ModuleNotFoundError as exc:\n    sys.stdout.write(exc.name or '')\n")
+    return subprocess.run([sys.executable, "-c", probe], cwd=skill,
+                          stdout=subprocess.PIPE, encoding="utf-8", check=True).stdout
+
+
 if not (SKILL / "merge_runs.py").is_file():
     print(f"NOT RUN: part 2 needs the docx skill at {SKILL}")
 elif shutil.which("pandoc") is None:
     print("NOT RUN: part 2 needs pandoc on PATH")
+elif package := missing_package(SKILL):
+    print(f"NOT RUN: part 2 needs the Python package {package}, which the docx skill imports")
 else:
     with tempfile.TemporaryDirectory() as tmp:
         original, unsafe, safe = (Path(tmp, n) for n in ("o.docx", "u.docx", "s.docx"))
         for path in (original, unsafe, safe):
             write_docx(path)
         subprocess.run([sys.executable, str(SKILL / "merge_runs.py"), str(unsafe)],
-                       cwd=SKILL, capture_output=True, check=True)
+                       cwd=SKILL, stdout=subprocess.PIPE, check=True)
         subprocess.run([sys.executable, str(WRAPPER), str(safe)],
-                       capture_output=True, check=True)
+                       stdout=subprocess.PIPE, check=True)
         before = plain(original)
         check("the fixture converts to its text", "(15)" in before)
         check("control: the skill's script merges the field markers",

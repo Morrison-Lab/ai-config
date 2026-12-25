@@ -262,6 +262,10 @@ def main():
         # The trade accepted in #5071: a missed edge case beats the
         # whack-a-mole of the exclusion list.
         "I read the issue. Next, I'll merge the PR.",
+        # ai-config#6710: work announced as going on.
+        "The batch merged. Next I'll keep working the gap issues in priority order.",
+        "The batch merged. I'll continue with sds#710 now.",
+        "The batch merged. Continuing with the next batch.",
         # Claude review on #5074: consonant-doubling gerunds.
         "I read the issue. Next, I'm formatting the file now.",
         "I read the issue. Next, I'm debugging the parser now.",

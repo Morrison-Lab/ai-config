@@ -48,6 +48,8 @@ The sections below are what the script implements and why;
 use their commands only to check a result the script printed.
 
 - **Do:** run the script, read every review it lists, then run the checker it names.
+- **Do:** in a project thread, run the checker after the last push and before the post that calls the PR clean;
+  `hooks/no-unchecked-status-claim-in-post.py` denies a post whose claim rests on less.
 - **Don't:** report a PR ready from the script's row alone;
   it never prints "ready" on its own authority.
 

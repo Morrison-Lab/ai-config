@@ -358,18 +358,18 @@ That is wasteful for a warn-only hook and is not benign for a blocking one.
   a pair of two regexes no such name settles prints a `NOTE` and does not fail, so a green run does not by itself rule that pair out.
 - **Do:** name the package and version a matcher reading came from, rather than attributing it to "Claude Code vN" and leaving which install it was to inference.
 - **Do:** keep the comma-joined form to the README catalog's notation for several groups, so pasting one into `hooks.json` cannot silently add a second firing group.
+- **Do:** bind one script to several named tools with one group, `"Write|Edit|NotebookEdit"`, since `hooks.json` has a size budget
+  ([#7232](https://github.com/Morrison-Lab/ai-config/issues/7232));
+  `scripts/check-hook-budget.py` fails the same entry bound under two matchers, a `Bash` or `mcp__github__.*` one included.
+  A joined matcher that holds `.*` is an unanchored regex, so anchor its short tool names (`^Write$|mcp__github__.*`), or `TodoWrite` fires it too.
+- **Do:** split the matcher on `|` in a test that asserts which tools a hook is bound to, as `hooks/test-remind-brief-premises.py` does.
 - **Don't:** read a version off a package directory and report it as the harness version --- run `claude --version` for that one.
 - **Don't:** use `"mcp__github__*"` (shell glob), which is a regex matching `mcp__github` followed by zero or more `_`.
 - **Don't:** expect a plain name to match a longer tool name --- it is compared by equality.
 - **Don't:** bind a comma-joined matcher such as `"Bash, Edit"` expecting it to be inert;
   on `PreToolUse` it fires on `Bash` and on `Edit` exactly like `"Bash|Edit"` does.
-- **Do:** bind one script to several named tools with one group, `"Write|Edit|NotebookEdit"`, since `hooks.json` has a size budget
-  ([#7232](https://github.com/Morrison-Lab/ai-config/issues/7232));
-  `scripts/check-hook-budget.py` fails the same entry bound under two plain-name matchers.
-  A `Bash` entry for the same script stays its own group.
-- **Do:** split the matcher on `|` in a test that asserts which tools a hook is bound to, as `hooks/test-remind-brief-premises.py` does.
 
-**Catalog validator:** `scripts/check-hook-catalog.py` parses compound matcher entries (e.g. `PreToolUse (Bash, mcp__github__.*)`) using `ROW` regex matcher class `[A-Za-z0-9_.*, -]`, plus a backslash-escaped pipe for an alternation cell, and aggregates multiple matcher groups for the same script and event.
+**Catalog validator:** `scripts/check-hook-catalog.py` parses compound matcher entries (e.g. `PreToolUse (Bash, mcp__github__.*)`) using `ROW` regex matcher class `[A-Za-z0-9_.*,^$ -]`, plus a backslash-escaped pipe for an alternation cell, and aggregates multiple matcher groups for the same script and event.
 
 ## A `PreToolUse` payload's `cwd` sits at the top level, not inside `tool_input`
 
@@ -918,6 +918,7 @@ a file is not that.
 - **Do:** pass `strip_fences(text, swallow_unclosed=True)` before matching a line-level construct in a Markdown file.
 - **Do:** test the detector with both a closed and an unclosed fence holding the construct (`scripts/test_fences.py` section 13 shows the pair).
 - **Don't:** copy `swallow_unclosed=False` from a message-reading hook into a file-reading detector, or rely on the default.
+  `scripts/test_fences.py` fails when a script does the second ([ai-config#4216](https://github.com/Morrison-Lab/ai-config/issues/4216)).
 
 ## Hook output is capped at 10,000 characters per field
 

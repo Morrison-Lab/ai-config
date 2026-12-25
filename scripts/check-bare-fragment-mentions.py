@@ -186,7 +186,7 @@ def strip_spans(text: str) -> str:
     later line number.  A finding that names the wrong line is worse than no
     finding, so blank the span in place instead.
     """
-    return CODE_SPAN_RE.sub(_blank, strip_fences(text))
+    return CODE_SPAN_RE.sub(_blank, strip_fences(text, swallow_unclosed=True))
 
 
 def is_external(target: str) -> bool:

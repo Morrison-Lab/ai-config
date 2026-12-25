@@ -46,6 +46,11 @@ class Box:
 '''
 
 
+# A `#` line in a code fence is no heading, so the step runs on past it.
+STEP_TWO = ("## Two\n\nSTART OF STEP TWO\n" + "pad\n" * 60 + "```bash\n# a comment\n```\n"
+            + "pad\n" * 60 + "step: 1\n\n## Three\n\nSTEP THREE\n")
+
+
 def git(cwd, *args):
     subprocess.run(["git", "-C", cwd, *args], env=ENV, check=True, capture_output=True)
 
@@ -62,6 +67,7 @@ def context(change, *args):
         write(repo, "code.py", CODE)
         write(repo, "key.md", "(PARAMETER BLOCK)\n" + "\n" * 20 + "answer: 1\n")
         write(repo, "big.md", "(TOP OF BIG)\n" + "filler\n" * 1999 + "total: 1\n")
+        write(repo, "steps.md", "# Top\n\nTOP OF STEPS\n\n## One\n\n" + "filler\n" * 600 + STEP_TWO + "filler\n" * 600)
         write(repo, "image.bin", b"\0one")
         git(repo, "add", ".")
         git(repo, "commit", "-q", "-m", "base")
@@ -124,6 +130,12 @@ check("a prose file is sent whole", has(rest, "PARAMETER BLOCK", "answer: 2"), [
 _, _, rest, _ = context({"big.md": swap("total: 1", "total: 2")}, "--max-source-kb", "3")
 check("a file over the limit gives the lines near its change",
       has(rest, "big.md, lines 1961-2001", "total: 2", "TOP OF BIG"), [True, True, False])
+
+_, patch, rest, _ = context({"steps.md": swap("step: 1", "step: 2")}, "--max-source-kb", "3")
+check("the bare diff lacks the section's start", has(patch, "START OF STEP TWO"), [False])
+check("a Markdown file over the limit gives the whole section",
+      has(rest, "## Two", "START OF STEP TWO", "step: 2", "TOP OF STEPS", "STEP THREE"),
+      [True, True, True, False, False])
 
 code, patch, rest, err = context({"key.md": swap("answer: 1", "é" * 2048)}, "--max-source-kb", "3")
 check("a source over the limit is named", (code, "NOT INCLUDED, 4 KB: key.md" in rest,

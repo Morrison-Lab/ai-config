@@ -1823,6 +1823,61 @@ def is_pre_push_review_in_flight(cwd, path, branch=None, session_cwd=None):
     return scanner.is_in_flight()
 
 
+def _adds_nothing(path):
+    """Whether merging HEAD into the remote's default branch changes no file.
+
+    A squash merge followed by deleting the branch leaves commits no remote
+    carries, though their content shipped. A commit made after that merge, or
+    on a branch closed unmerged, still changes a file.
+    """
+    ref = _default_branch_ref(path)
+    if not ref:
+        return False
+    try:
+        merged = subprocess.run(
+            ["git", "merge-tree", "--write-tree", ref, "HEAD"],
+            cwd=path, capture_output=True, encoding="utf-8", timeout=10)
+        shipped = subprocess.run(
+            ["git", "rev-parse", ref + "^{tree}"],
+            cwd=path, capture_output=True, encoding="utf-8", timeout=10)
+    except Exception:
+        return False
+    return merged.returncode == 0 and merged.stdout.strip() == shipped.stdout.strip()
+
+
+def _clone_count(path):
+    """Unshipped commits in the repository a commit named, or None if unknown.
+
+    Used only when the session's own directory is not a repository. A clone
+    that has been deleted holds nothing to push, so it counts 0. So does one
+    whose upstream branch is gone and whose content is on the remote's default
+    branch: its PR merged and the branch was deleted (ai-config#4913).
+    """
+    if not os.path.isabs(path):
+        return None
+    if not os.path.exists(path):
+        return 0
+    count = unpushed_count(path)
+    if count is None and _upstream_configured(path) and _adds_nothing(path):
+        return 0
+    return count
+
+
+def _decide_outside_a_repo(commit_paths, path, session_cwd):
+    """The verdict from the clones committed in; None when they cannot say."""
+    counts = {p: _clone_count(p) for p in sorted(commit_paths)}
+    counts.pop(session_cwd, None)
+    if not counts or None in counts.values():
+        return None
+    ahead = {p: n for p, n in counts.items()
+             if n and not is_push_deferred(p, path, session_cwd=session_cwd)}
+    if not ahead:
+        return ""
+    listed = ", ".join(f"{n} in '{p}'" for p, n in ahead.items())
+    remedy = REVIEW_REMEDY if _latest_review_is_blocking(path) else PUSH_REMEDY
+    return f"Commits this session made are not on their upstream: {listed}. {remedy}"
+
+
 def decide(cwd, path):
     """The Stop verdict: the block reason, or "" to allow the stop.
 
@@ -1861,6 +1916,9 @@ def decide(cwd, path):
                 return ""
             if is_push_deferred(cwd, path):
                 return ""
+            elsewhere = _decide_outside_a_repo(commit_paths, path, cwd)
+            if elsewhere is not None:
+                return elsewhere
             return ("The unshipped count for this branch is undefined --- no "
                     "upstream is configured, or git failed to answer --- and the "
                     "transcript shows a commit with no later push or PR "

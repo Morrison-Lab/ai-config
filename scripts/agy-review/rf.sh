@@ -1,5 +1,6 @@
 #!/bin/bash
-# usage: rf.sh owner/repo pr "extra prompt"
+# usage: [MODEL=<agy model>] rf.sh owner/repo pr "extra prompt"
+# A set MODEL replaces the chain below with that one model (ai-config#4815).
 # Tries agy models in order (Gemini Argon, then Gemini 3.8 Flash, then Opus, then GPT-OSS).
 # Argon and Flash 3.8 have separate quotas (Ezra, 2026-11-11, ai-config#5291), so an exhausted Argon falls to Flash.
 # It posts the first read that is a real review: a verdict as last line, no agy error, not a plan.
@@ -18,7 +19,9 @@ real_read() {
   case "$last" in "VERDICT: CLEAN"|"VERDICT: FINDINGS") return 0;; esac
   return 1
 }
-for spec in "gemini-4-argon-medium|Argon: Gemini 4 Argon (Medium) via Antigravity \`agy\` 1.3.5" "gemini-3.8-flash-medium|Gemini 3.8 Flash (Medium) via Antigravity \`agy\` 1.3.5, standing in" "claude-opus-5-5-medium|Claude Opus 5.5 via Antigravity \`agy\` 1.3.5, standing in" "gpt-oss-120b-medium|GPT-OSS 120B via Antigravity \`agy\` 1.3.5"; do
+specs=("gemini-4-argon-medium|Argon: Gemini 4 Argon (Medium) via Antigravity \`agy\` 1.3.5" "gemini-3.8-flash-medium|Gemini 3.8 Flash (Medium) via Antigravity \`agy\` 1.3.5, standing in" "claude-opus-5-5-medium|Claude Opus 5.5 via Antigravity \`agy\` 1.3.5, standing in" "gpt-oss-120b-medium|GPT-OSS 120B via Antigravity \`agy\` 1.3.5")
+[ -n "${MODEL:-}" ] && specs=("$MODEL|$MODEL via Antigravity \`agy\`")
+for spec in "${specs[@]}"; do
   model=${spec%%|*}; name=${spec#*|}
   MODEL=$model bash argon.sh "$slug" "$pr" "$extra$tail_note" >/dev/null 2>&1
   if real_read; then

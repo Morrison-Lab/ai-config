@@ -33,10 +33,17 @@ import re
 import shlex
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
+    os.path.realpath(__file__))), "scripts", "lib"))
+try:
+    from shellcmd import GIT_VALUE_OPTS
+except ImportError as exc:
+    print(f"warn-permission-prefix-mismatch: cannot load scripts/lib/shellcmd.py "
+          f"({exc}); a command after a git option such as -C is not read",
+          file=sys.stderr)
+    GIT_VALUE_OPTS = frozenset()
+
 _ASSIGN = re.compile(r"\A[A-Za-z_][A-Za-z0-9_]*=")
-# global options taking a separate value argument
-_VALUE_OPTS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace",
-               "--exec-path", "--super-prefix", "--config-env"}
 _FLAG_OPTS = {"--no-pager", "-P", "-p", "--paginate", "--bare",
               "--no-replace-objects", "--literal-pathspecs",
               "--no-optional-locks", "--no-lazy-fetch"}
@@ -77,7 +84,7 @@ def parse(toks):
     start = j
     while j < len(toks) and toks[j].startswith("-"):
         t = toks[j]
-        if t in _VALUE_OPTS:
+        if t in GIT_VALUE_OPTS:
             j += 2
         elif t in _FLAG_OPTS or re.match(
                 r"\A(--git-dir|--work-tree|--namespace|--exec-path|"

@@ -60,6 +60,16 @@ A `git checkout -B <branch>` run from the wrong directory left the main checkout
 - **Do:** leave a checkout on its branch while a background job or subagent you started is still reading it.
 - **Don't:** run `git switch` or a branch-changing `git checkout` in the main worktree of a repository that has linked worktrees.
 
+The same damage can come from a linked worktree.
+`git checkout -B <branch>` moves a branch that another worktree has checked out, where a plain `git checkout <branch>` refuses.
+The other worktree then shows the new commits' files as staged deletions, although nobody edited it
+(measured 2026-11-14 in a cloud session, [#5665](https://github.com/Morrison-Lab/ai-config/issues/5665)).
+
+- **Do:** in a linked worktree, commit on a branch of its own, and push it to the pull request's branch with `git push origin <local>:<branch>`.
+- **Do:** to repair the other worktree, first check that `git diff --stat '<branch>@{1}'` prints nothing there, where `<branch>@{1}` is the commit the branch named before its last move (`git reflog <branch>` lists earlier ones).
+  Then run `git stash push -m "<tag>"`, which keeps the reverse diff in case it held real work.
+- **Don't:** run `git checkout -B` or `git switch -C` on a branch that `git worktree list` shows in another worktree.
+
 `hooks/no-switch-in-main-checkout.py` denies `git switch` and a branch-changing `git checkout` (a branch or other commit, a branch name only a remote has, `-`, `-b`, `-B`, `-d`, `--orphan`, `--detach`, also stuck or clustered as in `-qb`) in the main worktree while more than one live worktree exists.
 Restoring paths (paths after `--`, `-p`, two or more names, one name that is no commit), a checkout of the current branch, and a remote-only name under `--no-guess` pass.
 `ALLOW_MAIN_CHECKOUT_SWITCH=1` clears one command.

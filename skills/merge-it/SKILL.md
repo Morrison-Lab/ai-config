@@ -203,6 +203,9 @@ A reviewer that ran and returned not-clean is not unavailable.
   Leave the head branch undeleted in that case, since each dependent targets it.
   When that returns anything, merge with `--merge` (`merge_method=merge`), and say in the report which PRs it spared.
   `cascade` step 3 only remediates the squash case, so this check removes the cost that step cleans up.
+- **A PR whose base is another open PR's branch merges after that PR, never before.**
+  Read `baseRefName` first: merged early, its commits land on the other branch instead of `main`.
+  `hooks/no-out-of-order-stack-merge.py` denies this, and a squash of a PR with open dependents ([ai-config#5793](https://github.com/Morrison-Lab/ai-config/issues/5793)).
 - Give the squash an accurate **commit title and body** when the PR body has
   gone stale across the review loop — pass `commit_title` / `commit_message`
   rather than letting GitHub paste the outdated description. Keep `Closes #N` in

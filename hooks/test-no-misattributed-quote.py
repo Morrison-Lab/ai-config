@@ -385,7 +385,7 @@ def main() -> int:
         incident_text = CASES_SPEC[0][3]
         safe_text = CASES_SPEC[1][3]
 
-        def run_reply(reply_txt, narration_txt=""):
+        def run_reply(reply_txt, narration_txt="", tool="mcp__hearthbot__post_message"):
             tdir = Path(tempfile.mkdtemp())
             tpath = tdir / "t.jsonl"
             blocks = []
@@ -393,7 +393,7 @@ def main() -> int:
                 blocks.append({"type": "text", "text": narration_txt})
             blocks.append({
                 "type": "tool_use",
-                "name": "mcp__hearthbot__reply",
+                "name": tool,
                 "input": {"text": reply_txt},
             })
             tpath.write_text(json.dumps({
@@ -417,6 +417,11 @@ def main() -> int:
             failures.append("reply-tool payload containing misattributed quote did not block")
         else:
             print("reply-tool: incident in reply-tool payload blocks")
+
+        if not run_reply(incident_text, tool="mcp__hearthbot__reply"):
+            failures.append("older reply tool containing misattributed quote did not block")
+        else:
+            print("reply-tool: incident in the older reply tool blocks")
 
         if run_reply(safe_text):
             failures.append("reply-tool payload with safe text blocked")
@@ -465,7 +470,7 @@ def main() -> int:
         for f in failures:
             print(f"FAIL: {f}")
         return 1
-    print(f"OK -- {len(CASES_SPEC)} cases, {len(MUTATIONS)} clause mutations, 4 reply-tool tests")
+    print(f"OK -- {len(CASES_SPEC)} cases, {len(MUTATIONS)} clause mutations, 5 reply-tool tests")
     return 0
 
 

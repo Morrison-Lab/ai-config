@@ -37,7 +37,7 @@ Other first-try refusals from that run: a Python heredoc with a backslash, and `
 Three more, from one [lds#3026](https://github.com/Morrison-Lab/lds/issues/3026) status post that took four tries on 2026-11-28.
 `no-unfetched-pr-state-claim` treated the issue lds#3026, named near "still open", as an unread PR after all four PRs had been read.
 Reading the issue with `issue_read` (method `get`) cleared the refusal.
-`no-final-head-unread-checks` fires on "FINAL" beside a head unless that turn read `get_check_runs` on that head's sha.
+`no-final-head-unread-checks` fires on "FINAL" beside a head unless that turn read `get_check_runs` on that head's sha and the PR's `mergeable_state`.
 `no-unlinked-session-mention` fires on a bare "session", including "The session isn't done" in a Stopping Point line.
 
 - **Do:** read every number the post names, issues included, write "unchanged heads" unless the check runs were read that turn, and write "work here" for the session.

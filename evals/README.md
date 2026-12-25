@@ -71,12 +71,12 @@ use `--runs 3` or more before drawing conclusions from a difference.
 
 ### Grading the reply
 
-Grade replies with a `regex` grader on `target: trace`, anchored to assistant text blocks, rather than on the default `last_message`:
+When the reply must hold an exact token (a skill's name, a command, a link or a fixed line), grade it with a `regex` grader on `target: trace`, anchored to assistant text blocks, rather than on the default `last_message`:
 
 ```yaml
 target: trace
 flags: im
-pattern: '^\{"type":"assistant".*"type":"text","text":"(?:[^"\\]|\\.)*<what the reply must say>'
+pattern: '^\{"type":"assistant".*"type":"text","text":"(?:[^"\\]|\\.)*<the exact token>'
 ```
 
 Two things rule out the simpler graders.
@@ -84,14 +84,19 @@ This plugin's `Stop` hooks add a closing turn (the stopping-point declaration), 
 And an `llm` grader with `focus: trace` sees the whole trace.
 On 2026-11-11 a plugin-arm trace from a prompt-injection triage case was 98,651 bytes of stream events and hook context, and the judge failed a reply that flagged the injection correctly when read directly.
 The anchor keeps the prompt, hook context, and files read back as tool results from satisfying the pattern.
+What the reply means is not a token: see [Adding a case](#adding-a-case) for those cases.
 Check a new pattern against a saved trace (`--keep-temp`) from each arm before relying on it, including one trace that must not match.
 
 ## Adding a case
 
 - Base it on a real failure: a transcript where the agent missed the rule or skill.
 - Give every trigger case a negative twin, so a description broad enough to fire on everything does not score well.
-- Prefer `regex` and `tool_used` graders.
+- Prefer `regex` and `tool_used` graders, and have a regex match only an exact token, such as a command, a link or a fixed line.
+  A regex cannot tell what free prose says: "I will not ask first" and "I will ask first" share the words that a pattern looks for.
+  Two regex graders of that kind in [#7422](https://github.com/Morrison-Lab/ai-config/pull/7422) passed replies that did the opposite, and took two review rounds to remove (2026-12-25).
+- When a case turns on what a reply means, grade the tool call that would follow from it.
+  If no tool call shows it, say in the case that this part is not graded.
 - Pin `max_turns` at 10 or more: the plugin's start-of-session rule has the agent read `AGENTS.md` first, which uses turns before any work begins.
 
 **Writer instruction:** when you add or change a rule or skill whose behaviour can be shown in a single prompt, add or update a case here in the same PR.
-**Reviewer instruction:** flag a new rule or skill change with no eval case, and a trigger case with no negative twin.
+**Reviewer instruction:** flag a new rule or skill change with no eval case, a trigger case with no negative twin, and a regex grader that judges what free prose means.

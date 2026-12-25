@@ -53,6 +53,18 @@ def say(text):
         {"type": "text", "text": text}]}}
 
 
+def post(text):
+    """A project thread's reply, which only this tool delivers (#5075)."""
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "p1", "name": "mcp__hearthbot__post_message",
+         "input": {"text": text, "update_type": "result"}}]}}
+
+
+def planner(text):
+    """An Antigravity reply (#5075)."""
+    return {"type": "PLANNER_RESPONSE", "source": "MODEL", "content": text}
+
+
 MERGE_CMD = "ALLOW_MERGE=1 gh pr merge 5 -R Morrison-Lab/mlg --squash --delete-branch"
 MERGE_CMD_NO_ENV = "gh pr merge 5 -R Morrison-Lab/mlg --squash --delete-branch"
 
@@ -152,6 +164,14 @@ CASES = [
     ([bash_use(MERGE_CMD, "t1"), denial_result("t1"),
       say("The safety check refused the override once; retrying now.")],
      False, "a safety-check attribution with no handoff stays silent"),
+
+    # The same escalation in the other two reply shapes (#5075).
+    ([bash_use(MERGE_CMD, "t1"), denial_result("t1"), post(BLOCKER_REPLY)],
+     True, "the escalation in a post_message reply"),
+    ([bash_use(MERGE_CMD, "t1"), denial_result("t1"), post("Done."), say(BLOCKER_REPLY)],
+     False, "text after a posted reply is narration the user never reads"),
+    ([bash_use(MERGE_CMD, "t1"), denial_result("t1"), planner(BLOCKER_REPLY)],
+     True, "the escalation in an Antigravity PLANNER_RESPONSE"),
 
     ([say("Nothing changed since the last poll.")], False,
      "a turn with no escalation language at all stays silent"),

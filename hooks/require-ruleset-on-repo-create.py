@@ -172,14 +172,23 @@ APPLIER_ORG = "Morrison-Lab"
 # publishes an example page and its PR previews (2026-12-17, qwx: ai-config#7388).
 # `rpt` is left out because its owner is asked first.
 PAGES_TEMPLATES = frozenset({"qwt", "qbt", "qmt", "qet"})
-# Shown in the refusals as a path the agent can run (ai-config#6691): forward
-# slashes work in Bash on Windows, and quoting covers a folder with a space.
-# A cloud session hands the command to another computer, where its own path is wrong.
-APPLIER = shlex.quote(os.path.join(
-    os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
-    "examples", "branch-rulesets", "apply-all.sh").replace(os.sep, "/"))
-if os.environ.get("CLAUDE_CODE_REMOTE", "").lower() == "true":
-    APPLIER = "<plugin root on the host that runs this>/examples/branch-rulesets/apply-all.sh"
+
+HOOK_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+
+
+def applier_path() -> str:
+    """The applier beside this hook, quoted for a shell, or a placeholder if this copy has none.
+
+    A cloud session hands the command to another computer, where its own path is wrong,
+    so it gets a placeholder too.
+    """
+    if os.environ.get("CLAUDE_CODE_REMOTE", "").lower() == "true":
+        return "<plugin root on the host that runs this>/examples/branch-rulesets/apply-all.sh"
+    path = os.path.join(HOOK_ROOT, "examples", "branch-rulesets", "apply-all.sh")
+    if os.path.isfile(path):
+        return shlex.quote(path.replace(os.sep, "/"))
+    return "<ai-config>/examples/branch-rulesets/apply-all.sh"
+
 
 DENY_BASH = (
     "BLOCKED: creating a repository{name} without naming its owner and applying a "
@@ -201,7 +210,7 @@ DENY_BASH = (
 )
 CHAIN = (
     "  gh repo create <owner>/<name> ... && "
-    + APPLIER + " --org <owner> --apply <name>\n"
+    f"{applier_path()} --org <owner> --apply <name>\n"
     "using the matching template (shared/workflow/repo-templates.md)."
 )
 DENY_API = (
@@ -454,12 +463,12 @@ def _scan_bash(command):
         if not any(_applies(p, a, full) for p, a in parsed):
             reasons.append(DENY_BASH.format(name=f" {target}" if target else "",
                                             full=full, owner=owner, short=short,
-                                            applier=APPLIER))
+                                            applier=applier_path()))
         tmpl = _template(args)
         if (tmpl in PAGES_TEMPLATES
                 and not any(_sets_pages(p, a, full) for p, a in parsed)):
             reasons.append(deny_pages_template().format(
-                full=full, tmpl=tmpl, owner=owner, short=short, applier=APPLIER))
+                full=full, tmpl=tmpl, owner=owner, short=short, applier=applier_path()))
         if reasons:
             return "\n\n".join(reasons), []
         created.append(target)

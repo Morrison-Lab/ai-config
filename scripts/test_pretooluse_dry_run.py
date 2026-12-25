@@ -151,7 +151,7 @@ class TestPreToolUseDryRun(unittest.TestCase):
         code, out, _ = run_hook("require-agent-disclosure.py", ["--dry-run", "gh pr comment 123 --body 'I fixed this bug.'"])
         self.assertEqual(code, 0)
         hso = out.get("hookSpecificOutput", {})
-        self.assertIn("additionalContext", hso)
+        self.assertIn("permissionDecisionReason", hso)
 
     def test_flag_uncounted_comment_claims(self):
         code, out, _ = run_hook("flag-uncounted-comment-claims.py", ["--dry-run", "gh pr comment 123 --body '5 files: foo.py, bar.py'"])

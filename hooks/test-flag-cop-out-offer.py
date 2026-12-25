@@ -52,7 +52,7 @@ def reply(text):
     so a transcript from one carries no assistant text block at all.
     """
     return {"type": "assistant", "message": {"content": [
-        {"type": "tool_use", "name": "mcp__hearthbot__reply",
+        {"type": "tool_use", "name": "mcp__hearthbot__post_message",
          "input": {"text": text}}]}}
 
 

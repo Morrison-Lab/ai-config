@@ -133,11 +133,13 @@ USERS = (
     ("flag-conflict-with-base.py", {"_SIBLING": "no-push-without-self-review.py"}),
     ("no-commit-with-conflict-markers.py", {"_SIB": "flag-commit-a-sweeps-submodule.py"}),
     ("no-push-with-failing-notes-checks.py", {"_SIBLING": "no-push-without-self-review.py"}),
+    ("no-push-with-prepush-hook-off.py", {"_SIBLING": "no-push-without-self-review.py"}),
     ("warn-new-line-breaks-on-push.py", {"_SIBLING": "no-push-without-self-review.py"}),
     ("warn-new-line-breaks-on-edit.py", {"_PUSH_HOOK": "warn-new-line-breaks-on-push.py"}),
     ("flag-clean-claim-over-findings.py", {
         "_hrp": "no-handrolled-verdict-parse.py", "_rums": "remind-ums-on-scrutiny.py",
         "_nsp": "no-stale-pr-status.py"}),
+    ("no-incomplete-check-enumeration.py", {"_nsp": "no-stale-pr-status.py"}),
     ("block-merge-without-clean-checker.py", {"_SIB_WMWFC": "warn-merge-without-fully-clean.py"}),
     ("no-ums-deferral-in-stopping-point.py", {"_PARK": "no-park-on-tracked-blocker.py"}),
 )
@@ -191,6 +193,7 @@ GUARDED = {
     "block-redo-denied-write-via-other-tool.py", "no-redundant-push-pr-authorization.py",
     "flag-self-authored-verdict-echo.py", "flag-conflict-with-base.py",
     "no-commit-with-conflict-markers.py", "no-push-with-failing-notes-checks.py",
+    "no-push-with-prepush-hook-off.py",
     "warn-new-line-breaks-on-push.py", "warn-new-line-breaks-on-edit.py",
     "flag-unattributable-reviewer-request.py", "no-push-without-self-review.py",
     "warn-merge-without-cross-harness-review.py", "no-mwc-ask-for-infra-pr.py",
@@ -201,7 +204,7 @@ GUARDED = {
 }
 # Deny hooks that stop gating when a sibling is missing, and must say so.
 NOT_GATING = {"block-redo-denied-write-via-other-tool.py", "no-commit-with-conflict-markers.py",
-              "no-push-with-failing-notes-checks.py"}
+              "no-push-with-failing-notes-checks.py", "no-push-with-prepush-hook-off.py"}
 GUARD_RE = re.compile(r"^try:\n    from sibling import load_sibling\n", re.M)
 for hook_name, sibs in USERS:
     # Siblings missing, loader present: each sibling attribute is None, and

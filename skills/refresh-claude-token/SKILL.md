@@ -187,6 +187,27 @@ The script re-reads each repo's `updated_at` after writing
 and fails the repo if the timestamp did not move,
 so a silent no-op cannot pass for a rotation.
 
+**A repo-level copy wins over the org secret, so a rotated org secret does nothing in a repo that has its own copy.**
+On 2026-10-07 the org secret was rotated while three repos still held copies, and one of them kept getting 429 skips from the old account
+([ai-config#4364](https://github.com/Morrison-Lab/ai-config/issues/4364)).
+The script rotates the copies along with the org secret.
+A write by hand (`gh secret set --org`) does not.
+After any org-level write, list the repos that still hold a copy, with the preview, which changes nothing:
+
+```bash
+python3 scripts/rotate-claude-token.py --owners <org>
+python3 scripts/rotate-claude-token.py --owners <org> --secret ANTHROPIC_API_KEY
+```
+
+Report every repo it names.
+Then rotate the copies with `--apply`, or ask the user whether to delete them.
+A deleted secret's value cannot be read back, so each deletion needs the user's own word
+([`github-actions-secrets`](../../memories/github-actions-secrets.md)).
+
+- **Do:** name the repos that hold a copy, and each copy's `updated_at`, in the step 5 report.
+- **Don't:** report an org rotation as in effect everywhere while any repo in that org holds its own copy.
+  A freshly rotated copy wins over the org secret too, and goes stale at the next rotation by hand.
+
 ### 4. Verify the new token authenticates
 
 **This is the step the script cannot do, and the reason this skill exists.**

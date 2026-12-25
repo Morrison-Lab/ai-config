@@ -31,6 +31,7 @@ WARN = [
     ("W8", P + "git -C /r pull", RULES, "space-star rule form"),
     ("W6", P + "git -C /r push && echo done", RULES, "chained after"),
     ("W9", P + "git -C /a -C b push", RULES, "repeated -C composes paths"),
+    ("W10", P + "git --config-env user.name=ME push", RULES, "--config-env k=ENV"),
 ]
 SILENT = [
     ("S1", P + "git push -u origin b", RULES, "already the rule form"),
@@ -44,6 +45,8 @@ SILENT = [
     ("S8", "FOO=1 " + P + "git -C /r push", RULES,
      "extra leading assignment: rule could not match even without -C"),
     ("S9", P + "git -C /r push", RULES, "non-Bash tool carrying a command"),
+    ("S10", P + "git --exec-path /x push", RULES,
+     "a bare --exec-path takes no value, and git then runs no subcommand"),
     ("S7", P + "git --weird-opt push", RULES, "unknown option, no guess"),
 ]
 CASES = {c[0]: c for c in WARN + SILENT}

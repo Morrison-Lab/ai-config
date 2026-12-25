@@ -72,7 +72,7 @@ import sys
 
 # An absolute POSIX or Windows path in the prompt. Trailing punctuation is trimmed so a
 # path at the end of a sentence still resolves.
-# regex-safe: worst case 100k-char prompt of path segments 0.004s vs hook timeout 10s (ai-config#3989)
+# regex-safe[bb8b9dd6]: worst case 100k-char prompt of `C:/` repeats 0.008s vs hook timeout 10s (ai-config#4194)
 RX_ABS_PATH = re.compile(
     r"((?:/(?:[\w.@+-]+/)+[\w.@+-]*"
     # `~` too: a Windows short name (`C:\Users\RUNNER~1`) carries one.

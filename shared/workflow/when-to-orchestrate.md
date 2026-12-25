@@ -121,11 +121,15 @@ out of caution on every single call:
 - **Mechanical, bounded work** --- a single-file edit, a doc/changelog sync, a
   formatting sweep, a read-only survey/grep pass, the same verification check
   repeated across many targets --- clears the confidence bar for a cheaper
-  tier (Haiku, sometimes Fable) and/or `effort: 'low'`. This is most of a
+  tier (Haiku or Sonnet) and/or `effort: 'low'`.
+  This is most of a
   Survey phase and most Verify passes in a `pipeline()`.
 - **Judgment-heavy work** --- architecture, a subtle-bug hunt, security
-  review, synthesizing several agents' findings into a design --- inherit the
-  session model (the default) or set `effort: 'high'`/`'xhigh'` explicitly.
+  review, synthesizing several agents' findings into a design --- name a model
+  strong enough for it in `model`, Fable included when it fits best
+  ([`fable-subagents`](fable-subagents.md)), and set
+  `effort: 'high'`/`'xhigh'` when the work needs it.
+  Never leave `model` out to inherit the session's.
   This is almost always a Design/Synthesize phase, not a Survey/Verify one.
 
 Don't build a per-task-type routing matrix beyond this two-bucket split ---

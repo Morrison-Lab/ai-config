@@ -638,6 +638,9 @@ This one puts a different instrument *into* the round, because the author's pre-
 
 - **Do:** name the repo's *functional* checkers and test command in the brief --- not the style instruments, which you have already run --- and ask for their output rather than a judgement about them.
 - **Do:** ask specifically whether the change is *reachable* --- registered, imported, wired into the path a consumer actually takes --- since that is the gap a diff read cannot show.
+- **Do:** when the full suite takes more than a few minutes, name the tests that cover the change, and say that you or CI runs the rest.
+  Two reviewers with no such limit went silent and were stopped after 600 seconds, in a repository whose suite took 10 to 35 minutes (2026-09-02).
+  The same reviews finished once the brief said to skip the suite ([ai-config#2995](https://github.com/Morrison-Lab/ai-config/issues/2995)).
 - **Don't:** assume a reviewer holding the checkout will run anything it was not asked to run.
 - **Don't:** read a run of diff-reading rounds as having covered the repo;
   they covered the changed lines, which is a different population.

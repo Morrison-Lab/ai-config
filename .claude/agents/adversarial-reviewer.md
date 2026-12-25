@@ -410,6 +410,13 @@ The hook refuses a maintainer's name (surname included) or login in any phrasing
 Report what it missed.
 See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#merge-gate-comments) ([ai-config#6372](https://github.com/Morrison-Lab/ai-config/issues/6372)).
 
+## Comments that wake a bot, or fail to
+
+On a pull request, match each bot run started by a comment to the comment that started it, and flag one that did not mean to call the bot, such as a comment posted by a script or a workflow.
+Also flag a request for a review that no run followed.
+Do not report the output of `hooks/no-misfired-bot-command.py` as your finding: it sees only comments posted through `gh` or the GitHub MCP tools.
+See [`mention-triggers`](../../memories/mention-triggers.md) ([ai-config#6421](https://github.com/Morrison-Lab/ai-config/issues/6421)).
+
 ## Replies that open with a status line
 
 On a transcript or message draft that answers a user's question ("why", "did you", "have you"), check that the reply's first sentence answers that question.

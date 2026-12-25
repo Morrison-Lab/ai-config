@@ -99,6 +99,12 @@ BLOCK = [
      "applier names the template, joined flags"),
     (C + " Morrison-Lab/x -pMorrison-Lab/qwt && " + APPLY + " --apply x",
      "site template in an attached flag, no Pages"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/QWT && " + APPLY + " --apply x",
+     "site template in another case, no Pages (ai-config#7044)"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/qwt/ && " + APPLY + " --apply x",
+     "site template with a trailing slash, no Pages (ai-config#7044)"),
+    (C + " Morrison-Lab/x --template=https://github.com/Morrison-Lab/qbt.git && " + APPLY + " --apply x",
+     "site template by clone URL, no Pages"),
 ]
 
 ALLOW = [

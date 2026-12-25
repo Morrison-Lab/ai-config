@@ -348,14 +348,19 @@ def _is_api_create(args):
 
 
 def _template(args):
-    """Short name of the template a create copies, or None."""
+    """Lower-case short name of the template a create copies, or None."""
     args = _split_short_flags(args)
     for i, tok in enumerate(args):
         if tok in ("--template", "-p") and i + 1 < len(args):
-            return args[i + 1].split("/")[-1]
+            return _short_name(args[i + 1])
         if tok.startswith("--template="):
-            return tok.split("=", 1)[1].split("/")[-1]
+            return _short_name(tok.split("=", 1)[1])
     return None
+
+
+def _short_name(repo):
+    """Lower-case name of a repository, without its owner, for any form gh takes."""
+    return _split_path(_full_name(repo))[-1].lower()
 
 
 def _fold(name):

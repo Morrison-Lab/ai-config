@@ -17,6 +17,9 @@ hook rather than a rule to remember:
 
 Fails OPEN on any parse trouble, and fires at most once per distinct message,
 so it cannot wedge a session.
+
+transcript-shapes-skip: post_message -- no-unchecked-status-claim-in-post.py
+runs this hook on a post before it is sent (ai-config#4830)
 """
 import bisect
 import hashlib
@@ -661,6 +664,9 @@ RX_MCP_PUSH = re.compile(
 # A push invalidates any earlier reading. Kept for unparseable-command fallback.
 RX_PUSH = re.compile(r"git\s+push|create_or_update_file|push_files", re.I)
 
+# Quoting the shell drops, so `git "pu"sh` still reads as a push.
+RX_QUOTING = re.compile(r"[\\'\"\n]")
+
 LOCAL_FILE_TOOLS = {
     "view_file", "read_file", "grep_search", "list_dir", "find_by_name",
     "write_to_file", "replace_file_content", "edit", "write", "str_replace_editor",
@@ -689,6 +695,9 @@ def _check_push(tool_name: str, args: any) -> tuple[bool, str]:
         cmd_str = args
 
     if cmd_str and isinstance(cmd_str, str):
+        # Parsing every command in a long transcript took seconds (ai-config#4830).
+        if "push" not in RX_QUOTING.sub("", cmd_str).lower():
+            return False, ""
         if simple_commands is not None and git_subcommand is not None:
             cmds = simple_commands(cmd_str)
             if cmds is not None:

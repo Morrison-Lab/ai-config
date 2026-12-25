@@ -7,11 +7,9 @@ flag-clean-claim-over-findings.py post_message
 flag-config-deletion-without-ref-check.py antigravity
 no-clean-stop-with-live-agent.py antigravity
 no-clean-stop-with-live-agent.py post_message
-no-incomplete-check-enumeration.py post_message
 no-memory-only-learning.py antigravity
 no-merge-word-gate-on-drafting.py post_message
 no-reauth-without-host-check.py antigravity
-no-stale-pr-status.py post_message
 no-unchecked-empty-pr-claim.py antigravity
 no-unmeasured-clock-claim.py post_message
 no-unread-issue-claim.py antigravity

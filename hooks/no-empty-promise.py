@@ -74,6 +74,15 @@ least one mechanism available -- writing it down durably, which is the memory
 half of the user's own "memory + hook pair" -- so the honest alternative to
 building one is to not make the promise, and state the fact without it.
 
+BEFORE A PROJECT-THREAD POST
+----------------------------
+In a project thread the reply is a `post_message` call, which reaches the user
+before `Stop` runs (ai-config#6900). So the hook also runs at `PreToolUse` on
+that call and denies a DEBT promise in the post when the turn has armed nothing
+yet. Standing RULE promises there are no-unenforced-promise.py's. When the
+transcript does not hold the turn, as in a cloud thread, nothing can show what
+was armed, and the post passes.
+
 FALSE POSITIVES
 ---------------
 Discussing this rule quotes its own trigger phrases constantly, this docstring
@@ -121,7 +130,7 @@ except ImportError as _exc:
           "a quoted promise will read as one", file=sys.stderr)
     QUOTED_RX = re.compile(r"(?!)")
 try:
-    from transcript_meta import is_skill_load_meta
+    from transcript_meta import is_skill_load_meta, transcript_readable
 except Exception as _exc:  # broken install: degrade, do not fail open silently
     print(f"no-empty-promise: cannot load scripts/lib/transcript_meta.py "
           f"({_exc}); a mid-turn skill load will wrongly reset "
@@ -129,6 +138,9 @@ except Exception as _exc:  # broken install: degrade, do not fail open silently
           file=sys.stderr)
 
     def is_skill_load_meta(entry):  # noqa: D103 -- fail-open fallback
+        return False
+
+    def transcript_readable(path):  # noqa: D103 -- fail-open fallback
         return False
 
 
@@ -696,6 +708,11 @@ def records(path):
                 continue
 
 
+def own_words(text):
+    """TEXT without code, blockquotes and quoted words."""
+    return QUOTED_RX.sub(" ", visible_prose(text))
+
+
 def scan(path):
     """Return (rule_txt, debt_txt, automation_txt, durable, scheduled, monitored).
 
@@ -818,7 +835,7 @@ def scan(path):
         for raw in text_blocks:
             if not raw.strip():
                 continue
-            prose = QUOTED_RX.sub(" ", visible_prose(raw))
+            prose = own_words(raw)
             hit = RULE.search(prose)
             if hit:
                 rule_txt = hit.group(0).strip()
@@ -1089,6 +1106,40 @@ AUTOMATION_REASON = (
 )
 
 
+def first_time(key_text) -> bool:
+    """True the first time KEY_TEXT is seen on this machine, so one promise is refused once."""
+    key = hashlib.sha256(key_text.encode()).hexdigest()[:16]
+    sentinel = os.path.join(tempfile.gettempdir(), f".claude-promise-{key}")
+    if os.path.exists(sentinel):
+        return False
+    try:
+        open(sentinel, "w", encoding="utf-8").close()
+    except OSError:
+        pass
+    return True
+
+
+def check_post(payload, path) -> int:
+    """Deny a project-thread post that owes an action the turn has armed nothing for."""
+    text = _post_message_text and _post_message_text({
+        "type": "tool_use", "name": payload.get("tool_name"), "input": payload.get("tool_input")})
+    hit = text and DEBT.search(own_words(text))
+    if not hit or not transcript_readable(path):
+        return 0
+    _, _, _, durable, scheduled, _ = scan(path)
+    if durable or scheduled or not first_time(f"{path}:post:{hit.group(0).strip()}"):
+        return 0
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": (
+            "[hook: no-empty-promise] This post tells the user you owe an action "
+            f"(\"{hit.group(0).strip()}\") and this turn has armed nothing to do it "
+            "(ai-config#6900). Do it or arm it first, then post.\n\n" + DEBT_REASON),
+    }}))
+    return 0
+
+
 def main() -> int:
     if visible_prose is None:
         return 0  # sibling unavailable; degrade to silence
@@ -1103,6 +1154,8 @@ def main() -> int:
         return 0
 
     try:
+        if payload.get("hook_event_name") == "PreToolUse":
+            return check_post(payload, path)
         rule_txt, debt_txt, automation_txt, durable, scheduled, monitored = scan(path)
     except Exception:
         return 0  # fail open
@@ -1120,15 +1173,8 @@ def main() -> int:
     else:
         return 0
 
-    key = hashlib.sha256(
-        f"{path}:{promise_txt}".encode()).hexdigest()[:16]
-    sentinel = os.path.join(tempfile.gettempdir(), f".claude-promise-{key}")
-    if os.path.exists(sentinel):
+    if not first_time(f"{path}:{promise_txt}"):
         return 0
-    try:
-        open(sentinel, "w", encoding="utf-8").close()
-    except Exception:
-        pass
 
     print(json.dumps({
         "decision": "block",

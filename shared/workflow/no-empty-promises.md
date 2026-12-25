@@ -103,6 +103,9 @@ shipping as prose alone would be an instance of what it forbids.
 [`hooks/no-empty-promise.py`](../../hooks/no-empty-promise.py) is the mechanism:
 a `Stop` guard that blocks a reply carrying a forward-looking first-person
 commitment when the same turn wrote nothing durable.
+A project-thread post reaches the user before `Stop`, so the hook also denies a `post_message` that owes an action the turn has armed nothing for ([ai-config#6900](https://github.com/Morrison-Lab/ai-config/issues/6900)).
+Arm the action first, then post:
+in a cloud thread the hook cannot see what was armed, so this is yours to keep.
 
 It blocks rather than reminds, which is the opposite call from
 [`remind-ums-after-error.py`](../../hooks/remind-ums-after-error.py), and the

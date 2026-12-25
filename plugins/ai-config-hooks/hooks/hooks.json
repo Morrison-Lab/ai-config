@@ -1761,6 +1761,13 @@
             "_note_blocks": [
               "Emits `permissionDecision: deny` when a message_thread without an `Intake:` line targets a thread whose session no list_events call read since the last user message, or when a post_message/edit_message links a thread last listed as `blocked` whose session no such call read. Never emits `allow`."
             ]
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-empty-promise.py'",
+            "timeout": 10,
+            "script": "no-empty-promise.py",
+            "why": "ai-config#6900, the PreToolUse binding of the Stop guard of the same name: on 2026-12-17 a project-thread post said a search was still owed and reached the user before Stop ran. Denies, once per promise, a post that owes an action when the turn has armed no timer, watcher or durable record. Passes when the transcript does not hold the turn."
           }
         ]
       },

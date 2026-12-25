@@ -313,6 +313,7 @@ See [`learn-from-review-findings`](../../shared/workflow/learn-from-review-findi
 
 On a message, relay or PR comment that makes a standing first-person promise ("from now on, I'll", "I'll always", "until the hook lands, I'll"), check that the same paragraph names a hook, script or workflow file that exists on the default branch and does what the promise says.
 Flag a promise kept only by a memory entry, a planned hook or the agent's intention.
+On a message that says an action is still owed, check that a timer, a watcher or an issue for it exists.
 On a message that calls a PR ready or waiting on a merge, check that the same turn read that PR's mergeability (`mergeable` or `mergeable_state`) and that the reading was clean;
 a PR list or a state-only read is not that evidence.
 Read the evidence yourself; do not report the output of `hooks/no-unenforced-promise.py` or `hooks/no-unfetched-pr-state-claim.py` as your finding.

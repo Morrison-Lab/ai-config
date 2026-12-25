@@ -169,6 +169,16 @@ one of:
   - **Don't:** copy a link target from a neighbouring file, or from the check's suggestion, without reading the definition it points at.
 - **Undefined term** --- the term is mentioned but no div defines it
   anywhere in the document; add the missing definition.
+  Before saying that a term has no definition, in a reply, a review or an issue,
+  search every site in the [course sequence](course-sequence.md#the-sequence)
+  for a `#def-` id, a `#def-` div title and the bolded term,
+  and name the sites you searched.
+  Say which ones you could not search.
+  An answer on 2026-11-12 rested on a search of lds alone,
+  and Ezra had to ask "are you sure there's no definition even in sds?"
+  ([ai-config#5586](https://github.com/Morrison-Lab/ai-config/issues/5586)).
+  - **Do:** write "No definition of *design vector* in mcs, mds, pds, sds, lds or rme (searched each for `#def-design` and the bold term)."
+  - **Don't:** write "it isn't defined" after searching the site you are working in.
   In a series of related documents, such as course sites, first look for a
   definition in an earlier document and link to it if one exists;
   otherwise write the definition in the earliest document that needs the

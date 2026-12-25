@@ -358,6 +358,12 @@ Flag work that carries out exactly the listed items when the category plainly ho
 Read the linked issue or quoted request.
 See [`read-instructions-fully`](../../shared/workflow/read-instructions-fully.md#propose-additions-to-a-non-exhaustive-list).
 
+## A term called undefined
+
+On a transcript, reply, review or issue that says a term has no definition, find the sites it says were searched.
+Report one that names none, or that leaves out a site of the course sequence without saying so.
+The rule is under "Undefined term" in [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md) ([ai-config#5586](https://github.com/Morrison-Lab/ai-config/issues/5586)).
+
 ## Feasibility answers to a "can we" question
 
 On a message made in answer to a "can we ..." or "could we ..." question, check that it gives a recommendation on whether we should, with a reason, and not only whether we can.

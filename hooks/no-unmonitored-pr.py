@@ -44,8 +44,9 @@ if _LIB not in sys.path:
 
 try:
     from pr_view import gh_pr_view
+    from start_retry import run_retrying_start
 except Exception as _exc:  # broken install: no PR can be read
-    print(f"no-unmonitored-pr: cannot load scripts/lib/pr_view.py ({_exc}); "
+    print(f"no-unmonitored-pr: cannot load scripts/lib/pr_view.py or start_retry.py ({_exc}); "
           "no PR state will be read", file=sys.stderr)
     gh_pr_view = None
 
@@ -343,8 +344,12 @@ POLL_FIELDS = ["url", "state", "updatedAt", "reviewDecision", "statusCheckRollup
                "mergeable", "mergeStateStatus"]
 
 
-def _run(*args, **kwargs):
-    return subprocess.run(*args, **kwargs, **NO_WINDOW)
+def _run_once(command, **kwargs):
+    return subprocess.run(command, **kwargs, **NO_WINDOW)
+
+
+def _run(command, **kwargs):
+    return run_retrying_start(_run_once, command, **kwargs)
 
 
 def pr_url(cwd):

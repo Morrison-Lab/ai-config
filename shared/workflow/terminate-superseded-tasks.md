@@ -15,11 +15,16 @@ An unmanaged task leaves the session in an ambiguous state where "work is still 
 The moment an answer is found --- whether from the task itself, from a different file, or from inspecting code directly --- the search has done its job.
 If a command was sent to the background because it exceeded synchronous timeout limits, do not treat the background status as permission to forget it.
 Cancel it immediately via the harness task management tool (such as `manage_task(Action='kill')`) or kill the background process.
+Stop it by its own handle, the task id or the PID saved at launch, since a name can match a program that another session or the user started
+([shell.md](../../memories/shell.md#stop-a-process-by-its-own-handle-not-by-image-name)).
+`hooks/warn-kill-by-name.py` warns on `killall`, a name-only `pkill`, `taskkill /IM` and `Stop-Process -Name`.
 
 Before declaring a task, milestone, or session complete (and specifically before asking or confirming whether a session is done), sweep active background tasks and subagents.
 Confirm that only intentional standing daemons remain, and terminate every transient or superseded task.
 
 - **Do:** kill diagnostic searches, greps, and test processes the moment their question has been answered or superseded.
 - **Do:** run an active task and subagent sweep (`manage_task(Action='list')`, `manage_subagents(Action='list')`) before declaring a milestone or session complete.
+- **Do:** save `$!` when you launch a process, and `kill` that PID.
+- **Don't:** run `pkill python3` or `killall node` to stop one process of yours.
 - **Don't:** leave broad searches running in the background after moving on to fixing the code or writing documentation.
 - **Don't:** answer "session done" or conclude a session while transient background tasks are still running.

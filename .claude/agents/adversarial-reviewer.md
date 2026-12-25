@@ -1593,3 +1593,9 @@ On a diff that records a rule with a dated quote from the user, compare the rule
 Flag a condition, prohibition or duty that the quote does not hold and that is not labelled as the agent's proposal, and a changed strength ("sometimes ok" recorded as "fine", "should" as "must").
 Flag a rule that cites the user with no quote.
 See [`read-instructions-fully`](../../shared/workflow/read-instructions-fully.md#keep-to-the-users-words-when-you-record-a-rule).
+
+## Script or instruction that stops programs by name
+
+On a diff that adds a script, a workflow or an instruction with `killall`, `pkill`, `taskkill /IM` or `Stop-Process -Name`, ask which other programs the name matches on a machine shared with other sessions.
+Flag one that could use the PID saved at launch ([`terminate-superseded-tasks`](../../shared/workflow/terminate-superseded-tasks.md), [ai-config#4267](https://github.com/Morrison-Lab/ai-config/issues/4267)).
+`hooks/warn-kill-by-name.py` reads only the commands an agent runs, so one inside a file is yours to catch.

@@ -674,6 +674,42 @@ with tempfile.TemporaryDirectory() as d:
     left = sorted(os.listdir(d))
     assert left == sorted(list(ages)[2:]), left
 
+# ai-config#2062: a poll in which Windows fails to start gh once and then
+# starts it reports the PRs and no error. When every attempt fails, each poll
+# names the failure in words and still counts toward the error streak.
+START_FAILURE = 3221225794
+started = []
+
+
+def start_failing(outcomes):
+    def run(command, **_kwargs):
+        started.append(command)
+        status = outcomes.pop(0) if outcomes else 0
+        if status:
+            raise subject.subprocess.CalledProcessError(status, command)
+        return subject.subprocess.CompletedProcess(command, 0, "[]", "")
+    return run
+
+
+with tempfile.TemporaryDirectory() as d, \
+        patch.object(subject, "STATE_PATH", os.path.join(d, "all-open-prs.json")), \
+        patch.object(subject, "GH_PATH", "/bin/gh"), patch.object(subject, "GLAB_PATH", None), \
+        patch.object(subject, "workflow_bot_prs", lambda: []), \
+        patch.object(subject.time, "sleep", lambda _s: None):
+    with patch.object(subject.subprocess, "run", start_failing([START_FAILURE])):
+        state = subject.poll_once({})
+    assert "error" not in state and state["error_streak"] == 0, state
+    assert state["data"]["github_prs/authored"] == [], state
+    assert len(started) == len(subject.GITHUB_ARMS) + 1, started
+    with patch.object(subject.subprocess, "run", start_failing([START_FAILURE] * 100)):
+        for streak in (1, 2):
+            state = subject.poll_once(state)
+            assert state["error_streak"] == streak and state["data"] == {
+                "github_prs/workflow-bot": []}, state
+            assert set(json.loads(state["error"]).values()) == {
+                "Windows failed to start gh on 3 attempts in a row "
+                "(STATUS_DLL_INIT_FAILED, 0xC0000142)"}, state
+
 # Every child process must be started without a console window. The daemon
 # runs under pythonw, so on Windows a console program it launches gets a NEW
 # window unless `CREATE_NO_WINDOW` is passed -- and only the daemon's own
@@ -699,11 +735,14 @@ for _node in _ast.walk(_tree):
                       and k.value.id == "NO_WINDOW" for k in _node.keywords)
         if not _passes:
             _bare.append(_node.lineno)
-assert _seen >= 5, f"matched only {_seen} subprocess calls; expected the 5 in the file"
+# Two since ai-config#2062: `_run_once`, which every `gh` and `glab` call goes
+# through, and the daemon's Popen.
+assert _seen >= 2, f"matched only {_seen} subprocess calls; expected the 2 in the file"
 assert not _bare, f"subprocess calls without NO_WINDOW at lines {_bare}"
 
 print("PASS: GitHub and GitLab CLIs are resolved or refused at startup; "
       "the GitHub search covers the opened, assigned, and workflow-bot arms; "
       "failures accumulate an error streak that success resets; "
+      "a gh that Windows fails to start is retried, then named; "
       "a poll deletes orphaned temporary state files; "
       "every child process starts without a console window")

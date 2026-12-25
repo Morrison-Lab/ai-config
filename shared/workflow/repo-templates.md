@@ -27,7 +27,7 @@ A plain `gh repo create` produces an empty repository that lacks the lab's workf
 - Name the template in the brief when a Remote Control session does the creating, because a cloud session cannot create organization repositories (it gets a 403).
   Put the whole chained command in that brief, never a bare create, which the hook refuses:
   `gh repo create Morrison-Lab/<name> --template Morrison-Lab/<template> --private && env bash <plugin root>/examples/branch-rulesets/apply-all.sh --org Morrison-Lab --apply <name>=<template>`,
-  with the Pages steps added for a template that publishes a site.
+  or the longer chain with the Pages steps, given later in this list, for a template that needs them.
   `<plugin root>` is the ai-config plugin's folder on the machine that runs the command,
   since a clone there can lack `examples/branch-rulesets/`; the hook's refusal prints the full path.
   (2026-12-11 and 2026-12-13: two briefs gave a bare create, and the session had to repair each one, [#6691](https://github.com/Morrison-Lab/ai-config/issues/6691).)
@@ -35,11 +35,11 @@ A plain `gh repo create` produces an empty repository that lacks the lab's workf
   Its first PR wires `AGENTS.md` to ai-config and adds the baseline CI, the review workflows and the repository's own notes.
 - For a site template (`qwt`, `qbt`, `qmt`) or the extension template (`qet`), turn on Pages in the same Remote Control session that creates the repository, never as a later ask.
   For an R package (`rpt`), whose documentation site needs Pages too, ask the owner first, then use the same chain if they agree.
-  Run the whole chain from an ai-config checkout, in the background or with a timeout over 10 minutes:
+  Run the whole chain in the background or with a timeout over 10 minutes:
 
   ```bash
   gh repo create Morrison-Lab/<name> --template Morrison-Lab/<template> --private &&
-  examples/branch-rulesets/apply-all.sh --org Morrison-Lab --apply <name> &&
+  <plugin root>/examples/branch-rulesets/apply-all.sh --org Morrison-Lab --apply <name> &&
   for i in $(seq 40); do gh api repos/Morrison-Lab/<name>/branches/gh-pages --silent && break; sleep 15; done &&
   gh api -X POST repos/Morrison-Lab/<name>/pages -f 'source[branch]=gh-pages' -f 'source[path]=/' &&
   gh api -X PUT repos/Morrison-Lab/<name>/pages -F public=true
@@ -48,6 +48,8 @@ A plain `gh repo create` produces an empty repository that lacks the lab's workf
   The loop waits up to 10 minutes for the copy's first publish run to make the `gh-pages` branch.
   If the branch is still missing then, the Pages call fails with GitHub's error: read the publish run, and run the last two lines again once the branch exists.
   Without the wait the Pages call can fail with a 422, "The gh-pages branch must exist before GitHub Pages can be built" (2026-12-19, csci481, [#6947](https://github.com/Morrison-Lab/ai-config/issues/6947)).
+  The last step opens a private repository's site to everyone:
+  drop it when readers outside the repository should not see the site, such as an unpublished manuscript.
   For a public repository, write `--public` and drop the last step.
   Do not add `https_enforced=true` there: right after the POST it returned a 404, "The certificate does not exist yet", and the POST had already turned HTTPS on.
   A publish run does not turn Pages on, a cloud session gets a 403 from the Pages API, and a private repository's site stays private unless `public` is set

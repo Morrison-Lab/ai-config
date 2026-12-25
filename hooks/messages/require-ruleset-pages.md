@@ -20,4 +20,6 @@ because Pages cannot be turned on before that branch exists.
 If the branch is still missing then, the Pages call fails with GitHub's error:
 read the publish run, and run the last two lines again once the branch exists.
 Run the chain in the background or with a timeout longer than 10 minutes.
+The last step opens a private repository's site to everyone:
+drop it when readers outside the repository should not see the site, such as an unpublished manuscript.
 For a public repository, write --public and drop the last step.

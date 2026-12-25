@@ -329,7 +329,7 @@ REFUSALS = [(bash(cmd), text) for cmd, text in MESSAGES]
 REFUSALS.append(({"tool_name": MCP_BLOCK[0]}, "--org <owner> --apply <name>"))
 REFUSALS.append((pwsh(PS_BLOCK[0][0]), "Run it in the Bash tool"))
 for payload, text in REFUSALS:
-    if text not in output(payload):
+    if text not in json.loads(output(payload))["hookSpecificOutput"]["permissionDecisionReason"]:
         fails += 1
         print(f"FAIL (refusal should say {text!r}): {payload}")
 
@@ -341,10 +341,15 @@ GUIDE = os.path.join(os.path.dirname(HOOK), "..", "shared", "workflow", "repo-te
 with open(GUIDE, encoding="utf-8") as fh:
     guide = [line.strip() for line in fh]
 start = next((i for i, line in enumerate(guide) if line.startswith(C) and line.endswith("&&")), 0)
-guide_chain = [line.replace("<name>", "x").replace("<template>", "qwt").replace(APPLY, APPLIER)
+guide_chain = [line.replace("<name>", "x").replace("<template>", "qwt")
+               .replace("<plugin root>/" + APPLY, APPLIER)
                for line in guide[start:start + len(chain)]]
 order = [next((i for i, line in enumerate(chain) if text in line), -1)
          for text in (C, "apply-all.sh", "branches/gh-pages", "-X POST", "-X PUT")]
+# The guide names the templates that the hook refuses without Pages.
+with open(HOOK, encoding="utf-8") as fh:
+    pages_templates = re.search(r"^PAGES_TEMPLATES = .*$", fh.read(), re.M).group()
+guide_pages = next((line for line in guide if line.startswith("- For a site template")), "")
 syntax = subprocess.run([native_bash(), "-n", "-c", "\n".join(chain)], capture_output=True, check=False)
 
 
@@ -384,6 +389,8 @@ PRINTED = [
     ("the printed chain is valid bash", syntax.returncode == 0),
     ("the printed chain has every step in order", order == [0, 1, 2, 3, 4]),
     ("the guide's chain matches the printed one", guide_chain == chain),
+    ("the guide lists the templates the hook does",
+     set(re.findall(r"`(\w+)`", guide_pages)) == set(re.findall(r'"(\w+)"', pages_templates))),
 ]
 for why, passed in PRINTED:
     if not passed:

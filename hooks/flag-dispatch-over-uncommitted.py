@@ -32,7 +32,10 @@ edits feel finished because they are verified.
 
   M1  the tool is `Agent` or `Task` -- the harness reports a subagent
       dispatch under either name, and registering for only one is a false
-      negative that `remind-brief-premises.py` already had and fixed
+      negative that `remind-brief-premises.py` already had and fixed -- or
+      `Workflow`, whose script starts agents this hook cannot see one by one.
+      For a `Workflow` only the session cwd is checked, and a script that
+      sets `isolation` anywhere is taken to set it for all (ai-config#3355)
   M2  the launch is write-capable: `isolation` is not `worktree` (which
       hands the agent a fresh tree of its own) and the prompt does not
       declare the agent read-only
@@ -73,11 +76,22 @@ RX_ABS_PATH = re.compile(
 # had to go: it matches "do not edit the tests, only the source", a common
 # way to narrow what an agent may touch, and reading that as fully read-only
 # silenced the guard on exactly the write-capable dispatch it exists for.
-# The phrases kept either stand alone (`read-only`) or carry their own
-# universal object (`anything`, `any files`, `no changes`).
+# The phrases kept carry their own universal object (`anything`, `any files`,
+# `no changes`), or are a `read-only` that describes the agent or its task:
+# one that stands as its own clause, follows "you" or an order to the agent
+# ("work read-only"), or comes before a word for the task. "The staging DB is read-only"
+# describes something else, and read as a brief it silenced the guard on a
+# dispatch told to edit and commit (ai-config#3354). A wording this misses
+# costs one spurious warning.
+JOB = r"(?:agent|task|review|audit|job|dispatch|investigation|research|survey|brief)"
+ADVERB = r"(?:(?:strictly|fully|entirely|completely|purely)\s+)?"
+CLAUSE_START = r"(?:^|[.;:!?,]\s|\n)[\s>*_#-]*"
 RX_READ_ONLY = re.compile(
-    r"read-only"
-    r"|read only"
+    CLAUSE_START + ADVERB + r"read[- ]only\b(?=[\s*_]*(?:[.;:,!\n]|$|--))"
+    r"|(?:" + CLAUSE_START + r"|\b(?:you|please)\s+(?:must\s+|should\s+)?)"
+    r"(?:work|stay|remain|operate|act|be|are)\s+(?:in\s+)?" + ADVERB + r"read[- ]only\b"
+    r"|\b(?:you're|(?:this|your)\s+(?:" + JOB + r"\s+)?is)\s+" + ADVERB + r"read[- ]only\b"
+    r"|\bread[- ]only\s+(?:\w+\s+)?" + JOB + r"\b"
     r"|do(?:es)? not (?:edit|modify|write|change) any(?:thing| files?)?\b"
     r"|don't (?:edit|modify|write|change) any(?:thing| files?)?\b"
     r"|make no changes"
@@ -122,7 +136,7 @@ def _dirty(path):
 # prevent. 3 x 2 = 6s leaves headroom. Missing a warning because the hook
 # died is strictly worse than missing the fourth candidate.
 # The tool names a subagent dispatch arrives under. See main().
-DISPATCH_TOOLS = {"Agent", "Task"}
+DISPATCH_TOOLS = {"Agent", "Task", "Workflow"}
 
 MAX_CANDIDATES = 3
 STATUS_TIMEOUT_S = 2
@@ -173,6 +187,8 @@ def main() -> int:
 
     prompt = str(ti.get("prompt") or "")
     if RX_READ_ONLY.search(prompt):
+        return 0
+    if payload["tool_name"] == "Workflow" and "isolation" in json.dumps(ti):
         return 0
 
     cwd = payload.get("cwd") or os.getcwd()

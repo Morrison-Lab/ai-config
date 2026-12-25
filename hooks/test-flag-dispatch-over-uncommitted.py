@@ -106,6 +106,28 @@ def main():
         check(f"a scoped exclusion still warns ({phrase[:26]}...)",
               run_hook({"prompt": f"Work in {dirty}. {phrase}"}, clean), True)
 
+    # `read-only` has to describe the agent or its task (ai-config#3354).
+    for phrase in ("The staging DB connection is read-only for safety. Fix f.txt and commit.",
+                   "Run the read-only queries first, then fix f.txt.",
+                   "docs/ is read only, so edit src/ instead.",
+                   "The archive must stay read-only. Fix f.txt.",
+                   "Open the database in read-only mode, then fix f.txt.",
+                   "Fix the spread-only layout."):
+        check(f"read-only said of something else still warns ({phrase[:26]}...)",
+              run_hook({"prompt": f"Work in {dirty}. {phrase}"}, clean), True)
+    for phrase in ("You are read-only.", "This is a read-only review.", "This task is strictly read-only.",
+                   "Read only.", "**Read-only**: report what you find.", "Stay read-only throughout.",
+                   "- read-only\n- report findings", "Work in read-only mode."):
+        check(f"read-only said of the agent does not warn ({phrase[:26]}...)",
+              run_hook({"prompt": f"Review {dirty}. {phrase}"}, clean), False)
+
+    # A Workflow's agents are not visible here, so only the cwd is checked (ai-config#3355).
+    script = f"await agent('Fix the bug in {dirty}')"
+    check("a Workflow over a dirty cwd warns", run_hook({"script": script}, dirty, tool="Workflow"), True)
+    check("a Workflow over a clean cwd does not", run_hook({"script": script}, clean, tool="Workflow"), False)
+    check("a Workflow whose script isolates its agents does not warn",
+          run_hook({"script": "await agent('Fix it', {isolation: 'worktree'})"}, dirty, tool="Workflow"), False)
+
     # `remote` isolation runs the agent elsewhere entirely, so the local
     # dirty tree is unreachable and a warning would be spurious.
     check("an isolation:remote launch does not warn",
@@ -126,8 +148,8 @@ def main():
     bound = {tool for group in man["hooks"].values() for e in group
              for h in e["hooks"] for tool in e.get("matcher", "").split("|")
              if h.get("script") == os.path.basename(HOOK)}
-    check("registered for both Agent and Task",
-          {"Agent", "Task"} <= bound, True)
+    check("registered for Agent, Task and Workflow",
+          {"Agent", "Task", "Workflow"} <= bound, True)
 
     # A path in the prompt that is not a repo must not crash or warn.
     check("a non-repo path in the prompt does not warn",

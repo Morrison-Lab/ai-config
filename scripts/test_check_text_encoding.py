@@ -326,6 +326,9 @@ def main() -> int:
 
         # A mirrored file is fixed in the repository that owns it.
         (repo_dir / "scripts").mkdir()
+        write_file(repo_dir, "scripts/triage-backlog.py", bad)
+        code, _, _ = run_script("--diff", "--base", "HEAD", "--repo-root", str(repo_dir))
+        check("diff mode skips an untracked mirrored file's subprocess calls", code == 0)
         write_file(repo_dir, "scripts/triage-backlog.py", "x = 1\n")
         git("add", "scripts")
         git("commit", "-m", "mirror")

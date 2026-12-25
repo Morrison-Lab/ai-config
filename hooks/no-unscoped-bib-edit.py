@@ -19,9 +19,9 @@ ALLOWS the Edit tool, which refuses text that is not unique, and a command
 that starts with `ALLOW_BIB_BULK_EDIT=1`, for a change meant for every entry.
 In Python, the comment line `# ALLOW_BIB_BULK_EDIT=1` does the same.
 
-NOT READ, by choice: `sed -f`, a script joined to its flag (`-pe's/.../'`), a
-command run through another (`find -exec`, `uv run`), a file named by a shell
-variable, a script run by path, and other languages. A Python text that names a
+NOT READ, by choice: `sed -f`, a command run through another (`find -exec`,
+`uv run`), a file named by a shell variable, a script run by path, and other
+languages. A Python text that names a
 `.bib` file and replaces a field of some other file is denied too, and the
 comment clears it. Fails open on input it cannot parse.
 """
@@ -55,6 +55,10 @@ LINE_NUMBER = re.compile(r"\s*[1-9]\d*(?:,(?:[1-9]\d*|/[^/]*/))?\s*[s{]")
 SUBSTITUTE = re.compile(r"(?<![\w\\])s[/|#,:!%@~{]")
 IN_PLACE = re.compile(r"-[a-zA-Z0-9]*i|--in-place")
 SCRIPT_FLAG = re.compile(r"-[a-zA-Z0-9]*e|--expression")
+# A script joined to its flag: `-e's/a/b/'`, `-pe's/a/b/'`.
+JOINED_SCRIPT = re.compile(r"--expression=(.+)|-[a-zA-Z0-9]*?e(.+)", re.S)
+# macOS sed takes the backup suffix as its own argument: `sed -i '' 's/a/b/'`.
+BACKUP_SUFFIX = re.compile(r"(?:\.\w+)?")
 FIELD = (r"(?:address|author|booktitle|doi|edition|editor|isbn|journal|month|"
          r"note|number|pages|publisher|series|title|url|urldate|volume|year)")
 FIELD_LITERAL = re.compile(r"""["'][^"'\n]{0,40}\b""" + FIELD + r"""\s{0,20}=""", re.I)
@@ -83,9 +87,11 @@ def _editor_scripts(program, args):
     """The scripts ARGS passes to sed or perl: each -e value, or sed's first operand."""
     scripts = [args[i + 1] for i, arg in enumerate(args[:-1])
                if SCRIPT_FLAG.fullmatch(arg)]
-    scripts += [arg.split("=", 1)[1] for arg in args if arg.startswith("--expression=")]
+    joined = [JOINED_SCRIPT.fullmatch(arg) for arg in args]
+    scripts += [hit[1] or hit[2] for hit in joined if hit]
     if not scripts and program != "perl":
-        scripts = [arg for arg in args if not arg.startswith("-")][:1]
+        scripts = [arg for arg in args if not arg.startswith("-")
+                   and not BACKUP_SUFFIX.fullmatch(arg)][:1]
     return scripts
 
 

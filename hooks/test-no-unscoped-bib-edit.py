@@ -52,6 +52,10 @@ class Shell(unittest.TestCase):
             "sed --in-place 's|2024|2023|' references.bib",
             "sed -i -e 's/2024/2023/' references.bib",
             "sed -i --expression='s/2024/2023/' references.bib",
+            "sed -i -e's/2024/2023/' references.bib",
+            "sed -i '' 's/2024/2023/' references.bib",
+            "sed -i '.bak' 's/2024/2023/' references.bib",
+            "sed -i '' -e 's/2024/2023/' references.bib",
             "sed -i '/year/ s/2024/2023/' references.bib",
             "sed -i '0,/year = {2024}/s//year = {2023}/' references.bib",
             "sed -i '1,$ s/2024/2023/' references.bib",
@@ -59,6 +63,7 @@ class Shell(unittest.TestCase):
             "sed -i 's/{Smith,/{Smyth,/' references.bib",
             "perl -pi -e 's/2024/2023/' references.bib",
             "perl -i -pe 's{2024}{2023}' references.bib",
+            "perl -i -pe's/2024/2023/' references.bib",
             "git status && sed -i 's/2024/2023/' references.bib",
             "bash -c \"sed -i 's/2024/2023/' references.bib\"",
         ):
@@ -71,6 +76,8 @@ class Shell(unittest.TestCase):
             "sed -i '/@.*{evans2023,/,/^}/s/2024/2023/' references.bib",
             "sed -i '/{evans2023,/,/^}/ s/2024/2023/' references.bib",
             "sed -i '42s/2024/2023/' references.bib",
+            "sed -i '' '42s/2024/2023/' references.bib",
+            "sed -i -e'42s/2024/2023/' references.bib",
             "sed -i '40,48 s/2024/2023/' references.bib",
             "sed -i '40,48{s/2024/2023/}' references.bib",
             "sed -i '40,/^}/ s/2024/2023/' references.bib",
@@ -130,12 +137,14 @@ class Python(unittest.TestCase):
 
     def test_many_python_commands_stay_fast(self):
         # Scanning the text once per command took 14 s at 8000 lines.
+        # It takes about 0.1 s now, so the 8 s bound leaves room for a slow runner.
         start = time.monotonic()
         self.assertEqual(bash("echo r.bib\n" + "python3 x.py\n" * 2000), "")
         self.assertLess(time.monotonic() - start, 8)
 
     def test_many_blank_lines_stay_fast(self):
         # A marker pattern took 33 s on 200,000 newlines.
+        # It takes about 0.1 s now, so the 4 s bound leaves room for a slow runner.
         start = time.monotonic()
         self.assertTrue(run("Write", {"file_path": "fix.py", "content": FIRST_MATCH + "\n" * 100000}))
         self.assertLess(time.monotonic() - start, 4)

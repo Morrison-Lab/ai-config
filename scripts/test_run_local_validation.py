@@ -941,7 +941,70 @@ def test_steps_pin_signing_off():
           seen == ["false", "false"])
 
 
+MOVING_FIXTURE = """
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Quiet step
+        run: test "$OLDPWD" != "$CALLER" && test -z "${GIT_DIR:-}${GIT_INDEX_FILE:-}"
+      - name: Committing step
+        run: cd "$CALLER" && git commit -q --allow-empty -m fix
+"""
+
+
+def test_a_step_that_moves_the_checkout_fails_the_run():
+    """ai-config#6363: a step committed the caller's work tree as "fix"."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        wf = Path(tmp) / "wf.yml"
+        wf.write_text(MOVING_FIXTURE, encoding="utf-8")
+        repo = Path(tmp) / "repo"
+        repo.mkdir()
+        env = {**os.environ, **GIT_IDENTITY}
+        for cmd in (["init", "-q", "-b", "main"], ["commit", "-q", "--allow-empty", "-m", "init"]):
+            subprocess.run(["git", *cmd], cwd=repo, check=True, env=env)
+        inherited = {**GIT_IDENTITY, "CALLER": repo.as_posix(), "OLDPWD": repo.as_posix()}
+        saved = {k: os.environ.get(k) for k in inherited}
+        os.environ.update(inherited)
+
+        def run(step):
+            out = io.StringIO()
+            with redirect_stdout(out), redirect_stderr(io.StringIO()):
+                rc = rlv.main(["--workflow", str(wf), "--root", str(repo),
+                               "--no-other-workflows", "--only", step])
+            return rc, out.getvalue()
+
+        real_run_step = rlv.run_step
+
+        def with_git_dir(*args, **kwargs):
+            # Set only here: the runner's own git must still find the repo.
+            os.environ["GIT_DIR"] = "/nonexistent"
+            try:
+                return real_run_step(*args, **kwargs)
+            finally:
+                del os.environ["GIT_DIR"]
+
+        try:
+            rlv.run_step = with_git_dir
+            rc, text = run("Quiet step")
+            check("a step inherits neither the caller's OLDPWD nor its GIT_DIR, "
+                  "and an unmoved checkout passes", rc == 0 and "moved during" not in text)
+            rlv.run_step = real_run_step
+            rc, text = run("Committing step")
+            check("a run whose step commits in the caller's checkout fails, though the step passed",
+                  rc == 1 and "1 passed, 0 failed" in text and "this checkout moved" in text)
+        finally:
+            rlv.run_step = real_run_step
+            for k, v in saved.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
+
 def main():
+    print('running test_a_step_that_moves_the_checkout_fails_the_run()', flush=True)
+    test_a_step_that_moves_the_checkout_fails_the_run()
     print('running test_steps_pin_signing_off()', flush=True)
     test_steps_pin_signing_off()
     print('running test_snapshot_steps_fetch_without_submodule_recursion()', flush=True)

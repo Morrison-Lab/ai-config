@@ -432,7 +432,9 @@ cookieconsent.run({
 <p>Before fetching a branch, editing files, or triggering a review loop, post a brief comment so other people and bots know not to start a conflicting session:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode sh code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">gh</span> pr comment <span class="op">&lt;</span>N<span class="op">&gt;</span> --body <span class="st">"Working on this --- please hold off on pushing to this branch until I'm done.</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="st">_Posted by Claude Code (AI agent) --- not written by a human._"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="st">Session worktree: &lt;output of git rev-parse --show-toplevel&gt;</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="st">_Posted by Claude Code (AI agent) --- not written by a human._"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>After the session ends (PR merged, paused, or closed), follow up with a closing comment so the PR is unclaimed for the next person.</p>
 <p>Skip the claim step if the most recent comment already claims it and the claim is still live — claims expire 2 hours after the most recent push or comment, and need reasserting past that. Read-only inspection (checking status, explaining a diff) doesn’t need a claim.</p>
 <p>The <a href="./skills/claim-pr/SKILL.html"><code>claim-pr</code></a> skill handles the exact wording and tracks when to unclaim.</p>

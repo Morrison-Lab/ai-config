@@ -21,6 +21,8 @@ Before fetching a branch, editing files, or triggering a review loop, post a bri
 ``` sh
 gh pr comment <N> --body "Working on this --- please hold off on pushing to this branch until I'm done.
 
+Session worktree: <output of git rev-parse --show-toplevel>
+
 _Posted by Claude Code (AI agent) --- not written by a human._"
 ```
 

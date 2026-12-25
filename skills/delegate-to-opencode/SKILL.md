@@ -366,6 +366,7 @@ Do not use the pay-as-you-go path `/zen/v1`, which has no funds and returns 402 
 
   On 2026-12-01 `beam-contributor`, sent the 37 KB diff of [gha#2257](https://github.com/Morrison-Lab/gha/pull/2257), streamed 266 reasoning tokens that planned to "list files" with tools it does not have, then stopped with `finish_reason: stop` and no `content` at all.
   `parse-sse.py` printed nothing, which reads like a hung call rather than a missing verdict.
+  Since [ai-config#4514](https://github.com/Morrison-Lab/ai-config/issues/4514) it exits 1 there and prints the `finish_reason` on stderr.
   The same request with "You have no tools and cannot read the repository;
   judge from the diff alone and answer now" in the prompt returned `VERDICT: CLEAN` ([gha#2257 relay](https://github.com/Morrison-Lab/gha/pull/2257#issuecomment-7330697734)).
 

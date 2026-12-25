@@ -1601,6 +1601,13 @@ A script or hook that reads a Markdown file passes `swallow_unclosed=True`, and 
 ([claude-code-hooks](../../memories/claude-code-hooks.md), [ai-config#4216](https://github.com/Morrison-Lab/ai-config/issues/4216)).
 `scripts/test_fences.py` sees only a script that leaves the argument out, so a wrong value, and a hook that leaves it out, are yours to catch.
 
+## Recorded rule that says more than the user did
+
+On a diff that records a rule with a dated quote from the user, compare the rule's text with the quote, and with the issue or message it links.
+Flag a condition, prohibition or duty that the quote does not hold and that is not labelled as the agent's proposal, and a changed strength ("sometimes ok" recorded as "fine", "should" as "must").
+Flag a rule that cites the user with no quote when the issue or message it links holds one.
+See [`read-instructions-fully`](../../shared/workflow/read-instructions-fully.md#keep-to-the-users-words-when-you-record-a-rule).
+
 ## Script or instruction that stops programs by name
 
 On a diff that adds a script, a workflow or an instruction with `killall`, `pkill`, `taskkill /IM` or `Stop-Process -Name`, ask which other programs the name matches on a machine shared with other sessions.

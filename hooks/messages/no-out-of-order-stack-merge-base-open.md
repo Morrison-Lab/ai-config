@@ -6,5 +6,6 @@ Then check that GitHub moved PR {num} to the default branch, and move it yoursel
 (`gh api -X PATCH repos/<owner>/<repo>/pulls/{num} -f base=<default branch>`).
 Run the clean checker on PR {num} again before you merge it.
 
-If the user asked for PR {num} to go into `{base}`, put `ALLOW_STACK_MERGE=1` before the merge command.
+If the user asked for PR {num} to go into `{base}`, merge from the shell with `ALLOW_STACK_MERGE=1` before the command.
+A merge through an MCP tool has no override.
 Rule: shared/workflow/surface-merge-order.md.

@@ -23,6 +23,9 @@ PRS = {
     40: ("main", "feat-a", True, "fork/r"),    # a fork's branch of the same name
     50: ("feat-c", "feat-d", True, "o/r"),     # its base PR, 51, has merged
     51: ("main", "feat-c", False, "o/r"),
+    60: ("main", "feat-e", True, "o/r"),
+    61: ("feat-e", "feat-f", True, "o/r"),     # 61 and 62 are both stacked on 60
+    62: ("feat-e", "feat-g", True, "o/r"),
 }
 FAKE_GH = f"""#!{sys.executable}
 import json, re, sys
@@ -79,6 +82,8 @@ CASES = [
     ("-sd", bash("gh pr merge 10 -R o/r -sd"), "on this PR's branch"),
     ("a rebase of the base PR", bash("gh pr merge 10 -R o/r --rebase"), "A rebase merge of PR 10"),
     ("-r", bash("gh pr merge 10 -R o/r -r"), "A rebase merge of PR 10"),
+    ("a squash with two PRs stacked above", bash("gh pr merge 60 -R o/r --squash"),
+     "on this PR's branch `feat-e`: #61, #62."),
     ("gh api squash of the base PR", api(10), "on this PR's branch"),
     ("MCP squash of the base PR", mcp(10, merge_method="squash"), "on this PR's branch"),
     ("the second merge of two", bash(

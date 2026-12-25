@@ -25,8 +25,14 @@ The same reader at the end of the page has to guess which link goes with which s
 
 ## Look up a video's title before writing about it
 
-YouTube's oEmbed endpoint returns a video's title and channel without a login:
-`https://www.youtube.com/oembed?url=<video URL>&format=json` (checked 2026-12-24).
+YouTube's oEmbed endpoint returns a video's title and channel without a login (checked 2026-12-24):
+
+```bash
+curl -sG https://www.youtube.com/oembed -d format=json --data-urlencode 'url=<video URL>'
+```
+
+`--data-urlencode` matters when the video's URL holds an `&`:
+unencoded, a `watch?list=...&v=...` link returned the playlist's title instead of the video's.
 The need came from an issue that held only a video link ([wai#244](https://github.com/Morrison-Lab/wai/issues/244)).
 
 - **Do:** read the title there before naming a chapter, branch or commit after the video.

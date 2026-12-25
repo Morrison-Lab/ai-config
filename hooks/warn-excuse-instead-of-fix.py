@@ -4,7 +4,7 @@
 Ezra asked "what other lame excuses should we block?" (ai-config#6971, which
 also holds #6968 and #6970). `EXCUSES` lists one pattern for each. A pattern
 warns when neither its sentence nor the sentence on either side says what was
-done about it (`SETTLED`).
+done about it (`settled`).
 
 Why not deny: ai-config#6971 asks for a warning first, and a deny for each
 phrase once its false-positive rate is measured. Whether a fix was possible,
@@ -39,47 +39,74 @@ TOOL = re.compile(r"^mcp__hearthbot__(?:reply|post_message|update_message"
 
 NOT = r"(?:not|never|n't)"
 CANNOT = r"(?:cannot|can't|can not|could not|couldn't)"
-FINDING = r"(?:finding|issue|bug|defect|failure|error|warning|nit|problem|typo)s?"
+FINDING = (r"(?:finding|issue|bug|defect|failure|error|warning|nit|problem|typo"
+           r"|item|comment|point|suggestion|remark)s?")
 CHECK = r"(?:check|checker|hook|linter|guard|test|rule|gate)"
+MINOR = r"(?:non-?blocking|pre-?existing)"
 
-# (name, pattern, what the post should say instead)
+# (name, patterns one sentence must all match, what the post should say instead)
 EXCUSES = (
-    ("a fix held back to keep the checks from restarting", re.compile(
-        r"\b(?:(?:would|will|to avoid|avoids?|without)\s+(?:only\s+|just\s+)?"
-        r"(?:re-?start(?:ing)?|re-?trigger(?:ing)?|re-?set(?:ting)?|chang(?:e|ing)|mov(?:e|ing))"
-        r"\s+(?:all\s+)?(?:(?:the|its|every)\s+)?(?:PR's\s+)?(?:checks?|CI|reviews?|head)\b)", re.I),
+    ("a fix held back to keep the checks from restarting", (
+        re.compile(
+            r"\b(?:not|never|left|leav(?:e|ing)|held|hold(?:ing)?|skip(?:ped|ping)?"
+            r"|defer(?:red|ring)?|avoid(?:s|ing)?|without)\b|n't\b", re.I),
+        re.compile(
+            r"\b(?:would|will|to|avoids?|without)\s+(?:only\s+|just\s+)?"
+            r"(?:re-?start(?:ing)?|re-?trigger(?:ing)?|re-?set(?:ting)?|chang(?:e|ing)|mov(?:e|ing))"
+            r"\s+(?:all\s+)?(?:(?:the|its|every)\s+)?(?:PR's\s+)?(?:checks?|CI|reviews?|head)\b"
+            r"|\b(?:checks?|CI|reviews?|head)\s+(?:would|will)\s+"
+            r"(?:re-?start|re-?run|re-?set|change|move)\b", re.I)),
      "Make the fix and push it."),
-    ("a fixable finding called non-blocking or pre-existing", re.compile(
-        r"\b(?:non-?blocking|pre-?existing)\s+(?:\w+\s+)?" + FINDING + r"\b"
-        r"|\b" + FINDING + r"\b[^.;]{0,60}?\b(?:is|are|was|were)\s+"
-        r"(?:all\s+|both\s+|only\s+)?(?:non-?blocking|pre-?existing)\b", re.I),
+    ("a fixable finding called non-blocking or pre-existing", (re.compile(
+        r"(?<!\bno )(?<!\bzero )\b" + MINOR + r"\s+(?:\w+\s+)?" + FINDING + r"\b"
+        r"|\b(?:" + FINDING + r"\b[^.;]{0,60}?|it|this|that|they|these|those|both|one)\s+"
+        r"(?:is|are|was|were)\s+(?:all\s+|both\s+|only\s+)?" + MINOR + r"\b", re.I),),
      "Fix it, or link the issue that tracks it."),
-    ("something said to be impossible to check from here", re.compile(
+    ("something said to be impossible to check from here", (re.compile(
         r"\b(?:" + CANNOT + r"\s+(?:be\s+)?|not\s+(?:be\s+)?)"
         r"(?:verif(?:y|ied|iable)|check(?:ed)?|test(?:ed)?|confirm(?:ed)?)\b[^.;]{0,60}?"
-        r"\bfrom\s+(?:here|(?:the|a|this)\s+(?:cloud|session|thread|container|sandbox))\b", re.I),
+        r"\bfrom\s+(?:here|(?:the|a|this)\s+(?:cloud|session|thread|container|sandbox))\b", re.I),),
      "Say which other routes you tried, and who will check it."),
-    ("a check said to miss the case", re.compile(
+    ("a check said to miss the case", (re.compile(
         r"\b" + CHECK + r"\s+(?:(?:does|did|do)\s*" + NOT + r"|never)\s+"
-        r"(?:match|catch|see|cover|flag|read|fire on)(?:e?s)?\b", re.I),
+        r"(?:match|catch|see|cover|flag|read|fire on)(?:e?s)?\s+"
+        r"(?:this|that|these|those|it|them|such|the case)\b", re.I),),
      "Widen the check, or link the issue that tracks the gap."),
-    ("an answer withheld because the source was not read", re.compile(
+    ("an answer withheld because the source was not read", (re.compile(
         r"\b(?:did\s*|have\s*|had\s*)" + NOT + r"\s+(?:yet\s+)?"
         r"(?:read|check(?:ed)?|open(?:ed)?|look(?:ed)?\s+at|verif(?:y|ied))\b[^.;]{0,80}?"
-        r"\b(?:so|and)\s+(?:I\s+)?" + CANNOT + r"\s+(?:say|tell|confirm|know)\b", re.I),
+        r"\b(?:so|and)\s+(?:I\s+)?" + CANNOT + r"\s+(?:say|tell|confirm|know)\b", re.I),),
      "Read it now, or say why it is out of reach and who will read it."),
-    ("no good reason, with no cause", re.compile(
-        r"\b(?:no|without\s+(?:a|any))\s+good\s+reason\b", re.I),
+    ("no good reason, with no cause", (re.compile(
+        r"\b(?:no|without\s+(?:a|any))\s+good\s+reason\b(?!\s+(?:to|for|why)\b)"
+        r"|\b(?:had|was)\s+no\s+good\s+reason\b", re.I),),
      "Name the cause: what you did, and what let it happen."),
 )
 
-# What was done, or what stands in the way. "will fix" and "not fixed" are neither.
-SETTLED = re.compile(
-    r"(?<!not )(?<!n't )(?<!never )(?<!be )(?<!un)"
-    r"\b(?:fixed|folded|pushed|corrected|repaired|widened|filed|tracked|merged|opened|reopened)\b"
+ISSUE_LINK = " (issue link) "
+# What was done. NEGATED, in the same clause before it, cancels it.
+DONE = re.compile(
+    r"\b(?:fixed|folded|pushed|corrected|repaired|widened|addressed|resolved|filed|tracked"
+    r"|(?:re)?opened\s+(?:an?\s+)?(?:issue|PR))\b", re.I)
+NEGATED = re.compile(r"\b(?:no|not|never|nothing|none|be|until|once)\b|n't\b", re.I)
+CLAUSE_END = re.compile(r"[.!?;:,]|\b(?:and|but|so)\b", re.I)
+# Where it is tracked, or what stands in the way.
+NAMED = re.compile(
+    re.escape(ISSUE_LINK.strip()) + r"|\b(?:issue|see|in|by)\s+[\w./-]*#\d+"
     r"|\b(?:the|root)\s+(?:root\s+)?(?:cause|blocker)\s+(?:is|was)\b"
     r"|\b(?:refused|denied|returned\s+(?:an?\s+)?(?:error|[45]\d\d)|blocked\s+by)\b"
-    r"|\b(?:waits?|waiting)\s+(?:on|for)\b", re.I)
+    r"|\b(?:waits?|waiting)\s+(?:on|for)\b(?!\s+your\s+(?:reply|answer|word))", re.I)
+
+
+def settled(text: str) -> bool:
+    """Whether text names a fix, an issue, a cause or a blocker."""
+    if NAMED.search(text):
+        return True
+    for done in DONE.finditer(text):
+        clause = CLAUSE_END.split(text[max(0, done.start() - 80):done.start()])[-1]
+        if not NEGATED.search(clause):
+            return True
+    return False
 
 
 def message_text(tool_input: dict) -> str:
@@ -95,7 +122,9 @@ def sentences(text: str) -> list[str]:
     """The post's sentences, with quotes, code spans and link targets removed."""
     text = text.replace("\u2019", "'")
     text = re.sub(r"```.*?```|`[^`\n]*`", " ", text, flags=re.S)
-    text = re.sub(r"\]\([^)\s]*\)", "]", text)
+    text = re.sub(r"\]\([^()\s]*/issues/\d+[^()\s]*\)", "]" + ISSUE_LINK, text)
+    text = re.sub(r"\]\([^()\s]*\)", "]", text)
+    text = re.sub(r"https?://\S*?/issues/\d+\S*", ISSUE_LINK, text)
     text = QUOTED_RX.sub(" ", text).replace("*", "")
     return [s for s in re.split(r"(?<=[.!?])\s+|\n+", text) if s.strip()]
 
@@ -104,10 +133,10 @@ def excuses(text: str) -> list[tuple[str, str, str]]:
     """Each unanswered excuse: its name, its sentence and the remedy."""
     lines = sentences(text)
     found = []
-    for name, pattern, remedy in EXCUSES:
+    for name, patterns, remedy in EXCUSES:
         for i, line in enumerate(lines):
             near = " ".join(lines[max(0, i - 1):i + 2])
-            if pattern.search(line) and not SETTLED.search(near):
+            if all(p.search(line) for p in patterns) and not settled(near):
                 found.append((name, " ".join(line.split())[:160], remedy))
                 break
     return found

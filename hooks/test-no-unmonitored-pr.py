@@ -187,6 +187,18 @@ try:
             ("gh down", 1), ("gh down", 2), ("gh down", 3), ("timed out", 1),
             (None, 0), ("gh down", 1), (None, 0)], seen
 
+        # ai-config#2062: a gh that Windows fails to start is tried again
+        # before the poller reports anything.
+        codes = [3221225794, 0]
+        orig_run, orig_sleep = subject.subprocess.run, subject.time.sleep
+        try:
+            subject.subprocess.run = lambda command, **_k: _sp.CompletedProcess(
+                command, codes.pop(0), '{"url": "u"}', "")
+            subject.time.sleep = lambda _s: None
+            assert subject.pr_url(d) == "u" and not codes, codes
+        finally:
+            subject.subprocess.run, subject.time.sleep = orig_run, orig_sleep
+
         # An install with no scripts/lib still loads, and keeps errors uncounted.
         import shutil as _shutil
         lone = os.path.join(d, "hooks", "no-unmonitored-pr.py")

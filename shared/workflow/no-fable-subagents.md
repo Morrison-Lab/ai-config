@@ -3,7 +3,8 @@
 Moved whole from [`CLAUDE.md`](../../CLAUDE.md#consider-fable-for-every-model-choice-explain-the-reasoning-when-you-pick-it) to keep it out of the always-loaded context;
 that section keeps the rule's core and a link here.
 
-Agents may launch a subagent, thread or session on Fable without asking when it is the best fit for the task, and must write down the reasoning (Ezra, 2026-12-24: "use fable without my approval when appropriate; just explain your reasoning").
+Agents may launch a subagent, thread or session on Fable without asking when it is the best fit for the task, and must write down the reasoning (Ezra, 2026-12-24: "use fable without my approval when appropriate;
+just explain your reasoning").
 This replaces the rule that each Fable launch needed Ezra's explicit yes ([ai-config#2927](https://github.com/Morrison-Lab/ai-config/issues/2927), 2026-09-01, and [ai-config#5837](https://github.com/Morrison-Lab/ai-config/issues/5837), 2026-11-18).
 
 "Appropriate" is a judgment about the task: hard reasoning, a large content pass, or an adversarial review of subtle work, where a lighter model would probably miss something that matters.

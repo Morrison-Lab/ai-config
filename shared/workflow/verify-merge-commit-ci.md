@@ -42,9 +42,11 @@ The check has to be armed or awaited, not remembered:
   If it has one, escalate that the run never registered, since a push trigger normally queues within seconds.
   `--sha` is validated against the commit itself before this state is ever reachable,
   so exit 3 here means a real commit with no runs, never a typo'd or wrong-repo SHA silently reading the same way.
+- **A `workflow_run` run on this commit may belong to an open PR.**
+  GitHub attaches every such run to `main`'s HEAD, whatever branch triggered it.
+  The script lists the ones no push run of this commit could have triggered as "Not counted" and leaves them out of the verdict ([ai-config#4651](https://github.com/Morrison-Lab/ai-config/issues/4651)).
 - **A `workflow_run`-triggered workflow can start after this check already ran.**
-  `preview-deploy.yml`, `check-equation-renders.yml`, and similar workflows in the lab's repos trigger on `workflow_run`,
-  attach to the SHA of the run that triggered them,
+  `preview-deploy.yml`, `check-equation-renders.yml`, and similar workflows in the lab's repos trigger on `workflow_run`
   and do not start until that upstream run finishes ---
   so a check made right when the push-triggered runs complete can read clean while a downstream one has not registered yet.
   Re-run the check once after the push-triggered runs are confirmed complete,

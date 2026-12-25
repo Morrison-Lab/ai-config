@@ -15,11 +15,24 @@ any of them is not a completed success (or a deliberate skip).
 It says nothing about PR-level checks, review state, or mergeability --
 `check-pr-fully-clean.py` already owns those.
 
+RUNS THAT BELONG TO ANOTHER BRANCH. GitHub attaches every `workflow_run`
+run to the default branch's HEAD at that moment, whatever commit the run
+that triggered it was for. So while a merge commit is `main`'s HEAD, each
+open PR's preview deploy or annotation gate lands on that commit's list,
+and a red one says nothing about the merge (ai-config#4651). The runs API
+does not name the triggering run, so this script asks the opposite
+question: could any run of THIS commit have triggered it? A trigger fires
+when a run is requested, starts, or completes, and the triggered run
+appears within seconds. When no push run of this commit has such a moment
+in the `TRIGGER_LAG` before the `workflow_run` run was created, that run is
+listed as "not counted" and does not affect the verdict. Every doubtful
+case is counted: a missing timestamp, a push run that was re-run (its
+earlier finish time is gone), or a coincidence in time.
+
 NOT COVERED. A workflow triggered by `workflow_run` (a deploy that waits on
-a build, a post-publish check) is attached to the SHA of the run that
-triggered it, and does not start until that upstream run finishes -- so a
-check made immediately after the push-triggered runs complete can miss a
-`workflow_run` job that has not started registering yet. This script has no
+a build, a post-publish check) does not start until that upstream run
+finishes -- so a check made immediately after the push-triggered runs
+complete can miss a `workflow_run` job that has not started registering yet. This script has no
 way to know such a workflow exists on the SHA it has not yet seen; re-run
 the check once, after the push-triggered runs are confirmed complete, to
 catch a late-starting one. See `verify-merge-commit-ci.md` for the
@@ -49,7 +62,7 @@ Exit codes:
    same exit as "no runs registered yet" (3), which is why `--sha` is
    validated against the commit itself before the runs are ever queried.
 3: `--sha` resolved to a real commit, but no workflow runs are attached to
-   it yet. This is NOT a clean verdict -- a repo with push-triggered
+   it yet, or only runs that belong to another branch are. This is NOT a clean verdict -- a repo with push-triggered
    workflows takes a few seconds to register them, and a `main`-only
    workflow's absence here means it has not started, not that it does not
    apply. Retry, but bound the retry: if this SHA still reads exit 3 after
@@ -111,7 +124,8 @@ import json
 import re
 import subprocess
 import sys
-from typing import Any, Dict, List, Optional
+from datetime import datetime, timedelta
+from typing import Any, Dict, List, Optional, Tuple
 
 
 USAGE_EXIT = 2
@@ -125,6 +139,16 @@ NO_RUNS_EXIT = 3
 # reason to prefer it. Callers who want a `neutral` run to count as clean
 # report so explicitly rather than getting it for free.
 OK_CONCLUSIONS = {"success", "skipped"}
+
+# Events whose runs are about the commit itself. An `issue_comment` or a
+# dispatched run also attaches to `main`'s HEAD, but it is about a PR.
+COMMIT_EVENTS = {"push", "dynamic"}
+
+# How long after a run's request, start or finish a run it triggers can
+# still be created. Measured on this repo on 2026-12-25: 1 to 3 seconds over
+# 20 preview deploys. The margin is wide because a longer value only counts
+# more runs, never fewer.
+TRIGGER_LAG = timedelta(seconds=30)
 
 FULL_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
@@ -321,12 +345,69 @@ def fetch_runs(repo: str, sha: str) -> List[Dict[str, Any]]:
     return parse_runs(out)
 
 
+def _time(run: Dict[str, Any], field: str) -> Optional[datetime]:
+    value = run.get(field)
+    return datetime.fromisoformat(value.replace("Z", "+00:00")) if value else None
+
+
+def could_have_triggered(trigger: Dict[str, Any], run: Dict[str, Any]) -> bool:
+    """Whether `trigger` was requested, started or finished just before `run`.
+
+    A missing timestamp answers True, so an unreadable run is still counted.
+    """
+    created = _time(run, "created_at")
+    requested = _time(trigger, "created_at")
+    if created is None or requested is None:
+        return True
+    if created < requested:
+        return False
+    if (trigger.get("run_attempt") or 1) > 1:
+        return True
+    moments = [requested, _time(trigger, "run_started_at")]
+    if trigger.get("status") == "completed":
+        finished = _time(trigger, "updated_at")
+        if finished is None:
+            return True
+        moments.append(finished)
+    return any(
+        moment is not None and timedelta(0) <= created - moment <= TRIGGER_LAG
+        for moment in moments
+    )
+
+
+def split_foreign_runs(
+    runs: List[Dict[str, Any]],
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Split runs into this commit's own and those another branch triggered.
+
+    A `workflow_run` run can itself trigger another, so each one found to be
+    this commit's own joins the possible triggers for the ones after it.
+    """
+    triggers = [run for run in runs if run.get("event") in COMMIT_EVENTS]
+    chained = [run for run in runs if run.get("event") == "workflow_run"]
+    foreign = []
+    for run in sorted(chained, key=lambda r: r.get("created_at") or ""):
+        if any(could_have_triggered(trigger, run) for trigger in triggers):
+            triggers.append(run)
+        else:
+            foreign.append(run)
+    own = [run for run in runs if not any(run is other for other in foreign)]
+    return own, foreign
+
+
 def evaluate(runs: List[Dict[str, Any]], repo: Optional[str] = None) -> int:
     """`repo` enables the cross-commit supersede lookup (case (b) above);
     without it, only the same-SHA supersede case (a) is checked, and a
     cancelled run with no same-SHA success is reported not-clean. Tests
     that want case (b) pass `repo` and monkeypatch `run_gh`.
     """
+    runs, foreign = split_foreign_runs(runs)
+    for run in foreign:
+        print(
+            f"Not counted: {run.get('name')} (conclusion={run.get('conclusion')}) "
+            "was triggered by a run for another branch, not by this commit "
+            f"{run.get('html_url', '')}"
+        )
     if not runs:
         print("No workflow runs found for this SHA yet.", file=sys.stderr)
         print(

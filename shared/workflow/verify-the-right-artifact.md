@@ -1078,6 +1078,9 @@ Ezra asked "did you check mds and mcs history?", and the fix, mds#989, repointed
 - **Don't:** read "the target site has no such id" as "no such definition exists";
   it says only where the link should not point.
 
+`hooks/warn-link-target-nonexistence.py` warns on a post that makes the claim with no history search behind it (ai-config#6560);
+the reviewer layer is "Link target called nonexistent after one search" in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#link-target-called-nonexistent-after-one-search).
+
 ## The invoking process is itself a member of the population a filter scopes, and reading the filter's prose does not check that
 
 Every shape above substitutes one artifact for another.

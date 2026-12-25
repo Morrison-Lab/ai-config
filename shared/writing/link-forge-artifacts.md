@@ -130,6 +130,9 @@ Tracked in [ai-config#4570](https://github.com/Morrison-Lab/ai-config/issues/457
 
 - **Do:** in a chat reply, link every `repo#N` as `[psw#542](https://github.com/Morrison-Lab/psw/pull/542)`, checking pull versus issue.
   `hooks/no-bare-repo-ref.py` denies a bare one in a hearthbot reply (Ezra, 2026-11-09, [ai-config#5164](https://github.com/Morrison-Lab/ai-config/issues/5164)).
+- **Do:** link the keyword forms the same way: `[PR #700](https://github.com/<owner>/<repo>/pull/700)`, and likewise `pull request #700`, `issue #123` and `MR !12` ([ai-config#6568](https://github.com/Morrison-Lab/ai-config/issues/6568)).
+- **Don't:** count an Antigravity `.url.json` bookmark card as the link for a PR the reply names;
+  the mention in the text needs its own.
 
 ## Check what a forge write tool will keep
 

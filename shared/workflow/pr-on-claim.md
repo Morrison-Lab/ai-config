@@ -290,6 +290,11 @@ check what else the branch is carrying before picking one.
 
 - **Do:** run `gh pr list --repo <owner>/<repo> --state all --search "<keywords>"` before creating a PR, not only before claiming an issue.
   `--state all` rather than `--state open`, per [`check-open-prs-before-duplicating`](check-open-prs-before-duplicating.md): a PR that merged minutes ago is invisible to an open-state search and is the likeliest duplicate there is.
+- **Do:** run it again after a context compaction, even for a request you have been working on all along, and look for a PR that quotes the same request or touches the same files.
+  Without `gh pr`, use `gh api -X GET search/issues -f q='repo:<owner>/<repo> is:pr <keywords>'`.
+  Push to the open PR it finds, and stop if a merged one already did the work.
+- **Don't:** treat a compaction summary's list of PRs as complete.
+  On 2026-11-26 one thread opened [gha#2207](https://github.com/Morrison-Lab/gha/pull/2207) after a compaction whose summary left out its own [gha#2206](https://github.com/Morrison-Lab/gha/pull/2206), merged for the same request ([ai-config#6153](https://github.com/Morrison-Lab/ai-config/issues/6153)).
 - **Do:** check what a duplicate branch is *based on* before choosing between it and yours --- a branch cut from another PR ships that PR's content too.
 - **Don't:** read "I filed the issue and am opening its PR" as evidence the in-flight check ran;
   those are different steps and only one of them looks at other sessions.

@@ -620,6 +620,14 @@ Read the deletions in the diff yourself;
 do not report silence from `hooks/warn-merge-left-deletions.py` as a pass, since a merge run by a script never reaches it.
 See [`git-fetch`](../../memories/git-fetch.md) ([ai-config#6007](https://github.com/Morrison-Lab/ai-config/issues/6007)).
 
+## A second PR for the same request
+
+On a transcript that opens a PR, search the repository's PRs in every state for the request's key phrase and for the changed paths.
+Report an open or merged PR that already does the work, above all one from the same session: after a context compaction the summary can leave it out.
+Run the search yourself;
+do not report silence from `hooks/warn-pr-create-without-dupe-check.py` as a pass, since it sees only that some PR list or search ran, never what it found.
+See [`pr-on-claim`](../../shared/workflow/pr-on-claim.md) ([ai-config#6153](https://github.com/Morrison-Lab/ai-config/issues/6153)).
+
 ## Renamed headings
 
 On a diff that renames, rewords, removes or moves a Markdown heading to another file, search for links to the old anchor (`#old-slug` and `file.md#old-slug`, in every file) and report any the diff leaves pointing at nothing.
@@ -898,6 +906,15 @@ Report an open question he is asked to answer that is described without the word
 `hooks/no-view-ask-without-link.py` matches an ask-to-view phrase beside an artifact noun, so an ask worded another way ("it's yours to inspect", "here is the result") with a deliverable that has no link passes it: report those.
 Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR") passes all of them, and `warn-bare-forge-reference.py` only warns.
 See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6331](https://github.com/Morrison-Lab/ai-config/issues/6331)).
+
+## Unlinked PR mentions in replies
+
+On a transcript, recap or posted comment, report each PR, MR or issue mention that is not a hyperlink at that place: `PR #N`, `PR N`, `repo#N` or `#N`, in prose or a table, whether or not Ezra must act on it.
+A link elsewhere in the message, or an Antigravity `.url.json` bookmark card beside it, does not cover the mention.
+Ezra, 2026-12-08: "always link PR mentions".
+Read the message yourself;
+do not report silence from `hooks/no-bare-repo-ref.py` as a pass, since it reads only project-chat posts and lets `#N` and `PR N` through.
+See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6568](https://github.com/Morrison-Lab/ai-config/issues/6568)).
 
 ## CI job or check named without a link
 

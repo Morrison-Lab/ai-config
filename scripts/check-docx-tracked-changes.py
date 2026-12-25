@@ -29,7 +29,9 @@ that a content diff cannot see:
   * XML well-formedness, per part.
   * a `w:ins`/`w:del` sitting as a child of a `w:rPr` whose own parent is not
     `w:pPr`.
-  * a duplicate `w:id` across revision-bearing elements in one document.
+  * a duplicate `w:id` across revision-bearing elements in one document,
+    except on a range's end marker, which repeats its start marker's id;
+    and a range end marker with no start marker before it.
   * an element carrying two sibling `w:rPr` children (the shape the bug's
     own repair script had to merge back into one).
   * a `w:delText` with no `w:del` ancestor -- the classic-WordprocessingML
@@ -91,8 +93,8 @@ MC_IGNORABLE = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Ign
 
 # Elements that carry a w:id and are part of the tracked-change / revision
 # machinery (ECMA-376 CT_TrackChange and its relatives). Duplicating an id
-# across any two of these within one document is a defect regardless of
-# which pair it is.
+# across any two of these within one document is a defect, except that a
+# *RangeEnd repeats the id of the *RangeStart it closes.
 REVISION_TAGS = frozenset(
     W + name
     for name in (
@@ -245,8 +247,12 @@ def check_marker_in_rpr(root: ET.Element, part: str, findings: list, parents: di
 
 def check_duplicate_ids(root: ET.Element, part: str, seen: dict, findings: list) -> int:
     """Flag a w:id reused across revision-bearing elements. `seen` is shared
-    across every part of one document, keyed by id -> first-seen part."""
+    across every part of one document, keyed by id -> first-seen part.
+
+    A *RangeEnd that closes an open *RangeStart of its kind is no reuse
+    (ai-config#5918). One that closes nothing is flagged."""
     examined = 0
+    open_ranges = set()
     for elem in root.iter():
         if elem.tag not in REVISION_TAGS:
             continue
@@ -254,17 +260,28 @@ def check_duplicate_ids(root: ET.Element, part: str, seen: dict, findings: list)
         if wid is None:
             continue
         examined += 1
+        name = local(elem.tag)
+        start = name.replace("RangeEnd", "RangeStart")
+        if name.endswith("RangeEnd") and (start, wid) in open_ranges:
+            open_ranges.remove((start, wid))
+            continue
         if wid in seen:
             findings.append(
                 Finding(
                     "duplicate-id",
                     part,
-                    f"w:id={wid!r} on <{local(elem.tag)}> already used on a "
+                    f"w:id={wid!r} on <{name}> already used on a "
                     f"<{seen[wid][1]}> in {seen[wid][0]}",
                 )
             )
-        else:
-            seen[wid] = (part, local(elem.tag))
+            continue
+        seen[wid] = (part, name)
+        if name.endswith("RangeStart"):
+            open_ranges.add((name, wid))
+        elif name.endswith("RangeEnd"):
+            findings.append(
+                Finding("range-end-without-start", part, f"w:id={wid!r} on <{name}> closes no <{start}>")
+            )
     return examined
 
 

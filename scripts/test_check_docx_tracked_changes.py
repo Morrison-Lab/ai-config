@@ -498,6 +498,27 @@ with __import__("tempfile").TemporaryDirectory() as tmp:
     rc, out = run_check([unique_ids])
     check("a document with one revision id has no duplicate-id finding", "duplicate-id" not in out)
 
+    # A range's two markers share one id (ai-config#5918).
+    def ids_run(name, *markers):
+        tags = "".join(f'<w:{tag} w:id="{wid}"/>' for tag, wid in markers)
+        return run_check([make_docx(tmp_path, name, DOC_HEADER + f"<w:p>{tags}</w:p>" + DOC_FOOTER)])
+
+    for kind in ("moveFrom", "moveTo", "customXmlIns", "customXmlDel"):
+        rc, out = ids_run(f"range-{kind}.docx", (f"{kind}RangeStart", 7), (f"{kind}RangeEnd", 7))
+        check(f"a {kind} range's end marker may repeat its start's id", rc == 0 and "] " not in out)
+    for name, finding, *markers in (
+        ("a second end marker", "duplicate-id",
+         ("moveToRangeStart", 7), ("moveToRangeEnd", 7), ("moveToRangeEnd", 7)),
+        ("an end marker of another kind", "duplicate-id", ("moveFromRangeStart", 7), ("moveToRangeEnd", 7)),
+        ("a second range with a used id", "duplicate-id",
+         ("moveToRangeStart", 7), ("moveToRangeEnd", 7), ("moveToRangeStart", 7)),
+        ("another element with the range's id", "duplicate-id",
+         ("moveToRangeStart", 7), ("ins", 7), ("moveToRangeEnd", 7)),
+        ("an end marker with no start", "range-end-without-start", ("moveToRangeEnd", 7)),
+    ):
+        rc, out = ids_run("range-bad.docx", *markers)
+        check(f"{name} is flagged once", rc == 1 and out.count("] ") == 1 and f"[{finding}]" in out)
+
     # -- dual w:rPr -------------------------------------------------------
     dual = make_docx(tmp_path, "dual.docx", DUAL_RPR)
     rc, out = run_check([dual])
@@ -997,16 +1018,9 @@ with __import__("tempfile").TemporaryDirectory() as tmp:
         + '<w:customXmlInsRangeEnd w:id="7"/>'
         + omp(),
     )
-    # The run still fails, on duplicate-id alone: that check wrongly flags a
-    # range End sharing its Start's w:id (ai-config#5918). When #5918 is
-    # fixed, this becomes rc == 0 and the duplicate-id count becomes 0.
     check(
         "custom-XML change-tracking range markers are transparent",
-        rc == 1
-        and out.count("[duplicate-id]") == 1
-        and out.count("] ") == 1
-        and "1 display equation(s) (0 missing a line break)" in out
-        and "display-equation-break" not in out,
+        rc == 0 and "1 display equation(s) (0 missing a line break)" in out,
     )
 
     rc, out = breaks_run(

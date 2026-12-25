@@ -1036,6 +1036,8 @@ On a transcript, script or skill change that creates a GitHub repository, check 
 A repository left with an unprotected default branch takes direct pushes, force pushes and deletion until someone notices.
 Read the transcript yourself; do not report the output of `hooks/require-ruleset-on-repo-create.py` or `scripts/check-org-rulesets.py` as your finding.
 On a change to `org-rulesets.yml`, check that it never passes `--show-private`, because its log is public.
+On a diff, commit message or PR body that calls a named repository public, run `python3 scripts/repo-visibility.py OWNER/REPO` for it, and report a claim the script contradicts.
+`hooks/no-unread-repo-visibility-claim.py` does not read the files a commit holds.
 See [`repo-templates`](../../shared/workflow/repo-templates.md#set-a-branch-ruleset-that-follows-the-templates-example).
 
 For a repository made from a template that publishes a site (`qwt`, `qbt`, `qmt`, `qet`), also check that the same session turned on Pages (`repos/<owner>/<name>/pages`, source gh-pages, `public: true` for a site readers use) and confirmed its `html_url`.

@@ -148,7 +148,7 @@ A stacked PR targets another branch rather than `main`, and that base can pass e
 Deleting it closes or retargets the stacked PR, whose diff then changes to something nobody reviewed, and nothing in this sweep's output shows it ([#3515](https://github.com/Morrison-Lab/ai-config/issues/3515)).
 So a branch that is the `baseRefName` of any **open** PR is **Active**, whatever its age, commits or own PR state, the same short-circuit an open PR on the branch gets.
 On GitLab the field is the MR's `target_branch` (`glab mr list --output json`).
-[`no-delete-branch-under-stacked-pr.py`](../../hooks/no-delete-branch-under-stacked-pr.py) guards the merge-time form of this hazard (`--delete-branch` on a stacked PR's parent).
+[`no-delete-branch-under-stacked-pr.py`](../../hooks/no-delete-branch-under-stacked-pr.py) refuses the merge-time form of this hazard (`--delete-branch` on a stacked PR's parent).
 No hook sees a sweep's own deletions, so this check is their only guard.
 
 #### d. Check for linked issues

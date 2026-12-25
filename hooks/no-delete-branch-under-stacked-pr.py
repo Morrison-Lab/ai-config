@@ -26,7 +26,7 @@ timeline shows `base_ref_deleted` and `closed` at the same second, and
 community reports of the same shape exist with no established cause. What is
 certain is the consequence --- `gh` reported the merge as successful and said
 nothing about the child, so the close is silent whatever triggered it. The
-guard therefore warns that the flag **may** close a stacked child, not that
+guard therefore says that the flag **may** close a stacked child, not that
 it will.
 
 ## Why the recovery deserves naming
@@ -65,21 +65,23 @@ on the most routine chain in this corpus --- `post-merge`'s own cleanup:
     gh pr merge 749 -R o/r --squash && git checkout main && git branch -d b
 
 There is no `--delete-branch` there. The `-d` belongs to `git branch -d`, and
-a whole-string scan cannot tell whose flag it is, so the guard warned on the
+a whole-string scan cannot tell whose flag it is, so the guard fired on the
 one sequence it should never touch. Six sibling `PreToolUse` hooks already
 split with `shlex` for exactly this reason; this one now does too, and reads
 flags off the `gh pr merge` argv alone.
 
 ## What it does
 
-Warns, never blocks. Deleting a branch is recoverable while a copy survives,
-and the query needs the network, so a hard block would fail closed whenever
-`gh` is unavailable or slow --- turning a tidy-up flag into an outage. The
-warning names the child PRs and the safe order.
+Denies, once GitHub has named an open PR on that base. It warned at first, and
+on 2026-10-24 the warning for Morrison-Lab/mlg#184 arrived with the finished
+command: the merge had run, #189 was closed, and recovery took four steps
+(ai-config#4721). The refusal names the child PRs and the safe order. A query
+that fails stays silent, so a slow or missing `gh` never holds up a merge.
+`ALLOW_STACKED_BASE_DELETE=1` on the command lets a deliberate delete through.
 
 ## The match condition
 
-Warns when **all** of these hold for one `gh pr merge` or `gh pr close`
+Denies when **all** of these hold for one `gh pr merge` or `gh pr close`
 simple command --- both carry the same `-d, --delete-branch`, and it is the
 branch deletion that is the hazard rather than the merge:
 
@@ -92,12 +94,13 @@ branch deletion that is the hazard rather than the merge:
     `gh` is on PATH
     the PR's headRefName resolves
     at least one OPEN PR uses that branch as its base
+    no ALLOW_STACKED_BASE_DELETE=1 prefix
 
 Anything else is silence, including every failure mode: `gh` absent, the
 network down, a non-zero exit, output that is not JSON, and output that is
 valid JSON of an unexpected shape. Exit status is 0 in every one of those
-cases --- the guard never blocks and never raises, because a `PreToolUse`
-hook that raises is an outage on a tidy-up flag.
+cases --- the guard never raises, because a `PreToolUse` hook that raises is
+an outage on a tidy-up flag.
 """
 import functools
 import json
@@ -118,6 +121,7 @@ import sys
 # unrelated `git branch -d`, and a whole-string scan cannot tell the two
 # apart, so the guard fired on the one chain it should never fire on.
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+OVERRIDE = "ALLOW_STACKED_BASE_DELETE=1"
 LEAD_WORDS = {"then", "do", "else", "!", "time", "sudo", "command", "exec"}
 
 DELETE_FLAGS = {"--delete-branch", "-d"}
@@ -167,14 +171,15 @@ def _gh_pr_argv(argv):
     """The argv of a `gh pr merge`/`gh pr close`, or None.
 
     Skips env assignments and the usual leading words, so
-    `ALLOW_MERGE=1 gh pr merge ...` still matches.
+    `ALLOW_MERGE=1 gh pr merge ...` still matches. The override prefix
+    does not match, which lets that one command through.
     """
     i = 0
     while i < len(argv) and (ASSIGNMENT.match(argv[i]) or argv[i] in LEAD_WORDS):
         i += 1
     rest = argv[i:]
     if (len(rest) >= 3 and rest[0] == "gh" and rest[1] == "pr"
-            and rest[2] in DELETING_SUBCOMMANDS):
+            and rest[2] in DELETING_SUBCOMMANDS and OVERRIDE not in argv[:i]):
         return rest
     return None
 
@@ -319,16 +324,15 @@ def main():
 
     # Only the `gh pr merge` segments matter. A `git branch -d` elsewhere in
     # the same chain is somebody else's `-d`.
-    target = repo = verb = None
+    deleting = []
     for argv in argvs:
         merge_argv = _gh_pr_argv(argv)
         if merge_argv is None:
             continue
-        t, r, deletes = _parse_merge(merge_argv)
-        if deletes and t and r:
-            target, repo, verb = t, r, merge_argv[2]
-            break
-    if not target or not repo:
+        target, repo, deletes = _parse_merge(merge_argv)
+        if deletes and target and repo:
+            deleting.append((target, repo, merge_argv[2]))
+    if not deleting:
         if is_dry_run:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse"}}))
         return 0
@@ -336,54 +340,37 @@ def main():
     if not shutil.which("gh") and not is_dry_run:
         return 0
 
-    branch = head_branch_of(repo, target)
-    if not branch:
-        return 0
+    for target, repo, verb in deleting:
+        branch = head_branch_of(repo, target)
+        # None means the query failed, or came back in a shape this guard will
+        # not interpret; an empty list means nothing is stacked. Both are
+        # silence.
+        children = find_child_prs(repo, branch) if branch else None
+        if children:
+            print(json.dumps({
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": "deny",
+                    "permissionDecisionReason": denial(target, repo, verb, branch, children),
+                },
+            }))
+            return 0
+    return 0
 
-    children = find_child_prs(repo, branch)
-    if not children:
-        # Empty list means nothing is stacked; None means the query failed or
-        # came back in a shape this guard will not interpret. Both are silence,
-        # so the two are deliberately not distinguished here.
-        return 0
 
+def denial(target, repo, verb, branch, children):
+    """The refusal text: which PRs are stacked, and the order that is safe."""
     listed = ", ".join(f"#{n}" for n in children)
     plural = len(children) > 1
-    note = (
-        f"`--delete-branch` here may CLOSE {listed} rather than retarget "
-        f"{'them' if plural else 'it'}.\n\n"
-        f"    {repo} PR {target} ({verb}) removes `{branch}`\n"
-        f"    {listed} {'use' if plural else 'uses'} `{branch}` as "
-        f"{'their' if plural else 'its'} base\n\n"
-        "Retargeting onto the merged PR's base is GitHub's documented "
-        "behaviour and usually happens. A measured case closed the child "
-        "instead, for reasons nobody has established, and either way `gh` "
-        "reports the merge as successful without mentioning the child.\n\n"
-        "Recovering is worse than avoiding: a closed PR cannot be retargeted "
-        "and cannot be reopened while its base branch is gone, so the only "
-        "way out is to push the deleted branch back, reopen, retarget, and "
-        "delete it again -- possible only while a copy of the branch still "
-        "exists.\n\n"
-        "Safer order: merge without `--delete-branch`, confirm where the "
-        "child landed, then delete the branch.\n\n"
-        f"    <your merge command, minus --delete-branch>\n"
-        f"    gh pr edit <child> -R {repo} --base <the parent's base>\n"
-        f"    gh api -X DELETE repos/{repo}/git/refs/heads/{branch}\n\n"
-        "This is a warning, not a refusal: proceed if you mean to."
+    return (
+        f"Refused: {repo} PR {target} ({verb}) would delete `{branch}`, the base of open "
+        f"{listed}. GitHub may close {'them' if plural else 'it'} instead of retargeting, and a closed "
+        "PR whose base is gone can be neither retargeted nor reopened (ai-config#4721).\n"
+        f"Run the same {verb} without the delete flag. Then move each child with "
+        f"`gh api -X PATCH repos/{repo}/pulls/<child> -f base=<the parent's base>`, "
+        "and delete the branch last.\n"
+        f"To delete it anyway, prefix the command with {OVERRIDE}."
     )
-    out = {
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "additionalContext": note,
-        },
-    }
-    if not os.environ.get("ANTIGRAVITY_AGENT"):
-        out["systemMessage"] = (
-            f"--delete-branch may close {listed}, which "
-            f"{'use' if plural else 'uses'} `{branch}` as a base."
-        )
-    print(json.dumps(out))
-    return 0
 
 
 if __name__ == "__main__":

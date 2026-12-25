@@ -113,8 +113,9 @@ MERGE_CALL_RX = re.compile(
 
 AGENT_TOOLS = {"Agent", "Task", "Workflow"}
 _PR = r"(?:#\d+|/pull/\d+|/merge_requests/\d+)"
-AGENT_MERGED_RX = re.compile(
-    rf"(?<!not )\bmerged\b[^.\n]{{0,40}}{_PR}|{_PR}\b[^.\n]{{0,40}}(?<!not )\bmerged\b", re.I)
+AGENT_MERGED_RX = re.compile(rf"\bmerged\b[^.\n]{{0,40}}{_PR}|{_PR}\b[^.\n]{{0,40}}\bmerged\b", re.I)
+# "to be merged", "can be merged" and "has not yet been merged" report no merge.
+NOT_MERGED_RX = re.compile(r"(?:\b(?:not|never|yet|be|once|until)|n't)(?: \w+){0,2} merged\b", re.I)
 
 
 def _is_question(prose, end):
@@ -158,7 +159,7 @@ def _result_text(block):
 def _reports_merge(text, from_agent):
     """True when a merge call's (or a subagent's) result says a merge happened."""
     if from_agent:
-        return bool(AGENT_MERGED_RX.search(text))
+        return bool(AGENT_MERGED_RX.search(NOT_MERGED_RX.sub("", text)))
     # `gh api -X PUT .../merge --jq .merged` prints only this word.
     return text.strip() == "true" or bool(CONFIRMED_RX.search(text))
 

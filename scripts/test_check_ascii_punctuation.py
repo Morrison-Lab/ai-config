@@ -100,6 +100,23 @@ def main() -> int:
             code, out, err = run_script(str(f))
             check(f"non-banned unicode ({label}) passes cleanly", code == 0)
 
+    # 3b. A file named on the command line is never skipped with exit 0 (ai-config#3507)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+        (tmp / "clean.py").write_text("x = 1\n", encoding="utf-8")
+        (tmp / "bad.md").write_text(f"text {EM_DASH} text\n", encoding="utf-8")
+        code, out, err = run_script(str(tmp / "bad.md"))
+        check("a named file with an extension that is not scanned exits 2", code == 2)
+        check("...and stderr names the file and the option to use", "bad.md" in err and "--extensions" in err)
+        code, out, err = run_script("--json", str(tmp / "bad.md"))
+        check("...as JSON when --json is given", code == 2 and "bad.md" in json.loads(out)["error"])
+        code, out, err = run_script(str(tmp / "clean.py"), str(tmp / "bad.md"))
+        check("...also when another named file is scanned", code == 2 and "bad.md" in err)
+        code, out, err = run_script("-e", "md", str(tmp / "bad.md"))
+        check("...and the file is scanned once --extensions names it", code == 1)
+        code, out, err = run_script(str(tmp))
+        check("a directory that holds such a file still passes", code == 0)
+
     # 4. JSON output format
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)

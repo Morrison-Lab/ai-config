@@ -378,6 +378,19 @@ Cite the blob rather than the path, since both wordings were fixed the same day.
 The remedy above was already written and not reached for, so what recurs is
 recall rather than knowledge, and this machine's BSD `grep` also rejects `-P`.
 
+## Without `-P`, BSD `grep` calls every ASCII line non-ASCII
+
+macOS `grep` rejects both usual scans for non-ASCII text:
+`grep -nP '[^\x00-\x7F]'` fails with `invalid option -- P`,
+and `[^[:ascii:]]` fails with `invalid character class`.
+Dropping only the `-P` gives no error and a wrong answer.
+BSD `grep` then reads `\x` as two ordinary characters,
+so the pattern matches nearly every line of plain English
+(measured on macOS, 2026-09-09, [ai-config#3507](https://github.com/Morrison-Lab/ai-config/issues/3507)).
+
+- **Do:** run `python3 scripts/check-ascii-punctuation.py --extensions md <file>`, or a Python one-liner that tests `ord(c) > 127`.
+- **Don't:** drop `-P` from the pattern to get past the error.
+
 ## `grep -P '\x{NNNN}'` fails on an unset locale -- and a `||` fallback turns that into a reported pass
 
 A non-ASCII glyph scan written as `grep -P '\x{2014}'` (the natural way to

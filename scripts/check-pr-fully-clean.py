@@ -6795,7 +6795,7 @@ def check_out_of_quota_self_review(pr) -> Tuple[Optional[str], List[str]]:
         f"adversarial self-review of HEAD {head} must be posted on the PR by a "
         f"maintainer, and {problem}. Post the adversarial-reviewer subagent's "
         f"report with a title such as `## Adversarial review at {head[:8]}`, "
-        "Summary, Findings and Verdict headings, a clean verdict, a "
+        f"Summary and Findings headings, the line `{CLEAN_VERDICT_LINE}`, a "
         f"`Reviewed-Commit: {head}` line with the full SHA, and the agent "
         "disclosure footer (ai-config#5959)"]
 
@@ -6807,6 +6807,10 @@ def check_out_of_quota_self_review(pr) -> Tuple[Optional[str], List[str]]:
 # `is FULLY CLEAN ... [stale-base rule]` (ai-config#5959).
 PAYLOAD_PASS_NOTE = "(scored from a --from-json payload; not merge evidence)"
 
+
+# The clean verdict line of the adversarial-reviewer template. A bare "clean"
+# under a Verdict heading reads as no verdict (ai-config#6878).
+CLEAN_VERDICT_LINE = "### Verdict: Ready for merge"
 
 # Who may post the self-review an out-of-quota waiver needs: the repository's
 # own people, never a drive-by commenter or a bot (ai-config#5959).
@@ -6838,9 +6842,11 @@ def _self_review_problem(body: str, login: str, head: str) -> Optional[str]:
     commits = [s.lower() for s in _REVIEWED_COMMIT_SHA_RE.findall(body)]
     if not commits or any(s != head for s in commits):
         return f"its Reviewed-Commit line is not the full head SHA {head}"
-    if classify_verdict(body, "", login) != "clean":
-        return "its verdict is not clean"
-    return None
+    verdict = classify_verdict(body, "", login)
+    if not verdict:
+        return ("no verdict could be read in it; state a clean one as the line "
+                f"`{CLEAN_VERDICT_LINE}` (ai-config#6878)")
+    return None if verdict == "clean" else "its verdict is not clean"
 
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
@@ -7278,11 +7284,8 @@ def main():
     sys.exit(0)
 
 
-if __name__ == "__main__":
-    # A session's plugin copy can predate a fix to this script, and then keeps
-    # failing a PR the fix clears (ai-config#6401).
-    from live_copy import rerun_from_newer  # noqa: E402
-    rerun_from_newer(__file__)
+def run_main() -> None:
+    """Run main(), turning a failure to reach a verdict into exit 2."""
     # Unusable --from-json data must exit USAGE_EXIT, never 1. Exit 1 is this
     # script's "NOT fully clean" verdict, so a payload problem surfacing as 1
     # is indistinguishable from a finding about the PR -- the same conflation
@@ -7302,8 +7305,26 @@ if __name__ == "__main__":
         die(f"--from-json payload is unusable: {exc}")
     except Exception as exc:  # noqa: BLE001 - see the comment above
         if _FETCHER is None:
-            raise
+            # A live read that failed (a 403 on check runs, say) reached no
+            # verdict either, so it exits 2 too (ai-config#6810). `run_cmd`
+            # raises RuntimeError for a failed read, so any other type is a
+            # defect in this script and keeps its traceback.
+            if type(exc) is not RuntimeError:
+                raise
+            die(
+                f"Not verifiable: a read of GitHub failed. {exc}\n"
+                "This is not a verdict about the PR. Fix the access named above, "
+                "or re-run if the failure was temporary."
+            )
         die(
             f"--from-json payload is unusable: {type(exc).__name__}: {exc}\n"
             "This is a defect in the payload's shape, not a verdict about the PR."
         )
+
+
+if __name__ == "__main__":
+    # A session's plugin copy can predate a fix to this script, and then keeps
+    # failing a PR the fix clears (ai-config#6401).
+    from live_copy import rerun_from_newer  # noqa: E402
+    rerun_from_newer(__file__)
+    run_main()

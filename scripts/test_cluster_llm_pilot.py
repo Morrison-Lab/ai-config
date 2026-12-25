@@ -157,9 +157,12 @@ class RunScriptTest(unittest.TestCase):
 
     def test_triage_starts_the_server_and_writes_results(self):
         # The server stub stays up until cleanup kills it.
+        # The readiness check waits for the server's arguments, so cleanup cannot kill it before they are logged.
         stubs = {
-            "apptainer": 'case "$*" in "run --nv"*) exec sleep 30 ;; *) echo apptainer ;; esac',
-            "curl": self.CURL,
+            "apptainer": 'echo "$*" >> apptainer_args.txt; '
+            'case "$*" in "run "*--nv*) exec sleep 30 ;; *) echo apptainer ;; esac',
+            "curl": 'case "$*" in */props) for _ in $(seq 100); '
+            'do grep -q -e --nv apptainer_args.txt && break; /bin/sleep 0.1; done ;; esac; ' + self.CURL,
             "python3": '[ "$1" = triage.py ] && echo "$LLAMA_API_KEY" > "$4" || echo python',
         }
         result = self.run_script(mode="triage", stubs=stubs)
@@ -169,6 +172,11 @@ class RunScriptTest(unittest.TestCase):
         self.assertIn("home quota (after)", result.outputs["node_info.txt"])
         key = result.outputs["results.json"].strip()
         self.assertIn(f"Authorization: Bearer {key}", result.outputs["curl_config.txt"])
+        # Options after the image would go to the server instead of apptainer.
+        runs = [a for a in result.outputs["apptainer_args.txt"].splitlines() if a.startswith("run ")]
+        self.assertEqual(len(runs), 2)
+        for args in runs:
+            self.assertIn(" --cwd /app ", args.partition("/llama.sif")[0])
 
     def test_failure_leaves_an_error_marker_and_the_quota(self):
         cases = {
@@ -211,6 +219,30 @@ class RunScriptTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 for when in ("before", "after"):
                     self.assertIn(f"home quota ({when})", result.outputs["node_info.txt"])
+
+    def test_home_usage_is_recorded_without_a_quota_command(self):
+        stubs = {
+            "quota": "exit 127",
+            "id": "echo me",
+            "timeout": 'shift; exec "$@"',
+            "getent": '[ "$*" = "passwd me" ] && echo me:x:1:1:name:/real/home:/bin/bash',
+            "df": 'case "$*" in "-P /real/home") echo home-usage ;; *) printf "Type\\n/dev/x ext4\\n" ;; esac',
+        }
+        result = self.run_script(stubs=stubs)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        # Once before and once after, both times for the real home.
+        self.assertEqual(result.outputs["node_info.txt"].count("home-usage"), 2)
+
+    def test_failed_home_lookup_is_recorded_and_does_not_stop_the_job(self):
+        stubs = {
+            "timeout": 'shift; exec "$@"',
+            "getent": "echo lookup-error >&2; exit 2",
+            "df": 'case "$*" in "-P ") exit 1 ;; *) printf "Type\\n/dev/x ext4\\n" ;; esac',
+        }
+        result = self.run_script(stubs=stubs)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for message in ("lookup-error", "df of the home failed"):
+            self.assertEqual(result.outputs["node_info.txt"].count(message), 2)
 
     def test_network_scratch_is_refused(self):
         for fstype in ("nfs4", "lustre", "gpfs", "cifs", "ceph"):

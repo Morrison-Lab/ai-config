@@ -38,6 +38,8 @@ from datetime import datetime, timedelta, timezone
 
 DEFAULT_REPO = "Morrison-Lab/ai-config"
 JOB = "validate"
+# Since ai-config#6551 `validate` only waits for these; before, it ran the steps itself.
+PARTS = ("validate-steps", "hook-tests")
 
 
 def seconds(item: dict) -> float | None:
@@ -80,18 +82,26 @@ def gh_api(path: str) -> dict:
 
 def fetch(count: int, created: str = "", api=gh_api,
           repo: str = DEFAULT_REPO) -> list[dict]:
-    """The `validate` job of the newest `count` successful push runs on main."""
+    """The `validate` check of the newest `count` successful push runs on main.
+
+    Its time runs from the start of the first job it waits for to its own end."""
     query = f"branch=main&event=push&status=success&per_page={count}"
     if created:
         query += f"&created=<={created}"
     runs = api(f"repos/{repo}/actions/workflows/validate.yml/runs?{query}")["workflow_runs"]
     out = []
     for run in runs:
-        for job in api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100")["jobs"]:
-            took = seconds(job)
-            if job["name"] == JOB and took is not None:
-                steps = {s["name"]: d for s in job.get("steps", []) if (d := seconds(s)) is not None}
-                out.append({"job": took, "steps": steps})
+        jobs = [job for job in api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100")["jobs"]
+                if job["name"].split(" (")[0] in (JOB, *PARTS) and seconds(job) is not None]
+        final = next((job for job in jobs if job["name"] == JOB), None)
+        if final is None:
+            continue
+        steps: dict[str, float] = {}
+        for step in (s for job in jobs for s in job.get("steps", [])):
+            if (took := seconds(step)) is not None:  # the slowest share of a split step
+                steps[step["name"]] = max(took, steps.get(step["name"], 0.0))
+        started = min(job["started_at"] for job in jobs)
+        out.append({"job": seconds({**final, "started_at": started}), "steps": steps})
     return out
 
 

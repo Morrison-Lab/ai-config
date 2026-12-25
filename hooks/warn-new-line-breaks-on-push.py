@@ -36,7 +36,9 @@ is one call away.
   M2  the target directory is inside a git repository
   M3  the repository vendors or contains the new-line-breaks checker script
       (`scripts/vendor/gha-check-new-line-breaks.py` or
-      `scripts/check-new-line-breaks.py`)
+      `scripts/check-new-line-breaks.py`), or one of its workflows runs gha's
+      check, and then the copy bundled here is used (ai-config#3747). That
+      copy can be older than CI's, and it reads `*.md` only
   M4  a base ref (e.g. `origin/main`) resolves and differs from HEAD
   M5  running the checker against the diff produces one or more violations
 
@@ -79,8 +81,28 @@ CHECKER_CANDIDATES = (
     os.path.join("scripts", "check-new-line-breaks.py"),
 )
 
+BUNDLED_CHECKER = os.path.join(
+    os.path.dirname(_LIB), "vendor", "gha-check-new-line-breaks.py")
+
+# A workflow line that runs gha's check by itself: its reusable workflow, its
+# action, or lds's `run-check.sh` form.
+CI_DIRECT = re.compile(
+    r"^(?:[ \t]*(?:-[ \t]*)?uses:[ \t]*['\"]?Morrison-Lab/gha/(?:\.github/workflows/)?"
+    r"|[^#\n]*\brun-check\.sh[ \t]+)check-new-line-breaks\b", re.I | re.M)
+# One of the gha suites that run it, unless the caller's inputs turn it off.
+CI_SUITE = re.compile(
+    r"^[ \t]*uses:[ \t]*['\"]?Morrison-Lab/gha/\.github/workflows/check-"
+    r"(?:quarto-website|quarto-book|quarto-manuscript|r-package|python-package"
+    r"|repo-hygiene)\.yml\b", re.I | re.M)
+# gha's bundle of content checks, unless .github/content-checks.yml turns it off.
+CI_BUNDLE = re.compile(
+    r"^[ \t]*(?:-[ \t]*)?uses:[ \t]*['\"]?Morrison-Lab/gha/(?:\.github/workflows/)?"
+    r"content-checks\b", re.I | re.M)
+CI_OFF = re.compile(r"\bcheck-new-line-breaks:[ \t]*['\"]?false\b", re.I)
+
+# `NLB_FAIL=false` below makes newer copies print `::warning`.
 ERROR_LINE = re.compile(
-    r"^::error file=(?P<path>[^,]+),line=(?P<line>\d+)::(?P<msg>[^:]+):\s*(?P<preview>.*)$"
+    r"^::(?:error|warning) file=(?P<path>[^,]+),line=(?P<line>\d+)::(?P<msg>[^:]+):\s*(?P<preview>.*)$"
 )
 
 
@@ -114,13 +136,44 @@ def _resolve_base_ref(git_root: str) -> str | None:
     return None
 
 
+def _read(path: str) -> str:
+    """The file's text, or an empty string when it cannot be read."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            return handle.read()
+    except OSError:
+        return ""
+
+
+def _ci_runs_checker(git_root: str) -> bool:
+    """True when a workflow of the repository runs gha's line-break check.
+
+    The off switches are read per file, so a file with two suite calls, one
+    of them off, counts as off. That only loses a warning.
+    """
+    folder = os.path.join(git_root, ".github", "workflows")
+    try:
+        names = [n for n in os.listdir(folder) if n.endswith((".yml", ".yaml"))]
+    except OSError:
+        return False
+    bundle_off = CI_OFF.search(_read(os.path.join(git_root, ".github", "content-checks.yml")))
+    for name in names:
+        text = _read(os.path.join(folder, name))
+        if (CI_DIRECT.search(text)
+                or (CI_SUITE.search(text) and not CI_OFF.search(text))
+                or (CI_BUNDLE.search(text) and not bundle_off)):
+            return True
+    return False
+
+
 def _find_checker(git_root: str) -> str | None:
-    """Locate the new-line-breaks checker script within git_root."""
+    """The new-line-breaks checker for git_root: its own copy, or the one
+    bundled here when the repository runs the check only in CI."""
     for rel in CHECKER_CANDIDATES:
         full = os.path.join(git_root, rel)
         if os.path.isfile(full):
             return full
-    return None
+    return BUNDLED_CHECKER if _ci_runs_checker(git_root) else None
 
 
 def check_repo_nlb(

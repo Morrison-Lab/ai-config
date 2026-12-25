@@ -50,6 +50,7 @@ On a restart where the head is unchanged, items 3 and 5 stand when their posts a
 6. Run the base-currency check from step 2 and record the base tip it prints, so the checker in item 7 reads the same tip;
    where neither a fetch nor the compare endpoint is available, do not merge.
 7. **Killer item:** run `check-pr-fully-clean.py <N> -R <owner>/<repo>` alone and unpiped, with any `--annotations-read` ids written out, and confirm the checker's last line reads `FULLY CLEAN on HEAD` followed by the first 8 characters of the SHA from item 1 (then `exit=0`, if you echo the status as step 1 shows).
+   Output that starts `Not verifiable` (exit 2) means a read of GitHub failed: fix the access and run it again, because it says nothing about the PR.
    Skipped, the merge gate refuses the merge;
    piped, the gate refuses it too ([psw#766](https://github.com/Morrison-Lab/psw/pull/766), 2026-12-03).
    The exception is the user's own waiver of this check, typed or tapped, in the forms [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#the-users-waiver-of-the-fully-clean-check) lists.
@@ -122,6 +123,7 @@ On a restart where the head is unchanged, items 3 and 5 stand when their posts a
   On ai-config#6498 (2026-12-04) the PR note listed each route's result (five `command -v` exits of 1, the OpenCode `curl` at HTTP 429) without the word "waived", the hook let it post, and the merge then passed.
   Copilot out of quota after an earlier not-clean review shows in `check-pr-fully-clean.py` as "UNAVAILABLE rather than pending" and does not block it: answer its comments in the PR and move on.
   When the repo's own OpenCode Code Review check failed because it produced no review (a timeout or lost backend, the job failing at "Fail the check unless the review completed"), pass `--reviewer-out-of-quota opencode` under the waiver, and the checker counts that failure and its `require-review` gate as NOTEs ([ai-config#6976](https://github.com/Morrison-Lab/ai-config/issues/6976)).
+  That flag also needs a clean self-review comment of the head, with its verdict written as the line `### Verdict: Ready for merge` ([ai-config#6878](https://github.com/Morrison-Lab/ai-config/issues/6878)).
 
 For a GitLab MR, use `python3 scripts/check-mr-fully-clean.py <iid>
 --project <id-or-path> --quorum <number-of-reachable-providers>` instead of

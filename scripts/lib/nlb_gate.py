@@ -12,8 +12,10 @@ config below, for *how it is configured* too:
 - `.github/workflows/validate.yml` pins
   `Morrison-Lab/gha/check-new-line-breaks@<sha>`.
 - `scripts/vendor/gha-check-new-line-breaks.py` is that script at that SHA.
+- `scripts/check-common/` holds the gha helpers that script imports, at the
+  same SHA (ai-config#5492).
 - `scripts/vendor/gha-check-new-line-breaks.pin` records that SHA and
-  the sha256 of the vendored bytes.
+  the sha256 of each vendored file.
 - Loading refuses to proceed if either disagrees with `validate.yml` or
   with the file on disk.
 - The same step's `with:` block can set `clause-breaks` and
@@ -44,6 +46,9 @@ SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = SCRIPTS_DIR.parent
 VENDOR_PY = SCRIPTS_DIR / "vendor" / "gha-check-new-line-breaks.py"
 VENDOR_PIN = SCRIPTS_DIR / "vendor" / "gha-check-new-line-breaks.pin"
+# The checker imports these from `../check-common`, beside its own directory.
+COMMON_DIR = SCRIPTS_DIR / "check-common"
+COMMON_FILES = ("diffscope.py", "spelling.py")
 VALIDATE_YML = REPO_ROOT / ".github" / "workflows" / "validate.yml"
 
 # The composite action this repo pins. A comment in validate.yml names an
@@ -261,10 +266,26 @@ def read_vendor_sha256(pin_path: Path | None = None) -> str:
     return lines[1]
 
 
-def write_vendor_pin(git_sha: str, content_sha256: str, pin_path: Path | None = None) -> None:
-    """Write the two-line pin file (`<git-sha>\\n<sha256>\\n`)."""
+def read_vendor_common(pin_path: Path | None = None) -> dict[str, str]:
+    """Return `{helper file name: sha256}` from the pin's later lines."""
     path = VENDOR_PIN if pin_path is None else pin_path
-    path.write_text(f"{git_sha}\n{content_sha256}\n", encoding="utf-8")
+    lines = [ln.split() for ln in path.read_text(encoding="utf-8").splitlines()[2:] if ln.strip()]
+    if any(len(parts) != 2 for parts in lines):
+        raise NLBPinError(f"{path}: expected `<sha256> <file>` after line 2, got {lines!r}")
+    return {name: digest for digest, name in lines}
+
+
+def write_vendor_pin(
+    git_sha: str,
+    content_sha256: str,
+    pin_path: Path | None = None,
+    common: dict[str, str] | None = None,
+) -> None:
+    """Write the pin file: the git SHA, the checker's sha256, then a
+    `<sha256> <file>` line for each `check-common` helper."""
+    path = VENDOR_PIN if pin_path is None else pin_path
+    helpers = "".join(f"{digest} {name}\n" for name, digest in sorted((common or {}).items()))
+    path.write_text(f"{git_sha}\n{content_sha256}\n{helpers}", encoding="utf-8")
 
 
 def file_sha256(path: Path) -> str:
@@ -279,10 +300,12 @@ def assert_pin_matches_ci(
 ) -> str:
     """Fail if the vendor copy is not the script CI runs.
 
-    Two checks, both required:
+    Three checks, all required:
 
     - the pin's git SHA equals the `uses:` SHA in `validate.yml`
     - the pin's sha256 equals the vendored file's bytes
+    - for the committed copy, the pin names every helper in `COMMON_FILES`,
+      and each one's sha256 equals its bytes
 
     The first catches a bumped action pin with a stale vendor copy.
     The second catches a hand-edit of the vendored file that would
@@ -305,6 +328,16 @@ def assert_pin_matches_ci(
             "Do not hand-edit the vendored checker; run "
             "`python3 scripts/sync-nlb-checker.py`."
         )
+    if vendor == VENDOR_PY:
+        recorded = read_vendor_common(pin_path)
+        for name in COMMON_FILES:
+            helper = COMMON_DIR / name
+            digest = file_sha256(helper) if helper.is_file() else None
+            if digest is None or digest != recorded.get(name):
+                raise NLBPinError(
+                    f"{helper}: sha256 {digest} does not match pin {recorded.get(name)}. "
+                    "Run `python3 scripts/sync-nlb-checker.py`."
+                )
     return ci
 
 
@@ -344,19 +377,27 @@ def load_nlb_checker(
 
 
 def _mask_non_prose(text: str, checker: ModuleType) -> str:
-    """Blank out markup the gate's `strip_inline_markup` removes, keeping offsets."""
+    """Blank out markup the gate's `strip_inline_markup` removes, keeping offsets.
 
-    def blank(m: re.Match[str]) -> str:
-        return " " * len(m.group(0))
+    The same steps in the same order, through the checker's own helpers. The
+    gate deletes each piece where this leaves spaces, so a `$` touching a tag
+    or comment can pair differently; `emit_gate_clean` then raises.
+    """
 
-    text = checker._CODE_SPAN_RE.sub(blank, text)
-    text = checker._LINK_TARGET_RE.sub(blank, text)
+    def blank(piece: str) -> str:
+        return " " * len(piece)
+
+    text = checker._sub_comments(text, blank)
+    text = checker._sub_spans(text, checker._code_spans(text), blank)
+    text = checker._sub_link_targets(text, blank, checker._LINK_SKIP[1:])
+    text = checker._sub_spans(text, checker._tag_spans(text), blank)
     for pattern in (
         checker._AUTOLINK_RE,
         checker._BARE_URL_RE,
         checker._ENTITY_RE,
+        checker._MATH_RE,
     ):
-        text = pattern.sub(blank, text)
+        text = pattern.sub(lambda m: blank(m.group(0)), text)
     return text
 
 

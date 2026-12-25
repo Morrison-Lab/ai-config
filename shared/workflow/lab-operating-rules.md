@@ -45,6 +45,14 @@ The rest are prose because no condition in the transcript can decide them.
   **Don't:** update the checklist or reply under a card still waiting for an answer.
   Enforced by `hooks/no-post-under-open-card.py` (ai-config#5969);
   the reviewer layer is "Posts under an unanswered decision card" in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md).
+- Reprint a decision card or link to it whenever a message names it (Ezra, 2026-12-24: "always reprint cards or link to them").
+  A card posted hours ago is far up the thread, so "my card in this thread" sends him searching for it.
+  To reprint, withdraw the old card with `close_decision` and post it again last.
+  To link, use the message form, `[the label card](#cmsg_<thread id>/cmsg_<card id>)`, since a link to the thread alone does not open the card.
+  **Do:** answer "what's waiting on me?" by reprinting each open card.
+  **Don't:** write "Tap my card in this thread" with no link.
+  Enforced by `hooks/no-unlinked-card-mention.py`;
+  the reviewer layer is "Items Ezra must act on without a link" in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#items-ezra-must-act-on-without-a-link).
 - An ask for a deliverable (for example "post the key") authorizes its whole follow-through, including re-uploads and replacements of the same item.
   Never ask again for each step.
   Enforced by `hooks/no-stepwise-approval-ask.py` (ai-config#4726).
@@ -115,6 +123,12 @@ The rest are prose because no condition in the transcript can decide them.
   Ezra, 2026-10-29: "you can run remote control yourself", "you should have known that".
   Call `start_remote_control`; ask only for a prompt the box itself raises or for cf463-02 sudo.
   Enforced by `hooks/no-ask-to-start-rc.py` on hearthbot replies, thread messages and forge comments.
+- Give a running Remote Control session new work by calling `start_remote_control` again with the full brief in `instructions`.
+  It reports the same running session and delivers the brief, while `send_message` to that session is refused.
+  Never ask Ezra to type or relay text to the session (ai-config#6864).
+  Enforced by `hooks/no-manual-step-ask.py`.
+  - **Do:** call `start_remote_control` again, then say what you asked the session to do.
+  - **Don't:** "Please paste this into the Remote Control session."
 - A failed start ("device did not pick up") is retried once before anything is reported.
 - Never say something could not be opened from the cloud: open it from one of Ezra's computers instead (Ezra, 2026-12-04: "never say you can't open something from the cloud;
   always use one of my computers instead").

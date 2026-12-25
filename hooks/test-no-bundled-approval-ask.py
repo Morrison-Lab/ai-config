@@ -15,6 +15,10 @@ DEC = "mcp__hearthbot__request_decision"
 RC = "mcp__hearthbot__start_remote_control"
 
 CASES = [
+    ("two asks after a quoted line", POST,
+     {"text": "> earlier note\n\nShall I rebase the branch? Can I also delete the old branch?"}, True),
+    ("two asks only inside a quoted line", POST,
+     {"text": "> Shall I rebase the branch? Can I also delete the old branch?\n\nBoth are done."}, False),
     ("runners plus ssh key", POST,
      {"text": "May I add two more CI runners? Also, may I use the ssh key ~/.ssh/id_ed25519_condor to submit jobs?"}, True),
     ("two plain asks", POST,
@@ -55,6 +59,10 @@ CASES = [
     ("rc brief without yes", RC, {"message_id": "m", "instructions": "Run the tests on cf463-02 and report."}, False),
     ("rc brief exempt wording", RC,
      {"message_id": "m", "instructions": "Ezra said yes, which covers only the first: add the runners. Separately, use the condor ssh key as already allow-listed."}, False),
+    ("label named mixed-ok is not an ask", "mcp__hearthbot__request_decision",
+     {"question": "Add mixed-ok to PR 1699?", "reason": "A new page needs it.",
+      "options": [{"label": "Add mixed-ok to PR 1699", "consequence": "The label goes on."},
+                  {"label": "Keep one page", "consequence": "PR 1699 closes."}]}, False),
     ("rc brief routine allow-listed credential", RC,
      {"message_id": "m", "instructions": "Ezra approved adding the runners. Use the already-allow-listed API token to run the nightly script as usual."}, False),
     ("rc brief routine credential, no approval needed", RC,

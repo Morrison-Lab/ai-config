@@ -602,7 +602,7 @@ follower either way, because it requires two lowercase letters before the
 
 Verified 2026-10-08 by running `split_sentences` from
 `scripts/vendor/gha-check-new-line-breaks.py`, vendored at
-`Morrison-Lab/gha@5e3525b3` (the SHA in that file's `.pin`):
+`Morrison-Lab/gha@5e3525b3` (the pinned version that day):
 `He said "wait... " And left`, `Quote [...] Everything else`,
 `wait... "and" then`, and an ordinary `one. Two` each split into two segments,
 while `wait... continues` and `wait... and then` stayed one
@@ -651,8 +651,8 @@ The script now parses its command line before anything is fetched,
 so `--help` and `-h` print the module docstring and exit 0 without touching the network or the working tree,
 and an unknown argument exits 2 rather than being ignored.
 The no-argument invocation is still the sync.
-- **Do:** bump the `uses:` SHA in `.github/workflows/validate.yml` first, run the script with no arguments, then commit the workflow, the vendored script, and the `.pin` together.
-  `scripts/lib/nlb_gate.py`'s `assert_pin_matches_ci` refuses to load if the three disagree.
+- **Do:** bump the `uses:` SHA in `.github/workflows/validate.yml` first, run the script with no arguments, then commit the workflow, the vendored script, its helpers in `scripts/check-common/`, and the `.pin` together.
+  `scripts/lib/nlb_gate.py`'s `assert_pin_matches_ci` refuses to load if they disagree.
 - **Do:** run the script with `--help` to read its usage;
   it now prints the docstring and exits without fetching or writing.
 - **Don't:** run the script with no arguments before bumping the `uses:` SHA,

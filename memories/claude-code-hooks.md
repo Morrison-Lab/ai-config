@@ -340,8 +340,7 @@ and a plain name never reaches it.
 
 Two consequences that were previously open questions (ai-config#2535).
 A plain name is not a substring test, so binding one script to `Write`, `Edit`, and `NotebookEdit` as three groups is three disjoint bindings rather than a triple invocation on a `NotebookEdit` call.
-And an alternation is usable rather than silently inert, so those three groups could be written as one.
-This repo keeps them apart anyway, per the Don't below.
+And an alternation is usable rather than silently inert, so those three groups are written as one, per the Do below.
 
 The `wide` flag is `fur.has(hook_event_name)`, and `PreToolUse` is a member of `fur`, so every matcher this repo binds takes the wide arm.
 There the fast-path class is `[A-Za-z0-9_|, -]` and the separator is `[|,]`, so `"Write, Edit"` is an alternation firing on `Write` and on `Edit`.
@@ -364,9 +363,11 @@ That is wasteful for a warn-only hook and is not benign for a blocking one.
 - **Don't:** expect a plain name to match a longer tool name --- it is compared by equality.
 - **Don't:** bind a comma-joined matcher such as `"Bash, Edit"` expecting it to be inert;
   on `PreToolUse` it fires on `Bash` and on `Edit` exactly like `"Bash|Edit"` does.
-- **Don't:** collapse a script's per-tool groups into one alternation on the strength of that being permitted.
-  One group per tool is this repo's convention, and `hooks/test-remind-brief-premises.py` asserts a per-tool matcher set,
-  `set(_matchers) >= {"Agent", "Task", "SendMessage"}`, which a single alternation group would fail.
+- **Do:** bind one script to several named tools with one group, `"Write|Edit|NotebookEdit"`, since `hooks.json` has a size budget
+  ([#7232](https://github.com/Morrison-Lab/ai-config/issues/7232));
+  `scripts/check-hook-budget.py` fails the same entry bound under two plain-name matchers.
+  A `Bash` entry for the same script stays its own group.
+- **Do:** split the matcher on `|` in a test that asserts which tools a hook is bound to, as `hooks/test-remind-brief-premises.py` does.
 
 **Catalog validator:** `scripts/check-hook-catalog.py` parses compound matcher entries (e.g. `PreToolUse (Bash, mcp__github__.*)`) using `ROW` regex matcher class `[A-Za-z0-9_.*, -]`, plus a backslash-escaped pipe for an alternation cell, and aggregates multiple matcher groups for the same script and event.
 
@@ -442,50 +443,22 @@ Every warn-only hook's contract is to degrade silently on malformed input, never
   (or `if not isinstance(inp, dict): return 0`).
 - **Don't:** write `inp = payload.get("tool_input") or {}` assuming `or {}` protects against non-dict values.
 
-## Complete hook lifecycle catalog (27 events)
+## Hook events: read the live list
 
-Measured 2026-08 against Claude Code v2.1 CLI runtime (v2.1.236).
-Harness behavior and event definitions evolve across releases;
-re-verify against current runtime behavior rather than treating this snapshot as permanent.
+The events, and what each one's `matcher` filters, change between releases,
+so this file keeps no copy.
+Read the event table and the matcher table in
+[Claude Code's hooks reference](https://code.claude.com/docs/en/hooks)
+before calling an event name real or made up.
+A copy kept here listed 27 events and went stale:
+a review then called `PreModelSwitch` and `PostModelSwitch` invented,
+though they are real
+([ai-config#3246](https://github.com/Morrison-Lab/ai-config/issues/3246)).
 
-The v2.1 hook schema supports 27 distinct lifecycle events:
-- **Tool lifecycle:**
-  `PreToolUse` (match query: `tool_name`),
-  `PostToolUse` (`tool_name`),
-  `PostToolUseFailure` (`tool_name`).
-  A `PostToolUse` stdin payload carries `tool_name`, `tool_input` (a Bash call's `command`) and `tool_response` (a Bash call's `stdout` and `stderr`);
-  it adds context with `{"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": ...}}`.
-  `hooks/warn-untracked-in-behind-checkout.py` is the repo's first reader of `tool_response` (ai-config#4360);
-  per Claude Code's hooks documentation, not yet confirmed against a live transcript here, so treat a silent hook as a prompt to print the raw payload.
-- **Prompt & turn lifecycle:**
-  `UserPromptSubmit`,
-  `Stop`,
-  `StopFailure` (`error`).
-- **Session & environment:**
-  `SessionStart` (match query: `source`),
-  `SessionEnd` (`reason`),
-  `Setup` (`trigger`),
-  `ConfigChange` (`source`),
-  `InstructionsLoaded` (`load_reason`),
-  `CwdChanged`,
-  `FileChanged` (`basename(file_path)`),
-  `WorktreeCreate`,
-  `WorktreeRemove`.
-- **Subagents & tasks:**
-  `SubagentStart` (`agent_type`),
-  `SubagentStop` (`agent_type`),
-  `TeammateIdle`,
-  `TaskCreated`,
-  `TaskCompleted`.
-- **Compaction:**
-  `PreCompact` (`trigger`),
-  `PostCompact` (`trigger`).
-- **Permissions & MCP:**
-  `PermissionRequest` (`tool_name`),
-  `PermissionDenied` (`tool_name`),
-  `Elicitation` (`mcp_server_name`),
-  `ElicitationResult` (`mcp_server_name`),
-  `Notification` (`notification_type`).
+A `PostToolUse` stdin payload carries `tool_name`, `tool_input` (a Bash call's `command`) and `tool_response` (a Bash call's `stdout` and `stderr`);
+it adds context with `{"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": ...}}`.
+`hooks/warn-untracked-in-behind-checkout.py` is the repo's first reader of `tool_response` (ai-config#4360);
+per Claude Code's hooks documentation, not yet confirmed against a live transcript here, so treat a silent hook as a prompt to print the raw payload.
 
 ## Advanced hook capabilities in the native schema
 

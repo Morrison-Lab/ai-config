@@ -378,6 +378,13 @@ run("R2-6 plain refspec checks that branch", "git push origin other-branch",
 run("R2-7 a tag push is not a branch", "git push origin refs/tags/v1", None)
 run("R2-8 git push -u origin HEAD checks the current branch",
     "git push -u origin HEAD", "deny", expect_paths=["head=Morrison-Lab:feat/x"])
+for alias in ("@", "+@"):
+    run(f"#4178 git push origin {alias} checks the current branch",
+        f"git push origin {alias}", "deny",
+        expect_paths=["head=Morrison-Lab:feat/x"])
+for variant in ("head", "+Head"):
+    run(f"#4178 git push origin {variant} is unclear",
+        f"git push origin {variant}", "ctx", check_in_ctx="another checkout")
 # URL encoding and remote shapes.
 run("R2-9 branch with # is encoded in the pulls query", COMMIT, "deny",
     branch="feat/a#b", expect_paths=["head=Morrison-Lab:feat/a%23b"])

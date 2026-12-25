@@ -252,6 +252,36 @@ check("gh api -X DELETE does NOT discharge",
       hook.command_reads_comments(
           "gh api -X DELETE repos/o/r/issues/1544/comments/999", "1544"),
       False)
+# ai-config#4182: a PR read through the PR commands went unseen.
+for command, expected, label in [
+    ("gh pr view 1544 --comments", True, "gh pr view --comments discharges"),
+    ("gh pr view 1544 --json title,comments", True,
+     "gh pr view --json comments discharges"),
+    ("gh pr view 1544", False, "a plain gh pr view does NOT discharge"),
+    ("gh pr view 999 --comments", False,
+     "gh pr view of another number does not discharge"),
+    ("gh api repos/o/r/pulls/1544/comments", True,
+     "gh api .../pulls/N/comments GET discharges"),
+    ("gh api --paginate repos/o/r/pulls/1544/reviews", True,
+     "gh api .../pulls/N/reviews GET discharges"),
+    ("gh api repos/o/r/pulls/999/reviews", False,
+     "reviews of another PR do not discharge"),
+    ("gh api repos/o/r/pulls/1544", False,
+     "the PR object alone does NOT discharge"),
+    ("gh api -X POST repos/o/r/pulls/1544/reviews --input body.json", False,
+     "posting a review does NOT discharge"),
+    ("gh api repos/o/r/pulls/1544/reviews -f event=APPROVE", False,
+     "approving with -f event does NOT discharge"),
+    ("gh api repos/o/r/pulls/1544/reviews --method POST", False,
+     "--method POST after the path does NOT discharge"),
+    ("gh api repos/o/r/pulls/1544/reviews/9 -X DELETE", False,
+     "deleting a review does NOT discharge"),
+    ("gh api repos/o/r/pulls/1544/reviews --method GET -f per_page=100", True,
+     "a named GET with a query field discharges"),
+    ("gh api -X GET repos/o/r/issues/1544/comments -F per_page=100", True,
+     "a GET named before the path discharges"),
+]:
+    check(label, hook.command_reads_comments(command, "1544"), expected)
 check("prose quoting the qualifying view does not discharge",
       hook.command_reads_comments(
           "echo 'run gh issue view 1544 --comments first'", "1544"),

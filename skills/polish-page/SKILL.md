@@ -79,6 +79,7 @@ Read these, rather than working from memory:
 - Every display in a definition div puts the defined symbol on its left, never a bare expression ([`notes-content-rules`](../../shared/writing/notes-content-rules.md#give-every-equation-in-a-definition-a-left-hand-side)).
   gha's `check-definition-equations` fails a definition you touch that lacks one, so fix it in the same pass.
 - An opening motivating problem: check that the page opens, before its first section heading, with a real problem from the field posed as an exercise and solution, and add one when it is missing ([`lecture-conventions`](../../shared/writing/lecture-conventions.md), "Open each chapter or topic page with a motivating problem").
+- Remarks: move a claim that a remark argues for into a result div with a proof ([`quarto-remarks-vs-callouts`](../../shared/writing/quarto-remarks-vs-callouts.md#a-claim-argued-in-a-remark-is-a-result)).
 - Math: [`use-math-macros`](../use-math-macros/SKILL.md).
   Look each operator up in the `macros` repository's `macros.qmd` before writing LaTeX.
   Add a missing macro there instead of writing `\operatorname`.
@@ -115,13 +116,16 @@ ls -d <gha-checkout>/check-* | sed 's|.*/||'
 Run at least the ones that match the edit, per each check's `README` or `action.yml`:
 
 - prose: `check-new-line-breaks`, `check-heading-titles`, `check-heading-siblings`, `check-avoided-words`, `check-hybrid-sentences`, `check-self-reference`, `check-term-links`, `check-definite-antecedents`;
-- structure: `check-one-div-per-subfile`, `check-div-ids`, `check-exercise-before-result`, `check-multipart-exercises`, `check-solution-citations`;
+- structure: `check-page-length`, `check-one-div-per-subfile`, `check-div-ids`, `check-exercise-before-result`, `check-multipart-exercises`, `check-solution-citations`;
 - math and figures: `check-macro-expansions`, `check-literal-math-letters`, `check-equation-renders`, `check-self-contained-captions`, `check-figure-placement`;
 - text hygiene: `check-non-standard-chars`, `check-typos`, `check-links`.
 
 ```bash
 NLB_GLOBS='*.qmd' NLB_BASE_REF=origin/main python3 <gha-checkout>/check-new-line-breaks/check-new-line-breaks.py
 ```
+
+If `check-page-length` flags the page, split it along its existing headings, even when it holds one topic
+([`grouping-levels`](../../shared/writing/grouping-levels.md#page-scope)).
 
 Then render the page to every format the site builds, and read the rendered output against the prose.
 A renamed heading changes its anchor: grep the repository for the old `#slug` before pushing.

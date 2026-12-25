@@ -5,7 +5,8 @@ Ezra, 2026-11-20, "Make it permanent" (lds#2992 queued 499 runs). Denies
 `git merge` / `git pull` of main, master or origin/HEAD's branch (a ref under
 a configured remote, FETCH_HEAD, or a bare pull whose upstream is main) and
 every server-side update-branch call, unless (a) the branch conflicts with
-main, (b) `MERGE_MAIN_FOR=<sha|#PR>` on the command names a fix on main the
+main, by git's own trial merge or by GitHub's `mergeable: false` on the open PR
+at HEAD (ai-config#6463), (b) `MERGE_MAIN_FOR=<sha|#PR>` on the command names a fix on main the
 branch lacks, (c) main changed .github/workflows since the merge base, or
 (d) `MERGE_MAIN_FOR=base:<branch>` names the PR's old stacked base, which is
 gone from the remote and merged into main (ai-config#6001), or (e)
@@ -39,6 +40,8 @@ except Exception as _exc:  # broken install: degrade, never block
 SHELL_TOOLS = {"Bash", "bash", "run_command", "execute_command", "terminal", "shell"}
 REASON_VAR = "MERGE_MAIN_FOR"
 NO_PR_CI_MIN_MINUTES = 20
+MERGEABLE_REREAD_S = 2  # GitHub computes `mergeable` when it is first read
+GH_TIMEOUT_S = 5  # five reads and the wait fit the 30 s limit in hooks.json
 MAIN_NAMES = {"main", "master"}
 PR_TOKEN = re.compile(r"(?:[\w.-]+/[\w.-]+)?#?(\d{1,7})")
 SHA_TOKEN = re.compile(r"[0-9a-fA-F]{7,40}")
@@ -49,7 +52,7 @@ PULL_VALUE_OPTS = {"-s", "--strategy", "-X", "--strategy-option", "--depth",
                    "--deepen", "--shallow-since", "--shallow-exclude", "-j",
                    "--jobs", "--upload-pack", "--negotiation-tip",
                    "--recurse-submodules-default", "-o", "--server-option"}
-RULE = ("A PR branch takes main only when (a) it conflicts with main, (b) it needs "
+RULE = ("A PR branch takes main only when (a) it conflicts with main, by git or by GitHub's mergeable field for the pushed PR head (null while GitHub computes it: run this again), (b) it needs "
         "a fix on main, named by a MERGE_MAIN_FOR=<sha> or MERGE_MAIN_FOR='#<PR>' "
         "prefix on this git command, (c) main changed .github/workflows since "
         "the merge base, or (d) its runs still name a stacked base that merged "
@@ -249,7 +252,7 @@ def gh_json(*args):
     """Parsed JSON of `gh api args`, or None on any failure (fail closed)."""
     try:
         p = subprocess.run(["gh", "api", *args], capture_output=True, text=True,
-                           timeout=30, encoding="utf-8")
+                           timeout=GH_TIMEOUT_S, encoding="utf-8")
         return json.loads(p.stdout) if p.returncode == 0 else None
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
@@ -322,6 +325,47 @@ def pr_workflow_must_have_run(cwd, base):
                    "missing pull_request run proves nothing")
 
 
+def github_repo(cwd):
+    """`(owner, repo)` of a github.com origin, or None."""
+    url = git_out(cwd, "config", "--get", "remote.origin.url") or ""
+    m = re.search(r"github\.com[:/]([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url)
+    return m.groups() if m else None
+
+
+def open_prs_at(owner, repo, head):
+    """The open PRs whose head commit is `head`."""
+    prs = gh_json(f"repos/{owner}/{repo}/commits/{head}/pulls")
+    return [p for p in prs if isinstance(p, dict) and p.get("state") == "open"
+            and (p.get("head") or {}).get("sha") == head] if isinstance(prs, list) else []
+
+
+def github_reports_conflict(cwd):
+    """True when GitHub says the open PR at HEAD cannot merge into main.
+
+    Local git misses two conflicts that GitHub reports: a submodule pin moved on
+    both sides, where one pin descends from the other, and a branch with two
+    merge bases (ai-config#6463). The first read of `mergeable` is often null and
+    starts the computation, so a null is read once more. A second null or an
+    unreadable answer leaves the merge denied, and so does a state other than
+    `dirty`, GitHub's name for a merge that conflicts."""
+    slug, head = github_repo(cwd), git_out(cwd, "rev-parse", "HEAD")
+    if not (slug and head):
+        return False
+    names = default_names(cwd)
+    for p in open_prs_at(*slug, head):
+        if (p.get("base") or {}).get("ref") not in names:
+            continue  # a stacked PR conflicts with its own base, not with main
+        path = f"repos/{slug[0]}/{slug[1]}/pulls/{p.get('number')}"
+        full = gh_json(path)
+        if isinstance(full, dict) and full.get("mergeable") is None:
+            time.sleep(MERGEABLE_REREAD_S)
+            full = gh_json(path)
+        if (isinstance(full, dict) and full.get("mergeable") is False
+                and full.get("mergeable_state") == "dirty"):
+            return True
+    return False
+
+
 def head_never_ran_pr_ci(cwd):
     """`(ok, detail)` for (e): the open PR's head is HEAD, HEAD was committed
     and the PR last updated more than NO_PR_CI_MIN_MINUTES ago, HEAD holds a
@@ -330,20 +374,17 @@ def head_never_ran_pr_ci(cwd):
     `pull_request` workflow run exists for it. GitHub sometimes drops the event (lds#3582, pds#565,
     ai-config#6389); a merge of main is then the one real commit that restarts
     CI. The hook reads GitHub itself, so the prefix claims nothing."""
-    url = git_out(cwd, "config", "--get", "remote.origin.url") or ""
-    m = re.search(r"github\.com[:/]([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url)
+    slug = github_repo(cwd)
     head = git_out(cwd, "rev-parse", "HEAD")
     stamp = git_out(cwd, "show", "-s", "--format=%ct", "HEAD")
-    if not (m and head and stamp and stamp.isdigit()):
+    if not (slug and head and stamp and stamp.isdigit()):
         return False, "the repository, head or commit time could not be read"
-    owner, repo = m.groups()
+    owner, repo = slug
     age = (time.time() - int(stamp)) / 60
     if age < NO_PR_CI_MIN_MINUTES:
         return False, (f"head {head[:7]} is {age:.0f} minutes old, under the "
                        f"{NO_PR_CI_MIN_MINUTES} that GitHub's event delay needs")
-    prs = gh_json(f"repos/{owner}/{repo}/commits/{head}/pulls")
-    mine = [p for p in prs if isinstance(p, dict) and p.get("state") == "open"
-            and (p.get("head") or {}).get("sha") == head] if isinstance(prs, list) else []
+    mine = open_prs_at(owner, repo, head)
     if not mine:
         return False, f"no open PR has head {head[:7]}, so it is unpushed or not a PR head"
     # The commit time is no push time: an old commit pushed seconds ago keeps its
@@ -422,7 +463,11 @@ def why_not_needed(cwd, ref, env):
     value = env_value(env, REASON_VAR)
     if value is not None:
         ok, detail = named_fix_present(cwd, ref, value)
-        return None if ok else f"{detail}, so (b) does not hold"
+        if ok or github_reports_conflict(cwd):
+            return None
+        return f"{detail}, so (b) does not hold"
+    if github_reports_conflict(cwd):
+        return None  # (a) a conflict only GitHub's merge sees
     return ("it does not conflict, main changed no workflow since the merge "
             "base, and the command names no fix it needs")
 

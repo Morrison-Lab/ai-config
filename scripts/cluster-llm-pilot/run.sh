@@ -29,8 +29,12 @@ esac
 # Read here because the head node runs queue commands only.
 record_quota() {
   echo "home quota ($1):"
-  quota -s 2>&1 || echo "quota command failed"
-}
+  # The time limits keep a stale home mount from hanging the job.
+  timeout 60 quota -s || echo "quota command failed"
+  # A node may have no quota command, and df of the home shows its size limit too.
+  # HOME points at scratch by the second call, so look the real home up.
+  timeout 60 df -P "$(getent passwd "$(id -un)" | cut -d: -f6)" || echo "df of the home failed"
+} 2>&1
 record_quota before >> node_info.txt
 
 work=$scratch/work
@@ -77,7 +81,10 @@ start=$SECONDS
 curl -sSfL -o "$work/model.gguf" "$model_url"
 apptainer pull "$work/llama.sif" "$image"
 echo "setup_seconds $((SECONDS - start))" >> node_info.txt
-apptainer run --no-home "$work/llama.sif" --version >> node_info.txt 2>&1
+# The server finds its own libraries through its current directory, so it must start in /app.
+# Docker starts there, but apptainer keeps the job's directory unless told.
+# An IMAGE override must keep its server in /app too.
+apptainer run --no-home --cwd /app "$work/llama.sif" --version >> node_info.txt 2>&1
 
 # The key stops triage.py from talking to another job's server on a shared port.
 # llama-server reads it from LLAMA_API_KEY (its --api-key variable), and apptainer
@@ -87,7 +94,7 @@ export LLAMA_API_KEY
 
 # The server lives only as long as this job.
 # Naming the device makes the server fail instead of falling back to the CPU.
-apptainer run --nv --no-home --bind "$work" "$work/llama.sif" \
+apptainer run --nv --no-home --cwd /app --bind "$work" "$work/llama.sif" \
   -m "$work/model.gguf" --host 127.0.0.1 --port "$port" \
   --device CUDA0 -ngl 99 -c 4096 --jinja > "$work/server.log" 2>&1 &
 server=$!

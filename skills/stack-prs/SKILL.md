@@ -148,6 +148,7 @@ order in chat under that section's boxed `### 🔀 MERGE ORDER` marker too.
 Use its third surface, draft-gating, by default:
 the block above opens the dependent PR as a draft, and it stays one until the base merges.
 Drop `--draft` (or `draft: true`) only when you, and no person, will merge the whole stack.
+`hooks/warn-ready-stacked-pr.py` warns when a stacked PR is opened without it.
 Setting `base` to the base branch keeps this PR from merging into `main` early,
 but it does not stop anyone from merging it into the base branch after that branch has merged,
 and then its commits never reach `main` (the case is at the end of step 4).

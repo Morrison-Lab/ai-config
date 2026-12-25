@@ -134,6 +134,7 @@ guard can race and put several agents on that branch at once, silently costing
 the isolation this step exists to buy.
 Leave the branch to the subagent, which cuts its own inside the worktree.
 Brief it to run git there as `git -C <path> <subcommand>`, never `cd <path> && git ...`: Claude Code asks the user for permission on any line joining `cd` and `git`, even in auto mode, and `hooks/no-cd-plus-git.py` denies one ([ai-config#6681](https://github.com/Morrison-Lab/ai-config/issues/6681)).
+Brief it also never to write `user.name` or `user.email` with `git config --global`, since that changes the author of every other agent's commits ([`assign-subagent-worktrees`](../../shared/workflow/assign-subagent-worktrees.md#never-write-the-git-identity-at-a-shared-scope)).
 See [`memories/subagent-worktrees.md`](../../memories/subagent-worktrees.md) for the full
 precondition, the measured concurrency numbers, and the stale local base this
 form also avoids.

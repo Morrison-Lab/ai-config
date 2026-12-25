@@ -48,6 +48,7 @@ Morrison-Lab maintains focused notes repositories, each with a standardized 3-le
 Three of these repos are **guides**, whose rules every repo follows, not only places to send content:
 `psw` for prose, `psc` for code, and `pdv` for figures.
 `hooks/require-psw-rules.py` and `hooks/require-guide-rules.py` deny an edit of that kind until the session has read the guide's core pages.
+For `psc`, read the rendered page or the subfiles that cover the edit: its chapter `.qmd` files hold only include lines and do not count.
 The rest hold course content.
 
 *(Note: `cai` / `config-ai` routes AI configuration and agent policies to `ai-config`.)*
@@ -95,6 +96,7 @@ Follow the shared Morrison-Lab writing and technical standards:
 - **Links**: Link every hyperlinkable phrase, except in the title of a div, whose words you link in the body instead ([`hyperlink-liberally`](../../shared/writing/hyperlink-liberally.md#no-links-in-div-titles)).
   A topic that no notes repo covers gets an external reference such as Wikipedia, or a new notes page or repository;
   never leave it without a link ([`hyperlink-liberally`](../../shared/writing/hyperlink-liberally.md#a-topic-no-notes-repo-covers-still-gets-a-link)).
+  Link a label on another lab site by its short form, `[text](@sds:def-standardization)`, where the repository has the filter for it ([`definition-crossrefs`](../../shared/writing/definition-crossrefs.md#a-label-on-another-lab-site)).
 - **Figures**: Add a figure to any passage you touch that a figure would make clearer.
   If a figure's source will not download, try drawing it in code, the linked computer's browser, and Remote Control before dropping it, and file an issue naming every route you tried ([`visuals-everywhere`](../../shared/writing/visuals-everywhere.md#try-hard-to-add-figures)).
 - **Misnomers**: Explain a misnomer in or right after its definition ([`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined)).

@@ -168,6 +168,13 @@ Verify the result by reading the **rendered** page, per
 can resolve, render, and still say nothing" --- source cannot show this, and
 neither can a check that the crossref resolves.
 
+Change the notation and keep the math.
+A code comment, caption or plot label whose letter is out of date gets the new letter, and the rest of its formula stays, per [`informal-definitions`](../../shared/writing/informal-definitions.md#rewording-a-passage-keeps-its-formulas).
+Before committing, find each formula on the removed lines again on the added lines.
+
+- **Do:** turn `# plot Λ(t) = -log(S(t))` into `# plot H(t) = -log(S(t))`.
+- **Don't:** turn it into `# plot the cumulative hazard`.
+
 ### 5. Fix the vignette spellcheck leak
 
 Custom macro command-names (`paren`, `Ep`, `expit`, `Prf`, `cb`, …) **leak into
@@ -279,6 +286,10 @@ It finds the library itself, as the macros submodule whose `.gitmodules` URL is 
 and extends the built-in rules with every operator macro the library defines.
 Pass `--macros <path>/macros.qmd` for a library that is not a submodule.
 It exits 1 and prints `file:line: raw -> use macro` for each hit.
+It also prints one `advisory:` line per file for each raw Greek letter except `\pi`, which never changes the exit status.
+Read each one: replace the letter with its concept macro, or keep it where the passage discusses the notation.
+A suggested macro must name your concept, not only print the same glyph:
+`\mathbb{F}_q` is a finite field (`\ffield{q}`), not the F distribution (`\dF`).
 `hooks/warn-raw-math-notation.py` runs the same rules at write time, from the edited file's repository, and warns, never blocks;
 with no library found, both fall back to the built-in rules alone.
 

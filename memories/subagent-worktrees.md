@@ -461,9 +461,9 @@ Both were caught in review, and the pattern is worth more than either claim: an 
 
 What is actually known, as of 2026-09-02:
 
-- The v2.1 hook schema SUPPORTS `SubagentStart`, `SubagentStop`, `TeammateIdle`, `TaskCreated` and `TaskCompleted`, per [`claude-code-hooks.md`](claude-code-hooks.md).
+- The hook schema SUPPORTS `SubagentStart`, `SubagentStop`, `TeammateIdle`, `TaskCreated` and `TaskCompleted`, per [Claude Code's hooks reference](https://code.claude.com/docs/en/hooks) (read 2026-12-24).
   Schema support is not an observation that they fire, and nothing here has observed one.
-  That catalog labels itself a snapshot measured 2026-08 against Claude Code v2.1.236 and asks to be re-verified rather than treated as permanent, so re-run it before building on it.
+  The list changes between releases, so read the reference again before building on it.
 - `hooks/hooks.json` registers only `PreToolUse`, `Stop` and `UserPromptSubmit`, and `.claude/settings.json` adds `SessionStart`.
   None of the subagent events is used.
   That is a choice this corpus has not revisited, not a limit it has hit.

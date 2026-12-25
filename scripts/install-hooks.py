@@ -39,6 +39,12 @@ Exit code is 0 when everything is registered, 1 otherwise, so it can gate CI.
 touches a hook it did not add. It refuses to register a hook whose script is
 not on disk, because that registration is itself the outage described below.
 
+A hook that an older manifest bound once per tool, and that this one binds
+under a single name list, is reported as DOUBLED, since both groups would fire
+it. `--fix` removes the narrower binding (ai-config#7232). A copy of a hook
+that the user edited is never removed. It is listed as KEPT, and `--fix` does
+not add the merged binding over one that is the only copy on some tool.
+
 ## `--check`
 
 The statuses above are all keyed on `hooks/hooks.json`, so they can only speak
@@ -72,6 +78,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from plugin_overlap import enabled_ai_config_plugins  # noqa: E402
+from hook_matcher import fast_path_names  # noqa: E402
 import hook_paths as hp  # noqa: E402
 from hook_paths import check_settings  # noqa: E402
 
@@ -206,13 +213,119 @@ def upgrade_entry(settings: dict, entry: dict) -> None:
     found["command"] = found["command"].replace(OLD_PYTHON, NEW_PYTHON, 1)
 
 
-def add_entry(settings: dict, entry: dict) -> None:
+def hook_for(entry: dict) -> dict:
+    """The hook object this script writes for a manifest entry."""
     hook = {"type": "command", "command": command_for(entry)}
     if entry.get("if"):
         hook["if"] = entry["if"]
     if entry.get("timeout"):
         hook["timeout"] = entry["timeout"]
+    return hook
 
+
+def written_here(hook: dict, entry: dict) -> bool:
+    """Whether this hook is one this script wrote for this entry, unedited."""
+    command = hook.get("command", "").replace(OLD_PYTHON, NEW_PYTHON, 1)
+    return {**hook, "command": command} == hook_for(entry)
+
+
+def overlapping_bindings(settings: dict, entry: dict) -> list[tuple]:
+    """(names, group, hook) for each binding of the script on the entry's tools."""
+    event = entry["event"]
+    wide = fast_path_names(entry.get("matcher") or "", event) or frozenset()
+    found = []
+    for group in settings.get("hooks", {}).get(event, []):
+        names = wide & (fast_path_names(group.get("matcher") or "", event) or frozenset())
+        found += [(names, group, hook) for hook in group.get("hooks", [])
+                  if names and entry["script"] in hook.get("command", "")]
+    return found
+
+
+def user_copies(settings: dict, entry: dict, entries: list[dict]) -> tuple[list, set]:
+    """The user's own copies of a hook that share a tool with another binding.
+
+    Returns the (names, group, hook) triples to report, and the tools that
+    only a user's copy covers. Adding the entry would fire the hook again on
+    those tools, undoing an edit such as an `if` filter or a disabled stub.
+    """
+    siblings = [e for e in entries
+                if (e["event"], e["script"]) == (entry["event"], entry["script"])]
+    bound = overlapping_bindings(settings, entry)
+    own = [b for b in bound if not any(written_here(b[2], e) for e in siblings)]
+    ours = {name for b in bound if b not in own for name in b[0]}
+    alone = {name for b in own for name in b[0]} - ours
+    if len(bound) == 1 and bound[0][1].get("matcher") == entry.get("matcher"):
+        return [], alone
+    return own, alone
+
+
+def superseded_bindings(settings: dict, entries: list[dict]) -> list[tuple]:
+    """Bindings of a hook that a wider name list in the manifest replaces.
+
+    The manifest once bound some hooks under one group per tool, and now binds
+    them once under `Write|Edit|NotebookEdit` (ai-config#7232). The harness runs
+    every matching group, so leaving the old ones would fire each hook twice.
+    Only a hook this script wrote counts, under a matcher naming fewer of the
+    same tools that the manifest no longer declares for that script. The wide
+    group must hold this script's own hook too: a user's edited or disabled
+    copy there does not cover the tools the old ones cover.
+    Returns (group, hook, entry) triples, once per hook.
+    """
+    declared = {(e["event"], e["script"], e.get("matcher")) for e in entries}
+    found, seen = [], set()
+    for entry in entries:
+        event, script = entry["event"], entry["script"]
+        wide = fast_path_names(entry.get("matcher") or "", event)
+        groups = settings.get("hooks", {}).get(event, [])
+        if not wide or not any(written_here(hook, entry) for group in groups
+                               if group.get("matcher") == entry["matcher"]
+                               for hook in group.get("hooks", [])):
+            continue
+        for group in groups:
+            matcher = group.get("matcher") or ""
+            names = fast_path_names(matcher, event)
+            if not names or not names < wide or (event, script, matcher) in declared:
+                continue
+            for hook in group.get("hooks", []):
+                if written_here(hook, entry) and id(hook) not in seen:
+                    seen.add(id(hook))
+                    found.append((group, hook, entry))
+    return found
+
+
+def remove_superseded(settings: dict, entries: list[dict]) -> int:
+    """Drop the superseded bindings, and any group that leaves empty."""
+    found = superseded_bindings(settings, entries)
+    for group, hook, entry in found:
+        group["hooks"] = [h for h in group["hooks"] if h is not hook]
+        if not group["hooks"]:
+            groups = settings["hooks"][entry["event"]]
+            groups[:] = [g for g in groups if g is not group]
+        print(f"  removed {entry['script']} from the {group['matcher']} group; "
+              f"the {entry['matcher']} group covers it")
+    return len(found)
+
+
+def report_user_copies(settings: dict, rows: list[tuple], copies: list[tuple]) -> int:
+    """Print each user copy kept; return how many held entries leave a tool bare."""
+    uncovered = 0
+    for (entry, status), (_, own, _) in zip(rows, copies):
+        for _, group, _ in own:
+            print(f"  KEPT      your own copy of {entry['script']} under "
+                  f"{group['matcher']}; another binding may fire on the same tools")
+        if status != "held":
+            continue
+        covered = {n for names, _, _ in overlapping_bindings(settings, entry) for n in names}
+        bare = fast_path_names(entry["matcher"], entry["event"]) - covered
+        uncovered += bool(bare)
+        print(f"            so the {entry['matcher']} binding is not added"
+              + (f", and nothing covers {', '.join(sorted(bare))}" if bare else "")
+              + ". Delete your copy and re-run with --fix to get it.")
+    return uncovered
+
+
+def add_entry(settings: dict, entry: dict) -> None:
+    hook = hook_for(entry)
     groups = settings.setdefault("hooks", {}).setdefault(entry["event"], [])
     want_matcher = entry.get("matcher")
     for group in groups:
@@ -522,26 +635,36 @@ def main() -> int:
     hooks_dir = cdir / "hooks"
 
     rows = [(e, classify(settings, e, hooks_dir)) for e in entries]
+    copies = [(e, *user_copies(settings, e, entries)) for e in entries]
+    rows = [(e, "held" if status == "missing" and alone else status)
+            for (e, status), (_, _, alone) in zip(rows, copies)]
     width = max(len(e["script"]) for e in entries)
     for entry, status in rows:
         mark = {"registered": "ok", "missing": "MISSING", "stale": "STALE",
-                "outdated": "OUTDATED"}[status]
+                "outdated": "OUTDATED", "held": "HELD"}[status]
         print(f"  {mark:<9} {entry['script']:<{width}}  {entry['event']}")
 
     counts = {s: sum(1 for _, st in rows if st == s)
-              for s in ("registered", "missing", "stale", "outdated")}
+              for s in ("registered", "missing", "stale", "outdated", "held")}
     print(f"\nexamined {len(rows)} hook(s) declared in hooks/hooks.json against "
           f"{settings_path}")
     print(f"  registered={counts['registered']} missing={counts['missing']} "
-          f"stale={counts['stale']} outdated={counts['outdated']}")
+          f"stale={counts['stale']} outdated={counts['outdated']} held={counts['held']}")
 
-    if not (counts["missing"] or counts["stale"] or counts["outdated"]):
+    superseded = superseded_bindings(settings, entries)
+    for group, _, entry in superseded:
+        print(f"  DOUBLED   {entry['script']} is also bound under "
+              f"{group['matcher']}, so it fires twice")
+    uncovered = report_user_copies(settings, rows, copies)
+
+    if not (counts["missing"] or counts["stale"] or counts["outdated"]
+            or superseded or uncovered):
         print("\nAll hooks registered.")
         return 0
 
     if not args.fix:
-        print("\nRe-run with --fix to register the missing hooks and "
-              "add `-X utf8` to the outdated ones.")
+        print("\nRe-run with --fix to register the missing hooks, "
+              "add `-X utf8` to the outdated ones, and remove the doubled ones.")
         print("Note --fix only edits settings.json and never places the "
               "scripts themselves. On a fresh machine, install the Claude "
               "Code plugin instead (it registers the full catalog with no "
@@ -578,6 +701,7 @@ def main() -> int:
             print(f"  STALE {entry['script']} names a path that does not exist "
                   "-- left alone; fix the install, not settings.json")
 
+    remove_superseded(settings, entries)
     settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     print(f"\nadded {added} hook(s) to {settings_path}")
     print("Hooks connect at session start -- restart before expecting them to run.")
@@ -585,7 +709,7 @@ def main() -> int:
     # touch it, so it must keep the exit code non-zero. Without the stale term
     # a stale-only run returns 0 == 0 and reports success over broken hooks --
     # the pass-path-equals-failure-path shape this file's own docstring cites.
-    return 0 if added == counts["missing"] and counts["stale"] == 0 else 1
+    return 0 if added == counts["missing"] and counts["stale"] == 0 and not uncovered else 1
 
 
 if __name__ == "__main__":

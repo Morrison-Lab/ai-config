@@ -229,6 +229,21 @@ class TestCrashRecoveryAndRetries(unittest.TestCase):
 class TestSpecializedSubagents(unittest.TestCase):
     """Test specialized subagents behaviors and outputs."""
 
+    def scratch_worktrees(self):
+        """A WorktreeManager on a throwaway repository.
+
+        The default one uses the current directory, so a test that makes a branch
+        left it in the real checkout (ai-config#5337).
+        """
+        import subprocess
+        from orchestrator.worktree_manager import WorktreeManager
+        repo = Path(self.temp_dir.name) / "repo"
+        git = ["git", "-C", str(repo), "-c", "user.name=t",
+               "-c", "user.email=t@example.invalid"]  # phi-allow
+        subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "start"], check=True)
+        return WorktreeManager(repo_root=repo)
+
     def setUp(self):
         self.registry = SubagentRegistry()
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -377,7 +392,7 @@ class TestSpecializedSubagents(unittest.TestCase):
         )
         mock_router.route_task.return_value = (mock_adapter, "mock-conversational")
 
-        agent = CoderSubagent(model_router=mock_router)
+        agent = CoderSubagent(model_router=mock_router, worktree_manager=self.scratch_worktrees())
         task = Task(
             title="Non-code conversational response",
             role="coder",
@@ -399,7 +414,7 @@ class TestSpecializedSubagents(unittest.TestCase):
         from unittest.mock import patch, MagicMock
         from orchestrator.subagents import CoderSubagent
 
-        agent = CoderSubagent()
+        agent = CoderSubagent(worktree_manager=self.scratch_worktrees())
         task = Task(
             title="Push failure task",
             role="coder",

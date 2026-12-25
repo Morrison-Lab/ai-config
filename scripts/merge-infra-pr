@@ -23,14 +23,15 @@
 #   3. scripts/check-pr-fully-clean.py exits 0 on the exact head SHA read in step 0
 #      (--annotations-read passes through only after the caller has read those annotations);
 #   4. the head SHA is unchanged after the checker ran.
-# Then it runs one pinned merge-commit merge: --match-head-commit <full 40-char SHA>, never --admin,
-# never --delete-branch, never --auto.
+# Then it runs one pinned merge-commit merge: `sha` is the full 40-character head, so GitHub refuses
+# if the head moved. It never bypasses a rule, deletes a branch or turns on auto-merge.
+# Every GitHub call is REST (`gh api repos/...`): cloud sessions refuse GraphQL, which `gh pr` and
+# `gh repo` use (ai-config#7257).
 set -u
 ORG=Morrison-Lab
 # Whole-repository infra that the merge hook's STANDING_MERGE_GRANT_REPOS leaves out, because only
 # this wrapper refuses Canvas paths. scripts/mwc-batch.py parses this line.
 WRAPPER_ONLY_REPOS="teaching-tools"
-AI_CONFIG_CHECKOUT=${AI_CONFIG_CHECKOUT:-/home/morri313/Documents/GitHub/ai-config}
 usage() { echo "usage: merge-infra-pr REPO PR [--annotations-read IDS] [--dry-run]" >&2; exit 64; }
 refuse() { echo "REFUSED: $*" >&2; exit 2; }
 
@@ -50,12 +51,12 @@ done
 case "$ann" in *[!0-9,]*) refuse "--annotations-read takes comma-separated numeric ids" ;; esac
 
 # 0. read the PR once, and check condition 2 (open, not a draft, base is the default branch)
-info=$(gh pr view "$pr" -R "$ORG/$repo" --json state,isDraft,headRefOid,baseRefName -q '"\(.state) \(.isDraft) \(.headRefOid) \(.baseRefName)"') || refuse "cannot read $ORG/$repo#$pr"
-read -r state draft head base <<<"$info"
-[ "$state" = OPEN ] || refuse "PR is $state, not OPEN"
+info=$(gh api "repos/$ORG/$repo/pulls/$pr" --jq '"\(.state) \(.draft) \(.head.sha) \(.base.ref) \(.base.repo.default_branch)"') || refuse "cannot read $ORG/$repo#$pr"
+read -r state draft head base default <<<"$info"
+[ "$state" = open ] || refuse "PR is $state, not open"
 [ "$draft" = false ] || refuse "PR is a draft"
 printf '%s' "$head" | grep -Eq '^[0-9a-f]{40}$' || refuse "head SHA is not 40 hex characters: $head"
-default=$(gh repo view "$ORG/$repo" --json defaultBranchRef -q .defaultBranchRef.name) || refuse "cannot read default branch"
+[ -n "$default" ] && [ "$default" != null ] || refuse "cannot read default branch"
 [ "$base" = "$default" ] || refuse "base is $base, not the default branch $default"
 
 # Use the checker and the path list from ai-config's default branch, not the local checkout
@@ -133,12 +134,10 @@ out=$(python3 "$CHECKER" "$pr" -R "$ORG/$repo" "${args[@]}" 2>&1); rc=$?
 echo "checker: exit 0 on $head ($scope)"
 
 # 4. head unchanged
-now=$(gh pr view "$pr" -R "$ORG/$repo" --json headRefOid -q .headRefOid)
+now=$(gh api "repos/$ORG/$repo/pulls/$pr" --jq .head.sha)
 [ "$now" = "$head" ] || refuse "head moved from $head to $now while checking"
 
 if [ $dry -eq 1 ]; then echo "dry run: would merge $ORG/$repo#$pr at $head with a merge commit"; exit 0; fi
 
 # the pinned merge
-cd "$AI_CONFIG_CHECKOUT" || refuse "no ai-config checkout"
-ALLOW_MERGE=1 gh pr merge "$pr" -R "$ORG/$repo" --merge --match-head-commit "$head" || exit $?
-gh pr view "$pr" -R "$ORG/$repo" --json state,mergeCommit -q '"merged: \(.state) \(.mergeCommit.oid)"'
+ALLOW_MERGE=1 gh api -X PUT "repos/$ORG/$repo/pulls/$pr/merge" -f merge_method=merge -f sha="$head" --jq '"merged: \(.merged) \(.sha)"'

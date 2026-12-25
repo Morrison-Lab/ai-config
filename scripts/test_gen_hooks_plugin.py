@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Tests for gen-hooks-plugin.py (ai-config#2004)."""
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import re
@@ -165,6 +167,15 @@ with tempfile.TemporaryDirectory() as td:
     orig_source, orig_target, orig_root = gen.SOURCE, gen.TARGET, gen.ROOT
     gen.SOURCE, gen.TARGET, gen.ROOT = src, target, tmp
     try:
+        # ai-config#4211: asking for usage, or a typo, must not write the file.
+        for args, code in ((["--help"], 0), (["--chekc"], 2)):
+            try:
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    gen.main(args)
+                got = None
+            except SystemExit as exc:
+                got = exc.code
+            check(f"{args[0]} exits {code} and writes nothing", got == code and not target.exists())
         check("--check fails when the target is missing", gen.main(["--check"]) == 1)
         check("generate writes the target", gen.main([]) == 0 and target.is_file())
         check("--check passes on fresh output", gen.main(["--check"]) == 0)

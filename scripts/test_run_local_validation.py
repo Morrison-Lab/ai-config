@@ -581,6 +581,66 @@ def test_changed_end_to_end():
               {"keep.md", "renamed.md"} <= set(rlv.changed_files(Path(tmp), "main") or []))
 
 
+SUITES_FIXTURE = """
+jobs:
+  validate:
+    steps:
+      - name: Reads the changed script
+        run: python3 scripts/test_reader.py
+      - name: Reads another script
+        run: python3 scripts/test_other.py
+      - name: Lists a directory
+        run: python3 scripts/test_lister.py
+      - name: Runs a test and more
+        run: python3 scripts/test_other.py && true
+      - name: Is a check, not a test
+        run: python3 scripts/check-other.py
+"""
+
+
+def test_changed_selects_affected_suites():
+    """ai-config#6413: --changed runs each suite that reads a changed file."""
+    files = {
+        "scripts/changed-tool.py": "x = 1\n",
+        "scripts/check-other.py": "\n",
+        "scripts/test_reader.py": "NAME = 'changed-tool'\n",
+        "scripts/test_other.py": "NAME = 'check-other.py'\n",
+        "scripts/test_lister.py": "from pathlib import Path\nprint(list(Path('.').glob('*')))\n",
+        "wf.yml": SUITES_FIXTURE,
+    }
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        env = {**os.environ, **GIT_IDENTITY}
+        for rel, text in files.items():
+            (Path(tmp) / rel).parent.mkdir(parents=True, exist_ok=True)
+            (Path(tmp) / rel).write_text(text, encoding="utf-8")
+
+        def git(*args):
+            subprocess.run(["git", *args], cwd=tmp, check=True, env=env)
+
+        git("init", "-q", "-b", "main")
+        git("add", "-A")
+        git("commit", "-q", "-m", "init")
+        git("checkout", "-q", "-b", "feature")
+        (Path(tmp) / "scripts/changed-tool.py").write_text("x = 2\n", encoding="utf-8")
+        git("commit", "-q", "-am", "mod")
+
+        def listed(*extra):
+            out = io.StringIO()
+            with redirect_stdout(out), redirect_stderr(io.StringIO()):
+                rlv.main(["--workflow", str(Path(tmp) / "wf.yml"), "--root", tmp, "--list",
+                          "--no-other-workflows", *extra])
+            return {line.split("] ", 1)[1].split(":")[0]: line.split()[0]
+                    for line in out.getvalue().splitlines() if "[validate]" in line}
+
+        picked = listed("--changed", "--base", "main")
+        check("a suite naming the changed script runs", picked["Reads the changed script"] == "RUN")
+        check("a suite naming no changed file is skipped", picked["Reads another script"] == "SKIP")
+        check("a suite that lists a directory always runs", picked["Lists a directory"] == "RUN")
+        check("a step that does more than run a suite always runs", picked["Runs a test and more"] == "RUN")
+        check("a check step always runs", picked["Is a check, not a test"] == "RUN")
+        check("without --changed every suite runs", set(listed().values()) == {"RUN"})
+
+
 SNAPSHOT_FIXTURE = """
 jobs:
   validate:
@@ -924,6 +984,8 @@ def main():
     test_slow_steps_run_last_and_each_step_reports()
     print('running test_changed_end_to_end()', flush=True)
     test_changed_end_to_end()
+    print('running test_changed_selects_affected_suites()', flush=True)
+    test_changed_selects_affected_suites()
     print('running test_live_workflow_derives_every_python_test_suite()', flush=True)
     test_live_workflow_derives_every_python_test_suite()
     print('running test_equivalents_table_covers_all_uses_jobs()', flush=True)

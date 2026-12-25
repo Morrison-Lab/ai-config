@@ -39,3 +39,13 @@ A request that sits only in a thread can wait unseen for hours.
 
 - **Do:** post the ask in the main project or channel chat, with a link to the thread.
 - **Don't:** leave "waiting on you" only in a thread reply or a status checklist.
+
+Pose a question once.
+While it waits, put progress on the status checklist and end the turn without a reply, even when a stop hook asks for output
+([ai-config#3883](https://github.com/Morrison-Lab/ai-config/issues/3883), one question posted four times in 78 minutes).
+Reply again only with a new result, a blocker, or a different decision, and say just what is new.
+`hooks/remind-repeated-reply.py` adds a reminder when a third reply repeats an earlier one in much the same words.
+It cannot see a question asked again in new words.
+
+- **Do:** refresh the checklist with `update_progress_checklist`, then call `no_reply_needed`.
+- **Don't:** post "still waiting on your answer about `<question>`" on each wake.

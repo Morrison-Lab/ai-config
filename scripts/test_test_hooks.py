@@ -39,6 +39,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+import yaml
+
 SCRIPT = Path(__file__).resolve().parent / "test_hooks.py"
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -637,6 +639,53 @@ with tempfile.TemporaryDirectory(prefix="hook-runner-") as tmp:
     check("a suite printing a non-UTF-8 byte gets a verdict, not a crash",
           not crashed and rc == 0 and "PASS:" in stdout,
           crashed or repr(stdout))
+
+
+# --- The suites split over several CI runners (ai-config#6551) ------------
+
+for raw, want in (("", None), ("1/3", (1, 3)), ("3/3", (3, 3))):
+    with patch.dict(os.environ, {"HOOK_TEST_SHARD": raw}):
+        check(f"HOOK_TEST_SHARD={raw!r} reads as {want}", th.shard() == want)
+for raw in ("0/3", "4/3", "1", "1/0", "a/b", "1/3\n"):
+    try:
+        with patch.dict(os.environ, {"HOOK_TEST_SHARD": raw}):
+            th.shard()
+        check(f"HOOK_TEST_SHARD={raw!r} is fatal", False)
+    except SystemExit as exc:
+        check(f"HOOK_TEST_SHARD={raw!r} is fatal", "FATAL" in str(exc.code), repr(exc.code))
+
+with tempfile.TemporaryDirectory(prefix="hook-runner-") as tmp:
+    for number in range(7):
+        _write_pair(Path(tmp), f"s{number}", OK + "#" * number)
+    old_hooks, th.HOOKS = th.HOOKS, tmp
+    try:
+        shares = [_capture(lambda k=k: th.run_suites(timeout=10, part=(k, 3)))[1] for k in (1, 2, 3)]
+        with patch.dict(os.environ, {"HOOK_TEST_JOBS": "1"}):
+            whole = _capture(lambda: th.run_suites(timeout=10))[1]
+    finally:
+        th.HOOKS = old_hooks
+    ran = [set(re.findall(r"RUN: .*test-(s\d)\.py", text)) for text in shares]
+    check("the shares cover every suite, and no suite twice",
+          set().union(*ran) == {f"s{n}" for n in range(7)} and sum(map(len, ran)) == 7, repr(ran))
+    check("each share says what it covers", "SHARE 2 of 3: 2 of 7 hook suites" in shares[1], shares[1])
+    check("the largest test file starts first among suites with no recorded time",
+          re.findall(r"RUN: .*test-(s\d)\.py", whole)[:1] == ["s6"], whole)
+
+live = yaml.safe_load((Path(th.ROOT) / ".github/workflows/validate.yml").read_text(encoding="utf-8"))["jobs"]
+matrix = live["hook-tests"]["strategy"]["matrix"]["shard"]
+check("the workflow's shares are 1/N to N/N",
+      matrix == [f"{k}/{len(matrix)}" for k in range(1, len(matrix) + 1)], repr(matrix))
+gate = live["validate"]
+check("the required check always runs, since GitHub passes a skipped one",
+      gate.get("if") == "always()" and set(gate["needs"]) == {"validate-steps", "hook-tests"}, repr(gate))
+script = gate["steps"][0]["run"]
+for steps_result, hooks_result in (("success", "success"), ("failure", "success"), ("success", "failure"),
+                                   ("success", "cancelled"), ("skipped", "success"), ("", "")):
+    text = (script.replace("${{ needs.validate-steps.result }}", steps_result)
+            .replace("${{ needs.hook-tests.result }}", hooks_result))
+    code = subprocess.run(["bash", "-e", "-c", text], capture_output=True).returncode
+    check(f"the required check on results {steps_result!r} and {hooks_result!r}",
+          "${{" not in text and (code == 0) == (steps_result == hooks_result == "success"), str(code))
 
 
 print(f"\n{passes}/{passes + failures} checks passed")

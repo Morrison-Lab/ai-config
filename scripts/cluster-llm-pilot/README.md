@@ -9,7 +9,7 @@ Read [the cluster rules](../../memories/wwu-cs-it-instructions.md) first.
 3. On the head, run only queue commands: `condor_submit probe.sub`.
 4. Read `node_info.txt`, then `condor_submit triage.sub`.
 5. Copy back `results.json` and `node_info.txt`.
-   `node_info.txt` holds the home quota before and after the job.
+   `node_info.txt` holds the home quota and `df` usage before and after the job.
 
 On the `csci-lab` pool, add `+CSCI_GrpDesktop = True` above `queue` in each submit file.
 A held job shows its reason in `condor_q -hold`; remove it with `condor_rm`.

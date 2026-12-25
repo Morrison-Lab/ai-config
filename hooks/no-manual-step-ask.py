@@ -8,6 +8,8 @@ reply tool call (mcp__hearthbot__reply, post_message, update_message,
 edit_message) whose text asks the user to
 
   * type "go" (or similar) into a Remote Control / RC session;
+  * pass text on to a Remote Control / RC session ("paste this into the RC
+    session"; ai-config#6864). start_remote_control delivers it;
   * click or press a Merge button, or merge a PR themselves;
   * paste, append, or hand-add text into a file or settings (Ezra, 2026-10-26:
     "never ask me to paste anything into a file; always give me a script-based
@@ -59,6 +61,8 @@ REPLY_TOOL = re.compile(r"^mcp__hearthbot__(?:reply|post_message|update_message|
 
 FILE_ASK = "a paste or hand-edit of a file"
 COMMAND_ASK = "a shell command for the user to type or run"
+RELAY_ASK = ("text for the user to pass on to a Remote Control session (call "
+             "start_remote_control again with it; it reaches the running session)")
 TRIGGER_ASK = "the user's word to start the agent's own next step"
 ADMIN_ASK = "a GitHub admin step (create a repository or ruleset) the user's own computer can do"
 
@@ -103,12 +107,29 @@ ABBREV = r"\b(?:e\.g|i\.e|vs|etc)\."
 FILL = r"(?:[^.,\n!?]|\.(?=\S)|" + ABBREV + r")"
 PASTE_FILL = r"(?:[^.\n!?]|\.(?=\S)|" + ABBREV + r")"
 
+TO_RC_SESSION = (
+    r"\b(?:to|into|in|on)\s+(?:the|that|your|its|this)\s+(?:[\w-]+\s+){0,2}?"
+    r"(?:remote control\b(?!\s+(?:plan|docs?|page|settings|guide|notes)\b)|RC\s+session\b)")
+
 ASKS = (
     ("a manual 'go' in a Remote Control session", re.compile(
         r"\b(?:type|say|send|reply|enter|answer)\s+(?:with\s+)?[`'\"*]*go\b[`'\"*]*[^.\n]{0,60}"
         r"\b(?:remote control|RC|session|device)\b"
         r"|\b(?:remote control|RC)\b[^.\n]{0,80}\b(?:type|say|send|reply|enter)\b[^.\n]{0,40}[`'\"*]\bgo\b",
         re.I)),
+    # The agent hands a running session new work itself (ai-config#6864).
+    # Without a "please" or "you can", only a sentence that opens with "paste", or
+    # with another hand-over verb plus "this" or "the following", is an ask:
+    # "2. Send it to the RC session" may be the agent's own step, and "Type checks
+    # pass in the RC session" is a report. A plain line break opens no sentence.
+    (RELAY_ASK, re.compile(
+        r"(?:\b(?:please|you can|you could|can you|could you|would you|will you"
+        r"|you(?:'ll|\s+will)?\s+(?:need to|have to|must|should))\s+"
+        r"(?:paste|relay|forward|type|enter|send|copy|pass)"
+        r"|(?:^|(?<!\d)[.!?]\s|\n[ \t]*\n|\n(?=[ \t]*(?:[-*]|\d+\.)[ \t]))"
+        r"[ \t]*(?:(?:[-*]|\d+\.)[ \t]+)?\*{0,2}"
+        r"(?:paste|(?:relay|forward|type|enter|send|copy|pass)\s+(?:this|these|the following)))"
+        r"\b[^.\n]{0,60}?" + TO_RC_SESSION, re.I)),
     # The agent's own next step must not wait on the user's word (Ezra via the
     # coordinator, 2026-11-04, ai-config#4955): schedule it with send_later or a
     # PR-activity subscription instead.

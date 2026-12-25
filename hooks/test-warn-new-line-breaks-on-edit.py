@@ -50,6 +50,10 @@ def make_repo(with_checker=True) -> str:
         vendor_dir = os.path.join(d, "scripts", "vendor")
         os.makedirs(vendor_dir, exist_ok=True)
         shutil.copy(REAL_CHECKER, os.path.join(vendor_dir, "gha-check-new-line-breaks.py"))
+        # The checker imports its helpers from `../check-common`.
+        shutil.copytree(os.path.join(ROOT, "scripts", "check-common"),
+                        os.path.join(d, "scripts", "check-common"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
     os.makedirs(os.path.join(d, "docs"), exist_ok=True)
     os.makedirs(os.path.join(d, "tmp"), exist_ok=True)
     os.makedirs(os.path.join(d, "node_modules"), exist_ok=True)
@@ -58,6 +62,32 @@ def make_repo(with_checker=True) -> str:
 
 REPO_WITH_CHECKER = make_repo(with_checker=True)
 REPO_NO_CHECKER = make_repo(with_checker=False)
+
+
+def make_ci_repo(*jobs) -> str:
+    """A repository with no checker whose one workflow holds `jobs`."""
+    d = make_repo(with_checker=False)
+    os.makedirs(os.path.join(d, ".github", "workflows"))
+    with open(os.path.join(d, ".github", "workflows", "checks.yml"), "w", encoding="utf-8") as f:
+        f.write("jobs:\n" + "".join(jobs))
+    return d
+
+
+GHA = "    uses: Morrison-Lab/gha/.github/workflows/check-"
+DIRECT = "  breaks:\n" + GHA + "new-line-breaks.yml@v3\n"
+SUITE = "  site:\n" + GHA + "quarto-website.yml@v3\n"
+SUITE_OFF = SUITE + "    with:\n      check-new-line-breaks: false\n"
+BUNDLED = "    .gha/run-check/run-check.sh check-new-line-breaks NLB_FAIL=true -- python3 x.py\n"
+OTHER = "  links:\n" + GHA + "links.yml@v3\n  # uses: Morrison-Lab/gha/check-new-line-breaks@v3\n"
+CONTENT = "  content:\n    uses: Morrison-Lab/gha/.github/workflows/content-checks.yml@v3\n"
+CONTENT_OFF = make_ci_repo(CONTENT)
+with open(os.path.join(CONTENT_OFF, ".github", "content-checks.yml"), "w", encoding="utf-8") as f:
+    f.write("checks:\n  check-new-line-breaks: false\n")
+CI_WARN = {"direct": make_ci_repo(DIRECT), "suite": make_ci_repo(SUITE),
+           "content bundle": make_ci_repo(CONTENT),
+           "bundled": make_ci_repo(BUNDLED), "suite off, direct on": make_ci_repo(SUITE_OFF, DIRECT)}
+CI_SILENT = {"suite off": make_ci_repo(SUITE_OFF), "bundle off": CONTENT_OFF,
+             "another check": make_ci_repo(OTHER)}
 
 # Round-1 finding 4 was that the warning named `scripts/semantic-line-breaks.py`
 # in every repo, though the hook fires wherever the checker is vendored. The fix
@@ -193,6 +223,11 @@ SHOULD_WARN = [
         PROSE_DOC, "First sentence. Second sentence on the same line."),
      REPO_WITH_CHECKER, "a violation exactly on the window boundary warns"),
 ]
+SHOULD_WARN += [
+    (f"W3747 {name}", write_payload(os.path.join(repo, "docs", "bad.md"), BAD_CONTENT),
+     repo, "a repo whose CI runs the check, with no copy of the checker")
+    for name, repo in CI_WARN.items()
+]
 
 SHOULD_STAY_SILENT = [
     ("S1", write_payload(os.path.join(REPO_WITH_CHECKER, "docs", "clean.md"), CLEAN_CONTENT),
@@ -227,6 +262,11 @@ SHOULD_STAY_SILENT = [
     ("S11", edit_payload(
         MIXED_DOC, "First sentence. Second sentence on the same line."),
      REPO_WITH_CHECKER, "without replace_all only the first occurrence counts"),
+]
+SHOULD_STAY_SILENT += [
+    (f"S3747 {name}", write_payload(os.path.join(repo, "docs", "bad.md"), BAD_CONTENT),
+     repo, "a repo whose CI does not run the check")
+    for name, repo in CI_SILENT.items()
 ]
 
 NON_COMMAND_PAYLOADS = [
@@ -311,19 +351,19 @@ MUTATIONS = {
         "WRITE_TOOL_NAMES must include Write/Edit",
         [('WRITE_TOOL_NAMES = (\n    "Write", "Edit", "write_to_file", "replace_file_content", "apply_diff",\n)',
           'WRITE_TOOL_NAMES = ()')],
-        {"W1", "W2", "W3", "W4", "W5", "W6", "W7"},
+        {case[0] for case in SHOULD_WARN},
     ),
     "M2_md_extension_gate": (
         "the Markdown extension gate must actually match .md/.markdown",
         [(r'RX_MD_PATH = re.compile(r"\.(?:md|markdown)$", re.I)',
           r'RX_MD_PATH = re.compile(r"UNMATCHABLE_EXTENSION_PATTERN$", re.I)')],
-        {"W1", "W2", "W3", "W4", "W5", "W6", "W7"},
+        {case[0] for case in SHOULD_WARN},
     ),
     "M3_classify_call_dropped": (
         "violation detection must actually classify prose lines",
         [("        kind = checker.classify_line(content, clause_breaks, clause_min_length)\n        if kind is None:\n            continue",
           "        kind = None\n        if kind is None:\n            continue")],
-        {"W1", "W2", "W3", "W4", "W5", "W6", "W7"},
+        {case[0] for case in SHOULD_WARN},
     ),
     # The three above only pin the WARN cases. These pin silent ones, so a
     # regression that widens the hook is caught too (ai-config#3690 review).
@@ -355,7 +395,7 @@ MUTATIONS = {
         "an Edit must be classified with its new_string spliced into the file",
         [("    old = tool_input.get(\"old_string\") or tool_input.get(\"TargetContent\")\n    if not isinstance(old, str) or not old:",
           "    old = None\n    if not isinstance(old, str) or not old:")],
-        {"W5", "S8", "S9", "S11"},
+        {"S8", "S9", "S11"},
     ),
 }
 
@@ -382,6 +422,9 @@ def test_mutations():
         os.makedirs(os.path.join(tree, "hooks"))
         shutil.copytree(os.path.join(os.path.dirname(os.path.dirname(HOOK)), "scripts", "lib"),
                         os.path.join(tree, "scripts", "lib"))
+        for part in ("vendor", "check-common"):
+            shutil.copytree(os.path.join(ROOT, "scripts", part),
+                            os.path.join(tree, "scripts", part))
         path = os.path.join(tree, "hooks", "warn-new-line-breaks-on-edit.py")
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(mutated)
@@ -411,6 +454,6 @@ def test_mutations():
 if __name__ == "__main__":
     w1 = test_main()
     w2 = test_mutations()
-    for d in (REPO_WITH_CHECKER, REPO_NO_CHECKER):
+    for d in (REPO_WITH_CHECKER, REPO_NO_CHECKER, *CI_WARN.values(), *CI_SILENT.values()):
         shutil.rmtree(d, ignore_errors=True)
     sys.exit(1 if (w1 or w2) else 0)

@@ -520,9 +520,25 @@ class TestSessionLogin(unittest.TestCase):
 
     copies = (lib, hook, TestConfiguredMaintainers.reminder)
 
-    def resolve(self, remote, run):
+    def setUp(self):
+        self.forget_login()
+        self.addCleanup(self.forget_login)
+
+    def forget_login(self):
+        for module in self.copies:
+            module._session_login.cache_clear()
+
+    def test_the_login_is_asked_for_once_per_process(self):
+        for run in (FakeRun(stdout="second-account\n"), FakeRun(raises=OSError("gh not found"))):
+            self.resolve("true", run)
+            self.resolve("true", run, forget=False)
+            self.assertEqual(len(run.calls), len(self.copies))
+
+    def resolve(self, remote, run, forget=True):
         """Each copy's logins with no env list and no config file."""
         import tempfile
+        if forget:
+            self.forget_login()
         got = []
         with tempfile.TemporaryDirectory() as tmp:
             env = {"AI_CONFIG_LOCAL": str(Path(tmp) / "absent.json")}

@@ -13,6 +13,7 @@ and quiet is also what a checker that examines nothing produces.
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -443,6 +444,156 @@ with tempfile.TemporaryDirectory() as tmp:
           and settings_path.read_text(encoding="utf-8") == current)
     check("a second run finds nothing outdated",
           install().returncode == 0)
+
+    # --- an install from before name lists were merged (ai-config#7232) --------
+    def bindings(settings):
+        return sorted((g.get("matcher", ""), h["command"])
+                      for g in settings["hooks"]["PreToolUse"] for h in g["hooks"])
+
+    NAMES = "Write|Edit|NotebookEdit"
+    merged = json.loads(current)
+    groups = merged["hooks"]["PreToolUse"]
+    wide = next(g for g in groups if g.get("matcher") == NAMES)
+    guard = next(h for h in wide["hooks"] if "warn-raw-math-notation.py" in h["command"])
+    mine = {"type": "command", "command": f'python3 "{home}/hooks/warn-raw-math-notation.py" --mine'}
+
+    def narrow(tool, hooks):
+        group = next((g for g in groups if g.get("matcher") == tool), None)
+        if group is None:
+            groups.append({"matcher": tool, "hooks": hooks})
+        else:
+            group["hooks"] += hooks
+
+    narrow("Write", [dict(guard), mine])
+    narrow("Edit", [dict(guard, command=guard["command"].replace("python3 -X utf8 ", "python3 "))])
+    narrow("NotebookEdit", [dict(guard)])
+    expected = sorted(bindings(json.loads(current)) + [("Write", mine["command"])])
+
+    write_settings(home, merged)
+    report = install()
+    check("a run without --fix reports each doubled binding",
+          report.returncode == 1 and report.stdout.count("DOUBLED") == 3)
+    fixed = install("--fix")
+    after = json.loads(settings_path.read_text(encoding="utf-8"))
+    check("--fix removes the doubled bindings and keeps the user's own",
+          fixed.returncode == 0 and bindings(after) == expected)
+    check("--fix leaves no empty group", all(g["hooks"] for g in after["hooks"]["PreToolUse"]))
+
+    wide["hooks"].remove(guard)
+    write_settings(home, merged)
+    fixed = install("--fix")
+    after = json.loads(settings_path.read_text(encoding="utf-8"))
+    check("one --fix moves an old install to the merged binding",
+          fixed.returncode == 0 and bindings(after) == expected)
+    check("a run after that finds nothing doubled", install().returncode == 0)
+
+# --- which bindings count as doubled (ai-config#7232) -------------------------
+spec = importlib.util.spec_from_file_location("install_hooks", INSTALLER)
+ih = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ih)
+
+
+def declare(matcher, **extra):
+    return {"script": "x.py", "event": "PreToolUse", "matcher": matcher, **extra}
+
+
+def doubled(groups, *entries):
+    """The matchers reported when `groups` is a list of (matcher, hook) pairs."""
+    settings = {"hooks": {"PreToolUse": [{"matcher": m, "hooks": [h]} for m, h in groups]}}
+    return [g["matcher"] for g, _, _ in ih.superseded_bindings(settings, list(entries))]
+
+
+WIDE = declare("Write|Edit")
+OURS = {"type": "command", "command": ih.command_for(WIDE)}
+check("the old entry is doubled once the merged one is registered",
+      doubled([("Write", OURS), ("Write|Edit", OURS)], WIDE) == ["Write"])
+check("nothing is doubled before the merged one is registered",
+      doubled([("Write", OURS)], WIDE) == [])
+for label, hook in {
+        "the user's own variant": {**OURS, "command": OURS["command"] + " --mine"},
+        "a copy narrowed by if": {**OURS, "if": "Write(*.qmd)"},
+        "a disabled stub": {**OURS, "command": "true # x.py disabled"},
+        "a path into another clone": {**OURS, "command": 'python3 "/nonexistent/hooks/x.py"'},
+}.items():
+    check(f"{label} in the merged group removes nothing",
+          doubled([("Write", OURS), ("Write|Edit", hook)], WIDE) == [])
+    check(f"{label} in the old group is kept",
+          doubled([("Write", hook), ("Write|Edit", OURS)], WIDE) == [])
+check("an old matcher the manifest still declares is kept",
+      doubled([("Write", OURS), ("Write|Edit", OURS)], WIDE, declare("Write")) == [])
+check("a group for another tool, a regex or no matcher is kept",
+      doubled([(m, OURS) for m in ("Bash", "Write|Bash", "Wri.*", "", "Write|Edit")], WIDE) == [])
+check("a hook two merged entries cover is reported once",
+      doubled([("Write", OURS), ("Write|Edit", OURS), ("Write|Read", OURS)],
+              WIDE, declare("Write|Read")) == ["Write"])
+
+# --- a user's own copy is reported, and never doubled or removed --------------
+TIMED = declare("Write|Edit", timeout=10)
+WROTE = ih.hook_for(TIMED)
+for label, edit in {"timeout": {"timeout": 600}, "async": {"async": True}}.items():
+    check(f"an old entry whose {label} the user changed is kept",
+          doubled([("Write", {**WROTE, **edit}), ("Write|Edit", WROTE)], TIMED) == [])
+    check(f"a merged entry whose {label} the user changed removes nothing",
+          doubled([("Write", WROTE), ("Write|Edit", {**WROTE, **edit})], TIMED) == [])
+
+
+def copies(groups, *entries):
+    """(matchers of the user's copies reported, tools only they cover)."""
+    settings = {"hooks": {"PreToolUse": [{"matcher": m, "hooks": [h]} for m, h in groups]}}
+    own, alone = ih.user_copies(settings, entries[0], list(entries))
+    return [g["matcher"] for _, g, _ in own], sorted(alone)
+
+
+EDITED = {**OURS, "command": OURS["command"] + " --mine"}
+check("a user's copy alone on a tool is reported",
+      copies([("Write", EDITED), ("Edit", OURS)], WIDE) == (["Write"], ["Write"]))
+check("a user's copy beside ours does not hold the merged entry",
+      copies([("Write", EDITED), ("Write", OURS)], WIDE) == (["Write"], []))
+check("a user's copy in the merged group is reported beside old entries",
+      copies([("Write|Edit", EDITED), ("Write", OURS)], WIDE)[0] == ["Write|Edit"])
+check("a user's copy that replaces the merged entry is not reported",
+      copies([("Write|Edit", EDITED)], WIDE)[0] == [])
+check("this script's own entries are not a user's copy",
+      copies([("Write", OURS), ("Edit", OURS)], WIDE) == ([], []))
+check("an entry written for another binding of the script is not a user's copy",
+      copies([("Write", {**OURS, "if": "Write(*.md)"})], WIDE,
+             declare("Write", **{"if": "Write(*.md)"})) == ([], []))
+check("a copy on another tool is not reported",
+      copies([("Bash", EDITED), ("", EDITED)], WIDE) == ([], []))
+
+with tempfile.TemporaryDirectory() as tmp:
+    home = Path(tmp) / "claude"
+    shutil.copytree(REPO_HOOK.parent, home / "hooks", ignore=shutil.ignore_patterns("test-*"))
+    settings_path = home / "settings.json"
+    MATH = "warn-raw-math-notation.py"
+
+    def upgrade(tools):
+        """Install, swap the merged math binding for `tools`, and run --fix."""
+        env = dict(os.environ, CLAUDE_HOME=str(home), PYTHONIOENCODING="utf-8")
+
+        def run():
+            return subprocess.run([sys.executable, str(INSTALLER), "--fix"], env=env,
+                                  capture_output=True, text=True, encoding="utf-8")
+        settings_path.unlink(missing_ok=True)
+        run()
+        settings = json.loads(settings_path.read_text(encoding="utf-8"))
+        groups = settings["hooks"]["PreToolUse"]
+        wide = next(g for g in groups if g.get("matcher") == "Write|Edit|NotebookEdit")
+        guard = next(h for h in wide["hooks"] if MATH in h["command"])
+        wide["hooks"].remove(guard)
+        groups += [{"matcher": tool, "hooks": [{**guard, **edit}]}
+                   for tool, edit in tools.items()]
+        settings_path.write_text(json.dumps(settings), encoding="utf-8")
+        result = run()
+        return result, json.loads(settings_path.read_text(encoding="utf-8")) == settings
+
+    result, same = upgrade({"Write": {"if": "Write(*.qmd)"}, "Edit": {}, "NotebookEdit": {}})
+    check("--fix leaves a narrowed copy and its siblings alone, and says so",
+          same and result.returncode == 0 and "KEPT" in result.stdout
+          and "is not added" in result.stdout)
+    result, same = upgrade({"Write": {"if": "Write(*.qmd)"}})
+    check("--fix names the tools a held entry leaves bare, and exits 1",
+          same and result.returncode == 1 and "nothing covers Edit, NotebookEdit" in result.stdout)
 
 # --- --fix refuses while an ai-config plugin is enabled (ai-config#3145) ------
 def run_fix(home, *extra):

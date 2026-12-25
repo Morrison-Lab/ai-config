@@ -57,7 +57,7 @@ Given a review target (typically the branch diff `git diff origin/<default-branc
      A removal with neither is a finding, whether or not the content-preservation check passed ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#removed-content-lands-elsewhere-or-is-justified)).
    - A new algorithmic check (hook, `scripts/check-*.py`, gha workflow) added without a writer instruction and a reviewer instruction for the defect it catches, or one whose instruction only restates the check's name;
      `scripts/check-check-has-instructions.py` sees added files only, so read the diff for the rest ([`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md)).
-   - A diff that grows `hooks/hooks.json`, or raises the hook-list budget in `scripts/check-hook-budget.py`, without making room or citing evidence that the larger list loads after a worker restart.
+   - A diff that grows `hooks/hooks.json`, or raises the hook-list budget in `scripts/check-hook-budget.py`, without making room or citing evidence that the larger list loads after a worker restart, or that binds one hook under several tool-name matchers instead of one `|` list (a separate `Bash` entry is intended).
      An oversized hook list refuses every tool call in a cloud session ([`hook-first-push`](../../shared/workflow/hook-first-push.md), [#6752](https://github.com/Morrison-Lab/ai-config/issues/6752)).
    - In prose with definition divs, every term or symbol the text gives a meaning to, whether bolded, italicised, or introduced by a "let X be" clause, has its own definition div ([`informal-definitions`](../../shared/writing/informal-definitions.md)).
      Judge by content, not formatting.
@@ -242,6 +242,15 @@ On a reply or transcript, flag a thread or coordinator that ended a turn waiting
 without taking or starting the next unowned issue, or saying why none can be worked (ai-config#6999).
 Also flag a coordinator that left a stopped thread with queued work unrestarted, unless an exception in [Owners stay active](../../shared/workflow/keep-agent-on-backlog.md#owners-stay-active) applies.
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#the-rule).
+
+## Deferred findings with no issue
+
+On a pull request, read each reply to a review finding, and list the ones that put the finding off in any wording, such as "optional, leaving as is" or "worth doing someday".
+Open the issue each one links, and flag a reply that links none, or whose issue does not describe the finding.
+An issue that only blocks the change is not a tracking issue.
+A reply that shows the finding is wrong defers nothing.
+Do not report the output of `hooks/no-untracked-deferral.py` as your finding: it knows a fixed list of wordings and cannot tell what the linked issue covers.
+See [`ard`](../../skills/ard/SKILL.md) ("Deferrals must be tracked", [ai-config#6966](https://github.com/Morrison-Lab/ai-config/issues/6966)).
 
 ## Filed issues with no priority
 
@@ -449,6 +458,13 @@ See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-ca
 On a diff, script or command that runs `git filter-branch` or `git filter-repo`, check that it runs in a throwaway clone and that a person asked for the rewrite.
 Read the diff; do not report `hooks/no-git-history-rewrite.py`'s verdict as your finding.
 See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#history-rewrites).
+
+## Git identity writes
+
+On a diff, script or command that runs `git config`, check that no write to `user.*`, `author.*` or `committer.*` uses `--global` or `--system`.
+Check too that a test sets its identity on the throwaway repository it made.
+Read the diff; do not report `hooks/no-shared-git-identity-write.py`'s verdict as your finding.
+See [`assign-subagent-worktrees`](../../shared/workflow/assign-subagent-worktrees.md#never-write-the-git-identity-at-a-shared-scope).
 
 ## Repository deletion and access changes
 
@@ -816,7 +832,9 @@ The writer rule is in [`monitor-pushed-heads`](../../shared/workflow/monitor-pus
 
 ## Figures with a cut value axis
 
-On a diff that draws a figure in any tool or format (a Quarto chunk, matplotlib or plotly for a slide or Word file, a native PowerPoint chart, a Shiny app), check that a bar chart's value axis starts at zero, and that a dot or line plot of a count, rate or proportion that readers compare also starts at zero unless the quantity has no meaningful zero.
+On a diff that draws a figure in any tool or format (a Quarto chunk, matplotlib or plotly for a slide or Word file, a native PowerPoint chart, a Shiny app), check that every axis showing a ratio variable (one with a true zero, such as a count, length, price or rate) includes zero, whatever the mark, scatter plots and horizontal axes included.
+A variable with no true zero (a temperature in Celsius, a calendar year, an index) and a logarithmic axis are exempt.
+A scatter or line plot with no limit set for such an axis is a finding when its data sit away from zero, because the library's default range cuts the axis.
 Flag a caption or speaker note that warns about a cut axis instead of fixing it.
 Read the plotting code yourself, including limits computed at run time;
 do not report the output of `hooks/no-truncated-bar-axis.py` as your finding.
@@ -866,9 +884,11 @@ Report each one that the same message does not hyperlink.
 That includes a bare `#123` or `repo#123`, a PR named by its title alone, "the thread above", and an item named only in a table cell or a fenced line.
 Ezra, 2026-12-02: hyperlink every item he must act on, since one he has to find himself is an ask he cannot act on in one click.
 Read the message yourself;
-do not report the output of `hooks/no-bare-repo-ref.py`, `hooks/warn-bare-forge-reference.py`, `hooks/no-unlinked-thread-pointer.py`, `hooks/no-unlinked-session-mention.py` or `hooks/no-view-ask-without-link.py` as your finding.
+do not report the output of `hooks/no-bare-repo-ref.py`, `hooks/warn-bare-forge-reference.py`, `hooks/no-unlinked-thread-pointer.py`, `hooks/no-unlinked-session-mention.py`, `hooks/no-unlinked-card-mention.py` or `hooks/no-view-ask-without-link.py` as your finding.
+A decision card needs a link that opens the card itself, `(#cmsg_<thread>/cmsg_<card>)`, or a reprint of the card (Ezra, 2026-12-24: "always reprint cards or link to them").
+Report an open question he is asked to answer that is described without the word "card" and has neither, since `hooks/no-unlinked-card-mention.py` matches only that word.
 `hooks/no-view-ask-without-link.py` matches an ask-to-view phrase beside an artifact noun, so an ask worded another way ("it's yours to inspect", "here is the result") with a deliverable that has no link passes it: report those.
-Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR", "the card above") passes all four, and `warn-bare-forge-reference.py` only warns.
+Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR") passes all of them, and `warn-bare-forge-reference.py` only warns.
 See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6331](https://github.com/Morrison-Lab/ai-config/issues/6331)).
 
 ## CI job or check named without a link
@@ -946,6 +966,13 @@ Run the merges yourself;
 do not report the output of `scripts/pr-overlap.py` or `hooks/no-merge-list-without-conflict-check.py` as your finding, since the script compares file sets and the hook only checks that some comparison ran.
 See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-config#6330](https://github.com/Morrison-Lab/ai-config/issues/6330)).
 
+## Stacked PRs opened ready
+
+On a transcript or a set of PRs from one session, list each open PR whose base is another open PR's branch.
+Report one that is not a draft, unless its author, and no person, merges the whole stack.
+Read the base and draft state from the PR itself, since `hooks/warn-ready-stacked-pr.py` only sees the call that opens a PR, and not a base in a variable or a file, or a base changed later.
+See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-config#7111](https://github.com/Morrison-Lab/ai-config/issues/7111)).
+
 ## Unrequested sweeps
 
 On a transcript or a set of PRs from one session, check that each PR answers something the user asked for in their own words.
@@ -1017,6 +1044,7 @@ Report one where the branch did not conflict with `main`, needed no named fix on
 Moving the head re-runs the PR's CI and voids its review, so "main moved" or "freshen before review" is not a reason.
 Read the merge's parents yourself (`git merge-tree --write-tree` for a conflict, `git diff --name-only <base> <main> -- .github/workflows` for staleness);
 do not report the output of `hooks/no-routine-main-merge.py` as your finding.
+Two conflicts show only on GitHub, so do not report a merge that resolved one: a submodule pin that both sides had moved, and a branch with two merge bases (`git merge-base --all`).
 See [`sync-with-main`](../../shared/workflow/sync-with-main.md) ([ai-config#5988](https://github.com/Morrison-Lab/ai-config/issues/5988)).
 
 ## Tag slides asked about or handed off
@@ -1182,6 +1210,15 @@ On a notes-repo diff that adds or edits a definition div, check where each brack
 Flag a citation placed right after the defined term, or anywhere mid-sentence, when the source supports the whole definition: it goes after the claim, at the end of the definition's sentence.
 See [`citations`](../../shared/writing/citations.md#put-a-citation-right-after-the-claim-it-supports) and psw's [Place a citation right after the claim it supports](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#place-citation-after-claim) ([gha#2346](https://github.com/Morrison-Lab/gha/issues/2346)).
 
+## Claim argued in a remark
+
+On a notes-repo diff that adds or edits a `#rem-` or `.remark` div, read the remark for a claim about the math that it gives reasons for.
+Flag it: the claim belongs in a result div with a proof.
+A synonym, some history, a scope limit or a motivation is commentary, so do not flag it.
+For a claim that something has mean zero, also check that the statement and its proof name what the mean is conditioned on.
+gha's `check-results-in-remarks` flags only a remark that displays an equation, so read the prose yourself.
+See [`quarto-remarks-vs-callouts`](../../shared/writing/quarto-remarks-vs-callouts.md#a-claim-argued-in-a-remark-is-a-result) ([ai-config#6979](https://github.com/Morrison-Lab/ai-config/issues/6979)).
+
 ## Definition that says what the term does
 
 On a notes-repo diff that adds or edits a definition div for a noun, check that its defining sentence says what the term is ("A **function** ... is a subset of ..."), not what it does ("A function ... assigns to each ...").
@@ -1334,6 +1371,21 @@ Flag wording the hook cannot parse, such as a placeholder built in a variable an
 Read the text; do not report `hooks/warn-mcp-body-artifacts.py`'s verdict as your finding.
 See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md#check-what-a-forge-write-tool-will-keep).
 
+## PR called unreviewed without reading its comments
+
+On a transcript, message or comment that says a PR has no review or verdict, find the read of that PR's conversation comments (`issues/N/comments`) behind it.
+Flag the claim when the only evidence is an empty `pulls/N/comments`, a read of a different PR, or a read from before the latest user message.
+Flag wording the hook cannot parse too, such as a claim that names the PR only by its title.
+Read the transcript; do not report `hooks/no-unreviewed-claim-without-comments-read.py`'s verdict as your finding.
+See [`recheck-review-findings`](../../shared/workflow/recheck-review-findings.md).
+
+## Post sent beside the Write of its body
+
+On a transcript or script that posts a comment, issue, PR body or commit message from a file, check that each post's file has a name of its own and that the post runs after the Write of that file returned, not in the same step.
+Flag a reused body file name, and a posted text that repeats an earlier post where new text was meant, which a refused Write produces (ai-config#7208).
+Read the posts; do not report `hooks/no-stale-body-file-post.py`'s verdict as your finding.
+See [`heredoc-backslash-collapse`](../../shared/coding/heredoc-backslash-collapse.md).
+
 ## Link in a div title
 
 On a diff that edits a notes page, or a filter or extension that adds links, look at the rendered titles of the definitions, results, examples, exercises, proofs, solutions, remarks and callouts it touches.
@@ -1343,9 +1395,30 @@ Do not ask for a missing link on a word of a title: the link belongs in the body
 
 On a diff that edits a shared rule, skill, hook or script, run `python3 scripts/check-personal-identifiers.py` and flag any machine name (`cf463-NN`), home path or maintainer account the diff adds, which belongs in per-user configuration (ai-config#5187).
 
+## Full URL to a label on another lab site
+
+On a diff to a notes repository that tracks `cross-site-xrefs.lua`, read each added link to `https://morrison-lab.github.io/<site>/<page>.html#<label>`.
+Flag one whose label the other site's `anchor-index.json` lists, and give the short form, `[text](@site:label)`.
+Read the index yourself: `hooks/warn-full-url-lab-link.py` does not, and it misses text written through a script.
+Do not ask for the short form on a line the diff leaves alone.
+See [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md#a-label-on-another-lab-site) ([ai-config#6856](https://github.com/Morrison-Lab/ai-config/issues/6856)).
+
 ## Page without section headings
 
 On a diff that changes a notes page or a file it includes, list the page's section headings as rendered, includes expanded.
 Flag a long page with none or only one, and a long stretch before the first ([`grouping-levels`](../../shared/writing/grouping-levels.md#check-the-headings-of-every-page-you-change), Ezra, 2026-12-23).
 gha's `check-heading-siblings` counts headings and words, so whether each heading names what its section holds is yours to judge.
 Do not flag a short redirect stub.
+
+## Formula lost in a rewording
+
+On a diff that rewords prose, a code comment, a caption or a plot label, list each formula on the removed lines, whether in math delimiters or in plain text such as `H(t) = -log(S(t))`.
+Flag one that is neither on the added lines nor at a place the new text links to, unless the pull request says why it went ([`informal-definitions`](../../shared/writing/informal-definitions.md#rewording-a-passage-keeps-its-formulas), Ezra, 2026-12-24).
+A formula rewritten with macros or in new notation is not lost.
+
+## Question or status posted again
+
+On a transcript, list the replies sent since the user last wrote.
+Flag one that asks an open question again or restates an earlier status with nothing new, in the same words or new ones ([`present-decisions-one-at-a-time`](../../shared/workflow/present-decisions-one-at-a-time.md), ai-config#3883).
+`hooks/remind-repeated-reply.py` sees only shared wording, so a reworded repeat is yours to catch.
+A reply that adds a result, a blocker or a new decision is not a repeat.

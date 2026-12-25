@@ -65,6 +65,31 @@ class HookBudget(unittest.TestCase):
         self.assertEqual(self.run_on({"hooks": []}).returncode, 2)
         self.assertEqual(self.run_on({"hooks": {"Stop": [{"x": 1}]}}).returncode, 2)
 
+    def split(self, *groups) -> subprocess.CompletedProcess:
+        return self.run_on({"hooks": {"PreToolUse": [
+            {"matcher": m, "hooks": [{"type": "command", "command": "python3 h.py", **extra}]}
+            for m, extra in groups]}})
+
+    def test_one_hook_under_two_name_lists_fails(self):
+        out = self.split(("Write", {"why": "a"}), ("Edit|NotebookEdit", {"_note": ["b"]}))
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("python3 h.py: Write, Edit|NotebookEdit", out.stdout)
+
+    def test_every_name_list_form_the_harness_reads_is_seen(self):
+        for matcher in ("mcp__claude-code-remote__create_session", "Write, Edit", "Write,Edit"):
+            with self.subTest(matcher=matcher):
+                self.assertEqual(self.split((matcher, {}), ("NotebookEdit", {})).returncode, 1)
+
+    def test_entries_that_one_name_list_cannot_bind_pass(self):
+        for groups in ((("Write|Edit", {}),),
+                       (("Bash", {}), ("Write|Edit", {})),
+                       (("", {}), ("Write", {})),
+                       (("mcp__github__.*", {}), ("Write", {})),
+                       (("Write", {"timeout": 5}), ("Edit", {"timeout": 9}))):
+            with self.subTest(groups=groups):
+                out = self.split(*groups)
+                self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
     def test_repo_hooks_json_within_budget(self):
         out = subprocess.run([sys.executable, str(SCRIPT)],
                              capture_output=True, text=True)

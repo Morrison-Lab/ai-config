@@ -60,6 +60,12 @@ GH_API_LONG_VALUE = frozenset({
 })
 # `-p` is `--preview`, which takes a value; `--paginate` has no short form (gh 2.89).
 GH_API_SHORT_VALUE = "XfFHpqt"
+# `gh pr create` options that take a value (gh 2.89), so their value is not a flag.
+PR_CREATE_LONG_VALUE = frozenset({
+    "--assignee", "--base", "--body", "--body-file", "--head", "--label", "--milestone",
+    "--project", "--recover", "--repo", "--reviewer", "--template", "--title",
+})
+PR_CREATE_SHORT_VALUE = "aBbFHlmpRrTt"
 # repos/<owner>/<repo>/pulls, or repos/$REPO/pulls with one variable for both.
 REPO_PART = r"(?:(?P<owner>[^/?\s$]+)/(?P<repo>[^/?\s]+)|\$\{?\w+\}?|[^/?\s]+/[^/?\s]+)"
 PULLS_ENDPOINT = re.compile(
@@ -185,8 +191,10 @@ def _substitutions(text):
     return out
 
 
-def _gh_api_options(args):
-    """(name, value) for each word of `gh api <args>`, read as gh's pflag does.
+def _gh_options(args, long_value, short_value):
+    """(name, value) for each word of a gh command's `args`, read as gh's pflag does.
+
+    LONG_VALUE and SHORT_VALUE name that command's options that take a value.
 
     A positional's name is "". A short flag's value may be attached, follow
     `=`, or end a cluster: `-XDELETE`, `-X=DELETE`, `-iXDELETE`, `-iX DELETE`.
@@ -198,21 +206,27 @@ def _gh_api_options(args):
                 yield "", rest
         elif tok.startswith("--"):
             name, eq, value = tok.partition("=")
-            if name in GH_API_LONG_VALUE and not eq:
+            if name in long_value and not eq:
                 value = next(words, "")
             yield name, value
         elif tok.startswith("-") and len(tok) > 1:
-            letters = tok.partition("=")[0]  # `-i=false` sets a boolean
-            at = next((i for i, c in enumerate(letters) if c in GH_API_SHORT_VALUE), None)
-            if at is None:
-                yield tok, ""
-                continue
-            value = tok[at + 1:]
-            if value.startswith("=") and len(value) > 1:
-                value = value[1:]
-            yield "-" + tok[at], value or next(words, "")
+            letters, _, setting = tok.partition("=")  # `-i=false` sets a boolean
+            for at, letter in enumerate(letters[1:], start=1):
+                if letter not in short_value:
+                    yield "-" + letter, setting if at == len(letters) - 1 else ""
+                    continue
+                value = tok[at + 1:]
+                if value.startswith("=") and len(value) > 1:
+                    value = value[1:]
+                yield "-" + letter, value or next(words, "")
+                break
         else:
             yield "", tok
+
+
+def _gh_api_options(args):
+    """`_gh_options` for the arguments of `gh api`."""
+    return _gh_options(args, GH_API_LONG_VALUE, GH_API_SHORT_VALUE)
 
 
 def _gh_api_endpoint(args):
@@ -309,6 +323,51 @@ def command_creates_pr(command):
     """True when a shell command opens a PR (gh pr create/new, gh api POST .../pulls, curl POST)."""
     argvs = _argvs(command, lambda t: FALLBACK_PR_CREATE.search(t) or FALLBACK_API_CREATE.search(t))
     return argvs is None or any(_creates_pr_argv(a) for a in argvs)
+
+
+def _is_true(value):
+    """Whether a flag's or field's text sets a boolean, as gh reads it."""
+    return str(value).strip().lower() in ("true", "1", "t")
+
+
+def _created_pr_target(argv):
+    """(base, draft) of the PR that `argv` opens with gh; None when it opens none.
+
+    BASE is None when the call names no base or sends it in an `--input` body."""
+    gh = _program(argv, "gh")
+    base, draft = None, False
+    if gh and len(gh) > 2 and gh[1] == "pr" and gh[2] in GH_PR_CREATE_WORDS:
+        for name, value in _gh_options(gh[3:], PR_CREATE_LONG_VALUE, PR_CREATE_SHORT_VALUE):
+            if name in ("-B", "--base"):
+                base = value
+            elif name in ("-d", "--draft"):
+                draft = _is_true(value or "true")
+        return base, draft
+    if gh and len(gh) > 1 and gh[1] == "api" and _gh_api_creates_pr(gh[2:]):
+        for field in _gh_api_endpoint(gh[2:])[2]:
+            key, _, value = field.partition("=")
+            if key == "base":
+                base = value
+            elif key == "draft":
+                draft = _is_true(value)
+        return base, draft
+    return None
+
+
+def created_pr_targets(tool, args):
+    """[(base, draft)] of each PR the tool call (name, input dict) opens.
+
+    Reads `gh pr create|new`, `gh api .../pulls` and the GitHub MCP tool. A PR
+    opened through xargs or curl, or by a command that does not split, is not
+    read."""
+    if not isinstance(args, dict):
+        return []
+    if CREATE_PR_TOOL.match(standard_github_name(tool) or str(tool or "")):
+        return [(args.get("base"), _is_true(args.get("draft")))]
+    if tool != "Bash":
+        return []
+    argvs = _argvs(args.get("command"), lambda t: False) or []
+    return [target for argv in argvs if (target := _created_pr_target(argv))]
 
 
 def created_pr_repo(command):

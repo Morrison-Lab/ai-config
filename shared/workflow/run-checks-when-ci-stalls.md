@@ -17,7 +17,7 @@ run the same checks yourself and keep working.
 
 - Run what the CI would run, with the repository's own local runner where one exists:
   - lds: `python3 tools/run_local_checks.py`, plus the render of each parent chapter you changed;
-  - ai-config: `python3 scripts/run-local-validation.py --changed --base origin/main`, and the test of each hook you changed;
+  - ai-config: `python3 scripts/run-local-validation.py --changed --base origin/main`, which also runs every test that names or loads a file you changed;
   - any repository calling `Morrison-Lab/gha`: the check scripts from a gha clone beside the checkout, with the inputs its workflows pass;
   - an R package: `devtools::check()` or the package's own test command.
 - Fix what the checks find, push, and move on to the next piece: stack the next PR, get the non-Claude read on the head, or pick up the next backlog item.

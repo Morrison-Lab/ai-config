@@ -1571,11 +1571,14 @@ wt_iso_root, wt_iso_bare, wt_iso_run = gitrepo(
 wt_iso_b = tempfile.mkdtemp()
 wt_iso_run(f"git worktree add -q -b feat-iso-b {wt_iso_b} main")
 wt_iso_run("git push -q -u origin feat-iso-b", cwd=wt_iso_b)
-wt_iso_run(HOOK, cwd=wt_iso_b)
+# A message of its own: an empty commit made in the same second as worktree
+# A's, on the same parent with the same message, would have the same SHA.
+wt_iso_run("git commit --allow-empty -m hook-iso-b", cwd=wt_iso_b)
 
 iso_b_head = subject._rev_parse(wt_iso_b, "HEAD")
 iso_a_head = subject._rev_parse(wt_iso_root, "HEAD")
 assert iso_b_head is not None and iso_a_head is not None
+assert iso_b_head != iso_a_head
 
 h_iso, path_iso = tempfile.mkstemp()
 with os.fdopen(h_iso, "w") as stream:

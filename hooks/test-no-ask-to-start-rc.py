@@ -16,6 +16,8 @@ COMMENT = "mcp__github__add_issue_comment"
 
 # (name, tool, field, text, should_deny)
 CASES = [
+    ("ask after a quoted line", POST, "text", "> earlier note\n\nPlease start Remote Control on cf463-02.", True),
+    ("ask only inside a quoted line", POST, "text", "> Please start Remote Control on cf463-02.\n\nThat is done.", False),
     ("please start RC", POST, "text", "Please start Remote Control on cf463-02 so I can run the dry run.", True),
     ("can you run claude remote-control", POST, "text", "Can you run `claude remote-control` in ~/Documents/claude-fetch?", True),
     ("you need to launch RC", POST, "text", "You'll need to launch RC on the XPS before I can continue.", True),

@@ -355,6 +355,174 @@ CASES = [
      "Antigravity GENERIC tool result containing offer is not assistant prose"),
     ([TOOL, {"source": "MODEL", "type": "PLANNER_RESPONSE", "content": "Want me to file an issue for this?"}], True,
      "Antigravity PLANNER_RESPONSE containing offer blocks"),
+    (
+        [TOOL, say(
+            "That change edits an instruction file, so it would go in its own PR, separate from the sweep. Should I open it?"
+        )],
+        True,
+        "should I open it, after a described change (#4832)",
+    ),
+    (
+        [TOOL, say(
+            "If you want, I can open an issue there."
+        )],
+        True,
+        "if you want, I can open an issue (#4832)",
+    ),
+    (
+        [TOOL, say(
+            "The parser drops the last row. If you'd like, I'll file it."
+        )],
+        True,
+        "if you'd like, I'll file it",
+    ),
+    (
+        [TOOL, say(
+            "I could raise a follow-up issue for the second case."
+        )],
+        True,
+        "I could raise a follow-up issue",
+    ),
+    (
+        [TOOL, say(
+            "Shall I open the tracking issue now?"
+        )],
+        True,
+        "shall I open the tracking issue",
+    ),
+    (
+        [TOOL, say(
+            "I opened the issue at https://github.com/o/r/issues/1576."
+        )],
+        False,
+        "a report of an opened issue",
+    ),
+    (
+        [TOOL, say(
+            "Should I force-push, or should I delete the branch?"
+        )],
+        False,
+        "a question about a destructive step",
+    ),
+    (
+        [TOOL, say(
+            "If you want, I can open it in the preview pane."
+        )],
+        False,
+        "open it, meaning view it",
+    ),
+    (
+        [TOOL, say(
+            "Should I open the PR as a draft?"
+        )],
+        False,
+        "a question about a PR stays the user's",
+    ),
+    (
+        [TOOL, say(
+            "The rule names two shapes:\n\n> If you want, I can open an issue there.\n\nBoth are now matched."
+        )],
+        False,
+        "the shape inside a blockquote",
+    ),
+    (
+        [TOOL, say(
+            "The hook now matches `should I open it?` too."
+        )],
+        False,
+        "the shape inside a code span",
+    ),
+    (
+        [TOOL, say(
+            "Should I open one PR or two?"
+        )],
+        False,
+        "a question about how many PRs",
+    ),
+    (
+        [TOOL, say(
+            "Should I open it as a draft PR, or ready for review?"
+        )],
+        False,
+        "a question about draft state",
+    ),
+    (
+        [TOOL, say(
+            "Should I raise it to 30 seconds?"
+        )],
+        False,
+        "raise, meaning increase",
+    ),
+    (
+        [TOOL, say(
+            "If you want, I can open a pull request that fixes the issue."
+        )],
+        False,
+        "an offer of a PR that names an issue",
+    ),
+    (
+        [TOOL, say(
+            "If you want, I can raise the timeout to fix the bug."
+        )],
+        False,
+        "raise a timeout",
+    ),
+    (
+        [TOOL, say(
+            "I can open a draft PR for this follow-up."
+        )],
+        False,
+        "a PR for a follow-up",
+    ),
+    (
+        [TOOL, say(
+            "I can open the tracking issue, but its comments do not load."
+        )],
+        False,
+        "opening an existing issue to read it",
+    ),
+    (
+        [TOOL, say(
+            "I can open a follow-up PR once this merges."
+        )],
+        False,
+        "a follow-up PR",
+    ),
+    (
+        [TOOL, say(
+            "I could raise an exception when the bug condition occurs."
+        )],
+        False,
+        "raise an exception",
+    ),
+    (
+        [TOOL, say(
+            "I'll raise the issue with the registrar in my email."
+        )],
+        False,
+        "a statement about raising a matter",
+    ),
+    (
+        [TOOL, say(
+            "I'll open an issue for the flaky test now."
+        )],
+        False,
+        "a plan, not an offer",
+    ),
+    (
+        [TOOL, say(
+            "I'll open the issue page and check its labels."
+        )],
+        False,
+        "opening an issue's page",
+    ),
+    (
+        [TOOL, say(
+            "I could file an issue about the flaky test if you like."
+        )],
+        True,
+        "could file, asked back",
+    ),
 ]
 
 

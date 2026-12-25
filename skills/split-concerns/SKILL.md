@@ -69,6 +69,16 @@ split it into a stack of narrower PRs rather than into independent ones
 Each PR in the stack is small enough to review on its own,
 and earlier ones can merge while later ones are still in review.
 
+The steps below are only for the pieces that need another piece.
+Run the two tests in [`stack-prs`](../stack-prs/SKILL.md) (dependency and overlap) on each piece first.
+
+- **Do:** base a piece on `main` when neither test passes for it,
+  and open it as a PR of its own.
+- **Don't:** stack a piece on another only because both came out of one PR.
+  A split made for a size cap often adds separate files,
+  and stacking those turns parallel PRs into a chain of rebuilds
+  ([ai-config#5606](https://github.com/Morrison-Lab/ai-config/issues/5606)).
+
 1. **Order the concerns** so that each one needs only the ones before it:
    refactors and renames first, then the substantive change,
    then docs that cover it

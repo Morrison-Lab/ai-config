@@ -221,6 +221,12 @@ def check_session_done_disqualification(text: str, cwd: str = "") -> str:
 
 
 def last_text(path: str) -> str:
+    """The final reply the transcript holds."""
+    return read_transcript(path)[0]
+
+
+def read_transcript(path: str) -> tuple:
+    """Return `(final reply, whether it went through a reply tool)`."""
     last_text_val = ""
     last_reply = ""
     saw_reply_tool = False
@@ -379,9 +385,9 @@ def last_text(path: str) -> str:
                             consecutive_assistant = True
                             curr_msg_id = msg_id
     except Exception:
-        return ""
+        return "", False
     chosen = last_reply if saw_reply_tool else last_text_val
-    return chosen if chosen.strip() else ""
+    return (chosen if chosen.strip() else ""), saw_reply_tool
 
 
 def _extract_from_blocks(blocks):
@@ -418,7 +424,14 @@ def extract_text_from_payload(payload):
         or ""
     )
     if tpath:
-        text = last_text(tpath)
+        text, from_reply_tool = read_transcript(tpath)
+        # The transcript is written behind the session, so at Stop time it can
+        # still end at an earlier message (ai-config#2500). The payload's own
+        # field is the final message, so it wins, except over a reply tool:
+        # there the final message is narration the user never sees.
+        final = payload.get("last_assistant_message")
+        if isinstance(final, str) and final.strip() and not from_reply_tool:
+            return final
         if text:
             return text
 

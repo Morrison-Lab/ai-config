@@ -7,10 +7,12 @@ import sys
 import tempfile
 
 HOOK = os.path.join(os.path.dirname(os.path.realpath(__file__)), "require-guide-rules.py")
-PSC = [("Read", {"file_path": "/home/u/psc/chapters/coding-style.qmd"}),
-       ("Read", {"file_path": "/home/u/psc/chapters/coding-practices.qmd"})]
+PSC = [("Read", {"file_path": "/home/u/psc/chapters/coding-style/_naming.qmd"}),
+       ("Read", {"file_path": "/home/u/psc/chapters/coding-practices/_testing.qmd"})]
+PSC_STUBS = [("Read", {"file_path": "/home/u/psc/chapters/coding-style.qmd"}),
+             ("Read", {"file_path": "/home/u/psc/chapters/coding-practices.qmd"})]
 PSC_WINDOWS = [("Read", {"file_path": "C:\\Users\\u\\psc\\chapters\\" + name})
-               for name in ("coding-style.qmd", "coding-practices.qmd")]
+               for name in ("coding-style\\_naming.qmd", "coding-practices\\_testing.qmd")]
 PDV = [("Read", {"file_path": "/home/u/pdv/chapters/colors.qmd"}),
        ("Read", {"file_path": "/home/u/pdv/chapters/interactive-figures.qmd"}),
        ("Read", {"file_path": "/home/u/pdv/chapters/legends.qmd"})]
@@ -75,6 +77,12 @@ check("py file denied", run(edit("/repo/tools/a.py", [])) is not None)
 check("jl file denied", run(edit("/repo/src/a.jl", [])) is not None)
 check("R file allowed after psc reads", run(edit("/repo/R/f.R", PSC)) is None)
 check("R file allowed after psc reads by Windows paths", run(edit("/repo/R/f.R", PSC_WINDOWS)) is None)
+stub_only = reason(run(edit("/repo/R/f.R", PSC_STUBS)))
+check("reading only psc's include-line stubs is denied (ai-config#6825)",
+      "psc/coding-style.qmd" in stub_only and "psc/coding-practices.qmd" in stub_only)
+check("the deny reason says why a stub does not count", "holds only include lines" in stub_only)
+check("a stub read beside its subfiles counts",
+      run(edit("/repo/R/f.R", PSC_STUBS + PSC)) is None)
 check("partial psc read names the missing chapter",
       "coding-practices" in reason(run(edit("/repo/R/f.R", PSC[:1]))))
 check("qmd with an R chunk denied", "psc/" in reason(run(edit("/repo/chapters/a.qmd", [], R_CHUNK))))
@@ -82,15 +90,15 @@ check("qmd prose only ignored", run(edit("/repo/chapters/a.qmd", [], "Some prose
 urls = [("WebFetch", {"url": "https://morrison-lab.github.io/psc/chapters/%s.html" % n})
         for n in ("coding-style", "coding-practices")]
 check("WebFetch reads discharge", run(edit("/repo/R/f.R", urls)) is None)
-bash = [("Bash", {"command": "cat /home/u/psc/chapters/%s.qmd" % n})
+bash = [("Bash", {"command": "cat /home/u/psc/chapters/%s/*.qmd" % n})
         for n in ("coding-style", "coding-practices")]
 check("Bash cat reads discharge", run(edit("/repo/R/f.R", bash)) is None)
-ls = [("Bash", {"command": "ls /home/u/psc/chapters/%s.qmd" % n})
+ls = [("Bash", {"command": "ls /home/u/psc/chapters/%s/" % n})
       for n in ("coding-style", "coding-practices")]
 check("Bash ls does not discharge", run(edit("/repo/R/f.R", ls)) is not None)
 check("non-psc read does not count",
-      run(edit("/repo/R/f.R", [("Read", {"file_path": "/x/coding-style.qmd"}),
-                               ("Read", {"file_path": "/x/coding-practices.qmd"})])) is not None)
+      run(edit("/repo/R/f.R", [("Read", {"file_path": "/x/coding-style/_a.qmd"}),
+                               ("Read", {"file_path": "/x/coding-practices/_a.qmd"})])) is not None)
 
 # pdv
 check("fig-named qmd denied", "pdv/" in reason(run(edit("/repo/chapters/_subfiles/x/_fig-a.qmd", []))))

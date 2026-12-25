@@ -53,29 +53,6 @@ adjacency between segments, not on raw text or on "these ingredients
 appear somewhere in the command" -- a forced removal that merely shares a
 command with an unrelated `||` or an unrelated loop does not trip it.
 Fails OPEN on any parse trouble.
-
-## Known limitation: a loop opener with nothing before it on its own line
-is not counted
-
-The loop-depth tracker (`find_offense`'s `loop_depth`/`loop_forced` loop)
-only recognizes a `for`/`while`/`until` keyword at `argv[0]` of its own
-segment. A NESTED loop opened on the same segment as the outer loop's
-`do` -- e.g. `for p in a b; do while true; do echo hi; done; git
-worktree remove --force "$p"; done`, real executable bash, forcing every
-outer iteration -- puts `while` at `argv[1]`, not `argv[0]` (the segment
-is `['do', 'while', 'true']`, since no operator separates the outer `do`
-from the inner `while`), so the inner loop's own OPEN is never counted
-while its `done` still decrements the depth the OUTER loop set. The net
-effect: a forced removal that follows can be missed. Found by an
-adversarial review (2026-09-10) that hand-constructed and ran this exact
-command. Tracked as
-[ai-config#3525](https://github.com/Morrison-Lab/ai-config/issues/3525).
-Left undocumented-but-unfixed rather than blocking a merge on it: the
-hook only ever warns, so this is a coverage gap rather than a safety
-regression, and a nested-loop `do`/`while` on one line is a rare enough
-shape that the fix (peel loop keywords from anywhere in a segment's
-argv, not just position 0) is better done as its own change with its
-own tests than folded into this one under review pressure.
 """
 import json
 import os
@@ -98,6 +75,10 @@ except Exception as _exc:  # broken install; fail open and say so
     _comment_free = _heredoc_free = None
 
 _LOOP_KEYWORDS = {"for", "while", "until"}
+# Words that open a body and share a segment with its first command: in
+# `do while true; do ...` no operator separates the outer `do` from the inner
+# `while`, so the loop keyword sits at argv[1] (ai-config#3525).
+_BODY_OPENERS = {"do", "then", "else", "elif", "if", "{", "!", "time"}
 # Same literal set `scripts/lib/shellcmd.py`'s `_SHELL_OPS` uses -- an
 # operator token is one whose characters are ALL drawn from here (which
 # includes `;`, despite the name suggesting only parens/pipe/ampersand).
@@ -169,6 +150,14 @@ def _worktree_remove_forced(argv):
     return "--force" in rest[1:] or "-f" in rest[1:]
 
 
+def _without_body_openers(argv):
+    """ARGV from its first word that is not a body opener."""
+    start = 0
+    while start < len(argv) and argv[start] in _BODY_OPENERS:
+        start += 1
+    return argv[start:]
+
+
 def find_offense(command):
     """`(pipe_fallback, loop_forced)` booleans for COMMAND, or `None` on a
     parse failure (caller reads that as fail-open)."""
@@ -192,7 +181,8 @@ def find_offense(command):
 
     loop_depth = 0
     loop_forced = False
-    for _op, argv in segments:
+    for _op, words in segments:
+        argv = _without_body_openers(words)
         if not argv:
             continue
         if argv[0] in _LOOP_KEYWORDS:

@@ -111,6 +111,8 @@ CASES += [
         (True, "a push that names no repo-work path", "Bash", {"command": "git push -u origin b"}),
         (False, "opening a PR", "mcp__github__create_pull_request_with_copilot", {"title": "x"}),
         (False, "deleting a repo file", "mcp__github__delete_file", {"path": "a.md"}),
+        (False, "writing a repo file", "mcp__github__create_or_update_file", {"path": "a.md"}),
+        (False, "gh issue new", "Bash", {"command": "gh issue new --title t --body-file b.md"}),
         (True, "listing issues with fields", "Bash", {"command": "gh api -X GET repos/o/r/issues -f state=open"}),
         (True, "a command inside an echo", "Bash", {"command": "echo 'gh api repos/o/r/issues -f title=t'"}),
         (False, "--field", "Bash", {"command": "gh api repos/o/r/issues --field title=t"}),

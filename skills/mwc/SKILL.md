@@ -670,6 +670,9 @@ A crossref-only batch counts too (Ezra, 2026-12-23: "crossref only batches shoul
 each changed line only turns a back-reference written in words ("the exercise just before this one") into a crossref to the same item.
 The guard does not pass it, so read the diff and clear it with `ALLOW_MERGE=1`;
 a reworded task or a new sentence in the same PR makes it content.
+Before you clear a formatting-only PR with `ALLOW_MERGE=1`, check that no markup change alters what a reader sees,
+such as a hiding div, a reworded callout `title` or a changed list level:
+[`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant) lists them ([ai-config#6566](https://github.com/Morrison-Lab/ai-config/issues/6566)).
 
 The grant is decided by what the PR changes,
 so the guard reads the PR's file list from GitHub (`gh api .../pulls/N/files`,

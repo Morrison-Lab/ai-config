@@ -143,7 +143,8 @@ def evaluate_ast_flags(node: ast.AST | None) -> int:
     if node is None:
         return 0
     if isinstance(node, ast.Constant) and isinstance(node.value, int):
-        return node.value
+        # DEBUG only prints the parse tree, which would land in this check's own output.
+        return node.value & ~re.DEBUG
     if isinstance(node, ast.Attribute):
         if isinstance(node.value, ast.Name) and node.value.id == "re":
             return RE_FLAG_MAP.get(node.attr, 0)

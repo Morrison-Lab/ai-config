@@ -1591,7 +1591,7 @@ A script or hook that reads a Markdown file passes `swallow_unclosed=True`, and 
 
 On a diff that records a rule with a dated quote from the user, compare the rule's text with the quote, and with the issue or message it links.
 Flag a condition, prohibition or duty that the quote does not hold and that is not labelled as the agent's proposal, and a changed strength ("sometimes ok" recorded as "fine", "should" as "must").
-Flag a rule that cites the user with no quote.
+Flag a rule that cites the user with no quote when the issue or message it links holds one.
 See [`read-instructions-fully`](../../shared/workflow/read-instructions-fully.md#keep-to-the-users-words-when-you-record-a-rule).
 
 ## Script or instruction that stops programs by name

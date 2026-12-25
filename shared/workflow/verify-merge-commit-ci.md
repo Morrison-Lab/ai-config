@@ -29,7 +29,8 @@ The check has to be armed or awaited, not remembered:
   [`scripts/check-merge-commit-ci.py`](../../scripts/check-merge-commit-ci.py)
   `-R <owner>/<repo> --sha <merge-sha>` ---
   exit 0 is clean, exit 1 is not-clean (a run failed or is still in progress),
-  and exit 3 means the SHA resolved to a real commit but no workflow runs are attached to it yet.
+  and exit 3 means the SHA resolved to a real commit but no workflow runs of its own are attached to it yet
+  (the output says when the only runs found came from another branch).
   In a session with no `gh` on `PATH` (a cloud/web session), read the same thing through the GitHub MCP server's
   `actions_list` tool instead, per [`tool-mappings.md`](../../tool-mappings.md);
   the script itself is the local-CLI path, not the only path.

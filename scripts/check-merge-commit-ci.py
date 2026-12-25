@@ -422,7 +422,14 @@ def evaluate(runs: List[Dict[str, Any]], repo: Optional[str] = None) -> int:
             f"{run.get('html_url', '')}"
         )
     if not runs:
-        print("No workflow runs found for this SHA yet.", file=sys.stderr)
+        if foreign:
+            print(
+                "Every run found for this SHA was triggered by a run for "
+                "another branch; this commit has none of its own yet.",
+                file=sys.stderr,
+            )
+        else:
+            print("No workflow runs found for this SHA yet.", file=sys.stderr)
         print(
             "This is NOT a clean verdict -- retry once the push-triggered "
             "workflows have had time to register.",

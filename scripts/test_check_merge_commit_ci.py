@@ -627,6 +627,7 @@ check("an unfinished push run has not triggered a gate", "Not counted" in out, o
 
 code, out = capture_evaluate([gate("10:05:00", "success")])
 check("only another branch's runs -> exit 3, not clean", code == mod.NO_RUNS_EXIT, out)
+check("only another branch's runs -> says so", "none of its own yet" in out, out)
 
 # --- parse_runs() tests ----------------------------------------------------
 

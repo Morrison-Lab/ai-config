@@ -611,6 +611,11 @@ comment = timed("Claude Code", "issue_comment", "skipped", "10:04:50", "10:04:59
 code, out = capture_evaluate([PUSH, comment, gate("10:05:00")])
 check("a comment run does not make a gate this commit's own", code == 0, out)
 
+for event in ("workflow_dispatch", "schedule"):
+    manual = timed("Quarto Publish", event, "success", "10:30:00", "10:40:00")
+    code, out = capture_evaluate([PUSH, manual, gate("10:40:02")])
+    check(f"a gate a {event} run triggered is counted", code == mod.NOT_CLEAN_EXIT, out)
+
 undated = {**gate("10:05:00"), "created_at": None}
 code, out = capture_evaluate([PUSH, undated])
 check("a gate with no creation time is counted", code == mod.NOT_CLEAN_EXIT, out)

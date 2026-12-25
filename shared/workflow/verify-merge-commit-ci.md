@@ -44,7 +44,7 @@ The check has to be armed or awaited, not remembered:
   so exit 3 here means a real commit with no runs, never a typo'd or wrong-repo SHA silently reading the same way.
 - **A `workflow_run` run on this commit may belong to an open PR.**
   GitHub attaches every such run to `main`'s HEAD, whatever branch triggered it.
-  The script lists the ones no push run of this commit could have triggered as "Not counted" and leaves them out of the verdict ([ai-config#4651](https://github.com/Morrison-Lab/ai-config/issues/4651)).
+  The script lists the ones no run of this commit could have triggered as "Not counted" and leaves them out of the verdict ([ai-config#4651](https://github.com/Morrison-Lab/ai-config/issues/4651)).
 - **A `workflow_run`-triggered workflow can start after this check already ran.**
   `preview-deploy.yml`, `check-equation-renders.yml`, and similar workflows in the lab's repos trigger on `workflow_run`
   and do not start until that upstream run finishes ---

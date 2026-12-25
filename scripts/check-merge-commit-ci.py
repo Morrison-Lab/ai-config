@@ -23,11 +23,13 @@ and a red one says nothing about the merge (ai-config#4651). The runs API
 does not name the triggering run, so this script asks the opposite
 question: could any run of THIS commit have triggered it? A trigger fires
 when a run is requested, starts, or completes, and the triggered run
-appears within seconds. When no push run of this commit has such a moment
+appears within seconds. When no run of this commit has such a moment
 in the `TRIGGER_LAG` before the `workflow_run` run was created, that run is
 listed as "not counted" and does not affect the verdict. Every doubtful
-case is counted: a missing timestamp, a push run that was re-run (its
-earlier finish time is gone), or a coincidence in time.
+case is counted: a missing timestamp, a run that was re-run (its earlier
+finish time is gone), or a coincidence in time. Runs started by a comment
+or a review are not possible triggers: they attach to `main`'s HEAD too,
+but they are about a PR.
 
 NOT COVERED. A workflow triggered by `workflow_run` (a deploy that waits on
 a build, a post-publish check) does not start until that upstream run
@@ -140,9 +142,16 @@ NO_RUNS_EXIT = 3
 # report so explicitly rather than getting it for free.
 OK_CONCLUSIONS = {"success", "skipped"}
 
-# Events whose runs are about the commit itself. An `issue_comment` or a
-# dispatched run also attaches to `main`'s HEAD, but it is about a PR.
-COMMIT_EVENTS = {"push", "dynamic"}
+# Events whose runs attach to `main`'s HEAD although they are about a PR or
+# an issue. Every other event, a manual or scheduled run included, counts as
+# a possible trigger.
+CONVERSATION_EVENTS = {
+    "issue_comment",
+    "issues",
+    "pull_request_review",
+    "pull_request_review_comment",
+    "pull_request_target",
+}
 
 # How long after a run's request, start or finish a run it triggers can
 # still be created. Measured on this repo on 2026-12-25: 1 to 3 seconds over
@@ -383,8 +392,12 @@ def split_foreign_runs(
     A `workflow_run` run can itself trigger another, so each one found to be
     this commit's own joins the possible triggers for the ones after it.
     """
-    triggers = [run for run in runs if run.get("event") in COMMIT_EVENTS]
     chained = [run for run in runs if run.get("event") == "workflow_run"]
+    triggers = [
+        run
+        for run in runs
+        if run.get("event") not in CONVERSATION_EVENTS | {"workflow_run"}
+    ]
     foreign = []
     for run in sorted(chained, key=lambda r: r.get("created_at") or ""):
         if any(could_have_triggered(trigger, run) for trigger in triggers):

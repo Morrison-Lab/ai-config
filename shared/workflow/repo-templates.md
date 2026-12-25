@@ -30,7 +30,7 @@ A plain `gh repo create` produces an empty repository that lacks the lab's workf
   or the longer chain with the Pages steps, given later in this list, for a template that needs them.
   `<plugin root>` is the ai-config plugin's folder on the machine that runs the command,
   since a clone there can lack `examples/branch-rulesets/`.
-  The hook's refusal prints the full path, except in a cloud session, whose own path is wrong on the other machine.
+  Outside a cloud session the hook's refusal prints that folder's path on its own machine, so in a brief for another machine keep `<plugin root>` and let that session fill it in.
   (2026-12-11 and 2026-12-13: two briefs gave a bare create, and the session had to repair each one, [#6691](https://github.com/Morrison-Lab/ai-config/issues/6691).)
 - Creating the repository is only the first step: run the [`configure-repo`](../../skills/configure-repo/SKILL.md) skill on it next.
   Its first PR wires `AGENTS.md` to ai-config and adds the baseline CI, the review workflows and the repository's own notes.

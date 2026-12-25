@@ -539,7 +539,7 @@ does not, and the Quarto version.
 `gha`'s scripts put `site_libs` back, but not these ([gha#2875](https://github.com/Morrison-Lab/gha/issues/2875)).
 A preview can live with a wrong site map, so list html first there.
 A published site keeps the bare render, or uses `quarto-publish`'s `parallel-formats: true` with html first.
-That input renders each format in its own job and keeps the html job's copy of a shared file.
+That input renders each format in its own job and keeps the html job's copy of a file that several formats write, such as the site map and `llms.txt`.
 On itds, 2026-12-25, one render of the whole site ran out of its 12 GB heap ([itds#324](https://github.com/Morrison-Lab/itds/issues/324)).
 With `parallel-formats` the publish took 9 minutes ([run](https://github.com/Morrison-Lab/itds/actions/runs/51834216202)),
 and the live site map and `llms.txt` listed html pages only, as they should.

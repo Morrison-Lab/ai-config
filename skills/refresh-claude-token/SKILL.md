@@ -205,7 +205,8 @@ A deleted secret's value cannot be read back, so each deletion needs the user's 
 ([`github-actions-secrets`](../../memories/github-actions-secrets.md)).
 
 - **Do:** name the repos that hold a copy, and each copy's `updated_at`, in the step 5 report.
-- **Don't:** report an org rotation as done while a repo in that org holds an older copy.
+- **Don't:** report an org rotation as in effect everywhere while any repo in that org holds its own copy.
+  A freshly rotated copy wins over the org secret too, and goes stale at the next rotation by hand.
 
 ### 4. Verify the new token authenticates
 

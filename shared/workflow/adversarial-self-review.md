@@ -982,6 +982,17 @@ So the PR reads not-clean under `mwc` however many CLEAN bot rounds follow, unti
 The fix is cheap and it is the honest one anyway: once the findings are addressed, run the adversarial reviewer again on the new head and post its verdict, with a `### Verdict` line and the reviewed commit, under the same login.
 That is the same-reviewer clean the rule asks for, and it is a real re-review rather than an edit to the old comment.
 
+Write the verdict in this exact shape, with the word on the heading's own line and the full commit id:
+
+```markdown
+### Verdict: CLEAN
+
+Reviewed-Commit: <40-character sha>
+```
+
+Three plainer clean comments left [gha#2015](https://github.com/Morrison-Lab/gha/pull/2015) not clean until a fourth used this shape ([ai-config#5646](https://github.com/Morrison-Lab/ai-config/issues/5646)).
+Measured on the checker 2026-12-25: a comment with no `Reviewed-Commit:` line is not read as a review, and `**CLEAN**` on a line below the heading is read as no verdict.
+
 - **Do:** post a fresh adversarial verdict on the head that carries the fixes, in the same voice and login as the round that found them.
 - **Don't:** rely on "all findings addressed in <sha>" inside the not-clean comment, or on later bot verdicts, to clear a not-clean you relayed.
 

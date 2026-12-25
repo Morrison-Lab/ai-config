@@ -1069,8 +1069,10 @@ automatically public yet, and intent to publish is not evidence of the state
 now.
 
 Query the system directly before writing the claim: `gh api
-repos/<owner>/<repo> --jq .private`, or an unauthenticated fetch of the given
-URL.
+repos/<owner>/<repo> --jq .private`.
+A page that loads does not settle it, because the request may carry a login you did not add.
+In a cloud session the agent proxy adds GitHub credentials, so a private repository also answers 200: in a Claude Code cloud session on 2026-12-25, a plain `curl https://api.github.com/user` with no token returned a signed-in account's `login`, where the same command on a GitHub Actions runner got `401 Requires authentication`.
+A claim on 2026-11-09 called `lds` public from such a 200, and it was private ([ai-config#5205](https://github.com/Morrison-Lab/ai-config/issues/5205)).
 Neither a `DESCRIPTION` file's `URL:` field nor "most packages like this
 eventually go public" settles it, since both describe intent rather than the
 live state.
@@ -1079,15 +1081,15 @@ live state.
   asserting it in an Availability statement, README, or similar prose.
 - **Do:** treat a live-looking URL offered as evidence of accessibility as
   itself a claim needing the same check.
+- **Do:** quote the `private` field that `gh api` returned.
+- **Don't:** infer that a repository is public from a 200, or from a fetch that looks unauthenticated.
 - **Don't:** write an availability or open-source claim as a natural default
   because publication is planned or intended.
 - **Don't:** infer current visibility from a config file's URL field, or from
   what similar projects usually do.
 
-This is a first occurrence of this specific pattern, so it does not yet clear
-[`deterministic-tools`](../principles/deterministic-tools.md)'s
-third-occurrence bar for a dedicated instrument.
-Revisit as a check only if the pattern recurs.
+A script and a deny hook for this claim are tracked in
+[ai-config#7348](https://github.com/Morrison-Lab/ai-config/issues/7348).
 
 ## An insertion asserts something about the whole file, not just the added lines
 

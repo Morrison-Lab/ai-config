@@ -128,12 +128,13 @@ already have posted a verdict, as happened on #3762.
 ## A comment a workflow *posts* is a mention-trigger surface, not just output
 
 `claude-bot.yml` gates on `contains(github.event.comment.body, '@claude')`, a
-plain substring test with no notion of Markdown.
+plain substring test with no notion of Markdown,
+and requires a trusted author (OWNER, MEMBER or COLLABORATOR, ai-config#3862).
 The known consequence is that a human quoting the mention while writing *about*
 the bot dispatches a run (#682 -> #683, and gha#342's stripper is the fix
 upstream).
 The consequence that is easy to miss: **your own workflows post comments too**,
-and that gate does not care who wrote the body.
+and one posted with a maintainer's token has a trusted author.
 
 So a step that helpfully points a reader at the other reviewer ---
 `Review it with @claude review instead` --- makes every one of its own comments

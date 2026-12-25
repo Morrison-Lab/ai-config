@@ -263,6 +263,7 @@ its description does not use (ai-config#949).
 
 | File | Covers | Keywords |
 | --- | --- | --- |
+| `shared/coding/analysis-report-checks.md` | Applies when you write or review a report, manuscript or notes page whose numbers and figures come from data that can be refreshed. All four cases come from... |  |
 | `shared/coding/ascii-punctuation-in-source.md` | Never use em-dashes (U+2014) in tracked source files. This covers `.R`, `.py`, `.qmd`, `.md`, and any other source file in the repository, including the comm... |  |
 | `shared/coding/avoid-hardcoding-external-data.md` | Avoid hard-coding data that already has a reliable external source of truth --- a version number, a package list, a dependency's release date, a set of downs... |  |
 | `shared/coding/avoid-nesting.md` | When writing code, **don't nest function calls**. Where feasible, also avoid nested function definitions: |  |

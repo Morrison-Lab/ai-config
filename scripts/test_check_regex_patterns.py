@@ -322,6 +322,16 @@ def test_synthetic_files() -> None:
             f"out={out!r}",
         )
 
+        # Test a scanned re.DEBUG written as its number, 128 (ai-config#5514)
+        debug_file = tmp_path / "debug.py"
+        debug_file.write_text('import re\nRX = re.compile(r"a+b", 128 | re.I)\n', encoding="utf-8")
+        rc, out, err = run_script(["--paths", str(debug_file), "--json"])
+        check(
+            "a scanned DEBUG flag prints no parse tree into --json",
+            rc == 0 and out.startswith("{") and '"status": "clean"' in out,
+            f"rc={rc} out={out!r} err={err!r}",
+        )
+
         # Test vulnerable file with scoped pattern
         rc, out, err = run_script(["--paths", str(vuln_file)])
         check(

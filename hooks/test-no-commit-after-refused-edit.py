@@ -16,6 +16,7 @@ HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-commit-after-refused-edit.py")
 CHAIN = "python3 /tmp/edit.py; git add a.qmd; git commit -m x; git push"
 COMMIT = "git commit -m x"
+MCP_PUSH = ("mcp__github__push_files", {"owner": "o", "repo": "r", "branch": "b"})
 MCP_PR = ("mcp__github__create_pull_request", {"owner": "o", "repo": "r", "head": "b"})
 AFTER = {"ran": "PostToolUse", "failed": "PostToolUseFailure"}
 
@@ -49,6 +50,9 @@ DENIED = {
     "a push": [("refused", CHAIN), "git push -u origin b"],
     "a PR through gh": [("refused", CHAIN), "gh pr create --fill"],
     "a PR through MCP": [("refused", CHAIN), MCP_PR],
+    "a push through MCP": [("refused", CHAIN), MCP_PUSH],
+    "a refused diff": [("refused", CHAIN), ("refused", "git diff"), COMMIT],
+    "a diff that failed": [("refused", CHAIN), ("failed", "git diff nowhere"), COMMIT],
     "sed -i": [("refused", "sed -i s/a/b/ f.md && git commit -am x"), COMMIT],
     "perl -i": [("refused", "perl -pi -e s/a/b/ f.md && git commit -am x"), COMMIT],
     "an edit inside bash -c": [

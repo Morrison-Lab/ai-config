@@ -17,7 +17,8 @@ keeps one note per call and needs no transcript, which project threads lack:
   - PreToolUse denies a `git commit`, a `git push` or a new PR while a note
     from another call is left, unless this call repeats that note's edits.
   - `git diff` or `git show`, in a call that does none of those three, removes
-    every note. It is the one way out, so there is no override variable.
+    every note once it has succeeded. It is the one way out, so there is no
+    override variable.
 
 An edit is what no-chained-edit-and-commit-in-cloud.py counts (`sed -i`,
 `perl -i`, a redirect into a file outside the scratch directories), or a Python
@@ -107,13 +108,13 @@ def check(payload, inplace_edit):
     directory = notes_dir(payload)
     own = os.path.join(directory, hashlib.sha256(payload["tool_use_id"].encode()).hexdigest()[:16])
     notes = read_notes(directory)
-    if payload["hook_event_name"] != "PreToolUse":
-        remove([path for path, held in notes.items() if path == own or set(held) <= set(edits)])
-        return []
     ships = "commit" in git or pushes(tool, tool_input) or creates_pr(tool, tool_input)
-    if git & {"diff", "show"} and not ships:
-        remove(notes)
-        notes = {}
+    if payload["hook_event_name"] != "PreToolUse":
+        succeeded = payload["hook_event_name"] == "PostToolUse"
+        read_diff = succeeded and git & {"diff", "show"} and not ships
+        remove([path for path, held in notes.items()
+                if read_diff or path == own or set(held) <= set(edits)])
+        return []
     if edits and git & {"add", "commit", "push"}:
         os.makedirs(directory, mode=0o700, exist_ok=True)
         with open(own, "w", encoding="utf-8") as f:

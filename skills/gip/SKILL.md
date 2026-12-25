@@ -153,6 +153,7 @@ and the default branch for each issue:
 > 1. **Claim it** so no one else double-works it:
 >    post a brief "Working on this --- please hold off until I'm done." comment on the issue
 >    (`gh issue comment <N> --body "..."`, or the MCP `mcp__github__add_issue_comment` equivalent in a remote session).
+>    Put `Session worktree: <output of git rev-parse --show-toplevel>` on a line of its own, since several workers claim under one login.
 >    End the body with the agent-disclosure marker every agent-posted comment carries: `_Posted by Claude Code (AI agent) --- not written by a human._`
 > 2. **Check history** — before writing code,
 >    scan merged/closed PRs that touched the same area so you don't undo past work or reintroduce a fixed bug (`gh pr list --state all --search "<keywords>"`).

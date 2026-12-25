@@ -509,6 +509,13 @@ On a diff, script or command that runs `git filter-branch` or `git filter-repo`,
 Read the diff; do not report `hooks/no-git-history-rewrite.py`'s verdict as your finding.
 See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#history-rewrites).
 
+## Bibliography edits
+
+On a diff that changes a `.bib` file, name the key of each entry a changed line belongs to, and check that the pull request means to change that entry.
+A scripted replace of a repeated field line, such as `year = {2024},`, can land in a different entry.
+Read the diff; do not report `hooks/no-unscoped-bib-edit.py`'s verdict as your finding.
+See [`citations`](../../shared/writing/citations.md#bib-edit-scope).
+
 ## Git identity writes
 
 On a diff, script or command that runs `git config`, check that no write to `user.*`, `author.*` or `committer.*` uses `--global` or `--system`.

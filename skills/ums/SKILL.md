@@ -140,6 +140,7 @@ committed pass.
      Write the principle as one sentence in your working list for this pass, not yet in any file,
      at the scope [`read-instructions-fully`](../../shared/workflow/read-instructions-fully.md)'s
      "Record a rule at the scope of the user's words" sets,
+     in the user's words as its "Keep to the user's words when you record a rule" says,
      and carry the sentence into step 3's search and step 5's report.
      Step 3 searches for the principle, not only for the subject
      ([ai-config#3157](https://github.com/Morrison-Lab/ai-config/issues/3157)).

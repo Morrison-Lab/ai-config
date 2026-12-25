@@ -56,6 +56,12 @@ The rest are prose because no condition in the transcript can decide them.
 - An ask for a deliverable (for example "post the key") authorizes its whole follow-through, including re-uploads and replacements of the same item.
   Never ask again for each step.
   Enforced by `hooks/no-stepwise-approval-ask.py` (ai-config#4726).
+- Never ask Ezra to send a grant he already gave a second time (Ezra, 2026-12-17: "always just give it to me directly").
+  **Do:** act on his message, or attach it by id for the session that must act.
+  **Don't:** write "send your merge grant again, worded as before".
+  A merge line that names a new head's SHA is a new grant, not a repeat.
+  Enforced by `hooks/no-stepwise-approval-ask.py` (ai-config#6881);
+  the reviewer layer is "Grants asked for twice" in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#grants-asked-for-twice).
 - Decide reversible choices yourself, as `daytb` does.
   Ask only for a merge (plain `mwc`) and for an irreversible student-facing change.
 - A decision-card tap is Ezra's word for the act the card named: its question, the option he chose and that option's consequence.

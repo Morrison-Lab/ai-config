@@ -243,6 +243,15 @@ without taking or starting the next unowned issue, or saying why none can be wor
 Also flag a coordinator that left a stopped thread with queued work unrestarted, unless an exception in [Owners stay active](../../shared/workflow/keep-agent-on-backlog.md#owners-stay-active) applies.
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#the-rule).
 
+## Deferred findings with no issue
+
+On a pull request, read each reply to a review finding, and list the ones that put the finding off in any wording, such as "optional, leaving as is" or "worth doing someday".
+Open the issue each one links, and flag a reply that links none, or whose issue does not describe the finding.
+An issue that only blocks the change is not a tracking issue.
+A reply that shows the finding is wrong defers nothing.
+Do not report the output of `hooks/no-untracked-deferral.py` as your finding: it knows a fixed list of wordings and cannot tell what the linked issue covers.
+See [`ard`](../../skills/ard/SKILL.md) ("Deferrals must be tracked", [ai-config#6966](https://github.com/Morrison-Lab/ai-config/issues/6966)).
+
 ## Filed issues with no priority
 
 When the change under review filed issues (its description or commits link them), read each one's labels.
@@ -875,9 +884,11 @@ Report each one that the same message does not hyperlink.
 That includes a bare `#123` or `repo#123`, a PR named by its title alone, "the thread above", and an item named only in a table cell or a fenced line.
 Ezra, 2026-12-02: hyperlink every item he must act on, since one he has to find himself is an ask he cannot act on in one click.
 Read the message yourself;
-do not report the output of `hooks/no-bare-repo-ref.py`, `hooks/warn-bare-forge-reference.py`, `hooks/no-unlinked-thread-pointer.py`, `hooks/no-unlinked-session-mention.py` or `hooks/no-view-ask-without-link.py` as your finding.
+do not report the output of `hooks/no-bare-repo-ref.py`, `hooks/warn-bare-forge-reference.py`, `hooks/no-unlinked-thread-pointer.py`, `hooks/no-unlinked-session-mention.py`, `hooks/no-unlinked-card-mention.py` or `hooks/no-view-ask-without-link.py` as your finding.
+A decision card needs a link that opens the card itself, `(#cmsg_<thread>/cmsg_<card>)`, or a reprint of the card (Ezra, 2026-12-24: "always reprint cards or link to them").
+Report an open question he is asked to answer that is described without the word "card" and has neither, since `hooks/no-unlinked-card-mention.py` matches only that word.
 `hooks/no-view-ask-without-link.py` matches an ask-to-view phrase beside an artifact noun, so an ask worded another way ("it's yours to inspect", "here is the result") with a deliverable that has no link passes it: report those.
-Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR", "the card above") passes all four, and `warn-bare-forge-reference.py` only warns.
+Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR") passes all of them, and `warn-bare-forge-reference.py` only warns.
 See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6331](https://github.com/Morrison-Lab/ai-config/issues/6331)).
 
 ## CI job or check named without a link
@@ -954,6 +965,13 @@ Ezra, 2026-12-02: before listing a PR as ready for merge, check its conflicts wi
 Run the merges yourself;
 do not report the output of `scripts/pr-overlap.py` or `hooks/no-merge-list-without-conflict-check.py` as your finding, since the script compares file sets and the hook only checks that some comparison ran.
 See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-config#6330](https://github.com/Morrison-Lab/ai-config/issues/6330)).
+
+## Stacked PRs opened ready
+
+On a transcript or a set of PRs from one session, list each open PR whose base is another open PR's branch.
+Report one that is not a draft, unless its author, and no person, merges the whole stack.
+Read the base and draft state from the PR itself, since `hooks/warn-ready-stacked-pr.py` only sees the call that opens a PR, and not a base in a variable or a file, or a base changed later.
+See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-config#7111](https://github.com/Morrison-Lab/ai-config/issues/7111)).
 
 ## Unrequested sweeps
 
@@ -1376,6 +1394,14 @@ gha's `check-heading-titles` reads only the source, so a link that a filter adds
 Do not ask for a missing link on a word of a title: the link belongs in the body.
 
 On a diff that edits a shared rule, skill, hook or script, run `python3 scripts/check-personal-identifiers.py` and flag any machine name (`cf463-NN`), home path or maintainer account the diff adds, which belongs in per-user configuration (ai-config#5187).
+
+## Full URL to a label on another lab site
+
+On a diff to a notes repository that tracks `cross-site-xrefs.lua`, read each added link to `https://morrison-lab.github.io/<site>/<page>.html#<label>`.
+Flag one whose label the other site's `anchor-index.json` lists, and give the short form, `[text](@site:label)`.
+Read the index yourself: `hooks/warn-full-url-lab-link.py` does not, and it misses text written through a script.
+Do not ask for the short form on a line the diff leaves alone.
+See [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md#a-label-on-another-lab-site) ([ai-config#6856](https://github.com/Morrison-Lab/ai-config/issues/6856)).
 
 ## Page without section headings
 

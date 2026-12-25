@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests for hooks/no-unnamed-repo-pr.py (ai-config#5780); optional arg: hook path."""
+import concurrent.futures
 import json
 import os
 import subprocess
@@ -392,12 +393,23 @@ if not os.environ.get("NURP_MUTANT"):
     os.symlink(os.path.join(os.path.dirname(hooks), "scripts"), os.path.join(lab, "scripts"))
     for sib in ("no-unrequested-sweep-pr.py", "remind-plain-english-merge-word.py"):
         os.symlink(os.path.join(hooks, sib), os.path.join(lab, "hooks", sib))
-    for name, old, new in MUTATIONS:
-        with open(os.path.join(lab, "hooks", "m.py"), "w", encoding="utf-8") as fh:
+
+    def caught(old, new):
+        """Whether this suite fails on the hook with one mutation applied."""
+        fd, mutant = tempfile.mkstemp(suffix=".py", dir=os.path.join(lab, "hooks"))
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(original.replace(old, new))
-        res = subprocess.run([sys.executable, os.path.realpath(__file__), os.path.join(lab, "hooks", "m.py")],
+        res = subprocess.run([sys.executable, os.path.realpath(__file__), mutant],
                              capture_output=True, encoding="utf-8", env={**os.environ, "NURP_MUTANT": "1"}, timeout=300)
-        failures += not (ok := original.count(old) == 1 and res.returncode != 0)
-        print(("PASS: " if ok else "FAIL: ") + "suite catches mutation: " + name)
+        return original.count(old) == 1 and res.returncode != 0
+
+    # Four at a time, or this suite outlasts every other one in CI (ai-config#7281).
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        jobs = []
+        for name, old, new in MUTATIONS:
+            jobs.append((name, pool.submit(caught, old, new)))
+        for name, job in jobs:
+            failures += not (ok := job.result())
+            print(("PASS: " if ok else "FAIL: ") + "suite catches mutation: " + name)
 print(f"\n{failures} failed")
 sys.exit(1 if failures else 0)

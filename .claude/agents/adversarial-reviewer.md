@@ -1546,3 +1546,8 @@ On a diff that adds or edits an exam, a quiz or one of their questions, read the
 Where it allows a scientific calculator, flag a printed function value that gives away a step the key scores,
 and do not flag a question only because it needs such a calculator ([`exam-calculator`](../../shared/writing/exam-calculator.md), Ezra, 2026-12-24).
 Where the course allows a simpler calculator or none, its own instructions decide.
+
+## Pre-push hook skipped
+
+On a session or a pull request in a repository that ships `.githooks/pre-push`, look for a push prefixed `ALLOW_PREPUSH_HOOK_OFF=1`.
+Flag one with no reason given, and a red CI check that the skipped hook runs ([`read-canonical-doc-before-starting`](../../shared/workflow/read-canonical-doc-before-starting.md#switch-on-the-repositorys-own-pre-push-hook), [ai-config#5715](https://github.com/Morrison-Lab/ai-config/issues/5715)).

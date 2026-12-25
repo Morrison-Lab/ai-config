@@ -754,6 +754,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-push-with-prepush-hook-off.py'",
+            "timeout": 20,
+            "script": "no-push-with-prepush-hook-off.py",
+            "why": "ai-config#5715. DENIES a git push when the checkout tracks .githooks/pre-push and git would not run it (core.hooksPath unset in a fresh clone): three pushes to gha#2065 skipped the diff-scoped checks that way and failed CI. Clear with ALLOW_PREPUSH_HOOK_OFF=1. Fails open otherwise."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-unvalidated-hook-push.py'",
             "timeout": 40,
             "script": "no-unvalidated-hook-push.py",

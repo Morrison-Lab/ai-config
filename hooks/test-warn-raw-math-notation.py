@@ -304,6 +304,20 @@ with tempfile.TemporaryDirectory() as d:
     check(r.returncode == 1 and "\\ESEt" in r.stdout,
           "lint finds a latex-macros/ submodule through .gitmodules without --macros")
 
+    # Each path gets its own repository's library, wherever the lint runs (ai-config#4794).
+    second = make_repo(os.path.join(d, "second"), lib="\\def\\sinc{\\operatorname{sinc}}\n")
+    page = os.path.join(second, "b.qmd")
+    with open(page, "w", encoding="utf-8") as f:
+        f.write("$\\mathrm{ESE}(x)$ and $\\operatorname{sinc}(x)$\n")
+    r = subprocess.run([sys.executable, LINT, os.path.join(repo, "chapters"), page],
+                       capture_output=True, text=True, cwd=d)
+    check(r.returncode == 1 and r.stdout.count("\\ESEt") == 1 and r.stdout.count("use \\sinc") == 1
+          and "2 file(s) scanned" in r.stdout,
+          "lint reads each path's own library from outside both repositories")
+    r = subprocess.run([sys.executable, LINT, page], capture_output=True, text=True, cwd=repo)
+    check("\\ESEt" not in r.stdout and "use \\sinc" in r.stdout,
+          "the current directory's library does not reach another repository's file")
+
     # The library must stay inside the repo: no `..` path, no symlink out.
     outside = os.path.join(d, "outside")
     os.makedirs(outside)

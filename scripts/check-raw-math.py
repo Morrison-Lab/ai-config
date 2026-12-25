@@ -13,12 +13,12 @@ skipped, so prose can quote a raw form.
 
 `--macros` points at the library's `macros.qmd`, whose zero-argument
 `\\operatorname` macros then extend the built-in rules. Without it, the lint
-uses the macros submodule that the current directory's git repository
+uses, for each path, the macros submodule that the path's own git repository
 declares in `.gitmodules` (found by its URL, so `latex-macros/` and
 `macros/` both work, and read from the submodule's git clone when it is not
-checked out), as the write-time hook does. Failing that, it looks for
-exactly one `macros/macros.qmd` under the current directory; when it finds
-several, it stops and asks for `--macros`.
+checked out), as the write-time hook does (ai-config#4794). For a path whose
+repository declares none, it looks for exactly one `macros/macros.qmd` under
+the current directory; when it finds several, it stops and asks for `--macros`.
 
 Each raw Greek letter (`\\Sigma`, `\\delta`) gets one `advisory:` line per file.
 Those lines never change the exit status, because a passage that discusses the
@@ -86,6 +86,28 @@ def default_macros(root: Path) -> Path | None:
     return distinct[0] if distinct else None
 
 
+def rules_by_path(paths: list[Path], macros: Path | None) -> tuple[list[dict], list[str]]:
+    """(the rules for each of `paths`, the libraries they came from)."""
+    if macros is not None:
+        return [load_rules(macros)] * len(paths), [str(macros)]
+    rules, sources = [], []
+    fallback = None  # looked up once, and only for a path that needs it
+    for path in paths:
+        found = read_macros_library(path, budget=30)
+        if found is None:
+            if fallback is None:
+                lib = default_macros(Path.cwd())
+                fallback = load_rules(lib), lib
+            path_rules, source = fallback
+        else:
+            source, text = found
+            path_rules = load_rules(macros_text=text)
+        rules.append(path_rules)
+        if source and str(source) not in sources:
+            sources.append(str(source))
+    return rules, sources
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("paths", nargs="+", type=Path)
@@ -100,16 +122,9 @@ def main(argv=None) -> int:
     # definition would be wrong, so a bad library is a read error (exit 2).
     # Scanned files use errors="replace", since a stray byte cannot fake a hit.
     try:
-        if args.macros is not None:
-            macros = args.macros
-            rules = load_rules(macros)
-        elif (found := read_macros_library(Path.cwd(), budget=30)) is not None:
-            macros, text = found
-            rules = load_rules(macros_text=text)
-        else:
-            macros = default_macros(Path.cwd())
-            rules = load_rules(macros)
-        files = list(iter_files(args.paths))
+        path_rules, macros = rules_by_path(args.paths, args.macros)
+        files = [(f, rules) for path, rules in zip(args.paths, path_rules)
+                 for f in iter_files([path])]
     except AmbiguousMacros as exc:
         print(f"check-raw-math: several macros libraries found ({exc}); "
               "pass --macros", file=sys.stderr)
@@ -120,7 +135,7 @@ def main(argv=None) -> int:
 
     hits = 0
     greek_uses = 0
-    for f in files:
+    for f, rules in files:
         if is_library(f):
             continue
         try:
@@ -138,7 +153,7 @@ def main(argv=None) -> int:
             greek_uses += len(where)
     print(f"check-raw-math: {len(files)} file(s) scanned, {hits} raw notation hit(s), "
           f"{greek_uses} advisory Greek letter(s)"
-          + (f" (rules extended from {macros})" if macros else ""))
+          + (f" (rules extended from {', '.join(macros)})" if macros else ""))
     return 1 if hits else 0
 
 

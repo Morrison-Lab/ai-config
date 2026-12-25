@@ -431,8 +431,7 @@ CASES = [
     # inside an EARLIER flag's quoted value ended the tail before `--comment`
     # and the command went undetected. `gh issue close` really does take a
     # free-text `--duplicate-of`, so this is a shape the corpus can produce.
-    # Every other matcher in the guard routes through `split_segments` for this
-    # reason; these now do too.
+    # The guard now reads each command's words, so a quoted `;` is only text.
     ("a semicolon in an earlier flag does not hide --comment",
      'gh issue close 5 -R o/r --duplicate-of "see issue #3; also #4" '
      '--comment "Closing without disclosure."', "missing"),

@@ -104,6 +104,12 @@ except ImportError as _exc:
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/sibling.py "
           f"({_exc}); running without its sibling hooks", file=sys.stderr)
     load_sibling = None
+try:
+    from shell_segments import split_segments
+except ImportError as _exc:
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/shell_segments.py "
+          f"({_exc}); splitting commands without reading quotes", file=sys.stderr)
+    split_segments = None
 
 
 def _sibling(name, key):
@@ -152,15 +158,14 @@ RX_SHORT_BODY_LITERAL = re.compile(
 RX_SHORT_BODY_FILE = re.compile(
     r"(?<![^\s])-F[= ]+(?:\"([^\"=]+)\"|'([^'=]+)'|([^\s=]+))")
 
-RX_DELETING = getattr(_disclosure, "DELETING_RE", re.compile(r"--delete-last\b|--delete\b"))
+RX_DELETING = re.compile(r"--delete-last\b|--delete\b")
 RX_EDIT_LAST = re.compile(r"--edit-last\b")
 
 
 def _split_segments(text):
-    """Split a command into shell segments, preferring the sibling's splitter."""
-    splitter = getattr(_disclosure, "split_segments", None)
-    if callable(splitter):
-        return list(splitter(text))
+    """Split a command into shell segments, preferring the quote-aware splitter."""
+    if split_segments is not None:
+        return split_segments(text)
     return [seg for seg in re.split(r"[;&|\n]+", text) if seg.strip()]
 
 

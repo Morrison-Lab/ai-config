@@ -381,6 +381,9 @@ The checker fix ai-config#6415 merged was therefore absent for the gha#2291 gate
 - A cloud checker answers every `gh` read from the REST payload, so a new read needs a matching key in `scripts/build-pr-payload.py` and `scripts/lib/payload_fetcher.py`.
   ai-config#6415 read `actions/jobs/<id>` without one, and the checker exited 2 with "no payload mapping" ([ai-config#6417](https://github.com/Morrison-Lab/ai-config/issues/6417)).
 - **Do:** redirect `batch-read-annotations.py` output to a scratchpad file and search that, because an identical re-read is refused for 1800 s.
+- **Do:** run `batch-read-annotations.py` once every check run on the head has finished.
+  An earlier read prints `INCOMPLETE: run <id>` and exits 2, and the same command passes again after 120 s ([ai-config#6368](https://github.com/Morrison-Lab/ai-config/issues/6368)).
+- **Don't:** send that script's stderr to a file or cut it off with `| tail -1`: the polling hook then can't see that the read was incomplete, and it holds the re-read for 1800 s.
 - **Do:** fetch a branch with an explicit refspec (`git fetch origin +refs/heads/B:refs/remotes/origin/B`), run `git fetch --unshallow origin` before a merge in a shallow clone, and push alone with no pipe or redirect.
   A bare `git fetch origin B` leaves no remote-tracking ref.
 - **Do:** prefer the Read tool and Grep to `tail`, `grep` or a `cat >` heredoc when they are as simple.

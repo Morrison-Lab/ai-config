@@ -71,7 +71,7 @@ CASES = [  # (command, denied)
 ]
 
 
-def call(tool, tool_input, session=None, env_extra=None, ran=True):
+def call(tool, tool_input, session=None, env_extra=None, ran=True, response=None):
     """Whether the hook denies; each call has a fresh session unless one is given.
 
     A call the hook passes then gets its PostToolUse event, as a call that ran
@@ -85,7 +85,7 @@ def call(tool, tool_input, session=None, env_extra=None, ran=True):
     assert proc.returncode == 0 and not proc.stderr, proc.stderr
     was_denied = bool(proc.stdout.strip())
     if ran and not was_denied:
-        post = dict(payload, hook_event_name="PostToolUse")
+        post = dict(payload, hook_event_name="PostToolUse", tool_response=response)
         done = subprocess.run([sys.executable, HOOK], input=json.dumps(post),
                               capture_output=True, text=True, env=env, timeout=30)
         assert done.returncode == 0 and not done.stderr and not done.stdout, done.stderr
@@ -203,6 +203,23 @@ checks += [
           for s in ("abc", "def"))), False),
     ("a very long loop is compared as written", last_denied(
         *(loop.format(" ".join(map(str, range(start, start + 1100)))) for start in (0, 2000))), True),
+]
+
+
+def batch_read_twice(stderr, cooldown):
+    """Whether a second batch read is denied after one that printed STDERR."""
+    session, env = str(uuid.uuid4()), {"AI_CONFIG_GH_REPEAT_COOLDOWN": cooldown}
+    read = {"command": "python3 scripts/batch-read-annotations.py --sha abc"}
+    call("Bash", read, session, env, response={"stdout": "11", "stderr": stderr})
+    return call("Bash", read, session, env)
+
+
+# ai-config#6368: a read made before CI finished can run again after the short cooldown.
+early = "INCOMPLETE: run 34 (validate) is in_progress; its annotations may not exist yet"
+checks += [
+    ("a complete batch read again", batch_read_twice("", "0"), True),
+    ("an incomplete batch read again, past the short cooldown", batch_read_twice(early, "0"), False),
+    ("an incomplete batch read again at once", batch_read_twice(early, "120"), True),
 ]
 fails = [f"{label}: expected {'deny' if want else 'pass'}"
          for label, got, want in checks if got != want]

@@ -2,7 +2,11 @@
 
 Rules for writing lecture notes, slides and teaching pages in any Morrison-Lab course repository.
 They come from Ezra's directions for DATA 571, recorded in the private `Morrison-Lab/lds` repository's `AUTHORING.md`, and apply to every course site.
-The prose wording of each rule is canonical in [psw's "Writing for teaching" chapter](https://github.com/Morrison-Lab/psw/blob/main/chapters/teaching.qmd), which also carries the examples.
+The prose wording of each rule is canonical in psw, which also carries the examples.
+psw states the rules in three chapters:
+[Writing for teaching](https://morrison-lab.github.io/psw/chapters/teaching.html),
+[Writing exercises](https://morrison-lab.github.io/psw/chapters/exercises.html),
+and [Writing code for teaching](https://morrison-lab.github.io/psw/chapters/teaching-code.html).
 This fragment is the agent-facing copy: follow the rules, and link to psw instead of restating its text.
 
 ## Structure

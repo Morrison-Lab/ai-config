@@ -24,10 +24,13 @@ of each chapter in `REQUIRED`:
     so a new or edited rule reaches writers through this page without a
     per-rule edit here.
 
-An exercise or solution also needs `EXERCISE_REQUIRED`, the chapter that holds
-the exercise rules (one ask per exercise, a solution per exercise):
+An exercise or solution also needs `EXERCISE_REQUIRED`, the psw files that hold
+the exercise rules (ai-config#7330):
 
-  * teaching.qmd
+  * exercises/*.qmd, the rules of the "Writing exercises" chapter (a solution
+    per exercise). `chapters/exercises.qmd` only includes them, so reading that
+    file alone shows no rule and does not count.
+  * one-ask.qmd (assessment/), one ask per exercise.
 
 The edit counts as an exercise or solution when the file's name has an `exr`
 or `sol` part (`_boolean_exr.qmd`, `_exr-boolean.qmd`) or the written text opens
@@ -81,10 +84,20 @@ REQUIRED = {
     "summary.qmd": "chapters/summary.qmd",
 }
 EXERCISE_REQUIRED = {
-    "teaching.qmd": "chapters/teaching.qmd",
+    "exercises/*.qmd": "chapters/exercises/*.qmd",
+    "one-ask.qmd": "chapters/assessment/one-ask.qmd",
 }
-# psw includes this chapter in a parent page, so it has no page of its own (ai-config#6285).
-PUBLISHED = {"relative-pronouns.qmd": "chapters/grammar.html#relative-pronouns"}
+# psw includes these files in a parent page, so they have no page of their own (ai-config#6285).
+PUBLISHED = {
+    "relative-pronouns.qmd": "chapters/grammar.html#relative-pronouns",
+    "exercises/*.qmd": "chapters/exercises.html",
+    "one-ask.qmd": "chapters/assessment.html#ask-for-one-task-per-question",
+}
+# Reads that count, where the file's own name does not decide it (ai-config#7330).
+READ_RES = {
+    "exercises/*.qmd": re.compile(r"chapters/exercises(?:\.html|/\*)"),
+    "one-ask.qmd": re.compile(r"chapters/assessment(?:\.html|/one-ask\.qmd|/\*)"),
+}
 EDIT_TOOLS = {"Write", "Edit", "MultiEdit"}
 READ_TOOLS = {"Read", "WebFetch", "mcp__github__get_file_contents"}
 READ_CMD_RE = re.compile(
@@ -125,6 +138,12 @@ def tool_uses(transcript_path, own=False):
                     yield block
 
 
+def read_re(name):
+    """The pattern that a read of the psw file `name` matches."""
+    return READ_RES.get(name) or re.compile(
+        r"(?<![\w-])" + re.escape(name[:-4]) + r"(?:\.qmd|\.html)?(?![\w-])")
+
+
 def chapters_read(transcript_path, own=False):
     seen = set()
     for block in tool_uses(transcript_path, own):
@@ -140,8 +159,7 @@ def chapters_read(transcript_path, own=False):
         if not SOURCE_RE.search(text):
             continue
         for name in {**REQUIRED, **EXERCISE_REQUIRED}:
-            stem = name[:-4]
-            if re.search(r"(?<![\w-])" + re.escape(stem) + r"(?:\.qmd|\.html)?(?![\w-])", text):
+            if read_re(name).search(text):
                 seen.add(name)
     return seen
 

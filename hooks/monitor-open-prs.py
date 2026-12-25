@@ -175,6 +175,18 @@ def _refused(error, words):
     return words in _captured_text(error.stderr) + _captured_text(error.stdout)
 
 
+def rest_page(query, page=1):
+    """One page of REST search items. A search GitHub cut short raises ValueError."""
+    result = run_cli(
+        [GH_PATH, "api", "-X", "GET", "search/issues", "-f", f"q={query}",
+         "-F", f"per_page={REST_PAGE}", "-F", f"page={page}"],
+        capture_output=True, text=True, timeout=60, check=True)
+    answer = json.loads(result.stdout)
+    if answer.get("incomplete_results"):
+        raise ValueError(f"GitHub returned incomplete results for the search {query!r}")
+    return answer["items"]
+
+
 def rest_search(*qualifiers):
     """The search items for the open PRs `gh search prs QUALIFIERS` would list, read over REST."""
     terms = [f"{REST_QUALIFIERS[option]}:{value}"
@@ -182,11 +194,7 @@ def rest_search(*qualifiers):
     query = " ".join(["is:pr", "is:open", *terms])
     found = []
     for page in range(1, REST_PAGES + 1):
-        result = run_cli(
-            [GH_PATH, "api", "-X", "GET", "search/issues", "-f", f"q={query}",
-             "-F", f"per_page={REST_PAGE}", "-F", f"page={page}"],
-            capture_output=True, text=True, timeout=60, check=True)
-        items = json.loads(result.stdout)["items"]
+        items = rest_page(query, page)
         found.extend(items)
         if len(items) < REST_PAGE:
             break
@@ -201,18 +209,44 @@ def rest_pr(item):
             "repository": {"name": name.split("/")[1], "nameWithOwner": name}}
 
 
-def rest_prs(*qualifiers):
-    """The (PR object, author association) pairs of `rest_search(*qualifiers)`.
+def one_shape(read):
+    """`read`, with an answer of another shape raising ValueError.
 
-    An answer of another shape raises ValueError, which poll_once() records as
-    that source's error. The KeyError or TypeError it starts as would instead
-    end the daemon.
+    poll_once() records a ValueError as that source's error. The KeyError or
+    TypeError it starts as would instead end the daemon.
     """
-    try:
-        return [(rest_pr(item), item.get("author_association"))
-                for item in rest_search(*qualifiers)]
-    except (KeyError, IndexError, TypeError, AttributeError) as shape:
-        raise ValueError(f"unexpected shape in the REST search answer: {shape!r}") from shape
+    @functools.wraps(read)
+    def checked(*arguments):
+        try:
+            return read(*arguments)
+        except (KeyError, IndexError, TypeError, AttributeError) as shape:
+            raise ValueError(f"unexpected shape in the REST search answer: {shape!r}") from shape
+    return checked
+
+
+@one_shape
+def rest_prs(*qualifiers):
+    """`rest_search(*qualifiers)` as the objects `gh search prs --json` writes."""
+    return [rest_pr(item) for item in rest_search(*qualifiers)]
+
+
+@one_shape
+def rest_owners(known):
+    """The other owners the user belongs to and ever opened a PR under, read over REST.
+
+    Each search leaves out the owners already seen, so a busy one cannot hide
+    the rest, and the last search comes back empty.
+    """
+    seen, mine = set(known), set()
+    for _ in range(REST_PAGES):
+        items = rest_page(" ".join(["is:pr", "author:@me", *(f"-user:{name}" for name in sorted(seen))]))
+        if not items:
+            return sorted(mine)
+        found = {(rest_pr(item)["repository"]["nameWithOwner"].split("/")[0], item["author_association"])
+                 for item in items}
+        seen |= {name for name, _ in found}
+        mine |= {name for name, how in found if how in ("OWNER", "MEMBER", "COLLABORATOR")}
+    raise ValueError(f"more owners than {REST_PAGES} REST searches could list")
 
 
 def gh_search_prs(*qualifiers):
@@ -226,7 +260,7 @@ def gh_search_prs(*qualifiers):
     except subprocess.CalledProcessError as error:
         if not _refused(error, REFUSED_SEARCH):
             raise
-        pull_requests = [pull_request for pull_request, _ in rest_prs(*qualifiers)]
+        pull_requests = rest_prs(*qualifiers)
     # `gh search prs --json` writes an array of objects. Anything else
     # is refused rather than stored: poll_once() catches ValueError
     # into the source's error entry, where the AttributeError a
@@ -248,9 +282,9 @@ def gh_search_prs(*qualifiers):
 def gh_owners():
     """The user's own login, then every organization login they belong to.
 
-    A cloud session may not list organizations. There the owners of the
-    repositories where the user has an open PR stand in for them, without the
-    ones the user only contributes to, whose bot PRs are not the user's.
+    A cloud session may not list organizations. There the owners the user ever
+    opened a PR under stand in for them, without the ones the user only
+    contributes to, whose bot PRs are not the user's.
 
     Derived per poll rather than written down, so a new organization is
     covered without editing this file. An empty result is an error: it
@@ -266,10 +300,7 @@ def gh_owners():
         except subprocess.CalledProcessError as error:
             if not _refused(error, REFUSED_PATH):
                 raise
-            named = {pull_request["repository"]["nameWithOwner"].split("/")[0]
-                     for pull_request, association in rest_prs("--author", "@me")
-                     if association in ("OWNER", "MEMBER", "COLLABORATOR")}
-            owners.extend(sorted(named - set(owners)))
+            owners.extend(rest_owners(owners))
             continue
         owners.extend(line.strip() for line in result.stdout.splitlines() if line.strip())
     if not owners:

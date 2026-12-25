@@ -2,6 +2,7 @@
 """Regression test for monitor-open-prs.py."""
 import importlib.util
 import json
+import subprocess
 import sys
 import time
 
@@ -513,6 +514,8 @@ with tempfile.TemporaryDirectory() as d:
             f"owners = open({owners_file!r}, encoding='utf-8').read().split()\n"
             "if os.environ.get('GH_STUB_CLOUD'):\n"
             "    # What the cloud proxy answers, and one REST search page (ai-config#4733).\n"
+            "    if sys.argv[1] == 'search' and os.environ['GH_STUB_CLOUD'] == 'down':\n"
+            "        sys.exit('HTTP 502: Bad Gateway')\n"
             "    if sys.argv[1] == 'search':\n"
             "        sys.exit('non-200 OK status code: 403 GitHub GraphQL is not available from Claude Code sessions')\n"
             "    if 'user/orgs' in sys.argv:\n"
@@ -526,7 +529,10 @@ with tempfile.TemporaryDirectory() as d:
             "        rows = [item(n, 'Morrison-Lab/gha', 'MEMBER') for n in range(1, 102)] + [item(102, 'tidyverse/x', 'CONTRIBUTOR')]\n"
             "        if os.environ['GH_STUB_CLOUD'] == 'odd':\n"
             "            rows = [{'number': 1}]\n"
-            "        sys.stdout.write(json.dumps({'total_count': len(rows), 'items': rows[(page - 1) * 100:page * 100]}))\n"
+            "        query = next(a for a in sys.argv if a.startswith('q=')).split()\n"
+            "        rows = [r for r in rows if '-user:' + r.get('repository_url', '//').split('/')[-2] not in query]\n"
+            "        sys.stdout.write(json.dumps({'total_count': len(rows), 'items': rows[(page - 1) * 100:page * 100],\n"
+            "                                     'incomplete_results': os.environ['GH_STUB_CLOUD'] == 'partial'}))\n"
             "        sys.exit(0)\n"
             "if sys.argv[1] == 'api':\n"
             "    if 'user/orgs' in sys.argv and os.environ.get('GH_STUB_ORGS_DENIED'):\n"
@@ -631,17 +637,33 @@ with tempfile.TemporaryDirectory() as d:
                     f"api -X GET search/issues -f q=is:pr is:open author:@me -F per_page=100 -F page={page}"
                     for page in (1, 2)], gh_calls
                 # tidyverse, where the user only contributes, is not an owner.
+                # It sits on the second page, so the search must leave out the
+                # owner it has already seen to reach it.
                 assert subject.gh_owners() == ["ezra", "Morrison-Lab"], subject.gh_owners()
                 subject.workflow_bot_prs()
                 with open(gh_argv_log, encoding="utf-8") as stream:
-                    assert "q=is:pr is:open author:app/github-actions user:ezra user:Morrison-Lab" in stream.read()
-                os.environ["GH_STUB_CLOUD"] = "odd"
-                for read in (lambda: subject.gh_search_prs("--author", "@me"), subject.gh_owners):
-                    try:
-                        read()
-                        raise AssertionError("an odd REST answer should raise")
-                    except ValueError as error:
-                        assert "unexpected shape" in str(error), error
+                    logged = stream.read()
+                assert "q=is:pr is:open author:app/github-actions user:ezra user:Morrison-Lab" in logged
+                assert "q=is:pr author:@me -user:Morrison-Lab -user:ezra -user:tidyverse" in logged, logged
+                for answer, message in (("odd", "unexpected shape"), ("partial", "incomplete results")):
+                    os.environ["GH_STUB_CLOUD"] = answer
+                    for read in (lambda: subject.gh_search_prs("--author", "@me"), subject.gh_owners):
+                        try:
+                            read()
+                            raise AssertionError(f"an {answer} REST answer should raise")
+                        except ValueError as error:
+                            assert message in str(error), error
+                # Any other failure is that arm's error, never a reason to
+                # read somewhere else.
+                os.environ["GH_STUB_CLOUD"] = "down"
+                open(gh_argv_log, "w", encoding="utf-8").close()
+                try:
+                    subject.gh_search_prs("--author", "@me")
+                    raise AssertionError("a failed search should raise")
+                except subprocess.CalledProcessError as error:
+                    assert "502" in str(error.stderr), error.stderr
+                with open(gh_argv_log, encoding="utf-8") as stream:
+                    assert "search/issues" not in stream.read()
             finally:
                 del os.environ["GH_STUB_CLOUD"]
 

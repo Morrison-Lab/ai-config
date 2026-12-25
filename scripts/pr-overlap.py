@@ -761,6 +761,8 @@ if __name__ == "__main__":
     # `fail-fast.md`: reserve a distinct status for internal errors whenever
     # another status carries a verdict, and set it explicitly.
     try:
+        from lib.provenance import print_provenance  # noqa: E402
+        print_provenance(__file__)
         sys.exit(main())
     except SystemExit:
         raise

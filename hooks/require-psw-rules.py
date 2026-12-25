@@ -102,7 +102,7 @@ PAGE_RE = re.compile(r"(?:^|/)(?:chapters|_subfiles)/(?:[^/]+/)*[^/]+\.qmd$")
 EXERCISE_NAME_RE = re.compile(r"(?:^|/)_?(?:[^/]*[_-])?(?:exr|sol)(?:[_-][^/]*)?\.qmd$")
 EXERCISE_DIV_RE = re.compile(r"\{\s*#(?:exr|sol)-")
 EXEMPT_RE = re.compile(r"(?:^|/)(?:hooks|memories|shared|outtakes)/")
-SOURCE_RE = re.compile(r"(?:morrison-lab\.github\.io/psw|Morrison-Lab/psw|(?:^|[/\s])psw/)", re.I)
+SOURCE_RE = re.compile(r"(?:morrison-lab\.github\.io/psw|Morrison-Lab/psw|(?<![\w-])psw/)", re.I)
 
 REASON = (
     "[hook: require-psw-rules] This edit changes a notes page "

@@ -108,10 +108,15 @@ for label, read in {
         "a glob over the chapter's files": ("Bash", {"command": "cat " + PSW + "exercises/*.qmd"}),
         "the path as the deny prints it": (
             "Bash", {"command": "cat psw/chapters/exercises/pair-with-solution.qmd"}),
+        "that path in quotes": (
+            "Bash", {"command": "cat 'psw/chapters/exercises/pair-with-solution.qmd'"}),
         "the page the deny links": ("WebFetch", {
             "url": "https://morrison-lab.github.io/psw/chapters/exercises.html#pair-each-exercise-with-its-solution"}),
 }.items():
     check("exercise allowed after reading " + label, run(edit(EXR, transcript(ALL + [read]))) is None)
+check("a same-named file of another repository does not count",
+      run(edit(EXR, transcript(ALL + [("Read", {
+          "file_path": "/x/old-psw/chapters/exercises/pair-with-solution.qmd"})]))) is not None)
 check("the exercises chapter file only includes the rules, so it does not count",
       run(edit(EXR, transcript(ALL + [("Read", {"file_path": PSW + "exercises.qmd"})]))) is not None)
 check("nor does another file of that chapter",

@@ -376,13 +376,14 @@ cookieconsent.run({
 <section id="assess-model-fit-manual-procedural-mode" class="level3">
 <h3 class="anchored" data-anchor-id="assess-model-fit-manual-procedural-mode">Assess model fit (manual, procedural mode)</h3>
 <ol type="1">
-<li><strong>Identify the current model.</strong> Do not guess it: run <code>python3 scripts/check-session-runtime.py</code>, which reads the session’s own transcript (see <a href="../../shared/workflow/verify-running-model.md"><code>verify-running-model</code></a>). Common tiers:
+<li><p><strong>Identify the current model.</strong> Do not guess it: run <code>python3 scripts/check-session-runtime.py</code>, which reads the session’s own transcript (see <a href="../../shared/workflow/verify-running-model.md"><code>verify-running-model</code></a>). Common tiers:</p>
 <ul>
-<li>Tier 1: Fable 5 (<code>claude-fable-5</code>), Opus 4.8 (<code>claude-opus-4-8</code>)</li>
-<li>Tier 2: Sonnet 4.6 / 5 (<code>claude-sonnet-4-6</code>)</li>
-<li>Tier 3: Haiku 4.5 (<code>claude-haiku-4-5-20251001</code>)</li>
-</ul></li>
-<li><strong>Score your task against these criteria.</strong> A task needs escalation or orchestrator-worker delegation if it hits any of these:
+<li>Tier 1: Fable (<code>fable</code>), Opus (<code>opus</code>)</li>
+<li>Tier 2: Sonnet (<code>sonnet</code>)</li>
+<li>Tier 3: Haiku (<code>haiku</code>)</li>
+</ul>
+<p>Each name in code is an alias that Claude Code resolves to a current version of that family.</p></li>
+<li><p><strong>Score your task against these criteria.</strong> A task needs escalation or orchestrator-worker delegation if it hits any of these:</p>
 <ul>
 <li><strong>Deep multi-step reasoning:</strong> more than 5 logical steps, complex dependencies, or architectural design decisions</li>
 <li><strong>Code review rigor:</strong> assessing code for subtle bugs, security gaps, performance, or architectural issues (not just syntax)</li>
@@ -391,13 +392,13 @@ cookieconsent.run({
 <li><strong>Uncertain scope:</strong> task requirements are vague and need clarification by reasoning</li>
 <li><strong>Novel problem:</strong> no standard solution applies; requires creative or exploratory thinking</li>
 </ul></li>
-<li><strong>Determine Orchestration Strategy:</strong>
+<li><p><strong>Determine Orchestration Strategy:</strong></p>
 <ul>
 <li><strong>Solo Executor (Tier 2/3):</strong> The task is straightforward, bounded, well-specified, and single-purpose.</li>
 <li><strong>Orchestrator + Worker Delegation (Tier 1 Conductor + Tier 2 Workers):</strong> The task is large, multi-stage, or complex. Use Tier 1 to plan and decompose into tasks with strict stop conditions, spawn Tier 2 workers to implement, and audit before merging.</li>
 <li><strong>Escalate Model:</strong> If the current model struggles with reasoning or loops on a bug, escalate immediately to Tier 1.</li>
 </ul></li>
-<li><strong>If escalation needed,</strong> invoke <code>/select-model</code> to determine the target. Describe your task, and <code>select-model</code> will recommend the optimal tier and suggest a config update if desired.</li>
+<li><p><strong>If escalation needed,</strong> invoke <code>/select-model</code> to determine the target. Describe your task, and <code>select-model</code> will recommend the optimal tier and suggest a config update if desired.</p></li>
 </ol>
 </section>
 <section id="executable-mode-auto-analysis-and-auto-chaining" class="level3">

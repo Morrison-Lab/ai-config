@@ -376,14 +376,15 @@ cookieconsent.run({
 
 <section id="select-model-choose-the-right-claude-model" class="level1">
 <h1>select-model — Choose the right Claude model</h1>
-<p>Determine which Claude model (Fable 5, Haiku 4.5, Sonnet 4.6, or Opus 4.8) is best for your task. Runs in <strong>procedural mode</strong> (decision tree reference) or <strong>executable mode</strong> (analyze a task and recommend a model with optional config update).</p>
+<p>Determine which Claude model (Fable, Haiku, Sonnet, or Opus) is best for your task. Runs in <strong>procedural mode</strong> (decision tree reference) or <strong>executable mode</strong> (analyze a task and recommend a model with optional config update).</p>
 <section id="procedure" class="level2">
 <h2 class="anchored" data-anchor-id="procedure">Procedure</h2>
 <section id="model-tiers-at-a-glance" class="level3">
 <h3 class="anchored" data-anchor-id="model-tiers-at-a-glance">Model tiers at a glance</h3>
-<p><strong>Fable 5 / Opus 4.8</strong> (Tier 1: Conductor &amp; Deep Reasoning) - Highest reasoning depth, strategic planning, adversarial review - Handles ambiguous requirements, complex architectural refactors, multi-step dependencies - Best for: Orchestrator session conductor, adversarial self-review, subtle debugging, security analysis - Strategy: Use for high-leverage judgment, planning, and final auditing</p>
-<p><strong>Sonnet 4.6 / 5</strong> (Tier 2: High-Velocity Execution) - Balanced: strong coding capability, fast execution, cost-effective - Handles task execution, test generation, refactoring, boilerplate - Best for: Subagent worker execution, feature implementation from clear specs, documentation - Strategy: Delegate bounded implementation sub-tasks to maximize speed and token efficiency</p>
-<p><strong>Haiku 4.5</strong> (Tier 3: Fast Verification &amp; Scans) - Speed + lightweight focused reasoning - Best for: Simple queries, single-file regex/syntax checks, triage, shallow unit tests - Limitations: Not suited for cross-file architecture or deep review</p>
+<p>Name a family (<code>fable</code>, <code>opus</code>, <code>sonnet</code>, <code>haiku</code>), not a version. Claude Code <a href="https://code.claude.com/docs/en/model-config">resolves the alias to a recommended version of that family</a>, so a setting with an alias does not go stale. Pin a full model id only when a result must be reproduced.</p>
+<p><strong>Fable / Opus</strong> (Tier 1: Conductor &amp; Deep Reasoning) - Highest reasoning depth, strategic planning, adversarial review - Handles ambiguous requirements, complex architectural refactors, multi-step dependencies - Best for: Orchestrator session conductor, adversarial self-review, subtle debugging, security analysis - Strategy: Use for high-leverage judgment, planning, and final auditing</p>
+<p><strong>Sonnet</strong> (Tier 2: High-Velocity Execution) - Balanced: strong coding capability, fast execution, cost-effective - Handles task execution, test generation, refactoring, boilerplate - Best for: Subagent worker execution, feature implementation from clear specs, documentation - Strategy: Delegate bounded implementation sub-tasks to maximize speed and token efficiency</p>
+<p><strong>Haiku</strong> (Tier 3: Fast Verification &amp; Scans) - Speed + lightweight focused reasoning - Best for: Simple queries, single-file regex/syntax checks, triage, shallow unit tests - Limitations: Not suited for cross-file architecture or deep review</p>
 </section>
 <section id="orchestrator-worker-delegation-pattern" class="level3">
 <h3 class="anchored" data-anchor-id="orchestrator-worker-delegation-pattern">Orchestrator-Worker Delegation Pattern</h3>
@@ -394,17 +395,17 @@ cookieconsent.run({
 <ol type="1">
 <li><strong>Is the task trivial or a fast scan?</strong> (single query, shallow check)
 <ul>
-<li>YES → <strong>Haiku 4.5</strong> (save cost)</li>
+<li>YES → <strong>Haiku</strong> (save cost)</li>
 <li>NO → Continue</li>
 </ul></li>
 <li><strong>Is the task bounded implementation from a clear spec?</strong> (writing code, generating tests, refactoring)
 <ul>
-<li>YES → <strong>Sonnet 4.6 / 5</strong> (high-velocity executor)</li>
+<li>YES → <strong>Sonnet</strong> (high-velocity executor)</li>
 <li>NO → Continue</li>
 </ul></li>
 <li><strong>Does the task require high-level orchestration, deep design, or adversarial review?</strong> (architectural decisions, subtle bugs, security audit, orchestrator loop)
 <ul>
-<li>YES → <strong>Fable 5 / Opus 4.8</strong> (most capable)</li>
+<li>YES → <strong>Fable / Opus</strong> (most capable)</li>
 </ul></li>
 </ol>
 </section>
@@ -429,55 +430,55 @@ cookieconsent.run({
 <tr class="odd">
 <td>Simple query / scan</td>
 <td>⭐</td>
-<td>Tier 3 (Haiku 4.5)</td>
+<td>Tier 3 (Haiku)</td>
 <td>Minimal reasoning; speed matters</td>
 </tr>
 <tr class="even">
 <td>Code snippet / boilerplate</td>
 <td>⭐</td>
-<td>Tier 2 (Sonnet 4.6)</td>
+<td>Tier 2 (Sonnet)</td>
 <td>Fast and accurate generation</td>
 </tr>
 <tr class="odd">
 <td>Bug fix (clear pattern)</td>
 <td>⭐</td>
-<td>Tier 2 (Sonnet 4.6)</td>
+<td>Tier 2 (Sonnet)</td>
 <td>Clear problem, straightforward fix</td>
 </tr>
 <tr class="even">
 <td>Refactor (bounded)</td>
 <td>⭐⭐</td>
-<td>Tier 2 (Sonnet 4.6)</td>
+<td>Tier 2 (Sonnet)</td>
 <td>Follows established architecture</td>
 </tr>
 <tr class="odd">
 <td>Subagent execution</td>
 <td>⭐⭐</td>
-<td>Tier 2 (Sonnet 4.6)</td>
+<td>Tier 2 (Sonnet)</td>
 <td>High throughput, token efficient</td>
 </tr>
 <tr class="even">
 <td>Multi-file architecture</td>
 <td>⭐⭐⭐</td>
-<td>Tier 1 (Fable 5 / Opus 4.8)</td>
+<td>Tier 1 (Fable / Opus)</td>
 <td>Needs high reasoning; conductor tier</td>
 </tr>
 <tr class="odd">
 <td>Subtle bug hunt</td>
 <td>⭐⭐⭐</td>
-<td>Tier 1 (Fable 5 / Opus 4.8)</td>
+<td>Tier 1 (Fable / Opus)</td>
 <td>Deep lateral reasoning required</td>
 </tr>
 <tr class="even">
 <td>Adversarial review</td>
 <td>⭐⭐⭐</td>
-<td>Tier 1 (Fable 5 / Opus 4.8)</td>
+<td>Tier 1 (Fable / Opus)</td>
 <td>Strict verification against subtle issues</td>
 </tr>
 <tr class="odd">
 <td>Orchestration &amp; planning</td>
 <td>⭐⭐⭐</td>
-<td>Tier 1 (Fable 5 / Opus 4.8)</td>
+<td>Tier 1 (Fable / Opus)</td>
 <td>Decomposes task DAGs with stop criteria</td>
 </tr>
 </tbody>
@@ -530,9 +531,9 @@ cookieconsent.run({
 </section>
 <section id="faq" class="level2">
 <h2 class="anchored" data-anchor-id="faq">FAQ</h2>
-<p><strong>Q: I’m using Haiku 4.5 but it keeps failing. What now?</strong> A: Escalate to Sonnet (Tier 2) or Fable/Opus (Tier 1). Use this skill to confirm the better tier for your task.</p>
-<p><strong>Q: Opus is expensive. Can I use Sonnet instead?</strong> A: Yes. If your task doesn’t need deep architectural design, use Sonnet for execution. For orchestration or review, stay on Opus, or use Fable 5 when the task needs more than Opus, at a higher cost.</p>
-<p><strong>Q: Should I always use the highest model?</strong> A: No—higher models are costlier. Match the model to task complexity. Use Haiku 4.5 for simple work, Sonnet for execution, and Fable 5 or Opus for orchestration and adversarial review.</p>
+<p><strong>Q: I’m using Haiku but it keeps failing. What now?</strong> A: Escalate to Sonnet (Tier 2) or Fable/Opus (Tier 1). Use this skill to confirm the better tier for your task.</p>
+<p><strong>Q: Opus is expensive. Can I use Sonnet instead?</strong> A: Yes. If your task doesn’t need deep architectural design, use Sonnet for execution. For orchestration or review, stay on Opus, or use Fable when the task needs more than Opus, at a higher cost.</p>
+<p><strong>Q: Should I always use the highest model?</strong> A: No—higher models are costlier. Match the model to task complexity. Use Haiku for simple work, Sonnet for execution, and Fable or Opus for orchestration and adversarial review.</p>
 <p><strong>Q: Can I pick a model manually without using this skill?</strong> A: Yes. This skill is advisory. You can always override and choose your own model.</p>
 
 

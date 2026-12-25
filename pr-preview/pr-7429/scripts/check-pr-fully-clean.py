@@ -1836,6 +1836,27 @@ def new_workflow_skips(entry: dict, pr_paths: Optional[Set[str]]) -> bool:
     return True
 
 
+def shared_file_notes(pr, base_entries: List[dict]) -> List[str]:
+    """A NOTE naming the PR's files that the base also changed since the merge base.
+
+    Two green PRs that edit one file can merge without a conflict and still break
+    the base: dlg#102 broke a test that dlg#106 had added nine hours earlier
+    (ai-config#7307). Same file only: whole directories overlap too often to read.
+    """
+    try:
+        mine = {n for names in pr_file_entries(pr) for n in names}
+    except (RuntimeError, PayloadError) as exc:
+        return [f"NOTE: files changed on both sides not checked: {exc} (ai-config#7307)"]
+    theirs = {e.get(key) for e in base_entries for key in ("filename", "previous_filename")}
+    shared = sorted(mine & (theirs - {None}))
+    if not shared:
+        return []
+    shown = ", ".join(shared[:5]) + (f" and {len(shared) - 5} more" if len(shared) > 5 else "")
+    return [f"NOTE: {pr.base_ref} also changed {shown} since this head's merge base. "
+            "If the checks here started before that change, run the repository's quick "
+            "tests on the merged tree before merging (ai-config#7307)"]
+
+
 def check_base_drift(pr) -> Tuple[bool, List[str]]:
     """Refuse a head the base branch has added a CI gate behind.
 
@@ -1908,9 +1929,9 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
         if skipped:
             return True, [f"NOTE: head is {behind} commit(s) behind {base}; the new "
                           f"workflow(s) {', '.join(skipped)} could not have run on this "
-                          "PR (ai-config#7049)"]
+                          "PR (ai-config#7049)"] + shared_file_notes(pr, entries)
         return True, [f"NOTE: head is {behind} commit(s) behind {base}; none "
-                      f"of them changed {WORKFLOW_DIR} (ai-config#2982)"]
+                      f"of them changed {WORKFLOW_DIR} (ai-config#2982)"] + shared_file_notes(pr, entries)
     shown = ", ".join(gates[:5]) + (" ..." if len(gates) > 5 else "")
     return False, [
         f"{base} gained {behind} commit(s) since this head's merge base, "

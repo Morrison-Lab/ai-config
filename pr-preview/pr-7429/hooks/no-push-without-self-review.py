@@ -758,6 +758,13 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
                     "scripts", "lib")
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
+
+try:
+    from tool_names import standard_lines  # ai-config#7004, #4390
+except ImportError as _exc:  # broken install: a repeated line counts twice
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+    standard_lines = iter
+
 try:
     from sibling import load_sibling
 except ImportError as _exc:
@@ -2463,7 +2470,7 @@ def _last_subagent_handback_message(subagent_transcript_path: str) -> str | None
     last: str | None = None
     try:
         with open(subagent_transcript_path, "r", encoding="utf-8", errors="ignore") as f:
-            for line in f:
+            for line in standard_lines(f):
                 line = line.strip()
                 if not line:
                     continue
@@ -2716,7 +2723,7 @@ def read_latest_review_with_unparsed(
         return False
 
     with open(transcript_path, "r", encoding="utf-8", errors="ignore") as f:
-        for line in f:
+        for line in standard_lines(f):
             line = line.strip()
             if not line:
                 continue

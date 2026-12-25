@@ -345,7 +345,7 @@ This skill is how that rule is checked.
   When the name is a phrase, work from its first word: cite the longest run of words that has a Wiktionary entry or a Wikipedia article, preferring Wiktionary when both have one, then repeat from the next word (Ezra, 2026-12-09).
   So a definition of a **breadth-first search tree** cites two entries, `@wiktionary_breadth_first_search` and `@wiktionary_tree`, and one of an **equivalence relation** cites one.
 - **Don't:** hyperlink the bolded name to Wiktionary or Wikipedia, split a phrase that has an entry of its own into its words, cite a prefix or a root by itself (no "con-" for *congruent*), or leave a phrase uncited because the whole phrase has no entry.
-- PSW's [Cite the Wiktionary or Wikipedia entries for a defined name](https://morrison-lab.github.io/psw/chapters/defining-terms.html#cite-defined-name-entries) carries the canonical statement, as of [psw#835](https://github.com/Morrison-Lab/psw/pull/835).
+- PSW's [Cite the Wiktionary or Wikipedia entries for a defined name](https://morrison-lab.github.io/psw/chapters/naming-terms.html#cite-defined-name-entries) carries the canonical statement, as of [psw#835](https://github.com/Morrison-Lab/psw/pull/835).
 - gha's [`check-def-wiktionary`](https://github.com/Morrison-Lab/gha/blob/main/website/reference/check-def-wiktionary.qmd) checks which entries exist and whether they are cited ([gha#2489](https://github.com/Morrison-Lab/gha/pull/2489)).
   Whether an entry fits the sense is a judgment it leaves to the reviewer (`wrong-sense` comments).
 
@@ -367,7 +367,7 @@ This skill is how that rule is checked.
 
 - Explain a misnomer in its definition div, or in a remark div immediately after the definition (and after its example, where a rule puts the example right after).
   Say what the term actually means and why the name suggests something else.
-  PSW's [Keep an entrenched misnomer, and clarify it once](https://morrison-lab.github.io/psw/chapters/defining-terms.html) is the canonical statement.
+  PSW's [Keep an entrenched misnomer, and clarify it once](https://morrison-lab.github.io/psw/chapters/naming-terms.html#keep-an-entrenched-misnomer) is the canonical statement.
 - No pattern check can tell a misleading name from an accurate one, so this is a reviewer instruction, not a hook.
 
 ## Among equivalent definitions, the definition is the one the name means

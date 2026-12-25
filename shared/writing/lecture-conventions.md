@@ -3,10 +3,15 @@
 Rules for writing lecture notes, slides and teaching pages in any Morrison-Lab course repository.
 They come from Ezra's directions for DATA 571, recorded in the private `Morrison-Lab/lds` repository's `AUTHORING.md`, and apply to every course site.
 The prose wording of each rule is canonical in psw, which also carries the examples.
-Most of them are in three chapters:
-[Writing for teaching](https://morrison-lab.github.io/psw/chapters/teaching.html),
-[Writing exercises](https://morrison-lab.github.io/psw/chapters/exercises.html),
-and [Writing code for teaching](https://morrison-lab.github.io/psw/chapters/teaching-code.html).
+Most of them are in six chapters:
+
+- [Writing for teaching](https://morrison-lab.github.io/psw/chapters/teaching.html)
+- [Writing exercises](https://morrison-lab.github.io/psw/chapters/exercises.html)
+- [Dividing notes into units](https://morrison-lab.github.io/psw/chapters/note-units.html)
+- [Illustrating teaching materials](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html)
+- [Laying out teaching materials](https://morrison-lab.github.io/psw/chapters/teaching-layout.html)
+- [Writing code for teaching](https://morrison-lab.github.io/psw/chapters/teaching-code.html)
+
 This fragment is the agent-facing copy: follow the rules, and link to psw instead of restating its text.
 
 ## Structure
@@ -68,7 +73,7 @@ This fragment is the agent-facing copy: follow the rules, and link to psw instea
 - **Name synonyms and near-synonyms** where a term is defined, and say which one the notes use.
   Put every alias in the `#def-` div title, as in "Risk (expected loss, population risk, true risk, generalization error, expected prediction error)", and bold each alias where the definition names it, including the name another source uses, such as a textbook's (Ezra, 2026-10-15).
   The rule holds in every repository, including `mds`, `pds`, `sds`, `lds` and `rme`.
-  The wording is canonical in psw's "Defining terms clearly" chapter.
+  The wording is canonical in psw's [Name the synonyms](https://morrison-lab.github.io/psw/chapters/naming-terms.html#name-the-synonyms) section.
 - **Use real data and compute every number.**
   Never type or paste output.
   See [`hypothetical-examples`](hypothetical-examples.md).

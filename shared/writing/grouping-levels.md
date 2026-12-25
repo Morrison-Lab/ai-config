@@ -328,7 +328,7 @@ Three signals are reliable instead:
 
 A page that is too long to load well is a separate reason, and enough by itself, even when the page holds one topic.
 psw says to split a page that takes 5 seconds or more to finish rendering its math, or whose scroll bar shrinks to its smallest length:
-[Split a page before it grows too long](https://morrison-lab.github.io/psw/chapters/teaching.html#split-a-page-before-it-grows-too-long).
+[Split a page before it grows too long](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#split-a-page-before-it-grows-too-long).
 gha's [`check-page-length`](https://morrison-lab.github.io/gha/reference/check-page-length.html) estimates both from the source.
 
 Splitting a page adds a navbar entry, so re-apply the navigation test above

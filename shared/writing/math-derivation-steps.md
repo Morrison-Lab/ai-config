@@ -74,7 +74,7 @@ Write an "all equal" claim with a quantifier:
 $H_0\colon \beta_j = 0$ for every $j$, not $\beta_1 = \cdots = \beta_p = 0$.
 Separate equations side by side (`x = 1, \quad y = 2`) are not chains.
 The canonical copy is PSW's
-[One equals sign per line](https://morrison-lab.github.io/psw/chapters/notation.html#one-equals-sign-per-line)
+[One equals sign per line](https://morrison-lab.github.io/psw/chapters/derivations.html#one-equals-sign-per-line)
 (Ezra, 2026-10-08).
 
 ### Label a step in words; cite an equation in the prose

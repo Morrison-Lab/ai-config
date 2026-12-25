@@ -219,7 +219,7 @@ def main() -> int:
         "flags that term as unlinked on the lines it rewords.\n\n"
         "Standing rule (Ezra, 2026-11-20): never remove a technical term that gets "
         "flagged as unlinked; link it to its definition instead, and write the "
-        "definition if none exists (psw's defining-terms chapter, "
+        "definition if none exists (psw's referring-to-terms chapter, "
         "shared/writing/definition-crossrefs.md). Keep the term and link it, "
         "e.g. `[finite](sets.qmd#def-finite-set)`. If the user asked in words for "
         f"this deletion, the user can set {BYPASS_VAR}=1 for the session."

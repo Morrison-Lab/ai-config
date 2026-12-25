@@ -38,7 +38,7 @@ every mention:
   A recall div is not numbered and adds no `#def-` id,
   so the original stays the one definition of the term.
   psw states the rule in
-  [Defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#restate-a-definition-in-a-recall-div),
+  [Naming terms](https://morrison-lab.github.io/psw/chapters/naming-terms.html#restate-a-definition-in-a-recall-div),
   and its custom-callout block holds the reference styling that each site copies.
   gha's `check-recall-links` fails a recall div that a PR adds or edits when it links no `#def-` id.
   The rule carries no sweep: convert an existing restatement only when an edit touches it.

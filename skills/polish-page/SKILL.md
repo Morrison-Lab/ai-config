@@ -73,6 +73,8 @@ Apply the rules from their canonical homes.
 Read these, rather than working from memory:
 
 - Prose: [`use-preferred-style`](../use-preferred-style/SKILL.md), [`plain-prose`](../../shared/writing/plain-prose.md), [`semantic-line-breaks`](../../shared/writing/semantic-line-breaks.md), and psw's `chapters/word-choice.qmd`, `chapters/conciseness.qmd` and `chapters/defining-terms.qmd`.
+  Also read every file in psw's `chapters/naming-terms/`, `chapters/statistical-terms/` and `chapters/referring-to-terms/`.
+  The three chapters of those names only include these files, so the chapter file itself shows headings and no rules.
 - A misnomer is explained in or right after its definition: [`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined).
 - Lecture structure (exercise and solution pairs, definitions, one term or result per div, headings): [`lecture-conventions`](../../shared/writing/lecture-conventions.md) and [`quarto-divs-for-typed-content`](../../shared/writing/quarto-divs-for-typed-content.md).
 - List the section headings of every page the change touches, and give a page with none its sections ([`grouping-levels`](../../shared/writing/grouping-levels.md#check-the-headings-of-every-page-you-change)).

@@ -225,7 +225,7 @@ Do not flag a line the diff does not touch: the rule carries no sweep.
 ## Prose quantities without their symbols
 
 On a diff that adds or edits notes prose with math, find each quantity the prose names in words (the prediction, the fitted model, the variance, the error).
-Flag one with no symbol beside it in the same div or passage, quoting the line, per psw's [pair each technical term with its mathematical symbol](https://morrison-lab.github.io/psw/chapters/defining-terms.html) rule (Ezra, 2026-12-02).
+Flag one with no symbol beside it in the same div or passage, quoting the line, per psw's [pair each technical term with its mathematical symbol](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) rule (Ezra, 2026-12-02).
 In a chain of "of" phrases, pair each quantity: math after a preposition ("at $x$") names the argument, not the quantity.
 gha's `check-prose-symbols` flags the definition and result divs only, so check examples, remarks, lists and plain passages yourself.
 Do not flag a line the diff does not touch: the rule carries no sweep.
@@ -1598,7 +1598,7 @@ A pull request that adds a hook needs a clean `scripts/run-local-validation.py` 
 ## Hat explained in an estimator's or estimate's definition
 
 On a diff that adds or edits the definition of an estimator or an estimate, read its first sentence and the sentences after it, in the div and in a remark right after it.
-Flag a first sentence that does not name the estimand with a link to its definition, and a sentence that explains the hat over the symbol ([psw's rule](https://morrison-lab.github.io/psw/chapters/defining-terms.html#name-the-estimand-in-the-estimator), Morrison-Lab/psw#935, after Ezra's "over explaining?" on 2026-12-24).
+Flag a first sentence that does not name the estimand with a link to its definition, and a sentence that explains the hat over the symbol ([psw's rule](https://morrison-lab.github.io/psw/chapters/statistical-terms.html#name-the-estimand-in-the-estimator), Morrison-Lab/psw#935, after Ezra's "over explaining?" on 2026-12-24).
 A page that introduces the hat convention, an exercise that asks what the hat means, and a note on a clash with another use of the mark may explain it.
 No pattern check can tell those from the redundant note, so this is yours to catch.
 

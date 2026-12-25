@@ -24,6 +24,17 @@ of each chapter in `REQUIRED`:
     so a new or edited rule reaches writers through this page without a
     per-rule edit here.
 
+NOT REQUIRED, ON PURPOSE (ai-config#7468, 2026-12-25): the three chapters that
+psw split from defining-terms.qmd, which are naming-terms.qmd,
+statistical-terms.qmd and referring-to-terms.qmd. summary.qmd states their rules
+and links each one, except two in naming-terms.qmd (psw#1011). The
+split chapters hold about 5,800 words, which every notes edit would have to load
+on top of the four files above. Each only includes files from the directory of
+the same name, so a read of the chapter file would satisfy this gate and show no
+rule. Do: open the section that a summary entry links when the edit involves its
+rule. When psw splits another chapter, check that summary.qmd covers the moved
+rules before you decide whether to add the new chapter here.
+
 An exercise or solution also needs `EXERCISE_REQUIRED`, the psw file that holds
 the core exercise rules (one ask per exercise, a solution per exercise):
 

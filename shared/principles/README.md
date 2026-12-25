@@ -240,7 +240,7 @@ Four instances (he named the first three the same day):
   applied to the notes (Ezra Morrison, 2026-10-16: agents "seem not to
   understand the overall philosophy of our notes").
   The canonical prose rule is PSW's
-  [Build every unit from smaller atomic units](https://morrison-lab.github.io/psw/chapters/teaching.html#build-every-unit-from-smaller-atomic-units).
+  [Build every unit from smaller atomic units](https://morrison-lab.github.io/psw/chapters/note-units.html#build-every-unit-from-smaller-atomic-units).
   Before writing a long display or div, name the pieces, give each its own
   macro or div, and link them.
   Every expression is maximally condensed and decomposed: one compact form,
@@ -254,9 +254,8 @@ Four instances (he named the first three the same day):
   Ezra Morrison, 2026-10-22, reviewing lds#1267; canonical prose rules are in
   PSW's
   [Making expressions concise](https://morrison-lab.github.io/psw/chapters/notation.html#making-expressions-concise)
-  and, once [psw#328](https://github.com/Morrison-Lab/psw/pull/328) merges,
-  its "Give each concept in a note sheet its own row" section in
-  [the teaching chapter](https://morrison-lab.github.io/psw/chapters/teaching.html).
+  and
+  [Give each concept in a note sheet its own row](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#give-each-concept-in-a-note-sheet-its-own-row).
   Apply the rule when you write a sheet, and sweep the diff for merged rows
   before requesting review.
 

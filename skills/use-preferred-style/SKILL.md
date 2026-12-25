@@ -221,6 +221,9 @@ Pull the latest rules from it, not from this summary:
 - [Avoiding clichés](https://morrison-lab.github.io/psw/chapters/avoid-cliches.html) --- overused vocabulary, rhetorical reflexes, formatting habits;
   see also the `find-ai-tells` skill below.
 - [Defining terms clearly](https://morrison-lab.github.io/psw/chapters/defining-terms.html)
+- [Naming terms](https://morrison-lab.github.io/psw/chapters/naming-terms.html) --- synonyms, misnomers, one definition for each concept.
+- [Naming statistical quantities](https://morrison-lab.github.io/psw/chapters/statistical-terms.html) --- estimands and estimators, fitted models, which error or mean.
+- [Linking terms and making assumptions explicit](https://morrison-lab.github.io/psw/chapters/referring-to-terms.html) --- links at first use, presuppositions, "the".
 - [Paper organization](https://morrison-lab.github.io/psw/chapters/paper-organization.html)
 
 PSW is a work in progress. When it and this skill disagree, PSW wins — and flag

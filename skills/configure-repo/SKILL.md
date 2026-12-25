@@ -48,7 +48,7 @@ For any other template, chain only [the ruleset](../../shared/workflow/repo-temp
 An R package's repository (`rpt`) also builds a documentation site and PR previews, which stay unpublished until Pages is on.
 Ask the owner whether to turn Pages on for it, since that can make a private package's documentation public,
 and add the Pages steps to the chain if the owner agrees.
-`hooks/require-ruleset-on-repo-create.py` refuses a create without the ruleset, and also one without Pages from the templates it lists as sites.
+`hooks/require-ruleset-on-repo-create.py` refuses a create without the ruleset, and also one without Pages from those four templates.
 Unless the owner has already typed a line such as "create Morrison-Lab/qwx", ask for one before running the create,
 and name in the same request every admin step the repository needs: the ruleset, and Pages for a site or a Quarto extension.
 A relayed card tap was not enough on 2026-12-17: auto mode refused the create until Ezra typed that line

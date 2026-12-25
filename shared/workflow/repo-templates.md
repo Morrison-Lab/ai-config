@@ -58,7 +58,8 @@ A plain `gh repo create` produces an empty repository that lacks the lab's workf
   Do not add `https_enforced=true` there: right after the POST it returned a 404, "The certificate does not exist yet", and the POST had already turned HTTPS on.
   A publish run does not turn Pages on, a cloud session gets a 403 from the Pages API, and the site of a private Morrison-Lab repository stays private unless `public` is set
   (lds and data571 are private repositories with public sites).
-  Confirm with `gh api repos/Morrison-Lab/<name>/pages` that `html_url` is `https://morrison-lab.github.io/<name>/`.
+  Confirm with `gh api repos/Morrison-Lab/<name>/pages` that `html_url` is `https://morrison-lab.github.io/<name>/` for a public site.
+  A private site gets [its own subdomain of `pages.github.io`](https://docs.github.com/en/enterprise-cloud@latest/pages/getting-started-with-github-pages/about-privately-published-github-pages-sites) instead.
   (2026-12-13: data571 was created and protected in one Mac session without Pages, and Ezra asked "why didn't you do that in the first place".)
   `hooks/require-ruleset-on-repo-create.py` names the skill when it allows a create
   (2026-12-09: Morrison-Lab/dsa and afl were created by this page alone, and Ezra asked "are you using the repo config skill?").

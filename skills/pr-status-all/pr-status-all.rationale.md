@@ -32,7 +32,7 @@ This document records the load-bearing operational rationale, synthetic-fixture 
   The `group_by(.user.login)` guard used for human reviews does not help, because every Copilot review shares the one bot login.
   - **Do:** loop the body and inline-comment fetch over every Copilot review whose `commit_id` matches the head.
   - **Don't:** reduce that id list to a single review before scanning it for findings.
-- **Substance over State for Human Reviews**: Empirical measurements across this repository (measured 2026-07-30 on #668: 106 of 106 formal reviews across 60 merged PRs were submitted as `COMMENTED`, with zero `APPROVED`).
+- **Substance over State for Human Reviews**: Empirical measurements across this repository (measured 2026-12-25: every formal review on the 200 most recently merged PRs was submitted as `COMMENTED`, with zero `APPROVED`).
   Keying on `state == "APPROVED"` would produce a permanent false negative ("no verdict at head") on PRs humans actively approved in review comments.
   Reviews are therefore evaluated by substantive zero-findings content.
 - **`.user.type == "User"` Filter**: A GitHub REST API user object carries `type: "Bot"` for bot reviewers (such as Copilot and GitHub Actions) and `type: "User"` for real accounts (measured 2026-08-15).

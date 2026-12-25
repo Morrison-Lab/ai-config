@@ -330,20 +330,24 @@ the verdict is clean, so the loop ends.
 behind both.
 
 **What "an approving review" means here is not a review state.**
-Across the 25 most recent merged PRs, all 106 posted reviews are `COMMENTED` and
-none is `APPROVED` --- `the repository owner`'s own included, so this is not a bot
-limitation:
+Every formal review on the 200 most recently merged PRs is `COMMENTED` and none is `APPROVED`, the repository owner's own included, so this is not a bot limitation.
+Measured 2026-12-25, that was 28 reviews, 27 from bots and one from a person, on PRs merged since 2026-12-22.
+The count moves with the window, so re-run the query rather than quote the number:
 
 ```sh
-gh api graphql -f query='{search(query:"repo:Morrison-Lab/ai-config is:pr is:merged", type:ISSUE, last:25){nodes{... on PullRequest{reviews(first:20){nodes{state}}}}}}' \
-  --jq '[.data.search.nodes[].reviews.nodes[].state] | group_by(.) | map({state: .[0], n: length})'
-#=> [{"n":106,"state":"COMMENTED"}]
+for p in 1 2 3; do
+  gh api "repos/Morrison-Lab/ai-config/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=$p" \
+    --jq '.[] | select(.merged_at) | "\(.merged_at) \(.number)"'
+done | sort -r | head -200 | cut -d' ' -f2 |
+  xargs -I{} gh api --paginate "repos/Morrison-Lab/ai-config/pulls/{}/reviews?per_page=100" \
+    --jq '.[] | "\(.user.type) \(.state)"' | sort | uniq -c
+#=>  27 Bot COMMENTED
+#=>   1 User COMMENTED
 ```
 
-The key order there is not a typo: `gh api --jq` marshals through Go and sorts
-keys alphabetically, so `n` precedes `state` even though the expression builds
-`state` first.
-Plain `jq` would preserve the insertion order and print `{"state":...,"n":...}`.
+Two shortcuts give a wrong count with no error ([ai-config#3047](https://github.com/Morrison-Lab/ai-config/issues/3047)).
+GraphQL's `reviews(first:20)` drops every review after the twentieth: PR #2989 had 116.
+`search(..., last:25)` with no sort returns the highest-numbered merged PRs, not the latest merged.
 
 A constant carries no information, so `.state` cannot confirm clean here, and
 waiting for a formal `APPROVED` would stall every PR indefinitely.

@@ -224,9 +224,9 @@ and the human reviewers' report `type: "User"`).
 **Judge each matched review by its substance, not its `state`.**
 Keying on `state == "APPROVED"` reads as the obvious check
 and on this repo would never fire:
-106 of 106 formal reviews across 60 merged PRs are `COMMENTED`,
+every formal review on the 200 most recently merged PRs was `COMMENTED`,
 zero `APPROVED`, humans included
-(measured 2026-07-30 on #668),
+(measured 2026-12-25; `fully-clean.rationale.md` has the query),
 because reviews here are posted as comments
 rather than through GitHub's approve flow.
 A check that can never fire is worse than none --

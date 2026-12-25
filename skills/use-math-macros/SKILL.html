@@ -426,6 +426,7 @@ window.Quarto = {
   <li><a href="#add-missing-macros-to-the-submodule-when-helpful" id="toc-add-missing-macros-to-the-submodule-when-helpful" class="nav-link" data-scroll-target="#add-missing-macros-to-the-submodule-when-helpful">6. Add missing macros to the submodule when helpful</a></li>
   <li><a href="#verify-the-render-and-spellcheck-then-ship" id="toc-verify-the-render-and-spellcheck-then-ship" class="nav-link" data-scroll-target="#verify-the-render-and-spellcheck-then-ship">7. Verify the render and spellcheck, then ship</a></li>
   </ul></li>
+  <li><a href="#math-in-a-github-post" id="toc-math-in-a-github-post" class="nav-link" data-scroll-target="#math-in-a-github-post">Math in a GitHub post</a></li>
   <li><a href="#install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt" id="toc-install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt" class="nav-link" data-scroll-target="#install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt">Install LaTeX packages to test macros in a cloud session without a prompt</a>
   <ul class="collapse">
   <li><a href="#checking-a-macros-pr-end-to-end-in-a-cloud-session" id="toc-checking-a-macros-pr-end-to-end-in-a-cloud-session" class="nav-link" data-scroll-target="#checking-a-macros-pr-end-to-end-in-a-cloud-session">Checking a macros PR end to end in a cloud session</a></li>
@@ -590,6 +591,15 @@ window.Quarto = {
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="ex">Rscript</span> <span class="at">-e</span> <span class="st">'print(spelling::spell_check_package())'</span>   <span class="co"># must be 0 rows</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Commit the rewritten <code>.qmd</code>, the <code>include</code> line, the submodule pointer, and the <code>WORDLIST</code> on a branch, open a PR, and drive it to clean.</p>
 </section>
+</section>
+<section id="math-in-a-github-post" class="level2">
+<h2 class="anchored" data-anchor-id="math-in-a-github-post">Math in a GitHub post</h2>
+<p>GitHub draws the math in an issue, pull request or comment itself, from a list of allowed macros, and it knows none of the shared ones. Write such math in plain LaTeX, and never use <code>\operatorname</code>: one refused macro replaces the whole formula with “The following macros are not allowed” (measured 2026-09-08, <a href="https://github.com/Morrison-Lab/ai-config/issues/3366">ai-config#3366</a>). <code>hooks/warn-github-math-macro.py</code> warns on the macros seen to fail; GitHub publishes no list.</p>
+<ul>
+<li><strong>Do:</strong> write <code>p(x)</code>, or <code>\text{logit}(p)</code>, and look at the posted page in a browser.</li>
+<li><strong>Don’t:</strong> copy the expansion of a Quarto macro, such as <code>\operatorname{p}(x)</code>, into a post.</li>
+<li><strong>Don’t:</strong> search the page’s HTML for the error message. GitHub draws the message in the browser, so the served HTML never holds it. Search instead for the macro’s name inside an element that has a <code>data-run-id</code> attribute.</li>
+</ul>
 </section>
 <section id="install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt" class="level2">
 <h2 class="anchored" data-anchor-id="install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt">Install LaTeX packages to test macros in a cloud session without a prompt</h2>

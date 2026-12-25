@@ -1,5 +1,5 @@
 ---
-description: Read-only detection pass for purge-hallucinations (ph) --- verifies concrete, checkable references (files, functions, action refs, URLs, citations, config keys) against ground truth and reports each as Resolves / Fabricated / Unverifiable. Has no Edit or Write access, so it cannot apply a fix; the calling session proposes and applies fixes afterward on user confirmation.
+description: Read-only detection pass for purge-hallucinations (ph) that verifies concrete, checkable references (files, functions, action refs, URLs, citations, config keys) against ground truth and reports each as Resolves / Fabricated / Unverifiable. Has no Edit or Write access, so it cannot apply a fix; the calling session proposes and applies fixes afterward on user confirmation.
 mode: subagent
 permission:
   edit: deny

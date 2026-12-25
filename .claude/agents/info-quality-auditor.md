@@ -1,6 +1,6 @@
 ---
 name: info-quality-auditor
-description: Read-only audit pass for find-info-issues, the forked detect phase split out of check-info-quality --- reads a whole document, PR diff or pasted text, runs its three relational checks (out-of-date, irrelevant, misleading or out-of-context), and returns one findings table with a proposed fix per row. Has no Edit or Write tool access, so it cannot apply a fix; fixes are applied afterward in the main session, only on the user's confirmation. It keeps Bash for read-only checks (git show, grep, rg, a version or release lookup), so avoiding a write-capable command is instruction-level discipline, not a harness-enforced restriction the way Edit/Write are.
+description: Read-only audit pass for find-info-issues, the forked detect phase split out of check-info-quality; it reads a whole document, PR diff or pasted text, runs its three relational checks (out-of-date, irrelevant, misleading or out-of-context), and returns one findings table with a proposed fix per row. Has no Edit or Write tool access, so it cannot apply a fix; fixes are applied afterward in the main session, only on the user's confirmation. It keeps Bash for read-only checks (git show, grep, rg, a version or release lookup), so avoiding a write-capable command is instruction-level discipline, not a harness-enforced restriction the way Edit/Write are.
 tools: Bash, Read, Grep, Glob, WebFetch
 omitClaudeMd: true
 ---

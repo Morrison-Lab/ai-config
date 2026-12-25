@@ -111,6 +111,12 @@ def parse_frontmatter(text: str, where: str):
             "(expected a '---' block at the very top of the file)"
         )
         return None
+    if "---" in match.group(1):
+        errors.append(
+            f"{where}: `---` inside the frontmatter; Claude Code ends the "
+            "frontmatter there and drops every later key, `tools:` included "
+            "(#7296). Reword the value without three dashes in a row"
+        )
     try:
         data = yaml.safe_load(match.group(1))
     except yaml.YAMLError as exc:
@@ -737,6 +743,21 @@ def check_plugin_agents() -> None:
             "which does not exist")
 
 
+def check_agent_frontmatter() -> None:
+    """Every agent file's frontmatter must parse and hold no `---`.
+
+    Claude Code 2.1.358 ends the frontmatter at the first three dashes in a
+    row, even inside a description. Ten read-only agents therefore loaded
+    with every tool, Edit and Write included (#7296). YAML itself accepts
+    such a file, so only this check sees it.
+    """
+    for folder in (".claude/agents", ".opencode/agents"):
+        for path in sorted((ROOT / folder).glob("*.md")):
+            parse_frontmatter(
+                path.read_text(encoding="utf-8"),
+                path.relative_to(ROOT).as_posix())
+
+
 def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -752,6 +773,7 @@ def main() -> None:
     check_plugin_sources(".claude-plugin/marketplace.json")
     check_json(".claude-plugin/plugin.json", ["name"])
     check_plugin_agents()
+    check_agent_frontmatter()
     check_nested_plugin_manifests()
     check_json(".cursor-plugin/marketplace.json", ["name", "owner", "plugins"])
     check_plugin_sources(".cursor-plugin/marketplace.json")

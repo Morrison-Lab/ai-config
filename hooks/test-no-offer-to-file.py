@@ -37,7 +37,7 @@ def reply(text):
             "content": [
                 {
                     "type": "tool_use",
-                    "name": "mcp__hearthbot__reply",
+                    "name": "mcp__hearthbot__post_message",
                     "input": {"text": text},
                 }
             ]

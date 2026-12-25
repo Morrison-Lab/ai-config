@@ -477,6 +477,13 @@ A new warn-only hook with no `Why not deny:` line is caught by `scripts/check-ho
 read the rest yourself, since a copied choice is not visible in a diff.
 See [`hook-deny-default`](../../shared/workflow/hook-deny-default.md).
 
+## Stop hook tests that never send a posted reply
+
+On a diff that adds or edits a Stop hook, check that its test sends text the way each harness does, not only as a plain text block.
+A project thread replies through a `mcp__hearthbot__post_message` tool call, and one hook passed its tests for months while never seeing those replies ([ai-config#5050](https://github.com/Morrison-Lab/ai-config/issues/5050)).
+`scripts/check-stop-hook-shapes.py --blind` catches a test with no working `post_message` case;
+read the other shapes yourself, such as Antigravity's `PLANNER_RESPONSE`.
+
 ## Posts under an unanswered decision card
 
 On a transcript addressed to the user, check that nothing visible in the thread (a reply, an edit, a checklist update, a widget or a second card) was posted after a decision card that was still waiting for an answer.

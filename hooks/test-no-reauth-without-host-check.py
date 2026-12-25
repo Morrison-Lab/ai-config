@@ -54,7 +54,7 @@ def bash(command):
 
 def reply_tool(text):
     return {"type": "assistant", "message": {"role": "assistant", "content": [
-        {"type": "tool_use", "id": "t2", "name": "mcp__x__reply",
+        {"type": "tool_use", "id": "t2", "name": "mcp__hearthbot__post_message",
          "input": {"text": text}}]}}
 
 

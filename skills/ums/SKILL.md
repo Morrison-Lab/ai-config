@@ -616,6 +616,8 @@ committed pass.
   Give that evidence in a `Why not deny:` line of its docstring, per [`hook-deny-default`](../../shared/workflow/hook-deny-default.md),
   since `scripts/check-hook-deny-default.py` fails a warn-only hook without one.
   Never copy the choice from neighbouring hooks.
+- [ ] Did this pass add or edit a Stop hook that reads the final message? → give its test a case whose text arrives in a `mcp__hearthbot__post_message` tool call, the only way a project thread replies.
+  `python3 scripts/check-stop-hook-shapes.py --blind --base origin/main` fails a test that would not notice the hook missing such a reply.
 - [ ] Did the user correct my behavior? → Encode as preference + skill update
 - [ ] Did I discover a tool quirk? → the matching topical file under
   `/memories/` (`memories/MEMORY.md` lists the current set; `tools.md` when

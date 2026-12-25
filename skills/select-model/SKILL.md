@@ -138,10 +138,10 @@ A: Escalate to Sonnet (Tier 2) or Fable/Opus (Tier 1).
 Use this skill to confirm the better tier for your task.
 
 **Q: Opus is expensive.
-Can I use Sonnet or Fable 5 instead?**
-A: Yes.
-If your task doesn't need deep architectural design, use Sonnet for execution.
-For orchestration or review, Fable 5 or Opus provides the needed reasoning depth.
+Can I use Sonnet instead?**
+A: Yes, if your task doesn't need deep architectural design.
+Fable is in the same tier as Opus, so picking it is not a way to save;
+pick it when the task needs it, and say why.
 
 **Q: Should I always use the highest model?**
 A: No—higher models are costlier.

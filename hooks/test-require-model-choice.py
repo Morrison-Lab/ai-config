@@ -117,6 +117,7 @@ check("Fable pick whose field says it is not the best fit denied",
 check("Fable pick that records a yes but no reasoning denied",
       verdict(ST, fable_pick("asked, yes given by Ezra at 00:40")), "deny")
 check("Fable pick with an empty because denied", verdict(ST, fable_pick("chosen because best")), "deny")
+check("Fable pick with a two-word because denied", verdict(ST, fable_pick("chosen because very hard")), "deny")
 check("Fable pick whose Fable reason repeats the Model-fit reason denied",
       verdict(ST, fable_pick("chosen because one-file typo fix in the syllabus page")), "deny")
 check("the template pasted with its placeholders denied",

@@ -134,8 +134,8 @@ model_tier() {
 get_model_display_name() {
     local model_key="$1"
     case "$model_key" in
-        fable|fable5|claude-fable-5)
-            echo "Fable 5 (claude-fable-5)"
+        *fable*)
+            echo "Fable ($model_key)"
             ;;
         haiku|claude-haiku*|claude-3-haiku*)
             echo "Haiku 4.5 (claude-haiku-4-5-20251001)"

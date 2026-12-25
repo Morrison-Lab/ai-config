@@ -5,6 +5,7 @@ Run:  python3 hooks/test-no-fable-subagent.py hooks/no-fable-subagent.py
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -143,6 +144,27 @@ for name in ("Task", "invoke_subagent", "spawn_agent", "collaboration.spawn_agen
 
 rc, out = run(agent(model=""))
 check("an empty-string model is treated as absent and denied in a Fable session", decision(out) == "deny")
+
+NOT_BEST = "; Fable: not the best fit because this is mechanical renaming work"
+rc, out = run(agent(model="fable", prompt=WHY + NOT_BEST))
+check("a line that argues against Fable is denied", decision(out) == "deny")
+rc, out = run(agent(model="fable", prompt=WHY + "; Fable: chosen because every case has to be held at once"))
+check("the full thread form is accepted for a subagent", out == {})
+rc, out = run(agent(model="fable", description=WHY))
+check("reasons outside the prompt do not count", decision(out) == "deny")
+p = agent(model="fable", message="review the proof\n" + WHY)
+p["tool_name"] = "spawn_agent"
+del p["tool_input"]["prompt"]
+rc, out = run(p)
+check("spawn_agent's `message` is read as the prompt", out == {})
+
+lone = tempfile.mkdtemp()
+shutil.copy(HOOK, lone)
+res = subprocess.run([sys.executable, os.path.join(lone, os.path.basename(HOOK))],
+                     input=json.dumps(agent(model="fable", prompt=WHY)), capture_output=True, encoding="utf-8")
+check("without require-model-choice.py beside it, a Fable launch is denied and says why",
+      '"deny"' in res.stdout and "did not load" in res.stdout)
+shutil.rmtree(lone)
 
 rc, out = run(agent(model="fable"), {"FABLE_SUBAGENT_OK": "1"})
 check("the retired FABLE_SUBAGENT_OK=1 does not stand in for reasons", decision(out) == "deny")

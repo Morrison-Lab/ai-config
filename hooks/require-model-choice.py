@@ -85,6 +85,7 @@ WHY_NOT_NEW = re.compile(r"^[ \t]*(Why-not-new-thread|No-new-work):[ \t]*\S.*\S"
 NO_NEW_WORK = re.compile(r"^[ \t]*No-new-work:[ \t]*\S.*\S", re.M | re.I)
 PREVIEW_SCOPE_MESSAGE = (Path(__file__).resolve().parent / "messages"
                          / "require-model-choice-preview-scope.md")
+NO_MODEL_MESSAGE = PREVIEW_SCOPE_MESSAGE.with_name("require-model-choice-no-model.md")
 PREVIEW_LINK =re.compile(r"pr-preview/pr-\d+", re.I)
 PREVIEW_SCOPE = re.compile(r"^[ \t]*Preview-scope:[ \t]*\S.*\S", re.M | re.I)
 TEMPLATE = ("`Model-fit: <model> -- <why it fits this task>; Alternative: <another model> -- "
@@ -334,13 +335,7 @@ def decide(payload, record=False):
     if tool in AGENT_TOOLS:
         if has_model:
             return None
-        return ("This subagent launch names no `model`, so it inherits the "
-                "conductor's model without anyone choosing it. Pick the best "
-                "fit with the select-model / recm criteria and pass it: "
-                "`sonnet` or `haiku` for bounded edits, lookups and "
-                "mechanical work; `opus` for large content passes and hard "
-                "reasoning. Consider Fable too: when it is the best fit, use it "
-                "without asking and explain why in a `Model-fit:` line in the prompt.")
+        return NO_MODEL_MESSAGE.read_text(encoding="utf-8").strip()
     if tool.endswith(THREAD_SUFFIX) or tool.endswith(SESSION_SUFFIX):
         problems = check_launch(inp, text, need_model=tool.endswith(THREAD_SUFFIX),
                                 record=record)

@@ -18,7 +18,7 @@ For an `Agent` launch (also reported as `Task`, `invoke_subagent`, Codex's
 `spawn_agent`, or any other name `scripts/lib/tool_names.py` lists):
 
   - `model` names Fable (`fable` anywhere in the value, case-insensitive)
-    -> DENY, unless the launch text carries
+    -> DENY, unless the prompt carries
     `Model-fit: fable -- <why>; Alternative: <model> -- <why not>` with real
     reasons. The line is read by `require-model-choice.py`'s own parser, so
     threads and subagents share one format. When that hook cannot be loaded
@@ -133,7 +133,9 @@ def reason_problems(inp, model):
         spec.loader.exec_module(fit)
     except Exception as exc:  # broken install: say so in the denial
         return [f"the reasons could not be read, because {path.name} did not load ({exc})"]
-    fields = fit.parse_model_fit("\n".join(fit._strings(inp)))
+    # The prompt is `prompt` for Agent and `message` for Codex's spawn_agent.
+    fields = fit.parse_model_fit("\n".join(
+        inp[k] for k in ("prompt", "message") if isinstance(inp.get(k), str)))
     if fields is None:
         return ["the prompt has no `Model-fit:` line"]
     out = []
@@ -141,6 +143,8 @@ def reason_problems(inp, model):
         out.append("the Model-fit line needs `<model> -- <why>`")
     elif not fit.same_model(fields["model"], model):
         out.append(f"the Model-fit line names `{fields['model']}`, not `{model}`")
+    if fields.get("fable"):  # optional here, but it must not argue against the pick
+        out += fit.check_fable(fields, model)
     return out + fit.check_alternative(fields, model) + fit.reason_problems(fields, {}, "")
 
 

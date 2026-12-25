@@ -60,6 +60,17 @@ Three further rounds each self-label as a numbered, independently-dispatched rev
 Only the *average* of two benchmark runs was validated, so a `-1.0` raw run paired with a normal one would have averaged to a plausible positive value and been committed (commit `42b78526`, "Five findings from a fifth independently-dispatched reviewer").
 And `math.isfinite` raised `OverflowError` on an integer too large to convert to `float`, crashing the very predicate written to absorb corrupt input (commit `3453e113`, "Three findings from a sixth independently-dispatched reviewer").)
 
+**When a subagent wrote the change, the session that dispatched it dispatches the reviewer.**
+A dispatched subagent often has no Agent tool, so it cannot launch a reviewer of its own.
+Five writing subagents in one cloud session reported this on 2026-09-28 ([ai-config#4043](https://github.com/Morrison-Lab/ai-config/issues/4043)), and two more did on 2026-11-17 ([ai-config#5741](https://github.com/Morrison-Lab/ai-config/issues/5741)).
+Each fell back to rereading its own diff or left the review owed, and the reviews the dispatching session then ran found real defects.
+A harness can give subagents the tool, so this rule does not depend on whether yours does: the dispatching session owns the review either way.
+
+- **Do:** end the subagent's brief at "push the branch and report the head commit and what you checked", then dispatch the reviewer on that commit yourself.
+- **Do:** treat the pull request as not clean until that review is back.
+- **Don't:** brief a subagent to "dispatch an adversarial review and fix findings until clean".
+- **Don't:** accept the subagent's own reread as the adversarial review.
+
 **No Agent tool, or no reviewer registered here?**
 A separate CLI is the same move and a stronger one ---
 [`delegate-to-codex`](../../skills/delegate-to-codex/SKILL.md),

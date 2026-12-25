@@ -4392,7 +4392,7 @@ def _list_item_at(lines: list, blocked: set, i: int, depth: int = 0) -> bool:
     return list_continuation(lines, blocked, i, depth + 1)
 
 
-_OTHER_SPACE = re.compile(r"[^\S \t]")
+_OTHER_SPACE = re.compile(r"[^\S \t]|\ufeff")
 
 
 def list_continuation(lines: list, blocked: set, i: int, depth: int = 0) -> bool:
@@ -4405,7 +4405,8 @@ def list_continuation(lines: list, blocked: set, i: int, depth: int = 0) -> bool
     that far. Anything less exact is False, which denies. `blocked` holds the
     fenced code and display math lines, whose text opens no item. Pandoc reads
     a space character other than a space or a tab as text, where Python's
-    `strip` and `\\s` read it as blank, so a file holding one is refused."""
+    `strip` and `\\s` read it as blank, so a file holding one is refused.
+    So is one holding a byte order mark, which Pandoc drops from the first line."""
     column = _indent(lines[i])
     if depth == 0 and (any(_RAW_HTML.search(line) for line in lines[:i])
                        or any(_OTHER_SPACE.search(line) for line in lines)):

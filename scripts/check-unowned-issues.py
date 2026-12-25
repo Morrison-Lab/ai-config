@@ -4,7 +4,8 @@
 An issue is owned when a linked open PR references it or a comment claims it.
 It is also held when a pushed branch with no PR ends in a commit that names it,
 made in the last `HELD_DAYS` days (ai-config#5697): finished work can wait there
-for a PR slot.  Held issues print as `held` lines and do not change the exit code.
+for a PR slot.  Held issues print as `held` lines and do not change the exit code,
+so read each line: a commit that only mentions the issue also makes it held.
 The check cannot see coordinator threads; the caller checks those for each
 reported issue.  It is a plain report plus an exit code, not a warning: exit 1
 when a P1 issue or an `owed-followup` issue has been unowned for more than
@@ -13,8 +14,8 @@ such issue, exit 2 when a repo could not be read, naming each one.
 
 `--any` also reads P3 issues and exits 1 when any unowned P1, P2, P3 or
 `owed-followup` issue exists, whatever its age.  Pair it with `--repo`: each
-issue read costs two more API requests, so P3 across every repo is left out of
-the default.
+issue read costs two more API requests, and an unowned one a few more for each
+recent commit that names it, so P3 across every repo is left out of the default.
 
 Data comes from `gh api`; tests inject it through `find_unowned(issues, ...)`.
 """
@@ -27,6 +28,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from claim_text import (  # noqa: E402
@@ -42,6 +44,8 @@ NAMED_CLAIM = re.compile(
 PRIORITY = {"P1": 1, "P2": 2, "P3": 3}
 HELD_DAYS = 14
 DEFAULT_BRANCHES = {"main", "master"}
+# GitHub's answers for a commit that was deleted or that this token cannot see.
+GONE = re.compile(r"HTTP (?:404|422)")
 
 
 def priority(labels: list[str]) -> int | None:
@@ -86,18 +90,36 @@ def held_branch(events: list[dict], now: datetime, read=None) -> str:
 
     GitHub records a `referenced` event when a commit that names an issue is
     pushed to any branch.  A commit that is no branch's last one is old work,
-    and a commit with a PR, open or merged, is that PR's to report.
+    and a commit with a PR, whatever its state, is that PR's to report.
     """
     read = read or gh
     for path in recent_references(events, now):
         try:
-            names = [b["name"] for b in read(f"{path}/branches-where-head")]
-            names = [name for name in names if name not in DEFAULT_BRANCHES]
-            if names and not read(f"{path}/pulls"):
-                return names[0]
-        except subprocess.CalledProcessError:
-            continue  # a commit in a repo this token cannot see, or one since deleted
+            for branch in read(f"{path}/branches-where-head"):
+                name = branch["name"]
+                if name not in DEFAULT_BRANCHES and not has_pr(path, name, read):
+                    return name
+        except subprocess.CalledProcessError as err:
+            stderr = (err.stderr or "").strip()
+            if not GONE.search(stderr):
+                print(f"WARNING could not read {path}, so an issue it names may be held: "
+                      f"{stderr[:200]}", file=sys.stderr)
     return ""
+
+
+def has_pr(path: str, branch: str, read) -> bool:
+    """True when a PR, open, merged or closed, has the commit at `path`.
+
+    A commit's own `pulls` list leaves out a PR closed without merging, so the
+    branch's PRs are read too.  They are matched by commit, because a thread
+    reuses its branch name for one PR after another.
+    """
+    repo, sha = path.split("/commits/")
+    if read(f"{path}/pulls"):
+        return True
+    owner = repo.split("/")[1]
+    pulls = read(f"{repo}/pulls?state=all&head={owner}:{quote(branch, safe='')}")
+    return any(pull["head"]["sha"] == sha for pull in pulls)
 
 
 def split_held(found: list[dict]) -> tuple[list[dict], list[dict]]:

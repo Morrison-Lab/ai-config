@@ -7,6 +7,7 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
 - `hooks/hooks.json`, and the copy that `python3 scripts/gen-hooks-plugin.py` writes from it.
 - The hook's rows in `README.md` and in [`memories/hooks.md`](../../memories/hooks.md).
 - The writer rule, in a `shared/**/*.md` fragment, `AGENTS.md`, `CLAUDE.md` or a `skills/*/SKILL.md`.
+- `docs/topic-map.md`, when the writer rule is a new `shared/` file or changes the opening of one (`python3 scripts/gen-topic-map.py` writes it).
 - The reviewer rule, in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md).
 - One `skills/*/SKILL.md`, or a `skill-impact: none - <reason>` line in the pull request's description.
 

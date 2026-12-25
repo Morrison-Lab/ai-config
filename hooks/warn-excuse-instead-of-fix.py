@@ -58,7 +58,7 @@ EXCUSES = (
             r"(?:re-?start|re-?run|re-?set|change|move)\b", re.I)),
      "Make the fix and push it."),
     ("a fixable finding called non-blocking or pre-existing", (re.compile(
-        r"(?<!\bno )(?<!\bzero )\b" + MINOR + r"\s+(?:\w+\s+)?" + FINDING + r"\b"
+        r"\b" + MINOR + r"\s+(?:\w+\s+)?" + FINDING + r"\b"
         r"|\b(?:" + FINDING + r"\b[^.;]{0,60}?|it|this|that|they|these|those|both|one)\s+"
         r"(?:is|are|was|were)\s+(?:all\s+|both\s+|only\s+)?" + MINOR + r"\b", re.I),),
      "Fix it, or link the issue that tracks it."),
@@ -90,9 +90,12 @@ DONE = re.compile(
     r"|(?:re)?opened\s+(?:an?\s+)?(?:issue|PR))\b", re.I)
 NEGATED = re.compile(r"\b(?:no|not|never|nothing|none|be|until|once)\b|n't\b", re.I)
 CLAUSE_END = re.compile(r"[.!?;:,]|\b(?:and|but|so)\b", re.I)
-# Where it is tracked, or what stands in the way.
+# Where it is tracked, what stands in the way, or that there is nothing to fix.
 NAMED = re.compile(
     re.escape(ISSUE_LINK.strip()) + r"|\b(?:issue|see|in|by)\s+[\w./-]*#\d+"
+    r"|\([\w./-]*#\d+\)|#\d+\s+(?:tracks|covers|holds)\b"
+    r"|\b(?:no|zero|0|none|neither)\b[^.;,]{0,40}\b" + MINOR + r"\b"
+    r"|\b(?:by\s+design|on\s+purpose|which\s+is\s+(?:correct|right|intended))\b"
     r"|\b(?:the|root)\s+(?:root\s+)?(?:cause|blocker)\s+(?:is|was)\b"
     r"|\b(?:refused|denied|returned\s+(?:an?\s+)?(?:error|[45]\d\d)|blocked\s+by)\b"
     r"|\b(?:waits?|waiting)\s+(?:on|for)\b(?!\s+your\s+(?:reply|answer|word))", re.I)
@@ -124,7 +127,7 @@ def sentences(text: str) -> list[str]:
     text = re.sub(r"```.*?```|`[^`\n]*`", " ", text, flags=re.S)
     text = re.sub(r"\]\([^()\s]*/issues/\d+[^()\s]*\)", "]" + ISSUE_LINK, text)
     text = re.sub(r"\]\([^()\s]*\)", "]", text)
-    text = re.sub(r"https?://\S*?/issues/\d+\S*", ISSUE_LINK, text)
+    text = re.sub(r"https?://[\w.-]{1,100}/[\w./-]{0,200}?issues/\d+", ISSUE_LINK, text)
     text = QUOTED_RX.sub(" ", text).replace("*", "")
     return [s for s in re.split(r"(?<=[.!?])\s+|\n+", text) if s.strip()]
 

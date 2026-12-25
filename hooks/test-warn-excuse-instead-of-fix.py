@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests for hooks/warn-excuse-instead-of-fix.py (ai-config#6971)."""
+import importlib.util
 import json
 import subprocess
 import sys
@@ -10,6 +11,9 @@ from pathlib import Path
 HOOK = Path(sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].endswith(".py")
             else Path(__file__).resolve().parent / "warn-excuse-instead-of-fix.py")
 POST = "mcp__hearthbot__post_message"
+_SPEC = importlib.util.spec_from_file_location("excuse_hook", HOOK)
+excuse_hook = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(excuse_hook)
 
 # One excuse for each pattern, with words that name the pattern in the warning.
 EXCUSES = {
@@ -54,7 +58,9 @@ class Warns(unittest.TestCase):
                      "It stays unfixed.", "No issue has been filed.",
                      "The issue is not yet filed.", "I haven't yet fixed it.",
                      "I merged it.", "I'm waiting for your reply.",
-                     "I never fixed it.", "The page is [here](https://x.org/fixed)."):
+                     "I never fixed it.", "Nothing was fixed.", "None are fixed.",
+                     "It stays until it is fixed.", "I report back once it is fixed.",
+                     "ai-config#7465 is the pull request.", "The page is [here](https://x.org/fixed)."):
             with self.subTest(tail=tail):
                 self.assertTrue(run({"text": f"The check never matches this case. {tail}"}))
 
@@ -89,11 +95,18 @@ class Silent(unittest.TestCase):
                          "It waits for your computer to be on.",
                          "The request was denied.", "The call returned a 403.",
                          "I addressed it.", "I opened an issue.",
+                         "I folded it in.", "I pushed the change.", "I corrected it.",
+                         "I repaired it.", "I widened it.", "I resolved it.",
+                         "It is tracked.", "I did not wait, but fixed it.",
+                         "The root cause is a stale cache.", "The blocker is the runner.",
+                         "It is blocked by the outage.", "It is in ai-config#12.",
+                         "It is held by #12.", "(ai-config#12)", "#12 tracks it.",
                          "See #6971.", "Issue #12 lists it.",
                          "It is [here](https://github.com/o/r/issues/12).",
                          "https://github.com/o/r/issues/12"):
                 with self.subTest(text=text, tail=tail):
-                    self.assertEqual("", run({"text": f"{text} {tail}"}))
+                    # In process: one subprocess for each pair takes a minute in CI.
+                    self.assertEqual([], excuse_hook.excuses(f"{text} {tail}"))
 
     def test_quotes_and_code(self):
         for text in ('Never write "I had no good reason".',
@@ -111,6 +124,12 @@ class Silent(unittest.TestCase):
                      "There is a good reason to wait: the server is down.",
                      "The change keeps the pre-existing layout.",
                      "There are no non-blocking findings.",
+                     "The review found no new non-blocking issues.",
+                     "The review found no blocking or non-blocking findings.",
+                     "The review has 0 non-blocking findings.",
+                     "None of these are pre-existing.",
+                     "The hook does not fire on it, by design.",
+                     "The hook does not flag it, which is correct.",
                      "I addressed both non-blocking findings in abc1234.",
                      "The hook does not fire on quoted text, by design.",
                      "The check does not read comments.",
@@ -127,7 +146,7 @@ class Silent(unittest.TestCase):
 
     def test_long_input_is_quick(self):
         began = time.monotonic()
-        run({"text": "](" * 20000 + " " + "not a/issues/" * 5000})
+        run({"text": "](" * 20000 + " " + "https://" * 20000})
         self.assertLess(time.monotonic() - began, 5)
 
     def test_other_tools_and_bad_input(self):

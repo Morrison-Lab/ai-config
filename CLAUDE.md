@@ -993,6 +993,10 @@ Writers never set a fixed answer-space length as an exam's default,
 and give one only on a short-answer question's div.
 Reviewers judge room from the rendered student PDF through gha's `check-answer-space`, never from the source.
 
+## Exams: a scientific calculator is fine to expect
+
+[`shared/writing/exam-calculator.md`](shared/writing/exam-calculator.md)
+
 ## Writing style: name the referent, so no pronoun is ambiguous
 
 A specific case of the plain-prose rule above, and the one self-review is worst at catching.

@@ -28,7 +28,7 @@ Give each assessment to a “student” agent that has no access to the solution
     | Homework | run code, use the internet, read the course notes site |
     | Exam or quiz | only what its own instructions allow: a note sheet, a calculator, nothing |
 
-    If the instructions allow nothing, the student gets the paper and no tools; do its arithmetic by hand and say so in the report. If they allow a calculator and the student has none, record that the test is harder than the real exam on arithmetic. Record the tools each item allowed in the report.
+    If the instructions allow nothing, the student gets the paper and no tools; do its arithmetic by hand and say so in the report. If they allow a calculator, let the student run Python for one-line arithmetic only, as the scientific calculator that [`exam-calculator`](../../shared/writing/exam-calculator.md) says exams may expect. If they allow a calculator and the student cannot run Python, record that the test is harder than the real exam on arithmetic. Record the tools each item allowed in the report.
 
 4.  **The student flags every doubt.** Where a question is ambiguous or seems to lack information it states the reading it chose, carries on, and ends with a “Confusions” list. It asks nobody.
 

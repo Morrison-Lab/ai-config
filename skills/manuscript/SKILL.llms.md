@@ -139,6 +139,8 @@ Check the EQUATOR page for the current version before citing one.
 - Name the estimand and model for every effect: “average treatment effect on the treated, estimated with the Callaway and Sant’Anna difference-in-differences estimator”.
 - Numbers in the text, tables, figures, and abstract must agree. Generate them from code (inline R in Quarto), never by retyping.
 
+Before you report a direction, draw a log axis, show retention over time or compare two estimators, run the checks in [`analysis-report-checks`](../../shared/coding/analysis-report-checks.md).
+
 ## 9. Supplement
 
 - A separate document (or a clearly separated part after a page break) with its own title, the paper’s title and authors, and a table of contents.

@@ -18,6 +18,8 @@ This skill is invoked proactively before presenting decisions or questions, or r
 
 Never leave a decision or question open-ended without a recommended option. State the specific recommendation clearly (e.g., “Recommendation: Proceed with Option A because …, at the cost of …”).
 
+When the user named the options, first look for a better one outside their set, per the list in [`challenge-the-assignment`](../../shared/workflow/challenge-the-assignment.md#the-check).
+
 ### 2. Interactive tools format: put recommendation first
 
 When using interactive question tools (`AskUserQuestion` or `ask_user_question`): - Place the recommended option **first** in the options array. - Prefix the label with `(Recommended)` (e.g., `(Recommended) Option A: ...`).

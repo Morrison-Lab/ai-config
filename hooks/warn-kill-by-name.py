@@ -9,7 +9,7 @@ it had started, on a machine where other sessions had python3 running too
 It warns on four forms, in Bash or PowerShell:
 
   - `killall <name>`
-  - `pkill <pattern>` with neither `-f` nor `-P`
+  - `pkill <pattern>` with none of `-f`, `-P` and `-F`
   - `taskkill /IM <name>`, with one slash, two (Git Bash) or a hyphen
   - `Stop-Process -Name <name>`, and its alias `spps`
 
@@ -38,7 +38,8 @@ BY_NAME = {"taskkill": re.compile(r"(?://?|-)im$", re.I),
            "stop-process": re.compile(r"-(?:n(?:a(?:me?)?)?|processname)(?::|$)", re.I)}
 BY_NAME["spps"] = BY_NAME["stop-process"]
 NOT_BY_NAME = {"killall": re.compile(r"-[lV]$|--(?:list|version|help)$"),
-               "pkill": re.compile(r"-[a-zA-Z0-9]*[fPV]|--(?:full|parent|version|help)\b")}
+               # A flag, alone or after lowercase ones, but not a signal name such as -PIPE.
+               "pkill": re.compile(r"-[a-z0-9]*[fFPV](?![A-Z])|--(?:full|parent|pidfile|version|help)\b")}
 MESSAGE = (
     "[hook: warn-kill-by-name] `{command}` stops every program with that name, "
     "including ones that another session or the user started. "

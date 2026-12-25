@@ -3955,6 +3955,10 @@ for _desc, _want, _above, _col in (
         ("in a TeX environment opened on its item's line", "BLOCK", ["-   \\begin{verbatim}"], 4),
         ("in a code span its item's line opens", "BLOCK", ["-   First `x"], 4),
         ("under an item with a closed code span", "allow", ["-   First `x`,"], 4),
+        ("under a dash after a no-break space line", "BLOCK", ["Prose", "\u00a0", "-   dash,", ""], 4),
+        ("under a dash after a wide space line", "BLOCK", ["Prose", "\u3000", "-   dash,", ""], 4),
+        ("under a dash after a form feed line", "BLOCK", ["Prose", "\f", "-   dash,", ""], 4),
+        ("after a no-break space line in its item", "BLOCK", ["-   First.", "\u00a0"], 4),
         ("after a tab-indented line", "BLOCK", ["-   First.", "\tmore", ""], 4),
         ("under a letter marker, which is not read", "BLOCK", ["(a) First.", ""], 4)):
     _pad = " " * _col

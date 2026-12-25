@@ -4324,7 +4324,8 @@ def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, lis
 # A bullet or decimal marker, one to three spaces, then text. Pandoc's other
 # markers ((a), i., #., (@x)) are not read, so a line under one denies.
 _ITEM_START = re.compile(r"( *)([-*+]|[0-9]{1,9}[.)])( {1,3})(?=[^ ])")
-_THEMATIC_BREAK = re.compile(r"[ ]*([-*])(?:[ ]*\1)+[ ]*")
+# Read with the line's spaces dropped.
+_THEMATIC_BREAK = re.compile(r"-{2,}|\*{2,}")
 # A line that can open or close another block inside a list: a fence, raw
 # HTML or a comment, a definition or footnote, or a line of rule characters.
 _OTHER_BLOCK = re.compile(r"```|~~~|<|:|\[[^\]]*\]:|[-*_=+| ]+$")
@@ -4340,7 +4341,7 @@ def _list_marker(line: str) -> tuple | None:
     """(marker column, text column) of the list item that `line` opens, or
     None."""
     m = _ITEM_START.match(line)
-    if m is None or _THEMATIC_BREAK.fullmatch(line):
+    if m is None or _THEMATIC_BREAK.fullmatch(line.replace(" ", "")):
         return None
     return len(m.group(1)), m.end()
 
@@ -4368,7 +4369,8 @@ def _list_item_at(lines: list, blocked: set, i: int, depth: int = 0) -> bool:
     if here is None or i in blocked or depth > 20 or _opens_other_block(lines[i]):
         return False
     j = i - 1
-    while j >= 0 and lines[j].strip():
+    # Pandoc reads a line of any other space character as text, not as blank.
+    while j >= 0 and lines[j].strip(" \t"):
         if _opens_other_block(lines[j]):
             return False
         above = _list_marker(lines[j]) if j not in blocked else None
@@ -4405,7 +4407,7 @@ def list_continuation(lines: list, blocked: set, i: int, depth: int = 0) -> bool
         return False
     for j in range(i - 1, -1, -1):
         line = lines[j]
-        if not line.strip():
+        if not line.strip(" \t"):
             continue
         if "\t" in line[:_indent(line) + 1] or "-->" in line or _opens_other_block(line):
             return False

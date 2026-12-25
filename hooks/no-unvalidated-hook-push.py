@@ -49,16 +49,8 @@ except Exception as _exc:  # broken install: fail open and say so
 
 ALLOW = re.compile(r"(?:^|[;&|\s])ALLOW_UNVALIDATED_HOOK_PUSH=1\b")
 NEW_HOOK = re.compile(r"hooks/(?!test-|_)[^/]+\.py")
-REASON = (
-    "[hook: no-unvalidated-hook-push] This is the first push of a branch that adds {hooks}, and no "
-    "clean local validation covers this exact commit (ai-config#6320). Commit, then run\n\n"
-    "    python3 scripts/run-local-validation.py --changed --base {base}\n\n"
-    "without --only, --skip or --in-place, fix what it reports, and push. An untracked file in the "
-    "checkout also counts as content, so remove or commit it first. If a step cannot pass on this "
-    "machine for a reason unrelated to the branch, prefix the push with "
-    "ALLOW_UNVALIDATED_HOOK_PUSH=1 and name that step in your reply. "
-    "See shared/workflow/hook-first-push.md."
-)
+# The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
+MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages", "no-unvalidated-hook-push.md")
 
 
 def new_hooks(root, base):
@@ -88,7 +80,9 @@ def decide(command, cwd):
     branch = push.git(root, "symbolic-ref", "--short", "-q", "HEAD")
     if not branch or on_server(root, branch):
         return None
-    return REASON.format(hooks=", ".join(f"`{h}`" for h in hooks), base=base)
+    with open(MESSAGE, encoding="utf-8") as fh:
+        reason = fh.read().rstrip("\n")
+    return reason.format(hooks=", ".join(f"`{h}`" for h in hooks), base=base)
 
 
 def main():

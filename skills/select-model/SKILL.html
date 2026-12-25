@@ -500,8 +500,8 @@ cookieconsent.run({
 <li>Take the lowest tier that does the job: Haiku for lookups and scans, Sonnet for bounded edits and implementation from a clear spec, Opus for large content passes, hard reasoning and adversarial review.</li>
 <li>Name the strongest alternative and why it loses for this task.</li>
 <li>When the pick is the project default, say what about this task makes the default right; “it is the default” is not a reason.</li>
-<li>Consider Fable every time. When it would be the best fit (hard reasoning, a large content pass, adversarial review), ask Ezra on a decision card whether to use it, and launch on it only after his explicit yes for that launch (Ezra, 2026-11-18).</li>
-<li>Pass <code>model</code>, and for a thread put this line in the instructions, with reasons written for this task: <code>Model-fit: &lt;model&gt; -- &lt;why&gt;; Alternative: &lt;model&gt; -- &lt;why not&gt;; Default-fit: &lt;default picks only&gt;; Fable: &lt;asked, yes given | not the best fit because ...&gt;</code>.</li>
+<li>Consider Fable every time. Use it without asking when the task needs it (hard reasoning, a large content pass or an adversarial review where a cheaper tier is likely to fall short), and tell the user you did and why (Ezra, 2026-12-24). A subagent launched on Fable carries a <code>Fable: &lt;why this task needs it&gt;</code> line in its prompt (<a href="../../shared/workflow/fable-subagents.md"><code>fable-subagents</code></a>).</li>
+<li>Pass <code>model</code>, and for a thread put this line in the instructions, with reasons written for this task: <code>Model-fit: &lt;model&gt; -- &lt;why&gt;; Alternative: &lt;model&gt; -- &lt;why not&gt;; Default-fit: &lt;default picks only&gt;; Fable: &lt;why this task needs it | not the best fit because ...&gt;</code>.</li>
 </ol>
 <p>Four layers enforce this, each without the others (<a href="https://morrison-lab.github.io/psc/chapters/coding-practices.html#sec-defense-in-depth">psc, Defense in Depth</a>; ai-config#6328):</p>
 <ul>
@@ -531,7 +531,7 @@ cookieconsent.run({
 <section id="faq" class="level2">
 <h2 class="anchored" data-anchor-id="faq">FAQ</h2>
 <p><strong>Q: I’m using Haiku 4.5 but it keeps failing. What now?</strong> A: Escalate to Sonnet (Tier 2) or Fable/Opus (Tier 1). Use this skill to confirm the better tier for your task.</p>
-<p><strong>Q: Opus is expensive. Can I use Sonnet or Fable 5 instead?</strong> A: Yes. If your task doesn’t need deep architectural design, use Sonnet for execution. For orchestration or review, Fable 5 or Opus provides the needed reasoning depth.</p>
+<p><strong>Q: Opus is expensive. Can I use Sonnet instead?</strong> A: Yes. If your task doesn’t need deep architectural design, use Sonnet for execution. For orchestration or review, stay on Opus, or use Fable 5 when the task needs more than Opus, at a higher cost.</p>
 <p><strong>Q: Should I always use the highest model?</strong> A: No—higher models are costlier. Match the model to task complexity. Use Haiku 4.5 for simple work, Sonnet for execution, and Fable 5 or Opus for orchestration and adversarial review.</p>
 <p><strong>Q: Can I pick a model manually without using this skill?</strong> A: Yes. This skill is advisory. You can always override and choose your own model.</p>
 

@@ -1091,12 +1091,24 @@ live state.
 A script and a deny hook for this claim are tracked in
 [ai-config#7348](https://github.com/Morrison-Lab/ai-config/issues/7348).
 
+## A legal claim needs every level of government that could regulate it
+
+A fee, a deadline or another term can be regulated by a city, a county, a state and the federal government at once.
+Finding no rule at one level says nothing about the others, and a narrower rule can be the stricter one.
+
+In a lease review on 2026-10-27, a 2% late fee was called lawful because "Washington has no statewide cap".
+Nobody had searched the city code, and Bellingham's city code caps late fees at 2% of the past-due amount
+(BMC 6.16.030(F), as [ai-config#4792](https://github.com/Morrison-Lab/ai-config/issues/4792) records it).
+
+- **Do:** before calling a term lawful or unlawful, search the city, county, state and federal rules, cite the narrowest one you found, and name any level you could not search.
+- **Don't:** write "there is no cap" when you know only that state law sets none.
+
 ## An insertion asserts something about the whole file, not just the added lines
 
 Two earlier sections in this file each turn a sentence back on its own document --- [`Check a general claim against the concrete numbers in the same document`](#check-a-general-claim-against-the-concrete-numbers-in-the-same-document) and [`A contrast sentence imports the neighbouring rule's parameters`](#a-contrast-sentence-imports-the-neighbouring-rules-parameters).
 Both compare the new text against something *inside* the passage being written --- a figure the same passage reports, or the rule the contrast sentence is stating.
 This one compares it against a sentence it never touched.
-Naming them beats counting to them here, deliberately, because the section directly above this one ([`An availability claim about a repository is a state claim, not a safe default`](#an-availability-claim-about-a-repository-is-a-state-claim-not-a-safe-default)) is about verifying against **external** live state and is not one of them.
+Naming them beats counting to them here, deliberately, because the section on availability claims ([`An availability claim about a repository is a state claim, not a safe default`](#an-availability-claim-about-a-repository-is-a-state-claim-not-a-safe-default)) is about verifying against **external** live state and is not one of them.
 
 Inserting a paragraph into an existing fragment publishes a file, not a paragraph.
 Whatever the insertion claims, the file now claims, alongside everything the file already said --- so a sentence a dozen lines away that **qualifies, bounds, or hedges the same phenomenon** is part of the assertion you are making, and contradicting it makes the fragment say both things at once.

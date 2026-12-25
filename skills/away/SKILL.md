@@ -96,7 +96,7 @@ Distinguish from [`daytb`](../daytb/SKILL.md), or a one-off "just proceed" on a 
 3. **Hitting a judgment call mid-task:** before treating it as blocking,
    check whether a **stronger model than the one currently running this
    session** is available. In this harness that means a higher tier than
-   your current one (Fable < Haiku < Sonnet < Opus, per `select-model`'s
+   your current one (Haiku < Sonnet < Opus and Fable, per `select-model`'s
    tier table) — prefer the **highest** available tier, not just the next
    step up, since the whole point is the best perspective available, and a
    mid-tier consult that still can't resolve the ambiguity just wastes a

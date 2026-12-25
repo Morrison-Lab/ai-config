@@ -23,7 +23,7 @@ a message, so the choice only exists at launch. A reminder would be read past
 ## What it decides
 
   - `Agent` / `Task` / `invoke_subagent` with no non-blank `model`  -> DENY.
-    (`no-fable-subagent.py` separately denies Fable unless the user said yes.)
+    (`no-fable-subagent.py` separately denies Fable without written reasons.)
   - `mcp__hearthbot__start_thread` -> DENY unless ALL of:
       1. `model` is set (non-blank);
       2. a line
@@ -44,7 +44,11 @@ a message, so the choice only exists at launch. A reminder would be read past
          another hook or the user then denied never happened, so its corrected
          retry keeps its reasons (ai-config#6905). Gap: two launches sent
           side by side are both judged before either is written;
-      6. when the pick is Fable, the Fable field records the user's yes.
+      6. when the pick is Fable, the Fable field says why this task needs it:
+         `Fable: chosen because <reason>`, a reason of its own (Ezra, 2026-12-24:
+         "use fable without my approval when appropriate; just explain your
+         reasoning", ai-config#7415). Whether the reason is good is a judgment
+         no hook can make.
   - `__create_session` -> the same checks, except that `model` may be absent
     (the tool may not expose it); the Model-fit line then records the choice.
   - `message_thread` with neither a `Why-not-new-thread: <reason>` line nor a
@@ -85,8 +89,9 @@ PREVIEW_LINK =re.compile(r"pr-preview/pr-\d+", re.I)
 PREVIEW_SCOPE = re.compile(r"^[ \t]*Preview-scope:[ \t]*\S.*\S", re.M | re.I)
 TEMPLATE = ("`Model-fit: <model> -- <why it fits this task>; Alternative: <another model> -- "
             "<why it was rejected for this task>; Default-fit: <only when the pick is the "
-            "default: why the default suits this task>; Fable: <asked, yes given | not the "
+            "default: why the default suits this task>; Fable: <chosen because ... | not the "
             "best fit because ...>`")
+FABLE_CHOSEN = re.compile(r"^\s*chosen because\b(.*)", re.I)
 
 
 def _payload():
@@ -242,14 +247,20 @@ def check_default(fields, chosen):
 def check_fable(fields, chosen):
     fable = fields.get("fable", "")
     if not fable:
-        return ["no `Fable: <asked, yes given | not the best fit because ...>` field"]
-    said_yes = re.search(r"\b(yes|approved|permission)\b", fable, re.I)
-    negated = re.search(r"\b(not|never)\s+(yet\s+)?(given|granted|approved|asked)\b"
-                        r"|\b(denied|declined|pending)\b|\bno\s+(yes|permission|approval)\b",
-                        fable, re.I)
-    if model_key(chosen)[0] == "fable" and (not said_yes or negated):
-        return ["the pick is Fable, which launches only with the user's explicit yes for this "
-                "launch; record it in the Fable field (`Fable: asked, yes given <when>`)"]
+        return ["no `Fable: <chosen because ... | not the best fit because ...>` field"]
+    if model_key(chosen)[0] != "fable":
+        return []
+    picked = FABLE_CHOSEN.match(fable)
+    if not picked:
+        return ["the pick is Fable, which needs no approval but does need its reasoning; write "
+                "`Fable: chosen because <what this task needs from it>`"]
+    why = picked.group(1)
+    if _words(why) < MIN_REASON_WORDS:
+        return ["`Fable: chosen because` gives no reason about this task "
+                f"(at least {MIN_REASON_WORDS} words)"]
+    if _norm(why) == _norm(fields.get("why", "")):
+        return ["the Fable reason repeats the Model-fit reason; say what this task needs that "
+                "a lighter model would miss"]
     return []
 
 
@@ -328,8 +339,8 @@ def decide(payload, record=False):
                 "fit with the select-model / recm criteria and pass it: "
                 "`sonnet` or `haiku` for bounded edits, lookups and "
                 "mechanical work; `opus` for large content passes and hard "
-                "reasoning. Consider Fable too: when it would be the best fit, ask "
-                "the user on a decision card whether to use it (it needs their yes).")
+                "reasoning. Consider Fable too: when it is the best fit, use it "
+                "without asking and explain why in a `Model-fit:` line in the prompt.")
     if tool.endswith(THREAD_SUFFIX) or tool.endswith(SESSION_SUFFIX):
         problems = check_launch(inp, text, need_model=tool.endswith(THREAD_SUFFIX),
                                 record=record)

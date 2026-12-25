@@ -89,13 +89,16 @@ Choose explicitly and consciously each time (Ezra, 2026-12-02: "what can ensure 
 4. When the pick is the project default, say what about this task makes the default right;
    "it is the default" is not a reason.
 5. Consider Fable every time.
-   When it would be the best fit (hard reasoning, a large content pass, adversarial review), ask Ezra on a decision card whether to use it, and launch on it only after his explicit yes for that launch (Ezra, 2026-11-18).
-6. Pass `model`, and for a thread put this line in the instructions, with reasons written for this task: `Model-fit: <model> -- <why>; Alternative: <model> -- <why not>; Default-fit: <default picks only>; Fable: <asked, yes given | not the best fit because ...>`.
+   When it is the best fit (hard reasoning, a large content pass, adversarial review), use it without asking, and explain why this task needs it (Ezra, 2026-12-24;
+   [`no-fable-subagents`](../../shared/workflow/no-fable-subagents.md)).
+6. Pass `model`, and for a thread put this line in the instructions, with reasons written for this task: `Model-fit: <model> -- <why>; Alternative: <model> -- <why not>; Default-fit: <default picks only>; Fable: <chosen because ... | not the best fit because ...>`.
+   A subagent on Fable needs the `Model-fit:` and `Alternative:` parts of that line in its prompt.
 
 Four layers enforce this, each without the others ([psc, Defense in Depth](https://morrison-lab.github.io/psc/chapters/coding-practices.html#sec-defense-in-depth);
 ai-config#6328):
 
-- **Prevention:** `hooks/require-model-choice.py` denies a thread start that lacks `model`, a `Model-fit:` line naming the same model, an `Alternative:` with a reason, a `Default-fit:` for a default pick, or a `Fable:` field, or that reuses an earlier launch's reason word for word.
+- **Prevention:** `hooks/require-model-choice.py` denies a thread start that lacks `model`, a `Model-fit:` line naming the same model, an `Alternative:` with a reason, a `Default-fit:` for a default pick, or a `Fable:` field (`chosen because ...` when the pick is Fable), or that reuses an earlier launch's reason word for word.
+  `hooks/no-fable-subagent.py` denies a subagent that names Fable without its reasons, or inherits it.
 - **Detection:** `hooks/check-thread-launch-model.py` runs inside each spawned thread and tells it to flag a missing or incomplete note, or a running model that differs from the note.
 - **Review:** the [`status`](../status/SKILL.md) skill's model-choice audit lists threads whose launch notes are missing, incomplete or copied.
 - **Policy:** this text and AGENTS.md's "Consider Fable for every model choice" section, which hold when the hooks are off.

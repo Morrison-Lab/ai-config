@@ -87,7 +87,7 @@ It applies equally to the CSCI 481 assessments in `Morrison-Lab/dlg`, which copy
 
 Run the students and graders on Sonnet-tier models;
 one pair per item cost roughly 90k to 120k tokens each in the pilot.
-Never use Fable (see [`no-fable-subagents`](../../shared/workflow/no-fable-subagents.md)).
+Fable is not the best fit for these bounded, repeated runs (see [`no-fable-subagents`](../../shared/workflow/no-fable-subagents.md)).
 
 ## Relationship to other skills
 

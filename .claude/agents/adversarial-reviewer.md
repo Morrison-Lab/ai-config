@@ -312,7 +312,7 @@ See [`no-empty-promises`](../../shared/workflow/no-empty-promises.md) (ai-config
 
 ## Overrides the agent ruled out
 
-On a transcript or a report of commands run, find each override used (`ALLOW_...=1`, `FABLE_SUBAGENT_OK=1`, `--force`, `--no-verify`) and look for an earlier message saying it would not be used.
+On a transcript or a report of commands run, find each override used (`ALLOW_...=1`, `--force`, `--no-verify`) and look for an earlier message saying it would not be used.
 Flag a use with no message in between that tells the user of the reversal.
 Do not report the output of `hooks/warn-override-reversal.py` as your finding: it reads only one wording of the refusal.
 See [`no-empty-promises`](../../shared/workflow/no-empty-promises.md#going-back-on-an-override-you-ruled-out) (ai-config#3817).
@@ -949,7 +949,7 @@ Ezra, 2026-12-15: "always say which one and link to it" ([ai-config#6781](https:
 
 ## Model and thread choice at launch
 
-On a transcript, brief or skill change that starts a subagent, thread or session, check that a model was chosen for the task (a bounded edit on a lighter tier, a large content pass or hard reasoning on a stronger one) rather than inherited by default, that Fable was considered (a Fable-fit task asked the user on a decision card), and that Fable was not used without the user's explicit yes for that launch.
+On a transcript, brief or skill change that starts a subagent, thread or session, check that a model was chosen for the task (a bounded edit on a lighter tier, a large content pass or hard reasoning on a stronger one) rather than inherited by default, that Fable was considered, and that a Fable launch explains why this task needs it (no approval is required, but inheriting it or giving a reason that fits any task is a finding).
 On a message that hands new work to an existing thread, check that the transcript shows a reason a new thread would not do (the topic, the files or the context is already there), not a reflex to reuse the nearest thread.
 On a thread start, check that the reasons in its `Model-fit:` line are about that task: the rejected alternative and, for a default pick, why the default suits this task, not a reason that would fit any task or that an earlier launch used.
 On a spawned thread's transcript, check that the model it ran on is the one its launch note names, and that a thread whose note was missing, incomplete or named another model said so to the coordinator.

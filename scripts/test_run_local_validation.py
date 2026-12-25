@@ -1002,7 +1002,44 @@ def test_a_step_that_moves_the_checkout_fails_the_run():
                     os.environ[k] = v
 
 
+def test_a_clean_full_run_leaves_a_stamp():
+    """ai-config#6320: only a passing, unnarrowed run says that HEAD was validated."""
+    covers = rlv.validation_stamp.covers_head
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        wf = Path(tmp) / "wf.yml"
+        wf.write_text("jobs:\n  validate:\n    steps:\n      - name: Has no bad file\n"
+                      "        run: test ! -e bad\n", encoding="utf-8")
+        repo = Path(tmp) / "repo"
+        repo.mkdir()
+
+        def git(*cmd):
+            subprocess.run(["git", *cmd], cwd=repo, check=True, env={**os.environ, **GIT_IDENTITY})
+
+        def run(*extra):
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                rlv.main(["--workflow", str(wf), "--root", str(repo), "--no-other-workflows", *extra])
+
+        git("init", "-q", "-b", "main")
+        git("commit", "-q", "--allow-empty", "-m", "init")
+        for narrowing in (["--only", "bad"], ["--skip", "nothing"], ["--in-place"]):
+            run(*narrowing)
+            check(f"a run with {narrowing[0]} leaves no stamp", not covers(repo))
+        (repo / "new").write_text("x", encoding="utf-8")
+        run()
+        check("the stamp names the content checked, not HEAD", not covers(repo))
+        git("add", "new")
+        git("commit", "-q", "-m", "new")
+        check("committing exactly that content is covered", covers(repo))
+        (repo / "bad").write_text("x", encoding="utf-8")
+        git("add", "bad")
+        git("commit", "-q", "-m", "bad")
+        run()
+        check("a failing run does not cover HEAD", not covers(repo))
+
+
 def main():
+    print('running test_a_clean_full_run_leaves_a_stamp()', flush=True)
+    test_a_clean_full_run_leaves_a_stamp()
     print('running test_a_step_that_moves_the_checkout_fails_the_run()', flush=True)
     test_a_step_that_moves_the_checkout_fails_the_run()
     print('running test_steps_pin_signing_off()', flush=True)

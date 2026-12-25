@@ -110,6 +110,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from changed_selection import Selector  # noqa: E402
 from findbash import probe_bash  # noqa: E402
 from git_config_env import add_git_config, disable_signing, drop_caller_checkout  # noqa: E402
+import validation_stamp  # noqa: E402
 
 _REQUIRES_CACHE = {}
 
@@ -822,6 +823,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     return 1
 
 
+def unnarrowed(args: argparse.Namespace) -> bool:
+    """True when the run covered every step that CI's plan selects."""
+    return (args.only is None and args.skip == DEFAULT_SKIP and not args.in_place
+            and args.job == "validate")
+
+
 def _run_plan(plan, root: Path, changed: Optional[List[str]], args: argparse.Namespace) -> int:
     place = contextlib.nullcontext(root) if args.in_place else snapshot(root)
     try:
@@ -832,7 +839,11 @@ def _run_plan(plan, root: Path, changed: Optional[List[str]], args: argparse.Nam
             if changed:
                 listing = str(Path(aside) / "changed-files.txt")
                 Path(listing).write_text("\n".join(changed) + "\n", encoding="utf-8")
-            return _execute(plan, run_root, tmpdir, listing, args)
+            rc = _execute(plan, run_root, tmpdir, listing, args)
+            if rc == 0 and unnarrowed(args) and _has_commit(run_root):
+                # What passed, for hooks/no-unvalidated-hook-push.py (ai-config#6320).
+                validation_stamp.write(root, validation_stamp.tree(run_root))
+            return rc
     except SnapshotError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

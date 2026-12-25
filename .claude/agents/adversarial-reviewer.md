@@ -1439,3 +1439,10 @@ On a transcript, list the replies sent since the user last wrote.
 Flag one that asks an open question again or restates an earlier status with nothing new, in the same words or new ones ([`present-decisions-one-at-a-time`](../../shared/workflow/present-decisions-one-at-a-time.md), ai-config#3883).
 `hooks/remind-repeated-reply.py` sees only shared wording, so a reworded repeat is yours to catch.
 A reply that adds a result, a blocker or a new decision is not a repeat.
+
+## Validation of a new hook waived
+
+A pull request that adds a hook needs a clean `scripts/run-local-validation.py` run before its first push, and `hooks/no-unvalidated-hook-push.py` denies the push without one ([ai-config#6320](https://github.com/Morrison-Lab/ai-config/issues/6320)).
+
+- **Check:** when the session or the pull request shows `ALLOW_UNVALIDATED_HOOK_PUSH=1`, look for the step that could not pass and the reason it has nothing to do with the branch.
+- **Flag:** an override with no step named, or one whose step fails because of the branch's own files.

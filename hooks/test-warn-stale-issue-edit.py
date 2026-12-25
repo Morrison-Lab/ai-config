@@ -72,7 +72,7 @@ def write_transcript(entries):
     return fh.name
 
 
-def run_hook(transcript_path, tool_name="Write", extra_input=None):
+def run_hook(transcript_path, tool_name="Write", extra_input=None, agent_id=None):
     inp = {"file_path": "hooks/example.py", "content": "x"}
     if extra_input:
         inp.update(extra_input)
@@ -81,6 +81,7 @@ def run_hook(transcript_path, tool_name="Write", extra_input=None):
         "tool_input": inp,
         "transcript_path": transcript_path,
         "hook_event_name": "PreToolUse",
+        **({"agent_id": agent_id} if agent_id else {}),
     })
     env = {k: v for k, v in os.environ.items() if k != "ANTIGRAVITY_AGENT"}
     proc = subprocess.run(
@@ -887,6 +888,40 @@ check("NotebookEdit is a write tool and warns", warned(out), True)
 
 out = run_hook(open_ok, tool_name="StrReplace")
 check("Cursor StrReplace on a fresh-checked issue is silent", warned(out), False)
+
+# ---------------------------------------------------------------------------
+# Inside a subagent the agent's own transcript decides (ai-config#3026)
+# ---------------------------------------------------------------------------
+
+def with_subagent(parent, own):
+    """A parent transcript with one subagent's file stored beside it."""
+    path = write_transcript(parent)
+    if own is not None:
+        folder = os.path.join(path[:-len(".jsonl")], "subagents")
+        os.makedirs(folder)
+        os.replace(write_transcript(own), os.path.join(folder, "agent-a1.jsonl"))
+    return path
+
+
+BRIEF = user("Implement https://github.com/Morrison-Lab/ai-config/issues/3001")
+VIEW_OWN = tool("Bash", {"command": "gh issue view 3001 --json state"}, "s1")
+OPEN_OWN = result('{"state":"OPEN"}', "s1")
+
+out = run_hook(with_subagent([NAMING], [BRIEF, VIEW_OWN, OPEN_OWN, FETCH]), agent_id="a1")
+check("a subagent that checked its own issue is not asked about the parent's", warned(out), False)
+
+out = run_hook(with_subagent([NAMING, VIEW, VIEW_OPEN, FETCH], [BRIEF]), agent_id="a1")
+check("a subagent that checked nothing is warned, whatever the parent did", kind_of(out), "missing")
+check("...about the issue its brief names", "#3001" in out.get("systemMessage", ""), True)
+
+out = run_hook(with_subagent([NAMING], [user("Fix the typo in README.md")]), agent_id="a1")
+check("a brief naming no issue is silent though the parent's request names one", warned(out), False)
+
+out = run_hook(with_subagent([NAMING], None), agent_id="a1")
+check("a subagent whose transcript cannot be found is silent", warned(out), False)
+
+out = run_hook(with_subagent([NAMING], [BRIEF, VIEW_OWN, OPEN_OWN, FETCH]))
+check("the same parent, with no agent_id, is still warned", warned(out), True)
 
 # Fail open on a missing transcript rather than warning with no evidence.
 out = run_hook("/no/such/transcript.jsonl")

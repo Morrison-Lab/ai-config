@@ -89,6 +89,13 @@ misfires is worse than a missing one" -- no `permissionDecision`, ever.
       repository without moving the shell, and `eval` moves the shell without
       a `cd` token. `_may_change_repository` decides it
 
+  M6  the command's redirections are dropped before its arguments are read
+      (`git checkout -- f 2>/dev/null`), and git's global options are skipped
+      to find the subcommand. The two git reads this hook makes get the ones
+      that name a repository (`-C`, `--git-dir`, `--work-tree`), so `git -C <dir> reset --hard` lists that directory's files. A
+      directory named by a shell variable cannot be read here, and gets a
+      note with no list (ai-config#3336, ai-config#3661)
+
 ## Ref-vs-path disambiguation
 
 `git checkout <arg>` is ambiguous on its face: `<arg>` may be a ref (branch,
@@ -171,7 +178,7 @@ try:
         os.path.realpath(__file__))), "scripts", "lib")
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
-    from shellcmd import simple_commands as _simple_commands
+    from shellcmd import GIT_VALUE_OPTS, simple_commands as _simple_commands, without_redirections
 except Exception as _exc:  # broken install: degrade, never block
     print(f"flag-reset-hard-uncommitted-work: cannot load "
           f"scripts/lib/shellcmd.py ({_exc}); "
@@ -298,14 +305,14 @@ def _checkout_restore_targets(subcommand, args):
     return pre, post, saw_sep, staged_no_worktree, saw_force
 
 
-def _resolves_as_ref(arg):
+def _resolves_as_ref(arg, opts=()):
     """Whether `arg` names a commit-ish (branch, tag, SHA, `HEAD`, ...) in
     this repo. None if git could not even be asked (missing, timeout) --
     the caller treats that the same as "yes, a ref", the same fail-open
     direction `_tracked_changes` takes on an unreachable git."""
     try:
         out = subprocess.run(
-            ["git", "rev-parse", "--quiet", "--verify", f"{arg}^{{commit}}"],
+            ["git", *opts, "rev-parse", "--quiet", "--verify", f"{arg}^{{commit}}"],
             capture_output=True, text=True, timeout=5,
         )
     except (OSError, subprocess.SubprocessError):
@@ -313,11 +320,11 @@ def _resolves_as_ref(arg):
     return out.returncode == 0
 
 
-def _looks_like_path(arg):
+def _looks_like_path(arg, opts=()):
     """True only when `arg` demonstrably does NOT resolve as a ref -- the
     one case git itself (and this hook) reads as a pathspec rather than a
     branch switch."""
-    return _resolves_as_ref(arg) is False
+    return _resolves_as_ref(arg, opts) is False
 
 
 def _lead_index(argv):
@@ -340,10 +347,31 @@ def _lead_index(argv):
     return i
 
 
+# The global options that say which repository a command acts on. Only these are
+# passed on to the hook's own git reads. A `-c` value is not: git runs some of
+# them as programs (`core.fsmonitor`), and this hook runs before the user has
+# approved the command.
+LOCATION_OPTS = ("-C", "--git-dir", "--work-tree")
+
+
+def _split_global_options(rest):
+    """For the words after `git`: (the options in LOCATION_OPTS with their
+    values, the subcommand and its arguments)."""
+    location = []
+    i = 0
+    while i < len(rest) and rest[i].startswith("-"):
+        width = 2 if rest[i] in GIT_VALUE_OPTS else 1
+        if rest[i].partition("=")[0] in LOCATION_OPTS:
+            location += rest[i:i + width]
+        i += width
+    return location, rest[i:]
+
+
 def offending_here(command, lexical_only=False):
     """The matched destructive-discard invocation in `command`, or None.
 
-    Returns (kind, segment, paths). `kind` is "reset-hard" or
+    Returns (kind, segment, paths, opts). `opts` names the repository the
+    command acts on, as `_split_global_options` returns it. `kind` is "reset-hard" or
     "checkout-force" (paths is None -- the whole tracked tree is in scope)
     or "checkout"/"restore" (paths is the resolved pathspec list that
     invocation would revert).
@@ -361,24 +389,27 @@ def offending_here(command, lexical_only=False):
     if cmds is None:
         return None
     for argv in cmds:
-        rest = argv[_lead_index(argv):]
+        rest = without_redirections(argv[_lead_index(argv):])
         if len(rest) < 2 or rest[0] != "git":
             continue
-        sub = rest[1]
+        opts, words = _split_global_options(rest[1:])
+        if not words:
+            continue
+        sub, args = words[0], words[1:]
         if sub == "reset":
-            if "--hard" not in rest[2:]:
+            if "--hard" not in args:
                 continue
-            return "reset-hard", " ".join(argv), None
+            return "reset-hard", " ".join(argv), None, opts
         if sub not in ("checkout", "restore"):
             continue
         (pre, post, saw_sep, staged_no_worktree,
-         saw_force) = _checkout_restore_targets(sub, rest[2:])
+         saw_force) = _checkout_restore_targets(sub, args)
         if lexical_only:
             # `--force` is decided by the flag alone, so it survives here.
             # Everything below this point needs a repository to resolve a
             # pathspec against, and a nested piece does not have one.
             if sub == "checkout" and saw_force and not staged_no_worktree:
-                return "checkout-force", " ".join(argv), None
+                return "checkout-force", " ".join(argv), None, opts
             continue
         if staged_no_worktree:
             continue
@@ -391,14 +422,14 @@ def offending_here(command, lexical_only=False):
         elif pre[0] == "-":
             paths = pre[1:]
         elif len(pre) == 1:
-            paths = pre if _looks_like_path(pre[0]) else []
+            paths = pre if _looks_like_path(pre[0], opts) else []
         else:
-            paths = pre if _looks_like_path(pre[0]) else pre[1:]
+            paths = pre if _looks_like_path(pre[0], opts) else pre[1:]
         if not paths:
             if sub == "checkout" and saw_force:
-                return "checkout-force", " ".join(argv), None
+                return "checkout-force", " ".join(argv), None, opts
             continue
-        return sub, " ".join(argv), paths
+        return sub, " ".join(argv), paths, opts
     return None
 
 
@@ -571,7 +602,7 @@ def offending(command):
         if (not _may_change_repository(command)
                 and not _may_change_repository(piece)):
             return match
-        return "nested-unscoped", match[1], None
+        return "nested-unscoped", match[1], None, match[3]
     return None
 
 
@@ -594,13 +625,23 @@ Running the discard in its own Bash call, unwrapped, lets this guard answer
 properly."""
 
 
-def _tracked_changes(paths=None):
+NOTE_VARIABLE_DIR = """\
+A destructive discard names its repository through a shell variable:
+
+    {segment}
+
+This guard cannot list what would be lost, since it cannot read the variable.
+Name the directory literally, or first run `git -C <dir> status --porcelain`."""
+
+
+def _tracked_changes(paths=None, opts=()):
     """Every path from `git status --porcelain=v1 -z`, optionally scoped to
-    `paths`, that is NOT untracked -- i.e. has a staged or unstaged change
+    `paths`, in the repository `opts` names,
+    that is NOT untracked -- i.e. has a staged or unstaged change
     to a tracked file -- or None if `git status` cannot be run (not a repo,
     git missing, timeout)."""
     try:
-        cmd = ["git", "status", "--porcelain=v1", "-z"]
+        cmd = ["git", *opts, "status", "--porcelain=v1", "-z"]
         if paths:
             cmd += ["--", *paths]
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
@@ -733,7 +774,7 @@ def main() -> int:
         if is_dry_run:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse"}}))
         return 0
-    kind, segment, paths = match
+    kind, segment, paths, opts = match
 
     if kind == "nested-unscoped":
         # A destructive discard inside a nested shell. No file list, because
@@ -751,11 +792,17 @@ def main() -> int:
         print(summary, file=sys.stderr)
         return 0
 
+    if any("$" in opt or "`" in opt for opt in opts):
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "additionalContext": NOTE_VARIABLE_DIR.format(segment=segment)}}))
+        return 0
+
     sim_dirty = os.environ.get("SIMULATE_DIRTY")
     if sim_dirty is not None:
         changed = [f.strip() for f in sim_dirty.split(",") if f.strip()]
     else:
-        changed = _tracked_changes(paths)
+        changed = _tracked_changes(paths, opts)
     if not changed:
         return 0  # None (git unreachable) or empty (clean tree) -- fail open
 

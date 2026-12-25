@@ -37,6 +37,12 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 try:
+    from tool_names import standard_lines  # ai-config#7004, #4390
+except ImportError as _exc:  # broken install: a repeated line counts twice
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+    standard_lines = iter
+
+try:
     from fences import strip_code, strip_fences
 except Exception:
     strip_code = strip_fences = None
@@ -234,7 +240,7 @@ def read_transcript(path: str) -> tuple:
     consecutive_assistant = False
     try:
         with open(path, encoding="utf-8", errors="ignore") as f:
-            for line in f:
+            for line in standard_lines(f):
                 line = line.strip()
                 if not line:
                     continue

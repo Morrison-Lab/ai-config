@@ -223,11 +223,37 @@ def standard_line(line):
     return line
 
 
+def _record_uuid(line):
+    """The record's own `uuid`, or None when the line has none or is not a JSON object."""
+    if '"uuid"' not in line:
+        return None
+    try:
+        record = json.loads(line)
+    except ValueError:
+        return None
+    uuid = record.get("uuid") if isinstance(record, dict) else None
+    return uuid if isinstance(uuid, str) and uuid else None
+
+
 def standard_lines(lines):
-    """Each transcript line, with standard GitHub tool names (ai-config#7004).
+    """Each transcript line once, with standard GitHub tool names (ai-config#7004).
 
     A hook that looks in the transcript for an `mcp__github__...` call reads the
     file through this, so that a call made through a server registered under
     another name (`mcp__github-local__...`) counts too.
+
+    After a compaction the file can repeat its earlier lines under the same
+    `uuid` (4000 of 5135, ai-config#2996), and a hook that counts events or pairs
+    them would count each one twice. A line whose `uuid` was already read becomes
+    an empty line, so `enumerate` still gives line numbers in the file. A line
+    with no `uuid` is kept, since nothing marks it as a repeat (ai-config#4390).
     """
-    return map(standard_line, lines)
+    seen = set()
+    for line in lines:
+        uuid = _record_uuid(line)
+        if uuid in seen:
+            yield "\n"
+            continue
+        if uuid:
+            seen.add(uuid)
+        yield standard_line(line)

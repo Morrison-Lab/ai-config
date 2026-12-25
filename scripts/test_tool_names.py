@@ -174,6 +174,31 @@ renamed_line = '{"type": "tool_use", "name": "mcp__github-local__get_commit"}'
 check("a tool_use line gets the standard name",
       list(tool_names.standard_lines([renamed_line, "Bash"])),
       [renamed_line.replace("github-local", "github"), "Bash"])
+
+# A compacted transcript repeats its earlier lines under the same `uuid` (ai-config#4390).
+FIRST, SECOND = json.dumps({"uuid": "a", "n": 1}), json.dumps({"uuid": "b", "n": 2})
+check("a line whose uuid was already read becomes an empty line, so line numbers hold",
+      list(tool_names.standard_lines([FIRST, SECOND, FIRST, SECOND, renamed_line])),
+      [FIRST, SECOND, "\n", "\n", renamed_line.replace("github-local", "github")])
+# These count, pair or list events, so each of their transcript loops goes through it.
+for hook, loops in (
+    ("no-idle-wait-on-stalled-ci", 1), ("no-push-without-self-review", 2), ("no-stall-with-work-in-flight", 1),
+    ("no-unrequested-sweep-pr", 1), ("no-unreviewed-pr", 1), ("remind-both-sides-from-git", 1),
+    ("remind-brief-premises", 1), ("remind-ci-crosscheck-sim-verdict", 1),
+    ("remind-retry-before-declaring-blocked", 1), ("require-stopping-point", 1),
+):
+    with open(os.path.join(HOOKS, hook + ".py"), encoding="utf-8") as fh:
+        check(f"{hook} reads each transcript record once", len(re.findall(r"^ *for line in standard_lines\(", fh.read(), re.M)), loops)
+for label, line in (
+    ("a line with no uuid", json.dumps({"n": 1})),
+    ("a line with an empty uuid", json.dumps({"uuid": ""})),
+    ("a line with a uuid that is not text", json.dumps({"uuid": 3})),
+    ("a line that only quotes a uuid deeper down", json.dumps({"message": {"uuid": "a"}})),
+    ("a line that is not JSON", '{"uuid": "a", '),
+    ("a line whose JSON is a list", '["uuid"]'),
+):
+    check(f"{label} is kept when it repeats", list(tool_names.standard_lines([FIRST, line, line])),
+          [FIRST, line, line])
 quoted = json.dumps({"text": renamed_line})
 for name, inp, want in (
     ("mcp__hearthbot__post_message", {"text": "hi"}, "hi"),

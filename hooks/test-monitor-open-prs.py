@@ -531,6 +531,9 @@ with tempfile.TemporaryDirectory() as d:
             "            rows = [{'number': 1}]\n"
             "        query = next(a for a in sys.argv if a.startswith('q=')).split()\n"
             "        rows = [r for r in rows if '-user:' + r.get('repository_url', '//').split('/')[-2] not in query]\n"
+            "        if os.environ['GH_STUB_CLOUD'] == 'bare' and '-user:tidyverse' not in query:\n"
+            "            rows = [item(1, 'ezra/x', 'OWNER'), item(2, 'tidyverse/x', 'MEMBER')]\n"
+            "            del rows[1]['author_association']\n"
             "        sys.stdout.write(json.dumps({'total_count': len(rows), 'items': rows[(page - 1) * 100:page * 100],\n"
             "                                     'incomplete_results': os.environ['GH_STUB_CLOUD'] == 'partial'}))\n"
             "        sys.exit(0)\n"
@@ -645,6 +648,10 @@ with tempfile.TemporaryDirectory() as d:
                     logged = stream.read()
                 assert "q=is:pr is:open author:app/github-actions user:ezra user:Morrison-Lab" in logged
                 assert "q=is:pr author:@me -user:Morrison-Lab -user:ezra -user:tidyverse" in logged, logged
+                # A row under an owner already known, and one with no
+                # association, add no owner.
+                os.environ["GH_STUB_CLOUD"] = "bare"
+                assert subject.rest_owners(["ezra", "Morrison-Lab"]) == [], subject.rest_owners(["ezra", "Morrison-Lab"])
                 for answer, message in (("odd", "unexpected shape"), ("partial", "incomplete results")):
                     os.environ["GH_STUB_CLOUD"] = answer
                     for read in (lambda: subject.gh_search_prs("--author", "@me"), subject.gh_owners):

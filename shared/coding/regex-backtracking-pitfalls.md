@@ -324,3 +324,16 @@ That scan calls `str.find("-->", pos)` and caches the result, re-searching only 
 banner separator.
 Replacing the nested quantifier with a linear line scan reduced execution time
 from 14.18s at 45 characters to 0.36ms at 4000 characters.)
+
+## A regex that classifies prose needs its sentence ends, word edges and word lists tested
+
+These are correctness faults rather than slow patterns.
+Each cost a review round on the contrast check of [ai-config#5409](https://github.com/Morrison-Lab/ai-config/pull/5409) (2026-11-11).
+
+- **Do:** when `[.!?]` and a space ends a sentence, exempt "e.g.", "i.e.", "vs.", "cf.", "Fig." and single letters from the start, and test each one.
+- **Do:** give every alternate in the pattern at least one test.
+  A loop such as `tuple(f"None, {w} ..." for w in WORDS)` covers many in one line.
+- **Do:** when one list holds words inside a sentence and another holds words that open one, check that each word able to do both is in both lists.
+- **Do:** when `_but_` (emphasis) must match and `handle_except_x` (an identifier) must not, start the word with `(?<![^\W_])(?<![^\W_]_)` and end it with `(?![^\W_])(?!_[^\W_])`.
+- **Don't:** use `\b` for that edge.
+  It counts `_` as a letter, so it misses `_but_`.

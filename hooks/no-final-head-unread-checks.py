@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse DENY: do not report a head as "final" without reading its check runs this turn.
+"""PreToolUse DENY: do not call a head "final" without reading its check runs and merge state this turn.
 
 ai-config#5198. Coordinator, 2026-11-09: owners keep calling a head "final" while
 CI is still running (rme#1450 had `build` running; ai-config#5186 was reported
@@ -10,12 +10,17 @@ run, so the prose is read past and the gap is a mechanism.
 The condition is decidable from the transcript:
 
     the message calls a head final ("final head", "is final", "now final") and
-    cites a pull request  AND  no check-runs read ran since the last real user
-    turn
+    cites a pull request  AND  no check-runs read, or no merge-state read, ran
+    since the last real user turn
 
 A check-runs read that returned without error is a GitHub `pull_request_read` with `method: get_check_runs`,
-a `get_check_run` call, or a Bash command naming `check-runs` or
-`check-pr-fully-clean`. The read is not tied to one PR: matching the cited number
+a `get_check_run` call, or a Bash command that names `check-runs` or runs
+`check-pr-fully-clean`. A merge-state read (ai-config#5252: ai-config#5246 was
+called final while it conflicted with `main`) is a `pull_request_read` with
+`method: get`, a Bash command that runs `check-pr-fully-clean`, or a `pulls/<n>`,
+`gh pr view` or `gh api graphql` command that shows `mergeable`,
+`mergeable_state` or `mergeStateStatus`, in the command itself or in its result. The hook does not read the state's value.
+Neither read is tied to one PR: matching the cited number
 to a read made through a shell variable would deny honest reports, and a guard
 that denies honest reports gets switched off. The denial says what the read must
 show (every run completed, none failed, the Claude review Clean on that sha).
@@ -29,6 +34,7 @@ ALLOW_FINAL_HEAD=1 overrides. Fails open on any parse trouble.
 import json
 import os
 import re
+import shlex
 import sys
 
 _LIB = os.path.join(
@@ -47,7 +53,13 @@ REPORT_TOOL = re.compile(
 )
 CHECK_RUNS_TOOL = re.compile(r"^mcp__github__get_check_run$")
 PR_READ_TOOL = re.compile(r"^mcp__github__pull_request_read$")
-CHECK_RUNS_COMMAND = re.compile(r"check-runs|check-pr-fully-clean")
+# Words that may stand before the program a command runs.
+LEADERS = {"if", "while", "until", "then", "do", "else", "!", "time", "env", "uv", "run"}
+ASSIGNMENT = re.compile(r"\w+=")
+PYTHON = re.compile(r"python[\d.]*$")
+PYTHON_FLAG = re.compile(r"-[IuBE]+$")
+PR_COMMAND = re.compile(r"\bpulls/|\bgh\s+(?:pr\s+view|api\s+graphql)\b")
+MERGE_STATE = re.compile(r"\bmergeable(?:_state)?\b|\bmergeStateStatus\b")
 
 FINAL = re.compile(r"\bfinal\s+heads?\b|\b(?:is|are|now|as)\s+final\b", re.I)
 NEGATED = re.compile(r"\bnot\b|n't\b|\bnever\b|\bneither\b|\bnor\b|\bno longer\b|\buntil\b|\bonce\b|\bif\b", re.I)
@@ -55,12 +67,13 @@ PR_REF = re.compile(r"/pull/\d+|\b[\w.-]*#\d{2,}\b", re.I)
 
 REASON = (
     "[hook: no-final-head-unread-checks] This message calls a head final "
-    '("{phrase}") and nothing since the last user turn read that head\'s check runs. '
-    "A head is final only when the Claude review is Clean on that sha and every check run "
-    "on it has completed with none failed, read live in this turn: get_check_runs (or "
+    '("{phrase}") and nothing since the last user turn read {missing}. '
+    "A head is final only when the Claude review is Clean on that sha, the PR's mergeable_state "
+    "is not dirty (`gh api repos/<r>/pulls/<n> --jq .mergeable_state`, ai-config#5252), and "
+    "every check run on it has completed with none failed, read live in this turn: get_check_runs (or "
     "`gh api repos/<r>/commits/<sha>/check-runs?per_page=100`), counted against total_count. "
     "Do not call a head final from a review verdict, a check-suite wake or an earlier read "
-    "(rme#1450, ai-config#5186 and #5176 were reported early). Read the runs, then resend. "
+    "(rme#1450, ai-config#5186 and #5176 were reported early). Read what is missing, then resend. "
     "ai-config#5198."
 )
 
@@ -74,6 +87,38 @@ def _is_user_turn(entry):
         return entry.get("type") == "user" and not entry.get("isMeta")
 
 
+def _program(words):
+    """The program WORDS runs, past shell keywords, `timeout` and the Python running it."""
+    while words:
+        word = words.pop(0).lstrip("({")
+        if not word or word in LEADERS or ASSIGNMENT.match(word):
+            continue
+        if word == "timeout":
+            while words and words[0].startswith("-"):
+                del words[:2 if words[0] in ("-k", "-s") else 1]
+            del words[:1]  # the duration
+            continue
+        name = os.path.basename(word)
+        if not PYTHON.match(name):
+            return name
+        while words and (PYTHON_FLAG.match(words[0]) or words[0] in ("-W", "-X")):
+            del words[:2 if words[0] in ("-W", "-X") else 1]
+        return os.path.basename(words[0]) if words else name
+    return ""
+
+
+def _runs_checker(command):
+    """True when a part of COMMAND runs the checker, not when it only names the file."""
+    for part in re.split(r"[;&|\n]", command):
+        try:
+            words = shlex.split(part)
+        except ValueError:  # a quote split across parts
+            continue
+        if _program(words) in ("check-pr-fully-clean.py", "check-pr-fully-clean"):
+            return True
+    return False
+
+
 def _is_check_runs_read(block):
     name = str(block.get("name") or "")
     tool_input = block.get("input")
@@ -84,8 +129,25 @@ def _is_check_runs_read(block):
     if PR_READ_TOOL.match(name):
         return str(tool_input.get("method") or "") == "get_check_runs"
     if name == "Bash":
-        return bool(CHECK_RUNS_COMMAND.search(str(tool_input.get("command") or "")))
+        command = str(tool_input.get("command") or "")
+        return "check-runs" in command or _runs_checker(command)
     return False
+
+
+def _merge_state_read(block):
+    """True or False when the call alone decides it; None when its result must show the state."""
+    name = str(block.get("name") or "")
+    tool_input = block.get("input")
+    if not isinstance(tool_input, dict):
+        return False
+    if PR_READ_TOOL.match(name):
+        return str(tool_input.get("method") or "") == "get"
+    command = str(tool_input.get("command") or "") if name == "Bash" else ""
+    if _runs_checker(command):
+        return True
+    if not PR_COMMAND.search(command):
+        return False
+    return True if MERGE_STATE.search(command) else None
 
 
 FAILED_RESULT = re.compile(r"\s*(?:exit code [1-9]|error\b|failed\b|http [45]\d\d)", re.I)
@@ -102,14 +164,14 @@ def _result_text(block):
     return ""
 
 
-def read_check_runs_this_turn(path):
-    """True when a check-runs read returned without error since the last real user turn.
+def reads_this_turn(path):
+    """(check runs read, merge state read) without error since the last real user turn.
 
     A read counts once its paired tool_result arrives and reports no error, so a
     403 or a failed `gh` call does not discharge the claim.
     """
-    pending = set()
-    seen = False
+    pending = {}
+    checks = merge = False
     with open(path, encoding="utf-8", errors="ignore") as fh:
         for line in standard_lines(fh):
             try:
@@ -119,21 +181,27 @@ def read_check_runs_this_turn(path):
             if not isinstance(entry, dict):
                 continue
             if _is_user_turn(entry):
-                seen = False
-                pending = set()
+                checks = merge = False
+                pending = {}
                 continue
             blocks = (entry.get("message") or {}).get("content") or entry.get("content")
             for block in blocks if isinstance(blocks, list) else []:
                 if not isinstance(block, dict):
                     continue
-                if block.get("type") == "tool_use" and _is_check_runs_read(block):
-                    pending.add(block.get("id"))
+                if block.get("type") == "tool_use":
+                    reads = (_is_check_runs_read(block), _merge_state_read(block))
+                    if reads != (False, False):
+                        pending[block.get("id")] = reads
                 elif block.get("type") == "tool_result" and block.get("tool_use_id") in pending:
-                    pending.discard(block.get("tool_use_id"))
-                    failed = block.get("is_error") or FAILED_RESULT.match(_result_text(block))
-                    if not failed:
-                        seen = True
-    return seen
+                    is_checks, is_merge = pending.pop(block.get("tool_use_id"))
+                    result = _result_text(block)
+                    if block.get("is_error") or FAILED_RESULT.match(result):
+                        continue
+                    if is_merge is None:
+                        is_merge = bool(MERGE_STATE.search(result))
+                    checks = checks or is_checks
+                    merge = merge or is_merge
+    return checks, merge
 
 
 def find_claim(text):
@@ -169,15 +237,20 @@ def main() -> int:
     if not isinstance(path, str):
         return 0
     try:
-        if read_check_runs_this_turn(path):
-            return 0
+        checks, merge = reads_this_turn(path)
     except OSError:
+        return 0
+    missing = " or ".join(
+        what for what, seen in (("that head's check runs", checks),
+                                ("the PR's merge state", merge)) if not seen
+    )
+    if not missing:
         return 0
     print(json.dumps({
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
-            "permissionDecisionReason": REASON.format(phrase=phrase),
+            "permissionDecisionReason": REASON.format(phrase=phrase, missing=missing),
         }
     }))
     return 0

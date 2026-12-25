@@ -238,7 +238,7 @@ READERS = [
     # Its own reader, for when the sibling hook it borrows one from is missing.
     ("flag-unread-commit-citation", lambda m, p: setattr(m, "_iter_records", None) or m._discharged_since(p, 0),
      "get_commit", {"sha": SHA}, "ok", []),
-    ("no-final-head-unread-checks", lambda m, p: m.read_check_runs_this_turn(p),
+    ("no-final-head-unread-checks", lambda m, p: m.reads_this_turn(p)[0],
      "pull_request_read", dict(PULL, method="get_check_runs"), "ok", []),
     ("no-idle-stop-with-open-pr", lambda m, p: m.scan(p), "create_pull_request", {}, PR_URL, []),
     ("no-macro-claim-without-definition", lambda m, p: m.defined_names(p),

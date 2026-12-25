@@ -1020,6 +1020,14 @@ On a transcript or reply that says a PR is in a merge queue, check that somethin
 Read the transcript yourself; do not report the output of `hooks/no-merge-queue-claim-in-post-message.py` as your finding.
 See [`merge-queue`](../../shared/workflow/merge-queue.md#reporting-a-prs-state-to-the-user).
 
+## Stacks with no dependency
+
+On a PR whose base is not the default branch, read both branches' diffs and name what the PR takes from its base: an id, function, file, or claim the base adds, or a passage both rewrite.
+Report a PR for which you can name nothing, since it waits for the base's merge and rebuild for no reason.
+Read the diffs yourself;
+do not report the output of `scripts/check-stack-need.py` as your finding, since it compares words, not meaning.
+See [`stack-prs`](../../skills/stack-prs/SKILL.md) ([ai-config#5605](https://github.com/Morrison-Lab/ai-config/issues/5605)).
+
 ## Merge lists without a cross-PR conflict check
 
 On a transcript, reply or project-chat post that lists two or more PRs of one repository as ready for merge, take each listed PR's head as of the post and run `git merge-tree --write-tree` on each pair in the listed order, and on each head against the base.

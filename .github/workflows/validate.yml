@@ -553,6 +553,10 @@ jobs:
         # `batch-merge-and-resolve.md` warns about, and it is what the
         # hand-run prototype this script replaces actually had.
         run: python3 scripts/test_pr_overlap.py
+      - name: Run stack-need tests
+        # check-stack-need.py says whether a stacked PR needs its base
+        # (ai-config#5605). The tests build throwaway repositories.
+        run: python3 scripts/test_check_stack_need.py
       - name: Run unstarted-unblocked-asks tests
         # find-unstarted-unblocked-asks.py reads issues through `gh`, so only
         # its pure parsing and verdict run here, with `scan` fed by stubs.
@@ -657,6 +661,10 @@ jobs:
         run: python3 scripts/check-hook-file-resolution.py
       - name: Run hook-file-resolution check tests
         run: python3 scripts/test_check_hook_file_resolution.py
+      - name: Check hook tests' fake commands read their arguments
+        run: python3 scripts/check-hook-test-argv.py
+      - name: Run hook-test-argv check tests
+        run: python3 scripts/test_check_hook_test_argv.py
       - name: Check hooks read long prose from files (ratchet)
         run: python3 scripts/check-hook-prose-literals.py
       - name: Check hooks use the shared turn predicates, not a bare isMeta test (ratchet)

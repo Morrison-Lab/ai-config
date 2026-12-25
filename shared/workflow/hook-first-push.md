@@ -14,6 +14,9 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
 [ai-config#5117](https://github.com/Morrison-Lab/ai-config/pull/5117) took four pushes because scripts that decide each miss ran only in CI and review (2026-11-08).
 
 - **Do:** run `python3 scripts/check-text-encoding.py` (every `open()` takes `encoding="utf-8"`), `python3 scripts/check-hook-output-shape.py` (a Stop hook's test parses the output and asserts `decision` and `reason`), and `python3 scripts/check-hook-catalog.py` before pushing.
+- **Do:** make a test's fake `gh`, `glab` or other program exit 1 on a call it does not expect, so a hook that asks the wrong question fails its test.
+  A reviewer asks which argument the fake would reject.
+  `scripts/check-hook-test-argv.py` fails a test whose fakes all ignore their arguments ([#2458](https://github.com/Morrison-Lab/ai-config/issues/2458)).
 - **Do:** block a Stop through `stop_notice` in `scripts/lib/agent_notice.py`, which blocks once per turn, keeps the temp sentinel out of the project, and shows the user the message.
 - **Do:** run `python3 scripts/check-ascii-punctuation.py <hook>` too.
   Write a curly quote in a regex as the escape `\u201c`, which `re` reads inside a raw string.

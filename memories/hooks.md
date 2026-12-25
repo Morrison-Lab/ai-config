@@ -503,6 +503,7 @@ When authoring a new hook:
    python3 scripts/check-hook-catalog.py
    python3 scripts/check-hook-output-shape.py
    python3 scripts/check-hook-file-resolution.py
+   python3 scripts/check-hook-test-argv.py
    python3 scripts/test_hooks.py
    ```
    The third is the gate a new hook trips most easily: resolve the hook's own path with `os.path.realpath(__file__)`, never `abspath`.

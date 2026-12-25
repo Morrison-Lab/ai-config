@@ -1127,6 +1127,11 @@ jobs:
         # A PR that adds no Python line passes; a diff that cannot be read
         # exits 2 and fails the job.
         run: python3 scripts/check-text-encoding.py --diff --allow-empty --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
+      - name: Check that changed Stop hook tests send a posted reply
+        # ai-config#7164. Renames post_message in a copy of the hooks and runs
+        # the tests of the Stop hooks this PR changes: a test that still passes
+        # would not notice a hook reading the wrong channel. Exit 2 fails too.
+        run: python3 scripts/check-stop-hook-shapes.py --blind --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
       - name: Check memory notes that state a changing condition carry an expiry date
         # ai-config#5018. Diff mode: only a note unit the PR touches is checked.
         # Exit 2 (git diff failed, or no memory files) fails the job too, so the

@@ -28,21 +28,38 @@ baseline is a ratchet: it lists the hooks that predate this check, an entry
 whose hook now satisfies the check fails as stale (delete the line), and a new
 hook can never be added to it.  Burn it down by handling or declaring a shape.
 
+BLIND RUN (ai-config#7164)
+--------------------------
+Naming a shape does not prove the hook reads it.  `--blind` copies the
+repository, renames `post_message` in every hook and in `scripts/lib/` so no
+hook can recognise the tool, and runs each hook's own test there.  A test that
+still passes never sent the hook a posted reply, so it could not notice a hook
+that reads the wrong channel; that is a violation.  Each test first has to pass
+in an unchanged copy, so a test that fails for another reason is an error and
+not a pass.
+
 LIMITS
 ------
-This is a static check on declarations.  It proves a hook names the shape, not
-that its logic reads it correctly, so a hook that handles a shape needs its own
-test with that fixture (see test-no-announced-start-without-starting.py).  A
-hook that gets its transcript text from a shared module is judged on its own
-source only; declare the shape or mention the token to satisfy it.
+The default run is a static check on declarations.  A hook that gets its
+transcript text from a shared module is judged on its own source only; declare
+the shape or mention the token to satisfy it.  The blind run covers
+`post_message` only, and `--blind --base` covers only hooks whose script or
+test changed, so a change to `scripts/lib/` alone needs a plain `--blind`.
 
 Usage:
-  check-stop-hook-shapes.py            check the repository
+  check-stop-hook-shapes.py                      check the declarations
+  check-stop-hook-shapes.py --blind              blind-run every hook's test (about 4 minutes)
+  check-stop-hook-shapes.py --blind --base REF   only hooks changed since REF
 Exit codes: 0 clean, 1 violations or stale baseline entries, 2 error.
 """
+import argparse
 import json
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -111,7 +128,105 @@ def evaluate(repo, baseline):
     return violations, stale, examined
 
 
-def main():
+def handles_post_message(source):
+    """True when the hook reads the final message and claims to read posted replies."""
+    skipped = set(SKIP.findall(source))
+    return (reads_final_message(source) and "post_message" not in skipped
+            and "post_message" not in missing_shapes(source))
+
+
+def changed_files(repo, base):
+    """Paths changed between the merge base with *base* and the working tree."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(repo), *args], check=True,
+                              capture_output=True, text=True, encoding="utf-8").stdout
+    fork = git("merge-base", base, "HEAD").strip()
+    return set(git("diff", "--name-only", fork).splitlines())
+
+
+def blind_copy(repo, dest):
+    """Copy *repo* to *dest* with the posted-reply tool renamed in hooks and libraries."""
+    shutil.copytree(repo, dest, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
+    renamed = 0
+    for folder in ("hooks", "scripts/lib"):
+        for path in (dest / folder).glob("*.py"):
+            source = path.read_text(encoding="utf-8")
+            if path.name.startswith("test") or "post_message" not in source:
+                continue
+            path.write_text(source.replace("post_message", "post_mxssage"), encoding="utf-8")
+            renamed += 1
+    if not renamed:
+        raise ValueError("nothing to blind: no hook or library names post_message")
+
+
+def passes(root, name):
+    """Whether the test for hook *name* passes in the copy at *root*."""
+    done = subprocess.run(
+        [sys.executable, str(root / "hooks" / f"test-{name}"), str(root / "hooks" / name)],
+        capture_output=True, cwd=root, timeout=900)
+    return done.returncode == 0
+
+
+def blind_run(repo, base=None):
+    """(violations, examined): messages for hooks whose test misses a blinded hook."""
+    changed = changed_files(repo, base) if base else None
+    violations, todo = [], []
+    for name in stop_hooks(repo):
+        path = repo / "hooks" / name
+        if changed is not None and not changed & {f"hooks/{name}", f"hooks/test-{name}"}:
+            continue
+        if not path.exists() or not handles_post_message(path.read_text(encoding="utf-8")):
+            continue
+        if (repo / "hooks" / f"test-{name}").exists():
+            todo.append(name)
+        else:
+            violations.append(f"hooks/{name}: handles `post_message` but has no hooks/test-{name}")
+    if not todo:
+        return violations, len(violations)
+    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(4) as pool:
+        plain, blind = Path(tmp) / "plain", Path(tmp) / "blind"
+        shutil.copytree(repo, plain, symlinks=True)
+        blind_copy(repo, blind)
+        broken = [n for n, ok in zip(todo, pool.map(lambda n: passes(plain, n), todo)) if not ok]
+        if broken:
+            raise ValueError("these tests fail before blinding: " + ", ".join(broken))
+        for name, ok in zip(todo, pool.map(lambda n: passes(blind, n), todo)):
+            if ok:
+                violations.append(
+                    f"hooks/test-{name}: still passes when hooks/{name} cannot recognise "
+                    "`post_message`; add a case whose text arrives in a "
+                    "`mcp__hearthbot__post_message` tool call")
+    return violations, len(todo)
+
+
+def main_blind(base):
+    try:
+        violations, examined = blind_run(REPO, base)
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if examined == 0 and not base:
+        print("error: no Stop hook handles post_message; the search space is empty", file=sys.stderr)
+        return 2
+    for line in violations:
+        print(line)
+    if violations:
+        return 1
+    print(f"ok: blind run examined {examined} Stop hook test(s)"
+          + (f" changed since {base}" if base else "") + ", each fails without posted replies")
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Check the transcript shapes Stop hooks read.")
+    parser.add_argument("--blind", action="store_true",
+                        help="run each hook's test with post_message made unrecognisable")
+    parser.add_argument("--base", help="with --blind, only hooks changed since this ref")
+    args = parser.parse_args(argv)
+    if args.base and not args.blind:
+        parser.error("--base needs --blind")
+    if args.blind:
+        return main_blind(args.base)
     try:
         violations, stale, examined = evaluate(REPO, load_baseline(BASELINE))
     except (OSError, ValueError, KeyError) as exc:

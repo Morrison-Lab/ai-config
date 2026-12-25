@@ -112,7 +112,7 @@ handle, reply_path = tempfile.mkstemp()
 with os.fdopen(handle, "w") as stream:
     stream.write(json.dumps({"type": "assistant", "message": {"content": [
         {"type": "text", "text": "internal narration nobody saw"},
-        {"type": "tool_use", "name": "mcp__hearthbot__reply", "input": {"text": "delivered reply text"}},
+        {"type": "tool_use", "name": "mcp__hearthbot__post_message", "input": {"text": "delivered reply text"}},
     ]}}) + "\n")
 
 

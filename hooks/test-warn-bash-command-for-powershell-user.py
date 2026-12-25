@@ -596,7 +596,8 @@ print(f"\n{len(MUTATIONS) - mutation_wrong}/{len(MUTATIONS)} clauses behaved "
 print(f"{len(KNOWN_LIMITS)} known limits recorded (see KNOWN_LIMITS)")
 
 # Project-thread reply-tool tests
-def reply_transcript(reply_text, narration_text="", brief=BRIEF_PS):
+def reply_transcript(reply_text, narration_text="", brief=BRIEF_PS,
+                     tool="mcp__hearthbot__post_message"):
     _n[0] += 1
     path = os.path.join(TMP, f"t_reply_{_n[0]}.jsonl")
     with open(path, "w", encoding="utf-8") as fh:
@@ -610,7 +611,7 @@ def reply_transcript(reply_text, narration_text="", brief=BRIEF_PS):
             blocks.append({"type": "text", "text": narration_text})
         blocks.append({
             "type": "tool_use",
-            "name": "mcp__hearthbot__reply",
+            "name": tool,
             "input": {"text": reply_text},
         })
         fh.write(json.dumps({
@@ -624,6 +625,8 @@ safe_cmd = "```powershell\nSet-Location foo\n```"
 
 if not verdict(HOOK, reply_transcript(bash_cmd)):
     failures.append("reply-tool payload with bash command did not warn")
+if not verdict(HOOK, reply_transcript(bash_cmd, tool="mcp__hearthbot__reply")):
+    failures.append("older reply tool with bash command did not warn")
 if verdict(HOOK, reply_transcript(safe_cmd)):
     failures.append("reply-tool payload with powershell command warned")
 if verdict(HOOK, reply_transcript(safe_cmd, narration_text=bash_cmd)):

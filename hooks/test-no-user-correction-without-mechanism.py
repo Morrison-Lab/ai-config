@@ -23,6 +23,13 @@ def say(text):
     return {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}}
 
 
+def post(text):
+    """A project thread's reply, which only this tool delivers (#5075)."""
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "p1", "name": "mcp__hearthbot__post_message",
+         "input": {"text": text, "update_type": "result"}}]}}
+
+
 def github(author, body, shape="flat"):
     who = {"flat": author, "nested": {"login": author}}[shape]
     key = "user" if shape == "nested" else "author"
@@ -48,6 +55,13 @@ CASES = [
     ([user(TIRED), tool("/x/ai-config/hooks/no-offer-to-ask-lists.py")], False, "hook written"),
     ([user(TIRED), tool("/x/gha/check-foo/action.yml")], False, "gha check written"),
     ([user(TIRED), say("Mechanism: https://github.com/Morrison-Lab/ai-config/pull/1")], False, "mechanism cited"),
+    ([user(TIRED), post("Mechanism: https://github.com/Morrison-Lab/ai-config/pull/1")], False,
+     "mechanism cited in a posted reply (#5075)"),
+    ([user(TIRED), post("Fixed, sorry.")], True, "a posted reply with no mechanism (#5075)"),
+    ([user(TIRED), post("Fixed, sorry."), say("Mechanism: https://github.com/Morrison-Lab/ai-config/pull/1")], True,
+     "a mechanism only in narration, after the post"),
+    ([user(TIRED), say("Mechanism: https://github.com/Morrison-Lab/ai-config/pull/1"), post("Fixed, sorry.")], True,
+     "a mechanism only in narration, before the post"),
     ([user(TIRED), say("This mistake is not mechanizable: no condition decidable from the transcript.")], False, "not hookable, stated"),
     ([github("d-morrison", "you keep forgetting to link the term, same mistake again"), say("Fixed.")], True,
      "PR review comment from the user is a correction"),

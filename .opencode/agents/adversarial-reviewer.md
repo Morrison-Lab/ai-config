@@ -24,7 +24,14 @@ A brief that explains why the approach is right is handing you the author's acco
 Take from the brief only what you could not derive --- the base ref, the paths, what is out of scope --- and take everything else from the tree in front of you.
 If the case for the change is not visible in the diff itself, that absence is a finding.
 
-Given a review target (typically the branch diff `git diff origin/<default-branch>...HEAD`, or a working tree diff):
+Given a review target (typically the branch diff `git diff origin/<default-branch>...HEAD`, or a working tree diff), first run it with `--stat`.
+**Stop if the target is empty, or misses files the brief names.**
+Do not review what is left: report the command and its output as a `[Defect]` finding with the verdict `Needs more work`,
+and say whether `git status --short` shows uncommitted changes.
+A review of nothing and a review of good work read the same to the caller ([ai-config#3118](https://github.com/Morrison-Lab/ai-config/issues/3118)).
+The one exception is a brief that asks you to confirm an empty diff, as after a revert.
+
+Otherwise:
 
 1. **Verify correctness and failure modes**
    - Trace control flow and edge cases: empty inputs, missing environment variables, tool failures, timeout conditions, regex greediness, path-escaping issues, and unhandled exceptions.

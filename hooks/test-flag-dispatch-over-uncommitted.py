@@ -128,6 +128,36 @@ def main():
     check("a Workflow whose script isolates its agents does not warn",
           run_hook({"script": "await agent('Fix it', {isolation: 'worktree'})"}, dirty, tool="Workflow"), False)
 
+    # A brief that reviews a diff which is empty (ai-config#3118).
+    def with_origin(committed, dirty_too=False):
+        d = make_repo(False)
+        git = lambda *a: subprocess.run(["git", "-C", d, *a], capture_output=True, check=True)
+        git("update-ref", "refs/remotes/origin/main", "HEAD")
+        if committed or dirty_too:
+            with open(os.path.join(d, "f.txt"), "w", encoding="utf-8") as fh:
+                fh.write("three\n")
+        if committed:
+            git("commit", "-qam", "work")
+        return d
+
+    brief = "Read-only review. Run `git diff origin/main...HEAD` in "
+    uncommitted, unstarted = with_origin(False, dirty_too=True), with_origin(False)
+    done = with_origin(True)
+    check("the incident: a read-only review of uncommitted work",
+          run_hook({"prompt": f"{brief}{uncommitted}."}, clean), True)
+    check("a review of a branch with no work",
+          run_hook({"prompt": brief + "your cwd."}, unstarted), True)
+    check("a review of committed work", run_hook({"prompt": f"{brief}{done}."}, unstarted), False)
+    check("the path after `git -C` wins over another path",
+          run_hook({"prompt": f"Read-only. See {done}. `git -C {unstarted} diff --stat origin/main`"},
+                   clean), True)
+    check("an empty diff with isolation", run_hook(
+        {"prompt": brief + "your cwd.", "isolation": "worktree"}, unstarted), False)
+    check("a base the repository does not have", run_hook(
+        {"prompt": "Read-only. `git diff origin/nope...HEAD`"}, unstarted), False)
+    check("a placeholder is not a base", run_hook(
+        {"prompt": "Read-only. `git diff origin/<default-branch>...HEAD`"}, unstarted), False)
+
     # `remote` isolation runs the agent elsewhere entirely, so the local
     # dirty tree is unreachable and a warning would be spurious.
     check("an isolation:remote launch does not warn",
@@ -209,8 +239,9 @@ def main():
     check("every registration carries the same timeout",
           bool(registered) and len(set(registered)) == 1, True)
     budget = min(registered) if registered else 0
-    check(f"worst-case status time fits the registered {budget}s budget",
-          hookmod.STATUS_TIMEOUT_S * hookmod.MAX_CANDIDATES < budget, True)
+    # Plus one `git diff` for the empty-diff check.
+    check(f"worst-case git time fits the registered {budget}s budget",
+          hookmod.STATUS_TIMEOUT_S * (hookmod.MAX_CANDIDATES + 1) < budget, True)
     check("the cap keeps prompt paths ahead of the cwd",
           got[0] in many, True)
 

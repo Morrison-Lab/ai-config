@@ -1586,6 +1586,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-excuse-instead-of-fix.py",
+            "timeout": 10,
+            "script": "warn-excuse-instead-of-fix.py",
+            "why": "ai-config#6971, with #6968 and #6970. Ezra asked 'what other lame excuses should we block?' Warns, never blocks, when a post gives one of six excuses and neither its sentence nor the sentence on either side names a fix, an issue, a cause or a blocker."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-merge-ask-in-post-message.py",
             "timeout": 10,
             "script": "no-merge-ask-in-post-message.py",

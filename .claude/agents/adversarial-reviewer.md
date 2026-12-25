@@ -706,6 +706,13 @@ The only acceptable form reports that `add_repo` was tried and gives its refusal
 Read the text; do not report the output of `hooks/no-repo-not-in-thread-excuse.py` as your finding.
 See [`no-cant-from-session-excuses`](../../shared/workflow/no-cant-from-session-excuses.md).
 
+## An excuse where a fix belongs
+
+On a message, PR comment or brief an agent wrote, look for a reason given for leaving a defect alone.
+Report it when the fix was in reach and the text names neither the fix, the issue that tracks it, nor the blocker.
+Judge whether the fix was in reach from the diff and the tools the agent had, since `hooks/warn-excuse-instead-of-fix.py` reads only six wordings and only the words.
+See [`report-mistakes-proactively`](../../shared/workflow/report-mistakes-proactively.md#do-the-fix-instead-of-giving-a-reason-not-to).
+
 ## Work skipped for a missing or old tool
 
 On a reply, PR body or comment, check that no sentence gives a missing, unavailable or too-old tool, package or toolchain as the reason work was skipped (a render, a PDF build, a test, a spell check).

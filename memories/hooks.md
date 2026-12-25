@@ -103,7 +103,7 @@ Blocking hooks deny execution (exit code 2), while warning hooks emit actionable
 | [`no-plain-text-choice.py`](../hooks/no-plain-text-choice.py) | `post_message`, `reply`, `update_message`, `edit_message` | Block | Denies a plain-text multiple-choice question (lettered or numbered options, Option A/B, "start now or file?") (Ezra, 2026-11-18, ai-config#5826). | Post it with `request_decision`: one question, 2 to 4 options, one recommended. Set `ALLOW_PLAIN_CHOICE=1` only for a question with no fixed answers. |
 | [`remind-brief-premises.py`](../hooks/remind-brief-premises.py) | `Agent`, `Task`, `SendMessage` | Warn / Reminder | Reminds when subagent briefs assert corpus facts or file counts not derived in the session. | Include verified derivation commands or concrete file paths in subagent briefs rather than unverified assertions. |
 
-### 2.3 MCP Tool Interceptors (`mcp__github__.*`)
+### 2.3 MCP Tool Interceptors (`mcp__github__.*`, `mcp__hearthbot__.*`)
 
 | Hook Script | Type | Trigger / Purpose | Proactive Compliance Rule |
 |---|---|---|---|
@@ -112,6 +112,7 @@ Blocking hooks deny execution (exit code 2), while warning hooks emit actionable
 | [`warn-unlabelled-agent-issue.py`](../hooks/warn-unlabelled-agent-issue.py) | Warn | Warns when `mcp__github__issue_write` (`method: create`) files an issue with no `ai-authored` label, or no `P1`/`P2`/`P3` label. | Pass `labels: ["ai-authored", "model:<model-id>", "P2"]` on the create call. |
 | [`require-agent-disclosure.py`](../hooks/require-agent-disclosure.py) | **Deny** | Denies comments posted via MCP without the disclosure trailer. | Include `\n\n_Posted by <Agent Name> (AI agent) --- not written by a human._` in the `body` argument of MCP comment tools. |
 | [`flag-unmeasured-timestamp.py`](../hooks/flag-unmeasured-timestamp.py) | Warn | Warns when the `body` of any `mcp__github__` comment tool that `require-agent-disclosure.py` covers states a Pacific clock time with no clock read in the current turn. | Run `TZ=America/Los_Angeles date "+%Y-%m-%d %H:%M %Z"` before typing a time into the `body` argument of MCP comment tools. |
+| [`warn-excuse-instead-of-fix.py`](../hooks/warn-excuse-instead-of-fix.py) | Warn | Warns when a `mcp__hearthbot__` message or decision card gives one of six excuses with no fix, issue, cause or blocker in that sentence or the ones beside it. | Do the fix, then report it, or name the blocker and who will clear it. |
 
 ### 2.4 Write, Edit & NotebookEdit Interceptors
 

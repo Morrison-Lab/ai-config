@@ -126,7 +126,7 @@ Removal covers a move to another page or site, a page split, a dissolve, a send 
   Rewrite or delete a transition that introduced the removed passage, and link each term or result the remaining text uses to its new home.
 - **Writer, when a definition or result moves away from its example:** open the example with a sentence that states in words, with a link, what it applies.
   Do not copy the definition back to give the example a div to follow;
-  link it, as psw's [Link an earlier site's definition](https://morrison-lab.github.io/psw/chapters/defining-terms.html#link-an-earlier-sites-definition) asks.
+  link it, as psw's [Link an earlier site's definition](https://morrison-lab.github.io/psw/chapters/naming-terms.html#link-an-earlier-sites-definition) asks.
   The move PR does this for every example it leaves behind, on the source page, in the same PR.
 - **Writer, after an insertion:** read both edges.
   The sentence before should lead into the new passage, and the sentence after should follow from it.

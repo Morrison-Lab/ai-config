@@ -51,7 +51,7 @@ or a long paragraph that belongs in a speaker-notes remark (`::: {#rem-name .rem
 None of these comes first, and none is done only to make the slide fit.
 gha's `check-slide-overflow` ([gha#2478](https://github.com/Morrison-Lab/gha/pull/2478), merged 2026-12-15 PST) measures each slide of a PR's preview decks in a headless browser,
 and its sticky PR comment lists the slides that newly run past the frame.
-psw states the rule in [Structure slides for the reader](https://morrison-lab.github.io/psw/chapters/teaching.html#structure-slides-for-the-reader)
+psw states the rule in [Structure slides for the reader](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#structure-slides-for-the-reader)
 ([psw#832](https://github.com/Morrison-Lab/psw/pull/832)).
 
 Don't overdo the splitting (Ezra, 2026-12-19 06:25 PST: "don't overdo it with breaking up long slides"),

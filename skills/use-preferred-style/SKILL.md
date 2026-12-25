@@ -124,7 +124,7 @@ cited individually below.
     "which", "then", and "toward" when a line holds two clauses.
     Link the first use of every defined term in a div to its definition.
 
-12. **Explain a misnomer where it is defined** (PSW, "Guidelines for defining terms").
+12. **Explain a misnomer where it is defined** (PSW, ["Keep an entrenched misnomer, and clarify it once"](https://morrison-lab.github.io/psw/chapters/naming-terms.html#keep-an-entrenched-misnomer)).
     Put the explanation in the definition div or a remark right after it: [`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined).
 
 ## Filler and jargon to cut or swap
@@ -221,6 +221,9 @@ Pull the latest rules from it, not from this summary:
 - [Avoiding clichés](https://morrison-lab.github.io/psw/chapters/avoid-cliches.html) --- overused vocabulary, rhetorical reflexes, formatting habits;
   see also the `find-ai-tells` skill below.
 - [Defining terms clearly](https://morrison-lab.github.io/psw/chapters/defining-terms.html)
+- [Naming terms](https://morrison-lab.github.io/psw/chapters/naming-terms.html) --- synonyms, misnomers, one definition for each concept.
+- [Naming statistical quantities](https://morrison-lab.github.io/psw/chapters/statistical-terms.html) --- estimands and estimators, fitted models, which error or mean.
+- [Linking terms and making assumptions explicit](https://morrison-lab.github.io/psw/chapters/referring-to-terms.html) --- links at first use, presuppositions, "the".
 - [Paper organization](https://morrison-lab.github.io/psw/chapters/paper-organization.html)
 
 PSW is a work in progress. When it and this skill disagree, PSW wins — and flag

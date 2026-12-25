@@ -3,10 +3,15 @@
 Rules for writing lecture notes, slides and teaching pages in any Morrison-Lab course repository.
 They come from Ezra's directions for DATA 571, recorded in the private `Morrison-Lab/lds` repository's `AUTHORING.md`, and apply to every course site.
 The prose wording of each rule is canonical in psw, which also carries the examples.
-Most of them are in three chapters:
-[Writing for teaching](https://morrison-lab.github.io/psw/chapters/teaching.html),
-[Writing exercises](https://morrison-lab.github.io/psw/chapters/exercises.html),
-and [Writing code for teaching](https://morrison-lab.github.io/psw/chapters/teaching-code.html).
+Most of them are in six chapters:
+
+- [Writing for teaching](https://morrison-lab.github.io/psw/chapters/teaching.html)
+- [Writing exercises](https://morrison-lab.github.io/psw/chapters/exercises.html)
+- [Dividing notes into units](https://morrison-lab.github.io/psw/chapters/note-units.html)
+- [Illustrating teaching materials](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html)
+- [Laying out teaching materials](https://morrison-lab.github.io/psw/chapters/teaching-layout.html)
+- [Writing code for teaching](https://morrison-lab.github.io/psw/chapters/teaching-code.html)
+
 This fragment is the agent-facing copy: follow the rules, and link to psw instead of restating its text.
 
 ## Structure
@@ -68,13 +73,13 @@ This fragment is the agent-facing copy: follow the rules, and link to psw instea
 - **Name synonyms and near-synonyms** where a term is defined, and say which one the notes use.
   Put every alias in the `#def-` div title, as in "Risk (expected loss, population risk, true risk, generalization error, expected prediction error)", and bold each alias where the definition names it, including the name another source uses, such as a textbook's (Ezra, 2026-10-15).
   The rule holds in every repository, including `mds`, `pds`, `sds`, `lds` and `rme`.
-  The wording is canonical in psw's "Defining terms clearly" chapter.
+  The wording is canonical in psw's [Name the synonyms](https://morrison-lab.github.io/psw/chapters/naming-terms.html#name-the-synonyms) section.
 - **Use real data and compute every number.**
   Never type or paste output.
   See [`hypothetical-examples`](hypothetical-examples.md).
   The rule holds in every notes repository (`mds`, `pds`, `sds`, `mcs`, `lds`, `rme`), not only in lds, whose `CLAUDE.md` first stated it.
   A typed number goes stale when the data or the code changes, and nothing on the page shows that it did.
-  The wording is canonical in psw's "Writing for teaching" chapter, and gha's `check-typed-output` flags a comment in a code chunk that stands in for a printed value (`# ->`, `#>`).
+  The wording is canonical in psw's [Use real data and compute every number](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#use-real-data-and-compute-every-number) section, and gha's `check-typed-output` flags a comment in a code chunk that stands in for a printed value (`# ->`, `#>`).
   - **Do:** run the code in an executable chunk, and take each number in the prose from inline code.
   - **Don't:** type the result as a comment under the code, or write a computed value into a sentence by hand.
 - **Give every topic an applied example on real data and at least one figure.**
@@ -92,7 +97,7 @@ This fragment is the agent-facing copy: follow the rules, and link to psw instea
 - **Keep only the definition in a `#def-` div.**
   Put the properties of the defined object in a separate `#thm-`, `#lem-` or `#prp-` div after it, with a proof where one is known (Ezra, 2026-10-09).
   The rule holds in every repository, including `mds`, `pds`, `sds`, `lds` and `rme`.
-  The wording is canonical in psw's "Writing for teaching" chapter.
+  The wording is canonical in psw's [Give each defined term its own div](https://morrison-lab.github.io/psw/chapters/note-units.html#give-each-defined-term-its-own-div) section.
 - **Define one term per `#def-` div.**
   Never combine two terms, such as a population and its distribution, in one definition (Ezra, 2026-10-12).
   Give each term its own div and its own id, and let the second link to the first.

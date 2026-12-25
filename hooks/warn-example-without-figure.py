@@ -3,10 +3,11 @@
 
 Rule: `shared/writing/visuals-everywhere.md` (Ezra, 2026-10-23): nearly every
 `#exm-` div gets a figure, or a `<!-- no-figure: reason -->` comment saying why
-there is nothing to plot. The full rule is in psw `chapters/teaching.qmd`, which
-agents do not load while drafting, so this puts it in front of the agent at the
-moment it writes the example (ai-config#4851, thread "Make agents add figures
-to examples").
+there is nothing to plot. The full rule is in psw
+`chapters/teaching-illustrations/applied-and-in-a-figure.qmd`, which agents do
+not load while drafting, so this puts it in front of the agent at the moment it
+writes the example (ai-config#4851, thread "Make agents add figures to
+examples").
 
 It fires on Write and Edit of a `.qmd` file under a notes repo (lds, mds, pds,
 sds, mcs, rme, cds, ids, win, cie) when the added text opens an `#exm-` div and
@@ -65,7 +66,8 @@ NOTE = (
     "single number, put `<!-- no-figure: reason -->` in the div. Build the figure "
     "with R or Python code (ggplot2, the qnp theme), not by hand. The gha "
     "`check-exm-figures` check flags the same thing at review. Rule: "
-    "shared/writing/visuals-everywhere.md and psw chapters/teaching.qmd. If the "
+    "shared/writing/visuals-everywhere.md and psw "
+    "chapters/teaching-illustrations/applied-and-in-a-figure.qmd. If the "
     "figure follows in a later edit of this turn, ignore this note."
 )
 

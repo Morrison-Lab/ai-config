@@ -556,7 +556,7 @@ Macros: [`Morrison-Lab/macros#117`](https://github.com/Morrison-Lab/macros/pull/
 Choose each symbol's macro by the concept it names, never by the notation already in the surrounding sentence or by a reviewer's suggested replacement.
 A model's prediction at `x` is `\predvalf{x}`, which prints the fitted model applied to `x`.
 The fitted model itself is `\fitted`, and `\predval` stands alone only when no covariate value is named.
-psw's rule is ["Write a predicted value with the predicted-value macro"](https://morrison-lab.github.io/psw/chapters/defining-terms.html).
+psw's rule is ["Write a predicted value with the predicted-value macro"](https://morrison-lab.github.io/psw/chapters/statistical-terms.html#write-a-predicted-value-with-the-predicted-value-macro).
 `\hf` and `\hfx` are deprecated.
 `\epredfnf` is the estimated prediction function's `f` form, not a prediction, and `\modmem` is a candidate model in a model family (learning theory), not a fitted model's prediction.
 When a reviewer flags a deprecated macro, look up what the symbol means, then pick the macro for that meaning:
@@ -653,7 +653,7 @@ Instead, use the functional command version of the operator macro that takes its
   Before typing a macro followed by `\paren`, `\sb` or `\cb`, grep `macros.qmd` for `<name>f`.
   If no `f` form exists, propose one in `Morrison-Lab/macros` first; notes never define it locally.
   (Directive from the user, 2026-10-16, review of `Morrison-Lab/sds#261`; tracked in #4597.)
-- **Operator plus any delimiter is one macro** (psw's [apply a function to its argument with the macro's f form](https://github.com/Morrison-Lab/psw/blob/main/chapters/defining-terms.qmd) rule):
+- **Operator plus any delimiter is one macro** (psw's [apply a function to its argument with the macro's f form](https://morrison-lab.github.io/psw/chapters/statistical-terms.html#apply-a-function-to-its-argument-with-the-macros-f-form) rule):
   the delimiters covered are `\paren`, `\sb`, `\cb`, `\set`, `\abs`, `\norm` and `\angb`, and an alias of the operator counts as the operator (`\Ep\sb{X}` is `\E{X}`).
   A missing combined macro is created in `Morrison-Lab/macros` in the same session, never worked around.
   Then bump the pin and use it.

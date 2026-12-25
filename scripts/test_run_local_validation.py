@@ -1017,7 +1017,7 @@ def test_a_clean_full_run_leaves_a_stamp():
 
         def run(*extra):
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                rlv.main(["--workflow", str(wf), "--root", str(repo), "--no-other-workflows", *extra])
+                return rlv.main(["--workflow", str(wf), "--root", str(repo), "--no-other-workflows", *extra])
 
         git("init", "-q", "-b", "main")
         git("commit", "-q", "--allow-empty", "-m", "init")
@@ -1030,6 +1030,13 @@ def test_a_clean_full_run_leaves_a_stamp():
         git("add", "new")
         git("commit", "-q", "-m", "new")
         check("committing exactly that content is covered", covers(repo))
+        stamp = rlv.validation_stamp.path(repo)
+        stamp.write_bytes(b"\xff{")
+        check("a stamp that holds something else covers nothing", not covers(repo))
+        stamp.unlink()
+        stamp.mkdir()
+        check("a stamp that cannot be written does not fail a passing run", run() == 0)
+        stamp.rmdir()
         (repo / "bad").write_text("x", encoding="utf-8")
         git("add", "bad")
         git("commit", "-q", "-m", "bad")

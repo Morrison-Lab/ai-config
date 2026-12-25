@@ -8,11 +8,10 @@ The stamp names a tree, not a commit, so a reworded commit message keeps it and
 any changed byte drops it. It lives in the worktree's own Git directory, which
 nothing pushes and no other worktree reads.
 """
-import json
 import subprocess
 from pathlib import Path
 
-NAME = "run-local-validation.json"
+NAME = "run-local-validation.tree"
 
 
 def _git(root, *args):
@@ -30,13 +29,13 @@ def path(root):
 
 
 def write(root, validated_tree):
-    path(root).write_text(json.dumps({"tree": validated_tree}) + "\n", encoding="utf-8")
+    path(root).write_text(validated_tree + "\n", encoding="utf-8")
 
 
 def covers_head(root):
     """True when the last clean run validated exactly what HEAD holds."""
     try:
-        stamp = json.loads(path(root).read_text(encoding="utf-8"))
+        stamp = path(root).read_text(encoding="utf-8", errors="replace")
     except FileNotFoundError:
         return False
-    return stamp.get("tree") == tree(root)
+    return stamp.strip() == tree(root)

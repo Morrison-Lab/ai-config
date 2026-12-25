@@ -842,7 +842,11 @@ def _run_plan(plan, root: Path, changed: Optional[List[str]], args: argparse.Nam
             rc = _execute(plan, run_root, tmpdir, listing, args)
             if rc == 0 and unnarrowed(args) and _has_commit(run_root):
                 # What passed, for hooks/no-unvalidated-hook-push.py (ai-config#6320).
-                validation_stamp.write(root, validation_stamp.tree(run_root))
+                try:
+                    validation_stamp.write(root, validation_stamp.tree(run_root))
+                except (OSError, subprocess.CalledProcessError) as exc:
+                    print(f"warning: every step passed, but the stamp for the push hook "
+                          f"could not be written: {exc}", file=sys.stderr)
             return rc
     except SnapshotError as exc:
         print(f"error: {exc}", file=sys.stderr)

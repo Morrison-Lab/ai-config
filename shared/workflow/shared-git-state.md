@@ -66,7 +66,8 @@ The other worktree then shows the new commits' files as staged deletions, althou
 (measured 2026-11-14 in a cloud session, [#5665](https://github.com/Morrison-Lab/ai-config/issues/5665)).
 
 - **Do:** in a linked worktree, commit on a branch of its own, and push it to the pull request's branch with `git push origin <local>:<branch>`.
-- **Do:** to repair the other worktree, first check that `git diff --stat <old-head>` prints nothing there, and then run `git stash`, which keeps the reverse diff in case it held real work.
+- **Do:** to repair the other worktree, first check that `git diff --stat '<branch>@{1}'` prints nothing there, where `<branch>@{1}` is the commit the branch named before its last move (`git reflog <branch>` lists earlier ones).
+  Then run `git stash push -m "<tag>"`, which keeps the reverse diff in case it held real work.
 - **Don't:** run `git checkout -B` or `git switch -C` on a branch that `git worktree list` shows in another worktree.
 
 `hooks/no-switch-in-main-checkout.py` denies `git switch` and a branch-changing `git checkout` (a branch or other commit, a branch name only a remote has, `-`, `-b`, `-B`, `-d`, `--orphan`, `--detach`, also stuck or clustered as in `-qb`) in the main worktree while more than one live worktree exists.

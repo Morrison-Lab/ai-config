@@ -74,6 +74,10 @@ CASES = [
     ("read with no result yet", COORD, FINAL_MSG, [USER, RUNS_MCP], True),
     ("read that errored", COORD, FINAL_MSG, [USER, RUNS_MCP, result(is_error=True)], True),
     ("read whose output is an HTTP error", COORD, FINAL_MSG, [USER, RUNS_BASH, result("HTTP 403: nope")], True),
+    ("read whose output ends in gh's error", COORD, FINAL_MSG, [USER, RUNS_BASH, result(
+        '{"message":"Not Found","status":"404"}gh: Not Found (HTTP 404)'), *STATE], True),
+    ("read that lists a failed run", COORD, FINAL_MSG, [USER, RUNS_BASH, result(
+        "validate completed failed\nlint: exit code 1"), *STATE], False),
     ("negated claim", COORD, "ai-config#5167 is not final yet: validate is running.", [USER], False),
     ("neither denies the claim", COORD, "Neither ai-config#5167 nor ai-config#5168 is a final head yet.", [USER], False),
     ("no PR cited", COORD, "The final head will be reported soon.", [USER], False),

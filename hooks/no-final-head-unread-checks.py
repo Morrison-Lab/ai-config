@@ -150,7 +150,10 @@ def _merge_state_read(block):
     return True if MERGE_STATE.search(command) else None
 
 
-FAILED_RESULT = re.compile(r"\s*(?:exit code [1-9]|error\b|failed\b|http [45]\d\d)", re.I)
+# The first words of a result, or gh's own error, which follows the response body on one line. Any other "failed" or "error"
+# further in is ordinary content: a check-runs read lists runs that failed.
+FAILED_RESULT = re.compile(
+    r"\A\s*(?:exit code [1-9]|error\b|failed\b|http [45]\d\d)|\bgh: [^\n]{0,200}?\(HTTP [45]\d\d\)", re.I)
 
 
 def _result_text(block):
@@ -195,7 +198,7 @@ def reads_this_turn(path):
                 elif block.get("type") == "tool_result" and block.get("tool_use_id") in pending:
                     is_checks, is_merge = pending.pop(block.get("tool_use_id"))
                     result = _result_text(block)
-                    if block.get("is_error") or FAILED_RESULT.match(result):
+                    if block.get("is_error") or FAILED_RESULT.search(result):
                         continue
                     if is_merge is None:
                         is_merge = bool(MERGE_STATE.search(result))

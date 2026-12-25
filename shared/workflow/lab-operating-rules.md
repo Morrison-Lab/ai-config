@@ -45,6 +45,14 @@ The rest are prose because no condition in the transcript can decide them.
   **Don't:** update the checklist or reply under a card still waiting for an answer.
   Enforced by `hooks/no-post-under-open-card.py` (ai-config#5969);
   the reviewer layer is "Posts under an unanswered decision card" in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md).
+- Reprint a decision card or link to it whenever a message names it (Ezra, 2026-12-24: "always reprint cards or link to them").
+  A card posted hours ago is far up the thread, so "my card in this thread" sends him searching for it.
+  To reprint, withdraw the old card with `close_decision` and post it again last.
+  To link, use the message form, `[the label card](#cmsg_<thread id>/cmsg_<card id>)`, since a link to the thread alone does not open the card.
+  **Do:** answer "what's waiting on me?" by reprinting each open card.
+  **Don't:** write "Tap my card in this thread" with no link.
+  Enforced by `hooks/no-unlinked-card-mention.py`;
+  the reviewer layer is "Items Ezra must act on without a link" in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#items-ezra-must-act-on-without-a-link).
 - An ask for a deliverable (for example "post the key") authorizes its whole follow-through, including re-uploads and replacements of the same item.
   Never ask again for each step.
   Enforced by `hooks/no-stepwise-approval-ask.py` (ai-config#4726).

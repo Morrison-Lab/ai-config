@@ -565,10 +565,15 @@ A base you resolve from a *local* branch name silently widens the diff whenever 
 Resolve it from a remote-tracking ref after fetching that remote, and state the merge-base SHA and the file and insertion counts in the brief so the scope is checkable rather than asserted.
 [`verify-comparisons`](verify-comparisons.md)'s "A comparison's base is an artifact too" carries the direction of the error and the forge cross-check that settles it.
 
-- **Do:** hand over `git diff <base>...HEAD`, the applicable rules, and the question.
+**The head is a claim too.**
+An isolated reviewer's worktree starts at the default branch, so `HEAD` there is not your `HEAD`, and `git diff <base>...HEAD` shows it something other than your change ([ai-config#3757](https://github.com/Morrison-Lab/ai-config/issues/3757)).
+[`git-worktrees`](../../memories/git-worktrees.md) carries the measured case, under "Same repo, still the wrong commit".
+
+- **Do:** hand over `git diff <base sha>...<head sha>` with both commits written out, the applicable rules, and the question.
 - **Do:** resolve `<base>` from a fetched remote-tracking ref, and state the merge-base SHA and the diff's counts alongside it.
 - **Don't:** hand over the case for the change.
   If it is not persuasive from the diff alone, that is the finding.
+- **Don't:** write `HEAD` in the range you give a reviewer that runs in its own worktree.
 - **Don't:** name a bare local branch as `<base>` --- one behind its remote widens the diff so the reviewer works on already-merged code, and one that is ahead of or diverged from its remote in commits the head branch also carries narrows it so part of the change is never reviewed.
 - **Don't:** read a clean verdict as covering the whole change when the base was local;
   the narrowing direction produces exactly that.

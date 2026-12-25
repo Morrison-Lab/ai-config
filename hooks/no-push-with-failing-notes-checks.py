@@ -45,9 +45,12 @@ Bypass: prefix the command with `AI_CONFIG_SKIP_PUSH_CHECKS='<reason>'`. The
 reason must be real text (not `1`/`true`); every bypass is appended to
 `~/.cache/ai-config/push-check-bypass.log` as one JSON line.
 
+Runs no check when a tracked symlink leads out of the repository's files, since a check
+would read and print what the link points at (ai-config#5948).
+
 Fails OPEN, with a visible systemMessage, when the checker cannot be fetched,
-times out, or the base ref is missing: an unverifiable check must not wedge a
-push, but it must not pass silently either.
+times out, the base ref is missing, or such a symlink exists: an unverifiable check
+must not wedge a push, but it must not pass silently either.
 """
 from __future__ import annotations
 
@@ -747,6 +750,28 @@ def pushed_other_than_head(argv, git_root: str, head: str | None) -> str | None:
     return None
 
 
+def links_leaving(git_root: str) -> list[str] | None:
+    """The tracked symlinks that resolve outside the repository's files, or None when git
+    cannot list them (ai-config#5948).
+
+    The checks read whatever a path leads to and print lines from it, so a committed
+    `m.qmd -> ~/.netrc` would show a private file. `.git` counts as outside: its config can
+    hold a credential."""
+    listed = _git(["ls-files", "-s", "-z"], cwd=git_root)
+    if listed is None:
+        return None
+    root = os.path.realpath(git_root)
+    leaving = []
+    for entry in listed.split("\0"):
+        meta, _, path = entry.partition("\t")
+        if not meta.startswith("120000 "):
+            continue
+        target = os.path.relpath(os.path.realpath(os.path.join(root, path)), root)
+        if target.split(os.sep)[0] in (os.pardir, ".git"):
+            leaving.append(path)
+    return leaving
+
+
 def evaluate(command: str):
     """Return ("deny", reason) | ("note", message) | None."""
     if _SIBLING is None:
@@ -788,6 +813,13 @@ def evaluate(command: str):
             notes.append(f"Doc checks skipped: this push ships `{other}`, not HEAD, and the checks read HEAD.")
             continue
         if head and head == _git(["rev-parse", base + "^{commit}"], cwd=git_root):
+            continue
+        links = links_leaving(git_root)
+        if links != []:
+            why = (f"the tracked symlink `{links[0]}` points outside the repository's files" if links
+                   else "git could not list the tracked symlinks")
+            notes.append(f"Doc checks skipped: {why}, and a check would read what it points at. "
+                         + unrun_summary(git_root, [c["name"] for c in calls]))
             continue
         by_ref: dict[str, str | None] = {}
         runnable = []

@@ -17,6 +17,9 @@ Keep the pair concrete enough to check against.
 "Do: run the pass before flagging a stopping point" and "Don't: recommend a fresh session while a pass is owed" both name an observable action, whereas "be diligent about UMS" names nothing and cannot be violated.
 Where a correction only ever surfaced as one side, derive the other rather than omitting it, and say which side came from the user and which you inferred.
 
+Put every `- **Do:**` bullet of a block before its first `- **Don't:**` bullet.
+`python3 scripts/check-do-dont-order.py --strict --base-ref origin/main` finds a block that does not, and CI fails a branch that adds or edits one ([ai-config#3980](https://github.com/Morrison-Lab/ai-config/issues/3980)).
+
 This applies to how the entry is *written*, so it composes with whatever the entry is about.
 It also applies to this entry: below is its own pair.
 

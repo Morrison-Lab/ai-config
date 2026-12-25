@@ -448,6 +448,40 @@ class TestCLIAndModes(unittest.TestCase):
         self.assertEqual(report_full["files_examined"], 2)
         self.assertEqual(report_full["bad_blocks_count"], 1)
 
+    def test_diff_scope_ignores_lines_the_base_gained(self):
+        repo = self.tmp_path / "moved"
+        repo.mkdir()
+
+        def git(*args):
+            subprocess.run(
+                ["git", "-c", "user.name=Test Agent", "-c", "user.email=agent@test.local", *args],
+                cwd=repo, check=True, capture_output=True,
+            )
+
+        bad = repo / "bad.md"
+        bad.write_text("- **Don't:** old.\n- **Do:** old.\n", encoding="utf-8")
+        git("init", "-b", "main")
+        git("add", ".")
+        git("commit", "-m", "start")
+        git("checkout", "-b", "feature")
+        (repo / "mine.md").write_text("- **Do:** mine.\n", encoding="utf-8")
+        git("add", ".")
+        git("commit", "-m", "my file")
+        # The base reworks the old block; the branch never touched it.
+        git("checkout", "main")
+        bad.write_text("- **Do:** new.\n- **Don't:** new.\n", encoding="utf-8")
+        git("commit", "-am", "fix on the base")
+        git("checkout", "feature")
+
+        report = checker.run_check(repo, [], base_ref="main")
+        self.assertEqual(report["files_examined"], 1)
+        self.assertEqual(report["bad_blocks_count"], 0)
+
+        # A branch that edits the old block does own it.
+        bad.write_text("- **Don't:** old.\n- **Do:** edited.\n", encoding="utf-8")
+        git("commit", "-am", "edit the old block")
+        self.assertEqual(checker.run_check(repo, [], base_ref="main")["bad_blocks_count"], 1)
+
     def test_invalid_base_ref_falls_back(self):
         git_dir = self.tmp_path / "repo2"
         git_dir.mkdir()

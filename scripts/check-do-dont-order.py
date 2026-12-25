@@ -24,11 +24,12 @@ that never ran.
 
 - Whole-corpus scan: scans all tracked Markdown (`*.md`) and Quarto (`*.qmd`) files.
 - Path-scoped: scans specified files or directories passed on the command line.
-- Diff-scoped (`--base-ref <ref>`): inspects files changed since `<ref>`,
-  reporting only blocks that contain added or modified lines.
-- Advisory by default: exits 0 so that pre-existing historical violations do not
-  break CI before a separate sweep PR fixes them.
+- Diff-scoped (`--base-ref <ref>`): inspects files changed since the merge base
+  with `<ref>`, reporting only blocks that contain added or modified lines.
+- Advisory by default: exits 0, since a full scan still finds older violations.
 - Strict mode (`--strict`): exits 1 if any ordering violations are found.
+  `validate.yml` runs it with `--base-ref`, so a block fails once a branch
+  touches it (ai-config#3980).
 
 Usage:
     python3 scripts/check-do-dont-order.py
@@ -206,11 +207,12 @@ def check_block(file_rel_path: str, block: Block) -> list[Violation]:
 
 
 def get_diff_changed_lines(root: Path, base_ref: str) -> dict[str, set[int]] | None:
-    """Return a mapping of file_path -> set of added/modified line numbers since base_ref.
+    """Return a mapping of file_path -> set of lines added or modified on this branch.
 
+    Compares with the merge base, so lines the base gained since are not counted.
     Returns None if git diff failed (e.g. unresolvable ref or shallow clone).
     """
-    cmd = ["git", "diff", "--unified=0", base_ref, "HEAD", "--", "*.md", "*.qmd"]
+    cmd = ["git", "diff", "--unified=0", f"{base_ref}...HEAD", "--", "*.md", "*.qmd"]
     try:
         proc = subprocess.run(
             cmd, cwd=root, capture_output=True, text=True, check=True

@@ -1315,6 +1315,12 @@ Flag such a figure with no 3D view.
 gha's `check-contour-3d` sees only contour calls, so this review is the gate.
 See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md) and psw's [3D graphs](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-3d-graphs) section.
 
+## Do bullet placed after a Don't
+
+Flag a new `- **Do:**` bullet that comes after a `- **Don't:**` bullet in the same block.
+The usual cause is a rule appended at the end of an existing list.
+`scripts/check-do-dont-order.py --strict --base-ref origin/main` decides it, and CI runs it on the blocks a branch touches.
+
 ## Hook catch fixed only in the call
 
 On a transcript, reply or PR where a hook or check denied, failed or warned on the author's own work, check that the author also strengthened the writer instruction for that rule, in the place a writer reads before that kind of action, or said why the instruction was already in front of them.

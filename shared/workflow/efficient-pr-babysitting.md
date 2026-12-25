@@ -187,7 +187,7 @@ Call this case push racing push.
 The review workflow cancels an in-flight review when a newer commit arrives, so the superseded commit gets no verdict, and what that review had already spent is lost.
 Since [gha#585](https://github.com/Morrison-Lab/gha/issues/585) was fixed, its `require-review` ends `skipped` or `cancelled` (seen on seven such runs on 2026-12-23 and 2026-12-24).
 Before that fix it ended in failure, so an old PR can still show a red one on a commit with nothing wrong ([ai-config#1991](https://github.com/Morrison-Lab/ai-config/issues/1991), seen on [ai-config#1911](https://github.com/Morrison-Lab/ai-config/pull/1911)).
-Compare the failing check's `head_sha` with the PR's current head before investigating: a mismatch means the run was superseded, not rejected.
+Compare that check's `head_sha` with the PR's current head before investigating: a mismatch means the run was superseded, not rejected.
 
 Two waits look alike and differ in kind.
 A bounded wait holds a batched fix behind a review that is running now and ends in minutes.

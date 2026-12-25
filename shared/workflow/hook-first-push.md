@@ -1,5 +1,15 @@
 # Run these checks before the first push of a new hook
 
+A pull request that adds a hook changes all of these files ([#5834](https://github.com/Morrison-Lab/ai-config/issues/5834)):
+
+- `hooks/<name>.py`, and `hooks/messages/<name>.md` when its message has eight lines or more.
+- `hooks/test-<name>.py`.
+- `hooks/hooks.json`, and the copy that `python3 scripts/gen-hooks-plugin.py` writes from it.
+- The hook's rows in `README.md` and in [`memories/hooks.md`](../../memories/hooks.md).
+- The writer rule, in a `shared/**/*.md` fragment, `AGENTS.md`, `CLAUDE.md` or a `skills/*/SKILL.md`.
+- The reviewer rule, in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md).
+- One `skills/*/SKILL.md`, or a `skill-impact: none - <reason>` line in the pull request's description.
+
 [ai-config#5117](https://github.com/Morrison-Lab/ai-config/pull/5117) took four pushes because scripts that decide each miss ran only in CI and review (2026-11-08).
 
 - **Do:** run `python3 scripts/check-text-encoding.py` (every `open()` takes `encoding="utf-8"`), `python3 scripts/check-hook-output-shape.py` (a Stop hook's test parses the output and asserts `decision` and `reason`), and `python3 scripts/check-hook-catalog.py` before pushing.

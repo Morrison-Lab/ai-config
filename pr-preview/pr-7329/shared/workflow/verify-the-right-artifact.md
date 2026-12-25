@@ -1055,15 +1055,18 @@ Filed as [ai-config#3662](https://github.com/Morrison-Lab/ai-config/issues/3662)
 
 Three occurrences of a rule written down in two places is the
 [`deterministic-tools`](../principles/deterministic-tools.md) third-occurrence
-bar, so the instrument is proposed rather than the sentence sharpened:
-[ai-config#3666](https://github.com/Morrison-Lab/ai-config/issues/3666) is a
-warn-only `Stop` guard for a reply calling a SHA nonexistent with no
-forge-side lookup behind it.
+bar, so an instrument holds it rather than a sharper sentence:
+`hooks/warn-link-target-nonexistence.py` also warns on a post that calls a SHA
+nonexistent or made up with no forge lookup of it earlier in the session
+([ai-config#3666](https://github.com/Morrison-Lab/ai-config/issues/3666)).
+The reviewer layer is "Commit called nonexistent from a clone" in
+[`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#commit-called-nonexistent-from-a-clone).
 
 - **Do:** read every SHA a review reports --- the structured payload and the
   prose trailer --- before treating either as the commit it reviewed.
 - **Do:** run `git rev-parse --is-shallow-repository` before reading any
   local absence, existence queries included.
+- **Do:** ask the forge (`gh api repos/<owner>/<repo>/commits/<sha>`) before writing that a commit does not exist, or write "not in this clone".
 - **Don't:** count a second local query as corroboration; both answer for the
   clone, which was never the question.
 

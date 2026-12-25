@@ -242,6 +242,8 @@ CRASH = 'Traceback (most recent call last):\n  File "x.py", line 1\nKeyError: 1'
 verdict, out = run("git push origin feat", lds, 1, extra={**NO_TERMS, "STUB_FINDINGS": f"{STALE}\n{CRASH}"})
 expect("T36f a crash after a stale marker still denies, and shows the crash",
        (verdict, "KeyError" in str(out), "stale-allow" in str(out)), ("DENY", True, False))
+verdict, _ = run("git push origin feat", lds, 1, extra={**NO_TERMS, "STUB_FINDINGS": f"{STALE}\nTraceback: broken"})
+expect("T36g so does a crash line with no space after Traceback", verdict, "DENY")
 sds = make_repo({"check-term-links.yml": WORKFLOW})
 git(sds, "remote", "add", "origin", "git@github.com:Morrison-Lab/sds.git")
 run("git push origin feat", sds, 0, extra={"PUSH_CHECK_TERMS_ROOT": terms_root})

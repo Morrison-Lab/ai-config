@@ -3959,6 +3959,8 @@ for _desc, _want, _above, _col in (
         ("under a dash after a wide space line", "BLOCK", ["Prose", "\u3000", "-   dash,", ""], 4),
         ("under a dash after a form feed line", "BLOCK", ["Prose", "\f", "-   dash,", ""], 4),
         ("after a no-break space line in its item", "BLOCK", ["-   First.", "\u00a0"], 4),
+        ("in display math holding a no-break space line", "BLOCK",
+         ["-   First.", "", "    $$", "    \u00a0"], 4),
         ("after a tab-indented line", "BLOCK", ["-   First.", "\tmore", ""], 4),
         ("under a letter marker, which is not read", "BLOCK", ["(a) First.", ""], 4)):
     _pad = " " * _col

@@ -4369,8 +4369,7 @@ def _list_item_at(lines: list, blocked: set, i: int, depth: int = 0) -> bool:
     if here is None or i in blocked or depth > 20 or _opens_other_block(lines[i]):
         return False
     j = i - 1
-    # Pandoc reads a line of any other space character as text, not as blank.
-    while j >= 0 and lines[j].strip(" \t"):
+    while j >= 0 and lines[j].strip():
         if _opens_other_block(lines[j]):
             return False
         above = _list_marker(lines[j]) if j not in blocked else None
@@ -4393,6 +4392,9 @@ def _list_item_at(lines: list, blocked: set, i: int, depth: int = 0) -> bool:
     return list_continuation(lines, blocked, i, depth + 1)
 
 
+_OTHER_SPACE = re.compile(r"[^\S \t]")
+
+
 def list_continuation(lines: list, blocked: set, i: int, depth: int = 0) -> bool:
     """True when line `i` (0-based) is text of a list item, at the column where
     the item's text starts, so its indentation does not make it code
@@ -4401,13 +4403,16 @@ def list_continuation(lines: list, blocked: set, i: int, depth: int = 0) -> bool
     Reads up from the line to the nearest item whose text column is the line's
     own indentation. Every line between must be blank or indented at least
     that far. Anything less exact is False, which denies. `blocked` holds the
-    fenced code and display math lines, whose text opens no item."""
+    fenced code and display math lines, whose text opens no item. Pandoc reads
+    a space character other than a space or a tab as text, where Python's
+    `strip` and `\\s` read it as blank, so a file holding one is refused."""
     column = _indent(lines[i])
-    if depth == 0 and any(_RAW_HTML.search(line) for line in lines[:i]):
+    if depth == 0 and (any(_RAW_HTML.search(line) for line in lines[:i])
+                       or any(_OTHER_SPACE.search(line) for line in lines)):
         return False
     for j in range(i - 1, -1, -1):
         line = lines[j]
-        if not line.strip(" \t"):
+        if not line.strip():
             continue
         if "\t" in line[:_indent(line) + 1] or "-->" in line or _opens_other_block(line):
             return False

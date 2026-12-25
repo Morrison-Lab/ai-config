@@ -784,7 +784,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
         # The step that installs pytest is skipped here, and a step that cannot
         # start says nothing about the change under review (ai-config#5524).
-        if (not skipped and not args.list and PYTEST_STEP.search(s.command)
+        if (s.runnable and not skipped and not args.list and PYTEST_STEP.search(s.command)
                 and not probe_passes("python3 -c 'import pytest'")):
             s.runnable = False
             s.note = PYTEST_MISSING

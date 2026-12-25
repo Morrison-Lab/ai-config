@@ -617,6 +617,8 @@ for event in ("workflow_dispatch", "schedule"):
     check(f"a gate a {event} run triggered is counted", code == mod.NOT_CLEAN_EXIT, out)
 
 undated = {**gate("10:05:00"), "created_at": None}
+code, out = capture_evaluate([undated])
+check("a gate with no creation time is counted with no trigger", code == mod.NOT_CLEAN_EXIT, out)
 code, out = capture_evaluate([PUSH, undated])
 check("a gate with no creation time is counted", code == mod.NOT_CLEAN_EXIT, out)
 

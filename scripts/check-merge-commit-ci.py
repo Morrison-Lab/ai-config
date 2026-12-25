@@ -364,11 +364,12 @@ def _time(run: Dict[str, Any], field: str) -> Optional[datetime]:
 def could_have_triggered(trigger: Dict[str, Any], run: Dict[str, Any]) -> bool:
     """Whether `trigger` was requested, started or finished just before `run`.
 
-    A missing timestamp answers True, so an unreadable run is still counted.
+    `run` has a `created_at`. A missing timestamp on `trigger` answers True, so
+    a run that may be this commit's own is still counted.
     """
     created = _time(run, "created_at")
     requested = _time(trigger, "created_at")
-    if created is None or requested is None:
+    if requested is None:
         return True
     if created < requested:
         return False
@@ -392,7 +393,8 @@ def split_foreign_runs(
     """Split runs into this commit's own and those another branch triggered.
 
     A `workflow_run` run can itself trigger another, so each one found to be
-    this commit's own joins the possible triggers for the ones after it.
+    this commit's own joins the possible triggers for the ones after it. A run
+    with no creation time is counted, whether or not anything could trigger it.
     """
     chained = [run for run in runs if run.get("event") == "workflow_run"]
     triggers = [
@@ -402,7 +404,9 @@ def split_foreign_runs(
     ]
     foreign = []
     for run in sorted(chained, key=lambda r: r.get("created_at") or ""):
-        if any(could_have_triggered(trigger, run) for trigger in triggers):
+        if not run.get("created_at") or any(
+            could_have_triggered(trigger, run) for trigger in triggers
+        ):
             triggers.append(run)
         else:
             foreign.append(run)

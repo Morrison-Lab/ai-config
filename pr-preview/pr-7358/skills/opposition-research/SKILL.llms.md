@@ -87,7 +87,7 @@ Step 3 already fans out — one agent per community surface (issue tracker, feat
 
 ## Custom agent for the per-surface fan-out
 
-Step 3’s fan-out workers have no need for Edit, Write, or Bash access. Spawn the `community-demand-scout` custom agent (`.claude/agents/community-demand-scout.md`) for each surface instead of a general-purpose subagent, for a hard, harness-enforced guarantee that no worker can file an issue or commit on its own — rather than relying on this skill’s own instruction-only discipline. Dedupe, rank, and file issues (§6–7) in the main session afterward.
+Step 3’s fan-out workers have no need for Edit, Write, or Bash access. Spawn the `community-demand-scout` custom agent (`.claude/agents/community-demand-scout.md`) for each surface instead of a general-purpose subagent. Its allowlist holds no Edit, Write, or Bash, so on Claude Code no worker can file an issue or commit on its own. Some other harnesses still grant write tools, and there it is instruction-level discipline. Dedupe, rank, and file issues (§6–7) in the main session afterward.
 
 ## Relationship to other skills
 

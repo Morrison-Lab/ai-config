@@ -150,7 +150,7 @@ Say which sections you ran and, for a clean render or build, whether you actuall
 
 ## Runs forked; `background: false` for synchronous return
 
-This whole skill runs isolated as the `reproducibility-auditor` custom agent (`context: fork` + `agent: reproducibility-auditor`), as `detect-hallucinations` does with `hallucination-detector`. Every step above needs only that agent’s tools (`Bash`, `Read`, `Grep`, `Glob`, `WebFetch`), so nothing is lost by forking the whole procedure. The harness gives the fork no Edit or Write tool; the agent keeps `Bash` for its checks, so avoiding a write-capable shell command is still instruction-level. `background: false` returns the report before the caller continues, because `reproducibility-audit` acts on it.
+This whole skill runs isolated as the `reproducibility-auditor` custom agent (`context: fork` + `agent: reproducibility-auditor`), as `detect-hallucinations` does with `hallucination-detector`. Every step above needs only that agent’s tools (`Bash`, `Read`, `Grep`, `Glob`, `WebFetch`), so nothing is lost by forking the whole procedure. The agent’s allowlist omits Edit and Write, which Claude Code enforces and some other harnesses do not; the agent also keeps `Bash` for its checks, so staying read-only is still partly instruction-level. `background: false` returns the report before the caller continues, because `reproducibility-audit` acts on it.
 
 ## Relationship to other skills
 

@@ -476,7 +476,7 @@ cookieconsent.run({
 </section>
 <section id="custom-agent-for-the-per-surface-fan-out" class="level2">
 <h2 class="anchored" data-anchor-id="custom-agent-for-the-per-surface-fan-out">Custom agent for the per-surface fan-out</h2>
-<p>Step 3’s fan-out workers have no need for Edit, Write, or Bash access. Spawn the <code>community-demand-scout</code> custom agent (<code>.claude/agents/community-demand-scout.md</code>) for each surface instead of a general-purpose subagent, for a hard, harness-enforced guarantee that no worker can file an issue or commit on its own — rather than relying on this skill’s own instruction-only discipline. Dedupe, rank, and file issues (§6–7) in the main session afterward.</p>
+<p>Step 3’s fan-out workers have no need for Edit, Write, or Bash access. Spawn the <code>community-demand-scout</code> custom agent (<code>.claude/agents/community-demand-scout.md</code>) for each surface instead of a general-purpose subagent. Its allowlist holds no Edit, Write, or Bash, so on Claude Code no worker can file an issue or commit on its own. Some other harnesses still grant write tools, and there it is instruction-level discipline. Dedupe, rank, and file issues (§6–7) in the main session afterward.</p>
 </section>
 <section id="relationship-to-other-skills" class="level2">
 <h2 class="anchored" data-anchor-id="relationship-to-other-skills">Relationship to other skills</h2>

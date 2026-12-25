@@ -218,6 +218,41 @@ check("a parenthetical aside in a commit message does not discharge",
 check("a brace aside in a quoted argument does not discharge",
       hook.transcript_has_dupe_check(brace_prose), False)
 
+# `gh api` is a cloud session's only form, for the create and the check (#6153).
+for label, command, want in (
+    ("a gh api PR list", "gh api 'repos/o/r/pulls?state=all&per_page=50'", True),
+    ("a gh api PR search", "gh api -X GET search/issues -f q='repo:o/r is:pr k-fold'", True),
+    ("a gh api search in the URL", "gh api 'search/issues?q=repo:o/r+is:pr+k-fold'", True),
+    ("a gh api search of issues only", "gh api -X GET search/issues -f q='repo:o/r is:issue k-fold'", False),
+    ("a gh api read of one PR", "gh api repos/o/r/pulls/12", False),
+    ("a gh api PR create", "gh api repos/o/r/pulls -f title=x -f head=b", False),
+    ("prose quoting a gh api list", "echo 'run gh api repos/o/r/pulls first'", False),
+):
+    check(f"{label} discharges: {want}",
+          hook.transcript_has_dupe_check(write_transcript([command])), want)
+check("a gh api create fires without a check",
+      bool(run_hook("gh api repos/o/r/pulls -f title=x -f head=b", no_check)), True)
+check("a gh api list of PRs is not a create",
+      bool(run_hook("gh api repos/o/r/pulls", no_check)), False)
+
+
+def compacted(before, after):
+    """A transcript with `before`, then a compaction summary, then `after`."""
+    path = write_transcript(before)
+    with open(write_transcript(after), encoding="utf-8") as fh:
+        rest = fh.read()
+    summary = {"type": "user", "isCompactSummary": True,
+               "message": {"role": "user", "content": "Summary: opened o/r#2207"}}
+    with open(path, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(summary) + "\n" + rest)
+    return path
+
+
+check("a check before a compaction does not discharge",
+      hook.transcript_has_dupe_check(compacted(["gh pr list"], ["git push"])), False)
+check("a check after a compaction discharges",
+      hook.transcript_has_dupe_check(compacted(["git status"], ["gh pr list"])), True)
+
 # Fail-open cases.
 check("missing transcript path fails open",
       hook.transcript_has_dupe_check(""), True)

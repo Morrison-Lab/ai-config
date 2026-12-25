@@ -1570,6 +1570,13 @@
         "hooks": [
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-full-url-lab-link.py'",
+            "timeout": 10,
+            "script": "warn-full-url-lab-link.py",
+            "why": "ai-config#6856. Ezra, 2026-12-17: \"we have short forms for cross-repo hyperlinks now\". Warns, never blocks, when an edit to a `.qmd` adds a full URL to a label on a lab site, in a repository that tracks `cross-site-xrefs.lua`, and names the `@site:label` form. A warning, because the short form fails for a site with no `anchor-index.json` and the hook makes no network call. See shared/writing/definition-crossrefs.md. Fails open on any trouble."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" require-wwu-it-instructions.py'",
             "timeout": 10,
             "script": "require-wwu-it-instructions.py",
@@ -1925,6 +1932,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-unlinked-card-mention.py'",
+            "timeout": 10,
+            "script": "no-unlinked-card-mention.py",
+            "why": "Ezra, 2026-12-24: 'always reprint cards or link to them', after a reply said 'Tap my card in this thread' about a card posted a day earlier. no-unlinked-thread-pointer.py exempts 'in this thread', so the phrase went out. DENIES a user-visible reply tool call (reply, post_message, update_message, edit_message) that names a decision card ('my card', 'the open card', 'both cards', 'a decision card') in a paragraph or list item with no link to a card, `(#cmsg_<thread>/cmsg_<card>)` in the app or a URL that names both the thread and the card outside it. Flash, credit, draft and other cards are exempt. Fenced and inline code are ignored. ALLOW_UNLINKED_CARD=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-view-ask-without-link.py'",
             "timeout": 10,
             "script": "no-view-ask-without-link.py",
@@ -2005,7 +2019,7 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-bare-repo-ref.py'",
             "timeout": 10,
             "script": "no-bare-repo-ref.py",
-            "why": "ai-config#5164. Ezra, 2026-11-09: 'why didn't you hyperlink those PR mentions?' Every repo#N or owner/repo#N mention must be a markdown link to its GitHub URL. Denies a user-visible reply tool call (post_message, request_decision, reply, update_message, edit_message) in any session whose text holds such a token outside a markdown link, code span, fenced block or URL. A deny, not a reminder, because the failing shape is lexical and the CLAUDE.md prose rule was already missed (ai-config#4741). ALLOW_BARE_REPO_REF=1 overrides. Fails open on parse trouble."
+            "why": "ai-config#5164. Ezra, 2026-11-09: 'why didn't you hyperlink those PR mentions?' Every repo#N, owner/repo#N, PR #N, issue #N or MR !N mention must be a markdown link to its GitHub URL (keyword forms: ai-config#6568). Denies a user-visible reply tool call (post_message, request_decision, reply, update_message, edit_message) in any session whose text holds such a token outside a markdown link, code span, fenced block or URL. A deny, not a reminder, because the failing shape is lexical and the CLAUDE.md prose rule was already missed (ai-config#4741). ALLOW_BARE_REPO_REF=1 overrides. Fails open on parse trouble."
           },
           {
             "type": "command",
@@ -2688,6 +2702,13 @@
       {
         "matcher": "mcp__github__.*|Bash",
         "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-misfired-bot-command.py'",
+            "timeout": 10,
+            "script": "no-misfired-bot-command.py",
+            "why": "ai-config#6438, ai-config#6421: an answer that ended with a /review line started no review (lds#3633), and a review that quoted a bot's name in a code span woke the bot, which pushed a competing fix (#6375). Denies a forge comment with /review on a line but not first, or with a review bot's at-mention that no line begins with. Fails open on parse trouble or an unreadable body."
+          },
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-unlinked-style-guide-citation.py'",

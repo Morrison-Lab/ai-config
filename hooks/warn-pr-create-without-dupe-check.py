@@ -59,9 +59,10 @@ Both must hold, independently for PRs and for issues:
   1. the command creates a PR/MR or an issue at a COMMAND POSITION ---
      `gh pr create` / `glab mr create`, or `gh issue create` /
      `glab issue create`, at the start of the command or after `;`, `&&`,
-     `||`, `|`, or a newline.
+     `||`, `|`, or a newline. A PR opened through `gh api` or curl counts too
+     (`scripts/lib/pr_create.py`).
   2. NO duplicate-surfacing command of the SAME object kind appears earlier
-     in the transcript. A `gh pr list` does not discharge an issue create,
+     in the transcript (for PRs, since the last compaction). A `gh pr list` does not discharge an issue create,
      and a `gh issue list` does not discharge a PR create.
 
 Clause 1's anchoring is load-bearing, not tidiness. This corpus quotes
@@ -87,12 +88,18 @@ WHAT DISCHARGES IT
 PR create --- any earlier command that lists or searches PRs:
 
     gh pr list, gh pr status, gh search prs
+    gh api .../pulls, gh api -X GET search/issues (a cloud session's only forms)
     glab mr list
     mcp__github__list_pull_requests, mcp__github__search_pull_requests
 
 A read of one PR (`gh pr view`, `glab mr view`, `pull_request_read`) does not
 count: it cannot show a PR the session did not already know about, and a
 session driving a PR makes that call all the time (ai-config#2001).
+
+A check made before the last context compaction does not count either: the
+session no longer has its result, and the summary's list of PRs can be short.
+On 2026-11-26 one thread opened gha#2207 after a compaction whose summary left
+out its own gha#2206, merged for the same request (ai-config#6153).
 
 Issue create --- a qualifying tracker search, not a listing of open issues:
 
@@ -114,7 +121,7 @@ which that case's timeline happens not to exercise.
 The hook prompts that search. It does not adjudicate whether the terms were
 good --- that is [`grep-is-not-coverage`](../shared/workflow/grep-is-not-coverage.md).
 
-Otherwise PR discharge stays generous --- session-wide rather than per-topic.
+Otherwise PR discharge stays generous --- for the whole context rather than per-topic.
 [`algorithmatize-checks`](../shared/workflow/algorithmatize-checks.md) warns
 that an over-broad discharge makes a guard go silent, and that is a real cost
 here: a session that listed PRs once at the start is discharged for every PR it
@@ -153,6 +160,15 @@ try:
 except ImportError as _exc:  # broken install: miss a renamed server's calls only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
     standard_lines = iter
+try:
+    from pr_create import command_creates_pr, command_lists_prs
+except ImportError as _exc:  # broken install: miss the `gh api` forms only
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/pr_create.py ({_exc})", file=sys.stderr)
+
+    def command_creates_pr(_command):
+        return False
+
+    command_lists_prs = command_creates_pr
 
 # `gh pr create` / `glab mr create` at a command position.
 RX_CREATE = re.compile(
@@ -338,12 +354,14 @@ RX_HEREDOC = re.compile(
 )
 
 NOTE = """\
-No duplicate check ran before this PR creation.
+No duplicate check ran before this PR creation, or none since this session's
+context was last compacted.
 
 `pr-on-claim` makes the issue's cross-referenced **open PRs** the authoritative
-in-flight signal, and nothing in this session's transcript has listed or
+in-flight signal, and nothing in this session's current context has listed or
 searched them. Parallel sessions collide most often on exactly the work that
-feels obviously unclaimed.
+feels obviously unclaimed. A compaction summary's list of PRs can be short:
+this session may have opened or merged a PR for this request already.
 
 Measured on Morrison-Lab/wai (2026-08-19/20): five branches fixed the same CI
 failure across five hours, two of them reaching duplicate PRs.
@@ -351,8 +369,10 @@ failure across five hours, two of them reaching duplicate PRs.
 One query settles it before you spend a PR:
 
     gh pr list --repo <owner>/<repo> --state all --search "<keywords>"
+    gh api -X GET search/issues -f q='repo:<owner>/<repo> is:pr <keywords>'
 
-If a PR already covers this, add to it instead. If you have already checked
+If an open PR already covers this, push to it instead. If a merged one does,
+stop. If you have already checked
 another way, carry on --- this is a reminder, not a refusal.
 """
 
@@ -659,13 +679,25 @@ def _payload_commands(payload):
             yield value
 
 
+def _surfaces_prs(entry):
+    """True when a transcript entry's tool call lists or searches PRs."""
+    for name, payload in _tool_uses(entry):
+        if name in MCP_DISCHARGE:
+            return True
+        for text in _payload_commands(payload):
+            if RX_DISCHARGE.search(strip_heredocs(text)) or command_lists_prs(text):
+                return True
+    return False
+
+
 def transcript_has_dupe_check(transcript_path):
-    """True when some earlier transcript command could have surfaced a PR.
+    """True when some command since the last compaction could have surfaced a PR.
 
     Returns True (i.e. discharged, silent) on any read failure --- fail open.
     """
     if not transcript_path or not os.path.isfile(transcript_path):
         return True
+    checked = False
     try:
         with open(transcript_path, encoding="utf-8", errors="replace") as fh:
             for line in standard_lines(fh):
@@ -675,15 +707,12 @@ def transcript_has_dupe_check(transcript_path):
                     entry = json.loads(line)
                 except ValueError:
                     continue
-                for name, payload in _tool_uses(entry):
-                    if name in MCP_DISCHARGE:
-                        return True
-                    for text in _payload_commands(payload):
-                        if RX_DISCHARGE.search(strip_heredocs(text)):
-                            return True
+                if entry.get("isCompactSummary"):
+                    checked = False
+                checked = checked or _surfaces_prs(entry)
     except OSError:
         return True
-    return False
+    return checked
 
 
 def transcript_has_issue_dupe_check(transcript_path):
@@ -803,7 +832,8 @@ def main():
         # issue half unevaluated whenever the PR half discharged --- caught
         # in review on #2324.
         notes = []
-        if creates_pr(command) and not transcript_has_dupe_check(transcript):
+        if ((creates_pr(command) or command_creates_pr(command))
+                and not transcript_has_dupe_check(transcript)):
             notes.append(NOTE)
         if (creates_issue(command)
                 and not transcript_has_issue_dupe_check(transcript)):

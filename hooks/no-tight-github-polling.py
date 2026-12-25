@@ -18,6 +18,11 @@ same arguments, or the same `gh` read command. Check-run annotation reads (the
 annotations endpoint, `batch-read-annotations.py`, `summarize-pr-annotations.sh`)
 get `AI_CONFIG_GH_ANNOTATION_COOLDOWN` (1800 s), since a completed run's
 annotations never change; the runner saw them re-read several times per head.
+A batch read whose output says INCOMPLETE gets the 120 s cooldown instead, so it can
+run again once the unfinished runs are done (ai-config#6368).
+A variable the command sets in plain text (`S=abc`, or the words of a `for`)
+is replaced by its value first, one read per `for` word, so reads of different
+items through one variable name differ (ai-config#7279).
 Any GitHub write, or `git push`, clears the log, so a read after a write
 passes. PreToolUse only checks the log; the PostToolUse registration writes
 it, so a call that another hook denied, which never ran, starts no cooldown
@@ -25,6 +30,7 @@ it, so a call that another hook denied, which never ran, starts no cooldown
 prefix and passes once the cooldown has run.
 """
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -71,6 +77,8 @@ MCP_READ = re.compile(r"\A(?:get_|list_|search_)|\A(?:pull_request_read|issue_re
                       r"actions_get|actions_list)\Z")
 SLEEP_ARG = re.compile(r"\A(\d+(?:\.\d+)?)([smhd]?)\Z")
 UNIT = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
+VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)\})")
+MAX_EXPANSIONS = 1000  # one argv in nested loops; past it, the text is compared as written
 
 
 def _peel(argv):
@@ -294,11 +302,38 @@ def classify(rest):
     return None
 
 
+def _learn(values, env, rest):
+    """Update VALUES, variable name to its possible texts, from one peeled argv."""
+    if rest[:1] == ["for"] and rest[2:3] == ["in"]:
+        known = _frame(rest)["words"]
+        values[rest[1]] = rest[3:] if known else None
+    elif not rest:  # `S=abc` alone; in front of a command it sets nothing for its arguments
+        for name, _, text in (assignment.partition("=") for assignment in env):
+            values[name] = None if re.search(r"[$`]", text) else [text]
+
+
+def _expansions(values, rest):
+    """REST once per combination of the values its variables are known to take."""
+    names = {a or b for arg in rest for a, b in VARIABLE.findall(arg)}
+    names = sorted(name for name in names if values.get(name))
+    combinations = 1
+    for name in names:
+        combinations *= len(values[name])
+    if not names or combinations > MAX_EXPANSIONS:
+        return [rest]
+    out = []
+    for texts in itertools.product(*(values[name] for name in names)):
+        chosen = dict(zip(names, texts))
+        out.append([VARIABLE.sub(lambda m: chosen.get(m[1] or m[2], m[0]), arg) for arg in rest])
+    return out
+
+
 def bash_reads(command, depth=0):
     """`(reads, wrote)` for a Bash command; reads are `(key, annotation)` pairs."""
-    reads, wrote = [], False
+    reads, wrote, values = [], False, {}
     for argv in simple_commands(command) or []:
         env, rest = _peel(argv)
+        _learn(values, env, rest)
         if not rest:
             continue
         if os.path.basename(rest[0]) in SHELLS and "-c" in rest[1:-1] and depth < 3:
@@ -306,11 +341,12 @@ def bash_reads(command, depth=0):
             reads = reads + ([] if REPEAT_OVERRIDE in env else inner)
             wrote = wrote or inner_wrote
             continue
-        cls = classify(rest)
-        if cls and cls[0] == "write":
-            wrote = True
-        elif cls and REPEAT_OVERRIDE not in env:
-            reads.append(cls[1:])
+        for expanded in _expansions(values, rest):
+            cls = classify(expanded)
+            if cls and cls[0] == "write":
+                wrote = True
+            elif cls and REPEAT_OVERRIDE not in env:
+                reads.append(cls[1:])
     return reads, wrote
 
 
@@ -347,15 +383,20 @@ def repeat_violation(session, reads, now):
     return None
 
 
-def record(session, reads, wrote, now):
+def record(session, reads, wrote, now, incomplete=False):
     """Log the reads of a call that ran; a write clears the log first.
+
+    An INCOMPLETE annotation read is dated back, so that it blocks a repeat only
+    for the plain read cooldown (ai-config#6368).
 
     Called from PostToolUse, which fires only for a call that ran, so a call
     another hook denied never starts a cooldown (ai-config#6648)."""
     path, log = _load(session, now)
     if wrote:
         log = {}
-    log.update({key: now for key, _annotation in reads})
+    cooldown, ann_cooldown = _cooldowns()
+    early = max(0.0, ann_cooldown - cooldown) if incomplete else 0.0
+    log.update({key: now - early if annotation else now for key, annotation in reads})
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(log, fh)
@@ -407,7 +448,8 @@ def main() -> int:
         if payload.get("hook_event_name") == "PostToolUse":
             calls = _calls(payload)
             if calls:
-                record(*calls, time.time())
+                output = json.dumps(payload.get("tool_response"))
+                record(*calls, time.time(), incomplete="INCOMPLETE: run " in output)
             return 0
         floor = float(os.environ.get("AI_CONFIG_GH_POLL_FLOOR", "120"))
         command = (payload.get("tool_input") or {}).get("command")

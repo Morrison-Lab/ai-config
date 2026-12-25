@@ -71,7 +71,7 @@ CASES = [  # (command, denied)
 ]
 
 
-def call(tool, tool_input, session=None, env_extra=None, ran=True):
+def call(tool, tool_input, session=None, env_extra=None, ran=True, response=None):
     """Whether the hook denies; each call has a fresh session unless one is given.
 
     A call the hook passes then gets its PostToolUse event, as a call that ran
@@ -85,7 +85,7 @@ def call(tool, tool_input, session=None, env_extra=None, ran=True):
     assert proc.returncode == 0 and not proc.stderr, proc.stderr
     was_denied = bool(proc.stdout.strip())
     if ran and not was_denied:
-        post = dict(payload, hook_event_name="PostToolUse")
+        post = dict(payload, hook_event_name="PostToolUse", tool_response=response)
         done = subprocess.run([sys.executable, HOOK], input=json.dumps(post),
                               capture_output=True, text=True, env=env, timeout=30)
         assert done.returncode == 0 and not done.stderr and not done.stdout, done.stderr
@@ -167,6 +167,59 @@ checks += [
     ("a repeat read joined to a write passes",
      denied("Bash", "gh pr view 5 -R a/b && gh api repos/a/b/issues/5/comments -f body=x",
             session=s5), False),
+]
+
+
+def last_denied(*commands):
+    """Whether the hook denies the last of COMMANDS, run in order in one new session."""
+    session = str(uuid.uuid4())
+    return [denied("Bash", command, session=session) for command in commands][-1]
+
+
+# ai-config#7279: reads through one variable name are compared by its value.
+loop = "for n in {}; do gh api repos/a/b/issues/$n --jq .title; done"
+sha = "S={}; gh api repos/a/b/commits/$S/check-runs"
+checks += [
+    ("loops over different issues", last_denied(loop.format("1 2"), loop.format("3 4")), False),
+    ("loops that share an issue", last_denied(loop.format("1 2"), loop.format("2 3")), True),
+    ("the same loop again", last_denied(loop.format("1 2"), loop.format("1 2")), True),
+    ("a loop, then one of its reads written out", last_denied(
+        loop.format("1 2"), "gh api repos/a/b/issues/2 --jq .title"), True),
+    ("another sha in the same variable", last_denied(sha.format("abc"), sha.format("def")), False),
+    ("the same sha again", last_denied(sha.format("abc"), sha.format("abc")), True),
+    ("the sha written out", last_denied(
+        sha.format("abc"), "gh api repos/a/b/commits/abc/check-runs"), True),
+    ("${S} is the same variable", last_denied(
+        sha.format("abc"), 'S="abc"; gh api "repos/a/b/commits/${S}/check-runs"'), True),
+    ("nested loops", last_denied(
+        "for r in x y; do for n in 1 2; do gh pr view $n -R a/$r; done; done",
+        "gh pr view 2 -R a/y"), True),
+    ("an unknown value is compared as written", last_denied(
+        sha.format("$(git rev-parse HEAD)"), sha.format("$(git rev-parse HEAD)")), True),
+    ("a value set in front of a command is not used", last_denied(
+        "S=abc gh api repos/a/b/commits/$S", "gh api repos/a/b/commits/abc"), False),
+    ("loops of annotation reads over different shas", last_denied(
+        *("for s in " + s + "; do python3 scripts/batch-read-annotations.py --sha $s; done"
+          for s in ("abc", "def"))), False),
+    ("a very long loop is compared as written", last_denied(
+        *(loop.format(" ".join(map(str, range(start, start + 1100)))) for start in (0, 2000))), True),
+]
+
+
+def batch_read_twice(stderr, cooldown):
+    """Whether a second batch read is denied after one that printed STDERR."""
+    session, env = str(uuid.uuid4()), {"AI_CONFIG_GH_REPEAT_COOLDOWN": cooldown}
+    read = {"command": "python3 scripts/batch-read-annotations.py --sha abc"}
+    call("Bash", read, session, env, response={"stdout": "11", "stderr": stderr})
+    return call("Bash", read, session, env)
+
+
+# ai-config#6368: a read made before CI finished can run again after the short cooldown.
+early = "INCOMPLETE: run 34 (validate) is in_progress; its annotations may not exist yet"
+checks += [
+    ("a complete batch read again", batch_read_twice("", "0"), True),
+    ("an incomplete batch read again, past the short cooldown", batch_read_twice(early, "0"), False),
+    ("an incomplete batch read again at once", batch_read_twice(early, "120"), True),
 ]
 fails = [f"{label}: expected {'deny' if want else 'pass'}"
          for label, got, want in checks if got != want]

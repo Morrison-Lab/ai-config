@@ -410,6 +410,13 @@ The hook refuses a maintainer's name (surname included) or login in any phrasing
 Report what it missed.
 See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#merge-gate-comments) ([ai-config#6372](https://github.com/Morrison-Lab/ai-config/issues/6372)).
 
+## Comments that wake a bot, or fail to
+
+On a pull request, match each bot run started by a comment to the comment that started it, and flag one that did not mean to call the bot, such as a comment posted by a script or a workflow.
+Also flag a request for a review that no run followed.
+Do not report the output of `hooks/no-misfired-bot-command.py` as your finding: it sees only comments posted through `gh` or the GitHub MCP tools.
+See [`mention-triggers`](../../memories/mention-triggers.md) ([ai-config#6421](https://github.com/Morrison-Lab/ai-config/issues/6421)).
+
 ## Replies that open with a status line
 
 On a transcript or message draft that answers a user's question ("why", "did you", "have you"), check that the reply's first sentence answers that question.
@@ -611,6 +618,14 @@ Ezra, 2026-12-02: "always make sure to deconflict with other devs on prs and iss
 Read the item yourself;
 do not report `hooks/no-claim-over-other-dev.py`'s verdict as your finding, since a post through a script, the URL form or `gh api` never reaches it.
 See [`claim-pr`](../../shared/workflow/claim-pr.md) ([ai-config#6386](https://github.com/Morrison-Lab/ai-config/issues/6386)).
+
+## A second PR for the same request
+
+On a transcript that opens a PR, search the repository's PRs in every state for the request's key phrase and for the changed paths.
+Report an open or merged PR that already does the work, above all one from the same session: after a context compaction the summary can leave it out.
+Run the search yourself;
+do not report silence from `hooks/warn-pr-create-without-dupe-check.py` as a pass, since it sees only that some PR list or search ran, never what it found.
+See [`pr-on-claim`](../../shared/workflow/pr-on-claim.md) ([ai-config#6153](https://github.com/Morrison-Lab/ai-config/issues/6153)).
 
 ## Renamed headings
 
@@ -884,10 +899,21 @@ Report each one that the same message does not hyperlink.
 That includes a bare `#123` or `repo#123`, a PR named by its title alone, "the thread above", and an item named only in a table cell or a fenced line.
 Ezra, 2026-12-02: hyperlink every item he must act on, since one he has to find himself is an ask he cannot act on in one click.
 Read the message yourself;
-do not report the output of `hooks/no-bare-repo-ref.py`, `hooks/warn-bare-forge-reference.py`, `hooks/no-unlinked-thread-pointer.py`, `hooks/no-unlinked-session-mention.py` or `hooks/no-view-ask-without-link.py` as your finding.
+do not report the output of `hooks/no-bare-repo-ref.py`, `hooks/warn-bare-forge-reference.py`, `hooks/no-unlinked-thread-pointer.py`, `hooks/no-unlinked-session-mention.py`, `hooks/no-unlinked-card-mention.py` or `hooks/no-view-ask-without-link.py` as your finding.
+A decision card needs a link that opens the card itself, `(#cmsg_<thread>/cmsg_<card>)`, or a reprint of the card (Ezra, 2026-12-24: "always reprint cards or link to them").
+Report an open question he is asked to answer that is described without the word "card" and has neither, since `hooks/no-unlinked-card-mention.py` matches only that word.
 `hooks/no-view-ask-without-link.py` matches an ask-to-view phrase beside an artifact noun, so an ask worded another way ("it's yours to inspect", "here is the result") with a deliverable that has no link passes it: report those.
-Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR", "the card above") passes all four, and `warn-bare-forge-reference.py` only warns.
+Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR") passes all of them, and `warn-bare-forge-reference.py` only warns.
 See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6331](https://github.com/Morrison-Lab/ai-config/issues/6331)).
+
+## Unlinked PR mentions in replies
+
+On a transcript, recap or posted comment, report each PR, MR or issue mention that is not a hyperlink at that place: `PR #N`, `PR N`, `repo#N` or `#N`, in prose or a table, whether or not Ezra must act on it.
+A link elsewhere in the message, or an Antigravity `.url.json` bookmark card beside it, does not cover the mention.
+Ezra, 2026-12-08: "always link PR mentions".
+Read the message yourself;
+do not report silence from `hooks/no-bare-repo-ref.py` as a pass, since it reads only project-chat posts and lets `#N` and `PR N` through.
+See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6568](https://github.com/Morrison-Lab/ai-config/issues/6568)).
 
 ## CI job or check named without a link
 
@@ -1393,6 +1419,14 @@ Do not ask for a missing link on a word of a title: the link belongs in the body
 
 On a diff that edits a shared rule, skill, hook or script, run `python3 scripts/check-personal-identifiers.py` and flag any machine name (`cf463-NN`), home path or maintainer account the diff adds, which belongs in per-user configuration (ai-config#5187).
 
+## Full URL to a label on another lab site
+
+On a diff to a notes repository that tracks `cross-site-xrefs.lua`, read each added link to `https://morrison-lab.github.io/<site>/<page>.html#<label>`.
+Flag one whose label the other site's `anchor-index.json` lists, and give the short form, `[text](@site:label)`.
+Read the index yourself: `hooks/warn-full-url-lab-link.py` does not, and it misses text written through a script.
+Do not ask for the short form on a line the diff leaves alone.
+See [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md#a-label-on-another-lab-site) ([ai-config#6856](https://github.com/Morrison-Lab/ai-config/issues/6856)).
+
 ## Page without section headings
 
 On a diff that changes a notes page or a file it includes, list the page's section headings as rendered, includes expanded.
@@ -1412,3 +1446,10 @@ On a transcript, list the replies sent since the user last wrote.
 Flag one that asks an open question again or restates an earlier status with nothing new, in the same words or new ones ([`present-decisions-one-at-a-time`](../../shared/workflow/present-decisions-one-at-a-time.md), ai-config#3883).
 `hooks/remind-repeated-reply.py` sees only shared wording, so a reworded repeat is yours to catch.
 A reply that adds a result, a blocker or a new decision is not a repeat.
+
+## Hat explained in an estimator's or estimate's definition
+
+On a diff that adds or edits the definition of an estimator or an estimate, read its first sentence and the sentences after it, in the div and in a remark right after it.
+Flag a first sentence that does not name the estimand with a link to its definition, and a sentence that explains the hat over the symbol ([psw's rule](https://morrison-lab.github.io/psw/chapters/defining-terms.html#name-the-estimand-in-the-estimator), Morrison-Lab/psw#935, after Ezra's "over explaining?" on 2026-12-24).
+A page that introduces the hat convention, an exercise that asks what the hat means, and a note on a clash with another use of the mark may explain it.
+No pattern check can tell those from the redundant note, so this is yours to catch.

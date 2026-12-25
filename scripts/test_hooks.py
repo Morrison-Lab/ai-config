@@ -52,7 +52,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import hook_test_times  # noqa: E402
-from git_config_env import disable_signing  # noqa: E402
+from git_config_env import GIT_LOCATION_VARS, disable_signing, drop_caller_checkout  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOOKS = os.path.join(ROOT, "hooks")
@@ -257,13 +257,7 @@ def run_one_suite(test_path, subject, timeout):
     suite_tmp = tempfile.mkdtemp(prefix="hook-suite-")
     env.update(TMPDIR=suite_tmp, TEMP=suite_tmp, TMP=suite_tmp)
     # A suite must never reach the checkout it is run from (ai-config#6556).
-    # A ground-truth pass that really runs `cd - && git commit -am "fix"`
-    # went to the inherited OLDPWD, the caller's checkout, and committed its
-    # dirty tree there. OLDPWD points into the suite's scratch directory, and
-    # no git location variable is inherited.
-    env["OLDPWD"] = suite_tmp
-    for name in GIT_LOCATION_VARS:
-        env.pop(name, None)
+    drop_caller_checkout(env, suite_tmp)
     try:
         return _run_in_env(test_path, subject, timeout, rel_test, env)
     finally:
@@ -441,13 +435,6 @@ def check_coverage():
             print(f"FAIL: {name} is in KNOWN_UNTESTED but is not a hook in hooks/; drop it")
             failures += 1
     return failures, tested, len(subs)
-
-
-GIT_LOCATION_VARS = (
-    "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
-    "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-    "GIT_NAMESPACE", "GIT_PREFIX",
-)
 
 
 def checkout_state(root):

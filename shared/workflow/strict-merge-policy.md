@@ -366,6 +366,10 @@ apart from a page split's renamed headings and reworded overview, a changed word
   It also denies a decision card or a coordinator relay that asks to merge infra PRs, such as "Merge the six caller PRs?",
   because Ezra answered that card with "infra has permanent mwc in all repos" (2026-11-21, ai-config#6054).
   The one exception is an ask about a single PR whose merge auto mode refused ([`ask-for-manual-approval`](ask-for-manual-approval.md#a-refused-merge-under-a-standing-grant), ai-config#7077).
+- **List the changed paths again after each review round.**
+  A review fix can push a content edit into an infra PR.
+  The PR is then mixed, and the infra grant no longer covers it, so name in the report the content file that made it mixed.
+  `hooks/no-unauthorized-merge.py` reads the paths at merge time and refuses such a PR, but no hook can tell that an earlier report has become wrong ([ai-config#5189](https://github.com/Morrison-Lab/ai-config/issues/5189)).
 - **Do:** merge a caller, workflow or other infra PR with its number and head SHA written literally, as exactly `gh api -X PUT repos/<owner>/<repo>/pulls/2174/merge -f merge_method=squash -f sha=<40-hex>` and nothing else in the command.
   The infra grant covers no other Bash shape (ai-config#6814).
   The merge guard reads both to fetch the changed paths and pin the head, so a loop over `pulls/$n/merge`, or `sha=$(...)`, fails closed and reads as a missing grant

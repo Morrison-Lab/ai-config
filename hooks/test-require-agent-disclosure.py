@@ -47,6 +47,27 @@ def GQL(body):
 
 # (label, command, expect_warning)
 CASES = [
+    # --- a heredoc never hides a post beside it (#7277 review) ---------------
+    ("a hyphenated heredoc delimiter does not hide the body it closes",
+     """gh pr comment 1 --body "$(cat <<'PR-BODY'\nhi\nPR-BODY\n)\"""", "missing"),
+    ("a hyphenated delimiter, body piped to --body-file -",
+     "gh pr comment 1 --body-file - <<'END-OF-BODY'\nhi\nEND-OF-BODY", "missing"),
+    ("a disclosed body under a hyphenated delimiter is silent",
+     f"gh pr comment 1 --body-file - <<'END-OF-BODY'\nhi\n\n{MARKER}\nEND-OF-BODY",
+     False),
+    ("a dotted delimiter on an earlier heredoc does not hide a later post",
+     "cat > /tmp/b <<'EOF.1'\ndoc\nEOF.1\ngh pr comment 1 --body hi", "missing"),
+    ("two heredocs on one line do not hide the post after them",
+     "cat <<A > f && cat <<B > g\nit's\nA\nit's\nB\ngh pr comment 1 --body hi",
+     "missing"),
+    ("a quoted << opens no heredoc",
+     'grep "<<EOF" f\ngh pr comment 1 -b hi\necho EOF', "missing"),
+    ("a left shift opens no heredoc",
+     'python3 -c "print(1<<n)"\ngh pr comment 1 -b hi\necho n', "missing"),
+    ("a post in a command this check cannot split still warns",
+     "echo 'open\ngh pr comment 1 -b hi", None),
+    ("an unsplittable command that posts nothing is silent",
+     "echo 'open\ngh pr view 1", False),
     # --- must warn -----------------------------------------------------------
     ("bare pr comment",
      'gh pr comment 12 --body "Working on this."', True),
@@ -631,8 +652,8 @@ CASES = [
      "gh pr comment 1 --body \"$B\"$'\\n\\n" + MARKER + "'", False),
     ("the last of two bodies is the one posted",
      'gh pr comment 1 --body "' + MARKER + '" --body "Done."', "missing"),
-    ("an unterminated quote runs nothing",
-     "gh pr comment 1 --body 'Done.", False),
+    ("an unterminated quote cannot be read, so the author is asked to look",
+     "gh pr comment 1 --body 'Done.", None),
 
     # --- unreadable vs missing must not be confused (review finding 9) -------
     ("gh pr comment -F <file> is a body-file, reported unreadable",

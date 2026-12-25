@@ -265,11 +265,6 @@ def comment_post(argv):
 # it is being PIPED (`--body-file -`, `$(cat <<EOF)`). So it is lifted out of
 # the command before parsing -- otherwise a doc-writing heredoc quoting
 # `gh pr comment` fires -- and handed back to the command that opened it.
-HEREDOC_RE = re.compile(
-    r"<<-?\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?([^\n]*)\n"
-    r".*?\n[ \t]*\1\b",
-    re.DOTALL,
-)
 
 # The required marker, matched loosely enough to survive an agent-name swap
 # ("Posted by Codex (AI agent) ...") but tightly enough not to match prose that
@@ -379,7 +374,8 @@ MISSING = (
 )
 UNREADABLE = (
     "This posts a forge comment whose body this check cannot read (it comes "
-    "from a file, an editor, or a variable). Confirm the body ends with the "
+    "from a file, an editor, or a variable, or the command's quoting could not "
+    "be followed). Confirm the body ends with the "
     "agent-disclosure marker:\n\n    " + MARKER_TEXT + "\n\n" + SEE
 )
 EMOJI = (
@@ -410,14 +406,46 @@ def strip_heredocs(command):
     Returns (stripped_text, bodies). A plain strip was not enough: the body a
     command consumes has to stay attached to THAT command, or a doc-writing
     heredoc quoting the marker vouches for a bare comment elsewhere in the call.
+
+    An opener whose terminator never comes is left as text: `1<<n` and a quoted
+    `"<<EOF"` open nothing.
     """
-    bodies = []
+    out, bodies, pos = [], [], 0
+    while pos < len(command):
+        newline = command.find("\n", pos)
+        end = len(command) if newline < 0 else newline
+        line, next_line, slots = command[pos:end], end + 1, ""
+        # One line can open several heredocs, whose bodies follow in order.
+        for opener in shellcmd.RX_HEREDOC_OPEN.finditer(line):
+            close = _heredoc_end(opener, command, next_line)
+            if close is None:
+                continue
+            slots += " " + SLOT.format(len(bodies))
+            bodies.append(command[next_line:close.start()])
+            line = line.replace(opener.group(0), "", 1)
+            next_line = close.end()
+        out.append(line + slots)
+        if slots:
+            # What follows the terminator on its own line, such as `)"`, is shell.
+            pos = next_line
+            continue
+        if newline >= 0:
+            out.append("\n")
+        pos = end + 1
+    return "".join(out), bodies
 
-    def take(m):
-        bodies.append(m.group(0))
-        return m.group(2) + " " + SLOT.format(len(bodies) - 1)
 
-    return HEREDOC_RE.sub(take, command), bodies
+def _heredoc_end(opener, command, start):
+    """The match closing the heredoc *opener* opens at *start*, or None.
+
+    Bash wants the terminator alone on its line. An indented one, or one that a
+    `)` follows, is accepted when no exact one exists: reading a body that bash
+    would reject costs less here than losing the command after it.
+    """
+    word = re.escape(shellcmd.heredoc_delimiter(opener))
+    loose = re.compile(r"^[ \t]*" + word + r"(?![\w.-])", re.M)
+    return (shellcmd.heredoc_terminator(opener).search(command, start)
+            or loose.search(command, start))
 
 
 def bodies_for(text, bodies):
@@ -436,6 +464,9 @@ _MAX_NESTING = 5
 # `shell_tokens` turns every newline into `;`, quoted ones too, so a quoted
 # newline travels through it as this private-use character.
 _QUOTED_NEWLINE = "\ue000"
+# `strip_heredocs` has already taken every heredoc out, and `shell_tokens` would
+# read a `<<` that is left (a shift, or one inside quotes) as opening another.
+_LEFT_SHIFT = "\ue001"
 
 
 def _close_paren(text, i):
@@ -531,15 +562,31 @@ def plain_words(text):
 
 
 def commands(text, nesting=0):
-    """The argv of every command *text* runs, substitutions included."""
+    """`(argvs, unparsed)`: every command *text* runs, substitutions included.
+
+    `unparsed` holds each piece `shellcmd` could not split, so that a command
+    this module misreads is reported rather than passed over.
+    """
     plain, inner = plain_words(text)
-    # An unparsable command yields none, so the hook stays silent on it.
-    found = [[word.replace(_QUOTED_NEWLINE, "\n") for word in argv]
-             for argv in shellcmd.simple_commands(plain) or []]
+    split = shellcmd.simple_commands(plain.replace("<<", _LEFT_SHIFT))
+    unparsed = [text] if split is None else []
+    found = [[word.replace(_QUOTED_NEWLINE, "\n").replace(_LEFT_SHIFT, "<<")
+              for word in argv] for argv in split or []]
     if nesting < _MAX_NESTING:
         for command in inner:
-            found += commands(command, nesting + 1)
-    return found
+            deeper, failed = commands(command, nesting + 1)
+            found += deeper
+            unparsed += failed
+    return found, unparsed
+
+
+# A comment post at the start of a line or after a separator, for text that
+# could not be split into words. It only ever asks the author to look.
+UNPARSED_POST_RE = re.compile(
+    r"(?:^|[;&|(])[ \t]*(?:gh|glab)[ \t]+"
+    r"(?:(?:pr|issue|mr)[ \t]+(?:comment|note|review)\b"
+    r"|api[ \t][^\n]*/(?:comments|notes|discussions)\b)",
+    re.MULTILINE)
 
 
 def discloses(text):
@@ -554,7 +601,7 @@ def discloses(text):
     # trailing all-caps delimiter before anchoring -- otherwise a blank line
     # before `EOF` reads as the body continuing past the marker.
     # Delimiters are case-free in shell (`<<'eof'` is as valid as `<<'EOF'`),
-    # and HEREDOC_RE already accepts both -- so stripping only an uppercase
+    # and `strip_heredocs` accepts both -- so stripping only an uppercase
     # terminator warned on a compliant lowercase-delimited body.
     text = HARNESS_FOOTER_RE.sub("", text.rstrip())
     text = re.sub(r"\n[ \t]*[A-Za-z_][A-Za-z0-9_]*[ \t]*$", "", text)
@@ -645,8 +692,10 @@ def verdict_bash(command):
     if shellcmd is None:
         return None
     stripped, bodies = strip_heredocs(command)
-    warnings = []
-    for argv in commands(stripped):
+    found_commands, unparsed = commands(stripped)
+    warnings = [UNREADABLE] if any(
+        map(UNPARSED_POST_RE.search, unparsed)) else []
+    for argv in found_commands:
         post = comment_post(argv)
         if post is None:
             continue

@@ -74,7 +74,7 @@ Write an "all equal" claim with a quantifier:
 $H_0\colon \beta_j = 0$ for every $j$, not $\beta_1 = \cdots = \beta_p = 0$.
 Separate equations side by side (`x = 1, \quad y = 2`) are not chains.
 The canonical copy is PSW's
-[One equals sign per line](https://morrison-lab.github.io/psw/chapters/notation.html#one-equals-sign-per-line)
+[One equals sign per line](https://morrison-lab.github.io/psw/chapters/derivations.html#one-equals-sign-per-line)
 (Ezra, 2026-10-08).
 
 ### Label a step in words; cite an equation in the prose
@@ -622,7 +622,7 @@ carries `<!-- check-precedence-parens: allow -->`.
 A subscript holds an index and parentheses hold a function's input
 (Ezra, 2026-11-29: "why don't we write y_i and yhat_i instead of y(i) etc").
 The style rule is the "Scripts" list on psw's
-[Delimiters and scripts](https://morrison-lab.github.io/psw/chapters/notation/delimiters-and-scripts.html),
+[Delimiters and scripts](https://morrison-lab.github.io/psw/chapters/notation.html#choosing-delimiters-and-scripts),
 and the macros repository's `notation-choices.qmd` ("Subscripts and parentheses");
 this section is the agent's writer and reviewer instruction for it.
 

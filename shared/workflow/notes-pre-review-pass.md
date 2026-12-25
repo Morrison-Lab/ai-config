@@ -20,7 +20,7 @@ The agent returns pass or fail for each item with `path:line` evidence.
 State in the PR body that the checklist ran.
 
 1. **Types.**
-   Each function or procedure states its domain and codomain, and the type of each input and output, as in psw's [Types of functions and procedures](https://morrison-lab.github.io/psw/chapters/notation.html#types-of-functions-and-procedures).
+   Each function or procedure states its domain and codomain, and the type of each input and output, as in psw's [Types of functions and procedures](https://morrison-lab.github.io/psw/chapters/functions-variables.html#types-of-functions-and-procedures).
    A procedure that produces a function says so.
    "Function" replaces "rule" and "map", and links the formal definition.
    The argument of a function is typed by its domain, and is not one of the inputs that specify the function.
@@ -47,7 +47,7 @@ State in the PR body that the checklist ran.
 7. **Population or sample.**
    Every "mean", "average" and error shorthand says which.
 8. **Estimands.**
-   Every "estimate", "smallest" or "best" names its target, as in psw's [estimand rule](https://morrison-lab.github.io/psw/chapters/defining-terms.html).
+   Every "estimate", "smallest" or "best" names its target, as in psw's [estimand rule](https://morrison-lab.github.io/psw/chapters/statistical-terms.html#name-the-target-of-every-estimator-and-predictor).
    A vague verb such as "generalizes" or "captures" gives way to the relation it stands for, stated in the definition.
 9. **Relevance.**
    Each remark, source credit and citation supports the claim in the div that contains it, per psw's [What makes a citation relevant](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#what-makes-a-citation-relevant).

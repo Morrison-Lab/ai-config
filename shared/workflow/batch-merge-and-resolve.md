@@ -83,6 +83,19 @@ A conflict inside your own added lines is a real disagreement.
 - **Don't:** read `DIRTY` as "this PR is broken" --- most of the time it is a
   statement about `main`, not about the PR.
 
+## Look for conflicts right after a merge
+
+GitHub sends no event when a pull request becomes conflicted, so look when a merge into its base is reported, whoever merged it.
+Ezra merged a batch on 2026-12-25 and had to ask twice for the conflicts it caused ([ai-config#7441](https://github.com/Morrison-Lab/ai-config/issues/7441)).
+
+- **Do:** after any merge into a base branch, read `mergeable_state` for each open pull request you drive there, and resolve every `dirty` one in the same turn.
+  GitHub computes it lazily, so read again when it says `unknown`.
+- **Don't:** wait for the user to ask, or trust a clean local merge of a file with `merge=union`:
+  GitHub ignores that setting and reports the conflict, and the union merge dropped a closing brace from `references.bib` each time.
+
+`hooks/remind-conflicts-after-merge.py` reminds when a notice says a pull request the session watches has merged.
+It cannot see a merge the session is not told about.
+
 ## A conflict your sweep found is not a conflict your merge caused
 
 The section above splits a `DIRTY` flag by whether the PR's own content is

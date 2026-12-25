@@ -109,6 +109,11 @@ reading the shared source of truth, and nothing observed it.)
 - **Don't:** trust a passing suite as evidence a cross-module import still
   resolves; rename the sibling's attribute in a scratch copy and re-run
   before believing either fallback is safe.
+- **Do:** before removing or renaming a top-level name in a hook, search `hooks/` and `scripts/` for that name as a quoted string, then run the test of every hook that reads it.
+  The import is a string, so a linter and the hook's own tests both miss it.
+  (On [ai-config#7277](https://github.com/Morrison-Lab/ai-config/pull/7277), 2026-12-24, removing `split_segments` from `require-agent-disclosure.py` passed that hook's own tests and turned `validate` red through three hooks that read it.)
+- **Don't:** leave a helper that several hooks need inside one of them.
+  Move it to `scripts/lib/` and import it.
 
 ## A secret-presence guard can mean two different things
 

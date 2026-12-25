@@ -235,6 +235,8 @@ NOTE = (
     "model fallback per delegate-to-opencode) on the shipping head first, "
     "in a review form: `codex exec`, `opencode run`, or `-p`/`--print` "
     "(`claude -p`); a subcommand comes before any option with a value. "
+    "Call the reviewer directly: one started by a wrapper script is not seen "
+    "here, and any later push means a new run. "
     "Where the repo runs gha's OpenCode CI review, a plain checker run whose "
     "output ends with its `non-Claude read: OpenCode CI review is CLEAN` line "
     "for the pinned head also qualifies (gha#2294). "

@@ -99,6 +99,10 @@ def test_is_commit():
     check("a plain commit is one", guard.is_commit("git commit -m x"))
     check("a commit with a global flag is one",
           guard.is_commit("git -C /repo commit -F msg.txt"))
+    check("a commit after --config-env and its value is one",
+          guard.is_commit("git --config-env user.name=ME commit -m x"))
+    check("a bare --exec-path takes no value, and git then runs no subcommand",
+          not guard.is_commit("git --exec-path /x commit -m x"))
     check("a commit chained after another command is one",
           guard.is_commit("git add -u && git commit --quiet"))
     check("a commit after a semicolon is one",

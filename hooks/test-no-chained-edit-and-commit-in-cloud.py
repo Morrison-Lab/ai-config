@@ -17,6 +17,8 @@ CASES = [
     ("sed -i.bak s/a/b/ f.qmd; git commit -am x", True),
     ("sed -Ei s/a/b/ f.qmd && git add f.qmd && git commit -m x", True),
     ("sed --in-place=.bak s/a/b/ f && git commit -m x", True),
+    ("sed -i s/a/b/ f && git --config-env user.name=ME commit -m x", True),
+    ("sed -i s/a/b/ f && git --exec-path /x commit -m x", False),
     ("perl -pi -e s/a/b/ f.qmd && git -C repo commit -F msg", True),
     ("echo x >> notes.md && git commit -am x", True),
     ("cat > f.qmd <<'EOF'\nbody\nEOF\ngit commit -am x", True),

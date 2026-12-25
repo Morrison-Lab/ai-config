@@ -61,6 +61,8 @@ SHOULD_WARN = [
      "same hazard on one line: `;` is a separator too, not just a newline"),
     ("W3", bash("git switch feat/x\ngit commit -m 'wip'"),
      "`git switch` is a branch switch as much as `git checkout`"),
+    ("W10", bash("git --config-env user.name=ME switch feat/x\ngit commit -m 'wip'"),
+     "`--config-env` takes a separate value"),
     ("W4", bash("git checkout -b feat/x\ngit push -u origin HEAD"),
      "`-b` creates AND switches; the push is still unchained"),
     # Round-1 review finding, reproduced verbatim before it was fixed. The
@@ -89,6 +91,8 @@ SHOULD_STAY_SILENT = [
      "chained across a `\\` line continuation"),
     ("S2", bash("git checkout feat/x -q &&\n  git merge origin/main"),
      "chained by a TRAILING `&&`; bash continues the list onto the next line"),
+    ("S22", bash("git --exec-path /x switch feat/x\ngit commit -m 'wip'"),
+     "a bare `--exec-path` takes no value, and git then runs no subcommand"),
     ("S3", bash("git checkout -- path/to/file\ngit commit -m 'restore'"),
      "`git checkout -- <path>` restores a file and never moves HEAD"),
     ("S4", bash("cat <<'EOF' > /tmp/notes.txt\n"
@@ -216,7 +220,7 @@ MUTATIONS = {
         "only a SWITCHING subcommand opens the hazard",
         [('        return "mutate", guarded\n    return None, guarded',
           '        return "mutate", guarded\n    return "switch", guarded')],
-        {"S11"},
+        {"S11", "S22"},
     ),
     "C2a": (
         "`git checkout -- <path>` is a file restore, not a switch",

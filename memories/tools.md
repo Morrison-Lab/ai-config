@@ -422,9 +422,13 @@ Pipe multi-line command output into `while read -r`, never into an unquoted
 gh api graphql -f query='...' --jq '...|.id' |
   while read -r id; do
     [ -z "$id" ] && continue
-    gh api graphql -f t="$id" -f query='...'
+    gh api graphql -f t="$id" -f query='...' < /dev/null
   done
 ```
+
+The `< /dev/null` keeps the child off the loop's own input.
+A child that reads stdin takes the ids still waiting there, and the loop ends early with no error
+([`shell.md`](shell.md), "A `while read` loop's own stdin can be silently stolen by a command in its body").
 
 - **Do:** pipe multi-line command output into `while read -r`, not into an
   unquoted `for x in $var` loop.

@@ -2233,31 +2233,10 @@
           },
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-ask-to-start-rc.py'",
-            "timeout": 10,
-            "script": "no-ask-to-start-rc.py",
-            "why": "Ezra, 2026-10-15: \"you can launch sessions on that machine without me; stop forgetting.\" On 2026-10-29 the coordinator still asked him to start Remote Control on cf463-02, and he replied \"you can run remote control yourself\" and \"you should have known that\". Blocks (deny) an outgoing hearthbot reply, message_thread or message_coordinator call that asks the user to start, run or launch Remote Control or claude remote-control, and points at start_remote_control. See shared/workflow/lab-operating-rules.md. Fails open on any parse trouble."
-          },
-          {
-            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-single-computer-blocker.py'",
             "timeout": 10,
             "script": "no-single-computer-blocker.py",
             "why": "Ezra, 2026-12-04, \"cai: when one computer is unavailable try another\". A thread requested Remote Control on the MacBook with the app closed and waited while cf463-02 was online. Blocks (deny) a hearthbot reply, relay or card that says a device is offline, closed or unreachable and that work waits on it, unless this session's transcript shows start_remote_control aimed at two different devices; points at list_devices and cf463-02. See shared/workflow/lab-operating-rules.md. Fails open on any parse trouble, including a missing transcript."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-unfixed-preexisting-failure.py'",
-            "timeout": 10,
-            "script": "no-unfixed-preexisting-failure.py",
-            "why": "Ezra, 2026-11-24, psw#703: \"why didn't you fix the missing curl package?\" An agent noted a lint failure as pre-existing and stopped while psw#707 had already fixed it on main. Blocks (deny) a reply, relay, PR body or forge comment whose paragraph calls a failure pre-existing, not this PR's, or also failing on main, unless the same paragraph names the fix (a PR or issue reference, or a merge of main). See shared/workflow/persistent-pr-loop.md. Fails open."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-unsettled-question-prose.py'",
-            "timeout": 10,
-            "script": "no-unsettled-question-prose.py",
-            "why": "Ezra, 2026-12-02, on the lds#3507 review sentence \"Whether the earlier findings are still open is not settled by this review.\": apply psw's rules to review comments. Blocks (deny) a reply, relay, PR body, review or forge comment holding a sentence that opens with a comma-free Whether clause and calls the question open (is not settled, is unclear, remains open), or a phrase that hands the question to nobody (not settled by this review, remains for the author to settle). Quoted text is skipped. psw: Settle each question you raise; Make the actor the subject, not a clause. See shared/writing/plain-prose.md. Fails open."
           },
           {
             "type": "command",
@@ -2395,14 +2374,14 @@
         ]
       },
       {
-        "matcher": "mcp__github__add_issue_comment|mcp__github__update_issue_comment|mcp__github__add_reply_to_pull_request_comment|mcp__github__add_comment_to_pending_review|mcp__github__pull_request_review_write|mcp__github__create_pull_request|mcp__github__update_pull_request|mcp__github__issue_write",
+        "matcher": "mcp__hearthbot__.*|mcp__github__add_issue_comment|mcp__github__update_issue_comment|mcp__github__add_reply_to_pull_request_comment|mcp__github__add_comment_to_pending_review|mcp__github__pull_request_review_write|mcp__github__create_pull_request|mcp__github__update_pull_request|mcp__github__issue_write",
         "hooks": [
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-ask-to-start-rc.py'",
             "timeout": 10,
             "script": "no-ask-to-start-rc.py",
-            "why": "Same rule as the hearthbot entry (Ezra, 2026-10-29: \"you can run remote control yourself\"): a forge comment, PR body or issue body that asks the user to start Remote Control is denied, and the denial points at start_remote_control."
+            "why": "Ezra, 2026-10-15: \"you can launch sessions on that machine without me; stop forgetting.\" On 2026-10-29 the coordinator still asked him to start Remote Control on cf463-02, and he replied \"you can run remote control yourself\" and \"you should have known that\". Blocks (deny) an outgoing hearthbot reply, message_thread or message_coordinator call, forge comment, PR body or issue body that asks the user to start, run or launch Remote Control or claude remote-control, and points at start_remote_control. See shared/workflow/lab-operating-rules.md. Fails open on any parse trouble."
           },
           {
             "type": "command",

@@ -42,6 +42,7 @@ _VERB = (r"(?:say|type|write|reply|respond|send|post|give|grant|issue|need|needs
          r"ask(?:ing)?(?:\s+\w+)?\s+for|request(?:ing)?)")
 _WAITS = r"\b(?:awaiting|waiting\s+(?:for|on)|needs?)\s+(?:your|ezra'?s?)\s+"
 _OK = r"(?:approval|ok|okay|go-ahead)\b"
+_CLAUSE = r"(?:[^.;\n?!]|\.(?=\w))*"  # a dot inside a URL or a file name ends no clause
 ASKS = [
     re.compile(rf"\b{_VERB}\b[^.\n?!]{{0,40}}?\bmwc\b", re.I),
     re.compile(r"\bmwc\b[^.\n]{0,20}\b(?:please|needed|required|from you|from ezra)\b", re.I),
@@ -56,8 +57,8 @@ ASKS = [
     # or linked PR later in it ("OK to push, then open the PR" asks for no merge). The clause
     # ends at . ; ? ! or a line end. Nothing else about the wording is read, so a
     # clause that names one of them beside an OK for something else is denied too.
-    re.compile(rf"(?:\bmerg(?:e[sd]?|ing)\b|\bPR\b|#\d+|/pull/\d+)[^.;\n?!]*{_WAITS}{_OK}", re.I),
-    re.compile(rf"{_WAITS}{_OK}[^.;\n?!]*(?:\bmerg(?:e[sd]?|ing)\b|\bPR\s+\d|#\d|/pull/\d)", re.I),
+    re.compile(rf"(?:\bmerg(?:e[sd]?|ing)\b|\bPR\b|#\d+|/pull/\d+){_CLAUSE}{_WAITS}{_OK}", re.I),
+    re.compile(rf"{_WAITS}{_OK}{_CLAUSE}(?:\bmerg(?:e[sd]?|ing)\b|\bPR\s+\d|#\d|/pull/\d)", re.I),
     re.compile(r"\b(?:waiting|awaiting)\s+(?:for\s+)?(?:you|ezra)\s+to\s+merge\b", re.I),
     # The line he types is a merge ask under another name, and so is the line
     # itself printed for him to paste (ai-config#6017). It needs a word that asks

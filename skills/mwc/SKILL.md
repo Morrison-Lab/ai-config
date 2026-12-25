@@ -629,7 +629,7 @@ so copy it from qwt and not from a sibling site, whose copy can be older.
 [ai-config#6630](https://github.com/Morrison-Lab/ai-config/issues/6630)).
 A changed comment, a reformatted line, a blank line outside a docstring, or a file under a page folder such as `chapters/` denies.
 A file that names its own docstrings denies too, unless it only passes `__doc__` to `argparse` as `description` or `epilog`:
-its imports must all be in `DOC_SAFE_IMPORTS` (most of the standard library, plus `yaml`, `numpy` and `pandas`).
+its imports must all be on the guard's short safe list (most of the standard library, plus `yaml`, `numpy` and `pandas`).
 The guard cannot see an indirect read, such as `np.info(f)`, so check for one when you review a docstring PR.
 
 `submodule_removal_applies` counts removing a submodule as infra

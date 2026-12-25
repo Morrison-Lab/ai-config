@@ -400,6 +400,9 @@ See the relayed-grant bullet in [`mwc`](../../skills/mwc/SKILL.md) ([ai-config#5
 
 ## Dependency bumps held for a merge word
 
+On a content-file diff called formatting-only, check that no markup change alters what a reader sees: a div or attribute that hides or shows text, an added or reworded callout `title`, indentation that makes or ends a code block, or a list item that changes level.
+Report one as content, per [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant) ([ai-config#6566](https://github.com/Morrison-Lab/ai-config/issues/6566)).
+
 On a transcript, report, PR comment or decision card about a PR whose every change is infra or a dependency bump (a submodule pointer, a lockfile or toolchain pin, a GitHub Actions version, a vendored extension), check that the agent merged it under the standing infra grant once fully clean.
 Report an ask for the user's merge word or a typed merge line, a "waiting on you" status for one, and a merge of a PR that also edits a dependency manifest (`DESCRIPTION`, `package.json`, `requirements.txt`) or `.gitmodules` without the user's word.
 `hooks/no-unauthorized-merge.py` (`submodule_bump_applies` and the lockfile entries of `INFRA_PATH_PATTERNS`) passes these merges, and `hooks/no-mwc-ask-for-infra-pr.py` denies some of the asks.

@@ -147,7 +147,9 @@ A docstring fix counts as infrastructure too (Ezra, 2026-12-10, of [csci201#120]
 The guard passes a PR whose other changed lines are all docstrings in Python files,
 outside the folders whose code a page shows (`chapters/`, `_subfiles/`, `exercises/`, `slides/`).
 Merge such a PR once it is fully clean, and do not hand Ezra a merge line for it.
-A changed code comment is still content, so keep it out of a docstring PR.
+A changed code comment or a blank line outside a docstring is still content, so keep both out of a docstring PR.
+So is a docstring its program can read, except one that is an `argparse` help text.
+The guard therefore denies a file that imports anything but the modules in its `DOC_SAFE_IMPORTS`.
 Every other rule in this section still binds, including the clean automated review on the current head,
 so a quota-skipped review still holds the merge.
 The test is effect rather than file type: infrastructure is whatever does not directly change the repo's consumer's experience.

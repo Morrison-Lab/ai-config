@@ -2494,6 +2494,31 @@ _ds_case("a docstring in code a page shows is content", "BLOCK", "chapters/a.py"
 _ds_case("a docstring fix with a mode change is content", "BLOCK", "src/a.py", _DS_PY, _DS_NEW,
          status="old mode 100644\nnew mode 100755\n")
 _ds_case("a new file with only a docstring is content", "BLOCK", "src/a.py", "", '"""New."""\n', status="new file mode 100644\n")
+_DS_F = 'def f():\n    """Old."""\n'
+for _why, _want, _old, _new in (
+        ("moves the shebang off line 1", "BLOCK", '#!/bin/sh\nx = 1\n', '"""New."""\n#!/bin/sh\nx = 1\n'),
+        ("moves an encoding comment off line 2", "BLOCK", '#!/bin/sh\n# coding: latin-1\nx = 1\n',
+         '#!/bin/sh\n"""New."""\n# coding: latin-1\nx = 1\n'),
+        ("adds a blank line outside a docstring", "BLOCK", _DS_F + "x = 1\n", _DS_F + "\nx = 1\n"),
+        ("sits beside another call's description", "BLOCK", '"""Old."""\nsetup(description=__doc__)\n', None),
+        ("imports click", "BLOCK", "import click\n" + _DS_F, None),
+        ("imports from typer", "BLOCK", "from typer import Typer\n" + _DS_F, None),
+        ("imports doctest", "BLOCK", "import doctest\n" + _DS_F, None),
+        ("imports a neighboring module", "BLOCK", "from . import a\n" + _DS_F, None),
+        ("calls help", "BLOCK", _DS_F + "help(f)\n", None),
+        ("reads its own file", "BLOCK", _DS_F + "open(__file__)\n", None),
+        ("holds a script block tools read", "BLOCK", '"""Old.\n# /// script\n# ///\n"""\n', None),
+        ("finds its own folder", "allow",
+         "from pathlib import Path\n" + _DS_F + "R = Path(__file__).resolve().parent\n", None),
+        ("is a subcommand's help", "allow",
+         '"""Old."""\nimport argparse\nP = argparse.ArgumentParser()\n'
+         'P.add_subparsers().add_parser("a", description=__doc__)\n', None)):
+    _ds_case(f"a docstring PR whose file {_why}: {_want}", _want, "src/a.py", _old,
+             _new or _old.replace("Old", "New"))
+_move_case("a docstring diff cut short is content", "BLOCK", ["src/a.py"], {
+    (_L, 15, "diff"): "diff --git a/src/a.py b/src/a.py\nindex 1..2 100644\n--- a/src/a.py\n+++ b/src/a.py\n"
+                      '@@ -1,3 +1,2 @@\n-"""Old."""\n+"""New."""\n x = 1\n',
+    (_L, "src/a.py", TEST_HEAD_SHA): '"""New."""\nx = 1\n'})
 _ds_case("a docstring in a file of another language is content", "BLOCK", "src/a.jl",
          '"""Old."""\nf(x) = x\n', '"""New."""\nf(x) = x\n')
 

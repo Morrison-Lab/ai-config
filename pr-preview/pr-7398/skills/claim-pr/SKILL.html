@@ -446,7 +446,9 @@ cookieconsent.run({
 <p>A review-only session uses the same <code>hold off</code> invariant so existing detectors still match, and names the review so authors know when they can push again:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">gh</span> pr comment <span class="op">&lt;</span>N<span class="op">&gt;</span> --body <span class="st">"&lt;agent&gt; is reviewing this PR --- please hold off on pushing to this branch until the review comment lands.</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="st">_Posted by &lt;agent&gt; (AI agent) --- not written by a human._"</span>      <span class="co"># COMMENT_PR</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="st">Session worktree: &lt;output of git rev-parse --show-toplevel&gt;</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="st">_Posted by &lt;agent&gt; (AI agent) --- not written by a human._"</span>      <span class="co"># COMMENT_PR</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Unclaim that review-only pass when the SHA-stamped review comment is posted (see Unclaim below), even if a watch on the PR continues. Do not unclaim a still-driving write claim just because a review comment landed in the same session.</p>
 <p>(<code>COMMENT_PR</code> / <code>COMMENT_ISSUE</code> are abstract operation tokens — resolve to your model’s tool via <a href="../../tool-mappings.md"><code>tool-mappings.md</code></a>.)</p>
 </section>
@@ -455,11 +457,15 @@ cookieconsent.run({
 <p>On GitLab, post the claim as a <strong>resolvable discussion</strong> (not a plain note) so it can be resolved later:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">glab</span> mr note create <span class="op">&lt;</span>N<span class="op">&gt;</span> --message <span class="st">"Claude Code CLI (local session) is working on this — please hold off on pushing to this branch until I'm done.</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="st">_Posted by Claude Code (AI agent) --- not written by a human._"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="st">Session worktree: &lt;output of git rev-parse --show-toplevel&gt;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="st">_Posted by Claude Code (AI agent) --- not written by a human._"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>A review-only session on GitLab uses the same resolvable discussion, with review-shaped wording:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">glab</span> mr note create <span class="op">&lt;</span>N<span class="op">&gt;</span> --message <span class="st">"&lt;agent&gt; is reviewing this MR --- please hold off on pushing to this branch until the review comment lands.</span></span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="st">_Posted by &lt;agent&gt; (AI agent) --- not written by a human._"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="st">Session worktree: &lt;output of git rev-parse --show-toplevel&gt;</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="st">_Posted by &lt;agent&gt; (AI agent) --- not written by a human._"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <blockquote class="blockquote">
 <p>GitLab MR notes are resolvable discussions by default.</p>
 </blockquote>

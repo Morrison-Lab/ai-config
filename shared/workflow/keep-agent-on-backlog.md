@@ -76,6 +76,8 @@ so the hourly check is the enforcement.
 
 Run `python3 scripts/check-unowned-issues.py` for the list.
 It reads open P1 and P2 issues, and any issue labeled `owed-followup`, in lds, mds, pds, sds, mcs, psw, ai-config, gha, macros, mlg and data571, and drops each one with a linked open PR or a claim comment.
+It prints a `held` line, not an unowned one, for an issue named by the last commit of a pushed branch that has no PR, for 14 days after that commit.
+Read that branch before doing the work again: open its PR, or finish it.
 Pass `--repo` to read a project's own repos, and `--any` to add P3 issues and exit 1 on any unowned one.
 A waiting thread picking its next issue passes both, since that issue can be a P3.
 It exits 1 when a P1 issue, or an issue labeled `owed-followup`, has been unowned for more than an hour.
@@ -83,6 +85,18 @@ It cannot see threads, so the coordinator checks the live thread list for each i
 Otherwise it exits 2 when a repo could not be read.
 It always reports the repos it did read, and says why it could not read each other one.
 The check works on its own: it does not depend on the scheduled task.
+
+## Holding a finished branch
+
+A thread that has pushed finished work but must wait to open its PR (a PR cap, a stack, an outage) makes the wait visible on the issue.
+On 2026-11-11 a thread held its branch for [lds#2342](https://github.com/Morrison-Lab/lds/issues/2342) under the lds PR cap and said nothing there.
+A backlog worker redid the work as [lds#2485](https://github.com/Morrison-Lab/lds/pull/2485), and the held branch was thrown away ([ai-config#5697](https://github.com/Morrison-Lab/ai-config/issues/5697)).
+
+- **Do:** post a claim comment ([`claim-pr`](claim-pr.md)) that names the branch and says what the PR waits for, and name the issue in the branch's last commit, which is what the script reads.
+- **Do:** before opening a held PR, read the issue's state again and run `git merge-tree --write-tree origin/main HEAD`.
+- **Don't:** hold a branch with nothing on the issue, or start an issue the script lists as `held` without reading its branch.
+
+**Reviewers:** when a PR finishes an issue, check that no other pushed branch already held that work, and ask for the claim comment when a description says its work waited for a PR slot.
 
 ## Deciding whether an agent is working
 

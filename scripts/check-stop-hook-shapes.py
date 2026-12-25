@@ -44,7 +44,9 @@ The default run is a static check on declarations.  A hook that gets its
 transcript text from a shared module is judged on its own source only; declare
 the shape or mention the token to satisfy it.  The blind run covers
 `post_message` only, and `--blind --base` covers only hooks whose script or
-test changed, so a change to `scripts/lib/` alone needs a plain `--blind`.
+test changed, or every hook when `scripts/lib/tool_names.py`, which recognises
+the posting tools for them, changed.  A change to another `scripts/lib/` module
+alone needs a plain `--blind`.
 
 Usage:
   check-stop-hook-shapes.py                      check the declarations
@@ -135,6 +137,11 @@ def handles_post_message(source):
             and "post_message" not in missing_shapes(source))
 
 
+# The module that tells the hooks which tools post a reply: a change here can
+# blind any of them.
+POSTING_MODULE = "scripts/lib/tool_names.py"
+
+
 def changed_files(repo, base):
     """Paths changed between the merge base with *base* and the working tree."""
     def git(*args):
@@ -170,6 +177,8 @@ def passes(root, name):
 def blind_run(repo, base=None):
     """(violations, examined): messages for hooks whose test misses a blinded hook."""
     changed = changed_files(repo, base) if base else None
+    if changed is not None and POSTING_MODULE in changed:
+        changed = None
     violations, todo = [], []
     for name in stop_hooks(repo):
         path = repo / "hooks" / name

@@ -1131,6 +1131,8 @@ jobs:
         # ai-config#7164. Renames post_message in a copy of the hooks and runs
         # the tests of the Stop hooks this PR changes: a test that still passes
         # would not notice a hook reading the wrong channel. Exit 2 fails too.
+        # This job checks out full history and checks that the base ref exists.
+        # A change to scripts/lib/tool_names.py runs every hook's test (about 4 minutes).
         run: python3 scripts/check-stop-hook-shapes.py --blind --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
       - name: Check memory notes that state a changing condition carry an expiry date
         # ai-config#5018. Diff mode: only a note unit the PR touches is checked.

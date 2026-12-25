@@ -165,6 +165,13 @@ edited = blind_repo(READS_POSTS, POST_TEST)
 (edited / "hooks" / "test-h.py").write_text(TEXT_TEST, encoding="utf-8")
 check("blind run: --base sees an uncommitted edit to the test",
       len(cshs.blind_run(edited, "main")[0]), 1)
+shared = blind_repo(READS_POSTS, TEXT_TEST)
+(shared / "scripts" / "lib").mkdir(parents=True)
+(shared / cshs.POSTING_MODULE).write_text("x = 1\n", encoding="utf-8")
+subprocess.run(["git", "-C", str(shared), "add", "-A"], check=True)
+check("blind run: --base examines every hook when the posting module changed",
+      len(cshs.blind_run(shared, "main")[0]), 1)
+check("blind run: the posting module exists in this repository", (cshs.REPO / cshs.POSTING_MODULE).is_file(), True)
 out = subprocess.run([sys.executable, str(SCRIPT), "--blind", "--base", "no-such-ref"],
                      capture_output=True, text=True, encoding="utf-8")
 check("blind run: an unreadable base is an error", out.returncode, 2)

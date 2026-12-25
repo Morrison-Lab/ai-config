@@ -8,9 +8,9 @@ records a probe that read only stdout and so could not tell an allow from a
 crash; the runner here reads the EXIT STATUS first and fails loudly on a
 non-zero one before interpreting anything.
 
-The `cwd` handed to the hook is this repository, because the hook is scoped to
-a checkout that actually has `scripts/run-local-validation.py`. One case
-deliberately points it elsewhere to pin that gate.
+The `cwd` handed to the hook is a throwaway repository holding a
+`scripts/run-local-validation.py`, never this checkout: a clean validation run
+leaves a stamp here, which would silence every case (ai-config#3698).
 """
 import json
 import os
@@ -20,7 +20,30 @@ import tempfile
 
 HOOKS_DIR = os.path.dirname(os.path.realpath(__file__))
 HOOK = os.path.join(HOOKS_DIR, "warn-partial-validation-before-push.py")
-REPO = os.path.dirname(HOOKS_DIR)
+sys.path.insert(0, os.path.join(os.path.dirname(HOOKS_DIR), "scripts", "lib"))
+import validation_stamp  # noqa: E402
+
+
+def git(root, *args):
+    subprocess.run(["git", "-C", root, "-c", "user.name=t",
+                    "-c", "user.email=t@example.com", *args],
+                   check=True, capture_output=True)
+
+
+def make_repo(root=None, runner=True):
+    """A repository with one commit, and the runner's file when `runner`."""
+    root = root or tempfile.mkdtemp()
+    os.makedirs(os.path.join(root, "scripts", "deep"), exist_ok=True)
+    name = "run-local-validation.py" if runner else "other.py"
+    with open(os.path.join(root, "scripts", name), "w", encoding="utf-8") as fh:
+        fh.write("pass\n")
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "one")
+    return root
+
+
+REPO = make_repo()
 
 PASSED = []
 FAILED = []
@@ -96,7 +119,7 @@ def run(command, commands, sidechain=False, antigravity=False,
 # `run()[0]` is True only for the partial note, so a positive case proves a
 # checker was COUNTED; "not counted" is `nudged()` (#3533), "nothing" `silent()`.
 PARTIAL_LEAD = "This session ran "
-NO_RUN_LEAD = "This session has not run "
+NO_RUN_LEAD = "No clean run of "
 
 
 def _context(out):
@@ -149,14 +172,13 @@ def main():
     # the derivation silenced the guard, and one that merely named a checker
     # counted as having run it.
     check("a grep NAMING the derivation does not count as having run it",
-          run(PUSH, [CHECKER, 'grep -r "run-local-validation.py" memories/'])[0])
+          run('grep -r "run-local-validation.py" memories/ && ' + PUSH, [CHECKER])[0])
     # `cat hooks/warn-partial-validation-before-push.py` was the first spelling
     # here and was VACUOUS: that command's text never contains the derivation's
     # own name, so it passed with the substring bug present. Paging the
     # derivation's source does contain it, and fails under that mutation.
     check("...nor does paging the derivation's own source",
-          run(PUSH, [CHECKER,
-                     "sed -n '1,50p' scripts/run-local-validation.py"])[0])
+          run("sed -n '1,50p' scripts/run-local-validation.py && " + PUSH, [CHECKER])[0])
     check("a grep NAMING a checker does not count as having run it",
           nudged(PUSH,
                   ['grep -rn "scripts/check-ascii-punctuation.py" README.md']))
@@ -166,10 +188,6 @@ def main():
           run(PUSH, ["python3 -u scripts/check-links.py"])[0])
 
     # --- the ways it must stay silent ------------------------------------
-    check("silent once the derived sweep has run",
-          silent(PUSH, [CHECKER, DERIVED]))
-    check("silent when the sweep ran BEFORE the checkers, not only after",
-          silent(PUSH, [DERIVED, CHECKER]))
     check("warns with the no-run note when nothing ran at all (#3533)",
           nudged(PUSH, ["git status", "ls"]))
     _, out = run(PUSH, [])
@@ -180,24 +198,13 @@ def main():
     check("the partial note names the --changed run as well",
           "run-local-validation.py --changed"
           in _context(run(PUSH, [CHECKER])[1]))
-    check("silent with no checker once the sweep has run",
-          silent(PUSH, ["git status", DERIVED]))
-    check("silent after the recommended --changed spelling",
-          silent(PUSH, ["python3 scripts/run-local-validation.py --changed"]))
-    for args in ("--changed 2>&1 | tail -40", "--base origin/main --changed",
-                 "--only x", "--list"):
-        check("a run with " + args + " counts as the sweep (#5428)",
-              silent(PUSH, ["python3 scripts/run-local-validation.py " + args]))
     sweep = "python3 scripts/run-local-validation.py --changed"
-    # The live transcript already holds the push's own command at PreToolUse.
-    check("a sweep in the push's own command is credited",
-          silent(sweep + " && " + PUSH, [sweep + " && " + PUSH]))
-    check("...in either order, a documented limit",
-          silent(PUSH + " && " + sweep, [PUSH + " && " + sweep]))
-    check("...where a push before the sweep is still a push",
-          nudged(PUSH + " && " + sweep, ["git status"]))
+    check("silent when a sweep runs before the push in its own command",
+          silent(sweep + " && " + PUSH, [CHECKER, sweep + " && " + PUSH]))
+    check("...but not when it runs after the push",
+          nudged(PUSH + " && " + sweep, [PUSH + " && " + sweep]))
     heredoc = "git commit -F - <<'EOF'\n    " + sweep + "\nEOF\n" + PUSH
-    check("...but not one quoted in a heredoc body", nudged(heredoc, [heredoc]))
+    check("...nor when it is quoted in a heredoc body", nudged(heredoc, [heredoc]))
     check("silent on a command that is not a push",
           silent("git status", [CHECKER]))
     check("silent on a commit, which is not a push",
@@ -226,20 +233,6 @@ def main():
         check("a checker run via " + label + " counts as run",
               run(PUSH, [spelling])[0] is True)
 
-    # The ACCEPTED cost of requiring the runner in command position. Each of
-    # these genuinely runs the sweep and is not credited, so the hook warns
-    # when it need not have. Pinned rather than left implicit: the alternative
-    # -- accepting a runner anywhere earlier in the argv -- let
-    # `grep python3 scripts/run-local-validation.py` silence the guard.
-    for spelling, label in (
-        ("timeout 60 python3 scripts/run-local-validation.py", "timeout"),
-        ("sudo -u me python3 scripts/run-local-validation.py", "sudo -u"),
-        ("xargs python3 scripts/run-local-validation.py", "xargs"),
-        ("make validate", "make"),
-        ("$PY scripts/run-local-validation.py", "a runner in a variable"),
-    ):
-        check("the sweep behind " + label + " is NOT credited (accepted cost)",
-              run(PUSH, [CHECKER, spelling])[0] is True)
     # Inside `-c`, a RUN and a READ can sit in one token. Without expansion
     # the whole string is opaque and its basename is whatever came last, so
     # the `cat` below was counted as a run of check-y.
@@ -249,14 +242,14 @@ def main():
     check("inside -c, the run counts", fired and "check-x.py" in ctx)
     check("...and the read beside it does not", fired and "check-y.py" not in ctx)
 
-    check("the sweep run via bash -c silences the hook",
-          silent(PUSH, [CHECKER,
-                         'bash -c "python3 scripts/run-local-validation.py"']))
-    check("...and via uv run",
-          silent(PUSH, [CHECKER, "uv run scripts/run-local-validation.py"]))
-    check("...and by absolute path",
-          silent(PUSH, [CHECKER,
-                         "python3 /repo/scripts/run-local-validation.py"]))
+    for spelling, label in (
+        ("uv run scripts/run-local-validation.py", "uv run"),
+        ("python3 /repo/scripts/run-local-validation.py", "an absolute path"),
+    ):
+        check("a sweep via " + label + " before the push silences the hook",
+              silent(spelling + " && " + PUSH, [CHECKER]))
+    check("...but one inside bash -c is not seen (accepted cost)",
+          run('bash -c "python3 scripts/run-local-validation.py" && ' + PUSH, [CHECKER])[0])
     check("a push wrapped in bash -c is still seen as a push",
           run('bash -c "git push origin main"', [CHECKER])[0])
 
@@ -278,8 +271,7 @@ def main():
     # THE severe case: a runner NAMED as an argument to a reader. A Python
     # file's own text contains "python3" constantly, so this is ordinary.
     check("grep python3 <derivation> does not silence the hook",
-          run(PUSH, [CHECKER,
-                     "grep python3 scripts/run-local-validation.py"])[0])
+          run("grep python3 scripts/run-local-validation.py && " + PUSH, [CHECKER])[0])
     check("...and does not credit a checker either",
           nudged(PUSH, ["grep python3 scripts/check-links.py"]))
 
@@ -300,39 +292,31 @@ def main():
          "a --flag= value"),
     ):
         check("the sweep named via " + label + " does not silence the hook",
-              run(PUSH, [CHECKER, spelling])[0])
+              run(spelling + " ; " + PUSH, [CHECKER])[0])
 
     # The severe direction: a redirect that OVERWRITES the derivation must
     # never read as having run it.
     check("a redirect onto the derivation does not silence the hook",
-          run(PUSH, [CHECKER, "echo oops > scripts/run-local-validation.py"])[0])
+          run("echo oops > scripts/run-local-validation.py && " + PUSH, [CHECKER])[0])
     check("...nor does a linter pointed at it",
-          run(PUSH, [CHECKER, "flake8 scripts/run-local-validation.py"])[0])
+          run("flake8 scripts/run-local-validation.py && " + PUSH, [CHECKER])[0])
 
     # --- the cwd gate walks up to the repo root ---------------------------
     check("fires from a SUBDIRECTORY of the protected repo",
-          run(PUSH, [CHECKER], cwd=os.path.join(REPO, "hooks"))[0])
+          run(PUSH, [CHECKER], cwd=os.path.join(REPO, "scripts"))[0])
     check("...and from a deeper one",
-          run(PUSH, [CHECKER], cwd=os.path.join(REPO, "skills", "ums"))[0])
+          run(PUSH, [CHECKER], cwd=os.path.join(REPO, "scripts", "deep"))[0])
 
     # A nested clone must not inherit its parent's answer.
-    nest = tempfile.mkdtemp()
-    os.makedirs(os.path.join(nest, "scripts"))
-    open(os.path.join(nest, "scripts", "run-local-validation.py"), "w", encoding="utf-8").close()
-    inner = os.path.join(nest, "vendor", "other")
-    os.makedirs(inner)
-    open(os.path.join(inner, ".git"), "w", encoding="utf-8").close()
+    nest = make_repo()
+    inner = make_repo(os.path.join(nest, "vendor", "other"), runner=False)
     check("fires in the outer repo that has the script",
           run(PUSH, [CHECKER], cwd=nest)[0])
     check("...and NOT in a nested repo that does not",
           silent(PUSH, [CHECKER], cwd=inner))
 
-    # A BARE repo has no `.git` entry at all, so the boundary test has to
-    # recognize its layout directly.
     bare = os.path.join(nest, "mirror.git")
-    os.makedirs(os.path.join(bare, "objects"))
-    os.makedirs(os.path.join(bare, "refs"))
-    open(os.path.join(bare, "HEAD"), "w", encoding="utf-8").close()
+    subprocess.run(["git", "init", "-q", "-b", "main", "--bare", bare], check=True)
     check("...nor in a nested BARE repo",
           silent(PUSH, [CHECKER], cwd=os.path.join(bare, "refs")))
 
@@ -349,11 +333,12 @@ def main():
         "git push",
         "git push -u origin feature",
         "git push --force-with-lease --force-if-includes origin f",
-        "git -C /some/worktree push origin main",
+        "git -C " + REPO + " push origin main",
+        "git -C scripts push origin main",
         "git --git-dir /repo/dotgit push origin main",
         "git -c user.name=x push",
         "git --no-pager push",
-        "cd /tmp && git push origin main",
+        "cd scripts && git push origin main",
         "GIT_DIR=/x git push origin main",
     ):
         fired, _ = run(spelling, [CHECKER])
@@ -362,15 +347,12 @@ def main():
     # --- scope ------------------------------------------------------------
     check("a subagent's checkers do not count as this session's habit",
           nudged(PUSH, [CHECKER], sidechain=True))
-    check("silent on a push inside a subagent when nothing ran",
-          silent(PUSH, ["ls"], agent_id="abc123"))
-    check("...nor the partial note, built from the parent's checkers",
-          silent(PUSH, [CHECKER], agent_id="abc123"))
+    check("a push inside a subagent gets the no-run note",
+          nudged(PUSH, ["ls"], agent_id="abc123"))
+    check("...and not the parent's checkers",
+          nudged(PUSH, [CHECKER], agent_id="abc123"))
     check("an Antigravity-shaped transcript is read, not silently skipped",
           run(PUSH, [CHECKER], antigravity=True)[0])
-    check("...and its derived sweep silences the hook the same way",
-          silent(PUSH, [CHECKER, DERIVED], antigravity=True))
-
     fired, out = run(PUSH, [CHECKER], env={"ANTIGRAVITY_AGENT": "1"})
     check("under ANTIGRAVITY_AGENT the context is still emitted",
           fired and bool(((out or {}).get("hookSpecificOutput") or {})
@@ -382,23 +364,50 @@ def main():
           _context(out).startswith(NO_RUN_LEAD)
           and "systemMessage" not in (out or {}))
 
-    # --- the documented limit, pinned rather than discovered --------------
-    # The FIRST version of this pin re-ran the same call as "silent once the
-    # derived sweep has run" with the same cwd, so it could not fail
-    # differently and pinned nothing. The gap is about the push happening in a
-    # DIFFERENT repository from the sweep, so the test has to supply one.
-    other = tempfile.mkdtemp()
-    os.makedirs(os.path.join(other, "scripts"))
-    open(os.path.join(other, "scripts", "run-local-validation.py"), "w", encoding="utf-8").close()
-    open(os.path.join(other, ".git"), "w", encoding="utf-8").close()
-    check("a sweep recorded anywhere silences a push from ANOTHER repo (#3698)",
-          silent(PUSH, [CHECKER, DERIVED], cwd=other))
-    check("...and that repo would otherwise be warned",
-          run(PUSH, [CHECKER], cwd=other)[0])
+    # --- the stamp decides, for the worktree pushed from (#3698) ----------
+    stamped = make_repo()
+    linked = tempfile.mkdtemp()
+    git(stamped, "worktree", "add", "-q", "--detach", linked)
+    with open(os.path.join(linked, "new.txt"), "w", encoding="utf-8") as fh:
+        fh.write("x\n")
+    git(linked, "add", "-A")
+    git(linked, "commit", "-qm", "two")
+    check("a run named in the transcript without a stamp does not silence it",
+          run(PUSH, [CHECKER, DERIVED], cwd=stamped)[0])
+    for args in ("--only x", "--list"):
+        check("...nor does a run with " + args + " (#5428)",
+              nudged(PUSH, ["python3 scripts/run-local-validation.py " + args],
+                     cwd=stamped))
+    validation_stamp.write(stamped, validation_stamp.tree(stamped))
+    check("silent once a clean run covers HEAD",
+          silent(PUSH, [CHECKER], cwd=stamped))
+    check("...inside a subagent too",
+          silent(PUSH, [CHECKER], cwd=stamped, agent_id="abc123"))
+    check("...and with no transcript",
+          silent(PUSH, [], cwd=stamped, transcript_path="/nonexistent/path.jsonl"))
+    check("that run does not cover a push from ANOTHER worktree",
+          run(PUSH, [CHECKER, DERIVED], cwd=linked)[0])
+    check("...reached with -C",
+          run("git -C " + linked + " push origin b", [CHECKER], cwd=stamped)[0])
+    check("...or with cd",
+          run("cd " + linked + " && " + PUSH, [CHECKER], cwd=stamped)[0])
+    check("a push into the covered worktree is silent from the other one",
+          silent("git -C " + stamped + " push origin b", [CHECKER], cwd=linked))
+    git(stamped, "commit", "-qm", "reworded", "--allow-empty")
+    check("a new commit with the same content keeps the coverage",
+          silent(PUSH, [CHECKER], cwd=stamped))
+    with open(os.path.join(stamped, "new.txt"), "w", encoding="utf-8") as fh:
+        fh.write("y\n")
+    git(stamped, "add", "-A")
+    git(stamped, "commit", "-qm", "three")
+    check("a commit made after the run is not covered",
+          run(PUSH, [CHECKER, DERIVED], cwd=stamped)[0])
 
     # --- degraded inputs fail open and silent -----------------------------
-    check("silent when the transcript path does not exist",
-          silent(PUSH, [], transcript_path="/nonexistent/path.jsonl"))
+    check("the no-run note when the transcript path does not exist",
+          nudged(PUSH, [], transcript_path="/nonexistent/path.jsonl"))
+    check("silent when the push's directory does not exist",
+          silent("git -C /nonexistent/dir push", [CHECKER]))
 
     proc = subprocess.run([sys.executable, HOOK], input="not json",
                           capture_output=True, text=True)

@@ -45,8 +45,7 @@ The first cut matched the script names anywhere in the command text, and both
 directions of that were wrong (review finding, ai-config#3697):
 
 * `grep -r "run-local-validation.py" memories/` set the "sweep already ran"
-  flag and silenced the guard. Reading this very file did too, which is as
-  self-defeating as a guard gets.
+  flag and silenced the guard.
 * `grep -rn "scripts/check-ascii-punctuation.py" README.md` counted as having
   RUN that checker, so the note asserted a checker had run when none had.
 
@@ -60,67 +59,51 @@ a long option taking a separate argument (`git --git-dir /path push`), which a
 hand-rolled regex here missed. A second derivation of that grammar is exactly
 the defect this hook warns about.
 
-## A push with no checking at all (ai-config#3533)
+## What silences it: the stamp, not the transcript (ai-config#3698)
 
-A session that ran no checker and no sweep gets a shorter note. It was
-silent while the only command to name was the full sweep (over ten minutes).
-`--changed` narrows the slowest `validate` step, the hook test suites, to
-those the branch reaches, and skips a path-filtered job the branch does not
-touch. Measured 2026-11-11 on a
-one-hook change: 6 of 193 suites, and 188 s for the whole run. So both notes
-name it. Any run of the script counts as the sweep, `--only` and `--list`
-included (ai-config#5428), and so does one in the push's own command, which
-the transcript already holds when this hook runs.
+`run-local-validation.py` records the tree it validated in the worktree's own
+Git directory, after a run in which every step passed and nothing narrowed the
+list (`scripts/lib/validation_stamp.py`). The hook reads that file for the
+worktree the push is made from, and stays silent when it matches HEAD.
+
+It used to look for a run in the transcript, which holds a command's text and
+neither its directory nor its result. So a run in one worktree, a failed run,
+a `--only` or `--list` run (ai-config#5428), and a run from before the last
+commit each silenced it.
+
+A run earlier in the push's own command also silences it, since this hook
+runs before that command does.
+
+## Which note it prints
+
+The transcript still picks the wording. A session that ran checkers by hand
+gets the longer note, which names them. One that ran none gets the shorter
+note (ai-config#3533), and so does a subagent, whose payload names the
+parent's transcript (ai-config#2496). Both recommend `--changed`, which
+narrows the slowest `validate` step, the hook test suites, to those the branch
+reaches. Measured 2026-11-11 on a one-hook change: 6 of 193 suites, and 188 s
+for the whole run.
 
 ## Scope
 
-Fires only when `run-local-validation.py` actually exists in the working
-directory's repository. `scripts/check-*.py` is a common naming convention, so
-without that gate any repo following it gets a nag pointing at a file it does
-not have.
+Fires only when the repository pushed from has a `run-local-validation.py`.
+`scripts/check-*.py` is a common naming convention, so without that gate any
+repo following it gets a nag pointing at a file it does not have.
 
 LIMITS
 ------
-The derivation is credited SESSION-WIDE, not per repository. A transcript
-record carries a command's text and not the directory it ran in -- only the
-live `PreToolUse` payload has a `cwd` -- so a sweep run in one worktree
-silences the guard for a push made from a different worktree of the same
-repo, whose diff was never validated. That is the dangerous direction, and
-this corpus's own multi-worktree workflow makes it reachable rather than
-theoretical.
+It reads HEAD, so a push of another branch by name is judged by HEAD.
+A run in the push's own command is missed when a wrapper hides it, such as
+`bash -c "<sweep>" && git push` or `timeout 600 python3 <script>`.
+`--git-dir` and `GIT_DIR` are not followed: such a push is judged by the
+directory it runs in.
+Only ai-config's runner leaves the stamp. Another repository with a script of
+the same name would be warned on every push (none has one as of 2026-11-11).
 
-It is stated here rather than fixed because nothing in the transcript can
-distinguish the two cases; closing it needs the sweep itself to leave a
-marker naming the repository and commit it validated, which is a change to
-`run-local-validation.py` rather than to this hook. Tracked as
-ai-config#3698. The gap is pinned rather than left to be discovered: the
-suite is a flat sequence of labelled `check()` calls rather than named test
-functions, so grep its label fragment
-`silences a push from ANOTHER repo`.
-
-A push inside a subagent carries the parent's `transcript_path`
-(ai-config#2496), so it gets neither note; reading the subagent's own
-transcript, as `no-push-without-self-review.py` does, would restore them.
-Both notes name `--changed` and describe this repository's runner, though
-the hook fires in any repository that has a `scripts/run-local-validation.py`
-(only ai-config has one as of 2026-11-11).
-
-A sweep the push's own command runs is credited whatever its order (one
-quoted in a heredoc body is not run, so not credited), so
-`git push && <sweep>` is silent although the sweep runs after the push:
-`scan` reads commands, not their order.
-
-The residue in the OTHER direction is larger and safer: a genuine run behind
-a wrapper this cannot see through -- `timeout 60 python3 <script>`,
-`sudo -u me python3 <script>`, `make check`, `$PY <script>` -- is not
-credited, so the warning fires when it need not have.
-
-Fails OPEN on any trouble reading the payload or the transcript, printing
-nothing. The one exception is a broken install: a `shellcmd` import failure
-writes a line to STDERR saying no warning will be emitted, matching
-`no-clobbering-push.py`, because a guard that has silently stopped guarding is
-worse than a noisy one. Nothing is ever written to stdout except the warning
-itself, so no failure path can block or alter a command.
+Fails OPEN on any trouble reading the payload, the transcript or the
+repository, and says so on STDERR when a helper or git failed. Nothing is ever
+written to stdout except the warning itself, so no failure path can block or
+alter a command.
 """
 import json
 import os
@@ -132,14 +115,17 @@ try:
         "scripts", "lib")
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
+    import validation_stamp
     from shellcmd import (simple_commands, git_subcommand, strip_env,
                           shell_c_expansions)
+    from sibling import load_sibling
+    # The `cd` tracking and git runner of the size guard.
+    push = load_sibling(__file__, "no-oversized-pr-push.py")
 except Exception as _exc:  # broken install: degrade silently, never block
     print(f"warn-partial-validation-before-push: cannot load "
-          f"scripts/lib/shellcmd.py ({_exc}); no warning will be emitted",
+          f"its helpers ({_exc}); no warning will be emitted",
           file=sys.stderr)
-    simple_commands = git_subcommand = strip_env = None
-    shell_c_expansions = None
+    push = None
 
 DERIVED = "run-local-validation.py"
 
@@ -152,8 +138,9 @@ SHELL_TOOLS = frozenset({
 
 NOTE = (
     "This session ran {n} of the repository's own checkers by hand "
-    "({names}) and has not run `scripts/{derived}`, which derives the full "
-    "list from `.github/workflows/validate.yml`.\n"
+    "({names}), and no clean run of `scripts/{derived}` covers the commit "
+    "this push sends. That script derives the full list from "
+    "`.github/workflows/validate.yml`.\n"
     "A hand-picked subset stays fixed while the diff moves, so a green local "
     "run stops meaning what it meant when the subset was chosen. Two pushes "
     "on 2026-09-14/15 went red in CI for exactly this reason, the second one "
@@ -163,13 +150,11 @@ NOTE = (
 )
 
 NO_RUN_NOTE = (
-    "This session has not run `scripts/{derived}`, which derives its checks "
-    "from `.github/workflows/validate.yml`, before this push.\n"
+    "No clean run of `scripts/{derived}`, which derives its checks from "
+    "`.github/workflows/validate.yml`, covers the commit this push sends.\n"
     "`--changed` narrows the hook test suites, the step that takes most "
-    "of the run's time, to those whose inputs this branch touched, and "
-    "skips a path-filtered job this branch does not touch. Run it "
-    "before the push, or say why "
-    "this push does not need it:\n\n"
+    "of the run's time, to those whose inputs this branch touched. Run it "
+    "after the last commit, or say why this push does not need it:\n\n"
     "    python3 scripts/{derived} --changed --base origin/main\n"
 )
 
@@ -264,13 +249,23 @@ def _invoked_scripts(command):
     return found
 
 
-def _is_push(command):
+def _pushes_unchecked(command):
+    """True when *command* pushes and no sweep runs earlier in it."""
     for line in shell_c_expansions(command):
         for argv in simple_commands(line):
+            if _script_after_runner(strip_env(argv)[1]) == DERIVED:
+                return False
             parsed = git_subcommand(argv)
             if parsed and parsed[0] == "push":
                 return True
     return False
+
+
+def _pushed_root(command, cwd):
+    """The root of the checkout the push runs in, or None outside one."""
+    named = push.PUSH.search(command)
+    where = push.push_dir(command, cwd) or (named and named.group(1)) or ""
+    return push.git(os.path.join(cwd, where), "rev-parse", "--show-toplevel")
 
 
 def records(path):
@@ -322,9 +317,8 @@ def _commands(record):
 
 
 def scan(path):
-    """Return (checker_basenames, derived_seen)."""
+    """The basenames of the checkers this session ran by hand."""
     checkers = set()
-    derived = False
     for rec in records(path):
         # A subagent's own commands are not this session's validation habit.
         if rec.get("isSidechain"):
@@ -334,58 +328,12 @@ def scan(path):
                 invoked = _invoked_scripts(cmd)
             except Exception:
                 continue
-            if DERIVED in invoked:
-                derived = True
-            for name in invoked:
-                if name.startswith("check-") and name.endswith(".py"):
-                    checkers.add(name)
-    return checkers, derived
-
-
-def _is_repo_root(path):
-    """True for a normal checkout's root and for a bare repository's."""
-    if os.path.exists(os.path.join(path, ".git")):
-        return True
-    return (os.path.isfile(os.path.join(path, "HEAD"))
-            and os.path.isdir(os.path.join(path, "objects"))
-            and os.path.isdir(os.path.join(path, "refs")))
-
-
-def _repo_has_derivation(start):
-    """True when `scripts/<DERIVED>` exists in the repository containing *start*.
-
-    STOPS AT THE REPOSITORY BOUNDARY, which a bare ancestor walk does not. A
-    nested clone -- a vendored dependency, a submodule, any repo checked out
-    under a tree that happens to have the script -- would otherwise inherit
-    its parent's answer and get a warning naming a script it does not have
-    (review finding, ai-config#3697).
-
-    A `.git` entry marks the boundary for a normal checkout, whether it is a
-    directory or the file a worktree uses. A BARE repository has no such entry
-    -- its root holds `HEAD` and `objects` directly -- so that shape is tested
-    for too; a mirror or cache checked out inside the tracked tree is exactly
-    the nesting this function exists to stop.
-    """
-    try:
-        path = os.path.realpath(start)
-    except Exception:
-        return False
-    seen = 0
-    while seen < 40:
-        if os.path.isfile(os.path.join(path, "scripts", DERIVED)):
-            return True
-        if _is_repo_root(path):
-            return False  # repository root reached, and it lacks the script
-        parent = os.path.dirname(path)
-        if parent == path:
-            return False
-        path = parent
-        seen += 1
-    return False
+            checkers |= invoked - {DERIVED}
+    return checkers
 
 
 def main() -> int:
-    if simple_commands is None:
+    if push is None:
         return 0
     try:
         payload = json.load(sys.stdin)
@@ -417,32 +365,22 @@ def main() -> int:
         return 0
 
     try:
-        if not _is_push(command):
+        if not _pushes_unchecked(command):
             return 0
-    except Exception:
-        return 0
-
-    # Scope: only where the derivation this note names actually exists.
-    #
-    # WALKING UP is the point. Checking `cwd/scripts/<script>` alone silently
-    # disabled the hook for any push issued from a subdirectory, which in this
-    # corpus is most of them -- a session sitting in `hooks/` or `skills/x/`
-    # got no warning at all (review finding, ai-config#3697).
-    if not _repo_has_derivation(payload.get("cwd") or os.getcwd()):
-        return 0
-
-    path = payload.get("transcript_path") or ""
-    if not path or not os.path.isfile(path):
-        return 0
-
-    try:
-        checkers, derived = scan(path)
-    except Exception:
-        return 0
-
-    # A push inside a subagent carries the PARENT's transcript_path
-    # (ai-config#2496), which says nothing about what the subagent ran.
-    if derived or payload.get("agent_id"):
+        root = _pushed_root(command, payload.get("cwd") or os.getcwd())
+        # Only where the script this note names actually exists.
+        if not root or not os.path.isfile(os.path.join(root, "scripts", DERIVED)):
+            return 0
+        if validation_stamp.covers_head(root):
+            return 0
+        path = payload.get("transcript_path") or ""
+        # In a subagent this is the PARENT's transcript (ai-config#2496),
+        # which says nothing about what the subagent ran.
+        readable = os.path.isfile(path) and not payload.get("agent_id")
+        checkers = scan(path) if readable else set()
+    except Exception as exc:
+        print(f"warn-partial-validation-before-push: not checking ({exc})",
+              file=sys.stderr)
         return 0
 
     if checkers:
@@ -451,13 +389,13 @@ def main() -> int:
             names += ", ..."
         context = NOTE.format(n=len(checkers), names=names, derived=DERIVED)
         message = (
-            f"Pushed after running {len(checkers)} checker(s) by hand and not "
-            f"{DERIVED}, which derives the full list from validate.yml."
+            f"Pushing after {len(checkers)} checker(s) run by hand, with no "
+            f"clean {DERIVED} run on this commit."
         )
     else:
         context = NO_RUN_NOTE.format(derived=DERIVED)
-        message = (f"Pushing with no run of {DERIVED} this session; --changed "
-                   "narrows the hook suites to those this branch "
+        message = (f"Pushing with no clean {DERIVED} run on this commit; "
+                   "--changed narrows the hook suites to those this branch "
                    "reaches.")
 
     out = {

@@ -130,7 +130,7 @@ warn-merge-without-cross-harness-review.py 1
 warn-merge-without-fully-clean.py 1
 warn-nonglobal-substitution.py 1
 warn-paginate-without-slurp.py 1
-warn-partial-validation-before-push.py 2
+warn-partial-validation-before-push.py 1
 warn-pr-create-without-dupe-check.py 2
 warn-pr-without-thread-link.py 1
 warn-raw-math-notation.py 1

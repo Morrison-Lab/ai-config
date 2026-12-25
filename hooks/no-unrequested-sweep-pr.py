@@ -29,6 +29,12 @@ from pathlib import Path
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 import card_answer  # noqa: E402
 
+try:
+    from tool_names import standard_lines  # ai-config#7004, #4390
+except ImportError as _exc:  # broken install: a repeated line counts twice
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+    standard_lines = iter
+
 DEFAULT_LIMIT = 10
 # "sweep", or a typed backlog-run skill that opens many PRs by design.
 SWEEP = re.compile(r"\bsweep(?:s|ing)?\b|(?:^|\s)/?(?:gia|gii|gip|gmd|giardia)\b", re.I)
@@ -93,7 +99,7 @@ def scan(transcript_path, user_bodies, typed):
     pending, cards_pending, cards = [], {}, {}
     count, granted, seen = 0, False, set()
     with open(transcript_path, encoding="utf-8", errors="replace") as fh:
-        for line in fh:
+        for line in standard_lines(fh):
             try:
                 rec = json.loads(line)
             except ValueError:

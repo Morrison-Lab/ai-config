@@ -241,8 +241,8 @@ def rest_owners(known):
     for _ in range(REST_PAGES):
         items = rest_page(" ".join(["is:pr", "author:@me", *(f"-user:{name}" for name in sorted(seen))]))
         if not items:
-            return sorted(mine)
-        found = {(rest_pr(item)["repository"]["nameWithOwner"].split("/")[0], item["author_association"])
+            return sorted(mine - set(known))
+        found = {(rest_pr(item)["repository"]["nameWithOwner"].split("/")[0], item.get("author_association"))
                  for item in items}
         seen |= {name for name, _ in found}
         mine |= {name for name, how in found if how in ("OWNER", "MEMBER", "COLLABORATOR")}

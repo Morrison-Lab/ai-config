@@ -50,7 +50,8 @@ Split out of [`github.md`](github.md) (ai-config#694 pattern) at the 1200-line g
     The advantage over the `raw.githubusercontent.com` probe in [`gh-cli.md`](gh-cli.md)'s "`raw.githubusercontent.com` FOLLOWS repository-rename redirects" bullet is narrower than "proof": that probe has to be run under the *new* name with a known-moved control or it answers backwards, whereas comparing two shas needs no control at all --- it just settles less on its own.
     And `fatal: could not read Username for 'https://github.com'` is how an **absent or private** repo presents on an anonymous read: git falls back to asking for credentials rather than reporting a 404.
     Set `GIT_TERMINAL_PROMPT=0` so that case fails immediately instead of blocking on a prompt.
-    Note the pair `d-morrison/macros` resolving while `Morrison-Lab/macros` does not --- the opposite direction from `ai-config`, which is why a blanket owner rewrite across both would break a working reference.
+    Note the pair `d-morrison/macros` resolving while `Morrison-Lab/macros` did not --- on that date, the opposite direction from `ai-config`, which is why a blanket owner rewrite across both would have broken a working reference.
+    The macros repository has since moved: as of 2026-10-05, `d-morrison/macros` redirects to `Morrison-Lab/macros`, so write the new name ([ai-config#4295](https://github.com/Morrison-Lab/ai-config/issues/4295)).
     (`Morrison-Lab/wai#54`, 2026-08-09: a `.gitmodules` still naming `d-morrison/ai-config` resolved only through the rename redirect, so nothing was visibly broken;
     `macros` was correctly left pointed at `the repository owner`.)
 - **The proxy allows branch creation/push but BLOCKS branch deletion.**

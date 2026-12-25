@@ -8,7 +8,7 @@ file's git repository declares in `.gitmodules`.
 
 The rule they enforce is in `skills/use-math-macros/SKILL.md`: any LaTeX
 math, in any repo or format, uses the shared macros library
-(`d-morrison/macros`) wherever a macro names the concept (ai-config#4221).
+(`Morrison-Lab/macros`) wherever a macro names the concept (ai-config#4221).
 
 Two sources of rules:
 

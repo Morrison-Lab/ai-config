@@ -2,7 +2,7 @@
 """PreToolUse guard: a file write spells a math operator in raw LaTeX.
 
 The user's standing rule (2026-10-02): any LaTeX math, in any project, repo
-or format, uses the shared semantic macros (`d-morrison/macros`) wherever a
+or format, uses the shared semantic macros (`Morrison-Lab/macros`) wherever a
 macro names the concept, and a new macro is added when none does. It was
 broken in a manuscript whose first equation wrote an expectation by hand
 instead of using the library's expectation macro. The rule is broken at
@@ -100,7 +100,7 @@ def main() -> int:
         f"This writes raw LaTeX math notation to `{os.path.basename(target)}` "
         f"where a shared semantic macro exists:\n\n{listed}{more}\n\n"
         "Standing rule (user, 2026-10-02): any LaTeX math, in any repo or "
-        "format, uses the shared macros library (d-morrison/macros) wherever a "
+        "format, uses the shared macros library (Morrison-Lab/macros) wherever a "
         "macro names the concept, and adds a new semantic macro when none "
         "does. See skills/use-math-macros/SKILL.md; "
         "`python3 scripts/check-raw-math.py <path>` lints a whole file or tree. "

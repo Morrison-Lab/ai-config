@@ -1086,6 +1086,15 @@ Report an unresolved blocker, hand-off or parked task that names only one comput
 Do not report a failover that succeeded, or a blocker that says why no other computer can do the step (for example, the credential lives only on one device).
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control).
 
+## Grants asked for twice
+
+On a transcript or a post that asks Ezra for a merge word or an approval, search his earlier messages in the project for one that already covers the act.
+Report an ask for a grant he gave: the session that has the message acts on it or attaches it by id.
+A new head's own merge line is not a repeat.
+Search yourself;
+do not report silence from `hooks/no-stepwise-approval-ask.py` as a pass, since it reads only the asks that say "again" or "resend".
+See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md) ([ai-config#6881](https://github.com/Morrison-Lab/ai-config/issues/6881)).
+
 ## GitHub admin step handed to the user
 
 On a transcript or report where a cloud thread was refused a GitHub step (a 403 creating an organization repository, a ruleset or a secret), check that the agent started a Remote Control session on one of Ezra's computers to do it before asking him.

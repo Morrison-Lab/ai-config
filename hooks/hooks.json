@@ -1369,6 +1369,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-stepwise-approval-ask.py",
+            "timeout": 10,
+            "script": "no-stepwise-approval-ask.py",
+            "why": "ai-config#6881: the hearthbot entry's check for a grant asked for twice, for the claude-code-remote send_message relay."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-blocked-host-without-access-request.py",
             "timeout": 10,
             "script": "no-blocked-host-without-access-request.py",
@@ -2131,7 +2138,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-stepwise-approval-ask.py",
             "timeout": 10,
             "script": "no-stepwise-approval-ask.py",
-            "why": "ai-config#4726. Ezra, 2026-10-25: \"stop making me give so many manual orders\". An ask for a deliverable authorizes its whole follow-through, including re-uploads and replacements. Blocks (deny) a user-visible reply tool call (mcp__hearthbot__reply, post_message, update_message, edit_message) that asks the user to type an approval word (yes, approve, confirm, proceed, okay, allow) to continue a step, or asks whether to re-upload, replace, repost or resend; points at doing the step and, for a real approval, one line covering the whole remaining job (plain mwc for merges). Fails open on any parse trouble."
+            "why": "ai-config#4726. Ezra, 2026-10-25: \"stop making me give so many manual orders\". An ask for a deliverable authorizes its whole follow-through, including re-uploads and replacements. Blocks (deny) a user-visible reply tool call (mcp__hearthbot__reply, post_message, update_message, edit_message) that asks the user to type an approval word (yes, approve, confirm, proceed, okay, allow) to continue a step, or asks whether to re-upload, replace, repost or resend; points at doing the step and, for a real approval, one line covering the whole remaining job (plain mwc for merges). Also denies a post, card or message to another session that asks the user to give a grant again (ai-config#6881; Ezra, 2026-12-17: \"always just give it to me directly\"). Fails open on any parse trouble."
           },
           {
             "type": "command",

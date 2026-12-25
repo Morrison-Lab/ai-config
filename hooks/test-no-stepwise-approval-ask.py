@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for hooks/no-stepwise-approval-ask.py (ai-config#4726).
+"""Tests for hooks/no-stepwise-approval-ask.py (ai-config#4726, ai-config#6881).
 
 Run: python3 hooks/test-no-stepwise-approval-ask.py [hooks/no-stepwise-approval-ask.py]
 """
@@ -34,11 +34,33 @@ CASES = [
     ("yes as an ordinary word", POST, "Yes, the key was posted and the replacement is live.", False),
     ("unrelated tool", "Bash", "Shall I re-upload it?", False),
     ("no text", POST, None, False),
+    # ai-config#6881: a grant he gave is never asked for twice. The first is the post he answered.
+    ("the incident", POST, "Please send your merge grant for this PR again, worded as before.", True),
+    ("resend your approval", POST, "The thread can't see it. Resend your approval there.", True),
+    ("retype mwc", POST, "Could you retype `mwc` in this thread?", True),
+    ("type mwc again", POST, "The first one was not read, so please type **mwc** once again.", True),
+    ("relayed through the coordinator", "mcp__hearthbot__message_coordinator",
+     "Ask Ezra to repeat his go-ahead for the push.", True),
+    ("relayed to another session", "mcp__claude-code-remote__send_message",
+     "Tell him to send the grant again.", True),
+    ("on a card", "mcp__hearthbot__request_decision", "Repeat your merge approval?", True),
+    ("a first ask", POST, "Type `mwc` to merge it.", False),
+    ("no need to", POST, "You do not need to type mwc again.", False),
+    ("stating the rule", POST, "Never ask Ezra to repeat a grant.", False),
+    ("a new head's own line", POST, "The head moved, so type `mwc lds 12 3f2a91c` again.", False),
+    ("a report", POST, "I passed your grant to the thread, and it merged.", False),
+    ("the writer repeats a check", POST, "I will repeat the approval check after the push.", False),
+    ("a message again", POST, "Send the file again if it is missing.", False),
+    ("a grant of another kind", POST, "The NIH grant page is up again.", False),
+    ("the other asks stay limited to replies", "mcp__hearthbot__message_thread",
+     "Shall I re-upload the corrected key?", False),
 ]
 
 
 def run(tool, text):
-    payload = {"tool_name": tool, "tool_input": {"text": text} if text is not None else {}}
+    field = {"mcp__claude-code-remote__send_message": "message",
+             "mcp__hearthbot__request_decision": "question"}.get(tool, "text")
+    payload = {"tool_name": tool, "tool_input": {field: text} if text is not None else {}}
     p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), capture_output=True, text=True)
     return p.returncode, p.stdout
 

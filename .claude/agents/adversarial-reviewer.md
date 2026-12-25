@@ -891,6 +891,15 @@ Report an open question he is asked to answer that is described without the word
 Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR") passes all of them, and `warn-bare-forge-reference.py` only warns.
 See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6331](https://github.com/Morrison-Lab/ai-config/issues/6331)).
 
+## Unlinked PR mentions in replies
+
+On a transcript, recap or posted comment, report each PR, MR or issue mention that is not a hyperlink at that place: `PR #N`, `PR N`, `repo#N` or `#N`, in prose or a table, whether or not Ezra must act on it.
+A link elsewhere in the message, or an Antigravity `.url.json` bookmark card beside it, does not cover the mention.
+Ezra, 2026-12-08: "always link PR mentions".
+Read the message yourself;
+do not report silence from `hooks/no-bare-repo-ref.py` as a pass, since it reads only project-chat posts and lets `#N` and `PR N` through.
+See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6568](https://github.com/Morrison-Lab/ai-config/issues/6568)).
+
 ## CI job or check named without a link
 
 On a transcript, reply, project-chat post or PR comment, report each CI job, check run or workflow run that the message names without linking its page, and each one it names so loosely ("one `validate` job", "a check") that the reader cannot tell which run it is.

@@ -239,9 +239,17 @@ _RULE_SRC = r"""(
 # rule prose), so a bare `owed` would fire on every reply that cites
 # those rules. That is the trap hooks/no-placeholder-reply.py avoids by
 # anchoring rather than matching a substring.
+#
+# The third form is a rule or a record put off until later: "I'll encode it in
+# ai-config once the PR's fixes are pushed" (ai-config#1985). It needs a
+# recording verb, the place the record goes, and the deferral, since "I'll open
+# the PR once CI passes" is an ordinary next step.
 _DEBT_SRC = r"""(
       \bowed\s+by\s+""" + _SUBJ_OBJ + r"""\b
     | \b """ + _SUBJ + r"""\s+(?:still\s+)?owe\b
+    | \b """ + _SUBJ + _MODAL + r"""\s+(?:encode|record|document|codify|file)\b
+      [^.!?\n]{0,60}\b(?:ai-config|issue|rule|hook|memory|skill)\b
+      [^.!?\n]{0,60}\b(?:once|after|later|when)\b
     | \b """ + _SUBJ + _MODAL + r"""\s+wait\s+(?:right\s+)?here\b
     | \b(?:scheduled|next)\s+check(?:[- ]?in)?\s+(?:is\s+)?at\b
       (?![^.!?\n]{0,120}\b(?:already|earlier|fired|completed|done|finished|ran|reported|confirmed|showed|found|passed|concluded|was|were|has\s+been)\b)

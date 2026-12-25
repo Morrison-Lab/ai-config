@@ -176,6 +176,13 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 from review_verdict import is_review_verdict  # noqa: E402
+from sibling import load_sibling  # noqa: E402
+
+# "#5 is not fully clean" and "I said #5 was fully clean; I never ran the
+# checker" are the honest reports this guard asks for (ai-config#3053). The
+# sibling already reads both, so the two guards cannot disagree about them.
+_nsp = load_sibling(__file__, "no-stale-pr-status.py")
+_is_negated = getattr(_nsp, "_is_negated", lambda text, hit: False)
 
 # Terminal claims only. "N pass, M pending" is a progress report and is fine.
 # UNCHANGED from the original hook -- this is the vocabulary the BLOCK path
@@ -814,7 +821,7 @@ def main() -> int:
 
     all_claims = [
         (hit, is_core) for hit, is_core in _find_all_claims(text)
-        if not _is_review_verdict(text, hit)
+        if not _is_review_verdict(text, hit) and not _is_negated(text, hit)
     ]
     if not all_claims:
         return 0

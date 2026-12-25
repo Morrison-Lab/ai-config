@@ -544,6 +544,15 @@ CASES = [
      True, "'we owe' with unrelated tool work blocks"),
     ([say("The UMS pass is owed by me."), WROTE_FRAGMENT],
      False, "'owed by me' discharged by a fragment write"),
+    ([say("That's a cai. I'll encode it in ai-config as its own PR once "
+          "PR #2's fixes are pushed.")],
+     True, "a rule put off until later blocks (ai-config#1985)"),
+    ([say("I'll encode it in ai-config once PR #2 is pushed."), FILED_ISSUE],
+     False, "a rule put off, with an issue filed for it"),
+    ([say("I'll encode the rule in ai-config now.")],
+     False, "a rule being encoded now is a next step"),
+    ([say("I'll open the PR once CI passes.")],
+     False, "an ordinary next step that waits on CI"),
     ([say("I owe a hook here."), FILED_ISSUE],
      False, "'I owe' discharged by a filed issue"),
 
@@ -962,6 +971,7 @@ POSTS = [
     (True, "an owed action with nothing armed", (OWES, [ASKED, UNRELATED]), {}),
     (True, "an edit of a post", (OWES, [ASKED]), {"tool": "mcp__hearthbot__update_message"}),
     (False, "an owed action with an issue filed", (OWES, [ASKED, FILED_ISSUE]), {}),
+    (False, "an owed action with a wake armed", (OWES, [ASKED, ARMED_WAKEUP]), {}),
     (False, "a post that owes nothing", ("Both searches are done.", [ASKED]), {}),
     (False, "a quoted debt", ('The hook flags "I owe you the search".', [ASKED]), {}),
     (False, "a transcript that does not hold the turn", (OWES, [LINK_ONLY]), {}),

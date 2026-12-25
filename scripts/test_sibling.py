@@ -139,6 +139,7 @@ USERS = (
     ("flag-clean-claim-over-findings.py", {
         "_hrp": "no-handrolled-verdict-parse.py", "_rums": "remind-ums-on-scrutiny.py",
         "_nsp": "no-stale-pr-status.py"}),
+    ("no-incomplete-check-enumeration.py", {"_nsp": "no-stale-pr-status.py"}),
     ("block-merge-without-clean-checker.py", {"_SIB_WMWFC": "warn-merge-without-fully-clean.py"}),
     ("no-ums-deferral-in-stopping-point.py", {"_PARK": "no-park-on-tracked-blocker.py"}),
 )

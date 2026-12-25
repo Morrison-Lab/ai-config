@@ -102,6 +102,8 @@ def submodule_blocker(path):
             return True, f"submodule {name} has no work tree to check"
         if git(tree, "status", "--porcelain", "--ignore-submodules=none") != "":
             return True, f"submodule {name} has uncommitted changes"
+    if not found and os.path.isdir(modules):
+        return True, "its git directory has a modules folder with no repository to check"
     return found, None
 
 

@@ -103,6 +103,8 @@ This comment is posted under the account holder’s own login on every round of 
 
 **Keep the bot’s trigger phrase out of the summary body.** The `issue_comment` trigger fires on the bare bot `@`-mention **anywhere** in a comment — even in a sentence saying you’re *not* re-requesting a review. Refer to it obliquely (“re-request review”, “the review-trigger mention”) or split the tokens (e.g. `@ claude`, with a space, so the raw body never contains the contiguous handle); paste the literal `@`-mention only when you actually intend to dispatch a review. A stray mention spawns a run that cancels the push-triggered review on `cancel-in-progress` setups. On some mention-bot setups it also starts a session whose residual-commit sweep can churn the branch.
 
+**Post `/review` as a comment of its own, never as a line of the summary.** The review workflow starts only when a comment begins with `/review`, so a `/review` line under an answer starts nothing and says nothing ([ai-config#6438](https://github.com/Morrison-Lab/ai-config/issues/6438)). `hooks/no-misfired-bot-command.py` denies both misses.
+
 Summary format:
 
     Addressed findings from review of <commit-or-range>:

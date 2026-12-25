@@ -173,10 +173,10 @@ A claude.ai cloud session has no `opencode` CLI preinstalled (`npm i -g opencode
   - **Do:** a complete call; swap in an id `/models` lists now for `iceman-contributor-free`:
 
     ``` bash
-    git diff origin/main...HEAD > diff.txt
+    python3 scripts/diff-with-context.py --repo <repo> > diff.txt   # run from ai-config; the diff plus the source around it
     jq -n --rawfile d diff.txt \
       '{model: "iceman-contributor-free", max_tokens: 20000,
-        messages: [{role: "user", content: ("Review this diff. Reply CLEAN or NOT_CLEAN, then findings.\n\n" + $d)}]}' > req.json
+        messages: [{role: "user", content: ("Review the diff below. The source after it is context, not part of the change. Reply CLEAN or NOT_CLEAN, then findings.\n\n" + $d)}]}' > req.json
     curl -sS --max-time 290 https://opencode.ai/zen/go/v1/chat/completions \
       -H 'Content-Type: application/json' -H "x-opencode-session: $SESSION_UUID" \
       -d @req.json -o resp.json
@@ -184,6 +184,12 @@ A claude.ai cloud session has no `opencode` CLI preinstalled (`npm i -g opencode
     ```
 
   - **Don’t:** write a throwaway Python script or feed `python3 -` a heredoc to build the JSON.
+
+- **Send the source around a diff, not the diff alone** ([\#5958](https://github.com/Morrison-Lab/ai-config/issues/5958)). A model with no tools guesses at what the hunks leave out. On [\#5940](https://github.com/Morrison-Lab/ai-config/pull/5940) (2026-11-19) three free reads of a bare diff returned only false findings about code outside it, and the same model read the same head CLEAN once it had the functions’ source. On [mlg#432](https://github.com/Morrison-Lab/mlg/pull/432) (2026-11-24) a free read invented the parameters that an exercise’s key depends on, because the hunks left them out. `scripts/diff-with-context.py` prints the diff, then the full source of each Python function it touches with the functions in that file they call, and each other changed file.
+
+  - **Do:** build `diff.txt` with it for every read by a model without tools, and paste any function from another file that the change depends on.
+  - **Do:** check any value or line a finding cites that the diff does not show before you act on the finding.
+  - **Don’t:** send a bare `git diff`, or describe the missing code in your own words in the brief.
 
 - `cat-jam-free` and `longcat-2.5-preview-free` answered through the proxy on 2026-10-15 while the Go quota was exhausted. On 2026-11-09 both returned “Upstream request failed: Model is unavailable”. Those two ids were free for a limited time and reasoning models (a 16-token request returned only reasoning). Give any free reasoning id a generous `max_tokens` (a later measurement, 2026-12-03: unstreamed, `iceman-contributor-free` spent all of a 6,000-token budget on reasoning, `finish_reason` `length` with empty `content`, on a 123-line diff, and gave a reasoned verdict at 20,000). On 2026-11-09 `/models` listed the free ids `beam-free`, `iceman-contributor-free` and `longcat-2.5-free` instead. On 2026-11-11 every paid Go model returned the weekly `GoUsageLimitError`, and all three free ids answered a one-word probe. On PR-diff reviews that day ([ai-config#5397](https://github.com/Morrison-Lab/ai-config/pull/5397), [\#5423](https://github.com/Morrison-Lab/ai-config/pull/5423), [\#5426](https://github.com/Morrison-Lab/ai-config/pull/5426)), their record was mixed:
 
@@ -203,7 +209,7 @@ A claude.ai cloud session has no `opencode` CLI preinstalled (`npm i -g opencode
   - **Do:** keep the brief’s context to what the PR does and how the repo resolves links and includes.
   - **Do:** when a free reviewer flags something defined outside the diff (an import, a macro, an included page, a package’s behaviour), check it in the repo, rebut it on the PR, and name the checked fact in the next brief. On 2026-12-02 four findings were of this kind: a `SimpleNamespace` import above the hunk ([\#6326](https://github.com/Morrison-Lab/ai-config/pull/6326)), a subfile id that renders on its parent page ([psw#737](https://github.com/Morrison-Lab/psw/pull/737)), the `\truemean` macro, and ggplot2 4.x taking axis titles from variable labels ([lds#3535](https://github.com/Morrison-Lab/lds/pull/3535)).
   - **Don’t:** state an invariant in the brief that you have not checked against the code. A free reviewer checks the diff against it and reports a false finding. On [lds#3536](https://github.com/Morrison-Lab/lds/pull/3536#issuecomment-7338623327) (2026-12-02) a brief claimed each redirect map lists only ids its old page held. `beam-contributor` then flagged ids an earlier split had already mapped, and the same model read CLEAN once the claim was dropped.
-  - **Do:** make a prose diff with wider context, such as `git diff -U10`, so a hunk does not end partway through a sentence that the file finishes.
+  - **Do:** build a prose diff with `scripts/diff-with-context.py` too, so a sentence that a hunk cuts off is complete in the file below it.
   - **Don’t:** send a plain three-line-context diff of prose. On [\#6286](https://github.com/Morrison-Lab/ai-config/pull/6286) (2026-12-02) a hunk’s last context line was the first line of a two-line sentence, and `iceman-contributor-free` reported the sentence as cut off in the file.
   - **Don’t:** turn on the Go plan’s “Extra Usage” when the weekly limit hits: it is pay-as-you-go.
   - **Do:** post the model, the head sha and the verdict line as a PR comment when another session will merge the PR. The merge gate credits only a read made in the merging session, and the merge runner on [\#5898](https://github.com/Morrison-Lab/ai-config/pull/5898) found no read on the PR and ran its own.
@@ -401,7 +407,7 @@ Each fact below was measured in a claude.ai cloud session on the date given, so 
 - When posting the result, use the envelope above with `(Ollama Cloud <model>)` in the heading.
 - `hooks/warn-merge-without-cross-harness-review.py` counts a `curl` POST to `https://api.ollama.com/api/chat` as a cross-harness review call ([ai-config#4849](https://github.com/Morrison-Lab/ai-config/issues/4849)).
 
-Write the brief and the diff to files in the scratchpad first, and set `BRIEF` and `DIFF` to their paths. The brief must ask the model to end with one line, `VERDICT: CLEAN` or `VERDICT: NOT_CLEAN`. The loop tries each model and stops at the first reply that holds a `VERDICT:` line.
+Write the brief and the diff to files in the scratchpad first, and set `BRIEF` and `DIFF` to their paths. Build the diff file with `scripts/diff-with-context.py`, so the model also gets the source around each hunk. The brief must ask the model to end with one line, `VERDICT: CLEAN` or `VERDICT: NOT_CLEAN`. The loop tries each model and stops at the first reply that holds a `VERDICT:` line.
 
 ``` bash
 set -o pipefail

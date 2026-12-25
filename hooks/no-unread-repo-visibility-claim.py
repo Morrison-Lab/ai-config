@@ -41,6 +41,7 @@ GITHUB = re.compile(rf"https?://(?:www\.)?github\.com/({NAME})/?(?![\w/#?-])")
 LINK = re.compile(r"\[([^\[\]\n]*)\]\(([^()\s]*)\)")
 FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,}).*?(?:^[ \t]*\1[`~]*[ \t]*$|\Z)", re.M | re.S)
 SPAN = re.compile(r"(?<!`)`([^`\n]+)`(?!`)")
+STAR_BULLET = re.compile(r"^([ \t]*)\*(?=[ \t])", re.M)
 QUOTED_LINE = re.compile(r"^[ \t]*>.*$", re.M)
 
 REPO_NOUN = r"(?:GitHub )?(?:repo|repository|repositories)\b"
@@ -55,7 +56,7 @@ CLAIM = re.compile(
     rf"|,\s+a public {REPO_NOUN})"
     rf"|\bpublic {REPO_NOUN}[,:]?\s+(?:at |named |called )?(?P<before>{NAME})(?![\w/])", re.I)
 CONDITION = re.compile(r"\b(?:if|whether(?: or not)?|once|when|unless|until|before|after|assuming)\s+"
-                       r"(?:the\s+)?(?:repo(?:sitory)?\s+)?(?:at\s+)?$"
+                       r"(?:the\s+)?(?:(?:GitHub\s+)?repo(?:sitory)?\s+)?(?:at\s+)?$"
                        r"|\b(?:create|make|start)\s+an?\s+(?:new\s+)?$", re.I)
 CONDITION_WIDTH = 60
 # Where create_or_update_file, push_files and merge_pull_request put a commit's message.
@@ -78,7 +79,8 @@ def prose(text):
     text = QUOTED_LINE.sub("", FENCE.sub("", text))
     text = LINK.sub(link_text, text)
     text = SPAN.sub(lambda m: m[1] if WHOLE_NAME.fullmatch(m[1]) else "CODE", text)
-    return GITHUB.sub(r"\1", text).replace("*", "")
+    # The bullets are read when the text is split, so only the emphasis goes.
+    return STAR_BULLET.sub(r"\1-", GITHUB.sub(r"\1", text)).replace("*", "")
 
 
 def claims(text):
@@ -91,7 +93,7 @@ def claims(text):
                 continue
             negation = NEGATION.search(sentence)
             for m in CLAIM.finditer(sentence):
-                repo = m["after"] or m["before"]
+                repo = (m["after"] or m["before"]).removesuffix(".git")
                 if negation and negation.start() < m.start():
                     break
                 if (not FILE.search(repo) and repo.lower() not in NOT_REPOS

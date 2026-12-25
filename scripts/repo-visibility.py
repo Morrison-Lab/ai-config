@@ -30,6 +30,7 @@ def read_private(repo):
 
 
 def main(argv):
+    argv = [a.removesuffix(".git") for a in argv]  # as a clone address ends
     if not argv or not all(repo_visibility.REPO.fullmatch(a) for a in argv):
         print("usage: repo-visibility.py OWNER/REPO [OWNER/REPO ...]", file=sys.stderr)
         return 2

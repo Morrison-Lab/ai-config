@@ -22,12 +22,12 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
   Write a curly quote in a regex as the escape `\u201c`, which `re` reads inside a raw string.
   [#5686](https://github.com/Morrison-Lab/ai-config/pull/5686) went red on its first push because the glyph itself landed in the file (2026-11-15).
   2nd occurrence: [#6319](https://github.com/Morrison-Lab/ai-config/pull/6319), U+2019 in a regex and its test (2026-12-01).
-- **Don't:** trust that an escape typed in an edit reached the file as an escape.
-  A Write or Edit call can turn it into the glyph, so print the line back with `cat -A`.
 - **Do:** run each checker on its own and read its exit status before any `| tail`.
   `check-hook-catalog.py` prints a clean-looking summary line on failure too (ai-config#5125).
 - **Do:** write an alternation matcher in a README hook row with `\|` and no `[...]` character class, which the catalog checker's row regex cannot parse.
 - **Do:** count a tool call as an event only when its paired `tool_result` carries no `is_error`, as `hooks/warn-red-own-pr-at-stop.py` does.
+- **Don't:** trust that an escape typed in an edit reached the file as an escape.
+  A Write or Edit call can turn it into the glyph, so print the line back with `cat -A`.
 - **Don't:** assert a block by searching stdout for the word, or take state from `tool_use` blocks alone.
 - **Don't:** keep a block-once marker beside the transcript.
 

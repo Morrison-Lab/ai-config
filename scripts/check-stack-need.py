@@ -101,7 +101,7 @@ def missing_from(ref, wanted):
     """The WANTED names that occur nowhere in the tree at REF."""
     if not wanted:
         return set()
-    hits = git("grep", "-h", "-I", "-e", "", ref, ok=(0, 1))[1]
+    hits = git("grep", "-h", "-I", "-e", ".", ref, ok=(0, 1))[1]
     paths = git("ls-tree", "-r", "--name-only", ref)[1]
     return wanted - names(hits) - names(paths)
 

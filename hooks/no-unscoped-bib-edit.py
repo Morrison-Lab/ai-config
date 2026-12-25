@@ -12,7 +12,8 @@ DENIES, on a file whose name ends in `.bib`:
   number or a numbered range (`42s/.../.../`, `40,48s/.../.../`).
 - Python, in the command or written to a `.py` file, that names a `.bib` file,
   replaces a literal holding a field (`year = `) and writes, with neither an
-  entry key nor a `.count(...) == 1` check.
+  entry key nor a `.count(...) == 1` check
+  (`!= 1` and `> 1` count too).
 
 ALLOWS the Edit tool, which refuses text that is not unique, and a command
 that starts with `ALLOW_BIB_BULK_EDIT=1`, for a change meant for every entry.
@@ -50,7 +51,7 @@ EDITORS = {"sed", "gsed", "perl"}
 # An entry key: `@book{evans2023`, or the sed address `/{evans2023,/,/^}/`.
 KEY = re.compile(r"@[^\s{/]{0,40}\{[\w:.+-]+|\{[\w:.+-]+,?/\s*,\s*[/+\d]")
 # Not `0,/re/` or `1,$`, which reach the first match or the whole file.
-LINE_NUMBER = re.compile(r"\s*[1-9]\d*(?:,[1-9]\d*)?\s*s")
+LINE_NUMBER = re.compile(r"\s*[1-9]\d*(?:,(?:[1-9]\d*|/[^/]*/))?\s*[s{]")
 SUBSTITUTE = re.compile(r"(?<![\w\\])s[/|#,:!%@~{]")
 IN_PLACE = re.compile(r"-[a-zA-Z0-9]*i|--in-place")
 SCRIPT_FLAG = re.compile(r"-[a-zA-Z0-9]*e|--expression")
@@ -59,8 +60,8 @@ FIELD = (r"(?:address|author|booktitle|doi|edition|editor|isbn|journal|month|"
 FIELD_LITERAL = re.compile(r"""["'][^"'\n]{0,40}\b""" + FIELD + r"""\s{0,20}=""", re.I)
 REPLACES = re.compile(r"\.replace\(|\bre\.subn?\(")
 WRITES = re.compile(r"\.write_text\(|\.write\(|\.writelines\(")
-ONE_MATCH = re.compile(r"\.count\([^\n]{0,200}\)\s*[!=]=\s*1\b")
-MARKER = re.compile(r"^\s*#\s*" + OVERRIDE + r"=1\b", re.M)
+ONE_MATCH = re.compile(r"\.count\([^\n]{0,200}\)\s*(?:[!=]=|>)\s*1\b")
+MARKER = re.compile(r"^[ \t]*#[ \t]*" + OVERRIDE + r"=1\b", re.M)
 PYTHON = re.compile(r"python[\d.]*$")
 # The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
 DENY_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)),

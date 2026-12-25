@@ -72,6 +72,8 @@ class Shell(unittest.TestCase):
             "sed -i '/{evans2023,/,/^}/ s/2024/2023/' references.bib",
             "sed -i '42s/2024/2023/' references.bib",
             "sed -i '40,48 s/2024/2023/' references.bib",
+            "sed -i '40,48{s/2024/2023/}' references.bib",
+            "sed -i '40,/^}/ s/2024/2023/' references.bib",
             "sed -i 's/@book{evans2023,/@book{evans2004,/' references.bib",
             "perl -0pi -e 's/(@book\\{evans2023,.*?year = \\{)2024/${1}2023/s' references.bib",
             "sed 's/2024/2023/' references.bib",
@@ -131,6 +133,12 @@ class Python(unittest.TestCase):
         start = time.monotonic()
         self.assertEqual(bash("echo r.bib\n" + "python3 x.py\n" * 2000), "")
         self.assertLess(time.monotonic() - start, 8)
+
+    def test_many_blank_lines_stay_fast(self):
+        # A marker pattern took 33 s on 200,000 newlines.
+        start = time.monotonic()
+        self.assertTrue(run("Write", {"file_path": "fix.py", "content": FIRST_MATCH + "\n" * 100000}))
+        self.assertLess(time.monotonic() - start, 4)
 
     def test_bad_input_is_allowed(self):
         for raw in ("not json", "[]", "{}", '{"tool_name": "Bash", "tool_input": null}',

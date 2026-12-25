@@ -26,6 +26,7 @@ that never ran.
 - Path-scoped: scans specified files or directories passed on the command line.
 - Diff-scoped (`--base-ref <ref>`): inspects files changed since the merge base
   with `<ref>`, reporting only blocks that contain added or modified lines.
+  Exits 2 when that diff cannot be read, rather than judging untouched blocks.
 - Advisory by default: exits 0, since a full scan still finds older violations.
 - Strict mode (`--strict`): exits 1 if any ordering violations are found.
   `validate.yml` runs it with `--base-ref`, so a block fails once a branch
@@ -206,11 +207,11 @@ def check_block(file_rel_path: str, block: Block) -> list[Violation]:
     return violations
 
 
-def get_diff_changed_lines(root: Path, base_ref: str) -> dict[str, set[int]] | None:
+def get_diff_changed_lines(root: Path, base_ref: str) -> dict[str, set[int]]:
     """Return a mapping of file_path -> set of lines added or modified on this branch.
 
     Compares with the merge base, so lines the base gained since are not counted.
-    Returns None if git diff failed (e.g. unresolvable ref or shallow clone).
+    Exits 2 if git diff failed (e.g. unresolvable ref or shallow clone).
     """
     cmd = ["git", "diff", "--unified=0", f"{base_ref}...HEAD", "--", "*.md", "*.qmd"]
     try:
@@ -218,11 +219,12 @@ def get_diff_changed_lines(root: Path, base_ref: str) -> dict[str, set[int]] | N
             cmd, cwd=root, capture_output=True, text=True, check=True
         )
     except (subprocess.CalledProcessError, FileNotFoundError) as err:
+        detail = (getattr(err, "stderr", None) or str(err)).strip()
         print(
-            f"check-do-dont-order: warning: git diff against {base_ref} failed ({err}); falling back to full scan",
+            f"check-do-dont-order: git diff against {base_ref} failed: {detail}",
             file=sys.stderr,
         )
-        return None
+        raise SystemExit(2) from err
 
     changed_lines: dict[str, set[int]] = {}
     cur_file: str | None = None

@@ -482,7 +482,7 @@ class TestCLIAndModes(unittest.TestCase):
         git("commit", "-am", "edit the old block")
         self.assertEqual(checker.run_check(repo, [], base_ref="main")["bad_blocks_count"], 1)
 
-    def test_invalid_base_ref_falls_back(self):
+    def test_unreadable_base_ref_exits_2(self):
         git_dir = self.tmp_path / "repo2"
         git_dir.mkdir()
         subprocess.run(["git", "init", "-b", "main"], cwd=git_dir, check=True, capture_output=True)
@@ -509,10 +509,11 @@ class TestCLIAndModes(unittest.TestCase):
             capture_output=True,
         )
 
-        # Supplying an unresolvable base-ref falls back to full scan rather than 0 files examined
-        report = checker.run_check(git_dir, [], base_ref="invalid-ref-does-not-exist")
-        self.assertEqual(report["files_examined"], 1)
-        self.assertEqual(report["bad_blocks_count"], 1)
+        # A diff that cannot be read stops the run; it never judges untouched blocks.
+        for strict in ([], ["--strict"]):
+            with self.assertRaises(SystemExit) as caught:
+                checker.main(["--root", str(git_dir), "--base-ref", "no-such-ref", *strict])
+            self.assertEqual(caught.exception.code, 2)
 
 
 if __name__ == "__main__":

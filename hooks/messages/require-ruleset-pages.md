@@ -1,15 +1,15 @@
-BLOCKED: creating {full} from the site template {tmpl} with no Pages setup in the same command.
+BLOCKED: creating {full} from the template {tmpl} with no Pages setup in the same command.
 
 A publish run does not turn Pages on,
 and a cloud session gets 403 from the Pages API,
 so do it in the session that creates the repository (shared/workflow/repo-templates.md).
 data571 needed a second Remote Control run on 2026-12-13,
 and Ezra asked "why didn't you do that in the first place".
-The whole chain, run from an ai-config checkout by an account with repo admin:
+The whole chain, run by an account with repo admin:
 
 ```bash
   gh repo create {full} --template Morrison-Lab/{tmpl} --private &&
-  examples/branch-rulesets/apply-all.sh --org {owner} --apply {short} &&
+  {applier} --org {owner} --apply {short} &&
   for i in $(seq 40); do gh api repos/{full}/branches/gh-pages --silent && break; sleep 15; done &&
   gh api -X POST repos/{full}/pages -f 'source[branch]=gh-pages' -f 'source[path]=/' &&
   gh api -X PUT repos/{full}/pages -F public=true

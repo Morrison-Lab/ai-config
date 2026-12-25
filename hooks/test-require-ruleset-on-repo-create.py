@@ -8,6 +8,7 @@ as one token (the guard inspects Bash command text).
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 
@@ -17,6 +18,9 @@ from findbash import native_bash  # noqa: E402
 HOOK = sys.argv[1]
 C = "gh repo " + "create"
 APPLY = "examples/branch-rulesets/apply-all.sh"
+# The refusals name the applier by the path it has on this machine (ai-config#6691).
+PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(HOOK)))
+APPLIER = shlex.quote(PLUGIN_ROOT.replace(os.sep, "/") + "/" + APPLY)
 ORG = "gh api orgs/Morrison-Lab/repos"
 GEN = "gh api repos/Morrison-Lab/qmt/generate"
 SITE = C + " Morrison-Lab/x --template Morrison-Lab/qwt"
@@ -105,6 +109,10 @@ BLOCK = [
      "site template with a trailing slash, no Pages (ai-config#7044)"),
     (C + " Morrison-Lab/x --template=https://github.com/Morrison-Lab/qbt.git && " + APPLY + " --apply x",
      "site template by clone URL, no Pages"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/qet && " + APPLY + " --apply x",
+     "extension template, which publishes an example page, no Pages (ai-config#7388)"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/qmt && " + APPLY + " --apply x",
+     "manuscript template, no Pages (ai-config#7388)"),
 ]
 
 ALLOW = [
@@ -152,6 +160,12 @@ ALLOW = [
     ("ls", "unrelated"),
     (C + " Morrison-Lab/x --template Morrison-Lab/rpt && " + APPLY + " --apply x",
      "package template needs no Pages"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/qet && " + APPLY + " --apply x" + PAGES,
+     "extension template, with Pages"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/qmt && " + APPLY + " --apply x" + PAGES,
+     "manuscript template, with Pages"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/rpt && env bash /plugin/" + APPLY
+     + " --org Morrison-Lab --apply x=rpt", "the form a brief gives (ai-config#6691)"),
     (C + " other/x && bash " + APPLY + " --org other --apply x", "another organization through bash"),
     ("gh api graphql -f query='{viewer{login}} # repos'", "a GraphQL read"),
     ("gh api graphql -f query='{repository(name:\"createRepository\"){id}}'",
@@ -199,6 +213,8 @@ MESSAGES = [
     # ai-config#6947: one refusal names both missing steps.
     (SITE, "without naming its owner and applying a branch ruleset"),
     (SITE, "with no Pages setup in the same command"),
+    (C + " other/x", f"{APPLIER} --org other --apply x"),
+    (ORG + " -f name=x", f"{APPLIER} --org <owner> --apply <name>"),
 ]
 
 
@@ -325,7 +341,7 @@ GUIDE = os.path.join(os.path.dirname(HOOK), "..", "shared", "workflow", "repo-te
 with open(GUIDE, encoding="utf-8") as fh:
     guide = [line.strip() for line in fh]
 start = next((i for i, line in enumerate(guide) if line.startswith(C) and line.endswith("&&")), 0)
-guide_chain = [line.replace("<name>", "x").replace("<template>", "qwt")
+guide_chain = [line.replace("<name>", "x").replace("<template>", "qwt").replace(APPLY, APPLIER)
                for line in guide[start:start + len(chain)]]
 order = [next((i for i, line in enumerate(chain) if text in line), -1)
          for text in (C, "apply-all.sh", "branches/gh-pages", "-X POST", "-X PUT")]
@@ -350,7 +366,7 @@ def run_chain(reads_before_branch):
           esac
         }
     """
-    script = fakes + "\n".join(chain).replace(APPLY, "applier")
+    script = fakes + "\n".join(chain).replace(APPLIER, "applier")
     done = subprocess.run([native_bash(), "-c", script], capture_output=True, text=True, check=False,
                           env={**os.environ, "MISSES": str(reads_before_branch)})
     calls = done.stdout.split()
@@ -359,6 +375,7 @@ def run_chain(reads_before_branch):
 
 late_branch, no_branch = run_chain(2), run_chain(1000)
 PRINTED = [
+    ("the printed applier is a file on this machine", os.path.isfile(shlex.split(APPLIER)[0])),
     ("the chain turns Pages on once the branch appears", late_branch == (0, 3, ["POST", "PUT"])),
     ("the chain stops waiting and fails if the branch never appears",
      no_branch[0] != 0 and no_branch[1:] == (40, ["POST"])),

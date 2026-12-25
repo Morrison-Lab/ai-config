@@ -36,6 +36,11 @@ command's other steps applies a ruleset to that same repository:
   whatever checkout it runs in, so it does not count; or
 * a `gh api` POST or PUT to `repos/<owner>/<name>/rulesets`.
 
+A create from a template that publishes to `gh-pages` (`PAGES_TEMPLATES`) is also
+DENIED unless the same command turns on GitHub Pages for that repository, with a
+`gh api` POST or PUT to `repos/<owner>/<name>/pages` that sets the source branch
+or `public`, or sends a body with `--input`.
+
 A create with no owner lands in the account `gh` is signed in to, which the
 hook cannot see, so it could not tell whether the ruleset reaches it.
 
@@ -161,9 +166,15 @@ VALUE_FLAGS = frozenset({
 })
 # The organization apply-all.sh works on unless it is given --org.
 APPLIER_ORG = "Morrison-Lab"
-# Templates whose repositories are websites, so Pages is part of creating them
-# (2026-12-13, data571: created and protected without Pages).
-SITE_TEMPLATES = frozenset({"qwt", "qbt"})
+# Templates whose repositories publish to gh-pages, so Pages is part of creating
+# them (2026-12-13, data571: created and protected without Pages). `qet` publishes
+# an example page and its PR previews (2026-12-17, qwx: ai-config#7388).
+PAGES_TEMPLATES = frozenset({"qwt", "qbt", "qmt", "qet"})
+# Shown in the refusals as a path the agent can run (ai-config#6691): forward
+# slashes work in Bash on Windows, and quoting covers a folder with a space.
+APPLIER = shlex.quote(os.path.join(
+    os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
+    "examples", "branch-rulesets", "apply-all.sh").replace(os.sep, "/"))
 
 DENY_BASH = (
     "BLOCKED: creating a repository{name} without naming its owner and applying a "
@@ -175,7 +186,7 @@ DENY_BASH = (
     "Chain the applier onto the create, from a host with repo admin (a cloud "
     "session gets 403 on ruleset writes):\n"
     "  gh repo create {full} ... && "
-    "<ai-config>/examples/branch-rulesets/apply-all.sh --org {owner} --apply {short}\n"
+    "{applier} --org {owner} --apply {short}\n"
     "or, for a repo made from a template, run the template's own "
     "`.github/scripts/apply-rulesets.sh {full}` in the same chain. Then verify "
     "with `gh api repos/{full}/rules/branches/main` (not `[]`).\n\n"
@@ -185,7 +196,7 @@ DENY_BASH = (
 )
 CHAIN = (
     "  gh repo create <owner>/<name> ... && "
-    "<ai-config>/examples/branch-rulesets/apply-all.sh --org <owner> --apply <name>\n"
+    + APPLIER + " --org <owner> --apply <name>\n"
     "using the matching template (shared/workflow/repo-templates.md)."
 )
 DENY_API = (
@@ -211,7 +222,7 @@ DENY_MCP = (
 )
 # The Pages deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
 DENY_PAGES_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages", "require-ruleset-pages.md")
-DENY_PAGES_FALLBACK = ("BLOCKED: creating {full} from the site template {tmpl} with no Pages setup in the "
+DENY_PAGES_FALLBACK = ("BLOCKED: creating {full} from the template {tmpl} with no Pages setup in the "
                        "same command. Turn Pages on in this session (shared/workflow/repo-templates.md).")
 
 
@@ -437,12 +448,13 @@ def _scan_bash(command):
         reasons = []
         if not any(_applies(p, a, full) for p, a in parsed):
             reasons.append(DENY_BASH.format(name=f" {target}" if target else "",
-                                            full=full, owner=owner, short=short))
+                                            full=full, owner=owner, short=short,
+                                            applier=APPLIER))
         tmpl = _template(args)
-        if (tmpl in SITE_TEMPLATES
+        if (tmpl in PAGES_TEMPLATES
                 and not any(_sets_pages(p, a, full) for p, a in parsed)):
             reasons.append(deny_pages_template().format(
-                full=full, tmpl=tmpl, owner=owner, short=short))
+                full=full, tmpl=tmpl, owner=owner, short=short, applier=APPLIER))
         if reasons:
             return "\n\n".join(reasons), []
         created.append(target)

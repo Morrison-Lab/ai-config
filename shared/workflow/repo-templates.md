@@ -25,6 +25,12 @@ A plain `gh repo create` produces an empty repository that lacks the lab's workf
 - Create from it:
   `gh repo create Morrison-Lab/<name> --template Morrison-Lab/<template> --private` (or `--public`).
 - Name the template in the brief when a Remote Control session does the creating, because a cloud session cannot create organization repositories (it gets a 403).
+  Put the whole chained command in that brief, never a bare create, which the hook refuses:
+  `gh repo create Morrison-Lab/<name> --template Morrison-Lab/<template> --private && env bash <plugin root>/examples/branch-rulesets/apply-all.sh --org Morrison-Lab --apply <name>=<template>`,
+  with the Pages steps added for a template that publishes a site.
+  `<plugin root>` is the ai-config plugin's folder on the machine that runs the command,
+  since a clone there can lack `examples/branch-rulesets/`; the hook's refusal prints the full path.
+  (2026-12-11 and 2026-12-13: two briefs gave a bare create, and the session had to repair each one, [#6691](https://github.com/Morrison-Lab/ai-config/issues/6691).)
 - Creating the repository is only the first step: run the [`configure-repo`](../../skills/configure-repo/SKILL.md) skill on it next.
   Its first PR wires `AGENTS.md` to ai-config and adds the baseline CI, the review workflows and the repository's own notes.
 - For a site template (`qwt`, `qbt`), turn on Pages in the same Remote Control session that creates the repository, never as a later ask.

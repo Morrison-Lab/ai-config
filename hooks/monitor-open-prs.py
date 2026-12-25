@@ -201,6 +201,20 @@ def rest_pr(item):
             "repository": {"name": name.split("/")[1], "nameWithOwner": name}}
 
 
+def rest_prs(*qualifiers):
+    """The (PR object, author association) pairs of `rest_search(*qualifiers)`.
+
+    An answer of another shape raises ValueError, which poll_once() records as
+    that source's error. The KeyError or TypeError it starts as would instead
+    end the daemon.
+    """
+    try:
+        return [(rest_pr(item), item.get("author_association"))
+                for item in rest_search(*qualifiers)]
+    except (KeyError, IndexError, TypeError, AttributeError) as shape:
+        raise ValueError(f"unexpected shape in the REST search answer: {shape!r}") from shape
+
+
 def gh_search_prs(*qualifiers):
     """One `gh search prs` arm, as a list of PR objects."""
     try:
@@ -212,10 +226,7 @@ def gh_search_prs(*qualifiers):
     except subprocess.CalledProcessError as error:
         if not _refused(error, REFUSED_SEARCH):
             raise
-        try:
-            pull_requests = [rest_pr(item) for item in rest_search(*qualifiers)]
-        except (KeyError, IndexError, TypeError, AttributeError) as shape:
-            raise ValueError(f"unexpected shape in the REST search answer: {shape!r}") from shape
+        pull_requests = [pull_request for pull_request, _ in rest_prs(*qualifiers)]
     # `gh search prs --json` writes an array of objects. Anything else
     # is refused rather than stored: poll_once() catches ValueError
     # into the source's error entry, where the AttributeError a
@@ -255,9 +266,9 @@ def gh_owners():
         except subprocess.CalledProcessError as error:
             if not _refused(error, REFUSED_PATH):
                 raise
-            named = {rest_pr(item)["repository"]["nameWithOwner"].split("/")[0]
-                     for item in rest_search("--author", "@me")
-                     if item.get("author_association") in ("OWNER", "MEMBER", "COLLABORATOR")}
+            named = {pull_request["repository"]["nameWithOwner"].split("/")[0]
+                     for pull_request, association in rest_prs("--author", "@me")
+                     if association in ("OWNER", "MEMBER", "COLLABORATOR")}
             owners.extend(sorted(named - set(owners)))
             continue
         owners.extend(line.strip() for line in result.stdout.splitlines() if line.strip())

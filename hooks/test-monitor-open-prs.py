@@ -636,11 +636,12 @@ with tempfile.TemporaryDirectory() as d:
                 with open(gh_argv_log, encoding="utf-8") as stream:
                     assert "q=is:pr is:open author:app/github-actions user:ezra user:Morrison-Lab" in stream.read()
                 os.environ["GH_STUB_CLOUD"] = "odd"
-                try:
-                    subject.gh_search_prs("--author", "@me")
-                    raise AssertionError("an odd REST answer should raise")
-                except ValueError as error:
-                    assert "unexpected shape" in str(error), error
+                for read in (lambda: subject.gh_search_prs("--author", "@me"), subject.gh_owners):
+                    try:
+                        read()
+                        raise AssertionError("an odd REST answer should raise")
+                    except ValueError as error:
+                        assert "unexpected shape" in str(error), error
             finally:
                 del os.environ["GH_STUB_CLOUD"]
 

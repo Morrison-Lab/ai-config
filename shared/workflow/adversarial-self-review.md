@@ -1103,6 +1103,10 @@ Measured 2026-09-03 within one hour, on two surfaces: a repo-wide scan reported 
 and an adversarial review returned clean over a branch carrying no commits ([ai-config#3118](https://github.com/Morrison-Lab/ai-config/issues/3118), which also tracks the mechanisms, since writing this rule did not prevent its second occurrence one message later).
 Different surfaces, one shape, and neither announced itself.
 
+`hooks/flag-dispatch-over-uncommitted.py` warns when a brief names `git diff origin/<base>` and that diff is empty,
+and the [reviewer agent](../../.claude/agents/adversarial-reviewer.md) itself stops on an empty target.
+Neither knows which files you meant, so naming them in the brief is still yours to do.
+
 - **Do:** commit, then confirm the diff is non-empty, before dispatching a review.
 - **Do:** name the files the diff should touch in the brief, and instruct the reviewer to report an empty or unexpected diff instead of reviewing it.
 - **Do:** read a clean verdict as a claim about a population, and ask what that population was.

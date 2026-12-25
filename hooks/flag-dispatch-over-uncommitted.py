@@ -45,13 +45,24 @@ edits feel finished because they are verified.
       that lost work named a worktree in a DIFFERENT repository from the
       cwd, which a cwd-only check would have missed.
 
+## The empty diff
+
+Before M2, a prompt that names a diff against the remote (`git diff
+origin/main...HEAD`) is checked: when that diff is empty in the target
+repository, the agent has nothing to review and comes back clean. It happened
+twice on 2026-09-03, both times because the work was not committed yet
+(ai-config#3118). A read-only reviewer is the usual victim, so M2 does not
+exempt it. An `isolation` value does, since that agent's tree is not this one.
+The target is the prompt's `git -C` path, else the first candidate of M3.
+
 ## Why this warns rather than blocks
 
 Handing an agent a dirty tree is legitimate and common: asking one to review
 an uncommitted patch is exactly that, and this corpus's own `ardia` step 2
 has workers emit uncommitted patch files by design. A blocking form would
 refuse correct work and be switched off, per README's "A hook that misfires
-is worse than a missing one".
+is worse than a missing one". An empty diff can be the point too, as when a
+review confirms a revert (ai-config#3118).
 """
 import json
 import os
@@ -67,6 +78,12 @@ RX_ABS_PATH = re.compile(
     # `~` too: a Windows short name (`C:\Users\RUNNER~1`) carries one.
     r"|[A-Za-z]:[/\\](?:[\w.@+~-]+[/\\])*[\w.@+~-]*))"
 )
+
+# A diff against the remote, as a brief writes it. A `<default-branch>`
+# placeholder does not match, so a template quoted in a brief is not run.
+RX_REMOTE_DIFF = re.compile(
+    r"\bgit(?:[ \t]+-C[ \t]+(?P<repo>/[^\s`'\"]+))?[ \t]+diff[ \t]+"
+    r"(?:--[\w=-]+[ \t]+)*(?P<spec>origin/[\w./-]*\w)")
 
 # Phrases by which a brief declares the agent must not write AT ALL. Matched
 # on the prompt, because the tool input carries no capability field a hook
@@ -158,6 +175,27 @@ def candidates(prompt, cwd):
     return out[:MAX_CANDIDATES]
 
 
+def _empty_diff(prompt, cwd):
+    """(repository, diff spec) when the diff a brief names is empty, else None."""
+    named = RX_REMOTE_DIFF.search(prompt)
+    if not named:
+        return None
+    path = named.group("repo") or next(iter(candidates(prompt, cwd)), None)
+    try:
+        done = subprocess.run(
+            ["git", "-C", path, "diff", "--quiet", named.group("spec"), "--"],
+            capture_output=True, timeout=STATUS_TIMEOUT_S)
+    except Exception:
+        return None
+    # 0 is an empty diff, 1 a diff, and anything else a spec git cannot read.
+    return (path, named.group("spec")) if done.returncode == 0 else None
+
+
+def _note(text):
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse", "additionalContext": text}}))
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -186,40 +224,43 @@ def main() -> int:
         return 0
 
     prompt = str(ti.get("prompt") or "")
+    cwd = payload.get("cwd") or os.getcwd()
+    empty = _empty_diff(prompt, cwd)
+    if empty:
+        path, spec = empty
+        _note(f"[flag-dispatch-over-uncommitted] `git diff {spec}` is empty in {path}, so this "
+              "agent has nothing to read, and a review of nothing comes back clean "
+              "(ai-config#3118). Commit the work, or name the right worktree, then send the "
+              "brief. Disregard this if an empty diff is what the agent should confirm.")
+        return 0
     if RX_READ_ONLY.search(prompt):
         return 0
     if payload["tool_name"] == "Workflow" and "isolation" in json.dumps(ti):
         return 0
 
-    cwd = payload.get("cwd") or os.getcwd()
     for path in candidates(prompt, cwd):
         lines = _dirty(path)
         if not lines:
             continue
         shown = "\n".join("      " + L for L in lines[:6])
         more = "" if len(lines) <= 6 else f"\n      ... and {len(lines) - 6} more"
-        print(json.dumps({
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "additionalContext": (
-                    "[flag-dispatch-over-uncommitted] This dispatch can write, "
-                    f"and {path} holds uncommitted work:\n\n{shown}{more}\n\n"
-                    "An agent told it may edit files cannot tell your "
-                    "uncommitted changes from its own scratch edits. A review "
-                    "agent that was permitted to mutate files 'provided it "
-                    "restores them' resolved that by running "
-                    "`git checkout -- .`, which destroyed a round of verified "
-                    "fixes; the next round then reported them as still "
-                    "outstanding, plus a commit message claiming a fix its "
-                    "tree no longer had.\n"
-                    "Commit first if this work should survive the dispatch. A "
-                    "commit is cheap and a lost tree is not.\n"
-                    "Disregard this when the dirty tree IS the subject -- "
-                    "asking an agent to review an uncommitted patch is exactly "
-                    "that, and is why this warns rather than blocks."
-                ),
-            }
-        }))
+        _note(
+            "[flag-dispatch-over-uncommitted] This dispatch can write, "
+            f"and {path} holds uncommitted work:\n\n{shown}{more}\n\n"
+            "An agent told it may edit files cannot tell your "
+            "uncommitted changes from its own scratch edits. A review "
+            "agent that was permitted to mutate files 'provided it "
+            "restores them' resolved that by running "
+            "`git checkout -- .`, which destroyed a round of verified "
+            "fixes; the next round then reported them as still "
+            "outstanding, plus a commit message claiming a fix its "
+            "tree no longer had.\n"
+            "Commit first if this work should survive the dispatch. A "
+            "commit is cheap and a lost tree is not.\n"
+            "Disregard this when the dirty tree IS the subject -- "
+            "asking an agent to review an uncommitted patch is exactly "
+            "that, and is why this warns rather than blocks."
+        )
         return 0
     return 0
 

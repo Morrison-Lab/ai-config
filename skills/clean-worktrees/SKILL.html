@@ -474,7 +474,7 @@ cookieconsent.run({
 <tr class="odd">
 <td><strong>Locked</strong></td>
 <td><code>git worktree list</code> marks it <code>locked</code></td>
-<td><strong>Skip</strong> unless the user confirms; then <code>git worktree unlock</code> before removing</td>
+<td>Check it with <code>scripts/check-unpushed-worktrees.py</code>, which reads locked worktrees too, and report any unpushed commits (ai-config#5902); otherwise <strong>skip</strong> unless the user confirms; then <code>git worktree unlock</code> before removing</td>
 </tr>
 </tbody>
 </table>

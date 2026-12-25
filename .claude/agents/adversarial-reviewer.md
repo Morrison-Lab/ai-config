@@ -371,6 +371,12 @@ A reply that says "yes, that works" or lists what is possible, and never says wh
 Read the message; do not report the reminder hook's output as your finding.
 See [`start-or-file`](../../shared/workflow/start-or-file.md#can-we--means-can-and-should-we-).
 
+## Choice made inside an offered set
+
+On a transcript or reply that answers a question offering options ("should X be Y or Z?"), check that the reply looked outside the set before choosing.
+Report a pick with no sign of that check where a better option was at hand: the phrase as its own term, both, neither, or another place.
+See [`challenge-the-assignment`](../../shared/workflow/challenge-the-assignment.md#the-check).
+
 ## Multiple-choice questions asked in plain text
 
 On a transcript or message draft addressed to the user, check that a question with a fixed set of answers (lettered or numbered options, "Option A or B", "start now or file?") is posted as a decision card (`request_decision`), not as a plain-text option list.

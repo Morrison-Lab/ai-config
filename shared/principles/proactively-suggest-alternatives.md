@@ -139,6 +139,7 @@ Follow a structured, constructive presentation:
 - **[`challenge-the-assignment`](../workflow/challenge-the-assignment.md)**:
   Interrogating task briefs, instructions, and premises before executing them;
   this principle focuses on expanding the solution space for valid goals.
+  When the user offers a set of options, its [check](../workflow/challenge-the-assignment.md#the-check) lists the usual ones outside the set.
 - **[`challenge-unnecessary-complexity`](../workflow/challenge-unnecessary-complexity.md)**:
   The review-time counterpart that flags complexity in existing code;
   this principle catches complexity before it is built.

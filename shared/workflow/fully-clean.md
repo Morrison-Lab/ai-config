@@ -1036,7 +1036,9 @@ next reply wrongly said it would not remove the request.)
 
 ## Read the check runs before calling a head final
 
-`hooks/no-final-head-unread-checks.py` ([ai-config#5198](https://github.com/Morrison-Lab/ai-config/issues/5198)) denies a reply that calls a head final when no read of that head's check runs returned without error since the last user turn.
+`hooks/no-final-head-unread-checks.py` ([ai-config#5198](https://github.com/Morrison-Lab/ai-config/issues/5198)) denies a reply that calls a head final when no read of any head's check runs, or none of any PR's `mergeable_state`, returned without error since the last user turn ([ai-config#5252](https://github.com/Morrison-Lab/ai-config/issues/5252)).
+Read both in the turn that calls a head final.
+The hook does not match either read to this PR, and it does not judge the value, so a `dirty` state still means the head is not final.
 rme#1450 had `build` still running and ai-config#5186 was reported before its CI was read.
 
 - **Do:** read the check runs live (`get_check_runs`, or `gh api repos/<r>/commits/<sha>/check-runs?per_page=100`), count them against `total_count`, and only then write "final".

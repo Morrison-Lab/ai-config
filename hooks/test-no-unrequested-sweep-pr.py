@@ -9,7 +9,7 @@ import tempfile
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-unrequested-sweep-pr.py")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
-from card_answer_fixtures import card, relayed_tap, tap  # noqa: E402
+from card_answer_fixtures import card, dequeued, relayed_tap, tap  # noqa: E402
 
 MCP = "mcp__github__create_pull_request"
 LIMIT = 10  # the hook's default: the 11th PR on one ask is denied
@@ -107,6 +107,10 @@ CASES = [
     ("a tap whose consequence alone names PRs allows more",
      [ASK] + card("Keep going?", [("Yes", "Opens the next 12 pull requests.")])
      + [tap("Yes", "Keep going?")] + prs(LIMIT + 1, 100), False, {}),
+    ("a mid-turn tap choosing more PRs allows more",  # ai-config#6107
+     [ASK] + [queued(tap("Open all", "Open the remaining PRs?"))] + prs(LIMIT + 1, 100), False, {}),
+    ("a dequeued mid-turn tap choosing more PRs allows more",  # ai-config#5989
+     [ASK] + [dequeued(tap("Open all", "Open the remaining PRs?"))] + prs(LIMIT + 1, 100), False, {}),
     ("a declining tap is not an ask",
      [ASK] + card("Open the remaining PRs?", [("Open them", "x"), ("Not now", "Files an issue.")])
      + [tap("Not now", "Open the remaining PRs?", index=1)] + prs(LIMIT, 100), True, {}),

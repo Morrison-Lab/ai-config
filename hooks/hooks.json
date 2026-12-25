@@ -223,6 +223,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-conflicts-after-merge.py",
+            "timeout": 10,
+            "script": "remind-conflicts-after-merge.py",
+            "why": "ai-config#7441: Ezra merged a batch on 2026-12-25 and twice had to ask for the conflicts it caused, since GitHub sends no event when a pull request becomes conflicted. Injects, never blocks: when a prompt carries a notice that a watched pull request merged, asks for the mergeable_state of the session's other open pull requests there."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-learn-from-review.py",
             "timeout": 10,
             "script": "remind-learn-from-review.py",
@@ -2556,6 +2563,18 @@
       }
     ],
     "PostToolUse": [
+      {
+        "matcher": "ReadNotifications",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-conflicts-after-merge.py",
+            "timeout": 10,
+            "script": "remind-conflicts-after-merge.py",
+            "why": "ai-config#7441, the other binding of the UserPromptSubmit reminder of the same name: in a session that queues its notices, the merge arrives in a ReadNotifications result instead of the prompt."
+          }
+        ]
+      },
       {
         "matcher": "Bash",
         "hooks": [

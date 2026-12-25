@@ -37,6 +37,10 @@ TAP_WAKE = re.compile(r'(?:\A|\n)\s*<wake\b[^>]*\breason="decision-chosen"[^>]*>
 PRINCIPAL = re.compile(
     r'<message\b(?=[^>]*\bfrom="human")(?=[^>]*\btrust="principal")'
     r'(?=[^>]*\btrigger="true")[^>]*>(.*?)</message>', re.S)
+# A `queue-operation` record names no origin, so its text must open with the tap's own wake: a wake
+# further in could be one that another session's message quotes.
+QUEUED_TAP = re.compile(r'\A\s*(?:A message arrived in the bound thread[^\n]*\n\s*)?'
+                        r'<wake\b[^>]*\breason="decision-chosen"')
 VERIFIED = re.compile(r"platform verified the tap came from that member", re.I)
 DECISION_ID = re.compile(r"<system-note>\s*decision_id=([\w-]+)\s*</system-note>")
 OPTION_INDEX = re.compile(r"<system-note>\s*option_index=(\d+)\s*</system-note>")
@@ -115,7 +119,14 @@ def record_prompt(rec):
     dropped it (measured 2026-11-24 in a lds project thread: the PR guard denied the repos
     the tap had just named). A peer-origin or task-notification queued command is not the
     member's, so it yields "".
+
+    Some sessions store a mid-turn tap only as a `queue-operation` record with operation
+    `remove` (measured 2026-11-20, ai-config#5989).
     """
+    if rec.get("type") == "queue-operation":
+        content = rec.get("content")
+        tap = rec.get("operation") == "remove" and isinstance(content, str) and QUEUED_TAP.match(content)
+        return content if tap else ""
     att = rec.get("attachment") if isinstance(rec.get("attachment"), dict) else None
     if att is not None:
         if att.get("type") != "queued_command" or att.get("commandMode") == "task-notification" \
@@ -132,7 +143,10 @@ def queued_human_prompt(rec):
     Such a message is an `attachment` record of type `queued_command` with origin `human`, not
     a user record, so a reader that keeps only user records never sees it (ai-config#6135).
     Unlike record_prompt, a missing origin yields "", since the text can grant a permission.
+    A tap in a `queue-operation` record counts too; answers_in_prompt still verifies it.
     """
+    if rec.get("type") == "queue-operation":
+        return record_prompt(rec)
     att = rec.get("attachment")
     if rec.get("type") != "attachment" or not isinstance(att, dict) or att.get("isMeta"):
         return ""

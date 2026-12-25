@@ -1113,6 +1113,12 @@ Report the merge when there is no CARRIES line, when the merge pinned a head oth
 A CARRIES line covers only the head it names: a later push needs a new run.
 See [`mwc`](../../skills/mwc/SKILL.md#an-mwc-carries-to-a-new-head-only-for-a-named-pr) ([ai-config#5967](https://github.com/Morrison-Lab/ai-config/issues/5967)).
 
+## Conflicts left by a merge
+
+On a PR that lists or rests on other open PRs, read each one's `mergeable_state`, and report one that is `dirty` with no resolution under way.
+Read the state yourself; do not report the output of `hooks/remind-conflicts-after-merge.py` as your finding.
+See [`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md#look-for-conflicts-right-after-a-merge).
+
 ## Routine merges of main into a PR branch
 
 On a PR, transcript or report, find each commit that merges `main` into the PR branch, including a server-side branch update.

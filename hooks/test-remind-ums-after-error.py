@@ -173,6 +173,18 @@ REMIND = [
      "a blank line after the marker is a paragraph break, not a wrap -- fires"),
     ([txt("My earlier claim was wrong about the pin.")],
      "my earlier claim was wrong (ai-config#1898 anchored form still fires)"),
+    # ai-config#2446 and #2887, each quoted from the reply that did not fire.
+    ([txt("To answer your question directly: yes, I had stopped, and that was a mistake " + chr(0x2014) +
+          " the PR sat ~90 minutes with unread findings.")], "#2446: that was a mistake"),
+    ([txt("No good reason " + chr(0x2014) + " I had everything I needed and narrated instead of shipping.")],
+     "#2446: no good reason, em dash"),
+    ([txt("No good reason: the repo convention is a cross-reference.")], "#2446: no good reason, colon"),
+    ([txt("You asked why. No good reason.")], "#2446: no good reason, mid-reply"),
+    ([txt('I wrote a plain link with "defined below" by mistake.')], "#2446: by mistake"),
+    ([txt("I caused a problem on main.")], "#2446: I caused a problem"),
+    ([txt("I made a mistake in the count.")], "#2446: I made a mistake"),
+    ([txt("I made a small error there.")], "#2446: I made a small error"),
+    ([txt("My earlier answer was stale and wrong.")], "#2887: stale and wrong"),
 ]
 
 # ai-config#1898: the two `my`-led alternatives had no `\b` before `my`,
@@ -230,6 +242,16 @@ IRREALIS_2997 = [
 
 SILENT = [
     ([txt("All checks are green; nothing to correct.")], "no admission at all"),
+    # The other side of each ai-config#2446 phrase.
+    ([txt("There is no good reason to keep the shim.")], "no good reason, about code"),
+    ([txt("No good reason to keep the shim remains.")], "no good reason to ..., about code"),
+    ([txt("I restored the file that the bot deleted by mistake.")], "someone else's mistake"),
+    ([txt("I fixed it. The bot deleted the file by mistake.")], "by mistake, another sentence"),
+    ([txt("The API caused a timeout.")], "someone else caused it"),
+    ([txt("I made the error message clearer.")], "an error message is not an error"),
+    ([txt("I made a check for the error log.")], "made something else"),
+    ([txt("My earlier answer was checked and right.")], "my earlier answer was right"),
+    ([txt("The check passes even if I made a mistake.")], "irrealis: even if I made a mistake"),
     ([tool("mcp__hearthbot__post_message",
            {"text": "You're right, I was wrong on two counts."}),
       tool("Write", {"file_path": "/x/ai-config/memories/claude-app-projects.md"})],

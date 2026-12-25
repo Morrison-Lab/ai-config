@@ -8,6 +8,7 @@ as one token (the guard inspects Bash command text).
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 
@@ -303,7 +304,13 @@ for tool in MUST_REACH:
         fails += 1
         print(f"FAIL (hooks.json never sends the hook): {tool}")
 
+# ai-config#6691: every refusal names the applier beside the hook by its full path.
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(HOOK)))
+FULL_APPLY = shlex.quote(os.path.join(ROOT, *APPLY.split("/")).replace(os.sep, "/"))
 REFUSALS = [(bash(cmd), text) for cmd, text in MESSAGES]
+REFUSALS += [(call, FULL_APPLY) for call in (
+    bash(C + " other/x"), bash(ORG + " -f name=x"), pwsh(PS_BLOCK[0][0]), {"tool_name": MCP_BLOCK[0]},
+    bash(SITE + " && " + APPLY + " --apply x"))]
 REFUSALS.append(({"tool_name": MCP_BLOCK[0]}, "--org <owner> --apply <name>"))
 REFUSALS.append((pwsh(PS_BLOCK[0][0]), "Run it in the Bash tool"))
 for payload, text in REFUSALS:

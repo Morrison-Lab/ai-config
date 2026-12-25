@@ -61,3 +61,14 @@ when adapting any content, copy first, then modify", and "I didn't say anything 
 
 - **Do:** before writing the rule, list the nouns in the user's sentence and the nouns in your draft, and drop any noun the user did not say.
 - **Don't:** carry the task's nouns (exercises, a lab, a repo) into the rule's wording or scope.
+
+## Keep to the user's words when you record a rule
+
+Ezra, 2026-11-09, after a memory note gained a "never announce it" that Ezra had not said: "keep to your words and add nothing ... paraphrasing is sometimes ok;
+but this went too far".
+The first record of that correction said "paraphrase is fine", and Ezra answered: "fine" != "sometimes ok" ([ai-config#5182](https://github.com/Morrison-Lab/ai-config/issues/5182)).
+
+- **Do:** quote the user's words in the recorded rule where you can, with the date.
+- **Do:** when you paraphrase, check that the strength did not move: "sometimes ok" is not "fine", and "should" is not "must".
+- **Do:** label a condition, a prohibition or a duty of your own as your proposal, and leave it out of the rule until the user answers.
+- **Don't:** add to the rule anything that the user did not ask for.

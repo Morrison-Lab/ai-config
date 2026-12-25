@@ -95,7 +95,7 @@ stays wrong regardless of where in the document it sits.
 ### Preserve crossref ids and anchors when restructuring
 
 In a repository whose fragments are included by other sites (this corpus's
-own `d-morrison/rme`, `Morrison-Lab/mds`, `Morrison-Lab/sds`, and
+own `Morrison-Lab/rme`, `Morrison-Lab/mds`, `Morrison-Lab/sds`, and
 `Morrison-Lab/pds` are all in that position), a heading's path and its
 `#id` are load-bearing: renaming or dropping a heading can rename or drop
 the anchor a host site or a `@crossref` depends on.

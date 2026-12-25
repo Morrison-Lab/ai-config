@@ -201,6 +201,15 @@ import os
 import sys
 import tempfile
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+try:
+    from tool_names import standard_lines  # ai-config#7004, #4390
+except ImportError as _exc:  # broken install: a repeated line counts twice
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+    standard_lines = iter
+
 # The classifier's own denial, as it appears in the tool result.
 #
 # Two guards sit on this text path, and both were measured on 2026-09-02
@@ -343,34 +352,17 @@ def permitted(record, block):
 def records(path):
     """Yield each transcript record once.
 
-    The harness sometimes REPLAYS a record into the same file -- same `uuid`,
-    same `parentUuid`, same timestamp, hundreds of lines apart. Measured
-    2026-09-02: 4 of 1191 transcripts under `~/.claude/projects` carry 4,435
-    such duplicates between them. None has yet landed on a classifier denial,
-    which is why this is a guard rather than a bug report.
-
-    Counting one would be worse than merely wrong. A single denial would read
-    as two, so the reminder would say "you have already used the one retry"
-    when nothing was re-run, withhold the one instruction #2994 asked for, and
-    tell the session to report a count that is double the truth -- inside a
-    message whose closing line is "report what was measured".
-
-    A record with no `uuid` is passed through, since synthetic and older
-    records have none and dropping them would cost real coverage.
+    `standard_lines` drops a line whose `uuid` was already read. Counting a
+    repeat here would be worse than merely wrong: one denial would read as
+    two, so the reminder would say "you have already used the one retry" when
+    nothing was re-run, and tell the session to report double the true count.
     """
-    seen = set()
     with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
+        for line in standard_lines(fh):
             try:
-                rec = json.loads(line)
+                yield json.loads(line)
             except Exception:
                 continue
-            uid = rec.get("uuid") if isinstance(rec, dict) else None
-            if uid is not None:
-                if uid in seen:
-                    continue
-                seen.add(uid)
-            yield rec
 
 
 def read_transcript(path):

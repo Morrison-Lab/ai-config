@@ -125,8 +125,11 @@ out of caution on every single call:
   This is most of a
   Survey phase and most Verify passes in a `pipeline()`.
 - **Judgment-heavy work** --- architecture, a subtle-bug hunt, security
-  review, synthesizing several agents' findings into a design --- inherit the
-  session model (the default) or set `effort: 'high'`/`'xhigh'` explicitly.
+  review, synthesizing several agents' findings into a design --- name a model
+  strong enough for it in `model`, Fable included when it fits best
+  ([`fable-subagents`](fable-subagents.md)), and set
+  `effort: 'high'`/`'xhigh'` when the work needs it.
+  Never leave `model` out to inherit the session's.
   This is almost always a Design/Synthesize phase, not a Survey/Verify one.
 
 Don't build a per-task-type routing matrix beyond this two-bucket split ---

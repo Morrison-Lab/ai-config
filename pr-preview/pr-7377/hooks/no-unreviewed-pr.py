@@ -2053,13 +2053,10 @@ def scan(path):
     # A PR leaves on a draft transition and on any terminal state.
     live = set()
     text = ""
-    # A compacted session's transcript can carry its pre-compaction history
-    # twice (measured on ai-config#2996: 4000 of 5135 `uuid`s repeated). Read
-    # unguarded, each `gh pr create` then arms two obligations while one
-    # request clears only one, so the guard re-fires on a discharged PR. A
-    # line whose `uuid` was already read is the same event, not a new one.
-    # Lines without a `uuid` are kept: nothing identifies them as repeats.
-    seen_uuids = set()
+    # A compacted session's transcript can carry its history twice (measured on
+    # ai-config#2996: 4000 of 5135 `uuid`s repeated). `standard_lines` drops the
+    # repeats: counted, each `gh pr create` would arm two obligations while one
+    # request clears only one, and the guard would re-fire on a discharged PR.
     with open(path, encoding="utf-8", errors="ignore") as fh:
         for line in standard_lines(fh):
             try:
@@ -2068,11 +2065,6 @@ def scan(path):
                 continue
             if not isinstance(m, dict):
                 continue
-            uuid = m.get("uuid")
-            if isinstance(uuid, str) and uuid:
-                if uuid in seen_uuids:
-                    continue
-                seen_uuids.add(uuid)
             blocks = (m.get("message") or {}).get("content") or m.get("content") or []
             if isinstance(blocks, str):
                 blocks = [{"type": "text", "text": blocks}]

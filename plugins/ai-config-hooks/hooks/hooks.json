@@ -2726,7 +2726,7 @@
         ]
       },
       {
-        "matcher": "Bash|mcp__github__.*|mcp__hearthbot__post_message",
+        "matcher": "Bash|mcp__github__.*|mcp__hearthbot__post_message|mcp__hearthbot__edit_message|mcp__hearthbot__message_thread|mcp__hearthbot__message_coordinator",
         "hooks": [
           {
             "type": "command",

@@ -52,6 +52,10 @@ def main():
     check("a claim wrapped over two lines", post("The link target\ndoes not exist."), True)
     check("a history search for that id", post(NAMED, ["git -C mds log --all -S 'def-numerator'"]), False)
     check("a history search for another id", post(NAMED, ["git log --all -S 'def-mean'"]), True)
+    both = "`def-numerator` and `def-integer` do not exist in mcs."
+    check("two ids, each searched on its own",
+          post(both, ["git log --all -S def-numerator", "git log --all -S def-integer"]), False)
+    check("two ids, one searched", post(both, ["git log --all -S def-numerator"]), True)
     check("a search of the current files only", post(NAMED, ["grep -rn def-numerator ."]), True)
     check("any history search, when no id is named", post(INCIDENT, ["git log --all -Sdef-numerator"]), False)
 

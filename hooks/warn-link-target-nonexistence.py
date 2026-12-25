@@ -53,7 +53,7 @@ def posted_bodies(payload):
     from sibling import load_sibling
     tool = str(payload.get("tool_name") or "")
     tool_input = payload.get("tool_input") or {}
-    if tool.startswith("mcp__hearthbot__"):
+    if tool.startswith("mcp__hearthbot__"):  # a post, an edit, or a message to another thread
         return [str(tool_input.get("text") or "")]
     posts = load_sibling(__file__, "no-unlinked-style-guide-citation.py")
     if posts is None:
@@ -99,7 +99,7 @@ def main():
         found = [claim for body in posted_bodies(payload) for claim in claims(body)]
         searches = history_searches(payload.get("transcript_path")) if found else []
         unbacked = [sentence for sentence, ids in found
-                    if not any(all(i in command for i in ids) for command in searches)]
+                    if not searches or not all(any(i in command for command in searches) for i in ids)]
         if unbacked:
             with open(MESSAGE, encoding="utf-8") as fh:
                 note = fh.read().rstrip("\n").replace("{sentence}", unbacked[0][:200])

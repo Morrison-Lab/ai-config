@@ -949,7 +949,7 @@ Ezra, 2026-12-15: "always say which one and link to it" ([ai-config#6781](https:
 
 ## Model and thread choice at launch
 
-On a transcript, brief or skill change that starts a subagent, thread or session, check that a model was chosen for the task (a bounded edit on a lighter tier, a large content pass or hard reasoning on a stronger one) rather than inherited by default, that Fable was considered, and that a Fable launch explains why this task needs it (no approval is required, but inheriting it giving a reason that fits any task, or never telling the user about it is a finding).
+On a transcript, brief or skill change that starts a subagent, thread or session, check that a model was chosen for the task (a bounded edit on a lighter tier, a large content pass or hard reasoning on a stronger one) rather than inherited by default, that Fable was considered, and that a Fable launch explains why this task needs it (no approval is required, but inheriting it, giving a reason that fits any task, or never telling the user about it is a finding).
 On a message that hands new work to an existing thread, check that the transcript shows a reason a new thread would not do (the topic, the files or the context is already there), not a reflex to reuse the nearest thread.
 On a thread start, check that the reasons in its `Model-fit:` line are about that task: the rejected alternative and, for a default pick, why the default suits this task, not a reason that would fit any task or that an earlier launch used.
 On a spawned thread's transcript, check that the model it ran on is the one its launch note names, and that a thread whose note was missing, incomplete or named another model said so to the coordinator.

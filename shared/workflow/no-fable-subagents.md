@@ -17,7 +17,8 @@ Measured 2026-09-01: 10 launches in one session, 8 of them inherited Fable (six 
 Where the reasoning goes:
 
 - **The user:** your next message to them says that you used Fable and why this task needed it, since they do not read launch prompts.
-  No hook checks this, because a hook cannot tell which message explains which launch; the adversarial reviewer does.
+  No hook checks this, because a hook cannot tell which message explains which launch;
+  the adversarial reviewer does.
 - **A subagent:** a line in its prompt, `Model-fit: fable -- <why it fits this task>; Alternative: <model> -- <why it was rejected>`.
   `hooks/no-fable-subagent.py` denies a launch that names Fable without that line, and one that omits `model` while the session itself runs on Fable.
 - **A thread or session:** the full `Model-fit:` line, ending in `Fable: chosen because <what this task needs from it>`, which `hooks/require-model-choice.py` checks.

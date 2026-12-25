@@ -45,7 +45,7 @@ Record the decisions (keep / link / move, with the destination) in the issue bef
 
 Apply the rules from their canonical homes. Read these, rather than working from memory:
 
-Prose: [`use-preferred-style`](../../skills/use-preferred-style/SKILL.llms.md), [`plain-prose`](../../shared/writing/plain-prose.md), [`semantic-line-breaks`](../../shared/writing/semantic-line-breaks.md), and psw’s `chapters/word-choice.qmd`, `chapters/conciseness.qmd` and `chapters/defining-terms.qmd`.
+Prose: [`use-preferred-style`](../../skills/use-preferred-style/SKILL.llms.md), [`plain-prose`](../../shared/writing/plain-prose.md), [`semantic-line-breaks`](../../shared/writing/semantic-line-breaks.md), and psw’s `chapters/word-choice.qmd`, `chapters/conciseness.qmd` and `chapters/defining-terms.qmd`. Also read every file in psw’s `chapters/naming-terms/`, `chapters/statistical-terms/` and `chapters/referring-to-terms/`. The three chapters with those names keep their rules in these files, so the chapter file itself shows headings and no rules.
 
 A misnomer is explained in or right after its definition: [`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined).
 

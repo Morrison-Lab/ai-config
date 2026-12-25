@@ -25,7 +25,7 @@ A visual follows these figure rules:
 - the code chunk comments what it does and why;
 - colors are colorblind-safe.
 
-Every example gets one (Ezra, 2026-10-23, [psw rule](https://morrison-lab.github.io/psw/chapters/teaching.html)):
+Every example gets one (Ezra, 2026-10-23, [psw rule](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#show-each-idea-applied-and-in-a-figure)):
 give each `#exm-` div a figure of its data, model or results in the same PR that writes or edits it, without being asked.
 Put the figure in the div or in a `_fig` subfile it includes.
 When there is nothing to plot, such as a single number, put `<!-- no-figure: reason -->` in the div.
@@ -38,7 +38,7 @@ gha `check-exm-figures` fails such a reason ([gha#2422](https://github.com/Morri
 Each notes repo enforces this by calling the gha `check-exm-figures` workflow (warn-only, diff-scoped),
 so an example without a figure is flagged at review once that repo's caller has merged.
 
-Every definition is followed by an example with a figure (Ezra, 2026-12-01, [psw rule](https://morrison-lab.github.io/psw/chapters/defining-terms.html)): put the figure in the first `#exm-` div after each `#def-` div, drawing that example's specific case, and keep the definition itself general.
+Every definition is followed by an example with a figure (Ezra, 2026-12-01, [psw rule](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms)): put the figure in the first `#exm-` div after each `#def-` div, drawing that example's specific case, and keep the definition itself general.
 A figure has to plot something specific, so a figure inside a definition narrows it to one case or is a vague schematic.
 For a function of one or two inputs, the example graphs one specific function, in 2D or 3D.
 A schematic of the general idea (a tangent line on a generic curve) may stay in a definition, but it is optional and never replaces the example's figure;

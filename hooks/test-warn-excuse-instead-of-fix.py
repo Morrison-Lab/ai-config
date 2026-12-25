@@ -141,6 +141,7 @@ class Silent(unittest.TestCase):
                      "The review has no remaining non-blocking items.",
                      "The review found no other non-blocking issues.",
                      "None of these are pre-existing.",
+                     "No findings are pre-existing.",
                      "The hook does not fire on it, by design.",
                      "The hook does not flag it, which is correct.",
                      "I addressed both non-blocking findings in abc1234.",

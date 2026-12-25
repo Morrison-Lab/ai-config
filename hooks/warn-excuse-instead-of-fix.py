@@ -88,7 +88,8 @@ EXCUSES = (
 # opens with "no" still warns.
 NONE_FOUND = re.compile(
     r"\b(?:no|zero|0)\s+(?:(?:new|other|remaining|open|blocking|or)\s+){0,3}" + MINOR + r"\b"
-    r"|\bnone\s+of\s+(?:these|those|them)\s+(?:is|are|was|were)\s+" + MINOR + r"\b", re.I)
+    r"|\b(?:none\s+of\s+(?:these|those|them)|(?:no|zero|0)\s+" + FINDING + r")"
+    r"\s+(?:is|are|was|were)\s+" + MINOR + r"\b", re.I)
 ISSUE_LINK = " (issue link) "
 # What was done. NEGATED, in the same clause before it, cancels it.
 DONE = re.compile(

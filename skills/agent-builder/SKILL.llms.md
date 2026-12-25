@@ -40,7 +40,7 @@ omitClaudeMd: true           # only when body and brief carry all it needs
 ---
 ```
 
-Body shape: an opening line “You are the `<role>` half of the `<skill>` skill.”, a numbered procedure for what to check/verify/mine, an explicit output-shape spec (what to return, in what order), and a closing reminder of exactly which mutating tools are absent and why avoiding shell-based writes with the tools it does have is instruction-level discipline, not harness-enforced. Match the tone and structure of the three existing agents — they read almost as a template.
+Body shape: an opening line “You are the `<role>` half of the `<skill>` skill.”, a numbered procedure for what to check/verify/mine, an explicit output-shape spec (what to return, in what order), and a closing reminder of exactly which mutating tools are absent and why avoiding shell-based writes with the tools it does have is instruction-level discipline, not harness-enforced. Say too that some harnesses grant Edit and Write despite the allowlist. Match the tone and structure of the three existing agents — they read almost as a template.
 
 ## Conventions (match the existing family)
 

@@ -46,6 +46,11 @@ its PRs stall or get routed around (ai-config#6537). The callers carry
 repo-specific inputs, so add them by the `configure-repo` skill's step 3, not
 from a template here. A missing pair counts as unwired.
 
+It also reports, but does not change, a wired file that the repo's own
+.gitignore hides: a plain `git add -A` leaves such a file out of the commit
+(ai-config#4252). The report prints the `git add -f` that adds it, and the file
+counts as unwired until git tracks it.
+
 `--check` writes nothing and exits 1 when any repo is unwired.
 """
 from __future__ import annotations
@@ -53,6 +58,8 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shlex
+import subprocess
 import sys
 from pathlib import Path
 
@@ -218,6 +225,17 @@ def missing_review_callers(repo: Path) -> list[str]:
             if f"Morrison-Lab/gha/.github/workflows/{name}@" not in calls]
 
 
+def hidden_by_gitignore(repo: Path, names: list[str]) -> list[str]:
+    """The names git ignores and does not track. None outside a git checkout."""
+    if not any((p / ".git").exists() for p in (repo.resolve(), *repo.resolve().parents)):
+        return []
+    result = subprocess.run(["git", "-C", str(repo), "check-ignore", "--", *names],
+                            capture_output=True, encoding="utf-8")
+    if result.returncode not in (0, 1):  # 1 means that no name is ignored
+        raise SystemExit(f"error: git check-ignore failed in {repo}: {result.stderr.strip()}")
+    return result.stdout.splitlines()
+
+
 def wire(repo: Path, check: bool, enable_plugin: bool) -> bool:
     """Wire one repo. Returns True when it was already fully wired."""
     if is_ai_config(repo.resolve()):
@@ -238,7 +256,17 @@ def wire(repo: Path, check: bool, enable_plugin: bool) -> bool:
     if missing:
         print(f"{repo}: todo  add gha review callers for {', '.join(missing)} "
               "(skills/configure-repo step 3; not written here)")
-    already_wired = (settings is None and ignore is None and not missing
+    wired = [".claude/settings.json"]
+    for name, (_, text) in zip(("AGENTS.md", "CLAUDE.md"), docs):
+        if text is not None or ((repo / name).exists() and BEGIN in (repo / name).read_text(encoding="utf-8")):
+            wired.append(name)
+    if (repo / "DESCRIPTION").exists():
+        wired.append(".Rbuildignore")
+    hidden = hidden_by_gitignore(repo, wired)
+    if hidden:
+        print(f"{repo}: todo  .gitignore hides {', '.join(hidden)}; "
+              f"run: git -C {shlex.quote(str(repo))} add -f {' '.join(hidden)}")
+    already_wired = (settings is None and ignore is None and not missing and not hidden
                      and all(text is None for _, text in docs))
     if check:
         return already_wired

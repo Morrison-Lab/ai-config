@@ -2,6 +2,7 @@
 """Tests for scripts/wire-repo-config.py (ai-config#4206)."""
 import importlib.util
 import json
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -232,6 +233,34 @@ class WireRepoConfig(unittest.TestCase):
     def test_non_package_gets_no_rbuildignore(self):
         self.run_main()
         self.assertFalse((self.repo / ".Rbuildignore").exists())
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True)
+
+    def test_wired_files_hidden_by_gitignore_are_reported_until_tracked(self):
+        self.git("init", "-q", "-b", "main")
+        (self.repo / ".gitignore").write_text("*.md\n.claude\n", encoding="utf-8")
+        _, out = self.run_main()
+        self.assertIn("todo  .gitignore hides .claude/settings.json, AGENTS.md; ", out)
+        self.assertIn("add -f .claude/settings.json AGENTS.md", out)
+        self.assertEqual(self.run_main("--check")[0], 1)
+        self.git("add", "-f", ".claude/settings.json", "AGENTS.md")
+        code, out = self.run_main("--check")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("hides", out)
+
+    def test_check_reports_a_hidden_file_before_writing_it(self):
+        self.git("init", "-q", "-b", "main")
+        (self.repo / ".gitignore").write_text(".claude\n", encoding="utf-8")
+        _, out = self.run_main("--check")
+        self.assertIn("todo  .gitignore hides .claude/settings.json; ", out)
+        self.assertFalse((self.repo / ".claude").exists(), "--check wrote a file")
+
+    def test_unrelated_gitignore_entries_are_quiet(self):
+        self.git("init", "-q", "-b", "main")
+        (self.repo / ".gitignore").write_text("_site/\n", encoding="utf-8")
+        self.assertNotIn("hides", self.run_main()[1])
+        self.assertEqual(self.run_main("--check")[0], 0)
 
     def test_ai_config_and_its_subdirectories_are_skipped(self):
         (self.repo / ".claude-plugin").mkdir()

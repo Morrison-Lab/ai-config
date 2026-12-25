@@ -86,8 +86,20 @@ When both branches already exist, test overlap mechanically first: merge the dep
 git merge-tree --write-tree --merge-base=origin/<base-branch> origin/main origin/<dependent-branch>
 ```
 
-Exit 1 (a conflict) is evidence for Test B.
-Exit 0 is evidence against it, but not proof: a file with `merge=union`, or two appends git can order, merges silently.
+`scripts/check-stack-need.py` runs that merge and the "needed symbol" half of Test A together, from fetched refs:
+
+```bash
+git fetch origin main <base-branch> <dependent-branch> -q
+python3 scripts/check-stack-need.py origin/<base-branch> origin/<dependent-branch>
+```
+
+It exits 1 on `NOT NEEDED`, meaning that it found no link: read both diffs, then re-point the PR at `main` unless its issue, its prose or something the base deletes ties it to the base.
+It exits 0 on `NEEDED`, and on `UNDECIDED`, which lists the shared files, or the words the base defines, to read.
+It exits 2 when it cannot decide, such as on a ref that was not fetched.
+It also reads as `NEEDED` when both branches use the same new word by chance, so check the names it prints.
+
+An exit 1 from `git merge-tree` itself (a conflict) is evidence for Test B.
+Its exit 0 is evidence against it, but not proof: a file with `merge=union`, or two appends git can order, merges silently.
 So after exit 0, read the shared files' hunks for the same-insertion-point case above.
 If they land in different regions and Test A shows no dependency, branch from `main` (or re-point an existing stack there).
 In the [mds#728](https://github.com/Morrison-Lab/mds/issues/728) exercise stack (2026-11-12), a 6-PR chain was stacked on an unrelated 4-PR chain although this command exited 0 for it.

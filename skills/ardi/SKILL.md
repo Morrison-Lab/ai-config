@@ -34,6 +34,10 @@ Session worktree: <output of git rev-parse --show-toplevel>
 _Posted by Claude Code (AI agent) --- not written by a human._"   # COMMENT_PR
 ```
 Skip if your most recent comment already says so and is still live --- claims expire 2 hours after the most recent push or comment, and an expired one needs reasserting, per [`claim-pr`](../../shared/workflow/claim-pr.md).
+When the PR's base is another PR's branch, run `git fetch origin main <base-branch> <branch> -q`,
+then `python3 scripts/check-stack-need.py origin/<base-branch> origin/<branch>` once here;
+on `NOT NEEDED`, re-point it at `main` per [`stack-prs`](../stack-prs/SKILL.md), so it does not wait for an unrelated PR ([ai-config#5605](https://github.com/Morrison-Lab/ai-config/issues/5605)).
+
 (`COMMENT_PR` and the other bracketed tokens below are abstract operation tokens --- resolve to your model's tool via [`tool-mappings.md`](../../tool-mappings.md).)
 
 2. **Read every review, not only the latest.**

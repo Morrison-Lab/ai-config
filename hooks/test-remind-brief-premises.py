@@ -583,7 +583,9 @@ def gh_stub(body):
     left it unpinned would move with whatever a real `gh` reported.
     """
     d = tempfile.mkdtemp()
-    write_fake_exe(d, "gh", "#!/bin/sh\n" + body + "\n")
+    write_fake_exe(d, "gh", "#!/bin/sh\n"
+                   '[ "$*" = "pr view --json number" ] || exit 1\n'
+                   + body + "\n")
     return d
 
 

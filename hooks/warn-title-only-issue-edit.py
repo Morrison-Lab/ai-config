@@ -112,8 +112,13 @@ _AGENT_NOTICE_LIB = os.path.join(
 if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
-from shell_segments import split_segments  # noqa: E402 -- ai-config#2189
 from sibling import load_sibling  # noqa: E402 -- ai-config#2018
+try:
+    from shell_segments import split_segments  # ai-config#2189
+except ImportError as _exc:
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/shell_segments.py "
+          f"({_exc}); reading each command as one segment", file=sys.stderr)
+    split_segments = None
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 
@@ -310,7 +315,7 @@ def extract_edit_events(entries):
                 if not command:
                     continue
                 stripped = strip_heredocs(command) if strip_heredocs else command
-                segments = split_segments(stripped)
+                segments = split_segments(stripped) if split_segments else [stripped]
                 for segment in segments:
                     call = parse_edit_segment(segment)
                     if call:

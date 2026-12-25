@@ -27,7 +27,9 @@ appears within seconds. When no run of this commit has such a moment
 in the `TRIGGER_LAG` before the `workflow_run` run was created, that run is
 listed as "not counted" and does not affect the verdict. Every doubtful
 case is counted: a missing timestamp, a run that was re-run (its earlier
-finish time is gone), or a coincidence in time. Runs started by a comment
+finish time is gone), or a coincidence in time. The one exception is a run
+of this commit that GitHub creates later than `TRIGGER_LAG`: it is listed as
+"not counted" too, so read that list. Runs started by a comment
 or a review are not possible triggers: they attach to `main`'s HEAD too,
 but they are about a PR.
 

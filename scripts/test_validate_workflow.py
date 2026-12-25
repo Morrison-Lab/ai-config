@@ -46,6 +46,9 @@ if job is not None:
         # checks out and so counts other PRs' lines as added (ai-config#7412).
         check("base-ref names the PR's base branch",
               base_ref.strip() == BASE, repr(base_ref))
+    runs = [str(st.get("run", "")) for st in job.get("steps", [])]
+    check("the job fails when the base branch was not fetched, before any step uses it",
+          len(runs) > 1 and "git rev-parse --verify" in runs[1] and BASE in runs[1], repr(runs[:2]))
     stale = [st.get("name") for st in job.get("steps", [])
              if "pull_request.base.sha" in str(st.get("run", ""))]
     check("no step diffs against the event's base SHA", not stale, repr(stale))

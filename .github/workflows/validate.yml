@@ -1067,6 +1067,12 @@ jobs:
           # when the base commit is absent, so a shallow clone here would turn
           # the gate vacuous without turning anything red.
           fetch-depth: 0
+      - name: Check that the base branch was fetched
+        # Every step below diffs against this ref, and two of them only warn
+        # when it is missing, so its absence fails the job here (ai-config#7412).
+        run: >-
+          git rev-parse --verify
+          "origin/${{ github.base_ref || github.event.repository.default_branch }}^{commit}"
       - name: Check new markdown lines for missing semantic breaks
         uses: Morrison-Lab/gha/check-new-line-breaks@f7de7d78ed6d4e2a53bb45ed66d32a052fd54eca # v3 on 2026-12-24
         with:

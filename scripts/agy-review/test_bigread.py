@@ -146,6 +146,11 @@ def test_says_nothing_found(body, expected):
     assert bigread.says_nothing_found(body) is expected
 
 
+def test_a_short_clean_part_with_a_note_is_not_clean():
+    assert not bigread.is_clean("CLEAN", "No issues, but the title has a typo.")
+    assert bigread.is_clean("CLEAN", "All good.")
+
+
 def test_read_chunk_retries_findings_that_say_nothing_was_found(monkeypatch):
     answers = [EXPLAINED + "\nVERDICT: FINDINGS", EXPLAINED + "\nVERDICT: CLEAN"]
     monkeypatch.setattr(bigread.subprocess, "run", lambda *a, **k: bigread.subprocess.CompletedProcess(

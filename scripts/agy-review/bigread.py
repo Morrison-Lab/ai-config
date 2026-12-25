@@ -53,7 +53,7 @@ def says_nothing_found(body):
 def is_clean(verdict, body):
     """True when a part reports nothing: a CLEAN part that lists notes is not clean."""
     return verdict == "CLEAN" and (says_nothing_found(body) or (
-        len(body) <= CLEAN_NOTE_CHARS and not re.search("non-blocking", body, re.I)))
+        len(body) <= CLEAN_NOTE_CHARS and not NOTE_RX.search(body)))
 
 
 TAIL = (

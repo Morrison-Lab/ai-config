@@ -45,6 +45,18 @@ See also [`report-mistakes-proactively`](report-mistakes-proactively.md).
 - **Don't:** batch a PR subscription tool call with the PR creation call.
 - **Don't:** compute or predict a PR number based on recent repo activity.
 
+**Blocked on another PR.**
+When your PR waits on a PR that another thread owns, watch that PR yourself
+([ai-config#6931](https://github.com/Morrison-Lab/ai-config/issues/6931), from lds#4127 waiting on lds#4032 on 2026-12-18).
+
+- **Do:** subscribe to the blocking PR, and arm a wake every few hours that reads its state, since no webhook reports a merge.
+- **Do:** when it merges, merge `main` into your branch, rerun the checks, and post the result in the same turn.
+- **Do:** when it closes without merging, say so, and say what your PR does without it.
+- **Don't:** ask the user to tell you when the blocking PR merges.
+  The state is one read away.
+- **Don't:** push to the blocking PR or drive it because yours waits on it.
+  Message its thread if it is stuck.
+
 **Review-only.**
 Do not start ARDI, do not push fixes, and do not merge.
 Leave the findings and stop unless asked to iterate.

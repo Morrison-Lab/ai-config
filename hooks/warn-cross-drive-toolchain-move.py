@@ -35,7 +35,7 @@ The two halves are both transcript-decidable:
      one of which names a package library, depot, or VM disk image. The
      `wsl --import`/`--move` arm is the deliberate exception: the verb itself
      supplies both facts, so it needs neither a second volume nor a
-     recognised toolchain path -- and its SOURCE tar is exempt from the
+     recognised toolchain path -- and its SOURCE file is exempt from the
      backup test too, so an export landing in a backup directory does not
      silence the import beside it (see the comment at that arm);
   2. session history -- whether any earlier tool call asked what the physical
@@ -289,6 +289,12 @@ ARCHIVE_FILE = re.compile(
     r"\.(?:tar|tar\.gz|tgz|tar\.xz|txz|tar\.zst|zip|7z|iso|vhdx?\.gz)"
     r"(?=[\"'\s]|$)", re.I)
 
+# With `--vhd`, a `wsl --import` reads its image from a `.vhdx` SOURCE, so that
+# file is no more the live image's location than a tar is. Without the flag a
+# `.vhdx` is live: `--import-in-place` registers the file where it stands.
+VHD_IMPORT = re.compile(r"\s--vhd(?=\s|$)", re.I)
+VHD_FILE = re.compile(r"\.vhdx?$", re.I)
+
 # ---------------------------------------------------------------------------
 # What discharges the obligation: any earlier (or same-command) tool call that
 # asks what the physical media are.
@@ -365,8 +371,10 @@ def find_risky_move(command):
     backup/archive path token. The `wsl --import`/`--move` arm is exempt from
     the last three, not the middle two: the verb names the operation and the
     subject, so one volume and no recognised toolchain token still warn (W4),
-    and its SOURCE tar is excluded from the backup test too, so an export
-    landing in `D:\\Backup` does not silence the import beside it (W24).
+    and only its destination takes the backup test, so an export landing in
+    `D:\\Backup` does not silence the import beside it (W24, W25).
+    A destination with no drive letter is not seen. Such an import stays
+    silent, since the only path left to name is its source (S23, S29).
     A `--move` INTO a backup-named path is still exempt, that token being
     live rather than an archive (S27).
     """
@@ -419,26 +427,26 @@ def find_risky_move(command):
         if not volumes or (len(volumes) < 2 and not is_wsl):
             continue
 
-        # On the wsl arm the SOURCE tar is excluded from the backup test as
-        # well as from the named token. A `wsl --export` tar idiomatically
-        # lands under a backup or archive directory, and testing it here made
-        # the canonical export-then-import recipe silent -- the same shape as
-        # the R-3 fallback: an incidental token elsewhere in the command
-        # suppressing the arm (round-10 review). `--move`ing an install INTO
-        # a backup-named path is still exempt, because that token is live.
-        backup_scope = ([raw for _, raw in tokens if not ARCHIVE_FILE.search(raw)]
-                        if is_wsl else [raw for _, raw in tokens])
+        # `wsl --import <Distro> <InstallLocation> <FileName>` puts the
+        # DESTINATION first, so `live[0]` is the live image's location, and
+        # everything after it is a source or a redirect. Only the destination
+        # takes the backup test: a `wsl --export` file idiomatically lands
+        # under a backup directory, and testing it here silenced the canonical
+        # export-then-import recipe, first for a tar (round-10 review) and
+        # then for a `.vhdx` (#3725). `--move`ing an install INTO a
+        # backup-named path is still exempt, because that token is live.
+        live = [raw for _, raw in tokens
+                if not ARCHIVE_FILE.search(raw)
+                and not (VHD_IMPORT.search(segment) and VHD_FILE.search(raw))]
+        backup_scope = live[:1] if is_wsl else [raw for _, raw in tokens]
         if any(BACKUP.search(raw) for raw in backup_scope):
             continue
 
         if is_wsl:
-            # `wsl --import <Distro> <InstallLocation> <FileName>` puts the
-            # DESTINATION first, so `live[0]` is the live image's location.
             # This arm runs BEFORE the generic TOOLCHAIN scan, because a
             # `--vhd` import's SOURCE is itself a `.vhdx` and the generic scan
             # picked it -- naming the argument an HDD is arguably right for
             # and omitting the one it is not (finding R-5).
-            live = [raw for _, raw in tokens if not ARCHIVE_FILE.search(raw)]
             toolchain = live[0] if live else None
         else:
             toolchain = next(

@@ -14,6 +14,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -334,6 +335,55 @@ try:
     payload_p1 = {"tool_name": "Bash", "tool_input": {"command": "git commit -m 'oops'"}, "transcript_path": p1}
     hit = hook.offending("Bash", payload_p1["tool_input"], payload_p1)
     check("must detect read-only persona even when prohibitive brief mentions forbidden write words", hit is not None, True)
+
+    # 12z. An injected skill body (isMeta) ahead of the brief is not the brief (#3861)
+    META = {"type": "user", "isMeta": True}
+    READ_ONLY = "This is a read-only review; only inspect and report findings. Do not edit or commit."
+    WRITE = "Implement the parser, run its tests, and commit the result."
+    for label, meta_text, brief, blocked in (
+        ("a read-only skill body does not make a writing brief read-only", READ_ONLY, WRITE, False),
+        ("a read-only brief is still found behind two skill bodies", WRITE, READ_ONLY, True),
+    ):
+        p_meta = os.path.join(prohibitive_dir, "subagents", "agent-meta.jsonl")
+        with open(p_meta, "w", encoding="utf-8") as tf:
+            # One body loaded by a Skill call, one the harness injected.
+            for extra in ({"sourceToolUseID": "toolu_1"}, {}):
+                tf.write(json.dumps({**META, **extra, "message": {"content": meta_text}}) + "\n")
+            tf.write(json.dumps({"type": "user", "message": {"content": brief}}) + "\n")
+        payload_meta = {"tool_name": "Bash", "tool_input": {"command": "git commit -m 'x'"}, "transcript_path": p_meta}
+        hit = hook.offending("Bash", payload_meta["tool_input"], payload_meta)
+        check(label, hit is not None, blocked)
+    # The first typed message is the brief, and a lone injected record still is one.
+    for label, records, blocked in (
+        ("a later read-only message does not replace a writing brief",
+         [(WRITE, {}), (WRITE, {"isMeta": True}), (READ_ONLY, {})], False),
+        ("a brief that is itself injected still counts when nothing was typed",
+         [(READ_ONLY, {"isMeta": True, "sourceToolUseID": "toolu_1"})], True),
+        ("a writing brief in text blocks is not replaced by a later message",
+         [([{"type": "text", "text": WRITE}], {}), (READ_ONLY, {})], False),
+        ("a read-only brief in text blocks is found, past a tool result",
+         [([{"type": "tool_result", "content": WRITE}], {}),
+          ([{"type": "text", "text": READ_ONLY}], {})], True),
+    ):
+        with open(p_meta, "w", encoding="utf-8") as tf:
+            for text, extra in records:
+                tf.write(json.dumps({"type": "user", **extra, "message": {"content": text}}) + "\n")
+            # A line that is JSON but not an object is skipped, not fatal.
+            tf.write('[1]\nnull\n')
+        hit = hook.offending("Bash", payload_meta["tool_input"], payload_meta)
+        check(label, hit is not None, blocked)
+    # A missing helper module leaves the guard on.
+    with tempfile.TemporaryDirectory() as broken:
+        os.makedirs(os.path.join(broken, "hooks"))
+        lib = os.path.join(broken, "scripts", "lib")
+        shutil.copytree(os.path.join(os.path.dirname(HERE), "scripts", "lib"), lib)
+        os.remove(os.path.join(lib, "transcript_meta.py"))
+        copy = shutil.copy(hook.__file__, os.path.join(broken, "hooks"))
+        run = subprocess.run(
+            [sys.executable, copy], input=json.dumps(payload_meta), text=True,
+            encoding="utf-8", capture_output=True, check=False)
+        check("a missing transcript_meta.py leaves the guard on",
+              '"deny"' in run.stdout, True)
 
     # 12b. Verbatim agent prompt containing 'Edit and Write' in its read-only description
     p2 = os.path.join(prohibitive_dir, "subagents", "agent-adv-prompt.jsonl")

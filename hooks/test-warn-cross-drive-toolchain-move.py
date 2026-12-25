@@ -277,6 +277,14 @@ CASES = {
     # ...but --move INTO a backup-named path is still exempt: that
     # token is LIVE, not an archive, so the backup test still sees it.
     "S27": bash(r"wsl --manage Ubuntu --move D:\Backup\WSL\Ubuntu"),
+    # #3725: the `--vhd` flavour of W24, whose source is a `.vhdx`.
+    "W25": bash(r"wsl --import Ubuntu D:\WSL\Ubuntu D:\Backup\u.vhdx --vhd"),
+    # The destination decides, so an import INTO a backup is still exempt.
+    "S28": bash(r"wsl --import Ubuntu D:\Backup\WSL C:\dl\u.vhdx --vhd"),
+    # The `--vhd` twin of S23: only the source carries a drive.
+    "S29": bash(r"wsl --import Ubuntu . C:\dl\u.vhdx --vhd"),
+    # Without `--vhd` the `.vhdx` IS the live image.
+    "W26": bash(r"wsl --import-in-place Ubuntu D:\WSL\ext4.vhdx"),
 }
 
 EXPECTED = {cid: cid.startswith("W") for cid in CASES}
@@ -285,6 +293,11 @@ WHY = {
     "S1": "an ordinary backup -- the HDD is the correct destination",
     "W24": r"the export tar living under D:\Backup must not silence the "
            "import of the live image beside it",
+    "W25": r"the export .vhdx living under D:\Backup must not silence the "
+           "import of the live image beside it",
+    "S28": "an import INTO a backup path is a backup",
+    "S29": "the only drive-bearing token is the source .vhdx",
+    "W26": "`--import-in-place` names the live image itself",
     "S27": "--move INTO a backup path is a backup: the destination is "
            "live, so the backup test still applies to it",
     "W23": "an unrelated `cp` earlier in the command must not suppress the "
@@ -465,8 +478,8 @@ MUTATIONS = {
           "        if toolchain is None:\n            toolchain = tokens[0][1]")],
         # every ordinary cross-drive copy starts warning, including S17's
         # media move (whose tokens the segment scoping already isolates) and
-        # S23, whose only token is a cold tar
-        {"S2", "S3", "S15", "S17", "S23"},
+        # S23 and S29, whose only token is a cold tar or `.vhdx`
+        {"S2", "S3", "S15", "S17", "S23", "S29"},
     ),
     "M4_backup_exemption": (
         "a copy to a backup/archive/snapshot location is a backup, and an "
@@ -483,7 +496,8 @@ MUTATIONS = {
         # because that destination is LIVE, so the backup test still
         # sees it -- which is what keeps the round-10 archive carve-out
         # from swallowing the whole exemption on the wsl arm.
-        {"S4", "S5", "S19", "S27"},
+        # S28 is the same exemption for an import's destination.
+        {"S4", "S5", "S19", "S27", "S28"},
     ),
     "M5_heredoc_and_comment_strip": (
         "a heredoc body is content being written, not a command being run, "
@@ -560,15 +574,31 @@ MUTATIONS = {
     "M15_archive_is_not_the_live_image": (
         "the `.tar` in a `wsl --import` is the SOURCE an HDD is right for; "
         "naming it instead of the install location inverts the advice",
-        [("        live = [raw for _, raw in tokens "
-          "if not ARCHIVE_FILE.search(raw)]",
-          "        live = [raw for _, raw in tokens]")],
+        [("                if not ARCHIVE_FILE.search(raw)\n",
+          "                if True\n")],
         # W11 still warns either way -- only the NAMED token changes there,
         # which `verdict()` cannot see, so the unit assertion above is what
         # pins that half. S23 is the boolean half: its only drive-bearing
         # token IS the archive, so losing the filter turns a silent command
         # into a warning about a cold tar.
         {"S23"},
+    ),
+    "M15b_vhd_source_is_not_the_live_image": (
+        "with `--vhd` the `.vhdx` is the import's SOURCE, as a tar is",
+        [("VHD_IMPORT.search(segment) and VHD_FILE.search(raw)", "False")],
+        {"S29"},
+    ),
+    "M15c_vhd_needs_the_flag": (
+        "without `--vhd` a `.vhdx` is the live image itself",
+        [("VHD_IMPORT.search(segment) and VHD_FILE.search(raw)",
+          "VHD_FILE.search(raw)")],
+        {"W26"},
+    ),
+    "M15d_only_the_destination_takes_the_backup_test": (
+        "a source under a backup directory must not silence the import",
+        [("backup_scope = live[:1] if is_wsl else [raw for _, raw in tokens]",
+          "backup_scope = [raw for _, raw in tokens]")],
+        {"W24", "W25"},
     ),
     # -- clauses added in round 2. Each covers code that round-2 review broke
     # and found NOTHING flipped, which is how R-1, R-3, R-4 and R-5 got in:
@@ -608,10 +638,7 @@ MUTATIONS = {
         "`wsl --import <Distro> <InstallLocation> <FileName>` puts the "
         "destination FIRST, and running the generic toolchain scan instead "
         "preferred a `--vhd` import's `.vhdx` SOURCE to it",
-        [("        if is_wsl:\n            # `wsl --import <Distro> "
-          "<InstallLocation> <FileName>` puts the",
-          "        if False:\n            # `wsl --import <Distro> "
-          "<InstallLocation> <FileName>` puts the")],
+        [("        if is_wsl:\n", "        if False:\n")],
         # W20 keeps warning -- only the NAMED token changes there, which the
         # unit assertions above pin. W4 and W11 are the boolean half: neither
         # `wsl --manage --move D:\WSL\Ubuntu` nor an import whose two tokens
@@ -619,8 +646,9 @@ MUTATIONS = {
         # TOOLCHAIN scan recognises, so losing this arm loses both outright.
         # W23 joins them once the wsl arm stopped being an `if not
         # candidates` fallback: it is an import whose tokens the generic
-        # TOOLCHAIN scan does not recognise either.
-        {"W4", "W11", "W23", "W24"},
+        # TOOLCHAIN scan does not recognise either. S29 warns, since that
+        # scan does recognise its `.vhdx` source.
+        {"W4", "W11", "W23", "W24", "S29"},
     ),
     "M21_backup_list_admission_test": (
         "`vault` and `restore` came off the exemption list for failing the "

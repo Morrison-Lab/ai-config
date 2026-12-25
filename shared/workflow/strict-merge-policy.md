@@ -27,6 +27,11 @@ Merging a Pull Request or Merge Request is strictly controlled across all agents
   `check-pr-fully-clean.py` fails such a PR through `scripts/lib/maintainer_feedback.py`, the merge gate denies it, and `hooks/no-unfetched-pr-state-claim.py` refuses a "ready" claim whose checker run showed the unanswered comment.
   In a cloud container the maintainer logins include the login the container's token acts as, since the user comments from that account there ([ai-config#6321](https://github.com/Morrison-Lab/ai-config/issues/6321)).
   A list sent before the comment is stale, so re-run the checker on each PR right before listing it.
+- **Compare the base with the one the checks ran on, right before merging an older clean head.**
+  Two green pull requests can break the base together with no conflict:
+  one merged nine hours after its clean check and broke a test another had added meanwhile ([ai-config#7307](https://github.com/Morrison-Lab/ai-config/issues/7307)).
+  - **Do:** re-run `check-pr-fully-clean.py`, and when its note names a file the base also changed, run the repository's quick tests on the merged tree.
+  - **Don't:** merge on a clean result from hours ago, or merge the base into every branch to avoid the comparison.
 - **Revert premature or defective merges immediately.**
   If a PR is merged incorrectly, prematurely, or without clean external review approval,
   open a revert PR on `main` immediately and continue on the original PR branch per [`revert-premature-merge.md`](revert-premature-merge.md).

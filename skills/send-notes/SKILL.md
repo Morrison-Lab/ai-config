@@ -110,6 +110,10 @@ Follow the shared Morrison-Lab writing and technical standards:
   When the content moves out of another page, give each example it leaves behind there a linked lead-in to what it applies ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#keep-the-narrative-intact-around-every-insertion-and-removal)).
   Then read the source page's render (the PR preview or a local render) from the heading above the first cut to the heading below the last.
   Green checks are not that read.
+- **Removal after a move**: Before you delete content from a page because another repository now holds it, compare it with the files on that repository's `main`, not with the description of the PR that moved it.
+  List the destination chapter's files (`gh api repos/<owner>/<repo>/contents/_subfiles/<chapter>`), name the counterpart of each item you delete, and check the `#exm-` and `#rem-` divs beside it for copies that should go too.
+  Keep any item that has no counterpart there.
+  [lds#1493](https://github.com/Morrison-Lab/lds/pull/1493) trusted "first three questions" in the move's description, which used an older numbering, and kept two exercises and an example that mds already had ([ai-config#4779](https://github.com/Morrison-Lab/ai-config/issues/4779)).
 - **New example placement**: Insert a new example directly after the div it illustrates, before any later div, never after the block's existing examples ([`lecture-conventions`](../../shared/writing/lecture-conventions.md)).
 - **Allow pragmas on edited lines**: When an edit changes a line carrying a `check-term-links: allow` pragma, reread the pragma's reason and link any term it no longer excuses ([`definition-crossrefs`](../../shared/writing/definition-crossrefs.md)).
 - **Pre-review pass**: Before the PR goes to a person, run the checklist in [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md) with a separate subagent, and answer every review comment by sweeping its whole class, not the commented line.

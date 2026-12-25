@@ -52,12 +52,11 @@ ASKS = [
     re.compile(r"\bplease\s+merge\b", re.I),
     re.compile(_WAITS + r"merge\b", re.I),
     # "Needs your OK" alone may ask for a push or another step (ai-config#5638), so
-    # it needs a form of "merge" in the same clause, or a PR as what waits. The clause
+    # it needs a form of "merge" in the same clause, or a PR earlier in it. The clause
     # ends at . ; ? ! or a line end. Nothing else about the wording is read, so a
-    # clause that names a merge beside an OK for something else is denied too.
-    re.compile(rf"\bmerg(?:e[sd]?|ing)\b[^.;\n?!]*{_WAITS}{_OK}", re.I),
+    # clause that names one of them beside an OK for something else is denied too.
+    re.compile(rf"(?:\bmerg(?:e[sd]?|ing)\b|\bPR\b|#\d+|/pull/\d+)[^.;\n?!]*{_WAITS}{_OK}", re.I),
     re.compile(rf"{_WAITS}{_OK}[^.;\n?!]*\bmerg(?:e[sd]?|ing)\b", re.I),
-    re.compile(rf"(?:\bPR|#\d+|/pull/\d+\))\s+(?:(?:is|still|now)\s+){{0,2}}{_WAITS}{_OK}", re.I),
     re.compile(r"\b(?:waiting|awaiting)\s+(?:for\s+)?(?:you|ezra)\s+to\s+merge\b", re.I),
     # The line he types is a merge ask under another name, and so is the line
     # itself printed for him to paste (ai-config#6017). It needs a word that asks

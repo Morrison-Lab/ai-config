@@ -62,6 +62,8 @@ CASES = [
     ("OK to get it merged", "Needs your OK to get this merged.", True),
     ("OK to push, then merge", "Needs your OK to push, then merge.", True),
     ("a merge in the clause before", "The merge is done; the deploy needs your OK.", False),
+    ("a PR number with no #", "PR 12 needs your OK.", True),
+    ("words between the PR and the OK", "#12 is clean and awaiting your approval.", True),
     ("a PR needs an OK", "PR #12 still needs your OK.", True),
     ("a linked PR awaits approval",
      "[#12](https://github.com/o/r/pull/12) is awaiting your approval.", True),

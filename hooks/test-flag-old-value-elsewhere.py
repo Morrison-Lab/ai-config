@@ -42,7 +42,7 @@ def check(name, ok, detail=""):
 
 
 # (name, old_string, new_string, what the rest of the file holds, wanted value)
-WARNS = [
+EDITS_THAT_WARN = [
     ("the #3457 figure", "It was **46 minutes** old.", "It was **45 minutes** old.",
      'so it guards "as of 04:37 PDT" and not "46 minutes ago"', "46 minutes"),
     ("a value wrapped over a line", "It took 46 minutes in all.",
@@ -55,6 +55,17 @@ WARNS = [
      "measured with 0.24.2.", "0.24.2"),
     ("a value ending a sentence", "pin it at @v1.", "pin it at @v2.",
      "callers use @v1", "@v1"),
+    ("the word before changes too", "It was 46 minutes old.", "It is 45 minutes old.",
+     "46 minutes ago", "46 minutes"),
+    ("a unit that turns singular", "It took 46 minutes.", "It took 1 minute.",
+     "46 minutes ago", "46 minutes"),
+    ("only the tag", "@v1", "@v2", "callers use `@v1`.", "@v1"),
+    ("only the version", "1.2.3", "1.2.4", "needs 1.2.3", "1.2.3"),
+    ("only the pair", "d-morrison/gha", "Morrison-Lab/gha", "clone d-morrison/gha",
+     "d-morrison/gha"),
+    ("an estimate", "about ~46 minutes", "about ~45 minutes", "46 minutes ago",
+     "46 minutes"),
+    ("a percentage", "about 50% of runs", "about 60% of runs", "the 50% figure", "50%"),
 ]
 SILENT = [
     ("a number with no word after it", "the cap is 6.", "the cap is 20.",
@@ -78,21 +89,31 @@ SILENT = [
     ("code", "return m.group(1) or x", "return m.group(2) or x", "m.group(1)"),
     ("a plain word", "the first round found it", "the second round found it",
      "the first round"),
+    ("a slashed word pair", "the text and/or the code", "the text or the code",
+     "this and/or that"),
+    ("a step number", "see step 3 then stop", "see step 4 then stop",
+     "after step 3 then wait"),
+    ("a value dropped while another kind arrives", "It was 46 minutes old.",
+     "It was fixed at @v2.", "46 minutes"),
+    ("a number ending its clause", "In 2026, agents ran it.", "In 2027, agents ran it.",
+     "the 2026 agents"),
+    ("one of two values dropped", "It took 46 minutes, or 45 minutes.",
+     "It took 45 minutes.", "46 minutes"),
     ("a deletion", "It was 46 minutes old.", "It was old.", "46 minutes"),
 ]
 
-for name, old, new, rest, value in WARNS:
-    got = run(old, new, f"{new}\n\n{rest}\n")
+for name, before, after, rest, value in EDITS_THAT_WARN:
+    got = run(before, after, f"{after}\n\n{rest}\n")
     check(f"warns: {name}", f"`{value}` on line" in got, got)
-for name, old, new, rest in SILENT:
-    got = run(old, new, f"{new}\n\n{rest}\n")
+for name, before, after, rest in SILENT:
+    got = run(before, after, f"{after}\n\n{rest}\n")
     check(f"silent: {name}", got == "", got)
 
 OLD, NEW = "It was 46 minutes old.", "It was 45 minutes old."
 got = run(OLD, NEW, NEW + "\n" + "46 minutes\n" * 7)
 check("names five lines and counts the rest", "line 2, 3, 4, 5, 6 and 2 more" in got, got)
 many = " ".join(f"take {n} minutes then" for n in range(20, 25))
-got = run(many, many.replace("minutes", "minutes").replace("2", "3"), many)
+got = run(many, many.replace("2", "3"), many)
 check("names at most three values", got.count("` on line") == 3, got)
 
 check("silent: another tool", run(OLD, NEW, "46 minutes", tool="Write") == "")

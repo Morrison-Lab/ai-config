@@ -6,103 +6,93 @@ second "46 minutes" stayed three paragraphs down. gha#181 took six review
 rounds for the same reason. `flag-stale-adjacent-comment.py` looks ten lines
 around a committed change; this looks through the whole file (ai-config#3458).
 
-The hook compares `old_string` with `new_string` word by word. A replaced value
-counts only when it is distinctive: a number with the word after it
-(`46 minutes`), a tag or version (`@v1`, `1.2.3`), or an `owner/repo` pair. A
-number alone, code punctuation and issue references never count.
+The hook lists the distinctive values of `old_string` and `new_string`: a number
+with the word after it (`46 minutes`), a percentage, a tag or version (`@v1`,
+`1.2.3`), or an `owner/repo` pair. A value was replaced when the edit dropped it
+and brought in another of the same kind: the same unit, the same shape of tag, or
+a pair that shares its owner or its repository. A number alone, code punctuation
+and issue references never count.
 
 Measured 2026-12-25 with each changed hunk of the last 330 commits of ai-config
-and of gha standing for one edit: 11 notes in 8,167 hunks. One was a test's
-placeholder name; the rest pointed at a real earlier tag, owner or model name.
+and of gha standing for one edit: 13 notes in 8,167 hunks. One was a test's
+placeholder name; the rest pointed at a real earlier tag or owner.
 
 Limits: a change made by a shell command carries no old text to compare, and
 other files are not read.
 
 Why not deny: the edit has already run, and a changelog or a case record rightly keeps an old value (ai-config#3458).
 """
-import difflib
 import json
 import os
 import re
 import sys
 
-MAX_WORDS = 400
 MAX_BYTES = 2_000_000
+MAX_SEARCHED = 20
 MAX_VALUES = 3
 MAX_LINES = 5
-# Below this the two texts are different sentences, not one with a new value.
-MIN_RATIO = 0.5
 
-EDGE = "\"'`.,;:!?()[]{}<>*_|"
+EDGE = "\"'`.,;:!?()[]{}<>*_|~"
 CODE = re.compile(r"[(){}\[\]=$<>\\\"'`|#]")
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
-UNIT = re.compile(r"[A-Za-z%][\w%-]*")
+UNIT = re.compile(r"[A-Za-z][\w-]*")
 OWNER_REPO = re.compile(r"[A-Za-z][\w.-]*/[\w.-]*[A-Za-z][\w.-]*")
 NOT_UNITS = {"a", "an", "and", "are", "as", "at", "but", "by", "for", "from",
-             "if", "in", "is", "of", "on", "or", "the", "to", "was", "were",
-             "with"}
+             "if", "in", "is", "of", "on", "or", "so", "that", "the", "then",
+             "to", "was", "were", "when", "which", "with"}
 
 
-def distinctive(words: list[str]) -> bool:
-    text = " ".join(words)
-    if len(text) < 3 or CODE.search(text):
-        return False
-    if len(words) > 1:
-        return bool(re.search(r"\d", text))
-    if OWNER_REPO.fullmatch(text):
-        return True
-    return bool(re.search(r"\d", text)
-                and (re.search(r"[A-Za-z@]", text) or text.count(".") >= 2))
+def kinds(token: str, raw: str, following: str) -> tuple[str, set[str]]:
+    """The value that starts at a token and the kinds it belongs to, or ("", set())."""
+    if NUMBER.fullmatch(token):
+        unit = following.strip(EDGE)
+        if raw[-1] in ".,;:)" or not UNIT.fullmatch(unit) or unit.lower() in NOT_UNITS:
+            return "", set()
+        return f"{token} {unit}", {"unit " + unit.lower().rstrip("s")}
+    if len(token) < 3 or CODE.search(token):
+        return "", set()
+    if OWNER_REPO.fullmatch(token):
+        owner, repo = token.lower().split("/", 1)
+        return token, {f"owner {owner}", f"repo {repo}"}
+    if re.search(r"\d", token) and (re.search(r"[A-Za-z@%]", token)
+                                    or token.count(".") >= 2):
+        return token, {"shape " + re.sub(r"\d+", "0", token)}
+    return "", set()
 
 
-def with_unit(words: list[str], raw: str, following: str | None) -> list[str]:
-    """A lone number, joined with the word it counts; [] when it has none."""
-    if len(words) > 1 or not NUMBER.fullmatch(words[0]):
-        return words
-    unit = (following or "").strip(EDGE)
-    if raw[-1] in ".,;:)" or not UNIT.fullmatch(unit) or unit.lower() in NOT_UNITS:
-        return []
-    return [*words, unit]
-
-
-def old_values(old: str, new: str) -> list[list[str]]:
-    """The distinctive values `new` replaced, each as its words."""
-    before, after = old.split(), new.split()
-    if max(len(before), len(after)) > MAX_WORDS:
-        return []
-    matcher = difflib.SequenceMatcher(None, before, after, autojunk=False)
-    if matcher.ratio() < MIN_RATIO:
-        return []
-    found = []
-    for op, i1, i2, j1, j2 in matcher.get_opcodes():
-        if op != "replace" or i2 - i1 > 3 or j2 - j1 > 4:
-            continue
-        words = [word.strip(EDGE) for word in before[i1:i2]]
-        if not all(words):
-            continue
-        following = before[i2] if i2 < len(before) else None
-        words = with_unit(words, before[i2 - 1], following)
-        if words and distinctive(words) and words not in found:
-            found.append(words)
+def values(text: str) -> dict[str, set[str]]:
+    """Each distinctive value of a text, with its kinds."""
+    raw = text.split()
+    found = {}
+    for word, following in zip(raw, [*raw[1:], ""]):
+        value, its_kinds = kinds(word.strip(EDGE), word, following)
+        if value:
+            found[value] = its_kinds
     return found
 
 
-def pattern(words: list[str]) -> re.Pattern:
-    return re.compile(r"(?<![\w./-])" + r"\s+".join(map(re.escape, words))
+def old_values(old: str, new: str) -> list[str]:
+    """The distinctive values `new` replaced with another of the same kind."""
+    before, after = values(old), values(new)
+    arrived = set().union(*(after[value] for value in after if value not in before))
+    return [value for value in before
+            if value not in after and before[value] & arrived][:MAX_SEARCHED]
+
+
+def pattern(value: str) -> re.Pattern:
+    return re.compile(r"(?<![\w./-])" + r"\s+".join(map(re.escape, value.split()))
                       + r"(?![\w/-]|\.\w)")
 
 
 def leftovers(old: str, new: str, body: str) -> list[tuple[str, list[int]]]:
     """Each replaced value `body` still holds, with its line numbers."""
     found = []
-    for words in old_values(old, new):
-        value = pattern(words)
-        if value.search(new):
-            continue  # the edit keeps the value on purpose
+    for value in old_values(old, new):
+        copy = pattern(value)
         lines = sorted({body.count("\n", 0, hit.start()) + 1
-                        for hit in value.finditer(body)})
+                        for hit in copy.finditer(body)})
         if lines:
-            found.append((" ".join(words), lines))
+            found.append((value, lines))
     return found
 
 

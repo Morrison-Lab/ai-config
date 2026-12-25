@@ -1443,6 +1443,14 @@ In an added shell script, `run:` block or documented command, flag a heredoc ope
 the shell runs the backtick span and leaves its output, usually nothing, in the text.
 See [`claude-code-bash-tool`](../../memories/claude-code-bash-tool.md) (ai-config#3230).
 
+## Commit called nonexistent from a clone
+
+For any claim that a commit SHA does not exist, or was made up, ask for the forge lookup behind it, and run `gh api repos/<owner>/<repo>/commits/<sha>` yourself.
+Report a claim that rests on `git cat-file`, `git log` or `git branch --contains`: a clone holds only what it fetched, so those cannot show it.
+Read wording that `hooks/warn-link-target-nonexistence.py` cannot parse, such as "I could not find `<sha>` anywhere";
+do not report the hook's silence as a pass.
+See [`verify-the-right-artifact`](../../shared/workflow/verify-the-right-artifact.md) ([ai-config#3666](https://github.com/Morrison-Lab/ai-config/issues/3666)).
+
 ## Post sent beside the Write of its body
 
 On a transcript or script that posts a comment, issue, PR body or commit message from a file, check that each post's file has a name of its own and that the post runs after the Write of that file returned, not in the same step.

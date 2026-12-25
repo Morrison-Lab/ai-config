@@ -20,12 +20,14 @@ failures = []
 
 
 def run(tool, tool_input, commands=(), cwd=None):
+    """`commands` holds earlier Bash commands, or (tool name, input) for another tool."""
     with tempfile.TemporaryDirectory() as root:
         transcript = os.path.join(root, "t.jsonl")
         with open(transcript, "w", encoding="utf-8") as fh:
-            for command in commands:
+            for call in commands:
+                name, given = call if isinstance(call, tuple) else ("Bash", {"command": call})
                 fh.write(json.dumps({"type": "assistant", "message": {"content": [
-                    {"type": "tool_use", "name": "Bash", "input": {"command": command}}]}}) + "\n")
+                    {"type": "tool_use", "name": name, "input": given}]}}) + "\n")
         payload = {"tool_name": tool, "tool_input": tool_input, "cwd": cwd or root,
                    "transcript_path": transcript}
         done = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), capture_output=True,
@@ -62,12 +64,29 @@ def main():
     for label, text in (
         ("a target that exists", "The link target `def-mean` is in mds."),
         ("another thing that does not exist", "The file does not exist, so the check is skipped."),
-        ("a commit", "Commit 3f2a91c does not exist in this clone."),
+        ("a commit missing from the clone", "Commit 3f2a91c does not exist in this clone."),
+        ("a commit that exists", "Commit 3f2a91c is on main."),
+        ("a number that is not a SHA", "Run 51703179372 does not exist."),
         ("a run id with no link", "That run id does not exist."),
         ("the words in different sentences", "I fixed the anchor. The old file does not exist."),
         ("quoted output in a fence", "The check said:\n\n```\nlink target def-mean does not exist\n```\n"),
     ):
         check(f"{label}: silent", post(text), False)
+
+    # ai-config#3666: the three claims in the issue rested on local object queries.
+    full = "341873f9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6"
+    gone = "`341873f9` does not exist in the repo at all."
+    check("a commit called nonexistent", post(gone), True)
+    check("a commit called made up", post("The SHA 341873f9 was fabricated."), True)
+    check("local object queries only", post(gone, ["git cat-file -t 341873f9", "git log --all | grep 341873f9"]), True)
+    check("a forge lookup of the full SHA", post(gone, [f"gh api repos/o/r/commits/{full}"]), False)
+    check("a forge lookup of another SHA", post(gone, ["gh api repos/o/r/commits/99aa88bb"]), True)
+    check("a fetch of the SHA", post(gone, [f"git -C r fetch origin {full}"]), False)
+    check("a GitHub MCP lookup", post(gone, [("mcp__github__get_commit", {"sha": full})]), False)
+    check("a lookup through a renamed GitHub server",
+          post(gone, [("mcp__github-local__get_commit", {"sha": full})]), False)
+    check("two SHAs, one looked up", post("341873f9 and 99aa88bb do not exist.",
+                                          [f"gh api repos/o/r/commits/{full}"]), True)
 
     with tempfile.TemporaryDirectory() as root:
         with open(os.path.join(root, "body.md"), "w", encoding="utf-8") as fh:

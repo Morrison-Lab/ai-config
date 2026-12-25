@@ -232,6 +232,8 @@ def _api_post(words, options):
 
 def comment_post(argv):
     """`(body, path)` when *argv* posts a forge comment by any route, else None."""
+    if argv[:1] == ["function"]:
+        argv = argv[2:]
     _env, argv = shellcmd.strip_env(argv)
     if not argv or argv[0] not in ("gh", "glab"):
         return None
@@ -407,8 +409,10 @@ def strip_heredocs(command):
     command consumes has to stay attached to THAT command, or a doc-writing
     heredoc quoting the marker vouches for a bare comment elsewhere in the call.
 
-    An opener whose terminator never comes is left as text: `1<<n` and a quoted
-    `"<<EOF"` open nothing.
+    An opener whose terminator never comes is left as text, which covers most
+    shifts (`1<<n`) and quoted openers (`"<<EOF"`). Known limit: this does not
+    track quotes, so one of those is still read as a heredoc when a later line
+    is exactly its delimiter word, and a post in between is missed.
     """
     out, bodies, pos = [], [], 0
     while pos < len(command):
@@ -439,11 +443,11 @@ def _heredoc_end(opener, command, start):
     """The match closing the heredoc *opener* opens at *start*, or None.
 
     Bash wants the terminator alone on its line. An indented one, or one that a
-    `)` follows, is accepted when no exact one exists: reading a body that bash
-    would reject costs less here than losing the command after it.
+    `)` or a quote follows, is accepted when no exact one exists: reading a body
+    that bash would reject costs less here than losing the command after it.
     """
     word = re.escape(shellcmd.heredoc_delimiter(opener))
-    loose = re.compile(r"^[ \t]*" + word + r"(?![\w.-])", re.M)
+    loose = re.compile(r"^[ \t]*" + word + r"(?=[ \t]*(?:[)\"'`]|$))", re.M)
     return (shellcmd.heredoc_terminator(opener).search(command, start)
             or loose.search(command, start))
 
@@ -567,7 +571,10 @@ def commands(text, nesting=0):
     `unparsed` holds each piece `shellcmd` could not split, so that a command
     this module misreads is reported rather than passed over.
     """
-    plain, inner = plain_words(text)
+    try:
+        plain, inner = plain_words(text)
+    except RecursionError:
+        return [], [text]
     split = shellcmd.simple_commands(plain.replace("<<", _LEFT_SHIFT))
     unparsed = [text] if split is None else []
     found = [[word.replace(_QUOTED_NEWLINE, "\n").replace(_LEFT_SHIFT, "<<")
@@ -580,13 +587,17 @@ def commands(text, nesting=0):
     return found, unparsed
 
 
-# A comment post at the start of a line or after a separator, for text that
-# could not be split into words. It only ever asks the author to look.
-UNPARSED_POST_RE = re.compile(
-    r"(?:^|[;&|(])[ \t]*(?:gh|glab)[ \t]+"
-    r"(?:(?:pr|issue|mr)[ \t]+(?:comment|note|review)\b"
-    r"|api[ \t][^\n]*/(?:comments|notes|discussions)\b)",
-    re.MULTILINE)
+# For text that could not be split into words, no pattern can say where a command
+# starts. So this asks only whether both words of a post occur anywhere, and
+# accepts false alarms: the result is a request to look, never a denial.
+_CLI_RE = re.compile(r"\b(?:gh|glab)\b")
+_POST_VERB_RE = re.compile(
+    r"\b(?:comments?|notes?|reviews?|close|reopen|discussions|graphql)\b")
+
+
+def may_post(text):
+    """True when unsplittable *text* could hold a comment post."""
+    return bool(_CLI_RE.search(text) and _POST_VERB_RE.search(text))
 
 
 def discloses(text):
@@ -694,7 +705,7 @@ def verdict_bash(command):
     stripped, bodies = strip_heredocs(command)
     found_commands, unparsed = commands(stripped)
     warnings = [UNREADABLE] if any(
-        map(UNPARSED_POST_RE.search, unparsed)) else []
+        map(may_post, unparsed)) else []
     for argv in found_commands:
         post = comment_post(argv)
         if post is None:

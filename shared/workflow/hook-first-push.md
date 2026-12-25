@@ -95,6 +95,8 @@ A cloud session refuses every tool call when its hook list is over the host's un
 - **Don't:** split on `&&`, `|` or `;` with a regex that cannot see quoting, as #5631 first did and broke on `rg "a|b" f` and `grep x f;`.
 - **Do:** when a hook judges a git command by reading local refs, test each command that fetches before it acts (`git pull`, `git fetch ... && git merge FETCH_HEAD`) on a repo that has not fetched the new commits, since there the local ref is stale.
 - **Don't:** fetch in every test before running the case, which hid exactly that gap in #5990 until agy's second round.
+- **Do:** when a hook runs a check on the repository a `git push` stage targets, decline the stage if it sets `--git-dir`, `--work-tree`, `GIT_DIR=` or `GIT_WORK_TREE=`, as [`no-clobbering-push.py`](../../hooks/no-clobbering-push.py) does, and find the repository by walking up from the stage's directory to the nearest one that holds the check's script, running it there.
+- **Don't:** probe only the stage's own directory, which let a push from a subdirectory through, or patch each new redirect spelling in turn (git rejects an attached `-C<dir>`, so that one needs no handling) ([#7243](https://github.com/Morrison-Lab/ai-config/pull/7243)).
 
 A hook that parses a CLI's argv (`gh`, `glab`) needs the CLI's complete flag and placeholder table before its first commit.
 The hook for [#5784](https://github.com/Morrison-Lab/ai-config/issues/5784) (branch `claude/5784-unnamed-repo-api-paths`) took four adversarial review rounds with 17 findings before its PR opened (session record, 2026-11-18), largely undeclared flags (`glab` `--form`, `--output`, `--placeholder`), placeholder forms, and endpoint forms (query string, fragment, full URL, leading `//`).

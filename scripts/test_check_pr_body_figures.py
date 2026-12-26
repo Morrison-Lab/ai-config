@@ -17,6 +17,10 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
+sys.path.insert(0, str(Path(__file__).parent))
+
+from lib.proc_stub import make_proc, recording_run  # noqa: E402
+
 spec = importlib.util.spec_from_file_location(
     "checker", Path(__file__).parent / "check-pr-body-figures.py"
 )
@@ -331,12 +335,7 @@ def test_undecodable_stream_guards():
     round's finding was exactly a fix generalized along one axis and left
     unguarded along another.
     """
-    class _NoneStdout:
-        returncode = 0
-        stdout = None
-        stderr = ""
-
-    with patch.object(checker.subprocess, "run", lambda *a, **kw: _NoneStdout()):
+    with patch.object(checker.subprocess, "run", lambda *a, **kw: make_proc(stdout=None)):
         try:
             checker.run_cmd(["gh", "pr", "view", "1"])
             outcome = "returned normally"
@@ -347,12 +346,7 @@ def test_undecodable_stream_guards():
     check("None stdout exits 2 rather than raising AttributeError",
           outcome == f"SystemExit:{checker.USAGE_EXIT}", extra=outcome)
 
-    class _NoneStderr:
-        returncode = 1
-        stdout = ""
-        stderr = None
-
-    with patch.object(checker.subprocess, "run", lambda *a, **kw: _NoneStderr()):
+    with patch.object(checker.subprocess, "run", lambda *a, **kw: make_proc(1, stderr=None)):
         try:
             checker.run_cmd(["gh", "pr", "view", "1"])
             outcome = "returned normally"
@@ -369,12 +363,8 @@ def test_undecodable_stream_guards():
     check("undecodable stderr on a failed command exits 2, not RuntimeError",
           outcome == f"SystemExit:{checker.USAGE_EXIT}", extra=outcome)
 
-    class _RealStderr:
-        returncode = 1
-        stdout = ""
-        stderr = "gh: Not Found (HTTP 404)\n"
-
-    with patch.object(checker.subprocess, "run", lambda *a, **kw: _RealStderr()):
+    not_found = make_proc(1, stderr="gh: Not Found (HTTP 404)\n")
+    with patch.object(checker.subprocess, "run", lambda *a, **kw: not_found):
         try:
             checker.run_cmd(["gh", "pr", "view", "1"])
             outcome = "returned normally"
@@ -385,18 +375,8 @@ def test_undecodable_stream_guards():
     check("negative control: a readable-stderr failure still raises RuntimeError",
           outcome.startswith("RuntimeError:") and "404" in outcome, extra=outcome)
 
-    recorded = {}
-
-    class _Ok:
-        returncode = 0
-        stdout = "{}"
-        stderr = ""
-
-    def _rec(cmd, **kwargs):
-        recorded.update(kwargs)
-        return _Ok()
-
-    with patch.object(checker.subprocess, "run", _rec):
+    run, recorded = recording_run(make_proc(stdout="{}"))
+    with patch.object(checker.subprocess, "run", run):
         checker.run_cmd(["gh", "pr", "view", "1"])
     check("run_cmd decodes as UTF-8 explicitly",
           recorded.get("encoding") == "utf-8", extra=str(recorded.get("encoding")))

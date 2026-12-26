@@ -119,13 +119,13 @@ The machinery is for the doubled form --- a non-raw literal, or any target that 
 
 - **Do:** route every literal backslash through `chr(92)` (or a placeholder token) when heredoc content must survive verbatim.
 - **Do:** print `repr()` of a constructed string when a match inexplicably fails, rather than retyping the anchor.
+- **Do:** write a `jq` filter without a backslash (`[*]` for a literal star), since the collapse reaches quoted arguments too
+  ([ai-config#3835](https://github.com/Morrison-Lab/ai-config/issues/3835)).
+  `hooks/warn-heredoc-doubled-backslash.py` notes one that has a doubled backslash.
 - **Don't:** assume a quoted heredoc delimiter guarantees literal content --- on this platform, measured 2026-08-22, it does not.
 - **Don't:** carry the claim to another platform without re-measuring;
   it did not reproduce in a Linux CI runner.
   It also did not reproduce in a Linux remote Claude Code container on 2026-09-01: the same reproducer left both backslashes of `a\\nb` intact under `repr()`.
-- **Do:** write a `jq` filter without a backslash (`[*]` for a literal star), since the collapse reaches quoted arguments too
-  ([ai-config#3835](https://github.com/Morrison-Lab/ai-config/issues/3835)).
-  `hooks/warn-heredoc-doubled-backslash.py` notes one that has a doubled backslash.
 - **Don't:** trust a green suite after writing a regex through a heredoc;
   read the emitted line back.
 

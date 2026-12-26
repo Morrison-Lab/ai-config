@@ -184,10 +184,16 @@ Before recommending or making a move of a definition, result, example or section
    When the caller sets `prior-repos` or `prior-dirs`, it also treats a term that an earlier site defines as already introduced.
    Take the count from a grep of each page in the span for every id, term, alias and symbol, and read the graph's edges and the check's findings as leads for the grep, not as a bound on it.
 4. Count the same uses that the move removes, such as mentions that were forward references to the old home and now follow the new one.
-5. State both counts, and the pages they fall on, in the recommendation and in the PR body, as the move's cost beside its benefit ([`rec`](../../skills/rec/SKILL.md) rule 6).
+5. When a definition moves and its example stays, count the pages between them in the new reading order.
+   Put that count in the recommendation or on the decision card.
+   By default, write a short example right after the definition, from data already on its new page, and keep the old worked example as a later application.
+   On lds#4236 three definitions moved 5, 6 and 16 pages ahead of their examples.
+   A card offered to leave the examples behind as an equal choice and did not say how far apart they were
+   ([#7263](https://github.com/Morrison-Lab/ai-config/issues/7263)).
+6. State both counts, and the pages they fall on, in the recommendation and in the PR body, as the move's cost beside its benefit ([`rec`](../../skills/rec/SKILL.md) rule 6).
    Link each plain mention that the move leaves after the definition, in the same PR.
 
-- **Writer:** run the five steps before the recommendation, not after Ezra asks.
+- **Writer:** run the six steps before the recommendation, not after Ezra asks.
 - **Reviewer:** on a PR that moves content between pages, find the counts in the body and spot-check one page between the old and new homes that uses a moved term, for a plain mention the counts missed.
   A move PR with no counts is a finding.
 - **Check:** gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454)) runs in lds, mds, pds, sds and psw as of 2026-12-26.

@@ -121,6 +121,25 @@ investigation over your own typo. The warning therefore names the remedy
 (re-read `--json headRefOid`) and, when the fabricated value's leading
 characters WERE observed, says outright that an abbreviation was padded.
 
+THE THIRD CLASS: A LINK TO A RECORD (2026-12-26, ai-config#3781)
+-----------------------------------------------------------------
+A comment, review, run or job id is assigned by the forge, so a session can
+only have read it. In #3781 a pull request draft linked `issuecomment-5838853452`,
+typed from memory, for the real `issuecomment-5830617973`. In #5641 one thread
+linked a comment in the same step that posted it, before its id existed, at
+least six times. That thread's messages are not a GitHub post, so this hook
+does not see them.
+
+`RX_RECORD_LINK` reads the id out of a GitHub link (`issuecomment-<id>`,
+`issues/comments/<id>`, `pullrequestreview-<id>`, `actions/runs/<id>`,
+`/job/<id>`). The link form is required, so a bare decimal, such as a Canvas
+id, still passes. The id must match a whole observed run, not a prefix: nobody
+abbreviates a comment id.
+
+Left out: an issue or pull request number. A session also learns those from its
+instruction files, which are not in the transcript, so an unseen number is
+weak evidence.
+
 RELATION TO `flag-unread-commit-citation.py`
 --------------------------------------------
 Both can fire on one body naming a commit SHA, and they answer different
@@ -228,6 +247,16 @@ RX_DIGEST_WORD = re.compile(
 # GitLab commit URL puts far more than KEYWORD_WINDOW characters between the
 # scheme and the SHA, and losing the exemption there warns on an ordinary link.
 RX_URLISH = re.compile(r"[a-z][a-z0-9+.-]*://\S*$", re.I)
+
+# A link to one forge record, with the id the forge gave it (ai-config#3781).
+RX_RECORD_LINK = re.compile(
+    r"(?:issuecomment-|issues/comments/|pullrequestreview-|actions/runs/|/job/)"
+    r"([0-9]{7,})(?![0-9a-zA-Z])"
+)
+
+RECORD_NOTE_FILE = os.path.join(HERE, "messages", "flag-unmeasured-digest-record.md")
+RECORD_NOTE_FALLBACK = (
+    "Unread-link reminder: this {surface} links id `{token}`, never read here.")
 
 NOTE = (
     "Unmeasured-digest reminder: this {surface} states `{token}`, which is "
@@ -433,6 +462,32 @@ def _measured(token, seen):
         if obs.startswith(token):
             return True
     return False
+
+
+def unmeasured_record(body, transcript_path, assume_unmeasured=False):
+    """The first linked record id the session never observed, else None."""
+    if not isinstance(body, str):
+        return None
+    ids = RX_RECORD_LINK.findall(body)
+    if not ids:
+        return None
+    seen = _transcript_hex(transcript_path)
+    if seen is None:
+        if not assume_unmeasured:
+            return None
+        seen = set()
+    return next((i for i in ids if i not in seen), None)
+
+
+def _record_note(surface, token):
+    try:
+        with open(RECORD_NOTE_FILE, encoding="utf-8") as fh:
+            text = fh.read().strip()
+    except (OSError, ValueError):
+        # main() fails open on any exception, so an unreadable note would
+        # also drop a digest finding in the same body.
+        text = RECORD_NOTE_FALLBACK
+    return text.replace("{surface}", surface).replace("{token}", token)
 
 
 def unmeasured_digest(body, transcript_path, assume_unmeasured=False):
@@ -893,13 +948,14 @@ def main() -> int:
             return 0
 
         found = unmeasured_digest(body, tpath, assume_unmeasured=is_dry_run)
-        if not found:
+        record = unmeasured_record(body, tpath, assume_unmeasured=is_dry_run)
+        if not found and not record:
             if pin_hit:
                 _emit_pin(pin_hit)
             elif is_dry_run:
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse"}}))
             return 0
-        token, kind_desc = found
+        token, kind_desc = found or (record, "")
 
         # One warning per distinct (transcript, body, token), so a retried or
         # re-rendered call does not warn twice about the same value.
@@ -920,8 +976,14 @@ def main() -> int:
                 pass
 
         surface_desc = surface or "comment body"
-        context = NOTE.format(surface=surface_desc, token=token, kind=kind_desc)
-        summary = (
+        notes = []
+        if found:
+            notes.append(NOTE.format(
+                surface=surface_desc, token=token, kind=kind_desc))
+        if record:
+            notes.append(_record_note(surface_desc, record))
+        context = "\n\n----\n\n".join(notes)
+        summary = notes[0].split("\n", 1)[0] if not found else (
             f"Unmeasured-digest reminder: this {surface_desc} states "
             f"`{token}`, which never appeared in this session's transcript. "
             f"Run the command that produces it and paste what it returned.")
@@ -932,8 +994,9 @@ def main() -> int:
         if pin_hit:
             pin_ctx, pin_summary = _pin_context(pin_hit)
             context = pin_ctx + "\n\n----\n\n" + context
-            summary = pin_summary + " (A separate unmeasured digest is also "
-            summary += "flagged in this command's body.)"
+            also = "unmeasured digest" if found else "unread link"
+            summary = (f"{pin_summary} (A separate {also} is also flagged in "
+                       "this command's body.)")
         out = {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",

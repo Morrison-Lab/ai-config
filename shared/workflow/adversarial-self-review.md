@@ -394,7 +394,7 @@ and only the first of them can ever appear on `PATH`:
 
 Both derivations read a path that exists in `ai-config`'s own checkout.
 Where that file is absent --- a consumer repository,
-or the lab manual's transclusion of this fragment ---
+or a site that publishes a copy of this fragment ---
 each command returns nothing,
 and that null is a missing source rather than an empty population.
 Fall back to the machine inventory above for the local-CLI route,

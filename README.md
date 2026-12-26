@@ -770,7 +770,7 @@ The payload gaps that remain and the per-guard status are in
 | `flag-uncounted-comment-claims.py` | `PreToolUse` (Bash) | warns, never blocks, on a `gh pr comment`/`gh issue comment`/`gh api .../comments` body about to post an unverified count (`grep -c`/`wc -l`-shaped discharge) or a hand-typed enumerated list of hyphenated identifiers with no deriving command beside it in the body or elsewhere in the same Bash call -- `remind-brief-premises.py`'s cardinality/enumeration heuristic extended to forge-comment bodies, since that hook's own PATH clause is anchored to this corpus and a comment can be about any repo (ai-config#2377's sparta file-list incident) |
 | `flag-unmeasured-timestamp.py` | `PreToolUse` (^Bash$\|^Write$\|^Edit$\|^NotebookEdit$\|mcp__github__.*) | warns, never blocks, when a `gh pr comment`/`gh issue comment`/`gh pr review`/`gh api .../comments` body, or an MCP comment tool body, or a `Write`/`Edit`/Bash append to a session notebook (`session-*.md`) or memory file (`memory/*.md`), about to execute states a Pacific clock time (or `ish` suffix) and no clock read appears in the transcript since the current turn began, or the stamp runs ahead of the harness's injected reading (ai-config#2900, #2903, #2947) |
 | `flag-self-authored-verdict-echo.py` | `PreToolUse` (mcp__github__.*\|Bash) | warns, never blocks, when a forge comment about to post or be edited (read from `--body-file`, an inline `--body`, or the heredoc that writes either) classifies as a NOT-CLEAN verdict by `scripts/check-pr-fully-clean.py`'s own `classify_verdict()` while carrying ARD disposition vocabulary that no negator or hedge grammatically reaches (bounded by `flag-clean-claim-over-findings.py`'s own `_ATTACHES`, and by BRACKETED asides blanked from the window first, so a negator in a neighbouring clause does not silence it and a negator inside a parenthetical does not govern the sentence -- a comma span is blanked from the connector only, because its extent is a guess and the wrong guess deletes the sentence's own subject, so a negator inside a lone comma appositive is an accepted miss: ai-config#3947) and no `review-data:` payload of its own; the three MCP surfaces a review is SUBMITTED through are subtracted in the script, so a formal not-clean review SUBMITTED through one of them is left alone (a fallback self-review posted as a plain comment still warns --- ai-config#3938) --- the shape of a reply that ANSWERS findings rather than a review that states them, which on Morrison-Lab/mln#49 gave its own author a standing not-clean verdict (unsupersedable per ai-config#2274) on a head with 14 check runs green and a live clean review verdict; blockquoting the echoed line and wrapping it in a backtick code span were both measured and neither exempts it, so the message says to describe the call rather than reproduce it; also warns when the body has its own `### Verdict` heading and `classify_verdict()` reads no verdict in it, since such a self-review posts and never counts (ai-config#2435) |
-| `flag-unmeasured-digest.py` | `PreToolUse` (mcp__github__.*\|Bash) | warns, never blocks, when a body about to leave through `gh` (a comment, or an issue or PR being created or edited), `glab` (`-d`/`--description`), an MCP comment tool, or a `cat >>` append to a session notebook or memory file cites a digest-shaped token -- 7 to 64 hex characters bounded on both sides with at least one `a`-`f`, at a canonical length (32/40/64), truncated with an ellipsis, or near a boundary-anchored digest word -- that no prior `user` transcript record contains as a prefix, so a legitimate abbreviation of a measured hash stays quiet while an invented one does not. Reads the body from `--body-file`, `-b`, `-F`, `-d`, or a heredoc in the same command (ai-config#3779). Carries a second, independent surface for a **pinning argument** -- `expected_head_sha`, `expectedHeadSha`, or `--match-head-commit` -- which needs none of the digest shaping above, since the flag already establishes the value is a commit SHA, so it warns on any such value the transcript never observed and names the padded prefix where one was. Matched against shell **words** after heredoc and comment stripping, so a `--body` that merely quotes a pin is prose rather than a pin, and evaluated independently of any body with no fire-once sentinel, since a pinning SHA cannot legitimately originate outside the session (ai-config#3392) |
+| `flag-unmeasured-digest.py` | `PreToolUse` (mcp__github__.*\|Bash) | warns, never blocks, when a body about to leave through `gh` (a comment, or an issue or PR being created or edited), `glab` (`-d`/`--description`), an MCP comment tool, or a `cat >>` append to a session notebook or memory file cites a digest-shaped token -- 7 to 64 hex characters bounded on both sides with at least one `a`-`f`, at a canonical length (32/40/64), truncated with an ellipsis, or near a boundary-anchored digest word -- that no prior `user` transcript record contains as a prefix, so a legitimate abbreviation of a measured hash stays quiet while an invented one does not. Reads the body from `--body-file`, `-b`, `-F`, `-d`, or a heredoc in the same command (ai-config#3779). Carries a second, independent surface for a **pinning argument** -- `expected_head_sha`, `expectedHeadSha`, or `--match-head-commit` -- which needs none of the digest shaping above, since the flag already establishes the value is a commit SHA, so it warns on any such value the transcript never observed and names the padded prefix where one was. Matched against shell **words** after heredoc and comment stripping, so a `--body` that merely quotes a pin is prose rather than a pin, and evaluated independently of any body with no fire-once sentinel, since a pinning SHA cannot legitimately originate outside the session (ai-config#3392). Also warns on a GitHub link to a comment, review, run or job whose id no tool result or user message holds (ai-config#3781) |
 | `flag-unread-commit-citation.py` | `PreToolUse` (^Bash$\|^Write$\|^Edit$\|^NotebookEdit$\|mcp__github__.*) | warns, never blocks, when a forge comment/review body about to post, or a `Write`/`Edit`/`NotebookEdit` to a non-scratch prose file (`.md`/`.markdown`/`.txt`/`.rst`/`.qmd`/`.rmd`/`.ipynb`), cites a commit SHA and no command reading that commit (`git show`/`git diff`/`git cat-file -p`/`git log -p`/`gh api .../commits/<sha>`/`gh api .../pulls/N/commits`/`mcp__github__get_commit`) appears in the transcript since the current turn began -- a `git log --oneline`, or a `git show -s`/`--stat` printing no patch, does not count, nor does a position-report phrasing ("pushed at `X`", "MERGED (squash, `X`)") that reports the artifact's own state rather than asserting what the commit did (ai-config#3471) |
 | `flag-unsourced-term-attribution.py` | `PreToolUse` (Write\|Edit\|NotebookEdit) | warns, never blocks, when new content pins a term-and-year to an unread document file |
 | `flag-partial-put-to-resource-root.py` | `PreToolUse` (Bash\|mcp__claude-in-chrome__javascript_tool) | warns, never blocks, when a PUT targets a REST resource ROOT (`/api/v<n>/<collection>/<id>` with no further path segment) and the call does not snapshot and diff the whole resource around it -- an API may treat omitted fields as "leave alone" or as "clear", and both return 200 (ai-config#3935) |
@@ -1305,34 +1305,35 @@ activated.")
 - `references/` — reviewed reference material / worked examples (e.g. a cloud
   Setup script). Documentation only: `bootstrap.sh` skips it, so it is **not**
   symlinked into `~/.claude`.
-- `shared/` — single-topic guidance fragments shared with published lab
-  guides (see below).
+- `shared/` --- single-topic guidance fragments, some of them copied into
+  published lab guides (see "Shared content" in this file).
 
 ## Shared content (`shared/`)
 
-`shared/` holds small, single-topic markdown fragments for guidance that lives
-in **both** this repo and published lab guides:
-[Principles of Scientific Computing](https://morrison-lab.github.io/psc/) for coding style,
-and the [UCD-SERG lab manual](https://ucd-serg.github.io/lab-manual/) for writing style and PR/agent workflow.
-Each fragment is the one source of truth for its topic,
-and two consumers pull it in:
+`shared/` holds small, single-topic Markdown fragments.
+Each one is the source of truth for its topic in this repo,
+and `CLAUDE.md` and `AGENTS.md` reference it with plain Markdown links
+(e.g. `[shared/writing/plain-prose.md](shared/writing/plain-prose.md)`).
+Harness-only specifics (skill names, queue keywords) stay inline around the link.
 
-- **`CLAUDE.md` and `AGENTS.md`** reference it with plain Markdown links
-  (e.g. `[shared/writing/plain-prose.md](shared/writing/plain-prose.md)`).
-  Harness-only specifics (skill names, queue keywords) stay inline around the link.
-- **The lab manual** transcludes the same file with `{{< include
-  .ai-config/shared/<area>/<topic>.md >}}` (e.g.
-  `.ai-config/shared/writing/plain-prose.md`), via its `.ai-config` git
-  submodule (this repo). Manual-specific framing stays in the `.qmd` around the
-  include.
+As of 2026-12-26 one published guide takes fragments from here by script:
+[Morrison-Lab/wai](https://github.com/Morrison-Lab/wai), as "Copied into wai" describes.
+No published guide includes these files directly:
+
+- [Principles of Scientific Computing](https://morrison-lab.github.io/psc/) (coding style) has only the `macros` submodule.
+- The [UCD-SERG lab manual](https://ucd-serg.github.io/lab-manual/) once included them through an `.ai-config` submodule,
+  and now has no submodule.
+
+Where either guide covers the same topic, its text is a separate copy kept by hand, so the two can drift.
+An edit here does not reach it: open a pull request there too when the rule itself changes.
 
 Conventions for fragments:
 
 - Write in an **audience-neutral** voice that reads correctly for both a lab
   member and an agent. Keep first-person and harness/skill references out of the
   fragment body.
-- Keep them **ASCII** — write `---` for em-dashes and straight quotes — so the
-  lab manual's non-standard-character check passes when it includes them.
+- Keep them **ASCII** (write `---` for em-dashes, and straight quotes), so the
+  non-standard-character check of a site that copies them passes.
 
 A session working in this repo's own checkout resolves relative links against the repo root directly.
 A **global** `~/.claude/CLAUDE.md` that references or imports these fragments needs `~/.claude/shared/` to exist, which `bootstrap.sh` no longer places there (see its header comment) --- until a replacement lands ([#2352](https://github.com/Morrison-Lab/ai-config/issues/2352)), symlink `shared/` there by hand.

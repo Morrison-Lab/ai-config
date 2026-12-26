@@ -39,6 +39,17 @@ The MCP `issue_read` tool (method `get`) also answers it: its `html_url` carries
   A batch of links made that way labels each PR as an issue
   ([ai-config#4401](https://github.com/Morrison-Lab/ai-config/pull/4401), 2026-10-08).
 
+**Post first, then link what the post returned.**
+GitHub assigns the id in a comment, review, run or job link, so it can only be read.
+On 2026-11-13 one thread sent a comment and the message linking it in one step at least six times, and each link needed a correction ([ai-config#5641](https://github.com/Morrison-Lab/ai-config/issues/5641)).
+On 2026-09-28 a pull request draft held a comment id typed from memory ([ai-config#3781](https://github.com/Morrison-Lab/ai-config/issues/3781)).
+
+- **Do:** make the call that posts, read the URL it returns, and send the link in a later call.
+- **Don't:** write a comment, review, run or job link before a tool has shown you its id.
+
+`hooks/flag-unmeasured-digest.py` warns when a GitHub comment or an issue or pull request body holds such a link.
+It does not read a project-chat message, so check those links yourself.
+
 See [`hyperlink-liberally`](hyperlink-liberally.md) for the general principle covering tools, internal rules, and technical terms.
 
 (Directive from the user, 2026-09-09: telling them a reply had been posted without linking it made them go find it themselves.)

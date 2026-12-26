@@ -75,24 +75,20 @@ A fitting shape is not evidence, so treat the reviewer failure as an open questi
 - **Don't:** assume the always-loaded cost is paid only by interactive sessions.
 - **Don't:** report the `claude-review` failures as the same overflow --- that is a shape match, and no error string has been read for them.
 
-**A `shared/` fragment marked `<!-- Shared with the lab manual -->` in `CLAUDE.md` is transcluded WHOLE by the UCD-SERG lab manual, so restructuring one silently damages the manual.**
-Six `@shared/...` fragments carry that comment as of 2026-08-08 (`grep -c 'Shared with the lab manual' CLAUDE.md`): `shared/coding/avoid-nesting.md`, `prefer-packaged-functions.md`, `per-operation-grouping.md`, `avoid-hardcoding-external-data.md`, `shared/writing/plain-prose.md`, and `ai-tells.md` --- all small (17-209 lines), not the corpus's heaviest closure fragments.
-`shared/workflow/fully-clean.md`, `ardi.md`, and `address-every-comment.md` do NOT carry the marker, despite an earlier version of this entry claiming otherwise;
-they are large but ai-config-only, so restructuring them (e.g. ai-config#1236's `fully-clean.md` split) needs no manual coordination.
-The fragments that Morrison-Lab/wai copies (README, "Copied into wai") are the same kind of shared-source file as the six marked fragments:
-wai publishes each one whole, so an edit reaches its pages at the next refresh.
-The manual transcludes each one with `{{< include .ai-config/shared/<area>/<topic>.md >}}` through its `.ai-config` git submodule (README, "Shared content"), rendering the file as it stands.
-So any edit to such a fragment's content or structure reaches the manual too: splitting part of it into a new sibling drops that part from the rendered manual, and a relative link to a companion the manual does not `include` dangles there.
-A corpus-restructuring pass that alters fragment content must therefore EXCLUDE the lab-manual-shared and wai-copied fragments, or coordinate with the manual and wai.
-This is why a 2026-08 case-record-extraction pass touched only the ai-config-only fragments (those without the marker);
-the lab-manual-shared ones are tracked in Morrison-Lab/ai-config#1191 (move records out) and #1192 (condense them in place).
+**A `shared/` fragment that Morrison-Lab/wai copies is published WHOLE there, so restructuring one changes wai's pages at the next refresh.**
+wai's `scripts/vendor-ai-config-fragments.py` copies the fragments its chapters include (README, "Copied into wai").
+Read that list before restructuring.
+Splitting part of such a fragment into a new sibling drops that part from wai's page, and a relative link to a companion wai does not copy has to be rewritten.
+A corpus-restructuring pass that alters fragment content must therefore leave those fragments out, or coordinate with wai.
+No other site includes `shared/` files as of 2026-12-26: the UCD-SERG lab manual did, through an `.ai-config` submodule it no longer has (ai-config#4506, [code search](https://github.com/search?type=code&q=org%3AMorrison-Lab+.ai-config%2Fshared)).
 
 **Content leaves the always-loaded closure when it moves into a sibling file referenced by a PLAIN MARKDOWN LINK, not an `@`-import.**
 `scripts/check-context-closure.py`, which implements the closure walk, follows only `@path` imports (whole-line or inline in prose);
 a `[text](topic.cases.md)` markdown link matches neither, so its target is never followed into the closure.
 Relocating worked-example case records from a fragment into a `[...](<name>.cases.md)` sibling thus drops them from every session's always-loaded set while keeping them one click away.
 Run the script before and after to confirm: the file count is unchanged (the sibling never joins the closure, the parent stays imported) while the byte total falls by the relocated content.
-This is the concrete form of the section's "demoting a fragment to on-demand" lever, bounded by the lab-manual constraint above --- apply it only to ai-config-only fragments, since a markdown-linked sibling is invisible to the manual's whole-file `include`. (Tracked in Morrison-Lab/ai-config#1193.)
+This is the concrete form of the section's "demoting a fragment to on-demand" lever, bounded by the wai constraint above --- apply it only to ai-config-only fragments, since wai's page would lose the text that moved to the sibling.
+(Tracked in Morrison-Lab/ai-config#1193.)
 
 ## A new skill can fail validate-skills.py on the listing budget alone (2026-09-03)
 

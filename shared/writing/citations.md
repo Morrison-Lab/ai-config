@@ -18,6 +18,15 @@ This is a default, not an absolute rule: don't let a citation search block a
 plain answer to a simple question, and don't cite something so well-known
 that a link would look padded.
 
+**Write from the source, rather than looking for a source afterward.**
+Checking claims after drafting finds errors, but the draft already holds them.
+The three "Do" steps come from Anthropic's [Reduce hallucinations](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations) guide, and apply while writing:
+
+- **Do:** say "I don't know" or "the source does not say" when that is the case, and name what is missing.
+- **Do:** when the work rests on a long document, copy out the exact passages that matter first, and write from those passages.
+- **Do:** find the source for each factual claim as you write it, and remove the claim when you find none.
+- **Don't:** fill a gap with a plausible detail and plan to check it later.
+
 **When the project keeps a bibliography, cite formally, not only by link.**
 In a document project with a `references.bib` (or a `bibliography:` key in its Quarto, R Markdown, or LaTeX configuration), a source you summarize or rely on gets a bibliography entry and a citation (`[@key]`, `\cite{key}`).
 A hyperlink may accompany the citation, but it does not replace it.

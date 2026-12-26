@@ -46,6 +46,17 @@ Here are some useful prompt formats that you can use when requesting assistance 
 - Improves clarity, removes ambiguity, or simplifies complex explanations
 - Example: "clarify the explanation of the analysis workflow"
 
+**Answering from sources:**
+
+- "answer only from [document].
+  Quote the passages you use first.
+  Say so if it does not answer the question.
+  Remove any claim you cannot support with a quote."
+- Reduces made-up details, following Anthropic's [Reduce hallucinations](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations) guide
+- Example: "summarize the eligibility rules, using only protocol.pdf.
+  Quote the passages you use first.
+  Say so if a rule is missing."
+
 #### Tips for Effective Prompts
 
 - **Be specific**: Include file names, function names, or specific sections when possible

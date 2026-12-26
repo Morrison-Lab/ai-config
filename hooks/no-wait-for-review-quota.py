@@ -185,6 +185,7 @@ def in_scope(paragraph):
 BACK_REF_RX = re.compile(
     r"\b(?:i'll|i will|will)\b[^.!?\n]{0,60}?\b(?:after|once|when|until) (?:that|then|it does)\b"
     r"|\bthen\b", re.I)
+PRESENT_BACK_RX = re.compile(r"\b(?:is|are) back\b", re.I)
 
 
 def sentence_wait(sentence):
@@ -206,8 +207,11 @@ def clause_wait(clause):
     if PAST_RESET_RX.search(clause):
         return None
     for match in QUOTA_BACK_RX.finditer(clause):
-        if WAIT_RX.search(clause[:match.start()]) or BACK_REF_RX.search(
-                clause[match.end():]):
+        # "OpenCode is back, then I'll run the read": the route is back now,
+        # so a later "then" points at no reset.
+        later = not PRESENT_BACK_RX.search(match.group(0)) and BACK_REF_RX.search(
+            clause[match.end():])
+        if WAIT_RX.search(clause[:match.start()]) or later:
             return match.group(0)
     for rx in (WAIT_ON_RX, LATER_RX, BARE_WAIT_RX):
         match = rx.search(clause)

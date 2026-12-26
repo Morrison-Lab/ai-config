@@ -77,6 +77,11 @@ absolute. Capture, concretely:
 - **Backups/archives** — paths to anything moved aside, and when it's safe to
   delete.
 - **Open decisions** — questions still owned by the user.
+- **Live grants**: every session grant the user gave that is still in force (`mwc`, `away`), and no others.
+  For each, give the user's exact words, the date, the scope, and the message id or link.
+  Say so too when a grant must not carry over, because it covered one PR or the user revoked it.
+  Write "none" when there are none, so the next session knows it was checked
+  ([what a brief says about grants](../../shared/workflow/flag-session-boundaries.md#carry-the-users-live-grants-in-the-brief)).
 - **Pick-up steps** — a numbered, copy-pasteable sequence to resume. End with a
   one-line "next session, in one line" summary.
 

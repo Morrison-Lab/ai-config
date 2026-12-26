@@ -95,6 +95,7 @@ FINAL = re.compile(r"\bFINAL\b")
 READ_TIMEOUT_S = 8
 
 MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages", f"{HOOK}.md")
+DRAFT_MESSAGE = MESSAGE.replace(".md", "-draft.md")
 
 
 def now():
@@ -199,29 +200,29 @@ def scan(path):
 
 
 def live_state(owner, repo, number):
-    """(state, running check count) by a live read, or None when unknown."""
+    """(state, running check count, is a draft) by a live read, or None when unknown."""
     fake = os.environ.get("NO_IDLE_PR_STATE")
     if fake:
         with open(fake, encoding="utf-8") as f:
             row = json.load(f).get(f"{owner}/{repo}#{number}".lower())
-        return (row["state"], row["running"]) if row else None
+        return (row["state"], row["running"], row.get("draft", False)) if row else None
     if not shutil.which("gh"):
         return None
     pr = subprocess.run(
-        ["gh", "api", f"repos/{owner}/{repo}/pulls/{number}", "--jq", "[.state, .head.sha] | @tsv"],
+        ["gh", "api", f"repos/{owner}/{repo}/pulls/{number}", "--jq", "[.state, .head.sha, .draft] | @tsv"],
         capture_output=True, text=True, timeout=READ_TIMEOUT_S)
     if pr.returncode != 0:
         return None
-    state, sha = pr.stdout.strip().split("\t")
+    state, sha, draft = pr.stdout.strip().split("\t")
     if state != "open":
-        return state, 0
+        return state, 0, False
     runs = subprocess.run(
         ["gh", "api", f"repos/{owner}/{repo}/commits/{sha}/check-runs?per_page=100",
          "--jq", '[.check_runs[] | select(.status != "completed")] | length'],
         capture_output=True, text=True, timeout=READ_TIMEOUT_S)
     if runs.returncode != 0:
         return None
-    return state, int(runs.stdout.strip() or 0)
+    return state, int(runs.stdout.strip() or 0), draft == "true"
 
 
 def main():
@@ -233,7 +234,7 @@ def main():
         owned, finals, covered = scan(path)
         if covered or not owned:
             return 0
-        idle = []
+        idle, drafts = [], []
         for key, (o, r, n) in sorted(owned.items()):
             if key in finals:
                 continue
@@ -242,11 +243,16 @@ def main():
                 return 0  # unknown: fail open
             if state[0] == "open" and state[1] == 0:
                 idle.append(f"{r}#{n}")
+                if state[2]:
+                    drafts.append(f"{r}#{n}")
         if not idle:
             return 0
         prs = ", ".join(idle) + (" is" if len(idle) == 1 else " are")
         with open(MESSAGE, encoding="utf-8") as f:
             reason = f.read().strip().format(prs=prs)
+        if drafts:
+            with open(DRAFT_MESSAGE, encoding="utf-8") as f:
+                reason += "\n" + f.read().strip().format(prs=", ".join(drafts))
         print(stop_notice(payload, reason, HOOK))
     except Exception:
         return 0

@@ -87,7 +87,7 @@ def check(name: str, condition: bool):
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from scripts.lib.pull_request import PullRequest, Review
+from scripts.lib.pull_request import CheckRun, PullRequest, Review
 
 original_check_ci_runs = checker.check_ci_runs
 def wrapped_check_ci_runs(sha, repo, *args, comments=None, commit_date="",
@@ -128,7 +128,7 @@ checker.check_ci_runs = wrapped_check_ci_runs
 checker.check_review_comments = wrapped_check_review_comments
 
 
-def _no_review_issue(is_draft):
+def _no_review_issue(is_draft, runs=()):
     """`check_review_comments`' message when a PR has NO automated review.
 
     Built directly rather than through the wrapper above, which does not carry
@@ -141,7 +141,8 @@ def _no_review_issue(is_draft):
     pr._data = {"headRefOid": "sha123", "reviewDecision": "",
                 "headRefName": "b", "comments": [], "reviews": [],
                 "isDraft": is_draft}
-    pr._check_runs = None
+    pr._check_runs = [CheckRun({"name": n, "status": "completed" if c else "queued",
+                                        "conclusion": c}) for n, c in runs]
     ok, issues = original_check_review_comments(pr, 1)
     assert not ok, "a PR with no review must never read clean"
     return " ".join(issues)
@@ -155,6 +156,16 @@ check("a READY PR with no review does not claim it is a draft",
       "DRAFT" not in _ready_msg and "No automated review" in _ready_msg)
 check("a draft and a ready PR do not produce the identical no-review message",
       _draft_msg != _ready_msg)
+_SKIPPED = [("review / claude-review", "skipped"), ("review / require-review", "skipped"),
+            ("hook-tests", "success")]
+check("a ready PR whose review checks were all skipped says to start one",
+      "SKIPPED" in _no_review_issue(False, _SKIPPED))
+check("one queued review check among skipped ones may still deliver",
+      "SKIPPED" not in _no_review_issue(False, _SKIPPED + [("OpenCode / review", None)]))
+check("a skipped check that is not a review says nothing about the review",
+      "SKIPPED" not in _no_review_issue(False, [("hook-tests", "skipped")]))
+check("a ready PR with no review check at all is not called skipped",
+      "SKIPPED" not in _ready_msg)
 
 def best_of_three(fn, *args):
     """Fastest of three runs, with the last return value.

@@ -129,6 +129,12 @@ out = run(CASES[0][1], OPEN_IDLE, {"stop_hook_active": True})[0]
 ok = out == ""
 print(("PASS: " if ok else "FAIL: ") + "stop_hook_active yields")
 fails += not ok
+for draft in (True, False):
+    row = {"morrison-lab/lds#3710": {"state": "open", "running": 0, "draft": draft}}
+    out = json.loads(run(CASES[0][1], row)[0])["reason"]
+    ok = ("mark it ready for review" in out) == draft
+    print(("PASS: " if ok else "FAIL: ") + f"draft={draft}: the block names the draft only when it is one")
+    fails += not ok
 r = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, text=True)
 ok = r.returncode == 0 and r.stdout == ""
 print(("PASS: " if ok else "FAIL: ") + "bad input fails open")

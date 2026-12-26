@@ -137,6 +137,31 @@ blocks all `Read` and `Glob` access inside the agent's own workspace
 - **Do:** invoke `node .../node_modules/@anthropic-ai/claude-code/cli-wrapper.cjs` rather than `.bin/claude` when installing `@anthropic-ai/claude-code` (`v2.1.267`) with `npm install --ignore-scripts`, because `--ignore-scripts` skips the `postinstall` (`install.cjs`) step that replaces the `bin/claude.exe` stub with the platform-native binary (`HACtions !69`, caught by pre-push adversarial review 2026-10-19).
 - **Don't:** pair `Read(./**)` with `Read(//tmp/**)` when the agent's current working directory is itself created inside `/tmp`.
 
+### A `Read(...)` deny rule does not keep a folder out of Bash
+
+The [permissions page](https://code.claude.com/docs/en/permissions#read-and-edit) (read 2026-12-26) says a `Read` or `Edit` deny rule covers Claude's file tools,
+and can also cover a file command that Claude Code recognizes in Bash, such as `cat` or `sed`.
+It names two cases that still get through:
+
+- a command that reads files without naming them, such as `grep -r pattern .` run above the denied folder;
+- a program that opens the files itself, such as a Python or Node script.
+
+Two different goals need two different controls:
+
+- **Saving context** (keeping `node_modules/`, build output or a rendered site out of search results).
+  Search with something that skips ignored files: the Grep tool, `rg`, or `git grep`.
+  One user measured 85,000 of 100,000 tokens spent on such folders through plain `grep` and `find`
+  ([r/ClaudeAI post](https://www.reddit.com/r/ClaudeAI/comments/1oh95lh/claude_code_usage_limit_hack/), as recorded in [ai-config#2052](https://github.com/Morrison-Lab/ai-config/issues/2052)).
+- **Keeping a file private** (keys, student records).
+  Use the [sandbox](https://code.claude.com/docs/en/sandboxing), which the operating system enforces, or keep the file off the machine the agent runs on.
+
+This repository ships no hook that scans Bash commands for denied paths.
+The two cases above hold no denied path in their text, so such a hook would miss both.
+
+- **Do:** pair a `Read` deny rule for a private file with the sandbox.
+- **Do:** search a large tree with `git grep` or `rg`, or name the folders to search.
+- **Don't:** count on a `Read` deny rule to stop `grep -r`, `find -exec` or a script.
+
 ## Parameter-scoped rules (`Tool(param:value)`) are valid only in deny/ask, never allow -- and an omitted parameter is never matched
 
 `Tool(param:value)` matches a top-level input field on any tool (e.g. `Agent(model:opus)`, `Bash(run_in_background:true)`) and is restricted to **deny and ask** rules only:

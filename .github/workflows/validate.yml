@@ -984,6 +984,16 @@ jobs:
           git fetch --quiet --unshallow origin || true
           git fetch --quiet origin "${{ github.base_ref || github.event.repository.default_branch }}"
           python3 scripts/check-caught-raises.py FETCH_HEAD
+      - name: List spacing and elapsed-time slips in added Markdown (advisory)
+        # ai-config#3396. Advisory because a measured duration may be the point
+        # of the sentence. It exits 1 only when it cannot diff. Needs history to
+        # diff, so it fetches the base.
+        run: |
+          git fetch --quiet --unshallow origin || true
+          git fetch --quiet origin "${{ github.base_ref || github.event.repository.default_branch }}"
+          python3 scripts/check-added-prose.py FETCH_HEAD
+      - name: Run check-added-prose tests
+        run: python3 scripts/test_check_added_prose.py
       - name: Run check-report-citations tests
         run: python3 scripts/test_check_report_citations.py
       - name: Run check-caught-raises tests

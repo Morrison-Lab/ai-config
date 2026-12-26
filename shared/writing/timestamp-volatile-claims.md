@@ -34,6 +34,14 @@ Prefer an **absolute** date over a relative word: "as of July 2026", not
 relative dates to absolute ones. A relative word is itself a claim that goes
 stale the moment the text is read later.
 
+In an account of events, give the clock time of each event, not only the gap between them.
+A gap such as `nine minutes later` cannot be checked by a reader, and it is often recalled rather than computed.
+Before pushing Markdown, run `python3 scripts/check-added-prose.py origin/main`.
+It lists each added line that states a gap with fewer than two clock times nearby,
+and three spacing slips that change how Markdown renders:
+a heading or a list with no blank line before it, and unindented text that joins the list item above it
+([ai-config#3396](https://github.com/Morrison-Lab/ai-config/issues/3396)).
+
 ## What does not need a timestamp
 
 Timeless facts whose truth value can't flip --- a mathematical identity, a

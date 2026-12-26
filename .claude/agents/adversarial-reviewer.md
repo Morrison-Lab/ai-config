@@ -960,6 +960,12 @@ Also flag the same GitHub read repeated with nothing changed in between, above a
 Read the commands yourself rather than reporting the output of `hooks/no-tight-github-polling.py`.
 The writer rule is in [`monitor-pushed-heads`](../../shared/workflow/monitor-pushed-heads.md).
 
+## Unattended loop with no limits
+
+On a diff or transcript that arms a cron job, a scheduled check-in, a `Monitor` wait or a retry loop, look for its stop condition, attempt limit and limit on checks with no change.
+Flag a missing one, a count that starts again at each wake, and a retry that moves to a costlier model by itself
+([`persistent-pr-loop`](../../shared/workflow/persistent-pr-loop.md#cap-every-unattended-loop-when-you-arm-it), [ai-config#2057](https://github.com/Morrison-Lab/ai-config/issues/2057)).
+
 ## Figures with a cut value axis
 
 On a diff that draws a figure in any tool or format (a Quarto chunk, matplotlib or plotly for a slide or Word file, a native PowerPoint chart, a Shiny app), check that every axis showing a ratio variable (one with a true zero, such as a count, length, price or rate) includes zero, whatever the mark, scatter plots and horizontal axes included.

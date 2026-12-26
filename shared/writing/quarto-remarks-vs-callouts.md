@@ -59,16 +59,17 @@ gha's `check-results-in-remarks` ([gha#1571](https://github.com/Morrison-Lab/gha
 
 ## Give commentary on a result its own remark
 
-A definition, theorem, lemma, corollary, proposition or example div holds only its own content.
+A definition, theorem, lemma, corollary, proposition, conjecture or example div holds only its own content.
 Commentary on it goes in a `#rem-` div of its own, right after it and after its proof, in a subfile of its own.
 There it has a title, a number and a link target.
 Inside the theorem, a reader cannot tell the comment from the hypotheses and the conclusion.
 
 This holds for a nested callout and for a plain sentence alike.
-Two kinds of text stay where they are:
+Three kinds of text stay where they are:
 
 - a hint inside an exercise, which belongs to that exercise
 - a restatement of the result itself, such as the same equation in Leibniz notation
+- the collapsed "Source" callout, which is a credit ([`visible-attributions`](visible-attributions.md#where-the-credit-goes))
 
 - **Do:** put "every other antiderivative gives the same difference" in a remark after the theorem.
 - **Don't:** nest a `.callout-note` in the theorem div.

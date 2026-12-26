@@ -101,6 +101,8 @@ Otherwise:
      Explicitly report this assessment even if no issues are identified.
    - `### Findings`: an itemized list of evidence-backed implementation defects, each tagged **[Defect]**, **[Factual Error]**, **[Convention]**, or **[Edge Case]**, and each naming the file and line plus the concrete failure it would produce.
      Enumerate every defect found across the entire change in this pass --- do not hold back minor or convention issues for later rounds.
+     A claim you could not check is not a finding: say "not verified" in the assessment, and name the source that would settle it.
+     Failing to find a definition does not show that the text describing it is wrong.
      If nothing survives rigorous inspection, say exactly: `No actionable findings identified.`
      State the findings again in the structured payload of the last step: its `findings` list is what the hooks count.
    - `### Verdict`: exactly one of `### Verdict: Ready for merge` (only if no actionable finding remains) or `### Verdict: Needs more work`.

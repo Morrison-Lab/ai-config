@@ -1082,11 +1082,13 @@ live state.
 - **Do:** treat a live-looking URL offered as evidence of accessibility as
   itself a claim needing the same check.
 - **Do:** quote the `private` field that `gh api` returned.
+- **Do:** say who has a feature that depends on a GitHub plan, as in "only an organization with GitHub Enterprise Cloud can keep the site private".
 - **Don't:** infer that a repository is public from a 200, or from a fetch that looks unauthenticated.
 - **Don't:** write an availability or open-source claim as a natural default
   because publication is planned or intended.
 - **Don't:** infer current visibility from a config file's URL field, or from
   what similar projects usually do.
+- **Don't:** describe what happens on each other plan without checking GitHub's documentation for that plan.
 
 Before you call a repository public, run
 [`python3 scripts/repo-visibility.py OWNER/REPO`](../../scripts/repo-visibility.py),

@@ -10,16 +10,16 @@ The whole chain, run by an account with repo admin:
 ```bash
   gh repo create {full} --template Morrison-Lab/{tmpl} --private &&
   {applier} --org {owner} --apply {short} &&
-  for i in $(seq 40); do gh api repos/{full}/branches/gh-pages --silent && break; sleep 15; done &&
+  for i in $(seq 8); do sleep 120; gh api repos/{full}/branches/gh-pages --silent && break; done &&
   gh api -X POST repos/{full}/pages -f 'source[branch]=gh-pages' -f 'source[path]=/' &&
   gh api -X PUT repos/{full}/pages -F public=true
 ```
 
-The loop waits up to 10 minutes for the copy's first publish run to make the gh-pages branch,
+The loop waits up to 16 minutes for the copy's first publish run to make the gh-pages branch,
 because Pages cannot be turned on before that branch exists.
-If the branch is still missing then, the Pages call fails with GitHub's error:
+If the branch is still missing then, the chain stops there with GitHub's 404:
 read the publish run, and run the last two lines again once the branch exists.
-Run the chain in the background or with a timeout longer than 10 minutes.
+Run the chain in the background or with a timeout longer than 16 minutes.
 The last step opens a private repository's site to everyone.
 In Morrison-Lab, drop it when readers outside the repository should not see the site, such as an unpublished manuscript.
 Only an organization with GitHub Enterprise Cloud, such as Morrison-Lab, can keep the site private:

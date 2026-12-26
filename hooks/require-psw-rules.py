@@ -156,8 +156,10 @@ def chapters_read(transcript_path, own=False):
     for block in tool_uses(transcript_path, own):
         inp = block.get("input") if isinstance(block.get("input"), dict) else {}
         tool = block.get("name") or ""
+        # GitHub's file read names the repository apart from the path (ai-config#7363).
+        where = "/".join(str(inp[k]) for k in ("owner", "repo", "path") if inp.get(k))
         text = " ".join(
-            str(inp.get(k) or "") for k in ("file_path", "path", "command", "url"))
+            [where] + [str(inp.get(k) or "") for k in ("file_path", "command", "url")])
         if tool == "Bash":
             if not READ_CMD_RE.search(text):
                 continue

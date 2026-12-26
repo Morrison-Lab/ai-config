@@ -7,4 +7,4 @@ A psc coding-style subfile renders inside `chapters/coding-style.html`, so its r
 Read the id from the source heading, and make the claim the link text ("as [the lab style asks](...)").
 
 Also check that an `lms` linter catches the violation you cite, name it in the comment, and add one in Morrison-Lab/psc `lms/` if none does (shared/workflow/cite-style-rules-in-review.md).
-If the comment names a guide without citing one of its rules, rerun with `ALLOW_UNLINKED_STYLE_CITATION=1`.
+If the comment names a guide without citing one of its rules, put `ALLOW_UNLINKED_STYLE_CITATION=1` in front of the `gh` command and rerun it.

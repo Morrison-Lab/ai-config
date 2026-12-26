@@ -210,7 +210,7 @@ def live_state(owner, repo, number):
         return None
     pr = subprocess.run(
         ["gh", "api", f"repos/{owner}/{repo}/pulls/{number}", "--jq", "[.state, .head.sha, .draft] | @tsv"],
-        capture_output=True, text=True, timeout=READ_TIMEOUT_S)
+        capture_output=True, encoding="utf-8", errors="replace", timeout=READ_TIMEOUT_S)
     if pr.returncode != 0:
         return None
     state, sha, draft = pr.stdout.strip().split("\t")

@@ -106,7 +106,7 @@ def run_all(root: Path, states: dict) -> subprocess.CompletedProcess:
     sf.write_text(json.dumps(states), encoding="utf-8")
     return subprocess.run(
         [sys.executable, str(SCRIPT), "--root", str(root), "--all", "--states-file", str(sf)],
-        capture_output=True, text=True)
+        capture_output=True, encoding="utf-8", errors="replace")
 
 
 def test_all_reads_lines_the_diff_never_touched(tmp_path):

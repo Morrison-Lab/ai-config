@@ -158,18 +158,23 @@ def starts_on_new_prs(text):
     """Whether a workflow's `pull_request` trigger covers `opened`, as it does by default.
 
     Raises:
-      AuditError: the workflow is not readable YAML.
+      AuditError: the workflow is not readable YAML, or its triggers have the wrong shape.
     """
     try:
         workflow = yaml.safe_load(text)
     except yaml.YAMLError as err:
         raise AuditError(f"a workflow is not readable YAML: {err}") from err
+    if not isinstance(workflow, dict):
+        raise AuditError("a workflow is not a YAML mapping")
     triggers = workflow.get("on", workflow.get(True))  # YAML 1.1 reads a bare `on` as true
     if not isinstance(triggers, dict):  # `on: pull_request` or a list of events
         return "pull_request" in ([triggers] if isinstance(triggers, str) else triggers or [])
     if "pull_request" not in triggers:
         return False
-    types = (triggers["pull_request"] or {}).get("types", "opened")
+    settings = triggers["pull_request"] or {}
+    if not isinstance(settings, dict):
+        raise AuditError("a workflow's `pull_request` trigger is not a YAML mapping")
+    types = settings.get("types", "opened")
     return "opened" in ([types] if isinstance(types, str) else types or [])
 
 

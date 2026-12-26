@@ -208,6 +208,11 @@ class AuditTest(unittest.TestCase):
         self.commit(".github/workflows/review.yml", REVIEW + "a: [\n")
         self.assertIn("not readable YAML", "".join(self.audit()[2]))
 
+    def test_a_workflow_with_the_wrong_shape_is_an_audit_error(self):
+        for text in ("", "# only a comment\n", "- a\n", "on:\n  pull_request: opened\n"):
+            with self.subTest(text=text), self.assertRaisesRegex(audit.AuditError, "mapping"):
+                audit.starts_on_new_prs(text)
+
     def test_a_runner_that_dies_is_never_a_pass(self):
         self.runner.write_text("import sys; sys.exit(1)", encoding="utf-8")
         report, _, unread = self.audit()

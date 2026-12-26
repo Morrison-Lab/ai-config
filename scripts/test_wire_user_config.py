@@ -435,6 +435,24 @@ class WireUserConfig(unittest.TestCase):
         self.assertTrue(text.startswith("# mine\nkeep this\n"), text)
         self.assertEqual(text.count(wire.GEMINI_BEGIN), 1)
 
+    def test_gemini_block_says_where_the_rules_are_when_the_import_fails(self):
+        # An Antigravity cloud VM gets this file alone, unexpanded (#6569).
+        self.run_main()
+        text = (self.home / ".gemini/GEMINI.md").read_text(encoding="utf-8")
+        self.assertIn("raw.githubusercontent.com/Morrison-Lab/ai-config/main/AGENTS.md",
+                      text)
+        # Gemini CLI reads an at-sign as an import, so only the real one has it.
+        self.assertEqual(text.count("@"), 1, text)
+
+    def test_gemini_block_without_the_fallback_is_replaced(self):
+        gemini = self.home / ".gemini/GEMINI.md"
+        gemini.parent.mkdir(parents=True)
+        old = f"{wire.GEMINI_BEGIN}\n@./{wire.GEMINI_LINK}\n{wire.GEMINI_END}\n"
+        gemini.write_text(f"# mine\n{old}after\n", encoding="utf-8")
+        self.run_main()
+        self.assertEqual(gemini.read_text(encoding="utf-8"),
+                         f"# mine\n{wire.gemini_block()}after\n")
+
     def test_one_failing_step_does_not_stop_the_rest(self):
         failing = mock.Mock(side_effect=OSError("no symlinks"))
         steps = tuple((label, failing if label == "Codex" else step)

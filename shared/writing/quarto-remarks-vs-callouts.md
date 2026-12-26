@@ -65,11 +65,12 @@ There it has a title, a number and a link target.
 Inside the theorem, a reader cannot tell the comment from the hypotheses and the conclusion.
 
 This holds for a nested callout and for a plain sentence alike.
-Three kinds of text stay where they are:
+Some text stays where it is:
 
 - a hint inside an exercise, which belongs to that exercise
 - a restatement of the result itself, such as the same equation in Leibniz notation
-- the collapsed "Source" callout, which is a credit ([`visible-attributions`](visible-attributions.md#where-the-credit-goes))
+- a `.callout-tip` with software advice, such as an R idiom
+- the credit: a final "Source:" line that holds only the citation, or the collapsed "Source" callout ([`visible-attributions`](visible-attributions.md#where-the-credit-goes))
 
 - **Do:** put "every other antiderivative gives the same difference" in a remark after the theorem.
 - **Don't:** nest a `.callout-note` in the theorem div.

@@ -115,7 +115,7 @@ class AuditTest(unittest.TestCase):
     def test_one_unread_check_keeps_the_others(self):
         only = 'import sys\nif "check-gone" in sys.argv:\n    sys.exit(2)\n'
         self.runner.write_text(only + RUNNER, encoding="utf-8")
-        found, unread, _ = audit.last_week(
+        found, unread, _, _ = audit.last_week(
             self.gha, "site", ["check-gone", "check-bad"], 100_000, self.root / "young", str(self.root / "source")
         )
         self.assertEqual((len(found), len(unread)), (1, 1))
@@ -138,8 +138,19 @@ class AuditTest(unittest.TestCase):
 
     def test_a_young_repository_is_read_from_its_first_commit(self):
         where = audit.clone("site", self.root / "young", str(self.root / "source"))
-        found, _, _ = audit.last_week(self.gha, "site", ["check-bad"], 100_000, self.root / "young", "")
+        found, _, _, _ = audit.last_week(self.gha, "site", ["check-bad"], 100_000, self.root / "young", "")
         self.assertTrue(where.exists() and found)
+
+    def test_a_repository_with_a_single_commit_is_listed(self):
+        new = self.root / "source" / "new"
+        subprocess.run(["git", "init", "-q", "-b", "main", str(new)], check=True)
+        (new / "page.qmd").write_text("bad", encoding="utf-8")
+        git(new, "add", "-A")
+        git(new, "commit", "-q", "-m", "first", date=NOW)
+        with tempfile.TemporaryDirectory() as folder:
+            report, unread, status = audit.audit(self.gha, [], ["new"], 8, folder, str(self.root / "source"))
+        self.assertEqual((status, unread), (1, []))
+        self.assertIn("single commit, whose files no check here has read\n\n- new", "\n".join(report))
 
     def test_a_replay_reads_a_commit_on_no_branch(self):
         git(self.site, "checkout", "-q", "-b", "side", self.base)

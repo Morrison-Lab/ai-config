@@ -152,7 +152,8 @@ def last_week(gha, name, checks, days, folder, source):
 
     Returns:
       (finding lines, why each unread check was not read, whether a pull
-      request workflow calls content-checks).
+      request workflow calls content-checks, whether the repository has a
+      single commit, so that there is no change to read).
     """
     where = clone(name, folder, source)
     head = git(where, "rev-parse", "origin/HEAD").strip()
@@ -161,14 +162,15 @@ def last_week(gha, name, checks, days, folder, source):
     texts = [path.read_text(encoding="utf-8") for path in workflows.glob("*.y*ml")]
     called = any(CALLER_RX.search(text) and PULL_REQUEST_RX.search(text) for text in texts)
     base = git(where, "rev-list", "-1", "--first-parent", f"--before={days} days ago", head).strip()
-    if not base:  # younger than `days`: compare with its first commit
+    young = not base
+    if young:  # younger than `days`: compare with its first commit
         base = git(where, "rev-list", "--first-parent", "--reverse", head).split()[0]
     lines, unread = [], []
     for check in checks if base != head else []:
         found, why = attempt(lambda check=check: findings(gha, where, head, base, check, own_settings=True))
         lines += found or []
         unread += [why] if why else []
-    return lines, unread, called
+    return lines, unread, called, young and base == head
 
 
 def read_mistakes(path):
@@ -222,7 +224,7 @@ def grouped(name, lines):
 
 def audit(gha, rows, repos, days, folder, source):
     """(report lines, what could not be read, exit status)."""
-    unread, missed, got_past, no_caller = [], [], [], []
+    unread, missed, got_past, no_caller, one_commit = [], [], [], [], []
     for row in rows:
         reason, why = attempt(lambda row=row: replay(gha, row, folder, source))
         if why:
@@ -238,16 +240,19 @@ def audit(gha, rows, repos, days, folder, source):
             if why:
                 unread.append(f"{name}: {quoted(why)}")
                 continue
-            found, whys, called = result
+            found, whys, called, single = result
             unread += [f"{name}: {quoted(why)}" for why in whys]
             got_past += grouped(name, found)
             if not called and name not in NO_CALLER:
                 no_caller.append(name)
+            if single:
+                one_commit.append(name)
     report = [
         *section("Not read", unread),
         *section("Past mistakes that would get through today", missed),
         *section(f"Reported by these checks on default branches, from the last {days} days", got_past),
         *section("Repositories where no pull request workflow calls content-checks", no_caller),
+        *section("Repositories with a single commit, whose files no check here has read", one_commit),
         f"Replayed {len(rows)} past mistakes and read {len(repos)} public repositories. "
         "Private repositories are not covered here.",
     ]
@@ -256,7 +261,7 @@ def audit(gha, rows, repos, days, folder, source):
     elif missed:
         status = 3
     else:
-        status = int(bool(got_past or no_caller))
+        status = int(bool(got_past or no_caller or one_commit))
     return report, unread, status
 
 

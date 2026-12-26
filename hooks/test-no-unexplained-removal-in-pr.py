@@ -22,6 +22,10 @@ PAGE = ("# Risk {#sec-risk}\n\n::: {#def-risk}\nThe **risk** is an expected loss
 CODE = "def keep(x):\n    return x\n\n\ndef total(xs):\n    return sum(xs)\n"
 R_CODE = "scale_up <- function(x) {\n  x * 2\n}\n"
 START = {"page.qmd": PAGE, "code.py": CODE, "tools.R": R_CODE,
+         "guide.md": "# Guide {#sec-guide}\n\nOne line of text.\n",
+         "report.Rmd": "# Report {#sec-report}\n\nOne line of text.\n",
+         "more.R": "shrink = function(x) x / 2\nmy.shrink <- function(x) x\n",
+         "snippet.txt": "pasted <- function(x) x\n",
          "notes.md": "First note line.\nSecond note line.\n",
          "test_code.py": "def test_total():\n    pass\n", "out.html": "<p>old render</p>\n"}
 NO_TOTAL = "def keep(x):\n    return x\n"
@@ -34,6 +38,12 @@ CASES = [
     ("a deleted heading id", {"page.qmd": PAGE.replace(" {#sec-risk}", "")}, "Tidy.", "sec-risk"),
     ("a deleted Python function", {"code.py": NO_TOTAL}, "Tidy.", "total"),
     ("a deleted R function", {"tools.R": "# empty\n"}, "Tidy.", "scale_up"),
+    ("a deleted R function assigned with an equals sign, beside a longer name",
+     {"more.R": "my.shrink <- function(x) x\n"}, "Tidy.", "shrink"),
+    ("a deleted heading id in a .md file", {"guide.md": "# Guide\n\nOne line of text.\n"},
+     "Tidy.", "sec-guide"),
+    ("a deleted heading id in a .Rmd file", {"report.Rmd": "# Report\n\nOne line of text.\n"},
+     "Tidy.", "sec-report"),
     ("a deleted file", {"notes.md": None}, "Tidy.", "notes.md"),
     ("a deleted id beside a longer one", {"page.qmd": NO_DEF + "\n## A {#def-risk-two}\n"},
      "Tidy.", "def-risk"),
@@ -49,6 +59,13 @@ CASES = [
     ("a deletion the body names", {"page.qmd": NO_DEF}, "`def-risk` duplicates mds's.", None),
     ("a deletion with the marker", {"notes.md": None}, "Removed-Content-OK: a stale copy", None),
     ("an ignored render", {"out.html": None, ".gitignore": "*.html\n"}, "Untrack.", None),
+    ("a function indented and assigned with an equals sign",
+     {"more.R": "f <- 1\n  shrink = function(x) x\nmy.shrink <- function(x) x\n"},
+     "Edit.", None),
+    ("an R function moved to another file", {"more.R": "shrink = function(x) x / 2\n",
+                                            "moved.R": "my.shrink <- function(x) x\n"},
+     "Split.", None),
+    ("code in a file that is not a script", {"snippet.txt": "none\n"}, "Tidy.", None),
     ("a deleted test function", {"test_code.py": "# none\n"}, "Tidy.", None),
     ("a reworded definition", {"page.qmd": PAGE.replace("expected", "average")}, "Edit.", None),
     ("a changed signature", {"code.py": CODE.replace("(xs):", "(xs, y=0):")}, "Extend.", None),
@@ -132,6 +149,11 @@ def main():
             "owner": "o", "repo": "r", "title": "T", "head": "work", "base": "main",
             "body": "Tidy."}}
         check("the GitHub tool names the item", run(repo, mcp)[0] == "deny")
+        mcp["tool_input"]["repo"] = "other"
+        check("the GitHub tool for another repository passes", run(repo, mcp)[0] is None)
+        text = run(repo, body="Tidy.")[1]
+        check("a file is named once, with no count",
+              "- file `notes.md`\n" in text + "\n" and " more\n" not in text, text)
         check("no readable body passes", run(repo, "gh pr create --fill")[0] is None)
         check("a missing base passes",
               run(repo, "gh pr create --base gone --title T --body Tidy.")[0] is None)
@@ -144,7 +166,14 @@ def main():
         check("a push whose commit accounts for it is quiet",
               run(said, "git push origin work")[0] is None)
         many = build(top, "many", {name: None for name in START})
-        check("a long list is counted", "- function `" in run(many, body="Tidy.")[1])
+        text = run(many, body="Tidy.")[1]
+        check("a function is named with its file",
+              "- function `total`, from `code.py`" in text, text)
+        extra = {f"page{n}.qmd": f"One line of page {n}.\n" for n in range(14)}
+        START.update(extra)
+        long = build(top, "long", {name: None for name in extra})
+        text = run(long, body="Tidy.")[1]
+        check("a long list is counted", "- and 2 more" in text, text)
         check("outside a repository passes", run(top, "git push origin work")[0] is None)
     print(f"{wrong} wrong")
     return 1 if wrong else 0

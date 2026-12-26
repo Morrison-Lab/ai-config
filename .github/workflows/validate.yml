@@ -205,6 +205,9 @@ jobs:
         run: python3 scripts/check-mutation-anchors.py
       - name: Run check-mutation-anchors tests
         run: python3 scripts/test_check_mutation_anchors.py
+      - name: Run mutate-changed-lines tests
+        # ai-config#3941: the sweep itself is run by hand, since it takes minutes.
+        run: python3 scripts/test_mutate_changed_lines.py
       - name: Run check-pr-fully-clean tests
         run: python3 scripts/test_check_pr_fully_clean.py
       - name: Run check-validate-duration tests

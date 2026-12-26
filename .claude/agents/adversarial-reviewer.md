@@ -1793,3 +1793,13 @@ See [`fact-check-code-logic`](../../shared/coding/fact-check-code-logic.md) and 
 On a diff that adds or edits a `hooks/test-*.py` file, look for git run through `bash -c`, a script or a variable holding the program name.
 Flag one in a file that does not call `isolate_test_process()` first, since an inherited `GIT_DIR` or `OLDPWD` can send its commits to the caller's checkout ([hooks](../../memories/hooks.md), [ai-config#6744](https://github.com/Morrison-Lab/ai-config/issues/6744)).
 `scripts/test_git_config_env.py` sees only a `"git"` argument list, so the other forms are yours to catch.
+
+## Survivors of a mutation run
+
+On a diff that adds or changes logic in `hooks/*.py` or `scripts/*.py`, run
+`python3 scripts/mutate-changed-lines.py --base origin/main <file>` for each file with a small suite,
+and read each `SURVIVED` line it prints.
+Flag a survivor that a realistic input would tell apart from the original, and give that input.
+Do not report the printed list as your finding: an equivalent mutant and a redundant guard also survive,
+and only a reader can tell.
+Flag a claim of "all killed" that gives no count of mutants attempted.

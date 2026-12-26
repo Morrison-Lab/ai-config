@@ -19,6 +19,16 @@ cross-referenced **open PRs** --- the check `gi` runs before grabbing an issue.
 
 `gi`, `gii`, `gip` and `st` all open their PR through these mechanics.
 
+**List the open PRs too, before you start.**
+Work that has no issue, such as a rule Ezra states in two threads at once, has no cross-reference to find.
+Two threads made the same change three times on 2026-12-24 and 2026-12-25
+([#7439](https://github.com/Morrison-Lab/ai-config/issues/7439), [#7248](https://github.com/Morrison-Lab/ai-config/issues/7248)).
+
+- **Do:** read the titles from `gh api "repos/<owner>/<repo>/pulls?state=open&per_page=100" --jq '.[]|[.number,.title]|@tsv'` before the first edit, and join a PR that makes the same change.
+- **Don't:** open a second PR for it, or trust that a Remote Control session you started has not opened one.
+
+`hooks/warn-overlapping-open-pr.py` names an open PR that changes mostly the same files, when you open yours.
+
 **Mechanics.** Branch, then open the PR against an empty commit:
 
 ```bash

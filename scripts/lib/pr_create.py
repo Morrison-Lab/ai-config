@@ -421,6 +421,47 @@ def created_pr_targets(tool, args):
     return [target for argv in argvs if (target := _created_pr_target(argv))]
 
 
+def _created_pr_branch(argv):
+    """(repo, base, head) of the PR that `argv` opens with gh; None when it opens none.
+
+    A part the call does not name, or names with a shell variable, is None."""
+    gh = _program(argv, "gh")
+    found = {"repo": None, "base": None, "head": None}
+    if gh and len(gh) > 2 and gh[1] == "pr" and gh[2] in GH_CREATE_WORDS:
+        keys = {"-B": "base", "--base": "base", "-H": "head", "--head": "head",
+                "-R": "repo", "--repo": "repo"}
+        for name, value in _gh_options(gh[3:], PR_CREATE_LONG_VALUE, PR_CREATE_SHORT_VALUE):
+            if name in keys:
+                found[keys[name]] = value
+    elif gh and len(gh) > 1 and gh[1] == "api" and _gh_api_creates(gh[2:]):
+        endpoint, _, fields = _gh_api_endpoint(gh[2:])
+        m = PULLS_ENDPOINT.match(endpoint)
+        if m and m.group("owner") and not m.group("owner").startswith("{"):
+            found["repo"] = f"{m.group('owner')}/{m.group('repo')}"
+        for field in fields:
+            key, _, value = field.partition("=")
+            if key in ("base", "head"):
+                found[key] = value
+    else:
+        return None
+    return tuple(v if v and "$" not in v else None for v in found.values())
+
+
+def created_pr_branches(tool, args):
+    """[(repo, base, head)] of each PR the tool call (name, input dict) opens.
+
+    Reads the calls that `created_pr_targets` reads. REPO is "owner/name"."""
+    if not isinstance(args, dict):
+        return []
+    if CREATE_PR_TOOL.match(standard_github_name(tool) or str(tool or "")):
+        owner, repo = args.get("owner"), args.get("repo")
+        return [(f"{owner}/{repo}" if owner and repo else None, args.get("base"), args.get("head"))]
+    if tool != "Bash":
+        return []
+    argvs = _argvs(args.get("command"), lambda t: False) or []
+    return [found for argv in argvs if (found := _created_pr_branch(argv))]
+
+
 def created_pr_repo(command):
     """(owner, repo) of the first `gh api` PR creation in `command` that names both; else None.
 

@@ -27,7 +27,7 @@ Detect the forge (GitHub `gh` / GitLab `glab`) from `git remote get-url origin`.
 
 ### Phase 1 — ARDIA (existing open PRs/MRs)
 
-Run the full [`ardia`](../../skills/ardia/SKILL.llms.md) procedure: list every open PR/MR and drive each to a clean verdict in series (claim → ARD every finding → push → post summary → re-request review → repeat until clean). Per-PR rules from `ardi` apply (sync main first, re-request even on Rebut/Defer-only rounds).
+Run the full [`ardia`](../../skills/ardia/SKILL.llms.md) procedure: list every open PR/MR and drive each to a clean verdict in series (claim → ARD every finding → push → post summary → re-request review → repeat until clean). Per-PR rules from `ardi` apply (sync main first, re-request even on Rebut/Defer-only rounds). `ardia`’s step 1 also says how to replace a PR whose bot author rewrites its own branch, before the first push to it.
 
 If there are **zero open PRs/MRs**, Phase 1 is a no-op — note “no open PRs” in the report’s Phase 1 section and go straight to Phase 2.
 

@@ -12,7 +12,10 @@ A project post or an own reminder (the same tools as
 no-wait-for-hosted-minutes.py) in a paragraph that names a cross-model route
 (OpenCode, OpenCode Go, Zen, a free model such as iceman or beam, agy or
 Argon, Gemini, Codex, Cursor, Ollama Cloud, the cross-model or non-Claude read)
-or a usage limit, with a sentence that puts work off until the quota comes back:
+and a usage limit, or that route's own reset ("the OpenCode reset"), with a
+sentence that puts work off until the quota comes back. A paragraph that names
+no route (a Claude reviewer outage, a GitHub rate limit, a size limit) is not
+read:
 
   * a wait word ("waiting for", "parked", "until", "once", "after", "then")
     before a reset that belongs to the quota: "OpenCode resets", "the weekly
@@ -20,7 +23,8 @@ or a usage limit, with a sentence that puts work off until the quota comes back:
   * "the quota is back" or "OpenCode is back" (but not "the OpenCode read is
     back" or "OpenCode returns a verdict", which describe a running review);
   * "waiting on" or "blocked on" the quota or limit, with no reset verb;
-  * a retry put off to a day ("I'll retry Monday").
+  * a retry or wait put off to a day ("I'll retry Monday", "parked until
+    Monday").
 
 It passes when the sentence refuses the wait ("rather than wait", "won't
 wait"), when it only quotes the phrase, and when that sentence or a later one
@@ -72,25 +76,41 @@ PROVIDER = (
 )
 LIMIT = (
     r"\b(?:usage limits?|weekly limits?|daily limits?|rate limits?|limits?|quotas?"
-    r"|usage|credits?|allowance|windows?)\b"
+    r"|usage|credits?|allowance)\b"
 )
+TIME = (
+    r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow"
+    r"|tonight|next week|later this week|in \w+ days?)\b"
+)
+# The hook reads only a paragraph about a cross-model route at its limit: it
+# names a route and a limit word, or a route's own reset ("the OpenCode
+# reset", "OpenCode resets"). A Claude reviewer outage, a GitHub rate limit or
+# a size limit names no route, and self-review-fallback.md lets the merge wait
+# for the Claude reviewer, so those paragraphs pass.
+OWN_RESET = (
+    PROVIDER + r"(?:'s)?(?:\s+(?:go|zen|weekly|usage|quota|limit|to))*\s+resets?\b"
+    "|" + PROVIDER + r"(?:\s+(?:go|zen))?\s+(?:is|comes|are) back\b"
+)
+PROVIDER_RX = re.compile(PROVIDER, re.I)
+LIMIT_RX = re.compile(LIMIT, re.I)
+OWN_RESET_RX = re.compile(OWN_RESET, re.I)
 # What comes back on its own. "returns" and "is back" also describe a running
 # review ("once OpenCode returns a verdict"), so they count only after a limit
-# word ("until the quota is back"), never after a provider alone.
+# word ("until the quota is back") or a bare route ("until OpenCode is back").
 RESET = r"(?:resets?|refills?|rolls? over|lifts?|renews?)\b"
 BACK = r"(?:returns?|comes? back|is back|are back|clears?)\b"
-# A reset belongs to the quota: the provider or limit word, or a pronoun for
-# one named earlier in the paragraph, sits just before the verb; or it is the
-# noun "the reset" (or "the OpenCode reset").
-OWNER = r"(?:" + PROVIDER + "|" + LIMIT + r"|\b(?:it|they|its|their))"
+# A pronoun or "the reset" counts only where nothing follows that makes it
+# some other reset: "after it resets." or "until the reset on Monday", never
+# "after it resets the figure cache" or "the reset of the freeze cache".
+END = r"(?=\s*(?:[.!?,;:)]|$|\b(?:on|at|in|next|this|and|so|then|before)\b|" + TIME + "))"
 QUOTA_BACK_RX = re.compile(
-    OWNER + r"(?:'s)?(?:\s+(?!(?:verdict|review|read|branch|check|head|status|state)\b)"
-    r"[\w-]+){0,3}?\s+" + RESET
+    "(?:" + PROVIDER + "|" + LIMIT + r")(?:'s)?(?:\s+(?:go|zen|weekly|usage|quota"
+    r"|limit|limits|window|again|to))*\s+" + RESET
     + "|" + LIMIT + r"(?:\s+[\w-]+){0,2}?\s+" + BACK
     + "|" + PROVIDER + r"(?:\s+(?:go|zen))?\s+(?:is|comes|are) back\b"
-    + r"|\bthe\s+(?:" + PROVIDER[2:-2] + r"\s+|weekly\s+|quota\s+|limit\s+)?reset\b"
+    + r"|\b(?:it|they)\s+(?:resets?|refills?|lifts?|comes back|is back|are back)" + END
+    + r"|\bthe\s+(?:(?:open ?code(?: go)?|weekly|quota|limit|usage)\s+)?reset" + END
     + r"|\b(?:new|next)\s+(?:usage\s+)?(?:window|week)\b", re.I)
-MENTION_RX = re.compile(PROVIDER + "|" + LIMIT, re.I)
 WAIT = (
     r"\b(?:wait(?:s|ed|ing)?|parked|parking|park|blocked|held|holding|hold"
     r"|paused|on hold|until|till|once|when|after|then)\b"
@@ -101,15 +121,15 @@ WAIT_ON_RX = re.compile(
     r"\b(?:wait(?:s|ing)? (?:on|for)|blocked (?:on|by)|holding (?:on|for)|parked (?:on|for)"
     r"|on hold for|held for)\b[^.!?\n]{0,40}?\b(?:quota|usage limit|weekly limit"
     r"|rate limit|limit|reset)\b", re.I)
-# "I'll retry Monday" after a limit was named.
-RETRY_RX = re.compile(
-    r"\b(?:retry|try again|re-?run|rerun|check back|resume|pick (?:it|this) up)\b"
-    r"[^.!?\n]{0,30}?\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday"
-    r"|tomorrow|next week|later this week|in \w+ days?)\b", re.I)
-# A sentence that refuses the wait.
+# "I'll retry Monday", "Parked until Monday".
+LATER_RX = re.compile(
+    r"\b(?:retry|try again|re-?run|rerun|check back|resume|pick (?:it|this) up"
+    r"|until|till|wait(?:s|ing)? (?:for|until))\b[^.!?\n]{0,30}?\b" + TIME, re.I)
+# A sentence that refuses the wait, or reports that nothing waits.
 REFUSE_RX = re.compile(
-    r"\b(?:rather than|instead of|without|never|won't|will not|don't|do not|not"
-    r"|no longer|nothing|no thread)\W+(?:\w+\W+){0,2}?(?:wait|park|hold|block)", re.I)
+    r"(?:\b(?:rather than|instead of|without|never|won't|will not|don't|do not|not"
+    r"|no longer|nothing|stopped|none of \w+(?: \w+)?|no \w+ (?:is|are))"
+    r"\W+(?:\w+\W+){0,2}?(?:wait|park|hold|block))", re.I)
 # A route the work took: past or present, never a plan.
 WENT_ON_RX = re.compile(
     r"\b(?:posted|posting|used|using|took|taking|ran|running|applied|applying"
@@ -121,7 +141,6 @@ WENT_ON_RX = re.compile(
     r"|\breviewed by (?:an? )?(?:adversarial|claude|argon|agy|another|subagent)\b", re.I)
 PLAN_RX = re.compile(
     r"\b(?:i'll|i will|will|going to|plan to|once|when|after|until)\b", re.I)
-
 # A route the sentence only promises ("I'll post the waiver") settles nothing.
 FUTURE_RX = re.compile(r"\b(?:i'll|i will|will|going to|plan to)\b", re.I)
 
@@ -132,22 +151,22 @@ FALLBACK = (
     "(adversarial-self-review.md#waiver-when-no-cross-model-reviewer-can-run).")
 
 
-def sentence_wait(sentence, context):
-    """The phrase in one sentence that waits for a review quota, or None.
+def in_scope(paragraph):
+    """True when the paragraph is about a cross-model route at its limit."""
+    if OWN_RESET_RX.search(paragraph):
+        return True
+    return bool(PROVIDER_RX.search(paragraph) and LIMIT_RX.search(paragraph))
 
-    `context` is True once the paragraph has named a provider or a limit, so
-    "Parked until the reset." after "OpenCode is at its limit." still counts.
-    """
+
+def sentence_wait(sentence):
+    """The phrase in one in-scope sentence that waits for the quota, or None."""
     if REFUSE_RX.search(sentence):
-        return None
-    named = context or MENTION_RX.search(sentence)
-    if not named:
         return None
     for match in QUOTA_BACK_RX.finditer(sentence):
         if WAIT_RX.search(sentence[:match.start()]) or (
                 PLAN_RX.search(sentence) and WAIT_RX.search(sentence)):
             return match.group(0)
-    for rx in (WAIT_ON_RX, RETRY_RX):
+    for rx in (WAIT_ON_RX, LATER_RX):
         match = rx.search(sentence)
         if match:
             return match.group(0)
@@ -158,11 +177,12 @@ def find_wait(text):
     """The first such phrase with no route taken named from there on."""
     prose = QUOTED_RX.sub(" ", strip_code(text))
     for item in re.split(r"\n\s*\n|\n(?=[ \t]*(?:[-*+]|\d+[.)])[ \t])", prose):
-        sentences = re.split(r"(?<=[.!?])\s+", item.replace("\n", " "))
-        context = False
+        flat = item.replace("\n", " ")
+        if not in_scope(flat):
+            continue
+        sentences = re.split(r"(?<=[.!?])\s+", flat)
         for i, sentence in enumerate(sentences):
-            phrase = sentence_wait(sentence, context)
-            context = context or bool(MENTION_RX.search(sentence))
+            phrase = sentence_wait(sentence)
             if not phrase:
                 continue
             if any(WENT_ON_RX.search(s) for s in sentences[i + 1:]):

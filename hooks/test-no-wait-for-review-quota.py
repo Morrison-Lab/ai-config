@@ -20,7 +20,7 @@ DENIED = [
     "I'll get the non-Claude read once OpenCode resets on Monday.",
     "OpenCode resets Monday, and I'll run the read after that.",
     "The cross-model review is blocked until the quota refills.",
-    "The PR is on hold until the usage limit lifts.",
+    "The PR is on hold until the OpenCode usage limit lifts.",
     "iceman hit its limit, so the merge waits until the next window.",
     "I'll post the waiver once OpenCode resets.",
     "The merge is ready.\nIt waits for the OpenCode quota to come back.",
@@ -37,6 +37,8 @@ DENIED = [
     "Waiting for the OpenCode reset. I got the go-ahead to do it.",
     "Waiting for the Ollama Cloud limit to reset.",
     "Parked until Cursor's usage resets.",
+    "OpenCode Go quota exhausted. Parked until Monday.",
+    "OpenCode is at its limit, so I'm waiting until Monday.",
 ]
 PASSED = [
     "Nothing waits for the OpenCode reset now.",
@@ -65,6 +67,23 @@ PASSED = [
     "OpenCode resets Monday; after one pass of the ladder I'm posting the waiver.",
     "Don't park PRs until the quota resets.",
     "Waiting for the OpenCode read on the new head.",
+    "The merge waits until the Claude reviewer's quota resets.",
+    "Claude usage limit hit; merge waits for the reviewer quota to reset.",
+    "Waiting on the GitHub API rate limit to reset.",
+    "Blocked on a GitHub API rate limit; retrying in a minute.",
+    "#12 is blocked on the size limit; I'll split it.",
+    "OpenCode flagged one nit; after fixing it I reset the branch to origin/main.",
+    "The OpenCode read was clean, so I'll merge once CI is green and the reset is pushed.",
+    "pds#700 edits the limit theorems page. I'll post the preview link after it resets the figure cache.",
+    "Waiting on CI; the Cursor position resets after each keypress, which the new test covers.",
+    "No PR is waiting for the OpenCode reset.",
+    "None of my PRs are waiting on the OpenCode reset.",
+    "I stopped waiting for the OpenCode reset.",
+    "OpenCode Go read: VERDICT CLEAN. Merging once CI is green.",
+    "The OpenCode Go weekly limit was hit at 14:00, so I posted the waiver.",
+    "OpenCode answered with its usage limit, so I'm using the waiver.",
+    "OpenCode returned a GoUsageLimitError. Then I ran an adversarial subagent review.",
+    "The OpenCode quota is fine; I'll merge after CI finishes.",
 ]
 
 

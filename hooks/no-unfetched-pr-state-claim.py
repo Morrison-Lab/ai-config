@@ -22,9 +22,13 @@ Two kinds of claim, with different evidence:
      sentence names a PR. Needs a fetch of that PR: GitHub MCP
      `pull_request_read` (method get) or `issue_read`, a PR list or search,
      hearthbot `list_prs`, `gh pr view/list/status`, `gh api .../pulls[/N]`,
+     `gh issue view`, `gh api .../issues/N` (an issue's state, or a PR's:
+     GitHub serves both there),
      `glab mr view/list`, or `check-pr-fully-clean.py`. When the sentence names
      numbers, a single-PR fetch must name the same number, and the same repo
-     when both name one; a list or search covers any number.
+     when both name one; a list or search covers any number. A loop over
+     literal words (`for n in 931 932; do gh api .../pulls/$n; done`) reads
+     each of them (scripts/lib/shell_loops.py).
   2. Pending work -- "Homework 3 still needs drafting", "issue #40 hasn't been
      done", "drafting Homework 2-6 is next". Counts only when the sentence
      names a forge item or a course deliverable, so "next, write the tests"
@@ -104,6 +108,7 @@ except ImportError as _exc:  # broken install: miss a renamed server's calls onl
     standard_lines = iter
 
 try:
+    from shell_loops import expand_loops  # ai-config#6264
     from transcript_meta import is_real_user_turn as _is_user_turn  # ai-config#4983
     from transcript_meta import missing_transcript_context, transcript_readable  # ai-config#6755
     from review_verdict import is_review_verdict
@@ -265,11 +270,14 @@ WRITE_CMD_RX = re.compile(
     r"|\bglab (mr|issue) (merge|create|close|update|note|approve)\b",
     re.I,
 )
-GH_VIEW_RX = re.compile(r"\b(gh pr view|glab mr view)\b([^|;&\n]*)")
-VIEW_ARG_RX = re.compile(r"/pull/(\d+)\b|/merge_requests/(\d+)\b|(?<![\w/=-])#?(\d+)\b")
+GH_VIEW_RX = re.compile(r"\b(gh pr view|gh issue view|glab mr view)\b([^|;&\n]*)")
+VIEW_ARG_RX = re.compile(r"/(?:pull|issues)/(\d+)\b|/merge_requests/(\d+)\b|(?<![\w/=-])#?(\d+)\b")
 API_ONE_RX = re.compile(
     r"repos/[\w.-]+/([\w.-]+)/pulls/(\d+)(?![\w/])|/merge_requests/(\d+)(?![\w/])"
 )
+# GitHub serves a PR under issues/N too, with its state but not its
+# mergeability (ai-config#6244, ai-config#6307).
+API_ISSUE_RX = re.compile(r"repos/[\w.-]+/([\w.-]+)/issues/(\d+)(?![\w/])")
 SCRIPT_RX = re.compile(r"\b(?:check-pr-fully-clean|build-pr-payload)\.py\b([^|;&\n]*)")
 # The checker's options that take a value, with that value: a waived run id or a
 # number in the waiver words is not the PR number (ai-config#5566). The closing
@@ -330,6 +338,8 @@ def classify_call(block):
     if WORK_TOOL_RX.match(name):
         work = True
     cmd = inp.get("command")
+    if isinstance(cmd, str):
+        cmd = expand_loops(cmd)
     if isinstance(cmd, str) and FORGE_CLIENT_RX.search(cmd) and not WRITE_CMD_RX.search(cmd):
         flag = REPO_FLAG_RX.search(cmd)
         repo = flag.group(1).lower() if flag else None
@@ -355,6 +365,7 @@ def classify_call(block):
             # only what it names.
             if not JQ_FLAG_RX.search(cmd) or MERGEABLE_FIELD_RX.search(cmd):
                 merge.add(ref)
+        prs.update((a.group(1).lower(), a.group(2)) for a in API_ISSUE_RX.finditer(cmd))
         for s in SCRIPT_RX.finditer(cmd):
             args = SCRIPT_VALUE_OPT_RX.sub(" ", s.group(1))
             n = re.search(r"\s#?(\d+)\b", REPO_FLAG_RX.sub(" ", args))

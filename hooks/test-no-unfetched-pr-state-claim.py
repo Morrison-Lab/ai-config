@@ -94,6 +94,29 @@ GHVIEW_MERGE = [call("b1", command="gh pr view 52 -R Morrison-Lab/mcsg --json me
                 result("b1")]
 CHECKER = [call("b1", command="python3 scripts/check-pr-fully-clean.py 52 -R Morrison-Lab/mcsg"),
            result("b1")]
+# ai-config#6244, #6307: an issue's state, read at its own address.
+GHISSUE = [call("b1", command="gh api repos/Morrison-Lab/mcsg/issues/52 --jq .state"),
+           result("b1", "open")]
+GHISSUE_PREFIX = [call("b1", command="ALLOW_REPEAT_GITHUB_READ=1 gh api "
+                                       "repos/Morrison-Lab/mcsg/issues/52 --jq .state"),
+                  result("b1", "open")]
+GHISSUE_COMMENTS = [call("b1", command="gh api repos/Morrison-Lab/mcsg/issues/52/comments"),
+                    result("b1")]
+GHISSUE_VIEW = [call("b1", command="gh issue view 52 -R Morrison-Lab/mcsg"), result("b1")]
+# ai-config#6264, #6292: the number is in the loop's word list.
+LOOP = [call("b1", command="for n in 51 52; do gh api repos/Morrison-Lab/mcsg/pulls/$n; done"),
+        result("b1")]
+LOOP_OTHER = [call("b1", command="for n in 51 53; do gh api repos/Morrison-Lab/mcsg/pulls/$n; done"),
+              result("b1")]
+LOOP_JQ = [call("b1", command="for n in 51 52; do gh api repos/Morrison-Lab/mcsg/pulls/$n --jq .state; done"),
+           result("b1")]
+LOOP_SET = [call("b1", command='for p in "ai-config 6290" "mcsg 52"; do set -- $p; '
+                                 'gh api repos/Morrison-Lab/$1/pulls/${2} --jq .mergeable_state; done'),
+            result("b1", "clean")]
+LOOP_COMPUTED = [call("b1", command="for n in $(cat 52); do gh api repos/Morrison-Lab/mcsg/pulls/$n; done"),
+                 result("b1")]
+LOOP_WRITE = [call("b1", command="for n in 51 52; do gh api -X PUT repos/Morrison-Lab/mcsg/pulls/$n; done"),
+              result("b1")]
 GREP_PULLS = [call("b1", command="grep repos/Morrison-Lab/mcsg/pulls/52 notes.md"), result("b1")]
 ORIGIN_LOG = [call("b1", command="git log --oneline origin/main -5"), result("b1")]
 GH_MERGE = [call("b1", command="gh pr merge 52 --squash"), result("b1")]
@@ -207,6 +230,21 @@ CASES = [
      "the first gh pr view in a chain still counts"),
     ([USER] + TWO_VIEWS, "dds#27 is awaiting review.", True,
      "the second view's number is not filed under the first view's repo"),
+    ([USER] + GHISSUE, "mcsg#52 is still open.", False, "an issues/52 read covers its state"),
+    ([USER] + GHISSUE_PREFIX, "mcsg#52 is still open.", False, "so does one with a prefix"),
+    ([USER] + GHISSUE_VIEW, "mcsg#52 is still open.", False, "so does gh issue view 52"),
+    ([USER] + GHISSUE, "mcsg#53 is still open.", True, "an issues/52 read does not cover #53"),
+    ([USER] + GHISSUE, "mds#52 is still open.", True, "nor another repo's #52"),
+    ([USER] + GHISSUE_COMMENTS, "mcsg#52 is still open.", True, "its comments carry no state"),
+    ([USER] + GHISSUE, READY, True, "issues/52 carries no mergeability"),
+    ([USER] + GHISSUE_VIEW, READY, True, "nor does gh issue view 52"),
+    ([USER] + LOOP, READY, False, "a loop over 51 52 reads #52"),
+    ([USER] + LOOP_OTHER, READY, True, "a loop over 51 53 does not"),
+    ([USER] + LOOP_JQ, REVIEW, False, "a loop reading .state covers the state"),
+    ([USER] + LOOP_JQ, READY, True, "but not the mergeability"),
+    ([USER] + LOOP_SET, READY, False, "set -- splits a repo and number pair"),
+    ([USER] + LOOP_COMPUTED, READY, True, "a computed word list is not read"),
+    ([USER] + LOOP_WRITE, READY, True, "a write loop is not a read"),
     ([USER] + GREP_PULLS, INCIDENT, True, "grep of a /pulls/52 string is not a fetch"),
     ([USER] + GHVIEW_CUR, "It's awaiting review.", False,
      "numberless gh pr view covers an unnumbered claim"),

@@ -20,9 +20,10 @@ puts work off until GitHub-hosted minutes or billing come back:
     when the sentence also has "when", "once", "until" or "after".
 
 It passes when the sentence denies the wait ("nothing is waiting for ..."),
-when it only quotes the phrase, and when the same paragraph says where the job
-went: a word such as "moved" or "runs" with the cluster, private-runner, a
-self-hosted runner or a manual trigger.
+when it only quotes the phrase, and when that sentence, or a later one in the
+same paragraph, says where the job went: "moved", "ran" or "now runs" with the
+cluster, private-runner, a self-hosted runner or a manual trigger. A planned
+move ("I'll run it on private-runner when the minutes reset") is still a wait.
 
 RELEASE
 -------
@@ -86,14 +87,19 @@ AFTER_RX = re.compile(
     MINUTES + r"\s+(?:\w+\s+){0,2}?" + BACK, re.I)
 DEFER_RX = re.compile(r"\b(?:until|till|once|when|after)\b", re.I)
 # "when" and "after" also describe what already happened ("when the hosted
-# minutes ran out"), so a sentence about running out is not a wait.
+# minutes ran out"), so the clause about running out is cut before the search,
+# and the rest of its sentence is still read.
 RAN_OUT_RX = re.compile(
+    r"(?:" + WAIT + r"[^.!?,;\n]{0,40}?)?"
     r"\bminutes\s+(?:\w+\s+){0,2}?(?:ran out|run out|used up|exhausted|gone)\b", re.I)
+# After such a clause the minutes are often only "they": "wait until they reset".
+THEY_RX = re.compile(WAIT + r"[^.!?\n]{0,60}?\bthey\s+" + BACK, re.I)
 NEGATION_RX = re.compile(
     r"(?:\bnot|n't|\bno longer|\bnever|\bnothing|\bwithout|\binstead of"
     r"|\brather than|\bno)\W+(?:\w+\W+){0,2}$", re.I)
+# Settled forms only: "run it on private-runner when ..." is a plan to wait.
 MOVED_RX = re.compile(
-    r"\b(?:move[ds]?|moving|switch(?:ed|es|ing)?|runs?|running|ran|sent)\b[^.!?\n]{0,80}?"
+    r"\b(?:moved|switched|ran|sent|now runs?|now running)\b[^.!?\n]{0,80}?"
     r"\b(?:cluster|condor(?:-batch)?|private-runner|self-hosted|workflow_dispatch"
     r"|manual(?:ly)?)\b", re.I)
 # Curly quotes are named, not typed: the repo keeps them out of source.
@@ -109,9 +115,11 @@ FALLBACK = (
 
 def sentence_wait(sentence):
     """The phrase in one sentence that waits for hosted minutes, or None."""
+    patterns = [WAIT_RX, BARE_RX, AFTER_RX]
     if RAN_OUT_RX.search(sentence):
-        return None
-    for rx in (WAIT_RX, BARE_RX, AFTER_RX):
+        sentence = RAN_OUT_RX.sub(" ", sentence)
+        patterns.append(THEY_RX)
+    for rx in patterns:
         for match in rx.finditer(sentence):
             before = sentence[max(0, match.start() - 30):match.start()]
             if NEGATION_RX.search(before):
@@ -123,14 +131,13 @@ def sentence_wait(sentence):
 
 
 def find_wait(text):
-    """The first such phrase in a paragraph that names no new home for the job."""
+    """The first such phrase with no new home for the job named from there on."""
     prose = QUOTED_RX.sub(" ", strip_code(text))
     for item in re.split(r"\n\s*\n|\n(?=[ \t]*(?:[-*+]|\d+[.)])[ \t])", prose):
-        if MOVED_RX.search(item):
-            continue
-        for sentence in re.split(r"(?<=[.!?])\s+", item.replace("\n", " ")):
+        sentences = re.split(r"(?<=[.!?])\s+", item.replace("\n", " "))
+        for i, sentence in enumerate(sentences):
             phrase = sentence_wait(sentence)
-            if phrase:
+            if phrase and not any(MOVED_RX.search(s) for s in sentences[i:]):
                 return phrase
     return None
 

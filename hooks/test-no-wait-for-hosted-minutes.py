@@ -24,6 +24,11 @@ DENIED = [
     "The macOS job is on hold until the minutes come back.",
     "It is done except one check.\nThat check waits for CI minutes to return.",
     "- Moved the R check to the cluster.\n- The macOS job waits for Actions minutes.",
+    "I moved the R check to the cluster. The macOS job waits for Actions minutes.",
+    "I'll run it on private-runner when the Actions minutes reset.",
+    "Once the hosted minutes reset, I'll move it to the cluster.",
+    "The hosted minutes ran out, so wait until they reset.",
+    "The hosted minutes ran out, so the job waits for Actions minutes.",
 ]
 PASSED = [
     "Nothing is waiting for Actions minutes now.",
@@ -31,6 +36,9 @@ PASSED = [
     "I moved it instead of waiting for hosted minutes.",
     "The hosted minutes ran out, so I moved the job to the cluster.",
     "When the hosted minutes ran out, the setup job failed.",
+    "The check waits for Actions minutes, so I moved it to private-runner.",
+    "Note that nothing waits for Actions minutes.",
+    "The hosted minutes ran out. I'll post the results when they are ready.",
     "The job was waiting for Actions minutes. It now runs on private-runner.",
     "I'll check again in 20 minutes, once CI finishes.",
     "Wait 5 minutes after CI returns.",

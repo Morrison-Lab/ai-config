@@ -18,6 +18,25 @@ The same holds across agents: a Claude-only implementation is incomplete when Co
 - Checks go in [`gha`](https://github.com/Morrison-Lab/gha).
 - Project memory holds no rule, at most a pointer to one of these homes.
 
+### psw holds the wording of a writing rule
+
+Ezra, 2026-12-26, asked where the official wording of a writing rule lives, chose "In psw" ([decision](https://github.com/Morrison-Lab/psw/issues/592#issuecomment-8086172822)).
+psw states each writing rule.
+The matching file in `shared/writing/` links to the psw section and keeps only what agents need in addition: the hook or check that enforces the rule, how to run it, and how to answer a reviewer.
+One sentence that says what the rule asks may stay beside the link, so that a reader knows when to open it.
+
+- **Do:** write or change a writing rule in psw first, then link its section from the ai-config file.
+- **Do:** give a new file in `shared/writing/` a link to its psw section, as `https://morrison-lab.github.io/psw/chapters/<page>.html#<id>`.
+  A file whose subject is only agent behaviour carries `<!-- psw-home: none: <reason> -->` instead.
+- **Do:** before you cut text from an ai-config file, read the psw section and confirm that it states what you cut.
+  Add what is missing to psw first.
+- **Don't:** write a second statement of the rule, with its own list of cases, in ai-config.
+- **Don't:** convert the older files in one pass.
+  [ai-config#7506](https://github.com/Morrison-Lab/ai-config/issues/7506) lists them, a few per pull request.
+
+`scripts/check-psw-home.py` fails a branch that adds a file to `shared/writing/` with neither the link nor the comment.
+It cannot see a rule added to an existing file, so the [reviewer checks that](../../.claude/agents/adversarial-reviewer.md#writing-rule-stated-in-ai-config).
+
 ## Record it as a mechanism, not as prose
 
 Ezra, 2026-10-23: "no more prose-only rules if we can help it;

@@ -1,32 +1,9 @@
 # Quarto: every visible code chunk shows a result
 
-In lecture notes and other rendered documents,
-a code chunk that readers can see should produce a visible result:
-a figure, a table, or console output.
-A chunk that only assigns, such as
-
-```r
-hers <- rmb::hers |> haven::as_factor()
-```
-
-shows code with nothing to connect it to,
-so the reader cannot check what it made.
-
-## How to fix a silent chunk
-
-- **Loaded data:** end with its first rows (`hers |> head()`),
-  which stays short whether the object is a tibble or a data frame.
-- **A computed value:** print it.
-- **A defined function:** call it once on a small example.
-  If the call draws random numbers,
-  check that a later chunk sets its own seed before the next random draw,
-  so the call does not change later results.
-- **Set-up code:** show what it set up,
-  such as a summary of the variables or settings it created.
-- **A result the next chunk displays:** merge the two chunks
-  rather than printing the result twice.
-
-Chunks hidden with `#| include: false` are exempt.
+End each code chunk that readers can see with a figure, a table or console output.
+psw holds the rule: [Show a result from each visible chunk](https://morrison-lab.github.io/psw/chapters/teaching-code.html#show-a-result-from-each-visible-chunk).
+Read that section for how to fix each kind of silent chunk, and for the chunks that are exempt.
+This file holds only what an agent needs in addition.
 
 ## Finding silent chunks
 

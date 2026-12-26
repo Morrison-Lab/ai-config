@@ -26,7 +26,7 @@ When a source credits its own upstream,
 carry that credit along,
 so the chain reaches the reader rather than stopping one hop short.
 
-### A page's credit is not every item's credit
+## A page's credit is not every item's credit
 
 A page header that says "adapted from [a textbook]" covers what came from that textbook, not every item added to the page since.
 [cie#115](https://github.com/Morrison-Lab/cie/pull/115) (2026-12-22) reused a worked example from an rme page,

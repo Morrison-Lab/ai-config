@@ -88,10 +88,13 @@ if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
 try:
-    from tool_names import standard_lines  # ai-config#7004
+    from tool_names import posted_text, standard_lines  # ai-config#5075, #7004
 except ImportError as _exc:  # broken install: miss a renamed server's calls only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
     standard_lines = iter
+
+    def posted_text(_block):
+        return None
 
 _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
 if _LIB not in sys.path:
@@ -699,6 +702,9 @@ def scan(path):
     turn_start = -1
     measured = None
     text = ""
+    # A project thread replies through `post_message` calls; once one is posted,
+    # plain text is narration nobody sees (ai-config#5075).
+    posts = False
     pending = {}
     agy_pending_ids = []
     agy_step_to_tid = {}
@@ -867,6 +873,11 @@ def scan(path):
                 if not isinstance(b, dict):
                     continue
                 btype = b.get("type")
+                posted = posted_text(b) if role == "assistant" else None
+                if posted is not None:
+                    if posted.strip() or not posts:  # an empty post hides nothing
+                        text = posted
+                    posts = True
                 if btype == "tool_use":
                     inp = b.get("input") or {}
                     blob = (b.get("name") or "") + " " + json.dumps(inp)
@@ -899,7 +910,8 @@ def scan(path):
                         pending.pop(tid, None)
                 elif btype == "text":
                     if role == "assistant" and b.get("text", "").strip():
-                        text = b["text"]
+                        if not posts:
+                            text = b["text"]
                     elif role != "assistant" and RX_HOOK_CLOCK.search(
                             b.get("text", "")):
                         got = RX_HOOK_CLOCK_VALUE.search(b.get("text", ""))

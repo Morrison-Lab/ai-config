@@ -22,6 +22,15 @@ The generalized estimating equations (GEE) approach and the method of moments ar
 - **Don't:** give a paradigm-prefixed name, such as "Bayesian regression", as an example of a kind of model (an agent's inference from the pds#12 case, not Ezra's words).
 - **Don't:** build a prior into the definition of a model's structure.
 
+## Keep observational and causal estimands apart
+
+The rule comes from [rme](https://github.com/Morrison-Lab/rme/blob/main/.github/copilot-instructions.md#observational-vs-causal-estimands).
+
+- **Do:** write a model-based association in observational notation, such as a risk standardized from the conditional mean of the outcome given exposure and covariates.
+- **Do:** use potential-outcome notation only for a causal claim.
+- **Do:** state the identification assumptions (consistency, exchangeability and positivity) wherever a passage sets a causal estimand equal to an observational one.
+- **Don't:** describe an association as an effect because the model that estimates it adjusts for covariates.
+
 ## Cases
 
 - [pds#12](https://github.com/Morrison-Lab/pds/pull/12) took two rounds.

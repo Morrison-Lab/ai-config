@@ -185,6 +185,14 @@ if _AGENT_NOTICE_LIB not in sys.path:
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
 from sibling import load_sibling  # noqa: E402
 
+try:
+    from tool_names import posted_text  # ai-config#5075
+except ImportError as _exc:  # broken install: read text blocks only
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+
+    def posted_text(_block):
+        return None
+
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
 
@@ -559,6 +567,9 @@ def scan(path):
     """
     hazards = []
     last_text = ""
+    # A project thread replies through `post_message` calls; once one is posted,
+    # plain text is narration nobody sees (ai-config#5075).
+    posts = False
     pending = {}  # tool_use_id -> command/blob text
 
     if _cpfc is None:
@@ -579,6 +590,12 @@ def scan(path):
             if not isinstance(b, dict):
                 continue
             btype = b.get("type")
+
+            posted = posted_text(b) if rec_type == "assistant" else None
+            if posted is not None:
+                if posted.strip() or not posts:  # an empty post hides nothing
+                    last_text = posted
+                posts = True
 
             if btype == "tool_use":
                 name = b.get("name") or ""
@@ -638,7 +655,7 @@ def scan(path):
 
             elif btype == "text" and rec_type == "assistant":
                 txt = b.get("text") or ""
-                if txt.strip():
+                if txt.strip() and not posts:
                     last_text = txt
 
         if rec_type == "assistant" and (m.get("type") == "PLANNER_RESPONSE"):

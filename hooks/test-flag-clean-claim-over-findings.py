@@ -35,6 +35,13 @@ RESOLVED_BODY = (
 )
 
 
+def post(text, name="mcp__hearthbot__post_message"):
+    """A reply posted from a project thread, which the user reads (ai-config#5075)."""
+    return {"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "toolu_post", "name": name,
+         "input": {"text": text}}]}}
+
+
 def say(text):
     return {"type": "assistant", "message": {"content": [
         {"type": "text", "text": text}]}}
@@ -142,6 +149,14 @@ HAZARD_42 = [
 
 # (events, should_warn, label)
 CASES = [
+    # ai-config#5075: a project thread replies only through a posting tool.
+    (HAZARD_42 + [post("Reported to the user: Ready for merge.")], True,
+     "a clean claim in a posted reply warns"),
+    (HAZARD_42 + [post("Reported to the user: Ready for merge."), say("Done.")], True,
+     "narration after the post does not hide the claim"),
+    (HAZARD_42 + [post("Reading the findings."), say("Ready for merge.")], False,
+     "a clean claim only in narration is not the reply"),
+
     # THE CORE INCIDENT: a hazard body was read, and the closing reply
     # states the clean phrase and never mentions the findings at all.
     (HAZARD_42 + [say("Reported to the user: Ready for merge.")], True,

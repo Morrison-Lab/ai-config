@@ -69,10 +69,21 @@ except Exception:
         """Strip fenced code blocks and inline code spans."""
         return _CODE_SPAN_RE.sub(" ", _FENCE_RE.sub(" ", text))
 
+try:
+    from tool_names import posted_text  # ai-config#5075
+except ImportError as _exc:  # broken install: read text blocks only
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+
+    def posted_text(_block):
+        return None
+
 
 def last_assistant_text(path):
     """The final user-visible assistant prose in the transcript."""
     last_text = ""
+    # A project thread replies through `post_message` calls; once one is posted,
+    # plain text is narration nobody sees (ai-config#5075).
+    posts = False
     try:
         with open(path, encoding="utf-8", errors="ignore") as fh:
             for line in fh:
@@ -83,6 +94,12 @@ def last_assistant_text(path):
                 if m.get("type") == "assistant" or m.get("role") == "assistant":
                     blocks = (m.get("message") or {}).get("content") or m.get("content") or []
                     if isinstance(blocks, list):
+                        for posted in filter(lambda t: t is not None, map(posted_text, blocks)):
+                            if posted.strip() or not posts:  # an empty post hides nothing
+                                last_text = posted
+                            posts = True
+                        if posts:
+                            continue
                         txt = "".join(
                             b.get("text", "")
                             for b in blocks
@@ -90,7 +107,7 @@ def last_assistant_text(path):
                         )
                         if txt.strip():
                             last_text = txt
-                    elif isinstance(blocks, str) and blocks.strip():
+                    elif isinstance(blocks, str) and blocks.strip() and not posts:
                         last_text = blocks
                 elif m.get("source") == "MODEL" and m.get("type") == "PLANNER_RESPONSE":
                     content = m.get("content")

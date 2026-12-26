@@ -141,7 +141,6 @@ Do not invent a separate attribution class or style it ad hoc (`.small .text-mut
 
 A credit that is only a citation goes at the end of the sentence it supports, as `[@key]`, never on a separate "Source: @key." line
 (psw's [Cite at the end of the sentence](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-at-sentence-end), from Ezra's 2026-12-17 comment, [psw#887](https://github.com/Morrison-Lab/psw/pull/887)).
-This file used to ask for that line, and psw wins.
 Change an existing "Source:" line only when an edit touches it.
 A page that adapts another course's material credits that course in the callout, even when the credit is one citation.
 

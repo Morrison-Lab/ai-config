@@ -10,12 +10,19 @@ result errs toward allowing); or a later wake, not a tool result, carrying the
 person's typed message. A deny since the state is decidable (ai-config#4741).
 Layers: lab-operating-rules.md, adversarial-reviewer.md. ALLOW_POST_UNDER_CARD=1
 overrides. Fails open on parse trouble.
+
+A card question already posted twice since the person last answered is not
+posted a third time, and the deny stops suggesting a withdrawal (ai-config#6487:
+one card posted three times in a few minutes, each one a notification).
 """
 import json
 import os
 import re
 import sys
+from collections import Counter
 
+MESSAGES = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages")
+MAX_POSTS = 2
 OVERRIDE = "ALLOW_POST_UNDER_CARD"
 TOOL = re.compile(
     r"^mcp__hearthbot__(?:reply|post_message|update_message|edit_message|"
@@ -45,6 +52,18 @@ def read_text(path):
         return ""
 
 
+def message(name, **values):
+    text = read_text(os.path.join(MESSAGES, name))
+    for key, value in values.items():
+        text = text.replace("{" + key + "}", str(value))
+    return text.strip()
+
+
+def question_of(tool_input):
+    question = tool_input.get("question") if isinstance(tool_input, dict) else None
+    return " ".join(question.split()) if isinstance(question, str) else ""
+
+
 def blocks(node):
     """Yield every dict with a `type` key nested anywhere in a parsed transcript line."""
     if isinstance(node, dict):
@@ -64,9 +83,14 @@ def result_text(block) -> str:
     return content if isinstance(content, str) else ""
 
 
-def open_cards(transcript: str):
-    """Return the ids of cards opened by request_decision and not closed since, in order."""
-    request_ids = set()
+def scan_cards(transcript: str):
+    """Return (open cards, posts).
+
+    open cards: [(id, question)] opened by request_decision and not closed since, in order.
+    posts: how many cards each question has had since the person last answered or wrote.
+    """
+    requests = {}
+    posts = Counter()
     close_ids = {}
     opened = []
     closed = set()
@@ -80,7 +104,7 @@ def open_cards(transcript: str):
             if kind == "tool_use":
                 name = str(block.get("name") or "")
                 if REQUEST.search(name):
-                    request_ids.add(block.get("id"))
+                    requests[block.get("id")] = question_of(block.get("input"))
                 elif CLOSE.search(name):
                     card = (block.get("input") or {}).get("message_id")
                     if isinstance(card, str):
@@ -88,25 +112,40 @@ def open_cards(transcript: str):
             elif kind == "tool_result" and not block.get("is_error"):
                 if block.get("tool_use_id") in close_ids:
                     closed.add(close_ids[block.get("tool_use_id")])
-                if block.get("tool_use_id") in request_ids:
+                if block.get("tool_use_id") in requests:
                     m = MESSAGE_ID.search(result_text(block))
                     if m:
-                        opened.append(m.group(1))
+                        question = requests[block.get("tool_use_id")]
+                        opened.append((m.group(1), question))
+                        posts[question] += 1
         # The tap wake can be any non-assistant record type (measured 2026-11-19).
         if not (isinstance(record, dict) and record.get("type") == "assistant"):
-            closed.update(CHOSEN.findall(line))
+            tapped = CHOSEN.findall(line)
+            closed.update(tapped)
             is_result = any(b.get("type") == "tool_result" for b in blocks(record))
-            if not is_result and HUMAN.search(line):  # a typed answer, not a quoted one
-                closed.update(opened)
-    return [c for c in opened if c not in closed]
+            typed = not is_result and HUMAN.search(line)  # a typed answer, not a quoted one
+            if typed:
+                closed.update(card for card, _question in opened)
+            if typed or tapped:
+                posts.clear()
+    return [c for c in opened if c[0] not in closed], posts
 
 
 def denial(payload: dict):
     if os.environ.get(OVERRIDE) or not isinstance(payload, dict) \
             or not TOOL.search(str(payload.get("tool_name") or "")):
         return None
-    still_open = open_cards(read_text(payload.get("transcript_path")))
-    return REASON.format(card=still_open[-1]) if still_open else None
+    still_open, posts = scan_cards(read_text(payload.get("transcript_path")))
+    if still_open:
+        card, question = still_open[-1]
+        if question and posts[question] >= MAX_POSTS:
+            return message("no-post-under-open-card-reposted.md", card=card, count=posts[question])
+        return REASON.format(card=card)
+    if REQUEST.search(payload["tool_name"]):
+        question = question_of(payload.get("tool_input"))
+        if question and posts[question] >= MAX_POSTS:
+            return message("no-post-under-open-card-third.md", count=posts[question])
+    return None
 
 
 def main() -> int:

@@ -43,8 +43,8 @@ def wake(text, as_block=True):
     return json.dumps({"type": "user", "message": {"content": content}}) + "\n"
 
 
-def card_posted(card=CARD, use_id="toolu_card"):
-    return (tool_use("mcp__hearthbot__request_decision", {"question": "Pick?"}, use_id)
+def card_posted(card=CARD, use_id="toolu_card", question="Pick?"):
+    return (tool_use("mcp__hearthbot__request_decision", {"question": question}, use_id)
             + tool_result(json.dumps({"message_id": card, "note": "Card posted in this thread."}), use_id))
 
 
@@ -123,6 +123,41 @@ check("denial names the card", CARD in (hook.denial(payload(OPEN)) or ""))
 check("the later still-open card is named", OTHER_CARD in (hook.denial(payload(TWO_ONE_OPEN)) or ""))
 check("missing transcript fails open", hook.denial(payload("/nonexistent/x.jsonl")) is None)
 check("non-dict payload fails open", hook.denial(["x"]) is None)
+
+# ai-config#6487: the same question is posted at most twice between answers.
+
+
+def withdrawn(card, n, question="Pick?"):
+    return (card_posted(card, f"toolu_{n}", question)
+            + tool_use("mcp__hearthbot__close_decision", {"message_id": card}, f"toolu_c{n}")
+            + tool_result("ok", f"toolu_c{n}"))
+
+
+def card_reason(path, question="Pick?"):
+    return hook.denial(payload(path, H + "request_decision", {"question": question})) or ""
+
+
+ONCE = withdrawn(CARD, 1)
+TWICE = ONCE + withdrawn(OTHER_CARD, 2)
+check("a second posting of a question passes", card_reason(transcript(ONCE)) == "")
+check("a third posting of a question is denied", "already been posted 2 times" in card_reason(transcript(TWICE)))
+check("extra spaces do not make it a new question", card_reason(transcript(TWICE), " Pick?\n") != "")
+check("a different question passes", card_reason(transcript(TWICE), "Merge it?") == "")
+check("a question with no text passes", card_reason(transcript(TWICE), None) == "")
+check("a failed posting is not counted", card_reason(transcript(
+    ONCE, tool_use(H + "request_decision", {"question": "Pick?"}, "toolu_f"),
+    tool_result("refused", "toolu_f", is_error=True))) == "")
+check("a typed message starts the count again", card_reason(transcript(TWICE, wake(TYPED))) == "")
+check("a tap starts the count again", card_reason(transcript(TWICE, wake(f"decision_id={OTHER_CARD}"))) == "")
+check("a coordinator relay does not start it again", card_reason(transcript(
+    TWICE, wake('<relay from="coordinator"><note>update</note></relay>'))) != "")
+check("other posts pass once the cards are withdrawn", hook.denial(payload(transcript(TWICE))) is None)
+REPOSTED = transcript(ONCE, card_posted(OTHER_CARD, "toolu_2"))
+reposted = hook.denial(payload(REPOSTED)) or ""
+check("a post under a re-posted card is told to leave the card", OTHER_CARD in reposted
+      and "do not withdraw" in reposted and "close_decision" not in reposted)
+check("a post under a first card still names the withdrawal", "close_decision" in (hook.denial(payload(OPEN)) or ""))
+check("no placeholder is left in either text", "{" not in reposted + card_reason(transcript(TWICE)))
 
 os.environ[hook.OVERRIDE] = "1"
 check("override passes", hook.denial(payload(OPEN)) is None)

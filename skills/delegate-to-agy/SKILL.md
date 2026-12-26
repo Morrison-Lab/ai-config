@@ -119,6 +119,10 @@ A `nohup` launcher returning is not the run finishing.
   `DONE` appears whether the run succeeded or not.
 - A run can also print a "Completed Work Summary" naming files it never wrote.
   Run `git diff` after any dispatch that might have touched the repo.
+- A run that hits `--print-timeout` may already have committed its work.
+  One returned a two-line partial report while its fix commit sat in a clean worktree
+  ([ai-config#3511](https://github.com/Morrison-Lab/ai-config/issues/3511)).
+  Before you dispatch again, run `git log -1` and `git status` in the worktree, and rerun the tests there.
 - When it returns an audit or a list of actions, run `python3 scripts/check-report-citations.py <report> --repo <checkout>` from ai-config before you act on any of it.
   The script lists each cited file, line and commit that does not exist.
   A clean run is not enough: open a sample of the cited lines, and check that each says what the report claims.

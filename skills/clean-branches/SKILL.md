@@ -414,6 +414,8 @@ glab mr list --source-branch=<branch> --state merged 2>&1 | cat
 - PR merged → `git branch -D <branch>` is acceptable here (the work landed via
   squash/rebase merge, so `-d` may not see it as merged). Confirm the merge
   first.
+  Where CC Safety Net blocks `-D`, set the branch's upstream to the PR's fetched head and use `-d`,
+  as step 2 of [`post-merge`](../post-merge/SKILL.md) shows.
 - No merged PR and unique commits exist → **stale local work**: don't delete;
   offer to push it and open an MR (step 7 mechanics).
 

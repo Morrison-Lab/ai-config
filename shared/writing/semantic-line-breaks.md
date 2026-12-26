@@ -157,6 +157,10 @@ join that would fail the gate is split rather than written.
   so the invocation's behaviour differed by file
   and its own verdict said nothing about either.
   Restored from a backup and re-broken by hand.
+  It also rejoins the clause lines of a bullet you split by hand,
+  and a second run can change them again
+  ([ai-config#3511](https://github.com/Morrison-Lab/ai-config/issues/3511)),
+  so on a bullet use the preview only.
 
 (Morrison-Lab/ai-config, 2026-08-15, measured on this machine with the gate at
 `Morrison-Lab/gha@da46419`, whose `_DEFAULT_CLAUSE_BREAKS` is `True` and

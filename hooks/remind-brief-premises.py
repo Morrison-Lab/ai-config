@@ -490,11 +490,14 @@ def own_repo():
 # pull-request workflow run, the branch name, and the PR number `gh` reports
 # for that branch. This corpus's issue-first flow cuts branches named for the
 # ISSUE (`fix/3117-brief-premises-cardinality`) while a brief names the PR, so
-# neither of the last two alone covers a local session. Two digits minimum in
-# a branch name, so a `v2` or an `mk3` does not claim every two-digit item in
-# the repo.
+# neither of the last two alone covers a local session. A branch number counts
+# only where this corpus puts an item number: at the start of the last path
+# segment (`fix/3117-...`), or right after `issue` or `pr` (`issue-3117-...`).
+# A bare digit run anywhere read `release-2026-cleanup` as item 2026 (#3218).
+# Two digits minimum, so `fix/2-...` does not claim an item either.
 GH_REF_ITEM = re.compile(r"^refs/(?:pull|merge-requests)/(\d+)/")
-BRANCH_ITEM = re.compile(r"\d{2,}")
+BRANCH_ITEM = re.compile(
+    r"(?:^|/)(?:(?:issue|pr)[-_]?)?(\d{2,})(?=[-_]|$)(?!.*/)", re.IGNORECASE)
 
 _OWN_ITEMS = None
 

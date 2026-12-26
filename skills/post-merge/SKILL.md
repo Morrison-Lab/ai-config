@@ -727,9 +727,28 @@ block's failure mode was not in play; the recipe still could not answer.)
 has local commits from a concurrent session that hasn't been pushed. Don't
 force-merge or reset their work — skip the pull and delete the branch only.
 The branch deletion is what matters; another session will pull main when it's
-ready. If `git branch -d` refuses because local `main` doesn't yet include
-the merge (diverged HEAD, remote branch already deleted), use `git branch -D` —
-step 1 already confirmed the PR is merged, so the force-delete is safe here.
+ready.
+
+**When `git branch -d` refuses, or CC Safety Net blocks `-D`:**
+`git branch -d` compares the branch with its upstream, or with `HEAD` when it has none.
+So it succeeds while the remote branch still exists,
+and refuses after a squash merge once the remote branch is gone.
+CC Safety Net blocks `git branch -D` where it is installed (rule `git.branch-force-delete`).
+Point the branch's upstream at the PR's fetched head instead, and let `-d` do the check:
+
+```bash
+git fetch origin "refs/pull/<N>/head:refs/remotes/origin/pr-<N>" &&
+git branch --set-upstream-to="origin/pr-<N>" "<branch>" &&
+git branch -d "<branch>" &&
+git branch -r -d "origin/pr-<N>"
+```
+
+`-d` then deletes the branch only when every commit on it is in the PR's head,
+so it needs no force and still refuses a branch that holds extra work
+(both cases tested in a throwaway repository, 2026-12-26,
+[ai-config#6741](https://github.com/Morrison-Lab/ai-config/issues/6741)).
+If this `-d` refuses too, the branch holds commits the PR never had:
+read them as described earlier in this step, and don't force the delete.
 
 For a repo-wide sweep of *all* dead worktrees (not just this PR's), run
 `clean-worktrees` (`cw`).
@@ -1077,6 +1096,7 @@ When this post-merge wrap-up completes the session's work **and no PR this sessi
   or PDF render, a deploy) never ran on the PR at all
   ([Morrison-Lab/mds#19](https://github.com/Morrison-Lab/mds/pull/19)).
 - ❌ Reaching for `git branch -D` (force) without checking why `-d` refused.
+  Set the upstream to the PR's fetched head and retry `-d` (step 2).
 - ❌ Running `-D` without comparing the local ref against the PR's merged
   head --- step 1 confirms the PR merged, and `-D` deletes whatever your
   local branch points at, which can be a different commit.

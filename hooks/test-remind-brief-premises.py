@@ -679,6 +679,15 @@ OWN_REPO = [
      "silent", "same configuration, a SIBLING item -- not this session's"),
     (run(SELF_REF.replace("3107", "3117"), ROUNDS, env=BRANCH),
      "REMIND", "no `GITHUB_REF` item and no PR: the branch names it"),
+    (run(SELF_REF.replace("3107", "3117"), ROUNDS,
+         env=dict(BRANCH, GITHUB_HEAD_REF="issue-3117-cardinality")),
+     "REMIND", "the branch names it after the word issue"),
+    (run(SELF_REF.replace("3107", "2026"), ROUNDS,
+         env=dict(BRANCH, GITHUB_HEAD_REF="release-2026-cleanup")),
+     "silent", "a year inside a branch name is not an item number (#3218)"),
+    (run(SELF_REF.replace("3107", "2026"), ROUNDS,
+         env=dict(BRANCH, GITHUB_HEAD_REF="docs/2026-plans/tidy-up")),
+     "silent", "nor is a number in an earlier path segment"),
 ]
 shutil.rmtree(_NO_PR, ignore_errors=True)
 shutil.rmtree(_PR_3107, ignore_errors=True)

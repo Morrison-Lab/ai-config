@@ -1711,13 +1711,14 @@ def _has_disposition_comment(pr, runs=()) -> bool:
     if not all(finished):
         return False
     floor = max([head_date] + finished)
-    opening = f"{DISPOSITION_MARKER} {sha7}"
+    # The sha may sit in backticks (ai-config#6407).
+    opening = re.compile(f"{re.escape(DISPOSITION_MARKER)} `?{re.escape(sha7)}", re.I)
     for comment in pr.get_comments():
         # The comment must BEGIN with the marker and this head: a quote of it
         # inside some other comment (a review, this checker's own message) is
         # no record. Leading blank lines are allowed.
         body = (comment.body or "").lstrip()
-        if not body.lower().startswith(opening.lower()):
+        if not opening.match(body):
             continue
         # ISO 8601 UTC timestamps from one API compare correctly as strings;
         # "newer" is strict, so a comment stamped with the head's own second

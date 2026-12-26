@@ -12616,6 +12616,14 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         check("a disposition comment stamped with the head's own time does not count", not same_ok)
         undated_ok, _ = checker.check_ci_runs("sha1234abc", TEST_REPO, comments=dispo)
         check("with no head commit date, no disposition comment counts (fail closed)", not undated_ok)
+        ticked = [dict(dispo[0], body="Annotation dispositions for head `sha1234`: ok")]
+        ticked_ok, _ = checker.check_ci_runs(
+            "sha1234abc", TEST_REPO, comments=ticked, commit_date=head_date)
+        check("a sha in backticks counts (ai-config#6407)", ticked_ok)
+        ticked_other = [dict(dispo[0], body="Annotation dispositions for head `0000000`: ok")]
+        ticked_other_ok, _ = checker.check_ci_runs(
+            "sha1234abc", TEST_REPO, comments=ticked_other, commit_date=head_date)
+        check("another head in backticks does not count", not ticked_other_ok)
         glued = [dict(dispo[0], body="Annotation dispositions for headsha1234: ok")]
         glued_ok, _ = checker.check_ci_runs(
             "sha1234abc", TEST_REPO, comments=glued, commit_date=head_date)

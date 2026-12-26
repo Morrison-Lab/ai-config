@@ -17,6 +17,12 @@ two candidates are otherwise close — don't reorder a queue around it when a
 feature PR or issue is clearly more urgent (a labeled `P0`, something
 blocking other work, or something the user flagged directly).
 
+**A project may set its own repo order, which replaces this tie-breaker there.**
+The Machine Learning course project puts notes repos before infra repos within one priority
+(Ezra's choice, 2026-12-15, [#6784](https://github.com/Morrison-Lab/ai-config/issues/6784)),
+except for an infra issue that blocks a thread or a merge.
+See [the notes-first rule](triage-new-asks.md#rank-notes-repos-before-infra-repos-in-a-project-that-says-so).
+
 **Default to the older PR.** When managing several open PRs at once — a review
 queue, an `ardia` sweep, or just picking which to take up next — prefer the
 **older** PR over the newer one by default, unless you have more specific

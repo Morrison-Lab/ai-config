@@ -26,6 +26,18 @@ When a source credits its own upstream,
 carry that credit along,
 so the chain reaches the reader rather than stopping one hop short.
 
+### A page's credit is not every item's credit
+
+A page header that says "adapted from [a textbook]" covers what came from that textbook, not every item added to the page since.
+[cie#115](https://github.com/Morrison-Lab/cie/pull/115) (2026-12-22) reused a worked example from an rme page,
+and a reviewer asked for the textbook credit in that page's header.
+The file's history showed that the example was written for rme months after the credit, with no source.
+
+- **Do:** before you carry a page-level credit to one item, trace that item with `git log --follow` on its file, in a clone with full history, and credit only what the history or the source supports.
+- **Don't:** copy a page's "adapted from" line onto an item because the page has one, or post the credit as "not checked" for the user to settle.
+
+**Reviewers:** when you ask for an inherited credit, name the evidence that this item came from that source.
+
 ## A source the PR names is a source the page credits
 
 When a PR description or commit message says content was adapted from, based on or inspired by a source, or links an outside page as the material's origin, the changed page credits that source too, in the same PR.

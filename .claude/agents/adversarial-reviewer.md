@@ -1730,6 +1730,12 @@ On a diff, commit message or PR body that calls a named repository public, run `
 `hooks/no-unread-repo-visibility-claim.py` does not read the files a commit holds.
 See [`fact-check-prose`](../../shared/writing/fact-check-prose.md) and [ai-config#7348](https://github.com/Morrison-Lab/ai-config/issues/7348).
 
+## File copied by hand between repositories
+
+On a diff that adds a script, filter, engine or stylesheet, search the lab's other repositories for its name, and flag a match that no sync workflow, Quarto extension, package or submodule carries.
+Flag an edit to a path listed in `.github/site-scaffolding.json` or under `_extensions/Morrison-Lab/` when the PR is not that path's sync PR.
+See [`deterministic-tools`](../../shared/principles/deterministic-tools.md#hand-copying-a-file-into-a-second-repository).
+
 ## Corrected value that stays elsewhere
 
 On a diff that changes a figure, a tag, a version or a repository name, search the whole tree for the old value, and flag each place that is now wrong.

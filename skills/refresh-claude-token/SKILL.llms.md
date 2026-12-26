@@ -148,7 +148,7 @@ gh pr view <N> --repo <owner>/<repo> --json comments \
     [.comments[] | select(.author.login == $bot)] as $all
     | ($all | map(.id) | index($before)) as $at
     | $all[(if $at == null then 0 else $at + 1 end):] as $new
-    | [$new[] | select(.body | test("(?i)###\\s*verdict"))] as $verdicts
+    | [$new[] | select(.body | test("(?i)### *verdict"))] as $verdicts
     | if   $all == [] then "BROKEN: no comment from \($bot) at all"
       elif $before != "none" and $at == null then "INCONCLUSIVE: comment \($before) is gone; dispatch again"
       elif $new == [] then "BROKEN: newest comment unchanged; this run posted nothing"

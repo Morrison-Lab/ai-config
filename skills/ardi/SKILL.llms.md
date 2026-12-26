@@ -33,7 +33,7 @@ Skip if your most recent comment already says so and is still live — claims ex
 
       ``` bash
       gh api repos/<owner>/<repo>/issues/<N>/comments --paginate \
-        | jq -s '[.[][] | select(.body | test("\\*\\*Claude finished|### Verdict|Antigravity Agent Report"; "i"))] | .[] | {created: .created_at, user: .user.login, body: .body}'   # READ_PR_COMMENTS
+        | jq -s '[.[][] | select(.body | test("[*][*]Claude finished|### Verdict|Antigravity Agent Report"; "i"))] | .[] | {created: .created_at, user: .user.login, body: .body}'   # READ_PR_COMMENTS
       ```
 
       Completed Claude runs start the body with `**Claude finished`. Read every matching comment, not only the newest. A later all-clear from a different reviewer does not clear another reviewer’s standing not-clean. For a **human** reviewer (any login), also gather comments with the `ard` skill’s step 1 (`gh pr view <N> --comments` plus the inline-thread API).

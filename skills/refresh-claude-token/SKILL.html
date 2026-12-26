@@ -501,7 +501,7 @@ cookieconsent.run({
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="st">    [.comments[] | select(.author.login == $bot)] as $all</span></span>
 <span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="st">    | ($all | map(.id) | index($before)) as $at</span></span>
 <span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="st">    | $all[(if $at == null then 0 else $at + 1 end):] as $new</span></span>
-<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="st">    | [$new[] | select(.body | test("(?i)###\\s*verdict"))] as $verdicts</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="st">    | [$new[] | select(.body | test("(?i)### *verdict"))] as $verdicts</span></span>
 <span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="st">    | if   $all == [] then "BROKEN: no comment from \($bot) at all"</span></span>
 <span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="st">      elif $before != "none" and $at == null then "INCONCLUSIVE: comment \($before) is gone; dispatch again"</span></span>
 <span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="st">      elif $new == [] then "BROKEN: newest comment unchanged; this run posted nothing"</span></span>

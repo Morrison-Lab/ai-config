@@ -468,10 +468,10 @@ cookieconsent.run({
 <span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>  <span class="kw">|</span> <span class="ex">jq</span> <span class="at">-r</span> <span class="at">--argjson</span> ids <span class="st">"</span><span class="va">$IDS</span><span class="st">"</span> <span class="at">--argjson</span> req <span class="st">"</span><span class="va">$REQ</span><span class="st">"</span> <span class="at">--argjson</span> exc <span class="st">"</span><span class="va">$EXC</span><span class="st">"</span> <span class="st">'.[] | select(</span></span>
 <span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a><span class="st">          ((.number as $n | $exc | index($n)) == null)</span></span>
 <span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a><span class="st">          and (</span></span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="st">          (.author.login | test("^(app/(dependabot|renovate)|(dependabot|renovate)\\[bot\\])$"))</span></span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="st">          (.author.login | test("^(app/(dependabot|renovate)|(dependabot|renovate)[[]bot[]])$"))</span></span>
 <span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a><span class="st">          or (</span></span>
 <span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a><span class="st">            (</span></span>
-<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a><span class="st">              (.author.login | test("^(app/github-actions|github-actions\\[bot\\]|github-actions)$"))</span></span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a><span class="st">              (.author.login | test("^(app/github-actions|github-actions[[]bot[]]|github-actions)$"))</span></span>
 <span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a><span class="st">              or ((.author.login as $a | $ids | index($a)) != null)</span></span>
 <span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a><span class="st">              or any(.assignees[].login; . as $x | ($ids | index($x)) != null)</span></span>
 <span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="st">              or ((.number as $n | $req | index($n)) != null)</span></span>

@@ -31,7 +31,7 @@ Derive the age rather than judging it, per [`algorithmatize-checks`](../../share
 
 ``` bash
 gh api repos/<owner>/<repo>/issues/<N>/comments --paginate \
-  | jq -s -r '[.[][] | select(.body | test("\\*\\*Claude finished"))] | last | .created_at'
+  | jq -s -r '[.[][] | select(.body | test("[*][*]Claude finished"))] | last | .created_at'
 ```
 
 against `date -u +%Y-%m-%dT%H:%M:%SZ`.

@@ -67,6 +67,9 @@ This one says the review's *own* gate, e.g. `review / require-clean-verdict`, do
 
 A review comment names its commit in two places that can disagree, and neither is the PR head by default.
 The "Reviewed commit" line and the `commit_sha` in its JSON block can differ, and `commit_sha` can be the sha of the merge ref the workflow checked out rather than the branch head (2026-11-09: [psw#553](https://github.com/Morrison-Lab/psw/pull/553) reported as 56f1b380, live head 52f9dbac).
+It can also name a commit that exists nowhere ([ai-config#3508](https://github.com/Morrison-Lab/ai-config/issues/3508)).
+`check-pr-fully-clean.py` prints a note when a credited review's `commit_sha` is not the head.
+The note does not block, because the review's text or its workflow run already names the head.
 
 - **Do:** read `head.sha` from the PR itself, and report a head as final only when a review names that sha in its "Reviewed commit" line or its diff range covers the head's commits.
 - **Don't:** copy a sha out of a review's JSON block into a status report.

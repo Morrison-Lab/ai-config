@@ -196,7 +196,7 @@ A snippet name survives edits higher in the file, which shift line numbers.
 
 **When to use it:** a page shows code that already lives in a script, a package or another page.
 Keep that code in one file and include it wherever it is shown, since a pasted copy goes stale when the file changes ([ai-config#4023](https://github.com/Morrison-Lab/ai-config/issues/4023)).
-The lab's rule is in [Principles of Scientific Writing](https://github.com/Morrison-Lab/psw/blob/main/chapters/teaching-code/include-code-files.qmd).
+The lab's rule is in [Principles of Scientific Writing](https://morrison-lab.github.io/psw/chapters/teaching-code.html#include-code-from-files-instead-of-copying-it).
 
 The block is displayed and never run.
 Code whose output the page shows stays an executed chunk;

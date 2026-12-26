@@ -18,7 +18,7 @@ def issue(number, created="2026-01-01T00:00:00Z", **extra):
     return {"number": number, "title": f"issue {number}", "created_at": created, **extra}
 
 
-def pull(number, title, body="", merged="2026-09-01T00:00:00Z", updated="2099-01-01T00:00:00Z"):
+def pull(number, title, body="", *, merged="2026-09-01T00:00:00Z", updated="2099-01-01T00:00:00Z"):
     """A closed pull request."""
     return {"number": number, "title": title, "body": body,
             "merged_at": merged, "updated_at": updated}
@@ -28,11 +28,12 @@ ISSUES = [issue(n) for n in range(1, 8)] + [
     issue(8, pull_request={}), issue(9, created="2026-10-01T00:00:00Z")]
 PULLS = [
     pull(101, "Fix it (#1) (#101)", "Refs #2"),
-    pull(102, "Later work", "Refs #1, and a table that names #123", "2026-09-05T00:00:00Z"),
+    pull(102, "Later work", "Refs #1, and a table that names #123",
+         merged="2026-09-05T00:00:00Z"),
     pull(103, "Never merged (#3)", merged=None),
     pull(104, "Elsewhere", "o/other#4, other#4 and https://github.com/o/other/issues/4"),
     pull(105, "Named in full", "o/r#5 and https://github.com/o/r/issues/6"),
-    pull(106, "Names a pull request (#8) and a newer issue (#9)", None),
+    pull(106, "Names a pull request (#8) and a newer issue (#9)", body=None),
     pull(107, "Too old to read (#7)", updated="2000-01-01T00:00:00Z"),
     pull(108, "After the old one (#7)"),
 ]
@@ -91,6 +92,13 @@ def main():
     }
     tool.fetch = paged
     cases["every page is read"] = len(list(tool.pages("x?a=b"))) == 250 and asked == [1, 2, 3]
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            tool.main(["-R", "no-slash"])
+        bad_name = 0
+    except SystemExit as stop:
+        bad_name = stop.code
+    cases["a repository name with no owner exits 2"] = bad_name == 2
     failed = [name for name, passed in cases.items() if not passed]
     for name in failed:
         print(f"FAIL: {name}")

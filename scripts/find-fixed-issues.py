@@ -85,6 +85,8 @@ def main(argv=None):
     parser.add_argument("-R", "--repo", required=True, metavar="OWNER/REPO")
     parser.add_argument("--days", type=int, default=90)
     args = parser.parse_args(argv)
+    if not re.fullmatch(r"[^/\s]+/[^/\s]+", args.repo):
+        parser.error("--repo must be OWNER/REPO")
     since = (datetime.now(timezone.utc) - timedelta(days=args.days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     try:
         total, found = rows(args.repo, since)

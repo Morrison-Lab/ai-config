@@ -22,7 +22,8 @@ puts work off until GitHub-hosted minutes or billing come back:
 It passes when the sentence denies the wait ("nothing is waiting for ..."),
 when it only quotes the phrase, and when that sentence, or a later one in the
 same paragraph, says where the job went: "moved", "ran" or "now runs" with the
-cluster, private-runner, a self-hosted runner or a manual trigger. A planned
+cluster, private-runner, a self-hosted runner or a manual trigger (a plain
+"runs" counts only in a later sentence). A planned
 move ("I'll run it on private-runner when the minutes reset") is still a wait.
 
 RELEASE
@@ -98,10 +99,13 @@ NEGATION_RX = re.compile(
     r"(?:\bnot|n't|\bno longer|\bnever|\bnothing|\bwithout|\binstead of"
     r"|\brather than|\bno)\W+(?:\w+\W+){0,2}$", re.I)
 # Settled forms only: "run it on private-runner when ..." is a plan to wait.
+HOME = (r"\b[^.!?\n]{0,80}?\b(?:cluster|condor(?:-batch)?|private-runner"
+        r"|self-hosted|workflow_dispatch|manual(?:ly)?)\b")
 MOVED_RX = re.compile(
-    r"\b(?:moved|switched|ran|sent|now runs?|now running)\b[^.!?\n]{0,80}?"
-    r"\b(?:cluster|condor(?:-batch)?|private-runner|self-hosted|workflow_dispatch"
-    r"|manual(?:ly)?)\b", re.I)
+    r"\b(?:moved|switched|ran|reran|sent|now runs?|now running)" + HOME, re.I)
+# "It runs on private-runner." settles it from a later sentence only: beside the
+# wait, "it runs on private-runner once the minutes reset" is still a plan.
+RUNS_RX = re.compile(r"\b(?:runs|is running)" + HOME, re.I)
 # Curly quotes are named, not typed: the repo keeps them out of source.
 QUOTED_RX = re.compile(
     r'"[^"\n]*"|\N{LEFT DOUBLE QUOTATION MARK}[^\N{RIGHT DOUBLE QUOTATION MARK}\n]*'
@@ -137,7 +141,9 @@ def find_wait(text):
         sentences = re.split(r"(?<=[.!?])\s+", item.replace("\n", " "))
         for i, sentence in enumerate(sentences):
             phrase = sentence_wait(sentence)
-            if phrase and not any(MOVED_RX.search(s) for s in sentences[i:]):
+            later = sentences[i + 1:]
+            if phrase and not (any(MOVED_RX.search(s) for s in sentences[i:])
+                               or any(RUNS_RX.search(s) for s in later)):
                 return phrase
     return None
 

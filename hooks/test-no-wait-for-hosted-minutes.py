@@ -27,6 +27,7 @@ DENIED = [
     "I moved the R check to the cluster. The macOS job waits for Actions minutes.",
     "I'll run it on private-runner when the Actions minutes reset.",
     "Once the hosted minutes reset, I'll move it to the cluster.",
+    "It runs on private-runner once the Actions minutes reset.",
     "The hosted minutes ran out, so wait until they reset.",
     "The hosted minutes ran out, so the job waits for Actions minutes.",
 ]
@@ -40,6 +41,8 @@ PASSED = [
     "Note that nothing waits for Actions minutes.",
     "The hosted minutes ran out. I'll post the results when they are ready.",
     "The job was waiting for Actions minutes. It now runs on private-runner.",
+    "The check waits for Actions minutes. It runs on private-runner.",
+    "The check waits for Actions minutes. I reran it on private-runner.",
     "I'll check again in 20 minutes, once CI finishes.",
     "Wait 5 minutes after CI returns.",
     "Your rule says \"never wait for github minutes\", and I added it.",
@@ -91,6 +94,11 @@ def main():
     check(decision("mcp__claude-code-remote__create_trigger",
                    {"name": "x", "prompt": note, "initiation": "own_initiative"})
           == "deny", "a scheduled task's prompt is read")
+    updated = "mcp__claude-code-remote__update_trigger"
+    check(decision(updated, {"prompt": note, "initiation": "own_initiative"})
+          == "deny", "an edited scheduled task's prompt is read")
+    check(decision(updated, {"prompt": note, "initiation": "human_request"}) == "",
+          "an edit the person asked for passes")
     check(decision(LATER, {"message": note, "initiation": "human_request"}) == "",
           "a reminder the person asked for passes")
     check(decision(POST, {"text": note, "initiation": "human_request"}) == "deny",

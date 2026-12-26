@@ -30,6 +30,16 @@ It warns when HEAD is not on the default branch, or is behind it, and gives
 the fast-forward command. A file that is not inside a git checkout, or a
 checkout with no `origin/<default>` ref, is not reported.
 
+THE DEDICATED WORKTREE (ai-config#6582)
+---------------------------------------
+A checkout whose folder is named `ai-config-global` and whose HEAD is detached
+exists only to serve `~/.claude`, and no session works in it. For that one
+form the hook fetches and checks out `origin/<default>` itself, then says that
+it did. It moves nothing when a tracked file is changed, when HEAD holds a
+commit `origin/<default>` lacks, when a rebase, merge or bisect is under way,
+or when AI_CONFIG_NO_AUTO_REFRESH is set. It then warns, with the reason. A
+current dedicated worktree is not reported.
+
 WHY A WARNING AND NOT A DENY
 ----------------------------
 SessionStart cannot refuse anything: the instructions are already loaded by
@@ -52,6 +62,12 @@ import sys
 from pathlib import Path
 
 GIT_TIMEOUT = 3
+# The registered hook timeout is 30 seconds, so these two fit inside it.
+FETCH_TIMEOUT = 8
+CHECKOUT_TIMEOUT = 15
+DEDICATED_NAME = "ai-config-global"
+IN_PROGRESS = ("rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD",
+               "REVERT_HEAD", "BISECT_LOG")
 ORIGIN_PREFIX = "refs/remotes/origin/"
 # These override `git -C` for repository discovery, so an inherited value
 # would make every query read some other repository.
@@ -74,15 +90,17 @@ def claude_home() -> Path:
     return Path.home() / ".claude"
 
 
-def git(cwd: Path, *args: str) -> str | None:
+def git(cwd: Path, *args: str, timeout: int = GIT_TIMEOUT) -> str | None:
     """Run git in `cwd`; return stripped stdout, or None on any failure."""
     env = {k: v for k, v in os.environ.items() if k not in GIT_LOCATION_VARS}
+    env["GIT_TERMINAL_PROMPT"] = "0"
     try:
         proc = subprocess.run(
             ["git", "-C", str(cwd), *args],
             capture_output=True,
-            text=True,
-            timeout=GIT_TIMEOUT,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
             env=env,
         )
     except (OSError, subprocess.SubprocessError):
@@ -97,6 +115,55 @@ def default_branch(top: Path) -> str:
     if ref and ref.startswith(ORIGIN_PREFIX):
         return ref[len(ORIGIN_PREFIX):]
     return "main"
+
+
+def refresh_blocker(top: Path, upstream: str) -> str | None:
+    """Return why the dedicated worktree must not be moved, or None."""
+    if os.environ.get("AI_CONFIG_NO_AUTO_REFRESH"):
+        return "AI_CONFIG_NO_AUTO_REFRESH is set"
+    git_dir = git(top, "rev-parse", "--absolute-git-dir")
+    if not git_dir:
+        return "its git directory could not be read"
+    if any((Path(git_dir) / name).exists() for name in IN_PROGRESS):
+        return "a rebase, merge or bisect is under way in it"
+    changed = git(top, "status", "--porcelain", "--untracked-files=no")
+    if changed is None:
+        return "its status could not be read"
+    if changed:
+        return "a tracked file in it is changed"
+    if git(top, "merge-base", "--is-ancestor", "HEAD", upstream) is None:
+        return f"its HEAD is not known to be contained in `{upstream}`"
+    return None
+
+
+def refresh_dedicated(top: Path, default: str, upstream: str) -> str | None:
+    """Bring the dedicated worktree to `upstream`; return what to report, or None."""
+    fetched = git(top, "fetch", "--quiet", "origin",
+                  f"+refs/heads/{default}:{upstream}", timeout=FETCH_TIMEOUT) is not None
+    behind = git(top, "rev-list", "--count", f"HEAD..{upstream}")
+    blocker = refresh_blocker(top, upstream)
+    if behind == "0" and blocker is None:
+        return None if fetched else (
+            f"The global instructions checkout {top} could not be fetched, so "
+            "whether it is current is unknown (ai-config#6582).")
+    if blocker is None:
+        # No repository hook runs: the checkout only has to place files.
+        moved = git(top, "-c", f"core.hooksPath={os.devnull}", "checkout", "--quiet",
+                    "--detach", upstream, timeout=CHECKOUT_TIMEOUT)
+        if moved is not None:
+            return (
+                f"UPDATED GLOBAL CLAUDE.md (ai-config#6582): {top} was {behind} "
+                f"commit(s) behind `origin/{default}` and is now at it. This session "
+                "may have loaded the older text, so read a rule again from there "
+                "before relying on it.")
+        blocker = "`git checkout` failed or ran out of time"
+    q_top = shlex.quote(str(top))
+    count = behind if behind else "an unknown number of"
+    return (
+        f"STALE GLOBAL CLAUDE.md (ai-config#6582): the dedicated checkout {top} is "
+        f"{count} commit(s) behind `origin/{default}` and was not updated, because "
+        f"{blocker}. Settle that, then run `git -C {q_top} fetch origin` and "
+        f"`git -C {q_top} checkout --detach origin/{shlex.quote(default)}`.")
 
 
 def stale_message(claude_md: Path) -> str | None:
@@ -117,6 +184,8 @@ def stale_message(claude_md: Path) -> str | None:
     branch = git(top, "branch", "--show-current")
     if branch is None:
         return None
+    if top.name == DEDICATED_NAME and not branch:
+        return refresh_dedicated(top, default, upstream)
     behind_text = git(top, "rev-list", "--count", f"HEAD..{upstream}")
     behind = int(behind_text) if behind_text and behind_text.isdigit() else None
     off_default = branch != default

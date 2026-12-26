@@ -15,7 +15,7 @@ That holds for items I only read, fetched, or inspected too, not only ones I cre
 naming "the preview page" or "the example subfile" without a URL makes the user search for the thing they asked about.
 
 The scope is items the reply names for the user to open.
-It does not reach a private repository's file in a context the user cannot see, where [`media-links-beside-content`](media-links-beside-content.md) governs.
+It does not reach a private repository's file in a context the user cannot see, where psw's [Links to videos and other media](https://morrison-lab.github.io/psw/chapters/paper-organization.html#links-to-videos-and-other-media) governs.
 
 - **Do:** link every comment, review, issue, PR, MR, run, check, PR preview, published page, or file I mention, wherever the mention occurs --- table or prose, created by me or only read.
 - **Do:** link every item Ezra must act on, whether a PR, issue, thread, session or decision card, wherever the ask appears (Ezra, 2026-12-02).

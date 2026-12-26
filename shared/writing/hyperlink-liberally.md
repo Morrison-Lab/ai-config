@@ -130,7 +130,7 @@ If so, link it there, rewriting the sentence in prose when the term sat only in 
 If the term occurs only as a math label (for example an underbrace in a displayed equation), keep a "Hint: see the definitions of ..." line.
 
 Observed on a private `Morrison-Lab/mlg` exercise and practice exam question (issue 203, fixed in pull request 204 in `exercises/generalization/_exr-kfold-cv-feature-count.qmd`, which the Midterm 1 practice exam includes as question 3(c), with duplicate pull request 205 closed unmerged, 2026-10-26;
-no link is given because the repository is private, per [`media-links-beside-content`](media-links-beside-content.md)).
+no link is given because the repository is private, per psw's [Links to videos and other media](https://morrison-lab.github.io/psw/chapters/paper-organization.html#links-to-videos-and-other-media)).
 Midterm 1 practice exam question 3(c) wrote the decomposition as a formula and listed the three terms in a parenthetical after it, and Ezra asked for the links in the sentence itself:
 
 - **Before:** `Each model's expected squared error on a new point decomposes into $\text{bias}^2 + \text{variance} + \text{irreducible error}$ (definitions: [bias](https://morrison-lab.github.io/lds/chapters/big-ideas.html#def-bias), [variance](https://morrison-lab.github.io/lds/chapters/big-ideas.html#def-variance), [irreducible error](https://morrison-lab.github.io/lds/chapters/big-ideas.html#def-irreducible-error)).`

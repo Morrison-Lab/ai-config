@@ -62,7 +62,7 @@ Otherwise:
    - `### Findings`: an itemized list, each tagged **[Defect]**, **[Factual Error]**, **[Convention]**, or **[Edge Case]**, and each naming the file and line plus the concrete failure it would produce.
      Enumerate every defect found across the entire change in this pass --- do not hold back minor or convention issues for later rounds.
      If nothing survives rigorous inspection, say exactly: `No actionable findings identified.`
-     You must append a machine-readable block at the end of the findings section (as a bare line, not inside a fence or backticks): [FINDINGS_COUNT: <N>] where <N> is the integer number of findings.
+     State the findings again in the structured payload of the last step: its `findings` list is what the hooks count.
    - `### Verdict`: exactly one of `### Verdict: Ready for merge` (only if no actionable finding remains) or `### Verdict: Needs more work`.
 
 5. **Fingerprint what you read and include structured data**
@@ -94,13 +94,15 @@ Otherwise:
    Report only a sha that a command you actually ran printed in full, in this worktree, and be ready to show that command's output --- a well-formed 40-character hex string is not evidence it is real.
    On Claude Code, the pre-push guard resolves what the push would actually ship --- reading its refspec, not just HEAD --- and compares, which is what ties your verdict to those commits.
    `parse_report` (Claude Code's pre-push guard, and the Cursor Cloud recovery gate) reads the first fingerprint AFTER your verdict, so put it right after the verdict.
-   A report without the line authorizes nothing, and one cut short before it is refused rather than read as clean.
+   The guard relies on the line when the payload is missing or unreadable, so write both: a report with neither authorizes nothing.
    Write the label plainly on its own line: emphasis around it is tolerated.
 
    The tail runs in exactly one order --- verdict, then fingerprint, then payload --- and the report ends there.
    Putting the payload last costs the verdict line and the fingerprint nothing, because `parse_report` blanks HTML comments before both of its regex searches: a payload sitting last can neither supply nor displace either one (measured 2026-09-03).
    That is a claim about those two searches and nothing wider.
-   The payload is still read, separately and from the raw text, and it is authoritative rather than decorative --- a payload listing any finding turns a `Ready for merge` verdict into `needs_work`, which is the standing rule stated above.
+   The payload is read first, from the raw text, and its verdict and `commit_sha` decide.
+   The prose decides only when there is no readable payload ([ai-config#6850](https://github.com/Morrison-Lab/ai-config/issues/6850)).
+   A not-clean verdict in either one stands, and a payload listing any finding turns a `Ready for merge` verdict into `needs_work`, which is the standing rule stated above.
    Do not add an `--- end of report ---` sentinel, and do not move the verdict or the fingerprint after the payload.
    A sentinel only keeps a harness-appended trailer off a fingerprint that is the report's last line, and under this ordering the fingerprint never is: the trailer lands on the payload instead.
    Give the sha as the full 40 characters anyway, so that a brief written elsewhere that reorders the tail cannot silently corrupt it.

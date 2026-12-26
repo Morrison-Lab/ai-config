@@ -6,11 +6,15 @@ machine-readable payload after its human-readable report::
 
     <!-- review-data: {"schema_version": "1.0", "verdict": "CLEAN", ...} -->
 
-Two scripts and one hook consume that payload -- ``scripts/check-pr-fully-clean.py``
+Two scripts and two hooks consume that payload -- ``scripts/check-pr-fully-clean.py``
 for a comment posted to a PR, ``scripts/pre-push-review.py`` for a report
-produced locally, and ``hooks/no-push-without-self-review.py`` for the pre-push
-guard -- and they must agree, because they score the same artifact.  One
-extractor, imported by all three, is what keeps them in agreement.
+produced locally, ``hooks/no-push-without-self-review.py`` for the pre-push
+guard, and ``hooks/remind-brief-premises.py`` for the findings counts a brief
+adds up -- and they must agree, because they score the same artifact.  One
+extractor, imported by all of them, is what keeps them in agreement.
+
+``review-data.schema.json`` beside this file describes the payload a reviewer
+writes.
 """
 from __future__ import annotations
 

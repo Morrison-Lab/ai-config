@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -20,6 +21,46 @@ from scripts.lib.review_payload import (
     payload_is_blocking,
     payload_is_clean,
 )
+
+
+REPO = Path(__file__).resolve().parent.parent
+SCHEMA = json.loads(
+    (REPO / "scripts/lib/review-data.schema.json").read_text(encoding="utf-8"))
+PERSONAS = (".claude/agents/adversarial-reviewer.md",
+            ".opencode/agents/adversarial-reviewer.md")
+
+
+class TestSchemaAgreesWithReaderAndPersonas(unittest.TestCase):
+    """The schema, the reader and the reviewer instructions say one thing."""
+
+    def test_reader_scores_every_schema_verdict(self):
+        verdicts = set(SCHEMA["properties"]["verdict"]["enum"])
+        self.assertTrue(verdicts & CLEAN_VERDICTS)
+        self.assertTrue(verdicts & NOT_CLEAN_VERDICTS)
+        self.assertEqual(verdicts - CLEAN_VERDICTS - NOT_CLEAN_VERDICTS, set())
+
+    def test_persona_templates_carry_the_required_keys(self):
+        finding = SCHEMA["properties"]["findings"]["items"]
+        for name in PERSONAS:
+            with self.subTest(persona=name):
+                text = (REPO / name).read_text(encoding="utf-8")
+                template = extract_structured_review(text)
+                self.assertIsNotNone(template)
+                self.assertEqual(set(template), set(SCHEMA["required"]))
+                self.assertRegex(template["schema_version"],
+                                 SCHEMA["properties"]["schema_version"]["pattern"])
+                self.assertIn(template["verdict"],
+                              SCHEMA["properties"]["verdict"]["enum"])
+                example = next(line for line in text.splitlines()
+                               if 'exactly these four keys: {' in line)
+                for key in finding["required"]:
+                    self.assertIn(f'"{key}": ', example)
+
+    def test_personas_no_longer_ask_for_a_count_line(self):
+        for name in PERSONAS:
+            with self.subTest(persona=name):
+                self.assertNotIn("FINDINGS_COUNT",
+                                 (REPO / name).read_text(encoding="utf-8"))
 
 
 class TestReviewPayload(unittest.TestCase):

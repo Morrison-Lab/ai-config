@@ -202,7 +202,7 @@ plus an item the issue marks optional,
 and reopened twenty minutes later once `78fda241` and `a92de7b4` on the branch were read.
 The hook did not fire on the brief's sentence, and cannot:
 its clauses A and B anchor a claim to a named corpus path,
-and clause C fires only on the `[FINDINGS_COUNT: N]` token over findings, rounds, or reviews,
+and clause C fires only on the findings counts its reviews returned,
 so a count in a claim about a branch's commits reaches neither.
 
 - **Do:** before opening the PR, list the branch commits whose messages carry a closing keyword,

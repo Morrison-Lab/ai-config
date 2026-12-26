@@ -125,9 +125,28 @@ def review(n, tid):
             result(f"### Verdict\n**Needs work**\n\n[FINDINGS_COUNT: {n}]", tid)]
 
 
+def review_payload(n):
+    """A `review-data` payload with n findings."""
+    found = [{"file": "a.py", "line": i, "category": "bug", "message": "m"}
+             for i in range(n)]
+    data = json.dumps({"schema_version": "1.0", "reviewer": "adversarial-reviewer",
+                       "commit_sha": "a" * 40,
+                       "verdict": "NOT_CLEAN" if n else "CLEAN", "findings": found})
+    return f"<!-- review-data: {data} -->"
+
+
+def payload_review(n, tid, as_list=False):
+    """A review whose count is only in its JSON payload (ai-config#6850)."""
+    text = "### Verdict\n**Needs work**\n\n" + review_payload(n)
+    content = [{"type": "text", "text": text}] if as_list else text
+    return [tool("Agent", {"prompt": "review the diff"}, tid), result(content, tid)]
+
+
 ROUNDS = (review(2, "a1") + review(3, "a2") + review(3, "a3")
           + review(1, "a4") + review(0, "a5"))
-# Both discharges NAME the token, which is the whole of the rule: a command
+PAYLOAD_ROUNDS = (payload_review(2, "p1") + payload_review(3, "p2", as_list=True)
+                  + payload_review(0, "p3"))
+# Both discharges NAME the counts, which is the whole of the rule: a command
 # that counts something else counted something else. The first is the command
 # the appended note actually prescribes, taken from the hook rather than
 # retyped, so a note that stops discharging its own advice fails here.
@@ -240,6 +259,8 @@ REMIND = [
     # the transcript as the reviewer's own `FINDINGS_COUNT` values.
     (AGGREGATE_BRIEF, ROUNDS,
      "#3117 verbatim: an aggregate over FINDINGS_COUNT values nothing summed"),
+    (AGGREGATE_BRIEF, PAYLOAD_ROUNDS,
+     "#6850: the same aggregate, with the counts only in JSON payloads"),
     ("The PR took 5 rounds and closed 10 findings.", ROUNDS,
      "#3117: the same aggregate written in numerals"),
     # The discharge must name the token. Without this the whole clause went
@@ -452,10 +473,6 @@ def run(prompt, recs, sentinel_dir=None, tool_name="Agent", env=None):
 
 
 wrong = 0
-# Counted and reported separately: a check that could not run is not a
-# check that passed, and a silent skip is the failure this suite exists
-# to make visible.
-skipped = 0
 print("should REMIND:")
 for prompt, recs, desc in REMIND:
     v = run(prompt, recs)
@@ -530,20 +547,53 @@ try:
     print(f"  {'ok    ' if ok else 'WRONG '} the bare grep DISAGREES with "
           f"agg_vals (bare {_bare.stdout.strip()!r}, scoped {_want!r})")
     CONTRACT_EXTRA += 1
-    if shutil.which("jq"):
-        _cmd = hook.AGGREGATE_DERIVATION.replace("{t}", sh_path(_tp3))
-        _ran = subprocess.run([native_bash(), "-c", _cmd], capture_output=True, text=True)
-        ok = _ran.returncode == 0 and _ran.stdout.strip() == _want
-        wrong += not ok
-        print(f"  {'ok    ' if ok else 'WRONG '} the prescribed derivation "
-              f"agrees with agg_vals (want {_want!r}, got "
-              f"{_ran.stdout.strip()!r})")
-        CONTRACT_EXTRA += 1
-    else:
-        skipped += 1
-        print("  SKIP    the prescribed derivation needs jq, which is absent")
+    _cmd = hook.AGGREGATE_DERIVATION.replace("{t}", sh_path(_tp3))
+    _ran = subprocess.run([native_bash(), "-c", _cmd], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
+    ok = _ran.returncode == 0 and _ran.stdout.strip() == _want
+    wrong += not ok
+    print(f"  {'ok    ' if ok else 'WRONG '} the prescribed derivation "
+          f"agrees with agg_vals (want {_want!r}, got "
+          f"{_ran.stdout.strip()!r})")
+    CONTRACT_EXTRA += 1
 finally:
     os.unlink(_tp3)
+
+# The payload decides the count when a review has one (ai-config#6850).
+for _label, _recs, _want_vals in (
+    ("a string result", PAYLOAD_ROUNDS[:2], [2]),
+    ("a list result", payload_review(3, "p1", as_list=True), [3]),
+    ("a clean payload", payload_review(0, "p1"), [0]),
+    ("rounds in order", PAYLOAD_ROUNDS, [2, 3, 0]),
+    ("a payload beside a disagreeing count line",
+     [tool("Agent", {"prompt": "review"}, "p1"),
+      result("[FINDINGS_COUNT: 7]\n\n" + review_payload(2), "p1")], [2]),
+    ("a payload with no findings key, so the count line is read",
+     [tool("Agent", {"prompt": "review"}, "p1"),
+      result('[FINDINGS_COUNT: 4]\n\n<!-- review-data: {"verdict": "NOT_CLEAN"} -->',
+             "p1")], [4]),
+    ("a payload pasted from another PR by a Bash call",
+     [tool("Bash", {"command": "gh pr view 4242 --json comments"}, "g1"),
+      result(review_payload(4), "g1")], []),
+):
+    _p = transcript(_recs)
+    try:
+        _got = hook.transcript_derivations(_p)[2][0]
+    finally:
+        os.unlink(_p)
+    ok = _got == _want_vals
+    wrong += not ok
+    CONTRACT_EXTRA += 1
+    print(f"  {'ok    ' if ok else 'WRONG '} findings counts from {_label} "
+          f"(want {_want_vals}, got {_got})")
+
+_missing = subprocess.run(
+    [sys.executable, hook.__file__, "--count-findings", "/nonexistent/t.jsonl"],
+    capture_output=True, text=True, encoding="utf-8", errors="replace")
+ok = _missing.returncode == 1 and "no transcript" in _missing.stderr
+wrong += not ok
+CONTRACT_EXTRA += 1
+print(f"  {'ok    ' if ok else 'WRONG '} --count-findings names a missing transcript")
 
 # Test Antigravity GENERIC tool result vs PLANNER_RESPONSE (ai-config#4635)
 _tp_generic = transcript([
@@ -1037,6 +1087,5 @@ total = (1 + len(REMIND) + len(SILENT) + len(CONTRACT) + 1 + CONTRACT_EXTRA
          + len(SM_REMIND) + len(SM_SILENT) + SM_EXTRA + len(MUTANTS)
          + len(SM_REMIND[:2]) + len(SM_SILENT[:2]))
 print(f"\n{total - wrong}/{total} correct"
-      + ("" if wrong == 0 else f"  ({wrong} WRONG)")
-      + ("" if skipped == 0 else f"  ({skipped} SKIPPED)"))
+      + ("" if wrong == 0 else f"  ({wrong} WRONG)"))
 sys.exit(1 if wrong else 0)

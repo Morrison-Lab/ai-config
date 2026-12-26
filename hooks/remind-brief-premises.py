@@ -97,13 +97,14 @@ The fix is not to drop the anchor. A pathless count matcher fires on ordinary
 status prose -- "14 success, 1 skipped", "31 check runs" -- and a hook that
 misfires gets switched off, taking the real cases with it.
 
-Clause C instead uses the token this corpus emits itself. Every adversarial
-review ends with a bare `[FINDINGS_COUNT: <N>]` line, so when a brief asserts
-an aggregate over findings or rounds, the addends are already in the transcript
+Clause C instead uses the value this corpus emits itself. Every adversarial
+review hands back a `review-data` JSON payload with a `findings` list
+(ai-config#6850; an older review ends with a bare `[FINDINGS_COUNT: <N>]` line,
+read when there is no payload), so when a brief asserts an aggregate over findings or rounds, the addends are already in the transcript
 and "was anything run that reads them back" is decidable. It fires only when
 two or more such values came back from this session's own `Agent`/`Task` calls,
 the brief states a count of one of AGGREGATE_NOUNS that is NOT equal to one of
-those values, and no command naming `FINDINGS_COUNT` ran after the last value
+those values, and no command naming `--count-findings` or `FINDINGS_COUNT` ran after the last value
 or sits beside the claim in the brief.
 
 Both halves of that are narrower than they first read, and deliberately. The
@@ -188,6 +189,14 @@ try:
 except ImportError as _exc:  # broken install: a repeated line counts twice
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
     standard_lines = iter
+
+try:
+    from review_payload import extract_review_payload
+except ImportError as _exc:  # broken install: only the older count line is read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/review_payload.py ({_exc})", file=sys.stderr)
+
+    def extract_review_payload(_text):
+        return None
 
 try:
     from tool_names import SUBAGENT_TOOLS as _SUBAGENT_TOOLS, subagent_brief
@@ -313,9 +322,9 @@ IMPERATIVE = re.compile(
 # derived, and `README.md`'s standing warning is that a hook which misfires
 # gets switched off, taking the real cases with it.
 #
-# What makes this one case decidable is that the corpus emits its own token.
-# `.claude/agents/adversarial-reviewer.md` requires every review to end with a
-# bare `[FINDINGS_COUNT: <N>]` line, so when a brief asserts an aggregate over
+# What makes this one case decidable is that the corpus emits its own value.
+# `.claude/agents/adversarial-reviewer.md` requires every review to hand back a
+# JSON payload with a `findings` list, so when a brief asserts an aggregate over
 # findings or rounds, the addends are already sitting in the transcript as
 # machine-readable values. Either the session read them back or it recalled
 # them, and "was an arithmetic or counting command run after those values
@@ -323,18 +332,20 @@ IMPERATIVE = re.compile(
 #
 # So this fires ONLY when all of these hold, which is why it is narrow enough
 # to keep the guard trusted:
-#   - two or more `FINDINGS_COUNT` values came back from this session's own
+#   - two or more findings counts came back from this session's own
 #     `Agent`/`Task` calls (one value is not an aggregate, and a value read out
 #     of some other PR's review comments is not this session's history),
 #   - the brief states a count of one of AGGREGATE_NOUNS, in a clause about
 #     what happened rather than what is wanted or still pending,
 #   - that count is not itself one of the printed values, and the brief does
 #     not write the addends out,
-#   - no command naming `FINDINGS_COUNT` ran after the last value, and none is
+#   - no command matching DERIVE_AGGREGATE ran after the last value, and none is
 #     pasted beside the claim in the brief itself.
+#
+# FINDINGS_VALUE reads a review that has no payload; see `review_counts`.
 FINDINGS_VALUE = re.compile(r"FINDINGS_COUNT\s*:\s*(\d+)")
 
-# Kept to the nouns the `FINDINGS_COUNT` token is actually about. "runs",
+# Kept to the nouns a review's findings count is actually about. "runs",
 # "checks", "commits" and the rest stay out on purpose: their values are not
 # in the transcript in a form this hook can point at, so a reminder about them
 # would be the pathless-count misfire above rather than this narrow case.
@@ -354,7 +365,8 @@ FINDINGS_VALUE = re.compile(r"FINDINGS_COUNT\s*:\s*(\d+)")
 # as the session's own.
 AGGREGATE_NOUNS = {"findings", "rounds", "reviews"}
 
-# The command that discharges clause C must NAME the token, exactly as
+# The command that discharges clause C must NAME the counts, by this hook's own
+# `--count-findings` mode or by the older `FINDINGS_COUNT` token, exactly as
 # clause A's discharge must name the claimed path. An earlier revision
 # accepted any counting or arithmetic command -- `wc -l`, `grep -c`, a bare
 # `awk` -- so one unrelated `find . -name '*.jsonl' | wc -l` switched the
@@ -363,7 +375,7 @@ AGGREGATE_NOUNS = {"findings", "rounds", "reviews"}
 # in the one population the clause was built for: a five-round ARDI session
 # runs counting commands constantly, so the detector would have been silent
 # exactly where it was needed.
-DERIVE_AGGREGATE = re.compile(r"FINDINGS_COUNT")
+DERIVE_AGGREGATE = re.compile(r"--count-findings|FINDINGS_COUNT")
 
 # The values may only come back from a dispatched agent. Any other tool
 # result carrying the token is somebody else's review history -- see
@@ -840,8 +852,8 @@ def aggregate_claims(prompt):
     """Return [(kind, quoted_claim, value, line)] per review-history count.
 
     Clause C. Deliberately does NOT require a path, which is the whole point,
-    and is therefore gated on the transcript actually carrying `FINDINGS_COUNT`
-    values -- see `evaluate`. Without that gate this is exactly the pathless
+    and is therefore gated on the transcript actually carrying findings
+    counts -- see `evaluate`. Without that gate this is exactly the pathless
     count matcher the clause-C comment argues against.
 
     Four suppressions, each closing a measured misfire:
@@ -853,7 +865,7 @@ def aggregate_claims(prompt):
     - AGG_INTENT, because "I want two reviews of this before we merge." states
       an intention rather than a count of anything that happened.
     - AGG_NOT_YET, because "There are three reviews pending on the stack."
-      counts work not yet done, which no `FINDINGS_COUNT` value is about.
+      counts work not yet done, which no findings count is about.
     - AGG_FOREIGN, because "sparta#1375 had 8 findings." counts another PR's
       review history, and this session's own values say nothing about it. A
       reference naming the session's OWN repository is not foreign; see
@@ -944,7 +956,7 @@ def derivations(prompt):
 
 
 def aggregate_derivations(prompt):
-    """Lines where the brief itself reads the `FINDINGS_COUNT` values back.
+    """Lines where the brief itself reads the findings counts back.
 
     Same code-span rule as `derivations`: a brief's prose is not a derivation,
     however arithmetic its vocabulary is. Same anchor as the transcript
@@ -963,7 +975,7 @@ def enumerates(text, values, line):
     reader, so telling it to go derive them is noise.
 
     Every value, not two of them, and that threshold is the whole rule. Real
-    `FINDINGS_COUNT` values run 0 to 3, so "at least two digits equal to a
+    Findings counts run 0 to 3, so "at least two digits equal to a
     printed value" is satisfied by any two ordinary small integers near the
     claim: a date ("2026-09-03"), a version ("markdownlint-cli2@0.23.1"), a
     pair of `path:line` references, an inline "1) ... 2) ... 3)" step list.
@@ -1000,12 +1012,36 @@ def near(table, base, line):
     return any(abs(n - line) <= NEAR_LINES for n in table.get(base, ()))
 
 
+def result_text(content):
+    """A tool result's text, joining the text blocks of a list content.
+
+    `str()` on a list escapes its newlines, which hides the line start the
+    payload reader requires.
+    """
+    if not isinstance(content, list):
+        return str(content or "")
+    return "\n".join(str(b.get("text") or "") if isinstance(b, dict) else str(b)
+                     for b in content)
+
+
+def review_counts(text):
+    """The findings counts one review result states.
+
+    The JSON payload's `findings` list when the review has one, and every
+    `[FINDINGS_COUNT: N]` value otherwise (ai-config#6850).
+    """
+    payload = extract_review_payload(text)
+    if payload and isinstance(payload.get("findings"), list):
+        return [len(payload["findings"])]
+    return [int(v) for v in FINDINGS_VALUE.findall(text)]
+
+
 def transcript_derivations(path):
     """What this session derived earlier, with output present.
 
     Returns `(any_paths, count_paths, aggregate)`, where `aggregate` is
-    `(values, derived)`: the `FINDINGS_COUNT` values this session's reviews
-    printed, in order, and whether a command naming that token ran after the
+    `(values, derived)`: the findings counts this session's reviews
+    returned, in order, and whether a command naming them ran after the
     LAST of them. The ordering matters -- a command that ran before a value
     existed cannot have read that value back -- and it is what makes "with no
     deriving command between the values and the claim" decidable.
@@ -1020,10 +1056,8 @@ def transcript_derivations(path):
 
     The values are taken ONLY from `Agent`/`Task` results, which is where a
     review returns one. Scanning every tool result armed the clause off other
-    people's PRs: `.claude/agents/adversarial-reviewer.md` requires the
-    reviewer to append `[FINDINGS_COUNT: N]` to its review, which lands in the
-    review comment BODY, and `scripts/check-pr-fully-clean.py` then MATCHES
-    that token as a not-clean marker. So one `gh pr view <other-PR> --json
+    people's PRs, since a posted review comment carries the reviewer's payload
+    (or, in an older one, its `[FINDINGS_COUNT: N]` line) in its body. So one `gh pr view <other-PR> --json
     comments` carrying two of them was enough to make this session's brief
     answer for a review history it had no part in.
     """
@@ -1094,13 +1128,13 @@ def transcript_derivations(path):
                 for b in blocks:
                     if not isinstance(b, dict) or b.get("type") != "tool_result":
                         continue
-                    out = str(b.get("content") or "")
+                    out = result_text(b.get("content"))
                     # Read BEFORE the `pending` lookup below: a review's
-                    # `[FINDINGS_COUNT: N]` comes back from an `Agent` call,
+                    # findings count comes back from an `Agent` call,
                     # which has no pending command, so a result scanned only
                     # after that lookup is one this clause never sees.
                     if not b.get("is_error") and b.get("tool_use_id") in agent_ids:
-                        agg_vals += [int(v) for v in FINDINGS_VALUE.findall(out)]
+                        agg_vals += review_counts(out)
                     cmd = pending.pop(b.get("tool_use_id"), None)
                     if cmd is None or b.get("is_error"):
                         continue
@@ -1144,14 +1178,8 @@ NOTE = (
 # against this hook's own `agg_vals` -- a prescribed derivation that disagrees
 # with the arming set is the defect this constant exists to keep pinned.
 AGGREGATE_DERIVATION = (
-    "jq -rn '[inputs] as $r"
-    " | [$r[]|select(.type==\"assistant\")|.message.content[]?"
-    "|select(.type==\"tool_use\" and (.name==\"Agent\" or .name==\"Task\"))|.id]"
-    " as $a | $r[]|select(.type==\"user\")|.message.content[]?"
-    "|select(.type==\"tool_result\" and (.tool_use_id as $i | $a|index($i)))"
-    "|.content|tostring' \"{t}\""
-    " | grep -o 'FINDINGS_COUNT: [0-9]*'"
-    " | awk '{n++; s+=$2} END {print n\" rounds, \"s\" findings\"}'"
+    'python3 "' + os.path.realpath(__file__).replace("\\", "/")
+    + '" --count-findings "{t}"'
 )
 
 
@@ -1169,18 +1197,17 @@ def aggregate_note(tpath):
     already holds the path, so there was nothing to leave to the reader.
 
     The command is scoped the way `transcript_derivations` is, and for the same
-    reason. A bare `grep` over the transcript counts every `FINDINGS_COUNT` in
-    it, including values pasted from another PR's review bodies by a
-    `gh pr view ... --json comments`, and including this note itself once the
-    hook has fired --- so it prescribed a figure the hook would then accept as
+    reason: it is this hook's own reader. A bare `grep` over the transcript
+    counts every review in it, including ones pasted from another PR by a
+    `gh pr view ... --json comments` --- so it prescribed a figure the hook would then accept as
     the derivation while disagreeing with the hook's own arming set. Reading
     only the `tool_result` blocks whose `tool_use_id` belongs to an
-    `Agent`/`Task` call excludes both. The test suite RUNS both commands on a
+    `Agent`/`Task` call excludes them. The test suite RUNS both commands on a
     transcript carrying a foreign PR result and prints each figure.
     """
     t = tpath or "$HOME/.claude/projects/<this session>.jsonl"
     return (
-        "\n\nThis session's reviews printed `[FINDINGS_COUNT: N]` values, and "
+        "\n\nThis session's reviews returned findings counts, and "
         "no command has read them back since. If a count above aggregates "
         "those values, derive it rather than recalling it. This reads back "
         "only the values THIS session's own `Agent`/`Task` calls returned:\n"
@@ -1220,7 +1247,7 @@ def evaluate(prompt, tpath=""):
         undischarged.append((kind, quote))
 
     # Clause C fires only against a transcript that carries the addends. Two
-    # values, not one: with a single `FINDINGS_COUNT` in the session there is
+    # values, not one: with a single review's count in the session there is
     # nothing to aggregate, and firing on it would make this the pathless
     # count matcher the clause-C comment argues against.
     if agg_found and len(agg_vals) >= 2 and not agg_derived:
@@ -1291,7 +1318,19 @@ def _read_payload() -> tuple[dict, bool]:
         return {}, is_dry_run
 
 
+def count_findings(path) -> int:
+    """Print the rounds and findings this session's reviews returned."""
+    if not os.path.isfile(path):
+        print(f"remind-brief-premises: no transcript at {path}", file=sys.stderr)
+        return 1
+    values = transcript_derivations(path)[2][0]
+    print(f"{len(values)} rounds, {sum(values)} findings")
+    return 0
+
+
 def main() -> int:
+    if sys.argv[1:2] == ["--count-findings"] and len(sys.argv) == 3:
+        return count_findings(sys.argv[2])
     payload, is_dry_run = _read_payload()
     if not payload or not isinstance(payload, dict):
         return 0

@@ -99,6 +99,8 @@ with tempfile.TemporaryDirectory() as root:
           (run(index, "--root", root)[0], run(index, "--root", root, "--page", "chapters/old.html")[0]), (0, 1))
     check("a site with no index exits 2", run({}, "--root", root)[0], 2)
     check("an index with no ids exits 2", run({"anchor-index.json": "{}"}, "--root", root)[0], 2)
+    check("an index whose ids are a list exits 2",
+          run({"anchor-index.json": json.dumps({**INDEX, "ids": ["def-a"]})}, "--root", root)[0], 2)
     check("a network failure exits 2",
           run({"anchor-index.json": urllib.error.URLError("down")}, "--root", root)[0], 2)
     check("a folder that is no repository exits 2", run(index, "--root", root + "/none")[0], 2)

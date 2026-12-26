@@ -117,7 +117,8 @@ def main(argv=None):
     site = args.site.lower()
     try:
         index = json.loads(fetch(f"{BASE}/{site}/anchor-index.json") or "null")
-        if not (isinstance(index, dict) and index.get("ids") and index.get("pages")):
+        if not (isinstance(index, dict)
+                and all(index.get(key) and isinstance(index[key], dict) for key in ("ids", "pages"))):
             raise ValueError("the site publishes no anchor-index.json with ids and pages")
         pages = {}
 

@@ -48,7 +48,7 @@ This file holds only what an agent needs in addition, and some rules that psw do
 
 ## Content
 
-- **State the notation, and name the alternatives** a reader will meet in other sources, in the definition div, or in a remark or callout beside it, until [psw#1032](https://github.com/Morrison-Lab/psw/issues/1032) picks one place.
+- **State the notation, and name the alternatives** a reader will meet in other sources, in the definition div ([State the notation and its alternatives](https://morrison-lab.github.io/psw/chapters/note-units.html#state-the-notation-and-its-alternatives)).
 - **Synonyms:** a `#def-` div title can hold many, as in "Risk, expected loss, population risk, true risk, generalization error, expected prediction error".
   Include the name that another source uses, such as a textbook's (Ezra, 2026-10-15).
 - **Computed numbers:** gha's `check-typed-output` flags a comment in a code chunk that stands in for a printed value (`# ->`, `#>`).

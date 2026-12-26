@@ -476,6 +476,37 @@ cases = [
         False,
     ),
     (
+        "a check does not discharge an unstamped dispatch that no stamped "
+        "record precedes",
+        [
+            dispatch(),
+            stamped(liveness(), "2026-09-17T09:59:00Z"),
+            assistant(CLEAN),
+        ],
+        True,
+    ),
+    (
+        "the check run again after that one does discharge",
+        [
+            dispatch(),
+            stamped(liveness(), "2026-09-17T09:59:00Z"),
+            stamped(liveness(), "2026-09-17T10:00:00Z"),
+            assistant(CLEAN),
+        ],
+        False,
+    ),
+    (
+        "a replayed copy of the check just above an unstamped dispatch does "
+        "not discharge",
+        [
+            stamped(liveness(), "2026-09-17T09:59:00Z"),
+            dispatch(),
+            stamped(liveness(), "2026-09-17T09:59:00Z"),
+            assistant(CLEAN),
+        ],
+        True,
+    ),
+    (
         "an unparseable stamp is treated as unstamped, not as an error",
         [
             stamped(dispatch(), "not-a-time"),

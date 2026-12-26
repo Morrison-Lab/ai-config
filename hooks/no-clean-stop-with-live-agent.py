@@ -318,8 +318,9 @@ def scan(path):
     run again (ai-config#4669). Instead an unstamped event is placed so
     that a guess can only arm:
 
-    - a dispatch or notification takes the LATEST stamp so far, so a check from
-      before that moment does not count;
+    - a dispatch or notification goes just after the LATEST stamp so far (or
+      the first stamp below it, when none is above), so neither a check from
+      before that moment nor a replayed copy of one counts;
     - a liveness check is placed before every stamped event, because nothing
       tells a new one from one replayed by a compaction.
 
@@ -334,9 +335,9 @@ def scan(path):
     # A project thread replies through `post_message` calls; once one is posted,
     # plain text is narration nobody sees (ai-config#5075).
     posts = False
-    events = []  # (stamp, file_position, kind)
+    events = []  # (stamp or None, latest stamp so far, file_position, kind)
     position = 0
-    latest = NO_STAMP
+    first = latest = NO_STAMP
     with open(path, encoding="utf-8", errors="ignore") as fh:
         for line in fh:
             position += 1
@@ -367,6 +368,8 @@ def scan(path):
             try:
                 stamp = timestamp_key(event)
                 latest = max(latest, stamp or NO_STAMP)
+                if first == NO_STAMP:
+                    first = latest
                 role = event.get("type") or event.get("role")
                 blocks = (event.get("message") or {}).get("content") or event.get(
                     "content"
@@ -375,7 +378,7 @@ def scan(path):
                 # Decided once per RECORD, from structured metadata, so no
                 # block's text can manufacture one.
                 if is_task_notification(event) and role != "assistant":
-                    events.append((stamp or latest, position, "notification"))
+                    events.append((stamp, latest, position, "notification"))
 
                 if isinstance(blocks, str):
                     if role == "assistant" and blocks.strip() and not posts:
@@ -415,16 +418,14 @@ def scan(path):
                         elif kind == "tool_use":
                             name = (b.get("name") or "").lower()
                             if name in DISPATCH_TOOLS:
-                                events.append((stamp or latest, position, "dispatch"))
+                                events.append((stamp, latest, position, "dispatch"))
                             elif name in LIVENESS_TOOLS or (
                                 is_shell_tool(name)
                                 and is_liveness_command(
                                     shell_command(b.get("input"))
                                 )
                             ):
-                                events.append(
-                                    (stamp or NO_STAMP, position, "liveness")
-                                )
+                                events.append((stamp, latest, position, "liveness"))
 
                         elif kind == "text":
                             piece = b.get("text")
@@ -438,10 +439,17 @@ def scan(path):
             except Exception:
                 continue
 
-    events.sort()
+    def order(event):
+        stamp, latest_above, position, kind = event
+        if stamp or kind == "liveness" or first == NO_STAMP:
+            return stamp or NO_STAMP, False, position
+        # True sorts a guess after every real event with the same stamp.
+        return max(latest_above, first), True, position
+
+    events.sort(key=order)
 
     dispatch = notification = liveness = -1
-    for ordinal, (_stamp, _position, kind) in enumerate(events):
+    for ordinal, (*_place, kind) in enumerate(events):
         if kind == "dispatch":
             dispatch = ordinal
         elif kind == "notification":

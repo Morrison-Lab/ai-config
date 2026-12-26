@@ -22,6 +22,8 @@
   either pool, so check `core` vs `graphql` remaining/reset before retrying.
   Don't tight-poll; use a background watcher with `sleep`, since parallel
   sessions drain the shared pool fast.
+  Its answer can be wrong, though: on 2026-12-24 it showed 4034 requests left while real calls got a 403 with 0 remaining.
+  When a call fails on its limit, read `X-Ratelimit-Remaining` and `X-Ratelimit-Reset` from a real call, such as `gh api -i repos/<owner>/<repo>/branches/main --silent`.
   **Don't assume which pool empties first --- read `rate_limit` rather than
   predicting.**
   An earlier version of this entry said GraphQL exhausts first, generalized

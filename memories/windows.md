@@ -162,3 +162,11 @@ A Python script saved that way exits 1 with `SyntaxError: Non-UTF-8 code startin
   There, `Out-File -Encoding utf8` still adds a byte order mark.
   Python itself accepts the mark, but Linux then does not recognize the `#!` line.
   A shell runs the file as shell code (`sh` prints `#!/usr/bin/env: not found`), and a direct launch fails with `Exec format error` (measured 2026-12-25, WSL2).
+
+## Removing a worktree the shell is standing in
+
+On Windows, `git worktree remove` on the folder that the shell is in fails with "Permission denied" after git has already dropped the worktree's record, and it leaves an empty folder behind
+([ai-config#7377](https://github.com/Morrison-Lab/ai-config/pull/7377), 2026-12-25).
+
+- **Do:** move the session's folder out of the worktree before you remove it.
+- **Don't:** read "Permission denied" there as the worktree still being registered.

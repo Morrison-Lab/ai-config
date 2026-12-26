@@ -13,6 +13,8 @@ The branch takes `main` in exactly five cases:
   When base drift is the head's only blocker, the checker prints `CLEAN EXCEPT BASE DRIFT` and still exits 1.
   Merge `main` into such a PR only when it is next in the merge order, not into every open PR the moment the workflow lands:
   one new workflow on `main` would otherwise restart every open PR's CI at once (coordinator, 2026-11-20, [ai-config#6028](https://github.com/Morrison-Lab/ai-config/issues/6028)).
+  When a PR is next to merge, compare it with `main` before you ask for its last outside review:
+  the checker refuses the head after such a change, so a review of that head is wasted.
   Report such a PR as clean except drift, with its sha, so the merger knows it needs one main merge first.
   One merge line covers that merge (Ezra, 2026-11-20, chose "One line covers it" on a decision card):
   an mwc line on a clean-except-drift sha also covers the just-in-time main merge,

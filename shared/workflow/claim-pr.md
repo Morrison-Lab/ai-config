@@ -47,11 +47,14 @@ It does **not** apply to read-only inspection that will not post (showing a
 PR, checking status, explaining a diff).
 
 - **Do:** post a `hold off` claim before starting a posted review of a PR.
+- **Do:** post the claim on an issue before the first edit, and read the issue's state again before each push.
+  Two sessions fixed [ai-config#6691](https://github.com/Morrison-Lab/ai-config/issues/6691) at once, because one of them wrote its fix without a claim (2026-12-24).
 - **Do:** unclaim a review-only pass when that review comment is posted.
 - **Do:** keep a still-driving write claim after posting a review in the
   same session.
 - **Don't:** skip the claim because the session is "only reviewing" and not
   pushing --- the collision is on HEAD, not on the working tree.
+- **Don't:** leave the claim on an issue until its pull request opens.
 - **Don't:** leave a review-only claim standing after the verdict lands, or
   claim every open PR at the start of a sweep.
 

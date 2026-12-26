@@ -238,7 +238,7 @@ A correction made in the middle of your task feels like work only you know about
 
 (2026-09-01, [ai-config#2941](https://github.com/Morrison-Lab/ai-config/issues/2941): two sessions got the same instruction about Fable subagents.
 The second filed #2929 twelve minutes after #2927, and built #2931, a hook with the same file name as #2930.
-#2930 merged first, so #2931 was closed after a paid review.)
+PR #2930 merged first, so #2931 was closed after a paid review.)
 
 ## A closing keyword plus #N closes #N even when the sentence negates it
 

@@ -65,6 +65,12 @@ together and so had no self-repair path left.
 interpolates a variable this process cannot expand (`${CLAUDE_PLUGIN_ROOT}` is
 set by the plugin loader, not by the shell) is reported as skipped rather than
 missing: not checkable here is not the same finding as not present.
+
+`--check` also prints RETIRED for a hook this repo ships but `hooks/hooks.json`
+no longer registers, when a settings file still does. Unregistering a hook here
+does not reach a settings file, so the guard keeps firing there
+(ai-config#7466). It is a notice and never changes the exit code, since binding
+such a hook by hand can be deliberate.
 """
 from __future__ import annotations
 
@@ -530,6 +536,30 @@ def drifted_copies(rows: list[dict], hooks_dir: Path = REPO / "hooks",
     return found
 
 
+def retired_registrations(rows: list[dict], shipped: set[str],
+                          hooks_dir: Path = REPO / "hooks",
+                          copy_dir: Path | None = None) -> list[dict]:
+    """Registered repo hooks that the manifest no longer registers.
+
+    ``shipped`` holds the script names in the manifest. A row counts when its
+    script is this checkout's own file or sits in the user hooks directory
+    under a repo hook's name, the same two places `drifted_copies` trusts.
+    """
+    copy_dir = (copy_dir or claude_dir() / "hooks").resolve()
+    found = []
+    for row in rows:
+        if row["status"] != "ok" or not row["path"]:
+            continue
+        registered = Path(row["path"])
+        repo_copy = hooks_dir / registered.name
+        if registered.name in shipped or not repo_copy.is_file():
+            continue
+        resolved = registered.resolve()
+        if resolved == repo_copy.resolve() or resolved.parent == copy_dir:
+            found.append(row)
+    return found
+
+
 def check_registered_paths() -> int:
     """Report every registered hook whose script path does not resolve.
 
@@ -570,13 +600,21 @@ def check_registered_paths() -> int:
         print(f"           differs from {row['repo_copy']}; registered on {where} "
               f"in {row['settings']}")
 
+    retired = retired_registrations(rows, {e["script"] for e in load_manifest()})
+    for row in retired:
+        where = f"{row['event']}/{row['matcher']}" if row["matcher"] else row["event"]
+        print(f"  RETIRED  {row['path']}")
+        print(f"           hooks/hooks.json no longer registers it; registered on "
+              f"{where} in {row['settings']}")
+
     counts = {s: sum(1 for r in rows if r["status"] == s)
               for s in ("ok", "missing", "skipped")}
     print()
     print(f"examined {len(rows)} registered hook command(s) in "
           + ", ".join(str(p) for p in files))
     print(f"  ok={counts['ok']} missing={counts['missing']} "
-          f"skipped={counts['skipped']} drifted={len(drifted)}")
+          f"skipped={counts['skipped']} drifted={len(drifted)} "
+          f"retired={len(retired)}")
 
     blind = check_interpreters(rows)
 
@@ -586,6 +624,11 @@ def check_registered_paths() -> int:
         print("force until the copy is refreshed from this checkout. Refresh it;")
         print("do not delete it, since the registration would then deny every")
         print("call its matcher names (ai-config#3094).")
+    if retired:
+        print()
+        print("A retired hook still fires wherever a settings file names it.")
+        print("Remove its entry from that file unless you bound it on purpose")
+        print("(ai-config#7466).")
     if not counts["missing"] and not blind and not drifted:
         print()
         print("Every registered hook path resolves.")

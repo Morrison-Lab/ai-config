@@ -399,19 +399,34 @@ with tempfile.TemporaryDirectory() as tmp:
     result = run_check(home)
     check("the repo's own hook file is not a drifted copy",
           result.returncode == 0 and "drifted=0" in result.stdout)
+    # This hook is on disk but not in hooks.json, so a settings entry for it is
+    # a leftover that still fires (ai-config#7466).
+    check("--check names a hook the manifest retired, without failing",
+          result.returncode == 0 and f"RETIRED  {REPO_HOOK}" in result.stdout
+          and "retired=1" in result.stdout)
+    write_settings(home, settings_with(f'python3 "{copy}"'))
+    result = run_check(home)
+    check("a copy of a retired hook in the user hooks dir is retired too",
+          f"RETIRED  {copy}" in result.stdout and "retired=1" in result.stdout)
+    live = REPO_HOOK.parent / "no-tight-github-polling.py"
+    write_settings(home, settings_with(f'python3 "{live}"'))
+    result = run_check(home)
+    check("a hook the manifest registers is not retired",
+          result.returncode == 0 and "ok=1" in result.stdout
+          and "retired=0" in result.stdout)
     other = home / "hooks" / "my-own-guard.py"
     other.write_text("import sys" + NL, encoding="utf-8")
     write_settings(home, settings_with(f'python3 "{other}"'))
     result = run_check(home)
-    check("a script no repo hook shares a name with is not drifted",
-          result.returncode == 0 and "drifted=0" in result.stdout)
+    check("a script no repo hook shares a name with is not drifted or retired",
+          result.returncode == 0 and "drifted=0 retired=0" in result.stdout)
     elsewhere = Path(tmp) / "project" / "hooks" / REPO_HOOK.name
     elsewhere.parent.mkdir(parents=True)
     elsewhere.write_text("import sys" + NL, encoding="utf-8")
     write_settings(home, settings_with(f'python3 "{elsewhere}"'))
     result = run_check(home)
-    check("a same-named script outside the user hooks dir is not drifted",
-          result.returncode == 0 and "drifted=0" in result.stdout)
+    check("a same-named script outside the user hooks dir is not drifted or retired",
+          result.returncode == 0 and "drifted=0 retired=0" in result.stdout)
 
 # --- entries written before the UTF-8 flag (ai-config#5468) --------------------
 

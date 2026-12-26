@@ -1288,6 +1288,12 @@ Report a ready claim made while the preview deploy was queued or running, or mad
 `hooks/no-ready-before-preview.py` catches the common wordings; report the ones it missed.
 See [`check-the-renders`](../../shared/workflow/check-the-renders.md).
 
+## A card that leaves the typed line for later
+
+On a transcript or thread post, flag a decision card about merging a content PR when the same turn gives no fenced merge line, or gives `mwc` where the open item is a rebutted review finding.
+Flag a card about a step that the classifier of a Remote Control session refused, since a tap does not clear that refusal.
+See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#asking-for-a-merge-word).
+
 ## Merge lines before the head's preview deploys
 
 On a transcript where the agent handed the user a merge line (`merge mcs 275`, `mwc lds 25`, `merge anyway 94`), check that a `PREVIEW DEPLOYED`, `PREVIEW EXEMPT` or `FULLY CLEAN` result for each PR in it came after the last push and before the message.

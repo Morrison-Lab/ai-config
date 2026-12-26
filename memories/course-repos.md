@@ -58,25 +58,26 @@ Read that section for the order of the places, what a lab may use, what happens 
 An agent needs these details too:
 
 - The bank is the `exercises/` directory of the evaluation repo `mlg`.
-- The move is intentional in the sense of the section above: the PR says so, the item and its solution leave the notes, and the item joins the question bank.
+- The move is intentional in the sense of the section above: the PR says so, the item and its solution leave the notes, and both join the question bank.
+  Name the bank in the PR body as the place where they went.
+  Keep no outtakes file for them, as psw says: in a notes repo, that file would leave the banked solution where students can read it.
 - Removing a solution from the notes does not withdraw it from the published site or git history.
   That is why psw asks for new numbers or data before any assessment grades a version whose solution the notes showed
   (Claude review of Morrison-Lab/lds#2878, 2026-11-19).
+  A version that never had a solution in the notes may be graded as it stands.
 - Apply it to a passage you are editing anyway, not as a sweep ([`no-sweeps-by-default`](../shared/workflow/no-sweeps-by-default.md)).
   List other candidates in one issue for Ezra to release.
 - A parallel pair that teaches two different things (LDA and QDA discriminant functions) is not redundant.
-- A hand-workable toy question stays an `#exr-` with its `#sol-`, never converted to an `#exm-`, and its real-data version follows it as a second exercise.
-  Neither goes to the bank or to a lab.
+- A hand-workable toy question and its real-data version both stay in the notes, as psw's [Keep each question an exercise, and give examples to definitions and results](https://morrison-lab.github.io/psw/chapters/exercises.html#keep-each-question-an-exercise-and-give-examples-to-definitions-and-results) section says.
   (Ezra, 2026-11-20:
   "maybe we should keep the toy examples in https://github.com/Morrison-Lab/lds/pull/2913 as exercises?
   only definitions and results really need examples?",
-  then "Both stay as exercises" on the follow-up card.
-  psw's section: [Keep each question an exercise, and give examples to definitions and results](https://morrison-lab.github.io/psw/chapters/exercises.html#keep-each-question-an-exercise-and-give-examples-to-definitions-and-results).)
+  then "Both stay as exercises" on the follow-up card.)
 - No exact detector exists, since a repeat need not share a slug, a source item or a heading.
   lds has `tools/check_redundant_examples.py`, a warn-only list that compares wording after masking numbers, math and code,
   and marks `LAB` a lab exercise (`#exr-lab-`) that reuses a lecture item (same dataset, or word for word).
   A lab on the same idea with other numbers or data is the allowed third version.
-  The rule also covers ISL-lab ports, where one lab step repeats across data sets: `port-source-exercises` keeps one data set in the notes and banks the rest.
+  psw's rule also covers ISL-lab ports, where one lab step repeats across data sets: `port-source-exercises` keeps one data set in the notes and banks the rest.
 
 (Ezra, 2026-11-19: "if we have redundant examples or exercises in notes with different example numbers or data, pick one version as an example, one version as an in-notes exercise, and put the rest into the exercise bank for homeworks and exams".
 Tracked in ai-config#5862 and lds#2876.
@@ -172,6 +173,7 @@ see the timeout section linked above.)
 ## Format outtakes with per-file escaped includes directly at removal sites
 
 When course content is retired or migrated to another repository (such as `mds` or `pds`), preserve the removed material under `chapters/outtakes/` rather than deleting it.
+An exercise that moves to the exercise bank is an exception: the bank keeps it, so it gets no outtakes file ([the section on redundant exercises](#redundant-examples-and-exercises-example-exercise-lab-exercise-then-the-bank)).
 Follow the repository's documented escaped-include convention:
 place commented-out, escaped includes (`<!-- {{</* include outtakes/_name.qmd */>}} -->`) directly at the original removal locations in the parent chapter.
 This ensures restoring original slidebreaks, exercises, or derivations requires only unescaping and uncommenting, rather than reconstructing layout and file order from git diffs.

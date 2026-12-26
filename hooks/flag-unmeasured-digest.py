@@ -255,6 +255,8 @@ RX_RECORD_LINK = re.compile(
 )
 
 RECORD_NOTE_FILE = os.path.join(HERE, "messages", "flag-unmeasured-digest-record.md")
+RECORD_NOTE_FALLBACK = (
+    "Unread-link reminder: this {surface} links id `{token}`, never read here.")
 
 NOTE = (
     "Unmeasured-digest reminder: this {surface} states `{token}`, which is "
@@ -478,8 +480,13 @@ def unmeasured_record(body, transcript_path, assume_unmeasured=False):
 
 
 def _record_note(surface, token):
-    with open(RECORD_NOTE_FILE, encoding="utf-8") as fh:
-        text = fh.read().strip()
+    try:
+        with open(RECORD_NOTE_FILE, encoding="utf-8") as fh:
+            text = fh.read().strip()
+    except (OSError, ValueError):
+        # main() fails open on any exception, so an unreadable note would
+        # also drop a digest finding in the same body.
+        text = RECORD_NOTE_FALLBACK
     return text.replace("{surface}", surface).replace("{token}", token)
 
 
@@ -987,8 +994,9 @@ def main() -> int:
         if pin_hit:
             pin_ctx, pin_summary = _pin_context(pin_hit)
             context = pin_ctx + "\n\n----\n\n" + context
-            summary = pin_summary + " (A separate unmeasured digest is also "
-            summary += "flagged in this command's body.)"
+            also = "unmeasured digest" if found else "unread link"
+            summary = (f"{pin_summary} (A separate {also} is also flagged in "
+                       "this command's body.)")
         out = {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",

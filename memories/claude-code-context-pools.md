@@ -80,7 +80,7 @@ wai's `scripts/vendor-ai-config-fragments.py` copies the fragments its chapters 
 Read that list before restructuring.
 Splitting part of such a fragment into a new sibling drops that part from wai's page, and a relative link to a companion wai does not copy has to be rewritten.
 A corpus-restructuring pass that alters fragment content must therefore leave those fragments out, or coordinate with wai.
-No other site includes `shared/` files as of 2026-12-26: the UCD-SERG lab manual did, through an `.ai-config` submodule it no longer has (ai-config#4506).
+No other site includes `shared/` files as of 2026-12-26: the UCD-SERG lab manual did, through an `.ai-config` submodule it no longer has (ai-config#4506, [code search](https://github.com/search?type=code&q=org%3AMorrison-Lab+.ai-config%2Fshared)).
 
 **Content leaves the always-loaded closure when it moves into a sibling file referenced by a PLAIN MARKDOWN LINK, not an `@`-import.**
 `scripts/check-context-closure.py`, which implements the closure walk, follows only `@path` imports (whole-line or inline in prose);

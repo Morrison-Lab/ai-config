@@ -565,7 +565,7 @@ def write_transcript(events):
     return path
 
 
-def run(events, payload, extra_args=()):
+def run(events, payload, extra_args=(), hook=HOOK):
     """Run the hook end-to-end; return the parsed stdout payload, or {}.
 
     A FRESH `TMPDIR` per call: the fire-once sentinel lives in
@@ -579,8 +579,9 @@ def run(events, payload, extra_args=()):
         env = dict(os.environ, TMPDIR=tmpdir)
         env.pop("ANTIGRAVITY_AGENT", None)
         r = subprocess.run(
-            [sys.executable, HOOK, *extra_args], input=json.dumps(full),
-            capture_output=True, text=True, env=env)
+            [sys.executable, hook, *extra_args], input=json.dumps(full),
+            capture_output=True, encoding="utf-8", errors="replace",
+            env=env)
         assert r.returncode == 0, f"hook exited {r.returncode}: {r.stderr}"
         assert "permissionDecision" not in r.stdout, "guard must never block"
         if not r.stdout.strip():
@@ -834,6 +835,21 @@ def check_line_continuation_word_splitting_and_quoting():
     return 0 if ok else 1
 
 
+def _notes_survive_a_missing_file():
+    """Run a copy of the hook that has every sibling except the note file."""
+    body = f"md5 {REAL_MD5}\n" + linking(UNREAD_LINK)
+    payload = mcp("mcp__github__add_issue_comment", body)
+    root = os.path.dirname(os.path.dirname(os.path.realpath(HOOK)))
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in ("hooks", "scripts"):
+            shutil.copytree(os.path.join(root, name), os.path.join(tmp, name))
+        copy = os.path.join(tmp, "hooks", os.path.basename(HOOK))
+        os.remove(os.path.join(
+            tmp, "hooks", "messages", "flag-unmeasured-digest-record.md"))
+        text = json.dumps(run([PROMPT], payload, hook=copy))
+    return "Unread-link reminder" in text and "Unmeasured-digest reminder" in text
+
+
 def check_record_note_text():
     """The record note names the id, and a digest in the same body keeps its own."""
     both = f"md5 {REAL_MD5}\n" + linking(UNREAD_LINK)
@@ -849,6 +865,15 @@ def check_record_note_text():
         bad.append("a record link alone must not be called a digest")
     if "Unread-link reminder" not in pair or REAL_MD5 not in pair:
         bad.append("a digest and a link in one body must both be reported")
+    pin = (f"gh pr merge 1 -R o/r --match-head-commit {PADDED_HEAD} && "
+           "gh issue create -R o/r --body ")
+    for text, want in ((linking(UNREAD_LINK), "separate unread link"),
+                       (f"md5 {REAL_MD5}", "separate unmeasured digest")):
+        out = run([PROMPT], bash(f'{pin}"{text}"'))
+        if want not in out.get("systemMessage", ""):
+            bad.append(f"beside a pin, the summary must say {want!r}")
+    if not _notes_survive_a_missing_file():
+        bad.append("a missing note file must not hide either finding")
     print(f"{'ok  ' if not bad else 'FAIL'}  the unread-link note text")
     for b in bad:
         print(f"        {b}")

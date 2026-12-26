@@ -12,7 +12,7 @@ What it does, for each `git push` in the command:
   1. Reads the repo's own caller workflows (`.github/workflows/*.yml`) for jobs
      that `uses:` Morrison-Lab/gha's `check-term-links.yml`,
      `check-new-line-breaks.yml`, `check-title-references.yml` (added after
-     lds#2793 failed CI on it, 2026-11-18), `check-typos.yml` (ai-config#4760) 
+     lds#2793 failed CI on it, 2026-11-18), `check-typos.yml` (ai-config#4760),
      `check-self-credits.yml` (added after psw#755 failed CI on it, psw#761) or
      `check-result-definition-links.yml` (ai-config#5681), and takes their literal `with:` inputs (globs,
      paths-ignore, terms-file, allow-file, clause settings, config). The repo's CI

@@ -13268,7 +13268,7 @@ def _test_opencode_ci_read():
             "authorAssociation": "NONE",
         }
 
-    def payload_for(comments, path):
+    def payload_for(comments, path, run):
         return {
             "repo": TEST_REPO,
             "pr": {
@@ -13280,16 +13280,17 @@ def _test_opencode_ci_read():
             "check_runs": [{"name": "validate", "status": "completed",
                             "conclusion": "success",
                             "html_url": "https://example.invalid/1"}],
-            "actions_runs": {run_id: {"path": path, "event": "workflow_dispatch"}},
+            "actions_runs": {run_id: {"path": path, **run}},
             "review_threads": [], "merge_blockers": [], "pr_files": ["README.md"],
             "preview_deploy": {"status": "exempt",
                                "stamp": f"PREVIEW EXEMPT: {TEST_REPO}#7 head 0000000 (no preview)"},
         }
 
-    def run_cloud(comments, path=".github/workflows/opencode-code-review.yml"):
+    def run_cloud(comments, path=".github/workflows/opencode-code-review.yml",
+                  run={"event": "workflow_dispatch"}):
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".json",
                                          delete=False) as fh:
-            json.dump(payload_for(comments, path), fh)
+            json.dump(payload_for(comments, path, run), fh)
             payload = fh.name
         wrapper = (
             "import importlib.util, sys\n"
@@ -13325,6 +13326,12 @@ def _test_opencode_ci_read():
     code, lines = run_cloud([bot_clean, opencode()], path=".github/workflows/claude-review.yml")
     check("gha#2294: a run of a non-opencode workflow is not a CI read",
           code == 0 and lines[-1] == gate_line and ci_line not in lines)
+    for run, credited in (({"event": "pull_request", "head_sha": head_sha}, True),
+                          ({"event": "pull_request", "head_sha": "0" * 40}, False),
+                          ({"event": "pull_request"}, False)):
+        code, lines = run_cloud([bot_clean, opencode()], run=run)
+        check(f"#6963: a pull_request run on {run.get('head_sha', 'an unknown head')[:15]} "
+              f"{'is' if credited else 'is not'} a CI read", code == 0 and (ci_line in lines) == credited)
     code, lines = run_cloud([bot_clean, opencode()], path="")
     check("gha#2294: an unresolvable run is not a CI read",
           code == 0 and ci_line not in lines)

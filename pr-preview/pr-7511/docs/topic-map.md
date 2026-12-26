@@ -503,7 +503,7 @@ its description does not use (ai-config#949).
 | `shared/writing/exam-answer-space.md` | Every exam question gets room to write that is sized to its answer in the key (Ezra, 2026-12-01, approving the proposal in the course project chat). By defau... |  |
 | `shared/writing/exam-calculator.md` | "it's ok to expect a scientific calculator on exams" (Ezra, 2026-12-24, in the CSCI 481 course project). |  |
 | `shared/writing/examples-are-scanned.md` | An illustrative example sits inside the document, so a mechanical check that scans the document may scan the example too. When the document's subject *is* a... |  |
-| `shared/writing/explain-analysis-choices.md` | Ezra's rule (2026-11-03, ai-config#4905): every time you make an arbitrary analysis choice, explain the decision in detail in the prose next to it. |  |
+| `shared/writing/explain-analysis-choices.md` | Explain each arbitrary analysis choice, such as a bin width, a cutoff or a random seed, in detail in the prose next to it (Ezra, 2026-11-03, ai-config#4905).... |  |
 | `shared/writing/fact-check-prose.md` | When reviewing prose in a PR/MR --- documentation, lecture notes, a README, any non-code narrative content --- assess it for **accuracy and clarity**, not ju... |  |
 | `shared/writing/fact-check-records.md` | Split out of `fact-check-prose.md` (ai-config#6821). Read that fragment first: it states what to check in prose and how to report it. |  |
 | `shared/writing/file-formatting-and-links.md` | Formatting defaults for responses and documentation: GitHub-style markdown, liberal hyperlinks, links or backticks for files and symbols, linked PRs and issu... |  |
@@ -521,14 +521,14 @@ its description does not use (ai-config#949).
 | `shared/writing/models-vs-inference.md` | Keep a model's structure and its estimation or inference method separate, in wording as well as in the exposition itself. |  |
 | `shared/writing/no-code-messages.md` | Code in the notes prints its output and no warning or non-output message (Ezra, 2026-10-26, Morrison-Lab/lds#1440). A reader should never see "... |  |
 | `shared/writing/no-rug-pulls.md` | Don't write "rug-pulls": present a model, claim, or picture, and then a sentence or two later retract or replace it. Every individual sentence in a rug-pull... |  |
-| `shared/writing/no-vague-attribution.md` | Name the real source of a claim. When the draft has none, go and find one. That is the fix, not dropping the claim (Ezra, 2026-11-06). Never invent a vague a... |  |
+| `shared/writing/no-vague-attribution.md` | Name the real source of a claim, and when the draft has none, go and find one (Ezra, 2026-11-06). psw holds the rule: Name the source of every attribution. R... |  |
 | `shared/writing/notes-content-rules.md` | Rules from Ezra, starting 2026-10-16. Each has a canonical prose rule in `psw`, possibly still in review. This fragment only points agents to it. |  |
 | `shared/writing/plain-prose.md` | Write user-facing prose in a plain, direct style. This applies to everything a reader sees --- PR/issue/commit text, docs, READMEs, code comments, release no... |  |
 | `shared/writing/quarto-divs-for-typed-content.md` | In Quarto lecture notes, books, and sites, put every block of content that has a type into a div or callout of that type. The box tells the reader what kind... |  |
 | `shared/writing/quarto-figure-captions.md` | In Quarto `.qmd` files, label and caption figures and tables with **div syntax**, not chunk-option syntax. Wrap the code chunk in a `::: {#fig-...}` /... |  |
 | `shared/writing/quarto-remarks-vs-callouts.md` | In lecture notes where every block sits in a typed div, a reader should be able to tell from the box alone whether a block is part of the mathematical develo... |  |
 | `shared/writing/quarto-revealjs-div-styling.md` | Theorem-like and callout divs (`#def-`, `#thm-`, `#exr-`, `#sol-`, custom callouts) render as boxed, colored blocks in HTML, but the `revealjs` format render... |  |
-| `shared/writing/quarto-visible-chunk-results.md` | In lecture notes and other rendered documents, a code chunk that readers can see should produce a visible result: a figure, a table, or console output. A chu... |  |
+| `shared/writing/quarto-visible-chunk-results.md` | End each code chunk that readers can see with a figure, a table or console output. psw holds the rule: Show a result from each visible chunk. Read that secti... |  |
 | `shared/writing/record-pattern-and-anti-pattern.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/writing/reorganize-prose.md` | When writing or editing prose, rearranging is part of the edit, not a separate permission to seek. A section, subsection, paragraph, or sentence may move ---... |  |
 | `shared/writing/semantic-line-breaks-local-runs.md` | Split out of `semantic-line-breaks.md` (ai-config#6821). That file states the rule and the advisory-exit-0 trap. This one holds the ways a local run of the... |  |

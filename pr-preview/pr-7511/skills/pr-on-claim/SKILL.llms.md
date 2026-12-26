@@ -54,6 +54,11 @@ Opening a PR or marking a draft ready can trigger the repo’s own review workfl
 ``` bash
 gh api -X POST "repos/<owner>/<repo>/pulls/<N>/copilot-code-review" \
   -f review_effort=balanced   # REQUEST_COPILOT_REVIEW
+```
+
+Send that request in a Bash call of its own, since the hooks do not credit a request chained to another command. Then check it in a later call:
+
+``` bash
 gh pr view <N> --json reviewRequests,reviews
 gh pr checks <N>
 ```
@@ -62,7 +67,7 @@ Ask for Balanced effort, since a PR gets one Copilot review and a Lite one can d
 
 **Some repos schedule Copilot automatically via a `copilot_code_review` ruleset rule** (`review_on_push: true`, optionally `review_draft_pull_requests: true`), which re-requests Copilot on every push — see [`pr-on-claim`](../../shared/workflow/pr-on-claim.md) for how to read that off a repo’s rulesets, and [`memories/gh-cli.md`](../../memories/gh-cli.md) for the case record. Request explicitly anyway when you can’t tell whether that applies, or when no `copilot-pull-request-reviewer` check run appears about a minute after the PR becomes ready. Do not repeat the request after a later push or round: Copilot reviews a PR once (Ezra’s card, 2026-12-23, “Once per PR”, [ai-config#3033](https://github.com/Morrison-Lab/ai-config/issues/3033)). A duplicate request spends one call on a run that may only have been delayed. That is the accepted risk, weighed against a round that never starts.
 
-Verify the request landed before writing a status report: the POST response should include the reviewer, then a fresh read should show either a pending request or a new review/check from that reviewer. If the request disappears with no review, report that blocker and start the fallback. Do not write “review owed” as a status item.
+Verify the request landed before writing a status report: `copilot-code-review` answers 201 with `state: PENDING`, and the older form’s response lists the reviewer, then a fresh read should show either a pending request or a new review/check from that reviewer. If the request disappears with no review, report that blocker and start the fallback. Do not write “review owed” as a status item.
 
 ## Workflow order
 

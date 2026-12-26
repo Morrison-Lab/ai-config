@@ -510,6 +510,10 @@ The plain run (`--base origin/main`) took over 10 minutes (measured 2026-11-18 i
       (`git diff --shortstat` against a hand-run added-lines count), since
       re-reading a correct-looking pipeline confirms it
       ([`fail-fast`](../principles/fail-fast.md)).
+- [ ] **Every other description of the changed behavior was re-read**: docstrings, comments, printed examples, README and memory rows, `why` strings, and the writer and reviewer instructions.
+      Search the repository for the script's or hook's name to list them.
+      No local check compares a description with the code, and 10 of 77 review findings on 20 PRs were of this kind
+      ([`ardi.cases`](ardi.cases.md#which-local-checks-would-have-caught-the-review-findings)).
 - [ ] **The diff's deleted lines were read**
       (`git diff origin/main...HEAD | grep '^-'`), and each one was a decision
       rather than collateral from an edit's blast radius --- a reviewer reads

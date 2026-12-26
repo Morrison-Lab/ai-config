@@ -1090,3 +1090,18 @@ round.
 The check that did fire was the habit the entry instilled --- re-read the body
 before dispatching the review --- which is the argument for the entry
 generalizing rather than for it having already covered this.
+
+## Which local checks would have caught the review findings
+
+[ai-config#3219](https://github.com/Morrison-Lab/ai-config/issues/3219) asked which more local checks belong in the pre-push checklist.
+On 2026-12-25 one session's 64 merged ai-config PRs were read for the findings in their reviews' structured data.
+20 of them had findings, 77 in all.
+
+| Candidate | Decision | Why |
+| --- | --- | --- |
+| Markdown gates, `check-links.py`, `check-ascii-punctuation.py`, the hook and script test suites | No item of their own | `run-local-validation.py` already runs them from the workflow file, and none of the 77 findings was one they report |
+| Re-read every description of the changed behavior | Added | 10 findings on 6 PRs were a docstring, `why` string, example, memory note or instruction that no longer matched the code |
+| A test that a Stop hook reads `post_message` replies | No item of its own | `check-stop-hook-shapes.py --blind` runs in CI and in the local run |
+| More spellings of a guarded command | Left out | These findings mostly came from one hook, and [`avoid-rabbit-holes`](avoid-rabbit-holes.md) governs an open-ended family |
+
+The other findings were single logic errors or missing test cases, which the separate adversarial review in the same checklist is there to find.

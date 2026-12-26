@@ -1,38 +1,24 @@
-When you state a factual claim about a **condition that can change over
-time**, attach the time the claim was true --- "as of 2026-07-24", or the
-abbreviated "(checked 2026-07)". This applies everywhere a reader may
-revisit the text later: chat replies, PR/issue/commit prose, docs, READMEs,
-code comments, and memory files.
+# Timestamp a claim that can change
 
-A timestamp makes staleness self-evident. A later reader --- including future
-you --- can see the claim's vintage and know to re-verify it, instead of
-trusting a bare present-tense assertion that has silently gone stale. An
-undated volatile claim reads as a standing, timeless fact, so it gets
-repackaged into fresh present-tense assertions without anyone re-checking the
-underlying condition.
+For a factual claim about a condition that can change, give the date on which the claim was true, such as "as of 2026-07-24" or "(checked 2026-07)".
+
+psw holds the rule: [Date a claim that can change](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#date-volatile-claims).
+Read that section for the kinds of claim that need a date, why a reader needs it, and the claims that need none.
+For "currently", "now", "recently" and "still", read [Give a date or a version instead of a time-relative word](https://morrison-lab.github.io/psw/chapters/word-choice.html#give-a-date-or-a-version-instead-of-a-time-relative-word).
+
+This file holds only what an agent needs in addition.
 
 ## What counts as volatile
 
-A claim is volatile if updating the world could falsify the sentence without
-touching the sentence itself:
+The rule covers all text that a reader may return to:
+chat replies, PR, issue and commit prose, docs, READMEs, code comments, and memory files.
 
-- Software, tools, APIs, harnesses, and platforms --- "package X is on CRAN",
-  "feature Y is supported", "the API doesn't expose Z", "the flag default is N".
-  All facts about third-party software behavior,
-  configuration options, runtime thresholds,
-  and architecture are empirical observations,
-  not timeless definitions.
-- "Current", "latest", "now", "recently", "still" claims --- a version number,
-  a default, a "the newest model is ...".
-- Counts, prices, dates, and roster facts --- "there are N consumers", "it
-  costs $M", "A maintains it", "the pin is K commits behind".
-- Anything you verified by looking it up just now --- if you had to check it,
-  its answer can change, so record when you checked.
+Three kinds of claim are easy to miss:
 
-Prefer an **absolute** date over a relative word: "as of July 2026", not
-"currently" / "now" / "recently" --- the same reason the memory rule converts
-relative dates to absolute ones. A relative word is itself a claim that goes
-stale the moment the text is read later.
+- Behavior of third-party software that you know from use, such as an API's gap, a harness's limit, or a runtime threshold.
+  Give the version or the date, since a later release can change it.
+- A date that can move, such as a deadline or a planned release.
+- A count or a position, such as "there are N consumers" or "the pin is K commits behind".
 
 In an account of events, give the clock time of each event, not only the gap between them.
 A gap such as `nine minutes later` cannot be checked by a reader, and it is often recalled rather than computed.
@@ -44,24 +30,22 @@ a heading or a list with no blank line before it, and unindented text that joins
 
 ## What does not need a timestamp
 
-Timeless facts whose truth value can't flip --- a mathematical identity, a
-definition, a language's fixed semantics ("R uses 1-based indexing"), a
-historical event's date. Don't clutter these with an "as of"; the target is
-specifically claims that a future change could falsify.
+psw's section lists the exemptions:
+a mathematical identity, a definition, a statement about a named version of a language or package, and the date of a past event.
 
 ## A product's distinction between two mechanisms is not one of those definitions
 
 The exemption above is the one that gets misapplied, because a vendor's own
 taxonomy reads exactly like a definition.
 "A command is user-invoked and a skill is model-invoked" says what each thing
-*is*, which feels like a language's fixed semantics rather than a claim a
+*is*, which feels like a definition rather than a claim a
 future change could falsify.
 It is a design decision someone at that vendor can revisit, and revisiting it
 is ordinary product work.
 
 So before writing down a dichotomy between two mechanisms of a third-party
 tool, check in that tool's current docs that the dichotomy still exists.
-Then date it, per the absolute-date rule above.
+Then date it, with an absolute date.
 Two file types can collapse into one mechanism with a frontmatter switch, and
 the sentence you learned a year ago will not have changed to tell you.
 

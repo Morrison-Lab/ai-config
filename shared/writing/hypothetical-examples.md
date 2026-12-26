@@ -1,13 +1,15 @@
-A worked example that illustrates a definition or theorem with **invented,
-round-number quantities** --- "Suppose a binary covariate Z...", "If 20% of
-the exposed group experience the outcome...", "Consider a hypothetical
-scenario with two strata..." --- reaches for made-up data even when the
-document already has a **real, already-loaded dataset** it uses elsewhere.
-That's a distinct content-quality gap: it isn't wrong math, and it isn't
-[`informal-definitions.md`](informal-definitions.md)'s missing-formal-div
-problem (the example can sit in a perfectly well-formed `{#exm-...}` div) ---
-it's a missed opportunity to ground the illustration in the project's own
-running data instead of a toy scenario.
+# Use real data in a worked example
+
+Use a real dataset, not invented round numbers, in a worked example that needs data.
+
+psw holds the rule: [Use real data and compute every number](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#use-real-data-and-compute-every-number).
+Read that section for which data to prefer, how to show and cite them, simulated data, and what counts as a toy example.
+
+This file holds only what an agent needs in addition: how to find an example that misses the rule, and how to fix it.
+It covers the clearest case, where the document already has a real, loaded dataset that it uses elsewhere.
+Typical signs are "Suppose a binary covariate Z...", "If 20% of the exposed group experience the outcome...", and "Consider a hypothetical scenario with two strata...".
+The math in such an example can be right, and the example can sit in a well-formed `{#exm-...}` div, so neither a fact-check nor
+[`informal-definitions.md`](informal-definitions.md) catches it.
 
 ## The detection heuristic
 
@@ -88,6 +90,8 @@ exists to teach. Work through the fix menu in order:
      illustration, suppose..." or a labeled toy scenario clearly
      distinguished from the document's real running example, rather
      than silently presenting invented numbers as if they were data.
+     This exception is ai-config's own.
+     psw defines a toy example but does not say when to use one instead of real data.
 3. **When a real substitute is used, verify the arithmetic numerically
    against the actual data** --- rerun the computation against the loaded
    dataset and compare --- before publishing. Don't eyeball whether the

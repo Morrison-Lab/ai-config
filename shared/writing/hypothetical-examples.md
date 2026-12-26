@@ -33,14 +33,8 @@ rather than chosen for the example):
 rg -n '\b\d+%|\b0\.[1-9]0?\b' <file>
 ```
 
-For each hit, check whether the same document (or project) already loads a
-real dataset earlier in execution order --- a `read.csv`/`read_csv`/
-`haven::read_dta` call, a `glm(...)`/`lm(...)`/`coxph(...)` fit, or a
-loaded data frame referenced elsewhere in the chapter --- or whether the
-project has a documented "running example dataset" convention (e.g. this
-book's WCGS dataset, used throughout `rme`). A hit with **no** real dataset in scope is not cleared:
-psw says that the work of finding and loading one is not a reason to invent numbers,
-so look in the datasets that the course and its reference texts use.
+For each hit, check whether the same document (or project) already loads a real dataset earlier in execution order --- a `read.csv`/`read_csv`/`haven::read_dta` call, a `glm(...)`/`lm(...)`/`coxph(...)` fit, or a loaded data frame referenced elsewhere in the chapter --- or whether the project has a documented "running example dataset" convention (e.g. this book's WCGS dataset, used throughout `rme`).
+A hit with **no** real dataset in scope is not cleared: psw says that the work of finding and loading one is not a reason to invent numbers, so look in the datasets that the course and its reference texts use.
 
 ## Confirming a candidate
 
@@ -48,9 +42,7 @@ Not every invented-number example is a finding. Check each hit against
 these before flagging it:
 
 1. **Does a real dataset have the variables that this illustration needs?**
-   Look at the document's loaded data first,
-   then at the datasets that the course and its reference texts use:
-   the right covariate, the right outcome, a comparable stratification.
+   Look at the document's loaded data first, then at the datasets that the course and its reference texts use: the right covariate, the right outcome, a comparable stratification.
 2. **Is the invented-number version teaching a general mechanism that
    doesn't depend on a specific numeric example?** An abstract statement
    ("as the sample size grows, the estimator's variance shrinks") doesn't
@@ -58,21 +50,16 @@ these before flagging it:
    needed a worked numeric example in the first place.
 3. **Does one of psw's reasons to invent numbers hold?**
    Read them in [Invent numbers only when real data cannot make the point](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point).
-   Confirm the reason by looking, not by assuming:
-   check the datasets that the course and its reference texts use for the pattern, other variables and subsets included,
-   or, for steps worked by hand, for real rows with simple enough values.
+   Confirm the reason by looking, not by assuming: check the datasets that the course and its reference texts use for the pattern, other variables and subsets included, or, for steps worked by hand, for real rows with simple enough values.
 
-A candidate with a real substitute, a genuine need for a concrete number,
-and none of psw's reasons to invent numbers is a confirmed finding.
+A candidate with a real substitute, a genuine need for a concrete number, and none of psw's reasons to invent numbers is a confirmed finding.
 Fix it with the menu below.
 
 When a reason does hold, the numbers may stay.
-The example is still a finding if it breaks psw's other rules for invented numbers,
-such as the label and the real-data version.
+The example is still a finding if it breaks psw's other rules for invented numbers, such as the label and the real-data version.
 Then skip the menu, keep the numbers, and apply psw's [rules for invented numbers](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point).
 
-An example adapted from a source follows psw's
-[Match datasets and assignments to the reference texts](https://morrison-lab.github.io/psw/chapters/teaching.html#match-datasets-and-assignments-to-the-reference-texts) section instead.
+An example adapted from a source follows psw's [Match datasets and assignments to the reference texts](https://morrison-lab.github.io/psw/chapters/teaching.html#match-datasets-and-assignments-to-the-reference-texts) section instead.
 If the source invented its numbers, say so where they first appear.
 
 ## Fixing a confirmed finding
@@ -89,12 +76,9 @@ exists to teach. Work through the fix menu in order:
    notation) --- just substitute the invented inputs for values pulled from
    the data.
 2. **If the real data's effect is too weak to show the teaching point**, do one of:
-   - Search the real dataset for a more naturally illustrative
-     covariate or subset first --- a different stratifying variable, a different subgroup --- before giving up on a real substitute.
+   - Search the real dataset for a more naturally illustrative covariate or subset first --- a different stratifying variable, a different subgroup --- before giving up on a real substitute.
      If you use one, tell the reader that you chose it for that reason.
-   - If no real substitute makes the point clearly, keep the invented
-     numbers and follow all of psw's [rules for invented numbers](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point):
-     label them, and also give a real-data version, or say in the text why there is none.
+   - If no real substitute makes the point clearly, keep the invented numbers and follow all of psw's [rules for invented numbers](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point): label them, and also give a real-data version, or say in the text why there is none.
 3. **When a real substitute is used, verify the arithmetic numerically
    against the actual data** --- rerun the computation against the loaded
    dataset and compare --- before publishing. Don't eyeball whether the

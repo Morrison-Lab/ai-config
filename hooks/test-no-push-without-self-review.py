@@ -1807,6 +1807,49 @@ def structured_payload_cases() -> tuple[int, int]:
     v, s = mod.parse_report(r7)
     check("parse_report: heading CLEAN + NOT_CLEAN payload is needs_work", v, s, "needs_work", HEAD.lower())
 
+    # 7. The payload decides before the prose (ai-config#6850).
+    other = "b" * 40
+
+    def payload(verdict="CLEAN", sha=HEAD, findings="[]"):
+        fields = ['"schema_version": "1.0"', f'"verdict": "{verdict}"']
+        if sha is not None:
+            fields.append(f'"commit_sha": "{sha}"')
+        if findings is not None:
+            fields.append(f'"findings": {findings}')
+        return "<!-- review-data: {" + ", ".join(fields) + "} -->"
+
+    finding = '[{"file": "a.py", "line": 1, "category": "bug", "message": "m"}]'
+    clean_prose = "### Verdict: Ready for merge" + fp + "\n\n"
+    # A literal comment opener in inline code (ai-config#3961) and a commit
+    # name the prose pattern cannot read (ai-config#3338).
+    straddle = "The parser reads `<!--` here.\n\n<!-- never closed in prose\n\n"
+    for label, text, want in [
+        ("payload alone, clean", payload(), ("clean", [HEAD.lower()])),
+        ("payload alone, not clean", payload("NOT_CLEAN"), ("needs_work", [HEAD.lower()])),
+        ("payload alone, clean with a finding", payload(findings=finding),
+         ("needs_work", [HEAD.lower()])),
+        ("literal comment opener in inline code",
+         "The parser reads `<!--` here.\n\n" + clean_prose + payload(), ("clean", [HEAD.lower()])),
+        ("unclosed comment opener in the prose", straddle + clean_prose + payload(),
+         ("clean", [HEAD.lower()])),
+        ("commit line the prose pattern cannot read",
+         "### Verdict: Ready for merge\n\nReviewed-Commit: HEAD (see payload)\n\n" + payload(),
+         ("clean", [HEAD.lower()])),
+        ("prose needs work, payload clean",
+         "### Verdict: Needs more work" + fp + "\n\n" + payload(), ("needs_work", [HEAD.lower()])),
+        ("payload commit joins the prose commits", clean_prose + payload(sha=other),
+         ("clean", [other, HEAD.lower()])),
+        ("clean payload without findings is no hand-back", payload(findings=None), (None, [])),
+        ("payload without a commit is no hand-back", payload(sha=None), (None, [])),
+        ("payload with a placeholder commit is no hand-back", payload(sha="<sha>"), (None, [])),
+        ("placeholder commit falls back to the prose", clean_prose + payload(sha="<sha>"),
+         ("clean", [HEAD.lower()])),
+        ("fenced payload is no hand-back", "```\n" + payload() + "\n```", (None, [])),
+        ("unknown payload verdict is no hand-back", payload("MAYBE"), (None, [])),
+    ]:
+        v, shas = mod.parse_report_all(text)
+        check(f"parse_report_all: {label}", v, shas, *want)
+
     return failures, ran
 
 

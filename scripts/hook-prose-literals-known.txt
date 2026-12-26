@@ -93,7 +93,7 @@ no-update-branch-on-clean-pr.py 1
 no-user-correction-without-mechanism.py 1
 no-whole-file-punct-replace.py 1
 remind-both-sides-from-git.py 3
-remind-brief-premises.py 2
+remind-brief-premises.py 1
 remind-ci-crosscheck-sim-verdict.py 1
 remind-deserialize-before-binary-claim.py 4
 remind-generalize-maintainer-pr-comment.py 1

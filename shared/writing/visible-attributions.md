@@ -158,7 +158,7 @@ A credit that is only a citation goes at the end of the sentence it supports, as
 Change an existing "Source:" line only when an edit touches it.
 A page that adapts another course's material credits that course in the callout, even when the credit is one citation.
 
-Commentary about a source's history or notation is not a credit, and goes in a `#rem-source-` remark div (Ezra, 2026-10-15;
+Commentary about a source's history is not a credit, and goes in a `#rem-source-` remark div (Ezra, 2026-10-15;
 see [`quarto-remarks-vs-callouts`](quarto-remarks-vs-callouts.md)).
 
 Where content lives in small included fragments, keep each credit in the same subfile as its item, not only at the top of the page, so the credit travels with the fragment when another site includes it:
@@ -182,7 +182,8 @@ Adapted from [the course page](https://example.org/notes) under its licence, wit
 :::
 ```
 
-It differs from a `#rem-source-` remark in what it holds: the callout holds the credit's link, licence and changes, and the remark comments on the source's history or notation.
+It differs from a `#rem-source-` remark in what it holds: the callout holds the credit's link, licence and changes, and the remark comments on the source's history.
+A symbol that the source uses for the same quantity goes in the definition div, per psw's [State the notation and its alternatives](https://morrison-lab.github.io/psw/chapters/note-units.html#state-the-notation-and-its-alternatives) section.
 
 Cite books and papers through the bibliography (`[@key, locator]`),
 and link an outside site's rendered page at the item's anchor,

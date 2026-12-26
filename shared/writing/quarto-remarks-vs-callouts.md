@@ -3,10 +3,11 @@
 Choose between a remark and a callout by what the block says: a remark comments on the math, and a callout speaks to the reader.
 psw holds the rule: [Choose a remark or a callout by what the block is about](https://morrison-lab.github.io/psw/chapters/note-units.html#choose-a-remark-or-a-callout-by-what-the-block-is-about).
 Read that section for what goes in each one.
-A synonym goes in neither: it stays in the definition div of the term it names ([Name the synonyms](https://morrison-lab.github.io/psw/chapters/naming-terms.html#name-the-synonyms)).
-Another symbol for the same thing, such as $A^c$ for $\neg A$, is alternative notation rather than a synonym.
-psw's sections name three places for it: a remark, the definition div, or a callout beside the div.
-Any of the three is fine until [psw#1032](https://github.com/Morrison-Lab/psw/issues/1032) picks one.
+Two kinds of text go in neither, and stay in the definition div:
+
+- a synonym of the term ([Name the synonyms](https://morrison-lab.github.io/psw/chapters/naming-terms.html#name-the-synonyms))
+- another symbol for the same thing, such as $A^c$ for $\neg A$ ([State the notation and its alternatives](https://morrison-lab.github.io/psw/chapters/note-units.html#state-the-notation-and-its-alternatives))
+
 Whether a block needs a box at all is [`quarto-divs-for-typed-content`](quarto-divs-for-typed-content.md)'s question.
 This file holds only what an agent needs in addition, and some details that psw does not state yet.
 
@@ -89,27 +90,28 @@ Put the citation at the end of the sentence it supports, not on a separate "Sour
 Adapted course material is the exception: it takes the collapsed "Source" callout even when the credit is one citation (see [`visible-attributions`](visible-attributions.md)).
 
 Substantial prose about the source or history of the content is commentary.
-Examples are a comparison of notation, an account of who proved what, and a note that a proof is omitted.
+Examples are the history of a symbol, an account of who proved what, and a note that a proof is omitted.
 That prose goes in a `#rem-source-` remark div titled "Source:" followed by the source's short name.
 Place the remark right after the item's div and its proof, in the same subfile.
 A def or thm div never carries that prose.
 
 ```markdown
-::: {#rem-source-overfitting}
+::: {#rem-source-bias-variance}
 #### Source: James et al.
 
-James et al. write the quantity as $\generr$, without the argument.
+James et al. state the bias-variance decomposition without a proof.
 :::
 ```
 
 - **Do:** put the citation, as `[@key]`, at the end of the sentence it supports.
-- **Do:** put "James et al. write the quantity as $\generr$, without the argument" in a `#rem-source-` remark.
+- **Do:** put "James et al. state the bias-variance decomposition without a proof" in a `#rem-source-` remark.
+- **Do:** put "James et al. denote the quantity by $\generr$, without the argument" in the definition div, since it names another symbol.
 - **Don't:** make a one-line remark div whose only content is a citation.
 - **Don't:** put a paragraph of history inside the definition.
 
 ## Examples
 
-- **Do:** put "Other sources write $A^c$ for $\neg A$" in a remark after the definition.
+- **Do:** put "Other sources write $A^c$ for $\neg A$" in the definition div.
 - **Do:** put "R's `var()` divides by $n - 1$, not $n$" in a `.callout-tip`.
 - **Don't:** put a historical note in a `.callout-note`.
 - **Don't:** put a result, with or without its proof, in a remark.

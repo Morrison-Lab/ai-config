@@ -784,6 +784,17 @@ Existing text is not a source for a placement
 - **Do:** write "an **operation** on $S$ ... is a function from ... to $S$ [@wikipedia_operation_mathematics]:".
 - **Don't:** write "an **operation** on $S$ [@wikipedia_operation_mathematics] is a function ...", or copy that placement from an existing definition.
 
+## Check whether another source disputes a finding before you report it
+
+A citation can match its source and still mislead, when a later paper or a published letter disputes the finding.
+A draft for a private manuscript reported from an abstract that one method adjusts for confounding less well than another (2026-12).
+A paper the draft cited two sentences later, whose PDF was already in the repository, says that the two analyses estimate different quantities and so are "not directly comparable".
+The first paper's PubMed record also lists a published letter under "Comment in".
+
+- **Do:** before you state a paper's finding, search the PDFs the project holds for that paper's first author, and read the "Comment in" and "Erratum in" lines of its PubMed record.
+- **Do:** report a published criticism beside the finding, or state only what was compared.
+- **Don't:** treat a faithful summary of an abstract as enough when another cited source disputes the result.
+
 ## Tie a scripted `.bib` edit to one entry {#bib-edit-scope}
 
 A field line such as `year = {2024},` repeats across a bibliography, so a replace of its first match can change a different work, and nothing fails.

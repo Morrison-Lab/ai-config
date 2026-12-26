@@ -88,5 +88,8 @@ corrections in the main session, as `purge-hallucinations` does with
 - **Don't** trust the prose's own description of a computed value when a
   rendered artifact (preview or local render) is available to check it
   against directly.
+- **Don't** pass a paper's finding on a faithful abstract alone ---
+  check whether another source disputes it, per
+  [`citations.md`](../../shared/writing/citations.md#check-whether-another-source-disputes-a-finding-before-you-report-it).
 - **Don't** limit citation suggestions to claims already flagged as uncited —
   suggest them anywhere they'd help a reader, per the fragment's policy.

@@ -26,10 +26,21 @@ def clear_sentinels():
             pass
 
 
-def blocked(text):
-    msg = {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}}
+def say(text):
+    return {"type": "text", "text": text}
+
+
+def post(text):
+    """A reply posted from a project thread, which the user reads (ai-config#5075)."""
+    return {"type": "tool_use", "name": "mcp__hearthbot__post_message", "input": {"text": text}}
+
+
+def blocked(*blocks):
+    """Run the hook on one assistant record per block."""
+    clear_sentinels()
     with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as fh:
-        fh.write(json.dumps(msg) + "\n")
+        for block in blocks:
+            fh.write(json.dumps({"type": "assistant", "message": {"content": [block]}}) + "\n")
         path = fh.name
     out = subprocess.run(
         [sys.executable, HOOK],
@@ -76,11 +87,16 @@ def main():
     clear_sentinels()
     failures = []
     for text in CASES_BLOCK:
-        if not blocked(text):
+        if not blocked(say(text)):
             failures.append(("should block", text))
     for text in CASES_PASS:
-        if blocked(text):
+        if blocked(say(text)):
             failures.append(("should pass", text))
+    gate = CASES_BLOCK[0]
+    for blocks, want in [((post(gate),), True), ((post(gate), say("Done.")), True),
+                         ((post("Merged."), say(gate)), False)]:
+        if blocked(*blocks) != want:
+            failures.append((f"posted reply, want {want}", blocks))
     for kind, text in failures:
         print(f"FAIL ({kind}): {text}")
     if failures:

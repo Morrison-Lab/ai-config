@@ -101,10 +101,13 @@ except Exception as _exc:  # broken install: degrade, never block
     SHELLCMD_ERROR = f"cannot load scripts/lib/shellcmd.py ({_exc})"
 
 try:
-    from tool_names import standard_lines  # ai-config#7004
+    from tool_names import posted_text, standard_lines  # ai-config#5075, #7004
 except ImportError as _exc:  # broken install: miss a renamed server's calls only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
     standard_lines = iter
+
+    def posted_text(_block):
+        return None
 
 try:
     from pr_view import gh_pr_view
@@ -2054,6 +2057,9 @@ def scan(path):
     # A PR leaves on a draft transition and on any terminal state.
     live = set()
     text = ""
+    # A project thread replies through `post_message` calls; once one is posted,
+    # plain text is narration nobody sees (ai-config#5075).
+    posts = False
     # A compacted session's transcript can carry its history twice (measured on
     # ai-config#2996: 4000 of 5135 `uuid`s repeated). `standard_lines` drops the
     # repeats: counted, each `gh pr create` would arm two obligations while one
@@ -2304,8 +2310,15 @@ def scan(path):
                                     erepo2 or rrepo)
                     continue
 
+                posted = posted_text(b) if m.get("type") == "assistant" else None
+                if posted is not None:
+                    if posted.strip() or not posts:  # an empty post hides nothing
+                        text = posted
+                    posts = True
+                    continue
+
                 if kind != "tool_use":
-                    if kind == "text" and m.get("type") == "assistant":
+                    if kind == "text" and m.get("type") == "assistant" and not posts:
                         if b.get("text", "").strip():
                             text = b["text"]
                     continue

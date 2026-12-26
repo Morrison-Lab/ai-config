@@ -36,6 +36,12 @@ def assistant(text):
     )
 
 
+def post(text):
+    """A reply posted from a project thread, which the user reads (ai-config#5075)."""
+    return json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "mcp__hearthbot__post_message", "input": {"text": text}}]}})
+
+
 def dispatch(name="Agent"):
     return json.dumps(
         {
@@ -164,6 +170,12 @@ def run_twice(lines):
 
 cases = [
     # name, transcript, expect_block
+    # ai-config#5075: a project thread replies only through a posting tool.
+    ("a clean stop in a posted reply blocks", [dispatch(), post(CLEAN)], True),
+    ("narration after the post does not hide it",
+     [dispatch(), post(CLEAN), assistant("Done.")], True),
+    ("a clean stop only in narration is not the reply",
+     [dispatch(), post(NOT_CLEAN), assistant(CLEAN)], False),
     # --- ai-config#3692 round-2 review ---
     (
         "a raising text block does not cost the dispatches after it",

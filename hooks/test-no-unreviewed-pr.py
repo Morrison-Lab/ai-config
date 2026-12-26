@@ -126,6 +126,13 @@ def uses(*triples):
         for (name, inp, tid) in triples]}}
 
 
+def post(text, name="mcp__hearthbot__post_message"):
+    """A reply posted from a project thread, which the user reads (ai-config#5075)."""
+    return {"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "toolu_post", "name": name,
+         "input": {"text": text}}]}}
+
+
 def say(text):
     return {"type": "assistant", "message": {"content": [
         {"type": "text", "text": text}]}}
@@ -316,6 +323,12 @@ CASES = []
 def case(events, expected, label):
     CASES.append((events, expected, label))
 
+
+# --- ai-config#5075: a project thread replies only through a posting tool ---
+case(create("c") + [post("Opened. Review owed.")], True,
+     "a PR opened with no request blocks when the reply is posted")
+case(create("c") + [post("Opened."), say("Done.")], True,
+     "narration after the posted reply does not clear the obligation")
 
 # --- opens with no request block ---
 case(create("c") + [say("Opened. Review owed.")], True,

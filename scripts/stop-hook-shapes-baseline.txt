@@ -3,18 +3,13 @@
 # A new hook must never be added here (scripts/check-stop-hook-shapes.py).
 # Burn-down tracked in ai-config#5075.
 flag-book-unavailable-without-library-search.py antigravity
-flag-clean-claim-over-findings.py post_message
 flag-config-deletion-without-ref-check.py antigravity
 no-clean-stop-with-live-agent.py antigravity
-no-clean-stop-with-live-agent.py post_message
 no-memory-only-learning.py antigravity
-no-merge-word-gate-on-drafting.py post_message
 no-reauth-without-host-check.py antigravity
 no-unchecked-empty-pr-claim.py antigravity
-no-unmeasured-clock-claim.py post_message
 no-unread-issue-claim.py antigravity
 no-unreviewed-pr.py antigravity
-no-unreviewed-pr.py post_message
 no-user-correction-without-mechanism.py antigravity
 remind-mergeability-on-status.py antigravity
 warn-bash-command-for-powershell-user.py antigravity

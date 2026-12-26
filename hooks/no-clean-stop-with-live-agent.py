@@ -159,6 +159,14 @@ except Exception as _exc:  # broken install
           file=sys.stderr)
     strip_fences = None
 
+try:
+    from tool_names import posted_text  # ai-config#5075
+except ImportError as _exc:  # broken install: read text blocks only
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+
+    def posted_text(_block):
+        return None
+
 
 def is_liveness_command(command):
     """True when `command` actually RUNS a worktree-liveness query.
@@ -310,6 +318,9 @@ def scan(path):
     order whatever the timestamps say.
     """
     last_text = ""
+    # A project thread replies through `post_message` calls; once one is posted,
+    # plain text is narration nobody sees (ai-config#5075).
+    posts = False
     events = []  # (timestamp_key, file_position, kind)
     position = 0
     with open(path, encoding="utf-8", errors="ignore") as fh:
@@ -352,7 +363,7 @@ def scan(path):
                     events.append((stamp, position, "notification"))
 
                 if isinstance(blocks, str):
-                    if role == "assistant" and blocks.strip():
+                    if role == "assistant" and blocks.strip() and not posts:
                         last_text = blocks
                     continue
 
@@ -381,7 +392,12 @@ def scan(path):
                             continue
                         kind = b.get("type")
 
-                        if kind == "tool_use":
+                        posted = posted_text(b) if role == "assistant" else None
+                        if posted is not None:
+                            if posted.strip() or not posts:  # an empty post hides nothing
+                                last_text = posted
+                            posts = True
+                        elif kind == "tool_use":
                             name = (b.get("name") or "").lower()
                             if name in DISPATCH_TOOLS:
                                 events.append((stamp, position, "dispatch"))
@@ -404,7 +420,7 @@ def scan(path):
                     except Exception:
                         continue
 
-                if role == "assistant" and texts:
+                if role == "assistant" and texts and not posts:
                     last_text = "\n".join(texts)
             except Exception:
                 continue

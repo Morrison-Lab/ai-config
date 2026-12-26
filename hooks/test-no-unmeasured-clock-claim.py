@@ -251,6 +251,13 @@ UPDATE_CMD = {"type": "assistant", "message": {"content": [
     {"type": "tool_use", "input": {"command": "sudo apt-get update"}}]}}
 
 
+def post(text, name="mcp__hearthbot__post_message"):
+    """A reply posted from a project thread, which the user reads (ai-config#5075)."""
+    return {"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "toolu_post", "name": name,
+         "input": {"text": text}}]}}
+
+
 def say(text):
     return {"type": "assistant", "message": {"content": [
         {"type": "text", "text": text}]}}
@@ -360,6 +367,12 @@ def iso_clock(stamp, date="2026-08-21"):
 
 # (events, should_fire, label)
 CASES = [
+    # --- ai-config#5075: a project thread replies only through a posting tool ---
+    ([PROMPT, post("Recap: 21:30 PDT")], True, "#5075: an unmeasured time in a posted reply fires"),
+    ([PROMPT, post("Recap: 21:30 PDT"), say("Done.")], True,
+     "#5075: narration after the post does not hide it"),
+    ([PROMPT, post("Merged."), say("Recap: 21:30 PDT")], False,
+     "#5075: a time only in narration is not the reply"),
     # --- ai-config#1917, part two: the injected reading is an ATTACHMENT ---
     #     Verified against a live transcript. Reading only user turns made the
     #     carve-out inert, so the guard fired on precisely the case the rule

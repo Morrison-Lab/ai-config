@@ -55,7 +55,8 @@ jobs:
           status=0
           python3 scripts/audit-repeated-mistakes.py --gha "$PWD/gha" > "$RUNNER_TEMP/report.md" || status=$?
           echo "status=$status" >> "$GITHUB_OUTPUT"
-          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+          # In the log too: the API gives an agent the log, but not the job summary.
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/report.md"
           case "$status" in 0|1|2|3) ;; *) echo "::error::the audit stopped with status $status"; exit 1 ;; esac
           # With no report at all there is nothing to post.
           [ -s "$RUNNER_TEMP/report.md" ] || { echo "::error::the audit wrote no report"; exit 1; }
@@ -87,11 +88,11 @@ jobs:
       - name: Fail when something was not read
         if: steps.audit.outputs.status == '2'
         run: |
-          echo "::error::Part of the audit was not read. The reasons are in the job summary."
+          echo "::error::Part of the audit was not read. The log and the job summary say why."
           exit 1
       # The weekly run posts these to the issue instead.
       - name: Fail a pull request when a past mistake is no longer caught
         if: github.event_name == 'pull_request' && steps.audit.outputs.status == '3'
         run: |
-          echo "::error::A row of memories/past-mistakes.csv is no longer caught. The job summary names it."
+          echo "::error::A row of memories/past-mistakes.csv is no longer caught. The log and the job summary name it."
           exit 1

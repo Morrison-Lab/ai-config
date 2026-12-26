@@ -6568,7 +6568,8 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
         else:
             msg = f"No automated review comments or reviews found on PR #{pr_num}"
             # A skipped review job is a third case: nothing is coming (ai-config#3658).
-            # check_ci_runs has already read the runs, so this costs no extra call.
+            # Reads the cache on purpose: main() runs check_ci_runs first, and a caller
+            # that skipped it gets the plain message rather than a new network call here.
             reviews = [cr for cr in getattr(pr, "_check_runs", None) or []
                        if _REVIEW_WORD_RE.search(cr.name)]
             if reviews and all(cr.conclusion == "skipped" for cr in reviews):

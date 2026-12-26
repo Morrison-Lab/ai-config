@@ -219,7 +219,7 @@ def live_state(owner, repo, number):
     runs = subprocess.run(
         ["gh", "api", f"repos/{owner}/{repo}/commits/{sha}/check-runs?per_page=100",
          "--jq", '[.check_runs[] | select(.status != "completed")] | length'],
-        capture_output=True, text=True, timeout=READ_TIMEOUT_S)
+        capture_output=True, encoding="utf-8", errors="replace", timeout=READ_TIMEOUT_S)
     if runs.returncode != 0:
         return None
     return state, int(runs.stdout.strip() or 0), draft == "true"

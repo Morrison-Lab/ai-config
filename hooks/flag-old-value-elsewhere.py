@@ -17,8 +17,10 @@ Measured 2026-12-25 with each changed hunk of the last 330 commits of ai-config
 and of gha standing for one edit: 13 notes in 8,161 hunks, each naming a
 real earlier tag or owner.
 
-Limits: a two-part version such as `3.10` counts only with a word after it, a date
-never counts, and `46-minute` is not a copy of `46 minutes`. A change made by a shell command carries no old text to compare, and
+Limits: a two-part version such as `3.10` counts only with a word after it, a
+bare date such as `2026-09-08` never counts, `46-minute` is not a copy of `46
+minutes`, and a new owner is not seen when the pair carries a path or a tag
+(`o/r@v1`). A change made by a shell command carries no old text to compare, and
 other files are not read.
 
 Why not deny: the edit has already run, and a changelog or a case record rightly keeps an old value (ai-config#3458).
@@ -29,6 +31,7 @@ import re
 import sys
 
 MAX_BYTES = 2_000_000
+MAX_TOKEN = 200
 MAX_SEARCHED = 20
 MAX_VALUES = 3
 MAX_LINES = 5
@@ -51,7 +54,8 @@ def kinds(token: str, raw: str, following: str) -> tuple[str, set[str]]:
         if raw[-1] in ".,;:)" or not UNIT.fullmatch(unit) or unit.lower() in NOT_UNITS:
             return "", set()
         return f"{token} {unit}", {"unit " + unit.lower().rstrip("s")}
-    if CODE.search(token) or "://" in token or not SHORT.fullmatch(token[:3]):
+    if (len(token) > MAX_TOKEN or CODE.search(token) or "://" in token
+            or not SHORT.fullmatch(token[:3])):
         return "", set()
     if OWNER_REPO.fullmatch(token):
         return token, {"repo " + token.lower().split("/", 1)[1]}

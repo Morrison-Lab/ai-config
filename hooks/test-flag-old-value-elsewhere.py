@@ -141,8 +141,14 @@ for raw in ("", "[]", "null", '{"tool_name": "Edit"}',
 
 start = time.monotonic()
 words = " ".join(f"{n} minutes" for n in range(100, 300))
-run(words, words.replace("1", "7"), "110 minutes of it\n" * 100_000)
-check("a large edit in a large file is quick", time.monotonic() - start < 8)
+got = run(words, words.replace("1", "7"), "110 minutes of it\n" * 100_000)
+check("a large edit in a large file is quick and still noted",
+      time.monotonic() - start < 8 and "`110 minutes` on line 1, 2" in got, got)
+start = time.monotonic()
+LONG = "a/" + "a" * 60_000 + "/"
+got = run(OLD + " " + LONG, NEW + " " + LONG[1:], "It was 46 minutes")
+check("a very long word is quick and hides nothing",
+      time.monotonic() - start < 8 and "`46 minutes` on line 1" in got, got)
 
 print(f"{failures} failure(s)")
 sys.exit(bool(failures))

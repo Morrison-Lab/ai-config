@@ -359,7 +359,10 @@ On a diff to a repository's `CLAUDE.md`, `AGENTS.md`, Copilot instructions or pr
 Flag a rule that reaches only that one file, since agents in every other repository then never see it.
 Check too that each promise or commitment in a message or PR body names the mechanism that keeps it.
 Flag a follow-up described as waiting ("should wait until #N merges", "later") with no issue link beside it.
-Read the diff yourself; do not report the output of `hooks/no-standing-rule-outside-ai-config.py` as your finding.
+Check the same for a new check, script, filter or workflow, and for an edit to one copy of a file several repositories share: ask which other repository could use it, and flag it when the answer is any and no `repo-only: <why>` holds up.
+On a PR that answers a caught mistake, check that it names the general mistake and says where else it looked (other repositories, file types, routes, roles), with each place fixed or filed.
+Try to get past any new guard the PR adds, and report the route that works.
+Read the diff yourself; do not report the output of `hooks/no-standing-rule-outside-ai-config.py` or `hooks/no-one-repo-push.py` as your finding.
 See [`global-by-default`](../../shared/workflow/global-by-default.md) and [`no-empty-promises`](../../shared/workflow/no-empty-promises.md) (ai-config#6482).
 
 ## Annotation comparisons
@@ -956,6 +959,12 @@ Where a transcript, skill or script waits for CI, flag a GitHub poll faster than
 Also flag the same GitHub read repeated with nothing changed in between, above all a head's check-run annotations read more than once.
 Read the commands yourself rather than reporting the output of `hooks/no-tight-github-polling.py`.
 The writer rule is in [`monitor-pushed-heads`](../../shared/workflow/monitor-pushed-heads.md).
+
+## Unattended loop with no limits
+
+On a diff or transcript that arms a cron job, a scheduled check-in, a `Monitor` wait or a retry loop, look for its stop condition, attempt limit and limit on checks with no change.
+Flag a missing one, a count that starts again at each wake, and a retry that moves to a costlier model by itself
+([`persistent-pr-loop`](../../shared/workflow/persistent-pr-loop.md#cap-every-unattended-loop-when-you-arm-it), [ai-config#2057](https://github.com/Morrison-Lab/ai-config/issues/2057)).
 
 ## Figures with a cut value axis
 

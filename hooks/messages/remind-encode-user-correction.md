@@ -3,6 +3,9 @@ or says they have had to repeat themselves ("{quote}").
 The user should never have to say this twice,
 in this session or any other project.
 Fix the instance they pointed at, then, in this same turn:
+0. Take the whole class, unasked: correct anything false you told the user,
+   and look for the same mistake in other repositories, file types and routes
+   (shared/workflow/layer-every-correction.md, "When a mistake is caught").
 1. Name the general rule behind the correction, read broadly:
    an example stands for its category, and "etc." is open-ended.
 2. Check for a similar rule first and strengthen it rather than duplicating.

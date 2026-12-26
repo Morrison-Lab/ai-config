@@ -14,6 +14,29 @@ other harnesses: their own scheduler or timer.
 A question like "are you monitoring that PR?" is a status check, not a reason to stay idle.
 Start the loop if it is not already running, then answer.
 
+## Cap every unattended loop when you arm it
+
+A loop that runs with nobody watching needs limits that do not depend on somebody noticing.
+This covers a cron job, a `Monitor` wait, a scheduled check-in and a retry loop, on a PR or not.
+In one reported case, a retry loop billed $58.56 in a minute and moved itself to a costlier model ([ai-config#2057](https://github.com/Morrison-Lab/ai-config/issues/2057)).
+
+Write these three limits into the loop's own prompt or script, so that a later wake reads them:
+
+- **Stop condition:** the state that ends the loop, such as "the PR is merged or closed".
+- **Attempts:** how many times it may repeat an action that failed.
+  The default is 3 in total, and a rule that allows fewer wins.
+- **Checks with no change:** how many in a row before it slows down.
+  The default is 5.
+
+When a loop reaches the attempt limit, stop repeating the action and report the failure.
+When it reaches the no-change limit, tell the user once what it is waiting on.
+Then check a PR at most once a day until it merges or closes, and stop any other loop.
+
+- **Do:** count attempts across wakes, in the prompt you re-arm with, since each wake can otherwise start again from zero.
+- **Do:** set a hard spending limit at the provider before running a loop that is billed by use.
+- **Don't:** rely on a cost alert as the limit, since it reports the spending and does not stop it.
+- **Don't:** let a retry move to a costlier model by itself.
+
 ## Turn on Auto-fix in the Claude desktop app
 
 In the Claude desktop app's Code tab,

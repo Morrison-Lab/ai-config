@@ -63,6 +63,9 @@ or a context reset:
 Either way, match the cadence to how fast the state actually changes; don't
 burn cycles polling every few seconds for a multi-hour job.
 
+Give the wait a stop condition, an attempt limit and a limit on checks with no change
+([`persistent-pr-loop`](../../shared/workflow/persistent-pr-loop.md#cap-every-unattended-loop-when-you-arm-it)).
+
 When the wait is for a red `main` to be fixed,
 poll the failing check on `main` and its tracking issue, not only the pull request you expect to fix it
 ([`red-main`](../../shared/workflow/red-main.md#when-your-pull-request-waits-on-a-red-main)).

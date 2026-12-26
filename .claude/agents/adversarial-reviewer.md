@@ -62,6 +62,9 @@ Otherwise:
      `hooks/no-cross-repo-copy.py` sees only a new file with the same name as the source, or one written by `cp`, `rsync` or `install`, so compare a new workflow or script against the setup the PR says it imitates.
    - Removed content: for each block the diff deletes from a page, find where it reappears (quote the added lines) or the reason the PR states.
      A removal with neither is a finding, whether or not the content-preservation check passed ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#removed-content-lands-elsewhere-or-is-justified)).
+   - Lost functionality: for each function, input, output, flag or file the diff deletes, open the place the PR body says it went,
+     or read the replacement and list what the old one did that the new one does not.
+     `hooks/no-unexplained-removal-in-pr.py` checks only that the body names a deleted file, id or public function, never that the claim is true ([`prefer-optionality-over-removal`](../../shared/principles/prefer-optionality-over-removal.md#in-review)).
    - A new algorithmic check (hook, `scripts/check-*.py`, gha workflow) added without a writer instruction and a reviewer instruction for the defect it catches, or one whose instruction only restates the check's name;
      `scripts/check-check-has-instructions.py` sees added files only, so read the diff for the rest ([`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md)).
    - A diff that grows `hooks/hooks.json`, or raises the hook-list budget in `scripts/check-hook-budget.py`, without making room or citing evidence that the larger list loads after a worker restart, or that binds one hook under several tool-name matchers instead of one `|` list (a separate `Bash` entry is intended).

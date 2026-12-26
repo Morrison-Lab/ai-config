@@ -186,6 +186,8 @@ A thread had told him that the session's network settings blocked `stanford.edu`
 
 ## Keep removed content
 
+The rule is "never lose content or functionality" ([`prefer-optionality-over-removal`](../principles/prefer-optionality-over-removal.md#what-counts-as-kept)).
+
 - **Do:** move good content you remove into an outtakes file.
 - **Do:** when a PR removes content, name where that content now lives (the new file, the `#id` of the div that holds it, or the outtakes file) in the PR body or beside the removal, so a reviewer need not ask.
 - **Do:** when the content has no new home, say it is a duplicate and of what, or move it.
@@ -194,8 +196,8 @@ A thread had told him that the session's network settings blocked `stanford.edu`
 
 `check-removed-content` in `Morrison-Lab/gha` ([gha#1793](https://github.com/Morrison-Lab/gha/pull/1793), merged 2026-11-09) is the mechanical half:
 it fails a PR whose removed sentences reappear nowhere, unless a `removed-content-ok` marker states why.
-A notes repo enforces it only once its own workflow calls it,
-and a code search of the organization found no such call on 2026-11-09.
+A repository enforces it only once its own workflow or `.github/content-checks.yml` names it, as `Morrison-Lab/wai` does (2026-12-26).
+`hooks/no-unexplained-removal-in-pr.py` covers deleted files, cross-reference ids and public functions in every repository.
 
 ## Leave no thread idle
 

@@ -4507,13 +4507,14 @@ def alias_cases() -> tuple[int, int]:
                 failures += 1
     finally:
         _git(OTHER, "config", "--unset", "alias.pp")
-    # git runs an installed git-<word> before any alias of that name (#6928).
-    with tempfile.TemporaryDirectory() as bin_dir:
-        tool = os.path.join(bin_dir, "git-filter-repo")
-        command = f"git -C {REPO}/no-such-dir-6928 filter-repo --analyze"
-        for installed in (False, True):
+    # An installed git-filter-repo is no alias and never pushes; another installed
+    # command may push, so being on PATH is not enough (#6928).
+    for word, installed in (("filter-repo", False), ("filter-repo", True), ("send-pack", True)):
+        with tempfile.TemporaryDirectory() as bin_dir:
+            command = f"git -C {REPO}/no-such-dir-6928 {word} --analyze"
             ran += 1
             if installed:
+                tool = os.path.join(bin_dir, f"git-{word}" + (".exe" if os.name == "nt" else ""))
                 with open(tool, "w", encoding="utf-8") as fh:
                     fh.write("#!/bin/sh\n")
                 os.chmod(tool, 0o755)
@@ -4524,9 +4525,9 @@ def alias_cases() -> tuple[int, int]:
             finally:
                 os.environ["PATH"] = before
             denied = (out.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny"
-            ok = denied != installed
-            print(f"{'PASS' if ok else 'FAIL'}: filter-repo, "
-                  f"{'installed, is no alias' if installed else 'not installed, stays unread'}")
+            ok = denied != (installed and word == "filter-repo")
+            print(f"{'PASS' if ok else 'FAIL'}: git-{word} {'on PATH' if installed else 'not installed'} "
+                  f"is {'refused' if denied else 'allowed'}")
             failures += not ok
     return failures, ran
 

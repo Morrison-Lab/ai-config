@@ -1095,6 +1095,11 @@ _GIT_BUILTINS = frozenset("""
     write-tree
 """.split())
 
+# Separately installed commands that never push. git runs an installed
+# `git-<word>` before it looks for an alias, so one of these on PATH is no alias
+# (ai-config#6928). Named one by one: another command on PATH may push.
+_EXTERNAL_NON_PUSHING = frozenset({"filter-repo"})
+
 # git itself stops a self-referencing chain; this bound only caps the work.
 _ALIAS_DEPTH = 8
 
@@ -1136,9 +1141,7 @@ def expand_push_alias(rest, read_alias):
     time must not read as "not a push". A `!` alias that hides the word
     (`!git p$x`) is not caught.
 
-    git runs an installed `git-<word>` command before it looks for an alias, so
-    when the config cannot be read and `git-<word>` is on PATH, the word is no
-    alias (`git filter-repo`, ai-config#6928).
+    An installed command in `_EXTERNAL_NON_PUSHING` is no alias either.
     """
     seen = 0
     while True:
@@ -1148,13 +1151,15 @@ def expand_push_alias(rest, read_alias):
         word = rest[i]
         if word in _GIT_BUILTINS or word == "push":
             return None
+        if word in _EXTERNAL_NON_PUSHING and shutil.which(f"git-{word}"):
+            return None
         if seen >= _ALIAS_DEPTH:
             return UNRESOLVED_ALIAS
         seen += 1
         try:
             value = read_alias(rest[:i], word)
         except (TimeoutError, LookupError):
-            return None if shutil.which(f"git-{word}") else UNRESOLVED_ALIAS
+            return UNRESOLVED_ALIAS
         if value is None:
             return None
         if value.startswith("!"):

@@ -51,6 +51,10 @@ A NonCommercial license does not bar free public course notes ([CC BY-NC-SA 4.0,
 The constraint is that our notes' own prose is CC BY 4.0, and an adapted NC or SA item keeps its source's terms.
 So each adapted NC or SA item gets its own credit and license line, such as "Adapted from *Title* by Author, CC BY-NC-SA 4.0", and CC BY stays the license of our own writing (Ezra, 2026-12-17).
 Check the target repo's own license before choosing `adapt-public`, and name the item's license whenever it differs from the repo's.
+
+A repository can hold more than one license file, and GitHub's license endpoint (`gh api repos/<owner>/<repo>/license`) reports only the one it detects.
+csci201 keeps its MIT terms for code in `LICENSE` and its CC BY 4.0 terms for prose in `LICENSE.md`.
+Two sessions read only the endpoint on 2026-12-17, saw MIT, and filed a mistaken issue each ([ai-config#6895](https://github.com/Morrison-Lab/ai-config/issues/6895)).
 Credit every adapted source visibly, per [`visible-attributions`](../writing/visible-attributions.md).
 
 ## Where results land
@@ -102,5 +106,7 @@ CSCI 201 (WWU, Winter 2027):
 - **Don't:** start writing a page from memory and look for sources afterward.
 - **Do:** read the license on the work's own page and record that URL.
 - **Don't:** take a license from a catalog, a search snippet or a "free full text" label.
+- **Do:** list the repository root and read every `LICENSE*` and `COPYING*` file before stating a repository's license, the target's included.
+- **Don't:** treat `gh api repos/<owner>/<repo>/license` as the whole license.
 - **Do:** link an ND or unlicensed work as further reading.
 - **Don't:** adapt it, even in a private repo.

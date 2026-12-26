@@ -87,7 +87,8 @@ No other site includes `shared/` files as of 2026-12-26: the UCD-SERG lab manual
 a `[text](topic.cases.md)` markdown link matches neither, so its target is never followed into the closure.
 Relocating worked-example case records from a fragment into a `[...](<name>.cases.md)` sibling thus drops them from every session's always-loaded set while keeping them one click away.
 Run the script before and after to confirm: the file count is unchanged (the sibling never joins the closure, the parent stays imported) while the byte total falls by the relocated content.
-This is the concrete form of the section's "demoting a fragment to on-demand" lever, bounded by the wai constraint above --- apply it only to ai-config-only fragments, since wai's page would lose the text that moved to the sibling. (Tracked in Morrison-Lab/ai-config#1193.)
+This is the concrete form of the section's "demoting a fragment to on-demand" lever, bounded by the wai constraint above --- apply it only to ai-config-only fragments, since wai's page would lose the text that moved to the sibling.
+(Tracked in Morrison-Lab/ai-config#1193.)
 
 ## A new skill can fail validate-skills.py on the listing budget alone (2026-09-03)
 

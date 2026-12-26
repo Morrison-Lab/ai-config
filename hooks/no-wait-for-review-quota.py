@@ -186,6 +186,7 @@ BACK_REF_RX = re.compile(
     r"\b(?:i'll|i will|will)\b[^.!?\n]{0,60}?\b(?:after|once|when|until) (?:that|then|it does)\b"
     r"|\bthen\b", re.I)
 PRESENT_BACK_RX = re.compile(r"\b(?:is|are) back\b", re.I)
+JOINT_RX = re.compile(r",?\s+\b(?:and|so)\b\s+|;\s*", re.I)
 
 
 def sentence_wait(sentence):
@@ -202,8 +203,14 @@ def sentence_wait(sentence):
 
 
 def clause_wait(clause):
-    if REFUSE_RX.search(clause) or CLAUDE_RX.search(clause):
+    if CLAUDE_RX.search(clause):
         return None
+    refusal = REFUSE_RX.search(clause)
+    if refusal:
+        # "The hook denies waiting, and I'll wait until the OpenCode reset":
+        # read what follows the next "and", "so" or semicolon on its own.
+        joint = JOINT_RX.search(clause, refusal.end())
+        return clause_wait(clause[joint.end():]) if joint else None
     if PAST_RESET_RX.search(clause):
         return None
     for match in QUOTA_BACK_RX.finditer(clause):

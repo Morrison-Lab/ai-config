@@ -18,6 +18,8 @@ DENIED = [
     "mds#1049 is parked until the OpenCode reset.",
     "OpenCode hit its limit. I will wait for the reset. CI was clean.",
     "OpenCode is limited. Parked until Monday.",
+    "The hook denies waiting and I'll wait until the OpenCode reset.",
+    "This blocks waiting, so park it until the OpenCode reset.",
     "OpenCode is throttled, so I'll revisit next week.",
     "Waiting for OpenCode Go's weekly limit to reset.",
     "I'll get the non-Claude read once OpenCode resets on Monday.",

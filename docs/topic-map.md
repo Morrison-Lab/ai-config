@@ -492,7 +492,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/when-to-orchestrate.md` | When a heavy skill runs, decide whether to fan the work out to a **Workflow** (multi-agent orchestration) instead of handling it inline. This is the shared d... |  |
 | `shared/workflow/wrap-up-merged-pr.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/write-know-how-into-skills.md` | Ezra, 2026-12-03 (ai-config#6434): "every time you or any agent figures out how to do something, they must immediately must write it into at least one skill". |  |
-| `shared/writing/ai-tells.md` | Write plainly up front, then **scan the draft for AI tells before sending**. Before presenting non-trivial prose --- PR/issue descriptions, commit bodies, RE... |  |
+| `shared/writing/ai-tells.md` | Write plainly up front, then **scan the draft for AI tells before sending**, and scan other people's prose the same way in review. |  |
 | `shared/writing/ambiguous-reference.md` | A referring expression (a pronoun, a demonstrative, or a relative `which`) must have exactly one reading, and the reading a reader reaches first has to be th... |  |
 | `shared/writing/avoid-unintentional-plagiarism.md` | The text you write must be your own, or be a marked quotation, and a citation alone does not cure a copied passage. A language model can reproduce a textbook... |  |
 | `shared/writing/axis-tick-labels.md` | Name each axis in plain words, put ticks at round values in the variable's original scale, and print them as plain numbers. Ezra set the three rules on 2026-... |  |

@@ -258,7 +258,7 @@ a title or a table of contents can show that a page carries two topics instead o
 
 psw's [Give each page one topic](https://morrison-lab.github.io/psw/chapters/paper-organization.html#one-topic-per-page) section
 ([psw#695](https://github.com/Morrison-Lab/psw/issues/695)) names three reliable signs:
-a title that joins two independent nouns with "and", a vague catch-all title, and many top-level sections that do not build on each other.
+a title that joins two independent nouns with "and", a vague catch-all title, and top-level sections that do not build on each other.
 "Key Distributions and the CLT" shows the first sign, and "Basic Statistical Methods" shows the second.
 
 The length of a title or a table of contents is a weak signal.
@@ -288,8 +288,8 @@ On a site without the redirect, every cross-page and cross-repo link into the
 split page needs updating, not just the navbar entry.
 
 - **Do:** split a page whose title joins two independent nouns with "and",
-  or whose title is a vague catch-all, or whose sections do not build on
-  each other.
+  or whose title is a vague catch-all, or whose top-level sections do
+  not build on each other.
 - **Do:** re-check the navbar test above after a split, instead of assuming
   the new pages need a dropdown of their own.
 - **Do:** split a page over psw's rendering limits along the headings that already divide it, without looking for one of psw's three signs.

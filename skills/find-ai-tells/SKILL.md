@@ -212,10 +212,11 @@ vs. *"One stray 'delve'; otherwise clean."*
   the underlying research catalog (20 core empirical patterns synthesized from
   community research, statistical detection metrics including burstiness and TTR,
   and multi-tier anti-slop architectures).
-- **[`shared/writing/ai-tells.md`](../../shared/writing/ai-tells.md)** --- the
-  condensed always-loaded statement of this catalog.
-  Keep the two in step: a tell added there belongs here too, with the grep
-  that finds it.
+- **[`shared/writing/ai-tells.md`](../../shared/writing/ai-tells.md)** ---
+  links to psw's [Avoiding clichés](https://morrison-lab.github.io/psw/chapters/avoid-cliches.html)
+  chapter for the catalog, and keeps the patterns, search commands, and thresholds that psw lacks.
+  Keep that chapter, `ai-tells.md`, and this skill in step:
+  a tell added to either of the first two belongs here too, with the grep that finds it.
 - **`simplify` / `tidy`** — the code-side analogues (cut dead code / cruft);
   this skill is the prose-side analogue (cut filler / reflexes).
 - **`grade-work`** — when reviewing a deliverable, fold an AI-tells pass into

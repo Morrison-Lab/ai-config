@@ -40,7 +40,7 @@ characters, like an accented name or a quoted foreign term, are unaffected.
 source too. They are version-controlled, diffed, and rendered, so the same
 smart-quote/copy-paste corruption and whole-paragraph-reflow diffs apply.
 
-This is a separate concern from [`find-ai-tells`](../writing/ai-tells.md)'s
+This is a separate concern from [`find-ai-tells`](../../skills/find-ai-tells/SKILL.md)'s
 em-dash-*overuse* signal, which is about frequency, not presence -- a single
 em-dash there is explicitly called innocent. This rule bans em-dashes in
 tracked source files regardless of frequency, for the ASCII-hygiene reasons

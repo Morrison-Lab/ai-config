@@ -2,6 +2,18 @@
 
 Include a visual (graph, diagram, figure) wherever one helps a reader, in new work and in existing content (Ezra, 2026-10-14: "going forward, we want to include visuals (graphs, etc) everywhere relevant (including backfilling the existing content)").
 
+psw holds the rules:
+
+- [Scientific figures](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-scientific-figures) for plotly graphs and their static versions, captions, axes, tick labels, colors, and confidence intervals.
+- [Show each idea applied and in a figure](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#show-each-idea-applied-and-in-a-figure) for a figure in nearly every example, and for which structures to draw.
+- [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) for the example with a figure that follows every definition.
+- [Match sizes on the page to the numbers](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-misleading-scales) for zero on the axis of every ratio variable.
+
+Read those sections for the rules, the exceptions, and the examples.
+This file holds only what an agent needs in addition.
+
+## Which passages and which tool
+
 Where a visual helps:
 
 - the example after a definition that describes a shape or a relationship (a loss function, a decision boundary, a distribution);
@@ -9,72 +21,54 @@ Where a visual helps:
 - a result whose statement a picture makes obvious (a bound, a convergence rate, a bias-variance tradeoff);
 - a procedure with steps or a structure (a flowchart or a network diagram).
 
-Draw graphs with plotly where feasible (Ezra, 2026-10-14: "use plotly graphs where feasible, including 3d graphs where relevant"):
-an interactive widget on the website and slides, and a 3D plotly surface or scatter where a third dimension shows the idea, such as a risk surface over two parameters.
-Keep a static fallback for PDF and Word, which cannot show a widget;
-lds#642 (`chapters/_subfiles/big-ideas/_fig-risk-surface.qmd`) is the worked pattern: a plotly chunk for HTML output and a static image for the other formats.
-Use plain `ggplot2` or an SVG only where plotly is not feasible, such as a diagram.
+Draw graphs with plotly where feasible (Ezra, 2026-10-14: "use plotly graphs where feasible, including 3d graphs where relevant").
+`chapters/_subfiles/big-ideas/_fig-risk-surface.qmd` of lds#642 is the worked pattern: a plotly chunk for HTML output and a static image for the other formats.
+Use `ggplot2` or an SVG without plotly only where plotly is not feasible, such as for a diagram.
 
-A visual follows these figure rules:
+Draw confidence intervals as error bars or ribbons.
+Beyond psw's rules, extend an axis to show an important reference value when it matters, such as the null value 1 for a ratio.
+For tick labels, see [`axis-tick-labels`](axis-tick-labels.md), and for alt text, see the [`alt-text`](../../skills/alt-text/SKILL.md) skill.
 
-- figures that show estimates carry confidence intervals (error bars or ribbons);
-- axis ticks are in the variable's original measurement scale and print plain numbers, not scientific notation ([details](axis-tick-labels.md));
-- an axis is extended to show important reference values when they matter, such as the null value 1 for a ratio;
-- every axis that shows a ratio variable includes zero, whatever the mark ([details](#axis-at-zero-in-every-format));
-- every figure has alt text ([`alt-text`](../../skills/alt-text/SKILL.md)) and a numbered caption;
-- the code chunk comments what it does and why;
-- colors are colorblind-safe.
+- **Do:** ask of every definition, example, and result whether a picture would help, and draw it in the same PR.
+- **Don't:** leave a visual for a later pass, or add a decorative figure that shows nothing the text does not.
 
-Every example gets one (Ezra, 2026-10-23, [psw rule](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#show-each-idea-applied-and-in-a-figure)):
-give each `#exm-` div a figure of its data, model or results in the same PR that writes or edits it, without being asked.
-Put the figure in the div or in a `_fig` subfile it includes.
-When there is nothing to plot, such as a single number, put `<!-- no-figure: reason -->` in the div.
-A figure or example elsewhere that draws the same thing is not a reason: it shows the example could be drawn (Ezra, 2026-12-11, on lds `exm-hyperplane`, whose reason pointed at a later contour plot).
-gha `check-exm-figures` fails such a reason ([gha#2422](https://github.com/Morrison-Lab/gha/pull/2422)), and `hooks/warn-example-without-figure.py` warns when one is written.
+## Figures in examples and definitions
+
+Give each `#exm-` div its figure in the same PR that writes or edits it, without being asked (Ezra, 2026-10-23).
+
+A `<!-- no-figure: reason -->` comment is for a div with nothing to plot.
+A figure or example elsewhere that draws the same content is not a reason: it shows the example could be drawn (Ezra, 2026-12-11, on lds `exm-hyperplane`, whose reason pointed at a later contour plot).
+gha's `check-exm-figures` fails such a reason ([gha#2422](https://github.com/Morrison-Lab/gha/pull/2422)), and `hooks/warn-example-without-figure.py` warns when one is written.
+A notes repo gets `check-exm-figures` once its caller of the workflow has merged.
+
+gha's `check-geometric-figures` looks by default only at definitions of geometric objects.
+Set its `definitions: all` input to require a figured example after every definition.
+gha's `check-function-graphs` requires a graph in the example after each definition of a function (both from [gha#2257](https://github.com/Morrison-Lab/gha/pull/2257)).
 
 - **Do:** draw the example's own case in its div, even when a later figure on the page draws something related.
 - **Don't:** write `<!-- no-figure: the level-set figure of this section draws the hyperplane -->`.
 
-Each notes repo enforces this by calling the gha `check-exm-figures` workflow (warn-only, diff-scoped),
-so an example without a figure is flagged at review once that repo's caller has merged.
+## Backfill existing content
 
-Every definition is followed by an example with a figure (Ezra, 2026-12-01, [psw rule](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms)): put the figure in the first `#exm-` div after each `#def-` div, drawing that example's specific case, and keep the definition itself general.
-A figure has to plot something specific, so a figure inside a definition narrows it to one case or is a vague schematic.
-For a function of one or two inputs, the example graphs one specific function, in 2D or 3D.
-A schematic of the general idea (a tangent line on a generic curve) may stay in a definition, but it is optional and never replaces the example's figure;
-when nothing can be drawn, put `<!-- no-figure: reason -->` in the definition.
-It replaces the 2026-11-10 rule to graph a function of one or two inputs inside its definition.
-[Morrison-Lab/gha#2257](https://github.com/Morrison-Lab/gha/pull/2257) (in `v3` since 2026-12-01) adds the enforcement: a `definitions: all` input for `check-geometric-figures`, and an example-graph requirement in `check-function-graphs` for function definitions.
+Ezra asked for visuals in existing content too.
+That makes this rule an exception to [`no-sweeps-by-default`](../workflow/no-sweeps-by-default.md);
+other rules are not backfilled unless Ezra says to.
+Work in this order:
 
-- **Do:** write the definition in general terms, then an example whose figure shows one instance.
-- **Don't:** put a graph of one particular instance inside the definition, such as plotting $e^x$ in the definition of a Taylor polynomial.
-
-Backfilling existing content (an explicit ask, so an exception to [`no-sweeps-by-default`](../workflow/no-sweeps-by-default.md);
-other rules are not backfilled unless Ezra says to):
-
-1. Audit the chapters for definitions, examples and results that lack a visual, and save the audit list where other sessions can find it.
-2. Open one PR per chapter with the figures, so each is reviewable alone.
-3. Check the open PRs and issues first, so a figure another PR is adding is not duplicated.
-
-- **Do:** ask of every definition, example and result whether a picture would help, and draw it in the same PR.
-- **Don't:** leave a visual for a later pass, or add a decorative figure that shows nothing the text does not.
-
-The human-facing version is in the psw chapter [Slides, posters, and figures](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-scientific-figures).
+1. Audit the chapters for definitions, examples, and results that lack a visual, and save the audit list where other sessions can find it.
+2. Check the open PRs and issues, so a figure another PR is adding is not duplicated.
+3. Open one PR per chapter with the figures, so each is reviewable alone.
 
 ## Axis at zero in every format
 
-The figure rules apply to every figure in every output format: a Quarto chunk, a matplotlib or plotly figure saved for a `.pptx` or Word file, a native PowerPoint chart, a Shiny app.
+All the figure rules, including psw's axis rule (Ezra, 2026-12-18: "include 0 for all ratio variables"), apply to every figure in every output format: a Quarto chunk, a matplotlib or plotly figure saved for a `.pptx` or Word file, a native PowerPoint chart, or a Shiny app.
 A rule written while drafting notes still binds a slide built from a Python script (ai-config#5614: a slide session read this page as covering Quarto and R chunks only).
 
-Every axis that shows a ratio variable includes zero, horizontal and vertical alike, whatever the mark: bars, lines, dots and scatter plots (Ezra, 2026-12-18: "include 0 for all ratio variables").
-A ratio variable has a true zero, meaning none of the quantity: miles per gallon, horsepower, counts, lengths, prices, rates and proportions.
-A temperature in Celsius, a calendar year and an index have no true zero, so their axes need not include it.
-A logarithmic axis cannot show zero, so the rule does not reach one.
-A bar chart's value axis always starts at zero, because the bar's length is the value it shows.
+Miles per gallon, horsepower, counts, lengths, prices, rates, and proportions are ratio variables.
+A temperature in Celsius, a calendar year, and an index are not.
 Plotting libraries fit the axis to the data by default, so a scatter or line plot needs the limit written out:
 `expand_limits(x = 0, y = 0)` in ggplot2, `ax.set_xlim(left=0)` and `ax.set_ylim(bottom=0)` in matplotlib, `rangemode="tozero"` on a plotly axis.
 Name only the axes that show ratio variables.
-To show a small difference clearly, plot the difference itself, or use dots with intervals, rather than cutting the axis.
 
 A distortion you notice gets fixed, never captioned.
 A speaker note or caption warning that the axis does not start at zero leaves the misleading picture in place for every reader who skips the note.
@@ -84,7 +78,7 @@ A comment `axis-zero: allow <reason>` exempts the rare bar chart of a quantity w
 The other marks stay prose, because whether a variable has a true zero depends on what it measures, which no pattern in the code can decide.
 The reviewer's checklist item is in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#figures-with-a-cut-value-axis).
 
-- **Do:** start the value axis at zero, and if the difference then looks small, show the difference directly.
+- **Do:** start the value axis at zero, and if the difference then looks small, plot the difference itself or use dots with intervals.
 - **Do:** add `expand_limits(x = 0, y = 0)` to a scatter plot of miles per gallon against horsepower.
 - **Don't:** keep a cut axis and add a caution in a caption or speaker note.
 - **Don't:** leave a scatter plot's axes at the library's default range because the rule sounds like one for bar charts.

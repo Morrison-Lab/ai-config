@@ -840,6 +840,15 @@ This is the config-scoped equivalent of `--auto`
 and is documented as deliberate here.
 Prefer this repo-level allow over per-invocation `--auto`.
 
+A headless run has nobody to answer a prompt, so settle every permission before it starts.
+`opencode run` rejects any permission left at `ask`, then exits 0 with empty output (measured 2026-12-22, OpenCode CLI 1.18.21, on [gha#2681](https://github.com/Morrison-Lab/gha/pull/2681)).
+`external_directory`, a path outside the project, defaults to `ask`, so one such read ends the run.
+An explicit `deny` returns a tool error instead, and the agent carries on.
+
+- **Do:** set every permission the run might reach to `allow` or `deny`, for example `OPENCODE_CONFIG_CONTENT='{"permission":"deny"}'` when the prompt already holds the diff.
+- **Do:** treat exit 0 with empty output as a failed run.
+- **Don't:** rely on a permission's default in a headless run.
+
 For a long or multi-item run, borrow the background-runner-plus-DONE-marker *shape* from [`delegate-to-codex`](../delegate-to-codex/SKILL.md) step 3 rather than making a foreground call that the tool timeout will kill.
 Borrow the shape and not the body.
 **Four things in that skill's `run_one()` do not transfer**, and the fourth fails silently rather than erroring:

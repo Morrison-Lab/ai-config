@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Test the no-wait-for-review-quota guard (Ezra, 2026-12-26, ai-config#7582).
+
+Run: python3 hooks/test-no-wait-for-review-quota.py hooks/no-wait-for-review-quota.py
+"""
+import json
+import os
+import subprocess
+import sys
+
+HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "no-wait-for-review-quota.py")
+TAG = "[hook: no-wait-for-review-quota]"
+POST = "mcp__hearthbot__post_message"
+LATER = "mcp__claude-code-remote__send_later"
+
+DENIED = [
+    "mds#1049 is parked until the OpenCode reset.",
+    "Waiting for OpenCode Go's weekly limit to reset.",
+    "I'll get the non-Claude read once OpenCode resets on Monday.",
+    "OpenCode resets Monday, and I'll run the read after that.",
+    "The cross-model review is blocked until the quota refills.",
+    "The PR is on hold until the usage limit lifts.",
+    "iceman hit its limit, so the merge waits until the next window.",
+    "I'll post the waiver once OpenCode resets.",
+    "The merge is ready.\nIt waits for the OpenCode quota to come back.",
+    "- Fixed the nit.\n- The read waits until OpenCode is back.",
+    "GoUsageLimitError again, so I'll check back when the weekly limit resets.",
+]
+PASSED = [
+    "Nothing waits for the OpenCode reset now.",
+    "Never wait for an OpenCode reset: take the next route.",
+    "OpenCode was at its limit, so I posted the waiver and an adversarial review.",
+    "OpenCode hit its weekly limit. I used the waiver on the head.",
+    "Waiting for the OpenCode reset is not allowed. The waiver is posted.",
+    "OpenCode Go is at its limit; the PR was reviewed by an adversarial subagent instead of waiting.",
+    "When OpenCode hit its limit, the read failed.",
+    "OpenCode's weekly limit resets Monday.",
+    "I'll check CI again once the render returns.",
+    "Your rule says \"never wait for an opencode reset\", and I added it.",
+    "The hook denies `parked until the OpenCode reset`.",
+    "The review is done, and I'll merge when CI returns clean.",
+    "The adversarial review waived nothing; the merge still needs mwc.",
+    "The OpenCode read was clean; I'll merge when CI returns.",
+    "OpenCode returned CLEAN, and I'll post the result after the render is back.",
+]
+
+
+def decision(tool, inp):
+    done = subprocess.run(
+        [sys.executable, HOOK],
+        input=json.dumps({"tool_name": tool, "tool_input": inp}),
+        capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if not done.stdout.strip():
+        return ""
+    spec = json.loads(done.stdout)["hookSpecificOutput"]
+    if TAG not in spec["permissionDecisionReason"]:
+        return "untagged"
+    return spec["permissionDecision"]
+
+
+def main():
+    passes = failures = 0
+
+    def check(ok, label):
+        nonlocal passes, failures
+        print(("PASS: " if ok else "FAIL: ") + label)
+        if ok:
+            passes += 1
+        else:
+            failures += 1
+
+    for text in DENIED:
+        check(decision(POST, {"text": text}) == "deny", "denied: " + text[:70])
+    for text in PASSED:
+        check(decision(POST, {"text": text}) == "", "passes: " + text[:70])
+
+    note = DENIED[0]
+    for tool in ("message_coordinator", "message_thread", "edit_message",
+                 "update_progress_checklist"):
+        check(decision("mcp__hearthbot__" + tool, {"text": note}) == "deny",
+              tool + " is covered")
+    own = {"message": note, "initiation": "own_followup"}
+    check(decision(LATER, own) == "deny", "an own reminder is denied")
+    check(decision("mcp__Claude_Code_Remote__send_later", own) == "deny",
+          "the server's other spelling is covered")
+    check(decision("mcp__claude-code-remote__create_trigger",
+                   {"name": "x", "prompt": note, "initiation": "own_initiative"})
+          == "deny", "a scheduled task's prompt is read")
+    check(decision(LATER, {"message": note, "initiation": "human_request"}) == "",
+          "a reminder the person asked for passes")
+    check(decision(POST, {"text": note, "initiation": "human_request"}) == "deny",
+          "that release does not reach a post")
+    check(decision("Bash", {"command": note, "text": note}) == "",
+          "another tool is ignored")
+
+    bad = subprocess.run([sys.executable, HOOK], input="not json",
+                         capture_output=True, text=True, encoding="utf-8",
+                         errors="replace")
+    check(bad.returncode == 0 and not bad.stdout.strip(),
+          "an unreadable payload fails open")
+
+    print(f"\n{passes} passed, {failures} failed")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

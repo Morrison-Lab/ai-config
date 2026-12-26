@@ -190,6 +190,14 @@ This section is the exception that the other "required for merging" statements i
   Ezra, 2026-12-23, on a decision card about finished infra work when every non-Claude reviewer is down, chose "Don't wait, use a Claude review".
   So after one try at each route, a separate Claude review of the exact head is enough, with a record on the PR saying why ([ai-config#6976](https://github.com/Morrison-Lab/ai-config/issues/6976)).
   Read that way, a project thread does not also have to ask its coordinator to route a review to a self-hosted runner, which is an agent's inference from the card, not Ezra's words ([ai-config#5576](https://github.com/Morrison-Lab/ai-config/issues/5576)).
+- **Never wait for an OpenCode reset.**
+  Ezra, 2026-12-26: "never wait for an opencode reset in any thread" ([ai-config#7582](https://github.com/Morrison-Lab/ai-config/issues/7582)).
+  When OpenCode Go, or any other reviewer or model route, answers with its usage limit, take the next route in the same turn, and end at this waiver when every route has failed.
+  A thread never parks a PR, a merge or a read until a quota resets, and never sets itself a reminder for the reset.
+  The waiver relaxes no other review or merge condition, and pay-as-you-go APIs stay ruled out.
+  `hooks/no-wait-for-review-quota.py` denies a project post, or a reminder an agent sets for itself, that says to wait, unless its paragraph says which route the work took.
+  - **Do:** "OpenCode Go was at its weekly limit, so I posted the waiver and an adversarial review of the head."
+  - **Don't:** "The PR is parked until the OpenCode reset."
 - **Unavailable is not "not-clean".**
   A reviewer that ran and returned Needs-more-work, or left an unresolved finding, still blocks until a re-dispatch returns all-clear.
   The waiver covers only a reviewer that could not produce any verdict.

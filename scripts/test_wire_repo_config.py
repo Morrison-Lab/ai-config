@@ -262,6 +262,33 @@ class WireRepoConfig(unittest.TestCase):
         (self.repo / ".gitignore").write_text(".Rbuildignore\n", encoding="utf-8")
         self.assertIn("todo  .gitignore hides .Rbuildignore; ", self.run_main()[1])
 
+    def package_with_ci(self, name, text):
+        (self.repo / "DESCRIPTION").write_text("Package: x\nVersion: 0.1.0\n", encoding="utf-8")
+        (self.repo / name).write_text(text, encoding="utf-8")
+
+    def test_a_version_check_that_wants_a_bump_is_named(self):
+        for name in (".github/workflows/version-check.yaml", ".gitlab-ci.yml"):
+            with self.subTest(name):
+                self.package_with_ci(name, "version-check:\n  script: check\n")
+                out = self.run_main("--check")[1]
+                self.assertIn("raise Version in DESCRIPTION and add a NEWS bullet", out)
+                (self.repo / name).unlink()
+
+    def test_gha_version_check_says_to_leave_the_version_alone(self):
+        self.package_with_ci(
+            ".github/workflows/version-check.yml",
+            "jobs:\n  v:\n    uses: Morrison-Lab/gha/.github/workflows/version-check.yml@v2\n")
+        out = self.run_main()[1]
+        self.assertIn("leave Version in DESCRIPTION alone", out)
+        self.assertNotIn("NEWS", out)
+        self.assertIn("Version: 0.1.0", self.read("DESCRIPTION"))
+        self.assertNotIn("note", self.run_main()[1], "a wired repo needs no reminder")
+
+    def test_no_version_note_without_a_package_or_a_live_check(self):
+        self.assertNotIn("note", self.run_main("--check")[1])
+        self.package_with_ci(".gitlab-ci.yml", "# version-check: removed\ntest:\n  script: t\n")
+        self.assertNotIn("note", self.run_main("--check")[1])
+
     def test_unrelated_gitignore_entries_are_quiet(self):
         self.git("init", "-q", "-b", "main")
         (self.repo / ".gitignore").write_text("_site/\n", encoding="utf-8")

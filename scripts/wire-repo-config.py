@@ -51,6 +51,11 @@ It also reports, but does not change, a wired file that the repo's own
 (ai-config#4252). The report prints the `git add -f` that adds it, and the file
 counts as unwired until git tracks it.
 
+In an R package whose CI checks the version, it prints what that check wants
+(ai-config#4239) and leaves DESCRIPTION and NEWS alone. The two kinds of check
+want opposite things: gha's `version-check.yml` fails a PR that changes the
+version, and older per-repo checks fail one that does not.
+
 `--check` writes nothing and exits 1 when any repo is unwired.
 """
 from __future__ import annotations
@@ -213,14 +218,32 @@ def rbuildignore_change(repo: Path, will_exist: set[str]) -> tuple[str, str | No
 REVIEW_CALLERS = ("claude.yml", "claude-code-review.yml")
 
 
+def ci_text(repo: Path) -> str:
+    """Every GitHub workflow and the GitLab CI file, without comment lines."""
+    paths = sorted((repo / ".github" / "workflows").glob("*.y*ml"))
+    paths += [p for p in [repo / ".gitlab-ci.yml"] if p.is_file()]
+    lines = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in paths)
+    return "\n".join(ln for ln in lines.splitlines() if not ln.lstrip().startswith("#"))
+
+
+def version_gate_note(repo: Path) -> str | None:
+    """What an R package's version check wants from the wiring PR, or None."""
+    if not (repo / "DESCRIPTION").is_file():
+        return None
+    text = ci_text(repo)
+    if "Morrison-Lab/gha/.github/workflows/version-check.yml@" in text:
+        return ("note  gha's version-check fails a PR that changes the version: "
+                "leave Version in DESCRIPTION alone")
+    if re.search(r"version[-_. ]check", text, re.IGNORECASE):
+        return ("note  CI checks the package version: read that job, and if it wants a "
+                "bump, raise Version in DESCRIPTION and add a NEWS bullet that copies "
+                "the file's own heading, marker and spacing")
+    return None
+
+
 def missing_review_callers(repo: Path) -> list[str]:
     """The gha review workflows no file in .github/workflows calls."""
-    workflows = repo / ".github" / "workflows"
-    texts = []
-    if workflows.is_dir():
-        for path in sorted(workflows.glob("*.y*ml")):
-            texts.append(path.read_text(encoding="utf-8", errors="replace"))
-    calls = "\n".join(texts)
+    calls = ci_text(repo)
     return [name for name in REVIEW_CALLERS
             if f"Morrison-Lab/gha/.github/workflows/{name}@" not in calls]
 
@@ -270,6 +293,9 @@ def wire(repo: Path, check: bool, enable_plugin: bool) -> bool:
               f"run: git -C {shlex.quote(str(repo))} add -f {' '.join(hidden)}")
     already_wired = (settings is None and ignore is None and not missing and not hidden
                      and all(text is None for _, text in docs))
+    note = version_gate_note(repo)
+    if note and not already_wired:
+        print(f"{repo}: {note}")
     if check:
         return already_wired
     if settings is not None:

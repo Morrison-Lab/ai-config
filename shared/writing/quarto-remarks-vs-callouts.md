@@ -7,14 +7,15 @@ A synonym goes in neither: it stays in the definition div of the term it names (
 Whether a block needs a box at all is [`quarto-divs-for-typed-content`](quarto-divs-for-typed-content.md)'s question.
 This file holds only what an agent needs in addition, and some details that psw does not state yet.
 
-## Markup
+## Details and markup
 
+- A pointer to another source on the same topic is commentary on the math, so it goes in a remark.
 - `::: {.remark .notes}` keeps a remark off the slides, and `::: remark` shows it on them.
   A long paragraph is the first form, per [`lecture-conventions`](lecture-conventions.md).
-- `.callout-caution` also fits a common mistake, and `.callout-important` also fits course logistics.
+- Besides `.callout-warning`, `.callout-caution` can hold a common mistake.
+  Besides `.callout-note`, `.callout-important` can hold course logistics or a note about the document itself.
 - `collapse="true"` on a callout marks optional material, such as a long digression or an advanced aside.
   Proofs and solutions already fold through their own configuration.
-- No theorem-type div goes inside a remark (see [`divs-and-spans.md`](../../skills/quarto-authoring/references/divs-and-spans.md)).
 
 ## A claim argued in a remark is a result
 

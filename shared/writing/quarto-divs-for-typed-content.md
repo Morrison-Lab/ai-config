@@ -1,6 +1,7 @@
 # Quarto: put typed content in a div or callout wherever one fits
 
-In every repository with Quarto content, put each block that has a type into the div or callout of that type (Ezra, 2026-10-02: "the div structure helps with reading").
+In every repository with Quarto content, put each block that has a type into the div or callout of that type.
+Ezra asked for this on 2026-10-02, for "everything that one of our div or callout categories applies to, and everything you can think to create a custom callout or div for", in "all our projects and repos, not just this one".
 psw holds the rule: [Choose unboxed prose or a div](https://morrison-lab.github.io/psw/chapters/note-units.html#choose-unboxed-prose-or-a-div).
 Read that section for the div that each type takes, what stays unboxed, and how to decide a borderline sentence.
 psw's [Give each defined term its own div](https://morrison-lab.github.io/psw/chapters/note-units.html#give-each-defined-term-its-own-div) section says which divs never go inside one another.
@@ -14,8 +15,9 @@ This file holds only what an agent needs in addition.
 - [`divs-and-spans.md`](../../skills/quarto-authoring/references/divs-and-spans.md): nesting.
   Layout wrappers and callouts may contain a theorem-type div.
 
-The solution div is `::: solution`, or the `.sol` class that [gha's `student-qmd`](https://github.com/Morrison-Lab/gha/tree/main/student-qmd) removes from student copies.
+A solution div carries a `#sol-` id, and it is `::: solution` or the `.sol` class that [gha's `student-qmd`](https://github.com/Morrison-Lab/gha/tree/main/student-qmd) removes from student copies.
 Use the one the repository already uses.
+A hint goes inside its exercise when it helps with that exercise, and in a `.callout-tip` otherwise.
 
 ## When no category fits, make one
 

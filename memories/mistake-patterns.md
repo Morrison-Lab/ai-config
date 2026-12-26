@@ -391,6 +391,10 @@ A clean automated review from every available provider evaluating the current HE
   [`github-actions-secrets.md`](github-actions-secrets.md)'s "Changing a secret's scope breaks tooling keyed on the old topology" section carries the root-cause bug (#2371) this pattern and Pattern 24 below were both fixing.
 - **Fix**: Read the full issue body (and its comments) before implementing;
   a body slice is for triage only, never for briefing an implementation.
+- **An id, SHA or URL has the same problem, one character at a time.**
+  On 2026-12-22 a session read [#6992](https://github.com/Morrison-Lab/ai-config/pull/6992)'s comments with `.body[0:400]`, the cut dropped the last character of a session id, and the link built from it did not open.
+  - **Do:** read the whole field before you copy an id, SHA or URL from it into a link or a command.
+  - **Don't:** copy one from output cut by a slice such as `.body[0:400]`, by `head -c`, or by `cut -c`, when the value touches the cut.
 - **Algorithmatizable?**
   Borderline, and not yet built.
   A hook could warn when a `.body[0:` (or equivalent) slice feeds a step that goes on to implement, but this is a single occurrence --- the third-occurrence bar in [`deterministic-tools.md`](../shared/principles/deterministic-tools.md) is not met, so this stays a judgment-class entry for now rather than a guard.

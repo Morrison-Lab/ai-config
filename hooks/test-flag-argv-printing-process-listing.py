@@ -135,6 +135,13 @@ for cmd in [
     "ps -auxf",
     "ps -aufx",
     "ps -ux",
+    # ai-config#4408: a heredoc body that runs
+    "cat <<EOF\nlist: $(ps aux)\nEOF",
+    "cat <<-EOF\n\tlist: `ps aux`\n\tEOF",
+    "cat <<EOF\ndon't miss $(ps aux)\nEOF",
+    "cat <<'A' <<B\nplain\nA\n$(ps aux)\nB",
+    "bash <<'EOF'\nps aux\nEOF",
+    "cat <<'EOF' | bash\necho $(ps aux)\nEOF",
     # review round 9 (measured): an unquoted $(...) operand must not cut argv
     "ps -p $(pgrep -f probe) -o pid,etime,command",
     "ps -p $(cat /tmp/probe.pid) -o pid,etime,args",
@@ -210,6 +217,13 @@ for cmd in [
     "docker ps --format '{{.ID}}'",
     "echo '$(ps aux)'",
     "busybox ps -o pid,comm",
+    # ai-config#4408: a heredoc body that runs nothing
+    "cat <<EOF\nrun ps aux to list processes\nEOF",
+    "cat <<EOF\nescaped \\$(ps aux) text\nEOF",
+    "cat <<\\EOF\nnever $(ps aux)\nEOF",
+    "cat <<EOF\nnot expanded here: <(ps aux)\nEOF",
+    "cat <<EOF\npids: $(pgrep -f worker)\nEOF",
+    "cat <<'A' <<B\n$(ps aux)\nA\nplain\nB",
     # review round 2: quoted heredoc bodies and comments run nothing
     "git commit -m \"$(cat <<'EOF'\nWarn when `ps aux` prints argv\nEOF\n)\"",
     "git commit -F - <<'EOF'\nWarn on `ps aux` listings\nEOF",

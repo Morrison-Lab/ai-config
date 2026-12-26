@@ -50,6 +50,8 @@ own wiring:
   Gemini CLI    ~/.gemini/GEMINI.md -- a marked block importing
                 `@./ai-config-AGENTS.md`, a link beside it to this
                 checkout's AGENTS.md (an import stays inside ~/.gemini).
+                The block also gives AGENTS.md's URL, for an Antigravity
+                cloud session, which gets GEMINI.md without the link.
   opencode      ~/.config/opencode/opencode.json -- this checkout's AGENTS.md
                 in `instructions` (only when opencode is installed).
 
@@ -94,6 +96,17 @@ from plugin_overlap import ai_config_entries  # noqa: E402
 GEMINI_LINK = "ai-config-AGENTS.md"
 GEMINI_BEGIN = "<!-- ai-config:begin (managed by ai-config/scripts/wire-user-config.py) -->"
 GEMINI_END = "<!-- ai-config:end -->"
+# Read by the model only where the import fails: an Antigravity cloud VM gets
+# GEMINI.md without the linked file, and its loader shows an import line as
+# plain text (ai-config#6569). Keep an at-sign out of it, since Gemini CLI
+# would read one as another import.
+GEMINI_FALLBACK = (
+    f"If the rules of {GEMINI_LINK} do not appear before this sentence, this "
+    "session did not load them.\n"
+    "Read them before starting work: "
+    "https://raw.githubusercontent.com/Morrison-Lab/ai-config/main/AGENTS.md\n"
+    "A skill they name, such as cai, is in that repository at "
+    "skills/<name>/SKILL.md.\n")
 
 
 def home() -> Path:
@@ -543,7 +556,7 @@ def wire_codex(check: bool) -> tuple[str, bool]:
 
 
 def gemini_block() -> str:
-    return f"{GEMINI_BEGIN}\n@./{GEMINI_LINK}\n{GEMINI_END}\n"
+    return f"{GEMINI_BEGIN}\n@./{GEMINI_LINK}\n\n{GEMINI_FALLBACK}{GEMINI_END}\n"
 
 
 def wire_gemini(check: bool) -> tuple[str, bool]:

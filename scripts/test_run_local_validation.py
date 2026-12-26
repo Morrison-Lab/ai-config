@@ -263,7 +263,9 @@ def test_live_sibling_steps_all_derived():
     """Dogfood: every run: step of the live new-line-breaks job is in the plan and runs."""
     live = Path(__file__).parent.parent / ".github" / "workflows" / "validate.yml"
     doc = rlv.load_workflow(live)
-    want = [s["name"] for s in doc["jobs"]["new-line-breaks"]["steps"] if s.get("run")]
+    # A step gated on `inputs.pr_number` runs only in a dispatched run (ai-config#6428).
+    want = [s["name"] for s in doc["jobs"]["new-line-breaks"]["steps"]
+            if s.get("run") and s.get("if") != "inputs.pr_number"]
     own = [s for s in rlv.derive_steps(doc, "validate", "origin/main")
            if s.source == "new-line-breaks" and s.runnable and ": " in s.name]
     got = [s.name.split(": ", 1)[1] for s in own]

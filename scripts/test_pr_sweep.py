@@ -14,6 +14,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+from lib.proc_stub import make_proc, recording_run  # noqa: E402
+
 spec = importlib.util.spec_from_file_location(
     "pr_sweep", Path(__file__).parent / "pr-sweep.py"
 )
@@ -430,13 +432,7 @@ check(
 from unittest.mock import patch  # noqa: E402
 
 
-class _NoneStdout:
-    returncode = 0
-    stdout = None
-    stderr = ""
-
-
-with patch.object(pr_sweep.subprocess, "run", lambda *a, **kw: _NoneStdout()):
+with patch.object(pr_sweep.subprocess, "run", lambda *a, **kw: make_proc(stdout=None)):
     try:
         pr_sweep.fetch("owner/name", 10)
         outcome = "returned normally"
@@ -450,13 +446,7 @@ check(
 )
 
 
-class _NoneStderr:
-    returncode = 1
-    stdout = ""
-    stderr = None
-
-
-with patch.object(pr_sweep.subprocess, "run", lambda *a, **kw: _NoneStderr()):
+with patch.object(pr_sweep.subprocess, "run", lambda *a, **kw: make_proc(1, stderr=None)):
     try:
         pr_sweep.fetch("owner/name", 10)
         outcome = "returned normally"
@@ -469,21 +459,9 @@ check(
     outcome.startswith("SystemExit:"),
 )
 
-recorded = {}
-
-
-class _Ok:
-    returncode = 0
-    stdout = '{"data": {"repository": {"pullRequests": {"nodes": []}}}}'
-    stderr = ""
-
-
-def _rec(cmd, **kwargs):
-    recorded.update(kwargs)
-    return _Ok()
-
-
-with patch.object(pr_sweep.subprocess, "run", _rec):
+NO_PRS = '{"data": {"repository": {"pullRequests": {"nodes": []}}}}'
+run, recorded = recording_run(make_proc(stdout=NO_PRS))
+with patch.object(pr_sweep.subprocess, "run", run):
     pr_sweep.fetch("owner/name", 10)
 check("fetch decodes gh output as UTF-8 explicitly",
       recorded.get("encoding") == "utf-8")

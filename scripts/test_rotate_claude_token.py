@@ -14,6 +14,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+from lib.proc_stub import make_proc, recording_run  # noqa: E402
+
 spec = importlib.util.spec_from_file_location(
     "rct", Path(__file__).parent / "rotate-claude-token.py"
 )
@@ -751,13 +753,7 @@ rct_real = importlib.util.module_from_spec(_spec_real)
 _spec_real.loader.exec_module(rct_real)
 
 
-class _NoneStdout:
-    returncode = 0
-    stdout = None
-    stderr = ""
-
-
-with patch.object(rct_real.subprocess, "run", lambda *a, **kw: _NoneStdout()):
+with patch.object(rct_real.subprocess, "run", lambda *a, **kw: make_proc(stdout=None)):
     try:
         rct_real.gh(["api", "/user"])
         outcome = "returned normally"
@@ -771,13 +767,7 @@ check(
 )
 
 
-class _NoneStderr:
-    returncode = 1
-    stdout = ""
-    stderr = None
-
-
-with patch.object(rct_real.subprocess, "run", lambda *a, **kw: _NoneStderr()):
+with patch.object(rct_real.subprocess, "run", lambda *a, **kw: make_proc(1, stderr=None)):
     try:
         rct_real.gh(["api", "/user"])
         outcome = "returned normally"
@@ -793,13 +783,8 @@ check(
 )
 
 
-class _RealStderr:
-    returncode = 1
-    stdout = ""
-    stderr = "gh: Not Found (HTTP 404)\n"
-
-
-with patch.object(rct_real.subprocess, "run", lambda *a, **kw: _RealStderr()):
+not_found = make_proc(1, stderr="gh: Not Found (HTTP 404)\n")
+with patch.object(rct_real.subprocess, "run", lambda *a, **kw: not_found):
     try:
         rct_real.gh(["api", "/user"])
         outcome = "returned normally"
@@ -812,21 +797,8 @@ check(
     outcome.startswith("GhError:") and "404" in outcome,
 )
 
-recorded = {}
-
-
-class _Ok:
-    returncode = 0
-    stdout = "octocat\n"
-    stderr = ""
-
-
-def _rec(cmd, **kwargs):
-    recorded.update(kwargs)
-    return _Ok()
-
-
-with patch.object(rct_real.subprocess, "run", _rec):
+run, recorded = recording_run(make_proc(stdout="octocat\n"))
+with patch.object(rct_real.subprocess, "run", run):
     rct_real.gh(["api", "/user", "--jq", ".login"])
 check("gh() decodes subprocess output as UTF-8 explicitly",
       recorded.get("encoding") == "utf-8")
@@ -856,13 +828,7 @@ with patch.object(
     )
 
 
-class _InvalidJson:
-    returncode = 0
-    stdout = "not-json"
-    stderr = ""
-
-
-with patch.object(rct_real.subprocess, "run", lambda *a, **kw: _InvalidJson()):
+with patch.object(rct_real.subprocess, "run", lambda *a, **kw: make_proc(stdout="not-json")):
     check(
         "current_claude_account returns None on JSONDecodeError",
         rct_real.current_claude_account() is None,

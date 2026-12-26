@@ -37,7 +37,7 @@ checks (skipping them wastes a whole issue-pick):
 
   ```bash
   gh pr list --state open --json number,title,headRefName,body,author,assignees \
-    --jq '.[] | select(((.body // "") | test("#<N>\\b")) or (.title | test("#<N>\\b"))) | "#\(.number) \(.title) [\(.headRefName); \(.author.login); assignees: \([.assignees[].login] | join(","))]"'   # LIST_PRS
+    --jq '.[] | select(((.body // "") | test("#<N>([^0-9]|$)")) or (.title | test("#<N>([^0-9]|$)"))) | "#\(.number) \(.title) [\(.headRefName); \(.author.login); assignees: \([.assignees[].login] | join(","))]"'   # LIST_PRS
   ```
 
 - **On a long-lived or foundational issue, the issue text AND any design-doc
@@ -81,13 +81,13 @@ correct the stale issue/doc status, and scope only the genuine remaining slice.
    **GitHub:**
    ```bash
    gh pr list --state open --limit 100 --json number,title,body,author,assignees \
-     --jq '.[] | select((.body // "") | test("(Closes|Fixes|Resolves) #<N>\\b"; "i")) | "#\(.number) \(.title) [\(.author.login); assignees: \([.assignees[].login] | join(","))]"'   # LIST_PRS
+     --jq '.[] | select((.body // "") | test("(Closes|Fixes|Resolves) #<N>([^0-9]|$)"; "i")) | "#\(.number) \(.title) [\(.author.login); assignees: \([.assignees[].login] | join(","))]"'   # LIST_PRS
    ```
 
    **GitLab:**
    ```bash
    glab mr list --state opened --per-page=50 --output json 2>/dev/null \
-     | jq -r '.[] | select((.description // "") | test("(Closes|Fixes|Resolves) #<N>\\b"; "i")) | "!\(.iid) \(.title) [\(.author.username); assignees: \([.assignees[].username] | join(","))]"'
+     | jq -r '.[] | select((.description // "") | test("(Closes|Fixes|Resolves) #<N>([^0-9]|$)"; "i")) | "!\(.iid) \(.title) [\(.author.username); assignees: \([.assignees[].username] | join(","))]"'
    ```
 
    If an open PR already covers the issue, apply the scope test above to the

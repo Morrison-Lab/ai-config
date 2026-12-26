@@ -984,6 +984,8 @@ jobs:
           git fetch --quiet --unshallow origin || true
           git fetch --quiet origin "${{ github.base_ref || github.event.repository.default_branch }}"
           python3 scripts/check-caught-raises.py FETCH_HEAD
+      - name: Run check-report-citations tests
+        run: python3 scripts/test_check_report_citations.py
       - name: Run check-caught-raises tests
         run: python3 scripts/test_check_caught_raises.py
       - name: Check shared files for new hardcoded machine names, paths and accounts

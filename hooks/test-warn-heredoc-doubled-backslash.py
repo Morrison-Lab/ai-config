@@ -97,9 +97,28 @@ SHOULD_WARN = [
      "before A's terminator, so a scanner that finds one opener at a time "
      "and resumes after A's closer never sees B and silently skips its "
      "body"),
+    ("J1", "gh api x | jq -s -r '[.[] | select(.body | test(" + chr(34)
+     + (B * 2 + "*") * 2 + "Claude" + chr(34) + "))]'",
+     "a doubled backslash in a piped `jq` filter (ai-config#3835)"),
+    ("J2", "gh pr list --jq '.[]\n | select(.title | test(" + chr(34) + "#1"
+     + B * 2 + "b" + chr(34) + "))'",
+     "a doubled backslash on the second line of a `--jq` filter"),
+    ("J3", "cat " + heredoc("EOF", "plain") + "jq 'test(" + chr(34) + B * 2
+     + "d" + chr(34) + ")' f.json",
+     "a `jq` filter after a clean heredoc"),
 ]
 
 SHOULD_STAY_SILENT = [
+    ("J4", "jq 'test(" + chr(34) + "[*][*]Claude" + chr(34) + ")' f.json",
+     "a `jq` filter written without a backslash"),
+    ("J5", "jq 'test(" + chr(34) + B + "d" + chr(34) + ")' f.json",
+     "a `jq` filter with one backslash"),
+    ("J6", "python3 run.jq " + chr(34) + "a" + B * 2 + "b" + chr(34),
+     "a file name that ends in `.jq` is not the `jq` command"),
+    ("J7", "printf 'a" + B * 2 + "b' > f; jq . f.json",
+     "a doubled backslash before the `jq` word"),
+    ("J8", "echo needs jq" + chr(10) + "printf 'a" + B * 2 + "b' > f",
+     "a doubled backslash in the command after the one that names `jq`"),
     ("S1", "python3 " + heredoc("PY", 'target = "a' + B + 'nb"'),
      "a heredoc body with only SINGLE backslashes -- the shape that "
      "survives transport intact and needs no warning"),
@@ -262,7 +281,7 @@ MUTATIONS = {
           r'_DOUBLED_BACKSLASH = re.compile(r"' + B + B + '")')],
         # flipping to a SINGLE-backslash detector makes every heredoc-body
         # case with any backslash warn, including S1 (single backslash only)
-        {"S1"},
+        {"S1", "J5"},
     ),
     "M2_heredoc_opener_recognized": (
         "only text INSIDE a recognized heredoc body may be scanned -- "
@@ -292,6 +311,16 @@ MUTATIONS = {
         # the terminator sweeps that trailing command into the (now
         # unterminated) body and flips S6 from silent to WARN.
         {"S6"},
+    ),
+    "M5_jq_own_arguments": (
+        "the scan stops where the `jq` command ends",
+        [(";|&" + B + "n]", "]")],
+        {"J8"},
+    ),
+    "M6_jq_word_boundary": (
+        "`run.jq` is a file name, not the command",
+        [('(?<![' + B + 'w.-])(?:--)?jq', '(?:--)?jq')],
+        {"J6"},
     ),
     "M4_all_openers_on_one_line": (
         "every heredoc opened on ONE opener line must get its body scanned, "

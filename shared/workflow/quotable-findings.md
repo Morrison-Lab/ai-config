@@ -19,6 +19,7 @@ The rule needs an explicit exception for absence findings, which instead should 
 A finding that cites `path:line` can be checked before it is posted: the line has to exist in the file at the commit under review.
 A line number past the file's last line is a failed quote, so drop the finding or re-read the file and cite the real line.
 In [mlg#319](https://github.com/Morrison-Lab/mlg/pull/319) a review cited line 150 of a 53-line file ([ai-config#5254](https://github.com/Morrison-Lab/ai-config/issues/5254)).
+`python3 scripts/check-report-citations.py <report> --repo <checkout>` lists each cited file, line and commit that does not exist, in your own report or in one a subagent returned.
 Cite a line of the file you read, not a line of the diff hunk or a count carried over from another file.
 
 ## A version said not to exist is a claim about today

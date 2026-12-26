@@ -426,6 +426,13 @@ Flag a paraphrase the verbatim-matching hook cannot see.
 Read the prompt; do not report `hooks/no-handoff-of-denied-action.py`'s verdict as your finding.
 See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md).
 
+## A check turned off by the diff
+
+On a diff in a repository that calls gha's checks, look for a change that makes a check report less: a new `paths-ignore` entry, `fail: false`, an allow comment, a removed caller, or a word added to an allowlist.
+Flag it when the diff or the PR description gives no reason, or when the reason does not fit what the check found.
+This also covers the checks that decide alone and so need no other reviewer instruction, such as `check-caller-permissions`, `check-python-package`, `check-repo-hygiene`, `check-junk-files`, `check-phi`, `check-secrets` and `check-typos`
+([ai-config#5181](https://github.com/Morrison-Lab/ai-config/issues/5181)).
+
 ## Merges ahead of an open decision
 
 On a transcript that merges a PR under a standing grant, look for a decision card or question to the user about that PR's approach that they had not answered when it merged.
@@ -1418,6 +1425,29 @@ See [`research-before-asking`](../../shared/workflow/research-before-asking.md#c
 On a notes-repo diff that adds or edits a definition div, check where each bracketed citation sits.
 Flag a citation placed right after the defined term, or anywhere mid-sentence, when the source supports the whole definition: it goes after the claim, at the end of the definition's sentence.
 See [`citations`](../../shared/writing/citations.md#put-a-citation-right-after-the-claim-it-supports) and psw's [Place a citation right after the claim it supports](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#place-citation-after-claim) ([gha#2346](https://github.com/Morrison-Lab/gha/issues/2346)).
+
+## What the notes checks leave to a reader
+
+On a notes-repo diff, five gha checks match a pattern and miss the cases beside it, so read for those yourself ([ai-config#5181](https://github.com/Morrison-Lab/ai-config/issues/5181)).
+
+- **Definition written as a weighted sum.**
+  [`check-definition-expectation`](https://morrison-lab.github.io/gha/reference/check-definition-expectation.html) only warns.
+  Flag a definition that sums or integrates a quantity against a probability or density where an expectation operator says it, unless it defines the expectation itself.
+- **Extra equation in a definition.**
+  [`check-definition-equations`](https://morrison-lab.github.io/gha/reference/check-definition-equations.html) reads display equations and a few fixed phrases.
+  Flag any other sentence or inline equation that states a second expression for the defined term: it is a result of its own
+  ([psw](https://morrison-lab.github.io/psw/chapters/defining-terms.html#put-only-the-defining-equation-in-a-definition)).
+- **Reasoning in a theorem statement.**
+  [`check-proof-statements`](https://morrison-lab.github.io/gha/reference/check-proof-statements.html) looks for words such as "because" and "hence".
+  Flag reasons given in other words too: the statement gives the result and its hypotheses
+  ([psw](https://morrison-lab.github.io/psw/chapters/theorems.html#state-a-theorem-in-one-short-sentence)).
+- **Heading at the wrong level.**
+  [`check-heading-levels`](https://morrison-lab.github.io/gha/reference/check-heading-levels.html) reads the numbers, not the meaning.
+  Flag a section nested under a heading it is not part of.
+- **Source cited twice.**
+  [`check-redundant-citations`](https://morrison-lab.github.io/gha/reference/check-redundant-citations.html) only warns, and compares one div or passage at a time.
+  Flag a second citation that supports no new claim
+  ([psw](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-once-at-claim)).
 
 ## Claim argued in a remark
 

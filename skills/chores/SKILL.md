@@ -112,10 +112,10 @@ gh pr list --repo "$REPO" --state open --limit 200 \
   | jq -r --argjson ids "$IDS" --argjson req "$REQ" --argjson exc "$EXC" '.[] | select(
           ((.number as $n | $exc | index($n)) == null)
           and (
-          (.author.login | test("^(app/(dependabot|renovate)|(dependabot|renovate)\\[bot\\])$"))
+          (.author.login | test("^(app/(dependabot|renovate)|(dependabot|renovate)[[]bot[]])$"))
           or (
             (
-              (.author.login | test("^(app/github-actions|github-actions\\[bot\\]|github-actions)$"))
+              (.author.login | test("^(app/github-actions|github-actions[[]bot[]]|github-actions)$"))
               or ((.author.login as $a | $ids | index($a)) != null)
               or any(.assignees[].login; . as $x | ($ids | index($x)) != null)
               or ((.number as $n | $req | index($n)) != null)

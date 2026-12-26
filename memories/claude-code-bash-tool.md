@@ -321,5 +321,6 @@ A Linux cloud container has it set to `/tmp` (2026-12-25).
 The collapse described in [`heredoc-backslash-collapse`](../shared/coding/heredoc-backslash-collapse.md) is not limited to heredocs.
 On the same machine `test("\\*\\*Claude finished")` reached `jq` with single backslashes, and `jq` refused the filter with `invalid escape`.
 
-- **Do:** use a filter with no backslash, such as `startswith("**Claude finished")` or `test("Claude finished")`.
+- **Do:** use a filter with no backslash, such as `startswith("**Claude finished")`, or `test("[*][*]Claude finished")` when it must be a pattern.
+  `([^0-9]|$)` stands in for a word boundary after a number.
 - **Don't:** add more backslashes until the filter passes.

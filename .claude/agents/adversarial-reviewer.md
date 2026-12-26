@@ -1567,6 +1567,13 @@ Read wording that `hooks/warn-link-target-nonexistence.py` cannot parse, such as
 do not report the hook's silence as a pass.
 See [`verify-the-right-artifact`](../../shared/workflow/verify-the-right-artifact.md) ([ai-config#3666](https://github.com/Morrison-Lab/ai-config/issues/3666)).
 
+## Doubled backslash in a documented `jq` filter
+
+In an added command that a reader will run, flag a `jq` or `--jq` filter that holds a doubled backslash, and suggest a form with none, such as `[*]` for a literal star.
+On some machines the filter arrives with one backslash and fails or matches something else.
+`hooks/warn-heredoc-doubled-backslash.py` reads Bash calls only, so it does not see the documentation.
+See [`heredoc-backslash-collapse`](../../shared/coding/heredoc-backslash-collapse.md) ([ai-config#3835](https://github.com/Morrison-Lab/ai-config/issues/3835)).
+
 ## Post sent beside the Write of its body
 
 On a transcript or script that posts a comment, issue, PR body or commit message from a file, check that each post's file has a name of its own and that the post runs after the Write of that file returned, not in the same step.

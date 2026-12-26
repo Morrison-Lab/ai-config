@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse guard: a heredoc body carries a doubled backslash.
+"""PreToolUse guard: a heredoc body or a `jq` filter carries a doubled backslash.
 
 ## The transport hazard
 
@@ -49,6 +49,11 @@ unquoted) for a line containing two consecutive backslashes. It does not
 attempt to reason about WHAT the doubled backslash means (a Python string
 literal, a shell escape, a regex) -- only that one is present, which is
 enough to prompt a second look per the remedy above.
+
+The collapse also reaches quoted arguments (ai-config#3835): a filter typed with
+`test("\\\\*")` reached `jq` with one backslash, which `jq` refuses. So a doubled
+backslash after a `jq` or `--jq` word is noted too, outside heredoc bodies. Other
+arguments are not read, since there a doubled backslash is often meant.
 
 Fails OPEN on any parse trouble, same as every guard here.
 """
@@ -176,6 +181,31 @@ def find_offenses(command):
     return out
 
 
+
+# `jq` as a command or a flag, not part of a longer word such as `x.jq`.
+_JQ = re.compile(r"(?<![\w.-])(?:--)?jq(?![\w.-])")
+
+
+def find_jq_offense(command):
+    """The first line, from a `jq` word on, that holds two consecutive
+    backslashes outside every heredoc body, or None."""
+    for _delim, body, _opener_line in _heredoc_bodies(command):
+        command = command.replace(body, "", 1)
+    word = _JQ.search(command)
+    if word is None:
+        return None
+    lines = command[word.start():].split("\n")
+    return next((line for line in lines if _DOUBLED_BACKSLASH.search(line)), None)
+
+
+JQ_NOTE = (
+    "This `jq` filter carries a doubled backslash:\n\n    {line}\n\n"
+    "On some transports it arrives as one, and `jq` then fails or matches "
+    "something else (ai-config#3835). Write the filter without a backslash: "
+    "`[*]` for a literal star, `[.]` for a dot, `([^0-9]|$)` for the end of a "
+    "number, or `contains()` and `startswith()` for plain text."
+)
+
 NOTE = (
     "A heredoc body in this command (delimiter `{delim}`, line {line_no}) "
     "carries a doubled backslash:\n\n"
@@ -256,31 +286,31 @@ def main() -> int:
 
     try:
         offenses = find_offenses(command)
+        jq_line = None if offenses else find_jq_offense(command)
     except Exception as exc:  # fail open on any parse trouble
         print(f"warn-heredoc-doubled-backslash: could not parse command "
               f"({exc})", file=sys.stderr)
         return 0
 
-    if not offenses:
-        return 0
-
-    delim, line, line_no = offenses[0]
-
-    out = {
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "additionalContext": NOTE.format(
-                delim=delim, line=line.strip(), line_no=line_no,
-            ),
-        },
-    }
-    if not os.environ.get("ANTIGRAVITY_AGENT"):
-        out["systemMessage"] = (
+    if offenses:
+        delim, line, line_no = offenses[0]
+        note = NOTE.format(delim=delim, line=line.strip(), line_no=line_no)
+        summary = (
             f"Heredoc `{delim}` line {line_no} carries a doubled backslash; "
             "this transport can collapse it to one on arrival -- build the "
             "character instead of typing it doubled, and print repr() "
             "before writing."
         )
+    elif jq_line:
+        note = JQ_NOTE.format(line=jq_line.strip()[:200])
+        summary = ("A `jq` filter carries a doubled backslash, which some transports "
+                   "collapse to one; write it without a backslash.")
+    else:
+        return 0
+
+    out = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": note}}
+    if not os.environ.get("ANTIGRAVITY_AGENT"):
+        out["systemMessage"] = summary
     print(json.dumps(out))
     return 0
 

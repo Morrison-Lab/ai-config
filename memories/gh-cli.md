@@ -212,7 +212,7 @@
   For a quick multi-PR scan, capture it directly:
   ```bash
   gh api repos/<owner>/<repo>/issues/<N>/comments --paginate \
-    | jq -s '[.[][] | select(.body | test("\\*\\*Claude finished"))] | last.body
+    | jq -s '[.[][] | select(.body | test("[*][*]Claude finished"))] | last.body
              | capture("review-data:\\s*(?<j>\\{[\\s\\S]*?\\})\\s*-->").j
              | fromjson | {verdict, findings: (.findings | length)}'
   ```

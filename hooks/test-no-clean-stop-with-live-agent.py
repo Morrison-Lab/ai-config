@@ -375,8 +375,7 @@ cases = [
         False,
     ),
     (
-        "a partly-stamped transcript is ambiguous, so it arms rather than "
-        "trusting file order",
+        "a replayed check does not discharge an unstamped notification",
         [
             stamped(dispatch(), "2026-09-17T10:00:00Z"),
             notification(),
@@ -391,11 +390,118 @@ cases = [
         False,
     ),
     (
-        "mixed aware and naive stamps are ambiguous, so they arm",
+        "a check after an unstamped notification discharges (ai-config#4669)",
+        [
+            stamped(dispatch(), "2026-09-17T10:00:00Z"),
+            notification(),
+            stamped(liveness(), "2026-09-17T10:06:00Z"),
+            assistant(CLEAN),
+        ],
+        False,
+    ),
+    (
+        "one unstamped check among stamped ones does not arm for good "
+        "(ai-config#4669)",
+        [
+            stamped(dispatch(), "2026-09-17T10:00:00Z"),
+            stamped(notification(), "2026-09-17T10:05:00Z"),
+            liveness(),
+            stamped(liveness(), "2026-09-17T10:06:00Z"),
+            assistant(CLEAN),
+        ],
+        False,
+    ),
+    (
+        "an unstamped check after a stamped notification does not discharge, "
+        "since it may be a replayed one",
+        [
+            stamped(dispatch(), "2026-09-17T10:00:00Z"),
+            stamped(notification(), "2026-09-17T10:05:00Z"),
+            liveness(),
+            assistant(CLEAN),
+        ],
+        True,
+    ),
+    (
+        "an unstamped check inside a replayed block does not discharge",
+        [
+            stamped(dispatch(), "2026-09-17T10:00:00Z"),
+            stamped(notification(), "2026-09-17T10:05:00Z"),
+            stamped(assistant("older text"), "2026-09-17T09:58:00Z"),
+            liveness(),
+            assistant(CLEAN),
+        ],
+        True,
+    ),
+    (
+        "an unstamped notification below a replayed block outranks an "
+        "earlier check",
+        [
+            stamped(dispatch(), "2026-09-17T10:00:00Z"),
+            stamped(liveness(), "2026-09-17T10:05:00Z"),
+            stamped(assistant("older text"), "2026-09-17T09:58:00Z"),
+            notification(),
+            assistant(CLEAN),
+        ],
+        True,
+    ),
+    (
+        "an unstamped dispatch after a stamped check re-arms",
+        [
+            stamped(dispatch(), "2026-09-17T10:00:00Z"),
+            stamped(liveness(), "2026-09-17T10:05:00Z"),
+            dispatch(),
+            assistant(CLEAN),
+        ],
+        True,
+    ),
+    (
+        "a stamp with no zone is read as UTC, so a later check discharges",
         [
             stamped(dispatch(), "2026-09-17T10:00:00Z"),
             stamped(notification(), "2026-09-17T10:05:00"),
             stamped(liveness(), "2026-09-17T10:06:00Z"),
+            assistant(CLEAN),
+        ],
+        False,
+    ),
+    (
+        "a worktree query through PowerShell counts (ai-config#6977)",
+        [
+            dispatch(),
+            notification(),
+            liveness("PowerShell", "git -C C:/w worktree list --porcelain"),
+            assistant(CLEAN),
+        ],
+        False,
+    ),
+    (
+        "a check does not discharge an unstamped dispatch that no stamped "
+        "record precedes",
+        [
+            dispatch(),
+            stamped(liveness(), "2026-09-17T09:59:00Z"),
+            assistant(CLEAN),
+        ],
+        True,
+    ),
+    (
+        "the check run again after that one does discharge",
+        [
+            dispatch(),
+            stamped(liveness(), "2026-09-17T09:59:00Z"),
+            stamped(liveness(), "2026-09-17T10:00:00Z"),
+            assistant(CLEAN),
+        ],
+        False,
+    ),
+    (
+        "a replayed copy of the check just above an unstamped dispatch does "
+        "not discharge",
+        [
+            stamped(liveness(), "2026-09-17T09:59:00Z"),
+            dispatch(),
+            stamped(liveness(), "2026-09-17T09:59:00Z"),
             assistant(CLEAN),
         ],
         True,

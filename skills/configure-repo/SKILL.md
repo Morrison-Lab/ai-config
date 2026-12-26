@@ -64,6 +64,8 @@ A relayed card tap was not enough on 2026-12-17: auto mode refused the create un
    (and into a `CLAUDE.md` that does not import `AGENTS.md`),
    registers the marketplace in `.claude/settings.json`,
    and adds `.Rbuildignore` entries in an R package.
+   When the package's CI checks its version, the script prints a `note` line saying what that check wants;
+   follow it in the same PR.
    Pass `--enable-plugin` only for a repository whose sessions get the plugin no other way,
    since a second copy fires every hook twice (the script's docstring explains).
    When it reports that `.gitignore` hides a wired file,

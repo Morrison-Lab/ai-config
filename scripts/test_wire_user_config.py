@@ -230,7 +230,8 @@ class WireUserConfig(unittest.TestCase):
         rule = wire.BRANCH_PUSH_AUTO_MODE_RULE
         self.assertIn("`claude/`", rule)
         self.assertIn("every destination ref starts with `claude/`", rule)
-        for excluded in ("--force", "--force-with-lease", "`main`", "`gh-pages`",
+        for excluded in ("`-f`", "--force", "--force-with-lease", "--force-if-includes",
+                         "names no destination ref", "`main`", "`gh-pages`",
                          "`--all`", "`--mirror`", "`--prune`", "`--delete`",
                          "empty-source refspec", "deleting branches",
                          "pushing tags", "ALLOW_LARGE_PR=1"):

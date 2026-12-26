@@ -30,12 +30,15 @@ FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n(.*?)^[ \t]*\1[ \t]*$", re.S | 
 # so "the return type of" or "the docs say" is not an ask.
 VERB = r"(?:type|paste|say|reply|respond|send)"
 ASK = re.compile(
-    r"(?:[:;,]\s*|\b(?:please|just|then|(?:can|could|would)\s+you|you\s+(?:can|should|need\s+to|must)"
+    # ", say `Org/repo`" gives an example (ai-config#5786).
+    r"(?:(?!,\s*say\s+`[\w.-]+/[\w.-]+`)[:;,]\s*|\b(?:please|just|then|(?:can|could|would)\s+you|you\s+(?:can|should|need\s+to|must)"
     r"|(?:need|want|like|asking|ask)\s+you\s+to)\s+)" + VERB + r"\b"
     # A sentence-initial verb is an imperative unless its object is a verb's subject ("Type `int` encodes").
     # "Ready for your merge word:", "approve with": asks that use none of the verbs (ai-config#5685).
     r"|\b(?:merge|approval)\s+(?:word|line)s?\b|\bapprove\s+(?:\w+\s+)?with\b"
-    r"|^\s*" + VERB + r"\b(?!\s+(?:`(?!mwc\b|approve\b|retry\b|merge\b)[^`\n]*`|\"(?!mwc\b|approve\b|retry\b|merge\b)[^\"\n]*\"|\u201c(?!mwc\b|approve\b|retry\b|merge\b)[^\u201d\n]*\u201d|(?![`\"\u201c]|mwc\b|approve\b|retry\b|merge\b)\S+)\s+(?:(?!this\b|thus\b|plus\b)[a-z]{3,}s|is|has|does|are|was|were|have|will|can|must|should)\b)",
+    r"|^\s*" + VERB + r"\b(?!\s+(?:`(?!mwc\b|approve\b|retry\b|merge\b)[^`\n]*`|\"(?!mwc\b|approve\b|retry\b|merge\b)[^\"\n]*\"|\u201c(?!mwc\b|approve\b|retry\b|merge\b)[^\u201d\n]*\u201d|(?![`\"\u201c]|mwc\b|approve\b|retry\b|merge\b)\S+)\s+(?:(?!this\b|thus\b|plus\b)[a-z]{3,}s|is|has|does|are|was|were|have|will|can|must|should)\b"
+    # The noun: "Type `int` in Python is arbitrary precision" (ai-config#5671).
+    r"|(?<=\btype)\s+`(?!mwc\b|approve\b|retry\b|merge\b)[^`\s]*`\s+(?:in|of|from|for)\s+(?:\w+\s+){1,2}(?:is|has|does|are|was)\b)",
     re.I)
 # An inline line counts only as the verb's own object: "type `X`",
 # "reply with `X`", "type this line: `X`". "paste the log from `debug.log`" does not.

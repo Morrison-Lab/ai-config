@@ -276,8 +276,16 @@ still running minutes later with fuller output.
 
 - **Do:** pass a plain foreground command (no trailing `&`) under
   `run_in_background: true` --- its own backgrounding is sufficient.
+- **Do:** write a long render or test run as one plain command, with its
+  environment variables inline:
+  `LANG=C.UTF-8 quarto render chapters/x.qmd --to html > /tmp/render.log 2>&1`.
 - **Don't:** add your own `&`/`nohup`/`disown` on top --- the two
   mechanisms race, and the tool's own notification wins, falsely.
+- **Don't:** wrap the command in `( ... ) &`, in `eval`, or in a chain of
+  `export VAR="$(...)"` steps.
+  Such a render waited about four hours on an approval prompt nobody saw
+  ([ai-config#5701](https://github.com/Morrison-Lab/ai-config/issues/5701), 2026-11-16),
+  and a worker restart kills a job started with a shell `&` without a notice.
 
 (2026-08-27, same session: `python3 -u scripts/test_hooks.py > log 2>&1
 &` reported complete in seconds with a 3-line log; the identical

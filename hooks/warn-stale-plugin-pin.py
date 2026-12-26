@@ -251,7 +251,7 @@ def stale_lines(record: dict, here: Path, root: Path) -> list[str]:
         if name != PLUGIN or not marketplace or not isinstance(entries, list):
             continue
         clone = root / "marketplaces" / marketplace
-        head = git(clone, "rev-parse", "HEAD")
+        head = git(clone, "rev-parse", "HEAD", quiet=True)
         if head is None:
             print(f"warn-stale-plugin-pin: no git clone at {clone}; "
                   f"cannot compare {key}", file=sys.stderr)

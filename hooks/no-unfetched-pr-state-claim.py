@@ -237,10 +237,27 @@ REF_RX = re.compile(
 )
 
 
-def claim_refs(sentence):
-    """{(repo or None, number)} named in `sentence`."""
+# A reference the sentence itself calls an issue: "closes lds#3250", "issue #40",
+# or a link to `/issues/40` (ai-config#5674). An issue is never merged or reviewed.
+ISSUE_BEFORE_RX = re.compile(
+    r"\b(?:clos(?:e|es|ed|ing)|fix(?:es|ed)?|resolv(?:e|es|ed)|issues?)\s+\[?\Z", re.I)
+ISSUE_LINK_AFTER_RX = re.compile(r"\]\(https://github\.com/[\w.-]+/[\w.-]+/issues/\d")
+
+
+def claim_refs(sentence, drop_issues=False):
+    """{(repo or None, number)} named in `sentence`.
+
+    With `drop_issues`, for a claim about merging or review, a reference the
+    sentence calls an issue is left out while another reference remains.
+    """
+    matches = list(REF_RX.finditer(sentence))
+    if drop_issues:
+        kept = [m for m in matches
+                if not ISSUE_BEFORE_RX.search(sentence, 0, m.start())
+                and not ISSUE_LINK_AFTER_RX.match(sentence, m.end())]
+        matches = kept or matches
     out = set()
-    for m in REF_RX.finditer(sentence):
+    for m in matches:
         if m.group(3):
             out.add(((m.group(2) or "").lower() or None, m.group(3)))
         elif m.group(5):
@@ -504,7 +521,7 @@ def find_merge_claim(prose, merge, relay=False):
             continue
         if UNVERIFIED_RX.search(sentence):
             continue
-        named = claim_refs(sentence)
+        named = claim_refs(sentence, drop_issues=True)
         missing = sorted((r for r in named if not _covered(r, merge)), key=lambda r: int(r[1]))
         if named and not missing:
             continue
@@ -531,7 +548,8 @@ def find_claim(prose, prs, pr_list, work, merge=frozenset()):
                 continue
             if pr_list:
                 continue
-            named = claim_refs(sentence)
+            # "is still open" can be about an issue; merge and review wording cannot.
+            named = claim_refs(sentence, drop_issues=strong)
             missing = sorted((r for r in named if not _covered(r, prs)), key=lambda r: int(r[1]))
             if named and not missing:
                 continue

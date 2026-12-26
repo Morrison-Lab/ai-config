@@ -48,7 +48,7 @@ jobs:
 """
 STUB = """import json, os, sys
 open(os.path.join(os.environ["STUB_LOG"], os.path.basename(__file__) + ".env"), "w", encoding="utf-8").write(
-    json.dumps({k: v for k, v in os.environ.items() if k.startswith(("TERM_LINKS_", "NLB_", "CTR_", "RC_", "CAW_", "QL_", "TYPOS_"))}))
+    json.dumps({k: v for k, v in os.environ.items() if k.startswith(("TERM_LINKS_", "NLB_", "CTR_", "RC_", "CRDL_", "CAW_", "QL_", "TYPOS_"))}))
 code = int(open(".stub-exit", encoding="utf-8").read().strip()) if os.path.exists(".stub-exit") else 0
 if code:
     print(os.environ.get("STUB_FINDINGS") or "::error file=chapters/a.qmd,line=3::unlinked-first-use: model")
@@ -107,6 +107,7 @@ def stub_dir():
     for sub, name in (("check-term-links", "check-term-links.py"), ("check-new-line-breaks", "check-new-line-breaks.py"),
                       ("check-title-references", "check-title-references.py"),
                       ("check-self-credits", "check-self-credits.py"),
+                      ("check-result-definition-links", "check-result-definition-links.py"),
                       ("check-typos", "check-typos.py"),
                       ("check-avoided-words", "check-avoided-words.py"),
                       ("check-quarto-links", "check-quarto-links.py")):
@@ -404,6 +405,18 @@ expect("T96 an annotation gate makes self-credits blocking", env_rc.get("RC_FAIL
 verdict, out = run("git push origin feat", make_repo({"c.yml": SELF_CREDITS + "      fail: true\n"}), 1)
 expect("T97 a failing self-credits check denies the push and is named",
        (verdict, "check-self-credits failed" in json.dumps(out)), ("DENY", True))
+
+# ai-config#5681: mds#819's result with no definition link passed CI and failed the merge gate.
+RESULT_LINKS = SELF_CREDITS.replace("check-self-credits", "check-result-definition-links").replace(
+    "      config: '.github/works.yml'\n", "")
+for case, extra_files, fail, code, want in (
+        ("a warn-only result-links finding passes where no gate reads warnings", {}, "false", 0, "silent"),
+        ("a result-links finding denies a push to a repo with an annotation gate",
+         {"annotation-gate.yml": GATE}, "true", 1, "DENY")):
+    verdict, out = run("git push origin feat", make_repo({"c.yml": RESULT_LINKS, **extra_files}), code)
+    env_crdl = json.load(open(os.path.join(LOG, "check-result-definition-links.py.env"), encoding="utf-8"))
+    expect("T101 " + case, (verdict, env_crdl.get("CRDL_FAIL"), env_crdl.get("CRDL_PATHS_IGNORE")),
+           (want, fail, "_extensions/**,latex-macros/**"))
 
 # A tracked edit that the push does not carry must not deny it: CI never sees that edit.
 # HEAD's a.qmd holds the one line "y", and the working copy adds a second, uncommitted line.

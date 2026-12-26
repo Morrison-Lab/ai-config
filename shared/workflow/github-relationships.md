@@ -13,6 +13,13 @@ Write the prose if it helps a reader, and for issues make the relationship call 
 | Stacked PR | The PR's base branch, plus a `> [!IMPORTANT]` alert leading the body ([`surface-merge-order`](surface-merge-order.md)). No blocked-by link: GitHub rejects a PR on either end of a dependency (422 "Source issue may only be an issue" or "Target issue may only be an issue", measured on `dependencies/blocked_by`, #5442), so PR-to-PR cannot be recorded. When an issue says it is blocked by a PR, no call can record that either: reword the cue ("needs #N merged first") or link the issue that PR closes |
 | PR is part of an issue that other PRs also serve | "Part of #N" in the PR body: GitHub shows the reference in the issue's sidebar. No call exists: a PR cannot be a sub-issue (a known GitHub limit, not measured here), and `Closes` would close the issue early. |
 
+When a PR delivers only part of an issue ([ai-config#5700](https://github.com/Morrison-Lab/ai-config/issues/5700)):
+
+- **Do:** write "Part of #N" in its body, file what is left as its own issue, and attach that issue as a sub-issue of #N.
+- **Don't:** write a closing keyword for #N beside a sentence that says some of the work stays in #N.
+  The merge closes #N whatever the sentence says, as [#5864](https://github.com/Morrison-Lab/ai-config/pull/5864) did.
+  `hooks/warn-deferred-closing-keyword.py` warns on that pair.
+
 `<id>` is the numeric `id` from `GET /repos/{owner}/{repo}/issues/<n>`, not the issue number.
 Use the REST API, not GraphQL, which cloud sessions block.
 

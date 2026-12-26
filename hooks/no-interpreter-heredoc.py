@@ -125,6 +125,8 @@ _WRAPPERS = {"sudo", "env", "command", "exec", "time", "nohup", "nice",
 _WRAPPER_VALUE_OPTS = {"-u", "-g", "-C", "-U", "-h", "-p", "-r", "-t"}
 # interpreter options that take a VALUE as the next token (`python -W ignore`)
 _INTERPRETER_VALUE_OPTS = {"-W", "-X", "-Q", "--check-hash-based-pycs"}
+# Options in that set that take no value for another interpreter (ai-config#4303).
+_BARE_FLAGS = {"perl": {"-W", "-X", "-Q"}, "ruby": {"-W", "-Q"}}
 _DURATION = re.compile(r"^[0-9.]+[smhd]?$")
 _INFO_FLAGS = {"--version", "-V", "-h", "--help", "-version"}
 _ENV_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
@@ -180,8 +182,9 @@ def _program(argv):
     return name, argv[i + 1:], override
 
 
-def _positionals(args):
+def _positionals(args, name):
     """ARGS minus options and redirections (`> f`, `2>&1`, `>>f`)."""
+    bare = _BARE_FLAGS.get(name.rstrip("0123456789."), set())
     out, i = [], 0
     while i < len(args):
         arg = args[i]
@@ -192,7 +195,7 @@ def _positionals(args):
             i += 3  # `2 > f`: the fd, the operator, and its target
         elif _REDIRECT_WITH_TARGET.match(arg):
             i += 1
-        elif arg in _INTERPRETER_VALUE_OPTS:
+        elif arg in _INTERPRETER_VALUE_OPTS - bare:
             i += 2
         else:
             if arg == "-" or not arg.startswith("-"):
@@ -201,10 +204,10 @@ def _positionals(args):
     return out
 
 
-def _reads_script_from_stdin(args):
+def _reads_script_from_stdin(args, name):
     if any(a in _INFO_FLAGS for a in args):
         return False  # `python3 --version <<EOF` runs no script at all
-    positionals = _positionals(args)
+    positionals = _positionals(args, name)
     if not positionals:
         return True
     # the stdin marker only counts as the SCRIPT when it comes first;
@@ -218,7 +221,7 @@ def interpreter_feed(opener_line):
     for argv in _segments(opener_line):
         name, args, override = _program(argv)
         if (name and _INTERPRETER.match(name)
-                and _reads_script_from_stdin(args)):
+                and _reads_script_from_stdin(args, name)):
             # the override counts only on the interpreter's OWN command, not
             # on an unrelated one earlier on the line
             return name, override

@@ -99,11 +99,19 @@ SHOULD_DENY = [
     ("D24", ("cat " + heredoc("A", "plain") + "\npython3 - "
              + heredoc("EOF", LATEX)).replace("\n", "\r\n"),
      "a CRLF heredoc closes, so the next one is still read (#5371)", {}),
+    ("D25", "perl -W " + heredoc("EOF", LATEX),
+     "perl's bare -W with the script on stdin", {}),
+    ("D26", "perl -W - a.txt " + heredoc("EOF", LATEX),
+     "perl's bare -W, then the stdin script", {}),
     ("D21", "R --no-save " + heredoc("EOF", LATEX),
      "R reading its script from stdin", {}),
 ]
 
 SHOULD_ALLOW = [
+    ("A40", "perl -W a.pl " + heredoc("EOF", LATEX),
+     "perl's -W takes no value, so a.pl is the script (#4303)", {}),
+    ("A41", "ruby -W a.rb " + heredoc("EOF", LATEX),
+     "ruby's -W takes no separate value either", {}),
     ("A1", "python3 - " + heredoc("EOF", "print('hello')"),
      "interpreter heredoc with no backslash or backtick", {}),
     ("A2", "cat " + heredoc("EOF", "plain text"),
@@ -233,7 +241,7 @@ MUTATIONS = {
         "a script path (or `-` after one) means the heredoc is data",
         [('    return positionals[0] == "-" or positionals[0] == "/dev/stdin"',
           '    return True')],
-        {"A5", "A6", "A11"},
+        {"A5", "A6", "A11", "A40", "A41"},
     ),
     "M14_interpreter_value_options": (
         "`-W ignore` consumes its value",

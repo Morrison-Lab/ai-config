@@ -1291,6 +1291,14 @@ Do not report a message that answers his own request for the command, or one tha
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control) ([ai-config#6565](https://github.com/Morrison-Lab/ai-config/issues/6565)).
 Also report a plugin update that ran `claude plugin update` without `--scope` in one folder and called the computer updated while `installed_plugins.json` there lists project or local pins: each needs its own update from its `projectPath` (`scripts/update-plugin-pins.py`).
 
+## Work left waiting for hosted minutes
+
+When a job was refused for billing, check that the agent moved it in the same turn: to the WWU cluster, to `private-runner`, or to a manual trigger that blocks nothing.
+Report a message, reminder, issue or PR body that waits for GitHub-hosted minutes or a billing reset, in any wording, including a paraphrase `hooks/no-wait-for-hosted-minutes.py` does not match.
+Report a required check in a private repository that only a hosted machine can satisfy.
+Do not report a plain statement that the minutes ran out beside where the job runs now.
+See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#actions-budget) ([ai-config#7500](https://github.com/Morrison-Lab/ai-config/issues/7500)).
+
 ## Settings step handed to the user after a refusal
 
 On a transcript where GitHub refused a cloud call (a 403 on a ruleset, Pages or settings call) or a step needed Ezra's credentials, check that the agent ran the step on his computer through Remote Control and read the result back.

@@ -264,6 +264,14 @@ The rest are prose because no condition in the transcript can decide them.
 - Confirm a billing failure from the check-run annotations before reporting it.
   A job that fails in about two seconds is usually billing, not code.
   Not hookable: it depends on a live GitHub state.
+- **Never wait for hosted minutes.**
+  Once a billing refusal is confirmed, move the job in the same turn (Ezra, 2026-12-25: "never wait for github minutes", [ai-config#7500](https://github.com/Morrison-Lab/ai-config/issues/7500)).
+  `hooks/no-wait-for-hosted-minutes.py` denies a post, or a reminder an agent sets for itself, that says to wait.
+  - **Do:** send R checks, tests and renders to the WWU cluster through gha's [`condor-batch`](https://github.com/Morrison-Lab/gha/blob/main/.github/actions/condor-batch/action.yml) action.
+  - **Do:** in a private repository, run small API jobs and AI reviews on `private-runner`.
+  - **Do:** make a macOS or Windows job manual (`workflow_dispatch`), so it blocks no pull request.
+  - **Don't:** report work as "waiting for minutes", or schedule a reminder for the billing reset.
+  - **Don't:** leave a required check that only a hosted machine can satisfy.
 
 ## Recording what is learned
 

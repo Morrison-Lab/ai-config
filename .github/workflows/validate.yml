@@ -1,6 +1,20 @@
 name: validate
 
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  # With `pr_number`, also runs the checks that diff a PR against its base;
+  # pr-ci-watchdog.yml dispatches it on the PR's own branch for a head whose
+  # run never started (ai-config#6428). Every job checks out the dispatched
+  # ref, never `refs/pull/N/merge`: a dispatch from the default branch would
+  # then run the PR's code with the default branch's cache (CodeQL's
+  # cache-poisoning alert), so the PR's merge with its base is not checked.
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'Pull request number to check'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -483,7 +497,8 @@ jobs:
         # ai-config#5087: the selector that decides which hook suites a change can affect.
         run: python3 scripts/test_changed_selection.py
       - name: Run validate-workflow guard tests
-        # ai-config#1730: the new-line-breaks job's pull_request gate and base-ref.
+        # ai-config#1730: the new-line-breaks job's pull_request gate and base-ref;
+        # ai-config#6428: a dispatch with pr_number checks that PR.
         run: python3 scripts/test_validate_workflow.py
       - name: Run check-merge-commit-ci tests
         # Post-merge CI verification: every workflow run on a merge commit,
@@ -1071,7 +1086,8 @@ jobs:
     uses: Morrison-Lab/gha/.github/workflows/lint-qmd.yml@v3
 
   new-line-breaks:
-    # Only a pull_request event supplies a base to diff against. On a push
+    # Only a pull_request event, or a dispatch that names a PR (ai-config#6428),
+    # supplies a base to diff against. On a push
     # run the action used to skip with a warning and conclude `success`, which
     # on the PR page is indistinguishable from having run and passed
     # (ai-config#1730: one PR showed a passing push run and a failing PR run
@@ -1081,7 +1097,7 @@ jobs:
     # this fixes the missing-base push status and nothing more.
     # scripts/test_validate_workflow.py pins this guard and the base-ref
     # expression below.
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || inputs.pr_number
     # Diff-scoped, blocking (ai-config#682, ported to gha#300): MD013 is off
     # repo-wide (see .markdownlint-cli2.jsonc) because most of the corpus has
     # drifted from the last semantic-line-breaks reformat. This only flags
@@ -1117,6 +1133,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read # the dispatched run's base-branch check
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1132,6 +1149,23 @@ jobs:
         run: >-
           git rev-parse --verify
           "origin/${{ github.base_ref || github.event.repository.default_branch }}^{commit}"
+      - name: Check that a dispatched run's PR targets the default branch
+        # A dispatch has no base_ref, so the steps below diff against the
+        # default branch, which is the wrong base for a stacked PR.
+        if: inputs.pr_number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          case "$PR_NUMBER" in
+            *[!0-9]*) echo "::error::pr_number must be a PR number."; exit 1 ;;
+          esac
+          base=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .base.ref)
+          if [ "$base" != "$DEFAULT_BRANCH" ]; then
+            echo "::error::PR $PR_NUMBER targets $base, not $DEFAULT_BRANCH; only its pull_request run can check it."
+            exit 1
+          fi
       - name: Check new markdown lines for missing semantic breaks
         uses: Morrison-Lab/gha/check-new-line-breaks@f7de7d78ed6d4e2a53bb45ed66d32a052fd54eca # v3 on 2026-12-24
         with:
@@ -1146,7 +1180,7 @@ jobs:
           # reusable workflow's typed `boolean`.
           fail: 'true'
           # Lines added relative to the PR base. The job-level `if:` above
-          # already restricts this job to pull_request events, so the
+          # already restricts this job to runs that name a PR, so the
           # base is never empty; the action's own skip-with-a-warning path (no
           # base ref) is no longer reachable from here. The base is the branch,
           # not `pull_request.base.sha`: this job checks out a merge with the

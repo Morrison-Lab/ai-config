@@ -72,9 +72,10 @@ KNOWN HOLES, so silence is not read as coverage:
   variable holding the /proc prefix (`for p in /proc/[0-9]*; do cat
   "$p/cmdline"; done`; `/proc/$pid/cmdline` itself is caught);
 - `ps -r`, which procps answers in BSD format with a COMMAND column;
-- a heredoc fed to a shell, and a substitution inside an unquoted heredoc
-  (all heredoc bodies are blanked, which trades this miss for silence on
-  commit messages);
+- a heredoc written to a file that a shell runs later, or fed to a remote
+  shell (`ssh host bash <<'EOF'`). A heredoc a local shell reads, and a
+  substitution in a heredoc whose delimiter is unquoted, are both scanned;
+  every other heredoc body is data, such as a commit message (ai-config#4408);
 - `docker top` and `docker run --pid=host ... ps aux`;
 - `top -b` under a toprc that saved the command-line toggle on;
 - other tools that print argv: `htop`, `atop`, `lsof +c0`,
@@ -133,8 +134,9 @@ try:
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
     from shellcmd import (COMMAND_WRAPPERS, ENV_ASSIGNMENT, SHELL_KEYWORDS,
-                          _comment_free, _heredoc_free, shell_c_expansions,
-                          simple_commands)
+                          RX_HEREDOC_OPEN, _comment_free, _heredoc_free,
+                          heredoc_terminator, shell_c_expansions,
+                          simple_commands, stdin_shell_scripts)
 except Exception as _exc:  # broken install; fail open and say so
     print(f"flag-argv-printing-process-listing: cannot load "
           f"scripts/lib/shellcmd.py ({_exc}); not evaluating",
@@ -566,10 +568,52 @@ def _pipelines(text):
     return [part for part in parts if part.strip()]
 
 
+def _heredoc_substitutions(command):
+    """The body of each substitution the shell expands inside a heredoc.
+
+    An unquoted delimiter (`<<EOF`) makes the body expand `$(...)` and
+    backticks before any program reads it; a quoted one (`<<'EOF'`, `<<\\EOF`)
+    does not. Quote characters in the body are plain text, so they are blanked
+    to find where a substitution starts, and `<(...)` is not expanded there.
+    """
+    found, pos = [], 0
+    while True:
+        opener = RX_HEREDOC_OPEN.search(command, pos)
+        if opener is None:
+            return found
+        # Heredocs opened on one line have their bodies stacked in order.
+        line_end = command.find("\n", opener.end())
+        if line_end == -1:
+            return found
+        openers = []
+        while opener is not None and opener.start() < line_end:
+            openers.append(opener)
+            opener = RX_HEREDOC_OPEN.search(command, opener.end())
+        pos = line_end + 1
+        for opener in openers:
+            end = heredoc_terminator(opener).search(command, pos)
+            body = command[pos:end.start() if end else len(command)]
+            pos = end.end() if end else len(command)
+            if opener.group(2) or "\\" in opener.group(3):
+                continue
+            plain = body.replace("'", " ").replace('"', " ")
+            for start, stop, _inner in _substitution_spans(plain):
+                if body[start] == "`":
+                    found.append(body[start + 1:stop - 1])
+                elif body[start] == "$":
+                    found.append(body[start + 2:stop - 1])
+
+
 def find_leak(command, depth=0):
     if depth > MAX_DEPTH:
         return None
     for line in shell_c_expansions(command):
+        in_heredocs = _heredoc_substitutions(line)
+        in_heredocs += [script for script, _ in stdin_shell_scripts(line)]
+        for text in in_heredocs[:MAX_BODIES]:
+            found = find_leak(text, depth + 1)
+            if found:
+                return found
         live = _comment_free(_heredoc_free(line))
         spans = _substitution_spans(live)
         for _start, _end, body in spans:

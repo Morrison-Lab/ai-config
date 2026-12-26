@@ -147,6 +147,8 @@ committed pass.
    - **Is it a correction or new rule from Ezra?**
      Then step 3 gives it three independent layers, a written policy, a gate and an audit, builds each or files an issue for it, and adds its row to `memories/correction-layers.csv`;
      step 5's report names the three layers and any that are only filed ([`layer-every-correction`](../../shared/workflow/layer-every-correction.md)).
+   - **Is it a rule about prose or page layout?**
+     Then its wording goes in psw first, and the ai-config file links the psw section ([`global-by-default`](../../shared/workflow/global-by-default.md#psw-holds-the-wording-of-a-writing-rule)).
 
 3. **Apply updates.** For each item:
    - Read the target file first (skill or memory) to understand current state

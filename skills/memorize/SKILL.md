@@ -68,6 +68,7 @@ those forms — this skill is what it hands off to once memory is the answer.
      project memory as short-lived, not-yet-durable staging, and update
      `MEMORY.md` there as an index entry too.
    - **General standing rule** — an always-apply working preference across ALL repos ("always link PRs in tables", "use Pacific time") → ai-config's own `AGENTS.md` (cross-agent) or `CLAUDE.md` / a `shared/` fragment (Claude-specific detail), committed to `Morrison-Lab/ai-config` by PR.
+     A rule about prose or page layout is stated in psw first, and the fragment links it ([`global-by-default`](../../shared/workflow/global-by-default.md#psw-holds-the-wording-of-a-writing-rule)).
      The plugin's `hooks/inject-core-rules.py` starts every session with `AGENTS.md`'s section index and an order to read it in full, so that is what makes the rule reach other projects.
      Keep the `AGENTS.md` entry to the rule in a line or two with a pointer, and put detail in a `shared/` fragment: `AGENTS.md` has a hard 32,768-byte cap.
      Measure `main` before writing the entry (`git show origin/main:AGENTS.md | wc -c` after a fetch), and your branch's file before the push (`wc -c AGENTS.md`):

@@ -67,6 +67,19 @@ class CommandLine(unittest.TestCase):
         self.git("commit", "-q", "-m", "x")
         self.assert_result(0, "examined 0 new writing file(s)")
 
+    def test_a_file_moved_in_from_another_directory_is_new(self):
+        self.git("switch", "-q", "main")
+        self.commit("memories/note.md", "# A note\n\nIt states a writing rule.\n")
+        self.git("switch", "-q", "-C", "topic")
+        self.git("mv", "memories/note.md", "shared/writing/note.md")
+        self.git("commit", "-q", "-m", "x")
+        self.assert_result(1, "shared/writing/note.md: link the psw section")
+
+    def test_the_committed_text_decides(self):
+        self.commit("shared/writing/new.md", "# New rule\n")
+        (self.root / "shared/writing/new.md").write_text(LINK, encoding="utf-8")
+        self.assert_result(1, "1 finding(s)")
+
     def test_companions_and_other_directories_are_skipped(self):
         for path in ("shared/writing/a.cases.md", "shared/writing/a.rationale.md",
                      "shared/writing/deep/a.md", "shared/workflow/a.md", "shared/writing/a.py"):

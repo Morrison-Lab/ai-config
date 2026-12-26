@@ -27,6 +27,7 @@ Never invent one of them to give a claim the look of support.
 
 The reviewer is asking for the source.
 Softening the wording, hedging the claim, or swapping in a vague attribution does not answer the finding.
+Before you add a hedge to satisfy the finding, ask where the claim came from.
 Find the source.
 Only if a real search finds none, keep the claim and say it is the author's judgment.
 

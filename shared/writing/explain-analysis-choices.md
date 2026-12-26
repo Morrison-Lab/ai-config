@@ -1,6 +1,6 @@
 # Explain every arbitrary analysis choice in the prose
 
-Explain each arbitrary analysis choice, such as a bin width, a cutoff or a random seed, in the prose next to it (Ezra, 2026-11-03, [ai-config#4905](https://github.com/Morrison-Lab/ai-config/issues/4905)).
+Explain each arbitrary analysis choice, such as a bin width, a cutoff or a random seed, in detail in the prose next to it (Ezra, 2026-11-03, [ai-config#4905](https://github.com/Morrison-Lab/ai-config/issues/4905)).
 psw holds the rule: [Explain every arbitrary analysis choice](https://morrison-lab.github.io/psw/chapters/supporting-claims.html#explain-analysis-choices).
 Read that section before you write or review an analysis.
 It lists the choices that count and what an explanation states.

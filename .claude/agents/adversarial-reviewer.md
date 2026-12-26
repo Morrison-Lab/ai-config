@@ -1448,9 +1448,10 @@ See [`global-by-default`](../../shared/workflow/global-by-default.md#project-mem
 
 ## Writing rule stated in ai-config
 
-On a diff that adds or edits a rule about prose, notation or page layout under `shared/writing/`, open the psw section that the file links and compare the two texts.
-Flag a rule that psw does not state, a second statement of a rule that psw does state, and a file that links psw's site with no section.
-When the diff cuts text because psw holds it, look up each cut sentence in psw, and flag any sentence that psw lacks.
+On a diff that adds or edits a rule about prose or page layout under `shared/`, `memories/`, `AGENTS.md` or `CLAUDE.md`, open the psw section that states the rule and compare the two texts.
+Where another guide holds the rule, such as pdv for a figure rule, compare with that guide instead.
+Flag a new rule that the guide does not state, a new second statement of a rule that the guide does state, and a link to the guide's site with no section.
+When the diff cuts text because psw holds it, look up each cut sentence in psw, and flag any sentence that psw lacks and the file no longer states.
 Read both texts yourself; do not report the output of `scripts/check-psw-home.py` as your finding.
 See [`global-by-default`](../../shared/workflow/global-by-default.md#psw-holds-the-wording-of-a-writing-rule) (Ezra, 2026-12-26).
 

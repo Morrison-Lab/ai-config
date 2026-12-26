@@ -6,11 +6,13 @@ shared/writing/ links to it (Ezra, 2026-12-26, ai-config#7506). The rule is in
 shared/workflow/global-by-default.md; this is the half a diff can decide.
 
 A branch *adds a writing fragment* when it adds a `.md` file directly under
-`shared/writing/` that is not a `.cases.md` or `.rationale.md` companion. A
-renamed file is not an added one. Such a file must hold one of:
+`shared/writing/`, or moves one there from another directory, that is not a
+`.cases.md` or `.rationale.md` companion. A file renamed inside the directory
+is not new. Such a file must hold one of:
 
 - a link to a psw section, `https://morrison-lab.github.io/psw/chapters/<page>.html#<id>`;
-- `<!-- psw-home: none: <reason> -->`, for a file about agent behaviour only.
+- `<!-- psw-home: none: <reason> -->`, for a file about agent behaviour only,
+  or one whose rule another guide holds, such as pdv for figures.
 
 It does not see a rule added to a file that already exists, and it does not
 open the link, so a reviewer compares the two texts.
@@ -43,16 +45,17 @@ def has_home(text: str) -> bool:
 
 def main(argv: list[str]) -> int:
     base = argv[1] if len(argv) > 1 else "origin/main"
-    top = diffscope.run_git(["rev-parse", "--show-toplevel"])
     fork = diffscope.run_git(["merge-base", base, "HEAD"])
+    # The path limit makes a move from another directory count as an addition.
     added = fork and diffscope.git_paths(
-        ["diff", "--name-only", "-M", "--diff-filter=A", fork.strip(), "HEAD"])
-    if top is None or not fork or added is None:
+        ["diff", "--name-only", "-M", "--diff-filter=A", fork.strip(), "HEAD", "--", ":/shared/writing"])
+    if not fork or added is None:
         print(f"check-psw-home: cannot diff against {base}")
         return 2
     fragments = [path for path in added if FRAGMENT.match(path)]
+    # Read the committed text, since the list of files comes from the commit.
     missing = [path for path in fragments
-               if not has_home((Path(top.strip()) / path).read_text(encoding="utf-8"))]
+               if not has_home(diffscope.run_git(["show", f"HEAD:{path}"]) or "")]
     for path in missing:
         print(f"{path}: link the psw section that states this rule, as "
               "https://morrison-lab.github.io/psw/chapters/<page>.html#<id>, or add "

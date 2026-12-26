@@ -1016,6 +1016,8 @@ jobs:
           git fetch --quiet --unshallow origin || true
           git fetch --quiet origin "${{ github.base_ref || github.event.repository.default_branch }}"
           python3 scripts/check-do-dont-order.py --strict --base-ref FETCH_HEAD
+      - name: Run check-do-dont-order tests
+        run: python3 scripts/test_check_do_dont_order.py
       - name: Check that a new writing fragment links its psw section
         # ai-config#7506: psw holds the wording of each writing rule, so a new
         # file in shared/writing/ links the psw section or says why it has none.
@@ -1026,8 +1028,6 @@ jobs:
           python3 scripts/check-psw-home.py FETCH_HEAD
       - name: Run check-psw-home tests
         run: python3 scripts/test_check_psw_home.py
-      - name: Run check-do-dont-order tests
-        run: python3 scripts/test_check_do_dont_order.py
       - name: Check for chained commit-and-push in fenced blocks
         # ai-config#3199: a fenced bash block is a recipe a reader pastes, so
         # pasted whole it is ONE Bash call. A block whose lines commit and then

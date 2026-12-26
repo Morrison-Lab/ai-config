@@ -503,7 +503,7 @@ its description does not use (ai-config#949).
 | `shared/writing/exam-answer-space.md` | Every exam question gets room to write that is sized to its answer in the key (Ezra, 2026-12-01, approving the proposal in the course project chat). By defau... |  |
 | `shared/writing/exam-calculator.md` | "it's ok to expect a scientific calculator on exams" (Ezra, 2026-12-24, in the CSCI 481 course project). |  |
 | `shared/writing/examples-are-scanned.md` | An illustrative example sits inside the document, so a mechanical check that scans the document may scan the example too. When the document's subject *is* a... |  |
-| `shared/writing/explain-analysis-choices.md` | Explain each arbitrary analysis choice, such as a bin width, a cutoff or a random seed, in the prose next to it (Ezra, 2026-11-03, ai-config#4905). psw holds... |  |
+| `shared/writing/explain-analysis-choices.md` | Explain each arbitrary analysis choice, such as a bin width, a cutoff or a random seed, in detail in the prose next to it (Ezra, 2026-11-03, ai-config#4905).... |  |
 | `shared/writing/fact-check-prose.md` | When reviewing prose in a PR/MR --- documentation, lecture notes, a README, any non-code narrative content --- assess it for **accuracy and clarity**, not ju... |  |
 | `shared/writing/fact-check-records.md` | Split out of `fact-check-prose.md` (ai-config#6821). Read that fragment first: it states what to check in prose and how to report it. |  |
 | `shared/writing/file-formatting-and-links.md` | Formatting defaults for responses and documentation: GitHub-style markdown, liberal hyperlinks, links or backticks for files and symbols, linked PRs and issu... |  |

@@ -18,6 +18,7 @@ Open the PR.
 - **Do:** commit a reusable learning to the repo that owns it, in the same stride you notice it.
 - **Do:** pick the home by scope --- an `ai-config` shared fragment, `CLAUDE.md`, or `memories/` for a cross-repo rule;
   the specific repo's own docs for a repo-specific one.
+  A writing rule is stated in psw first, and the fragment links it ([`global-by-default`](global-by-default.md#psw-holds-the-wording-of-a-writing-rule)).
 - **Don't:** leave a reusable learning in session-local auto-memory as a substitute for committing it.
 - **Don't:** file a general lesson in one project's memory (a Claude Project's memory, a repo's notes) because that is where it came up;
   every lesson defaults to the most general home that fits (owner directive, 2026-10-02).

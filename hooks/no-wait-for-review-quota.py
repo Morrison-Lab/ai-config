@@ -139,6 +139,7 @@ LATER_RX = re.compile(
     r"(?:read|review)|" + PROVIDER[2:-2] + r"))?\s+(?:on\s+|in\s+)?" + TIME
     # "Parked until Monday" waits; "CI is green until Monday" does not.
     + r"|\b(?:parked|park|parking|held|hold|holding|paused|blocked|on hold"
+    r"|deferred|defer|postponed|postpone|pushed|push it"
     r"|wait(?:s|ing)?)\b(?:\s+[\w'-]+){0,3}?\s+(?:until|till|for)\s+" + TIME, re.I)
 # A sentence that refuses the wait, or reports that nothing waits.
 REFUSE_RX = re.compile(
@@ -200,7 +201,9 @@ def sentence_wait(sentence):
     Each clause around "but" is read on its own, so "the policy denies
     waiting, but I'm parked until the OpenCode reset" is still a wait.
     """
-    for clause in re.split(r",?\s+\bbut\b\s+", sentence, flags=re.I):
+    # "because the Claude review is still pending" is its own clause too, so a
+    # Claude mention there cannot hide the OpenCode wait before it.
+    for clause in re.split(r",?\s+\b(?:but|because|while|since)\b\s+", sentence, flags=re.I):
         phrase = clause_wait(clause)
         if phrase:
             return phrase

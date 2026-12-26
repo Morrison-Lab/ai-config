@@ -173,13 +173,18 @@ def last_week(gha, name, checks, days, folder, source):
 def read_mistakes(path):
     """The rows of past mistakes."""
     with open(path, encoding="utf-8", newline="") as handle:
-        rows = list(csv.DictReader(handle))
+        try:
+            rows = list(csv.DictReader(handle))
+        except csv.Error as err:
+            raise AuditError(f"{path} is not a readable CSV file: {err}") from err
     if not rows:
         raise AuditError(f"{path} lists no mistake")
     for number, row in enumerate(rows, start=2):
         empty = [column for column in COLUMNS if not row.get(column)]
         if empty:
             raise AuditError(f"{path} line {number} has no {', '.join(empty)}")
+        if None in row:
+            raise AuditError(f"{path} line {number} has too many cells: quote a cell that holds a comma")
     return rows
 
 
@@ -260,7 +265,7 @@ def main():
     try:
         rows = read_mistakes(args.mistakes)
         repos = public_repos() if args.repos is None else args.repos
-    except (AuditError, OSError, ValueError) as err:
+    except (AuditError, OSError, ValueError, LookupError) as err:
         print(f"::error::{err}", file=sys.stderr)
         return 2
     with tempfile.TemporaryDirectory() as folder:

@@ -23,8 +23,9 @@ read:
   * "the quota is back" or "OpenCode is back" (but not "the OpenCode read is
     back" or "OpenCode returns a verdict", which describe a running review);
   * "waiting on" or "blocked on" the quota or limit, with no reset verb;
-  * a retry or wait put off to a day ("I'll retry Monday", "parked until
-    Monday").
+  * a retry of the read, or of nothing named, or a wait, put off to a time
+    ("I'll retry Monday", "parked until Monday"); "I'll retry the deploy
+    later" is another job.
   * a bare "Waiting." or "Parked." sentence.
 
 A sentence about the Claude reviewer's quota is skipped, since
@@ -33,8 +34,8 @@ report that a reset already happened ("After the OpenCode reset, I ran the
 read").
 
 It passes when the sentence refuses or describes the wait ("rather than
-wait", "won't wait", "the hook denies waiting"), when it only quotes the phrase, and when that sentence or a later one
-in its paragraph names a route the work took, past or present: the waiver, an
+wait", "won't wait", "the hook denies waiting"), when it only quotes the phrase, and when any sentence in its paragraph
+names a route the work took, past or present: the waiver, an
 adversarial or Claude review, Argon, another model. A promised route ("I'll
 post the waiver once OpenCode resets") is still a wait.
 
@@ -130,9 +131,13 @@ WAIT_ON_RX = re.compile(
 BARE_WAIT_RX = re.compile(
     r"^\W*(?:still\s+)?(?:waiting|parked|holding|on hold)\W*$", re.I)
 # "I'll retry Monday", "Parked until Monday".
+# The retried thing is the read or the route, or nothing at all ("I'll retry
+# Monday"); "I'll retry the deploy later" is some other job.
 LATER_RX = re.compile(
-    r"\b(?:retry|try again|re-?run|rerun|check back|resume|pick (?:it|this) up"
-    r"|until|till|wait(?:s|ing)? (?:for|until))\b[^.!?\n]{0,30}?\b" + TIME, re.I)
+    r"\b(?:retry|try again|re-?run|rerun|check back|resume|pick (?:it|this) up)"
+    r"(?:\s+(?:it|again|the\s+(?:read|review|cross-model\s+read)|"
+    + PROVIDER[2:-2] + r"))?\s+(?:on\s+|in\s+)?" + TIME
+    + r"|\b(?:until|till|wait(?:s|ing)? (?:for|until))\s+" + TIME, re.I)
 # A sentence that refuses the wait, or reports that nothing waits.
 REFUSE_RX = re.compile(
     r"(?:\b(?:rather than|instead of|without|never|won't|will not|don't|do not|not"
@@ -141,7 +146,7 @@ REFUSE_RX = re.compile(
 # A route the work took: past or present, never a plan.
 TOOK = (
     r"\b(?:posted|posting|used|using|took|taking|ran|running|applied|applying"
-    r"|switched|switching|routed|routing|sent|moved|reviewed|now runs?)\b")
+    r"|switched|switching|routed|routing|sent|moved|reviewed|done|now runs?)\b")
 ROUTE_TAKEN = (
     r"\b(?:waiver|adversarial|claude review|subagent|argon|agy|another model"
     r"|other model|next route|next model|deepseek|kimi|iceman|beam|codex|gemini"
@@ -195,23 +200,22 @@ def sentence_wait(sentence):
 
 
 def find_wait(text):
-    """The first such phrase with no route taken named from there on."""
+    """The first such phrase in a paragraph that names no route taken."""
     prose = QUOTED_RX.sub(" ", strip_code(text))
     for item in re.split(r"\n\s*\n|\n(?=[ \t]*(?:[-*+]|\d+[.)])[ \t])", prose):
         flat = item.replace("\n", " ")
         if not in_scope(flat):
             continue
         sentences = re.split(r"(?<=[.!?])\s+", flat)
-        for i, sentence in enumerate(sentences):
+        # A route taken anywhere in the paragraph settles it; one only
+        # promised ("I'll post the waiver") does not.
+        if any(went and not FUTURE_RX.search(s[:went.start()])
+               for s in sentences for went in WENT_ON_RX.finditer(s)):
+            continue
+        for sentence in sentences:
             phrase = sentence_wait(sentence)
-            if not phrase:
-                continue
-            if any(WENT_ON_RX.search(s) for s in sentences[i + 1:]):
-                continue
-            went = WENT_ON_RX.search(sentence)
-            if went and not FUTURE_RX.search(sentence[:went.start()]):
-                continue
-            return phrase
+            if phrase:
+                return phrase
     return None
 
 

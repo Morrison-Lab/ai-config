@@ -14,19 +14,12 @@ This file holds only what an agent needs in addition.
 
 ## Headings
 
-psw's section differs from an earlier version of this file in these ways, and psw wins:
+Three points of psw's section matter most to an agent:
 
 - **The fix for a lone heading** is usually to add a sibling heading, or to promote a child of the lone heading to be its sibling.
   Remove the lone heading only when it names the same topic as its parent (Ezra, 2026-11-20).
-  This file used to say to drop it in every case.
-- **The first level in a Quarto page's body** is level 1 (`#`).
-  The YAML `title` renders as the page's `<h1>`, and this file used to start the sections at `##` for that reason.
-- **Any unnumbered heading may stand alone**, such as a closing References section.
-  This file used to allow only a trailing References or Further-reading section.
-
-psw does not state one more rule (read 2026-12-26):
-never place a higher-level heading after lower-level sections as if it were their peer.
-A `# References` heading after a run of `##` sections reads as a step back up the outline.
+- **The first level in a Quarto page's body** is level 1 (`#`), even though the YAML `title` renders as the page's `<h1>`.
+- **An unnumbered heading may stand alone**, such as a closing References section.
 
 When you write or review an outline:
 
@@ -299,12 +292,12 @@ split page needs updating, not just the navbar entry.
   each other.
 - **Do:** re-check the navbar test above after a split, instead of assuming
   the new pages need a dropdown of their own.
-- **Don't:** split a page merely because its title or table of contents is
-  long --- check for independence, vagueness, or non-building sections
-  first.
 - **Do:** split a page over psw's rendering limits along the headings that already divide it, without looking for one of psw's three signs.
 - **Do:** on a site with the moved-anchor redirect, keep every id's name,
   check that no id is lost or duplicated, and open old links on the preview.
+- **Don't:** split a page merely because its title or table of contents is
+  long --- check for independence, vagueness, or non-building sections
+  first.
 - **Don't:** rename a page's `#id` anchors during a split, or move them on a
   site without the redirect, without updating every link, cross-repo
   included, that points at them.

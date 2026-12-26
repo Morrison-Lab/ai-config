@@ -132,7 +132,6 @@ A crossref stays only where the sentence has no word to carry it, such as "see @
 The test is observable: does a sentence in the passage use the term as a word?
 If so, link it there, rewriting the sentence in prose when the term sat only in a formula.
 If the term occurs only as a math label (for example an underbrace in a displayed equation), name it in words in the sentence and link those words, as psw says.
-This file used to keep a "Hint: see the definitions of ..." line there, and psw wins.
 
 Observed on a private `Morrison-Lab/mlg` exercise and practice exam question (issue 203, fixed in pull request 204 in `exercises/generalization/_exr-kfold-cv-feature-count.qmd`, which the Midterm 1 practice exam includes as question 3(c), with duplicate pull request 205 closed unmerged, 2026-10-26;
 no link is given because the repository is private, per psw's [Links to videos and other media](https://morrison-lab.github.io/psw/chapters/paper-organization.html#links-to-videos-and-other-media)).

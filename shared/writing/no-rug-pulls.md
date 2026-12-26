@@ -5,6 +5,7 @@ This repository calls such a passage a "rug-pull".
 
 psw holds the rule: [Lead with what is true](https://morrison-lab.github.io/psw/chapters/paper-organization.html#lead-with-what-is-true).
 Read that section for the common forms, the fix by reordering, and the one case where a wrong model comes first.
+Treat its common forms as a prompt to check the structure, not as banned strings.
 
 This file holds only what an agent needs in addition.
 
@@ -21,9 +22,9 @@ No existing check in this corpus --- [`fact-check-prose`](fact-check-prose.md),
 ## Why it survives self-review
 
 An agent often learns the simple version first and the correction second, and its draft retraces that path.
-The draft is an honest account of the author's path, so it reads as complete to its author.
+The draft is autobiography, not exposition: an honest account of the author's path, so it reads as complete to its author.
 Ask whose model the first sentence states.
-When the reader held it before reading, stating it first is right.
+When the reader already holds it and the passage exists to correct it, stating it first is right.
 When it is only your own first draft, reorder the passage.
 
 - **Do:** lead with what the software, method, or system actually does or
@@ -56,7 +57,8 @@ the report's order is its author's, so reorder it.
 
 ## The same failure stretched across revisions: a persisted comment narrating its own edit history
 
-The linked section ends with the rule for a revised comment; this section gives its reasons and cases.
+psw's "Lead with what is true" section ends with the rule for a revised comment.
+This section gives the reasons and the cases.
 
 Everything above is about order **within one passage**, read once.
 The identical failure recurs across **revisions of one persisted artifact**

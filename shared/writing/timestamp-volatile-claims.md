@@ -4,7 +4,7 @@ Give a factual claim about a condition that can change the date on which it was 
 
 psw holds the rule: [Date a claim that can change](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#date-volatile-claims).
 Read that section for the kinds of claim that need a date, why a reader needs it, and the claims that need none.
-For "currently", "now" and "recently", read [Give a date or a version instead of a time-relative word](https://morrison-lab.github.io/psw/chapters/word-choice.html#give-a-date-or-a-version-instead-of-a-time-relative-word).
+For "currently", "now", "recently" and "still", read [Give a date or a version instead of a time-relative word](https://morrison-lab.github.io/psw/chapters/word-choice.html#give-a-date-or-a-version-instead-of-a-time-relative-word).
 
 This file holds only what an agent needs in addition.
 
@@ -13,11 +13,12 @@ This file holds only what an agent needs in addition.
 The rule covers all text that a reader may return to:
 chat replies, PR, issue and commit prose, docs, READMEs, code comments, and memory files.
 
-Add these to psw's list of claims that need a date:
+Three kinds of claim are easy to miss:
 
-- Every fact about how third-party software behaves, including an API, a harness, a platform, a runtime threshold, and an architecture.
-  Such a fact is an observation, not a definition that holds for all time.
-- A roster or position fact, such as "there are N consumers" or "the pin is K commits behind".
+- Behavior of third-party software that you know from use, such as an API's gap, a harness's limit, or a runtime threshold.
+  Give the version or the date, since a later release can change it.
+- A date that can move, such as a deadline or a planned release.
+- A count or a position, such as "there are N consumers" or "the pin is K commits behind".
 
 In an account of events, give the clock time of each event, not only the gap between them.
 A gap such as `nine minutes later` cannot be checked by a reader, and it is often recalled rather than computed.
@@ -29,15 +30,15 @@ a heading or a list with no blank line before it, and unindented text that joins
 
 ## What does not need a timestamp
 
-psw's section exempts a claim that cannot change, such as a mathematical identity or a definition.
-A language's fixed semantics ("R uses 1-based indexing") and the date of a historical event need no timestamp either.
+psw's section lists the exemptions:
+a mathematical identity, a definition, a statement about a named version of a language or package, and the date of a past event.
 
 ## A product's distinction between two mechanisms is not one of those definitions
 
 The exemption above is the one that gets misapplied, because a vendor's own
 taxonomy reads exactly like a definition.
 "A command is user-invoked and a skill is model-invoked" says what each thing
-*is*, which feels like a language's fixed semantics rather than a claim a
+*is*, which feels like a definition rather than a claim a
 future change could falsify.
 It is a design decision someone at that vendor can revisit, and revisiting it
 is ordinary product work.

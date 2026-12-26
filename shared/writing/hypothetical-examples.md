@@ -90,6 +90,8 @@ exists to teach. Work through the fix menu in order:
      illustration, suppose..." or a labeled toy scenario clearly
      distinguished from the document's real running example, rather
      than silently presenting invented numbers as if they were data.
+     This exception is ai-config's own.
+     psw defines a toy example but does not say when to use one instead of real data.
 3. **When a real substitute is used, verify the arithmetic numerically
    against the actual data** --- rerun the computation against the loaded
    dataset and compare --- before publishing. Don't eyeball whether the

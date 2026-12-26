@@ -1921,6 +1921,9 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
     gates = sorted({(f.get("filename") or "") for f in entries
                     if (f.get("filename") or "").startswith(WORKFLOW_DIR)
                     and not workflow_edit_adds_no_check(f)})
+    quiet = sorted({f["filename"] for f in entries
+                    if (f.get("filename") or "").startswith(WORKFLOW_DIR)
+                    and workflow_edit_adds_no_check(f)})
     skipped = []
     if any(f.get("status") == "added" and f.get("filename") in gates for f in entries):
         try:
@@ -1940,12 +1943,21 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
                 f"and the comparison lists {len(files)} files, the endpoint's "
                 f"cap, so a {WORKFLOW_DIR} change cannot be ruled out. Merge "
                 f"{base} into the branch and let CI re-run (ai-config#2982)"]
+        notes = []
         if skipped:
-            return True, [f"NOTE: head is {behind} commit(s) behind {base}; the new "
-                          f"workflow(s) {', '.join(skipped)} could not have run on this "
-                          "PR (ai-config#7049)"] + shared_file_notes(pr, entries)
-        return True, [f"NOTE: head is {behind} commit(s) behind {base}; none "
-                      f"of them changed {WORKFLOW_DIR} (ai-config#2982)"] + shared_file_notes(pr, entries)
+            notes.append(f"NOTE: head is {behind} commit(s) behind {base}; the new "
+                         f"workflow(s) {', '.join(skipped)} could not have run on this "
+                         "PR (ai-config#7049)")
+        if quiet:
+            notes.append(f"NOTE: head is {behind} commit(s) behind {base}, which edited "
+                         f"{', '.join(quiet)} but no pull request trigger, filter, job or "
+                         f"job condition there, so {base} need not be merged in. A new "
+                         "step in an existing job has not run on this head "
+                         "(ai-config#4911, ai-config#7112)")
+        if not notes:
+            notes.append(f"NOTE: head is {behind} commit(s) behind {base}; none "
+                         f"of them changed {WORKFLOW_DIR} (ai-config#2982)")
+        return True, notes + shared_file_notes(pr, entries)
     shown = ", ".join(gates[:5]) + (" ..." if len(gates) > 5 else "")
     return False, [
         f"{base} gained {behind} commit(s) since this head's merge base, "

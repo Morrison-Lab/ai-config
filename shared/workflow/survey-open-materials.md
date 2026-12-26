@@ -83,7 +83,9 @@ The next step for an `adapt-*` work is Ezra's account skill `port-source-exercis
 
 A deny hook cannot see whether a survey happened, since searching leaves no trace in a command.
 The deny form is a CI check instead: it fails a PR that adds a new chapter page when `data/sources.csv` has no row whose `covers` names that page: gha's `check-sources-record` ([gha#2509](https://github.com/Morrison-Lab/gha/issues/2509), built in [gha#2511](https://github.com/Morrison-Lab/gha/pull/2511)).
-It enforces nothing in a repo until that repo calls it with a seeded `data/sources.csv`.
+gha's content-checks bundle runs it by default in every repo that calls the bundle, and no seeded file is needed:
+a PR that adds a page fails unless a row covers that page, and the first such PR creates `data/sources.csv`.
+A page split off from existing pages needs no row ([gha#2531](https://github.com/Morrison-Lab/gha/issues/2531)).
 The check cannot tell whether the search was thorough, which stays the writer's job and the reviewer's.
 
 ## Worked example

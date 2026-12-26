@@ -699,6 +699,22 @@ but the PR still shows `CONFLICTING`, check every "resolved conflicts" commit
 in its history this way before trying yet another resolution attempt on top
 of a foundation that was never actually re-merged.
 
+## Clear a red `check-merge-drops` by changing the history, not by explaining it
+
+gha's `check-merge-drops` reads each merge commit on the branch and has no allow pragma.
+A comment on the PR does not clear it, and neither does a later fix commit, because the merge commit still holds the drop.
+Two resolutions avoid it from the start:
+keep every line both sides added in the merge commit, then remove or reword in a later ordinary commit
+([`resolve-conflicts`](../../skills/resolve-conflicts/SKILL.md#keep-every-added-line-in-the-merge-commit-make-deliberate-removals-in-a-later-commit)).
+
+- **Do:** when the merge commit is still local, redo the merge that way before you push.
+- **Do:** when it is pushed and only this session has used the branch, replace the branch with one commit on current `main`.
+  Merge `main` first so the tree is right, then run `git reset --soft origin/main`, commit once, and push with `--force-with-lease=<branch>:<old sha>`.
+  This cleared [pds#647](https://github.com/Morrison-Lab/pds/pull/647) (2026-12-23), where both sides had edited one link line, so every resolution dropped one of them.
+- **Do:** for a stacked branch, squash it the same way onto its squashed base, then restore any file the base gained afterwards.
+- **Do:** when the force push is denied, open a replacement PR from a new branch, as [mds#926](https://github.com/Morrison-Lab/mds/pull/926) did.
+- **Don't:** explain the drop on the PR and wait.
+
 ## Fix a conflict on a PR you're driving the moment you notice it
 
 Holding a `CONFLICTING` PR for a check-in wastes a round trip on work that's

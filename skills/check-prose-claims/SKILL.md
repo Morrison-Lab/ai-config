@@ -74,6 +74,10 @@ Confirm or refute the claim against the local source, not against a secondhand s
 Don't wave a plausible-sounding claim through unchecked;
 [`challenge-ambiguous-terminology`](../../shared/workflow/challenge-ambiguous-terminology.md) is the sibling rule for ambiguous phrasing.
 
+For a claim that reports a paper's finding, also search the local corpus for that paper's first author, and report any other source there that disputes the finding
+([Check whether another source disputes a finding before you report it](../../shared/writing/citations.md#check-whether-another-source-disputes-a-finding-before-you-report-it)).
+List "Comment in" and "Erratum in" on its PubMed record as unread when you could not open that record.
+
 Separately from accuracy, check that the claim is **defended**: does the surrounding text give reasoning for it, or does it carry a citation?
 
 For a claim about how a function, package, or statistical method works, apply [`check-sources-over-recall`](../../shared/workflow/check-sources-over-recall.md#claims-about-how-code-or-a-statistical-method-works)'s bar: the citation is a primary source, a quoted passage supports the claim, and the source matches the version the project installs or pins.

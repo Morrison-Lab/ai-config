@@ -14,7 +14,7 @@ This file holds only what an agent needs in addition, and some details that psw 
 
 - A pointer to another source on the same topic is commentary on the math, so it goes in a remark.
 - `::: {.remark .notes}` keeps a remark off the slides, and `::: remark` shows it on them.
-  A long paragraph is the first form, per [`lecture-conventions`](lecture-conventions.md).
+  A long paragraph is the first form, per psw's [Structure slides for the reader](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#structure-slides-for-the-reader) section.
 - Besides `.callout-warning`, `.callout-caution` can hold a common mistake.
   Besides `.callout-note`, `.callout-important` can hold course logistics or a note about the document itself.
 - `collapse="true"` on a callout marks optional material, such as a long digression or an advanced aside.

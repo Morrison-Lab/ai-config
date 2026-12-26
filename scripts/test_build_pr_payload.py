@@ -316,7 +316,8 @@ def test_fetch_actions_runs_maps_paths_and_skips_404():
         if "/actions/runs/404404" in url:
             raise urllib.error.HTTPError(url, 404, "Not Found", {}, io.BytesIO(b"{}"))
         run_id = url.split("/actions/runs/")[1].split("?")[0]
-        return _Resp(json.dumps({"id": int(run_id), "path": f".github/workflows/{run_id}.yml", "event": "pull_request"}).encode())
+        return _Resp(json.dumps({"id": int(run_id), "path": f".github/workflows/{run_id}.yml", "event": "pull_request",
+                                 "head_sha": f"abc{run_id}"}).encode())
 
     real = urllib.request.urlopen
     urllib.request.urlopen = fake_urlopen
@@ -330,8 +331,8 @@ def test_fetch_actions_runs_maps_paths_and_skips_404():
         sys.stderr = real_err
     check(
         "each reachable run maps to its workflow path",
-        got == {"1": {"path": ".github/workflows/1.yml", "event": "pull_request"},
-                "2": {"path": ".github/workflows/2.yml", "event": "pull_request"}},
+        got == {"1": {"path": ".github/workflows/1.yml", "event": "pull_request", "head_sha": "abc1"},
+                "2": {"path": ".github/workflows/2.yml", "event": "pull_request", "head_sha": "abc2"}},
     )
     check("a 404 run is skipped and named on stderr", "404404" in err.getvalue() and "404404" not in got)
     check("each run id is fetched exactly once", len(calls) == 3)

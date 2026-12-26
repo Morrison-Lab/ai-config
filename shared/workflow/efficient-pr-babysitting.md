@@ -159,6 +159,7 @@ The independent review is the expensive step (an agy run, then the fully-clean c
 A later push to that PR wastes the earlier run (2026-11-07: two agy runs spent on heads that a Claude-review finding changed afterwards, on [ai-config#5073](https://github.com/Morrison-Lab/ai-config/pull/5073)).
 
 - **Do:** wait until the Claude review verdict and `validate` on the exact sha are both clean, then name the sha once.
+- **Do:** when the head moves after that, wait for both again and send the new sha, since the earlier message no longer names the head.
 - **Don't:** send "final head" as soon as you push a fix, on the expectation that the review will pass.
 
 **Handle a runner-side CI failure once, outside the PR.**

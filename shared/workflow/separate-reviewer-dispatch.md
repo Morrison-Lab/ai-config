@@ -22,6 +22,11 @@ The verdict arrives only via a subagent hand-back message after the turn ends.
 The reviewer reports; the author disposes.
 A reviewer that can edit turns a finding into a silent fix, which loses the finding and the disposition together.
 
+A read-only reviewer cannot check out the head under review either, so validators it runs in the default checkout judge `origin/main` instead of the pull request ([#4230](https://github.com/Morrison-Lab/ai-config/issues/4230)).
+
+- **Do:** give the reviewer a worktree or clone already at the head (`git worktree add --detach <path> <sha>`), and name its path in the brief.
+- **Don't:** brief a read-only reviewer with only `git diff origin/main...<sha>` and expect it to run validators on the pull request's tree.
+
 **The full findings must outlive the reviewer.**
 A subagent's report comes back as the call's own result, so prefer one.
 A review sent to a separate remote session leaves its findings in that session unless it posts them.

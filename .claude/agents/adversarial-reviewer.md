@@ -843,7 +843,7 @@ See [`informal-definitions`](../../shared/writing/informal-definitions.md#the-di
 ## Independent edits sharing a thread or PR
 
 On a transcript, check each new ask the session relays to a thread or pushes to a PR.
-An ask independent of that thread's or PR's own content, including one that came from a preview, belongs in its own thread and PR off `main`.
+An ask independent of that thread's or PR's own content, including one that came from a preview, belongs in its own thread and PR, off `main` unless the dependency or passage-overlap tests of [`stack-prs`](../../skills/stack-prs/SKILL.md) say to stack.
 A `message_thread` that queues one on a previewed PR's owner, or a commit that adds one to that PR, is a finding.
 Read the diff and the transcript;
 do not report `hooks/require-model-choice.py` output as your finding, since it checks only that a `Preview-scope:` line exists.

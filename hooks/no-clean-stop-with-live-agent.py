@@ -129,11 +129,9 @@ DISPATCH_TOOLS = {"agent", "task", "workflow", "invoke_subagent"}
 # worktree lock query is the indirect one the measured case had in hand.
 LIVENESS_TOOLS = {"listagents"}
 
-# Shell tools, whose command text is parsed for a worktree query. Same reason
-# as above: the transcript carries each harness's native name, so matching
-# only "bash" would ignore a real liveness check run anywhere else. The set
-# matches hooks/no-unshipped-commit.py's and remind-both-sides-from-git.py's.
-SHELL_TOOLS = {"bash", "run_command", "execute_command", "terminal", "shell"}
+# Shell tools, whose command text is parsed for a worktree query, come from
+# `is_shell_tool` in scripts/lib/tool_names.py (Bash, PowerShell, run_command
+# and the other harnesses' names, ai-config#6977).
 
 try:
     # `globals().get` rather than a bare `__file__`: the suite may exec this
@@ -160,12 +158,18 @@ except Exception as _exc:  # broken install
     strip_fences = None
 
 try:
-    from tool_names import posted_text  # ai-config#5075
+    from tool_names import is_shell_tool, posted_text, shell_command  # ai-config#5075
 except ImportError as _exc:  # broken install: read text blocks only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
 
     def posted_text(_block):
         return None
+
+    def is_shell_tool(name):
+        return isinstance(name, str) and name.lower() == "bash"
+
+    def shell_command(inp):
+        return str(inp.get("command") or "") if isinstance(inp, dict) else ""
 
 
 def is_liveness_command(command):
@@ -272,30 +276,31 @@ def is_task_notification(record):
     )
 
 
+# Sorts before every real stamp; stands in until a transcript shows one.
+NO_STAMP = datetime.datetime.min.replace(tzinfo=datetime.timezone.utc)
+
+
 def timestamp_key(record):
     """A record's own timestamp, or None when it carries none that parses.
 
-    Copied in shape from hooks/no-unshipped-commit.py's `_timestamp_key`,
-    which solves the same ordering problem for the same reason.
+    A stamp with no zone is read as UTC, which is what the harness writes, so
+    every stamp compares with every other.
     """
     stamp = record.get("timestamp")
     if not isinstance(stamp, str) or not stamp:
         return None
     try:
-        return datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        when = datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
     except ValueError:
         return None
+    return when if when.tzinfo else when.replace(tzinfo=datetime.timezone.utc)
 
 
 def scan(path):
-    """Return (last_text, dispatch_idx, notification_idx, liveness_idx, ordered).
+    """Return (last_text, dispatch_idx, notification_idx, liveness_idx).
 
     The three indices are ORDINALS INTO CHRONOLOGICAL ORDER, not line numbers,
-    and -1 when absent. Only their relative order is ever compared, and only
-    when `ordered` is True -- that flag is part of the contract, not a
-    diagnostic: it says whether chronology was ESTABLISHED at all, and a
-    caller that compares the ordinals without consulting it is reading an
-    order the transcript never supplied.
+    and -1 when absent. Only their relative order is ever compared.
 
     File order is not time order. A context compaction replays earlier records,
     appending them below newer ones while they keep their original timestamps
@@ -307,11 +312,19 @@ def scan(path):
     fails silently because every record parses and the reader simply holds the
     wrong one.
 
-    Records are sorted by their own timestamps, stably, and ONLY when every
-    record carrying an event of interest has one that parses and compares. A
-    mix of stamped and unstamped records has no total order to impose, and
-    neither do aware and naive stamps together, so file order stands in both
-    cases rather than a guessed one.
+    So events sort by timestamp, then by file position. A few records in a real
+    transcript carry no stamp. Treating the whole order as unknown when one did
+    armed the guard for the rest of the session, however often the check was
+    run again (ai-config#4669). Instead an unstamped event takes a stamp from
+    the records above it, chosen so that a guess can only arm:
+
+    - a dispatch or notification takes the LATEST stamp so far, so a check from
+      before that moment does not count;
+    - a liveness check takes the stamp of the NEAREST record above it, which is
+      an old one when the check sits inside a replayed block.
+
+    A check run after either one has a newer stamp, so running it again always
+    discharges the guard. With no stamps at all, file order decides.
 
     `last_text` is deliberately NOT reordered. This is a `Stop` hook, so the
     message under judgement is the one just appended, which is the last in FILE
@@ -321,8 +334,9 @@ def scan(path):
     # A project thread replies through `post_message` calls; once one is posted,
     # plain text is narration nobody sees (ai-config#5075).
     posts = False
-    events = []  # (timestamp_key, file_position, kind)
+    events = []  # (stamp, file_position, kind)
     position = 0
+    latest = nearest = NO_STAMP
     with open(path, encoding="utf-8", errors="ignore") as fh:
         for line in fh:
             position += 1
@@ -348,10 +362,12 @@ def scan(path):
             # a malformed text block followed by two dispatches lost BOTH
             # dispatches, so "at most one event" was false. An argv-array
             # `command` is an ordinary schema for the foreign shell tools
-            # SHELL_TOOLS deliberately covers, so this is not a contrived
+            # `is_shell_tool` deliberately covers, so this is not a contrived
             # shape (ai-config#3692 review).
             try:
                 stamp = timestamp_key(event)
+                nearest = stamp or nearest
+                latest = max(latest, nearest)
                 role = event.get("type") or event.get("role")
                 blocks = (event.get("message") or {}).get("content") or event.get(
                     "content"
@@ -360,7 +376,7 @@ def scan(path):
                 # Decided once per RECORD, from structured metadata, so no
                 # block's text can manufacture one.
                 if is_task_notification(event) and role != "assistant":
-                    events.append((stamp, position, "notification"))
+                    events.append((stamp or latest, position, "notification"))
 
                 if isinstance(blocks, str):
                     if role == "assistant" and blocks.strip() and not posts:
@@ -400,18 +416,14 @@ def scan(path):
                         elif kind == "tool_use":
                             name = (b.get("name") or "").lower()
                             if name in DISPATCH_TOOLS:
-                                events.append((stamp, position, "dispatch"))
-                            elif name in LIVENESS_TOOLS:
-                                events.append((stamp, position, "liveness"))
-                            elif name in SHELL_TOOLS:
-                                raw = b.get("input")
-                                cmd = raw.get("command") if isinstance(
-                                    raw, dict
-                                ) else None
-                                if isinstance(cmd, str) and is_liveness_command(
-                                    cmd
-                                ):
-                                    events.append((stamp, position, "liveness"))
+                                events.append((stamp or latest, position, "dispatch"))
+                            elif name in LIVENESS_TOOLS or (
+                                is_shell_tool(name)
+                                and is_liveness_command(
+                                    shell_command(b.get("input"))
+                                )
+                            ):
+                                events.append((nearest, position, "liveness"))
 
                         elif kind == "text":
                             piece = b.get("text")
@@ -425,43 +437,7 @@ def scan(path):
             except Exception:
                 continue
 
-    # `ordered` records whether chronology was actually ESTABLISHED. Three
-    # cases, and only the third is ambiguous:
-    #
-    #   every event stamped  -> sort by stamp. Authoritative, and the point of
-    #                           stamping: memories/claude-code-transcripts.md
-    #                           documents a compaction replaying earlier
-    #                           records BELOW newer ones while they keep their
-    #                           original stamps, so file order lies here and
-    #                           the stamps do not.
-    #   no event stamped     -> file order, and nothing contradicts it. A
-    #                           transcript with no stamps at all is read in the
-    #                           order it was written, which is the ordinary
-    #                           reading and must stay sound.
-    #   some stamped         -> neither signal covers the set, and a partial
-    #                           sort would interleave measured times with
-    #                           guessed ones. Same for aware and naive stamps
-    #                           together, which do not compare. Ambiguous.
-    #
-    # An ambiguous order ARMS rather than discharges, per the asymmetry this
-    # module states: a wrongly-armed guard costs one tool call, a wrongly-
-    # discharged one costs the incident.
-    stamps = [e[0] for e in events]
-    ordered = True
-    if events and any(s is not None for s in stamps):
-        if all(s is not None for s in stamps):
-            try:
-                events.sort(key=lambda e: (e[0], e[1]))
-            except TypeError:
-                ordered = False
-        else:
-            ordered = False
-    # No fallback re-sort here. When `ordered` is False the only uses of the
-    # ordinals are a presence test (`dispatch < 0`) and a comparison the
-    # caller short-circuits on `ordered`, so a re-sort by file position is
-    # unobservable -- it survived its own deletion under mutation, which is
-    # the signal this file already records for the removed lookahead and the
-    # removed inline-code strip.
+    events.sort()
 
     dispatch = notification = liveness = -1
     for ordinal, (_stamp, _position, kind) in enumerate(events):
@@ -472,14 +448,14 @@ def scan(path):
         else:
             liveness = ordinal
 
-    return last_text, dispatch, notification, liveness, ordered
+    return last_text, dispatch, notification, liveness
 
 
 def main():
     try:
         payload = json.load(sys.stdin)
         path = payload.get("transcript_path") or ""
-        last_text, dispatch, notification, liveness, ordered = scan(path)
+        last_text, dispatch, notification, liveness = scan(path)
     except Exception:
         return 0  # fail open
 
@@ -501,8 +477,7 @@ def main():
     # inverts it against the incident it was built for (ai-config#3689).
     baseline = max(notification, dispatch)
 
-    # An order that was never established cannot show a check came later.
-    if ordered and liveness > baseline:
+    if liveness > baseline:
         return 0
 
     key = hashlib.sha256(last_text.encode()).hexdigest()[:16]

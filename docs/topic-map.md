@@ -523,7 +523,7 @@ its description does not use (ai-config#949).
 | `shared/writing/no-rug-pulls.md` | Lead with what is true, and do not present a model or claim that a later sentence retracts or replaces. This repository calls such a passage a "rug-pull". |  |
 | `shared/writing/no-vague-attribution.md` | Name the real source of a claim, and when the draft has none, go and find one (Ezra, 2026-11-06). psw holds the rule: Name the source of every attribution. R... |  |
 | `shared/writing/notes-content-rules.md` | Rules from Ezra, starting 2026-10-16. Each has a canonical prose rule in `psw`, possibly still in review. This fragment only points agents to it. |  |
-| `shared/writing/plain-prose.md` | Write user-facing prose in a plain, direct style. This applies to everything a reader sees --- PR/issue/commit text, docs, READMEs, code comments, release no... |  |
+| `shared/writing/plain-prose.md` | Write user-facing prose in a plain, direct style. This applies to everything a reader sees: PR, issue, and commit text, docs, READMEs, code comments, release... |  |
 | `shared/writing/quarto-divs-for-typed-content.md` | In every repository with Quarto content, put each block that has a type into the div or callout of that type. Ezra asked for this on 2026-10-02, for "everyth... |  |
 | `shared/writing/quarto-figure-captions.md` | Label and caption figures and tables with Quarto's div syntax, and open each caption with a sentence that says what the float shows. |  |
 | `shared/writing/quarto-remarks-vs-callouts.md` | Choose between a remark and a callout by what the block says: a remark comments on the math, and a callout speaks to the reader. psw holds the rule: Choose a... |  |

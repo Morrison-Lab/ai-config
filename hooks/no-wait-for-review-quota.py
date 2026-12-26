@@ -83,7 +83,7 @@ PROVIDER = (
 )
 LIMIT = (
     r"\b(?:usage limits?|weekly limits?|daily limits?|rate limits?|limits?|quotas?"
-    r"|usage|credits?|allowance|rate[- ]limited|go ?usage ?limit ?error)\b"
+    r"|usage|credits?|allowance|rate[- ]limited|limited|throttled|go ?usage ?limit ?error)\b"
 )
 TIME = (
     r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow"
@@ -134,7 +134,7 @@ BARE_WAIT_RX = re.compile(
 # The retried thing is the read or the route, or nothing at all ("I'll retry
 # Monday"); "I'll retry the deploy later" is some other job.
 LATER_RX = re.compile(
-    r"\b(?:retry|try again|re-?run|rerun|check back|resume|pick (?:it|this) up)"
+    r"\b(?:retry|try again|re-?run|rerun|check back|come back to it|revisit|resume|pick (?:it|this) up)"
     r"(?:\s+(?:it|again|the\s+(?:(?:" + PROVIDER[2:-2] + r"|cross-model)\s+)?"
     r"(?:read|review)|" + PROVIDER[2:-2] + r"))?\s+(?:on\s+|in\s+)?" + TIME
     + r"|\b(?:until|till|wait(?:s|ing)? (?:for|until))\s+" + TIME, re.I)

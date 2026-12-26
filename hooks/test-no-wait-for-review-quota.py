@@ -17,6 +17,8 @@ LATER = "mcp__claude-code-remote__send_later"
 DENIED = [
     "mds#1049 is parked until the OpenCode reset.",
     "OpenCode hit its limit. I will wait for the reset. CI was clean.",
+    "OpenCode is limited. Parked until Monday.",
+    "OpenCode is throttled, so I'll revisit next week.",
     "Waiting for OpenCode Go's weekly limit to reset.",
     "I'll get the non-Claude read once OpenCode resets on Monday.",
     "OpenCode resets Monday, and I'll run the read after that.",

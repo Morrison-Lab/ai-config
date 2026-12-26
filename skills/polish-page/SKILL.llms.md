@@ -57,7 +57,7 @@ Every display in a definition div puts the defined symbol on its left, never a b
 
 An opening motivating problem: check that the page opens, before its first section heading, with a real problem from the field posed as an exercise and solution, and add one when it is missing ([`lecture-conventions`](../../shared/writing/lecture-conventions.md), “Open each chapter or topic page with a motivating problem”).
 
-Remarks: move a claim that a remark argues for into a result div with a proof ([`quarto-remarks-vs-callouts`](../../shared/writing/quarto-remarks-vs-callouts.md#a-claim-argued-in-a-remark-is-a-result)).
+Remarks: move a claim that a remark argues for into a result div with a proof ([`quarto-remarks-vs-callouts`](../../shared/writing/quarto-remarks-vs-callouts.md#a-claim-argued-in-a-remark-is-a-result)). Move commentary nested in a definition, result, or example, whether a callout or a loose sentence, into a remark of its own after it ([same file](../../shared/writing/quarto-remarks-vs-callouts.md#give-commentary-on-a-result-its-own-remark)).
 
 Math: [`use-math-macros`](../../skills/use-math-macros/SKILL.llms.md). Look each operator up in the `macros` repository’s `macros.qmd` before writing LaTeX. Add a missing macro there instead of writing `\operatorname`. Also psw’s `chapters/notation/` pages.
 

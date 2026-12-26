@@ -1448,7 +1448,7 @@ See [`global-by-default`](../../shared/workflow/global-by-default.md#project-mem
 
 ## Writing rule stated in ai-config
 
-On a diff that adds or edits a rule about prose or page layout under `shared/`, `memories/`, `AGENTS.md` or `CLAUDE.md`, open the psw section that states the rule and compare the two texts.
+On a diff that adds or edits a rule about prose, notation, or page layout under `shared/`, `memories/`, `AGENTS.md` or `CLAUDE.md`, open the psw section that states the rule and compare the two texts.
 Where another guide holds the rule, such as pdv for a figure rule, compare with that guide instead.
 Flag a new rule that the guide does not state, a new second statement of a rule that the guide does state, and a link to the guide's site with no section.
 When the diff cuts text because psw holds it, look up each cut sentence in psw, and flag any sentence that psw lacks and the file no longer states.

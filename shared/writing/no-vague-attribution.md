@@ -18,7 +18,7 @@ Never invent one of them to give a claim the look of support.
 
 ## Where to look, and how to cite
 
-- Trace the claim to its origin first: a slide, a paper, or an earlier version of the page.
+- Trace the claim to its origin first: a slide, a paper, or the source that an earlier version of the page used.
   The origin is usually the right citation.
 - Cite it with a locator, through the repository's bibliography ([`citations`](citations.md)).
 - If the claim came from a lecturer, a slide deck or an earlier version of the text, say so by name ([`visible-attributions`](visible-attributions.md)).

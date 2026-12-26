@@ -21,7 +21,7 @@ The same holds across agents: a Claude-only implementation is incomplete when Co
 ### psw holds the wording of a writing rule
 
 Ezra, 2026-12-26, asked where the official wording of a writing rule lives, chose "In psw" ([decision](https://github.com/Morrison-Lab/psw/issues/592#issuecomment-8086172822)).
-A writing rule is about prose or page layout.
+A writing rule is about prose, notation, or page layout.
 Where another guide holds the rule, such as pdv for a figure rule, link that guide instead.
 A new writing rule is stated in psw.
 Some older ai-config files still state a rule, or part of one, that psw lacks, so check before you cut.

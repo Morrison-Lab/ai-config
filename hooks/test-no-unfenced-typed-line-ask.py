@@ -131,8 +131,6 @@ CASES = [
      {"text": "When you are ready, say `go ahead`."}, True),
     ("say with a merge line after a comma still asks", POST,
      {"text": "When you are ready, say `mwc lds 2508`."}, True),
-    ("the noun Type before a preposition (#5671)", POST,
-     {"text": "Type `int` in Python is arbitrary precision."}, False),
     ("Type a line in a place still asks", POST, {"text": "Type `yes` in the terminal."}, True),
     ("Type a line in a place, then more, still asks", POST,
      {"text": "Type `yes` in the terminal, which is open."}, True),

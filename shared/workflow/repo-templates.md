@@ -49,7 +49,8 @@ A plain `gh repo create` produces an empty repository that lacks the lab's workf
 
   The loop waits up to 16 minutes for the copy's first publish run to make the `gh-pages` branch.
   It looks every 2 minutes, because `no-tight-github-polling.py` denies a shorter sleep.
-  If the branch is still missing then, the Pages call fails with GitHub's error: read the publish run, and run the last two lines again once the branch exists.
+  If the branch is still missing then, the chain stops there with GitHub's 404.
+  Read the publish run, and run the last two lines again once the branch exists.
   Without the wait the Pages call can fail with a 422, "The gh-pages branch must exist before GitHub Pages can be built" (2026-12-19, csci481, [#6947](https://github.com/Morrison-Lab/ai-config/issues/6947)).
   The last step opens a private repository's site to everyone.
   In Morrison-Lab, drop it when readers outside the repository should not see the site, such as an unpublished manuscript.

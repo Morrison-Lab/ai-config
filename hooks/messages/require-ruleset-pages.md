@@ -17,7 +17,7 @@ The whole chain, run by an account with repo admin:
 
 The loop waits up to 16 minutes for the copy's first publish run to make the gh-pages branch,
 because Pages cannot be turned on before that branch exists.
-If the branch is still missing then, the Pages call fails with GitHub's error:
+If the branch is still missing then, the chain stops there with GitHub's 404:
 read the publish run, and run the last two lines again once the branch exists.
 Run the chain in the background or with a timeout longer than 16 minutes.
 The last step opens a private repository's site to everyone.

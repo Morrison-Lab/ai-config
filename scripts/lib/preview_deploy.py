@@ -666,14 +666,14 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
         return Result("exempt", repo, number, head, NO_PAGES_DETAIL)
     started = _time(run.get("run_started_at") or run.get("created_at"))
     since = _time(run.get("updated_at")) if split else started
-    if since is None or started is None:
+    if since is None:
         raise PreviewError(f"preview build run {run.get('id')} has no readable time")
     rx = re.compile(COMMENT_RX.format(n=re.escape(number)), re.I)
     marks = [c for c in _paged(fetch, f"repos/{repo}/issues/{number}/comments") if _is_preview_comment(c, rx)]
     # An unreadable comment time counts as stale, so it cannot pass the gate.
     updated = {id(c): _time(c.get("updated_at")) or datetime.min.replace(tzinfo=since.tzinfo) for c in marks}
     fresh = [c for c in marks if updated[id(c)] >= since]
-    if split and not fresh and any(updated[id(c)] >= started for c in marks):
+    if split and started and not fresh and any(updated[id(c)] >= started for c in marks):
         # Read the build's file only here, so other heads cost no extra call.
         path = next((w.get("path", "") for w in builds if w.get("id") == run.get("workflow_id")), "")
         if SELF_DEPLOY_RX.search(_workflow_text(repo, path, fetch, head)):

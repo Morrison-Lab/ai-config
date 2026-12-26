@@ -121,6 +121,8 @@ def main():
     check("and a comment from before that start is still stale", r.status == "missing")
     r = pd.check(REPO, N, fake(runs=[run()], comments=[within], pages_commits=commit), ok200)
     check("the build half of a pair is still judged from its end", r.status == "missing")
+    r = pd.check(REPO, N, fake(runs=[run(started=None)], comments=[fresh]), ok200)
+    check("a pair whose build has no readable start is still judged from its end", r.status == "deployed")
 
     r = pd.check(REPO, N, fake(runs=[run(status="in_progress", conclusion=None)], comments=[stale]), ok200)
     check("a head build still running is not deployed", r.status == "missing" and "in_progress" in r.detail)

@@ -185,4 +185,10 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "paused or stopped it" in ctx and "Rule one" not in ctx, ctx
     assert "Rule one" in context(run(root, consumer, stdin=json.dumps({"source": "compact"})))
 
-print("ok: inject-core-rules.py, 12 cases")
+    # 13. A copy missing the resume note still tells the session its rules.
+    bare = make_root(tmp / "bare")
+    (bare / "hooks" / "messages" / "inject-core-rules-resume.md").unlink()
+    proc = run(bare, consumer, stdin=json.dumps({"source": "resume"}))
+    assert "Rule one" in context(proc) and "cannot read" in proc.stderr, proc
+
+print("ok: inject-core-rules.py, 13 cases")

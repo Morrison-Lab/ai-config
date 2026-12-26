@@ -185,10 +185,17 @@ def render(root: Path) -> str:
     return text + index
 
 
-def resumed() -> str:
-    """What a resumed session is told; it already holds the full text."""
+def resumed(root: Path) -> str:
+    """What a resumed session is told; it already holds the full text.
+
+    A copy with no note file gets the full text again rather than nothing.
+    """
     note = Path(__file__).resolve().parent / "messages" / "inject-core-rules-resume.md"
-    return note.read_text(encoding="utf-8").strip()
+    try:
+        return note.read_text(encoding="utf-8").strip()
+    except (OSError, ValueError) as err:
+        print(f"inject-core-rules: cannot read {note}: {err}", file=sys.stderr)
+        return render(root)
 
 
 def main() -> int:
@@ -216,7 +223,7 @@ def main() -> int:
     json.dump({
         "hookSpecificOutput": {
             "hookEventName": "SessionStart",
-            "additionalContext": resumed() if payload.get("source") == "resume" else render(root),
+            "additionalContext": resumed(root) if payload.get("source") == "resume" else render(root),
         }
     }, sys.stdout)
     return 0

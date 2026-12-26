@@ -110,6 +110,10 @@ the next real reply still reports what finished before the interrupt.
 `"model":"<synthetic>"`, `"stop_reason":"stop_sequence"`, `output_tokens` 0,
 and a parent that is a `[Request interrupted by user]` message from another session.)
 
+A resumed session is told the same thing at its start:
+`hooks/inject-core-rules.py` says that work in flight is still wanted, whatever a restart notice says
+([#2379](https://github.com/Morrison-Lab/ai-config/issues/2379)).
+
 - **Do:** check the transcript's `model` field
   before recording a placeholder reply as a recurrence of this rule.
 - **Don't:** count a `<synthetic>` stand-in as a model lapse.

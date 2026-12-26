@@ -33,6 +33,11 @@ the cap (the test pins it against the real AGENTS.md):
     top-level rule bullet under its heading, so every rule's name is in
     context even before the read.
 
+On a resume the session already holds all of that, so it gets only a short
+note instead: continue the work in flight. A harness notice after a worker
+restart says to take no action, and sessions answered it with a bare
+placeholder while pull requests they were driving sat unwatched (ai-config#2379).
+
 CLAUDE.md is named, never ordered read in full: it is several times the size
 of AGENTS.md, and AGENTS.md says to consult its sections on demand.
 
@@ -180,6 +185,12 @@ def render(root: Path) -> str:
     return text + index
 
 
+def resumed() -> str:
+    """What a resumed session is told; it already holds the full text."""
+    note = Path(__file__).resolve().parent / "messages" / "inject-core-rules-resume.md"
+    return note.read_text(encoding="utf-8").strip()
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -205,7 +216,7 @@ def main() -> int:
     json.dump({
         "hookSpecificOutput": {
             "hookEventName": "SessionStart",
-            "additionalContext": render(root),
+            "additionalContext": resumed() if payload.get("source") == "resume" else render(root),
         }
     }, sys.stdout)
     return 0

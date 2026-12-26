@@ -3124,7 +3124,8 @@ def _verdict_map_covers(
                 latest[hit] = (found, seq)
         for c in sorted(commits):
             found, since = latest.get(c, ("", -1))
-            void = (f"\nA later clean report naming it was voided: {vetoed[c]}."
+            why = vetoed.get(c, "").replace("a clean report naming it also", "it also", 1)
+            void = (f"\nA later clean report naming it was voided: {why}."
                     if voided.get(c, -1) > since else "")
             if found == "unparsed":
                 return "", (f"The latest reviewer report naming {c[:12]} has a verdict "

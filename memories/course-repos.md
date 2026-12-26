@@ -58,9 +58,9 @@ Read that section for the order of the places, what a lab may use, what happens 
 An agent needs these details too:
 
 - The bank is the `exercises/` directory of the evaluation repo `mlg`.
-- The move is on purpose, as [exercises may migrate only on purpose](#exercises-may-migrate-into-the-notes-but-only-on-purpose) requires: the PR says so, the item and its solution leave the notes, and both join the question bank.
-  Name the bank in the PR body as the place where they went.
-  Keep no outtakes file for them, as psw says: in a notes repo, that file would leave the banked solution where students can read it.
+- The move is on purpose, in the same sense as a move into the notes in [Exercises may migrate into the notes, but only on purpose](#exercises-may-migrate-into-the-notes-but-only-on-purpose): the PR says so, the item and its solution leave the notes, and both join the question bank.
+  Name the bank in the PR body as the place where they went, on a `removed-content-ok:` line where the repo runs gha's `check-removed-content`.
+  Keep no outtakes file for them, as psw says, because the bank keeps them.
 - Removing a solution from the notes does not withdraw it from the published site or git history.
   That is why psw asks for new numbers or data before any assessment grades a version whose solution the notes showed
   (Claude review of Morrison-Lab/lds#2878, 2026-11-19).

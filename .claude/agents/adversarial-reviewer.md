@@ -1750,6 +1750,13 @@ Do not ask for a missing link on a word of a title: the link belongs in the body
 
 On a diff that edits a shared rule, skill, hook or script, run `python3 scripts/check-personal-identifiers.py` and flag any machine name (`cf463-NN`), home path or maintainer account the diff adds, which belongs in per-user configuration (ai-config#5187).
 
+## Dead link into a lab site
+
+On a diff that adds a `morrison-lab.github.io` link, run `python3 scripts/check-site-links.py --base origin/main`, with `--root <repository>` outside ai-config.
+Flag each line it reports as `no page`, `moved` or `gone`, quoting the link.
+A site it lists under "Not examined" still needs you to open its links.
+See [`hyperlink-liberally`](../../shared/writing/hyperlink-liberally.md#link-a-lab-sites-page-not-the-file-its-text-is-in).
+
 ## Full URL to a label on another lab site
 
 On a diff to a notes repository that tracks `cross-site-xrefs.lua`, read each added link to `https://morrison-lab.github.io/<site>/<page>.html#<label>`.

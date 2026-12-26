@@ -105,6 +105,57 @@ with tempfile.TemporaryDirectory() as root:
           run({"anchor-index.json": urllib.error.URLError("down")}, "--root", root)[0], 2)
     check("a folder that is no repository exits 2", run(index, "--root", root + "/none")[0], 2)
 
+
+def run_added(replies, root, base):
+    """`(exit code, stdout lines)` of `--base`, with answers by full address."""
+    def fetch(url):
+        reply = replies.get(url[len(csl.BASE) + 1:])
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+    real, csl.fetch = csl.fetch, fetch
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            return csl.main(["--base", base, "--root", root]), out.getvalue().splitlines()
+    finally:
+        csl.fetch = real
+
+
+with tempfile.TemporaryDirectory() as root:
+    def commit(**files):
+        for name, text in files.items():
+            with open(os.path.join(root, name + ".md"), "w", encoding="utf-8") as handle:
+                handle.write(text)
+        subprocess.run(["git", "-C", root, "add", "-A"], check=True)
+        subprocess.run(["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t",
+                        "commit", "-qm", "x"], check=True)
+
+    subprocess.run(["git", "init", "-q", "-b", "main", root], check=True)
+    commit(a=f"[a]({OLD}#def-a)\n")
+    subprocess.run(["git", "-C", root, "checkout", "-qb", "work"], check=True)
+    replies = {"demo/anchor-index.json": json.dumps(INDEX),
+               "bare/page.html": '<h2 id="here">x</h2>'}
+    check("--base with no added link passes", run_added(replies, root, "main"),
+          (0, ["Examined 0 added link(s) to 0 lab site(s): none to fix."]))
+    bare = csl.BASE + "/bare/"
+    commit(a=f"[a]({OLD}#def-a)\n[s]({SITE}chapters/old/part.html#def-b)\n",
+           b=f"[x]({bare}page.html#here) [y]({bare}page.html#away) [z]({bare}lost.html)\n",
+           test_c=f"[a]({SITE}made/up.html)\n")
+    check("--base reads only added lines, of every site, outside test files",
+          run_added(replies, root, "main"),
+          (1, ["b.md:1: gone: bare/page.html#away (the page does not hold this id)",
+               "b.md:1: no page: bare/lost.html (the site has no such page)",
+               "a.md:2: moved: demo/chapters/old/part.html#def-b (now chapters/old.html#def-b)",
+               "Examined 4 added link(s) to 2 lab site(s): 3 to fix."]))
+    down = dict.fromkeys(("demo/anchor-index.json", "bare/anchor-index.json"),
+                         urllib.error.URLError("down"))
+    check("--base names a site it cannot reach and passes", run_added(down, root, "main"),
+          (0, ["Not examined: links to bare (<urlopen error down>).",
+               "Not examined: links to demo (<urlopen error down>).",
+               "Examined 0 added link(s) to 2 lab site(s): none to fix."]))
+    check("--base with an unknown ref exits 2", run_added(replies, root, "nowhere")[0], 2)
+
 if failures:
     sys.exit(f"{len(failures)} test(s) failed")
 print("check-site-links: all tests passed")

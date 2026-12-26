@@ -59,9 +59,9 @@ gha's `check-results-in-remarks` ([gha#1571](https://github.com/Morrison-Lab/gha
 
 ## Give commentary on a result its own remark
 
-A definition, theorem, lemma, corollary, proposition, conjecture or example div holds only its own content.
+A definition, theorem, lemma, corollary, proposition, conjecture, or example div holds only its own content.
 Commentary on it goes in a `#rem-` div of its own, right after it and after its proof, in a subfile of its own.
-There it has a title, a number and a link target.
+There it has a title, a number, and a link target.
 Inside the theorem, a reader cannot tell the comment from the hypotheses and the conclusion.
 
 This holds for a nested callout and for a plain sentence alike.
@@ -72,13 +72,16 @@ Some text stays where it is:
 - a `.callout-tip` with software advice, such as an R idiom
 - the credit: a final "Source:" line that holds only the citation, or the collapsed "Source" callout ([`visible-attributions`](visible-attributions.md#where-the-credit-goes))
 
+In practice:
+
 - **Do:** put "every other antiderivative gives the same difference" in a remark after the theorem.
 - **Don't:** nest a `.callout-note` in the theorem div.
 - **Don't:** add the comment as a loose sentence between the theorem's equations.
 
 gha's `check-def-commentary` flags a note, warning, caution or important callout nested in one of these divs.
 A plain comment sentence in a result is a judgment, so that half rests on this rule and on the reviewer.
-(Ezra, 2026-12-25, on the Fundamental Theorem of Calculus in [mds#1052](https://github.com/Morrison-Lab/mds/pull/1052): "should we unnest notes like the one in" the theorem, and "similarly remarks like 'The accumulation function in Theorem 1 is one antiderivative'"; [ai-config#7482](https://github.com/Morrison-Lab/ai-config/issues/7482).)
+(Ezra, 2026-12-25, on the Fundamental Theorem of Calculus in [mds#1052](https://github.com/Morrison-Lab/mds/pull/1052): "should we unnest notes like the one in" the theorem, and "similarly remarks like 'The accumulation function in Theorem 1 is one antiderivative'".
+Tracked in [ai-config#7482](https://github.com/Morrison-Lab/ai-config/issues/7482).)
 
 ## Source credits: a bare citation goes in the div, prose goes in a remark
 

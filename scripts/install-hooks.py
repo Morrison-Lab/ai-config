@@ -33,8 +33,9 @@ settings file produces.
   registered   the event names this hook's command -- it will run
   missing      the repo ships it; settings.json does not name it
   stale        settings.json names the script by a path that no longer exists
-  outdated     the entry has an old command form, or a shorter timeout than
-               the repo's (ai-config#7496)
+  outdated     a command this script wrote has the old form, or a shorter
+               timeout than the repo's (ai-config#7496); a command written
+               any other way reads as registered
 
 Exit code is 0 when everything is registered, 1 otherwise, so it can gate CI.
 `--fix` merges the missing entries in and brings the outdated ones up to date,

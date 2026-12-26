@@ -120,6 +120,13 @@ A thread had told him that the session's network settings blocked `stanford.edu`
   - or, with no browser tool, with `update_environment`, adding the host where `get_environment` says it goes, so that Ezra approves it on a card.
 - **Do:** report the request and its result: "I requested `stanford.edu` access and read the syllabus in the built-in browser".
 - **Do:** when access is granted and the page still fails, say which side refused it: a 403 from the site's own server is not a network-policy block, and the [`lab-operating-rules`](lab-operating-rules.md#remote-control) routes apply (another of Ezra's computers, the Wayback Machine).
+- **Do:** when you report a source you could not read, name the cause: a blocked host, a 404 or moved page, a paywall, or a book that exists only in print.
+  Only a blocked host is fixed by an access request.
+- **Do:** when WebFetch itself refuses a domain ("Unable to verify if domain ... is safe to fetch"), no access request reaches that refusal.
+  Ask Ezra once, name the domain, propose a narrow allow rule such as `Bash(curl https://web.archive.org/*)`, and keep working on the rest.
+- **Don't:** run `curl` or another HTTP client on a domain that WebFetch has just refused.
+  The auto-mode check denied that twice on 2026-12-17 as a way around the refusal ([ai-config#6849](https://github.com/Morrison-Lab/ai-config/issues/6849)).
+- **Don't:** describe the contents of a page you did not fetch, or report only that you "couldn't reach" it.
 - **Don't:** skip the source, or tell Ezra that a host is blocked and ask him to allow it in the environment's settings, or hand him allowlist lines to paste.
 - **Don't:** fetch a policy-blocked host through Remote Control or another route before requesting access.
   The auto-mode check refused a device fetch of a policy-blocked WWU page on 2026-12-10 as getting around the block, and a declined request is Ezra's answer, not a block to route around.

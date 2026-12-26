@@ -1261,9 +1261,18 @@ if run_direct_payload(
 else:
     print("PASS: declared reply with GITHUB_ACTIONS=true does not warn")
 
-# Negative controls: CI=true alone (devcontainers, Docker images) and a falsy
-# GITHUB_ACTIONS are not a GitHub Actions run, so the check still fires
-for ci_env in ({"CI": "true"}, {"GITHUB_ACTIONS": "false"}):
+# Test: a one-shot `claude -p` run is not asked for the declaration, since its
+# caller keeps only the last message (#5330)
+if run_direct_payload({"reply": "No stopping point declaration here."}, env={"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}):
+    print("FAIL: missing-declaration reply in a claude -p run warned")
+    failed += 1
+else:
+    print("PASS: missing-declaration reply in a claude -p run does not warn")
+
+# Negative controls: an interactive or unknown entrypoint, CI=true alone (devcontainers, Docker images) and a falsy
+# GITHUB_ACTIONS are not a harness-read run, so the check still fires
+for ci_env in ({"CI": "true"}, {"GITHUB_ACTIONS": "false"},
+               {"CLAUDE_CODE_ENTRYPOINT": "cli"}, {"CLAUDE_CODE_ENTRYPOINT": "remote"}):
     if not run_direct_payload({"reply": "No stopping point declaration here."}, env=ci_env):
         print(f"FAIL: missing-declaration reply with {ci_env} did not warn")
         failed += 1
@@ -1362,6 +1371,12 @@ if not run_direct_payload(payload_dirty):
     failed += 1
 else:
     print("PASS: clean declaration over dirty working tree warns (#4328)")
+
+if not run_direct_payload(payload_dirty, env={"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}):
+    print("FAIL: a false 'session done' in a claude -p run was not flagged")
+    failed += 1
+else:
+    print("PASS: a false 'session done' in a claude -p run is still flagged")
 
 if not run_direct_payload(payload_dirty, env={"GITHUB_ACTIONS": "true"}):
     print("FAIL: clean declaration over dirty working tree did not warn in CI (#4328)")

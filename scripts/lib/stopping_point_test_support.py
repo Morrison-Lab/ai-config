@@ -17,6 +17,7 @@ def make_test_env(tmpdir: str, extra_env: dict | None = None) -> dict:
         TEMP=tmpdir,
         TMP=tmpdir,
         GITHUB_ACTIONS="",
+        CLAUDE_CODE_ENTRYPOINT="",
         CI="",
         NON_INTERACTIVE="",
         CLAUDE_NON_INTERACTIVE="",

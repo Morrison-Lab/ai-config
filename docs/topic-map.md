@@ -530,7 +530,7 @@ its description does not use (ai-config#949).
 | `shared/writing/quarto-revealjs-div-styling.md` | Slides need the same div boxes and colors as the web page, and each slide should fit one screen where that costs nothing. |  |
 | `shared/writing/quarto-visible-chunk-results.md` | End each code chunk that readers can see with a figure, a table or console output. psw holds the rule: Show a result from each visible chunk. Read that secti... |  |
 | `shared/writing/record-pattern-and-anti-pattern.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
-| `shared/writing/reorganize-prose.md` | When writing or editing prose, rearranging is part of the edit, not a separate permission to seek. A section, subsection, paragraph, or sentence may move ---... |  |
+| `shared/writing/reorganize-prose.md` | psw's *Paper organization* chapter holds the rules for where content goes and what an edit does to the text around it: |  |
 | `shared/writing/semantic-line-breaks-local-runs.md` | Split out of `semantic-line-breaks.md` (ai-config#6821). That file states the rule and the advisory-exit-0 trap. This one holds the ways a local run of the... |  |
 | `shared/writing/semantic-line-breaks.md` | Break lines in prose at major phrase and sentence boundaries  ---  one clause per line, roughly 60 to 80 characters  ---  rather than wrapping at a fixed col... |  |
 | `shared/writing/tag-chat-output.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |

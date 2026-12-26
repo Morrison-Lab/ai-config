@@ -99,7 +99,9 @@ Measured 2026-10-15 (Gemini via `agy`): findings were partly false positives, su
 Put a `SPECIAL CHECK` paragraph in the cross-model prompt for the PR's own risk (paraphrase distance, link anchors, references to deleted files), not only the generic prompt.
 
 - **Do:** add the `SPECIAL CHECK` paragraph to the generic prompt for any PR with a distinctive risk.
+- **Do:** quote each repository rule and required check that the diff follows on purpose, since the reviewer cannot see them.
 - **Don't:** send only the generic prompt for a PR with a distinctive risk.
+- **Don't:** say in the prompt what verdict you expect.
 
 When a merge gate names this reviewer, a deterministic check does not replace the named read:
 see [`adversarial-self-review`](../../shared/workflow/adversarial-self-review.md#a-gate-that-names-a-reviewer-is-met-by-that-reviewer).

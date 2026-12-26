@@ -87,6 +87,10 @@ Set `WORK=<scratchpad>/agy-run` and write the brief to `$WORK/prompt.txt` with t
 Embed anything from the network yourself.
 For a diff review, open the brief with the sentence "Do not run any tools, the full diff is below." and paste the diff after it.
 Without that line `agy` 1.5.2 tried a command and the run produced no verdict, because headless mode auto-denied the permission ([ai-config#5028](https://github.com/Morrison-Lab/ai-config/issues/5028), measured 2026-11-06 on two reviews).
+In a review brief, quote every repository rule and required check that the diff follows on purpose, without suggesting a verdict.
+The first `agy` brief on [lds#4268](https://github.com/Morrison-Lab/lds/pull/4268) left out the rule that asked for two redirecting links,
+so `agy` reported them as blocking, and called them a nit once it was told ([ai-config#7199](https://github.com/Morrison-Lab/ai-config/issues/7199)).
+Post its verdict with the first line that [`fully-clean`](../../shared/workflow/fully-clean.md) gives, `Cross-model review by <provider>, model <model>, of head <sha>`.
 Keep the brief under about 100 KB.
 The prompt travels as one command-line argument, and Linux caps a single argument at 128 KiB (not measured with `agy`).
 Split a larger job into several briefs.

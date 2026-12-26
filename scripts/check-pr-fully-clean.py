@@ -619,6 +619,17 @@ _RELAY_HEADER_RE = re.compile(
     r"\bmodel\s+`?([A-Za-z0-9][\w.:/-]*)`?",
     re.IGNORECASE,
 )
+# The same line with the head first: "Cross-model review of head 45be8e1 by
+# Antigravity (agy 1.6.3), model `gemini-4`" (ai-config#7199, measured on
+# Morrison-Lab/lds#4268). It used to count as the login's own verdict, which no
+# later relay could replace. One model name, in backticks, and no other backtick
+# but a flag's: a line that names two models stays unread here and fails closed.
+_RELAY_HEAD_THEN_MODEL_RE = re.compile(
+    r"\A\s*cross-model[ \t]+(?:re-?)?review[ \t]+"
+    r"of[ \t]+head[ \t]+[0-9a-f]{7,40},?[ \t]+"
+    r"by[ \t]+[^\n`*]{1,120}?,[ \t]+model[ \t]+`([A-Za-z0-9][\w.:/-]*)`([^\n]*)",
+    re.IGNORECASE,
+)
 # Any first line that announces a relay, the plural form included: "Cross-model
 # reviews by OpenCode Go of head 0185654, from models `a` and `b`"
 # (ai-config#6281). A body whose first line says this but does not match
@@ -688,6 +699,9 @@ def _relayed_reviewer_identity(body: str) -> Optional[str]:
         return None
     m = _RELAY_HEADER_RE.match(body)
     if m:
+        return RELAY_IDENTITY_PREFIX + m.group(1).lower()
+    m = _RELAY_HEAD_THEN_MODEL_RE.match(body)
+    if m and "`" not in re.sub(r"`--[\w-]+`", "", m.group(2)):
         return RELAY_IDENTITY_PREFIX + m.group(1).lower()
     m = _RELAY_HEAD_FIRST_RE.match(body)
     if m:

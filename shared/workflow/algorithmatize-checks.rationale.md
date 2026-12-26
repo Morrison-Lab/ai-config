@@ -654,7 +654,7 @@ Say which it is, rather than defaulting to whichever edit is smaller.
 
 **Then prove the new guard is non-vacuous by isolating the injected fault to a
 shape only it reaches.**
-This is [`ardi`](ardi.md)'s "seen to fail" rule with a suite-level trap: when
+This is [`ardi.rationale`](ardi.rationale.md)'s "seen to fail" rule with a suite-level trap: when
 the guard ships into a shared test file, an injected fault that an *existing*
 deterministic case also reaches makes that earlier case abort the suite first,
 so you have demonstrated the old test catches it, not the new one.
@@ -672,8 +672,8 @@ clause.
 Construct a test that isolates each clause: an input where *only* that clause
 keeps the result correct, so reverting it is the one change that flips the
 outcome.
-Then mutation-check each clause separately, per [`ardi`](ardi.md)'s "seen to
-fail" rule applied clause by clause rather than once for the whole condition.
+Then mutation-check each clause separately, per [`ardi.rationale`](ardi.rationale.md)'s
+"seen to fail" rule applied clause by clause rather than once for the whole condition.
 
 **The harness that performs those mutations needs the same scrutiny, because a
 mutation it could not apply looks exactly like one the tests caught.**
@@ -834,7 +834,7 @@ A mutant that fails where its twin passes has told you about the mutation.
 Nothing short of that separates them, because the mutant's own traceback names
 whatever broke first rather than whatever you changed.
 
-Read this as [`ardi`](ardi.md)'s "seen to fail" rule completed: that rule
+Read this as [`ardi.rationale`](ardi.rationale.md)'s "seen to fail" rule completed: that rule
 requires a test to be **seen to fail**, and this one requires it to be seen to
 fail **for its own stated reason**.
 [`fact-check-tests`](../coding/fact-check-tests.md#mutate-the-fix-not-only-the-test)'s "Mutate the fix,

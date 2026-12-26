@@ -3340,20 +3340,25 @@ def _is_resolved_blocking_mention(
 # disable the ai-config#2370 exemption.
 _FINDINGS_HEADING_PATTERN = r"#+\s*(Actionable\s+|Detailed\s+)?Findings"
 
+# Everything before the first "findings" on the line. Text that follows any
+# "findings" also follows the first, so trying only that one gives the same
+# answer; a plain `.*?` retried every one and took seconds on a heading line
+# that repeats the word (ai-config#5417).
+_UP_TO_FIRST_FINDINGS = r"(?:(?!\bfindings\b).)*"
 _EXEMPT_FINDINGS_HEADING_NON_BLOCKING = re.compile(
-    r"(?i)^[ \t]*#{1,6}[ \t]*.*?"
+    r"(?i)^[ \t]*#{1,6}[ \t]*"
     r"(?:"
-    r"\bfindings\b.*?\bnon[- ]blocking\b"
+    + _UP_TO_FIRST_FINDINGS + r"\bfindings\b.*?\bnon[- ]blocking\b"
     r"|"
-    r"\bnon[- ]blocking\s+(?:actionable\s+|detailed\s+)?findings\b"
+    r".*?\bnon[- ]blocking\s+(?:actionable\s+|detailed\s+)?findings\b"
     r")"
 )
 _EXEMPT_FINDINGS_HEADING_RESOLVED = re.compile(
-    r"(?i)^[ \t]*#{1,6}[ \t]*.*?"
+    r"(?i)^[ \t]*#{1,6}[ \t]*"
     r"(?:"
-    r"\b(?:resolved|addressed)\s+(?:actionable\s+|detailed\s+)?findings\b"
+    r".*?\b(?:resolved|addressed)\s+(?:actionable\s+|detailed\s+)?findings\b"
     r"|"
-    r"\bfindings\b.*?(?:[\(\[\{:\-\u2013\u2014\s]|\b(?:from|prior|previous|earlier|rounds?|now|all|already|previously))\s*"
+    + _UP_TO_FIRST_FINDINGS + r"\bfindings\b.*?(?:[\(\[\{:\-\u2013\u2014\s]|\b(?:from|prior|previous|earlier|rounds?|now|all|already|previously))\s*"
     r"(?:from\s+(?:prior|previous|earlier)\s+rounds?\s*[\-\u2013\u2014:]?\s*)?"
     r"(?:now\s+|all\s+|already\s+|previously\s+)?"
     r"(?:resolved|addressed)\b"

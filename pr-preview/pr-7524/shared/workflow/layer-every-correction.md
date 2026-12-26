@@ -51,7 +51,8 @@ Ezra, 2026-12-26: "'make sure' means defense in depth and breadth", "breadth als
 - **Earliness:** what is the earliest moment the mistake can be seen?
 - **Proof:** does the guard stop the real mistake, and does it pass good work?
 - **Durability:** will anyone notice when the guard stops working?
-  A hook that fails open looks the same broken as idle, so its test replays the original mistake, and the audit replays it again later.
+  A hook that fails open looks the same broken as idle, so its test replays the original mistake, and the audit replays it again later:
+  add a row to [`memories/past-mistakes.csv`](../../memories/past-mistakes.csv) for a mistake that a check in `gha`'s `content-checks` catches.
 - **Counter-offense:** has someone tried to get past the guard, and has the cause that makes the mistake easy been removed?
   Threats deter nobody here, since a new agent remembers no earlier one being caught;
   what works is making the wrong way take more effort than the right one.
@@ -103,6 +104,10 @@ The registry is also the audit for this rule itself: reading it shows which corr
 2. Build the gate, or file an issue for it in the same pass, or write the reason none can exist.
 3. Add the audit (a reviewer-agent section is the usual one), or file an issue for it.
 4. Add the registry row, and name the three layers in the PR description and in the report to Ezra.
+5. When the gate is a `gha` check that `content-checks` runs, and the mistake is in a public repository's history, add a row to `memories/past-mistakes.csv` once the check is in `v3`:
+   the date, the mistake, the repository, the commit that held it and the one to compare it with (`commit`, `base`), the check, the `file` its finding names, and text that the finding's message holds (`says`).
+   [`repeated-mistakes.yml`](../../.github/workflows/repeated-mistakes.yml) replays every row each Monday, and keeps one issue with
+   the mistakes that would get through again, what those checks report on the last eight days of each public repository's default branch, and the repositories where no pull request workflow calls `content-checks`.
 
 A layer that is filed but not built counts as tracked, not as done.
 The report names it as a gap.

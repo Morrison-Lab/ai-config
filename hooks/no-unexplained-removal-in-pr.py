@@ -131,13 +131,14 @@ def unexplained(items, text):
             if not named(name) and not (kind == "file" and named(os.path.basename(name)))]
 
 
-def same_repo(cwd, command, pr_create):
-    """Whether the checkout at `cwd` is of the repository a `gh api` call names."""
-    target = pr_create.created_pr_repo(command)
-    if not target:
+def same_repo(cwd, target):
+    """Whether the checkout at `cwd` is of the (owner, repo) a call names, if it names one."""
+    if not target or not all(target):
         return True
     url = (git(cwd, "remote", "get-url", "origin") or "").strip().lower()
-    return re.sub(r"\.git$", "", url).endswith("/".join(target).lower())
+    # The separator keeps big-o/r from reading as o/r.
+    name = re.escape("/".join(target).lower())
+    return bool(re.search(r"[/:]" + name + r"(?:\.git)?/?$", url))
 
 
 def pushed(command, cwd, size):
@@ -157,7 +158,9 @@ def opened(payload, cwd, size, pr_create):
     from tool_names import shell_command
     tool, args = payload.get("tool_name"), payload["tool_input"]
     bodies = load_sibling(__file__, "warn-github-math-macro.py").bodies_of(payload)
-    if not bodies or not same_repo(cwd, shell_command(args) or "", pr_create):
+    target = (pr_create.created_pr_repo(shell_command(args) or "")
+              or (args.get("owner"), args.get("repo")))
+    if not bodies or not same_repo(cwd, target):
         return None, []
     name = pr_create.created_pr_targets(tool, args)[0][0]
     base = f"origin/{name}" if name else size.default_base(cwd)

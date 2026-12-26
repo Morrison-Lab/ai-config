@@ -79,14 +79,27 @@ leaves the other's mutation alive.
 - **Don't:** assume one case covers a finding fixed by two mechanisms --- run
   a mutation per mechanism and count the kills.
 
-Both steps above are mechanical and both are currently hand-run, which is how
-a mutation that missed its anchor, changed nothing, or landed on a branch no
-case reaches ends up reported as a surviving mutant.
-Confirm each mutation actually changed the file before reading its verdict,
-and report mutations attempted beside mutations killed --- "all killed" over
-zero attempts is the same sentence as a clean sweep.
-An instrument for it is filed as
-[ai-config#3941](https://github.com/Morrison-Lab/ai-config/issues/3941).
+Making and running the mutations is mechanical, so in ai-config run the script
+instead of editing the file by hand
+([ai-config#3941](https://github.com/Morrison-Lab/ai-config/issues/3941)):
+
+```bash
+python3 scripts/mutate-changed-lines.py --base origin/main [FILE ...]
+```
+
+It mutates the lines your branch changed in `hooks/` and `scripts/`, runs each file's own suite
+on a temporary copy, and names each survivor with its line.
+It discards a mutant that changes nothing, and it counts nothing for a suite
+that already fails or that never loads the file.
+A survivor is a missing case, a redundant guard, or a mutant that behaves the same as the original.
+The script cannot tell those apart, so name which one each is.
+
+- **Do:** report the counts it prints, attempted beside killed.
+- **Do:** raise `--max` and rerun when it prints "not run (raise --max)".
+- **Don't:** write "all killed" over zero attempts, or read exit code 2 as a pass.
+
+Elsewhere, or for a change the script does not make, mutate by hand:
+confirm that each mutation changed the file before reading its verdict.
 
 **A systematic audit done by skimming is worse than the one-at-a-time
 version it replaces.**

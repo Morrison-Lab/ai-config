@@ -1067,8 +1067,8 @@ The inverse case is a single page carrying two topics that never earned
 sharing one grouping in the first place --- length alone doesn't say so, but
 two independent nouns joined by "and", a vague catch-all title, or
 non-building sections do.
-Covers the Quarto-specific consequences too: `title` is already the page's
-h1, `revealjs` slide boundaries move with heading levels, and a
+Covers the Quarto-specific consequences too: sections start at level 1,
+`revealjs` slide boundaries move with heading levels, and a
 fragment-repo's `{#sec-...}` ids must survive a restructure or a page split.
 The navbar test is structural (does this dropdown have a sibling), never a
 question of screen width or how much room the bar has.
@@ -1127,7 +1127,8 @@ self-review confirms the claim, which was never the defect.
 
 [`shared/writing/visible-attributions.md`](shared/writing/visible-attributions.md)
 
-Credit every outside source where readers of the rendered document can see it, in PSW's collapsed "Source" callout at the end of the item it credits, never only in an HTML comment.
+Credit every outside source where readers of the rendered document can see it, never only in an HTML comment:
+as a citation at the end of the sentence it supports, or, for adapted course material, in psw's collapsed "Source" callout.
 A source the PR description or a commit message names is credited on the changed page too;
 gha's `check-source-credits` ([gha#2361](https://github.com/Morrison-Lab/gha/pull/2361)) fails a PR that misses one, so check by hand where the repository does not call it.
 Never credit the group's own work, but carry what it credits, and keep an outside person's credit and ordinary citation.

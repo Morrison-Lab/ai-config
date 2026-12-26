@@ -692,6 +692,13 @@ Read the diff and the search results yourself rather than reporting the output o
 It also never reads a section title quoted beside a link, so after a heading rename run `scripts/check-section-refs.py` and report each quote it names as stale.
 See [`reorganize-prose`](../../shared/writing/reorganize-prose.md#do-and-dont).
 
+## "The section above" after a link to another file
+
+On a prose diff, read each added `the section above`, `the rule below` or similar bare phrase, and find the section it means.
+Report it when that section is in another file, or when a file cited just before it makes the reader look in the wrong place, and suggest naming the section.
+Judge each phrase yourself rather than reporting the output of `scripts/check-ambiguous-referents.py`, which also lists phrases that correctly mean this file's previous section.
+See [`ambiguous-reference`](../../shared/writing/ambiguous-reference.md).
+
 ## Rules and skills without eval cases
 
 On a diff that adds or changes a rule or a skill whose behaviour one prompt can show, check that it adds or updates a case under `evals/`, and that every trigger case has a negative twin.

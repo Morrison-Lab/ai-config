@@ -30,6 +30,14 @@ always exits 0, and is never run against the corpus in CI.  Its tests do
 run there, pinning the measured incident; the checker itself is run by
 hand after drafting prose, the way `scripts/check-user-quote.py` is.
 
+A second list covers one shape the count cannot see (ai-config#3855): a bare
+"the section above" whose only nearby link goes to ANOTHER file.  "Above"
+cannot address another file, so the reader lands on this file's previous
+section instead.  It is a prompt too: the phrase may well mean this file's own
+previous section, and naming the section settles it either way.  Measured on
+2026-12-26 over the repo's Markdown: 25 sentences, against about 540 with a bare
+phrase of any kind, which is why only this shape is listed.
+
 Usage:
   python3 scripts/check-ambiguous-referents.py <file> [<file> ...]
   python3 scripts/check-ambiguous-referents.py --threshold 3 <file>
@@ -89,6 +97,39 @@ def find_candidates(text: str, threshold: int = 2) -> list[tuple[str, int]]:
     return out
 
 
+# "the section above", but not the named form ('the "Do" section above').
+_POINTER_RE = re.compile(
+    r"\b(?:the|this|that) (?:section|subsection|paragraph|rule|bullet|entry|table"
+    r"|passage) (?:just |directly |immediately )?(?:above|below)\b", re.IGNORECASE
+)
+_LINK_TARGET_RE = re.compile(r"\]\(([^)\s]+)")
+_BLOCK_SPLIT_RE = re.compile(r"\n\s*\n|\n(?=\s*(?:[-*+]|\d+\.) )")
+
+# How many sentences before the phrase count as "nearby". The measured case had
+# its link two sentences earlier.
+_LINK_WINDOW = 2
+
+
+def names_only_other_files(passage: str) -> bool:
+    """True when the passage links to another Markdown file and to no anchor here."""
+    targets = _LINK_TARGET_RE.findall(passage)
+    if any(target.startswith("#") for target in targets):
+        return False
+    return any(".md" in target and "://" not in target for target in targets)
+
+
+def find_pointers(text: str) -> list[str]:
+    """Return each sentence whose bare "section above" may mean another file."""
+    out: list[str] = []
+    for block in _BLOCK_SPLIT_RE.split(strip_code(text)):
+        sents = sentences(block)
+        for i, sent in enumerate(sents):
+            nearby = " ".join(sents[max(0, i - _LINK_WINDOW):i + 1])
+            if _POINTER_RE.search(sent) and names_only_other_files(nearby):
+                out.append(sent.strip())
+    return out
+
+
 def scan_file(path: Path, threshold: int) -> list[tuple[str, int]]:
     return find_candidates(path.read_text(encoding="utf-8", errors="ignore"), threshold)
 
@@ -113,13 +154,20 @@ def main(argv: list[str]) -> int:
         return 2
 
     total = 0
+    pointers = 0
     for path in args.files:
         candidates = scan_file(path, args.threshold)
         for sent, count in candidates:
             total += 1
             print(f"{path}: {count} referring expressions in one sentence:")
             print(f"  {sent}")
+        for sent in find_pointers(path.read_text(encoding="utf-8", errors="ignore")):
+            pointers += 1
+            print(f"{path}: 'above' or 'below' beside a link to another file "
+                  "(name the section it means):")
+            print(f"  {sent}")
     print(f"\n{total} candidate sentence(s) examined across {len(args.files)} file(s).")
+    print(f"{pointers} bare 'section above' phrase(s) beside a link to another file.")
     print("Advisory only: read each flagged pronoun against its nearest "
           "antecedent (shared/writing/ambiguous-reference.md) before editing.")
     return 0
@@ -193,6 +241,33 @@ def run_self_test() -> int:
         "fenced code contributes no referents",
         len(find_candidates(fenced, threshold=2)) == 0,
     )
+
+    # The measured miss (ai-config#3855): one referring phrase, pointing at a
+    # section of the file linked two sentences earlier.
+    cited = "[`verify`](../shared/workflow/verify-the-right-artifact.md) covers it.\n"
+    phrase = "This section adds the range-form corollary the section above needs."
+    other = "The second case is rarer.\n"
+    pointer_cases = [
+        ("the measured cross-file 'section above' is flagged",
+         cited + other + phrase, 1),
+        ("a phrase in the link's own sentence is flagged",
+         "Unlike [x](y.md), the rule directly below is mechanical.", 1),
+        ("the named form is quiet",
+         cited + 'The "Picking the diff range" section above states it.', 0),
+        ("a bare phrase with no link is quiet", phrase, 0),
+        ("a link to this file's own heading is quiet",
+         cited + "See [the range](#picking-the-diff-range). " + phrase, 0),
+        ("a web link alone is quiet",
+         "See [the docs](https://example.com/a.md). " + phrase, 0),
+        ("a link three sentences back is quiet",
+         cited + other + "So is the third.\n" + phrase, 0),
+        ("a link in the previous list item is quiet",
+         "- " + cited + "- " + phrase, 0),
+        ("a phrase in a code span is quiet",
+         cited + "Never write `the section above` alone.", 0),
+    ]
+    for name, sample, expected in pointer_cases:
+        check(name, len(find_pointers(sample)) == expected)
 
     print(f"\n{failures} failure(s).")
     return 1 if failures else 0

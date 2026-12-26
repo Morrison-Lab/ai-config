@@ -1446,6 +1446,15 @@ On a transcript or reply where the author records a rule from Ezra, check that t
 Flag a rule written to project memory, by any tool, with no `ai-config#N`, `ai-config/<path>` or psw, psc or gha reference beside it, and a reply saying a rule is "only in this project's memory".
 See [`global-by-default`](../../shared/workflow/global-by-default.md#project-memory-is-not-the-home-either).
 
+## Writing rule stated in ai-config
+
+On a diff that adds or edits a rule about prose, notation, or page layout under `shared/`, `memories/`, `AGENTS.md` or `CLAUDE.md`, open the psw section that states the rule and compare the two texts.
+Where another guide holds the rule, such as pdv for a figure rule, compare with that guide instead.
+Flag a new rule that the guide does not state, a new second statement of a rule that the guide does state, and a link to the guide's site with no section.
+When the diff cuts text because psw holds it, look up each cut sentence in psw, and flag any sentence that psw lacks and the file no longer states.
+Read both texts yourself; do not report the output of `scripts/check-psw-home.py` as your finding.
+See [`global-by-default`](../../shared/workflow/global-by-default.md#psw-holds-the-wording-of-a-writing-rule) (Ezra, 2026-12-26).
+
 ## Recorded with no place named
 
 On a reply or relay that says a rule, note or fix was added, saved, recorded or remembered, check that the same paragraph names a place a reader can open: the file path, the linked PR or issue, a URL, or the memory note's path.

@@ -86,6 +86,9 @@ Read these, rather than working from memory:
   First [classify the note](../../shared/writing/quarto-remarks-vs-callouts.md#classify-a-note-before-you-move-it): one with a hypothesis and a conclusion is a result, not a remark.
 - Derivations and displayed equations: check that [every step has its reason beside it](../../shared/writing/math-derivation-steps.md#give-every-step-a-reason),
   and that [each display says where it holds, with quantifier symbols](../../shared/writing/math-derivation-steps.md#say-in-the-display-where-it-holds-with-quantifier-symbols).
+- Definitions of a rate, a score or any other statistic: define the quantity as its estimand first, then its formula in the data as the estimate, with its own div and an estimate macro ([`notes-content-rules`](../../shared/writing/notes-content-rules.md#state-the-estimand), and psw's [Distinguish estimands from estimators](https://morrison-lab.github.io/psw/chapters/statistical-terms.html#distinguish-estimands-from-estimators)).
+  [lds#3974](https://github.com/Morrison-Lab/lds/pull/3974) did so for the false negative rate, which the page had defined only as a fraction of counts.
+  A page that shows only the estimate still says in words what it estimates ([lds#3975](https://github.com/Morrison-Lab/lds/pull/3975)).
 - Math: [`use-math-macros`](../use-math-macros/SKILL.md).
   Look each operator up in the `macros` repository's `macros.qmd` before writing LaTeX.
   Add a missing macro there instead of writing `\operatorname`.
@@ -110,7 +113,33 @@ Find what a reader needs and the page lacks, and add it in the page's existing f
   Check the citation against the source, and never invent one ([`citations`](../../shared/writing/citations.md)).
 - Fact-check every number and claim, and recompute every value the page states ([`fact-check-prose`](../../shared/writing/fact-check-prose.md)).
 
-### 5. Check before the one push
+### 5. Split a long page, or move a section off it
+
+If `check-page-length` flags the page, split it along its existing headings, even when it holds one topic
+([`grouping-levels`](../../shared/writing/grouping-levels.md#page-scope), and psw's [Split a page before it grows too long](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#split-a-page-before-it-grows-too-long)).
+When every piece of the page belongs elsewhere, use [`dissolve-page`](../dissolve-page/SKILL.md) instead.
+The examples here are from the cleanup of lds's Metrics page.
+
+1. **Choose the section by what cites it, not by its size.**
+   For each section, count the citations of its ids on the rest of the page and on the pages up to its new place ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages)).
+   [lds#4214](https://github.com/Morrison-Lab/lds/pull/4214) moved the token sequence section and kept the larger ROC section,
+   because six places earlier on Metrics cite the ROC section's ids, and each would have become a forward reference.
+2. **Look for each moved id on the destination page.**
+   Rename a colliding id in a pull request before the move, and map the old id to the new one in the redirect:
+   [lds#2720](https://github.com/Morrison-Lab/lds/pull/2720) renamed ten exercise and solution ids that the destination page already used.
+3. **Find what each moved chunk reads from the page it leaves.**
+   A chunk can use data that a hidden chunk or an earlier example loaded.
+   Have the moved example load its own data, and list the file under the new page's `resources:`, as [lds#2779](https://github.com/Morrison-Lab/lds/pull/2779) did.
+4. **Reread each moved example against its new place in the course.**
+   An example that uses terms taught later than its new page needs different terms:
+   [lds#2780](https://github.com/Morrison-Lab/lds/pull/2780) rewrote the metric example, which had listed accuracy and cross-entropy, and kept the old text as an outtake.
+5. **Register a new page in full:** the render list, the navbar, the sidebar, and every format its neighbors have.
+   Compare its `format:` block with a neighbor's.
+   [lds#4214](https://github.com/Morrison-Lab/lds/pull/4214) first gave its new page `revealjs` alone, so the page's navbar and sidebar links had no HTML page to open.
+6. **Redirect every moved id, the section heading's own id included,** and leave no stub section.
+   Then open one old link of each kind on the preview.
+
+### 6. Check before the one push
 
 Run gha's checks locally on the diff.
 List them from the current checkout rather than from this file, because the set changes:
@@ -130,15 +159,12 @@ Run at least the ones that match the edit, per each check's `README` or `action.
 NLB_GLOBS='*.qmd' NLB_BASE_REF=origin/main python3 <gha-checkout>/check-new-line-breaks/check-new-line-breaks.py
 ```
 
-If `check-page-length` flags the page, split it along its existing headings, even when it holds one topic
-([`grouping-levels`](../../shared/writing/grouping-levels.md#page-scope)).
-
 Then render the page to every format the site builds, and read the rendered output against the prose.
 A renamed heading changes its anchor: grep the repository for the old `#slug` before pushing.
 Checks are diff-scoped.
 Do not sweep other pages (AGENTS.md, "No sweeps for new rules by default").
 
-### 6. Ship
+### 7. Ship
 
 - Small PRs: at most 40 files and 1200 lines.
   A pure movement PR is exempt.
@@ -147,7 +173,7 @@ Do not sweep other pages (AGENTS.md, "No sweeps for new rules by default").
 - Then `ardi` to clean.
   Do not merge without the merge grant in force (`mwc`).
 
-### 7. Feed lessons back
+### 8. Feed lessons back
 
 Every correction Ezra or a reviewer makes on the page is a candidate rule.
 Record it where it lives: prose rules in psw, agent behavior here or in ai-config, a checkable content rule as a failing gha check (`ums`).

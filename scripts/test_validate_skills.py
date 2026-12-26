@@ -335,6 +335,22 @@ def main() -> int:
         # Allowlisted non-operation tokens (e.g. GEMINI_API_KEY) are recognized.
         check("NON_OPERATION_TOKENS contains GEMINI_API_KEY", "GEMINI_API_KEY" in vs.NON_OPERATION_TOKENS)
 
+        # ai-config#3148: a token ending a command line in a fenced block is checked too.
+        token_root = tmp / "tokens"
+        (token_root / "skills" / "x").mkdir(parents=True)
+        (token_root / "tool-mappings.yml").write_text(
+            (vs.ROOT / "tool-mappings.yml").read_text(encoding="utf-8"), encoding="utf-8")
+        real_root, real_errors = vs.ROOT, vs.errors[:]
+        for line, count in (("gh issue edit 1   # EDIT_THE_ISSUE", 1), ("gh pr checks 1   # PR_CHECKS", 0),
+                            ("gh issue edit 1   # edit it", 0), ("export MY_VALUE=1", 0)):
+            (token_root / "skills" / "x" / "SKILL.md").write_text(f"```bash\n{line}\n```\n", encoding="utf-8")
+            vs.ROOT, vs.errors[:] = token_root, []
+            try:
+                vs.check_operation_tokens()
+                check(f"operation tokens in a fenced comment: {line!r}", len(vs.errors) == count)
+            finally:
+                vs.ROOT, vs.errors[:] = real_root, real_errors
+
         # ai-config#1263: a description matching the real incident's length
         # (1524 chars) must error, naming the marketplace limit.
         length_dir = tmp / "length"

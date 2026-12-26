@@ -80,6 +80,7 @@ OFFER = re.compile(
     re.I)
 # A typed backlog-run skill asks for many PRs across repos by design (as in no-unrequested-sweep-pr.py).
 BACKLOG_SKILL = re.compile(r"(?:^|\s)/?(?:gia|gii|gip|gmd|giardia|ardia|ardiaei)\b", re.I)
+REVIEWERS = {"adversarial-reviewer", "ai-config:adversarial-reviewer"}
 SENTENCE = re.compile(r"[^.!?\n]+[.!?]*")
 CLAUSE = re.compile(r"[,;:]")
 CARD_BROAD = re.compile(r"\bsweep|\ball\s+(?:the\s+)?(?:notes\s+)?repos|\beverywhere\b", re.I)
@@ -233,7 +234,11 @@ def granted(transcript_path, user_bodies, typed):
 def decide(payload):
     if not BRIEF_TOOLS.match(payload.get("tool_name") or ""):
         return None
-    hit = widening("\n".join(strings(payload.get("tool_input"))))
+    tool_input = payload.get("tool_input")
+    # A read-only reviewer edits nothing, so its brief cannot order a sweep (ai-config#6842).
+    if isinstance(tool_input, dict) and tool_input.get("subagent_type") in REVIEWERS:
+        return None
+    hit = widening("\n".join(strings(tool_input)))
     if not hit:
         return None
     path = payload.get("transcript_path") or payload.get("transcriptPath")

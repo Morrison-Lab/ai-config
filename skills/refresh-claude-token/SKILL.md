@@ -69,7 +69,7 @@ directly instead:
 
 ```bash
 gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo <owner>/<repo>   # SET_SECRET
-gh secret set CLAUDE_CODE_OAUTH_TOKEN --org <org> --visibility all   # SET_ORG_SECRET
+gh secret set CLAUDE_CODE_OAUTH_TOKEN --org <org> --visibility all   # an organization secret
 ```
 
 Do that deliberately, since it decides which account's quota that scope spends.

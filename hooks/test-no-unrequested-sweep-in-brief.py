@@ -175,11 +175,23 @@ def main():
     if denies([], WIDE, path="/nonexistent/transcript.jsonl"):
         failed += 1
         print("FAIL: a missing transcript must fail open")
+    with tempfile.TemporaryDirectory() as tmp:
+        record = os.path.join(tmp, "t.jsonl")
+        with open(record, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(DO_THAT) + "\n")
+        for agent, want in (("adversarial-reviewer", False), ("code-editor", True)):
+            payload = {"tool_name": "Agent", "transcript_path": record,
+                       "tool_input": {"prompt": WIDE, "subagent_type": agent}}
+            p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), capture_output=True,
+                               text=True, encoding="utf-8", errors="replace", timeout=20)
+            if ('"deny"' in p.stdout) != want:
+                failed += 1
+                print(f"FAIL: a brief for {agent}: want denied={want}")
     p = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, text=True, timeout=20)
     if p.returncode != 0 or p.stdout.strip():
         failed += 1
         print("FAIL: bad input must fail open")
-    total = len(CASES) + 2
+    total = len(CASES) + 4
     print(f"{total - failed}/{total} passed")
     return 1 if failed else 0
 

@@ -1281,4 +1281,7 @@ jobs:
     uses: Morrison-Lab/gha/.github/workflows/lint-markdown.yml@v3
     with:
       config-file: '.markdownlint-cli2.jsonc'
+      # The list-item splice check reads only lines a pull request adds, so it needs the base
+      # (ai-config#5413). HEAD^1 is the base that the merge ref was built on.
+      base-ref: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
       globs: '*.md'

@@ -75,6 +75,8 @@ Otherwise:
      - an exercise that has several parts, or that does not end in a question or an instruction;
      - an exercise instruction that opens with "Write" where the task is to derive, express or show, so two readers answer different questions ([ai-config#5232](https://github.com/Morrison-Lab/ai-config/issues/5232));
      - a theorem, lemma, corollary or proposition stated in a remark div, or commentary, an example or a usage rule inside a definition div;
+       for each remark the diff adds, moves or unnests, name what kind of statement it makes, and flag one that gives a hypothesis and a conclusion, or an equation that follows from a result ([`quarto-remarks-vs-callouts`](../../shared/writing/quarto-remarks-vs-callouts.md#classify-a-note-before-you-move-it));
+     - a result div that states a second result, such as a further conclusion under a weaker condition;
      - a second new term defined inside one definition div, or a term used before its div;
      - a definition of a term that a site earlier in the course sequence (mcs, mds, pds, sds) already defines, where the page should link that definition instead, so the same term has two statements that can drift apart ([ai-config#5242](https://github.com/Morrison-Lab/ai-config/issues/5242)).
    - In the same pages, read the diff for these defects in the families the gha checks leave uncovered or unwired ([ai-config#5181](https://github.com/Morrison-Lab/ai-config/issues/5181)):
@@ -216,6 +218,15 @@ Flag a step whose justification describes the quantity instead of saying "defini
 Also flag a step that applies a definition or result in a rewritten form, such as an expanded squared difference in the first step where the notes' definition of variance writes a squared deviation.
 Quote the justification or line you flag.
 Do not flag an existing step the diff does not touch: the rule carries no sweep.
+
+## A derivation step with no reason, or a display with no range
+
+On a diff that adds or edits a displayed derivation of three or more steps, read the reason beside each line, the first equality included, and flag a line with nothing beside it
+([`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#give-every-step-a-reason)).
+Flag a derivation introduced as "from the definition" whose first right-hand side is not the definition's own form.
+Flag an equation displayed on its own that holds only for some values and does not say which in the display, a derivation whose introducing sentence does not say which, and a display that spells out "for all" or "there exists" where the symbol belongs
+([`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#say-in-the-display-where-it-holds-with-quantifier-symbols)).
+Do not flag a line the diff does not touch, or a step that is only arithmetic on numbers.
 
 ## A restated definition outside a recall div
 

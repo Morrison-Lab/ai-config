@@ -216,7 +216,10 @@ class AuditTest(unittest.TestCase):
             ("on:\n  pull_request: opened\n", "mapping"),
             ("name: No trigger\n", "has None where"),
             ("on: 5\n", "has 5 where"),
+            ("on: [pull_request, 1]\n", "where a list of names"),
+            ("on:\n  pull_request: 0\n", "mapping"),
             ("on:\n  pull_request:\n    types: 5\n", "has 5 where"),
+            ("on:\n  pull_request:\n    types: [opened, 1]\n", "where a list of names"),
         ):
             with self.subTest(text=text), self.assertRaisesRegex(audit.AuditError, why):
                 audit.starts_on_new_prs(text)

@@ -160,11 +160,10 @@ def names(value):
     Raises:
       AuditError: it is neither.
     """
-    if isinstance(value, str):
-        return [value]
-    if not isinstance(value, list):
+    listed = value if isinstance(value, list) else [value]
+    if not all(isinstance(name, str) for name in listed):
         raise AuditError(f"a workflow has {value!r} where a list of names belongs")
-    return value
+    return listed
 
 
 def starts_on_new_prs(text):
@@ -184,7 +183,7 @@ def starts_on_new_prs(text):
         return "pull_request" in names(triggers)
     if "pull_request" not in triggers:
         return False
-    settings = triggers["pull_request"] or {}
+    settings = {} if triggers["pull_request"] is None else triggers["pull_request"]
     if not isinstance(settings, dict):
         raise AuditError("a workflow's `pull_request` trigger is not a YAML mapping")
     return "opened" in names(settings.get("types", "opened"))

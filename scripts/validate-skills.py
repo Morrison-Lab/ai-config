@@ -375,6 +375,10 @@ def check_aliases(skill_mds: list[Path]) -> None:
 
 TOKEN_PATTERN = re.compile(r"`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)`")
 
+# The other form a skill uses: a comment ending a command line in a fenced block,
+# `gh pr checks "$N"   # PR_CHECKS` (ai-config#3148).
+COMMENT_TOKEN_PATTERN = re.compile(r"\s#\s+([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\s*$", re.M)
+
 # Backtick-wrapped ALL_CAPS_WITH_UNDERSCORE tokens already in skill prose for
 # reasons unrelated to the tool-mappings.yml abstract-operation-token pilot
 # (ai-config#195) --- env vars, git refs, API constants. Not every such token is
@@ -520,7 +524,8 @@ def check_operation_tokens() -> None:
         return
     for skill_md in sorted(skills_dir.glob("*/SKILL.md")):
         rel = skill_md.relative_to(ROOT)
-        for match in TOKEN_PATTERN.finditer(skill_md.read_text(encoding="utf-8")):
+        text = skill_md.read_text(encoding="utf-8")
+        for match in [*TOKEN_PATTERN.finditer(text), *COMMENT_TOKEN_PATTERN.finditer(text)]:
             token = match.group(1)
             if token in operation_ids or token in NON_OPERATION_TOKENS:
                 continue

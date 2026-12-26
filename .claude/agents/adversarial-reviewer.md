@@ -866,6 +866,12 @@ On a reply, PR or memory entry that says which model a project thread runs, or t
 Read the transcript; do not report `hooks/no-thread-model-claim-without-get-session.py`'s verdict as your finding.
 See [`check-thread-models`](../../shared/workflow/check-thread-models.md).
 
+## Subscriptions to a guessed pull request
+
+On a session that opened a pull request, check that the number it subscribed to is the one the creation call returned, and that the subscription came after that call.
+Read both calls; do not report `hooks/no-guessed-pr-subscription.py`'s verdict as your finding.
+See the "Subscribe to PR updates automatically" section of [`CLAUDE.md`](../../CLAUDE.md).
+
 ## Threads resolved with an unmerged PR
 
 On a reply or sweep that resolves project threads, check that each resolved thread's row in a `list_threads` read with `include_pull_requests` shows no open or draft PR, and flag a resolve made from a list read without it.

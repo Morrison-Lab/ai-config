@@ -1298,7 +1298,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-example-without-figure.py",
             "timeout": 10,
             "script": "warn-example-without-figure.py",
-            "why": "ai-config#4851 follow-up. Ezra, 2026-10-23: nearly every #exm- div gets a figure, or a <!-- no-figure: reason --> comment. The strict rule sat in psw teaching.qmd, which agents do not load while drafting, and no notes repo called gha check-exm-figures, so agents wrote bare examples. WARNS, never blocks, when a Write or Edit of a .qmd under a notes repo (lds, mds, pds, sds, mcs, rme, acc, ids, win, cie) adds an #exm- div holding no image, fig- label, @fig- reference, _fig include or no-figure comment. See shared/writing/visuals-everywhere.md. Fails open on parse trouble."
+            "why": "ai-config#4851 follow-up. Ezra, 2026-10-23: nearly every #exm- div gets a figure, or a <!-- no-figure: reason --> comment. The strict rule sat in psw teaching.qmd, which agents do not load while drafting, and no notes repo called gha check-exm-figures, so agents wrote bare examples. WARNS, never blocks, when a Write or Edit of a .qmd under a notes repo (lds, mds, pds, sds, mcs, rme, acc under any of its names, ids, win, cie) adds an #exm- div holding no image, fig- label, @fig- reference, _fig include or no-figure comment. See shared/writing/visuals-everywhere.md. Fails open on parse trouble."
           },
           {
             "type": "command",
@@ -2659,6 +2659,18 @@
             "timeout": 10,
             "script": "no-send-email.py",
             "why": "Denies sending email: a mail-sender command (sendmail, mail, mutt, msmtp, git send-email, smtp URLs) in Bash, or an MCP tool whose action is send/reply/forward on a mail account. Drafting stays allowed. User directive 2026-11-04: \"never send emails for me\". No override."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__claude-code-remote__subscribe_pr_activity",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-guessed-pr-subscription.py",
+            "timeout": 10,
+            "script": "no-guessed-pr-subscription.py",
+            "why": "ai-config#5458. Three sessions subscribed to a pull request number they had guessed, twice in one parallel batch with the creation call (2026-11-12: 5455 for 5457; 2026-12-24: 111 for 115). The call succeeds, so the session watches another pull request and its own goes unwatched. Denies subscribe_pr_activity when no tool result and no user message in the transcript holds the number."
           }
         ]
       }

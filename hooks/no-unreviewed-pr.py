@@ -1023,10 +1023,14 @@ def _push_re_heads(rest):
     re_heads = True
     for kind, head, _value in walk_push_options(rest):
         if kind == "option":
+            if head == "--help":
+                return False  # prints usage and pushes nothing (ai-config#3292)
             if head in ("--dry-run", "--delete"):
                 re_heads = False
             elif head in ("--no-dry-run", "--no-delete"):
                 re_heads = True
+        elif kind == "short" and head == "h":
+            return False
         elif kind == "short" and head in "nd":
             re_heads = False
     return re_heads

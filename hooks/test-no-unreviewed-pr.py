@@ -182,6 +182,10 @@ PUSH_CORPUS = [
     ("git push origin --delete old", False),
     ("git push -qn origin x", False),
     ("git push --dry origin x", False),
+    # ai-config#3292: usage text pushes nothing, but `h` as a value does.
+    ("git push -h", False),
+    ("git push --help", False),
+    ("git push -o -h origin x", True),
     ("git push --del origin x", False),
     ("gh pr comment 1 --body 'git push'", False),
 ]

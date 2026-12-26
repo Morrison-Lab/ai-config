@@ -327,8 +327,8 @@ So a stack in a squash-merging repo needs this check on the base PR's
 Rebuild rather than merge, keeping only the dependent PR's own commits:
 
 ```bash
-git checkout -B <dependent-branch> origin/main                        # RESET_BRANCH
-git cherry-pick <commit-1> [<commit-2> ...]                           # CHERRY_PICK
+git checkout -B <dependent-branch> origin/main                        # start over from main
+git cherry-pick <commit-1> [<commit-2> ...]                           # the PR's own commits
 git push --force-with-lease origin <dependent-branch>                 # PUSH
 ```
 

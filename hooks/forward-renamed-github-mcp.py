@@ -74,9 +74,10 @@ except ImportError as _exc:
 # An "allow" is not passed on: it would skip the harness's permission prompt on
 # the word of one hook among many.
 RANK = {"deny": 2, "ask": 1}
-# Under the 90 s that hooks.json gives this hook, past which the harness would
-# drop every answer, and over the longest timeout of a forwarded hook (60 s).
-DEADLINE_S = 80
+# Under the 140 s that hooks.json gives this hook, past which the harness would
+# drop every answer, and over the longest timeout of a forwarded hook (120 s,
+# the merge gate's), past which a guard's refusal would be dropped (#7492).
+DEADLINE_S = 130
 FOLDER_PREFIX = "ai-config-renamed-github-"
 FOLDER_NAME = re.compile(re.escape(FOLDER_PREFIX) + "[0-9a-f]{24}")
 KEEP_COPIES_S = 86400

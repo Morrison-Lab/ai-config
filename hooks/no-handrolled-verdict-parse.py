@@ -109,6 +109,13 @@ Re-run it after widening anything here, in both directions: an over-block on a
 legitimate read is the more urgent finding, since it is the direction that
 gets a guard switched off.
 
+KNOWN OVER-BLOCK: A HEREDOC THAT WRITES A FIXTURE
+-------------------------------------------------
+A heredoc whose body holds a test fixture, such as `test("Ready for merge")`
+beside a comments path, meets clauses 1-3 although it reads no verdict
+(ai-config#3511). Write the fixture with the Write tool, or prefix the command
+with `ALLOW_HANDROLLED_VERDICT_PARSE=1` and say why.
+
 KNOWN GAPS
 ----------
 Both recorded rather than papered over, and both are deliberate choices to err

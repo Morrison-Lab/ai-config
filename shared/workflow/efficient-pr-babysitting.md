@@ -173,6 +173,17 @@ Re-run once, after the fix for the runner fault lands (2026-11-08: the 504s on [
 - **Don't:** add a per-PR workaround, or push an empty or retry commit, to get past a runner fault.
 - **Don't:** re-run repeatedly while the fault is still live, or post a comment per failed run.
 
+## Re-read the whole new section before you push a round's fix
+
+A documentation PR took six pushes because each one fixed only the nit that the last review named,
+and the next review found another in the same section
+([ai-config#3511](https://github.com/Morrison-Lab/ai-config/issues/3511)).
+
+- **Do:** before you push the fix,
+  read the whole section the PR adds against the conventions of the file around it,
+  and fix every other miss in the same push.
+- **Don't:** push the one-line fix alone while the rest of the section is unread.
+
 ## A hunk-scoped reviewer reports what your edit sits next to
 
 Copilot reviews whole hunks, so it flags pre-existing defects next to any line an edit touches, such as em dashes, that the added-line gates pass.

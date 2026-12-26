@@ -107,6 +107,8 @@ without asking confirmation before every merge.
   `hooks/no-uncited-merge-grant-relay.py` denies the plainest wordings of such a relay when it attaches none of his messages.
   It cannot read the attached message, so the receiver still reads it and refuses one that grants nothing.
   A `daytb` or `away` grant is not one either: `daytb` hands back one decision and never extends to a merge, per `CLAUDE.md`'s judgment-grants section.
+  A handoff brief or a spawned session's prompt lists the live grant the same way
+  ([`flag-session-boundaries`](../../shared/workflow/flag-session-boundaries.md#carry-the-users-live-grants-in-the-brief)).
   An agent cannot verify an id itself, so name it in the acknowledgement and let the owner audit the thread.
 - **Scope Limit**: An MWC grant applies ONLY to PRs that are 100% clean
   (all CI checks passing, automated review verdicts from all available providers in the quorum clean, no unresolved comments, no open block labels).

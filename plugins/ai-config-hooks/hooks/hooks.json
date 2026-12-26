@@ -1851,6 +1851,13 @@
             "timeout": 10,
             "script": "no-unnamed-repo-pr.py",
             "why": "ai-config#5780 (Ezra, 2026-11-17: an agent read 'we've done similar things in mlg and epi204' as a request and opened PRs in both). Denies a PR creation whose target repo no message the user wrote names and that is not the session's home checkout; fails open with a note when it cannot decide."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-unexplained-removal-in-pr.py'",
+            "timeout": 30,
+            "script": "no-unexplained-removal-in-pr.py",
+            "why": "ai-config#4717 (Ezra, 2026-10-23: never lose content or functionality, only move it, consolidate it, or extend it). Compares the branch with its merge base and lists deleted files, cross-reference ids and public top-level functions that nothing on the branch holds any more. On git push it adds a note; on a call that opens a PR it DENIES until the body names each item or says removed-content-ok: <reason>, so the refusal can always be met by writing one line. A move, a rename and a consolidation pass. Fails open."
           }
         ]
       },

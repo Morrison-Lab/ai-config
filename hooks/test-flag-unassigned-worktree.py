@@ -347,6 +347,24 @@ for payload, desc in [
     wrong += v == "DENY"
     print(f"  {v:<6} {desc}")
 
+# ai-config#6903: where isolation cannot work, the note must not ask for it.
+def note_for(cwd):
+    env = {k: v for k, v in os.environ.items() if k != "ALLOW_UNISOLATED_AGENT_LAUNCH"}
+    p = subprocess.run([sys.executable, HOOK], env=env, capture_output=True, text=True,
+                       input=json.dumps({**unisolated("general-purpose"), "cwd": cwd}))
+    return json.loads(p.stdout)["hookSpecificOutput"]["additionalContext"]
+
+
+_REPO = _clean_default_branch_repo()
+_SUBDIR = os.path.join(_REPO, "sub")
+os.mkdir(_SUBDIR)
+for cwd, asks, desc in [(_NONGIT_DIR, False, "non-git cwd: no advice to pass isolation"),
+                        (_REPO, True, "repository root: advises isolation"),
+                        (_SUBDIR, True, "repository subdirectory: advises isolation")]:
+    ok = ("Either pass `isolation" in note_for(cwd)) == asks
+    wrong += not ok
+    print(f"  {'ok' if ok else 'FAIL':<6} {desc}")
+
 # Codex's `spawn_agent` (ai-config#3740): a launch the hook now sees, so it
 # WARNs, but with no isolation setting to name it never DENIES.
 print("\nspawn_agent (no isolation setting):")

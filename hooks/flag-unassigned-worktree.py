@@ -188,6 +188,28 @@ NOTE = (
 )
 
 
+# ai-config#6903: outside a git repository `isolation: "worktree"` fails, so
+# asking for it sends the caller into an error.
+NO_REPO_NOTE = (
+    "No `isolation` on this Agent launch, and `{subagent_type}` is write-capable.\n\n"
+    "This session's directory is not inside a git repository, so `isolation: "
+    "\"worktree\"` would fail here. Launch without it, say that you did so "
+    "deliberately, and brief the agent to run `git worktree add` from the "
+    "checkout it works on, stay inside that worktree, and push early."
+)
+
+
+def _in_git_repo(cwd):
+    """True when `cwd` or a parent directory holds a `.git` entry."""
+    here = os.path.abspath(cwd)
+    while not os.path.exists(os.path.join(here, ".git")):
+        parent = os.path.dirname(here)
+        if parent == here:
+            return False
+        here = parent
+    return True
+
+
 def _unisolated_subagent_types(payload):
     """Every subagent_type (or unspecified-marker) launched with no
     isolation, WITHOUT the READ_ONLY exemption applied -- the shared parse
@@ -559,10 +581,12 @@ def main() -> int:
 
     subagent_type = unassigned(payload)
     if subagent_type is not None:
-        note = NOTE.format(subagent_type=subagent_type)
+        in_repo = _in_git_repo(cwd)
+        note = (NOTE if in_repo else NO_REPO_NOTE).format(subagent_type=subagent_type)
+        advice = ("Assign a worktree or decide deliberately not to." if in_repo
+                  else "Brief it to make its own worktree in the checkout.")
         summary = (
-            f"Agent launch without `isolation` (subagent_type: {subagent_type}). "
-            "Assign a worktree or decide deliberately not to."
+            f"Agent launch without `isolation` (subagent_type: {subagent_type}). {advice}"
         )
     else:
         try:

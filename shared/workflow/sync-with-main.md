@@ -33,7 +33,9 @@ The branch takes `main` in exactly five cases:
   The hook reads `github.com` remotes only: a proxy remote URL is denied.
   Name it as `MERGE_MAIN_FOR=no-pr-ci git merge origin/main`.
   Dispatching the `workflow_dispatch` workflows by hand does not stand in for it, since build and preview run only on `pull_request`.
-  In a repo that calls gha's `pr-ci-watchdog.yml`, wait for the watchdog's comment first: every half hour it dispatches the listed checks that never started on a head pushed at least 20 minutes ago.
+  In a repo that calls gha's `pr-ci-watchdog.yml`, use the watchdog first: it dispatches the listed checks that never started on a head pushed at least 20 minutes ago.
+  Start it yourself with `gh api -X POST repos/OWNER/REPO/actions/workflows/pr-ci-watchdog.yml/dispatches -f ref=main`, then read its comment on the PR.
+  Do not wait for its schedule: it asks for a run every half hour, and GitHub started one only every four to eight hours (the last eight runs in Morrison-Lab/psw, 2026-12-24 to 2026-12-26).
   Merge `main` only for the `pull_request`-only checks it leaves out, or when its comment says that it could not dispatch.
 
 `hooks/no-routine-main-merge.py` denies any other `git merge` or `git pull` of `main` into a PR branch, and every server-side update-branch call, since those cannot say why.

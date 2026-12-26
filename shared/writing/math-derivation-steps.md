@@ -22,15 +22,14 @@ Check each displayed line against [that list](https://morrison-lab.github.io/psw
 
 - **Do:** give each displayed line one operation and its own justification, and prove a fact the step relies on in its own block or exercise before citing it.
 - **Don't:** label a line with one justification that names a rule while the line also applies a second rule or a substitution, as sds#54's first OLS solutions did ("(inner derivative is $-1$)" over a line that also factored and summed).
-- **Don't:** change the notation in the same line as another operation.
 
 ### Give every step a reason
 
 The justification that each displayed line needs is written beside it, the first equality included:
 a definition, a named result, an assumption, or the operation.
 A line with nothing beside it hides a skipped step, because nobody had to say what the step was.
-psw asks for [a justification on each line](https://morrison-lab.github.io/psw/chapters/derivations.html#one-operation-per-step).
-Two cases need nothing beside the line: arithmetic on numbers, and a one-step or two-step display whose introducing sentence gives the reason.
+psw asks for [a justification on each line](https://morrison-lab.github.io/psw/chapters/derivations.html#one-operation-per-step),
+and names the two kinds of line that need none.
 
 - **Do:** write "LOTUS" beside the line that turns $\Exp[f(X)]$ into a sum.
 - **Don't:** go from "the definition of cross-entropy" straight to that sum, with nothing beside the line.

@@ -148,6 +148,48 @@ check("tier 3 does not excuse a missing Starts-now",
       verdict(ST, "x\nIntake: backlog -- #12, P3; Tier: 3; Tier-1-clear: every core PR "
                   "has an active owner thread"), "deny")
 
+# #6784: the optional Repo-class field of a project that puts notes repos first in a priority.
+INFRA = ("Work it.\nIntake: backlog -- Morrison-Lab/gha#2064, P2; Starts-now: nothing open "
+         "outranks or ties it -- the org search shows no open P1; Repo-class: infra")
+NONE_OPEN = ("; Notes-first: no open, unowned notes-repo issue at P2 -- is:issue is:open label:P2 "
+             "-linked:pr repo:Morrison-Lab/lds repo:Morrison-Lab/mds returned none")
+check("an infra item with no Notes-first denied", verdict(ST, INFRA), "deny")
+check("an infra item handed over in a message denied too", verdict(MT, INFRA), "deny")
+check("the query form allowed", verdict(ST, INFRA + NONE_OPEN), None)
+check("the query form without the comma allowed",
+      verdict(ST, INFRA + NONE_OPEN.replace("open, un", "open un")), None)
+for term in ("is:issue ", "is:open ", "label:P2 "):
+    check(f"a query with no {term}denied",
+          verdict(ST, INFRA + NONE_OPEN.replace(term, "")), "deny")
+check("a query naming no repo denied",
+      verdict(ST, INFRA + NONE_OPEN.replace("repo:", "")), "deny")
+check("a query at another priority denied",
+      verdict(ST, INFRA + NONE_OPEN.replace("P2", "P1")), "deny")
+check("a claim with no query denied",
+      verdict(ST, INFRA + "; Notes-first: no open, unowned notes-repo issue at P2"), "deny")
+check("a bare none denied", verdict(ST, INFRA + "; Notes-first: none"), "deny")
+for ref in ("Morrison-Lab/lds#4189", "https://github.com/Morrison-Lab/lds/pull/4189",
+            "[the thread](#cmsg_01abc)"):
+    check(f"the unblock form naming {ref} allowed",
+          verdict(ST, INFRA + f"; Notes-first: unblocks {ref} -- its link check fails on this bug"),
+          None)
+check("the unblock form naming nothing denied",
+      verdict(ST, INFRA + "; Notes-first: unblocks a merge -- its link check fails on this"),
+      "deny")
+check("the unblock form with a thin reason denied",
+      verdict(ST, INFRA + "; Notes-first: unblocks lds#4189 -- yes"), "deny")
+check("a notes item needs no Notes-first",
+      verdict(ST, INFRA.replace("infra", "notes").replace("gha#2064", "lds#4189")), None)
+check("another class denied", verdict(ST, INFRA.replace("infra", "tooling")), "deny")
+check("no Repo-class allowed (the hook cannot see the project)", verdict(ST, BL), None)
+check("the accurate form at P1 is checked too", verdict(ST, P1 + "; Repo-class: infra"), "deny")
+check("the accurate form at P1 with its query allowed",
+      verdict(ST, P1 + "; Repo-class: infra" + NONE_OPEN.replace("P2", "P1")), None)
+check("a not-an-issue start states no priority, so needs no Notes-first",
+      verdict(ST, NOT_ISSUE + "; Repo-class: infra"), None)
+check("Repo-class does not excuse a missing Starts-now",
+      verdict(ST, "x\nIntake: backlog -- #12, P2; Repo-class: infra" + NONE_OPEN), "deny")
+
 r = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, encoding="utf-8")
 check("bad stdin fails open", (r.returncode, r.stdout.strip()), (0, ""))
 

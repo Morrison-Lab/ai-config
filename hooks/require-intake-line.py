@@ -53,6 +53,16 @@ to be written where the user and the thread can both read it.
     words>` that no tier 1 item waits. A start that omits `Tier:` passes,
     since the hook cannot tell which project it belongs to; the adversarial
     reviewer's intake section checks that.
+    A form that states a priority may add `; Repo-class: notes|infra` (#6784, a
+    project that picks notes-repo issues before infra-repo issues of the same
+    priority). Another value is denied, and `infra` needs `; Notes-first:` in
+    one of two forms:
+        no open, unowned notes-repo issue at Pn -- <the issue search you ran>
+        unblocks <PR, issue or thread link> -- <what it holds up>
+    where Pn is the item's own priority and the search names `is:issue`,
+    `is:open`, `label:Pn` and at least one `repo:`. The hook sees neither the
+    project nor its memory, so a start that omits `Repo-class:` passes, as one
+    that omits `Tier:` does.
   - Everything else -> silent. Never emits `allow`.
 
 The tool names are matched with `str.endswith` on the full
@@ -86,8 +96,12 @@ MESSAGE_SUFFIX = "mcp__hearthbot__message_thread"
 MIN_WORDS = 4
 INTAKE_LINE = re.compile(r"^[ \t>*_-]*Intake:(.*)$", re.M | re.I)
 NO_NEW_WORK = re.compile(r"^[ \t]*No-new-work:[ \t]*\S", re.M | re.I)
-FIELD = re.compile(r";\s*(Filed|Priority|Starts-now|Tier-1-clear|Tier):", re.I)
+FIELD = re.compile(r";\s*(Filed|Priority|Starts-now|Tier-1-clear|Tier|Repo-class|Notes-first):", re.I)
 TIER = re.compile(r"^\s*([123])\s*$")
+REPO_CLASS = re.compile(r"^\s*(notes|infra)\s*$", re.I)
+NO_NOTES = re.compile(r"^\s*no\s+open,?\s+unowned\s+notes-repo\s+issues?\s+at\s+P([123])\s*--", re.I)
+UNBLOCKS = re.compile(r"^\s*unblocks\s+(.*?)\s--\s", re.I)
+BLOCKED_REF = re.compile(r"#0*[1-9]\d*\b|/(?:issues|pull)/0*[1-9]\d*\b|\bcmsg_\w+")
 NOT_ISSUE = re.compile(r"^\s*not\s+an?\s+(?:issue|concern)\b", re.I)
 TO_INTAKE = re.compile(r"^\s*to\s+intake\b", re.I)
 VERDICT_OK = re.compile(r"^\s*(?:partly\s+|partially\s+)?accurate\s*$", re.I)
@@ -184,6 +198,41 @@ def tier_problem(fields):
     return []
 
 
+def notes_first_problem(fields, level):
+    """#6784: an infra-repo item shows no notes-repo item of its priority waits, or what it unblocks."""
+    if "repo-class" not in fields:
+        return []
+    cm = REPO_CLASS.match(fields["repo-class"])
+    if not cm:
+        return [f"`Repo-class: {fields['repo-class']}` is not notes or infra"]
+    if cm.group(1).lower() == "notes" or not level:
+        return []
+    value = fields.get("notes-first", "")
+    evidence = value.partition("--")[2]
+    none_open = NO_NOTES.match(value)
+    if none_open and none_open.group(1) == level and "repo:" in evidence and all(
+            re.search(term + r"\b", evidence) for term in ("is:issue", "is:open", f"label:P{level}")):
+        return []
+    unblocks = UNBLOCKS.match(value)
+    if unblocks and BLOCKED_REF.search(unblocks.group(1)) and _words(evidence) >= MIN_WORDS:
+        return []
+    return [f"an infra-repo item at P{level} waits for the notes-repo items at P{level}: add "
+            f"`Notes-first: no open, unowned notes-repo issue at P{level} -- <the search you ran, "
+            f"with is:issue is:open label:P{level} and each repo:>`, or "
+            "`Notes-first: unblocks <PR, issue or thread link> -- <what it holds up>` "
+            f"(at least {MIN_WORDS} words)"]
+
+
+def stated_priority(body):
+    """The item's own priority digit, or '' for a form that states none."""
+    if NOT_ISSUE.match(body) or TO_INTAKE.match(body):
+        return ""
+    f = parse(body)
+    pm = (ANY_PRIORITY.search(f["why"]) if BACKLOG.match(body)
+          else PRIORITY.match(f.get("priority", "")))
+    return pm.group(1) if pm else ""
+
+
 def problems(text, forward=False):
     """Problems with the Intake line; `forward` allows the message-only `to intake` form."""
     m = INTAKE_LINE.search(text)
@@ -191,7 +240,9 @@ def problems(text, forward=False):
         return ["there is no `Intake:` line"]
     # `**Intake:** ...` leaves the closing bold marker at the start of the body.
     body = m.group(1).lstrip("*_ \t")
-    return _form_problems(body, forward) + tier_problem(parse(body))
+    fields = parse(body)
+    return (_form_problems(body, forward) + tier_problem(fields)
+            + notes_first_problem(fields, stated_priority(body)))
 
 
 def _form_problems(body, forward):

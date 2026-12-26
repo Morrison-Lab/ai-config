@@ -125,7 +125,7 @@ Detail, rationale, and cases: [`shared/writing/link-forge-artifacts.md`](shared/
 ## Tag chat output by category so long recaps stay scannable
 
 Box (a `===` line above and below) only what the user is waiting on: ❓ **QUESTION**, 💡 **OFFER**, 🛑 **BLOCKER**, ✅ **ANSWER**, 🧭 **RECOMMENDATION**, and `### 🔀 MERGE ORDER` as a heading.
-Prefix without a box the informational ones: 📊 **UPDATE**, ⚠️ **FLAG**, ✔️ **DONE**, 🟢 **ALL CLEAR**.
+Prefix without a box the informational ones: 📊 **UPDATE**, ⚠️ **FLAG**, ✔️ **DONE**, 🔍 **GUESS**, 🟢 **ALL CLEAR**.
 Detail, rationale, and cases: [`shared/writing/tag-chat-output.md`](shared/writing/tag-chat-output.md).
 
 ## Standing habits from Ezra

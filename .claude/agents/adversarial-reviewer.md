@@ -332,6 +332,7 @@ See [`fully-clean`](../../shared/workflow/fully-clean.md#read-the-check-runs-bef
 
 On added prose that cites a PR by number, read each cited PR's live state, whether or not `scripts/check-pr-citations.py` ran.
 Flag a sentence that says the PR's change happened ("which is what #1413 then did") when the PR is open or closed unmerged.
+Flag a line labeled 🔍 **GUESS** that one call could check, or that does not say what would settle it (ai-config#6973).
 Flag a hedge ("not yet merged", "once it merges") on a PR that has merged.
 Search the whole repository for a hedge about the PR under review, since its merge makes that hedge false in files its diff does not touch (ai-config#3672);
 `--self <N>` reports those as `expires-on-merge`.

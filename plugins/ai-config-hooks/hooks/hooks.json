@@ -216,6 +216,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-placeholder-reply.py'",
+            "timeout": 10,
+            "script": "no-placeholder-reply.py",
+            "why": "ai-config#3074: a Stop hook does not run on a turn the user interrupts, so the same test runs over the last reply when the next prompt arrives and asks for the report the user did not get."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" remind-conflicts-after-merge.py'",
             "timeout": 10,
             "script": "remind-conflicts-after-merge.py",

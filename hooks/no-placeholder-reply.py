@@ -25,8 +25,18 @@ about the WORK:
                                          which `CLAUDE.md` explicitly REQUIRES
                                          of a no-change background tick
 
-Fires once per distinct message (sentinel keyed by content hash) so a block
-cannot loop. Fails OPEN: a guard that wedges the session costs more than the
+THE NEXT PROMPT (ai-config#3074). A Stop hook does not run on a turn the user
+interrupts, which is when a placeholder is most likely. So the same test also
+runs on `UserPromptSubmit`, over the last reply in the transcript, and adds a
+note asking for the missing report. It cannot unsend the reply.
+Why not deny: the prompt is the user's own message, and blocking it would drop
+their words over the session's lapse. The note does not call the placeholder a
+lapse either: after an interrupt the harness writes that same line itself, with
+the model named `<synthetic>` (shared/workflow/always-reply.md), and the user
+is owed the report in both cases.
+
+Blocks once per distinct message in a session (sentinel keyed by the session
+and the text) so a block cannot loop. Fails OPEN: a guard that wedges the session costs more than the
 lapse it prevents.
 """
 import hashlib
@@ -50,6 +60,10 @@ PLACEHOLDERS = [
     r"nothing further",
 ]
 RX = re.compile(r"(?:%s)[.!]*" % "|".join(PLACEHOLDERS), re.I)
+
+NEXT_TURN_MESSAGE = os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "messages",
+    "no-placeholder-reply-next-turn.md")
 
 # Emphasis and brackets a placeholder is commonly dressed in. Stripped before
 # matching so `*No response requested.*` and `(no reply needed)` are caught.
@@ -159,15 +173,39 @@ def _extract_from_blocks(blocks):
     return chosen if chosen.strip() else ""
 
 
-def extract_text_from_payload(payload):
-    """Extract last assistant text from payload transcript path or direct payload fields."""
-    tpath = (
+def transcript_path(payload):
+    """The transcript's path, under whichever key the harness names it."""
+    return (
         payload.get("transcript_path")
         or payload.get("transcriptPath")
         or payload.get("transcript")
         or payload.get("history_file")
         or ""
     )
+
+
+def note_on_next_prompt(payload):
+    """Ask for the missing report when the last reply was a placeholder.
+
+    Reads the transcript only: on this event the payload's own text fields hold
+    the user's message, not a reply."""
+    text = last_assistant_text(transcript_path(payload))
+    if not is_placeholder(text):
+        return 0
+    try:
+        with open(NEXT_TURN_MESSAGE, encoding="utf-8") as fh:
+            note = fh.read().strip().replace("{reply}", text.strip())
+    except OSError as exc:
+        print(f"no-placeholder-reply: {exc}", file=sys.stderr)
+        return 0
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "UserPromptSubmit", "additionalContext": note}}))
+    return 0
+
+
+def extract_text_from_payload(payload):
+    """Extract last assistant text from payload transcript path or direct payload fields."""
+    tpath = transcript_path(payload)
     if tpath:
         text = last_assistant_text(tpath)
         if text:
@@ -199,12 +237,18 @@ def main() -> int:
     except Exception:
         return 0
 
+    if payload.get("hook_event_name") == "UserPromptSubmit":
+        return note_on_next_prompt(payload)
+
     text = extract_text_from_payload(payload)
     if not text or not is_placeholder(text):
         return 0
 
-    # fire at most once per distinct message
-    key = hashlib.sha256(text.encode()).hexdigest()[:16]
+    # Block at most once per distinct message in this session. Without the
+    # session in the key, one block silenced the guard for that wording in
+    # every later session that shares the temp directory.
+    session = str(payload.get("session_id") or "")
+    key = hashlib.sha256(f"{session}\n{text}".encode()).hexdigest()[:16]
     sentinel = os.path.join(tempfile.gettempdir(), f".claude-placeholder-{key}")
     if os.path.exists(sentinel):
         return 0

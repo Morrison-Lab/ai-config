@@ -1583,6 +1583,12 @@ Report an action whose cited line says something else, or that has no citation.
 `scripts/check-report-citations.py` shows only that a cited file, line or commit exists, so do not report its silence as support.
 See [`quotable-findings`](../../shared/workflow/quotable-findings.md) ([ai-config#3634](https://github.com/Morrison-Lab/ai-config/issues/3634)).
 
+## Elapsed time with no clock times
+
+In an added account of events, flag a gap such as `nine minutes later` when the passage does not give the time of each event, and compute the gap yourself when it does.
+`scripts/check-added-prose.py` lists the common wordings in added Markdown only, and it does not check the arithmetic.
+See [`timestamp-volatile-claims`](../../shared/writing/timestamp-volatile-claims.md#what-counts-as-volatile) ([ai-config#3396](https://github.com/Morrison-Lab/ai-config/issues/3396)).
+
 ## Doubled backslash in a documented `jq` filter
 
 In an added command that a reader will run, flag a `jq` or `--jq` filter that holds a doubled backslash, and suggest a form with none, such as `[*]` for a literal star.

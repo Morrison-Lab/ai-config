@@ -174,7 +174,8 @@ mutates a PR stays serial.
    Some coding agents (`google-labs-jules[bot]`, as of 2026-12-26) answer each review by regenerating their diff and pushing it over the branch, which erases the fixes you pushed.
    When an in-scope PR's head branch belongs to such a bot, cut your own branch from its head commit and open a replacement PR that links the original and keeps its closing keywords.
    Then comment on the original with a link to the replacement.
-   Close the original only when the user opened it or asked for it to be closed; otherwise list it in the report as ready to close
+   Close the original only when the user opened it or asked for it to be closed.
+   Otherwise list it in the report as ready to close
    ([ai-config#3358](https://github.com/Morrison-Lab/ai-config/issues/3358)).
 
    Report the in-scope list (with bare PR URLs) **before** you start, so the

@@ -151,14 +151,27 @@ LIMITS
   covered here; `no-unauthorized-merge.py` still gates it.
 * GitHub web UI merges and merges by another session or the `@claude` agent
   are not seen.
-* Fails OPEN when the payload or transcript is unreadable (some harnesses
-  supply no transcript); a broken `shellcmd` import writes one STDERR line.
+* Fails OPEN when the payload is unreadable; a broken `shellcmd` import
+  writes one STDERR line.
+
+## No transcript (ai-config#7492)
+
+Some harnesses name a transcript that does not exist or cannot be read, so no
+line, grant, override or tap can be seen. The hook then runs the checker
+itself, from its own plugin root, and allows the merge only when that run
+exits 0 on the pinned head (`live_problem`). When OpenCode is a blocker, one
+more run with the out-of-quota waiver may pass instead. Everything else is
+refused: a missing checker, a crash, a run past LIVE_SECONDS. Until 2026-12-26 such a
+session merged anything, and ai-config#7491 merged past a failing checker.
 """
 import html
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
+import time
 import urllib.parse
 
 _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
@@ -217,6 +230,12 @@ SHELL_TOOLS = frozenset({"Bash", "bash", "PowerShell", "run_command",
                          "execute_command", "terminal", "shell"})
 MCP_MERGE_TOOL = "mcp__github__merge_pull_request"
 INSTRUMENT = "check-pr-fully-clean.py"
+MESSAGES = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages")
+# The longest the live checker runs may take together, in seconds. It stays
+# under this hook's own timeout in hooks.json and under the DEADLINE_S of
+# forward-renamed-github-mcp.py, since a hook that runs past either lets the
+# call through. A run took 11 to 21 s on 2026-12-26.
+LIVE_SECONDS = 100
 # The only Bash command whose output can supply the `--mwr` MERGE-READY line
 # (ai-config#3946): the checker run alone, with plain arguments (no quotes,
 # braces, expansions, globs, pipes or redirects but `2>&1`). A printer
@@ -612,7 +631,7 @@ def _gh_pr_number(args):
             continue
         if tok.startswith("-"):
             continue
-        if tok.isdigit():
+        if tok.isascii() and tok.isdigit():
             return int(tok)
         # Only a URL with a scheme is a PR URL to gh; `github.com/o/r/pull/9`
         # without one is a branch name (#5959 review).
@@ -764,6 +783,104 @@ def _checker_to_type():
     """
     checker = _plugin_root_checker() or f"$CLAUDE_PLUGIN_ROOT/scripts/{INSTRUMENT}"
     return checker.replace(os.sep, "/")
+
+
+def live_seconds():
+    """LIVE_SECONDS, or less where the session gives this hook less time.
+
+    `_live.py` runs this copy under the timeout of the hooks.json the session
+    loaded, which was 20 s before ai-config#7492, and a hook killed there lets
+    the merge through. AI_CONFIG_SESSION_ROOT names that older copy.
+    """
+    root = os.environ.get("AI_CONFIG_SESSION_ROOT")
+    if not root:
+        return LIVE_SECONDS
+    given = 20
+    try:
+        with open(os.path.join(root, "hooks", "hooks.json"), encoding="utf-8") as fh:
+            events = json.load(fh)["hooks"]
+        given = min(h["timeout"] for groups in events.values() for g in groups
+                    for h in g["hooks"] if h.get("script") == os.path.basename(__file__))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass  # the shortest timeout a loaded copy has had
+    return min(LIVE_SECONDS, given - 5)
+
+
+def _live_run(checker, args, deadline):
+    """(exit code, output) of `checker ARGS`, or (None, why) when it did not finish.
+
+    The output goes to files, not pipes: on Windows a run that timed out waits
+    for every process still holding a pipe, a hung `gh` included.
+    """
+    late = f"the checker did not finish within {live_seconds()} s"
+    if live_seconds() < LIVE_SECONDS:
+        late += (", the limit in a session that loaded an older ai-config plugin; "
+                 "merge from a new session")
+    left = deadline - time.monotonic()
+    if left <= 0:
+        return None, late
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        try:
+            code = subprocess.run(
+                [sys.executable, "-X", "utf8", checker, *args], stdout=out,
+                stderr=err, stdin=subprocess.DEVNULL, timeout=left).returncode
+        except subprocess.TimeoutExpired:
+            return None, late
+        except OSError as exc:
+            return None, f"the checker could not run ({exc})"
+        text = ""
+        for stream in (out,) if code == 0 else (out, err):
+            stream.seek(0)
+            text += stream.read().decode("utf-8", "replace").replace("\r\n", "\n")
+    return code, text
+
+
+def _live_checker():
+    """The checker to run live: the plugin root's, else the one beside this hook.
+
+    Never one from the working directory. None when neither exists.
+    """
+    root = os.path.dirname(os.path.dirname(MESSAGES))
+    for path in (_plugin_root_checker(), os.path.join(root, "scripts", INSTRUMENT)):
+        if path and os.path.isfile(path):
+            return path
+    return None
+
+
+def live_problem(repo, num, sha, deadline):
+    """"" when a checker run made now passes REPO#NUM on SHA, else what stopped it.
+
+    Used only when there is no transcript to read a run from (ai-config#7492).
+    The second run waives a down OpenCode review; the checker itself then
+    demands a clean self-review of the exact head, and
+    `_fully_clean_last_line` its confirmation line.
+    """
+    checker = _live_checker()
+    if not checker:
+        return f"No `{INSTRUMENT}` was found beside this hook."
+    base = [str(num), "-R", repo, "--annotations-base", "auto", "--annotations-read", "all"]
+    first = ""
+    for extra in ([], [WAIVER_OUT_OF_QUOTA_FLAG, "opencode"]):
+        code, out = _live_run(checker, base + extra, deadline)
+        if code == 0:
+            command = " ".join([f"python3 scripts/{INSTRUMENT}", *base, *extra])
+            if fully_clean_on(_fully_clean_last_line(out, command), repo, num, sha):
+                return ""
+            out = f"Its last line is not a pass for head {sha}.\n{out}"
+        first = first or out.strip()[-2500:] or f"exit {code} with no output"
+        if code is None or "opencode" not in out.lower():
+            break
+    return first
+
+
+def live_deny(target, repo, num, sha, problem):
+    """The refusal for a merge whose live checker run did not pass."""
+    with open(os.path.join(MESSAGES, "block-merge-no-transcript.md"), encoding="utf-8") as fh:
+        text = fh.read()
+    for key, value in (("target", target), ("num", num), ("repo", repo),
+                       ("sha", sha), ("problem", problem)):
+        text = text.replace("{" + key + "}", str(value))
+    return deny(text.strip())
 
 
 def _payload_flag(cmd):
@@ -1636,22 +1753,40 @@ def main() -> int:
         return 0
     try:
         targets = merge_targets(tool, tool_input)
-    except Exception:
+    except Exception as exc:
+        if tool == MCP_MERGE_TOOL or "merge" in ascii(tool_input).lower():
+            print(json.dumps(gate_failed(exc)))
         return 0
     if not targets:
         return 0
-
-    path = payload.get("transcript_path") or ""
-    if not path or not os.path.isfile(path):
-        print("block-merge-without-clean-checker: no transcript; not gating",
-              file=sys.stderr)
-        return 0
     try:
-        found = evidence(path)
-        overridden = typed_override(path)
-        waived = tapped_waivers(path)
-    except Exception:
+        return decide(payload, tool, tool_input, targets)
+    except Exception as exc:  # an uncaught error would let the merge through
+        print(json.dumps(gate_failed(exc)))
         return 0
+
+
+def gate_failed(exc):
+    """The refusal of a merge this hook could not check."""
+    return deny(
+        "BLOCKED: the merge gate failed while checking this merge "
+        f"({type(exc).__name__}: {ascii(str(exc))[:300]}). Send the merge with a plain "
+        "PR number, `owner/repo` and full 40-character head SHA. If it fails "
+        "again, repair the ai-config plugin install.")
+
+
+def decide(payload, tool, tool_input, targets) -> int:
+    """Print the refusal for the first merge in TARGETS that may not go, if any."""
+    path = payload.get("transcript_path") or ""
+    live = not path or not os.path.isfile(path)
+    if not live:
+        try:
+            found = evidence(path)
+            overridden = typed_override(path)
+            waived = tapped_waivers(path)
+        except Exception:
+            live = True
+    deadline = time.monotonic() + live_seconds()
 
     for num, repo, sha in targets:
         target = (f"{repo}#{num}" if repo and num is not None
@@ -1670,7 +1805,7 @@ def main() -> int:
         # anything else. A Bash route is read here differently from how gh,
         # curl or the server read it, so it is refused outright.
         pin = sha.lower() if isinstance(sha, str) and RX_SHA40.match(sha) else None
-        mwr_only = mwr_only_grant(payload, repo, num, pin)
+        mwr_only = not live and mwr_only_grant(payload, repo, num, pin)
         if mwr_only:
             route_problem = mwr_route_problem(tool, tool_input)
             if route_problem:
@@ -1685,6 +1820,12 @@ def main() -> int:
                 "moved after the run.", num, repo)))
             return 0
         sha = sha.lower()
+        if live:
+            problem = live_problem(repo, num, sha, deadline)
+            if problem:
+                print(json.dumps(live_deny(target, repo, num, sha, problem)))
+                return 0
+            continue
         # Under an mwr grant with no mwc grant, a FULLY CLEAN line does not
         # count: only the MERGE-READY line and the live re-checks (round 9).
         # `mwr_only` was read above, with this same sha.

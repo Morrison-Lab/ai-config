@@ -5,8 +5,10 @@ Every case drives the hook the way the harness does: a JSON payload on stdin
 and a real transcript file on disk, reading the EXIT STATUS first so a crash
 cannot pass as "silent".
 """
+import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -234,6 +236,138 @@ def mcp(steps, sha=SHA, n=354, repo="psw", **kw):
     if sha is not None:
         inp["expectedHeadSha"] = sha
     return run(MCP, inp, steps, **kw)
+
+
+FAKE_CHECKER = """import os, sys
+with open(os.environ["FAKE_CHECKER_LOG"], "a", encoding="utf-8") as fh:
+    fh.write(" ".join(sys.argv[1:]) + chr(10))
+waived = "--reviewer-out-of-quota" in sys.argv
+out = os.environ["FAKE_WAIVED" if waived else "FAKE_PLAIN"]
+code, _, text = out.partition(":")
+sys.stdout.buffer.write(text.encode("utf-8"))
+sys.exit(int(code))
+"""
+
+
+def no_transcript_cases():
+    """A merge with no transcript is allowed only on a checker run made now (ai-config#7492)."""
+    with tempfile.TemporaryDirectory() as root:
+        os.mkdir(os.path.join(root, "scripts"))
+        script = os.path.join(root, "scripts", "check-pr-fully-clean.py")
+        with open(script, "w", encoding="utf-8") as fh:
+            fh.write(FAKE_CHECKER)
+        log = os.path.join(root, "log")
+
+        def merge(plain, waived="1:unused", call=mcp, args=([],), path="/nonexistent", **kw):
+            open(log, "w", encoding="utf-8").close()
+            env = {"CLAUDE_PLUGIN_ROOT": root, "FAKE_CHECKER_LOG": log,
+                   "FAKE_PLAIN": plain, "FAKE_WAIVED": waived}
+            return call(*args, extra={"transcript_path": path}, env_extra=env, **kw)
+
+        def runs():
+            with open(log, encoding="utf-8") as fh:
+                return fh.read().splitlines()
+
+        good = "0:a note\n" + line()
+        check("no transcript: allows a merge the live checker passes", not merge(good)[0])
+        check("...after one run, with the merge's own number and repository",
+              runs() == [f"354 -R {REPO} --annotations-base auto --annotations-read all"])
+        check("no transcript: allows it with an empty transcript path",
+              not merge(good, path="")[0])
+        check("no transcript: allows gh pr merge the same way",
+              not merge(good, call=gh, args=(GH_OK, []))[0])
+        denied, data = merge("1:PREVIEW NOT DEPLOYED for this head")
+        reason = data["hookSpecificOutput"]["permissionDecisionReason"] if data else ""
+        check("no transcript: denies a merge the live checker fails", denied)
+        check("...quoting what the checker said, on the pinned head",
+              "PREVIEW NOT DEPLOYED for this head" in reason and SHA in reason)
+        check("...with no placeholder left in the message", "{" not in reason)
+        for label, out in (
+                ("a clean line with a nonzero exit", "1:" + line()),
+                ("exit 0 with no pass line", "0:all good"),
+                ("a pass line that is not last", "0:" + line() + "\nmore"),
+                ("a pass for another head", "0:" + line(sha=OTHER)),
+                ("a pass for another PR", "0:" + line(n=355)),
+                ("a pass for another repository", "0:" + line(repo="Morrison-Lab/gha"))):
+            check(f"no transcript: denies on {label}", merge(out)[0])
+        check("no transcript: denies a merge with no sha, without a run",
+              merge(good, sha=None)[0] and runs() == [])
+        check("no transcript: denies a merge with no PR number, without a run",
+              merge(good, call=gh, args=(f"gh pr merge --match-head-commit {SHA}", []))[0]
+              and runs() == [])
+        check("no transcript: silent, and no run, for a command that merges nothing",
+              not merge("1:x", call=gh, args=("git status", []))[0] and runs() == [])
+        two = f"{GH_OK} && gh pr merge 355 -R {REPO} --squash --match-head-commit {SHA}"
+        check("no transcript: denies when the second of two merges does not pass",
+              merge(good, call=gh, args=(two, []))[0] and len(runs()) == 2)
+
+        for label, path in (("a list", ["x"]), ("a number", 1.5)):
+            check(f"no transcript: denies when the transcript path is {label}",
+                  merge(good, path=path)[0])
+        odd = f"gh pr merge {{}} -R {REPO} --squash --match-head-commit {SHA}"
+        for label, number in (("a superscript digit", "\u00b2"), ("a number too long to read", "9" * 5000)):
+            check(f"no transcript: denies {label} as the PR number, beside a merge that passes",
+                  merge(good, call=gh, args=(f"{GH_OK} && {odd.format(number)}", []))[0])
+        check("no transcript: denies a repository name the run cannot take",
+              merge(good, repo="r\u0000")[0])
+
+        waiver = (f"\u2713 out-of-quota waiver: clean adversarial self-review of {REPO}#354 "
+                  f"HEAD {SHA} is posted on the PR (ai-config#5959)\n")
+        check("no transcript: allows an OpenCode outage with a confirmed self-review",
+              not merge("1:OpenCode review failed", "0:" + waiver + line())[0])
+        check("no transcript: denies an outage run with no confirmation line",
+              merge("1:OpenCode review failed", "0:" + line())[0])
+        check("no transcript: makes no waiver run when OpenCode is not the blocker",
+              merge("1:CI is red", "0:" + waiver + line())[0] and len(runs()) == 1)
+
+        hook = load_hook()
+        with open(script, "w", encoding="utf-8") as fh:
+            fh.write("import time\ntime.sleep(30)\n")
+        os.environ["CLAUDE_PLUGIN_ROOT"], old = root, os.environ["CLAUDE_PLUGIN_ROOT"]
+        try:
+            start = time.monotonic()
+            problem = hook.live_problem(REPO, 354, SHA, start + 1)
+            check("no transcript: denies when the checker hangs",
+                  "did not finish" in problem and time.monotonic() - start < 10)
+            os.unlink(script)
+            hook.MESSAGES = os.path.join(root, "hooks", "messages")
+            check("no transcript: denies when there is no checker",
+                  "was found" in hook.live_problem(REPO, 354, SHA, start + 60))
+        finally:
+            os.environ["CLAUDE_PLUGIN_ROOT"] = old
+        os.mkdir(os.path.join(root, "hooks"))
+        listed = os.path.join(root, "hooks", "hooks.json")
+        os.environ["AI_CONFIG_SESSION_ROOT"] = root
+        try:
+            check("a session whose hook list is unreadable gets the shortest limit",
+                  hook.live_seconds() == 15)
+            for timeout, limit in ((20, 15), (120, hook.LIVE_SECONDS)):
+                with open(listed, "w", encoding="utf-8") as fh:
+                    json.dump({"hooks": {"PreToolUse": [{"hooks": [{
+                        "script": "block-merge-without-clean-checker.py", "timeout": timeout}]}]}}, fh)
+                check(f"a session that gives this hook {timeout} s runs the checker for {limit} s",
+                      hook.live_seconds() == limit)
+        finally:
+            del os.environ["AI_CONFIG_SESSION_ROOT"]
+        check("without a session root the full limit holds", hook.live_seconds() == hook.LIVE_SECONDS)
+        with open(os.path.join(HOOKS_DIR, "hooks.json"), encoding="utf-8") as fh:
+            entries = [h for groups in json.load(fh)["hooks"].values() for g in groups
+                       for h in g["hooks"]
+                       if h.get("script") == "block-merge-without-clean-checker.py"]
+        check("the live run's limit is under the hook's own timeout",
+              entries and all(h["timeout"] >= hook.LIVE_SECONDS + 10 for h in entries))
+        with open(os.path.join(HOOKS_DIR, "forward-renamed-github-mcp.py"), encoding="utf-8") as fh:
+            forwarder = int(re.search(r"^DEADLINE_S = ([0-9]+)$", fh.read(), re.M).group(1))
+        check("...and the renamed-server forwarder waits longer than that timeout",
+              all(forwarder > h["timeout"] for h in entries))
+
+
+def load_hook():
+    """The hook as a module, to call its functions directly."""
+    spec = importlib.util.spec_from_file_location("merge_gate", HOOK)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def gh(cmd, steps, **kw):
@@ -834,14 +968,7 @@ def main():
                           capture_output=True, text=True)
     check("fails open on a malformed payload",
           proc.returncode == 0 and not proc.stdout.strip())
-    proc = subprocess.run(
-        [sys.executable, HOOK], capture_output=True, text=True,
-        input=json.dumps({"tool_name": MCP, "transcript_path": "/nonexistent",
-                          "tool_input": {"owner": "a", "repo": "b",
-                                         "pullNumber": 1,
-                                         "expectedHeadSha": SHA}}))
-    check("fails open when the transcript is missing",
-          proc.returncode == 0 and not proc.stdout.strip())
+    no_transcript_cases()
 
     # --- typed override (Ezra, 2026-11-02, epi202#4) ----------------------
     check("allows a pinned merge after the user types 'merge it anyway'",

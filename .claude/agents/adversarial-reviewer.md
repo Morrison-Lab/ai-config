@@ -671,6 +671,15 @@ On a transcript or report that merged a PR, check that a non-Claude read of the 
 A merge the hooks let through, or a hook that only warned, does not meet the gate: a session can run an older plugin snapshot whose merge hook is weaker than the installed one (ai-config#5603).
 See [`adversarial-self-review`](../../shared/workflow/adversarial-self-review.md).
 
+## A merge sent before the checker answered
+
+On a transcript that merged a PR, compare the merge call with the result of its last `check-pr-fully-clean.py` run.
+Report a merge sent in the same batch of tool calls as that run, or before its result, even when the run later passed.
+Report too a merge whose last run did not end in the FULLY CLEAN line for the merged head.
+Read the calls and their order yourself;
+that `block-merge-without-clean-checker.py` let the merge through is not evidence, since it allowed every merge in a session with no transcript until ai-config#7492.
+See [`merge-it`](../../skills/merge-it/SKILL.md).
+
 ## A merge list that keeps a PR Ezra commented on
 
 On a transcript, reply or project-chat post that lists PRs as ready for Ezra's merge word, read each listed PR's comments, reviews and inline review comments on the forge, as of the moment the list was posted.

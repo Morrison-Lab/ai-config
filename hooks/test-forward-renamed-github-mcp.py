@@ -180,7 +180,7 @@ with tempfile.TemporaryDirectory() as tmp:
           decision(out) is None and "slow.py did not finish" in err, err)
     quick = hook.with_name("quick.py")
     text = hook.read_text(encoding="utf-8")
-    quick.write_text(text.replace("DEADLINE_S = 80", "DEADLINE_S = 1"), encoding="utf-8")
+    quick.write_text(text.replace("DEADLINE_S = 130", "DEADLINE_S = 1"), encoding="utf-8")
     catalog_file = hook.with_name("hooks.json")
     catalog_text = catalog_file.read_text(encoding="utf-8")
     catalog_file.write_text(catalog_text.replace('"timeout": 2}', '"timeout": 20}'), encoding="utf-8")

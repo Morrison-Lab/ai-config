@@ -56,6 +56,7 @@ check("a folder is not a page", kinds(f"pages under `{SITE}chapters/`"), [])
 check("slides, a preview, and another site",
       kinds(f"{SITE}chapters/old-slides.html#def-a {SITE}pr-preview/pr-1/chapters/old.html#def-a "
             f"{csl.BASE}/other/chapters/old.html#def-a"), [])
+check("a page at the end of a sentence", kinds(f"See {OLD}.", ["chapters/old.html"]), ["whole"])
 check("an id at the end of a sentence", kinds(f"See {OLD}#def-b."), [])
 check("two links on one line", kinds(f"[a]({OLD}#def-a), [b]({OLD}#def-gone)"), ["moved", "gone"])
 
@@ -92,6 +93,10 @@ with tempfile.TemporaryDirectory() as root:
     with open(os.path.join(root, "a.md"), "w", encoding="utf-8") as handle:
         handle.write(f"[b]({OLD}#def-b)\n")
     check("a current repository exits 0", run(index, "--root", root)[0], 0)
+    with open(os.path.join(root, "a.md"), "w", encoding="utf-8") as handle:
+        handle.write(f"See {OLD}.\n")
+    check("--page reaches the scan",
+          (run(index, "--root", root)[0], run(index, "--root", root, "--page", "chapters/old.html")[0]), (0, 1))
     check("a site with no index exits 2", run({}, "--root", root)[0], 2)
     check("an index with no ids exits 2", run({"anchor-index.json": "{}"}, "--root", root)[0], 2)
     check("a network failure exits 2",

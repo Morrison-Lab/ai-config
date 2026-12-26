@@ -56,7 +56,8 @@ def links(text, site):
         for name, page, ident in LINK.findall(line):
             if name.lower() != site:
                 continue
-            page = page or "index.html"
+            # A sentence can end right after the address.
+            page = page.rstrip(".") or "index.html"
             if page.endswith(".html") and not page.endswith("-slides.html"):
                 found.append((number, page, ident))
     return found

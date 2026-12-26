@@ -204,6 +204,14 @@ If `CONFLICTING` / `DIRTY`, ask the bot to rebase rather than resolving by hand:
 gh pr comment "$N" --repo "$REPO" --body "@dependabot rebase"   # COMMENT_PR — Dependabot only
 ```
 
+In a claude.ai cloud session that comment does nothing.
+The session posts a bot command with middle-dot characters inside it, on purpose, so Dependabot never reads it as one
+([psc#216](https://github.com/Morrison-Lab/psc/pull/216) and [wai#329](https://github.com/Morrison-Lab/wai/pull/329), 2026-12-22).
+
+- **Do:** in a cloud session, when the PR conflicts or the checker reports base drift, merge the base into a local checkout of the bot's branch and push it.
+  A session limited to its own branch needs the user's permission for that push, so ask for it.
+- **Don't:** wait for a rebase after such a comment, or reword the command to get it past the change.
+
 For a Renovate PR, tick the rebase checkbox in the PR body (or its Dependency
 Dashboard) — `@dependabot` comment commands do nothing on Renovate PRs.
 

@@ -1974,9 +1974,11 @@ def check_required_checks(pr) -> Tuple[bool, List[str]]:
     required `annotation-gate`, which had no run on the head, and GitHub held
     the PR as `blocked` (ai-config#5143).
 
-    Reads the base branch's required status checks from
-    `GET /repos/{repo}/rules/branches/{base}` and fails with a named line when
-    a required context has no check run (or status) on the head. Also treats
+    Reads the base branch's required status checks from its rulesets
+    (`GET /repos/{repo}/rules/branches/{base}`) and from its classic branch
+    protection (ai-config#7140), and fails with a named line when a required
+    context has no check run (or status) on the head. The classic list comes
+    from the branch itself, since `.../protection` needs admin rights. Also treats
     `mergeable_state` `blocked` or `behind` as not clean. A `--from-json`
     payload carries neither read, so the check is a NOTE there.
     """
@@ -1993,6 +1995,7 @@ def check_required_checks(pr) -> Tuple[bool, List[str]]:
     quoted = urllib.parse.quote(base, safe="/")
     try:
         rules = json.loads(fetch(["gh", "api", f"repos/{pr.repo}/rules/branches/{quoted}"]))
+        branch = json.loads(fetch(["gh", "api", f"repos/{pr.repo}/branches/{quoted}"]))
         info = json.loads(fetch(["gh", "api", f"repos/{pr.repo}/pulls/{pr.pr_num}"]))
     except (RuntimeError, ValueError) as exc:
         # Exit 2, not a NOTE: a NOTE would pass the PR on a gate that never ran.
@@ -2003,6 +2006,9 @@ def check_required_checks(pr) -> Tuple[bool, List[str]]:
             for item in (rule.get("parameters") or {}).get("required_status_checks") or []:
                 if isinstance(item, dict) and item.get("context"):
                     required.add(item["context"])
+    protection = (branch.get("protection") if isinstance(branch, dict) else None) or {}
+    classic = protection.get("required_status_checks") or {}
+    required |= {c for c in classic.get("contexts") or [] if isinstance(c, str) and c}
     if required:
         present = {cr.name for cr in pr.get_check_runs()}
         try:
@@ -2015,7 +2021,7 @@ def check_required_checks(pr) -> Tuple[bool, List[str]]:
         if missing:
             issues.append(
                 f"Required check(s) never ran on this head: {', '.join(missing)}. "
-                f"The {base} ruleset requires them, so GitHub will not merge it "
+                f"The {base} rules require them, so GitHub will not merge it "
                 f"(ai-config#5143)")
     state = (info.get("mergeable_state") if isinstance(info, dict) else "") or ""
     if state in ("blocked", "behind") and not issues:

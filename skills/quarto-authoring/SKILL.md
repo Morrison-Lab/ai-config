@@ -260,6 +260,14 @@ quarto render
 quarto check
 ```
 
+Render several files in one call, files first and options last: `quarto render a.qmd b.qmd --to html`.
+Each call starts Quarto again, which cost about 3 seconds of CPU a file in a grading check:
+passing 172 files to one call cut that step from a 45-minute timeout to 3.6 minutes ([gha#2703](https://github.com/Morrison-Lab/gha/pull/2703)).
+One bad file fails the whole call.
+
+- **Do:** collect the files and make one call, with `--to` after them.
+- **Don't:** loop `quarto render` over files, or put `--to html` before several files, as an `xargs` command tends to: Quarto 1.11.10 refuses it.
+
 Render every format of a website in one bare `quarto render`, or publish with gha's `parallel-formats: true` when that render runs out of memory.
 Separate `--to <format>` passes, even with `--no-clean`, overwrite the site map and `llms.txt` and can remove the other formats' files.
 See [`memories/quarto-sites.md`](../../memories/quarto-sites.md) before you split a site's formats.

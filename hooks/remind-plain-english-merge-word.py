@@ -11,7 +11,9 @@ instruction in plain English, it injects the instruction to treat it as a bare
 
 It only ADDS context; no-unauthorized-merge.py loads `merge_word()` and
 `revokes()` from here and reads the grant from the transcript, so no Bash
-step is needed (ai-config#5612). Text the user did not type and questions
+step is needed (ai-config#5612). A project thread has no transcript on disk,
+so there the reminder names the one step the guard still needs
+(ai-config#7156). Text the user did not type and questions
 are not grants. It also appends each grant or revocation to the typed-grant
 ledger (`record_grant_event`, ai-config#5959), which the guard reads where no
 transcript is on disk.
@@ -20,6 +22,7 @@ Fails OPEN and SILENT on any parse trouble.
 """
 import html
 import json
+import os
 import re
 import sys
 import time
@@ -101,16 +104,32 @@ HARNESS_TAGGED = re.compile(r"^\s*<[A-Za-z][\w-]*\b")
 
 REMINDER = (
     "[hook: remind-plain-english-merge-word] The user's message (\"{quote}\") is a merge word "
-    "in plain English. Treat it as a bare `mwc` (`mwc all`). The merge guard reads this "
-    "message from the transcript (or, in a project thread, from the typed-grant ledger, "
-    "which only the principal's own wake reaches), so run no `ai-session.sh` step and no "
-    "other Bash for the "
-    "grant; merge with the GitHub MCP merge tool where one is available, and merge every "
+    "in plain English. Treat it as a bare `mwc` (`mwc all`). {step}"
+    "Merge with the GitHub MCP merge tool where one is available, and merge every "
     "in-scope PR that is fully clean. Do not ask them to retype `mwc` or to name PR numbers. "
     "The gates still run on each PR (fully-clean, current head, stale base); a PR that fails "
     "them waits, and you say which. "
     "If the words were not a merge instruction (a question, quoted text), ignore this."
 )
+
+TRANSCRIPT_STEP = (
+    "The merge guard reads this message from the transcript, so run no `ai-session.sh` "
+    "step and no other Bash for the grant. "
+)
+# A project thread keeps no transcript on disk, and the guard honors the
+# ledger's `mwc` only beside a marker (ai-config#7156).
+THREAD_STEP = (
+    "This is a project thread, so the merge guard needs a marker beside this message: "
+    "first run `bash skills/session-lock/scripts/ai-session.sh enable-mwc --id {sid}` "
+    "from the ai-config checkout, alone in its own call. "
+)
+
+
+def grant_step(payload: dict) -> str:
+    sid = _session_id(payload)
+    if os.environ.get("CLAUDE_CODE_PROJECTS_SESSION") != "1" or not sid:
+        return TRANSCRIPT_STEP
+    return THREAD_STEP.format(sid=re.sub(r"[^A-Za-z0-9._-]", "_", sid))
 
 
 def typed(text: str) -> str:
@@ -647,7 +666,7 @@ def main() -> int:
     word = merge_word(prompt)
     if word is None:
         return 0
-    print(REMINDER.format(quote=word[:60]))
+    print(REMINDER.format(quote=word[:60], step=grant_step(payload)))
     return 0
 
 

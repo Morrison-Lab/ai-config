@@ -1084,3 +1084,9 @@ It has two concrete consequences worth keeping straight:
   GitHub's `Link` header points page 2 at `repositories/<id>/...`, and the agent proxy refuses numeric-ID repository paths with 403 (2026-11-14, gha main after [Morrison-Lab/gha#2004](https://github.com/Morrison-Lab/gha/pull/2004)).
   **Do:** page by hand, `repos/<owner>/<repo>/commits/<sha>/check-runs?per_page=100&page=N`, until a page returns fewer than 100 runs.
   **Don't:** read a `--paginate` total as complete when its output also carries the 403 message.
+
+- **Before raising a job's time limit, find the repeated work that reaches it.**
+  A grading check timed out at 45 minutes because it started Quarto once per question;
+  one call for all the files took 3.6 minutes, and the pages were byte-identical ([Morrison-Lab/gha#2703](https://github.com/Morrison-Lab/gha/pull/2703), 2026-12-23).
+  **Do:** when a job nears its limit, compare step durations over many runs, with the runner name beside each, and cut the repeated work.
+  **Don't:** raise `timeout-minutes` first.

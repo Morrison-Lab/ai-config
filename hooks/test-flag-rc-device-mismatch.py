@@ -43,6 +43,22 @@ check("cf463-02 brief with a linux folder passes", out is None, out)
 rc, out = run("PreToolUse", {"instructions": "On cf463-02, run it.", "folder": "/Users/ezra"})
 check("linux brief with a mac folder is denied", out is not None, out)
 
+# A Linux box named only as an ssh destination is reached from the Mac (#7148).
+for brief in ["ssh to cf463-02 and run condor_q.", "Run `ssh cf463-02 hostname`.",
+              "ssh -t morri313@cf463-02 and update the runner.", "SSH on to `cf463-01`, then stop.",
+              "Reach cf463-02 over ssh and read the log."]:
+    rc, out = run("PreToolUse", {"instructions": brief, "folder": "/Users/ezra"})
+    check(f"ssh destination passes from the mac: {brief}", out is None, out)
+rc, out = run("PostToolUse", {"instructions": "ssh to cf463-02 and run condor_q."},
+              {"status": "started", "device": "DEM MBP 02"})
+check("landing on the mac for an ssh brief is silent", out is None, out)
+for brief in ["On cf463-02, set up ssh keys.", "ssh to cf463-01, then work on cf463-02 itself.",
+              "Fix ssh. Run the tests on cf463-02."]:
+    rc, out = run("PreToolUse", {"instructions": brief, "folder": "/Users/ezra"})
+    check(f"a box the session should run on is still denied: {brief}", out is not None, out)
+rc, out = run("PreToolUse", {"instructions": "On the Mac, ssh to cf463-02." + HEAD_RULE, "folder": "/home/x"})
+check("an ssh brief for the mac with a linux folder is still denied", out is not None, out)
+
 rc, out = run("PreToolUse", {"instructions": mac_brief})
 check("no folder is left to the approval card", out is None, out)
 

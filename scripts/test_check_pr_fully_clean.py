@@ -12113,7 +12113,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     # blocks the merge even though every check run that exists passed.
     from types import SimpleNamespace
 
-    def required(rules, state, runs, status=None, pr_state="OPEN"):
+    def required(rules, state, runs, status=None, pr_state="OPEN", branch=None):
         pr = SimpleNamespace(state=pr_state, base_ref="main", head_sha="sha123",
                              repo=TEST_REPO, pr_num="7",
                              get_check_runs=lambda: [SimpleNamespace(name=n) for n in runs])
@@ -12122,6 +12122,8 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
             path = cmd[2]
             if "/rules/branches/" in path:
                 return json.dumps(rules)
+            if path.endswith("/branches/main"):
+                return json.dumps(branch or {})
             if path.endswith("/pulls/7"):
                 return json.dumps({"mergeable_state": state})
             if "/actions/runs?head_sha=" in path:
@@ -12142,6 +12144,18 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     ok, issues = required(gate_rule, "clean", ["lint"], status=[{"context": "annotation-gate"}])
     check("check_required_checks: a required commit status counts as present (#5143)",
           ok and issues == [])
+    # Classic branch protection lists its checks on the branch (ai-config#7140).
+    classic = {"protected": True, "protection": {"enabled": True, "required_status_checks": {
+        "enforcement_level": "non_admins", "contexts": ["validate"]}}}
+    ok, issues = required([], "clean", ["lint"], branch=classic)
+    check("check_required_checks: a classic required check with no run blocks (#7140)",
+          not ok and "validate" in issues[0])
+    ok, issues = required([], "clean", ["lint", "validate"], branch=classic)
+    check("check_required_checks: a present classic required check is clean (#7140)",
+          ok and issues == [])
+    ok, issues = required(gate_rule, "clean", ["lint"], branch=classic)
+    check("check_required_checks: ruleset and classic checks are both named (#7140)",
+          not ok and "annotation-gate, validate" in issues[0])
     ok, issues = required([], "blocked", ["lint"])
     check("check_required_checks: blocked with no missing check is still not clean (#5143)",
           not ok and "'blocked'" in issues[0])

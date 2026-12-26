@@ -703,7 +703,7 @@ of a foundation that was never actually re-merged.
 
 gha's `check-merge-drops` reads each merge commit on the branch and has no allow pragma.
 A comment on the PR does not clear it, and neither does a later fix commit, because the merge commit still holds the drop.
-Two resolutions avoid it from the start:
+One way of resolving avoids it from the start:
 keep every line both sides added in the merge commit, then remove or reword in a later ordinary commit
 ([`resolve-conflicts`](../../skills/resolve-conflicts/SKILL.md#keep-every-added-line-in-the-merge-commit-make-deliberate-removals-in-a-later-commit)).
 

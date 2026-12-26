@@ -109,3 +109,23 @@
     the auto-mode classifier denied that as destructive.
   (Morrison-Lab/gha, 2026-12-01: run 46755432820 refused about a minute after gha#2251 merged;
   run 46759415908 slid v3 from 78576f9 to fb1d880 once main's checks finished.)
+
+## Create or move a tag from a cloud session
+
+A claude.ai cloud session cannot push a tag: `git push origin <tag>` and a POST to `git/refs` both answer 403, even after the user approves the tag (2026-12-23).
+Take the first route that fits:
+
+1. **A repository workflow,** only when it creates or moves that exact tag to that exact commit.
+   gha's `slide-major-tag.yml` only moves the latest major tag to `main`, so it can neither create a release tag nor move another one.
+   Dispatching a slide workflow to publish a breaking release moves the old major tag onto the break.
+2. **A Remote Control session** on a device the user has granted.
+   This pushed `lms-v0.4.0` on 2026-12-23.
+   - Ask at the start for a typed line, such as "push lms-v0.4.0", and pass that message's id as `message_id` in `start_remote_control`.
+     The device session refused to push on a decision-card tap, because no message of the user's reached it.
+   - Have the brief run `gh auth status` first, and move to another granted device if the sign-in is broken.
+   - Name the commit in full, and have the brief check the package version at that commit before it tags.
+3. **A prefilled release link,** for a new tag only: `https://github.com/<owner>/<repo>/releases/new?tag=<tag>&target=<branch>`.
+   GitHub documents `target` with a branch name, so for an older commit ask the user to check the target the form shows.
+
+- **Do:** try these in order before you hand the user `git tag` and `git push` commands.
+- **Don't:** retry the 403, or dispatch a slide workflow for a tag it does not name.

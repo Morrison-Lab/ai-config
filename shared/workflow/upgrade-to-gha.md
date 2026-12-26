@@ -142,6 +142,18 @@ Measured 2026-08-24: `git show origin/main:AGENTS.md | grep -ci gha` returned 0,
 The ai-config repo is itself a consumer --- `grep -rho 'gha/\.github/[a-z]*/[a-z-]*' .github/workflows/ | sort -u` returned nine reusable workflows and one composite action on the same date.
 `ucdavis/win#75`, merged 2026-07-17, is the worked migration: the PR converting that repo's hand-rolled review workflow to a gha caller could never itself be bot-reviewed, and win#69 then ran the migrated workflow live.)
 
+## Run a new blocking check over the open PRs before you hand it off
+
+CI judges a PR that adds a blocking check only on that PR's own diff.
+So the PR can be green and still turn every other open PR red once it merges.
+
+- **Do:** before you hand off a PR that adds a blocking check, run the check on what each open PR in that repo adds, with a planted failure as a control.
+  Make the check warn only if any open PR would fail.
+- **Don't:** treat the green run of the PR that adds the check as evidence about the other PRs.
+
+(dlg#63, 2026-12-22, a private repository: a request to check before handoff caught this, and no written rule had asked for it.
+Filed as [ai-config#7058](https://github.com/Morrison-Lab/ai-config/issues/7058).)
+
 ## A new repo's counterpart: CI ships in the first PR, not later
 
 Everything above is about a repo that already exists and already has some CI, hand-rolled or otherwise.

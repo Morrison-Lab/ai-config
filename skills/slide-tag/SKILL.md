@@ -70,7 +70,8 @@ git tag <tag> <target>
 git push origin <tag>   # PUSH
 ```
 
-A cloud session gets a 403 on every tag push here and in step 4; take a route from [`git-tags.md`](../../memories/git-tags.md#create-or-move-a-tag-from-a-cloud-session).
+A cloud session gets a 403 on every tag push here and in step 4.
+Take a route from [`git-tags.md`](../../memories/git-tags.md#create-or-move-a-tag-from-a-cloud-session) instead.
 
 ### 3. Show what's moving
 

@@ -9,16 +9,17 @@ This file holds only what an agent needs in addition.
 
 No list of banned phrases decides this rule, per [`no-gameable-rules`](../principles/no-gameable-rules.md).
 Ask whether the passage credits the method with a property of the model.
-A search for the usual forms only finds places to read:
+Searching for the usual forms shows which passages to read, not which ones break the rule:
 
 - "Bayesian model", "Bayesian regression", "Bayesian regression model"
 - "frequentist model", "likelihood model", "MLE model"
 
-"Bayesian model averaging" and "Bayesian model comparison" name what is done across models, so leave them.
+"Bayesian analysis" names only a method, and "Bayesian model averaging" and "Bayesian model comparison" name what is done across models, so leave all three.
+The generalized estimating equations (GEE) approach and the method of moments are fitting methods too, so "GEE model" is the same mistake.
 
 - **Do:** after rewording such a phrase, check that each property the sentence gives the model comes from the model's own structure.
-- **Do:** say once that a prior belongs to the inference, then move on, rather than repeating the point at each mention of a prior.
-- **Don't:** give a paradigm-prefixed name, such as "Bayesian regression", as an example of a kind of model.
+- **Do:** name the model's structure once, and do not repeat the difference between model and method at each mention of a prior.
+- **Don't:** give a paradigm-prefixed name, such as "Bayesian regression", as an example of a kind of model (an agent's inference from the pds#12 case, not Ezra's words).
 - **Don't:** build a prior into the definition of a model's structure.
 
 ## Cases
@@ -31,4 +32,5 @@ A search for the usual forms only finds places to read:
 ## Related
 
 - [`math-derivation-steps`](math-derivation-steps.md): how to write a derivation's steps once the model and the method are chosen.
-- [`informal-definitions`](informal-definitions.md): a concept that never got a definition div of its own.
+- [`informal-definitions`](informal-definitions.md): a different failure, a concept that never got a definition div of its own.
+  A passage can define the model and the method formally and still name them as one.

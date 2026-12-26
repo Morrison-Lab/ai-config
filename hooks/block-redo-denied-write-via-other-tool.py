@@ -58,7 +58,8 @@ with the former" released both PRs), so both sides are closed forms instead:
     denied act on each named number only when the user wrote nothing
     between that denial and the ask (anything they wrote may have declined
     it, so it then needs its own verb); a verb covers its own act ("finish" for a
-    merge). A box rule or Stopping Point line after the question is skipped. A question earlier in the message, a quoted one, or a
+    merge). A box rule or Stopping Point line after the question is skipped,
+    and so is a "QUESTION" box tag before it. A question earlier in the message, a quoted one, or a
     list followed by "Merge both?" is not an ask, by design.
   * The reply is made only of go-ahead words ("yes", "go ahead", "ok, do
     it", "daytb", "merge them", "finish both please"), with nothing else in
@@ -304,6 +305,9 @@ RX_REF_LINK = re.compile(
     r"\[(?P<text>[^\]\n]{1,80})\]\(https://github\.com/(?P<owner>[\w.-]+)/"
     r"(?P<repo>[\w.-]+)/(?:pull|issues)/(?P<num>\d{1,7})\)")
 RX_REF_SPLIT = re.compile(r"\s*(?:,\s*and\s+|,\s*|\s+and\s+)")
+# The box tag shared/writing/tag-chat-output.md puts before a question
+# (ai-config#6727): "(red question mark) **QUESTION** ---".
+RX_ASK_TAG = re.compile(chr(0x2753) + r" \*\*QUESTION\*\*(?: ---|:)? ")
 # The final sentence of an ask, after stripping emphasis.
 RX_LAST_LINE_STRIP = re.compile(r"\A[\s*_]+|[\s*_]+\Z")
 ASK_LEADS = {
@@ -821,7 +825,8 @@ def _last_sentence(text):
     line = lines[-1]
     if line.lstrip().startswith(">"):
         return ""
-    parts = re.split(r"(?<=[.!?:])\s+", line.strip())
+    line = RX_ASK_TAG.sub("", line.strip(), count=1)
+    parts = re.split(r"(?<=[.!?:])\s+", line)
     return RX_LAST_LINE_STRIP.sub("", parts[-1])
 
 

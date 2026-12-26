@@ -513,6 +513,7 @@ read the other shapes yourself, such as Antigravity's `PLANNER_RESPONSE`.
 On a transcript addressed to the user, check that nothing visible in the thread (a reply, an edit, a checklist update, a widget or a second card) was posted after a decision card that was still waiting for an answer.
 A card that gains a post under it moves while the user is tapping it.
 The fix is to withdraw the card, post, then post the card again last.
+Also report a card question posted three or more times with no answer from the user in between, since each posting notifies them (ai-config#6487).
 Read the order of the calls yourself; do not report `hooks/no-post-under-open-card.py`'s verdict as your finding.
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#deliverables-and-approvals).
 

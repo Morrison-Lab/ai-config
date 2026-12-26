@@ -33,17 +33,23 @@ settings file produces.
   registered   the event names this hook's command -- it will run
   missing      the repo ships it; settings.json does not name it
   stale        settings.json names the script by a path that no longer exists
+  outdated     a command this script wrote has the old form, or a shorter
+               timeout than the repo's (ai-config#7496); a command written
+               any other way reads as registered
 
 Exit code is 0 when everything is registered, 1 otherwise, so it can gate CI.
-`--fix` merges the missing entries in, backing the file up first, and never
-touches a hook it did not add. It refuses to register a hook whose script is
-not on disk, because that registration is itself the outage described below.
+`--fix` merges the missing entries in and brings the outdated ones up to date,
+backing the file up first. That raises a timeout shortened by hand too; a
+longer one, or none, stays. It never changes a command it did not write. It refuses to
+register a hook whose script is not on disk, because that registration is
+itself the outage described below.
 
 A hook that an older manifest bound once per tool, and that this one binds
 under a single name list, is reported as DOUBLED, since both groups would fire
-it. `--fix` removes the narrower binding (ai-config#7232). A copy of a hook
-that the user edited is never removed. It is listed as KEPT, and `--fix` does
-not add the merged binding over one that is the only copy on some tool.
+it. `--fix` removes the narrower binding (ai-config#7232), also when only its
+timeout is shorter than the repo's. A copy of a hook that the user edited in any
+other way is never removed. It is listed as KEPT, and `--fix` does not add the
+merged binding over one that is the only copy on some tool.
 
 ## `--check`
 
@@ -192,14 +198,27 @@ def enabled_ai_config_plugin(settings: dict) -> str | None:
     return enabled[0] if enabled else None
 
 
+def is_ours(hook: dict, entry: dict) -> bool:
+    """Whether the hook's command is one this script wrote for the entry.
+
+    Another hook can hold the script's name, such as `my-<script>`. Its
+    command and its timeout are not ours to change.
+    """
+    command = hook.get("command", "").replace(OLD_PYTHON, NEW_PYTHON, 1)
+    return command == command_for(entry)
+
+
 def find_entry(settings: dict, entry: dict) -> dict | None:
+    """The hook that runs the entry's script: ours if there is one, else the first."""
+    named = []
     for group in settings.get("hooks", {}).get(entry["event"], []):
         if entry.get("matcher") and group.get("matcher") != entry["matcher"]:
             continue
         for hook in group.get("hooks", []):
             if entry["script"] in hook.get("command", ""):
-                return hook
-    return None
+                named.append(hook)
+    return next((hook for hook in named if is_ours(hook, entry)),
+                named[0] if named else None)
 
 
 def classify(settings: dict, entry: dict, hooks_dir: Path) -> str:
@@ -208,15 +227,33 @@ def classify(settings: dict, entry: dict, hooks_dir: Path) -> str:
         return "missing"
     if not (hooks_dir / entry["script"]).exists():
         return "stale"
-    if found["command"].startswith(OLD_PYTHON):
+    old_command = found["command"].startswith(OLD_PYTHON)
+    if is_ours(found, entry) and (old_command or short_timeout(found, entry)):
         return "outdated"
     return "registered"
 
 
+def short_timeout(found: dict, entry: dict) -> bool:
+    """Whether FOUND gives the hook less time than ENTRY does (ai-config#7496).
+
+    A hook that times out lets the call through. A longer time, or none, is
+    the user's own choice and stays. So does a timeout that is not a number,
+    which Claude Code itself has to judge.
+    """
+    given = found.get("timeout")
+    is_number = isinstance(given, (int, float)) and not isinstance(given, bool)
+    return is_number and 0 < given < entry.get("timeout", 0)
+
+
 def upgrade_entry(settings: dict, entry: dict) -> None:
-    """Add the UTF-8 flag to an entry an earlier version of this script wrote."""
+    """Bring an entry an earlier version of this script wrote up to date.
+
+    Only `classify`'s "outdated" entries come here, and those are all ours.
+    """
     found = find_entry(settings, entry)
-    found["command"] = found["command"].replace(OLD_PYTHON, NEW_PYTHON, 1)
+    found["command"] = command_for(entry)
+    if short_timeout(found, entry):
+        found["timeout"] = entry["timeout"]
 
 
 def hook_for(entry: dict) -> dict:
@@ -230,9 +267,15 @@ def hook_for(entry: dict) -> dict:
 
 
 def written_here(hook: dict, entry: dict) -> bool:
-    """Whether this hook is one this script wrote for this entry, unedited."""
-    command = hook.get("command", "").replace(OLD_PYTHON, NEW_PYTHON, 1)
-    return {**hook, "command": command} == hook_for(entry)
+    """Whether this hook is one this script wrote for this entry, unedited.
+
+    An older manifest may have given it a shorter timeout.
+    """
+    current = {**hook, "command":
+               hook.get("command", "").replace(OLD_PYTHON, NEW_PYTHON, 1)}
+    if short_timeout(hook, entry):
+        current["timeout"] = entry["timeout"]
+    return current == hook_for(entry)
 
 
 def overlapping_bindings(settings: dict, entry: dict) -> list[tuple]:
@@ -707,7 +750,8 @@ def main() -> int:
 
     if not args.fix:
         print("\nRe-run with --fix to register the missing hooks, "
-              "add `-X utf8` to the outdated ones, and remove the doubled ones.")
+              "add `-X utf8` or the longer timeout to the outdated ones, "
+              "and remove the doubled ones.")
         print("Note --fix only edits settings.json and never places the "
               "scripts themselves. On a fresh machine, install the Claude "
               "Code plugin instead (it registers the full catalog with no "

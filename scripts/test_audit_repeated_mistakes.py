@@ -209,8 +209,16 @@ class AuditTest(unittest.TestCase):
         self.assertIn("not readable YAML", "".join(self.audit()[2]))
 
     def test_a_workflow_with_the_wrong_shape_is_an_audit_error(self):
-        for text in ("", "# only a comment\n", "- a\n", "on:\n  pull_request: opened\n"):
-            with self.subTest(text=text), self.assertRaisesRegex(audit.AuditError, "mapping"):
+        for text, why in (
+            ("", "mapping"),
+            ("# only a comment\n", "mapping"),
+            ("- a\n", "mapping"),
+            ("on:\n  pull_request: opened\n", "mapping"),
+            ("name: No trigger\n", "has None where"),
+            ("on: 5\n", "has 5 where"),
+            ("on:\n  pull_request:\n    types: 5\n", "has 5 where"),
+        ):
+            with self.subTest(text=text), self.assertRaisesRegex(audit.AuditError, why):
                 audit.starts_on_new_prs(text)
 
     def test_a_runner_that_dies_is_never_a_pass(self):

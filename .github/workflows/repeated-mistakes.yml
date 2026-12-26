@@ -43,6 +43,7 @@ jobs:
           ref: v3
           path: gha
           persist-credentials: false
+      # PyYAML, which the audit imports too.
       - name: Install what the checks need
         run: python3 -m pip install --quiet -r gha/content-checks/requirements.txt
       - name: Run the audit

@@ -154,6 +154,19 @@ def replay(gha, row, folder, source):
     return f"{quoted(row['mistake'])}: `{row['check']}` no longer reports {row['repo']}@{row['commit'][:8]}"
 
 
+def names(value):
+    """The names in a YAML value that may be a single name or a list of them.
+
+    Raises:
+      AuditError: it is neither.
+    """
+    if isinstance(value, str):
+        return [value]
+    if not isinstance(value, list):
+        raise AuditError(f"a workflow has {value!r} where a list of names belongs")
+    return value
+
+
 def starts_on_new_prs(text):
     """Whether a workflow's `pull_request` trigger covers `opened`, as it does by default.
 
@@ -168,14 +181,13 @@ def starts_on_new_prs(text):
         raise AuditError("a workflow is not a YAML mapping")
     triggers = workflow.get("on", workflow.get(True))  # YAML 1.1 reads a bare `on` as true
     if not isinstance(triggers, dict):  # `on: pull_request` or a list of events
-        return "pull_request" in ([triggers] if isinstance(triggers, str) else triggers or [])
+        return "pull_request" in names(triggers)
     if "pull_request" not in triggers:
         return False
     settings = triggers["pull_request"] or {}
     if not isinstance(settings, dict):
         raise AuditError("a workflow's `pull_request` trigger is not a YAML mapping")
-    types = settings.get("types", "opened")
-    return "opened" in ([types] if isinstance(types, str) else types or [])
+    return "opened" in names(settings.get("types", "opened"))
 
 
 def misses_new_prs(texts):

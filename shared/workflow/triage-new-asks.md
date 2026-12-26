@@ -139,6 +139,7 @@ Without steps 3 and 4, every new message preempts the queue, so the most recent 
 Intake: accurate -- <evidence>; Filed: <issue links>; Priority: P1
 Intake: accurate -- <evidence>; Filed: <issue links>; Priority: P2; Starts-now: nothing open outranks or ties it -- <the query you ran and what it showed>
 Intake: backlog -- <the existing issue link>, P2; Starts-now: nothing open outranks or ties it -- <the query you ran and what it showed>
+Intake: pr -- <the open PR's URL>, P2; Starts-now: nothing open outranks or ties it -- <the query you ran and what it showed>
 Intake: not an issue -- <what the ask is, such as a draft or a lookup>
 Intake: to intake -- <the ask, forwarded unchecked to the standing intake thread>
 ```
@@ -169,6 +170,8 @@ The `to intake` form is the coordinator's forward of a raw ask to the intake thr
 It is the only form that routes an unfiled ask, and only the intake thread may receive it.
 The hook accepts it in a message only, never on a thread start, since a start runs work and work runs on a filed issue.
 The `backlog` form is for a launch on an issue already filed and triaged, such as the top unowned issue under [`keep-agent-on-backlog`](keep-agent-on-backlog.md).
+The `pr` form is for work on an open PR that has no tracking issue ([ai-config#6906](https://github.com/Morrison-Lab/ai-config/issues/6906)).
+Use `backlog` when the PR closes an issue.
 A launch or message is where routing becomes work, so it is the one point a hook can see.
 The hook checks that each field is present, that `Filed:` names an issue rather than a PR or `none`, and that a `P2` or `P3` start claims an empty queue with evidence.
 Whether the evidence is real, and whether a `not an issue` ask really raises no concern, is a judgment only the writer can supply.

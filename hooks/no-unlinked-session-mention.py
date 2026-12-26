@@ -30,6 +30,10 @@ What counts:
     "that thread", "the ab12-03 session"). Any other word before it, as in
     "the R session", "a training session" or "the support thread", names
     nothing to link, so it is not a mention.
+  - A session or thread word inside a hyphenated compound ("the thread-link
+    warning") names no session (ai-config#6912). A possessive in a general
+    description ("its session log") still counts, since the text alone cannot
+    tell it from one real session; put it in backticks.
   - The unit is one paragraph or one list item. A mention in a unit with no
     link of its own blocks.
   - Fenced code and inline code spans are removed first.
@@ -49,12 +53,12 @@ MENTION = re.compile(
     r"(?: \w+){0,2} sessions?|coordinator"
     # ai-config#4878: a Remote Control session called a "chat".
     r"|(?:Remote Control|RC|Mac|Linux|cloud|local|device|your|[a-z]+\d+-\d+)"
-    r"(?: \w+){0,2} chats?|(?:that|those|other) chats?)\b", re.I)
+    r"(?: \w+){0,2} chats?|(?:that|those|other) chats?)\b(?!-\w)", re.I)
 # ai-config (Ezra, 2026-11-02, "always link to the session"): any other
 # session or thread, however it is named ("the ab12-03 session", "the runner
 # thread", "that session"). The word before it decides: a determiner that
 # names this session or an unspecific one is not a mention.
-GENERIC = re.compile(r"(?<![\w-])([\w-]+) (sessions?|threads?)\b", re.I)
+GENERIC = re.compile(r"(?<![\w-])([\w-]+) (sessions?|threads?)\b(?!-\w)", re.I)
 POINTING = {"the", "that", "those", "other", "another", "my", "our", "their",
             "its", "previous", "earlier", "prior", "parent", "child",
             "sibling"}
@@ -65,7 +69,7 @@ HOST_ID = re.compile(r"[a-z]+\d+-\d+", re.I)
 # technical or forge thread instead and stay exempt.
 NAMED_THREAD = re.compile(
     r"(?<![\w-])(?:the|that|those|other|another|my|our|their|its|your)"
-    r" ([\w-]+) threads?\b", re.I)
+    r" ([\w-]+) threads?\b(?!-\w)", re.I)
 TECHNICAL_THREAD = {
     "main", "worker", "review", "support", "comment", "email", "forum",
     "discussion", "reply", "background", "conversation", "os", "kernel", "gui",

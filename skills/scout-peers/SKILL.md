@@ -96,6 +96,8 @@ https://raw.githubusercontent.com/<owner>/<repo>/main/LICENSE
 https://raw.githubusercontent.com/<owner>/<repo>/master/LICENSE
 https://raw.githubusercontent.com/<owner>/<repo>/HEAD/LICENSE
 gh api repos/<owner>/<repo>/license   # returns license.spdx_id, or 404/null
+# That reports one detected file, so list the root for any other license file too
+gh api repos/<owner>/<repo>/contents --jq '.[].name | select(test("^(licen[sc]e|copying)"; "i"))'
 ```
 
 Then apply:

@@ -624,6 +624,9 @@ On 2026-12-25 the same path answered 200 from another cloud session, so whether 
 
 ## Call forms that fail on first try
 
+`gh search issues` takes `--state open` or `--state closed`, and refuses `--state all`
+([ai-config#6898](https://github.com/Morrison-Lab/ai-config/issues/6898)), so leave the flag out to search both.
+
 Measured in claude.ai cloud sessions on the dates each entry gives (2026-11-19 unless stated).
 
 - **Do:** search issues over REST with `gh api -X GET search/issues -f q='repo:<owner>/<repo> is:issue <terms>'`.

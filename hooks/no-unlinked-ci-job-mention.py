@@ -23,6 +23,10 @@ What counts, per paragraph or list item:
     checks page. A bare "job" after a word such as background, scheduled,
     cron or nice is not a CI job and passes.
   - Only github.com links count; a link to the PR itself does not.
+  - A mention that names one of this repository's hooks ("the
+    require-model-choice check", or its file name in backticks) or its
+    `Model-fit:` line is about a hook, which has no run to link
+    (ai-config#6913), so it is removed first.
   - Fenced code is removed first. Inline code is kept as a placeholder, so a
     backticked check name still counts.
   Known misses, left to the adversarial-reviewer audit: a job named with no
@@ -70,13 +74,24 @@ JOB_LINK = re.compile(
 # A page listing all of a PR's or commit's checks: enough for a general mention.
 CHECKS_PAGE = re.compile(rf"{GH}/(?:pull/\d+/checks|commit/[0-9a-f]+/checks)", re.I)
 
+HOOK_DIR = Path(__file__).resolve().parent
+# A code span or a hyphenated word followed by "check": the text a hook's name
+# can sit in. is_hook() decides whether it does.
+HOOK_CHECK = re.compile(r"(?<![\w`-])(`?)([a-z]\w*(?:-\w+)+)(?:\.py)?\1(?=\s+checks?\b)", re.I)
+
 MESSAGE = (Path(__file__).resolve().parent / "messages"
            / "no-unlinked-ci-job-mention.md")
+
+
+def is_hook(name: str) -> bool:
+    """True for a hook's file stem, or the field a hook reads."""
+    return name.lower() == "model-fit" or (HOOK_DIR / f"{name.lower()}.py").is_file()
 
 
 def unlinked_mention(text: str):
     """The first CI job mention in a unit with no Actions or checks link, or None."""
     text = FENCE.sub(" ", text.replace("\r\n", "\n"))
+    text = HOOK_CHECK.sub(lambda m: "hook" if is_hook(m.group(2)) else m.group(0), text)
     for unit in UNIT_BREAK.split(text):
         masked = INLINE_CODE.sub(CODE, unit)
         named = NAMED.search(masked)

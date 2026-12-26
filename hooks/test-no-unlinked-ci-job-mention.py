@@ -55,6 +55,14 @@ CASES = [
     ("CI is green and the review is clean.", False),
     ("I ran the checker and it reports fully clean.", False),
     ("The check passed locally.", False),
+    # ai-config#6913: a hook has no run to link.
+    ("It tripped the Model-fit check.", False),
+    ("It tripped the require-model-choice check.", False),
+    ("It tripped the `require-model-choice.py` check.", False),
+    ("The `no-such-hook` check is running.", True),
+    ("The no-such-hook check is running.", True),
+    ("The Model-fit check passed, but the lint-markdown check failed.", True),
+    ("The Model-fit job failed.", True),
     ("I'll check the PR at 10:17 PM.", False),
 ]
 

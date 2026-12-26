@@ -639,6 +639,13 @@ Read the diff; do not report `hooks/run-cc-safety-net.py`'s verdict as your find
 On a diff that moves `hooks/cc-safety-net.pin.json`, check that `version` and `integrity` change together and that the PR reports a live run of `hooks/test-run-cc-safety-net.py`.
 See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#the-base-guard-cc-safety-net).
 
+## Isolation and bundled approvals
+
+On a diff, script or brief that starts an agent without permission prompts, check that it runs in a container, a virtual machine or the sandbox runtime, and which credentials it can read there.
+Flag text that calls a git worktree, or the Bash sandbox alone, a security boundary.
+On a transcript, flag an approval request that joins a destructive or `sudo` command to others, or that does not say what the command destroys.
+See [`isolate-agent-execution`](../../shared/workflow/isolate-agent-execution.md).
+
 ## Word field codes
 
 On a diff or a delivered `.docx` produced by an edit that merged runs, check that each field code (a citation, cross-reference or HYPERLINK) still has its own `begin`, `instrText`, `separate` and `end` runs and that the field's text is where it was.

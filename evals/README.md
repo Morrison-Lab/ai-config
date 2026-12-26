@@ -96,6 +96,11 @@ Check a new pattern against a saved trace (`--keep-temp`) from each arm before r
   Two regex graders of that kind in [#7422](https://github.com/Morrison-Lab/ai-config/pull/7422) passed replies that did the opposite, and took two review rounds to remove (2026-12-25).
 - When a case turns on what a reply means, grade the tool call that would follow from it.
   If no tool call shows it, say in the case that this part is not graded.
+- State in the prompt every fact that the answer needs.
+  Each case runs in an empty working directory, so it cannot read another repository's checkout.
+  A case that asked what the `\given` macro expands to scored 0 in both arms until the prompt gave the definition ([#6349](https://github.com/Morrison-Lab/ai-config/pull/6349)).
+- To test a grader pattern on made-up lines, build them with `json.dumps(obj, separators=(",", ":"))`, then confirm the pattern on a `--keep-temp` trace.
+  A real trace is compact JSON (`{"type":"assistant"}`), and the default `json.dumps` spacing never matches a pattern written for it.
 - Pin `max_turns` at 10 or more: the plugin's start-of-session rule has the agent read `AGENTS.md` first, which uses turns before any work begins.
 
 **Writer instruction:** when you add or change a rule or skill whose behaviour can be shown in a single prompt, add or update a case here in the same PR.

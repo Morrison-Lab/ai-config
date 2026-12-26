@@ -115,6 +115,9 @@ On a restart where the head is unchanged, items 3 and 5 stand when their posts a
   - **Do:** post a PR comment beginning `Annotation dispositions for head <sha7>:` before the credited run, since the checker counts annotations as read only with it.
   - **Do:** where most annotations also sit on the base tip (gha's selftest negative controls), add `--annotations-base auto`.
     Runs whose warnings and failures all appear on the base need no `--annotations-read` and no disposition (ai-config#6972).
+  - **Do:** on a stacked PR whose base has merged, check a leftover "PR edits workflow files" notice against the new base:
+    when `git diff --name-only origin/main...<head>` lists no `.github/workflows/` file, record the notice in that comment as a false positive from the old base.
+    It needs no new review run (lds#3699, 2026-12-04, [ai-config#6494](https://github.com/Morrison-Lab/ai-config/issues/6494)).
 - With no other-model reviewer reachable, the cross-harness gate is waived only after a probe of every route in this session, since the last push: `command -v agy`, `command -v codex`, `command -v cursor-agent`, `command -v gemini` and `command -v opencode`, each as its own Bash call, plus one OpenCode Go `curl` written in the Bash command itself.
   `warn-merge-without-cross-harness-review.py` reads only the command text, so a `curl` inside a Python helper script did not count on gha#2323 (2026-12-03).
   On mds#960 (2026-12-04), the first probe set did not satisfy the hook and a second set did, run after the dispositions comment and the PR body edit.

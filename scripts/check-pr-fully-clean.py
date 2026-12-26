@@ -6345,6 +6345,80 @@ def _commit_activity(pr) -> Dict[str, str]:
     return activity
 
 
+# A line that asks the review workflow for a review and says nothing else, such
+# as "@claude review", "@claude please re-review again." or "/review". A closed
+# tail, like the one gha's detect-review-request.sh uses, so "@claude review
+# this and fix the test" and prose about the command stay out.
+_REVIEW_REQUEST_LINE = re.compile(
+    r"^ {0,3}(?:@claude[ \t,:]+(?:please |pls |kindly )?(?:re-?)?review|/review)\b([^\n]*)$",
+    re.IGNORECASE | re.MULTILINE,
+)
+_REVIEW_REQUEST_TAIL = frozenset(
+    {"this", "the", "pr", "again", "now", "please", "latest", "changes",
+     "thanks", "thank", "you"})
+_REVIEW_REQUEST_BOTS = frozenset({"claude", "claude[bot]", "cursor", "cursor[bot]"})
+
+
+def _asks_for_review(body: str) -> bool:
+    """Whether a line of `body`, outside code and quotes, is only a review request."""
+    return any(
+        set(re.findall(r"[^\s.,;:!?]+", tail.lower())) <= _REVIEW_REQUEST_TAIL
+        for tail in _REVIEW_REQUEST_LINE.findall(_blank_fences_and_spans(body))
+    )
+
+
+def check_unanswered_review_request(
+    comments: List[Dict[str, Any]],
+    reviews: List[Dict[str, Any]],
+    all_items: List[Tuple[Any, ...]],
+) -> List[str]:
+    """Block while the newest "@claude review" comment has no answer (ai-config#3965).
+
+    A comment request leaves no entry in GitHub's requested reviewers, and its
+    run starts later on another check run, so an older clean verdict let a
+    merge through 14 seconds after Ezra asked for a fresh review.
+
+    Any later review answers it, from any reviewer the gate admits: a verdict,
+    an approval by a repository member, or a notice that the reviewer is
+    unavailable. So a dead reviewer cannot hold a PR forever: post the
+    separate self-review `self-review-fallback.md` describes.
+    """
+    if "claude" in _WAIVED_REVIEWERS:
+        return []
+    asked, asker = "", ""
+    for c in comments:
+        login = (c.get("author") or {}).get("login") or ""
+        trusted = (c.get("authorAssociation") or "").upper() in SELF_REVIEW_ASSOCIATIONS
+        if not trusted and login.lower() not in _REVIEW_REQUEST_BOTS:
+            continue
+        when = c.get("createdAt") or ""
+        if when > asked and _asks_for_review(c.get("body") or ""):
+            asked, asker = when, login
+    if not asked:
+        return []
+    answered = any(
+        it[1] and it[1] > asked and classify_verdict(it[2], it[4], it[5])
+        for it in all_items
+    ) or any(
+        (c.get("createdAt") or "") > asked
+        and _is_bot_author((c.get("author") or {}).get("login") or "")
+        and is_reviewer_unavailable_notice(c.get("body") or "")
+        for c in comments
+    ) or any(
+        (r.get("submittedAt") or "") > asked
+        and (r.get("state") or "").upper() == "APPROVED"
+        and (r.get("authorAssociation") or "").upper() in SELF_REVIEW_ASSOCIATIONS
+        for r in reviews
+    )
+    if answered:
+        return []
+    return [
+        f"{asker or 'someone'} asked for a review in a comment at {asked}, and no "
+        "review has been posted since (ai-config#3965). Wait for that review, or, "
+        "when the reviewer is down, post a separate self-review of this head."
+    ]
+
+
 def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
     pr_num, sha, repo, review_decision, branch = pr.pr_num, pr.head_sha, pr.repo, pr.review_decision, pr.branch
     global _CI_READ_SHA
@@ -6549,6 +6623,8 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
         if waived:
             _WAIVED.append(f"reviewer {name} ({len(waived)} item(s))")
             all_items = [it for it in all_items if it not in waived]
+
+    issues.extend(check_unanswered_review_request(comments, reviews, all_items))
 
     if not all_items:
         # Say WHY there is no review when the reason is knowable, because the

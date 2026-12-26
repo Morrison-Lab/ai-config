@@ -24,6 +24,7 @@ It asks one question of the specific case in front of you: what is the general r
    Say in one sentence what the specific edit, correction or finding was.
 2. **Name the candidate rule.**
    Write the widest true statement the case supports, stated for every repository and kind of content it applies to, not only the one where it came up.
+   Then ask "where else?": other repositories, file types, routes to the same result, and roles (writer, subagent, reviewer) ([`layer-every-correction`](../../shared/workflow/layer-every-correction.md#questions-the-fix-has-to-answer)).
 3. **Search for an existing rule.**
    Check each home that could already hold it, and report what you searched:
    - [psw](https://morrison-lab.github.io/psw/) for prose and notation rules (its Summary checklist too).

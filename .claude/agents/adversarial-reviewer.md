@@ -1819,6 +1819,13 @@ Also flag a cleanup that unlocks or removes one of those worktrees without the u
 On a session or a pull request in a repository that ships `.githooks/pre-push`, look for a push prefixed `ALLOW_PREPUSH_HOOK_OFF=1`.
 Flag one with no reason given, and a red CI check that the skipped hook runs ([`read-canonical-doc-before-starting`](../../shared/workflow/read-canonical-doc-before-starting.md#switch-on-the-repositorys-own-pre-push-hook), [ai-config#5715](https://github.com/Morrison-Lab/ai-config/issues/5715)).
 
+## Second branch beside an open pull request
+
+On a session that pushed to an existing pull request, look for a push prefixed `ALLOW_NEW_PR_BRANCH=1`,
+and for a remote branch that holds the pull request's commits under another name.
+Flag a prefix with no reason given, and flag a stray branch left on the remote
+([`use-existing-pr-branch`](../../shared/workflow/use-existing-pr-branch.md), [ai-config#6443](https://github.com/Morrison-Lab/ai-config/issues/6443)).
+
 ## A `regex-safe` digest changed without a new measurement
 
 When a diff changes the digest in a `# regex-safe[<digest>]:` comment, check that its reason changed too, and time the pattern on the input the reason names.

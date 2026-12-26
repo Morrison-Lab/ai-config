@@ -747,6 +747,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-second-branch-for-open-pr.py",
+            "timeout": 40,
+            "script": "no-second-branch-for-open-pr.py",
+            "why": "ai-config#6443. DENIES a git push that would create a new remote branch from commits whose own remote branch already has an open PR: one push meant for lds#3582 went to a retyped branch name and left a stray branch. Clear with ALLOW_NEW_PR_BRANCH=1. Fails open otherwise."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unvalidated-hook-push.py",
             "timeout": 40,
             "script": "no-unvalidated-hook-push.py",

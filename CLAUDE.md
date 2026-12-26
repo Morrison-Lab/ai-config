@@ -12,11 +12,10 @@ Worked-example case records for the rules below live in
 <!--
 Some sections below summarize a fragment in `shared/` and link it rather than
 `@`-importing it, since every import counts toward Claude Code's always-loaded
-instruction limit (see scripts/check-context-closure.py). Those fragments
-are the single source of truth for guidance shared with the UCD-SERG lab manual,
-which transcludes the same files. Edit the fragment, not the inlined copy, and
-keep fragments ASCII (write `---` for em-dashes) so the manual's character check
-passes. See README.md, "Shared content".
+instruction limit (see scripts/check-context-closure.py). Each fragment is the
+single source of truth for its topic: edit the fragment, not the summary here,
+and keep fragments ASCII (write `---` for em-dashes).
+See README.md, "Shared content", for the repositories that keep copies.
 -->
 
 ## Run UMS proactively, as learnings accumulate
@@ -486,7 +485,6 @@ The key points, restated here because a bare pointer is invisible to a consumer 
 
 ## Move referenced assets along with content that migrates or gets removed
 
-<!-- Not yet shared with the lab manual; edit shared/workflow/migrate-referenced-assets.md, not here. -->
 [shared/workflow/migrate-referenced-assets.md](shared/workflow/migrate-referenced-assets.md)
 
 ## Fixing your own mistakes is always top priority
@@ -838,7 +836,6 @@ not an exhaustive list.
 
 ## Coding: use the least-flexible construct that does the job
 
-<!-- Not yet shared with the lab manual; edit shared/coding/least-flexible-tool.md, not here. -->
 [shared/coding/least-flexible-tool.md](shared/coding/least-flexible-tool.md)
 
 ## Coding style: avoid nesting; follow psc
@@ -847,52 +844,42 @@ Follow psc (https://morrison-lab.github.io/psc/) for code;
 the lab manual (https://ucd-serg.github.io/lab-manual/) for collaboration.
 A review comment that cites one of their rules links the rule's section (`<page>.html#<id>`), and names the `lms` linter that catches the violation or adds one ([`cite-style-rules-in-review`](shared/workflow/cite-style-rules-in-review.md), `hooks/no-unlinked-style-guide-citation.py`).
 
-<!-- Shared with the lab manual; edit shared/coding/avoid-nesting.md, not here. -->
 [shared/coding/avoid-nesting.md](shared/coding/avoid-nesting.md)
 
 ## Coding: single-indent multi-line function signatures
 
-<!-- Not yet shared with the lab manual; edit shared/coding/function-signature-style.md, not here. -->
 [shared/coding/function-signature-style.md](shared/coding/function-signature-style.md)
 
 ## Coding: prefer existing packaged functions over rolling your own
 
-<!-- Shared with the lab manual; edit shared/coding/prefer-packaged-functions.md, not here. -->
 [shared/coding/prefer-packaged-functions.md](shared/coding/prefer-packaged-functions.md)
 
 ## Coding: memoise pure, expensive, repeatedly-called functions
 
-<!-- Not yet shared with the lab manual; edit shared/coding/use-memoisation.md, not here. -->
 [shared/coding/use-memoisation.md](shared/coding/use-memoisation.md)
 
 ## Coding: prefer per-operation grouping over persistent grouping (dplyr)
 
-<!-- Shared with the lab manual; edit shared/coding/per-operation-grouping.md, not here. -->
 [shared/coding/per-operation-grouping.md](shared/coding/per-operation-grouping.md)
 
 ## Coding: prefer type-stable calls; never `sapply()` outside the console
 
-<!-- Not yet shared with the lab manual; edit shared/coding/type-stable-outputs.md, not here. -->
 [shared/coding/type-stable-outputs.md](shared/coding/type-stable-outputs.md)
 
 ## Coding: preallocate, `seq_along()`, and `[[i]]` in for loops
 
-<!-- Not yet shared with the lab manual; edit shared/coding/loop-hygiene.md, not here. -->
 [shared/coding/loop-hygiene.md](shared/coding/loop-hygiene.md)
 
 ## Coding: restore global state your function changes
 
-<!-- Not yet shared with the lab manual; edit shared/coding/restore-global-state.md, not here. -->
 [shared/coding/restore-global-state.md](shared/coding/restore-global-state.md)
 
 ## Coding: `set -e` is not uniform; tolerate expected non-zero exits explicitly
 
-<!-- Not yet shared with the lab manual; edit shared/coding/errexit-is-not-uniform.md, not here. -->
 [`shared/coding/errexit-is-not-uniform.md`](shared/coding/errexit-is-not-uniform.md)
 
 ## Coding: an empty bash associative-array subscript is fatal, not a miss
 
-<!-- Not yet shared with the lab manual; edit shared/coding/bash-associative-arrays.md, not here. -->
 [`shared/coding/bash-associative-arrays.md`](shared/coding/bash-associative-arrays.md)
 
 `${arr["$k"]:-}` tolerates a missing key and not an empty one, so the `:-`
@@ -904,17 +891,14 @@ prevents the expansion.
 
 ## Coding: avoid hard-coding data with an external source of truth
 
-<!-- Shared with the lab manual; edit shared/coding/avoid-hardcoding-external-data.md, not here. -->
 [shared/coding/avoid-hardcoding-external-data.md](shared/coding/avoid-hardcoding-external-data.md)
 
 ## Coding: make every parameter configurable
 
-<!-- Not yet shared with the lab manual; edit shared/coding/configurable-parameters.md, not here. -->
 [shared/coding/configurable-parameters.md](shared/coding/configurable-parameters.md)
 
 ## Coding: write tidy code; prefer tidyverse over base R/rlang for it
 
-<!-- Not yet shared with the lab manual; edit shared/coding/tidy-code.md, not here. -->
 [shared/coding/tidy-code.md](shared/coding/tidy-code.md)
 
 Apply this both when writing code and when reviewing it — flag base R or
@@ -923,12 +907,10 @@ persistent `group_by()` that `.by` would replace.
 
 ## Coding: reuse function documentation and argument lists
 
-<!-- Not yet shared with the lab manual; edit shared/coding/reuse-docs-and-args.md, not here. -->
 [shared/coding/reuse-docs-and-args.md](shared/coding/reuse-docs-and-args.md)
 
 ## Coding: one function per file
 
-<!-- Not yet shared with the lab manual; edit shared/coding/one-function-per-file.md, not here. -->
 [shared/coding/one-function-per-file.md](shared/coding/one-function-per-file.md)
 
 Apply this both when writing new code and when reviewing it — a new function
@@ -937,22 +919,18 @@ same weight as the other modularity checks above.
 
 ## Coding: no em-dashes or non-ASCII punctuation in source files
 
-<!-- Not yet shared with the lab manual; edit shared/coding/ascii-punctuation-in-source.md, not here. -->
 [shared/coding/ascii-punctuation-in-source.md](shared/coding/ascii-punctuation-in-source.md)
 
 ## Coding: decompose complex code into functions, not .qmd chunks
 
-<!-- Not yet shared with the lab manual; edit shared/coding/decompose-to-functions.md, not here. -->
 [shared/coding/decompose-to-functions.md](shared/coding/decompose-to-functions.md)
 
 ## Coding: avoid catastrophic backtracking in regular expressions
 
-<!-- Not yet shared with the lab manual; edit shared/coding/regex-backtracking-pitfalls.md, not here. -->
 [`shared/coding/regex-backtracking-pitfalls.md`](shared/coding/regex-backtracking-pitfalls.md)
 
 ## Coding: a test harness reading embedded script from a YAML block scalar must not re-strip indentation
 
-<!-- Not yet shared with the lab manual; edit shared/coding/yaml-embedded-script-double-dedent.md, not here. -->
 [`shared/coding/yaml-embedded-script-double-dedent.md`](shared/coding/yaml-embedded-script-double-dedent.md)
 
 `yaml.safe_load` already dedents a `run: |` block relative to its own first
@@ -963,7 +941,6 @@ workflow file rather than in the harness.
 
 ## Writing style: plain, direct prose
 
-<!-- Shared with the lab manual; edit shared/writing/plain-prose.md, not here. -->
 [shared/writing/plain-prose.md](shared/writing/plain-prose.md)
 
 The `use-preferred-style` skill (alias `style`) spells out the procedure, the PSW chapter links, and a filler/jargon swap table; the `find-ai-tells` skill (alias `ai-tells`) is the scan-after detector counterpart.
@@ -1121,7 +1098,6 @@ Fires wherever a search decides whether to author something new --- `skill-build
 
 The detector counterpart to the plain-prose guide above.
 
-<!-- Shared with the lab manual; edit shared/writing/ai-tells.md, not here. -->
 [shared/writing/ai-tells.md](shared/writing/ai-tells.md)
 
 The `find-ai-tells` skill (alias `ai-tells`) runs this same catalog on demand against any target text.
@@ -1322,7 +1298,6 @@ Fixing isn't mechanical substitution: a real dataset's effect size is often much
 
 ## Fact-check code logic and math in review
 
-<!-- Not yet shared with the lab manual; edit shared/coding/fact-check-code-logic.md, not here. -->
 [`shared/coding/fact-check-code-logic.md`](shared/coding/fact-check-code-logic.md)
 
 The code counterpart to the prose fact-check above --- catches strategic

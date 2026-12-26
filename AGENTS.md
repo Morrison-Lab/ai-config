@@ -176,9 +176,9 @@ A scope freeze, `finish-wave` or any other freeze stops grabbing and working iss
 Always edit canonical source files, never generated outputs (`.qmd`/`.R` vs `_site/`/`docs/`;
 source manifests vs staged plugin directories).
 
-## Shared fragments have two consumers
+## Shared fragments are copied elsewhere
 
-Files under `shared/` are shared across repos and docs (such as the lab manual): keep fragments ASCII (`---` for em-dashes) and ensure links are relative and portable.
+Morrison-Lab/wai publishes copies of some `shared/` files: keep fragments ASCII (`---` for em-dashes) and links relative and portable.
 
 ## Adding an enforcement hook
 

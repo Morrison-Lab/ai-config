@@ -863,11 +863,12 @@
   Request a human reviewer once the bot gives a clean verdict. (Learned on lab-manual#360.)
 
 - When wiring a new `shared/workflow/*.md` (or `shared/coding/*.md`, `shared/writing/*.md`) fragment into `CLAUDE.md` or `AGENTS.md`,
-  use a plain Markdown link rather than an `@shared/...` import directive to avoid inflating the closure total-limit gate (`scripts/check-context-closure.py`),
-  and keep the `<!-- Shared with the lab manual; edit shared/<dir>/<name>.md, not here. -->` note where appropriate.
+  use a plain Markdown link rather than an `@shared/...` import directive to avoid inflating the closure total-limit gate (`scripts/check-context-closure.py`).
   (Learned on ai-config#297, updated on ai-config#4049 and ai-config#4116.)
-- The `<!-- Shared with the lab manual -->` comment is aspirational, not a guarantee: check whether the fragment is actually transcluded in `lab-manual`'s matching `.qmd` chapter before asserting it is.
-  On ai-config#336, two of three existing `shared/coding/*.md` fragments carried the comment but were never added to `coding-style.qmd` (only `avoid-nesting.md` was) --- the gap survived because the tracking issue (UCD-SERG/lab-manual#328) was closed "completed" with an unchecked follow-up box.
+- Before writing that another repository uses a `shared/` fragment, check how it gets the text: read its `.gitmodules` and the page itself.
+  `CLAUDE.md` once marked fragments "Shared with the lab manual", and the marker outlived the fact twice:
+  on ai-config#336 two of three marked fragments were never added to the manual's page,
+  and by 2026-12-26 the manual had no submodule at all, so the markers were removed (ai-config#4506).
   Don't let a new PR's scope grow to fix an unrelated pre-existing gap like this; file a follow-up issue instead (UCD-SERG/lab-manual#377) and note it in the PR thread.
   Also: before closing a checklist-style issue as completed, verify no boxes are left unchecked --- an unchecked box under a "completed" issue is invisible to future sweeps.
   **Generalizes beyond checkboxes: before closing any issue, re-read its full body for a condition whose premise differs from the reason you're closing it, not just for unchecked boxes.**

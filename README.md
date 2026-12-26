@@ -1305,34 +1305,35 @@ activated.")
 - `references/` — reviewed reference material / worked examples (e.g. a cloud
   Setup script). Documentation only: `bootstrap.sh` skips it, so it is **not**
   symlinked into `~/.claude`.
-- `shared/` — single-topic guidance fragments shared with published lab
-  guides (see below).
+- `shared/` --- single-topic guidance fragments, some of them copied into
+  published lab guides (see "Shared content" in this file).
 
 ## Shared content (`shared/`)
 
-`shared/` holds small, single-topic markdown fragments for guidance that lives
-in **both** this repo and published lab guides:
-[Principles of Scientific Computing](https://morrison-lab.github.io/psc/) for coding style,
-and the [UCD-SERG lab manual](https://ucd-serg.github.io/lab-manual/) for writing style and PR/agent workflow.
-Each fragment is the one source of truth for its topic,
-and two consumers pull it in:
+`shared/` holds small, single-topic Markdown fragments.
+Each one is the source of truth for its topic in this repo,
+and `CLAUDE.md` and `AGENTS.md` reference it with plain Markdown links
+(e.g. `[shared/writing/plain-prose.md](shared/writing/plain-prose.md)`).
+Harness-only specifics (skill names, queue keywords) stay inline around the link.
 
-- **`CLAUDE.md` and `AGENTS.md`** reference it with plain Markdown links
-  (e.g. `[shared/writing/plain-prose.md](shared/writing/plain-prose.md)`).
-  Harness-only specifics (skill names, queue keywords) stay inline around the link.
-- **The lab manual** transcludes the same file with `{{< include
-  .ai-config/shared/<area>/<topic>.md >}}` (e.g.
-  `.ai-config/shared/writing/plain-prose.md`), via its `.ai-config` git
-  submodule (this repo). Manual-specific framing stays in the `.qmd` around the
-  include.
+As of 2026-12-26 one published guide takes fragments from here by script:
+[Morrison-Lab/wai](https://github.com/Morrison-Lab/wai), as "Copied into wai" describes.
+No published guide includes these files directly:
+
+- [Principles of Scientific Computing](https://morrison-lab.github.io/psc/) (coding style) has only the `macros` submodule.
+- The [UCD-SERG lab manual](https://ucd-serg.github.io/lab-manual/) once included them through an `.ai-config` submodule,
+  and now has no submodule.
+
+Where either guide covers the same topic, its text is a separate copy kept by hand, so the two can drift.
+An edit here does not reach it: open a pull request there too when the rule itself changes.
 
 Conventions for fragments:
 
 - Write in an **audience-neutral** voice that reads correctly for both a lab
   member and an agent. Keep first-person and harness/skill references out of the
   fragment body.
-- Keep them **ASCII** — write `---` for em-dashes and straight quotes — so the
-  lab manual's non-standard-character check passes when it includes them.
+- Keep them **ASCII** (write `---` for em-dashes, and straight quotes), so the
+  non-standard-character check of a site that copies them passes.
 
 A session working in this repo's own checkout resolves relative links against the repo root directly.
 A **global** `~/.claude/CLAUDE.md` that references or imports these fragments needs `~/.claude/shared/` to exist, which `bootstrap.sh` no longer places there (see its header comment) --- until a replacement lands ([#2352](https://github.com/Morrison-Lab/ai-config/issues/2352)), symlink `shared/` there by hand.

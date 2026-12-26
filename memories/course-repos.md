@@ -58,7 +58,7 @@ Read that section for the order of the places, what a lab may use, what happens 
 An agent needs these details too:
 
 - The bank is the `exercises/` directory of the evaluation repo `mlg`.
-- The move is intentional in the sense of the section above: the PR says so, the item and its solution leave the notes, and both join the question bank.
+- The move is on purpose, as [exercises may migrate only on purpose](#exercises-may-migrate-into-the-notes-but-only-on-purpose) requires: the PR says so, the item and its solution leave the notes, and both join the question bank.
   Name the bank in the PR body as the place where they went.
   Keep no outtakes file for them, as psw says: in a notes repo, that file would leave the banked solution where students can read it.
 - Removing a solution from the notes does not withdraw it from the published site or git history.
@@ -173,7 +173,7 @@ see the timeout section linked above.)
 ## Format outtakes with per-file escaped includes directly at removal sites
 
 When course content is retired or migrated to another repository (such as `mds` or `pds`), preserve the removed material under `chapters/outtakes/` rather than deleting it.
-An exercise that moves to the exercise bank is an exception: the bank keeps it, so it gets no outtakes file ([the section on redundant exercises](#redundant-examples-and-exercises-example-exercise-lab-exercise-then-the-bank)).
+A [redundant exercise that moves to the exercise bank](#redundant-examples-and-exercises-example-exercise-lab-exercise-then-the-bank) is an exception: the bank keeps it, so it gets no outtakes file.
 Follow the repository's documented escaped-include convention:
 place commented-out, escaped includes (`<!-- {{</* include outtakes/_name.qmd */>}} -->`) directly at the original removal locations in the parent chapter.
 This ensures restoring original slidebreaks, exercises, or derivations requires only unescaping and uncommenting, rather than reconstructing layout and file order from git diffs.

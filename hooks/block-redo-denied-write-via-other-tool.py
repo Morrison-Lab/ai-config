@@ -305,10 +305,10 @@ RX_REF_LINK = re.compile(
     r"\[(?P<text>[^\]\n]{1,80})\]\(https://github\.com/(?P<owner>[\w.-]+)/"
     r"(?P<repo>[\w.-]+)/(?:pull|issues)/(?P<num>\d{1,7})\)")
 RX_REF_SPLIT = re.compile(r"\s*(?:,\s*and\s+|,\s*|\s+and\s+)")
-# The final sentence of an ask, after stripping emphasis.
 # The box tag shared/writing/tag-chat-output.md puts before a question
 # (ai-config#6727): "(red question mark) **QUESTION** ---".
 RX_ASK_TAG = re.compile(chr(0x2753) + r" \*\*QUESTION\*\*(?: ---|:)? ")
+# The final sentence of an ask, after stripping emphasis.
 RX_LAST_LINE_STRIP = re.compile(r"\A[\s*_]+|[\s*_]+\Z")
 ASK_LEADS = {
     None: r"go\s+ahead\s+with",

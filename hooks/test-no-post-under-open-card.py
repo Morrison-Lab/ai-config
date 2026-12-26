@@ -141,6 +141,14 @@ ONCE = withdrawn(CARD, 1)
 TWICE = ONCE + withdrawn(OTHER_CARD, 2)
 check("a second posting of a question passes", card_reason(transcript(ONCE)) == "")
 check("a third posting of a question is denied", "already been posted 2 times" in card_reason(transcript(TWICE)))
+check("the denial asks for no option list, which another hook denies",
+      "with no list of options" in card_reason(transcript(TWICE)))
+spec = importlib.util.spec_from_file_location("plain", os.path.join(HERE, "no-plain-text-choice.py"))
+plain = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(plain)
+WAITS = "The page split waits on your choice between two layouts, and I will ask on a card when you next write."
+check("the sentence the denial asks for passes no-plain-text-choice",
+      plain.denial({"tool_name": POST, "tool_input": {"text": WAITS}}) is None)
 check("extra spaces do not make it a new question", card_reason(transcript(TWICE), " Pick?\n") != "")
 check("a different question passes", card_reason(transcript(TWICE), "Merge it?") == "")
 check("a question with no text passes", card_reason(transcript(TWICE), None) == "")

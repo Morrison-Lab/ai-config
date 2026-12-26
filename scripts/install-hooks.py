@@ -33,11 +33,15 @@ settings file produces.
   registered   the event names this hook's command -- it will run
   missing      the repo ships it; settings.json does not name it
   stale        settings.json names the script by a path that no longer exists
+  outdated     the entry has an old command form, or a shorter timeout than
+               the repo's (ai-config#7496)
 
 Exit code is 0 when everything is registered, 1 otherwise, so it can gate CI.
-`--fix` merges the missing entries in, backing the file up first, and never
-touches a hook it did not add. It refuses to register a hook whose script is
-not on disk, because that registration is itself the outage described below.
+`--fix` merges the missing entries in and brings the outdated ones up to date,
+backing the file up first. That raises a timeout shortened by hand too; a
+longer one, or none, stays. It never touches another hook. It refuses to
+register a hook whose script is not on disk, because that registration is
+itself the outage described below.
 
 A hook that an older manifest bound once per tool, and that this one binds
 under a single name list, is reported as DOUBLED, since both groups would fire
@@ -242,9 +246,15 @@ def hook_for(entry: dict) -> dict:
 
 
 def written_here(hook: dict, entry: dict) -> bool:
-    """Whether this hook is one this script wrote for this entry, unedited."""
-    command = hook.get("command", "").replace(OLD_PYTHON, NEW_PYTHON, 1)
-    return {**hook, "command": command} == hook_for(entry)
+    """Whether this hook is one this script wrote for this entry, unedited.
+
+    An older manifest may have given it a shorter timeout.
+    """
+    current = {**hook, "command":
+               hook.get("command", "").replace(OLD_PYTHON, NEW_PYTHON, 1)}
+    if short_timeout(hook, entry):
+        current["timeout"] = entry["timeout"]
+    return current == hook_for(entry)
 
 
 def overlapping_bindings(settings: dict, entry: dict) -> list[tuple]:

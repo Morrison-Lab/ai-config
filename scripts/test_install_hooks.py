@@ -561,6 +561,10 @@ for label, hook in {
           doubled([("Write", OURS), ("Write|Edit", hook)], WIDE) == [])
     check(f"{label} in the old group is kept",
           doubled([("Write", hook), ("Write|Edit", OURS)], WIDE) == [])
+check("an old entry with a timeout since raised is still this script's own (ai-config#7496)",
+      doubled([("Write", {**ih.hook_for(declare("Write|Edit", timeout=10)), "timeout": 5}),
+               ("Write|Edit", ih.hook_for(declare("Write|Edit", timeout=10)))],
+              declare("Write|Edit", timeout=10)) == ["Write"])
 check("an old matcher the manifest still declares is kept",
       doubled([("Write", OURS), ("Write|Edit", OURS)], WIDE, declare("Write")) == [])
 check("a group for another tool, a regex or no matcher is kept",
@@ -633,6 +637,9 @@ with tempfile.TemporaryDirectory() as tmp:
     check("--fix leaves a narrowed copy and its siblings alone, and says so",
           same and result.returncode == 0 and "KEPT" in result.stdout
           and "is not added" in result.stdout)
+    result, same = upgrade(dict.fromkeys(("Write", "Edit", "NotebookEdit"), {"timeout": 1}))
+    check("--fix merges narrow entries that also have an older, shorter timeout",
+          not same and result.returncode == 0 and "KEPT" not in result.stdout)
     result, same = upgrade({"Write": {"if": "Write(*.qmd)"}})
     check("--fix names the tools a held entry leaves bare, and exits 1",
           same and result.returncode == 1 and "nothing covers Edit, NotebookEdit" in result.stdout)

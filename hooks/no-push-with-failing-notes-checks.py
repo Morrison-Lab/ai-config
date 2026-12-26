@@ -12,8 +12,8 @@ What it does, for each `git push` in the command:
   1. Reads the repo's own caller workflows (`.github/workflows/*.yml`) for jobs
      that `uses:` Morrison-Lab/gha's `check-term-links.yml`,
      `check-new-line-breaks.yml`, `check-title-references.yml` (added after
-     lds#2793 failed CI on it, 2026-11-18) or `check-self-credits.yml` (added after
-     psw#755 failed CI on it, psw#761), and takes their literal `with:` inputs (globs,
+     lds#2793 failed CI on it, 2026-11-18), `check-typos.yml` (ai-config#4760) or
+     `check-self-credits.yml` (added after psw#755 failed CI on it, psw#761), and takes their literal `with:` inputs (globs,
      paths-ignore, terms-file, allow-file, clause settings, config). The repo's CI
      configuration stays the single source; nothing is hard-coded per repo, so
      every repo that calls those workflows is covered (as of 2026-10-26: lds,
@@ -33,6 +33,10 @@ What it does, for each `git push` in the command:
      since this push does not carry that text.
      A check's `fail: false` is honored, except in a repo that also calls gha's
      annotation gate, which fails CI on the warnings a non-failing check emits.
+
+`check-typos` needs the `typos` program. The hook installs the version gha pins with gha's own
+checksum-verified script into `~/.cache/ai-config/typos/`, and falls back to a `typos` on PATH.
+It ignores a `version` the repository names, since the repository would supply its checksum too.
 
 `check-term-links` also learns terms from the prerequisite sites (mds, pds, sds, ...),
 as CI does through its `terms-dirs` input. The hook picks the same sites per repository
@@ -59,6 +63,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import re
 import shlex
 import shutil
@@ -104,13 +109,21 @@ CHECKS = {
         "base": "BASE_REF",
         "fail": "FAIL",
     },
+    "check-typos": {
+        "script": "check-typos/check-typos.py",
+        "prefix": "TYPOS_",
+        "inputs": {"globs": "GLOBS", "paths-ignore": "PATHS_IGNORE", "config": "CONFIG"},
+        "base": "BASE_REF",
+        "fail": "FAIL",
+        "extra": {"TYPOS_TARGET": "."},
+    },
     "check-self-credits": {
         "script": "check-self-credits/check-self-credits.py",
         "prefix": "RC_",
         "inputs": {"globs": "GLOBS", "paths-ignore": "PATHS_IGNORE", "config": "CONFIG"},
         "base": "BASE_REF",
         "fail": "FAIL",
-        # Unlike the three checks above, gha's workflow only warns unless the caller sets `fail: true`.
+        # Unlike the other checks, gha's workflow only warns unless the caller sets `fail: true`.
         "fail_default": "false",
     },
 }
@@ -562,6 +575,38 @@ def resolve_base(git_root: str) -> str | None:
     return None
 
 
+TYPOS_PIN = re.compile(r"^  (?P<key>version|checksums-sha256):.*?^    default: '(?P<value>[0-9a-f.]+)'",
+                       re.DOTALL | re.MULTILINE)
+TYPOS_INSTALL_TIMEOUT = 40
+
+
+def typos_dir(gha_dir: str) -> str | None:
+    """The directory of a `typos` program: the version gha pins, else the one on PATH, else None."""
+    check = os.path.join(gha_dir, "check-typos")
+    try:
+        with open(os.path.join(check, "action.yml"), encoding="utf-8") as fh:
+            pin = {m["key"]: m["value"] for m in TYPOS_PIN.finditer(fh.read())}
+    except OSError:
+        pin = {}
+    # gha pins the checksum of the Linux x86_64 build only.
+    pinned = len(pin) == 2 and (platform.system(), platform.machine()) == ("Linux", "x86_64")
+    if pinned:
+        cached = os.path.join(CACHE_ROOT, "typos", pin["version"])
+        if not os.access(os.path.join(cached, "typos"), os.X_OK):
+            env = {**os.environ, "TYPOS_VERSION": pin["version"], "TYPOS_BIN_DIR": cached,
+                   "TYPOS_CHECKSUMS_SHA256": pin["checksums-sha256"]}
+            try:
+                subprocess.run(["bash", os.path.join(check, "install-typos.sh")], capture_output=True,
+                               env=env, timeout=TYPOS_INSTALL_TIMEOUT)
+            except (OSError, subprocess.TimeoutExpired):
+                pass  # the program on PATH is the fallback, and its absence is reported
+        if os.access(os.path.join(cached, "typos"), os.X_OK):
+            return cached
+    found = shutil.which("typos")
+    # gha's script looks for a file named exactly `typos`, so `typos.exe` does not serve.
+    return os.path.dirname(found) if found and os.path.basename(found) == "typos" else None
+
+
 def run_check(git_root: str, gha_dir: str, call: dict, base: str, terms_dirs: str = ""):
     """Run one check; return (name, status, output) with status ok|fail|error."""
     if call.get("kind") == "bundled":
@@ -570,7 +615,7 @@ def run_check(git_root: str, gha_dir: str, call: dict, base: str, terms_dirs: st
     script = os.path.join(gha_dir, spec["script"])
     if not os.path.isfile(script):
         return call["name"], "error", f"{spec['script']} not found in gha checkout"
-    # Start from a clean slate: a stray TERM_LINKS_*, NLB_*, CTR_* or RC_* in the caller's shell is not CI.
+    # Start from a clean slate: a stray TERM_LINKS_*, NLB_* or other check variable in the caller's shell is not CI.
     env = {k: v for k, v in os.environ.items() if not k.startswith(CHECK_PREFIXES)}
     for k, v in call["inputs"].items():
         suffix = spec["inputs"].get(k)
@@ -585,6 +630,11 @@ def run_check(git_root: str, gha_dir: str, call: dict, base: str, terms_dirs: st
     env.update(spec.get("extra", {}))
     if terms_dirs and call["name"] == "check-term-links":
         env["TERM_LINKS_TERMS_DIRS"] = terms_dirs
+    if call["name"] == "check-typos":
+        bin_dir = typos_dir(gha_dir)
+        if bin_dir is None:
+            return call["name"], "error", "no `typos` program; run `pip install typos`"
+        env["TYPOS_BIN_DIR"] = bin_dir
     try:
         proc = subprocess.run([sys.executable, script], capture_output=True, text=True,
                               cwd=git_root, env=env, timeout=CHECK_TIMEOUT)
@@ -637,6 +687,8 @@ def run_bundled(git_root: str, gha_dir: str, call: dict, base: str):
     return name, ("ok" if proc.returncode == 0 else "fail"), out
 
 
+# The count gha's check-typos adds after its findings.
+FINDING_COUNT = re.compile(r"^::(?:error|warning)::[\w-]+: \d+ typo\(s\) found")
 FINDING_AT = re.compile(r"^::(?:error|warning) (?:[^:]*?,)?file=([^,:]+),(?:[^:]*?,)?line=(\d+)")
 
 
@@ -648,7 +700,8 @@ def only_uncommitted(git_root: str, output: str) -> bool:
     edit, counts as committed. A renamed file is compared with the text under its old name.
     One case is let through for CI to catch: a committed violation that an uncommitted edit
     hides, by changing or moving its line or by giving the check an earlier finding."""
-    reported = [ln for ln in output.splitlines() if ln.startswith(("::error", "::warning"))]
+    reported = [ln for ln in output.splitlines()
+                if ln.startswith(("::error", "::warning")) and not FINDING_COUNT.match(ln)]
     places = [FINDING_AT.match(ln) for ln in reported]
     if not places or not all(places):
         return False

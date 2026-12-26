@@ -42,7 +42,8 @@ gha's `check-exm-figures` fails such a reason ([gha#2422](https://github.com/Mor
 A notes repo gets `check-exm-figures` once its caller of the workflow has merged.
 
 gha's `check-geometric-figures` looks by default only at definitions of geometric objects.
-Set its `definitions: all` input to require a figured example after every definition ([gha#2257](https://github.com/Morrison-Lab/gha/pull/2257)).
+Set its `definitions: all` input to require a figured example after every definition.
+gha's `check-function-graphs` requires a graph in the example after each definition of a function (both from [gha#2257](https://github.com/Morrison-Lab/gha/pull/2257)).
 
 - **Do:** draw the example's own case in its div, even when a later figure on the page draws something related.
 - **Don't:** write `<!-- no-figure: the level-set figure of this section draws the hyperplane -->`.

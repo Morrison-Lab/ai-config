@@ -1,6 +1,7 @@
 # Weekly audit (ai-config#7498): replays past mistakes against the shared checks that should
 # catch them, reads what reached each public repository's default branch in the last days, and
-# lists the repositories where no pull request workflow calls content-checks. One issue holds the
+# lists the repositories where no pull request workflow calls content-checks, or where the Claude
+# review does not start when a pull request opens. One issue holds the
 # result: opened when there is something, rewritten each week, closed when there is nothing.
 # The built-in token sees public repositories only, and this log is public.
 name: Repeated mistakes
@@ -42,6 +43,7 @@ jobs:
           ref: v3
           path: gha
           persist-credentials: false
+      # PyYAML, which the audit imports too.
       - name: Install what the checks need
         run: python3 -m pip install --quiet -r gha/content-checks/requirements.txt
       - name: Run the audit

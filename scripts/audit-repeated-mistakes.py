@@ -12,7 +12,9 @@ audit looks from outside, in three parts:
   repository's default branch in the last days, with that repository's own
   settings, or a check's defaults where the settings turn it off.
 * Reach: list the repositories where no pull request workflow calls gha's
-  content-checks, the bundle that brings each new check to a repository.
+  content-checks, the bundle that brings each new check to a repository, and
+  those whose Claude review does not start when a pull request opens, so that
+  a new pull request waits for a review that never comes (ai-config#6509).
 
 It reads public repositories only: the report is public, and the built-in
 token sees no others. Private repositories have the pull request check alone.
@@ -32,6 +34,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import yaml
+
 ORG = "Morrison-Lab"
 MISTAKES = Path(__file__).resolve().parent.parent / "memories" / "past-mistakes.csv"
 COLUMNS = ("date", "mistake", "repo", "base", "commit", "check", "file", "says")
@@ -41,6 +45,9 @@ CALLER_RX = re.compile(
     r"^\s*(?:-\s+)?uses:\s*[\"']?Morrison-Lab/gha/(?:\.github/workflows/)?content-checks(?:\.ya?ml)?@", re.I | re.M
 )
 PULL_REQUEST_RX = re.compile(r"^\s*(?:-\s+)?pull_request\b|^on:[^#\n]*\bpull_request\b", re.M)
+REVIEW_RX = re.compile(
+    r"^\s*uses:\s*[\"']?Morrison-Lab/gha/\.github/workflows/claude-code-review\.ya?ml@", re.I | re.M
+)
 # Repositories that need no caller, each with the reason.
 NO_CALLER = {"gha": "its self-tests run every check on its own pull requests"}
 MAX_REPORT = 60_000  # GitHub refuses an issue body over 65,536 characters
@@ -147,13 +154,55 @@ def replay(gha, row, folder, source):
     return f"{quoted(row['mistake'])}: `{row['check']}` no longer reports {row['repo']}@{row['commit'][:8]}"
 
 
+def names(value):
+    """The names in a YAML value that may be a single name or a list of them.
+
+    Raises:
+      AuditError: it is neither.
+    """
+    listed = value if isinstance(value, list) else [value]
+    if not all(isinstance(name, str) for name in listed):
+        raise AuditError(f"a workflow has {value!r} where a list of names belongs")
+    return listed
+
+
+def starts_on_new_prs(text):
+    """Whether a workflow's `pull_request` trigger covers `opened`, as it does by default.
+
+    Raises:
+      AuditError: the workflow is not readable YAML, or its triggers have the wrong shape.
+    """
+    try:
+        workflow = yaml.safe_load(text)
+    except yaml.YAMLError as err:
+        raise AuditError(f"a workflow is not readable YAML: {err}") from err
+    if not isinstance(workflow, dict):
+        raise AuditError("a workflow is not a YAML mapping")
+    triggers = workflow.get("on", workflow.get(True))  # YAML 1.1 reads a bare `on` as true
+    if not isinstance(triggers, dict):  # `on: pull_request` or a list of events
+        return "pull_request" in names(triggers)
+    if "pull_request" not in triggers:
+        return False
+    settings = {} if triggers["pull_request"] is None else triggers["pull_request"]
+    if not isinstance(settings, dict):
+        raise AuditError("a workflow's `pull_request` trigger is not a YAML mapping")
+    return "opened" in names(settings.get("types", "opened"))
+
+
+def misses_new_prs(texts):
+    """Whether workflows call gha's Claude review, and none of them on a new pull request."""
+    callers = [text for text in texts if REVIEW_RX.search(text)]
+    return bool(callers) and not any(starts_on_new_prs(text) for text in callers)
+
+
 def last_week(gha, name, checks, days, folder, source):
     """What the last `days` days brought to a repository's default branch.
 
     Returns:
       (finding lines, why each unread check was not read, whether a pull
-      request workflow calls content-checks, whether the repository has a
-      single commit, so that there is no change to read).
+      request workflow calls content-checks, whether the Claude review misses
+      new pull requests, whether the repository has a single commit, so that
+      there is no change to read).
     """
     where = clone(name, folder, source)
     head = git(where, "rev-parse", "origin/HEAD").strip()
@@ -170,7 +219,7 @@ def last_week(gha, name, checks, days, folder, source):
         found, why = attempt(lambda check=check: findings(gha, where, head, base, check, own_settings=True))
         lines += found or []
         unread += [why] if why else []
-    return lines, unread, called, young and base == head
+    return lines, unread, called, misses_new_prs(texts), young and base == head
 
 
 def read_mistakes(path):
@@ -224,7 +273,7 @@ def grouped(name, lines):
 
 def audit(gha, rows, repos, days, folder, source):
     """(report lines, what could not be read, exit status)."""
-    unread, missed, got_past, no_caller, one_commit = [], [], [], [], []
+    unread, missed, got_past, no_caller, no_review, one_commit = [], [], [], [], [], []
     for row in rows:
         reason, why = attempt(lambda row=row: replay(gha, row, folder, source))
         if why:
@@ -240,11 +289,13 @@ def audit(gha, rows, repos, days, folder, source):
             if why:
                 unread.append(f"{name}: {quoted(why)}")
                 continue
-            found, whys, called, single = result
+            found, whys, called, late_review, single = result
             unread += [f"{name}: {quoted(why)}" for why in whys]
             got_past += grouped(name, found)
             if not called and name not in NO_CALLER:
                 no_caller.append(name)
+            if late_review:
+                no_review.append(name)
             if single:
                 one_commit.append(name)
     report = [
@@ -252,6 +303,7 @@ def audit(gha, rows, repos, days, folder, source):
         *section("Past mistakes that would get through today", missed),
         *section(f"Reported by these checks on default branches, from the last {days} days", got_past),
         *section("Repositories where no pull request workflow calls content-checks", no_caller),
+        *section("Repositories whose Claude review does not start when a pull request opens", no_review),
         *section("Repositories with a single commit, whose files no check here has read", one_commit),
         f"Replayed {len(rows)} past mistakes and read {len(repos)} public repositories. "
         "Private repositories are not covered here.",
@@ -261,7 +313,7 @@ def audit(gha, rows, repos, days, folder, source):
     elif missed:
         status = 3
     else:
-        status = int(bool(got_past or no_caller or one_commit))
+        status = int(bool(got_past or no_caller or no_review or one_commit))
     return report, unread, status
 
 

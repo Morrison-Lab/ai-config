@@ -693,10 +693,15 @@ def routine_retry_cases():
         check("denies the retry with --body-file <absolute file>, whose file can change",
               rg_run("gh pr comment 6369 -R Morrison-Lab/ai-config "
                      f"--body-file {body_path}"))
-        rel = os.path.relpath(body_path)
-        check("denies the retry with a relative --body-file",
-              rg_run("gh pr comment 6369 -R Morrison-Lab/ai-config "
-                     f"--body-file {rel}"))
+        # From the file's own folder: Windows has no relative path between drives (#7020).
+        before = os.getcwd()
+        os.chdir(os.path.dirname(body_path))
+        try:
+            check("denies the retry with a relative --body-file",
+                  rg_run("gh pr comment 6369 -R Morrison-Lab/ai-config "
+                         f"--body-file {os.path.basename(body_path)}"))
+        finally:
+            os.chdir(before)
     finally:
         os.unlink(body_path)
     check("allows the identical MCP retry after a denied MCP dispositions comment",

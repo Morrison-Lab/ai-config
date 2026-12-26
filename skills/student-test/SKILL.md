@@ -74,6 +74,13 @@ It applies equally to the CSCI 481 assessments in `Morrison-Lab/dlg`, which copy
      A long code block in a solution box does not break across pages, so its end can be cut with no warning.
    - **Don't:** take matching numbers as evidence that the explanation beside them is true.
    - **Don't:** accept "does as well" on the strength of one seed.
+
+   The grader also looks for a wrong method that reaches the keyed answer.
+   A student who answers correctly never takes the wrong route, so the student test cannot find one.
+   The usual causes are one value that stands for two quantities in a question, and two neighboring values in a sequence that are equal.
+   - **Do:** for each numeric question, compute the answers from the likely wrong routes (skip a step, be off by one, drop a factor, use the wrong given), and pick numbers where none matches the key and no two match each other.
+   - **Do:** do this before the last student test, so its number changes are tested once.
+   - **Don't:** reuse one value for two quantities in a question.
 6. **Verify each finding before acting.**
    A grader can report an artifact of the test itself.
    Check the real student render against anything about formatting, and re-derive anything called a key error.

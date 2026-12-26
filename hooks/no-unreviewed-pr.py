@@ -1074,17 +1074,31 @@ UNRESOLVED_ALIAS = object()
 # an alias and needs no config read. The set only has to be a subset of git's
 # builtins: a name missing from it costs one `git config` call, while a name
 # wrongly listed would hide an alias, so external commands such as `lfs` are not
-# in it. `push` is absent because `_argv_push` decides it.
+# in it. `push` is absent because `_argv_push` decides it. Left out on purpose:
+# `send-pack` (pushes), `for-each-repo` and `hook` (run other commands), and
+# `whatchanged` and `pack-redundant` (deprecated, so an alias can replace them).
 _GIT_BUILTINS = frozenset("""
-    add am apply archive bisect blame branch bundle cat-file check-ignore
-    checkout cherry cherry-pick clean clone commit config count-objects
-    describe diff diff-files diff-index diff-tree fetch for-each-ref
-    format-patch fsck gc grep hash-object help init log ls-files ls-remote
-    ls-tree merge merge-base mv name-rev notes pull range-diff rebase reflog
-    remote reset restore rev-list rev-parse revert rm shortlog show show-ref
-    sparse-checkout stash status submodule switch symbolic-ref tag update-ref
-    var version worktree write-tree
+    add am annotate apply archive bisect blame branch bundle cat-file check-attr
+    check-ignore check-mailmap check-ref-format checkout checkout-index cherry
+    cherry-pick clean clone column commit commit-graph commit-tree config
+    count-objects describe diagnose diff diff-files diff-index diff-tree difftool
+    fast-export fast-import fetch fetch-pack fmt-merge-msg for-each-ref
+    format-patch fsck gc get-tar-commit-id grep hash-object help index-pack init
+    interpret-trailers log ls-files ls-remote ls-tree mailinfo mailsplit
+    maintenance merge merge-base merge-file merge-index merge-tree mktag mktree
+    multi-pack-index mv name-rev notes pack-objects pack-refs patch-id prune
+    prune-packed pull range-diff read-tree rebase reflog remote repack replace
+    rerere reset restore rev-list rev-parse revert rm shortlog show show-branch
+    show-index show-ref sparse-checkout stage stash status stripspace submodule
+    switch symbolic-ref tag unpack-file unpack-objects update-index update-ref
+    update-server-info var verify-commit verify-pack verify-tag version worktree
+    write-tree
 """.split())
+
+# Separately installed commands that never push. git runs an installed
+# `git-<word>` before it looks for an alias, so one of these on PATH is no alias
+# (ai-config#6928). Named one by one: another command on PATH may push.
+_EXTERNAL_NON_PUSHING = frozenset({"filter-repo"})
 
 # git itself stops a self-referencing chain; this bound only caps the work.
 _ALIAS_DEPTH = 8
@@ -1126,6 +1140,8 @@ def expand_push_alias(rest, read_alias):
     `!` alias naming `push` runs an arbitrary shell command, and running out of
     time must not read as "not a push". A `!` alias that hides the word
     (`!git p$x`) is not caught.
+
+    An installed command in `_EXTERNAL_NON_PUSHING` is no alias either.
     """
     seen = 0
     while True:
@@ -1134,6 +1150,8 @@ def expand_push_alias(rest, read_alias):
             return None
         word = rest[i]
         if word in _GIT_BUILTINS or word == "push":
+            return None
+        if word in _EXTERNAL_NON_PUSHING and shutil.which(f"git-{word}"):
             return None
         if seen >= _ALIAS_DEPTH:
             return UNRESOLVED_ALIAS

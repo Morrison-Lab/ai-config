@@ -37,6 +37,14 @@ gh api -H "Accept: application/vnd.github.raw" \
 pdftotext -layout "${d:?}/book.pdf" "${d:?}/book.txt"
 ```
 
+`books/` also holds other forms (as of 2026-12-22):
+
+- **A subdirectory** is a book split into chapter files, such as `Abu-Mostafa-Learning-from-Data-2012-e-chapters`.
+  List it with `gh api repos/Morrison-Lab/mlr/contents/books/<subdirectory>`, then fetch the chapter you need as a PDF.
+- **A `.txt` file** needs no conversion: write it straight to `book.txt`.
+- **An `.epub` file** converts with `pandoc "${d:?}/book.epub" -t plain --wrap=none -o "${d:?}/book.txt"`.
+  An `.epub` has no page numbers, so check a chapter or section there, and say that you could not check a page.
+
 `set -e` stops the block when `gh api` fails, since on a 404 it writes a JSON error body to the PDF path.
 
 The scratch directory keeps the copyrighted PDF out of the checkout,

@@ -47,6 +47,7 @@ Otherwise, before evaluating any claim against an external source, check whether
 A cited book missing from the repository may still be in the lab's book stores.
 Before calling it missing, search the project library and `Morrison-Lab/mlr`'s `books/`,
 and convert the PDF with `pdftotext` into a `mktemp -d` scratch directory, wherever the PDF came from.
+The recipe linked here also covers a book held as an `.epub`, as a `.txt`, or as a folder of chapter files.
 From a cloud session, follow the recipe in
 [`search-library-before-saying-book-unavailable`](../../shared/workflow/search-library-before-saying-book-unavailable.md#from-a-cloud-session),
 which writes only to a scratch directory outside the checkout.

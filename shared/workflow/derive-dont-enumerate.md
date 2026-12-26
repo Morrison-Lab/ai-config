@@ -695,6 +695,8 @@ This is [`avoid-hardcoding-external-data`](../coding/avoid-hardcoding-external-d
 
 - **Do:** hand over the query that derives the set, and re-derive it once per pass.
 - **Do:** state the examined count alongside any finding count, so a sweep that examined nothing is distinguishable from a clean one.
+- **Do:** before you call the rollout of a vendored file complete, find every copy with a code search over the organization for the file's name (`gh api -X GET search/code -f q='filename:<name> org:<owner>'`), and name each hit.
+  The 2026-12-20 dependency-tree rollout covered five sites from memory and missed two more that held copies ([lads#25](https://github.com/Morrison-Lab/lads/pull/25), [itds#240](https://github.com/Morrison-Lab/itds/pull/240)).
 - **Don't:** hand an agent a list of item numbers when something else can add to that set while the work runs.
 - **Don't:** treat "every item on my list was handled" as evidence that everything was handled --- that is the claim the list cannot support.
 

@@ -4482,6 +4482,13 @@ def alias_cases() -> tuple[int, int]:
              + " -c alias.a9=push a0 origin main", reviewed(), True, "alias"),
             ("a builtin is not looked up and is not a push",
              f"git -C {REPO} status", [], False, None),
+            # The config of a missing folder cannot be read, as in #6928's reports.
+            ("a plumbing builtin is no alias, even where the config cannot be read",
+             f"git -C {REPO}/no-such-dir-6928 merge-tree --write-tree a b", [], False, None),
+            ("patch-id is no alias, even where the config cannot be read",
+             f"git -C {REPO}/no-such-dir-6928 patch-id --stable", [], False, None),
+            ("a builtin that pushes is not waved through",
+             f"git -C {REPO}/no-such-dir-6928 send-pack origin main", [], True, "alias"),
         ):
             ran += 1
             rc, out = run_hook(command, events)
@@ -4500,6 +4507,28 @@ def alias_cases() -> tuple[int, int]:
                 failures += 1
     finally:
         _git(OTHER, "config", "--unset", "alias.pp")
+    # An installed git-filter-repo is no alias and never pushes; another installed
+    # command may push, so being on PATH is not enough (#6928).
+    for word, installed in (("filter-repo", False), ("filter-repo", True), ("send-pack", True)):
+        with tempfile.TemporaryDirectory() as bin_dir:
+            command = f"git -C {REPO}/no-such-dir-6928 {word} --analyze"
+            ran += 1
+            if installed:
+                tool = os.path.join(bin_dir, f"git-{word}" + (".exe" if os.name == "nt" else ""))
+                with open(tool, "w", encoding="utf-8") as fh:
+                    fh.write("#!/bin/sh\n")
+                os.chmod(tool, 0o755)
+            before = os.environ["PATH"]
+            os.environ["PATH"] = os.pathsep.join([bin_dir, os.path.dirname(shutil.which("git"))])
+            try:
+                _, out = run_hook(command, [])
+            finally:
+                os.environ["PATH"] = before
+            denied = (out.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny"
+            ok = denied != (installed and word == "filter-repo")
+            print(f"{'PASS' if ok else 'FAIL'}: git-{word} {'on PATH' if installed else 'not installed'} "
+                  f"is {'refused' if denied else 'allowed'}")
+            failures += not ok
     return failures, ran
 
 

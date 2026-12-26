@@ -41,8 +41,10 @@ The rest are prose because no condition in the transcript can decide them.
   Ezra has tapped the wrong option because of that (2026-11-19): "sometimes a card moves while I'm clicking and I click the wrong choice".
   To post after a card, withdraw it with `close_decision`, make the post, then post the card again as the turn's last thread-visible call.
   His words: "if you want to post something after a card, delete the card and repost it last".
-  **Do:** send the message and checklist update first, and post the card last.
-  **Don't:** update the checklist or reply under a card still waiting for an answer.
+  Withdraw and re-post a card at most once, because each new card notifies him:
+  a thread posted one card three times in a few minutes while chat hooks refused its status message (2026-12-04, ai-config#6487).
+  **Do:** send the message and checklist update first, get them through every chat hook, and post the card last.
+  **Don't:** update the checklist or reply under a card still waiting for an answer, or re-post a card a second time to fit a later message under it.
   Enforced by `hooks/no-post-under-open-card.py` (ai-config#5969);
   the reviewer layer is "Posts under an unanswered decision card" in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md).
 - Reprint a decision card or link to it whenever a message names it (Ezra, 2026-12-24: "always reprint cards or link to them").

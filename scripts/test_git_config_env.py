@@ -25,7 +25,7 @@ def git(cwd, *args, **kwargs):
 
 
 def make_repo(path):
-    """An empty repository with one commit, made with none of the caller's git settings."""
+    """An empty repository with one commit, made outside the caller's checkout with signing off."""
     os.makedirs(path)
     with patch.dict(os.environ):
         gce.isolate_test_process()
@@ -43,7 +43,8 @@ with tempfile.TemporaryDirectory(prefix="git-config-env-") as tmp:
         "GIT_DIR": os.path.join(caller, ".git"), "GIT_WORK_TREE": caller,
         "GIT_INDEX_FILE": os.path.join(caller, ".git", "index"),
         "GIT_CONFIG_PARAMETERS": "'commit.gpgsign'='true'",
-        "GIT_LITERAL_PATHSPECS": "1", "OLDPWD": caller, "CDPATH": tmp,
+        "GIT_CONFIG": os.path.join(caller, ".git", "config"),
+        "OLDPWD": caller, "CDPATH": tmp,
     }
     commit = ("-c", "user.name=t", "-c", "user.email=t", "commit", "-q",
               "--allow-empty", "-m", "from the suite")
@@ -59,6 +60,9 @@ with tempfile.TemporaryDirectory(prefix="git-config-env-") as tmp:
               done.stderr)
         check("the fixture got the commit",
               git(fixture, "log", "-1", "--format=%s").stdout.strip() == "from the suite")
+        git(fixture, "config", "user.name", "FIXTURE")
+        with open(os.path.join(caller, ".git", "config"), encoding="utf-8", errors="replace") as fh:
+            check("`git config` in the fixture does not write the caller's file", "FIXTURE" not in fh.read())
         check("the caller's branch did not move",
               git(caller, "rev-parse", "HEAD").stdout.strip() == caller_head)
         left = [k for k in hostile if k != "OLDPWD" and k in os.environ]
@@ -73,6 +77,12 @@ with tempfile.TemporaryDirectory(prefix="git-config-env-") as tmp:
         gce.isolate_test_process()
         check("a config pair already set is kept",
               git(fixture, "config", "user.name").stdout.strip() == "Kept")
+
+    names = (*gce.GIT_LOCATION_VARS, "GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_LITERAL_PATHSPECS",
+             "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS", "CDPATH")
+    env = dict.fromkeys(names, "x")
+    gce.drop_caller_checkout(env, "/scratch")
+    check("every git location and behavior variable is dropped", env == {"OLDPWD": "/scratch"}, env)
 
     untouched = {"PATH": "/bin", "HOME": "/h", "PWD": "/p"}
     env = dict(untouched)

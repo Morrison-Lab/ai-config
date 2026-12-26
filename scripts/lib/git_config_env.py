@@ -15,9 +15,10 @@ GIT_LOCATION_VARS = (
 )
 # What a caller's `git -c`, `git --literal-pathspecs` and the like hand down:
 # they change what a fixture's git reads or matches, not which repository.
+# GIT_CONFIG names the one file `git config` reads and writes.
 GIT_BEHAVIOR_VARS = (
-    "GIT_CONFIG_PARAMETERS", "GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS",
-    "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS",
+    "GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_LITERAL_PATHSPECS",
+    "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS",
 )
 
 
@@ -59,11 +60,13 @@ def disable_signing(env: Dict[str, str]) -> None:
 
 
 def isolate_test_process() -> None:
-    """Give this process, and so every git it starts, what scripts/test_hooks.py gives a suite.
+    """Give this process, and so every git it starts, the git environment scripts/test_hooks.py gives a suite.
 
     A hooks/test-*.py suite that runs git calls this right after its imports,
-    before any fixture, so `python3 hooks/test-x.py hooks/x.py` is as safe as
-    a run through the runner (ai-config#6744). It edits os.environ, so it also
+    before any fixture, so git in `python3 hooks/test-x.py hooks/x.py` stays
+    out of the caller's checkout (ai-config#6744). The runner's other settings,
+    such as a fresh TMPDIR, are not copied, and HOME and the global git config
+    stay the caller's in both. It edits os.environ, so it also
     covers a hook function called in-process. Under the runner TMPDIR is the
     suite's own scratch directory, so OLDPWD keeps the value the runner set.
     PWD stays: git ignores it unless it names the directory it runs in.

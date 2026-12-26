@@ -1133,6 +1133,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read # the dispatched run's base-branch check
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1157,6 +1158,9 @@ jobs:
           PR_NUMBER: ${{ inputs.pr_number }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
+          case "$PR_NUMBER" in
+            *[!0-9]*) echo "::error::pr_number must be a PR number."; exit 1 ;;
+          esac
           base=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .base.ref)
           if [ "$base" != "$DEFAULT_BRANCH" ]; then
             echo "::error::PR $PR_NUMBER targets $base, not $DEFAULT_BRANCH; only its pull_request run can check it."

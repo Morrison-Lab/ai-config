@@ -3426,7 +3426,7 @@ DENY_TAIL = (
     "Override by prefixing the push itself with `ALLOW_UNREVIEWED_PUSH=1` when no "
     "verdict can exist for the guard to check: an initial empty PR branch (per "
     "pr-on-claim), an auto-mode session where no subagent tool exists, "
-    "or an emergency. Write it as `ALLOW_UNREVIEWED_PUSH=1 git push ...` from the "
+    "a history rewrite the owner approved, or an emergency. Write it as `ALLOW_UNREVIEWED_PUSH=1 git push ...` from the "
     "repo's cwd: `git -C <path>` may miss an allow rule such as "
     "`Bash(ALLOW_UNREVIEWED_PUSH=1 git push:*)` if one exists (one 2026-10-07 "
     "observation, not isolated). In auto mode, if the "

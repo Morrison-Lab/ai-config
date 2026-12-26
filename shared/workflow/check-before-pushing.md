@@ -289,6 +289,9 @@ Publishing through the Contents API or GraphQL bypasses the guard silently witho
 Declining the sanctioned override and then reaching for an out-of-band publish mechanism is the same bypass with worse visibility.
 
 When an agent cannot push and cannot override (or is instructed not to use the override), the only sanctioned action is to **stop, report the block, and leave the unpushed commits in place on the local branch in the worktree**.
+A history rewrite that the owner approved is a case for the review guard's own override, since no reviewer can read a diff of it:
+run the push alone, as `ALLOW_UNREVIEWED_PUSH=1 git push --force-with-lease=<ref>:<sha> ...`, with one literal lease for each ref.
+Quote refspec globs there (`'refs/heads/*:refs/heads/*'`), since zsh stops on an unquoted one with "no matches found" and pushes nothing ([ai-config#6928](https://github.com/Morrison-Lab/ai-config/issues/6928)).
 The orchestrator can then inspect the worktree, verify the review verdict, and decide whether to handle the push or address the underlying blocker.
 An agent must never route around a push block by publishing through an alternative API.
 

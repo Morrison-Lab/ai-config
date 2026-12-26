@@ -500,7 +500,7 @@ its description does not use (ai-config#949).
 | `shared/writing/course-sequence.md` | The Morrison-Lab course sites form a prerequisite sequence. Place content, and direct links, according to it. |  |
 | `shared/writing/definition-crossrefs.md` | When reviewing prose that defines technical terms or named results via formal cross-reference divs --- Quarto's theorem-like div syntax (`::: {#def-...}`,... |  |
 | `shared/writing/dont-hedge-gratuitously.md` | Ezra, 2026-11-10: "cai: don't hedge gratuitously" (ai-config#5263). |  |
-| `shared/writing/exam-answer-space.md` | Every exam question gets room to write that is sized to its answer in the key (Ezra, 2026-12-01, approving the proposal in the course project chat). By defau... |  |
+| `shared/writing/exam-answer-space.md` | Every exam question gets room to write that is sized to its answer in the key (Ezra, 2026-12-01, approving the proposal in the course project chat). psw hold... |  |
 | `shared/writing/exam-calculator.md` | "it's ok to expect a scientific calculator on exams" (Ezra, 2026-12-24, in the CSCI 481 course project). |  |
 | `shared/writing/examples-are-scanned.md` | An illustrative example sits inside the document, so a mechanical check that scans the document may scan the example too. When the document's subject *is* a... |  |
 | `shared/writing/explain-analysis-choices.md` | Explain each arbitrary analysis choice, such as a bin width, a cutoff or a random seed, in detail in the prose next to it (Ezra, 2026-11-03, ai-config#4905).... |  |
@@ -519,7 +519,7 @@ its description does not use (ai-config#949).
 | `shared/writing/math-derivation-steps.md` | When writing or reviewing a mathematical derivation --- an algebraic manipulation, a proof, a statistical argument --- hold it to a stricter completeness bar... |  |
 | `shared/writing/media-links-beside-content.md` | In lecture notes and other teaching pages, put each video or other external media link in a short note right after the exercise, figure or definition it supp... |  |
 | `shared/writing/models-vs-inference.md` | Keep a model's structure and its estimation or inference method separate, in wording as well as in the exposition itself. |  |
-| `shared/writing/no-code-messages.md` | Code in the notes prints its output and no warning or non-output message (Ezra, 2026-10-26, Morrison-Lab/lds#1440). A reader should never see "... |  |
+| `shared/writing/no-code-messages.md` | Code in the notes prints its output and no warning or non-output message (Ezra, 2026-10-26, Morrison-Lab/lds#1440). psw holds the rule: Show output without w... |  |
 | `shared/writing/no-rug-pulls.md` | Don't write "rug-pulls": present a model, claim, or picture, and then a sentence or two later retract or replace it. Every individual sentence in a rug-pull... |  |
 | `shared/writing/no-vague-attribution.md` | Name the real source of a claim, and when the draft has none, go and find one (Ezra, 2026-11-06). psw holds the rule: Name the source of every attribution. R... |  |
 | `shared/writing/notes-content-rules.md` | Rules from Ezra, starting 2026-10-16. Each has a canonical prose rule in `psw`, possibly still in review. This fragment only points agents to it. |  |

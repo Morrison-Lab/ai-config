@@ -1,28 +1,28 @@
-When reviewing prose that defines technical terms or named results via
-formal cross-reference divs --- Quarto's theorem-like div syntax
-(`::: {#def-...}`, `{#thm-...}`, `{#lem-...}`, `{#cor-...}`, `{#prp-...}`,
-`{#cnj-...}`, `{#exm-...}`, `{#exr-...}`) or an equivalent
-glossary/definition-list convention --- check each of the following for
-every mention:
+# Link each technical term and result to its definition
 
-- **Defined and hyperlinked on first use in each div.**
-  A technical term with no formal definition yet gets one
-  (see "Undefined term" under "What to report").
-  A technical term or named
-  result links to the div that defines or states it --- a Quarto crossref
-  (`@def-token-budget`, `@thm-cauchy-schwarz`) or an explicit markdown
-  link to the div's anchor --- the first time it appears in each div.
-  Outside divs, link it the first time it appears in each prose passage,
-  meaning the text between two headings, divs or slide breaks.
-  A link in an earlier div or passage does not carry over, because
-  readers jump into the middle of a page.
-  Link once per div or passage, not at every mention.
+In prose with formal cross-reference divs, link each technical term and named result to the div that defines it, and put that div first in reading order.
+psw holds the rules:
+
+- [Define and link every technical term at its first use in each div](https://morrison-lab.github.io/psw/chapters/referring-to-terms.html#define-and-link-every-technical-term-at-its-first-use-in-each-div);
+- [Link the longest defined phrase](https://morrison-lab.github.io/psw/chapters/referring-to-terms.html#link-the-longest-defined-phrase);
+- [Link a flagged term; never delete it](https://morrison-lab.github.io/psw/chapters/referring-to-terms.html#link-a-flagged-term-never-delete-it);
+- [Link an earlier site's definition instead of defining a concept again](https://morrison-lab.github.io/psw/chapters/naming-terms.html#link-an-earlier-sites-definition);
+- [Put a definition restated in local notation in a recall div](https://morrison-lab.github.io/psw/chapters/naming-terms.html#restate-a-definition-in-a-recall-div);
+- [Avoid forward references](https://morrison-lab.github.io/psw/chapters/paper-organization.html#avoid-forward-references).
+
+Read those sections before adding or reviewing a definition, a result, or a link to one.
+This file holds only what an agent needs in addition: Quarto details, the checks and what they miss, and what to report.
+
+The formal divs are Quarto's theorem-like divs (`::: {#def-...}`, `{#thm-...}`, `{#lem-...}`, `{#cor-...}`, `{#prp-...}`, `{#cnj-...}`, `{#exm-...}`, `{#exr-...}`) or an equivalent glossary or definition-list convention.
+Check each of these for every mention:
+
+- **Linked at its first use in each div or passage.**
+  psw states this rule for technical terms, and it holds for named results too.
+  The link is a Quarto crossref (`@def-token-budget`, `@thm-cauchy-schwarz`) or a Markdown link to the div's anchor.
+  A bare mention forces the reader to search instead of click.
   A div's title takes no link, so the first use in the body carries it
   ([`hyperlink-liberally`](hyperlink-liberally.md#no-links-in-div-titles)).
-  A bare mention of a term the reader hasn't been given a definition for
-  forces them to search instead of click.
-  One exception: you may leave out the pointer when the passage motivates
-  the definition that follows, per
+  One exception: you may leave out the pointer when the passage motivates the definition that follows, per
   [`forward-references.md`](forward-references.md#keep-the-crossref).
 - **Every result div links a definition.**
   A `#thm-`, `#lem-`, `#cor-`, or `#prp-` div links each defined term that it uses
@@ -32,19 +32,12 @@ every mention:
   gha's `check-result-definition-links` warns on a result div a PR edits that links no definition
   (Ezra, 2026-11-09).
 - **A definition restated in local notation goes in a recall div.**
-  When a page restates, in its own notation, a definition whose `#def-` div lives on another page or site,
-  put the restatement in a `::: {.recall title="Recall: <term>"}` div
-  and link the original `#def-` div from inside it (Ezra, 2026-12-14).
-  A recall div is not numbered and adds no `#def-` id,
-  so the original stays the one definition of the term.
-  psw states the rule in
-  [Naming terms](https://morrison-lab.github.io/psw/chapters/naming-terms.html#restate-a-definition-in-a-recall-div),
-  and its custom-callout block holds the reference styling that each site copies.
+  Write it as `::: {.recall title="Recall: <term>"}`, with a link to the original `#def-` div inside it.
+  psw's custom-callout block holds the reference styling that each site copies.
   gha's `check-recall-links` fails a recall div that a PR adds or edits when it links no `#def-` id.
   The rule carries no sweep: convert an existing restatement only when an edit touches it.
   - **Do:** wrap "In this chapter's notation, a hyperplane is ..." in a recall div that links `def-hyperplane`.
-  - **Don't:** leave the restatement as plain prose, or give it a new `#def-` id of its own,
-    which makes a second definition that drifts from the first.
+  - **Don't:** leave the restatement as plain prose, or give it a new `#def-` id of its own.
 - **No hand-written type word in front of the crossref.**
   Quarto emits the type name as part of a theorem-family crossref, so
   `@def-hessian` already renders as "Definition 5".
@@ -56,12 +49,10 @@ every mention:
   It renders capitalized, so a parenthesized or sentence-initial mention
   reads correctly with no prefix of your own --- `(@def-hessian)` renders
   as "(Definition 5)", and `of @prp-x` as "of Proposition 4".
-- **No forward references.** The definition/theorem/lemma/etc. div itself
-  must appear **before** its first mention in reading order --- earlier in
-  the same document, not later. A crossref pointing at a div the reader
-  hasn't reached yet is a forward reference.
-  Fix it by moving the div earlier,
-  or, when it has to stay where it is, keep the crossref and signpost it,
+- **No forward references.**
+  Each definition or result div must appear before its first mention in reading order, in the same document.
+  A crossref to a div that the reader has not reached yet is a forward reference.
+  Move the div earlier, or, when it has to stay where it is, keep the crossref and signpost it,
   per [keep the crossref](forward-references.md#keep-the-crossref).
 
 Scope note: "same document" means the single rendered file this checklist runs against.
@@ -151,12 +142,12 @@ one of:
   Keep the marker only where no target exists anywhere, and name each such term in the PR description so a reviewer can look for a target.
   No hook can tell whether a target exists, so this is a writer and reviewer rule;
   a diff that adds the marker with no term named in the PR body is a review finding ([ai-config#5015](https://github.com/Morrison-Lab/ai-config/issues/5015)).
-- **Flagged term** --- `check-term-links` flags a term as unlinked or undefined;
-  link it to its definition, and write the definition first if none exists.
-  Never delete or swap out the term to quiet the check (Ezra, 2026-11-20:
+- **Flagged term** --- `check-term-links` flags a term as unlinked or undefined.
+  Follow psw's rule on flagged terms (Ezra, 2026-11-20:
   "never remove technical terms that get flagged as unlinked;
   always link to them to a definition instead, writing one if necessary").
-  Deleting "finite" from an exercise in lds#3017 passed the check and lost the precision the word carried.
+  Never swap the term for another word either.
+  Deleting "finite" from an exercise in lds#3017 passed the check and lost the precision that the word carried.
   The same holds when no check flagged anything:
   never replace a technical term with a plain word to avoid defining it
   ([`plain-prose`](plain-prose.md), "Never swap a technical term for a plain word").
@@ -182,16 +173,12 @@ one of:
   An answer on 2026-11-12 rested on a search of lds alone,
   and Ezra had to ask "are you sure there's no definition even in sds?"
   ([ai-config#5586](https://github.com/Morrison-Lab/ai-config/issues/5586)).
-  In a series of related documents, such as course sites, first look for a
-  definition in an earlier document and link to it if one exists;
-  otherwise write the definition in the earliest document that needs the
-  term, then link to it.
+  When an earlier site has a definition, link it;
+  otherwise write one in the earliest document that needs the term.
   Land the missing definition in the same PR as the link,
   or in a PR stacked under it (see [`stack-prs`](../../skills/stack-prs/SKILL.md)),
   so no merged page links to a definition that does not exist yet.
-  The checklist bullet's "no formal definition yet" case is this one, and
-  [`informal-definitions.md`](informal-definitions.md) covers a concept
-  defined only in plain prose.
+  [`informal-definitions.md`](informal-definitions.md) covers a concept defined only in plain prose.
   - **Do:** write "No definition of *design vector* in mcs, mds, pds, ids, acc, sds, lds, rme, win or cie:
     I searched each for a `#def-` id, a `#def-` div title and the bolded term.
     I did not search lads or vcods, which are not published yet."

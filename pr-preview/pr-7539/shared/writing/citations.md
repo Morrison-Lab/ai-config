@@ -1,22 +1,22 @@
-When explaining a concept or writing documentation, **cite claims to their
-primary or authoritative source, thoroughly and by default** --- not only
-when asked. This applies to chat explanations and to any content added to
-docs, READMEs, or manuals (e.g. lab-manual chapters).
+# Cite each claim to a source that you have opened
 
-- Prefer the primary source: official docs, a spec, a standards body, the
-  project's own repository --- over a secondhand summary.
-- For well-established general concepts, a solid encyclopedia article (e.g.
-  Wikipedia) is an acceptable citation.
-- Link the *first* mention of a term or product, not every repetition.
-- A "further reading" link is appropriate even for claims that don't strictly
-  need a citation, when it would help a reader go deeper.
-- Skip a citation when the source would be redundant with one already given
-  in the same passage, or when the claim is about this session's own visible
-  tool output (nothing external to cite).
+Cite each claim to its primary or authoritative source, thoroughly and by default, not only when asked.
+This applies to chat explanations and to any content added to docs, READMEs, or manuals, such as lab-manual chapters.
+psw's *Citations and evidence* chapter holds the rules, their reasons, and their examples:
 
-This is a default, not an absolute rule: don't let a citation search block a
-plain answer to a simple question, and don't cite something so well-known
-that a link would look padded.
+- **Choosing a source:** [Match the source to the claim](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#match-the-source-to-the-claim), [Cite Wikipedia, beside the primary source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-wikipedia-beside-the-primary-source), [Cite the original for named results](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-the-original-for-named-results), and [Quote the original](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#quote-the-original)
+- **Placing a citation:** [Link liberally](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-liberally), [Place a citation right after the claim it supports](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#place-citation-after-claim), [Cite a source once per passage](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-once-per-passage), [Link the words, not a trailing citation](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-the-words), [Let the citation name the source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#let-citation-name-source), and [Put the content first](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#put-the-content-first)
+- **Keeping a citation exact:** [Keep the unit that the source counted](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#keep-the-sources-unit), [Find the pages again after you split a cited sentence](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#recheck-split-citations), [Verify each bibliography entry](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#verify-each-bibliography-entry), and [Name outside results](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#name-outside-results)
+- **Other people's material and your own:** [Adapting another course's material](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#adapting-another-courses-material) and [Material from your own work](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#material-from-your-own-work), with [`visible-attributions`](visible-attributions.md) for where the credit goes
+
+Read those sections before you add or review a citation.
+This file holds only what an agent needs in addition: how to check a citation, a quotation, or a link by command, and the cases where one went wrong.
+
+- For a tool, a file format, or a standard, the primary source is the official docs, a spec, a standards body, or the project's own repository, not a secondhand summary.
+- In a chat explanation, a Wikipedia article is enough for a well-established general concept.
+- A claim about this session's own visible tool output needs no citation, because there is nothing external to cite.
+- Citing is a default, not an absolute rule.
+  Don't let a citation search block a plain answer to a simple question.
 
 **Write from the source, rather than looking for a source afterward.**
 Checking claims after drafting finds errors, but the draft already holds them.
@@ -30,14 +30,14 @@ The three "Do" steps come from Anthropic's [Reduce hallucinations](https://platf
 **When the project keeps a bibliography, cite formally, not only by link.**
 In a document project with a `references.bib` (or a `bibliography:` key in its Quarto, R Markdown, or LaTeX configuration), a source you summarize or rely on gets a bibliography entry and a citation (`[@key]`, `\cite{key}`).
 A hyperlink may accompany the citation, but it does not replace it.
-Inline links alone stay right for passing mentions, for link and resource lists, and in projects with no bibliography.
+Inline links alone stay right for passing mentions, for link and resource lists, in projects with no bibliography, and where psw's [Link the words, not a trailing citation](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-the-words) section lets the link carry the credit.
 The group's own notes, build tooling and templates are the exception: they are cross-linked, not cited.
 The group's published papers and released software still get an ordinary citation when cited as the original publication of a result or as a tool used ([`visible-attributions`](visible-attributions.md)).
 ([Morrison-Lab/psc#58](https://github.com/Morrison-Lab/psc/pull/58#discussion_r4394745717), 2026-10-27: a section summarizing an essay only linked it, in a chapter that already cited through `references.bib`;
 the maintainer's review asked "why not a formal citation?".)
 
 - **Do:** check for a bibliography before adding a source, and add a bib entry plus a citation for anything you summarize or rely on.
-- **Don't:** treat an inline link as the citation for a summarized source in a project that keeps a bibliography.
+- **Don't:** treat an inline link as the citation for a summarized source in a project that keeps a bibliography, outside the cases just listed.
 - **Don't:** add a bibliography entry for the group's own notes, build tooling or templates;
   link them instead.
 
@@ -366,6 +366,8 @@ Two mechanical checks, both cheap:
   A source can address your topic and conclude the opposite, which is the case
   a topic-level grep confirms rather than catches.
 
+Both checks need the source's own words, so write with them in front of you.
+
 - **Do:** paste the sentence you are attributing an argument to, so the
   quote-fidelity instruments above can run at all.
 - **Do:** grep the cited file for the claim's load-bearing words before
@@ -397,8 +399,10 @@ but the quote did sit in a `{% ifversion %}` branch,
 so naming the fragment and branch was a real improvement.
 The reviewer retracted both findings.)
 
-**Match the claim's strength to what was actually verified.** Fetching a
-file's *current* content only supports a present-tense claim ("X currently
+**Match the claim's strength to what was actually verified.**
+psw's [Match the source to the claim](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#match-the-source-to-the-claim) section says to make a claim no stronger than what the cited work reports.
+The same holds for a file you fetched.
+Fetching a file's *current* content only supports a present-tense claim ("X currently
 does Y") --- it does not support a comparative or temporal claim ("X predates
 Y's migration", "X was written before Z") unless commit history or dates were
 also checked. Reaching for a stronger word ("predates", "originally",
@@ -590,76 +594,30 @@ The PR's whole purpose was citation accuracy.)
 
 ## Cite an external result by name, never by its rendered number
 
-The section above is a citation whose target is wrong.
-This is the one where the target is right, the link is right, and only the
-human-readable label silently stops matching what it points at.
+psw's [Name outside results](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#name-outside-results) section states the rule, with its two exceptions: a fixed version, and an item in the document you are writing.
+Apply it to any number that the other document's generator assigns, not to theorems alone:
+section and chapter numbers, figure, table, equation, and listing numbers, a numbered list item's position, and a page number in a document that is rebuilt rather than published once.
 
-Quarto and every comparable generator assign a theorem, a figure, or a
-section its number from its **position in the document**, at render time.
-The anchor is written by hand and is stable.
-The number is derived and is not.
-So `[Theorem 15](.../math-prereqs.html#thm-log-prod)` pins a stable anchor
-to a volatile label, and a theorem inserted anywhere earlier in that book
-renumbers this one, in a repository you do not watch, in a commit that
-never mentions you.
+**Nothing reports a cited number that has changed.**
+The link keeps resolving, so a link sweep passes, and the citing repository and the cited one each stay correct on their own.
+The defect lies only in the relation between those two repositories, so neither one's CI can see it.
 
-Name the result instead, and let the anchor carry the reader:
-`[the logarithm-of-a-product theorem](.../math-prereqs.html#thm-log-prod)`.
-A name is a claim about content, so it survives renumbering.
+Inside your own document, write the crossref and never a literal number:
+[`definition-crossrefs`](definition-crossrefs.md) covers what a crossref prints,
+and [`memories/preferences.md`](../../memories/preferences.md) makes the same call for a computed figure,
+preferring an inline R expression over a hard-coded analysis number.
 
-**Nothing reports the drift**, which is why this needs a rule rather than
-care.
-The link keeps resolving, so a link sweep passes, which is the
-reachability-is-not-accuracy point above arriving one step further out.
-Both repositories also stay individually correct: the cited book renumbers
-its own theorems properly, and the citing sentence is unchanged.
-The defect lives only in the relation between them, so neither one's CI can
-see it, and the citation goes on rendering as a confident, correctly linked
-reference.
-
-**The test is whether the cited document can be re-rendered.**
-Apply it to any ordinal its generator assigns, not to theorems alone:
-section and chapter numbers, figure, table, equation and listing numbers, a
-numbered list item's position, and a page number in a document that is
-rebuilt rather than published once.
-A frozen artifact is the exception, because its ordinals cannot move.
-So when a number is genuinely needed, cite a pinned version alongside it ---
-a DOI, a tagged release, an archived snapshot --- so the number and the
-artifact it was true of travel together, the same move as pinning a commit
-for provenance above.
-
-**Internal references are the same root defect with the opposite remedy**,
-which is why they belong elsewhere rather than here.
-A literal ordinal typed by hand is the failure in both cases.
-Externally nothing will regenerate the number for you, so you name the
-thing.
-Inside your own document the renderer regenerates it on every build, so the
-remedy is to write the crossref and never a literal:
-[`definition-crossrefs`](definition-crossrefs.md) establishes that a Quarto
-theorem-family crossref already emits the number as well as the type word,
-and [`memories/preferences.md`](../../memories/preferences.md) makes the
-same call for a computed figure,
-preferring an inline R expression over a hard-coded analysis number so the
-text cannot go stale on re-render.
-Those two own the internal case; this section owns the external one.
-
-- **Do:** cite an external result by its name, with the stable anchor as the
-  link target.
-- **Do:** pin the version beside the number on the rare occasion a number is
-  needed, so a reader can reach the artifact it was true of.
-- **Don't:** type an ordinal that someone else's renderer assigns --- its
-  author can change it without touching anything of yours.
-- **Don't:** read a resolving link as evidence the reference still reads
-  correctly; the anchor and the number decay independently.
+- **Do:** cite an external result by its name, with the stable anchor as the link target, as in `[the logarithm-of-a-product theorem](.../math-prereqs.html#thm-log-prod)`.
+- **Don't:** type a number that someone else's renderer assigns, as in `[Theorem 15](.../math-prereqs.html#thm-log-prod)`.
+- **Don't:** read a resolving link as evidence that the reference still reads correctly, since the anchor and the number decay independently.
 
 (UCD-SERG/serocalculator, 2026-08-09: `vignettes/methodology.qmd` cited
 `[Theorem 15](https://d-morrison.github.io/rme/chapters/math-prereqs.html#thm-log-prod)`,
 in *Regression Models for Epidemiology*.
-That number is literally an ordinal position.
-In `Morrison-Lab/rme`, `thm-log-prod` is the 15th theorem div in
-`chapters/algebra.qmd`, which is the first file `chapters/math-prereqs.qmd`
-includes, so a theorem added above it in any earlier include moves it:
-`grep -n '{#thm-' chapters/algebra.qmd | grep -n 'thm-log-prod'` returns
+In `Morrison-Lab/rme`, `thm-log-prod` was then the 15th theorem div in
+`chapters/algebra.qmd`, which is the first file that `chapters/math-prereqs.qmd`
+includes, so a theorem added above it in any earlier include would move it:
+`grep -n '{#thm-' chapters/algebra.qmd | grep -n 'thm-log-prod'` returned
 `15:279:`, whose leading field is the ordinal.
 Fixed in `84d0052de` by naming the result rather than numbering it.)
 
@@ -699,7 +657,7 @@ Fixed by naming the source repo, document and section rather than by dropping th
 
 ## A quoted section title decays too, and the link resolving is what hides it
 
-The section above ends by prescribing the **name** in place of the number, because the name is the stable half.
+[Citing an external result by name](#cite-an-external-result-by-name-never-by-its-rendered-number) prescribes the **name** in place of the number, because the name is the stable half.
 It is stabler, and it is not stable.
 A heading renamed in place leaves the file where it was.
 A link that carries the old heading's anchor (`file.md#old-title`) now fails `check-links.py` with "(no such heading)" (ai-config#3630), but a link to the file alone still resolves, the target still exists, and only the title quoted beside the link now describes a section that no longer goes by that name.
@@ -721,14 +679,13 @@ Use a whitespace-tolerant search rather than `grep`, since a quoted title long e
 
 ## A resolving DOI is not a correct DOI
 
-`scdenney/open-science-skills`'s `citation-check` names a check this corpus doesn't state anywhere: "a DOI that resolves to a *different* real work is the single most common LLM-fabrication signature --- never treat 'DOI resolves' as 'DOI correct.'"
-How common the pattern is, is their own measurement to defend;
-the mechanism is checkable on its own terms and worth adopting regardless of the ranking.
-A syntactically valid, registered DOI is a much higher bar than an invented one, so a fabricated citation is more likely to carry a real DOI that belongs to some *other* paper than to carry one that resolves to nothing.
-So the check a citation needs is not "does this DOI resolve" but "does the resolved **title and authors** match *this* entry."
-A resolving DOI pointing at the wrong paper passes every naive existence check while being exactly the error worth catching.
-Verify against the DOI's own metadata --- Crossref's `https://api.crossref.org/works/<doi>` is a stable, unauthenticated lookup;
-add `&mailto=<address>` to a *search* query (`works?rows=5&query.bibliographic=<title first-author year>`) for Crossref's documented "polite pool" of higher rate limits, and fall back to OpenAlex on an HTTP 429 --- rather than trusting resolution alone.
+psw's [Verify each bibliography entry](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#verify-each-bibliography-entry) section says to check that the title and the authors behind a DOI match the entry.
+The check matters most for text that an AI drafted:
+`scdenney/open-science-skills`'s `citation-check` says that "a DOI that resolves to a *different* real work is the single most common LLM-fabrication signature --- never treat 'DOI resolves' as 'DOI correct.'"
+How common the pattern is, is their own measurement to defend.
+A valid, registered DOI is much harder to invent than an invalid one, so a fabricated citation is more likely to carry a real DOI that belongs to some *other* paper than to carry one that resolves to nothing.
+Verify against the DOI's own metadata: Crossref's `https://api.crossref.org/works/<doi>` is a stable, unauthenticated lookup.
+Add `&mailto=<address>` to a *search* query (`works?rows=5&query.bibliographic=<title first-author year>`) for Crossref's documented "polite pool" of higher rate limits, and fall back to OpenAlex on an HTTP 429.
 
 **The reason a wrong DOI stays hidden: a citation style can render every field except the one that would catch the error.**
 BibTeX's classic styles --- `plain`, `unsrt`, `abbrv`, and `alpha`, shipped with the original 1985 BibTeX distribution, plus the similarly long-standing `apalike` --- predate the DOI system (launched 2000) by roughly fifteen years, so their format routines were never written to print a field that didn't exist yet.
@@ -772,36 +729,22 @@ reworded to "section of the same rule".)
 
 ## A figure carried from a source keeps the source's unit
 
-A count restated from a source is a claim about the source, so the unit travels with the number.
-"27 files whose signatures use the +4 form" and "27 signatures at +4" are different quantities, since one file can hold several, and only the first is what the cited comment measured.
-The near-miss is compressing the source's phrasing for rhythm and letting the unit change under the compression, which reads as a paraphrase and is a new, unmeasured claim.
+psw's [Keep the unit that the source counted](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#keep-the-sources-unit) section is the rule.
+An agent breaks it most easily when it shortens a count of files into a count of what the files hold.
 
 - **Do:** restate a cited figure with the noun the source counted, and re-run the count if you want the other unit.
 - **Don't:** shorten "27 files with X" to "27 X" in the name of concision.
 
-(Review finding on ai-config#2955, 2026-09-01: a case record wrote "27 multi-line signatures at +4" where the cited serocalculator#672 comment had counted 27 files.)
+(Review finding on ai-config#2955, 2026-09-01: a case record wrote "27 multi-line signatures at +4" where the cited serocalculator#672 comment had counted 27 files, and one file can hold several signatures.)
 
 ## Splitting one cited sentence gives each new sentence a citation to re-derive
 
-The section above governs a figure restated from a source.
-This governs the locator, under the one edit that multiplies locators without anyone deciding to write a new one: splitting a long cited sentence into several sentences, or into a bulleted list.
+psw's [Find the pages again after you split a cited sentence](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#recheck-split-citations) section is the rule, for the pages and for the count of items when a sentence becomes a list.
+The page range of the sentence you split can be wrong at both ends: a part's content can start a page before that range as easily as it can stop a page short of it.
+When a sentence becomes a list, count the source's items and the bullets, and say how many of how many you are giving.
 
-The parent sentence carried one citation over its whole content, so the range was true of the sentence as a unit and said nothing about which part sat on which page.
-Splitting it asks a question the original never answered.
-Each fragment now needs a locator of its own, and the range that covered all of them covers none of them exactly --- so dividing the parent's range across the children is guesswork wearing the parent's authority.
-An inherited range is a **new** claim about a narrower body of text, not a preserved one.
-
-Two things make this easy to ship unnoticed.
-The split is performed for a reason that has nothing to do with citations (a list is more readable, a sentence is too long), so attention is on structure while the numbers ride along.
-And the result is *more* precise-looking than the original, which is [`An edit made for precision can assert what the loose version never did`](fact-check-prose.md#an-edit-made-for-precision-can-assert-what-the-loose-version-never-did) arriving through a structural edit rather than a lexical one.
-
-**Re-derive every child's locator from the source, at the moment of the split.**
-Open the document, find where each fragment's content actually begins and ends, and write that.
-Expect the parent's range to be wrong at both ends: the content can start a page earlier than the parent's range admits as easily as it can stop a page short of it.
-
-**A split enumeration owes the source its item set as well as its pages.**
-Turning a run-on list into bullets is also a restatement of the source's own enumeration, so an item the parent sentence had already dropped stays dropped, now in a form that displays the gap as a complete list.
-Count the source's items and the bullets, and say how many of how many you are giving.
+The error is easy to ship, because the split is made for a reason that has nothing to do with citations, and the result looks more precise than the original
+([`An edit made for precision can assert what the loose version never did`](fact-check-prose.md#an-edit-made-for-precision-can-assert-what-the-loose-version-never-did)).
 
 **Two shapes here need no reader --- one takes a grep, one takes a diff:**
 
@@ -825,31 +768,9 @@ The same commit fixed two locators the branch had never touched --- `(p. 22-23)`
 Re-deriving one range from the source puts its neighbours within reach of the same check for the first time, and a page citation nobody has ever opened the PDF for is likelier to be wrong than one that survived a reading.
 Sweep the locators around a split, not only the ones the split created.)
 
-## Quote the original; put the content first; let the citation name the source; adapt, don't summarize; don't credit the group's own work
+## The check for an author's name beside a citation
 
-Five citation rules live canonically in PSW's Citations and evidence chapter:
-
-- [Quote the original](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#quote-the-original),
-  not a secondary source quoting it;
-- [Put the content first](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#put-the-content-first):
-  headings name the topic, and a quotation is followed by a bare citation;
-- [Let the citation name the source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#let-citation-name-source):
-  write `@key [Figure 6.7]`, not "a figure in James et al. [@key, Figure 6.7]",
-  since an in-text `@key` already prints the author names
-  (goes live when [psw#679](https://github.com/Morrison-Lab/psw/pull/679) merges;
-  a check is proposed in [gha#2144](https://github.com/Morrison-Lab/gha/issues/2144));
-- [Adapting another course's material](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#adapting-another-courses-material):
-  write our own version and credit it in a collapsed `.callout-note` titled "Source"
-  (a `::: notes` div only on a site whose stylesheet sets `.notes` apart);
-  [`visible-attributions`](visible-attributions.md) covers where the credit goes in included fragments;
-- [Material from your own work](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#material-from-your-own-work):
-  never credit the group's own work;
-  outside people's credit and ordinary citation stay
-  (see [`visible-attributions`](visible-attributions.md)).
-  The section goes live when [psw#213](https://github.com/Morrison-Lab/psw/pull/213) merges,
-  which replaces the earlier proposal in [psw#119](https://github.com/Morrison-Lab/psw/issues/119).
-
-Link those sections rather than restating them here.
+gha's [`check-citation-authors`](https://github.com/Morrison-Lab/gha/tree/main/check-citation-authors) flags an author name typed next to a citation of the same source, for psw's [Let the citation name the source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#let-citation-name-source).
 
 ## Put a citation right after the claim it supports
 

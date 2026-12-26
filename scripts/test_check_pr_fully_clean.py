@@ -11899,7 +11899,8 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
 
     for ask in ("@claude review", "@claude review again please", "@Claude, please re-review.",
                 "/review", "Merge when you're ready.\n\n@claude review\n",
-                "@claude review\r\nmerge when ready"):
+                "@claude review\r\nmerge when ready", "@claude review, please",
+                "@claude review?", "@claude review again, thanks!"):
         check(f"review request {ask!r} blocks while unanswered (ai-config#3965)", _asked(ask))
     for talk in ("`@claude review`", "> @claude review", "```\n@claude review\n```",
                  "@claude review the parser and fix the test", "@claude reviewer",

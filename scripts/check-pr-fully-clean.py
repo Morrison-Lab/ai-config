@@ -6354,14 +6354,15 @@ _REVIEW_REQUEST_LINE = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 _REVIEW_REQUEST_TAIL = frozenset(
-    {"this", "the", "pr", "again", "now", "please", "latest", "changes"})
+    {"this", "the", "pr", "again", "now", "please", "latest", "changes",
+     "thanks", "thank", "you"})
 _REVIEW_REQUEST_BOTS = frozenset({"claude", "claude[bot]", "cursor", "cursor[bot]"})
 
 
 def _asks_for_review(body: str) -> bool:
     """Whether a line of `body`, outside code and quotes, is only a review request."""
     return any(
-        set(re.findall(r"[^\s.!]+", tail.lower())) <= _REVIEW_REQUEST_TAIL
+        set(re.findall(r"[^\s.,;:!?]+", tail.lower())) <= _REVIEW_REQUEST_TAIL
         for tail in _REVIEW_REQUEST_LINE.findall(_blank_fences_and_spans(body))
     )
 

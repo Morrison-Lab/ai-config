@@ -73,6 +73,12 @@ If Copilot is a configured reviewer, request it immediately after `gh pr create`
 ```bash
 gh api -X POST "repos/<owner>/<repo>/pulls/<N>/copilot-code-review" \
   -f review_effort=balanced   # REQUEST_COPILOT_REVIEW
+```
+
+Send that request in a Bash call of its own, since the hooks do not credit a request chained to another command.
+Then check it in a later call:
+
+```bash
 gh pr view <N> --json reviewRequests,reviews
 gh pr checks <N>
 ```
@@ -88,7 +94,7 @@ Do not repeat the request after a later push or round: Copilot reviews a PR once
 A duplicate request spends one call on a run that may only have been delayed.
 That is the accepted risk, weighed against a round that never starts.
 
-Verify the request landed before writing a status report: the POST response should include the reviewer, then a fresh read should show either a pending request or a new review/check from that reviewer.
+Verify the request landed before writing a status report: `copilot-code-review` answers 201 with `state: PENDING`, and the older form's response lists the reviewer, then a fresh read should show either a pending request or a new review/check from that reviewer.
 If the request disappears with no review, report that blocker and start the fallback.
 Do not write "review owed" as a status item.
 

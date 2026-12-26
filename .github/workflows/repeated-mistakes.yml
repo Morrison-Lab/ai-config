@@ -1,0 +1,98 @@
+# Weekly audit (ai-config#7498): replays past mistakes against the shared checks that should
+# catch them, reads what reached each public repository's default branch in the last days, and
+# lists the repositories where no pull request workflow calls content-checks. One issue holds the
+# result: opened when there is something, rewritten each week, closed when there is nothing.
+# The built-in token sees public repositories only, and this log is public.
+name: Repeated mistakes
+
+on:
+  schedule:
+    - cron: '15 9 * * 1' # Mondays at 09:15 UTC
+  workflow_dispatch:
+  # A pull request that changes the audit runs it, and posts no issue.
+  pull_request:
+    paths:
+      - scripts/audit-repeated-mistakes.py
+      - memories/past-mistakes.csv
+      - .github/workflows/repeated-mistakes.yml
+
+permissions: {}
+
+concurrency:
+  group: repeated-mistakes-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Replay past mistakes
+    if: github.repository == 'Morrison-Lab/ai-config'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the checks that every repository runs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Morrison-Lab/gha
+          ref: v3
+          path: gha
+          persist-credentials: false
+      - name: Install what the checks need
+        run: python3 -m pip install --quiet -r gha/content-checks/requirements.txt
+      - name: Run the audit
+        id: audit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # 1 is a finding, 2 an unread part, and 3 a past mistake that no check catches now.
+          # The steps below act on them.
+          status=0
+          python3 scripts/audit-repeated-mistakes.py --gha "$PWD/gha" > "$RUNNER_TEMP/report.md" || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          # In the log too: the API gives an agent the log, but not the job summary.
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/report.md"
+          case "$status" in 0|1|2|3) ;; *) echo "::error::the audit stopped with status $status"; exit 1 ;; esac
+          # With no report at all there is nothing to post.
+          [ -s "$RUNNER_TEMP/report.md" ] || { echo "::error::the audit wrote no report"; exit 1; }
+      - name: Update the issue
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          STATUS: ${{ steps.audit.outputs.status }}
+        run: |
+          set -euo pipefail
+          label=repeated-mistakes-audit
+          gh label create "$label" --repo "$REPO" --force --color b60205
+          number=$(gh issue list --repo "$REPO" --label "$label" --state open --limit 1 \
+            --json number --jq '.[0].number // empty')
+          if [ "$STATUS" = 0 ]; then
+            if [ -n "$number" ]; then
+              gh issue close "$number" --repo "$REPO" --comment "This week's audit found nothing."
+            fi
+            exit 0
+          fi
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --repo "$REPO" --body-file "$RUNNER_TEMP/report.md"
+          else
+            gh issue create --repo "$REPO" --title "Repeated mistakes audit" \
+              --label "$label" --body-file "$RUNNER_TEMP/report.md"
+          fi
+      # Last, so what was read is posted first and the run still shows the failure.
+      - name: Fail when something was not read
+        if: steps.audit.outputs.status == '2'
+        run: |
+          echo "::error::Part of the audit was not read. The log and the job summary say why."
+          exit 1
+      # The weekly run posts these to the issue instead.
+      - name: Fail a pull request when a past mistake is no longer caught
+        if: github.event_name == 'pull_request' && steps.audit.outputs.status == '3'
+        run: |
+          echo "::error::A row of memories/past-mistakes.csv is no longer caught. The log and the job summary name it."
+          exit 1

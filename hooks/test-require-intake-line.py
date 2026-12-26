@@ -206,6 +206,25 @@ check("a not-an-issue start states no priority, so needs no Notes-first",
 check("Repo-class does not excuse a missing Starts-now",
       verdict(ST, "x\nIntake: backlog -- #12, P2; Repo-class: infra" + NONE_OPEN), "deny")
 
+# ai-config#6906: work on an open PR that has no issue.
+PR = "x\nIntake: pr -- https://github.com/Morrison-Lab/lds/pull/12, "
+QUEUE = "; Starts-now: nothing open outranks or ties it -- I read both trackers and none is open"
+check("a PR start at P1 allowed", verdict(ST, PR + "P1"), None)
+check("a linked PR allowed",
+      verdict(ST, "x\nIntake: pr -- [lds#12](https://github.com/Morrison-Lab/lds/pull/12), P1"), None)
+check("a merge request allowed",
+      verdict(ST, "x\nIntake: pr -- https://gitlab.com/a/b/-/merge_requests/3, P1"), None)
+check("a PR start at P2 with an empty queue allowed", verdict(ST, PR + "P2" + QUEUE), None)
+check("a PR start at P2 alone denied", verdict(ST, PR + "P2"), "deny")
+check("a PR start with no priority denied", verdict(ST, PR.rstrip(", ")), "deny")
+check("a bare number in the PR form denied", verdict(ST, "x\nIntake: pr -- lds#12, P1"), "deny")
+check("an issue URL in the PR form denied",
+      verdict(ST, "x\nIntake: pr -- https://github.com/a/b/issues/12, P1"), "deny")
+check("a PR in the backlog form still denied",
+      verdict(ST, "x\nIntake: backlog -- https://github.com/a/b/pull/12, P1"), "deny")
+check("an infra PR start still needs Notes-first",
+      verdict(ST, PR + "P1; Repo-class: infra"), "deny")
+
 r = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, encoding="utf-8")
 check("bad stdin fails open", (r.returncode, r.stdout.strip()), (0, ""))
 

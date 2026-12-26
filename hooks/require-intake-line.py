@@ -24,6 +24,7 @@ to be written where the user and the thread can both read it.
         Intake: not an issue -- <what the ask is, at least 4 words>
         Intake: to intake -- <the ask, at least 4 words>
         Intake: backlog -- <existing issue link>, P1|P2|P3
+        Intake: pr -- <existing PR's URL>, P1|P2|P3
         Intake: accurate -- <evidence>; Filed: <issue links>; Priority: P1|P2|P3[; Starts-now: ...]
 
     where, for the last form,
@@ -40,6 +41,9 @@ to be written where the user and the thread can both read it.
          item start only on an empty queue, so that is the only reason accepted.
     The `backlog` form needs an issue ref and a priority, and the same
     Starts-now field when the priority is P2 or P3.
+    The `pr` form is for work on a PR that already exists and has no issue
+    (#6906). It needs the PR's URL (`/pull/N` or `/merge_requests/N`), since a
+    bare `repo#N` could name an issue, and the rest as `backlog` does.
     The `to intake` form (Ezra, 2026-12-13: intake and execution run in
     separate threads) is the coordinator's forward of a raw ask to the
     standing intake thread, which runs the pass itself; it needs only the ask.
@@ -108,6 +112,8 @@ TO_INTAKE = re.compile(r"^\s*to\s+intake\b", re.I)
 VERDICT_OK = re.compile(r"^\s*(?:partly\s+|partially\s+)?accurate\s*$", re.I)
 VERDICT_BAD = re.compile(r"^\s*(?:in|not\s+)accurate\b|^\s*mistaken\b|^\s*wrong\b", re.I)
 BACKLOG = re.compile(r"^\s*backlog\b", re.I)
+PR_FORM = re.compile(r"^\s*pr\b", re.I)
+PR_URL = re.compile(r"https://\S+?/(?:pull|merge_requests)/0*[1-9]\d*\b")
 ISSUE_REF = re.compile(r"(?:\b[\w.-]+/)?[\w.-]*#0*[1-9]\d*\b|/issues/0*[1-9]\d*\b")
 # A PR named in Filed: is removed before ISSUE_REF looks, so it cannot pass as an issue.
 # A label may head a list ("PRs #5, #6 and #8"), so every ref the list joins goes too.
@@ -126,6 +132,8 @@ TEMPLATE = ("`Intake: accurate -- <evidence you checked>; Filed: <issue links>; 
             "or, to launch on an issue already filed and triaged:\n"
             "`Intake: backlog -- <issue link>, <P1|P2|P3>` (plus the same Starts-now "
             "field for P2 or P3)\n"
+            "or, for work on an open PR that has no issue:\n"
+            "`Intake: pr -- <PR URL>, <P1|P2|P3>` (plus the same Starts-now field)\n"
             "or, for an ask that raises no concern (a draft, a lookup):\n"
             "`Intake: not an issue -- <what the ask is>`")
 FORWARD = ("\nor, in a message forwarding a raw ask to the standing intake thread only:\n"
@@ -230,7 +238,7 @@ def stated_priority(body):
     if NOT_ISSUE.match(body) or TO_INTAKE.match(body):
         return ""
     f = parse(body)
-    pm = (ANY_PRIORITY.search(f["why"]) if BACKLOG.match(body)
+    pm = (ANY_PRIORITY.search(f["why"]) if BACKLOG.match(body) or PR_FORM.match(body)
           else PRIORITY.match(f.get("priority", "")))
     return pm.group(1) if pm else ""
 
@@ -261,14 +269,17 @@ def _form_problems(body, forward):
             return [f"`Intake: {label}` needs `-- <what the ask is>` "
                     f"(at least {MIN_WORDS} words)"]
         return []
-    if BACKLOG.match(body):
+    if BACKLOG.match(body) or PR_FORM.match(body):
         f = parse(body)
         out = []
-        if not ISSUE_REF.search(PR_REF.sub(" ", f["why"])):
+        form = "pr" if PR_FORM.match(body) else "backlog"
+        if form == "pr" and not PR_URL.search(f["why"]):
+            out.append("`Intake: pr` needs the PR's URL (`https://.../pull/N`)")
+        if form == "backlog" and not ISSUE_REF.search(PR_REF.sub(" ", f["why"])):
             out.append("`Intake: backlog` needs the existing issue's link (`#N` or an issue URL)")
         pm = ANY_PRIORITY.search(f["why"])
         if not pm:
-            out.append("`Intake: backlog` needs the issue's priority (P1, P2 or P3)")
+            out.append(f"`Intake: {form}` needs the item's priority (P1, P2 or P3)")
         else:
             out += start_problem(pm.group(1), f.get("starts-now", ""))
         return out

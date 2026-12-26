@@ -73,7 +73,7 @@ The rest are prose because no condition in the transcript can decide them.
   - **Do:** when that classifier, and not a hook, refuses a step on Ezra's device and [`ask-for-manual-approval`](ask-for-manual-approval.md) leaves only an ask, skip the card.
     Ask once for the typed line that names the step, in a fenced block.
   - **Don't:** post a card for such a step and then ask for the typed line as well.
-    On 2026-12-04 the classifier refused a write on cf463-02 again after he tapped "Write the drop-ins", so he acted twice for one decision ([ai-config#6502](https://github.com/Morrison-Lab/ai-config/issues/6502)).
+    On 2026-12-04 the classifier refused a write on a lab host again after he tapped "Write the drop-ins", so he acted twice for one decision ([ai-config#6502](https://github.com/Morrison-Lab/ai-config/issues/6502)).
 - When a thread is blocked only because its session predates a hook fix (a hook reaches only sessions started after the merge, from the synced plugin snapshot), restart the work in a fresh thread session instead of asking Ezra to type the old hook's word.
   The coordinator does the restart, with the blocked thread's state in the new brief.
   Collect every typed ask that is still unavoidable (a classifier line, an `mwc` line) into one post, in one fenced block, rather than one post per thread.

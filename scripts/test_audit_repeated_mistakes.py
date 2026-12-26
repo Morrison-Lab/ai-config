@@ -190,10 +190,12 @@ class AuditTest(unittest.TestCase):
         row = "2026-01-01,A bad page,site,a,b,check-bad,page.qmd"
         for end, why in (
             ("", "line 2 has no says"),
+            (", ", "line 2 has no says"),
+            (',"Bad', "not a readable CSV file"),
             (",Bad, and more", "line 2 has too many cells"),
             ("," + "x" * 200_000, "not a readable CSV file"),
         ):
-            with self.subTest(why=why):
+            with self.subTest(end=end[:20]):
                 path.write_text(f"{','.join(audit.COLUMNS)}\n{row}{end}\n", encoding="utf-8")
                 with self.assertRaisesRegex(audit.AuditError, why):
                     audit.read_mistakes(path)

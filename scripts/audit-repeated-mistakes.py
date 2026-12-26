@@ -174,13 +174,13 @@ def read_mistakes(path):
     """The rows of past mistakes."""
     with open(path, encoding="utf-8", newline="") as handle:
         try:
-            rows = list(csv.DictReader(handle))
+            rows = list(csv.DictReader(handle, strict=True))
         except csv.Error as err:
             raise AuditError(f"{path} is not a readable CSV file: {err}") from err
     if not rows:
         raise AuditError(f"{path} lists no mistake")
     for number, row in enumerate(rows, start=2):
-        empty = [column for column in COLUMNS if not row.get(column)]
+        empty = [column for column in COLUMNS if not (row.get(column) or "").strip()]
         if empty:
             raise AuditError(f"{path} line {number} has no {', '.join(empty)}")
         if None in row:

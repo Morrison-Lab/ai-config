@@ -913,6 +913,7 @@ def _workflow_path_for_run(run_id: str, repo: str, cache: dict) -> Optional[str]
         run = json.loads(out)
         path = run.get("path") or ""
         cache[("event", run_id)] = run.get("event") or ""
+        cache[("head", run_id)] = run.get("head_sha") or ""
     except RuntimeError:
         path = ""
     cache[run_id] = path
@@ -937,6 +938,11 @@ def _opencode_ci_read(item: tuple, repo: str, sha: str, cache: dict) -> bool:
     full head, and the "View run" link resolves, in this repository, to a
     run of a workflow file whose path names opencode. A Claude CI review
     shares the login, so the run's workflow path is what tells them apart.
+
+    A `pull_request` run must also have read this head (ai-config#6963). A
+    dispatched run cannot be tied to a PR: GitHub records the branch it was
+    started on, usually `main`, as its head. `pull_requests` is no help, since
+    it lists the PRs open on that branch name now, not when the run started.
     """
     if len(item) < 7 or item[6] is not True:
         return False
@@ -955,7 +961,11 @@ def _opencode_ci_read(item: tuple, repo: str, sha: str, cache: dict) -> bool:
                   body, re.IGNORECASE)
     if not m:
         return False
-    path = _workflow_path_for_run(m.group(1), repo, cache) or ""
+    run_id = m.group(1)
+    path = _workflow_path_for_run(run_id, repo, cache) or ""
+    if (cache.get(("event", run_id)) == "pull_request"
+            and cache.get(("head", run_id), "").lower() != (sha or "").lower()):
+        return False
     return "opencode" in path.lower()
 
 

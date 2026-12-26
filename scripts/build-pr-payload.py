@@ -212,7 +212,8 @@ def run_ids_from_opencode_comments(comments_raw: List[Dict[str, Any]]) -> List[s
 
 
 def fetch_actions_runs(owner_repo: str, run_ids: List[str], token: str) -> Dict[str, Dict[str, Any]]:
-    """GET each Actions run once; map run id -> {"path": workflow file path}.
+    """GET each Actions run once; map run id -> {"path": workflow file path,
+    "event": trigger, "head_sha": commit it ran on}.
 
     A 404 (a run past its retention window) is reported on stderr and skipped:
     the checker treats a missing entry as "path unknown", which can only
@@ -229,7 +230,8 @@ def fetch_actions_runs(owner_repo: str, run_ids: List[str], token: str) -> Dict[
                       "its check runs will not be attributed to a workflow", file=sys.stderr)
                 continue
             raise
-        out[run_id] = {"path": raw.get("path") or "", "event": raw.get("event") or ""}
+        out[run_id] = {"path": raw.get("path") or "", "event": raw.get("event") or "",
+                       "head_sha": raw.get("head_sha") or ""}
     return out
 
 

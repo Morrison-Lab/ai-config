@@ -51,6 +51,10 @@ Prefixed, no box (informational, frequent):
 - 📊 **UPDATE** --- status or progress.
 - ⚠️ **FLAG** --- non-blocking heads-up or risk.
 - ✔️ **DONE** --- a completed action.
+- 🔍 **GUESS** --- a claim you could not verify from this session.
+  Say in the same line what would settle it.
+  - **Do:** write "🔍 **GUESS** --- the runner lost its registration, which its log on the machine would show."
+  - **Don't:** put it on a claim that one call could check ([check it instead](../../CLAUDE.md#check-it-dont-hedge-about-it)), or on every sentence.
 - 🟢 **ALL CLEAR** --- nothing needs the user right now;
   work continues in the background.
   The recap's standing sign-off.

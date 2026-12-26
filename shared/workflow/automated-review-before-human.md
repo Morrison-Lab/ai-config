@@ -32,6 +32,11 @@ Before any message that asks a person to review, check these on the current head
    - Copilot, per [`copilot-review-before-human`](copilot-review-before-human.md).
    - On GitLab, the MR pipeline's review job: find it in `.gitlab-ci.yml`'s `include:` list, per [`self-review-fallback`](self-review-fallback.md), and run it or start a new MR pipeline.
 
+   A verdict that went stale because its items are answered with no push, such as a rebuttal or a description edit, needs the same trigger.
+   Send it yourself, arm a timed check for the result, and neither wait for a push nor ask the user.
+   Read the repository's `.github/workflows/` for the trigger rather than assuming one:
+   on 2026-12-26 lds took a `/review` comment, and psw a `workflow_dispatch` of `claude-code-review.yml` with `pr_number`.
+
    Where the review runs on push by itself, let that run rather than adding a duplicate, but confirm it actually started and finished on this head.
 2. **The verdict is clean, or the loop is deadlocked.**
    Address every finding (fix, rebut, or defer to a filed issue), push, and re-trigger, per [`ardi`](ardi.md) and [`address-every-comment`](address-every-comment.md).

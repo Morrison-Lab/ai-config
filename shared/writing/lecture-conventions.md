@@ -12,7 +12,8 @@ psw holds the rules, their reasons, and their examples:
 - **Slides:** [Structure slides for the reader](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#structure-slides-for-the-reader)
 - **R code:** [Present R results with modern packages](https://morrison-lab.github.io/psw/chapters/teaching-code.html#present-r-results-with-modern-packages), and [Manipulate data with dplyr, not base R](https://morrison-lab.github.io/psw/chapters/teaching-code.html#manipulate-data-with-dplyr-not-base-r)
 
-Read those sections before you write or review a page.
+Read those sections before you write or review a page, and look through the rest of the six chapters that hold most of them:
+[Writing for teaching](https://morrison-lab.github.io/psw/chapters/teaching.html), [Writing exercises](https://morrison-lab.github.io/psw/chapters/exercises.html), [Dividing notes into units](https://morrison-lab.github.io/psw/chapters/note-units.html), [Illustrating teaching materials](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html), [Laying out teaching materials](https://morrison-lab.github.io/psw/chapters/teaching-layout.html), and [Writing code for teaching](https://morrison-lab.github.io/psw/chapters/teaching-code.html).
 This file holds only what an agent needs in addition, and some rules that psw does not state yet.
 
 ## Structure
@@ -26,9 +27,9 @@ This file holds only what an agent needs in addition, and some rules that psw do
   The formal div follows the solution div, never inside it.
   [`informal-definitions`](informal-definitions.md) states the underlying rule.
 - **The motivating problem that opens a chapter or topic page.**
-  Pick the problem under "Use real-world examples for general practice" in [`AGENTS.md`](../../AGENTS.md).
+  Prefer a documented real-world case, as "Use real-world examples for general practice" in [`AGENTS.md`](../../AGENTS.md) says.
   Link the section that holds the idea as well as the idea's definition, and say that it comes below.
-  A heading of its own would also count toward the sibling limit of gha's `check-heading-siblings`.
+  Give the problem no heading, which would also count toward the sibling limit of gha's `check-heading-siblings`.
   On [Morrison-Lab/mcs#274](https://github.com/Morrison-Lab/mcs/pull/274), none of mcs's twelve topic chapters opened with a problem before that PR.
   - **Do:** open the loop-invariants chapter with the Zune 30 leap-day freeze, a loop that never stops.
   - **Don't:** put the problem inside the first section, where it sits under a heading it has nothing to do with ([mcs#274](https://github.com/Morrison-Lab/mcs/pull/274) first placed the download-hash problem under "Congruence modulo n").
@@ -54,20 +55,20 @@ This file holds only what an agent needs in addition, and some rules that psw do
   See also [`hypothetical-examples`](hypothetical-examples.md).
   - **Do:** run the code in an executable chunk, and take each number in the prose from inline code.
   - **Don't:** type the result as a comment under the code, or write a computed value into a sentence by hand.
-- **Applied examples and figures:** the rule holds for lectures and for the prerequisite sites, not only for one deck.
+- **Applied examples and figures:** every topic needs both, on the prerequisite sites as in the lectures.
   Try hard to add a figure: see [`visuals-everywhere`](visuals-everywhere.md#try-hard-to-add-figures).
 - **Where a new example goes:** when a div already has examples, or later divs follow it, insert a new example of it right after the div, before any later div.
   Never append it after the block's existing examples ([lds#3969](https://github.com/Morrison-Lab/lds/pull/3969), Ezra, 2026-12-12).
+- **Two terms in one definition:** split a pair, such as a population and its distribution, into two divs, and let the second link to the first.
 - **Define an object at the most general level that covers every case.**
   Define a distribution by its probability measure, not its CDF, density, or mass function, which exist only in some cases (Ezra, 2026-10-12).
   The special cases follow the definition, as psw's [Order: general definition, then examples](https://morrison-lab.github.io/psw/chapters/defining-terms.html#order-general-definition-then-examples) section says.
   Write a count as math, such as `\abs{\set{u \in U : X(u) \in A}}`, not as words inside `\text{}`.
-- **R results:** avoid ggfortify's `autoplot()` for `lm` fits, since it warns that `fortify(<lm>)` is deprecated.
-  Reading a single value out of a fit for inline code (`coef(fit)[["x"]]`) is fine;
-  the rule is about what the reader sees.
+- **R results:** psw's rule on modern packages covers what the reader sees.
+  Avoid ggfortify's `autoplot()` for `lm` fits, since it warns that `fortify(<lm>)` is deprecated.
+  Reading a single value out of a fit for inline code (`coef(fit)[["x"]]`) is fine.
   Add each package to the repository's render dependencies in the same PR.
-- **Cross-reference only what the reader has already seen.**
-  Never point to a figure, table, equation, or result that appears later (Ezra, 2026-10-08).
+- **Cross-references to later content:** psw's rule on figures, tables, and results covers equations too (Ezra, 2026-10-08).
   Make the example that shows a figure, not an earlier definition, refer to it.
   See [`forward-references`](forward-references.md).
 - **Put media links beside the content they support.**
@@ -92,8 +93,18 @@ This file holds only what an agent needs in addition, and some rules that psw do
   - **Do:** write "the graded week-1 quiz" in the comment, or move the note to an unrendered README.
   - **Don't:** write the private repository's `owner/name` or file path in a `<!-- -->` comment on a page.
 
+## Dates of Ezra's decisions
+
+psw states these rules without the date on which Ezra decided them:
+
+- 2026-10-08: an example after every abstract div.
+- 2026-10-09: the properties of a defined object outside its definition div, R results through modern packages, and dplyr over base R.
+- 2026-10-12: one term per definition div.
+- 2026-10-26: cite results, never solutions.
+
 ## Prose
 
+Write plain, literal sentences, with [one idea in each](https://morrison-lab.github.io/psw/chapters/inclusive-writing.html#put-one-idea-in-each-sentence).
 The detailed rules are in [`plain-prose`](plain-prose.md), [`ai-tells`](ai-tells.md), and [`ambiguous-reference`](ambiguous-reference.md), and in psw's [Rules that apply to all writing](https://morrison-lab.github.io/psw/chapters/teaching.html#rules-that-apply-to-all-writing) section.
 
 ## Related

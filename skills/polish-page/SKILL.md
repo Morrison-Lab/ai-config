@@ -76,7 +76,7 @@ Read these, rather than working from memory:
   Also read every file in psw's `chapters/naming-terms/`, `chapters/statistical-terms/` and `chapters/referring-to-terms/`.
   The three chapters with those names keep their rules in these files, so the chapter file itself shows headings and no rules.
 - A misnomer is explained in or right after its definition: [`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined).
-- Lecture structure (exercise and solution pairs, definitions, one term or result per div, headings): [`lecture-conventions`](../../shared/writing/lecture-conventions.md) and [`quarto-divs-for-typed-content`](../../shared/writing/quarto-divs-for-typed-content.md).
+- Lecture structure (exercise and solution pairs, definitions, one term or result per div, headings): [`lecture-conventions`](../../shared/writing/lecture-conventions.md), the psw sections that it links, and [`quarto-divs-for-typed-content`](../../shared/writing/quarto-divs-for-typed-content.md).
 - List the section headings of every page the change touches, and give a page with none its sections ([`grouping-levels`](../../shared/writing/grouping-levels.md#check-the-headings-of-every-page-you-change)).
 - Every display in a definition div puts the defined symbol on its left, never a bare expression ([`notes-content-rules`](../../shared/writing/notes-content-rules.md#give-every-equation-in-a-definition-a-left-hand-side)).
   gha's `check-definition-equations` fails a definition you touch that lacks one, so fix it in the same pass.

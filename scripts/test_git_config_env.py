@@ -103,7 +103,7 @@ def lacks_isolation(source):
     return bool(git_call) and (not isolated or isolated.start() > git_call.start())
 
 
-ARGV = 'subprocess.run(["git", "init"])\n'
+ARGV = 'subprocess.run(["git", "status"])\n'
 check("a suite with no isolate_test_process() call is reported", lacks_isolation(ARGV))
 check("a suite that calls it after git is reported",
       lacks_isolation(ARGV + "isolate_test_process()\n"))

@@ -495,7 +495,7 @@ its description does not use (ai-config#949).
 | `shared/writing/ai-tells.md` | Write plainly up front, then **scan the draft for AI tells before sending**. Before presenting non-trivial prose --- PR/issue descriptions, commit bodies, RE... |  |
 | `shared/writing/ambiguous-reference.md` | Avoid ambiguity in writing. A referring expression --- a pronoun, a demonstrative, a relative `which` --- must have exactly one reading, and the reading a re... |  |
 | `shared/writing/avoid-unintentional-plagiarism.md` | The text you write must be your own, or be a marked quotation, and a citation alone does not cure a copied passage. A language model can reproduce a textbook... |  |
-| `shared/writing/axis-tick-labels.md` | Name the quantity on each axis in plain words, and add its symbol only as an option (Ezra, 2026-10-26). Write "Probability, p" and "Log-odds, η", not a bare... |  |
+| `shared/writing/axis-tick-labels.md` | Name each axis in plain words, put ticks at round values in the variable's original scale, and print them as plain numbers. Ezra set the three rules on 2026-... |  |
 | `shared/writing/citations.md` | When explaining a concept or writing documentation, **cite claims to their primary or authoritative source, thoroughly and by default** --- not only when ask... |  |
 | `shared/writing/course-sequence.md` | The Morrison-Lab course sites form a prerequisite sequence. Place content, and direct links, according to it. |  |
 | `shared/writing/definition-crossrefs.md` | When reviewing prose that defines technical terms or named results via formal cross-reference divs --- Quarto's theorem-like div syntax (`::: {#def-...}`,... |  |
@@ -515,7 +515,7 @@ its description does not use (ai-config#949).
 | `shared/writing/informal-definitions.md` | An **informal definition** is prose that does the work of defining a concept --- naming it, giving it a precise meaning, often an equation or an `\eqdef` ---... |  |
 | `shared/writing/lecture-conventions.md` | Rules for writing lecture notes, slides and teaching pages in any Morrison-Lab course repository. They come from Ezra's directions for DATA 571, recorded in... |  |
 | `shared/writing/link-forge-artifacts.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
-| `shared/writing/manuscript-float-layout.md` | These rules govern the layout of a manuscript prepared for journal submission, whatever tool produces it --- Quarto, R Markdown, LaTeX, or Word. They concern... |  |
+| `shared/writing/manuscript-float-layout.md` | In a manuscript for journal submission, put the figures and tables (the "floats") after the references and before the supplement. Start the supplement on a n... |  |
 | `shared/writing/math-derivation-steps.md` | When writing or reviewing a mathematical derivation --- an algebraic manipulation, a proof, a statistical argument --- hold it to a stricter completeness bar... |  |
 | `shared/writing/media-links-beside-content.md` | In lecture notes and other teaching pages, put each video or other external media link in a short note right after the exercise, figure or definition it supp... |  |
 | `shared/writing/models-vs-inference.md` | Keep a model's structure and the method that fits it separate, in wording and in the exposition itself: a model is never "Bayesian", only how it is fitted is... |  |
@@ -525,7 +525,7 @@ its description does not use (ai-config#949).
 | `shared/writing/notes-content-rules.md` | Rules from Ezra, starting 2026-10-16. Each has a canonical prose rule in `psw`, possibly still in review. This fragment only points agents to it. |  |
 | `shared/writing/plain-prose.md` | Write user-facing prose in a plain, direct style. This applies to everything a reader sees --- PR/issue/commit text, docs, READMEs, code comments, release no... |  |
 | `shared/writing/quarto-divs-for-typed-content.md` | In every repository with Quarto content, put each block that has a type into the div or callout of that type. Ezra asked for this on 2026-10-02, for "everyth... |  |
-| `shared/writing/quarto-figure-captions.md` | In Quarto `.qmd` files, label and caption figures and tables with **div syntax**, not chunk-option syntax. Wrap the code chunk in a `::: {#fig-...}` /... |  |
+| `shared/writing/quarto-figure-captions.md` | Label and caption figures and tables with Quarto's div syntax, and open each caption with a sentence that says what the float shows. |  |
 | `shared/writing/quarto-remarks-vs-callouts.md` | Choose between a remark and a callout by what the block says: a remark comments on the math, and a callout speaks to the reader. psw holds the rule: Choose a... |  |
 | `shared/writing/quarto-revealjs-div-styling.md` | Theorem-like and callout divs (`#def-`, `#thm-`, `#exr-`, `#sol-`, custom callouts) render as boxed, colored blocks in HTML, but the `revealjs` format render... |  |
 | `shared/writing/quarto-visible-chunk-results.md` | End each code chunk that readers can see with a figure, a table or console output. psw holds the rule: Show a result from each visible chunk. Read that secti... |  |

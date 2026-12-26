@@ -4,6 +4,7 @@ Choose between a remark and a callout by what the block says: a remark comments 
 psw holds the rule: [Choose a remark or a callout by what the block is about](https://morrison-lab.github.io/psw/chapters/note-units.html#choose-a-remark-or-a-callout-by-what-the-block-is-about).
 Read that section for what goes in each one.
 A synonym goes in neither: it stays in the definition div of the term it names ([Name the synonyms](https://morrison-lab.github.io/psw/chapters/naming-terms.html#name-the-synonyms)).
+Another symbol for the same thing, such as $A^c$ for $\neg A$, is alternative notation rather than a synonym, so it goes in a remark.
 Whether a block needs a box at all is [`quarto-divs-for-typed-content`](quarto-divs-for-typed-content.md)'s question.
 This file holds only what an agent needs in addition, and some details that psw does not state yet.
 

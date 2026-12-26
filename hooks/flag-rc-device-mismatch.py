@@ -21,7 +21,9 @@ PreToolUse (deny): the brief (`instructions`) names exactly one computer
   brief naming the Mac with a `/home/...` folder, or a Linux box with a
   `/Users/...` folder, is denied: the session would start on the wrong
   computer. A call with no folder is not denied here, since the approval
-  card can still pick the right one; the PostToolUse check covers it.
+  card can still pick the right one; the PostToolUse check covers it. A
+  computer named only as an ssh destination ("ssh to cf463-02") is not one
+  the session should start on, so it does not count (ai-config#7148).
 
 PreToolUse (deny): the session could land on a cluster head (a `/home/...`
   folder, or no folder and a brief that names neither the Mac nor the XPS),
@@ -55,6 +57,13 @@ FAMILIES = {
 }
 LINUX_BOXES = {"cf463-01", "cf463-02"}
 
+# A computer the session is to reach over ssh is not where it should start
+# (ai-config#7148): "ssh to cf463-02", "ssh -t me@cf463-02", "reach cf463-02 over ssh".
+_HOST = r"[`\"']?(?:\w+@)?(?:cf463-0[12]|(?:cse|csci|csci-lab)-head)\b[`\"']?"
+SSH_DESTINATION = re.compile(
+    rf"\bssh(?: -\w+)?(?: on)?(?: in)?(?: ?to)? {_HOST}|{_HOST} (?:over|via|through|by|with) ssh\b",
+    re.IGNORECASE)
+
 # The heads in memories/wwu-cs-it-instructions.md, not any `-head` word: a branch
 # name such as `fix-over-head` is no computer.
 HEAD_DEVICE = re.compile(r"\b(?:cse|csci|csci-lab)-head\b", re.IGNORECASE)
@@ -75,6 +84,11 @@ RULE = "shared/workflow/lab-operating-rules.md#remote-control"
 
 def named(text: str) -> set[str]:
     return {name for name, pat in FAMILIES.items() if pat.search(text or "")}
+
+
+def meant(instructions: str) -> set[str]:
+    """The computers the brief means the session to start on."""
+    return named(SSH_DESTINATION.sub(" ", instructions))
 
 
 def folder_family(folder: str) -> set[str] | None:
@@ -109,7 +123,7 @@ def head_brief_denial(instructions: str, folder: str, brief: set[str]) -> dict |
 def pre(payload: dict) -> dict | None:
     tool_input = payload.get("tool_input") or {}
     instructions = str(tool_input.get("instructions") or "")
-    brief = named(instructions)
+    brief = meant(instructions)
     folder = str(tool_input.get("folder") or "")
     possible = folder_family(folder) if folder else None
     if not brief or possible is None or brief & possible:
@@ -152,7 +166,7 @@ def mismatch_note(brief: set[str], answer: str) -> str | None:
 
 def post(payload: dict) -> dict | None:
     tool_input = payload.get("tool_input") or {}
-    brief = named(str(tool_input.get("instructions") or ""))
+    brief = meant(str(tool_input.get("instructions") or ""))
     answer = payload.get("tool_response")
     text = answer if isinstance(answer, str) else json.dumps(answer)
     # An answer that echoes the brief must not read as naming the brief's computers.

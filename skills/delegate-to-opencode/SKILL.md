@@ -634,6 +634,12 @@ Each fact below was measured in a claude.ai cloud session on the date given, so 
   On 2026-12-03, `https://api.ollama.com/v1/models` answered with a 301 to `ollama.com`, which the proxy refuses, so the OpenAI-style `/v1/` paths do not work from a cloud session.
   - **Do:** call `https://api.ollama.com/api/chat` exactly, as in the loop below.
   - **Don't:** record Ollama as blocked after a `/v1/` probe or an `ollama.com` request, as a gha#2323 waiver did.
+- Outside a cloud session nothing injects the credential.
+  In a Remote Control session on Ezra's Linux machine (2026-11-17) no key was set in the environment, and `/api/chat` answered `{"error":"Unauthorized"}`.
+  Auto mode denied a search of config files and the keyring for a key.
+  The key pair in `~/.ollama` works only through a local `ollama serve`, which the ban on local models forbids.
+  - **Do:** use a key only from an environment variable Ezra set or a location he named, and otherwise run the review from a cloud session.
+  - **Don't:** search a device's files or keyring for the key.
 - On this account's free plan only `gpt-oss:120b` and `gemma4:31b-cloud` answered (2026-11-09).
   `/api/tags` lists `gemma4:31b`, but the id that answered was `gemma4:31b-cloud`.
   No review from `gemma4:31b-cloud` is recorded here, so the quality of its reviews has not been measured.

@@ -54,11 +54,15 @@ try:
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
     import tool_names
-    from person_words import person_words
 except Exception as _exc:  # broken install: degrade, never block
     print(f"remind-record-standing-guidance: cannot load scripts/lib/tool_names.py ({_exc}); "
           f"no tool call will count as recording a rule", file=sys.stderr)
     tool_names = None
+try:
+    from person_words import person_words
+except Exception as _exc:  # broken install: read the whole prompt, as before
+    print(f"remind-record-standing-guidance: cannot load scripts/lib/person_words.py ({_exc}); "
+          f"a harness notice may read as the user's words", file=sys.stderr)
 
     def person_words(text):
         return text

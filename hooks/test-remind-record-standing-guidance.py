@@ -219,6 +219,21 @@ ok = v == "REMIND"
 wrong += not ok
 print(f"  {'ok' if ok else 'WRONG':<7} missing transcript still reminds for the new prompt")
 
-total = len(REMIND) + len(SILENT) - 1 + 5 + 5 + 1
+# Without person_words.py, a recorded rule still counts as recorded.
+broken = tempfile.mkdtemp()
+root = os.path.dirname(os.path.dirname(os.path.abspath(HOOK)))
+shutil.copytree(os.path.join(root, "scripts", "lib"), os.path.join(broken, "scripts", "lib"),
+                ignore=shutil.ignore_patterns("person_words.py", "__pycache__"))
+os.mkdir(os.path.join(broken, "hooks"))
+real, HOOK = HOOK, shutil.copy(HOOK, os.path.join(broken, "hooks"))
+a = run([user(RULE), tool("Edit", {"file_path": "/home/u/ai-config/AGENTS.md"})], NEUTRAL)
+b = run([user(RULE), say("ok")], NEUTRAL)
+HOOK = real
+shutil.rmtree(broken, ignore_errors=True)
+ok = (a, b) == ("silent", "REMIND")
+wrong += not ok
+print(f"  {'ok' if ok else 'WRONG':<7} a missing person_words.py keeps the recording test ({a}, {b})")
+
+total = len(REMIND) + len(SILENT) - 1 + 5 + 5 + 1 + 1
 print(f"\n{total - wrong}/{total} correct" + ("" if wrong == 0 else f"  ({wrong} WRONG)"))
 sys.exit(1 if wrong else 0)

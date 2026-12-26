@@ -550,7 +550,9 @@ def strip_env(argv):
         # command can be a git invocation, so return no program at all.
         if tok == "export":
             return env, []
-        if tok in COMMAND_WRAPPERS:
+        # By basename, as command_program does: `/usr/bin/timeout 60 git push`
+        # runs the push too (ai-config#6340).
+        if os.path.basename(tok) in COMMAND_WRAPPERS:
             after_wrapper = True
             rest = rest[1:]
             continue

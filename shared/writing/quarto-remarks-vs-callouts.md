@@ -54,7 +54,9 @@ Motivation ("this matters because ...") is not a claim about the math, so it sta
 When the claim says that something has mean zero, name what the mean is conditioned on, in the statement and in the proof.
 "The error has mean zero given the inputs" and "the error has mean zero" are different claims, and only the first makes the function the conditional mean.
 
-gha's `check-results-in-remarks` ([gha#1571](https://github.com/Morrison-Lab/gha/issues/1571)) sees a claim only when the remark displays an equation, so a claim made in prose rests on this rule and on the reviewer.
+gha's `check-results-in-remarks` ([gha#1571](https://github.com/Morrison-Lab/gha/issues/1571)) sees a claim when the remark displays an equation.
+From [gha#2925](https://github.com/Morrison-Lab/gha/pull/2925) on, it also sees a remark in the form "Let ... Then ...", with or without an equation.
+Any other claim made in prose rests on this rule and on the reviewer.
 (Ezra, 2026-12-21, on a pds remark that argued in prose that requiring mean zero does not change which distributions the data can have: "should the remark be a result?")
 
 ## Classify a note before you move it
@@ -63,17 +65,17 @@ Moving or unnesting a note does not settle what kind of statement it is.
 Before you give it a div, read what it says and choose the div from that:
 
 - It gives a hypothesis and a conclusion ("Let $g$ be integrable ... Then $G$ is ..."): a result div, with a proof.
-- It is a displayed equation that follows from a result, such as the same theorem for a named function: a corollary, with a proof.
+- It is a displayed equation that follows from a result and says something new, such as the theorem applied to a named function: a corollary, with a proof.
+  The same equation in another notation is a restatement, and stays in the result.
 - It is one concrete instance: an example.
 - It says something about the item and claims nothing new: a remark.
 
-Read each result the same way: a theorem whose text goes on to a second conclusion under a weaker condition states two results.
+Read each result the same way: a theorem whose text goes on to a second conclusion under a weaker condition states two results,
+and [each block holds one](math-derivation-steps.md#teaching-material-exercise-solution-theorem-proof).
 
-- **Do:** when you unnest "Continuity at one point is enough ...", write it as a theorem of its own, with that condition as its hypothesis and a proof.
+- **Do:** when you unnest a note saying that continuity at one point is enough, write it as a theorem of its own, with that condition as its hypothesis and a proof.
 - **Don't:** change a nested note into a `#rem-` div because the task was to unnest it.
 
-gha's `check-results-in-remarks` flags a remark with a "Let ... Then ..." form ([gha#2925](https://github.com/Morrison-Lab/gha/pull/2925)).
-A result worded any other way rests on this rule and on the reviewer.
 (Ezra, 2026-12-25, on [mds#1052](https://github.com/Morrison-Lab/mds/pull/1052), of a remark on a weaker condition: "should [it] be a result?"
 The session had just moved that note out of the theorem's div and never asked what kind of statement it made.)
 

@@ -221,10 +221,10 @@ Do not flag an existing step the diff does not touch: the rule carries no sweep.
 
 ## A derivation step with no reason, or a display with no range
 
-On a diff that adds or edits a displayed derivation of three or more steps, name the reason for each line, and flag a line for which the page gives none, beside it or in the sentence around the display
+On a diff that adds or edits a displayed derivation of three or more steps, read the reason beside each line, the first equality included, and flag a line with nothing beside it
 ([`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#give-every-step-a-reason)).
 Flag a derivation introduced as "from the definition" whose first right-hand side is not the definition's own form.
-Flag a display that holds only for some values and does not say which, and one that spells out "for all" or "there exists" where the symbol belongs
+Flag an equation displayed on its own that holds only for some values and does not say which in the display, a derivation whose introducing sentence does not say which, and a display that spells out "for all" or "there exists" where the symbol belongs
 ([`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#say-in-the-display-where-it-holds-with-quantifier-symbols)).
 Do not flag a line the diff does not touch, or a step that is only arithmetic on numbers.
 

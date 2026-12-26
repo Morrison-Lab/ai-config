@@ -22,7 +22,7 @@ PreToolUse (deny): the brief (`instructions`) names exactly one computer
   `/Users/...` folder, is denied: the session would start on the wrong
   computer. A call with no folder is not denied here, since the approval
   card can still pick the right one; the PostToolUse check covers it. A
-  computer named only as an ssh destination ("ssh to cf463-02") is not one
+  computer named only as an ssh destination ("ssh to HOST") is not one
   the session should start on, so it does not count (ai-config#7148).
 
 PreToolUse (deny): the session could land on a cluster head (a `/home/...`
@@ -58,10 +58,10 @@ FAMILIES = {
 LINUX_BOXES = {"cf463-01", "cf463-02"}
 
 # A computer the session is to reach over ssh is not where it should start
-# (ai-config#7148): "ssh to cf463-02", "ssh -t me@cf463-02", "reach cf463-02 over ssh".
-_HOST = r"[`\"']?(?:\w+@)?(?:cf463-0[12]|(?:cse|csci|csci-lab)-head)\b[`\"']?"
+# (ai-config#7148): "ssh to HOST", "ssh -t me@HOST", "reach HOST over ssh".
+_HOST = r"[`\"']?(?:\w+@)?[\w-]+\b[`\"']?"
 SSH_DESTINATION = re.compile(
-    rf"\bssh(?: -\w+)?(?: on)?(?: in)?(?: ?to)? {_HOST}|{_HOST} (?:over|via|through|by|with) ssh\b",
+    rf"\bssh(?: -\w+)?(?: on)?(?: in)?(?: ?to)? {_HOST}|{_HOST} (?:over|via) ssh\b",
     re.IGNORECASE)
 
 # The heads in memories/wwu-cs-it-instructions.md, not any `-head` word: a branch

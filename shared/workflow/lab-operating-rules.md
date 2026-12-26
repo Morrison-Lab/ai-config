@@ -206,7 +206,7 @@ The rest are prose because no condition in the transcript can decide them.
   That link gives the thread folder access, computer use and a shell in a Linux VM on the computer, but not the computer's own `claude` CLI or `~/.claude`, so a step that needs those (a plugin update) still needs a Remote Control folder on it:
   ask Ezra once, in one line, to add one under Settings, Claude Code, Remote Control, after the computer-linked route has been tried.
   `hooks/flag-rc-device-mismatch.py` denies a start whose folder belongs to a different computer than the brief names, and flags an answer that names only other computers.
-  To reach a cluster computer from the Mac, name it as the ssh destination ("ssh to cf463-02"), and the hook does not count it as the starting computer.
+  To reach a cluster computer from the Mac, name it as the ssh destination ("ssh to" and its name), and the hook does not count it as the starting computer.
   - **Do:** "The Mac serves no Remote Control folder, so I asked for a thread linked to it and am working there."
   - **Don't:** call `start_remote_control` with a `/Users/...` folder for the Mac and report the update done after it starts on cf463-02.
 

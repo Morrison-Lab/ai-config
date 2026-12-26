@@ -576,6 +576,23 @@ Measured after it, removing the call from the consumer outright left both suites
 Whether the checker still calls the helper, and calls it early enough to act, is a call-site property no extraction can assert.
 It was restored with a behavioural test in a later commit.)
 
+## Hand-copying a file into a second repository
+
+Copying a file from one repository to another by hand is work a sync already does, and it is banned for the same reason as the rest of this page.
+On 2026-12-20 the Racket engine in three course sites and `watch-callouts.lua` in five had each drifted between copies, so a fix in one copy reached no other
+([ai-config#6964](https://github.com/Morrison-Lab/ai-config/issues/6964)).
+
+A file that two or more repositories use has one canonical repository.
+Every other repository receives it by one of three routes:
+
+- a sync workflow with a manifest, such as qwt's `sync-site-scaffolding.yml`
+- a Quarto extension, updated with `quarto add` or `quarto update`
+- a package or a submodule
+
+- **Do:** choose the canonical home and set up a route before the file reaches a second repository, and fix the file only in its canonical home.
+- **Do:** file an issue to move a hand-made copy onto a route when you notice one.
+- **Don't:** paste a file across repositories "for now", or edit a received copy.
+
 ## In review
 
 Flag these with the same weight as the other principle-level findings:
@@ -586,6 +603,8 @@ Flag these with the same weight as the other principle-level findings:
   settles it.
 - A new rule written into prose where a hook, a CI step, or an assertion
   could decide the same thing mechanically.
+- A file added by hand that matches a file in another lab repository, or an
+  edit to a synced or vendored path outside that path's sync PR.
 - Two hand-written checks in one diff that ask the same question of the same
   corpus, where the second could have re-run the first.
 - Conversely, a new instrument standing in for a judgment it cannot make,

@@ -1261,6 +1261,7 @@ See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-
 On a transcript or report that says the session's network settings, network policy, allowlist or agent proxy blocked a host, or that asks Ezra to allow a host in those settings, check that the agent requested access first: a `request_access` call in the built-in browser, or an `update_environment` card adding the host.
 Report a source skipped, a hand-off to Ezra ("allow `stanford.edu` and I'll read it"), allowlist lines given to paste, or a Remote Control fetch of the host, with no access request behind it, including wordings `hooks/no-blocked-host-without-access-request.py` does not match.
 Do not report one that names the request and its result, or a 403 that the site's own server returned after access was granted.
+Report an unreachable source with no stated cause (blocked host, 404 or moved page, paywall, print only), and any description of a page the transcript never fetched.
 See [`standing-habits-from-ezra`](../../shared/workflow/standing-habits-from-ezra.md#request-access-to-a-blocked-host) (Ezra, 2026-12-10: "always request domain access").
 
 ## Pre-existing failures left unfixed
@@ -1286,6 +1287,12 @@ On a transcript or report where the agent told the user a PR was ready for revie
 Report a ready claim made while the preview deploy was queued or running, or made from a preview read older than the last push.
 `hooks/no-ready-before-preview.py` catches the common wordings; report the ones it missed.
 See [`check-the-renders`](../../shared/workflow/check-the-renders.md).
+
+## A card that leaves the typed line for later
+
+On a transcript or thread post, flag a decision card about merging a content PR when the same turn gives no fenced merge line, or gives `mwc` where the open item is a rebutted review finding.
+Flag a card about a step that the classifier of a Remote Control session refused, since a tap does not clear that refusal.
+See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#asking-for-a-merge-word).
 
 ## Merge lines before the head's preview deploys
 
@@ -1722,6 +1729,12 @@ Flag one that could use the PID saved at launch ([`terminate-superseded-tasks`](
 On a diff, commit message or PR body that calls a named repository public, run `python3 scripts/repo-visibility.py OWNER/REPO` for it, and report a claim the script contradicts.
 `hooks/no-unread-repo-visibility-claim.py` does not read the files a commit holds.
 See [`fact-check-prose`](../../shared/writing/fact-check-prose.md) and [ai-config#7348](https://github.com/Morrison-Lab/ai-config/issues/7348).
+
+## File copied by hand between repositories
+
+On a diff that adds a script, filter, engine or stylesheet, search the lab's other repositories for its name, and flag a match that no sync workflow, Quarto extension, package or submodule carries.
+Flag an edit to a path listed in `.github/site-scaffolding.json` or under `_extensions/Morrison-Lab/` when the PR is not that path's sync PR.
+See [`deterministic-tools`](../../shared/principles/deterministic-tools.md#hand-copying-a-file-into-a-second-repository).
 
 ## Corrected value that stays elsewhere
 

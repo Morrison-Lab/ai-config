@@ -26,7 +26,29 @@ def reply(text):
     }]}}
 
 
+def denied(repo, error=True):
+    """The tool result no-unnamed-repo-pr.py's deny leaves in the transcript."""
+    return {"type": "user", "message": {"content": [{
+        "type": "tool_result", "tool_use_id": "t", "is_error": error,
+        "content": "MECHANISTIC PROHIBITION: no PR in a repository the user never named (ai-config#5780). "
+                   f"Target: `{repo}` (create_pull_request); home repo: `morrison-lab/mds`. Ask the user."}]}}
+
+
 CASES = [
+    ([TOOL, denied("morrison-lab/lds"), say("May I open a PR in Morrison-Lab/lds for the memory note?")], False,
+     "an ask the repository-scope deny requires is allowed (ai-config#6136)"),
+    ([TOOL, denied("morrison-lab/lds"), say("Would you like me to open a PR in lds?")], False,
+     "the short repository name counts"),
+    ([TOOL, denied("morrison-lab/lds"), say("May I open a PR in Morrison-Lab/mds?")], True,
+     "an ask about the home repository still blocks after a deny elsewhere"),
+    ([TOOL, denied("morrison-lab/lds"), say("Updated the lds notes. May I open a PR in Morrison-Lab/mds?")], True,
+     "naming the refused repository in another sentence does not exempt the ask"),
+    ([TOOL, denied("morrison-lab/lds"), say("May I open a PR in lds? May I open a PR in mds?")], True,
+     "an exempt ask does not cover a second one"),
+    ([TOOL, denied("morrison-lab/lds"), say("The note is ready. May I open a PR in `Morrison-Lab/lds`?")], False,
+     "the repository may be named in a code span"),
+    ([TOOL, denied("morrison-lab/lds", error=False), say("May I open a PR in Morrison-Lab/lds?")], True,
+     "a file that quotes the deny text is not a deny"),
     ([TOOL, say("May I push this branch and open a pull request?")], True,
      "direct push and PR authorization ask blocks"),
     ([TOOL, say("Would you like me to open a PR now?")], True,

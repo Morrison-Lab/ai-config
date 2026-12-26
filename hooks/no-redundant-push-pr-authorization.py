@@ -14,6 +14,8 @@ because they need explicit authorization under the merge and push safeguards.
 An explicit request remains permitted when the transcript says the membership
 or access gate for an external repository is unverified: that gate is stricter
 than the ordinary standing grant.
+So does a request whose own sentence names a repository
+`no-unnamed-repo-pr.py` refused a PR in, since asking the user is the only remedy that refusal offers (ai-config#6136).
 
 The reader is imported from ``no-offer-to-file.py`` so project-thread reply
 payloads, Antigravity transcripts, and code-fence stripping stay consistent.
@@ -65,6 +67,34 @@ UNVERIFIED_ACCESS = re.compile(
     re.I,
 )
 
+SCOPE_DENY = "no PR in a repository the user never named"
+DENIED_REPO = re.compile(r"`([\w.-]+/[\w.-]+)` \(")
+
+
+def scope_denied_repos(path):
+    """Repositories a failed tool call says `no-unnamed-repo-pr.py` refused, lower case."""
+    repos = set()
+    with open(path, encoding="utf-8", errors="replace") as stream:
+        for line in stream:
+            if SCOPE_DENY not in line:
+                continue
+            try:
+                content = (json.loads(line).get("message") or {}).get("content")
+            except (ValueError, AttributeError):
+                continue
+            for block in content if isinstance(content, list) else []:
+                if isinstance(block, dict) and block.get("type") == "tool_result" and block.get("is_error"):
+                    targets = json.dumps(block.get("content")).split(SCOPE_DENY)[-1].split("home repo:")[0]
+                    repos.update(name.lower() for name in DENIED_REPO.findall(targets))
+    return repos
+
+
+def asks_about_denied_repo(path, text):
+    """True when every sentence that asks names a refused repository, by full or short name."""
+    names = {repo.split("/")[1] for repo in scope_denied_repos(path)}
+    asks = [ask for ask in re.split(r"[.?!]\s|\n", text) if RX.search(ask)]
+    return bool(asks) and all(names & set(re.findall(r"[\w.-]*\w", ask.lower())) for ask in asks)
+
 
 def main() -> int:
     try:
@@ -72,14 +102,15 @@ def main() -> int:
     except Exception:
         return 0
 
-    text = last_assistant_text(payload.get("transcript_path") or "")
+    path = payload.get("transcript_path") or ""
+    text = last_assistant_text(path)
     if not text:
         return 0
     prose = strip_code(text)
     if FORCE_PUSH.search(prose) or UNVERIFIED_ACCESS.search(prose):
         return 0
     hit = RX.search(prose)
-    if not hit:
+    if not hit or asks_about_denied_repo(path, text):
         return 0
 
     key = hashlib.sha256(text.encode()).hexdigest()[:16]

@@ -1,21 +1,16 @@
-An **informal definition** is prose that does the work of defining a
-concept --- naming it, giving it a precise meaning, often an equation or an
-`\eqdef` --- without using the project's formal definition construct. In a
-Quarto book or site, that construct is the theorem-like crossref div
-(`{#def-...}`, and its siblings `{#thm-...}`, `{#lem-...}`, `{#cor-...}`);
-in other repo types the equivalent might be a docstring, a glossary entry,
-or a spec's defined-terms list. Either way, a concept defined only in
-running prose never gets a stable id, so nothing downstream can cite it,
-and [`definition-crossrefs.md`](definition-crossrefs.md)'s
-hyperlink-on-first-mention check has nothing to link to.
+# Find definitions that never became definition divs
 
-This is a **different gap** from what `definition-crossrefs.md` catches.
-That check assumes a defining div exists somewhere and verifies mentions
-link to it in the right order, flagging a term as "undefined" only when no
-div defines it *anywhere*. This check catches the case in between: the
-concept **was** defined --- with definition-grade precision --- just not
-inside the formal construct, so `definition-crossrefs.md`'s div-position
-comparison never sees it as a definition to track in the first place.
+Find each concept that the prose defines without a formal definition block, and give it one.
+psw holds the rules for definitions: [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) and [Naming terms](https://morrison-lab.github.io/psw/chapters/naming-terms.html).
+Read both before writing or reviewing a definition div, rather than trusting a search of this repository to find a rule.
+This file holds only what an agent needs in addition: how to find the misses, how to confirm them, and how to fix them.
+
+An **informal definition** is prose that names a concept and gives it a precise meaning, often with an equation or an `\eqdef`, outside the project's formal definition construct.
+In a Quarto book or site, that construct is the theorem-like crossref div (`{#def-...}`, and its siblings `{#thm-...}`, `{#lem-...}`, `{#cor-...}`).
+In other repo types it might be a docstring, a glossary entry, or a spec's defined-terms list.
+A concept defined only in running prose has no stable id, so nothing downstream can cite it,
+and the hyperlink-on-first-mention check in [`definition-crossrefs.md`](definition-crossrefs.md) has nothing to link to.
+That check compares mentions with the position of the defining div, so it never sees a definition that has no div.
 
 ## The detection heuristic
 
@@ -128,15 +123,7 @@ definition whose statement happens to use the word "and" is not.
 
 **Shape 3: a definition div carries motivation, justification, or
 "why this matters" commentary that isn't part of the definition itself.**
-A definition div's job is to state what something *is*, precisely and
-citably.
-A sentence explaining why the definition is useful, reassuring the
-reader that a property is expected rather than a bug, or motivating the
-next section is a different kind of content --- true, often valuable,
-and not part of the thing being defined.
-Left inside the div, it does the same damage nesting does: a reader who
-wants to cite "what X is" gets X's precise statement bundled with
-opinion about X, and the div grows past the one job it exists to do.
+psw's guidelines keep examples, special cases, motivation, and caveats out of a definition block.
 
 The tell is a sentence inside a `{#def-...}`/`{#thm-...}` div that could
 be deleted without changing what the defined quantity or claim *is* ---
@@ -176,34 +163,24 @@ Fix step 5 below says which box each one moves to.
 
 ## A definition stated in words also gets a symbolic form
 
-psw's [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) already require it:
-"State technical definitions and results in both prose and a display equation",
-and [Give a defined quantity its expression and its prose reading](https://morrison-lab.github.io/psw/chapters/defining-terms.html#give-a-defined-quantity-its-expression-and-its-prose-reading)
-shows the pair.
-mcs#242 still shipped the definition of "operation" in words only,
-and Ezra asked (2026-12-07): "why didn't you add an equivalent symbolic expression?"
-The fix named the operation $g$ and added
-`$$g: \underbrace{S \times \cdots \times S}_{k \text{ copies}} \to S$$ {#eq-operation}`.
-Read those psw sections before writing a definition div, rather than trusting a search of this repository to find them.
-A term with no mathematical form, such as "active voice", keeps its prose definition alone, as psw says.
+psw holds the rule: [Give a defined quantity its expression and its prose reading](https://morrison-lab.github.io/psw/chapters/defining-terms.html#give-a-defined-quantity-its-expression-and-its-prose-reading).
+A term with no mathematical form, such as "active voice", keeps its prose definition alone.
+Ezra asked for the missing half on 2026-12-07 (mcs#242, the definition of "operation"): "why didn't you add an equivalent symbolic expression?"
 
-- **Do:** follow the words of a definition with a labeled display that says the same thing in symbols, naming the object with a symbol first if the words gave it none.
+- **Do:** follow the words of a definition with a labeled display that says the same thing in symbols, naming the object with a symbol first if the words gave it none, as in `$$g: \underbrace{S \times \cdots \times S}_{k \text{ copies}} \to S$$ {#eq-operation}`.
 - **Don't:** leave a quantitative definition in words only, or put its symbolic form in a later example or remark.
 
 ## Rewording a passage keeps its formulas
 
-When you edit prose, a code comment, a caption or a plot label, every formula in the old version stays in the new one.
-Fix an outdated symbol by changing that symbol, not by rewriting the sentence around it.
-psw states the reader-facing rule at [`#keep-the-formula-when-you-reword-the-passage`](https://morrison-lab.github.io/psw/chapters/mathematical-writing.html#keep-the-formula-when-you-reword-the-passage).
-
-A notation cleanup in [rme#1612](https://github.com/Morrison-Lab/rme/pull/1612) turned the comment `# plot the cumulative hazard H(t) = -log(S(t))` into words only, when only the letter `H` was at issue.
-Ezra asked (2026-12-24): "why was the symbolic expression `H(t) = -log(S(t))` removed?", and then "did you similarly remove symbolic math anywhere else".
+psw holds the rule: [Keep the formula when you reword the passage](https://morrison-lab.github.io/psw/chapters/mathematical-writing.html#keep-the-formula-when-you-reword-the-passage).
+It covers prose, code comments, captions, and plot labels.
+Ezra asked on 2026-12-24, about a comment in [rme#1612](https://github.com/Morrison-Lab/rme/pull/1612): "why was the symbolic expression `H(t) = -log(S(t))` removed?", and then "did you similarly remove symbolic math anywhere else".
 Five more pull requests from the same work had, because each rewrite was checked for style and none was compared with the math it replaced.
 
 - **Do:** before committing a rewording, read the removed lines of the diff, and find each formula again on the added lines or at the place you moved it to and linked.
 - **Do:** when a removal is intended, because the formula was wrong or a check allows one equation per definition, say so in the pull request and name where the formula went.
-- **Don't:** delete a formula to satisfy a check on notation, line length or one equation per div.
-  Move it to a sentence, display or remark after the div.
+- **Don't:** delete a formula to satisfy a check on notation, line length, or one equation per div.
+  Move it to a sentence, display, or remark after the div.
 
 ## The display must define the term, and only the term
 
@@ -328,165 +305,58 @@ is the sibling case in
 
 ## A bolded keyword is one signal; every defined term gets its own div
 
-PSW's [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms)
-is the canonical statement: one `#def-` div per term, commentary after the div,
-and a bolded term in running prose treated as an inline definition to convert.
-A synonym (*learning*, *training*, *fitting*) goes in the div's title and in its text, and a near-synonym goes in the div or in a callout beside it
-([Name the synonyms](https://morrison-lab.github.io/psw/chapters/naming-terms.html#name-the-synonyms)).
+psw's guidelines ask for one `#def-` div per term, with commentary after the div, and treat a bolded term in running prose as an inline definition to convert.
+Its [Name the synonyms](https://morrison-lab.github.io/psw/chapters/naming-terms.html#name-the-synonyms) section says where synonyms and near-synonyms go.
+This file is how an agent checks those rules.
 In lecture material, a definition or theorem div follows an exercise that asks for it,
 placed after that exercise's informal solution rather than inside it;
-Morrison-Lab/mln's [`AUTHORING.md`](https://github.com/Morrison-Lab/mln/blob/main/AUTHORING.md#lectures-are-built-from-exercise-and-solution-pairs)
-is the canonical statement.
-This skill is how that rule is checked.
+Morrison-Lab/mln's [`AUTHORING.md`](https://github.com/Morrison-Lab/mln/blob/main/AUTHORING.md#lectures-are-built-from-exercise-and-solution-pairs) is the canonical statement.
 
 ## Cite the Wiktionary entries of a defined phrase's meaningful parts
 
-- **Do:** in a `#def-` div, cite the Wiktionary entry of the bolded defined name as an ordinary `[@key]` citation at the end of the defining sentence, with a `@misc` bibliography entry keyed `wiktionary_<entry>` or `wikipedia_<article>` (Ezra, 2026-12-16: "instead of hyperlinking definitions to Wiktionary/Wikipedia, let's just cite them normally").
-  When the name is a phrase, work from its first word: cite the longest run of words that has a Wiktionary entry or a Wikipedia article, preferring Wiktionary when both have one, then repeat from the next word (Ezra, 2026-12-09).
-  So a definition of a **breadth-first search tree** cites two entries, `@wiktionary_breadth_first_search` and `@wiktionary_tree`, and one of an **equivalence relation** cites one.
-- **Don't:** hyperlink the bolded name to Wiktionary or Wikipedia, split a phrase that has an entry of its own into its words, cite a prefix or a root by itself (no "con-" for *congruent*), or leave a phrase uncited because the whole phrase has no entry.
-- PSW's [Cite the Wiktionary or Wikipedia entries for a defined name](https://morrison-lab.github.io/psw/chapters/naming-terms.html#cite-defined-name-entries) carries the canonical statement, as of [psw#835](https://github.com/Morrison-Lab/psw/pull/835).
-- gha's [`check-def-wiktionary`](https://github.com/Morrison-Lab/gha/blob/main/website/reference/check-def-wiktionary.qmd) checks which entries exist and whether they are cited ([gha#2489](https://github.com/Morrison-Lab/gha/pull/2489)).
-  Whether an entry fits the sense is a judgment it leaves to the reviewer (`wrong-sense` comments).
+psw holds the rule: [Cite the Wiktionary or Wikipedia entries for a defined name](https://morrison-lab.github.io/psw/chapters/naming-terms.html#cite-defined-name-entries).
+Read that section for the citation form, the bibliography keys, and how to split a phrase into the runs of words that have entries.
+
+gha's [`check-def-wiktionary`](https://github.com/Morrison-Lab/gha/blob/main/website/reference/check-def-wiktionary.qmd) checks which entries exist and whether they are cited ([gha#2489](https://github.com/Morrison-Lab/gha/pull/2489)).
+Whether an entry fits the sense is a judgment that it leaves to the reviewer (`wrong-sense` comments).
 
 ## A definition says what the term is, not what it does
 
-- **Do:** make the defining sentence of a noun's definition an identity: "A **function** from $A$ to $B$ *is* a subset of $A \times B$ that contains, for each $a \in A$, exactly one pair whose first entry is $a$."
-  Put what the term does ("a function assigns to each input exactly one output") in a remark after the div, as the intuition.
-- **Don't:** define a noun by its behaviour, as mcs#454 did: "A function $f : A \to B$ assigns to each element $a \in A$ exactly one element $f(a) \in B$."
-  Ezra asked (2026-12-21) "that says what it does, not what it is?"
-  ([mcs#458](https://github.com/Morrison-Lab/mcs/issues/458)).
+psw holds the rule: [Define a term by what it is, not by what it does](https://morrison-lab.github.io/psw/chapters/defining-terms.html#define-by-what-it-is).
+Ezra asked about a definition of "function" on 2026-12-21 ([mcs#458](https://github.com/Morrison-Lab/mcs/issues/458)): "that says what it does, not what it is?"
+
 - When the identity needs a term the reader has not met yet, check the page order and pick a form built from terms defined earlier.
-  mcs chose the subset of $A \times B$ because Cartesian products come before Functions, and its relation definition comes after.
+  mcs defines a function as a subset of $A \times B$ because its Cartesian products come before Functions and its definition of a relation comes after.
 - A definition of a verb ("an algorithm **computes** $f$ when ...") or of a property ("$A$ is **closed under** ...") says when the term applies, and is not a case of this rule.
-- Check: `python3 scripts/check-definition-divs.py predicate <files>` lists noun definitions whose first sentence puts an action verb before any copula, and [`warn-definition-by-action-on-push.py`](../../hooks/warn-definition-by-action-on-push.py) runs the same check on the definition divs a push touches.
+- `python3 scripts/check-definition-divs.py predicate <files>` lists noun definitions whose first sentence puts an action verb before any copula, and [`warn-definition-by-action-on-push.py`](../../hooks/warn-definition-by-action-on-push.py) runs the same check on the definition divs that a push touches.
   A hit is a candidate: a definition of a process may name what it produces.
-- No sweep of existing definitions: the check is for new and changed divs.
+- Do not sweep existing definitions: the check is for new and changed divs.
 
 ## A misnomer is explained where it is defined
 
-- Explain a misnomer in its definition div, or in a remark div immediately after the definition (and after its example, where a rule puts the example right after).
-  Say what the term actually means and why the name suggests something else.
-  PSW's [Keep an entrenched misnomer, and clarify it once](https://morrison-lab.github.io/psw/chapters/naming-terms.html#keep-an-entrenched-misnomer) is the canonical statement.
-- No pattern check can tell a misleading name from an accurate one, so this is a reviewer instruction, not a hook.
+psw holds the rule: [Keep an entrenched misnomer, and clarify it once](https://morrison-lab.github.io/psw/chapters/naming-terms.html#keep-an-entrenched-misnomer).
+The explanation goes in the definition div, or in a remark div right after the definition and its example.
+No pattern check can tell a misleading name from an accurate one, so this is a reviewer instruction, not a hook.
 
 ## Among equivalent definitions, the definition is the one the name means
 
-- **Do:** when a concept has several equivalent definitions, define it by the one most directly tied to the plain-language meaning and etymology of its name, and state each other form as a result (theorem, lemma, corollary or proposition) with its proof or a cited one (Ezra, 2026-12-09).
-  *Congruent* comes from Latin *congruere*, "to agree", so congruence modulo $n$ is defined by equal remainders, and $n \divides (a - b)$ is a theorem (mcs, thread "Move congruence out of the contrapositive chapter").
+psw holds the rule: [Among equivalent definitions, choose the one that the name means, and state the others as results](https://morrison-lab.github.io/psw/chapters/defining-terms.html#choose-the-definition-the-name-means).
+Which form a name means is a judgment about language, not a pattern that a script can match, so this is a reviewer instruction, not a hook.
+
+- **Do:** state each other form as a result (theorem, lemma, corollary, or proposition) with its proof or a cited one.
 - **Don't:** pick the form that is shortest, or easiest to prove with, or that the current chapter happens to have the tools for, and leave the name's meaning to a remark.
-- When the name's meaning does not pick a form (a person's name, say), choose the form that shows the most important property.
-- PSW's [rule on equivalent definitions](https://morrison-lab.github.io/psw/chapters/defining-terms.html#choose-the-definition-the-name-means) is the canonical statement, as of [psw#795](https://github.com/Morrison-Lab/psw/pull/795).
-- Which form a name means is a judgment about language, not a pattern a script can match, so this is a reviewer instruction, not a hook.
 
-## Worked before-and-after example: tightening definitions and extracting formal theorems
+## Example: tightening a definition, and turning a note into a theorem
 
-A definition should be as clear, explicit, structured, and concise as possible:
-state what the concept is without redundant phrasing,
-and elevate mathematical consequences or equivalences into formal, citable theorems.
-The refactor in
-[`Morrison-Lab/pds#22`](https://github.com/Morrison-Lab/pds/pull/22)
-demonstrates both techniques:
+[pds#22](https://github.com/Morrison-Lab/pds/pull/22) applies two of psw's guidelines, "Make a definition as concise as possible" and [Put only the defining equation in a definition](https://morrison-lab.github.io/psw/chapters/defining-terms.html#put-only-the-defining-equation-in-a-definition), to the definition of a probability measure:
 
-### Tightening `def-probability` by eliminating redundant conditions
-
-The probability measure definition was originally written with an unnecessary
-preamble and redundant bulleted conditions:
-
-**Before (redundant and cluttered):**
-
-```markdown
-A **probability measure** on a [sample space](#def-sample-space) $\Omega$,
-often denoted $\Pr()$ or $\P()$,
-is a function that assigns a number $\Pr(A)$ to each [event](#def-event) $A$
-and satisfies:
-
-- $\Pr$ is a [measure](#def-measure) on the events of $\Omega$.
-- The whole sample space has probability 1: $\Pr(\Omega) = 1$.
-```
-
-*Critique*:
-"is a function that assigns a number $\Pr(A)$ to each event $A$" is redundant
-because being a measure on events already means assigning a value to each event.
-Furthermore, having only a single condition left beyond being a measure
-($\Pr(\Omega) = 1$) makes a bulleted list unnecessary scaffolding.
-
-**After (concise and explicit):**
-
-```markdown
-A **probability measure** on a [sample space](#def-sample-space) $\Omega$,
-often denoted $\Pr()$ or $\P()$,
-is a [measure](#def-measure) on the [events](#def-event) of $\Omega$
-that gives the whole sample space probability 1:
-
-$$\Pr(\Omega) = 1$$
-```
-
-*Improvement*:
-The definition states the concept in one direct sentence,
-embeds the condition as a prominent display equation,
-and eliminates the redundant clause and bullet list.
-
-### Elevating informal equivalence notes into a citable theorem
-
-In the same file, the notes after the definition previously made an informal,
-un-citable claim:
-
-**Before (informal equivalence in notes):**
-
-```markdown
-::: notes
-
-Many sources state this definition as three axioms instead
-(the Kolmogorov axioms):
-
-1. For any event $A$, $\Pr(A) \ge 0$.
-2. The probability of the whole sample space is 1:
-   $$\Pr(\Omega) = 1$$
-3. $\Pr$ is [countably additive](#def-countable-additivity):
-   for any [mutually exclusive](#def-mutually-exclusive) events $A_1, A_2, \ldots$,
-   $$\Pr\!\left(\bigcup_{i=1}^{\infty} A_i\right) = \sum_{i=1}^{\infty} \Pr(A_i)$$
-
-The two forms are equivalent.
-The axioms do not list $\Pr(\emptyset) = 0$, but they imply it...
-:::
-```
-
-*Critique*:
-Claiming "the two forms are equivalent" in informal running notes gives
-downstream proofs and notes no stable id to cite,
-leaves the equivalence unproven,
-and clutters the definition notes with a major mathematical result.
-
-**After (formal theorem with two-direction proof):**
-
-```markdown
-:::{#thm-kolmogorov-axioms}
-#### Kolmogorov axioms
-
-A function $\Pr$ that assigns a real number $\Pr(A)$ to each [event](#def-event) $A$
-of a sample space $\Omega$
-is a [probability measure](#def-probability) if and only if it satisfies:
-
-1. For any event $A$, $\Pr(A) \ge 0$.
-2. The probability of the whole sample space is 1:
-   $$\Pr(\Omega) = 1$$
-3. $\Pr$ is [countably additive](#def-countable-additivity):
-   for any [mutually exclusive](#def-mutually-exclusive) events $A_1, A_2, \ldots$,
-   $$\Pr\!\left(\bigcup_{i=1}^{\infty} A_i\right) = \sum_{i=1}^{\infty} \Pr(A_i)$$
-
-:::
-
-::: proof
-Suppose $\Pr$ is a probability measure...
-Conversely, suppose $\Pr$ satisfies the three axioms...
-:::
-```
-
-*Improvement*:
-The equivalence becomes a formal, citable theorem with a complete proof,
-and downstream references (such as in `rme` or course notes) can cite
-`@thm-kolmogorov-axioms` directly.
+- **A redundant clause and list go.**
+  The old text called the measure "a function that assigns a number $\Pr(A)$ to each event $A$" and then listed two conditions.
+  Being a measure on the events already assigns each event a number, and one condition beyond that needs no list.
+  The new text says that it is a measure on the events of $\Omega$ that gives the whole sample space probability 1, and displays $\Pr(\Omega) = 1$.
+- **An informal equivalence becomes a theorem.**
+  A note said that the definition and the Kolmogorov axioms "are equivalent", with no proof and no id to cite.
+  The new text states an "if and only if" theorem, `#thm-kolmogorov-axioms`, with a proof in both directions, so other pages can cite it.
 
 ## Relationship to other checks
 

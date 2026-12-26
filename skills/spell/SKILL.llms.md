@@ -28,6 +28,8 @@ Before committing prose or code comments. A repository’s `CLAUDE.md` pre-commi
 
 3.  **With `spelling`**, follow [`r-pkg-spellcheck`](../../skills/r-pkg-spellcheck/SKILL.llms.md) steps 2 through 5. It runs the same command, and says how to add a word to `inst/WORDLIST` without breaking its sort order and line endings.
 
+    Before a push, `hooks/no-push-with-failing-notes-checks.py` runs the same check on the added lines of a repository that calls gha’s `check-typos.yml`, with the version CI pins, and refuses the push on a misspelling ([ai-config#4760](https://github.com/Morrison-Lab/ai-config/issues/4760)). Run the check yourself first, so the push isn’t refused.
+
 4.  **Report** the misspellings grouped by file. Fix only those your change introduced; say so when none remain.
 
 ## Relationship to other skills

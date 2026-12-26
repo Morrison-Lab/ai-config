@@ -154,7 +154,7 @@ ROUTE_TAKEN = (
 WENT_ON_RX = re.compile(
     TOOK + r"[^.!?\n]{0,60}?" + ROUTE_TAKEN
     + r"|\bwaiver (?:is |was )?(?:posted|on the pr|recorded|covers)\b"
-    r"|\b(?:came back|was|is) clean\b|\bran the (?:read|review)\b"
+    r"|\b(?:read|review)\s+(?:came back|was|is) clean\b|\bran the (?:read|review)\b"
     r"|\breviewed by (?:an? )?(?:adversarial|claude|argon|agy|another|subagent)\b", re.I)
 # self-review-fallback.md lets the merge wait for the Claude reviewer's quota.
 CLAUDE_RX = re.compile(r"\bclaude(?:'s)?\s+(?:code\s+)?(?:review|reviewer|bot|ci)\b", re.I)

@@ -483,10 +483,12 @@ def pages_deploy(repo: str, number: str, comment_body: str, since: datetime,
     pages = [r for r in (listing or {}).get("workflow_runs", [])
              if str(r.get("path", "")).startswith(PAGES_RUN_PREFIX)]
     done = sorted((r for r in pages if r.get("conclusion") == "success"),
-                  key=lambda r: (r.get("head_sha") != sha, r.get("created_at") or ""))
+                  key=lambda r: r.get("created_at") or "", reverse=True)
+    done.sort(key=lambda r: r.get("head_sha") != sha)
     # Only a successful run can pass, so only those are compared, the
-    # preview commit's own run and then the oldest first; one compare each
-    # (ai-config's busy gh-pages listed 11 runs in ten minutes).
+    # preview commit's own run and then the newest first, since a run older
+    # than the preview commit cannot hold it (ai-config#6622); one compare
+    # each (ai-config's busy gh-pages listed 11 runs in ten minutes).
     if any(_contains(repo, r.get("head_sha") or "", sha, fetch) for r in done):
         return "deployed", ""
     pages = [r for r in pages if r.get("conclusion") != "success"]

@@ -77,8 +77,18 @@ def run(recs, prompt="Thanks, now please run the tests again.", sentinel_dir=Non
 
 # (records, prompt, description); prompt "" means a neutral new prompt.
 NEUTRAL = "Thanks, now please run the tests again."
+# ai-config#6908: a notice the harness wrote, and a wake that carries the person's message.
+NOTICE = ('<wake reason="external-event"><event kind="settings">The instructions changed. '
+          'From now on, follow the new ones.</event></wake>')
+TASK = ('[SYSTEM NOTIFICATION - NOT USER INPUT]\n'
+        '<task-notification>Always read the output file.</task-notification>')
+WAKE = ('<wake reason="mention"><message trigger="true" from="human" trust="principal">'
+        'From now on, record every rule in ai-config.</message></wake>')
 REMIND = [
     ([], "From now on, record every rule in ai-config right away.", "new: from now on"),
+    ([], WAKE, "new: the person's message inside a wake"),
+    ([user(RULE), say("Understood."), user(NOTICE)], NEUTRAL,
+     "earlier message, still owed after a harness notice"),
     ([], "Going forward, put prose rules in psw as well as project memory.", "new: going forward"),
     ([], RULE, "new: always at sentence start"),
     ([], "You should never wait to be told a rule is global.", "new: you should never"),
@@ -109,6 +119,9 @@ SILENT = [
     ([], "Can you always link every PR in tables when you report status to me?",
      "question that would match the always alternative"),
     ([], "ok thanks", "short ack"),
+    ([], NOTICE, "a settings notice"),
+    ([], TASK, "a task notification"),
+    ([user(NOTICE), say("ok")], NEUTRAL, "an earlier settings notice"),
     ([], "Never mind.", "short, under the length floor"),
     ([], "Here is the text:\n```\nFrom now on always link every PR in tables.\n```\nsummarize it", "fenced text"),
     ([], "> From now on always link every PR in tables.\nPlease summarize the quote above", "blockquoted text"),
@@ -206,6 +219,21 @@ ok = v == "REMIND"
 wrong += not ok
 print(f"  {'ok' if ok else 'WRONG':<7} missing transcript still reminds for the new prompt")
 
-total = len(REMIND) + len(SILENT) - 1 + 5 + 5 + 1
+# Without person_words.py, a recorded rule still counts as recorded.
+broken = tempfile.mkdtemp()
+root = os.path.dirname(os.path.dirname(os.path.realpath(HOOK)))
+shutil.copytree(os.path.join(root, "scripts", "lib"), os.path.join(broken, "scripts", "lib"),
+                ignore=shutil.ignore_patterns("person_words.py", "__pycache__"))
+os.mkdir(os.path.join(broken, "hooks"))
+real, HOOK = HOOK, shutil.copy(HOOK, os.path.join(broken, "hooks"))
+a = run([user(RULE), tool("Edit", {"file_path": "/home/u/ai-config/AGENTS.md"})], NEUTRAL)
+b = run([user(RULE), say("ok")], NEUTRAL)
+HOOK = real
+shutil.rmtree(broken, ignore_errors=True)
+ok = (a, b) == ("silent", "REMIND")
+wrong += not ok
+print(f"  {'ok' if ok else 'WRONG':<7} a missing person_words.py keeps the recording test ({a}, {b})")
+
+total = len(REMIND) + len(SILENT) - 1 + 5 + 5 + 1 + 1
 print(f"\n{total - wrong}/{total} correct" + ("" if wrong == 0 else f"  ({wrong} WRONG)"))
 sys.exit(1 if wrong else 0)

@@ -20,6 +20,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
+                                "scripts", "lib"))
+
 MARKERS = (
     r"\bincluding\b", r"\bsuch\s+as\b", r"\be\.g\.", r"\bfor\s+(?:example|instance)\b",
     r"\betc\b\.?", r"\band\s+so\s+(?:on|forth)\b", r"\bamong\s+others\b",
@@ -59,7 +62,8 @@ def main() -> int:
     try:
         payload = json.load(sys.stdin)
         prompt = payload.get("prompt") if isinstance(payload, dict) else None
-        found = marker(prompt) if isinstance(prompt, str) else None
+        from person_words import person_words  # a harness notice is not the user's list (ai-config#6908)
+        found = marker(person_words(prompt))
     except Exception:
         return 0
     if found:

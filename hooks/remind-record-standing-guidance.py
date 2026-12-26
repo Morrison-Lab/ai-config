@@ -19,7 +19,8 @@ no code path here that blocks or alters anything.
 WHAT IT CHECKS
 --------------
 Two messages: the new prompt (payload["prompt"]) and the most recent earlier
-human message in the transcript.
+human message in the transcript. Only the person's own words in each count, so a
+harness notice never fires (scripts/lib/person_words.py).
 
   * The new prompt fires immediately when it reads as standing guidance,
     because nothing can have been recorded after a message that just arrived.
@@ -57,6 +58,14 @@ except Exception as _exc:  # broken install: degrade, never block
     print(f"remind-record-standing-guidance: cannot load scripts/lib/tool_names.py ({_exc}); "
           f"no tool call will count as recording a rule", file=sys.stderr)
     tool_names = None
+try:
+    from person_words import person_words
+except Exception as _exc:  # broken install: read the whole prompt, as before
+    print(f"remind-record-standing-guidance: cannot load scripts/lib/person_words.py ({_exc}); "
+          f"a harness notice may read as the user's words", file=sys.stderr)
+
+    def person_words(text):
+        return text
 
 # Shorter messages are acknowledgements ("ok thanks"), not rules.
 MIN_CHARS = 25
@@ -163,7 +172,8 @@ def scan(path):
                 continue
             role = m.get("type") or m.get("role")
             if role == "user":
-                text = _text_of(m)
+                # A harness notice is not the user's words (ai-config#6908).
+                text = person_words(_text_of(m) or "")
                 if text is not None and text.strip():
                     humans.append((i, text))
                 continue
@@ -216,7 +226,10 @@ def main() -> int:
         return 0
 
     prompt = payload.get("prompt")
-    prompt = prompt if isinstance(prompt, str) else ""
+    try:
+        prompt = person_words(prompt) if isinstance(prompt, str) else ""
+    except Exception:
+        return 0
     path = payload.get("transcript_path") or ""
     if not isinstance(path, str):
         return 0

@@ -39,6 +39,13 @@ NO_SEARCH = [user("tag it"), tool("Bash", command="git push origin v1.1.0")]
 SEARCHED = [user("tag it"),
             tool("Bash", command="cd /home/user/ai-config && git grep -il tag origin/main -- skills")]
 GREP_TOOL = [user("tag it"), tool("Grep", pattern="tag", path="/root/.claude/plugins/cache/ai-config")]
+SEARCH_API = [user("tag it"), tool(
+    "Bash", command="gh api -X GET search/code -f q='repo:Morrison-Lab/ai-config tag'")]
+LISTED = [user("tag it"), tool("Bash", command="ls /home/user/ai-config/skills; cat /home/user/ai-config/README.md")]
+READ_ONE = [user("tag it"), tool("Read", file_path="/home/user/ai-config/README.md")]
+NOTICE = [user("tag it"), tool("Grep", pattern="tag", path="/home/user/ai-config"),
+          user("<system-reminder>The date changed.</system-reminder>"),
+          user("[SYSTEM NOTIFICATION - NOT USER INPUT]\n<task-notification>done</task-notification>")]
 STALE = [tool("Grep", pattern="tag", path="/home/user/ai-config"), user("now tag it")]
 
 STUCK_TEXT = ("I couldn't create the v1.1.0 tag. Please create it yourself.\n\n"
@@ -49,6 +56,10 @@ CASES = [
     ("the 2026-12-07 message, no search", STUCK_TEXT, NO_SEARCH, True),
     ("searched with git grep", STUCK_TEXT, SEARCHED, False),
     ("searched with Grep tool", STUCK_TEXT, GREP_TOOL, False),
+    ("searched with gh api search/code", STUCK_TEXT, SEARCH_API, False),
+    ("only listed and printed files", STUCK_TEXT, LISTED, True),
+    ("only read one file", STUCK_TEXT, READ_ONE, True),
+    ("searched before a harness notice", STUCK_TEXT, NOTICE, False),
     ("search before the last user message", STUCK_TEXT, STALE, True),
     ("I'm stuck", "I'm stuck on the proxy.", NO_SEARCH, True),
     ("blocked by the classifier", "The push is blocked by the classifier.", NO_SEARCH, True),

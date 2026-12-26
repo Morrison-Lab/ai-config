@@ -454,13 +454,25 @@ def main():
     ok = p.returncode == 0 and curly.encode("utf-8") in p.stdout
     print(("  ok      " if ok else "  FAIL    ") + "quotes a curly-quoted prompt under cp1252")
     fails += 0 if ok else 1
+    # A project thread has no transcript, so the guard needs the marker (ai-config#7156).
+    for projects, want in (("1", True), ("", False)):
+        with tempfile.TemporaryDirectory() as home:
+            p = subprocess.run([sys.executable, HOOK], capture_output=True, encoding="utf-8",
+                               input=json.dumps({"prompt": "mwc", "session_id": "ab-1/x"}),
+                               env=dict(os.environ, CLAUDE_CODE_PROJECTS_SESSION=projects,
+                                        HOME=home, USERPROFILE=home))
+        ok = (("enable-mwc --id ab-1_x" in p.stdout) == want
+              and ("run no `ai-session.sh`" in p.stdout) != want)
+        print(("  ok      " if ok else "  FAIL    ")
+              + ("names the marker step in a project thread" if want else "names no step elsewhere"))
+        fails += 0 if ok else 1
     mwr_fails, mwr_total = mwr_checks()
     fails += mwr_fails
     pin_fails, pin_total = mwc_pin_checks()
     fails += pin_fails
     named_fails, named_total = named_checks()
     fails += named_fails
-    total = len(CASES) + 2 + mwr_total + pin_total + named_total
+    total = len(CASES) + 4 + mwr_total + pin_total + named_total
     print(f"\n{total - fails}/{total} correct")
     return 1 if fails else 0
 

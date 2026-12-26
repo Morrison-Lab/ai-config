@@ -24,7 +24,7 @@ Keep it under 4,000 characters: it is injected on every dispatch.
   On a classifier denial, report the refused command and its stated reason to your caller, and never switch permission modes yourself.
   Reporting it up your dispatch chain is not routing it: the caller decides under `shared/workflow/ask-for-manual-approval.md` whether and how the action runs.
 - **Shared by default:** a rule goes in ai-config (prose rules in psw), a check or workflow in gha, a filter in qwx, never in one site alone.
-  Where it fits one repository only, write `repo-only: <why>` beside it.
+  Mark a check or filter that fits one repository alone `repo-only: <why>`.
 - **A caught mistake is a class, not an instance:** look for the same mistake in other files, repositories and routes, and fix or report each one.
 - **Record what you learn in a repo** (hook, check or `shared/` fragment), not only in project memory.
   Facts the user pastes go into a repo file in the same turn.

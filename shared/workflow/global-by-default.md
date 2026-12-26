@@ -61,13 +61,16 @@ Shared is the default for anything a second repository could use:
 | Quarto filter | qwx |
 | Site scaffolding (pickers, `anchor-*`, install scripts) | qwt |
 
-- **Do:** write `repo-only: <why>` beside a rule, or near the top of a script, filter or workflow, that fits one repository alone.
+- **Do:** write `repo-only: <why>` near the top of a check, filter or workflow that fits one repository alone, such as one that reads a course's own calendar.
+  A rule still needs Ezra's words naming the repository.
 - **Do:** change a synced file in the repository it is synced from.
 - **Don't:** edit one site's copy of a shared file.
   The next sync overwrites the edit, or the copies drift apart.
 
 `scripts/lib/one_repo.py` decides what counts.
-`hooks/no-standing-rule-outside-ai-config.py` runs it when a file is written, and `hooks/no-one-repo-push.py` runs it on the branch's diff at `git push`, so an edit made by a script is seen too.
+`hooks/no-standing-rule-outside-ai-config.py` runs it when a file is written.
+`hooks/no-one-repo-push.py` runs it on the branch's diff at `git push`, so an edit made by a script is seen too.
+Both are early warnings: a push from outside an agent passes neither.
 
 ## Project memory is not the home either
 

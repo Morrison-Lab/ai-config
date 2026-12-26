@@ -20,6 +20,8 @@ PDS_RULE = ("- **Cross-page references**: the filter finds the page.\n"
             "  In new text, link by the id alone, with no page name (Ezra, 2026-12-26, pds#707).\n")
 PLAIN = "print('ok')\n"
 MANIFEST = ".github/site-scaffolding.json"
+EXT = "_extensions/Morrison-Lab/qwx"
+SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib", "one_repo.py")
 
 
 def manifest(text):
@@ -46,6 +48,7 @@ def repo(files, name="pds", site=True, owner="Morrison-Lab"):
     git(root, "init", "-q", "-b", "main")
     git(root, "remote", "add", "origin", f"https://github.com/{owner}/{name}.git")
     write(root, {"CLAUDE.md": "# Guide\n\n" + OLD_RULE, "tools/check_old.py": PLAIN,
+                 EXT + "/f.lua": "return {}\n", EXT + "/_extension.yml": "version: 1\n",
                  "synced.lua": "return {}\n", MANIFEST: manifest("return {}\n")})
     if site:
         write(root, {"_quarto.yml": "project:\n  type: website\n"})
@@ -60,7 +63,7 @@ def repo(files, name="pds", site=True, owner="Morrison-Lab"):
 
 
 def run(root, command="git push -u origin feature"):
-    out = subprocess.run([sys.executable, HOOK], capture_output=True, text=True, input=json.dumps(
+    out = subprocess.run([sys.executable, HOOK], capture_output=True, encoding="utf-8", errors="replace", input=json.dumps(
         {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": root}))
     return out.stdout
 
@@ -94,6 +97,30 @@ CASES = [
     ("a new check outside a notes site is denied too", {"tools/check_links.py": PLAIN}, {"site": False}, True),
     ("another script outside a notes site passes", {"tools/build.py": PLAIN}, {"site": False}, False),
     ("a new filter is denied", {"filters/number.lua": "return {}\n"}, {}, True),
+    ("a rule credited across two lines is denied",
+     {"CLAUDE.md": GUIDE + "- Link by the id alone (Ezra,\n  2026-12-26).\n"}, {}, True),
+    ("a rule credited with no comma is denied",
+     {"CLAUDE.md": GUIDE + "- Link by the id alone (Ezra 2026-12-26).\n"}, {}, True),
+    ("a typo fixed in an old rule passes",
+     {"CLAUDE.md": "# Guide\n\n" + OLD_RULE.replace("in a link", "in each link")}, {}, False),
+    ("an old rule that grew passes",
+     {"CLAUDE.md": GUIDE + "  A link by the page alone breaks when the page is split in two.\n" * 3}, {}, False),
+    ("an R function named check is not a tool", {"R/check_inputs.R": "f <- 1\n"}, {}, False),
+    ("a new date on an old rule is denied",
+     {"CLAUDE.md": "# Guide\n\n" + OLD_RULE.replace("2026-10-01", "2026-12-26")}, {}, True),
+    ("a pointer in a later paragraph of the item counts",
+     {"CLAUDE.md": GUIDE + PDS_RULE + "\n  Its home is ai-config#7498.\n"}, {}, False),
+    ("a course's data script is not a shared tool", {"tools/make_heart_csv.py": PLAIN}, {}, False),
+    ("a composite action is denied",
+     {".github/actions/a/action.yml": "runs:\n  using: composite\n"}, {}, True),
+    ("a workflow that calls a shared one and runs its own step is denied",
+     {".github/workflows/x.yml": "jobs:\n  a:\n    uses: Morrison-Lab/gha/.github/workflows/x.yml@v3\n"
+                                 "  b:\n    steps:\n      - run: true\n"}, {}, True),
+    ("an edited extension file is denied", {EXT + "/f.lua": "return {1}\n"}, {}, True),
+    ("an updated extension passes",
+     {EXT + "/f.lua": "return {1}\n", EXT + "/_extension.yml": "version: 2\n"}, {}, False),
+    ("a reason below the first lines does not count",
+     {"tools/check_x.py": "x = 1\n" * 70 + "# repo-only: late\n"}, {}, True),
     ("a new filter at the root is denied", {"number.lua": "return {}\n"}, {}, True),
     ("a new filter in qwt, its home, passes", {"number.lua": "return {}\n"}, {"name": "qwt"}, False),
     ("a new check in gha, its home, passes", {"tools/check_links.py": PLAIN}, {"name": "gha"}, False),
@@ -124,12 +151,22 @@ def main():
 
     root = repo({"CLAUDE.md": GUIDE + PDS_RULE, "tools/check_links.py": PLAIN})
     both = run(root)
-    expect("the message names the rule's line", both if "CLAUDE.md:5:" in both else "", True)
+    expect("the message names the rule's line", both if "CLAUDE.md:4:" in both else "", True)
     expect("the message names the check", both if "tools/check_links.py" in both else "", True)
     expect("git -C is followed", run("/", f"git -C {root} push -u origin feature"), True)
+    expect("a push from a subfolder is judged", run(os.path.join(root, "tools")), True)
+    expect("the override passes", run(root, "ALLOW_ONE_REPO=1 git push -u origin feature"), False)
     expect("a commit is not a push", run(root, "git commit -m push"), False)
     expect("outside a repository it passes", run(tempfile.mkdtemp()), False)
-    out = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, text=True)
+    for label, args, code, text in (
+            ("--fail", ["--base", "origin/main", "--fail"], 1, "::error title=check-one-repo-only,file=CLAUDE.md,line=4::"),
+            ("no --fail", ["--base", "origin/main"], 0, "2 finding(s)"),
+            ("an unknown base", ["--base", "nope", "--fail"], 1, "nothing was checked")):
+        ran = subprocess.run([sys.executable, SCRIPT, *args], cwd=root, capture_output=True, encoding="utf-8", errors="replace")
+        if ran.returncode != code or text not in ran.stdout:
+            bad += 1
+            print(f"FAIL: as a script with {label}: {ran.returncode} {ran.stdout[:300]} {ran.stderr[-300:]}")
+    out = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, encoding="utf-8", errors="replace")
     expect("bad input fails open", out.stdout, False)
     print("ok" if not bad else f"{bad} failed")
     return 1 if bad else 0

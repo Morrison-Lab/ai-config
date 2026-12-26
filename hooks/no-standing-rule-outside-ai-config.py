@@ -16,8 +16,8 @@ from the added text:
     a Write, Edit or MultiEdit adds text attributing a rule to Ezra
     to CLAUDE.md, AGENTS.md, .github/copilot-instructions.md or a
     .github/instructions/*.md file of a repository other than ai-config
-    AND the added text neither mentions ai-config (the pointer to the
-        global copy) nor carries a `repo-only:` marker.
+    AND the added text neither names the global copy (ai-config, or a psw,
+        psc or gha issue or PR) nor carries a `repo-only:` marker.
 
 `repo-only: <Ezra's words naming the one repository>` is the escape for a
 rule Ezra scoped to one repository, because global-by-default lets him name
@@ -45,7 +45,7 @@ so an old rule already in the file does not block an unrelated write.
 
 The same holds for a tool. Ezra, 2026-12-26: "and same with the check?", after
 the page-free link check went only into lds's tools/ (ai-config#7498). A Write
-that creates a script, filter or workflow other repositories could use is
+that creates a check, filter or workflow other repositories could use is
 denied by the test in scripts/lib/one_repo.py, unless it says `repo-only: <why>`
 near its top.
 
@@ -59,14 +59,13 @@ import sys
 
 sys.path.insert(0, os.path.join(
     os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
-from one_repo import ADVICE, ATTRIBUTION_RX, new_tool_without_reason  # noqa: E402
+from one_repo import ADVICE, ATTRIBUTION_RX, HOME_RX, new_tool_without_reason  # noqa: E402
 
 TOOLS = {"Write", "Edit", "MultiEdit"}
 TARGET_RX = re.compile(
     r"(^|/)(CLAUDE\.md|AGENTS\.md|copilot-instructions\.md)$"
     r"|(^|/)\.github/instructions/[^/]+\.md$"
 )
-POINTER_RX = re.compile(r"ai-config|repo-only:", re.I)
 
 MEMORY_TOOL_RX = re.compile(r"^mcp__memory__memory_(write|str_replace|append)$")
 # Ezra-attributed or dated-quotation lines: the shapes a standing rule takes in memory.
@@ -195,7 +194,7 @@ def main() -> int:
         if not TARGET_RX.search(path.replace("\\", "/")) or in_ai_config(path):
             return 0
         text = added_text(tool, inp)
-        if not ATTRIBUTION_RX.search(text) or POINTER_RX.search(text):
+        if not ATTRIBUTION_RX.search(text) or HOME_RX.search(text):
             return 0
     except Exception:
         return 0

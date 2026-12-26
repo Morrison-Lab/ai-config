@@ -162,8 +162,8 @@ one of:
   ([`plain-prose`](plain-prose.md), "Never swap a technical term for a plain word").
   `hooks/no-delete-flagged-term.py` denies an edit that rewords a flagged line and drops the term.
   - **Do:** keep the term and write `[finite](#def-finite-set)`, with no page name, even when the definition is on another page.
-    The lab's `cross-page-refs` filter (qwx) finds the page, so the link survives a page split.
-    Name the page only on a site without that filter, or for an id the filter does not index:
+    A site-wide filter finds the page (`cross-page-refs` from qwx, or lds's `filters/site-xrefs.lua`), so the link survives a page split.
+    Name the page only on a site without such a filter, or for an id the filter does not index:
     an equation, a figure made by a code chunk, an automatic heading id, or an id on several pages
     ([ai-config#7498](https://github.com/Morrison-Lab/ai-config/issues/7498)).
   - **Don't:** copy `page.qmd#id` from an older link beside yours.

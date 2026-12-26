@@ -729,7 +729,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-one-repo-push.py",
             "timeout": 20,
             "script": "no-one-repo-push.py",
-            "why": "ai-config#7498. Ezra, 2026-12-26: \"is 'recording a rule in one repo only' not a mistake you should be learning from\" and \"and same with the check?\". DENIES a `git push` whose diff adds an Ezra-attributed rule to one repository's instruction file with no link to its shared home, a new check, filter, script or workflow in one Morrison-Lab repository, or an edit to one site's copy of a synced file. Reads the diff, so an edit made by a script is seen. `repo-only: <why>` clears the first two. Fails open."
+            "why": "ai-config#7498. Ezra, 2026-12-26: \"is 'recording a rule in one repo only' not a mistake you should be learning from\" and \"and same with the check?\". DENIES a `git push` whose diff adds an Ezra-attributed rule to one repository's instruction file with no link to its shared home, a new check, filter, action or workflow in one Morrison-Lab repository, or an edit to one site's copy of a shared file. Reads the diff, so an edit made by a script is seen. `repo-only: <why>` clears the first two. Fails open."
           },
           {
             "type": "command",

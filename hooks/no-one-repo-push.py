@@ -13,14 +13,20 @@ call. An edit made by a script passes it, and that is how the rule was written
 into pds's CLAUDE.md that evening. This hook reads the branch's diff at
 `git push`, so how the edit was made does not matter.
 
-What counts, and the `repo-only: <why>` way past, are in
-scripts/lib/one_repo.py, which gha's pull request check runs too.
+What counts, and the `repo-only:` way past, are in scripts/lib/one_repo.py.
+
+This is an early warning, not the gate. It reads the commits at HEAD when the
+command starts, so it misses a commit made by the same command, a push of
+another branch, and a push spelled in a way no-oversized-pr-push.py does not
+read (a quoted `git -C` path, `git -c ... push`). It is left simple on purpose:
+the pull request check that ai-config#7498 asks for sees every route.
 
 Fails open on any parse trouble, outside a repository, with no default branch,
 and on any git error.
 """
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.join(
@@ -29,6 +35,7 @@ from one_repo import ADVICE, one_repo_findings  # noqa: E402
 from sibling import load_sibling  # noqa: E402
 
 SHOWN = 5
+ALLOW_RX = re.compile(r"(?:^|[;&|(\s])ALLOW_ONE_REPO=1\s")
 
 
 def message(found):
@@ -41,7 +48,8 @@ def message(found):
             parts += [f"  {path}:{line}: {text[:160]}".rstrip(": ") for path, line, text in hits[:SHOWN]]
             if len(hits) > SHOWN:
                 parts.append(f"  and {len(hits) - SHOWN} more")
-    parts.append("Rule: shared/workflow/global-by-default.md (ai-config#7498).")
+    parts.append("For a deliberate exception, start the command with ALLOW_ONE_REPO=1 and say why in the reply. "
+                 "Rule: shared/workflow/global-by-default.md (ai-config#7498).")
     return "\n".join(parts)
 
 
@@ -50,6 +58,8 @@ def decide(command, cwd):
     push = load_sibling(__file__, "no-oversized-pr-push.py")
     match = push.PUSH.search(command) if push else None
     if not match:
+        return None
+    if ALLOW_RX.search(command):
         return None
     where = push.push_dir(command, cwd) or match.group(1) or cwd
     if not where or not os.path.isdir(where):

@@ -1,131 +1,77 @@
 #!/usr/bin/env python3
 """Find what a branch records in one repository only, though other repositories need it.
 
-One rule set for two callers, so they cannot drift (ai-config#7498):
-
-* `hooks/no-one-repo-push.py` runs it at every `git push` an agent makes.
-* gha's `check-one-repo-only` runs this file as a script on a pull request,
-  which also covers a push made without an agent.
+One rule set for every caller, so they cannot drift (ai-config#7498):
+`hooks/no-one-repo-push.py` at a push, `hooks/no-standing-rule-outside-ai-config.py`
+at a write, and, run as a script, a pull request check. The pull request is the
+gate every change passes through; the hooks only say it earlier.
 
 Shared is the default. `one_repo_findings` reports, in the diff from `base` to HEAD:
 
-* `rule`: a passage added to an instruction file that credits Ezra and links
-  no shared home (ai-config, or a psw, psc or gha issue or PR). A passage is
-  one list item or paragraph. A line the diff also deletes has moved.
-* `tool`: a new script, filter or workflow in a Morrison-Lab notes site (a
-  repository with `_quarto.yml` at its root), or a new check script or workflow
-  in any other Morrison-Lab repository. A workflow that calls a shared one is a
-  caller, so it passes. Tests pass too, and so do the repositories that hold
-  the shared copies (HOMES).
-* `copy`: a file that `.github/site-scaffolding.json` lists as synced from
-  another repository, whose content no longer matches the manifest's sha256.
-  The next sync overwrites such an edit.
+* `rule`: a list item or paragraph of an instruction file that credits Ezra,
+  is new or newly credited, and links no shared home (ai-config, or a psw, psc
+  or gha issue or PR). An item that was reworded or moved is not new.
+* `tool`: a new check script, Lua filter, composite action, or workflow with
+  steps of its own, in a Morrison-Lab repository. A workflow that only calls
+  shared ones passes, and so does a test, a vendored extension, and a
+  repository that holds the shared copies (HOMES).
+* `copy`: an edit to one site's copy of a shared file. That is a file
+  `.github/site-scaffolding.json` lists, whose content no longer matches the
+  manifest's sha256, or a file of an installed Morrison-Lab extension changed
+  without its `_extension.yml`, which every `quarto update` to a new version changes.
 
-`repo-only: <why>` in the passage or in the first lines of the file is the way
-past for something that fits one repository alone. A synced copy has no way
-past, because its source is where the edit belongs.
+`repo-only: <reason>` in the item, or in the first lines of the file, is the
+way past for something that fits one repository alone. For a rule the reason is
+Ezra's words naming that repository. A copy has none, because its source is
+where the edit belongs; `ALLOW_ONE_REPO=1` before the push clears the hook.
 
 As a script: `python3 one_repo.py --base REF [--fail]`, run in the repository.
 """
 import argparse
+import difflib
 import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
-from collections import Counter
 
-# "Ezra, 2026-12-03" / "Ezra said" / "Ezra asked" / "Ezra's rule" / "Ezra's directive"
+# "Ezra, 2026-12-03" / "Ezra 2026-12-03" / "Ezra said" / "Ezra's rule" / "Ezra's directive"
 ATTRIBUTION_RX = re.compile(
-    r"\bEzra(?:,\s*20\d\d-\d\d-\d\d"
+    r"\bEzra(?:,?\s*20\d\d-\d\d-\d\d"
     r"|\s+(?:said|asked|wrote|directed|decided|restated)\b"
     r"|\W{1,2}s (?:rule|directive))"
 )
 INSTRUCTION_RX = re.compile(
-    r"(?:.*/)?(?:CLAUDE|AGENTS|AUTHORING|copilot-instructions)\.md"
+    r"(?:.*/)?(?:CLAUDE|AGENTS|GEMINI|AUTHORING|CONTRIBUTING|REVIEW|copilot-instructions)\.md"
     r"|(?:.*/)?\.github/instructions/[^/]+\.md"
-    r"|\.claude/project-memory\.md"
+    r"|(?:.*/)?\.claude/.+\.md"
 )
 TOOL_RX = re.compile(
-    r"(?:tools|scripts|filters|\.github/scripts)/.+\.(?:py|sh|js|mjs|R|lua|rkt)"
-    r"|[^/]+\.(?:lua|py|js)"
+    r"(?:.*/)?check[-_][^/]+\.(?:py|sh|js|mjs|r|ps1)"
+    r"|(?:.*/)?[^/]+\.lua"
     r"|\.github/workflows/[^/]+\.ya?ml"
-)
-CHECK_RX = re.compile(
-    r"(?:.*/)?check[-_][^/]+\.(?:py|sh|js|mjs|R)|\.github/workflows/[^/]+\.ya?ml"
-)
-TEST_RX = re.compile(r"(?:.*/)?(?:tests?/.*|(?:test[-_][^/]*|[^/]*[-_]test)\.\w+)")
-CALLER_RX = re.compile(r"^\s*(?:-\s+)?uses:\s*Morrison-Lab/(?:gha|ai-config)/", re.M)
+    r"|(?:.*/)?action\.ya?ml", re.I)
+NOT_A_TOOL_RX = re.compile(
+    r"(?:.*/)?tests?/.*|(?:.*/)?(?:test[-_][^/]*|[^/]*[-_]test)\.\w+|_extensions/.*"
+    r"|R/.*")  # an R package's own functions, such as R/check_inputs.R
+OWN_STEP_RX = re.compile(r"^\s*(?:-\s+)?run:", re.M)
 HOME_RX = re.compile(r"ai-config|\b(?:psw|psc|gha)#\d+|repo-only:\s*\S", re.I)
 REPO_ONLY_RX = re.compile(r"repo-only:\s*\S", re.I)
-ITEM_RX = re.compile(r"\s*(?:[-*+]|\d+\.)\s")
+VENDORED_RX = re.compile(r"(_extensions/morrison-lab/[^/]+)/.+", re.I)
+REMOTE_RX = re.compile(r"[:/]([^/:]+)/([^/:]+?)(?:\.git)?/?$")
+NEW_BLOCK_RX = re.compile(r"[-*+] |\d+\. |#{1,6} ")
 MANIFEST = ".github/site-scaffolding.json"
 HEAD_LINES = 60
-REMOTE_RX = re.compile(r"[:/]([^/:]+)/([^/:]+?)(?:\.git)?/?$")
-# The repositories whose files the others install or call.
-HOMES = {"ai-config", "gha", "qwt", "qwx", "macros"}
+SAME_ITEM = 0.6  # the share of an old item that survives in its reworded version
+# The repositories whose files the others install, call or link to.
+HOMES = {"ai-config", "gha", "qwt", "qwx", "macros", "teaching-tools"}
 
 
 def git(where, *args):
     """The output of a git command, or None when it fails."""
-    done = subprocess.run(["git", *args], cwd=where, capture_output=True, text=True,
-                          errors="replace", timeout=15)
+    done = subprocess.run(["git", *args], cwd=where, capture_output=True, encoding="utf-8", errors="replace", timeout=15)
     return done.stdout if done.returncode == 0 else None
-
-
-def passages(diff):
-    """[(path, first line, [added lines])] for each added list item or paragraph.
-
-    An unchanged or deleted line, a blank line, a heading and a new list item
-    each end a passage.
-    """
-    found, path, header, number, current = [], None, False, 0, None
-    for line in diff.splitlines():
-        if line.startswith("diff --git "):
-            path, header, current = None, True, None
-        elif header and line.startswith("+++ "):
-            path = line[6:] if line.startswith("+++ b/") else None
-        elif line.startswith("@@"):
-            header, current = False, None
-            start = re.search(r"\+(\d+)", line)
-            number = int(start.group(1)) if start else 0
-        elif not header and path and line.startswith("+"):
-            text = line[1:]
-            if not text.strip() or text.startswith("#"):
-                current = None
-            else:
-                if current is None or ITEM_RX.match(text):
-                    current = (path, number, [])
-                    found.append(current)
-                current[2].append(text)
-            number += 1
-    return found
-
-
-def deleted_lines(diff):
-    """How often each stripped line text is deleted anywhere in the diff."""
-    count, header = Counter(), False
-    for line in diff.splitlines():
-        if line.startswith("diff --git "):
-            header = True
-        elif line.startswith("@@"):
-            header = False
-        elif not header and line.startswith("-"):
-            count[line[1:].strip()] += 1
-    return count
-
-
-def one_repo_rules(diff):
-    """(path, line, text) for each added passage that credits Ezra and names no home."""
-    deleted = deleted_lines(diff)
-    for path, number, lines in passages(diff):
-        if not INSTRUCTION_RX.fullmatch(path) or HOME_RX.search(" ".join(lines)):
-            continue
-        for offset, text in enumerate(lines):
-            if ATTRIBUTION_RX.search(text) and not deleted[text.strip()]:
-                yield path, number + offset, text.strip()
-                break
 
 
 def owner_and_name(where):
@@ -134,17 +80,78 @@ def owner_and_name(where):
     return (remote.group(1).lower(), remote.group(2).lower()) if remote else ("", "")
 
 
-def tool_pattern(where, is_site):
-    """The paths that count as a shared kind of tool in this repository, or None."""
+def blocks(text):
+    """[(first line, last line, text)]: each top-level list item, paragraph or heading.
+
+    Indented lines belong to the block above them, blank lines between included.
+    """
+    found, after_blank = [], True
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
+            after_blank = True
+            continue
+        if not found or NEW_BLOCK_RX.match(line) or (after_blank and not line[0].isspace()):
+            found.append([number, number, []])
+        found[-1][1] = number
+        found[-1][2].append(line.strip())
+        after_blank = False
+    return [(first, last, " ".join(lines)) for first, last, lines in found]
+
+
+def added_lines(where, base, path):
+    """The line numbers at HEAD that the diff adds to a file."""
+    diff = git(where, "diff", "-M", "--unified=0", "--no-color", "--no-ext-diff",
+               base, "HEAD", "--", path) or ""
+    spans = re.findall(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", diff, re.M)
+    return {n for start, count in spans
+            for n in range(int(start), int(start) + int(count or 1))}
+
+
+def credited(text):
+    """The blocks of a file that credit Ezra."""
+    return [block for block in blocks(text) if ATTRIBUTION_RX.search(block[2])]
+
+
+def credits(text):
+    """The dates and phrases that credit Ezra, with spacing and commas dropped."""
+    return {re.sub(r"[\s,]+", " ", found) for found in ATTRIBUTION_RX.findall(text)}
+
+
+def same_rule(text, was):
+    """True when a block is a reworded or moved `was` that credits Ezra for nothing more."""
+    if not credits(text) <= credits(was):
+        return False
+    old, new = (ATTRIBUTION_RX.sub("", block).split() for block in (was, text))
+    kept = sum(match.size for match in
+               difflib.SequenceMatcher(None, old, new, autojunk=False).get_matching_blocks())
+    return kept >= SAME_ITEM * len(old)
+
+
+def one_repo_rules(where, base):
+    """(path, line, text) for each new block that credits Ezra and names no shared home."""
+    names = (git(where, "diff", "--name-only", "--no-renames", base, "HEAD", "--", "*.md") or "").splitlines()
+    paths = [path for path in names if INSTRUCTION_RX.fullmatch(path)]
+    old = [text for path in paths for _, _, text in credited(git(where, "show", f"{base}:{path}") or "")]
+    for path in paths:
+        added = added_lines(where, base, path)
+        for first, last, text in credited(git(where, "show", f"HEAD:{path}") or ""):
+            if HOME_RX.search(text) or not added.intersection(range(first, last + 1)):
+                continue
+            if not any(same_rule(text, was) for was in old):
+                yield path, first, text
+
+
+def holds_tools(where):
+    """True for a Morrison-Lab repository whose tools other repositories cannot reach."""
     owner, name = owner_and_name(where)
-    if owner != "morrison-lab" or name in HOMES:
-        return None
-    return TOOL_RX if is_site else CHECK_RX
+    return owner == "morrison-lab" and name not in HOMES
 
 
-def gives_no_reason(path, text):
-    """True for a tool that neither calls a shared workflow nor says `repo-only:`."""
-    if path.startswith(".github/workflows/") and CALLER_RX.search(text):
+def is_one_repo_tool(path, text):
+    """True for a tool other repositories could use, with no `repo-only:` reason."""
+    if not TOOL_RX.fullmatch(path) or NOT_A_TOOL_RX.fullmatch(path):
+        return False
+    if path.startswith(".github/workflows/") and not OWN_STEP_RX.search(text):
         return False
     return not REPO_ONLY_RX.search("\n".join(text.splitlines()[:HEAD_LINES]))
 
@@ -159,69 +166,68 @@ def synced_files(where):
 
 
 def one_repo_tools(where, base, synced):
-    """The new scripts, filters and workflows that give no reason to live here."""
-    pattern = tool_pattern(where, git(where, "cat-file", "-e", "HEAD:_quarto.yml") is not None)
-    if pattern is None:
-        return
+    """The new tools that give no reason to live here."""
     added = git(where, "diff", "--name-only", "--diff-filter=A", "-M", base, "HEAD") or ""
     for path in added.splitlines():
-        if path in synced or not pattern.fullmatch(path) or TEST_RX.fullmatch(path):
-            continue
-        if gives_no_reason(path, git(where, "show", f"HEAD:{path}") or ""):
-            yield path
+        if path not in synced and TOOL_RX.fullmatch(path):
+            if is_one_repo_tool(path, git(where, "show", f"HEAD:{path}") or ""):
+                yield path
 
 
 def new_tool_without_reason(full_path, text):
     """True when writing `text` to `full_path` creates a tool `one_repo_tools` reports."""
-    if not full_path or os.path.exists(full_path):
+    if not full_path or os.path.exists(full_path) or not TOOL_RX.fullmatch(os.path.basename(full_path)) \
+            and "/.github/workflows/" not in full_path.replace("\\", "/"):
         return False
-    root = os.path.dirname(os.path.abspath(full_path))
-    while not os.path.exists(os.path.join(root, ".git")):
-        if root == os.path.dirname(root):
-            return False
-        root = os.path.dirname(root)
-    path = os.path.relpath(os.path.abspath(full_path), root).replace(os.sep, "/")
-    pattern = tool_pattern(root, os.path.exists(os.path.join(root, "_quarto.yml")))
-    return bool(pattern and pattern.fullmatch(path) and not TEST_RX.fullmatch(path)
-                and path not in synced_files(root) and gives_no_reason(path, text))
+    folder = os.path.dirname(os.path.abspath(full_path))
+    while not os.path.isdir(folder):
+        folder = os.path.dirname(folder)
+    root = (git(folder, "rev-parse", "--show-toplevel") or "").strip()
+    if not root or not holds_tools(root):
+        return False
+    path = os.path.relpath(os.path.realpath(full_path), os.path.realpath(root)).replace(os.sep, "/")
+    return (is_one_repo_tool(path, text) and path not in synced_files(root)
+            and git(root, "check-ignore", "-q", path) is None)
 
 
 def edited_copies(where, base, synced):
-    """The synced files the branch changes to something other than their source."""
-    changed = git(where, "diff", "--name-only", "--diff-filter=AM", base, "HEAD") or ""
-    for path in changed.splitlines():
-        if path not in synced:
-            continue
-        done = subprocess.run(["git", "show", f"HEAD:{path}"], cwd=where, capture_output=True, timeout=15)
-        if done.returncode == 0 and hashlib.sha256(done.stdout).hexdigest() != synced[path]:
+    """The copies of shared files the branch changes to something other than their source."""
+    changed = (git(where, "diff", "--name-only", "--diff-filter=AM", base, "HEAD") or "").splitlines()
+    for path in changed:
+        vendored = VENDORED_RX.fullmatch(path)
+        if vendored and vendored.group(1) + "/_extension.yml" not in changed:
             yield path
+        elif path in synced:
+            done = subprocess.run(["git", "show", f"HEAD:{path}"], cwd=where, capture_output=True, timeout=15)
+            if done.returncode == 0 and hashlib.sha256(done.stdout).hexdigest() != synced[path]:
+                yield path
 
 
 def one_repo_findings(where, base):
     """[(kind, path, line, text)] for the diff from the merge base with `base` to HEAD."""
+    where = (git(where, "rev-parse", "--show-toplevel") or "").strip() or where
     start = (git(where, "merge-base", base, "HEAD") or "").strip()
-    if not start:
+    if not start or owner_and_name(where)[1] == "ai-config":
         return []
-    diff = git(where, "diff", "-M", "--unified=0", "--no-color", "--no-ext-diff",
-               start, "HEAD", "--", "*.md") or ""
     synced = synced_files(where)
-    rules = [] if owner_and_name(where)[1] == "ai-config" else one_repo_rules(diff)
-    found = [("rule", *hit) for hit in rules]
-    found += [("tool", path, 1, "") for path in one_repo_tools(where, start, synced)]
-    found += [("copy", path, 1, "") for path in edited_copies(where, start, synced)]
+    found = [("rule", *hit) for hit in one_repo_rules(where, start)]
+    if holds_tools(where):
+        found += [("tool", path, 1, "") for path in one_repo_tools(where, start, synced)]
+        found += [("copy", path, 1, "") for path in edited_copies(where, start, synced)]
     return found
 
 
 ADVICE = {
     "rule": "This rule from Ezra is recorded in one repository only. Put it in Morrison-Lab/ai-config "
             "(a prose rule in psw), and link that copy here, as `ai-config#N`. "
-            "If it fits this repository alone, add `repo-only: <why>` to it.",
-    "tool": "This new file reaches one repository only. Put it where the other sites get it too: "
-            "a check or workflow in Morrison-Lab/gha, a filter in qwx, site scaffolding in qwt. "
+            "If Ezra named this repository, quote him: `repo-only: <his words>`.",
+    "tool": "This new file reaches one repository only. Put it where the others get it too: "
+            "a check, action or workflow in Morrison-Lab/gha, a filter in qwx, site scaffolding in qwt. "
             "If it fits this repository alone, say `repo-only: <why>` in a comment near its top.",
-    "copy": f"This file is synced from the repository that {MANIFEST} names, so the next sync "
-            "overwrites this edit. Change it in that repository.",
+    "copy": "This file is one site's copy of a shared file, so the next sync or `quarto update` overwrites "
+            f"this edit. Change it at its source: the repository that {MANIFEST} or the extension's folder names.",
 }
+RULE_URL = "https://github.com/Morrison-Lab/ai-config/blob/main/shared/workflow/global-by-default.md"
 
 
 def main():
@@ -229,14 +235,13 @@ def main():
     parser.add_argument("--base", required=True, help="git ref the branch is compared with")
     parser.add_argument("--fail", action="store_true", help="exit 1 on a finding")
     args = parser.parse_args()
-    if git(".", "rev-parse", "--verify", "-q", args.base + "^{commit}") is None:
-        print(f"::warning::one-repo check: no commit at {args.base}, so nothing was compared.")
-        return 0
+    if not (git(".", "merge-base", args.base, "HEAD") or "").strip():
+        print(f"::error title=check-one-repo-only::No common commit with {args.base}, so nothing was checked.")
+        return 1
     found = one_repo_findings(".", args.base)
     level = "error" if args.fail else "warning"
     for kind, path, line, _ in found:
-        print(f"::{level} title=check-one-repo-only,file={path},line={line}::{ADVICE[kind]} "
-              "Rule: https://github.com/Morrison-Lab/ai-config/blob/main/shared/workflow/global-by-default.md")
+        print(f"::{level} title=check-one-repo-only,file={path},line={line}::{ADVICE[kind]} Rule: {RULE_URL}")
     print(f"check-one-repo-only: {len(found)} finding(s).")
     return 1 if found and args.fail else 0
 

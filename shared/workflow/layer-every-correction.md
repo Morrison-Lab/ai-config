@@ -38,21 +38,38 @@ A mistake you catch yourself gets the same steps as one Ezra catches.
 
 ## Questions the fix has to answer
 
-Ezra, 2026-12-26: "'make sure' means defense in depth and breadth", "breadth also means generality", "how about height", and "how about defense in durability, density, and counter offensiveness".
+Ezra, 2026-12-26: "'make sure' means defense in depth and breadth", "breadth also means generality", "how about height", "how about defense in durability, density, and counter offensiveness", "how about defense in resilience and responsiveness", and "how about defense through organization, coordination, structure, dissemination, etc".
 
 - **Depth:** what catches it when the first layer misses?
 - **Breadth and generality:** what is the widest true statement of the mistake, and which other repositories, file types, routes and roles does it reach?
 - **Height:** what is the highest level (case, rule, process, design) where a fix is still concrete and worth its cost?
 - **Density:** which cases slip through every layer at once?
   Layers that miss the same case count as one layer, so list the routes each one covers and misses.
+- **Thoroughness:** was each place on the breadth list really finished?
+  Give the count checked and the count not checked.
 - **Time:** does the fix cover what exists, what is in progress and what comes next?
 - **Earliness:** what is the earliest moment the mistake can be seen?
 - **Proof:** does the guard stop the real mistake, and does it pass good work?
 - **Durability:** will anyone notice when the guard stops working?
   A hook that fails open looks the same broken as idle, so its test replays the original mistake, and the audit replays it again later.
 - **Counter-offense:** has someone tried to get past the guard, and has the cause that makes the mistake easy been removed?
+  Threats deter nobody here, since a new agent remembers no earlier one being caught;
+  what works is making the wrong way take more effort than the right one.
 - **Cost:** how many false alarms, and how much friction for good work?
 - **Follow-up:** who or what watches it after today?
+- **Organization and dissemination:** who owns the fix, does everyone who needs it receive it, and how does a failure get reported back?
+
+Resilience and responsiveness are about the steps above: carrying on after a guard has failed, and how soon someone notices and acts.
+
+Four design principles, most of them from [Saltzer and Schroeder](https://en.wikipedia.org/wiki/Saltzer_and_Schroeder%27s_design_principles), decide between candidate guards:
+
+- **Check every route:** put the gate where every change passes, which is the pull request.
+  A hook sees one route, so it is an early warning.
+- **Keep the mechanism small:** do not teach a hook every spelling of a command.
+- **Keep it easy to live with:** a guard that stops good work gets switched off.
+- **Keep one source of truth:** a rule or its code lives in one place, and the others link or call it.
+
+[psc#248](https://github.com/Morrison-Lab/psc/issues/248) tracks the general version, with its sources.
 
 Use the fewest layers that cover the real failures.
 The PR description answers the questions that changed the design, not all of them.

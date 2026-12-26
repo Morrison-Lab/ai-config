@@ -810,9 +810,8 @@ The sweep run at fix time found **five**.
 One was a third prescribed command the issue never mentioned and #3081 fixed.
 One was a quoted record of a past failed attempt and was correctly left alone.
 One was excluded as "deleted outright by an open PR", which was the wrong
-disposition: #3024 replaces that line with a guarded form, but #3024 is
-**still open**, so the unguarded filter is live on `main` at
-`hooks/no-unreviewed-pr.py:1912` as this is written.
+disposition: #3024 replaces that line with a guarded form, but the unguarded filter
+stayed live on `main` until #3024 merged on 2026-09-03.
 ai-config#3081's own body carried the caveat --- "that fix rides entirely on #3024
 merging" --- and the first draft of THIS entry dropped it and reported the
 outcome as accomplished, which is the same expiring-state claim the section

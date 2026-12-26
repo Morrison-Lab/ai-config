@@ -495,6 +495,7 @@ cookieconsent.run({
 <li>Run <code>python3 scripts/check-stale-records.py</code> to identify unreferenced memory entries and documentation files not linked from <code>memories/README.md</code> or other catalog files.</li>
 <li>Check for documentation referencing deleted CLI commands, removed options, or obsolete architecture.</li>
 <li>Run <code>python3 scripts/check-links.py</code> (or repo link checker) to ensure no broken relative links exist.</li>
+<li>Run <code>python3 scripts/check-pr-citations.py --all</code> to list prose that still calls a merged or closed PR open, and rewrite each true hit. It matches wording, so skip a hit whose “open” is about something else.</li>
 </ol>
 </section>
 <section id="step-5-verify-reachability-and-boundaries" class="level3">

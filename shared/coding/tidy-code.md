@@ -61,9 +61,8 @@ This holds when the surrounding file already uses `[]`: convert the lines you to
 - **Do:** write `smarket |> dplyr::filter(Year < 2005) |> dplyr::select(Lag1, Lag2)`.
 - **Don't:** write `smarket[smarket$Year < 2005, c("Lag1", "Lag2")]`.
 
-As of 2026-11-10, [psc#112](https://github.com/Morrison-Lab/psc/pull/112) is open
-and adds `lms::base_subset_linter()`, which flags `x[i, ]` and `x[, j]`.
-Until it merges, no check enforces this rule.
+`lms::base_subset_linter()` ([psc#112](https://github.com/Morrison-Lab/psc/pull/112)) flags `x[i, ]` and `x[, j]`,
+in a repository whose lint workflow installs an `lms` version that has it.
 
 **Name an R variable after the quantity it holds, in the notation of the math, with backticks when the name is not syntactic**
 (Ezra, 2026-12-14, on [lds#4033](https://github.com/Morrison-Lab/lds/pull/4033): "use `Pr(y)` etc as variable names using backticks").

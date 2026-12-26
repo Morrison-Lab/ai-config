@@ -117,7 +117,7 @@ Generic Actions-authoring material stays there.
   Tag pushes are denied.
   In remote/web sessions the proxy rejects any ref that isn't the harness-assigned branch with `HTTP 403` --- including `refs/tags/*`.
   **`git push --dry-run` gives a FALSE POSITIVE here** (it prints `* [new tag] …` because the negotiation succeeds, but the real push 403s on the ref update).
-  So you cannot cut tags from such a session --- hand the exact `git tag` + `git push` commands to the user instead.
+  So you cannot cut tags from such a session --- use the routes in [`git-tags.md`](git-tags.md#create-or-move-a-tag-from-a-cloud-session).
   Don't retry the 403 (policy denial, not transient).
 - **A session can be fully READ-ONLY on a repo --- even the harness-assigned branch can be unwritable.**
   Beyond the tag-push case above, some sessions 403 on every write path to a given repo: `git push` to the assigned branch itself (not just other branches --- and `git ls-remote` may show the assigned branch doesn't even exist on the remote yet, so the push 403s trying to create it), plus every GitHub MCP write tool --- `push_files`/branch creation, `create_or_update_file` (contents API), and `add_issue_comment` --- all returning `403 Resource not accessible by integration`.

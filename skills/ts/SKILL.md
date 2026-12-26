@@ -46,7 +46,7 @@ For HACtions: run `bash -n` on all scripts, then trigger a pipeline on
 
 ### 4. Slide the tag (invoke the `slide-tag` skill logic)
 
-Follow the slide-tag procedure:
+Follow the slide-tag procedure (a cloud session gets a 403 on the tag pushes; take a route from [`git-tags.md`](../../memories/git-tags.md#create-or-move-a-tag-from-a-cloud-session)):
 
 ```bash
 git fetch origin main --tags   # FETCH

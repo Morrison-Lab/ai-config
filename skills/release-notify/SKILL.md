@@ -28,6 +28,7 @@ release and file migration issues on every affected consumer repo.
    <migration instructions>"
    git push origin vN   # PUSH
    ```
+   A cloud session gets a 403 on that push; take a route from [`git-tags.md`](../../memories/git-tags.md#create-or-move-a-tag-from-a-cloud-session).
 
 3. **Identify affected consumer repos.** Use multiple strategies (don't rely
    on any single one):

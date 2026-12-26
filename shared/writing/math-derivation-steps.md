@@ -1,74 +1,35 @@
-When writing or reviewing a mathematical derivation --- an algebraic
-manipulation, a proof, a statistical argument --- hold it to a stricter
-completeness bar than ordinary prose reasoning.
+# Show every step of a derivation, and keep each equation simple
 
-This fragment covers three axes.
-The first is **between** displayed lines: how much happens from one line to
-the next.
-The second is **within** a single line: how much structure is packed inside
-one expression.
-That second axis applies to any displayed equation, a standalone definition
-included, not only to a line inside a running derivation, and its remedy
-reaches document scope even though the defect shows up in one line.
-The third is **whether** a line is displayed at all: display versus inline, a decision that is usually never made on purpose rather than made wrongly.
-The last sections cover parentheses that make operator precedence explicit, index and number-set notation, defining notation before its first use, how a derivation is laid out in teaching material, and prose that describes a formula: keeping a function apart from its value.
+Hold a mathematical derivation, such as an algebraic manipulation, a proof, or a statistical argument, to a stricter completeness bar than ordinary prose reasoning.
+psw holds the rules, their reasons, and their examples:
+
+- **Steps:** [One operation per step](https://morrison-lab.github.io/psw/chapters/derivations.html#one-operation-per-step), and [One equals sign per line](https://morrison-lab.github.io/psw/chapters/derivations.html#one-equals-sign-per-line) (Ezra, 2026-10-08)
+- **Size of an expression:** [Making expressions concise](https://morrison-lab.github.io/psw/chapters/notation.html#making-expressions-concise), and [Abstracting sub-expressions you are not manipulating](https://morrison-lab.github.io/psw/chapters/notation.html#abstract-unused-subexpressions)
+- **Displays:** [Display and number the formulas that matter](https://morrison-lab.github.io/psw/chapters/mathematical-writing.html#display-and-number-the-formulas-that-matter), [State in the display where the equation holds](https://morrison-lab.github.io/psw/chapters/mathematical-writing.html#state-in-the-display-where-the-equation-holds), and [Write logical symbols as words in prose, and as symbols in displays](https://morrison-lab.github.io/psw/chapters/mathematical-writing.html#write-logical-symbols-as-words)
+- **Notation:** [Parenthesizing to show precedence](https://morrison-lab.github.io/psw/chapters/notation.html#parenthesizing-to-show-precedence), [Choosing delimiters and scripts](https://morrison-lab.github.io/psw/chapters/notation.html#choosing-delimiters-and-scripts), and [Avoiding double inequalities](https://morrison-lab.github.io/psw/chapters/notation.html#avoiding-double-inequalities)
+- **Prose about a formula:** [Functions and their values](https://morrison-lab.github.io/psw/chapters/functions-variables.html#functions-and-their-values)
+- **Teaching material:** [Presenting a derivation: exercise, solution, theorem, proof](https://morrison-lab.github.io/psw/chapters/defining-terms.html#presenting-a-derivation-exercise-solution-theorem-proof)
+
+Read the sections that bear on the math before you write or review it.
+This file holds only what an agent needs in addition:
+how far to decompose an equation, how to decide between display and inline, what a reviewer checks and reports, and which checks run.
 
 ## Writing: don't skip steps
 
-Write out every intermediate step: every distribution, cancellation,
-substitution, application of a named identity or assumption, and change of
-notation. Don't combine two or more operations into a single displayed line.
-A reader should be able to get from one line to the next by checking a single
-mechanical operation, never by re-deriving an omitted one.
+A reader should get from one line to the next by checking a single mechanical operation, never by re-deriving an omitted one.
+psw lists the combined steps that read as one idea, such as "cancel", or the derivative of a sum together with the chain rule.
+Check each displayed line against [that list](https://morrison-lab.github.io/psw/chapters/derivations.html#one-operation-per-step).
 
-This is stricter than ordinary prose, where combining a few closely related
-points in one sentence is fine --- a derivation's whole value is that each
-line is independently checkable, so skipping a step defeats the purpose even
-when the reader could reconstruct it themselves.
-
-The combined steps that survive self-review are the ones that read as a
-single idea:
-
-- "the chain rule applied to each term of the sum" is two rules (derivative
-  of a sum, then the chain rule);
-- a line that distributes a sum operator *and* substitutes
-  $\sum_i y_i = n \bar{y}$ is at least three operations (split the sum,
-  sum a constant, factor out a constant) before the substitution;
-- plugging in an inner derivative *and* pulling the resulting constant out
-  of the sum;
-- "cancel" as one justification:
-  cancelling $a$ in $a + (b - a)$
-  removes the parentheses ($a + b - a$),
-  reorders the terms ($b + a - a$),
-  groups the two that cancel ($b + (a - a)$),
-  replaces $a - a$ with $0$ ($b + 0$),
-  and drops the $+ 0$;
-- "cancel" for factors:
-  cancelling $n$ in $n \cdot \frac{b}{n}$
-  rewrites the division as multiplication by a reciprocal ($n \cdot (b \cdot \frac{1}{n})$),
-  removes the parentheses ($n \cdot b \cdot \frac{1}{n}$),
-  reorders the factors ($b \cdot n \cdot \frac{1}{n}$),
-  groups the two that cancel ($b \cdot (n \cdot \frac{1}{n})$),
-  replaces $n \cdot \frac{1}{n}$ with $1$ ($b \cdot 1$),
-  and drops the $\cdot 1$;
-- prose such as "setting this to zero and dividing by $-2n$ gives",
-  which hides two operations in a sentence rather than a line.
-
-Check each line against those tells:
-
-- **Do:** give each displayed line one operation and its own
-  justification, and prove a fact the step relies on (deviations from a
-  mean sum to zero) in its own block or exercise before citing it.
-- **Don't:** label a line with one justification that names a rule while
-  the line also applies a second rule or a substitution, as sds#54's first
-  OLS solutions did ("(inner derivative is $-1$)" over a line that also
-  factored and summed).
+- **Do:** give each displayed line one operation and its own justification, and prove a fact the step relies on in its own block or exercise before citing it.
+- **Don't:** label a line with one justification that names a rule while the line also applies a second rule or a substitution, as sds#54's first OLS solutions did ("(inner derivative is $-1$)" over a line that also factored and summed).
+- **Don't:** change the notation in the same line as another operation.
 
 ### Give every step a reason
 
 The justification that each displayed line needs is written beside it, the first equality included:
 a definition, a named result, an assumption, or the operation.
 A line with nothing beside it hides a skipped step, because nobody had to say what the step was.
+psw asks for [a justification on each line](https://morrison-lab.github.io/psw/chapters/derivations.html#one-operation-per-step).
 Two cases need nothing beside the line: arithmetic on numbers, and a one-step or two-step display whose introducing sentence gives the reason.
 
 - **Do:** write "LOTUS" beside the line that turns $\Exp[f(X)]$ into a sum.
@@ -82,29 +43,12 @@ When the sentence before the display says "from the definition", the first right
 
 ### Say in the display where it holds, with quantifier symbols
 
-An equation displayed on its own that holds only for some values says so in the display, not only in the sentence around it.
-A derivation of several lines gives its values once, in the sentence that introduces it,
-and an equation that holds for every value the variable can take needs no range.
+psw's [State in the display where the equation holds](https://morrison-lab.github.io/psw/chapters/mathematical-writing.html#state-in-the-display-where-the-equation-holds) section says which displays need their values.
 Write the quantifier there as a symbol, $\forall$ or $\exists$, through the shared macros (`\all`), and keep the words for running prose.
-[psw#1025](https://github.com/Morrison-Lab/psw/pull/1025) adds the canonical rules, with their examples, to psw's *Mathematical Writing* chapter.
+(Ezra, 2026-12-25: "should display equations [...] include their domain limitations", "let's revise psw to prefer quantifier symbols in display equations?")
 
 - **Do:** end the display with `\quad \all x \in (a, b)`.
 - **Don't:** display the bare equation and leave "for $x$ in $(a, b)$" to the next sentence.
-
-(Ezra, 2026-12-25: "should display equations [...] include their domain limitations", "let's revise psw to prefer quantifier symbols in display equations?")
-
-### One equals sign per line
-
-Put at most one equals sign on each line of math, display or inline.
-Split a chain such as `a = b = c` into the rows of an `aligned` display,
-one `&=` per row, and split a row `&= b = c` inside an existing `aligned`
-block the same way.
-Write an "all equal" claim with a quantifier:
-$H_0\colon \beta_j = 0$ for every $j$, not $\beta_1 = \cdots = \beta_p = 0$.
-Separate equations side by side (`x = 1, \quad y = 2`) are not chains.
-The canonical copy is PSW's
-[One equals sign per line](https://morrison-lab.github.io/psw/chapters/derivations.html#one-equals-sign-per-line)
-(Ezra, 2026-10-08).
 
 ### Label a step in words; cite an equation in the prose
 
@@ -113,6 +57,8 @@ A crossref written inside `\text{}` in a display, such as `\text{(@eq-lda-mahala
 Write the justification of each step in words,
 such as `\text{(definitions of $\mahal_k$ and $\deviationv_k$)}`,
 and cite the equation with `@eq-...` in the sentence around the display.
+A definition or a result div has a page address.
+When the reason is one of those, [link it inside the math](https://morrison-lab.github.io/psw/chapters/derivations.html#link-each-reason-inside-the-math) with `\href{url}{\text{...}}`.
 
 - **Do:** label a derivation step in words inside `\text{}`, and cite the equation with `@eq-...` in the surrounding prose.
 - **Don't:** put `@id` inside math, even when a reviewer suggests it.
@@ -179,6 +125,7 @@ not on a pattern in the text.
 
 The rules above govern what happens *between* two displayed lines.
 This one governs what is packed *inside* one of them.
+It applies to every displayed equation, a standalone definition included.
 
 When an equation's operator takes a compound expression as its operand, a
 reader has to parse two structures at once: the outer relation, and whatever
@@ -386,7 +333,7 @@ has a real cost and a real limit.
 
 A name earns itself when it buys at least one of the first three gains above.
 It does not when the expression is already self-contained and shallow, or
-when the name is used exactly once and never referred to again --- there the
+when the expression is not a coherent concept and its name is used exactly once and never referred to again --- there the
 decomposition enlarges the reader's working set and returns nothing.
 Splitting a simple equation in two to satisfy a rule is the failure this
 limit exists to prevent.
@@ -470,6 +417,8 @@ the counterpart of the skipped-step rule at the top of this file.
   describe in words, because it has no name to refer to.
 - **Don't:** split a self-contained expression, or introduce a
   used-once-never-referenced name, merely to have decomposed something.
+  A conceptually coherent chunk is not such a case:
+  psw's [Making expressions concise](https://morrison-lab.github.io/psw/chapters/notation.html#making-expressions-concise) section names it even when it appears once.
 
 ### In review
 
@@ -546,8 +495,9 @@ It is stated here as a test rather than as a taxonomy because complication 3 is 
 
 ## Choose display or inline, deliberately
 
-The two axes above ask what happens between displayed lines and what happens inside one.
-This third axis asks whether a line should be displayed at all --- a decision that, left unasked, is usually never made on purpose.
+psw's [Display and number the formulas that matter](https://morrison-lab.github.io/psw/chapters/mathematical-writing.html#display-and-number-the-formulas-that-matter) section says which formulas get a display.
+This section is about making that decision on purpose, for every line of math.
+Left unasked, the question is usually settled by accident.
 
 The failure here is not choosing wrong.
 It is never posing the question.
@@ -616,35 +566,21 @@ Two of the five defective equations sat in a different section from the three th
 
 ## Parenthesize to make operator precedence explicit
 
-Write the parentheses that settle operator precedence,
-rather than leaving the reader to apply a precedence convention
-(Ezra, 2026-11-19: "let's make a habit of using parentheses to clarify operator precedence").
-The style rule, with its examples, is psw's
-[Parenthesizing to show precedence](https://morrison-lab.github.io/psw/chapters/notation.html#parenthesizing-to-show-precedence);
-this section is the agent's writer and reviewer instruction for it.
-The two cases that come up most:
-
-- **A relation beside a logical connective:**
-  each comparison or membership that is an operand of
-  `\land`, `\lor`, `\Rightarrow`, or `\Leftrightarrow` gets its own parentheses.
-- **Two kinds of connective at one level, or a repeated implication:**
-  `P \land Q \lor R` and `P \Rightarrow Q \Rightarrow R` get parentheses;
-  a repeated `\land` or `\lor` does not need them.
+This section is the agent's writer and reviewer instruction for psw's [Parenthesizing to show precedence](https://morrison-lab.github.io/psw/chapters/notation.html#parenthesizing-to-show-precedence) (Ezra, 2026-11-19: "let's make a habit of using parentheses to clarify operator precedence").
 
 - **Do:** write `\set{x : (x \in A) \lor (x \in B)}` and `(x > 0) \Rightarrow (x^2 > 0)`.
 - **Don't:** write `\set{x : x \in A \lor x \in B}`,
   even on a note sheet or in a solution where the meaning seems obvious.
-- **Reviewer:** flag each unparenthesized relation or mixed connective in a math diff,
+- **Reviewer:** in a math diff, flag each relation without parentheses beside a logical connective,
+  each mix of connectives without them, and each repeated implication or biconditional without them,
   quoting the expression and its parenthesized form.
 
 The deterministic half is gha's
 [`check-precedence-parens`](https://github.com/Morrison-Lab/gha/tree/main/check-precedence-parens),
-which fails a pull request adding either case.
+which fails a pull request adding any of those forms.
 Its whole-tree count on 2026-11-19 was 24 lines in mcs, 52 in mcsg, and 7 in csci201;
 per the no-sweeps rule, existing lines change only when they are edited anyway or when Ezra says "sweep".
-A line that shows an ungrouped form on purpose,
-such as an exercise asking which grouping is meant,
-carries `<!-- check-precedence-parens: allow -->`.
+A line that shows an ungrouped form on purpose carries `<!-- check-precedence-parens: allow -->`.
 
 ## Write an observation index as a plain subscript
 
@@ -692,6 +628,7 @@ A line that names ℕ on purpose, such as a sentence that compares notations, ca
 ## Write a set of reals given by inequalities on one variable as an interval
 
 A set such as `{x : a <= x <= b}`, or the event in `Pr(a <= X <= b)`, is an interval, and an interval has its own notation (Ezra, 2026-12-14, asking for [pds#616](https://github.com/Morrison-Lab/pds/pull/616)'s display to use it).
+psw's [Avoiding double inequalities](https://morrison-lab.github.io/psw/chapters/notation.html#avoiding-double-inequalities) section gives the reasons and the case of three different quantities.
 
 - **Do:** write `\Prf{X \in \sb{a, b}}` for the closed interval and `\paren{a, b}` for an open one, built from the shared `\sb` and `\paren` macros.
 - **Don't:** write a two-sided chain such as `a \le X \le b` inside a probability, or a set-builder set whose condition is only inequalities on one variable, such as `\set{x : x > 0}`.
@@ -724,62 +661,35 @@ Per the no-sweeps rule, existing uses change only when they are edited anyway or
 
 ## Teaching material: exercise, solution, theorem, proof
 
-In course notes and other teaching material,
-present a derivation as one or more exercises,
-each followed by its solution,
-then the theorem that records the result,
-with a complete proof that does not send the reader back through the exercises.
-The reader meets each question before its answer,
-and the result itself is easy to find without searching through the working.
+psw's [Presenting a derivation](https://morrison-lab.github.io/psw/chapters/defining-terms.html#presenting-a-derivation-exercise-solution-theorem-proof) section gives the order of the blocks, with one exercise per step and one result per theorem block.
+psw's [Pair each exercise with its solution](https://morrison-lab.github.io/psw/chapters/exercises.html#pair-each-exercise-with-its-solution) section says when a proof is complete.
 
-- **Do:** give each step its own exercise
-  (each partial derivative, solving the resulting equations, the second-derivative check),
-  put each solution right after its exercise with a matching id
-  (`#exr-foo`, `#sol-foo` in Quarto),
-  define notation the exercises use before them,
-  and make the proof complete:
+- **Do:** make the proof complete:
   it derives the result step by step, or cites result divs stated earlier (`@thm-`, `@lem-`).
   When one solution just before the theorem derives this same result, the proof may say only "By `@sol-foo`."
-  (psw, [Pair each exercise with its solution](https://morrison-lab.github.io/psw/chapters/exercises.html#pair-each-exercise-with-its-solution)).
+- **Do:** split a theorem, corollary, or lemma block whose statement joins two results with a semicolon or a `\qquad`.
 - **Don't:** state a theorem and derive it in one long proof block with no exercise before it,
   or write a proof that cites the exercises or strings several solutions together.
-
-Give each theorem, corollary or lemma block one result.
-Two results joined by a semicolon,
-or set side by side with `\qquad` in one display,
-usually belong in two blocks,
-each with its own exercise and proof,
-so that a later step can cite only the result it uses.
-
-- **Do:** split a theorem, corollary or lemma block whose statement joins two results
-  with a semicolon or a `\qquad`.
 - **Don't:** state two results in one block because they share a setting.
 
 ## Start from the side that simplifies
 
-When a derivation would add and subtract a term to turn one side into the other,
-start from the other side and simplify it instead
-(psw's ["Start from the side that simplifies"](https://morrison-lab.github.io/psw/chapters/defining-terms.html#start-from-the-side-that-simplifies);
-Ezra, 2026-12-02: "avoid steps that add and subtract the same term, which comes out of nowhere").
-To show $Y_i = \mu_i + \varepsilon_i$ with $\varepsilon_i := Y_i - \mu_i$,
-expand $\mu_i + \varepsilon_i$ to $\mu_i + (Y_i - \mu_i)$ and cancel,
-rather than writing $Y_i = Y_i - \mu_i + \mu_i$:
-every line then follows from a definition or a simplification,
-and none asks the reader to accept a term whose purpose shows only later.
+This section is the reviewer instruction for psw's [Start from the side that simplifies](https://morrison-lab.github.io/psw/chapters/defining-terms.html#start-from-the-side-that-simplifies) rule
+(Ezra, 2026-12-02: "avoid steps that add and subtract the same term, which comes out of nowhere").
 
 - **Do:** derive an equality from the side that a definition expands.
 - **Don't:** add and subtract a term to reach an expression
   that starting from the other side would reach by simplifying.
 - **Reviewer:** flag a step whose right-hand side holds `t - t` in one sum for a term `t` the line before lacks,
   whatever the justification calls it, including inside a square or expectation and across parentheses (`Y = mu + (Y - mu)`).
-  The route above does not count, since its line before already holds $\mu_i$.
+  A line that simplifies `mu + (Y - mu)` does not count, since the line before already holds `mu`.
   Multiplying out a product whose cross terms cancel adds nothing, so it does not count,
   and neither does expanding two definitions that share a term, such as an error minus a bias.
 
 The deterministic half is gha's [`check-derivations`](https://github.com/Morrison-Lab/gha/tree/main/check-derivations),
 which fails such a step in the displays a sidecar names, under any justification,
 and gha's [`check-avoided-words`](https://github.com/Morrison-Lab/gha/tree/main/check-avoided-words),
-which warns on "add and subtract", "adding and subtracting", "subtract and add" and "adding zero in the form"
+which warns on "add and subtract", "adding and subtracting", "subtract and add", and "adding zero in the form"
 on any added line of a page, in prose or a justification
 ([gha#2280](https://github.com/Morrison-Lab/gha/pull/2280), for gha#2279).
 Per the no-sweeps rule, existing derivations change only when they are edited anyway or when Ezra says "sweep".
@@ -823,21 +733,3 @@ It extends the derivation checker, built on gha's `check-derivations`,
 to fail a step whose matched rule expands a definition but whose label lacks "definition",
 and one whose line lacks the notation the definition's display equation uses.
 Per the no-sweeps rule, existing steps change only when they are edited anyway or when Ezra says "sweep".
-
-## Prose about a formula: a function versus its value
-
-A function and its value at a point are different objects:
-in $\mu_i = \mu(x_i)$, $\mu$ is a function and $\mu(x_i)$ is a number.
-Written with its placeholder argument, $\mu(x)$ already denotes a value,
-so "the value of $\mu(x)$ at $x_i$" reads as a value of a value.
-Either drop the placeholder ("the value of $\mu$ at $x_i$"),
-or keep it and name the substitution ("$\mu(x)$ evaluated at $x_i$").
-
-- **Do:** write "each outcome is centered on a mean function $\mu(x)$
-  evaluated at that outcome's covariate values",
-  "the value of $f$ at 0" or "$f(0)$",
-  and "$L$ evaluated at $\hat\theta$".
-- **Don't:** combine "the value of" with a placeholder argument,
-  as in "the value of a mean function $\mu(x)$ at its own covariate values"
-  (the first wording of `def-cond-gaussian` in Morrison-Lab/sds#54)
-  or "the value of the density $f(x)$ at 0".

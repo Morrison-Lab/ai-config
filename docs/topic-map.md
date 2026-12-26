@@ -516,7 +516,7 @@ its description does not use (ai-config#949).
 | `shared/writing/lecture-conventions.md` | Rules for writing lecture notes, slides, and teaching pages in any Morrison-Lab course repository. They come from Ezra's directions for DATA 571, recorded in... |  |
 | `shared/writing/link-forge-artifacts.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/writing/manuscript-float-layout.md` | In a manuscript for journal submission, put the figures and tables (the "floats") after the references and before the supplement. Start the supplement on a n... |  |
-| `shared/writing/math-derivation-steps.md` | When writing or reviewing a mathematical derivation --- an algebraic manipulation, a proof, a statistical argument --- hold it to a stricter completeness bar... |  |
+| `shared/writing/math-derivation-steps.md` | Hold a mathematical derivation, such as an algebraic manipulation, a proof, or a statistical argument, to a stricter completeness bar than ordinary prose rea... |  |
 | `shared/writing/media-links-beside-content.md` | In lecture notes and other teaching pages, put each video or other external media link in a short note right after the exercise, figure or definition it supp... |  |
 | `shared/writing/models-vs-inference.md` | Keep a model's structure and the method that fits it separate, in wording and in the exposition itself: a model is never "Bayesian", only how it is fitted is... |  |
 | `shared/writing/no-code-messages.md` | Code in the notes prints its output and no warning or non-output message (Ezra, 2026-10-26, Morrison-Lab/lds#1440). psw holds the rule: Show output without w... |  |

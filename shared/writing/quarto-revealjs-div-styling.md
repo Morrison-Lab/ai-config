@@ -1,22 +1,22 @@
 # Quarto: style and lay out revealjs slides
 
+Slides need the same div boxes and colors as the web page, and each slide should fit one screen where that costs nothing.
+
+psw holds the rule: [Structure slides for the reader](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#structure-slides-for-the-reader).
+Read that section for what goes on a slide, speaker-notes remarks, proofs, and when to leave a slide long.
+
+This file holds only what an agent needs in addition.
+psw does not state the font-size rule (read 2026-12-26), so this file does.
+psw keeps body text off section slides, and this file adds how to do that once for a whole project.
+
 ## Give slides the same div boxes and colors as HTML
 
-Theorem-like and callout divs (`#def-`, `#thm-`, `#exr-`, `#sol-`, custom
-callouts) render as boxed, colored blocks in HTML, but the `revealjs` format
-renders them as plain text unless the project styles them.
-On a slide the reader then cannot see where a formal definition ends and the
-commentary begins.
+Theorem-like and callout divs (`#def-`, `#thm-`, `#exr-`, `#sol-`, custom callouts) render as boxed, colored blocks in HTML,
+but the `revealjs` format renders them as plain text unless the project styles them.
+Style those divs for `revealjs` in the deck's theme SCSS or through the same callout extension the HTML format uses.
 
-Style those divs for `revealjs` as well, in the deck's theme SCSS or through
-the same callout extension the HTML format uses, so each div is visibly boxed
-and colored by type in every format.
-Check the rendered deck, not only the HTML page.
-
-- **Do:** give every theorem-like and callout div a border and background in
-  the `revealjs` output, matching the HTML colors by div type.
-- **Don't:** accept a deck where a definition's box is invisible because the
-  styling exists only for `html`.
+- **Do:** give every theorem-like and callout div a border and background in the `revealjs` output, matching the HTML colors by div type.
+- **Don't:** accept a deck where a definition's box is invisible because the styling exists only for `html`.
 
 (Directive from the user, 2026-09-25: "can we add the div boxes and colors in
 revealjs format? ... it's not clear where the formal definition ends and the
@@ -39,37 +39,29 @@ Check the rendered deck in the light and dark palettes: sweep every slide with
 
 ## Aim for one screen per slide, but do not force it
 
-The audience sees one screen at a time, so a slide that scrolls hides its lower half while the speaker talks about the upper half.
-Aim to fit each slide on one screen, even in a deck that sets `scrollable: true`, but do not force it
-(Ezra, 2026-12-19 13:01 PST:
-"i didn't mean to prioritize shrinking and cutting down prose either;
-don't overdo it with forcing slides into one screen by any means").
-Where a slide runs past the bottom of the screen, change it only where the change makes the slide better in its own right:
-a `{{< slidebreak >}}` at a natural seam between two blocks,
-a figure that reads as well at a smaller size or side by side (`layout-ncol=2`),
-or a long paragraph that belongs in a speaker-notes remark (`::: {#rem-name .remark .notes}`), which the page still shows.
-None of these comes first, and none is done only to make the slide fit.
+psw's section says which changes are worth making to a long slide, and that none of them comes first
+([psw#832](https://github.com/Morrison-Lab/psw/pull/832)).
+Ezra's words behind that section, all 2026-12-19:
+
+- 06:25 PST: "don't overdo it with breaking up long slides", since a deck cut into many short slides loses the thread between them.
+- 06:29 PST: "it's ok for slides to be longer than one screen, when it doesn't make sense to split the content between slides or shrink it".
+- 13:01 PST: "i didn't mean to prioritize shrinking and cutting down prose either;
+  don't overdo it with forcing slides into one screen by any means".
+  The 13:01 remark withdrew an earlier version of this section that put the fixes in a fixed order (shrink, trim, then break).
+
+Type the slide break as `{{< slidebreak >}}`.
+psw's list omits one change: put two figures side by side (`layout-ncol=2`) where they read as well that way.
+Examples of a slide to leave long are a proof or a derivation the audience must follow as one unit, a figure that would be unreadable any smaller, and prose the slide needs.
+
 gha's `check-slide-overflow` ([gha#2478](https://github.com/Morrison-Lab/gha/pull/2478), merged 2026-12-15 PST) measures each slide of a PR's preview decks in a headless browser,
 and its sticky PR comment lists the slides that newly run past the frame.
-psw states the rule in [Structure slides for the reader](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#structure-slides-for-the-reader)
-([psw#832](https://github.com/Morrison-Lab/psw/pull/832)).
-
-Don't overdo the splitting (Ezra, 2026-12-19 06:25 PST: "don't overdo it with breaking up long slides"),
-since a deck cut into many short slides loses the thread between them.
-Don't overdo the shrinking or the trimming either: a figure too small to read, or prose cut below what the reader needs, is worse than a slide that scrolls.
-An earlier version of this section put the fixes in a fixed order (shrink, trim, then break), and Ezra withdrew that order at 13:01 PST.
+The check only warns.
 
 A slide break inside a div does nothing, so when a figure added inside an example still does not fit,
 leave the example as it was and put the figure in a new example of its own, after a `{{< slidebreak >}}`, whose prose cites the figure and the first example,
 and move a drawing of the answer into the solution div.
 On [dsc#63](https://github.com/Morrison-Lab/dsc/pull/63) (2026-12-19), figures added inside four examples made those slides run past the frame, and this layout brought all four under it.
 No check can tell a needed split from an excessive one, since a short slide is sometimes right, so this part is a writer and reviewer judgment.
-
-A slide may run longer than one screen when no change improves it (Ezra, 2026-12-19 06:29 PST:
-"it's ok for slides to be longer than one screen, when it doesn't make sense to split the content between slides or shrink it").
-Examples are a proof or a derivation the audience must follow as one unit, a figure that would be unreadable any smaller, and prose the slide needs.
-Leave such a slide long, and say why on the PR when `check-slide-overflow` lists it.
-The check only warns.
 
 - **Do:** after adding content to a page, read the `check-slide-overflow` comment for the current head, and for each slide it lists, make a change only if it improves the slide.
 - **Do:** leave a slide long, with a reason on the PR, when no change improves it.

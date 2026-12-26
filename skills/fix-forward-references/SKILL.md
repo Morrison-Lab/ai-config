@@ -77,8 +77,10 @@ read it before running this skill; the steps below are the short version.
      motivates the definition that follows
      (see the fragment's "Keep the crossref").
    - **Leave it** when the mention is a deliberate roadmap/overview preview
-     (see the fragment's "roadmap exception") --- not every forward-pointing
-     sentence is a defect.
+     (see the fragment's "roadmap exception"), or another of the four cases that
+     [psw exempts](https://morrison-lab.github.io/psw/chapters/paper-organization.html#avoid-forward-references):
+     an overview of a group of items, a figure or table placed beside its mention,
+     or an exercise that asks before the definition answers.
 5. **Re-scan** the touched section after editing to confirm no new forward
    reference was introduced by the reordering itself (e.g., a paragraph
    that used to follow the moved content and referenced it backward now

@@ -1,46 +1,21 @@
-Avoid ambiguity in writing.
-A referring expression --- a pronoun, a demonstrative, a relative `which` ---
-must have exactly one reading, and the reading a reader reaches first has to be
-the one you meant.
+# Name the referent
 
-## The tell
+A referring expression (a pronoun, a demonstrative, or a relative `which`) must have exactly one reading,
+and the reading a reader reaches first has to be the one you meant.
 
-A pronoun or demonstrative whose **nearest grammatical antecedent is not its
-intended referent**.
-The words to watch are the short ones carrying no meaning of their own:
-`it`, `this`, `that`, `which`, `they`, `these`, `those`.
+psw holds the rule: [Name the referent when a closer noun could take the pronoun](https://morrison-lab.github.io/psw/chapters/word-choice.html#name-the-referent-when-a-closer-noun-could-take-the-pronoun).
+Read that section for the check (find the nearest noun phrase before the pronoun), the fix (replace the pronoun with the noun), and why rereading your own draft misses the mistake.
 
-The dangerous case is not a pronoun with **no** clear referent.
-A reader meets that one, notices the gap, and re-reads until the sentence
-resolves, so the cost is a pause.
-The dangerous case is a pronoun whose **wrong** referent sits closer and reads
-perfectly well.
-Nothing prompts the reader to stop, so they take away the wrong fact without
-ever having been unsure.
-A sentence that slows a reader down costs a moment;
-one that reads smoothly into the wrong meaning costs the fact.
+This file holds only what an agent needs in addition.
 
-That inverts the usual defence.
-Re-reading your own draft does not reliably catch it, because the reading you
-meet is the reading you meant: you already know the referent, so the fluent
-wrong reading is invisible from the inside.
-The check has to be **grammatical rather than semantic**.
-Find the nearest noun phrase before the pronoun and ask whether that noun
-phrase is the intended one, rather than asking whether the sentence makes
-sense, since it will.
+## What to look for
 
-## The remedy: replace the pronoun with the noun
+The words to watch are `it`, `this`, `that`, `which`, `they`, `these`, and `those`.
+The dangerous case is a wrong referent that sits closer and reads well.
+A pronoun with no clear referent makes the reader stop and reread, which costs only a moment.
 
-Naming the referent costs a few words and removes the ambiguity completely.
-Rewording around the sentence while keeping the pronoun does not, because the
-pronoun is the ambiguous element:
-any fix leaving it in place leaves the reader the same choice to make.
-
-Where the intended referent has no ready short name, supply one rather than
-gesturing at it more elaborately.
-"That identity", "that Hessian", and "the integral" each name a thing.
-"The above", "the former", and "the aforementioned result" each ask the reader
-to do the resolving you were supposed to do.
+When the referent has no short name, give it one, such as "that identity", "that Hessian", or "the integral".
+"The above", "the former", and "the aforementioned result" leave the reader to work out the referent.
 
 ## The limit
 
@@ -136,7 +111,7 @@ python3 scripts/check-ambiguous-referents.py <file>
 
 This is deliberately narrower than a re-read.
 Self-review reads a sentence for meaning and stops the moment it resolves,
-which is the same failure "The tell" names above --- the fluent wrong reading
+which is the failure psw's section describes --- the fluent wrong reading
 is invisible from the inside because it is fluent.
 A count does not read for meaning at all, so it flags a sentence a fluent
 re-read would pass straight through.
@@ -182,7 +157,7 @@ A pronoun landing on the wrong antecedent there does not merely mislead ---
 it prescribes the opposite action, and a bullet is the one place with no
 surrounding prose for a reader to recover the intent from.
 
-The remedy the sections above give does not fire here, which is the gap.
+psw's check does not catch a bad bullet pair.
 "Find the nearest noun phrase and confirm it is the intended referent" is a
 check on one sentence, and a bullet pair fails as a **pair**: each half reads
 correctly alone, and only reading them against each other shows that one tells

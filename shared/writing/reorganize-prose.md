@@ -8,8 +8,8 @@ put would leave in place.
 
 This is the standing case for the remedy several review-side rules already
 prefer over a local patch.
-[`forward-references.md`](forward-references.md) names reordering "the strong
-fix" for a forward-pointing phrase, ahead of rewording it into a working link.
+[`forward-references.md`](forward-references.md) takes reordering as the first
+fix for a forward-pointing phrase, ahead of keeping it as a working link.
 [`challenge-redundant-content.md`](../workflow/challenge-redundant-content.md)
 asks whether two copies could consolidate into one.
 Related content stranded across distant sections or distant files is the

@@ -3,9 +3,10 @@
 
 Morrison-Lab/ai-config, 2026-09-09, manuscript-review session.
 
-`shared/writing/ambiguous-reference.md` already says the check has to be
-grammatical rather than semantic -- find the nearest noun phrase before a
-pronoun and ask whether it is the intended referent -- and that nothing
+psw's "Name the referent when a closer noun could take the pronoun" section
+says to check the grammar instead of the sense: find the nearest noun phrase
+before a pronoun and ask whether it is the intended referent.
+`shared/writing/ambiguous-reference.md` links to it and adds that nothing
 decides that mechanically, because "is the nearest antecedent the intended
 one" has no decidable condition.  This script does not attempt that
 judgment.  It narrows the search instead, per that same fragment's own

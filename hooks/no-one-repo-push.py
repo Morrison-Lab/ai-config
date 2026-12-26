@@ -27,6 +27,7 @@ and on any git error.
 import json
 import os
 import re
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.join(
@@ -53,6 +54,17 @@ def message(found):
     return "\n".join(parts)
 
 
+def stack_parents(push, where, base):
+    """[the branch this one is stacked on], or [] when it starts at the default branch."""
+    branch = push.git(where, "rev-parse", "--abbrev-ref", "HEAD")
+    if not branch or branch == "HEAD":
+        return []
+    try:
+        return push.stacked_parents(where, branch, base, push.open_pr(where, branch))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return []  # no parent found: the default branch stands
+
+
 def decide(command, cwd):
     """The denial text, or None to allow."""
     push = load_sibling(__file__, "no-oversized-pr-push.py")
@@ -67,6 +79,11 @@ def decide(command, cwd):
         return None
     base = push.default_base(where)
     found = one_repo_findings(where, base) if base else []
+    if not found:
+        return None
+    # A stacked branch also holds its parent's commits, which the parent's own push answered for.
+    for parent in stack_parents(push, where, base):
+        found = one_repo_findings(where, parent)
     return message(found) if found else None
 
 

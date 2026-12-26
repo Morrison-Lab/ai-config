@@ -25,7 +25,9 @@ way past for something that fits one repository alone. For a rule the reason is
 Ezra's words naming that repository. A copy has none, because its source is
 where the edit belongs; `ALLOW_ONE_REPO=1` before the push clears the hook.
 
-As a script: `python3 one_repo.py --base REF [--fail]`, run in the repository.
+As a script: `python3 one_repo.py --base REF [--fail] [--ignore REGEX]...`, run in
+the repository. With nothing to compare it always exits 1: a check that read
+nothing must not look like one that passed.
 """
 import argparse
 import difflib
@@ -66,7 +68,8 @@ NEW_BLOCK_RX = re.compile(r"[-*+] |\d+\. |#{1,6} ")
 MANIFEST = ".github/site-scaffolding.json"
 HEAD_LINES = 60
 SAME_ITEM = 0.6  # the share of an old item that survives in its reworded version
-# The repositories whose files the others install, call or link to.
+# The repositories whose files the others install, call or link to. Add a new
+# shared repository here, or its tools are reported as reaching it alone.
 HOMES = {"ai-config", "gha", "qwt", "qwx", "macros", "teaching-tools"}
 
 
@@ -236,11 +239,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", required=True, help="git ref the branch is compared with")
     parser.add_argument("--fail", action="store_true", help="exit 1 on a finding")
+    parser.add_argument("--ignore", action="append", default=[], metavar="REGEX",
+                        help="skip a path that matches from its start; repeatable")
     args = parser.parse_args()
     if not (git(".", "merge-base", args.base, "HEAD") or "").strip():
         print(f"::error title=check-one-repo-only::No common commit with {args.base}, so nothing was checked.")
         return 1
-    found = one_repo_findings(".", args.base)
+    found = [hit for hit in one_repo_findings(".", args.base)
+             if not any(re.match(pattern, hit[1]) for pattern in args.ignore)]
     level = "error" if args.fail else "warning"
     for kind, path, line, _ in found:
         print(f"::{level} title=check-one-repo-only,file={path},line={line}::{ADVICE[kind]} Rule: {RULE_URL}")

@@ -62,8 +62,10 @@ def repo(files, name="pds", site=True, owner="Morrison-Lab"):
     return root
 
 
-def run(root, command="git push -u origin feature"):
-    out = subprocess.run([sys.executable, HOOK], capture_output=True, encoding="utf-8", errors="replace", input=json.dumps(
+def run(root, command="git push -u origin feature", parent="main"):
+    """The hook's output, with an open PR against `parent` standing in for GitHub's answer."""
+    env = {**os.environ, "NO_OVERSIZED_PR_PUSH_PR_JSON": json.dumps({"base": {"ref": parent}})}
+    out = subprocess.run([sys.executable, HOOK], env=env, capture_output=True, encoding="utf-8", errors="replace", input=json.dumps(
         {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": root}))
     return out.stdout
 
@@ -168,11 +170,15 @@ def main():
     for label, args, code, text in (
             ("--fail", ["--base", "origin/main", "--fail"], 1, "::error title=check-one-repo-only,file=CLAUDE.md,line=4::"),
             ("no --fail", ["--base", "origin/main"], 0, "2 finding(s)"),
+            ("--ignore", ["--base", "origin/main", "--fail", "--ignore", "tools/"], 1, "1 finding(s)"),
             ("an unknown base", ["--base", "nope", "--fail"], 1, "nothing was checked")):
         ran = subprocess.run([sys.executable, SCRIPT, *args], cwd=root, capture_output=True, encoding="utf-8", errors="replace")
         if ran.returncode != code or text not in ran.stdout:
             bad += 1
             print(f"FAIL: as a script with {label}: {ran.returncode} {ran.stdout[:300]} {ran.stderr[-300:]}")
+    git(root, "update-ref", "refs/remotes/origin/parent", "HEAD")
+    git(root, "commit", "-q", "--allow-empty", "-m", "stacked")
+    expect("a parent branch's finding is not this branch's", run(root, parent="parent"), False)
     out = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, encoding="utf-8", errors="replace")
     expect("bad input fails open", out.stdout, False)
     print("ok" if not bad else f"{bad} failed")

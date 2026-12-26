@@ -16,14 +16,14 @@ A miss has to slip through all three.
 ## When a mistake is caught
 
 Ezra, 2026-12-26: "and how about how we respond when we catch a mistake".
-He had caught page-based links on one page.
-The reply fixed that page and gave a wrong reason, so he had to ask in turn about the rule, the check, the old content and the other repositories.
+Ezra had caught page-based links on one page.
+The reply fixed that page and gave a wrong reason, so Ezra had to ask in turn about the rule, the check, the old content and the other repositories.
 
 One catch sets off every step below, unasked, whoever caught it.
 A mistake you catch yourself gets the same steps as one Ezra catches.
 
 1. **Say it plainly.**
-   State what was wrong, and correct anything false you already told him.
+   State what was wrong, and correct anything false you already told Ezra.
 2. **Contain it.**
    Stop the work that is still spreading it, and undo what you can ([`fixing-mistakes-is-top-priority`](fixing-mistakes-is-top-priority.md)).
 3. **Look for siblings.**
@@ -34,7 +34,7 @@ A mistake you catch yourself gets the same steps as one Ezra catches.
 6. **Report once,** with a link to each part.
 
 - **Do:** answer the first catch with the whole list, siblings included.
-- **Don't:** fix the instance he pointed at and wait for "and same with the check?".
+- **Don't:** fix the instance Ezra pointed at and wait for "and same with the check?".
 
 ## Questions the fix has to answer
 

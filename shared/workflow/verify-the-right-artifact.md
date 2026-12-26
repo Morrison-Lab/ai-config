@@ -772,6 +772,18 @@ Two reported success with the file unchanged on re-grep, cause unestablished.
 The third swallowed roughly 100 lines of an unrelated function into a docstring by leaving a replacement's opening triple-quote unclosed;
 `py_compile` and a targeted re-grep for the swallowed code were what caught it, not the script's own output.)
 
+## A source option, standing in for the output it is supposed to change
+
+A chunk option or a style setting says what was asked for, and something between it and the page can override it.
+On lds#4270 (a private repository), an agent changed a chunk's `fig-height` and reported that the figure was shorter on the web and in the PDF.
+The web widget sat in an `htmltools::div()` that gave it a fixed height of 400 px, so only the PDF had changed.
+The agent had looked at screenshots, but had not compared the height with the published page.
+
+- **Do:** before you say that a change alters what a page shows, compare the rendered property (here, the element's height) before and after, in each output format.
+- **Don't:** infer the change in the output from the source option you edited.
+
+No hook can see this case, because nothing in a tool call shows whether the claimed change happened.
+
 ## A tracked-change DISPLAY VIEW, standing in for the resolved document a finding means
 
 [`memories/office-open-xml.md`](../../memories/office-open-xml.md)'s "Two pandoc diffs verify a redlined docx" section already gives the producer-side use of accept/reject extraction: verify your own edit against both.

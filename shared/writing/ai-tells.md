@@ -1,26 +1,32 @@
-Write plainly up front, then **scan the draft for AI tells before sending**.
-Before presenting non-trivial prose --- PR/issue descriptions, commit bodies,
-README/doc/vignette text, or a long answer meant as deliverable prose ---
-self-check it and cut the tells. Apply the same catalog **when reviewing
-someone else's prose** too --- a PR/MR diff, a doc change, any non-code
-narrative content --- not just your own drafts.
-Flag each tell found, and do not wave a plausible-sounding paragraph through
-unchecked.
-Watch for:
+# Scan prose for AI tells
 
-- **Overused vocabulary:** actionable (→ "to act on"), delve, leverage, utilize,
-  tapestry, testament, realm, robust, seamless, holistic, nuanced, multifaceted,
-  pivotal, crucial, "in today's fast-paced world", "stands as a testament to".
-- **Rhetorical reflexes:** the "it's not just X, it's Y" antithesis (the biggest
-  tell), mechanical rule-of-three lists, signposting filler ("it's worth noting
-  that", "importantly"), hedging stacks, hollow "in conclusion" restatements.
-- **Clichéd sentence shapes:** the straw objection, personified abstraction,
-  colon reveal, answered rhetorical question, reframe, editorializing tail,
-  closing aphorism, assistant chatter and the rest.
-  PSW's [Clichéd sentence shapes](https://morrison-lab.github.io/psw/chapters/avoid-cliches.html#clichéd-sentence-shapes)
-  is the canonical list, with fixes and a worked example;
-  gha's `check-ai-tells` scans for the mechanically detectable ones.
-  Extend the PSW list, not this bullet.
+Write plainly up front, then **scan the draft for AI tells before sending**, and scan other people's prose the same way in review.
+
+psw holds the catalog: [Avoiding clichés](https://morrison-lab.github.io/psw/chapters/avoid-cliches.html).
+Read these sections of it:
+
+- [Overused vocabulary](https://morrison-lab.github.io/psw/chapters/avoid-cliches.html#overused-vocabulary), with plainer replacements.
+- [Rhetorical reflexes](https://morrison-lab.github.io/psw/chapters/avoid-cliches.html#rhetorical-reflexes), such as the "not just X, but Y" antithesis.
+- [Clichéd sentence shapes](https://morrison-lab.github.io/psw/chapters/avoid-cliches.html#clichéd-sentence-shapes), with fixes and a worked example.
+- [Formatting habits](https://morrison-lab.github.io/psw/chapters/avoid-cliches.html#formatting-habits), such as em-dash overuse and bold-leading bullets.
+- [Tone](https://morrison-lab.github.io/psw/chapters/avoid-cliches.html#tone), such as promotional language and vague universals.
+- [How to use this list](https://morrison-lab.github.io/psw/chapters/avoid-cliches.html#how-to-use-this-list): judge the cluster, not one match, and ban no word outright.
+
+gha's `check-ai-tells` scans for the patterns a program can detect.
+Add a new pattern to psw's chapter, and only its search command or threshold to this file.
+This file holds only what an agent needs in addition.
+
+## When to scan
+
+- **Your own drafts:** scan every PR or issue description, commit body, README, doc or vignette passage, and long answer meant as deliverable prose before you present it.
+- **Someone else's prose:** scan the prose of a PR diff or a doc change in review, and flag each tell you find.
+  Do not wave a plausible-sounding paragraph through unchecked.
+- **Vague attributions**, such as "instructors often observe" or "studies show", also break [`no-vague-attribution`](no-vague-attribution.md).
+
+## Cues and measures
+
+These patterns add search commands, thresholds and wordings to psw's catalog:
+
 - **Formulaic openers:** a declarative sentence fronted by one of four shapes.
   An underspecified reference: a bare demonstrative ("This is", "That is",
   "These are", "Those are") or "The one that".
@@ -51,30 +57,26 @@ Watch for:
   Cut "of the", or give the count (-> "Many checks fail", "Four of the nine
   checks fail").
   State the main assertion first, then qualify it, or split into two sentences.
-- **Cliches and jargon:** idioms, sports metaphors, unnecessary copulas, and
+- **Cleft sentences and stock words:** unnecessary copulas, stock metaphors, and
   contrastive closes used as reflexes.
   A contrastive close used as the default end of a claim ("rather than",
-  "not the same as") --- the quiet sibling of the antithesis above.
+  "not the same as") --- the quiet sibling of psw's "not just X, but Y" antithesis.
   Unnecessary copula and cleft structures: "is what", "is where", "is when",
   "is how" ("the lease is what stops" -> "the lease stops"; "this is where
   the check runs" -> "the check runs here").
   Metaphor cliches and sports jargon: "the whole of it" (-> "all of it",
   "the entirety"), "own-goal" (sports jargon for self-inflicted error),
   "load-bearing" (architectural metaphor for "essential").
-  Vague placeholder nouns: "thing"/"things" (-> name the object, quantity,
-  step or idea: "the main thing to check is the residuals" -> "check the
-  residuals first").
   Overused verbs: "carries"/"carry" standing in for a specific verb, and
   "tells"/"doesn't tell"/"does not tell" standing in for a plain verb of report.
   Mid-phrase conjunctive ticks: inserting ", however, " or ", therefore, "
   mid-clause where a direct sentence or cleaner connector works better.
   Indirect questions as noun phrases: "about what" where a concrete noun fits
   (-> "disagreed on the requirements", not "disagreed about what was needed").
-  Gratuitous explanations and disclaimers: unsolicited throat-clearing
-  ("Note that...", "It is important to remember that...").
   Cue: count them per page, since each is ordinary English at one or two hits
   and a verbal tic at ten ---
   `grep -ioE "rather than|not the same as|load-bearing|carr(y|ies)|\btells\b|does(n't| not) tell|the whole of it|own-goal|is (what|where|when|how)|\babout what\b|\bthings?\b|, however," FILE | wc -l`.
+  The pattern also counts "thing", which psw's [Say which thing](https://morrison-lab.github.io/psw/chapters/word-choice.html#say-which-thing) section covers.
   Fix: state the claim positively, and keep one contrast per paragraph at most.
   Say what a thing **is**, not what it is not (-> "the lease compares against
   your remote-tracking ref", not "a lease is not the same as a force").
@@ -92,7 +94,7 @@ Watch for:
   Post, and excerpts from novels published between 1950 and 2022.
   Sparse punctuation beat the em-dash as a marker, and only Claude used
   em-dashes more often than the human writers did.
-  So read the em-dash bullet below as model-specific, not universal.
+  So read psw's em-dash bullet as model-specific, not universal.
   Re-check that finding before relying on it: a model release can overturn
   which model over-punctuates
   (see [`timestamp-volatile-claims`](timestamp-volatile-claims.md)).
@@ -121,19 +123,8 @@ Watch for:
   Deterministic candidate scanning: `scripts/check-sentence-complexity.py`
   computes sentence word count, clause/subordinator nesting, Automated
   Readability Index (ARI), Coleman-Liau, and paragraph burstiness.
-- **Structural/typographic:** em-dash overuse as a default connector,
-  bold-leading `**Term:**` bullets applied mechanically, emoji section headers,
-  conspicuously uniform paragraph rhythm.
-- **Tonal:**
-  - promotional register
-  - reflexive both-sidesing
-  - vague universals with no concrete names or numbers
-  - vague attributions ("instructors often observe", "studies show") that name no source ([`no-vague-attribution`](no-vague-attribution.md))
 
-De-slop --- cut the filler and the reflexes --- but **don't** ban words outright
-or sand the text into a flat, voiceless register. Any single tell is innocent;
-clustering and mechanical repetition are the signal. Code, terse status lines,
-and short conversational replies are exempt.
+When you act on a match:
 
 - **Do:** judge a lexical tell over the whole page before cutting any single
   instance of it, since one hit is ordinary English.

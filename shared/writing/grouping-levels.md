@@ -288,15 +288,15 @@ On a site without the redirect, every cross-page and cross-repo link into the
 split page needs updating, not just the navbar entry.
 
 - **Do:** split a page whose title joins two independent nouns with "and",
-  or whose title is a vague catch-all, or whose sections do not build on
-  each other.
+  or whose title is a vague catch-all, or whose many top-level sections do
+  not build on each other.
 - **Do:** re-check the navbar test above after a split, instead of assuming
   the new pages need a dropdown of their own.
 - **Do:** split a page over psw's rendering limits along the headings that already divide it, without looking for one of psw's three signs.
 - **Do:** on a site with the moved-anchor redirect, keep every id's name,
   check that no id is lost or duplicated, and open old links on the preview.
 - **Don't:** split a page merely because its title or table of contents is
-  long --- check for independence, vagueness, or non-building sections
+  long --- check for independence, vagueness, or many non-building sections
   first.
 - **Don't:** rename a page's `#id` anchors during a split, or move them on a
   site without the redirect, without updating every link, cross-repo

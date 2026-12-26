@@ -1675,6 +1675,33 @@ def main():
           "systemMessage" in (anti or {}),
           False)
 
+    print("A verdict heading the instrument cannot read (ai-config#2435):")
+    for name, body, want in (
+        ("a bare Clean under the heading warns",
+         "## Self-review\n\n### Verdict\n\nClean\n", True),
+        ("the agent-report form of it warns",
+         "**Claude finished**\n\n### Verdict\nClean.\n", True),
+        ("the same words on one line are read, so no warning",
+         "## Self-review\n\n### Verdict: Clean\n", False),
+        ("a phrase the instrument reads under the heading is quiet",
+         "### Verdict\n\nReady for merge\n", False),
+        ("a not-clean self-review is quiet",
+         "### Verdict: Needs more work\n\nOne bug at a.py:3.\n", False),
+        ("a quoted heading is not this author's verdict",
+         "> ### Verdict\n> Clean\n\nThanks, reading it now.\n", False),
+        ("a fenced example is not this author's verdict",
+         "Use this form:\n\n```\n### Verdict\nClean\n```\n", False),
+        ("a comment with no verdict heading is quiet",
+         "Rebased on main; CI is running.\n", False),
+    ):
+        check(name, mcp(body), want)
+    unread = run("mcp__github__add_issue_comment",
+                 {"owner": "o", "repo": "r", "issue_number": 1,
+                  "body": "### Verdict\n\nClean\n\nRead at the head.\n"}) or {}
+    check("the unread warning names the form that parses",
+          "### Verdict: Clean" in unread.get("hookSpecificOutput", {})
+          .get("additionalContext", ""), True)
+
     print("Differential against the pre-bisect path:")
     bodies, dhits, disagreements = differential(mod)
     # The hit count is asserted too, because a generator that stopped producing

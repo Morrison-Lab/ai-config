@@ -114,6 +114,16 @@ FIRE CONDITION (all of)
      missed warning costs one unguarded comment, a false one teaches the
      author to ignore the hook.
 
+THE OPPOSITE MISS: A VERDICT THE INSTRUMENT CANNOT READ (ai-config#2435)
+------------------------------------------------------------------------
+The same function decides whether a fallback self-review counts at all. A body
+whose own `### Verdict` heading holds a phrase `classify_verdict()` reads as
+neither clean nor not-clean posts normally and then does not count, which one
+session did six times in a row. So a second condition warns when the body
+carries an authored verdict heading and the instrument reads no verdict. It is
+keyed on the instrument's answer rather than on the heading's layout, because
+`### Verdict` over "Ready for merge" parses and over "Clean" does not.
+
 It WARNS and never blocks. Whether an echo is the author's own call is a
 judgment the lexical condition only approximates, and refusing to post a
 disposition would be far worse than posting one that scores oddly.
@@ -424,6 +434,23 @@ NOTE = (
     "`shared/workflow/self-review-fallback.md` -- post it as written; this "
     "warning does not apply."
 )
+
+
+UNREAD_NOTE_PATH = os.path.join(
+    HERE, "messages", "flag-self-authored-verdict-echo-unread.md")
+RX_VERDICT_HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+Verdict\b", re.I | re.M)
+
+
+def verdict_unread(body):
+    """True when `body` states its own verdict and the instrument reads none."""
+    if not body or classify_verdict is None:
+        return False
+    if not RX_VERDICT_HEADING.search(authored_text(body)):
+        return False
+    try:
+        return classify_verdict(body) not in ("clean", "not-clean")
+    except Exception:
+        return False
 
 
 def _split_segments(text):
@@ -1442,7 +1469,8 @@ def main() -> int:
         kind, body, surface = _post_from_payload(
             payload.get("tool_name"), tool_input, cwd)
         vocab = echoed_verdict(body) if kind == "body" else None
-        if not vocab:
+        unread = kind == "body" and not vocab and verdict_unread(body)
+        if not vocab and not unread:
             if is_dry_run:
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse"}}))
             return 0
@@ -1459,7 +1487,19 @@ def main() -> int:
             except Exception:
                 pass
 
-        context = NOTE.format(surface=surface or "comment body", vocab=vocab)
+        if unread:
+            with open(UNREAD_NOTE_PATH, encoding="utf-8") as fh:
+                context = fh.read().strip()
+            user_note = ("Unread-verdict reminder: this comment has a Verdict "
+                         "heading the merge checker cannot read.")
+        else:
+            context = NOTE.format(surface=surface or "comment body", vocab=vocab)
+            user_note = (
+                "Verdict-echo reminder: this comment classifies as a NOT-CLEAN "
+                "verdict from you while reading as a disposition. If that "
+                "phrasing is the reviewer's call quoted back, describe it "
+                "instead -- blockquoting and code spans do not exempt it."
+            )
         out = {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
@@ -1467,12 +1507,7 @@ def main() -> int:
             },
         }
         if not os.environ.get("ANTIGRAVITY_AGENT"):
-            out["systemMessage"] = (
-                "Verdict-echo reminder: this comment classifies as a NOT-CLEAN "
-                "verdict from you while reading as a disposition. If that "
-                "phrasing is the reviewer's call quoted back, describe it "
-                "instead -- blockquoting and code spans do not exempt it."
-            )
+            out["systemMessage"] = user_note
         print(json.dumps(out))
     except Exception:
         return 0

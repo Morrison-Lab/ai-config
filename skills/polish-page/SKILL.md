@@ -120,6 +120,8 @@ Find what a reader needs and the page lacks, and add it in the page's existing f
 
 If `check-page-length` flags the page, split it along its existing headings, even when it holds one topic
 ([`grouping-levels`](../../shared/writing/grouping-levels.md#page-scope), and psw's [Split a page before it grows too long](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#split-a-page-before-it-grows-too-long)).
+After the split has deployed, repair the links that other repositories make to it, with the last part of
+[`dissolve-page`'s step 5](../dissolve-page/SKILL.md#5-rewrite-the-inbound-links-later-in-batches).
 When every piece of the page belongs elsewhere, use [`dissolve-page`](../dissolve-page/SKILL.md) instead.
 The examples here are from the cleanup of lds's Metrics page.
 

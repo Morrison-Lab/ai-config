@@ -5,18 +5,18 @@ This applies to chat explanations and to any content added to docs, READMEs, or 
 psw's *Citations and evidence* chapter holds the rules, their reasons, and their examples:
 
 - **Choosing a source:** [Match the source to the claim](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#match-the-source-to-the-claim), [Cite Wikipedia, beside the primary source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-wikipedia-beside-the-primary-source), [Cite the original for named results](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-the-original-for-named-results), and [Quote the original](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#quote-the-original)
-- **Placing a citation:** [Place a citation right after the claim it supports](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#place-citation-after-claim), [Cite a source once per passage](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-once-per-passage), [Link the words, not a trailing citation](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-the-words), [Let the citation name the source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#let-citation-name-source), and [Put the content first](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#put-the-content-first)
+- **Placing a citation:** [Link liberally](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-liberally), [Place a citation right after the claim it supports](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#place-citation-after-claim), [Cite a source once per passage](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-once-per-passage), [Link the words, not a trailing citation](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-the-words), [Let the citation name the source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#let-citation-name-source), and [Put the content first](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#put-the-content-first)
 - **Keeping a citation exact:** [Keep the unit that the source counted](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#keep-the-sources-unit), [Find the pages again after you split a cited sentence](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#recheck-split-citations), [Verify each bibliography entry](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#verify-each-bibliography-entry), and [Name outside results](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#name-outside-results)
-- **Other people's material and your own:** [Adapting another course's material](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#adapting-another-courses-material), and [Material from your own work](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#material-from-your-own-work), with [`visible-attributions`](visible-attributions.md) for where the credit goes
+- **Other people's material and your own:** [Adapting another course's material](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#adapting-another-courses-material) and [Material from your own work](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#material-from-your-own-work), with [`visible-attributions`](visible-attributions.md) for where the credit goes
 
 Read those sections before you add or review a citation.
 This file holds only what an agent needs in addition: how to check a citation, a quotation, or a link by command, and the cases where one went wrong.
 
-- For a claim about software, the primary source is the official docs, a spec, a standards body, or the project's own repository, not a secondhand summary.
+- For a tool, a file format, or a standard, the primary source is the official docs, a spec, a standards body, or the project's own repository, not a secondhand summary.
 - In a chat explanation, a Wikipedia article is enough for a well-established general concept.
 - A claim about this session's own visible tool output needs no citation, because there is nothing external to cite.
 - Citing is a default, not an absolute rule.
-  Don't let a citation search block a plain answer to a simple question, and don't cite something so well known that a link would look padded.
+  Don't let a citation search block a plain answer to a simple question.
 
 **Write from the source, rather than looking for a source afterward.**
 Checking claims after drafting finds errors, but the draft already holds them.
@@ -37,7 +37,7 @@ The group's published papers and released software still get an ordinary citatio
 the maintainer's review asked "why not a formal citation?".)
 
 - **Do:** check for a bibliography before adding a source, and add a bib entry plus a citation for anything you summarize or rely on.
-- **Don't:** treat an inline link as the citation for a summarized source in a project that keeps a bibliography.
+- **Don't:** treat an inline link as the citation for a summarized source in a project that keeps a bibliography, outside the cases just listed.
 - **Don't:** add a bibliography entry for the group's own notes, build tooling or templates;
   link them instead.
 
@@ -366,6 +366,8 @@ Two mechanical checks, both cheap:
   A source can address your topic and conclude the opposite, which is the case
   a topic-level grep confirms rather than catches.
 
+Both checks need the source's own words, so write with them in front of you.
+
 - **Do:** paste the sentence you are attributing an argument to, so the
   quote-fidelity instruments above can run at all.
 - **Do:** grep the cited file for the claim's load-bearing words before
@@ -400,8 +402,7 @@ The reviewer retracted both findings.)
 **Match the claim's strength to what was actually verified.**
 psw's [Match the source to the claim](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#match-the-source-to-the-claim) section says to make a claim no stronger than what the cited work reports.
 The same holds for a file you fetched.
-Fetching a
-file's *current* content only supports a present-tense claim ("X currently
+Fetching a file's *current* content only supports a present-tense claim ("X currently
 does Y") --- it does not support a comparative or temporal claim ("X predates
 Y's migration", "X was written before Z") unless commit history or dates were
 also checked. Reaching for a stronger word ("predates", "originally",
@@ -597,9 +598,9 @@ psw's [Name outside results](https://morrison-lab.github.io/psw/chapters/citatio
 Apply it to any number that the other document's generator assigns, not to theorems alone:
 section and chapter numbers, figure, table, equation, and listing numbers, a numbered list item's position, and a page number in a document that is rebuilt rather than published once.
 
-**Nothing reports the drift.**
-The link keeps resolving, so a link sweep passes, and each repository stays correct on its own.
-The defect lies only in the relation between the two, so neither one's CI can see it.
+**Nothing reports a cited number that has changed.**
+The link keeps resolving, so a link sweep passes, and the citing repository and the cited one each stay correct on their own.
+The defect lies only in the relation between those two repositories, so neither one's CI can see it.
 
 Inside your own document, write the crossref and never a literal number:
 [`definition-crossrefs`](definition-crossrefs.md) covers what a crossref prints,
@@ -682,6 +683,7 @@ psw's [Verify each bibliography entry](https://morrison-lab.github.io/psw/chapte
 The check matters most for text that an AI drafted:
 `scdenney/open-science-skills`'s `citation-check` says that "a DOI that resolves to a *different* real work is the single most common LLM-fabrication signature --- never treat 'DOI resolves' as 'DOI correct.'"
 How common the pattern is, is their own measurement to defend.
+A valid, registered DOI is much harder to invent than an invalid one, so a fabricated citation is more likely to carry a real DOI that belongs to some *other* paper than to carry one that resolves to nothing.
 Verify against the DOI's own metadata: Crossref's `https://api.crossref.org/works/<doi>` is a stable, unauthenticated lookup.
 Add `&mailto=<address>` to a *search* query (`works?rows=5&query.bibliographic=<title first-author year>`) for Crossref's documented "polite pool" of higher rate limits, and fall back to OpenAlex on an HTTP 429.
 
@@ -738,7 +740,8 @@ An agent breaks it most easily when it shortens a count of files into a count of
 ## Splitting one cited sentence gives each new sentence a citation to re-derive
 
 psw's [Find the pages again after you split a cited sentence](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#recheck-split-citations) section is the rule, for the pages and for the count of items when a sentence becomes a list.
-The old range can be wrong at both ends: a part's content can start a page before the range as easily as it can stop a page short of it.
+The page range of the sentence you split can be wrong at both ends: a part's content can start a page before that range as easily as it can stop a page short of it.
+When a sentence becomes a list, count the source's items and the bullets, and say how many of how many you are giving.
 
 The error is easy to ship, because the split is made for a reason that has nothing to do with citations, and the result looks more precise than the original
 ([`An edit made for precision can assert what the loose version never did`](fact-check-prose.md#an-edit-made-for-precision-can-assert-what-the-loose-version-never-did)).
@@ -765,11 +768,9 @@ The same commit fixed two locators the branch had never touched --- `(p. 22-23)`
 Re-deriving one range from the source puts its neighbours within reach of the same check for the first time, and a page citation nobody has ever opened the PDF for is likelier to be wrong than one that survived a reading.
 Sweep the locators around a split, not only the ones the split created.)
 
-## Checks for psw's citation rules
+## The check for an author's name beside a citation
 
-- gha's [`check-citation-authors`](https://github.com/Morrison-Lab/gha/tree/main/check-citation-authors) flags an author name typed next to a citation of the same source, for psw's [Let the citation name the source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#let-citation-name-source).
-- The "Source" note for adapted material is a collapsed `.callout-note`.
-  Use a `::: notes` div only on a site whose stylesheet sets `.notes` apart.
+gha's [`check-citation-authors`](https://github.com/Morrison-Lab/gha/tree/main/check-citation-authors) flags an author name typed next to a citation of the same source, for psw's [Let the citation name the source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#let-citation-name-source).
 
 ## Put a citation right after the claim it supports
 

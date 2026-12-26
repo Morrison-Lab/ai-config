@@ -259,12 +259,14 @@ Then read what each hit does with it.
 A handler that re-raises or exits is fine.
 One that returns a default, returns `None`, or records a status and carries on is the case this rule is about.
 
-The same-file case of this check is decidable, so it is being built rather than
-left to judgment: Morrison-Lab/ai-config#2105 specifies an instrument flagging a
-`raise` whose exception type a caller in the same file already catches.
+The same-file case of this check is decidable, so a script runs it:
+`python3 scripts/check-caught-raises.py` lists each new `raise` whose exception type a caller in the same file already swallowed
+([ai-config#2105](https://github.com/Morrison-Lab/ai-config/issues/2105)).
+It is advisory, since catching a helper's error is often right.
 The cross-file case stays a reading task, since it turns on what each handler
 then does.
 
+- **Do:** run `python3 scripts/check-caught-raises.py` after changing what a Python function raises, and read each handler it lists.
 - **Do:** grep for handlers of the NEW exception type before changing what a function raises.
 - **Do:** read each handler's body, since only the ones that swallow matter.
 - **Do:** reach for an exception the enclosing handlers do not catch when the point of the change is to stop something being swallowed --- `SystemExit` derives from `BaseException`, so `except Exception` misses it --- and confirm that from the grep rather than assuming it, since a bare `except:` and `except BaseException` do catch it.

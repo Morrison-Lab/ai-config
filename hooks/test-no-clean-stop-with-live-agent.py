@@ -412,14 +412,15 @@ cases = [
         False,
     ),
     (
-        "an unstamped check right after the notification discharges",
+        "an unstamped check after a stamped notification does not discharge, "
+        "since it may be a replayed one",
         [
             stamped(dispatch(), "2026-09-17T10:00:00Z"),
             stamped(notification(), "2026-09-17T10:05:00Z"),
             liveness(),
             assistant(CLEAN),
         ],
-        False,
+        True,
     ),
     (
         "an unstamped check inside a replayed block does not discharge",

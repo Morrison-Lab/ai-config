@@ -315,15 +315,15 @@ def scan(path):
     So events sort by timestamp, then by file position. A few records in a real
     transcript carry no stamp. Treating the whole order as unknown when one did
     armed the guard for the rest of the session, however often the check was
-    run again (ai-config#4669). Instead an unstamped event takes a stamp from
-    the records above it, chosen so that a guess can only arm:
+    run again (ai-config#4669). Instead an unstamped event is placed so
+    that a guess can only arm:
 
     - a dispatch or notification takes the LATEST stamp so far, so a check from
       before that moment does not count;
-    - a liveness check takes the stamp of the NEAREST record above it, which is
-      an old one when the check sits inside a replayed block.
+    - a liveness check is placed before every stamped event, because nothing
+      tells a new one from one replayed by a compaction.
 
-    A check run after either one has a newer stamp, so running it again always
+    A stamped check run after either one is newer, so running it again
     discharges the guard. With no stamps at all, file order decides.
 
     `last_text` is deliberately NOT reordered. This is a `Stop` hook, so the
@@ -336,7 +336,7 @@ def scan(path):
     posts = False
     events = []  # (stamp, file_position, kind)
     position = 0
-    latest = nearest = NO_STAMP
+    latest = NO_STAMP
     with open(path, encoding="utf-8", errors="ignore") as fh:
         for line in fh:
             position += 1
@@ -366,8 +366,7 @@ def scan(path):
             # shape (ai-config#3692 review).
             try:
                 stamp = timestamp_key(event)
-                nearest = stamp or nearest
-                latest = max(latest, nearest)
+                latest = max(latest, stamp or NO_STAMP)
                 role = event.get("type") or event.get("role")
                 blocks = (event.get("message") or {}).get("content") or event.get(
                     "content"
@@ -423,7 +422,9 @@ def scan(path):
                                     shell_command(b.get("input"))
                                 )
                             ):
-                                events.append((nearest, position, "liveness"))
+                                events.append(
+                                    (stamp or NO_STAMP, position, "liveness")
+                                )
 
                         elif kind == "text":
                             piece = b.get("text")

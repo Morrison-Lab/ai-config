@@ -17,6 +17,10 @@ counts as an owner with a PR waiting when a create or subscribe call succeeded
 since (`set_thread_resolved`). A merged PR whose thread is still open therefore
 blocks too, and the one reply that ends the silence also clears it.
 
+Only a project thread has the report tools. A session whose transcript shows no
+hearthbot tool call and no project wake cannot obey the message, so it is left
+alone (ai-config#6136).
+
 Blocks the stop when the last report is an hour old (the thread's first entry
 counts when it never reported). `agent_notice.stop_notice` blocks at most once
 per turn and never while `stop_hook_active` is set, so it cannot wedge a
@@ -67,10 +71,16 @@ def now():
     return parse_ts(override) if override else datetime.datetime.now(datetime.timezone.utc)
 
 
+def is_wake(content):
+    """True when a user entry carries a project wake, as a string or as text blocks."""
+    blocks = content if isinstance(content, list) else [{"text": content}]
+    return any(isinstance(b, dict) and str(b.get("text") or "").lstrip().startswith("<wake ") for b in blocks)
+
+
 def scan(path):
-    """(first_ts, last_report_ts, owns_pr) from the transcript."""
+    """(first_ts, last_report_ts, owns_pr) from the transcript; owns_pr is False outside a project thread."""
     first = last = None
-    owns = False
+    owns = in_thread = False
     pending = {}
     for line in standard_lines(open(path, encoding="utf-8")):
         try:
@@ -82,11 +92,13 @@ def scan(path):
             first = ts
         msg = e.get("message")
         blocks = msg.get("content") if isinstance(msg, dict) else None
+        in_thread = in_thread or (e.get("type") == "user" and is_wake(blocks))
         for b in blocks if isinstance(blocks, list) else []:
             if not isinstance(b, dict):
                 continue
             if b.get("type") == "tool_use":
                 name = b.get("name")
+                in_thread = in_thread or str(name).startswith("mcp__hearthbot__")
                 if name in REPORT_TOOLS and ts:
                     last = ts
                 elif name in PR_TOOLS:
@@ -96,7 +108,7 @@ def scan(path):
             elif b.get("type") == "tool_result":
                 if pending.pop(b.get("tool_use_id"), None) and not b.get("is_error"):
                     owns = True
-    return first, last, owns
+    return first, last, owns and in_thread
 
 
 def main():

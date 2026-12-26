@@ -13,8 +13,8 @@ PR = "mcp__github__create_pull_request"
 POST = "mcp__hearthbot__post_message"
 
 
-def user(ts):
-    return {"type": "user", "timestamp": ts, "message": {"role": "user", "content": "continue"}}
+def user(ts, text='<wake reason="mention">continue</wake>'):
+    return {"type": "user", "timestamp": ts, "message": {"role": "user", "content": text}}
 
 
 def tool(ts, name, inp=None, ident="t", error=False):
@@ -40,6 +40,14 @@ CASES = [
         tool("2026-11-08T18:50:00Z", POST, ident="b")), False),
     ("no report ever, thread 2h old", flat(
         user("2026-11-08T17:00:00Z"), tool("2026-11-08T17:10:00Z", PR, ident="a")), True),
+    ("no report tool in a session outside a project (ai-config#6136)", flat(
+        user("2026-11-08T17:00:00Z", "continue"), tool("2026-11-08T17:10:00Z", PR, ident="a")), False),
+    ("a hearthbot call marks a project thread with no wake", flat(
+        user("2026-11-08T17:00:00Z", "continue"), tool("2026-11-08T17:10:00Z", PR, ident="a"),
+        tool("2026-11-08T17:20:00Z", "mcp__hearthbot__react", ident="b")), True),
+    ("a wake in a text block marks a project thread", flat(
+        user("2026-11-08T17:00:00Z", [{"type": "text", "text": "<wake reason='x'>"}]),
+        tool("2026-11-08T17:10:00Z", PR, ident="a")), True),
     ("no pr owned", flat(
         user("2026-11-08T17:00:00Z"), tool("2026-11-08T17:30:00Z", POST, ident="b")), False),
     ("thread resolved after pr", flat(

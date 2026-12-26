@@ -460,6 +460,33 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a second run finds nothing outdated",
           install().returncode == 0)
 
+    # --- a timeout hooks.json has since raised (ai-config#7496) ---------------
+    def timeouts(change):
+        settings = json.loads(current)
+        for groups in settings["hooks"].values():
+            for group in groups:
+                for hook in group["hooks"]:
+                    change(hook)
+        write_settings(home, settings)
+
+    timeouts(lambda hook: hook.update(timeout=1))
+    report = install()
+    check("a run without --fix reports the shorter timeouts",
+          report.returncode == 1 and "OUTDATED" in report.stdout)
+    raised = install("--fix")
+    check("--fix restores the shorter timeouts and changes nothing else",
+          raised.returncode == 0
+          and settings_path.read_text(encoding="utf-8") == current)
+    timeouts(lambda hook: hook.update(timeout=999))
+    longer = settings_path.read_text(encoding="utf-8")
+    kept = install("--fix")
+    check("a longer timeout is the user's own and stays",
+          kept.returncode == 0 and "outdated=0" in kept.stdout
+          and settings_path.read_text(encoding="utf-8") == longer)
+    timeouts(lambda hook: hook.pop("timeout", None))
+    check("an entry with no timeout stays", install().returncode == 0)
+    write_settings(home, json.loads(current))
+
     # --- an install from before name lists were merged (ai-config#7232) --------
     def bindings(settings):
         return sorted((g.get("matcher", ""), h["command"])

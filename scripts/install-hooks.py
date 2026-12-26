@@ -208,15 +208,27 @@ def classify(settings: dict, entry: dict, hooks_dir: Path) -> str:
         return "missing"
     if not (hooks_dir / entry["script"]).exists():
         return "stale"
-    if found["command"].startswith(OLD_PYTHON):
+    if found["command"].startswith(OLD_PYTHON) or short_timeout(found, entry):
         return "outdated"
     return "registered"
 
 
+def short_timeout(found: dict, entry: dict) -> bool:
+    """Whether FOUND gives the hook less time than ENTRY does (ai-config#7496).
+
+    A hook that times out lets the call through. A longer time, or none, is
+    the user's own choice and stays.
+    """
+    return bool(found.get("timeout")) and found["timeout"] < entry.get("timeout", 0)
+
+
 def upgrade_entry(settings: dict, entry: dict) -> None:
-    """Add the UTF-8 flag to an entry an earlier version of this script wrote."""
+    """Bring an entry an earlier version of this script wrote up to date."""
     found = find_entry(settings, entry)
-    found["command"] = found["command"].replace(OLD_PYTHON, NEW_PYTHON, 1)
+    if found["command"].startswith(OLD_PYTHON):
+        found["command"] = found["command"].replace(OLD_PYTHON, NEW_PYTHON, 1)
+    if short_timeout(found, entry):
+        found["timeout"] = entry["timeout"]
 
 
 def hook_for(entry: dict) -> dict:
@@ -707,7 +719,8 @@ def main() -> int:
 
     if not args.fix:
         print("\nRe-run with --fix to register the missing hooks, "
-              "add `-X utf8` to the outdated ones, and remove the doubled ones.")
+              "add `-X utf8` or the longer timeout to the outdated ones, "
+              "and remove the doubled ones.")
         print("Note --fix only edits settings.json and never places the "
               "scripts themselves. On a fresh machine, install the Claude "
               "Code plugin instead (it registers the full catalog with no "

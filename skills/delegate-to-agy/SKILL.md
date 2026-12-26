@@ -80,6 +80,9 @@ If the binary is off `PATH`, search for it before concluding it is absent (`memo
 
 Headless `agy` cannot read repo files or run `git diff` on its own.
 Embed the full text of every file the task needs, and for a review embed the diff too, regenerated before every re-dispatch round.
+Start every brief with the numbered list from [`memories/agy-ledger.md`](../../memories/agy-ledger.md), copied whole.
+It holds the mistakes past `agy` runs made, and `agy` cannot read the file itself.
+Read it from ai-config's default branch, so an entry added after an earlier run is included.
 Set `WORK=<scratchpad>/agy-run` and write the brief to `$WORK/prompt.txt` with the Write tool, not a heredoc.
 Embed anything from the network yourself.
 For a diff review, open the brief with the sentence "Do not run any tools, the full diff is below." and paste the diff after it.
@@ -130,7 +133,7 @@ A `nohup` launcher returning is not the run finishing.
 Ezra's directive (2026-09-02, [ai-config#3073](https://github.com/Morrison-Lab/ai-config/issues/3073)): "have agy run ums every time it makes a mistake".
 When a checker, gate, test or reviewer finds a defect in output an `agy` dispatch produced, dispatch the fix round to `agy` again rather than patching it yourself.
 
-- **Do:** put this line in every `agy` brief, naming the agent's memory file in the same brief: "If you find or are told of a mistake you made, append a dated entry (the pattern to adopt and the anti-pattern to stop) to the memory file named in this brief before you finish."
+- **Do:** put this line in every `agy` brief, naming `memories/agy-ledger.md` as the memory file in the same brief: "If you find or are told of a mistake you made, append a dated entry (the pattern to adopt and the anti-pattern to stop) to the memory file named in this brief before you finish."
   In the fix-round brief, also quote the defect and the check that found it, and ask for the fix and the entry together.
   The owning memory file lives on the default branch, never in the PR branch the agent is working, so the entry reaches the next dispatch ([`improve-your-subagents`](../../shared/workflow/improve-your-subagents.md)).
 - **Do:** before you commit, read the diff and confirm the entry landed in that file (`git diff -- <memory file>`).

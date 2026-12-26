@@ -109,7 +109,7 @@ queue commands, common shell built-ins, viewing and editing files, light git, `s
   It does not mean `vars.CI_RUNNER`, which selects the lab's self-hosted runner pool ([ai-config#5183](https://github.com/Morrison-Lab/ai-config/issues/5183)).
   - **Do:** port each check to an HTCondor job, as [lds#2247](https://github.com/Morrison-Lab/lds/issues/2247) plans.
   - **Don't:** change a job's `runs-on` from a GitHub-hosted label to `vars.CI_RUNNER`.
-    GitHub-hosted runners are free for public repositories, and [lds#2246](https://github.com/Morrison-Lab/lds/pull/2246), which did this, was closed.
+    GitHub-hosted runners are free for public repositories, and [lds#2246](https://github.com/Morrison-Lab/lds/pull/2246), which proposed this, was closed without merging on 2026-11-09.
 
 ## Known deviation to fix
 

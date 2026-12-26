@@ -6,6 +6,11 @@ import os
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from git_config_env import isolate_test_process  # noqa: E402
+
+isolate_test_process()
+
 spec = importlib.util.spec_from_file_location("subject", sys.argv[1])
 subject = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(subject)

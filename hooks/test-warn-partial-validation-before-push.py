@@ -18,6 +18,11 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from git_config_env import isolate_test_process  # noqa: E402
+
+isolate_test_process()
+
 HOOKS_DIR = os.path.dirname(os.path.realpath(__file__))
 HOOK = os.path.join(HOOKS_DIR, "warn-partial-validation-before-push.py")
 sys.path.insert(0, os.path.join(os.path.dirname(HOOKS_DIR), "scripts", "lib"))

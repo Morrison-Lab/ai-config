@@ -14,6 +14,11 @@ import time
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from git_config_env import isolate_test_process  # noqa: E402
+
+isolate_test_process()
+
 ROOT = Path(__file__).resolve().parent.parent
 HOOK = "hooks/refresh-live-ai-config.py"
 LAUNCHER = "hooks/_live.py"

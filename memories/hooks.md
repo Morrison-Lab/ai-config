@@ -499,6 +499,7 @@ When authoring a new hook:
    [`shell.md`](shell.md#a-hook-that-parses-bash-commands-reuses-scriptslibshellcmdpy) has the case.
    A test that runs `git` calls `isolate_test_process()` from `scripts/lib/git_config_env.py` right after its imports, before any fixture.
    Without that call, an inherited `GIT_DIR` or `OLDPWD` sends the test's commits to the caller's checkout when the file is run on its own ([ai-config#6744](https://github.com/Morrison-Lab/ai-config/issues/6744)).
+   `scripts/test_git_config_env.py` fails when a suite that passes a `"git"` argument list lacks the call.
 3. Register the hook in [`hooks/hooks.json`](../hooks/hooks.json) under the correct event and matcher.
 4. Add a row to the README hooks table in [`README.md`](../README.md#enforcement-hooks-hooks).
    The row's matcher list must equal the `hooks.json` groups for that script joined by `, `, in file order:

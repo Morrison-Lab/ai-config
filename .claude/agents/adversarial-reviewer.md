@@ -1773,3 +1773,9 @@ See [`deterministic-tools`](../../shared/principles/deterministic-tools.md#hand-
 On a diff that changes a figure, a tag, a version or a repository name, search the whole tree for the old value, and flag each place that is now wrong.
 `hooks/flag-old-value-elsewhere.py` reads only the file an Edit touched, and sees neither a value changed by a shell command nor one reworded ("three quarters of an hour"), so those are yours to catch.
 See [`fact-check-code-logic`](../../shared/coding/fact-check-code-logic.md) and [ai-config#3458](https://github.com/Morrison-Lab/ai-config/issues/3458).
+
+## Hook test that runs git another way
+
+On a diff that adds or edits a `hooks/test-*.py` file, look for git run through `bash -c`, a script or a variable holding the program name.
+Flag one in a file that does not call `isolate_test_process()` first, since an inherited `GIT_DIR` or `OLDPWD` can send its commits to the caller's checkout ([hooks](../../memories/hooks.md), [ai-config#6744](https://github.com/Morrison-Lab/ai-config/issues/6744)).
+`scripts/test_git_config_env.py` sees only a `"git"` argument list, so the other forms are yours to catch.

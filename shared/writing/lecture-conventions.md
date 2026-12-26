@@ -51,7 +51,7 @@ This fragment is the agent-facing copy: follow the rules, and link to psw instea
 - **Put a long paragraph of commentary in `::: {#rem-name .remark .notes}`.**
   It is speaker notes on the slides and a boxed remark on the web page, which attendees who missed the lecture read, so nothing is lost or said twice.
   Add a separate short `#rem-` box only when the slide needs a takeaway to look at.
-  [`quarto-remarks-vs-callouts`](quarto-remarks-vs-callouts.md) says what belongs in a remark.
+  psw's [Choose a remark or a callout by what the block is about](https://morrison-lab.github.io/psw/chapters/note-units.html#choose-a-remark-or-a-callout-by-what-the-block-is-about) section says what belongs in a remark, and [`quarto-remarks-vs-callouts`](quarto-remarks-vs-callouts.md) adds the details for agents.
 - **Subfiles hold one unit each and start with no heading.**
   The chapter file is a spine of headings, slide breaks and `{{< include >}}` calls.
   Name each unit's file `_<stem>_<type>.qmd`, with the div type last (`_def`, `_exr`, `_sol`, `_thm`, `_exm`, `_fig`, `_rem`).
@@ -69,9 +69,9 @@ This fragment is the agent-facing copy: follow the rules, and link to psw instea
 
 ## Content
 
-- **State the notation, and name the alternatives** a reader will meet in other sources, in the definition div or a callout beside it.
+- **State the notation, and name the alternatives** a reader will meet in other sources, in the definition div, or in a remark or callout beside it, until [psw#1032](https://github.com/Morrison-Lab/psw/issues/1032) picks one place.
 - **Name synonyms and near-synonyms** where a term is defined, and say which one the notes use.
-  Put every alias in the `#def-` div title, as in "Risk (expected loss, population risk, true risk, generalization error, expected prediction error)", and bold each alias where the definition names it, including the name another source uses, such as a textbook's (Ezra, 2026-10-15).
+  Put every alias in the `#def-` div title, as in "Risk, expected loss, population risk, true risk, generalization error, expected prediction error", and bold each alias where the definition names it, including the name another source uses, such as a textbook's (Ezra, 2026-10-15).
   The rule holds in every repository, including `mds`, `pds`, `sds`, `lds` and `rme`.
   The wording is canonical in psw's [Name the synonyms](https://morrison-lab.github.io/psw/chapters/naming-terms.html#name-the-synonyms) section.
 - **Use real data and compute every number.**
@@ -161,5 +161,6 @@ The detailed rules are in [`plain-prose`](plain-prose.md), [`ai-tells`](ai-tells
 
 - [`definition-crossrefs`](definition-crossrefs.md), [`informal-definitions`](informal-definitions.md), [`forward-references`](forward-references.md), [`semantic-line-breaks`](semantic-line-breaks.md)
 - [`notes-content-rules`](notes-content-rules.md): state the estimand, link prerequisite definitions, talk about ideas not the notes, keep expository content out of labs.
-- [`quarto-divs-for-typed-content`](quarto-divs-for-typed-content.md): which div type holds which content.
+- [`quarto-divs-for-typed-content`](quarto-divs-for-typed-content.md): custom div types and how to check a page.
+  psw's [Choose unboxed prose or a div](https://morrison-lab.github.io/psw/chapters/note-units.html#choose-unboxed-prose-or-a-div) section says which div holds which content.
 - [`quarto-revealjs-div-styling`](quarto-revealjs-div-styling.md): style div boxes on slides as on the web page.

@@ -44,6 +44,11 @@ Who may trigger the bot, and which comments count as a mention, live in
   "re-check versions after a bot merge" step no longer applies there. Not
   deleted here since most repos haven't migrated yet --- check whether the repo
   in front of you has before following this recovery step.
+- **After any `@claude` mention on a PR you drive, read the branch head again before you act on a review or merge.**
+  An agent run can push commits of its own, and a review of the head you know then describes an older version.
+  On ai-config#2229 (2026-08-27) a run pushed `4311a0b0`, which put back `.claude/hooks/check-install.sh`, the file that PR deleted.
+  The step that restores config files kept a file deleted from inside a folder that `HEAD` still has;
+  [gha#2917](https://github.com/Morrison-Lab/gha/pull/2917), merged 2026-12-25, fixes that (ai-config#2403).
 - **The `@claude` agent can push a `main`-merge commit to your PR branch — not just
   comment.** Triggered by PR activity, the `claude.yml` agent may merge `origin/main`
   into the branch and push it (e.g. `claude[bot]` "Merge branch 'main' into <branch>").

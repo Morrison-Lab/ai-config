@@ -240,7 +240,7 @@ Where the guard enforces a **written rule in this corpus** --- a disclosure form
 The failure is that a plausible variant reads as compliant.
 `AGENTS.md` specifies the disclosure line as `_Posted by Claude Code (AI agent) --- not written by a human._`, with the agent's name substituted and the rest kept verbatim.
 A fixture asserting that `_Posted by Codex (AI agent) -- not a human._` satisfies that rule looks exactly like a compliant example, and is not one: the substitution is correct and the *verbatim* half was rewritten, `---` shortened to `--` and `not written by a human` to `not a human`.
-The fixture passed because the matcher anchored the prefix `posted by ... (ai agent)` and examined nothing after it, so neither deviation was in anything's field of view, and tightening the matcher to require the tail is what exposed it --- which is the forced-fixture-change tell above, arriving from a rule rather than from a bug.
+The fixture passed because the matcher anchored the prefix `posted by ... (ai agent)` and examined nothing after it, so neither deviation was in anything's field of view, and tightening the matcher to require the tail is what exposed both --- which is the forced-fixture-change tell above, arriving from a rule rather than from a bug.
 
 Note which way this differs from the section it sits in.
 There the fixture agrees with a defect in *code*, so reading the code cannot find it.

@@ -485,8 +485,8 @@ CASES = [
     ("the same command WITH the marker stays silent",
      'gh issue close 5 -R o/r --duplicate-of "see #3; also #4" '
      '--comment "Closing.\n\n' + MARKER + '"', False),
-    # Without `(?<![\w-])` on COMMENT_FLAG_RE, the `-c` inside a hyphenated word
-    # in an earlier flag's value reads as the comment flag -- so a close that
+    # A text search for `-c` finds it inside a hyphenated word in an earlier
+    # flag's value and reads it as the comment flag -- so a close that
     # posts NOTHING is warned about. A false positive on a command that posts no
     # comment at all is the worst shape for a warn-only guard.
     ("a hyphenated word containing -c is not the comment flag",

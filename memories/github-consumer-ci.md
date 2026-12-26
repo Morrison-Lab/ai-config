@@ -104,6 +104,21 @@ The action 404s at both `v2` and `main` (`gh api "repos/Morrison-Lab/gha/content
 Downstream: `Morrison-Lab/ai-config`#3000, since `ai-config/.github/workflows/claude-review.yml:50` pins `Morrison-Lab/gha/.github/workflows/claude-code-review.yml@v2`;
 `ai-config` PR #2999 is red on `review/post-review`, `review/require-clean-verdict`, and `review/require-review` for exactly this reason, while `review/claude-review` itself passes --- the review runs fine, and only the verdict-classifying step downstream of it fails.)
 
+### The slide does not re-run a check that already failed
+
+A moved tag changes what the next run uses, and starts no run.
+A check that failed before the slide stays red until someone re-runs it, in every repo that pins the tag.
+
+- **Do:** after the slide, re-run the whole workflow run (`gh run rerun <run-id>`), or let the next push start a new one.
+- **Do:** read a failure dated before the slide as an old result.
+- **Don't:** use `gh run rerun <run-id> --failed` (or the REST route `rerun-failed-jobs`) to pick up a slide or when a failed job downloads an artifact that a passed job uploaded.
+  It keeps the workflow version of the first attempt.
+  The passed job also does not run again, so an artifact named for the attempt does not exist:
+  gha's review payload is `claude-review-payload-<run_id>-<attempt>`, and the error reads `Artifact not found`.
+
+(2026-09-02, [ai-config#3040](https://github.com/Morrison-Lab/ai-config/issues/3040): the three failed checks of ai-config#2999 stayed red after `v2` moved.
+A `--failed` re-run then failed on the missing artifact, and a full re-run passed.)
+
 ## A repo's CI token cannot see the org's other private repos
 The `GITHUB_TOKEN` a workflow runs with is scoped to its own repository.
 So the Claude review on one private repo reports a sibling private repo as nonexistent, and flags any comment that cites it as a fabricated reference.

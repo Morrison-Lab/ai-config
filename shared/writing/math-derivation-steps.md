@@ -11,8 +11,8 @@ psw holds the rules, their reasons, and their examples:
 - **Teaching material:** [Presenting a derivation: exercise, solution, theorem, proof](https://morrison-lab.github.io/psw/chapters/defining-terms.html#presenting-a-derivation-exercise-solution-theorem-proof)
 
 Read the sections that bear on the math before you write or review it.
-This file holds only what an agent needs in addition, and some rules that psw does not state yet:
-how far to decompose an equation, when to display one, and what a reviewer checks and reports.
+This file holds only what an agent needs in addition:
+how far to decompose an equation, how to decide between display and inline, what a reviewer checks and reports, and which checks run.
 
 ## Writing: don't skip steps
 
@@ -22,12 +22,14 @@ Check each displayed line against [that list](https://morrison-lab.github.io/psw
 
 - **Do:** give each displayed line one operation and its own justification, and prove a fact the step relies on in its own block or exercise before citing it.
 - **Don't:** label a line with one justification that names a rule while the line also applies a second rule or a substitution, as sds#54's first OLS solutions did ("(inner derivative is $-1$)" over a line that also factored and summed).
+- **Don't:** change the notation in the same line as another operation.
 
 ### Give every step a reason
 
 The justification that each displayed line needs is written beside it, the first equality included:
 a definition, a named result, an assumption, or the operation.
 A line with nothing beside it hides a skipped step, because nobody had to say what the step was.
+psw asks for [a justification on each line](https://morrison-lab.github.io/psw/chapters/derivations.html#one-operation-per-step).
 Two cases need nothing beside the line: arithmetic on numbers, and a one-step or two-step display whose introducing sentence gives the reason.
 
 - **Do:** write "LOTUS" beside the line that turns $\Exp[f(X)]$ into a sum.
@@ -42,7 +44,8 @@ When the sentence before the display says "from the definition", the first right
 ### Say in the display where it holds, with quantifier symbols
 
 psw's [State in the display where the equation holds](https://morrison-lab.github.io/psw/chapters/mathematical-writing.html#state-in-the-display-where-the-equation-holds) section says which displays need their values.
-Write the quantifier there as a symbol, $\forall$ or $\exists$, through the shared macros (`\all`), and keep the words for running prose (Ezra, 2026-12-25).
+Write the quantifier there as a symbol, $\forall$ or $\exists$, through the shared macros (`\all`), and keep the words for running prose.
+(Ezra, 2026-12-25: "should display equations [...] include their domain limitations", "let's revise psw to prefer quantifier symbols in display equations?")
 
 - **Do:** end the display with `\quad \all x \in (a, b)`.
 - **Don't:** display the bare equation and leave "for $x$ in $(a, b)$" to the next sentence.
@@ -54,7 +57,8 @@ A crossref written inside `\text{}` in a display, such as `\text{(@eq-lda-mahala
 Write the justification of each step in words,
 such as `\text{(definitions of $\mahal_k$ and $\deviationv_k$)}`,
 and cite the equation with `@eq-...` in the sentence around the display.
-A definition or a result has a page address, so [link it inside the math](https://morrison-lab.github.io/psw/chapters/derivations.html#link-each-reason-inside-the-math) with `\href{url}{\text{...}}`.
+A definition or a result div has a page address.
+When the reason is one of those, [link it inside the math](https://morrison-lab.github.io/psw/chapters/derivations.html#link-each-reason-inside-the-math) with `\href{url}{\text{...}}`.
 
 - **Do:** label a derivation step in words inside `\text{}`, and cite the equation with `@eq-...` in the surrounding prose.
 - **Don't:** put `@id` inside math, even when a reviewer suggests it.
@@ -121,6 +125,7 @@ not on a pattern in the text.
 
 The rules above govern what happens *between* two displayed lines.
 This one governs what is packed *inside* one of them.
+It applies to every displayed equation, a standalone definition included.
 
 When an equation's operator takes a compound expression as its operand, a
 reader has to parse two structures at once: the outer relation, and whatever
@@ -328,7 +333,7 @@ has a real cost and a real limit.
 
 A name earns itself when it buys at least one of the first three gains above.
 It does not when the expression is already self-contained and shallow, or
-when the name is used exactly once and never referred to again --- there the
+when the expression is not a coherent concept and its name is used exactly once and never referred to again --- there the
 decomposition enlarges the reader's working set and returns nothing.
 Splitting a simple equation in two to satisfy a rule is the failure this
 limit exists to prevent.
@@ -412,6 +417,8 @@ the counterpart of the skipped-step rule at the top of this file.
   describe in words, because it has no name to refer to.
 - **Don't:** split a self-contained expression, or introduce a
   used-once-never-referenced name, merely to have decomposed something.
+  A conceptually coherent chunk is not such a case:
+  psw's [Making expressions concise](https://morrison-lab.github.io/psw/chapters/notation.html#making-expressions-concise) section names it even when it appears once.
 
 ### In review
 
@@ -488,8 +495,9 @@ It is stated here as a test rather than as a taxonomy because complication 3 is 
 
 ## Choose display or inline, deliberately
 
-The two axes above ask what happens between displayed lines and what happens inside one.
-This third axis asks whether a line should be displayed at all --- a decision that, left unasked, is usually never made on purpose.
+psw's [Display and number the formulas that matter](https://morrison-lab.github.io/psw/chapters/mathematical-writing.html#display-and-number-the-formulas-that-matter) section says which formulas get a display.
+This section is about making that decision on purpose, for every line of math.
+Left unasked, the question is usually settled by accident.
 
 The failure here is not choosing wrong.
 It is never posing the question.
@@ -563,12 +571,13 @@ This section is the agent's writer and reviewer instruction for psw's [Parenthes
 - **Do:** write `\set{x : (x \in A) \lor (x \in B)}` and `(x > 0) \Rightarrow (x^2 > 0)`.
 - **Don't:** write `\set{x : x \in A \lor x \in B}`,
   even on a note sheet or in a solution where the meaning seems obvious.
-- **Reviewer:** flag each unparenthesized relation, mixed connective, or repeated implication in a math diff,
+- **Reviewer:** in a math diff, flag each relation without parentheses beside a logical connective,
+  each mix of connectives without them, and each repeated implication or biconditional without them,
   quoting the expression and its parenthesized form.
 
 The deterministic half is gha's
 [`check-precedence-parens`](https://github.com/Morrison-Lab/gha/tree/main/check-precedence-parens),
-which fails a pull request adding either of psw's two cases.
+which fails a pull request adding any of those forms.
 Its whole-tree count on 2026-11-19 was 24 lines in mcs, 52 in mcsg, and 7 in csci201;
 per the no-sweeps rule, existing lines change only when they are edited anyway or when Ezra says "sweep".
 A line that shows an ungrouped form on purpose carries `<!-- check-precedence-parens: allow -->`.
@@ -653,7 +662,7 @@ Per the no-sweeps rule, existing uses change only when they are edited anyway or
 ## Teaching material: exercise, solution, theorem, proof
 
 psw's [Presenting a derivation](https://morrison-lab.github.io/psw/chapters/defining-terms.html#presenting-a-derivation-exercise-solution-theorem-proof) section gives the order of the blocks, with one exercise per step and one result per theorem block.
-Its [Pair each exercise with its solution](https://morrison-lab.github.io/psw/chapters/exercises.html#pair-each-exercise-with-its-solution) section says when a proof is complete.
+psw's [Pair each exercise with its solution](https://morrison-lab.github.io/psw/chapters/exercises.html#pair-each-exercise-with-its-solution) section says when a proof is complete.
 
 - **Do:** make the proof complete:
   it derives the result step by step, or cites result divs stated earlier (`@thm-`, `@lem-`).

@@ -14,7 +14,7 @@ Title axes in words, not symbols; print ticks as plain numbers ([details](axis-t
 Include 0 on every axis that shows a ratio variable (one with a true zero, such as a count, length, price or rate), whatever the mark, scatter plots included, in every tool and output format, slides and Word included
 (Ezra, 2026-12-18, "include 0 for all ratio variables", [details](visuals-everywhere.md#axis-at-zero-in-every-format)).
 One equation per display line unless a reason favors more;
-one `=` per math line ([details](math-derivation-steps.md)).
+one `=` per math line ([details](https://morrison-lab.github.io/psw/chapters/derivations.html#one-equals-sign-per-line)).
 Include a visual wherever one helps a reader, in new work and in existing content you touch, as plotly where feasible with a static fallback.
 Give every `#exm-` div a figure, or a `<!-- no-figure: reason -->` comment, unasked ([details](visuals-everywhere.md)).
 Follow every `#def-` div with an example that has a figure, rather than relying on a figure in the definition, where only an optional schematic belongs (Ezra, 2026-12-01).

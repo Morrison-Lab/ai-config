@@ -89,6 +89,8 @@ jobs:
       - name: Run check-links tests
         # ai-config#2881: CommonMark autolinks and relative link verification.
         run: python3 scripts/test_check_links.py
+      - name: Test the lab site link lister
+        run: python3 scripts/test_check_site_links.py
       - name: Check markdown table column counts (MD056)
         # ai-config#3764: pure-Python detector for table column count mismatches and unescaped pipes.
         run: python3 scripts/check-md056-table-columns.py

@@ -107,6 +107,18 @@ Rewrite them to their new homes with a mechanical replace driven by the redirect
 Split it into small PRs by directory, each marked "mechanical, content-identical".
 Keep the stub and its redirect script afterwards, for links from outside the repository.
 
+Then list the links in each other repository that still name the old page.
+Run this from an ai-config checkout, once the site has deployed the move:
+
+```bash
+python3 scripts/check-site-links.py --site <site> --page chapters/<page>.html --root <repository>
+```
+
+It names the page that holds each moved id now, and lists the links to the old page that name no id, which a person must read.
+A quoted link in a record of a past case can stay as it was.
+Also search each repository for the old page's title in words, since no link check sees those mentions
+([#7474](https://github.com/Morrison-Lab/ai-config/pull/7474) missed three on its first pass).
+
 ### 6. Audit for lost content before calling the dissolve done
 
 From the commit before the first move (`<base>`) to `origin/main` after the last one:

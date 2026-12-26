@@ -62,7 +62,8 @@ def decide(command, cwd):
     if ALLOW_RX.search(command):
         return None
     where = push.push_dir(command, cwd) or match.group(1) or cwd
-    if not where or not os.path.isdir(where):
+    where = os.path.join(cwd or "", os.path.expanduser(where or ""))
+    if not os.path.isdir(where):
         return None
     base = push.default_base(where)
     found = one_repo_findings(where, base) if base else []

@@ -77,6 +77,11 @@ CASES = [
      {"CLAUDE.md": GUIDE + PDS_RULE + "  Rule: ai-config#7498.\n"}, {}, False),
     ("a rule that cites a psw issue passes",
      {"CLAUDE.md": GUIDE + PDS_RULE + "  See psw#859.\n"}, {}, False),
+    ("a rule that links a psw page or issue by address passes",
+     {"CLAUDE.md": GUIDE + PDS_RULE + "  See <https://github.com/Morrison-Lab/psw/issues/859>.\n"}, {}, False),
+    ("a workflow whose step is an inline script is denied",
+     {".github/workflows/x.yml": "jobs:\n  a:\n    steps:\n      - uses: actions/github-script@v7\n"
+                                 "        with:\n          script: |\n            1\n"}, {}, True),
     ("a pointer in the next list item does not count",
      {"CLAUDE.md": GUIDE + PDS_RULE + "- Other text, ai-config#1.\n"}, {}, True),
     ("a repo-only reason passes",
@@ -155,6 +160,8 @@ def main():
     expect("the message names the check", both if "tools/check_links.py" in both else "", True)
     expect("git -C is followed", run("/", f"git -C {root} push -u origin feature"), True)
     expect("a push from a subfolder is judged", run(os.path.join(root, "tools")), True)
+    expect("a relative git -C is read from the session's folder",
+           run(os.path.dirname(root), f"git -C {os.path.basename(root)} push -u origin feature"), True)
     expect("the override passes", run(root, "ALLOW_ONE_REPO=1 git push -u origin feature"), False)
     expect("a commit is not a push", run(root, "git commit -m push"), False)
     expect("outside a repository it passes", run(tempfile.mkdtemp()), False)

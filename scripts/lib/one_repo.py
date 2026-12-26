@@ -9,8 +9,8 @@ gate every change passes through; the hooks only say it earlier.
 Shared is the default. `one_repo_findings` reports, in the diff from `base` to HEAD:
 
 * `rule`: a list item or paragraph of an instruction file that credits Ezra,
-  is new or newly credited, and links no shared home (ai-config, or a psw, psc
-  or gha issue or PR). An item that was reworded or moved is not new.
+  is new or newly credited, and links no shared home (ai-config, a psw, psc or
+  gha issue or PR, or a psw or psc page). An item that was reworded or moved is not new.
 * `tool`: a new check script, Lua filter, composite action, or workflow with
   steps of its own, in a Morrison-Lab repository. A workflow that only calls
   shared ones passes, and so does a test, a vendored extension, and a
@@ -55,8 +55,10 @@ TOOL_RX = re.compile(
 NOT_A_TOOL_RX = re.compile(
     r"(?:.*/)?tests?/.*|(?:.*/)?(?:test[-_][^/]*|[^/]*[-_]test)\.\w+|_extensions/.*"
     r"|R/.*")  # an R package's own functions, such as R/check_inputs.R
-OWN_STEP_RX = re.compile(r"^\s*(?:-\s+)?run:", re.M)
-HOME_RX = re.compile(r"ai-config|\b(?:psw|psc|gha)#\d+|repo-only:\s*\S", re.I)
+OWN_STEP_RX = re.compile(r"^\s*(?:-\s+)?(?:run|script):", re.M)
+HOME_RX = re.compile(
+    r"ai-config|\b(?:psw|psc|gha)(?:#|/(?:issues|pull)/)\d+"
+    r"|morrison-lab\.github\.io/(?:psw|psc)/\S+|repo-only:\s*\S", re.I)
 REPO_ONLY_RX = re.compile(r"repo-only:\s*\S", re.I)
 VENDORED_RX = re.compile(r"(_extensions/morrison-lab/[^/]+)/.+", re.I)
 REMOTE_RX = re.compile(r"[:/]([^/:]+)/([^/:]+?)(?:\.git)?/?$")
@@ -121,7 +123,7 @@ def same_rule(text, was):
     """True when a block is a reworded or moved `was` that credits Ezra for nothing more."""
     if not credits(text) <= credits(was):
         return False
-    old, new = (ATTRIBUTION_RX.sub("", block).split() for block in (was, text))
+    old, new = (re.findall(r"\w+", ATTRIBUTION_RX.sub("", block)) for block in (was, text))
     kept = sum(match.size for match in
                difflib.SequenceMatcher(None, old, new, autojunk=False).get_matching_blocks())
     return kept >= SAME_ITEM * len(old)

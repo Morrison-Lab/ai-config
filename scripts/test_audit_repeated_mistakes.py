@@ -194,10 +194,19 @@ class AuditTest(unittest.TestCase):
             ([typed("\n      - opened\n      - reopened")], False), ([typed("\n      - labeled")], True),
             ([REVIEW.replace("pull_request", "issue_comment")], True),
             ([REVIEW.replace("pull_request", "issue_comment"), REVIEW], False),
+            ([REVIEW.replace("pull_request:", "pull_request:\n    branches: [main]\n    types: [labeled]")], True),
+            ([REVIEW.replace("pull_request:", "pull_request: {types: [labeled]}")], True),
+            ([REVIEW.replace("pull_request:", "pull_request:\n    branches: [main]")], False),
+            ([REVIEW.replace("on:\n  pull_request:", "on: [push, pull_request]")], False),
+            ([REVIEW.replace("on:\n  pull_request:", "on: pull_request_target")], True),
             ([typed(" [labeled]").replace("jobs:", "  issue_comment:\n    types: [opened]\njobs:")], True),
         ):
             with self.subTest(texts=texts):
                 self.assertEqual(audit.misses_new_prs(texts), expected)
+
+    def test_a_review_workflow_that_is_not_yaml_is_never_a_pass(self):
+        self.commit(".github/workflows/review.yml", REVIEW + "a: [\n")
+        self.assertIn("not readable YAML", "".join(self.audit()[2]))
 
     def test_a_runner_that_dies_is_never_a_pass(self):
         self.runner.write_text("import sys; sys.exit(1)", encoding="utf-8")

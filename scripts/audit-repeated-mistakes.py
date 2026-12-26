@@ -34,6 +34,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import yaml
+
 ORG = "Morrison-Lab"
 MISTAKES = Path(__file__).resolve().parent.parent / "memories" / "past-mistakes.csv"
 COLUMNS = ("date", "mistake", "repo", "base", "commit", "check", "file", "says")
@@ -45,11 +47,6 @@ CALLER_RX = re.compile(
 PULL_REQUEST_RX = re.compile(r"^\s*(?:-\s+)?pull_request\b|^on:[^#\n]*\bpull_request\b", re.M)
 REVIEW_RX = re.compile(
     r"^\s*uses:\s*[\"']?Morrison-Lab/gha/\.github/workflows/claude-code-review\.ya?ml@", re.I | re.M
-)
-# The `types:` of a pull_request trigger, as `[a, b]` or as a list with one item on each line.
-TYPES_RX = re.compile(
-    r"^[ \t]*pull_request:[^\n]*\n(?:[ \t]*(?:#[^\n]*)?\n)*[ \t]+types:[ \t]*"
-    r"(\[[^\]]*\]|(?:(?:#[^\n]*)?\n[ \t]*-[ \t]*\w+[ \t]*)+)", re.M
 )
 # Repositories that need no caller, each with the reason.
 NO_CALLER = {"gha": "its self-tests run every check on its own pull requests"}
@@ -157,18 +154,29 @@ def replay(gha, row, folder, source):
     return f"{quoted(row['mistake'])}: `{row['check']}` no longer reports {row['repo']}@{row['commit'][:8]}"
 
 
-def misses_new_prs(texts):
-    """Whether workflows call gha's Claude review, and none of them on a new pull request.
+def starts_on_new_prs(text):
+    """Whether a workflow's `pull_request` trigger covers `opened`, as it does by default.
 
-    A trigger without `types:` covers `opened`, which is one of GitHub's defaults.
+    Raises:
+      AuditError: the workflow is not readable YAML.
     """
+    try:
+        workflow = yaml.safe_load(text)
+    except yaml.YAMLError as err:
+        raise AuditError(f"a workflow is not readable YAML: {err}") from err
+    triggers = workflow.get("on", workflow.get(True))  # YAML 1.1 reads a bare `on` as true
+    if not isinstance(triggers, dict):  # `on: pull_request` or a list of events
+        return "pull_request" in ([triggers] if isinstance(triggers, str) else triggers or [])
+    if "pull_request" not in triggers:
+        return False
+    types = (triggers["pull_request"] or {}).get("types", "opened")
+    return "opened" in ([types] if isinstance(types, str) else types or [])
+
+
+def misses_new_prs(texts):
+    """Whether workflows call gha's Claude review, and none of them on a new pull request."""
     callers = [text for text in texts if REVIEW_RX.search(text)]
-
-    def starts(text):
-        types = TYPES_RX.search(text)
-        return bool(PULL_REQUEST_RX.search(text)) and (types is None or bool(re.search(r"\bopened\b", types[1])))
-
-    return bool(callers) and not any(starts(text) for text in callers)
+    return bool(callers) and not any(starts_on_new_prs(text) for text in callers)
 
 
 def last_week(gha, name, checks, days, folder, source):

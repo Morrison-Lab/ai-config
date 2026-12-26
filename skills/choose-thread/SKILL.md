@@ -47,6 +47,8 @@ Answer each criterion from live state (the thread's latest message, its open PRs
      Otherwise file it and leave it queued ([`require-intake-line.py`](../../hooks/require-intake-line.py) enforces the line).
      In a project whose memory names core repos, add `; Tier: 1|2|3`, and for tier 3 `; Tier-1-clear: <the open core PRs and threads you checked>`.
      Answer questions at once, and start side-repo (tier 3) work only when no tier 1 item waits ([tiers](../../shared/workflow/triage-new-asks.md#rank-change-work-by-tier-in-a-project-with-core-repos)).
+     In a project whose memory ranks notes repos before infra repos, add `; Repo-class: notes|infra`.
+     For infra, also add `; Notes-first: no open, unowned notes-repo issue at <priority> -- <the search you ran>` or `; Notes-first: unblocks <link> -- <what it holds up>` ([notes first](../../shared/workflow/triage-new-asks.md#rank-notes-repos-before-infra-repos-in-a-project-that-says-so)).
 
 Choose Fable without asking when the task needs it, and tell the user why ([`fable-subagents`](../../shared/workflow/fable-subagents.md)).
 

@@ -1537,6 +1537,30 @@ def main():
         check(f"a canonical ask in quotes, a link or bold releases: "
               f"{ask[:30]!r}",
               not run(*merge_6260, [dm1, thread_post(ask), wake("yes")])[0])
+    # ai-config#6727: the ask that did not release, plain and with the box tag
+    # shared/writing/tag-chat-output.md asks for.
+    label_4012 = "gh pr edit 4012 -R Morrison-Lab/lds --add-label mixed-ok"
+    label_716 = "gh pr edit 716 -R Morrison-Lab/sds --add-label mixed-ok"
+    both_labels = denied("Bash", {"command": f"{label_4012}; {label_716}"})
+    linked = ("Edit [morrison-lab/lds#4012](https://github.com/Morrison-Lab/"
+              "lds/pull/4012) and [morrison-lab/sds#716](https://github.com/"
+              "Morrison-Lab/sds/pull/716)?")
+    tag = chr(0x2753) + " **QUESTION** "
+    for lead in ("Both edits were refused.\n\n", tag, tag + "--- "):
+        for cmd in (label_4012, label_716):
+            check(f"'daytb' to an ask with two linked PRs releases: "
+                  f"{lead[2:14]!r} {cmd[:16]}",
+                  not run("Bash", {"command": cmd},
+                          [both_labels, thread_post(lead + linked),
+                           wake("daytb")])[0])
+    check("a tagged ask about another PR does not release",
+          run("Bash", {"command": label_4012},
+              [both_labels, thread_post(tag + "Edit #4013?"),
+               wake("daytb")])[0])
+    check("a tag does not turn an open question into an ask",
+          run("Bash", {"command": label_4012},
+              [both_labels, thread_post(tag + "Should I leave #4012?"),
+               wake("daytb")])[0])
     # Third review.
     for ask in ("Merge #6260? Not yet: CI is red. Should I wait instead?",
                 "You asked earlier:\n> Merge #6260?",

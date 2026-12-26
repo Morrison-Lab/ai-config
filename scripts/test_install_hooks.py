@@ -460,6 +460,70 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a second run finds nothing outdated",
           install().returncode == 0)
 
+    # --- a timeout hooks.json has since raised (ai-config#7496) ---------------
+    def timeouts(change):
+        settings = json.loads(current)
+        for groups in settings["hooks"].values():
+            for group in groups:
+                for hook in group["hooks"]:
+                    change(hook)
+        write_settings(home, settings)
+
+    timeouts(lambda hook: hook.update(timeout=1))
+    report = install()
+    check("a run without --fix reports the shorter timeouts",
+          report.returncode == 1 and "OUTDATED" in report.stdout)
+    raised = install("--fix")
+    check("--fix restores the shorter timeouts and changes nothing else",
+          raised.returncode == 0
+          and settings_path.read_text(encoding="utf-8") == current)
+    timeouts(lambda hook: hook.update(timeout=999))
+    longer = settings_path.read_text(encoding="utf-8")
+    kept = install("--fix")
+    check("a longer timeout is the user's own and stays",
+          kept.returncode == 0 and "outdated=0" in kept.stdout
+          and settings_path.read_text(encoding="utf-8") == longer)
+    timeouts(lambda hook: hook.pop("timeout", None))
+    check("an entry with no timeout stays", install().returncode == 0)
+    timeouts(lambda hook: hook.update(timeout="3"))
+    worded = install()
+    check("a timeout that is not a number stays, and does not crash the run",
+          worded.returncode == 0 and "outdated=0" in worded.stdout)
+
+    # Another hook whose file name ends in a registered script's name.
+    for runner in ("node", "python3"):
+        def rename(hook):
+            if "/flag-dispatch-over-uncommitted.py" in hook["command"]:
+                hook.update(timeout=1,
+                            command=f'{runner} "/proj/hooks/my-flag-dispatch-over-uncommitted.py"')
+        timeouts(rename)
+        foreign = settings_path.read_text(encoding="utf-8")
+        ran = install("--fix")
+        check(f"the {runner} case holds another hook with a short timeout",
+              "my-flag-dispatch" in foreign)
+        check(f"--fix leaves another hook run by {runner} alone",
+              "Traceback" not in ran.stderr
+              and settings_path.read_text(encoding="utf-8") == foreign)
+
+    # The same hook in front of ours must not hide that ours is outdated.
+    shadowed = json.loads(current)
+    group, guard = next(
+        (group, hook) for groups in shadowed["hooks"].values() for group in groups
+        for hook in group["hooks"] if "/flag-dispatch-over-uncommitted.py" in hook["command"])
+    first = {"type": "command", "timeout": 1,
+             "command": 'node "/proj/hooks/my-flag-dispatch-over-uncommitted.py"'}
+    group["hooks"].insert(0, first)
+    right = json.dumps(shadowed, sort_keys=True)
+    guard["timeout"] = 1
+    write_settings(home, shadowed)
+    check("another hook in front does not hide our short timeout",
+          "outdated=1" in install().stdout)
+    install("--fix")
+    check("--fix raises ours and leaves the one in front",
+          json.dumps(json.loads(settings_path.read_text(encoding="utf-8")),
+                     sort_keys=True) == right)
+    write_settings(home, json.loads(current))
+
     # --- an install from before name lists were merged (ai-config#7232) --------
     def bindings(settings):
         return sorted((g.get("matcher", ""), h["command"])
@@ -534,6 +598,10 @@ for label, hook in {
           doubled([("Write", OURS), ("Write|Edit", hook)], WIDE) == [])
     check(f"{label} in the old group is kept",
           doubled([("Write", hook), ("Write|Edit", OURS)], WIDE) == [])
+check("an old entry with a timeout since raised is still this script's own (ai-config#7496)",
+      doubled([("Write", {**ih.hook_for(declare("Write|Edit", timeout=10)), "timeout": 5}),
+               ("Write|Edit", ih.hook_for(declare("Write|Edit", timeout=10)))],
+              declare("Write|Edit", timeout=10)) == ["Write"])
 check("an old matcher the manifest still declares is kept",
       doubled([("Write", OURS), ("Write|Edit", OURS)], WIDE, declare("Write")) == [])
 check("a group for another tool, a regex or no matcher is kept",
@@ -606,6 +674,9 @@ with tempfile.TemporaryDirectory() as tmp:
     check("--fix leaves a narrowed copy and its siblings alone, and says so",
           same and result.returncode == 0 and "KEPT" in result.stdout
           and "is not added" in result.stdout)
+    result, same = upgrade(dict.fromkeys(("Write", "Edit", "NotebookEdit"), {"timeout": 1}))
+    check("--fix merges narrow entries that also have an older, shorter timeout",
+          not same and result.returncode == 0 and "KEPT" not in result.stdout)
     result, same = upgrade({"Write": {"if": "Write(*.qmd)"}})
     check("--fix names the tools a held entry leaves bare, and exits 1",
           same and result.returncode == 1 and "nothing covers Edit, NotebookEdit" in result.stdout)

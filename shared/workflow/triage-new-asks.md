@@ -95,6 +95,28 @@ The recorded instance, CSCI 201:
 - **Do:** answer a question in the turn it arrives, and before starting side-repo work, check the core repos' open PRs and the live threads for a waiting tier 1 item.
 - **Don't:** start a psw or gha thread while a core PR waits on a review round or a merge word that nobody has taken up.
 
+## Rank notes repos before infra repos in a project that says so
+
+A project whose memory names its **notes repos** and its **infra repos** picks between two issues of the same priority by class: the notes-repo issue goes first ([#6784](https://github.com/Morrison-Lab/ai-config/issues/6784)).
+Ezra asked for it in the Machine Learning course project: "in this project, should we prioritize issues in notes repos over issues in infra repos, all else equal?", and chose "Notes first within a priority" on the decision card (2026-12-15).
+
+- The class decides only within one priority.
+  A `P1` infra issue still goes before a `P2` notes issue.
+- An infra issue that blocks a thread or a merge goes first within its priority.
+- For step 4, an infra issue does not tie a notes issue of the same priority, because the notes issue outranks it.
+
+This order replaces the slight preference for infrastructure in [`pr-prioritization`](pr-prioritization.md), and only in a project that has chosen it.
+
+The recorded instance, the Machine Learning course project:
+
+| Class | Repos |
+| --- | --- |
+| Notes | lds, mds, lads, vcods, pds, sds, mcs, data571, mlg |
+| Infra | ai-config, gha, macros, qwt, and the other template and tooling repos |
+
+- **Do:** search the notes repos for an open, unowned issue at the same priority before starting an infra issue, and record the search.
+- **Don't:** start a `P2` gha issue that blocks nothing while an unowned `P2` lds issue is open.
+
 ## Why the order matters
 
 Without step 1, an agent "fixes" a page that was already right, or copies the user's mistaken premise into the notes.
@@ -130,6 +152,18 @@ Intake: backlog -- Morrison-Lab/psw#880, P2; Starts-now: nothing open outranks o
 
 The hook denies a `Tier:` that is not 1, 2 or 3, and a tier 3 start with no `Tier-1-clear:` evidence.
 It cannot tell which project a start belongs to, so a start that leaves out `Tier:` in a tiered project passes, and the `adversarial-reviewer`'s intake section checks for it.
+
+In a project that ranks notes repos before infra repos, the line also carries `; Repo-class: notes` or `; Repo-class: infra`.
+An infra start adds `; Notes-first:` in one of two forms:
+
+```text
+Intake: backlog -- Morrison-Lab/gha#2064, P2; Starts-now: nothing open outranks or ties it -- <query>; Repo-class: infra; Notes-first: no open, unowned notes-repo issue at P2 -- is:issue is:open label:P2 -linked:pr repo:Morrison-Lab/lds repo:Morrison-Lab/mds <each other notes repo> returned none
+Intake: backlog -- Morrison-Lab/gha#2064, P2; Starts-now: nothing open outranks or ties it -- <query>; Repo-class: infra; Notes-first: unblocks <PR, issue or thread link> -- <what it holds up>
+```
+
+The hook denies any other class, and an infra start whose `Notes-first:` has neither form.
+The search must name `is:issue`, `is:open`, the item's own `label:Pn` and at least one `repo:`.
+As with `Tier:`, the hook cannot see the project, so a start that leaves out `Repo-class:` passes and the reviewer checks for it.
 
 The `to intake` form is the coordinator's forward of a raw ask to the intake thread, which runs the pass itself.
 It is the only form that routes an unfiled ask, and only the intake thread may receive it.

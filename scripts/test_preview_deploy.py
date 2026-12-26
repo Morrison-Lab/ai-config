@@ -397,6 +397,14 @@ def main():
     r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
                                pages_runs=other, compare={"c0ffee1": "ahead"}), login)
     check("a later Pages run whose commit contains the preview commit counts", r.status == "deployed")
+    seen = []
+    several = [dict(PAGES_OK[0], head_sha=s, created_at=f"2026-12-09T23:{m:02d}:00Z")
+               for s, m in (("01dc0de", 5), ("c0ffee1", 20), ("01dc0d2", 12))]
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_runs=several, compare={"c0ffee1": "ahead"}, seen=seen), login)
+    check("the newest Pages run is compared first (ai-config#6622)",
+          r.status == "deployed"
+          and [p.rsplit("...", 1)[1] for p in seen if "/compare/" in p] == ["c0ffee1"])
     r = pd.check(REPO, N, fake(runs=[run()], comments=[fresh], pages_commits=[
         {"sha": "a", "commit": {"committer": {"date": "2026-12-09T22:00:00Z"}}}]), ok200)
     check("a public rebuild that wrote no new commit falls back to the URL", r.status == "deployed")

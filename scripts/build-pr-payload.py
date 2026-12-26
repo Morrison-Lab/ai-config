@@ -671,6 +671,10 @@ def fetch_preview_deploy(owner_repo: str, pr_number: int, token: str, head: Opti
     """
     envelopes = {"/runs": "workflow_runs", "/actions/workflows": "workflows", "/jobs": "jobs"}
 
+    def why(bare: str, exc: PayloadBuildError) -> str:
+        """The failure's reason: its HTTP status, or its own words when it has none."""
+        return f"GET {bare} failed: " + (str(exc) if exc.status is None else f"HTTP {exc.status}")
+
     def get_json(path: str) -> Any:
         query = dict(p.split("=", 1) for p in path.partition("?")[2].split("&") if "=" in p)
         if int(query.pop("page", "1")) > 1:
@@ -683,7 +687,7 @@ def fetch_preview_deploy(owner_repo: str, pr_number: int, token: str, head: Opti
             data = rest_get("/" + bare + (f"?{rest}" if rest else ""), token, envelope=envelope)
         except PayloadBuildError as exc:
             # preview_deploy reads "HTTP 404" as a missing file or branch, as from gh.
-            raise preview_deploy.PreviewError(f"GET {bare} failed: HTTP {exc.status}") from exc
+            raise preview_deploy.PreviewError(why(bare, exc)) from exc
         return {envelope: data} if envelope and isinstance(data, list) else data
 
     def get_text(path: str) -> str:
@@ -691,7 +695,7 @@ def fetch_preview_deploy(owner_repo: str, pr_number: int, token: str, head: Opti
         try:
             return rest_get_text("/" + bare, token)
         except PayloadBuildError as exc:
-            raise preview_deploy.PreviewError(f"GET {bare} failed: HTTP {exc.status}") from exc
+            raise preview_deploy.PreviewError(why(bare, exc)) from exc
 
     try:
         result = preview_deploy.check(owner_repo, str(pr_number), fetch=get_json, head=head or None,

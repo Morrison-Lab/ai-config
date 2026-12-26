@@ -26,7 +26,7 @@ Grounded in the dissolve of lds's Big Ideas page (2026-11-19, Morrison-Lab/lds#2
 - "Should we dissolve this page into other pages?", "fold this page into its neighbors", "this page is just a hub now".
 - A [`polish-page`](../polish-page/SKILL.md) overlap survey ends with "move everything", not "link from one page to the other".
 - Splitting a page in two is not this skill: that keeps the page.
-  Use the page-splitting notes in the repository's own instructions for a split.
+  Use [`polish-page`](../polish-page/SKILL.md)'s step 5 for a split, with any page-splitting notes in the repository's own instructions.
 
 ## Procedure
 

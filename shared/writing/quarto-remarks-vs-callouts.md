@@ -83,9 +83,9 @@ Tracked in [ai-config#7482](https://github.com/Morrison-Lab/ai-config/issues/748
 
 ## Source credits: a bare citation goes in the div, prose goes in a remark
 
-A credit that is only a citation goes inside the definition or result div (Ezra, 2026-10-15).
-Put it at the end of the sentence it supports, not on a separate "Source:" line, as psw's [Cite at the end of the sentence](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-at-sentence-end) section says.
-One reference adds no commentary to the statement.
+A credit that is only a citation goes inside the definition or result div (Ezra, 2026-10-15),
+since one reference adds no commentary to the statement.
+Put the citation at the end of the sentence it supports, not on a separate "Source:" line, as psw's [Cite at the end of the sentence](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-at-sentence-end) section says.
 
 Substantial prose about the source or history of the content is commentary.
 Examples are a comparison of notation, an account of who proved what, and a note that a proof is omitted.

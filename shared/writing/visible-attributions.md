@@ -1,6 +1,6 @@
 # Attributions are reader-visible
 
-Credit a source where the document's readers can see it.
+Credit a source where the document's readers can see it, not only in an HTML comment, a commit message, or a PR description.
 
 psw holds the rules:
 
@@ -9,7 +9,7 @@ psw holds the rules:
 - [Cite at the end of the sentence](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-at-sentence-end) for a credit that is only a citation.
 
 Read those sections for the forms and examples.
-This file holds only what an agent needs in addition.
+This file holds only what an agent needs in addition, and psw wins where the two disagree.
 
 An HTML comment (`<!-- Source: ... -->`), a commit message,
 or a PR description is not an attribution:
@@ -44,8 +44,9 @@ That check cannot see adaptation nobody named, so the reviewer still reads added
 psw's [Material from your own work](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#material-from-your-own-work) section holds the rule:
 what "the group" covers, which credits and citations stay, and what to carry over from the group's own source.
 For this lab, "the group" is the maintainer (Ezra Morrison) and the members of the lab that maintains these repositories and manuals.
-Its notes are in Morrison-Lab and d-morrison repositories, such as rme, lds, mds, pds and sds.
-Credit an outside person such as Kameron Decker Harris, Brian Hutchinson or Logan Sizemore by name when reusing their words or lectures, even out of those repositories.
+The group's notes are in Morrison-Lab and d-morrison repositories, such as rme, lds, mds, pds, and sds.
+Material that someone outside the group wrote keeps its credit, even when it sits in those repositories.
+Credit a person such as Kameron Decker Harris, Brian Hutchinson, or Logan Sizemore by name when reusing their words or lectures.
 
 The maintainer gave two directives:
 
@@ -142,6 +143,7 @@ A credit that is only a citation goes at the end of the sentence it supports, as
 (psw's [Cite at the end of the sentence](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-at-sentence-end), from Ezra's 2026-12-17 comment, [psw#887](https://github.com/Morrison-Lab/psw/pull/887)).
 This file used to ask for that line, and psw wins.
 Change an existing "Source:" line only when an edit touches it.
+A page that adapts another course's material credits that course in the callout, even when the credit is one citation.
 
 Commentary about a source's history or notation is not a credit, and goes in a `#rem-source-` remark div (Ezra, 2026-10-15;
 see [`quarto-remarks-vs-callouts`](quarto-remarks-vs-callouts.md)).
@@ -182,7 +184,8 @@ a page number not yet verified,
 or a wording edit made while porting.
 
 - **Do:** end each item whose credit holds more than a citation (a link, a licence, a note of changes) with PSW's collapsed "Source" callout.
-- **Do:** put a credit that is only a citation at the end of the sentence it supports.
+- **Do:** credit adapted course material in that callout too, even when the credit is one citation.
+- **Do:** put any other credit that is only a citation at the end of the sentence it supports.
 - **Don't:** give a bare citation a "Source:" line of its own.
 - **Don't:** leave an attribution only in an HTML comment.
 

@@ -390,20 +390,26 @@ apart from a page split's renamed headings and reworded overview, a changed word
   The infra grant covers no other Bash shape (ai-config#6814).
   The merge guard reads both to fetch the changed paths and pin the head, so a loop over `pulls/$n/merge`, or `sha=$(...)`, fails closed and reads as a missing grant
   (rme#1510, 2026-11-21: refused with `sha=$(gh api ...)`, merged with the SHA spelled out).
-- **Don't:** post a decision card asking whether to merge an infra PR, or enable session `mwc` to get past a guard refusal you caused by hiding the PR number.
 - **Do:** merge a fully clean infrastructure PR without asking, and say in the same reply that you did and why it qualified.
   In a project with a runner thread, an owner thread never merges: it sends the PR's final head to the coordinator, and the runner thread merges once the fully-clean checker exits 0 (ai-config#5111).
   In a project with no runner thread, the thread that owns the infra PR merges it itself once it is fully clean, and never asks (Ezra, 2026-11-20: "always handle infra PRs yourself;
   never ask me").
-- **Don't:** extend the grant to a PR that mixes infrastructure with content, or merge one whose review was skipped.
-- **Don't:** treat a link-only, id-only or render-identical LaTeX PR as content because its files are chapters,
-  or treat a PR as link-only when it also rewords the link text,
-  or as render-identical when a macro swap changes what the math looks like.
-  Render the page, or read the macro's definition, to confirm the math is unchanged.
+- **Do:** hold a fully clean infra PR while a decision card or an open question to the user asks about its approach, and merge it once they choose that approach.
+  The grant removes the ask for the merge, not a choice the user has been asked to make.
+  Say which card the PR waits on, without asking for a merge word
+  ([ai-config#5351](https://github.com/Morrison-Lab/ai-config/issues/5351): on 2026-11-11 [rme#1480](https://github.com/Morrison-Lab/rme/pull/1480) was fully clean while a card still offered another design).
+  No hook can tell which open card is about which PR, so the reviewer checks this one.
 - **Do:** after an infra PR merges, slide the repo's floating tag (gha's `v3`) yourself once [`slide-tag`](../../skills/slide-tag/SKILL.md)'s gates pass, whichever thread you are.
   Never ask the user first, and never leave the slide to a runner thread or the coordinator (Ezra, 2026-11-20: "never ask me before sliding an infra tag;
   always just do it").
   `hooks/no-ask-to-slide-tag.py` denies a message that asks or hands the slide off (ai-config#6052).
+- **Don't:** post a decision card asking whether to merge an infra PR, or enable session `mwc` to get past a guard refusal you caused by hiding the PR number.
+- **Don't:** extend the grant to a PR that mixes infrastructure with content, or merge one whose review was skipped.
+- **Don't:** merge a PR that builds one option of a card the user has not answered.
+- **Don't:** treat a link-only, id-only or render-identical LaTeX PR as content because its files are chapters,
+  or treat a PR as link-only when it also rewords the link text,
+  or as render-identical when a macro swap changes what the math looks like.
+  Render the page, or read the macro's definition, to confirm the math is unchanged.
 - **Don't:** report an infra merge done while its tag slide is owed and no gate holds it.
 
 See [`AGENTS.cases.md`](../../AGENTS.cases.md), "Strict Merge Control Policy" for the authentic user directives.

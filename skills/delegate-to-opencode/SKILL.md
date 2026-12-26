@@ -227,8 +227,11 @@ a `models` entry earns its lines only by setting a display name, or by reaching 
 
 The unauthenticated smoke test failed cleanly with `OpenRouter API key is missing` (same measurement).
 Auth is the `OPENROUTER_API_KEY` environment variable, and the key is the user's to enter, never the agent's.
-The interactive route is broken as of 1.18.21: `opencode auth login <provider>` failed with `Failed to load auth provider metadata ... fetch() URL is invalid` for every provider tried, with or without a config entry.
-Measured 2026-08-23, tracked in [ai-config#2058](https://github.com/Morrison-Lab/ai-config/issues/2058) --- so have the user set the env var (`setx OPENROUTER_API_KEY <key>` on Windows) instead.
+The interactive route is `opencode auth login --provider openrouter`, which asks for the key.
+`opencode auth login openrouter`, without the flag, fails with `Failed to load auth provider metadata ... fetch() URL is invalid`, because the command's bare argument is a URL and not a provider name.
+Measured 2026-12-26 on 1.19.6 up to the key prompt, with no key entered.
+On 1.18.21 only the form without the flag was tried ([ai-config#2058](https://github.com/Morrison-Lab/ai-config/issues/2058)).
+Either have the user log in that way or set the environment variable (`setx OPENROUTER_API_KEY <key>` on Windows).
 A rejected key answers `User not found`, and one measured cause (2026-08-23) is a paste that doubles the `sk-or-v1-` prefix --- the shape check that catches the paste error without exposing the value is length, 82 characters against a real key's 73 (`sk-or-v1-` is 9 characters plus 64 hex, matching OpenRouter's current key format).
 The current stealth roster is one query, no key needed:
 

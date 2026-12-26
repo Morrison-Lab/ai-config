@@ -111,6 +111,23 @@ three of the four came back with code-reading notes and no verified fix.
 - **Do:** before launching, compare the time left with one measured verify cycle for this repo (its local check run plus any measurement step, taken from the last completed item in this session or from the CI job durations `gh run list` reports), say so when it does not fit, and propose a scope that does --- a single item, a read-only triage, or a brief the next session can pick up.
 - **Don't:** launch a full implement-and-verify wave into a window shorter than one verify cycle because the user asked for effort.
 
+## Shape a fix-and-recheck loop so that it can finish
+
+A loop that rechecks the whole diff after every fix may never return a clean result.
+Each fix adds comments and commit prose, and the next recheck finds something in that new text.
+On 2026-09-04 a loop of that shape ran 155 agents over 38 branches, spent 23.4 million subagent tokens and verified none of them.
+The same day the loop below, run once over the same 38 branches, verified 27 of them with 176 agents and 26.9 million tokens
+([ai-config#3203](https://github.com/Morrison-Lab/ai-config/issues/3203), whose comments hold the figures for each run).
+
+- **Do:** review the whole diff once at the start, then after each fix review only that fix (`git diff <previous head>..HEAD`) and the findings it answered.
+- **Do:** tell the fixer to add no narration, and to delete a sentence that a finding refutes when an earlier round added it.
+- **Do:** report an agent that was cut off by a usage limit as "no verdict".
+- **Do:** leave line counts, link paths and other mechanical checks to the scripts that decide them.
+- **Do:** list a finding about an already pushed commit message separately, since no later fix can change it.
+- **Don't:** start the same loop again over the same branches after a run that verified nothing.
+  Change its shape first, as [`avoid-rabbit-holes`](avoid-rabbit-holes.md) asks.
+- **Don't:** count a cut-off agent as a finding, which makes the branch look defective.
+
 ## Route each agent's model/effort, don't default every call to the same tier
 
 `agent()`'s own guidance says to omit `model`/`effort` unless "highly

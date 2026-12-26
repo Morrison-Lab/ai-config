@@ -305,6 +305,8 @@ classifier would have answered for free.
 - **Do:** write `### Verdict: Clean` on one line.
 - **Do:** run the draft through `check-review-body.py` before posting it,
   rather than diagnosing a rejection afterwards.
+  `hooks/flag-self-authored-verdict-echo.py` warns when a comment about to post has its own Verdict heading
+  and the checker reads no verdict in it.
 - **Do:** read a `NOTE:` about an unreadable review as being about *your own*
   fallback, since a bot's report is already in the parsed form.
 - **Don't:** bury the marker mid-body under a heading of your own --- that is

@@ -5392,7 +5392,25 @@ def main() -> int:
         "body": ("**Claude finished review**\n\n### Verdict\n"
                  "**Ready for merge**\n\nReviewed commit: " + relay_head + "\n"),
     }
+    # lds#4268: the head came before the reviewer, so the relay read as the
+    # login's own verdict and no later relay could clear it (ai-config#7199).
+    relay_head_first = dict(relay_notclean, body=relay_notclean["body"].replace(
+        "review by OpenCode Go, model `kimi-k3`, of head 6870174 (the",
+        "review of head 6870174 by Antigravity (agy 1.6.3), model `kimi-k3` as "
+        "selected with `--model` (the"))
+    relay_two_models = dict(relay_head_first, body=relay_head_first["body"].replace(
+        "`kimi-k3` as", "`kimi-k3` and `glm-5.3` as"))
+    check("the head-first relay names its model", "of head 6870174 by" in relay_head_first["body"]
+          and checker._reviewer_identity(relay_head_first["body"], "d-morrison") == "relay:kimi-k3")
     for label, rounds, expect_ok in (
+        ("a relayed CLEAN supersedes the same model's head-first NOT CLEAN "
+         "(ai-config#7199)", [relay_head_first, relay_clean, relay_bot], True),
+        ("the head-first NOT CLEAN alone still blocks",
+         [relay_head_first, relay_bot], False),
+        ("another model's CLEAN does not clear a head-first NOT CLEAN",
+         [relay_head_first, relay_other_model, relay_bot], False),
+        ("a head-first NOT CLEAN that names two models is not cleared by one",
+         [relay_two_models, relay_clean, relay_bot], False),
         ("a relayed CLEAN supersedes the same model's relayed NOT CLEAN "
          "(ai-config#5848)", [relay_notclean, relay_clean, relay_bot], True),
         ("the relayed NOT CLEAN alone still blocks (negative control)",

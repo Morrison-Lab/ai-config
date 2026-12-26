@@ -642,6 +642,8 @@ Worked-example case records for the rules below live in
    Write a rebuttal for every open finding in the record, since the checker cannot tell whether one is missing.
 
    Relay one model per comment, with the first line `Cross-model review by <provider>, model <model>, of head <sha>`, the model id in backticks.
+   `Cross-model review of head <sha> by <provider>, model <model>` works as well ([ai-config#7199](https://github.com/Morrison-Lab/ai-config/issues/7199)).
+   Write the word `model` before the id: a line such as "by Antigravity (agy, `gemini-4`), head <sha>" names no model to the checker, so it cannot clear that reviewer's earlier not-clean.
    For a reviewer that reports no model, such as agy, the first line `Cross-model review of head <sha> by **agy**` works too ([ai-config#7178](https://github.com/Morrison-Lab/ai-config/issues/7178)).
    Put nothing before `Cross-model`, and nothing after the name except, exactly, `, its default model`.
    A line that also names a model or a second reviewer gets an identity of its own.

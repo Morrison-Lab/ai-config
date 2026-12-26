@@ -120,7 +120,8 @@ So a COMMENT retry is let through when every one of these holds
     with the same input (for a shell call, all but its description and
     timeout);
   * that earlier call is the only identical attempt with a result (and no
-    other identical call is awaiting one), and the classifier refused it. A second classifier denial, a person's "no" at the
+    other identical call is awaiting one, which a marker file in the temp folder
+    decides for calls sent together), and the classifier refused it. A second classifier denial, a person's "no" at the
     prompt, or a permission rule's refusal each spends the one retry, and the
     typed go-ahead is the only release again;
   * it posts a new comment on an issue or PR of a named `Morrison-Lab/*`
@@ -1666,25 +1667,35 @@ def denied_exactly(path, tool, tool_input):
     return results == [True]
 
 
-def _claim_retry(path, tool, tool_input):
+def _claim_retry(path, tool, tool_input, call_id=None):
     """Take the one retry with an exclusive marker: at PreToolUse the transcript
-    does not yet hold this call or a parallel sibling (timed 2026-12-02)."""
+    does not yet hold this call or a parallel sibling (timed 2026-12-02).
+
+    The marker holds the call's id, so a second run of this hook for the same
+    call, as when two plugins register it, passes too (ai-config#6423). A
+    payload with no id, or a marker not yet written, refuses as before.
+    """
     key = hashlib.sha256(repr((path, _call_key(tool, tool_input))).encode()).hexdigest()
     folder = os.path.join(tempfile.gettempdir(), "routine-gate-retry")
     os.makedirs(folder, exist_ok=True)
+    marker = os.path.join(folder, key)
     try:
-        os.close(os.open(os.path.join(folder, key), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        fd = os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     except FileExistsError:
-        return False
+        with open(marker, encoding="utf-8", errors="replace") as fh:
+            return bool(call_id) and fh.read() == call_id
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(call_id or "")
     return True
 
 
-def routine_retry_allowed(tool, tool_input, target, hit, denials, path):
+def routine_retry_allowed(tool, tool_input, target, hit, denials, path, call_id=None):
     """True when the live denial *hit* may take its one identical retry.
 
     The retry repeats a denied call exactly (`denied_exactly`), the
     classifier has denied this comment once and not twice, and the body is a
-    routine gate record (`routine_gate_comment`).
+    routine gate record (`routine_gate_comment`). A True answer consumes the
+    retry (`_claim_retry`), so ask once for each call.
     """
     _at, was, denied = hit
     if was != tool or denied[0] is None or denied[0] != target[0]:
@@ -1694,7 +1705,8 @@ def routine_retry_allowed(tool, tool_input, target, hit, denials, path):
     try:
         if not denied_exactly(path, tool, tool_input):
             return False
-        return routine_gate_comment(tool, tool_input, target) and _claim_retry(path, tool, tool_input)
+        return (routine_gate_comment(tool, tool_input, target)
+                and _claim_retry(path, tool, tool_input, call_id))
     except Exception:
         return False
 
@@ -1740,9 +1752,11 @@ def main() -> int:
             taps = tapped_merges(path)
     except Exception:
         return 0
+    call_id = payload.get("tool_use_id")
+    call_id = call_id if isinstance(call_id, str) else None
     for target in mine:
         hit = live_denial(target, denials, allowed, goahead, asks, taps)
-        if hit and routine_retry_allowed(tool, tool_input, target, hit, denials, path):
+        if hit and routine_retry_allowed(tool, tool_input, target, hit, denials, path, call_id):
             continue
         if hit:
             _at, was, denied = hit

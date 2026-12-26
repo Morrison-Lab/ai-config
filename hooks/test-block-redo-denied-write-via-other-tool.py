@@ -680,6 +680,13 @@ def routine_retry_cases():
     first, second = (subprocess.run([sys.executable, HOOK], capture_output=True, text=True, input=json.dumps(
         {"tool_name": "Bash", "tool_input": hook_in, "transcript_path": path})).stdout for _ in (1, 2))
     check("denies a second identical retry sent in parallel", not first.strip() and "deny" in second)
+    # ai-config#6423: two plugins can run this hook for one call.
+    path = transcript([denied("Bash", {"command": allowed_cmd})])
+    outs = [subprocess.run([sys.executable, HOOK], capture_output=True, text=True, input=json.dumps(
+        {"tool_name": "Bash", "tool_input": hook_in, "transcript_path": path, "tool_use_id": i})).stdout
+        for i in ("toolu_a", "toolu_a", "toolu_b")]
+    check("allows a second run of the hook for the same call", not outs[0].strip() and not outs[1].strip())
+    check("denies a parallel retry with another call id", "deny" in outs[2])
     check("allows the retry through gh pr comment --body",
           not rg_run("gh pr comment 6369 -R Morrison-Lab/ai-config --body '"
                      + RG_DISPOSITIONS + "'"))
@@ -1894,4 +1901,8 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # The hook's retry markers go to a folder of this run's own (ai-config#6423).
+    with tempfile.TemporaryDirectory() as markers:
+        os.environ.update(TMPDIR=markers, TEMP=markers, TMP=markers)
+        code = main()
+    sys.exit(code)

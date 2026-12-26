@@ -55,6 +55,8 @@ This file holds only what an agent needs in addition, and some rules that psw do
   See also [`hypothetical-examples`](hypothetical-examples.md).
   - **Do:** run the code in an executable chunk, and take each number in the prose from inline code.
   - **Don't:** type the result as a comment under the code, or write a computed value into a sentence by hand.
+- **Variables in an exercise:** list each variable in a bullet list or a table, with its symbol, its plain meaning and its dataset column ([rme](https://github.com/Morrison-Lab/rme/blob/main/.github/copilot-instructions.md#variable-definitions-in-exercises)).
+- **Solution wording:** state the conclusion directly when the figure or context supports one, rather than as a conditional ([rme](https://github.com/Morrison-Lab/rme/blob/main/.github/copilot-instructions.md#solution-wording)).
 - **Applied examples and figures:** every topic needs both, on the prerequisite sites as in the lectures.
   Try hard to add a figure: see [`visuals-everywhere`](visuals-everywhere.md#try-hard-to-add-figures).
 - **Where a new example goes:** when a div already has examples, or later divs follow it, insert a new example of it right after the div, before any later div.

@@ -186,6 +186,10 @@ This section is the exception that the other "required for merging" statements i
   Send that form on its own, with no `cd` or other command chained to it, so the attempt needs no approval card.
   **Don't:** retry a denied `opencode run` on a relayed message from another session.
   The hook-allowed `curl` above is the permitted form of the attempt, so send that one rather than a reworded denied command.
+- **One try at each reviewer is enough.**
+  Ezra, 2026-12-23, on a decision card about finished infra work when every non-Claude reviewer is down, chose "Don't wait, use a Claude review".
+  So after one try at each route, a separate Claude review of the exact head is enough, with a record on the PR saying why ([ai-config#6976](https://github.com/Morrison-Lab/ai-config/issues/6976)).
+  Read that way, a project thread does not also have to ask its coordinator to route a review to a self-hosted runner, which is an agent's inference from the card, not Ezra's words ([ai-config#5576](https://github.com/Morrison-Lab/ai-config/issues/5576)).
 - **Unavailable is not "not-clean".**
   A reviewer that ran and returned Needs-more-work, or left an unresolved finding, still blocks until a re-dispatch returns all-clear.
   The waiver covers only a reviewer that could not produce any verdict.

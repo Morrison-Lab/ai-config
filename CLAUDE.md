@@ -1050,6 +1050,7 @@ Connective narrative stays unboxed, and one theorem-type div does not go inside 
 A code chunk readers can see should produce a figure, a table, or console output;
 end an assignment-only chunk with an expression that shows what it made,
 or merge it into the chunk that displays the result.
+Never type, paste or fake output: run the code, and take each number in the prose from inline code.
 
 ## Writing style: a grouping level must earn its place
 

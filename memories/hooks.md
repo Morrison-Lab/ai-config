@@ -711,8 +711,10 @@ Whether a body runs depends on the whole pipeline, not only on the delimiter's q
 `bash <<'EOF'` and `cat <<'EOF' | bash` both execute a `$(...)` in a quoted-delimiter body (measured with `echo a $(echo RAN) b` as the body), and an unquoted `cat <<EOF` body expands one.
 [`memories/debugging.md`](debugging.md#security-hook-dont-heuristic-strip-heredoc-bodies-to-silence-a-false-positive) records three stripping attempts on a blocking hook that each opened a full bypass, and concludes that a blocking hook should scan the full token stream and accept the false positive.
 For a warn-only hook, 4.6 above makes the same call for rare argument shapes.
-The #4398 hook took the other side of the trade on purpose: it blanks every heredoc body with `shellcmd`'s `_heredoc_free` and lists the unquoted-heredoc and interpreter-heredoc misses in its docstring.
-A stripper that keeps bodies which can run is tracked in [ai-config#4408](https://github.com/Morrison-Lab/ai-config/issues/4408).
+The #4398 hook at first blanked every heredoc body with `shellcmd`'s `_heredoc_free`, which missed both forms.
+It now scans the two kinds of body that run and leaves the rest blanked ([ai-config#4408](https://github.com/Morrison-Lab/ai-config/issues/4408)):
+`shellcmd.stdin_shell_scripts` returns the text a local shell reads,
+and the hook's own `_heredoc_substitutions` returns the substitutions in a body whose delimiter is unquoted.
 
 - **Do:** when widening what a hook scans, add both halves of the test matrix in the same change:
   NO-FIRE cases for a `cat <<'EOF'` commit message, a single-quoted or `--body-file` PR body, and a `#` comment that quote the pattern,

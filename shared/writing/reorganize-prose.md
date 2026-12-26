@@ -1,3 +1,19 @@
+# Move content when it helps the reader, and check what the move breaks
+
+Move, cut, or insert a passage whenever it helps the reader, then check that nothing was lost and that the text around the edit still holds.
+psw's *Paper organization* chapter holds the rules:
+
+- [Keep the narrative intact when you insert or remove content](https://morrison-lab.github.io/psw/chapters/paper-organization.html#keep-the-narrative-intact-when-you-insert-or-remove-content)
+- [Make each paragraph follow from the one before](https://morrison-lab.github.io/psw/chapters/paper-organization.html#make-each-paragraph-follow-from-the-one-before), which also covers the page that content belongs on and the count of uses that a move strands
+- [Avoid forward references](https://morrison-lab.github.io/psw/chapters/paper-organization.html#avoid-forward-references)
+
+Read those sections before you move, insert, or remove a passage.
+This file holds only what an agent needs in addition:
+
+- when a move needs no permission, and what to check before and after one
+- where removed content goes, and what happens to the outtakes copy when it returns
+- how an inserted step or a merge can break the order of a document
+
 When writing or editing prose, rearranging is part of the edit, not a separate
 permission to seek.
 A section, subsection, paragraph, or sentence may move --- within the document
@@ -46,7 +62,8 @@ Acceptable destinations are the surviving copy of a duplicate, the page it moved
 Acceptable reasons are that the content was wrong (say what was wrong), that it duplicates content that stays (name where), or that its owner asked for removal (cite the request).
 "Tidied", "simplified" and "shortened" are not reasons.
 
-This is the writer and reviewer layer behind the proposed content-preservation check ([gha#1791](https://github.com/Morrison-Lab/gha/issues/1791), in progress as [gha PR 1793](https://github.com/Morrison-Lab/gha/pull/1793)), which flags removed content that lands nowhere.
+This is the writer and reviewer layer behind gha's [`check-removed-content`](https://github.com/Morrison-Lab/gha/tree/main/check-removed-content) ([gha#1791](https://github.com/Morrison-Lab/gha/issues/1791)), which fails a pull request when a prose sentence it removes shares too few word sequences with the lines it adds, or when a sentence it keeps loses a cross-reference link.
+`removed-content-ok: <reason>` in the pull request's description excuses a deliberate removal.
 The three layers are described in [`checks-need-writer-and-reviewer-instructions`](../workflow/checks-need-writer-and-reviewer-instructions.md).
 
 - **Writer:** before deleting a passage, decide its destination or its reason, and write it in the PR description.
@@ -82,7 +99,7 @@ There are two ways to restore content.
 Enabling the disabled include, by unescaping and uncommenting it as [`course-repos`](../../memories/course-repos.md#format-outtakes-with-per-file-escaped-includes-directly-at-removal-sites) describes, renders the outtakes file itself, so no copy exists and nothing needs trimming.
 Copying text out of the outtakes file into a live page makes a second copy, and this rule applies to that copy-restore.
 
-The gate is gha's `check-outtakes-duplicates`, being built in [gha#2445](https://github.com/Morrison-Lab/gha/issues/2445) (not yet merged on 2026-12-14).
+The gate is gha's [`check-outtakes-duplicates`](https://github.com/Morrison-Lab/gha/tree/main/check-outtakes-duplicates) ([gha#2445](https://github.com/Morrison-Lab/gha/issues/2445)).
 By default it fails a PR when a run of added lines on one side shares, with one file on the other side, a run of 15 or more consecutive verbatim words, or at least 60% and at least 10 of its 6-word sequences.
 It counts only new duplication.
 In a changed file, a 6-word sequence is not scored when that file held it at the merge base outside an opted-out paragraph, or when it moved: some changed file on the same side lost it from text outside an opted-out paragraph, and no more changed files there newly hold it outside an opted-out paragraph than lost it.
@@ -116,47 +133,32 @@ The check reports one of them only when a PR copies its text, past either thresh
 ## Keep the narrative intact around every insertion and removal
 
 Ezra, 2026-12-10, after the car-data hyperplane examples on lds's linear-functions page read as non sequiturs once the results they applied had moved to lads: "when you extract content, make sure what's left behind still has a coherent narrative flow", "likewise, when you insert content, make sure not to disrupt narrative flow", and "reviewers should check for coherence not only in changed lines but also the content around them".
-The prose rule is psw's [Keep the narrative intact when you insert or remove content](https://morrison-lab.github.io/psw/chapters/paper-organization.html#keep-the-narrative-intact-when-you-insert-or-remove-content) ([psw#806](https://github.com/Morrison-Lab/psw/pull/806)).
+psw's [Keep the narrative intact when you insert or remove content](https://morrison-lab.github.io/psw/chapters/paper-organization.html#keep-the-narrative-intact-when-you-insert-or-remove-content) section states what the writer rereads after a removal or an insertion, the linked lead-in sentence to give an example whose definition moved away, and what the reviewer reads around each changed line ([psw#806](https://github.com/Morrison-Lab/psw/pull/806)).
 
 Every check in the next section asks whether a pointer still resolves or whether a word survived.
 This one asks whether the text still reads as one argument, which no pointer sweep and no preservation diff can answer.
 Removal covers a move to another page or site, a page split, a dissolve, a send to the outtakes, and a duplicate-definition cleanup.
+An agent does these things in addition:
 
-- **Writer, after a removal:** read the paragraph before the cut through the paragraph after it as a reader who never saw the old version.
-  Rewrite or delete a transition that introduced the removed passage, and link each term or result the remaining text uses to its new home.
-- **Writer, when a definition or result moves away from its example:** open the example with a sentence that states in words, with a link, what it applies.
-  Do not copy the definition back to give the example a div to follow;
-  link it, as psw's [Link an earlier site's definition](https://morrison-lab.github.io/psw/chapters/naming-terms.html#link-an-earlier-sites-definition) asks.
-  The move PR does this for every example it leaves behind, on the source page, in the same PR.
-- **Writer, after an insertion:** read both edges.
-  The sentence before should lead into the new passage, and the sentence after should follow from it.
-  Never insert between a statement and its example, or between a claim and its support.
-- **Reviewer:** read the paragraphs around each changed line, not only the changed lines.
-  A coherence defect an edit causes often sits wholly in context lines the diff does not show, such as an example whose definition the diff deleted.
-  Report it as a finding that quotes the stranded passage and names the edit that stranded it.
+- **Writer, when a definition or result moves away from its example:** give every example left behind that lead-in on the source page, in the same PR as the move.
+- **Reviewer:** report a coherence defect as a finding that quotes the stranded passage and names the edit that stranded it, even when the passage sits wholly in lines the diff does not show.
 - **Do:** list, in the PR body of a move, each example or transition left behind and the lead-in or rewrite it got.
-- **Don't:** call a move done because the moved text landed and every link resolves;
-  read what stayed behind.
 - **Do:** do the after-removal read on the rendered page (the PR preview or a local render), from the heading above the first cut to the heading below the last, before the PR goes to a reviewer or onto a merge card.
   The source diff hides what an include, an inline value, or a link's text does to the sentence around it.
 - **Don't:** count term-link, link and lone-subfloat checks going green as that read.
   On sds#717 (2026-12-13, Ezra: "are you checking that what's left behind is coherent?") every check passed while the page held a dropped word ("using and the `cv_mse()` function"), a parenthetical whose link text was a stranded title ("what the cross-validation estimate estimates"), and an example that still leaned on an lds exercise for its setup.
+- **Don't:** call a move done because the moved text landed and every link resolves;
+  read what stayed behind.
 
 ## Check the reading path before moving content between pages
 
 Ezra, 2026-12-14, after a coordinator recommended moving the lds K-nearest-neighbors section to the nonparametric models chapter by topic fit, without checking where that chapter falls in the course: "did you consider how that move affects the number of forward references and narrative flow through the notes?", "when considering forward references, did you check for unlinked mentions that should be linked?", and "are there broader principles to learn?"
-The prose rule is psw's [Make each paragraph follow from the one before](https://morrison-lab.github.io/psw/chapters/paper-organization.html#make-each-paragraph-follow-from-the-one-before) ([psw#820](https://github.com/Morrison-Lab/psw/pull/820)).
+psw's [Make each paragraph follow from the one before](https://morrison-lab.github.io/psw/chapters/paper-organization.html#make-each-paragraph-follow-from-the-one-before) section answers with three rules: put content on the earliest page that needs it, judge a move, split, or merge by the reader's whole path, and count the uses that a move strands before making it ([psw#820](https://github.com/Morrison-Lab/psw/pull/820)).
+An agent applies them with these details:
 
-Three principles generalize the correction:
-
-- **Place content where the reader first needs it, in reading order.**
-  A notes site's reading order is the sidebar order of `_quarto-website.yml`, and a course site's is its calendar.
-  Topic fit picks candidate homes;
-  the first page that uses the content decides among them.
-- **Judge a structural change by the reader's whole path, not by the one page.**
-  A move, split or merge that tidies one page can add forward references on every page between the old home and the new one.
-- **Count real dependencies, not links alone.**
-  A later page depends on content when it links it, cites its id, uses its symbol, names its term in plain words, or assumes the concept without naming it.
+- **Reading order:** a notes site's reading order is the sidebar order of `_quarto-website.yml`, and a course site's is its calendar.
+  Topic fit picks candidate homes, and the first page that uses the content decides among them.
+- **Dependencies:** a later page depends on content when it links it, cites its id, uses its symbol, names its term in plain words, or assumes the concept without naming it.
   An unlinked mention is a dependency that a link count misses, and it is also a link that should exist.
 
 Before recommending or making a move of a definition, result, example or section between pages:
@@ -171,8 +173,8 @@ Before recommending or making a move of a definition, result, example or section
    Pages outside that span keep the same order relative to the content, so the move changes nothing there.
    Where the site builds a dependency graph (`dependency-graph.json`, from gha's [`build-dependency-graph`](https://github.com/Morrison-Lab/gha/tree/main/build-dependency-graph)), read the edges into the moved ids from it.
    The graph records only references made inside definition and result divs (`def`, `thm`, `lem`, `prp`, `cor`), so it undercounts.
-   gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454)), run over the whole tree, lists forward references and prints the number of its findings, which is not the count this step needs.
-   By default it matches only terms of two or more words (its `mention-min-words` input), it reports each term once per page, and it can match an ordinary word that shares a term's name.
+   gha's [`check-forward-crossrefs`](https://morrison-lab.github.io/gha/reference/check-forward-crossrefs.html), run over the whole tree, lists forward references, and psw's [Make each paragraph follow from the one before](https://morrison-lab.github.io/psw/chapters/paper-organization.html#make-each-paragraph-follow-from-the-one-before) section says why its number is not the count this step needs.
+   Its `mention-min-words` input sets the shortest term it matches.
    When the caller sets `prior-repos` or `prior-dirs`, it also treats a term that an earlier site defines as already introduced.
    Take the count from a grep of each page in the span for every id, term, alias and symbol, and read the graph's edges and the check's findings as leads for the grep, not as a bound on it.
 4. Count the same uses that the move removes, such as mentions that were forward references to the old home and now follow the new one.
@@ -183,11 +185,7 @@ Before recommending or making a move of a definition, result, example or section
 - **Reviewer:** on a PR that moves content between pages, find the counts in the body and spot-check one page between the old and new homes that uses a moved term, for a plain mention the counts missed.
   A move PR with no counts is a finding.
 - **Check:** gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454)) runs in lds, mds, pds, sds and psw as of 2026-12-26.
-  It warns on three cases:
-  a citation inside an exercise, example, solution, definition or result div of a label defined later on the same page;
-  a citation of a label defined on a later page;
-  and a plain mention of a term of two or more words defined later.
-  It compares the site with the PR's merge base and reports the forward references a change creates.
+  psw's [Make each paragraph follow from the one before](https://morrison-lab.github.io/psw/chapters/paper-organization.html#make-each-paragraph-follow-from-the-one-before) section lists the uses that it flags.
   It is warn-only by default.
   The annotation gates of mds, pds, sds and psw fail a PR on a warning from any workflow,
   and lds's gate fails on one from the workflows it lists, this check's among them.
@@ -536,10 +534,12 @@ See [`reorganize-prose.cases.md`](reorganize-prose.cases.md),
   moved line is in the diff and the content it refers to is not.
 - **Don't:** read a green `check-links.py` as covering this; the broken
   pointer is prose, so no link check can reach it.
+
+A renamed, moved, or removed heading breaks a link rather than a prose pointer, so it has its own pair:
+
 - **Do:** when you rename, move or remove a heading, search the repository
   for links to its old anchor (`#old-slug`) and update each one, because a
   link to a missing heading still opens the page and only lands at the top.
-  This is a link, unlike the prose pointer in the bullet above, so
   [`check-links.py`](../../scripts/check-links.py) fails most such links
   with "(no such heading)" (ai-config#3630), and the
   [adversarial reviewer](../../.claude/agents/adversarial-reviewer.md#renamed-headings)

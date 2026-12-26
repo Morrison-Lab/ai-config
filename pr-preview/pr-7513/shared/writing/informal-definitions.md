@@ -331,8 +331,8 @@ is the sibling case in
 PSW's [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms)
 is the canonical statement: one `#def-` div per term, commentary after the div,
 and a bolded term in running prose treated as an inline definition to convert.
-The same guidelines ask a definition to name the term's synonyms and near-synonyms
-(*learning*, *training*, *fitting*), in the div or a callout beside it.
+A synonym (*learning*, *training*, *fitting*) goes in the div's title and in its text, and a near-synonym goes in the div or in a callout beside it
+([Name the synonyms](https://morrison-lab.github.io/psw/chapters/naming-terms.html#name-the-synonyms)).
 In lecture material, a definition or theorem div follows an exercise that asks for it,
 placed after that exercise's informal solution rather than inside it;
 Morrison-Lab/mln's [`AUTHORING.md`](https://github.com/Morrison-Lab/mln/blob/main/AUTHORING.md#lectures-are-built-from-exercise-and-solution-pairs)

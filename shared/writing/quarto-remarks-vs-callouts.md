@@ -78,7 +78,7 @@ In practice:
 - **Don't:** nest a `.callout-note` in the theorem div.
 - **Don't:** add the comment as a loose sentence between the theorem's equations.
 
-gha's `check-def-commentary` flags a note, warning, caution or important callout nested in one of these divs.
+gha's `check-def-commentary` flags a note, warning, caution, or important callout nested in one of these divs.
 A plain comment sentence in a result is a judgment, so that half rests on this rule and on the reviewer.
 (Ezra, 2026-12-25, on the Fundamental Theorem of Calculus in [mds#1052](https://github.com/Morrison-Lab/mds/pull/1052): "should we unnest notes like the one in" the theorem, and "similarly remarks like 'The accumulation function in Theorem 1 is one antiderivative'".
 Tracked in [ai-config#7482](https://github.com/Morrison-Lab/ai-config/issues/7482).)

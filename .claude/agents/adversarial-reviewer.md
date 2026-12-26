@@ -1356,7 +1356,7 @@ See [`quarto-remarks-vs-callouts`](../../shared/writing/quarto-remarks-vs-callou
 
 ## Commentary inside a result
 
-On a notes-repo diff that adds or edits a definition, result or example div, read each sentence for commentary on the statement.
+On a notes-repo diff that adds or edits a definition, result, or example div, read each sentence for commentary on the statement.
 Flag a nested note, and a loose sentence that remarks on the result, such as "every other antiderivative gives the same difference".
 Each belongs in a `#rem-` div of its own after the result and its proof.
 Four things stay inside: a restatement of the result in other notation, a hint inside an exercise, a `.callout-tip` with software advice, and the source credit.

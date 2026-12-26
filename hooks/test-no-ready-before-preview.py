@@ -299,6 +299,34 @@ def main():
         _t.sleep(0.4)
         return R("missing" if number == "9" else "deployed")
 
+    # ai-config#7228: a check that did not end in time is named as such.
+    late = hook.live_verifier(slow, budget=0.3)
+    hit = hook.find_merge_line(line, set(), late)
+    check("ran out of time" in hook.late_note(late, hit[1]) and "#168" in hook.late_note(late, hit[1]),
+          "a refusal after an unfinished check says that the check ran out of time")
+    missing = hook.live_verifier(fake_check("missing"))
+    hit = hook.find_merge_line(line, set(), missing)
+    check(hook.late_note(missing, hit[1]) == "" and hook.late_note(None, ["1"]) == "",
+          "a refusal after a finished check does not")
+
+    # ai-config#7273: a PR outside Morrison-Lab is checked where it is.
+    for sparta in ("```\nmerge Lacaedemon/sparta 2230\n```\n", "```\nmerge Lacaedemon/sparta#2230\n```\n",
+                   "```\nmerge sparta 2230\n```\n"):
+        calls.clear()
+        check(hook.find_merge_line(sparta, set(), hook.live_verifier(fake_check("deployed"))) is None
+              and [(r.lower(), n) for r, n in calls] == [("lacaedemon/sparta", "2230")],
+              f"{sparta.split(chr(10))[1]!r} is checked in Lacaedemon")
+        check(hook.find_merge_line(sparta, {("sparta", "2230")}) is None, "and a stamp still covers it")
+    for claim in ("[#2230](https://github.com/Lacaedemon/sparta/pull/2230) is ready to merge.",
+                  "Lacaedemon/sparta#2230 is ready to merge.", "sparta#2230 is ready to merge."):
+        calls.clear()
+        check(hook.find_claim(claim, set(), hook.live_verifier(fake_check("deployed"))) is None
+              and [(r.lower(), n) for r, n in calls] == [("lacaedemon/sparta", "2230")],
+              f"{claim[:30]!r} is checked in Lacaedemon")
+    calls.clear()
+    hook.find_claim("d-morrison/gha#5 is ready to merge.", set(), hook.live_verifier(fake_check("deployed")))
+    check(calls == [("Morrison-Lab/gha", "5")], "a former owner's link is checked in Morrison-Lab")
+
     several = "```\nmwc pds 1\nmwc sds 2\nmwc vcods 3\nmwc lds 4\nmwc mds 5\n```\n"
     check(hook.find_merge_line(several, set(), hook.live_verifier(takes_a_while, budget=1.5)) is None,
           "five merge lines whose checks add up to more than the budget all clear")
@@ -324,7 +352,7 @@ def main():
     url_claim = "[#3130](https://github.com/Morrison-Lab/lds/pull/3130) is ready for review."
     calls.clear()
     check(hook.find_claim(url_claim, set(), hook.live_verifier(fake_check("deployed"))) is None
-          and calls == [("Morrison-Lab/lds", "3130")],
+          and [(r.lower(), n) for r, n in calls] == [("morrison-lab/lds", "3130")],
           "a PR URL names the repo for the live check")
     check(hook.find_claim(CLAIM, set(), hook.live_verifier(fake_check("missing"))) is not None,
           "a live NOT DEPLOYED check still denies a readiness claim")

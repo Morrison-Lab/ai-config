@@ -100,8 +100,10 @@ PR_CONTEXT_RX = re.compile(
     r"\b(PRs?|pull requests?|MRs?|merge requests?)\b|#\d+|/pull/\d+", re.I
 )
 REF_RX = re.compile(r"#(\d+)\b|/pull/(\d+)\b|\b(?:PR|pull request) (\d+)\b", re.I)
-# A PR reference that names its repository: `lds#3130` or `.../lds/pull/3130`.
-REPO_NUM_RX = re.compile(r"(?<![\w.-])([A-Za-z][\w.-]*)(?:#|/pull/)(\d+)\b")
+# A PR reference that names its repository, with its owner when it gives one:
+# `lds#3130`, `Lacaedemon/sparta#2230` or `.../Morrison-Lab/lds/pull/3130`.
+REPO_NUM_RX = re.compile(
+    r"(?<![\w.-])((?:[A-Za-z][\w-]*/)?[A-Za-z][\w.-]*)(?:#|/pull/)(\d+)\b")
 NEGATED_BEFORE_RX = re.compile(
     r"\b(not|isn'?t|aren'?t|wasn'?t|no longer|nothing|none|never)\b[^.!?,;:\n]{0,20}$",
     re.I,
@@ -274,7 +276,17 @@ def find_merge_line(text, stamped, verify=None):
 
 
 LIVE_OWNER = "Morrison-Lab"
+OTHER_OWNERS = {"sparta": "Lacaedemon"}  # a bare name that is not in LIVE_OWNER
+FORMER_OWNERS = {"d-morrison"}  # an old link names one; the repositories moved to LIVE_OWNER
 LIVE_BUDGET_S = 20.0  # the hook's timeout in hooks.json is 30 s
+
+
+def full_name(repo):
+    """`owner/name` for a repository a message names (ai-config#7273)."""
+    owner, _, name = repo.rpartition("/")
+    if owner and owner.lower() not in FORMER_OWNERS:
+        return repo
+    return f"{OTHER_OWNERS.get(name.lower(), LIVE_OWNER)}/{name}"
 
 
 def live_verifier(check=None, budget=LIVE_BUDGET_S):
@@ -288,6 +300,8 @@ def live_verifier(check=None, budget=LIVE_BUDGET_S):
     `verify.start(repo, number)` begins a check without waiting for it. One
     check takes several seconds, so checks run one after another spent the
     budget by the fourth PR of a merge line and denied it (ai-config#6668).
+    `verify.unfinished` holds the numbers whose check had not ended in time,
+    so the refusal can say so (ai-config#7228).
     """
     import threading
     import time
@@ -302,17 +316,17 @@ def live_verifier(check=None, budget=LIVE_BUDGET_S):
             return None
         check = preview_deploy.check
     deadline = time.monotonic() + budget
-    workers, statuses = {}, {}
+    workers, statuses, unfinished = {}, {}, set()
 
     def run(key):
         repo, number = key
         try:
-            statuses[key] = check(f"{LIVE_OWNER}/{repo}", number).status
+            statuses[key] = check(repo, number).status
         except Exception:
             statuses[key] = "error"
 
     def start(repo, number):
-        key = (repo, number)
+        key = (full_name(repo), number)
         if key not in workers:
             # A daemon thread, so a slow read cannot hold the hook past its timeout.
             workers[key] = threading.Thread(target=run, args=(key,), daemon=True)
@@ -320,15 +334,19 @@ def live_verifier(check=None, budget=LIVE_BUDGET_S):
 
     def verify(repo, number):
         start(repo, number)
-        workers[repo, number].join(max(0.0, deadline - time.monotonic()))
-        return statuses.get((repo, number)) in ("deployed", "exempt")
+        key = (full_name(repo), number)
+        workers[key].join(max(0.0, deadline - time.monotonic()))
+        if key not in statuses:
+            unfinished.add(number)
+        return statuses.get(key) in ("deployed", "exempt")
 
     verify.start = start
+    verify.unfinished = unfinished
     return verify
 
 
 def pr_refs(rest):
-    """(repo or None, number) for each PR a merge line names.
+    """(repo or None, number) for each PR a merge line names, with the owner if given.
 
     A bare number after a named one inherits its repo (`merge lds 25 and 26`).
     """
@@ -337,7 +355,7 @@ def pr_refs(rest):
         repo = m.group("repo")
         if repo and repo.lower() in NOT_REPO:
             repo = None
-        repo = repo.rsplit("/", 1)[-1].lower() if repo else last
+        repo = repo.lower() if repo else last
         last = repo
         refs.append((repo, m.group("num")))
     return refs
@@ -352,7 +370,7 @@ def _covered(repo, number, stamped):
     """
     if repo is None:
         return any(n == number for _, n in stamped)
-    return (repo, number) in stamped
+    return (repo.rsplit("/", 1)[-1], number) in stamped
 
 
 MERGE_LINE_MESSAGE = os.path.join(
@@ -432,6 +450,15 @@ def reason_for(phrase, missing):
     )
 
 
+def late_note(verify, missing):
+    """What to add to a refusal when the hook's own check ran out of time."""
+    late = sorted(verify.unfinished & set(missing), key=int) if verify else []
+    if not late:
+        return ""
+    return ("\n\nThe hook's own check of " + ", ".join("#" + n for n in late)
+            + " ran out of time, so its preview may be deployed: send the message again.")
+
+
 def _may_fire(text, path, turn):
     scope = hashlib.sha256(f"{path}\0{turn}".encode()).hexdigest()[:16]
     key = hashlib.sha256(text.encode()).hexdigest()[:16]
@@ -477,18 +504,24 @@ def main() -> int:
         if replied:
             return 0
 
+    # One verifier serves both checks: two would each spend the whole budget,
+    # past the hook's own timeout (ai-config#7228).
+    verify = None
     merge_hit = find_merge_line(text, stamped)
     if merge_hit:
-        merge_hit = find_merge_line(text, stamped, live_verifier())
+        verify = live_verifier()
+        merge_hit = find_merge_line(text, stamped, verify)
     prose = QUOTED_RX.sub(" ", strip_code(text))
     hit = None if merge_hit else find_claim(prose, deployed)
     if hit and hit[1]:
-        hit = find_claim(prose, deployed, live_verifier())
+        verify = verify or live_verifier()
+        hit = find_claim(prose, deployed, verify)
     # A merge line is denied every time until a stamp is in view, so the
     # per-turn fire limit that tempers the readiness check does not apply.
     if not merge_hit and (not hit or not _may_fire(text, path, turn)):
         return 0
     reason = merge_reason(*merge_hit) if merge_hit else reason_for(*hit)
+    reason += late_note(verify, (merge_hit or hit)[1])
     if tool_name is not None:
         out = {"hookSpecificOutput": {
             "hookEventName": "PreToolUse",

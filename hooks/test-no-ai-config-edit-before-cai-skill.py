@@ -7,6 +7,11 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from git_config_env import isolate_test_process  # noqa: E402
+
+isolate_test_process()
+
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-ai-config-edit-before-cai-skill.py")
 CAI = "cai: never assume anything that could be checked empirically"

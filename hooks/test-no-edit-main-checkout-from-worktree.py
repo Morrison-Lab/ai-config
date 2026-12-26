@@ -19,6 +19,11 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from git_config_env import isolate_test_process  # noqa: E402
+
+isolate_test_process()
+
 HOOK = pathlib.Path(__file__).resolve().parent / "no-edit-main-checkout-from-worktree.py"
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
 

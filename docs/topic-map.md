@@ -509,8 +509,8 @@ its description does not use (ai-config#949).
 | `shared/writing/file-formatting-and-links.md` | Formatting defaults for responses and documentation: GitHub-style markdown, liberal hyperlinks, links or backticks for files and symbols, linked PRs and issu... |  |
 | `shared/writing/forward-references.md` | A **forward reference** points a reader to content that comes later, as in "as discussed below", "as we'll see", or "we'll cover this later". Move the conten... |  |
 | `shared/writing/graph-and-equation-defaults.md` | Defaults for analysis figures, visuals and display math: `ggplot2`, worded axes and plain-number ticks, a visual wherever one helps, one equation per display... |  |
-| `shared/writing/grouping-levels.md` | A grouping level must earn its place: introducing one costs the reader a level of nesting, and that cost is only repaid when the level actually separates som... |  |
-| `shared/writing/hyperlink-liberally.md` | Make it easy for readers to find more information by hyperlinking liberally. When writing documentation, guides, READMEs, rules, skills, memories, PR descrip... |  |
+| `shared/writing/grouping-levels.md` | A heading level, a menu, or a page that groups content has to separate that content from something else. |  |
+| `shared/writing/hyperlink-liberally.md` | Link named concepts, tools, artifacts, and references so that a reader can check a claim or learn more in one click. |  |
 | `shared/writing/hypothetical-examples.md` | Use a real dataset, not invented round numbers, in a worked example that needs data. |  |
 | `shared/writing/informal-definitions.md` | An **informal definition** is prose that does the work of defining a concept --- naming it, giving it a precise meaning, often an equation or an `\eqdef` ---... |  |
 | `shared/writing/lecture-conventions.md` | Rules for writing lecture notes, slides and teaching pages in any Morrison-Lab course repository. They come from Ezra's directions for DATA 571, recorded in... |  |

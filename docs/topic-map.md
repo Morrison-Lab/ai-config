@@ -496,7 +496,7 @@ its description does not use (ai-config#949).
 | `shared/writing/ambiguous-reference.md` | A referring expression (a pronoun, a demonstrative, or a relative `which`) must have exactly one reading, and the reading a reader reaches first has to be th... |  |
 | `shared/writing/avoid-unintentional-plagiarism.md` | The text you write must be your own, or be a marked quotation, and a citation alone does not cure a copied passage. A language model can reproduce a textbook... |  |
 | `shared/writing/axis-tick-labels.md` | Name each axis in plain words, put ticks at round values in the variable's original scale, and print them as plain numbers. Ezra set the three rules on 2026-... |  |
-| `shared/writing/citations.md` | When explaining a concept or writing documentation, **cite claims to their primary or authoritative source, thoroughly and by default** --- not only when ask... |  |
+| `shared/writing/citations.md` | Cite each claim to its primary or authoritative source, thoroughly and by default, not only when asked. This applies to chat explanations and to any content... |  |
 | `shared/writing/course-sequence.md` | The Morrison-Lab course sites form a prerequisite sequence. Place content, and direct links, according to it. |  |
 | `shared/writing/definition-crossrefs.md` | In prose with formal cross-reference divs, link each technical term and named result to the div that defines it, and put that div first in reading order. psw... |  |
 | `shared/writing/dont-hedge-gratuitously.md` | Ezra, 2026-11-10: "cai: don't hedge gratuitously" (ai-config#5263). |  |

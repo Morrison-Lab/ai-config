@@ -88,6 +88,8 @@ The statement covers Logan's own work only:
 - It does not cover a figure or passage that Logan's lectures took from someone else.
 - It does not change which repository holds graded questions and their answers.
 
+For an item Logan wrote:
+
 - **Do:** move an exercise adapted from Logan's lectures to the site that teaches its topic, with its "Source" credit inside the div.
 - **Don't:** hold Logan's material back until a grant file turns up,
   as a session did on 2026-12-22 with two surface exercises for [vcods#23](https://github.com/Morrison-Lab/vcods/issues/23).
@@ -110,8 +112,8 @@ and only notes a credit that is still uncommitted.
 So word a pointer to a lab page as further reading the first time.
 
 - **Do:** write "see the [chapter on ethics](https://morrison-lab.github.io/lds/chapters/ethics.html) in lds".
-- **Don't:** write "adapted from the [chapter on ethics](https://morrison-lab.github.io/lds/chapters/ethics.html) in lds".
 - **Do:** list the group's templates and tools under `names` in `.github/own-works.yml`.
+- **Don't:** write "adapted from the [chapter on ethics](https://morrison-lab.github.io/lds/chapters/ethics.html) in lds".
 - **Don't:** end a lab site with an Acknowledgments section that names the lab, its tooling or its templates.
 
 ## Material written from scratch names no source

@@ -23,5 +23,5 @@ This file holds only what an agent needs in addition.
 
 ## Do and don't
 
-- **Do:** let each question start on its own page, and check any smaller room through `check-answer-space`.
-- **Don't:** set `answer-space: 2in` (or any length) as an exam's default, or judge room to write from the source.
+- **Do:** set the page default, and check any smaller room through `check-answer-space`.
+- **Don't:** set `answer-space: 2in` (or any length) as an exam's default.

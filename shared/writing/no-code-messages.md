@@ -10,7 +10,8 @@ This file holds only what an agent needs in addition.
 - `stat_smooth()` needs the same arguments as `geom_smooth()`, and `stat_bin()` the same as `geom_histogram()`.
 - A message other than a package banner can also be unavoidable.
   Silence it with `#| message: false` on a chunk that holds only the call that prints it.
-- `suppressMessages()` hides an unread message just as `suppressWarnings()` hides an unread warning, so never use it for that either.
+- `suppressMessages()` hides an unread message just as `suppressWarnings()` hides an unread warning.
+  Never use it on a message you have not read.
 
 ## When the page quotes the warning
 

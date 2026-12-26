@@ -14,10 +14,9 @@ This file holds only what an agent needs in addition.
 - In `Morrison-Lab/lds` (a private repository), follow the format in [`AUTHORING.md`](https://github.com/Morrison-Lab/lds/blob/main/AUTHORING.md), "Put each video and other external media link beside the content it supports" (Ezra, 2026-10-02):
   each video note goes in a `::: {.videos}` callout titled "Watch", and other material gets a `*Media:*` note.
 
-## Two cases psw does not mention
+## Two cases psw does not spell out
 
-- **A page that has only an end-of-page list**: move each link to the section it supports.
-  The list may stay in addition to the notes, never instead of them.
+- **A page that has only an end-of-page list**: move each link to the section it supports, then remove the list.
   A link with no sensible home goes to an outtakes file, not the bin.
 - **A public course site that hosts its own solutions**: link it like any other public site.
   Students and their AI tools already know everything public, so leaving the link out gains nothing (Ezra, 2026-10-02).

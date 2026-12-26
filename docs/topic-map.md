@@ -512,7 +512,7 @@ its description does not use (ai-config#949).
 | `shared/writing/grouping-levels.md` | A heading level, a menu, or a page that groups content has to separate that content from something else. |  |
 | `shared/writing/hyperlink-liberally.md` | Link named concepts, tools, artifacts, and references so that a reader can check a claim or learn more in one click. |  |
 | `shared/writing/hypothetical-examples.md` | Use a real dataset, not invented round numbers, in a worked example that needs data. |  |
-| `shared/writing/informal-definitions.md` | An **informal definition** is prose that does the work of defining a concept --- naming it, giving it a precise meaning, often an equation or an `\eqdef` ---... |  |
+| `shared/writing/informal-definitions.md` | Find each concept that the prose defines without a formal definition block, and give it one. psw holds the rules for definitions: Guidelines for defining ter... |  |
 | `shared/writing/lecture-conventions.md` | Rules for writing lecture notes, slides, and teaching pages in any Morrison-Lab course repository. They come from Ezra's directions for DATA 571, recorded in... |  |
 | `shared/writing/link-forge-artifacts.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/writing/manuscript-float-layout.md` | In a manuscript for journal submission, put the figures and tables (the "floats") after the references and before the supplement. Start the supplement on a n... |  |

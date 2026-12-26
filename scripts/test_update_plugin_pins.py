@@ -30,6 +30,9 @@ with log.open("a") as f:
 if sys.argv[1:3] == ["plugin", "update"]:
     if os.environ.get("FAKE_FAIL") and os.environ["FAKE_FAIL"] in os.getcwd():
         print("boom"); sys.exit(1)
+    if os.environ.get("FAKE_LATEST") and "--scope" in sys.argv:
+        print(f"ai-config is already at the latest version ({os.environ['FAKE_LATEST']}).")
+        sys.exit(0)
     path = Path(os.environ["AI_CONFIG_PLUGINS_DIR"]) / "installed_plugins.json"
     rec = json.loads(path.read_text())
     scope = sys.argv[sys.argv.index("--scope") + 1] if "--scope" in sys.argv else "user"
@@ -95,6 +98,17 @@ class UpdatePluginPins(unittest.TestCase):
         out = self.run_script(FAKE_FAIL="proj")
         self.assertEqual(out.returncode, 1, out.stdout)
         self.assertIn("FAILED", out.stdout)
+
+    def test_a_pin_that_did_not_move_is_a_failure(self):
+        # ai-config#6742: the update answered for another install record.
+        out = self.run_script(FAKE_LATEST="fad8c6d7e7eb")
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("FAILED  bbbbbbbbbbbb -> bbbbbbbbbbbb", out.stdout)
+        self.assertIn("another install record", out.stdout)
+
+    def test_a_pin_already_at_the_latest_is_ok(self):
+        out = self.run_script(FAKE_LATEST="bbbbbbbbbbbb")
+        self.assertEqual(out.returncode, 0, out.stdout)
 
     def test_dry_run_runs_nothing(self):
         out = self.run_script("--dry-run")

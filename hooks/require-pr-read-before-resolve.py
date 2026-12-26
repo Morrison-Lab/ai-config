@@ -16,7 +16,9 @@ Rule, on `mcp__hearthbot__set_thread_resolved` with `resolved: true`:
      draft PR.
      A `list_prs` read satisfies part 1 only: its rows carry no thread id, so
      part 2 cannot run for a thread session, and nothing enforces that the
-     thread's own PRs are merged or closed.
+     thread's own PRs are merged or closed. A `list_prs` result that says
+     `"truncated": true` can leave the thread's own PRs out (five recorded cases,
+     ai-config#6108), so it counts only beside a direct read of a PR this turn.
 
 WHY PART 2 IS BEST-EFFORT
 -------------------------
@@ -44,12 +46,23 @@ if _LIB not in sys.path:
 
 from thread_rows import thread_rows  # noqa: E402
 
+try:
+    from tool_names import standard_lines  # ai-config#7004
+except ImportError as _exc:  # broken install: miss a renamed server's calls only
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+    standard_lines = iter
+
 RESOLVE_TOOL = "set_thread_resolved"
 LIST_TOOL = re.compile(r"^mcp__hearthbot__list_threads$")
 # A project thread's list_threads has no include_pull_requests argument (only the
 # project chat's does), so a thread reads PR state through list_prs instead.
 # list_prs rows carry no thread id, so that read satisfies part 1 only (ai-config#5812).
 LIST_PRS_TOOL = re.compile(r"^mcp__hearthbot__list_prs$")
+
+TRUNCATED = re.compile(r"[\"']truncated[\"']\s*:\s*true\b", re.I)
+# A read of one PR: the GitHub MCP tool, or `gh` in a shell command.
+ONE_PR_TOOL = re.compile(r"^mcp__github__pull_request_read$")
+ONE_PR_COMMAND = re.compile(r"\bgh\s+(?:api\s[^|;&\n]*\brepos/[\w.-]+/[\w.-]+/pulls/[\w$\"{]|pr\s+view\b)")
 
 # A pull request marker that is not merged or closed, within one row's window.
 OPEN_PR = re.compile(
@@ -69,6 +82,13 @@ DENY_UNREAD = (
     "blocked, for a sweep), then resolve only a thread whose row shows no open or draft "
     "PR. A project thread's list_threads has no such argument: call list_prs instead and "
     "check that this thread's PRs are merged or closed. ai-config#5806, #5812."
+)
+DENY_TRUNCATED = (
+    "[hook: require-pr-read-before-resolve] Do not resolve this thread yet: every list_prs "
+    "result this turn was cut short (`truncated: true`), so it can leave out this thread's "
+    "own PRs. Read each PR this thread opened, from every task and not only the last "
+    "(`gh api repos/O/R/pulls/N --jq '.state,.merged'`), and resolve only when each is "
+    "merged or closed. ai-config#6108."
 )
 DENY_OPEN = (
     "[hook: require-pr-read-before-resolve] The list_threads row for this thread shows an "
@@ -102,15 +122,26 @@ def _result_text(block):
     return ""
 
 
+def reads_one_pr(block):
+    """Whether a tool_use block reads one pull request."""
+    if ONE_PR_TOOL.match(str(block.get("name") or "")):
+        return True
+    args = block.get("input")
+    command = args.get("command") if isinstance(args, dict) else None
+    return isinstance(command, str) and bool(ONE_PR_COMMAND.search(command))
+
+
 def list_reads_this_turn(path):
     """Result texts of list_threads calls with include_pull_requests since the last user turn.
 
-    Returns (ran, texts). `ran` is True when the call itself ran, even if its
-    result is not in the transcript.
+    Returns (ran, texts, cut). `ran` is True when the call itself ran, even if its
+    result is not in the transcript. `cut` is True when the only reads were
+    list_prs calls with a truncated result and no single PR was read.
     """
     ids, texts, ran = set(), [], False
+    pr_lists, full_list, one_pr = {}, False, False
     with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
+        for line in standard_lines(fh):
             try:
                 entry = json.loads(line)
             except ValueError:
@@ -119,20 +150,27 @@ def list_reads_this_turn(path):
                 continue
             if _is_user_turn(entry):
                 ids, texts, ran = set(), [], False
+                pr_lists, full_list, one_pr = {}, False, False
                 continue
             for block in _blocks(entry):
                 if not isinstance(block, dict):
                     continue
                 if block.get("type") == "tool_use" and LIST_PRS_TOOL.match(str(block.get("name") or "")):
                     ran = True
+                    pr_lists[block.get("id")] = False
                 elif block.get("type") == "tool_use" and LIST_TOOL.match(str(block.get("name") or "")):
                     args = block.get("input") or {}
                     if isinstance(args, dict) and args.get("include_pull_requests"):
-                        ran = True
+                        ran = full_list = True
                         ids.add(block.get("id"))
                 elif block.get("type") == "tool_result" and block.get("tool_use_id") in ids:
                     texts.append(_result_text(block))
-    return ran, texts
+                elif block.get("type") == "tool_result" and block.get("tool_use_id") in pr_lists:
+                    pr_lists[block.get("tool_use_id")] = bool(TRUNCATED.search(_result_text(block)))
+                elif block.get("type") == "tool_use" and reads_one_pr(block):
+                    one_pr = True
+    cut = bool(pr_lists) and all(pr_lists.values()) and not full_list and not one_pr
+    return ran, texts, cut
 
 
 def json_row_has_open_pr(row):
@@ -190,9 +228,9 @@ def main() -> int:
         path = payload.get("transcript_path")
         if not isinstance(path, str) or not os.path.isfile(path):
             return 0
-        ran, texts = list_reads_this_turn(path)
-        if not ran:
-            deny(DENY_UNREAD)
+        ran, texts, cut = list_reads_this_turn(path)
+        if not ran or cut:
+            deny(DENY_TRUNCATED if cut else DENY_UNREAD)
             return 0
         thread_id = inp.get("thread_id")
         if isinstance(thread_id, str) and thread_id and row_shows_open_pr(texts, thread_id):

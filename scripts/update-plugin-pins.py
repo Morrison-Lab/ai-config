@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -42,6 +43,9 @@ PLUGIN = "ai-config"
 def plugins_dir() -> Path:
     override = os.environ.get("AI_CONFIG_PLUGINS_DIR")
     return Path(override) if override else Path.home() / ".claude" / "plugins"
+
+
+LATEST = re.compile(r"already at the latest version \(([0-9a-f]{7,40})\)")
 
 
 def load_entries(marketplace: str) -> list[dict]:
@@ -72,6 +76,16 @@ def run(cmd: list[str], cwd: Path, dry: bool) -> tuple[bool, str]:
     return out.returncode == 0, text[-1] if text else f"exit {out.returncode}"
 
 
+def unmoved(pin: str, msg: str) -> bool:
+    """True when `claude plugin update` says "already at the latest version (<sha>)" for another pin.
+
+    Run in a worktree folder it can answer for a different install record, and the
+    folder's own pin keeps loading the old snapshot (ai-config#6742).
+    """
+    latest = LATEST.search(msg)
+    return bool(latest) and not pin.startswith(latest.group(1)) and not latest.group(1).startswith(pin)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true")
@@ -96,9 +110,11 @@ def main(argv: list[str] | None = None) -> int:
         if scope != "user":
             cmd += ["--scope", scope]
         ok, msg = run(cmd, where, args.dry_run)
-        all_ok = all_ok and ok
         after = before[(scope, project)] if args.dry_run else pins(args.marketplace).get(
             (scope, project), "?")
+        if ok and unmoved(after, msg):
+            ok, msg = False, f"the pin did not move, and the update answered for another install record: {msg}"
+        all_ok = all_ok and ok
         state = "ok" if ok else "FAILED"
         print(f"{label}  {state}  {before[(scope, project)]} -> {after}  ({msg})")
     return 0 if all_ok else 1

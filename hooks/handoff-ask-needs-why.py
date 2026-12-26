@@ -182,6 +182,10 @@ NEEDS_INPUT = re.compile(
 NOT_NEEDED = re.compile(
     r"\b(?:no|nothing|not|never|doesn't|does\s+not|don't|do\s+not|isn't|is\s+not|no\s+longer|without)\b",
     re.I)
+# "My claim last turn that this needed your decision was wrong" withdraws a claim (ai-config#6671).
+RETRACTED = re.compile(
+    r"\bmy\s+(?:[\w-]+\s+){0,2}(?:claim|statement|report)\b[^.!?]*"
+    r"\b(?:was|is)\s+(?:wrong|false|mistaken|refuted|withdrawn)\b", re.I)
 # The brief of an adversarial check: it hunts for a route that needs no one.
 ADVERSARIAL_BRIEF = re.compile(r"\badversarial(?:ly)?\b|\brefute\b|\bdisprove\b", re.I)
 ROUTE_BRIEF = re.compile(
@@ -621,7 +625,10 @@ def input_claim(text: str, tool: str) -> str:
     for sentence in SPLIT.split(own_words(text)):
         # Every claim in the sentence counts, not only the first ("Waiting on you to
         # rebase #11, and #12 is waiting on Ezra").
+        retracted = RETRACTED.search(sentence)
         for match in NEEDS_INPUT.finditer(sentence):
+            if retracted and retracted.start() < match.start() < retracted.end():
+                continue
             # A negation anywhere in the clause before the claim cancels it.
             clause = re.split(r"[,;:]", sentence[:match.start()])[-1]
             if NOT_NEEDED.search(clause + match.group(0)):

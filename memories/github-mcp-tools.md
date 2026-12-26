@@ -339,6 +339,10 @@ See ai-config#694 for the precedent.
   (`d-morrison/altdoc#61`, 2026-07-25: three instances in one afternoon ---
   `test-coverage`, `docs-check` (completed `21:12:56`, still reported
   `in_progress` after), and one true negative.)
+- **`pull_request_read` `get` fails on a PR with a very large diff**, with "The request could not be processed because too many files changed"
+  ([ai-config#6034](https://github.com/Morrison-Lab/ai-config/issues/6034), seen on [ai-config#5996](https://github.com/Morrison-Lab/ai-config/pull/5996), 2026-11-20).
+  - **Do:** read the base and head with `list_pull_requests` and `fields: ["number","head","base","mergeable_state"]`, which loads no diff.
+  - **Don't:** retry `get`, or take the PR's base from memory: a stacked PR keeps its old base when the lower branch is not deleted.
 - **`list_pull_requests` reports `merged: false` for every PR, merged ones
   included; `merged_at` is the field that discriminates.**
   The two bullets above are about *staleness*, where a field is sometimes

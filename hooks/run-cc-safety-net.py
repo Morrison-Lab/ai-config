@@ -340,7 +340,12 @@ def _deny_text(proc: subprocess.CompletedProcess) -> str:
     spec = _hook_spec(proc.stdout)
     out = (str(spec.get("permissionDecisionReason") or "") if spec
            else proc.stdout.decode("utf-8", "replace"))
-    return out + "\n" + proc.stderr.decode("utf-8", "replace")
+    # A line both streams carry is one line, so a repeated `Rule:` is not a
+    # second rule (ai-config#6124).
+    seen = {line.strip() for line in out.splitlines()}
+    err = [line for line in proc.stderr.decode("utf-8", "replace").splitlines()
+           if line.strip() not in seen]
+    return out + "\n" + "\n".join(err)
 
 
 def push_delete_override(data: dict, proc: subprocess.CompletedProcess):

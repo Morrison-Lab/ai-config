@@ -171,6 +171,10 @@ A later comment beginning with `/review`, with the annotation dispositions after
 - A PR waiting for a slot needs a fresh look at main's version of its file, not only a gate re-run.
 - When a PR merges before its follow-up arrives, restart the branch from main and open a fresh PR;
   the merged one cannot be reused.
+  - **Do:** when the force push that restart needs is denied, push the follow-up to a new branch name off main and open the PR from it.
+    On 2026-11-22 the classifier denied `--force-with-lease` onto the branch of the squash-merged [macros#442](https://github.com/Morrison-Lab/macros/pull/442),
+    and the same commit went through under a new name ([ai-config#6084](https://github.com/Morrison-Lab/ai-config/issues/6084)).
+  - **Don't:** retry the denied force push, or merge the old branch's history into the follow-up.
 
 ## Meeting the cross-harness review gate from a cloud session
 

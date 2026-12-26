@@ -10,7 +10,7 @@ writes the example (ai-config#4851, thread "Make agents add figures to
 examples").
 
 It fires on Write and Edit of a `.qmd` file under a notes repo (lds, mds, pds,
-sds, mcs, rme, cds, ids, win, cie) when the added text opens an `#exm-` div and
+sds, mcs, rme, acc, ids, win, cie) when the added text opens an `#exm-` div and
 holds no figure marker. It warns, never blocks: the figure may sit in a subfile
 the example includes, or in a later edit of the same turn.
 
@@ -29,7 +29,7 @@ import json
 import re
 import sys
 
-NOTES_REPOS = {"lds", "mds", "pds", "sds", "mcs", "rme", "cds", "ids", "win", "cie"}
+NOTES_REPOS = {"lds", "mds", "pds", "sds", "mcs", "rme", "cds", "ccds", "acc", "ids", "win", "cie"}
 EXAMPLE = re.compile(r"^\s*:{3,}\s*\{[^}\n]*#exm-", re.M)
 FIGURE = re.compile(r"!\[|\{#fig-|\bfig-|@fig-|_fig[\w-]*\.qmd", re.I)
 COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)

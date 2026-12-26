@@ -62,7 +62,7 @@ SCOPE = re.compile(
     # ("every bare", "each instance") is not breadth: a one-file brief says it too.
     r"|\bacross\s+(?:the\s+|all\s+)?(?:notes|repos?|repositories|sites)\b"
     r"|\bthroughout\s+the\s+(?:notes|repos?|sites)\b|\brepo-?wide\b", re.I)
-NOTES_REPO = re.compile(r"\b(?:lds|mds|pds|sds|rme|mcs|psw|psc|win|cie|ids|cds|wai)\b", re.I)
+NOTES_REPO = re.compile(r"\b(?:lds|mds|pds|sds|rme|mcs|psw|psc|win|cie|ids|cds|ccds|acc|wai)\b", re.I)
 EDIT_VERB = re.compile(
     r"\b(?:label|relabel|fix|convert|update|rewrite|apply|backfill|migrate|rename|replace"
     r"|roll|bring|edit|change|add|enable|install|wire|clean|sweep)\w*\b", re.I)

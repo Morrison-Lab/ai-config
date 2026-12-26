@@ -28,6 +28,20 @@ def result(text, uid="u1"):
         {"type": "tool_result", "tool_use_id": uid, "content": text}]}}
 
 
+def prs(uid="p1"):
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": uid, "name": "mcp__hearthbot__list_prs", "input": {}}]}}
+
+
+def bash(command, name="Bash"):
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "b1", "name": name, "input": {"command": command}}]}}
+
+
+CUT = '{"prs": [{"number": 1, "state": "merged"}], "truncated": true}'
+WHOLE = CUT.replace("true", "false")
+ONE_PR = "gh api repos/Morrison-Lab/mds/pulls/939 --jq .state"
+
 OPEN_ROW = f'{{"id": "{TID}", "title": "Add psw rule", "state": "done", "pull_requests": [{{"number": 2623, "state": "open"}}]}}'
 MERGED_ROW = f'{{"id": "{TID}", "title": "Add psw rule", "state": "done", "pull_requests": [{{"number": 2623, "state": "merged"}}]}}'
 NO_PR_ROW = f'{{"id": "{TID}", "title": "Add psw rule", "state": "done", "pull_requests": []}}'
@@ -82,6 +96,20 @@ CASES = [
     ("list_prs read counts in a thread session", {"resolved": True},
      [USER, {"type": "assistant", "message": {"role": "assistant", "content": [
          {"type": "tool_use", "id": "p1", "name": "mcp__hearthbot__list_prs", "input": {}}]}}], False),
+    # ai-config#6108: a truncated listing can leave out the thread's own PRs.
+    ("a truncated list_prs read alone does not count", {"resolved": True},
+        [USER, prs(), result(CUT, "p1")], True),
+    ("a whole list_prs read counts", {"resolved": True}, [USER, prs(), result(WHOLE, "p1")], False),
+    ("a second, whole list_prs read counts", {"resolved": True},
+        [USER, prs(), result(CUT, "p1"), prs("p2"), result(WHOLE, "p2")], False),
+    ("a truncated list_prs read beside a read of one PR counts", {"resolved": True},
+        [USER, prs(), result(CUT, "p1"), bash(ONE_PR)], False),
+    ("the MCP read of one PR counts too", {"resolved": True},
+        [USER, prs(), result(CUT, "p1"), bash("", "mcp__github__pull_request_read")], False),
+    ("a list of PRs is not a read of one", {"resolved": True},
+        [USER, prs(), result(CUT, "p1"), bash("gh api repos/Morrison-Lab/mds/pulls")], True),
+    ("a read of one PR before the last user turn does not count", {"resolved": True},
+        [bash(ONE_PR), USER, prs(), result(CUT, "p1")], True),
     ("list_prs read before the last user turn does not count", {"resolved": True},
      [{"type": "assistant", "message": {"role": "assistant", "content": [
          {"type": "tool_use", "id": "p1", "name": "mcp__hearthbot__list_prs", "input": {}}]}}, USER], True),

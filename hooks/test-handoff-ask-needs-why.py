@@ -280,6 +280,12 @@ MENU = ("You asked: \"suggest up to three things\"\n\n1. Fix the export bug, end
 # Claims that the user's input is needed (ai-config#6075), with and without
 # an adversarial check this turn.
 INPUT_CASES = [
+    ("a withdrawn claim (#6671)", POST,
+     {"text": "- **What I recorded:** my claim last turn that this needed your decision was wrong."}, [], False),
+    ("a claim after a withdrawn one", POST,
+     {"text": "My claim that this needed your decision was wrong, but #12 is waiting on you."}, [], True),
+    ("a claim that something else was wrong", POST,
+     {"text": "The label was wrong, so this needs your decision."}, [], True),
     ("menu the person asked for", POST, {"text": MENU}, [typed(MENU_ASK)], False),
     ("menu asked for in a wake", POST, {"text": MENU},
      [wake("mention", f'<message trigger="true" from="human" trust="principal">{MENU_ASK}</message>')], False),

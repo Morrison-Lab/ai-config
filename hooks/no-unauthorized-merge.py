@@ -7781,6 +7781,11 @@ def amwr_marked(text) -> bool:
     does an indented code block (four spaces or a tab). Up to three leading
     spaces and any trailing whitespace are ignored; anything else on the line
     is not.
+
+    This reads line by line and only approximates CommonMark: it can misread a
+    marker inside a multi-line HTML comment, or in a fence whose info string
+    holds a backtick. Only someone who can already merge to the default branch
+    can write that file (ai-config#6048).
     """
     if not isinstance(text, str):
         return False
@@ -7806,9 +7811,9 @@ def amwr_marked(text) -> bool:
 def fetch_default_branch_agents_md(target: str) -> str | None:
     """The root AGENTS.md of `target`'s default branch, or None.
 
-    The contents route with no `ref` reads the default branch. Uses `gh api`
-    when it runs, else direct REST. Any failure, a missing file included,
-    is None.
+    The contents route with no `ref` reads the default branch. Uses `gh api`,
+    and direct REST only when `gh` is absent or cannot start: a `gh` that ran
+    and failed is not retried. Any failure, a missing file included, is None.
     """
     if not isinstance(target, str) or not AMWR_TARGET_RE.match(target.strip()):
         return None

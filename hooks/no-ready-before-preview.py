@@ -108,6 +108,14 @@ NEGATED_BEFORE_RX = re.compile(
     r"\b(not|isn'?t|aren'?t|wasn'?t|no longer|nothing|none|never)\b[^.!?,;:\n]{0,20}$",
     re.I,
 )
+# The PR a question or a plan names, right before "ready" (ai-config#6090).
+_ONE_PR = (r"(?:it|this|that|(?:the |this )?(?:PR |pull request )?"
+           r"(?:\[[^\]\n]*\]\([^)\s]*\)|[\w./-]*#\d+|\d+)|(?:the|this) (?:PR|pull request))")
+# "Is #5 ready for review?" asks; "I'll mark #5 ready for review" plans.
+QUESTION_BEFORE_RX = re.compile(r"(?:\A|[.!?:\n]\s*)[ \t*>-]*is " + _ONE_PR + r"\s+\Z", re.I)
+QUESTION_AFTER_RX = re.compile(r"\A[^.!\n]{0,80}\?")
+PLAN_BEFORE_RX = re.compile(
+    r"\b(?:I'?ll|I will|will|to|before|then) mark(?:ing)? " + _ONE_PR + r"\s+(?:as )?\Z", re.I)
 WAITS_ON_PREVIEW_RX = re.compile(
     r"\b(once|after|when|until|as soon as)\b[^.!?\n]{0,40}\bpreview", re.I
 )
@@ -411,6 +419,10 @@ def find_claim(prose, deployed, verify=None):
         return None
     for m in READY_RX.finditer(prose):
         if NEGATED_BEFORE_RX.search(prose[max(0, m.start() - 30):m.start()]):
+            continue
+        before = prose[max(0, m.start() - 300):m.start()]
+        if PLAN_BEFORE_RX.search(before) or (
+                QUESTION_BEFORE_RX.search(before) and QUESTION_AFTER_RX.match(prose[m.end():])):
             continue
         sentence = sentence_around(prose, m.start(), m.end())
         if not PR_CONTEXT_RX.search(sentence):

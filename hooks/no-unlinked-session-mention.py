@@ -118,6 +118,11 @@ FILE_REF = re.compile(
 # thread tools document ("[plan.md](/mnt/project-files/notes/plan.md)").
 FILE_LINKED = re.compile(
     r"\[[^\]]*\]\((?:https?://|/mnt/project-files/)[^)]*\)|https?://\S+")
+# "**Stopping Point**: The session isn't done": the line the stopping-point rule asks
+# for, about this session (ai-config#6000). Only that phrase, on that line.
+STOPPING_LINE = re.compile(r"^[ \t>*#-]*Stopping Point\b.*$", re.M | re.I)
+SESSION_DONE = re.compile(
+    r"\bthe session(?=(?:'s| is|\u2019s)?(?: not| isn['\u2019]t)?(?: yet)? done\b)", re.I)
 UNIT_BREAK = re.compile(r"\n[ \t]*\n|\n(?=(?:[-*+]|\d+[.)])[ \t])")
 
 REASON = """\
@@ -136,6 +141,7 @@ or debugger session, an OS thread), put it in backticks and resend."""
 def unlinked_mention(text: str):
     """The first session mention in a unit with no link, or None."""
     text = FENCE.sub(" ", text.replace("\r\n", "\n"))
+    text = STOPPING_LINE.sub(lambda m: SESSION_DONE.sub("this work", m.group(0)), text)
     for unit in UNIT_BREAK.split(text):
         unit = INLINE_CODE.sub(" ", unit)
         if LINK.search(unit):

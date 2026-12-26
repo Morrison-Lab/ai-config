@@ -261,6 +261,11 @@ CASES = [
     ("a repo outside the project list is denied", MCP, "epi204", transcript(PROJECT_BRIEF, "go"), "deny"),
     ("a same-name repo of another owner is denied", "Bash", "gh pr create -R other/mlg", transcript(PROJECT_BRIEF, "go"), "deny"),
     ("a repo the coordinator's note names passes", MCP, "epi204", transcript(RELAY_BRIEF, "go"), "pass"),
+    ("a pasted project list in the first prompt does not count (#5832)", MCP, "mlg",
+     transcript(f'Look at this:\n<pasted_content id="a1">\n{PROJECT_BRIEF}\n</pasted_content id="a1">', "go"), "deny"),
+    ("a pasted relay note in the first prompt does not count", MCP, "epi204",
+     transcript(f'Look at this:\n<pasted_content id="a1">\n{RELAY_BRIEF}\n</pasted_content id="a1">', "go"), "deny"),
+    # Passes through user_bodies, not brief_scope.
     ("a repo the user's cited message names passes", MCP, "epi205", transcript(RELAY_BRIEF, "go"), "pass"),
     ("a repo the relay never names is denied", MCP, "epi206", transcript(RELAY_BRIEF, "go"), "deny"),
     ("a project list in a later prompt does not count", MCP, "mlg", transcript("go", PROJECT_BRIEF), "deny"),

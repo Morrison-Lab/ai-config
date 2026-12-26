@@ -59,6 +59,11 @@ if (cwd === '') {
   process.stdout.write(JSON.stringify({hookSpecificOutput: {
     hookEventName: 'PreToolUse', permissionDecision: 'ask',
     permissionDecisionReason: 'Reason: deletes refs.\\n\\nRule: git.push-delete'}}));
+} else if (d.includes('--delete') && d.includes('BOTHSTREAMS')) {
+  const lines = 'Reason: deletes refs.\\n\\nRule: git.push-delete';
+  process.stdout.write(JSON.stringify({hookSpecificOutput: {
+    hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: lines}}));
+  process.stderr.write(lines + (d.includes('EXTRARULE') ? '\\n\\nRule: rm.home' : ''));
 } else if (d.includes('--delete') && d.includes('TWORULES')) {
   process.stdout.write(JSON.stringify({hookSpecificOutput: {
     hookEventName: 'PreToolUse', permissionDecision: 'deny',
@@ -464,6 +469,13 @@ class TypedApprovalLiftsOnePushDelete(unittest.TestCase):
         proc = self.run_with([self.user(f"approve-push-delete {self.key}")])
         self.assertEqual(self.decision(proc), "allow", proc.stdout + proc.stderr)
         self.assertIn("ai-config#6117", context(proc))
+
+    def test_a_deny_repeated_on_both_streams_is_one_deny(self):
+        for marker, want in (("BOTHSTREAMS", "allow"), ("BOTHSTREAMSEXTRARULE", "deny")):
+            with self.subTest(marker=marker):
+                proc = self.run_with([self.user(f"approve-push-delete {self.key}")],
+                                     cwd=str(self.box.root / marker))
+                self.assertEqual(self.decision(proc), want, proc.stdout + proc.stderr)
 
     def test_the_approval_line_may_follow_other_lines(self):
         proc = self.run_with([self.user(f"yes, go ahead\napprove-push-delete {self.key}")])

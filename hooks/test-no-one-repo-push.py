@@ -64,7 +64,7 @@ def repo(files, name="pds", site=True, owner="Morrison-Lab"):
 
 def run(root, command="git push -u origin feature", parent="main"):
     """The hook's output, with an open PR against `parent` standing in for GitHub's answer."""
-    env = {**os.environ, "NO_OVERSIZED_PR_PUSH_PR_JSON": json.dumps({"base": {"ref": parent}})}
+    env = {**os.environ, "NO_OVERSIZED_PR_PUSH_PR_JSON": json.dumps(parent and {"base": {"ref": parent}})}
     out = subprocess.run([sys.executable, HOOK], env=env, capture_output=True, encoding="utf-8", errors="replace", input=json.dumps(
         {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": root}))
     return out.stdout
@@ -179,6 +179,13 @@ def main():
     git(root, "update-ref", "refs/remotes/origin/parent", "HEAD")
     git(root, "commit", "-q", "--allow-empty", "-m", "stacked")
     expect("a parent branch's finding is not this branch's", run(root, parent="parent"), False)
+    expect("nor is it before the pull request opens", run(root, parent=None), False)
+    write(root, {"tools/check_more.py": PLAIN})
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "own")
+    own = run(root, parent="parent")
+    expect("a stacked branch's own finding is denied", own if "check_more" in own else "", True)
+    expect("and its parent's is left out", own if "check_links" in own else "", False)
     out = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, encoding="utf-8", errors="replace")
     expect("bad input fails open", out.stdout, False)
     print("ok" if not bad else f"{bad} failed")

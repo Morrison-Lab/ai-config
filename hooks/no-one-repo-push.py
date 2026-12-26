@@ -14,6 +14,8 @@ into pds's CLAUDE.md that evening. This hook reads the branch's diff at
 `git push`, so how the edit was made does not matter.
 
 What counts, and the `repo-only:` way past, are in scripts/lib/one_repo.py.
+A stacked branch is judged against the branch it is stacked on, which
+no-oversized-pr-push.py finds.
 
 This is an early warning, not the gate. It reads the commits at HEAD when the
 command starts, so it misses a commit made by the same command, a push of
@@ -60,7 +62,11 @@ def stack_parents(push, where, base):
     if not branch or branch == "HEAD":
         return []
     try:
-        return push.stacked_parents(where, branch, base, push.open_pr(where, branch))
+        pr = push.open_pr(where, branch)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pr = None  # no gh, or no answer: the remote branches can still name the parent
+    try:
+        return push.stacked_parents(where, branch, base, pr)
     except (OSError, ValueError, subprocess.SubprocessError):
         return []  # no parent found: the default branch stands
 

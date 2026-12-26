@@ -26,7 +26,7 @@ Ezra's words naming that repository. A copy has none, because its source is
 where the edit belongs; `ALLOW_ONE_REPO=1` before the push clears the hook.
 
 As a script: `python3 one_repo.py --base REF [--fail] [--ignore REGEX]...`, run in
-the repository. With nothing to compare it always exits 1: a check that read
+the repository. With no common commit it always exits 1: a check that read
 nothing must not look like one that passed.
 """
 import argparse

@@ -39,16 +39,18 @@ Check the rendered deck in the light and dark palettes: sweep every slide with
 
 ## Aim for one screen per slide, but do not force it
 
-psw's section says which changes are worth making to a long slide, and that none of them comes first.
-Ezra's words behind it, all 2026-12-19:
+psw's section says which changes are worth making to a long slide, and that none of them comes first
+([psw#832](https://github.com/Morrison-Lab/psw/pull/832)).
+Ezra's words behind that section, all 2026-12-19:
 
 - 06:25 PST: "don't overdo it with breaking up long slides", since a deck cut into many short slides loses the thread between them.
 - 06:29 PST: "it's ok for slides to be longer than one screen, when it doesn't make sense to split the content between slides or shrink it".
 - 13:01 PST: "i didn't mean to prioritize shrinking and cutting down prose either;
   don't overdo it with forcing slides into one screen by any means".
-  This withdrew an earlier version of this section that put the fixes in a fixed order (shrink, trim, then break).
+  The 13:01 remark withdrew an earlier version of this section that put the fixes in a fixed order (shrink, trim, then break).
 
-The slide break psw names is `{{< slidebreak >}}`, and `layout-ncol=2` puts two figures side by side.
+Type the slide break as `{{< slidebreak >}}`.
+psw's list omits one change: put two figures side by side (`layout-ncol=2`) where they read as well that way.
 Examples of a slide to leave long are a proof or a derivation the audience must follow as one unit, a figure that would be unreadable any smaller, and prose the slide needs.
 
 gha's `check-slide-overflow` ([gha#2478](https://github.com/Morrison-Lab/gha/pull/2478), merged 2026-12-15 PST) measures each slide of a PR's preview decks in a headless browser,

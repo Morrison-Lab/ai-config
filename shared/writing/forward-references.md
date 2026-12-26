@@ -1,13 +1,13 @@
 # Avoid forward references
 
-A **forward reference** points a reader to content that comes later, as in "as discussed below" or "we'll cover this later".
+A **forward reference** points a reader to content that comes later, as in "as discussed below", "as we'll see", or "we'll cover this later".
 Move the content ahead of the pointer, or keep a working link and say that the target comes later.
 
 psw holds the rule: [Avoid forward references](https://morrison-lab.github.io/psw/chapters/paper-organization.html#avoid-forward-references).
 Read that section for the common forms, the fix, when to keep a linked forward reference, and the four cases that need no fix.
 
 This file holds only what an agent needs in addition: how to find a forward reference, and what goes wrong while fixing one.
-It covers every plain-text pointer to any later content (a section, a figure, a table, an argument) in any prose, including READMEs, docs, papers, and PR descriptions.
+This file covers every plain-text pointer to any later content (a section, a figure, a table, an argument) in any prose, including READMEs, docs, papers, and PR descriptions.
 [`definition-crossrefs.md`](definition-crossrefs.md) checks the order of formal Quarto crossref divs.
 
 Worked-example case records for the rules below live in
@@ -89,11 +89,8 @@ from the rule.
 The tell is the verdict "this one points forward correctly, so it stays".
 That sentence restates the definition of the thing being looked for, so it is
 never a reason to keep a pointer.
-The one real defence is different in kind: a deliberate structural preview,
-which the reader is not meant to resolve immediately.
-Say which of the two is meant, since "it points the right way" and "this is a
-deliberate structural preview" are different claims and only the second one
-excuses a pointer.
+The only defences are psw's four exempt cases, such as a deliberate structural preview.
+Name the case that applies, since "it points the right way" excuses nothing.
 
 - **Do:** re-read the rule before sweeping for more instances of a finding,
   rather than generalizing from the instance you were handed.
@@ -123,8 +120,8 @@ A crossref already fixed under [Keep the crossref](#keep-the-crossref)
 --- a working `@`-crossref with a signpost such as "defined later in this
 section" --- is not a finding, even though the signpost matches the grep.
 
-Only a hit that is (a) a genuine reference and (b) genuinely pointing
-ahead is a forward reference to fix.
+Fix a hit only when it is (a) a genuine reference, (b) genuinely pointing
+ahead, and (c) not one of psw's four exempt cases.
 
 ## Fixing a confirmed forward reference
 
@@ -147,7 +144,7 @@ Removing the link is not a fourth option.
 psw's section says to keep a linked forward reference when no reordering works
 (Ezra, 2026-11-19: "when there's no good way to reorder materials to avoid a forward reference,
 it's better to allow one than to avoid linking at all").
-This covers an `@`-crossref of any kind
+The keep-the-link rule covers an `@`-crossref of any kind
 (`@def-x`, `@sec-x`, `@fig-x`, `@tbl-x`, `@thm-x`, `@eq-x`, and so on)
 and a Markdown link to a later anchor (`[term](#def-x)`, `[term](page.qmd#def-x)`).
 
@@ -269,8 +266,8 @@ so the next insertion cannot silently invalidate the reference.
 
 psw's first exempt case is an overview near the start that previews the structure of the document.
 An overview near the start of one section is exempt too.
-Flag a pointer only when the reader needs the pointed-at content *to understand the current sentence*,
-which a roadmap paragraph never asks for.
+In a roadmap paragraph, the reader does not need the later content *to understand the current sentence*,
+so do not flag its pointers.
 
 ## Relationship to other checks
 

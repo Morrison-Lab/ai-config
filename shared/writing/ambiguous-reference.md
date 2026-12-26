@@ -111,7 +111,7 @@ python3 scripts/check-ambiguous-referents.py <file>
 
 This is deliberately narrower than a re-read.
 Self-review reads a sentence for meaning and stops the moment it resolves,
-which is the same failure "The tell" names above --- the fluent wrong reading
+which is the failure psw's section describes --- the fluent wrong reading
 is invisible from the inside because it is fluent.
 A count does not read for meaning at all, so it flags a sentence a fluent
 re-read would pass straight through.
@@ -157,7 +157,7 @@ A pronoun landing on the wrong antecedent there does not merely mislead ---
 it prescribes the opposite action, and a bullet is the one place with no
 surrounding prose for a reader to recover the intent from.
 
-The remedy the sections above give does not fire here, which is the gap.
+psw's check does not catch a bad bullet pair.
 "Find the nearest noun phrase and confirm it is the intended referent" is a
 check on one sentence, and a bullet pair fails as a **pair**: each half reads
 correctly alone, and only reading them against each other shows that one tells

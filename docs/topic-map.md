@@ -507,7 +507,7 @@ its description does not use (ai-config#949).
 | `shared/writing/fact-check-prose.md` | When reviewing prose in a PR/MR --- documentation, lecture notes, a README, any non-code narrative content --- assess it for **accuracy and clarity**, not ju... |  |
 | `shared/writing/fact-check-records.md` | Split out of `fact-check-prose.md` (ai-config#6821). Read that fragment first: it states what to check in prose and how to report it. |  |
 | `shared/writing/file-formatting-and-links.md` | Formatting defaults for responses and documentation: GitHub-style markdown, liberal hyperlinks, links or backticks for files and symbols, linked PRs and issu... |  |
-| `shared/writing/forward-references.md` | A **forward reference** points a reader to content that comes later, as in "as discussed below" or "we'll cover this later". Move the content ahead of the po... |  |
+| `shared/writing/forward-references.md` | A **forward reference** points a reader to content that comes later, as in "as discussed below", "as we'll see", or "we'll cover this later". Move the conten... |  |
 | `shared/writing/graph-and-equation-defaults.md` | Defaults for analysis figures, visuals and display math: `ggplot2`, worded axes and plain-number ticks, a visual wherever one helps, one equation per display... |  |
 | `shared/writing/grouping-levels.md` | A grouping level must earn its place: introducing one costs the reader a level of nesting, and that cost is only repaid when the level actually separates som... |  |
 | `shared/writing/hyperlink-liberally.md` | Make it easy for readers to find more information by hyperlinking liberally. When writing documentation, guides, READMEs, rules, skills, memories, PR descrip... |  |

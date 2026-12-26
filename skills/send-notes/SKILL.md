@@ -100,11 +100,11 @@ Follow the shared Morrison-Lab writing and technical standards:
 - **Figures**: Add a figure to any passage you touch that a figure would make clearer.
   If a figure's source will not download, try drawing it in code, the linked computer's browser, and Remote Control before dropping it, and file an issue naming every route you tried ([`visuals-everywhere`](../../shared/writing/visuals-everywhere.md#try-hard-to-add-figures)).
 - **Misnomers**: Explain a misnomer in or right after its definition ([`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined)).
-- **Credit on the page**: When the content adapts an outside source, credit it on the page itself (a Source callout or "Source:" line), not only in the PR description or commit message.
+- **Credit on the page**: When the content adapts an outside source, credit it on the page itself (a Source callout for adapted course material, and otherwise a citation at the end of the sentence it supports), not only in the PR description or commit message.
   Before pushing, check by hand that the page names every source the PR names ([`visible-attributions`](../../shared/writing/visible-attributions.md#a-source-the-pr-names-is-a-source-the-page-credits)).
   Logan Sizemore's own materials need only that credit, without a search for a grant
   ([`visible-attributions`](../../shared/writing/visible-attributions.md#logan-sizemores-materials-may-be-used-freely-with-attribution)).
-  The proposed gha check `check-source-credits` ([gha#2361](https://github.com/Morrison-Lab/gha/pull/2361)) would automate this check.
+  gha's `check-source-credits` ([gha#2361](https://github.com/Morrison-Lab/gha/pull/2361)) automates this check in a repository that calls it.
 - **Unstated patterns**: If the target page shows a pattern no style guide states, ask Ezra whether to codify it and do not copy it meanwhile ([`ask-to-codify-patterns`](../../shared/workflow/ask-to-codify-patterns.md)).
 - **Narrative around the insertion**: Read the target page's paragraph before and after the new content, and make the text on both sides lead into and follow from it.
   When the content moves out of another page, give each example it leaves behind there a linked lead-in to what it applies ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#keep-the-narrative-intact-around-every-insertion-and-removal)).

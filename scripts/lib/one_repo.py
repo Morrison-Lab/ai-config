@@ -225,7 +225,7 @@ def one_repo_findings(where, base):
 ADVICE = {
     "rule": "This rule from Ezra is recorded in one repository only. Put it in Morrison-Lab/ai-config "
             "(a prose rule in psw), and link that copy here, as `ai-config#N`. "
-            "If Ezra named this repository, quote him: `repo-only: <his words>`.",
+            "If Ezra named this repository, quote those words: `repo-only: <the words>`.",
     "tool": "This new file reaches one repository only. Put it where the others get it too: "
             "a check, action or workflow in Morrison-Lab/gha, a filter in qwx, site scaffolding in qwt. "
             "If it fits this repository alone, say `repo-only: <why>` in a comment near its top.",

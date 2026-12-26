@@ -112,6 +112,10 @@ A `nohup` launcher returning is not the run finishing.
   `DONE` appears whether the run succeeded or not.
 - A run can also print a "Completed Work Summary" naming files it never wrote.
   Run `git diff` after any dispatch that might have touched the repo.
+- When it returns an audit or a list of actions, run `python3 scripts/check-report-citations.py <report> --repo <checkout>` from ai-config before you act on any of it.
+  The script lists each cited file, line and commit that does not exist.
+  A clean run is not enough: open a sample of the cited lines, and check that each says what the report claims.
+  One 59-issue audit came back complete and invented, and following it would have closed about a dozen live issues ([ai-config#3634](https://github.com/Morrison-Lab/ai-config/issues/3634)).
 - Re-derive every number it reports.
   `agy` has miscounted lines while reading correctly.
 - Do not edit the allow list or skip permissions on your own to make a run succeed.

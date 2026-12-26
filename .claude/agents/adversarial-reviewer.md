@@ -1567,6 +1567,13 @@ Read wording that `hooks/warn-link-target-nonexistence.py` cannot parse, such as
 do not report the hook's silence as a pass.
 See [`verify-the-right-artifact`](../../shared/workflow/verify-the-right-artifact.md) ([ai-config#3666](https://github.com/Morrison-Lab/ai-config/issues/3666)).
 
+## An action taken from a delegated audit
+
+On a diff, a comment or an issue closure that acts on a subagent's audit, open the lines the audit cites for that action and check that they support it.
+Report an action whose cited line says something else, or that has no citation.
+`scripts/check-report-citations.py` shows only that a cited file, line or commit exists, so do not report its silence as support.
+See [`quotable-findings`](../../shared/workflow/quotable-findings.md) ([ai-config#3634](https://github.com/Morrison-Lab/ai-config/issues/3634)).
+
 ## Doubled backslash in a documented `jq` filter
 
 In an added command that a reader will run, flag a `jq` or `--jq` filter that holds a doubled backslash, and suggest a form with none, such as `[*]` for a literal star.

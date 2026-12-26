@@ -61,11 +61,19 @@ ansi_align(texts, width = 10)
 #> [1] "Error     " "Warning   " "OK        "
 
 # Right alignment
-ansi_align(texts, width = 10, align = "right")
+ansi_align(
+  texts,
+  width = 10,
+  align = "right"
+)
 #> [1] "     Error" "   Warning" "        OK"
 
 # Center alignment
-ansi_align(texts, width = 10, align = "center")
+ansi_align(
+  texts,
+  width = 10,
+  align = "center"
+)
 #> [1] "  Error   " " Warning  " "    OK    "
 
 # Practical example: aligned status messages
@@ -144,7 +152,12 @@ ansi_strwrap(long_text, width = 30)
 #> [3] "across multiple lines"
 
 # Custom indent and exdent
-ansi_strwrap(long_text, width = 40, indent = 2, exdent = 4)
+ansi_strwrap(
+  long_text,
+  width = 40,
+  indent = 2,
+  exdent = 4
+)
 #> First line indented by 2, subsequent by 4
 
 # Simplify option
@@ -218,7 +231,11 @@ ansi_columns(items, width = 40)
 #> Arranges items in columns that fit in 40 characters
 
 # Custom number of columns
-ansi_columns(items, width = 60, fill = "cols")
+ansi_columns(
+  items,
+  width = 60,
+  fill = "cols"
+)
 #> fill = "cols" fills by columns, "rows" fills by rows
 
 # Practical example: displaying options
@@ -858,7 +875,10 @@ options(cli.dynamic = TRUE)
 ```r
 # Validate theme structure
 my_theme <- list(
-  span.error = list(color = "red", "font-weight" = "bold")
+  span.error = list(
+    color = "red",
+    "font-weight" = "bold"
+  )
 )
 
 cli_div(theme = my_theme)

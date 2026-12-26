@@ -178,7 +178,10 @@ describe("DataProcessor", {
 
       it("preserves column names", {
         proc <- DataProcessor$new()
-        data <- data.frame(foo = 1:3, bar = 4:6)
+        data <- data.frame(
+          foo = 1:3,
+          bar = 4:6
+        )
         result <- proc$process(data)
         expect_named(result, c("foo", "bar"))
       })
@@ -205,7 +208,10 @@ describe("DataProcessor", {
   describe("summary()", {
     it("returns summary statistics", {
       proc <- DataProcessor$new()
-      data <- data.frame(x = 1:10, y = 11:20)
+      data <- data.frame(
+        x = 1:10,
+        y = 11:20
+      )
       proc$process(data)
 
       summary <- proc$summary()
@@ -355,7 +361,10 @@ describe("API client", {
     it("handles successful response", {
       local_mocked_bindings(
         http_get = function(url) {
-          list(status = 200, body = '{"id": 1, "name": "Test"}')
+          list(
+            status = 200,
+            body = '{"id": 1, "name": "Test"}'
+          )
         }
       )
 

@@ -108,7 +108,11 @@ theme = bs_theme(
     ),
     typography = list(
       fonts = list(
-        list(family = "Inter", source = "google", weight = c(400, 600))
+        list(
+          family = "Inter",
+          source = "google",
+          weight = c(400, 600)
+        )
       ),
       base = "Inter"
     )
@@ -226,7 +230,13 @@ ui <- page_sidebar(
     title = "Controls",
     selectInput("dataset", "Dataset:",
                 choices = c("iris", "mtcars")),
-    numericInput("n", "Number of rows:", 10, min = 1, max = 50)
+    numericInput(
+      "n",
+      "Number of rows:",
+      10,
+      min = 1,
+      max = 50
+    )
   ),
 
   card(
@@ -337,9 +347,12 @@ server <- function(input, output, session) {
 
   # Use in plots with custom styling
   output$custom_plot <- renderPlot({
-    plot(mtcars$mpg, mtcars$hp,
-         col = brand$color$primary,
-         pch = 19)
+    plot(
+      mtcars$mpg,
+      mtcars$hp,
+      col = brand$color$primary,
+      pch = 19
+    )
   })
 }
 ```

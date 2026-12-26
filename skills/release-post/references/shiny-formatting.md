@@ -504,7 +504,10 @@ When features differ between languages, be explicit about the differences:
 In R, use `tool_annotations()` to customize display:
 
 ```r
-tool_annotations(title = "My Tool", icon = bsicons::bs_icon("star"))
+tool_annotations(
+  title = "My Tool",
+  icon = bsicons::bs_icon("star")
+)
 ```
 
 ## Python

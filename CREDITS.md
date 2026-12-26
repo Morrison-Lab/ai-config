@@ -44,6 +44,8 @@ Keep the in-skill note short enough that the two cannot meaningfully drift: the 
 
 - **R and Quarto authoring skills** --- `skills/alt-text/`, `skills/brand-yml/`, `skills/cli/`, `skills/cran-extrachecks/`, `skills/create-release-checklist/`, `skills/lifecycle/`, `skills/quarto-authoring/`, `skills/r-package-development/`, `skills/release-post/`, `skills/testing-r-packages/` --- adapted from [posit-dev/skills](https://github.com/posit-dev/skills) (MIT).
   The upstream license text is kept verbatim at `skills/POSIT-DEV-LICENSE.txt`.
+  Our copies put each argument of a call with two or more named arguments on its own line, which upstream does not.
+  Keep that when you take an update from upstream ([#7194](https://github.com/Morrison-Lab/ai-config/issues/7194)).
   Each already carries its own `author`/`version`/`license` in frontmatter rather than a `## Heritage` section --- MIT permits reuse outright, so there is no reuse constraint for an in-body note to carry beyond what the frontmatter and this entry already state.
 
 - **Question the design after three failed fixes** --- `shared/principles/think-outside-the-box.md`.

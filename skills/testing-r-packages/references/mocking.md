@@ -13,7 +13,11 @@ Replace function implementations within a test:
 test_that("function works with mocked dependency", {
   local_mocked_bindings(
     get_user_data = function(id) {
-      list(id = id, name = "Test User", role = "admin")
+      list(
+        id = id,
+        name = "Test User",
+        role = "admin"
+      )
     }
   )
 
@@ -101,7 +105,10 @@ test_that("database queries work", {
   local_mocked_bindings(
     dbConnect = function(...) list(connected = TRUE),
     dbGetQuery = function(conn, sql) {
-      data.frame(id = 1:3, value = c("a", "b", "c"))
+      data.frame(
+        id = 1:3,
+        value = c("a", "b", "c")
+      )
     }
   )
 
@@ -117,7 +124,10 @@ test_that("API integration works", {
   local_mocked_bindings(
     httr2::request = function(url) list(url = url),
     httr2::req_perform = function(req) {
-      list(status_code = 200, content = '{"success": true}')
+      list(
+        status_code = 200,
+        content = '{"success": true}'
+      )
     }
   )
 
@@ -164,7 +174,10 @@ Create fake web servers for HTTP testing:
 test_that("API client handles responses", {
   app <- webfakes::new_app()
   app$get("/users/:id", function(req, res) {
-    res$send_json(list(id = req$params$id, name = "Test"))
+    res$send_json(list(
+      id = req$params$id,
+      name = "Test"
+    ))
   })
 
   web <- webfakes::local_app_process(app)

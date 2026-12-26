@@ -64,10 +64,13 @@ cli_end()
 With classes:
 
 ```r
-cli_div(class = "my-section", theme = list(
-  ".my-section" = list("margin-left" = 2),
-  ".my-section .code" = list(color = "blue")
-))
+cli_div(
+  class = "my-section",
+  theme = list(
+    ".my-section" = list("margin-left" = 2),
+    ".my-section .code" = list(color = "blue")
+  )
+)
 cli_text("Code: {.code mean(x)}")
 cli_end()
 ```
@@ -161,7 +164,10 @@ Match by element type:
 
 ```r
 list(
-  "h1" = list(color = "blue", "font-weight" = "bold"),
+  "h1" = list(
+    color = "blue",
+    "font-weight" = "bold"
+  ),
   "ul" = list("margin-left" = 2),
   "li" = list(before = "* ")
 )
@@ -258,7 +264,10 @@ list(".par" = list("margin-right" = 2))
 **`margin-top`** - Top margin (in lines):
 
 ```r
-list("h1" = list("margin-top" = 1, "margin-bottom" = 1))
+list("h1" = list(
+  "margin-top" = 1,
+  "margin-bottom" = 1
+))
 ```
 
 **`padding-left`** - Left padding:
@@ -445,7 +454,10 @@ Create reusable theme functions:
 ```r
 create_brand_theme <- function(primary_color = "blue") {
   list(
-    "h1" = list(color = primary_color, "font-weight" = "bold"),
+    "h1" = list(
+      color = primary_color,
+      "font-weight" = "bold"
+    ),
     "h2" = list(color = primary_color),
     ".code" = list(color = primary_color),
     ".alert-success" = list(color = "green"),
@@ -713,7 +725,10 @@ Check which theme properties are applied:
 
 ```r
 # Create a test container
-cli_div(theme = my_theme, class = "test")
+cli_div(
+  theme = my_theme,
+  class = "test"
+)
 
 # Debug output will show:
 # - Matched selectors

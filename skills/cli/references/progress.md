@@ -99,13 +99,25 @@ cli_progress_bar(
 
 ```r
 # Iterator (default) - for loops
-cli_progress_bar("Processing items", total = 100, type = "iterator")
+cli_progress_bar(
+  "Processing items",
+  total = 100,
+  type = "iterator"
+)
 
 # Tasks - for discrete tasks
-cli_progress_bar("Completing tasks", total = 5, type = "tasks")
+cli_progress_bar(
+  "Completing tasks",
+  total = 5,
+  type = "tasks"
+)
 
 # Download - for file downloads
-cli_progress_bar("Downloading", total = file_size, type = "download")
+cli_progress_bar(
+  "Downloading",
+  total = file_size,
+  type = "download"
+)
 
 # Custom - for user-defined formats
 cli_progress_bar(
@@ -150,7 +162,11 @@ Control whether progress bars remain visible after completion:
 
 ```r
 # Clear after completion (default)
-cli_progress_bar("Working", total = 100, clear = TRUE)
+cli_progress_bar(
+  "Working",
+  total = 100,
+  clear = TRUE
+)
 for (i in 1:100) {
   Sys.sleep(0.01)
   cli_progress_update()
@@ -158,7 +174,11 @@ for (i in 1:100) {
 # Bar disappears when done
 
 # Keep visible after completion
-cli_progress_bar("Working", total = 100, clear = FALSE)
+cli_progress_bar(
+  "Working",
+  total = 100,
+  clear = FALSE
+)
 for (i in 1:100) {
   Sys.sleep(0.01)
   cli_progress_update()
@@ -437,18 +457,27 @@ deploy_with_status <- function() {
     test_result <- run_tests()
 
     if (!test_result$passed) {
-      cli_progress_done(result = "failed", msg_failed = "Tests failed!")
+      cli_progress_done(
+        result = "failed",
+        msg_failed = "Tests failed!"
+      )
       return(FALSE)
     }
 
     cli_progress_step("Deploying")
     deploy()
 
-    cli_progress_done(result = "done", msg_done = "Deployment successful!")
+    cli_progress_done(
+      result = "done",
+      msg_done = "Deployment successful!"
+    )
     TRUE
 
   }, error = function(e) {
-    cli_progress_done(result = "failed", msg_failed = "Deployment failed: {e$message}")
+    cli_progress_done(
+      result = "failed",
+      msg_failed = "Deployment failed: {e$message}"
+    )
     FALSE
   })
 }
@@ -464,10 +493,16 @@ id <- cli_progress_step(
 )
 
 # Mark as done
-cli_progress_done(id = id, result = "done")
+cli_progress_done(
+  id = id,
+  result = "done"
+)
 
 # Or mark as failed
-cli_progress_done(id = id, result = "failed")
+cli_progress_done(
+  id = id,
+  result = "failed"
+)
 ```
 
 ## cli_progress_message()
@@ -486,8 +521,14 @@ cli_progress_done(id = id)
 
 # Updating message
 id <- cli_progress_message("Connecting...")
-cli_progress_update(id = id, status = "Authenticating...")
-cli_progress_update(id = id, status = "Connected!")
+cli_progress_update(
+  id = id,
+  status = "Authenticating..."
+)
+cli_progress_update(
+  id = id,
+  status = "Connected!"
+)
 cli_progress_done(id = id)
 ```
 
@@ -832,7 +873,11 @@ test_that("progress messages are correct", {
 options(cli.progress_show_after = Inf)
 
 # Or use show_after parameter
-cli_progress_bar("Working", total = 100, show_after = Inf)
+cli_progress_bar(
+  "Working",
+  total = 100,
+  show_after = Inf
+)
 
 # Conditional progress
 process_data <- function(data, verbose = TRUE) {

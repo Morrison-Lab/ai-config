@@ -173,13 +173,19 @@ Each test should contain all setup, execution, and teardown code:
 ```r
 # Good: self-contained
 test_that("foofy() works", {
-  data <- data.frame(x = 1:3, y = letters[1:3])
+  data <- data.frame(
+    x = 1:3,
+    y = letters[1:3]
+  )
   result <- foofy(data)
   expect_equal(result$x, 1:3)
 })
 
 # Bad: relies on ambient state
-dat <- data.frame(x = 1:3, y = letters[1:3])
+dat <- data.frame(
+  x = 1:3,
+  y = letters[1:3]
+)
 test_that("foofy() works", {
   result <- foofy(dat)  # Where did 'dat' come from?
   expect_equal(result$x, 1:3)
@@ -262,7 +268,10 @@ Three approaches for test data:
 Constructor functions** - Create data on-demand:
 ```r
 new_sample_data <- function(n = 10) {
-  data.frame(id = seq_len(n), value = rnorm(n))
+  data.frame(
+    id = seq_len(n),
+    value = rnorm(n)
+  )
 }
 ```
 
@@ -270,7 +279,10 @@ new_sample_data <- function(n = 10) {
 Local functions with cleanup** - Handle side effects:
 ```r
 local_temp_csv <- function(data, env = parent.frame()) {
-  path <- withr::local_tempfile(fileext = ".csv", .local_envir = env)
+  path <- withr::local_tempfile(
+    fileext = ".csv",
+    .local_envir = env
+  )
   write.csv(data, path, row.names = FALSE)
   path
 }
@@ -294,7 +306,10 @@ See [references/mocking.md](references/mocking.md) for comprehensive mocking str
 ```r
 test_that("function works with mocked dependency", {
   local_mocked_bindings(
-    external_api = function(...) list(status = "success", data = "mocked")
+    external_api = function(...) list(
+      status = "success",
+      data = "mocked"
+    )
   )
 
   result <- my_function_that_calls_api()

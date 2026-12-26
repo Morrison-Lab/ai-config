@@ -525,13 +525,21 @@ items <- c("apple", "banana", "cherry")
 
 # Custom separator
 cli_text("Items: {.val {items}}", .transformer = function(text, envir) {
-  glue::glue_collapse(text, sep = " | ", last = " | ")
+  glue::glue_collapse(
+    text,
+    sep = " | ",
+    last = " | "
+  )
 })
 #> Items: 'apple' | 'banana' | 'cherry'
 
 # OR separator
 cli_text("Choose: {.val {items}}", .transformer = function(text, envir) {
-  glue::glue_collapse(text, sep = ", ", last = " or ")
+  glue::glue_collapse(
+    text,
+    sep = ", ",
+    last = " or "
+  )
 })
 #> Choose: 'apple', 'banana' or 'cherry'
 ```
@@ -633,7 +641,11 @@ cli_text("{.var x} = {.val {x}}")
 ### Working with Lists
 
 ```r
-config <- list(host = "localhost", port = 8080, ssl = TRUE)
+config <- list(
+  host = "localhost",
+  port = 8080,
+  ssl = TRUE
+)
 
 cli_dl(c(
   "{.field host}" = "{.val {config$host}}",

@@ -38,6 +38,10 @@ NEEDS_RX = re.compile(
     r"\bneeds? you\b|\bwaiting (?:on|for) you\b|\bfor you to\b|\byour merge\b"
     r"|\bready for your\b|\byour (?:go-ahead|approval|ok|word)\b",
     re.I)
+# "There is nothing for you to do" says the opposite (ai-config#7456).
+NOT_NEEDED_RX = re.compile(
+    r"\bnothing (?:(?!but |except )\w+ )?(?:(?!but |except )\w+ )?"
+    r"(?:needs? you|for you to|waiting (?:on|for) you)\b", re.I)
 LABEL_RX = re.compile(r"^\s*(?:#{1,6}\s|\*\*|__)|:\s*(?:\*\*|__)?\s*$")
 IN_FLIGHT_RX = re.compile(
     r"\b(?:still\s+)?(?:re-?running|running|queued|in progress)\b"
@@ -66,19 +70,24 @@ def prose_lines(text):
         yield line
 
 
+def needs_user(line):
+    """Whether the line says the user is needed, and not that they are not."""
+    return bool(NEEDS_RX.search(NOT_NEEDED_RX.sub("", line)))
+
+
 def premature_lines(text):
     """Lines that put an in-flight item in front of the user as needing them."""
     out, in_section = [], False
     for line in prose_lines(text):
         is_label = bool(LABEL_RX.search(line)) and len(line.strip()) < 80
         if is_label:
-            in_section = bool(NEEDS_RX.search(line))
+            in_section = needs_user(line)
             if in_section and IN_FLIGHT_RX.search(line):
                 out.append(line.strip())
             continue
         if not IN_FLIGHT_RX.search(line):
             continue
-        if in_section or NEEDS_RX.search(line):
+        if in_section or needs_user(line):
             out.append(line.strip())
     return out
 

@@ -10,7 +10,7 @@ five PRs were called unreviewed when two carried a not-clean verdict.
 
 Denies when a sentence names a PR (`#N`, `PR N` or a pull URL) and says it has no
 review or verdict, AND no tool call since the last user message read PR N's
-conversation comments (`issues/N/comments`, `gh pr view N --json comments`,
+conversation comments (`gh api .../issues/N/comments`, `gh pr view N --json comments`,
 the GitHub MCP `get_comments`, or `check-pr-fully-clean.py N`). One read lets
 the retry through, so a true claim costs one call.
 
@@ -59,17 +59,17 @@ NO_REVIEW = re.compile(
     re.I)
 QUOTED = re.compile(r"\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d")
 
+# Only `gh api` counts for the API path, up to the end of its own command: any
+# other client can post to the same path in more ways than a list can hold
+# (ai-config#7252). The input is JSON, so a newline in it is a literal `\n`.
+_GH_API = r"\bgh\s+api\b(?:(?!\\n)[^;&]){0,1000}?\bissues/"
 COMMENTS_READ = re.compile(
-    r"\bissues/[^/\s]+/comments\b|\bcheck-pr-fully-clean\.py\b"
+    _GH_API + r"[^/\s]+/comments\b|\bcheck-pr-fully-clean\.py\b"
     r"|\bgh\s+pr\s+view\b.*(?:--comments\b|--json[ =]\S*comments)"
     r"|\"method\": \"get_comments\"", re.S)
-LITERAL_READ = re.compile(r"\bissues/(\d+)/comments\b")
+LITERAL_READ = re.compile(_GH_API + r"(\d+)/comments\b")
 # `gh api .../issues/N/comments -F body=@f` posts a comment; it reads nothing.
-# curl posts with -d or --data, and either tool with an explicit POST. curl's
-# --json is left out: `gh pr view --json comments --jq '{body: .body}'` reads.
-COMMENT_WRITE = re.compile(
-    r"\bbody=|--input\b|(?:^|\s)(?:-d|--data(?:-\w+)?)[\s=][^|;&]*\bbody\W*:"
-    r"|(?:-X|--method)[ =]?POST\b")
+COMMENT_WRITE = re.compile(r"\bbody=|--input\b|(?:-X|--method)[ =]?POST\b")
 
 REASON = (
     "[hook: no-unreviewed-claim-without-comments-read] This message says "

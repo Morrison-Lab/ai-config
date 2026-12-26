@@ -159,6 +159,11 @@ def main() -> int:
           bash("gh pr comment 1 --body 'psc style rule: this issue is a violation'"))
     check("heredoc on a non-posting command passes",
           not bash(f"cat <<'EOF' > notes.md\n{bad}\nEOF"))
+    allow = f"{hook.OVERRIDE}=1 "
+    check("the override before gh passes", not bash(f"{allow}gh pr comment 5 --body '{bad}'"))
+    check("the override covers one command", bash(
+        f"{allow}gh pr comment 5 --body '{bad}' && gh pr comment 6 --body '{bad}'"))
+    check("the override inside a body is text", bash(f"gh pr comment 5 --body '{allow}{bad}'"))
     check("gh -R before the subcommand", bash(f"gh -R o/r pr comment 5 --body '{bad}'"))
     check("gh pr --repo before comment", bash(f"gh pr --repo o/r comment 5 --body '{bad}'"))
     check("attached -b", bash(f"gh pr comment 5 -b'{bad}'"))

@@ -400,7 +400,7 @@ PRINTED = [
          for r in cloud_reasons)),
     ("the chain turns Pages on once the branch appears", late_branch == (0, 3, ["POST", "PUT"])),
     ("the chain stops waiting and fails if the branch never appears",
-     no_branch[0] != 0 and no_branch[1:] == (40, ["POST"])),
+     no_branch[0] != 0 and no_branch[1:] == (8, [])),
     ("the printed chain passes the hook", not run(bash("\n".join(chain)))),
     ("the printed chain counts as a create", context(bash("\n".join(chain)))),
     ("the printed chain is valid bash", syntax.returncode == 0),

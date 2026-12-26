@@ -1803,3 +1803,8 @@ Flag a survivor that a realistic input would tell apart from the original, and g
 Do not report the printed list as your finding: an equivalent mutant and a redundant guard also survive,
 and only a reader can tell.
 Flag a claim of "all killed" that gives no count of mutants attempted.
+
+## Link to a comment, review, run or job
+
+Open each such link that a pull request body or the diff adds, and flag one that returns nothing or shows something other than what the text says.
+`hooks/flag-unmeasured-digest.py` sees only whether the session had read the id, so a link to the wrong record is yours to catch ([`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md), [ai-config#3781](https://github.com/Morrison-Lab/ai-config/issues/3781)).

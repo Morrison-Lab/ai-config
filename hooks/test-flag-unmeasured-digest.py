@@ -95,12 +95,55 @@ def mcp(tool, body):
                                               "issue_number": 3, "body": body}}
 
 
+# ai-config#3781: a draft linked a comment id typed from memory. The session
+# had read the real one.
+UNREAD_LINK = "https://github.com/ucdavis/bcs/pull/1076#issuecomment-5838853452"
+READ_ID = tool_result("https://github.com/ucdavis/bcs/pull/1076#issuecomment-5830617973")
+RUN_LINK = "https://github.com/o/r/actions/runs/33594599768/job/99887766554"
+
+
+def linking(url):
+    return f"Recorded in {url}.\n\n" + MARKER
+
+
 def body_with(value):
     return f"(md5 of both: `{value}`)\n\n" + MARKER
 
 
 # (transcript events, payload, should_fire, label)
 CASES = [
+    # --- a link to a record nobody read (ai-config#3781) ----------------------
+    ([PROMPT, READ_ID], mcp("mcp__github__add_issue_comment", linking(UNREAD_LINK)),
+     True, "#3781: a link to a comment id no tool returned warns"),
+    ([PROMPT, READ_ID], bash(f'gh issue comment 3 --body "{linking(UNREAD_LINK)}"'),
+     True, "#3781: the same through gh warns"),
+    ([PROMPT, tool_result(UNREAD_LINK)],
+     mcp("mcp__github__add_issue_comment", linking(UNREAD_LINK)),
+     False, "a comment id a tool returned is quiet"),
+    ([PROMPT, tool_result("id: 5838853452")],
+     mcp("mcp__github__add_issue_comment", linking(UNREAD_LINK)),
+     False, "a comment id read as a bare JSON number is quiet"),
+    ([PROMPT, tool_result("id: 58388534529")],
+     mcp("mcp__github__add_issue_comment", linking(UNREAD_LINK)),
+     True, "an id that is only the start of an observed one warns"),
+    ([PROMPT, say(UNREAD_LINK)],
+     mcp("mcp__github__add_issue_comment", linking(UNREAD_LINK)),
+     True, "the session's own earlier mention is not a reading"),
+    ([PROMPT], mcp("mcp__github__add_issue_comment", linking(RUN_LINK)),
+     True, "a run link nobody read warns"),
+    ([PROMPT, tool_result("33594599768 completed")],
+     mcp("mcp__github__add_issue_comment", linking(RUN_LINK)),
+     True, "a job id nobody read warns though its run was read"),
+    ([PROMPT, tool_result("33594599768 99887766554")],
+     mcp("mcp__github__add_issue_comment", linking(RUN_LINK)),
+     False, "a run and a job both read are quiet"),
+    ([PROMPT],
+     mcp("mcp__github__add_issue_comment",
+         linking("https://github.com/o/r/pull/1076")),
+     False, "a pull request number is not judged"),
+    ([PROMPT],
+     mcp("mcp__github__add_issue_comment", linking("Canvas assignment 10134103")),
+     False, "a bare decimal id is not judged"),
     # --- the measurement, and its shape --------------------------------------
     ([PROMPT, say("Comparing the two files.")],
      bash(f'gh issue create -R Morrison-Lab/mlg --body "{body_with(INVENTED + "...")}"'),
@@ -791,6 +834,27 @@ def check_line_continuation_word_splitting_and_quoting():
     return 0 if ok else 1
 
 
+def check_record_note_text():
+    """The record note names the id, and a digest in the same body keeps its own."""
+    both = f"md5 {REAL_MD5}\n" + linking(UNREAD_LINK)
+    alone = json.dumps(run([PROMPT], mcp("mcp__github__add_issue_comment",
+                                         linking(UNREAD_LINK))))
+    pair = json.dumps(run([PROMPT], mcp("mcp__github__add_issue_comment", both)))
+    bad = []
+    if "Unread-link reminder" not in alone or "5838853452" not in alone:
+        bad.append("the note must name the unread id")
+    if "{" + "token}" in alone or "{" + "surface}" in alone:
+        bad.append("a placeholder was left unfilled")
+    if "Unmeasured-digest reminder" in alone:
+        bad.append("a record link alone must not be called a digest")
+    if "Unread-link reminder" not in pair or REAL_MD5 not in pair:
+        bad.append("a digest and a link in one body must both be reported")
+    print(f"{'ok  ' if not bad else 'FAIL'}  the unread-link note text")
+    for b in bad:
+        print(f"        {b}")
+    return 1 if bad else 0
+
+
 def main():
     failures = 0
     for events, payload, should_fire, label in CASES:
@@ -813,6 +877,7 @@ def main():
         check_unreadable_transcript_is_silent,
         check_dry_run_warns,
         check_line_continuation_word_splitting_and_quoting,
+        check_record_note_text,
     ]
     for check in ADHOC:
         failures += check()

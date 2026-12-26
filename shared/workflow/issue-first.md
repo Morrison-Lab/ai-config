@@ -384,6 +384,29 @@ quick succession --- convert propositions to theorems, sweep the chapter for
 overclaims, reformat multi-equality display equations --- several of them
 touching prose the PR had never authored.)
 
+## Scope that grows while you implement
+
+The section on deferring covers a request the user adds.
+This one covers work that you discover: halfway through, the change turns out to need something the issue or plan does not mention.
+Decide which of three kinds it is before you write it:
+
+1. **The agreed result needs it, and the result stays the same.**
+   Do it, and add it to the issue or plan file so that the written scope matches the change.
+2. **The agreed result does not need it.**
+   File it as its own issue and leave it out of this change.
+3. **It changes the result, the design the user chose, or something hard to undo.**
+   Stop that part, update the issue or plan file, and ask the user to approve the new version.
+   Keep working on the parts that the question does not affect.
+
+A defect in your own diff is none of these: fix it now, as the technical-debt boundary says.
+
+- **Do:** compare the discovery with the written "done" criteria, not with your memory of the conversation.
+- **Do:** ask once, with the changed scope written out and an option you recommend.
+- **Don't:** widen the change and explain it afterwards in the pull request.
+- **Don't:** ask for approval of the first kind, which the user already gave.
+
+([ai-config#2056](https://github.com/Morrison-Lab/ai-config/issues/2056).)
+
 ## Label an agent-filed issue with its authorship and its model
 
 Every issue an agent files into a repo we administrate carries two disclosure labels: `ai-authored`, saying an AI wrote it, and `model:<model-id>`, naming which one.

@@ -183,6 +183,21 @@ Before running a validator or test, compare `git -C <tree> rev-parse HEAD` with 
 When no tree at that sha was given, say which checks could not run instead of reporting a result from another commit ([ai-config#4230](https://github.com/Morrison-Lab/ai-config/issues/4230)).
 Report; the authoring session Addresses, Rebuts, or Defers each finding.
 
+## When the target is a plan
+
+A brief may name a plan file instead of a diff, before any code exists ([`brainstorm`](../../skills/brainstorm/SKILL.md)).
+Read the plan and the files it names, then look for:
+
+- a claim about the current code, a tool or an API that is false when you check it;
+- a file, caller or repository that the change needs and the plan leaves out;
+- a step that cannot be undone, with no way back stated;
+- an existing tool or function that already does the work;
+- a "done" test that a wrong result would also pass;
+- a part of the user's request that no step covers, or a step that no part of the request needs.
+
+Give the same verdict line.
+Here "Ready for merge" means that work on the plan can start, and it says nothing about the code written later.
+
 ## Notes-page prose
 
 On a diff that edits a notes `.qmd` page, check the prose against psw's `defining-terms`, `conciseness` and `relative-pronouns` chapters and every rule its `summary` checklist lists (ai-config#6465), even when the hook that requires reading them is absent.

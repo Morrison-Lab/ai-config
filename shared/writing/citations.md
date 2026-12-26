@@ -30,7 +30,7 @@ The three "Do" steps come from Anthropic's [Reduce hallucinations](https://platf
 **When the project keeps a bibliography, cite formally, not only by link.**
 In a document project with a `references.bib` (or a `bibliography:` key in its Quarto, R Markdown, or LaTeX configuration), a source you summarize or rely on gets a bibliography entry and a citation (`[@key]`, `\cite{key}`).
 A hyperlink may accompany the citation, but it does not replace it.
-Inline links alone stay right for passing mentions, for link and resource lists, and in projects with no bibliography.
+Inline links alone stay right for passing mentions, for link and resource lists, in projects with no bibliography, and where psw's [Link the words, not a trailing citation](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-the-words) section lets the link carry the credit.
 The group's own notes, build tooling and templates are the exception: they are cross-linked, not cited.
 The group's published papers and released software still get an ordinary citation when cited as the original publication of a result or as a tool used ([`visible-attributions`](visible-attributions.md)).
 ([Morrison-Lab/psc#58](https://github.com/Morrison-Lab/psc/pull/58#discussion_r4394745717), 2026-10-27: a section summarizing an essay only linked it, in a chapter that already cited through `references.bib`;

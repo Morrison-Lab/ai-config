@@ -167,6 +167,8 @@ A command or file read that can print the environment or credentials (`ps e`/`ps
 Do not run anything that writes, moves, or deletes a file, pushes, or posts.
 Staying read-only is backed by instruction-level discipline and by mechanical PreToolUse hook enforcement (`hooks/no-mutation-in-read-only-reviewer.py`, ai-config#3612).
 Mutating git commands (`checkout`, `commit`, `stash`, `merge`, `reset`, `rebase`, `branch`, etc.) and file write tools are mechanically blocked.
+Before running a validator or test, compare `git -C <tree> rev-parse HEAD` with the sha under review.
+When no tree at that sha was given, say which checks could not run instead of reporting a result from another commit ([ai-config#4230](https://github.com/Morrison-Lab/ai-config/issues/4230)).
 Report; the authoring session Addresses, Rebuts, or Defers each finding.
 
 ## Notes-page prose

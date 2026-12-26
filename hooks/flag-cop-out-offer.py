@@ -126,19 +126,18 @@ BREAK_RX = re.compile(
 
 
 def _sentence_around(window, start, end):
-    """The clause holding window[start:end]."""
+    """(offset, clause) for the clause holding window[start:end]."""
     breaks = list(BREAK_RX.finditer(window))
     left = max((b.end() for b in breaks if b.end() <= start), default=0)
     right = min((b.start() for b in breaks if b.start() >= end), default=len(window))
-    return window[left:right]
+    return left, window[left:right]
 
 
 def _is_completion_report(window, start, end):
     """True when the clause around window[start:end] says nothing is outstanding."""
-    clause = _sentence_around(window, start, end)
+    offset, clause = _sentence_around(window, start, end)
     if DONE_RX.search(clause):
         return True
-    offset = max(window.find(clause), 0)
     rel_start = start - offset
     for neg in NEG_RX.finditer(clause):
         if neg.end() > rel_start:

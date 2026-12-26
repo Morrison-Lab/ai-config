@@ -48,6 +48,12 @@ Requiring both is what keeps the reminder quiet. A body whose only closing
 keyword is a bare `Closes #N` line never fires; nor does an ordinary
 mid-sentence `this closes #123` with no cue in it.
 
+A second check reads the whole body: a closing keyword for #N, at the start of a
+line too, beside a statement that #N keeps some of the work ("stays in #N",
+"#N remains open", "part of #N"). ai-config#5864 said `Closes #5853` and also
+"Not in this PR: ... it stays in #5853"; the merge closed #5853, and it had to be
+reopened (ai-config#5700).
+
 Body sources, in the order they occur in practice: an inline `--body` /
 `--body-file` argument, a `-F body=@<file>` / `-f body=` argument, a heredoc,
 and the MCP tools' `body` field. A `--body-file` path is read when it is
@@ -111,6 +117,15 @@ RX_CUE = re.compile(
         for cue in DEFERRAL_CUES
     ) + r")",
     re.IGNORECASE,
+)
+
+# The body says issue N keeps some of the work. A bare number is compared, so a
+# link text such as `[ai-config#5853](...)` matches as well.
+_REF = r"\[?(?:[\w.-]+/)?[\w.-]*#(\d+)\b"
+RX_STAYS = (
+    re.compile(r"\b(?:stays?|remains?|left|kept|tracked)\s+(?:open\s+)?(?:in|on|under|for|by)\s+" + _REF, re.I),
+    re.compile(r"\bpart\s+of\s+" + _REF, re.I),
+    re.compile(_REF + r"(?:\]\([^)\s]*\))?\s+(?:stays|remains)\s+open\b", re.I),
 )
 
 # A list marker or blockquote may precede a deliberate `Closes #N` line.
@@ -184,6 +199,32 @@ Carry on if the close is intended. This is a reminder, not a refusal.
 """
 
 
+PARTIAL_MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                               "messages", "warn-deferred-closing-keyword-partial.md")
+PARTIAL_FALLBACK = ("This body closes #{number} (`{match}`) and also says it keeps some of the work: "
+                    "\"{quote}\". Write `Part of #{number}` when the change delivers only part "
+                    "(ai-config#5700).")
+
+
+def partial_note(number: str, match: str, quote: str) -> str:
+    try:
+        with open(PARTIAL_MESSAGE, encoding="utf-8") as handle:
+            template = handle.read()
+    except (OSError, ValueError):
+        template = PARTIAL_FALLBACK
+    return template.replace("{number}", number).replace("{match}", match).replace("{quote}", quote)
+
+
+def evaluate_partial(body: str) -> str | None:
+    """Warning text when BODY closes an issue that it also says stays open."""
+    stays = {m.group(1): m.group(0) for rx in RX_STAYS for m in rx.finditer(body)}
+    for match in RX_CLOSING_REF.finditer(body):
+        number = re.search(r"\d+\Z", match.group(0)).group(0)
+        if number in stays:
+            return partial_note(number, match.group(0), " ".join(stays[number].split()))
+    return None
+
+
 def sentence_around(text: str, start: int, end: int) -> str:
     """The sentence containing the match, bounded by sentence-ending punctuation
     or a blank line. Kept deliberately simple: an over-wide span only makes the
@@ -227,7 +268,7 @@ def evaluate_body(body: str) -> str | None:
         if len(quote) > 300:
             quote = quote[:297] + "..."
         return NOTE_TEMPLATE.format(quote=quote, match=match.group(0))
-    return None
+    return evaluate_partial(body)
 
 
 BODY_FLAGS = ("--body", "-b", "--message", "-m", "--description")

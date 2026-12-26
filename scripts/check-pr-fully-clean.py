@@ -1609,8 +1609,8 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
             issues.append(
                 f"Check run '{name}'{where} passed but carries "
                 f"{cr['annotations_count']} annotation(s) not yet read: run "
-                f"`gh api repos/{repo}/check-runs/{cr.get('id')}/annotations` "
-                f"(for many runs, `{BATCH_READ_CMD.format(repo=repo, sha=sha)}`), "
+                f"`{BATCH_READ_CMD.format(repo=repo, sha=sha)}` once for every "
+                "run on this head (ai-config#5779), "
                 "fix each or report it as a false positive in the PR, then "
                 f"rerun with `--annotations-read {cr.get('id')}` (or pass "
                 "`--annotations-base auto` to set aside annotations the base "

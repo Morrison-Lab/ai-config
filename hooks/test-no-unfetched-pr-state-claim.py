@@ -231,6 +231,18 @@ CASES = [
     ([USER] + TWO_VIEWS, "dds#27 is awaiting review.", True,
      "the second view's number is not filed under the first view's repo"),
     ([USER] + GHISSUE, "mcsg#52 is still open.", False, "an issues/52 read covers its state"),
+    # ai-config#5674: an issue named beside the fetched PR is not a PR to merge.
+    ([USER] + GET52, "mcsg#52 is ready to merge and closes mcsg#40.", False,
+     "an issue the PR closes needs no mergeability read"),
+    ([USER] + GET52, "mcsg#52, for [mcsg#40](https://github.com/Morrison-Lab/mcsg/issues/40), is waiting "
+     "on Ezra's approval.", False, "nor does one linked as an issue"),
+    ([USER] + GET52, "mcsg#52, for [mcsg#40](https://github.com/Morrison-Lab/mcsg/pull/40), is waiting "
+     "on Ezra's approval.", True, "one linked as a PR does"),
+    ([USER] + GET53, "mcsg#52 is ready to merge and closes mcsg#53.", True,
+     "a read of the issue does not cover the PR"),
+    ([USER] + GET53, "Issue mcsg#52 is ready to merge.", True, "a lone reference is still judged"),
+    ([USER] + GET52, "PR mcsg#52 and issue mcsg#40 are still open.", True,
+     "an issue's own state still needs a read"),
     ([USER] + GHISSUE_PREFIX, "mcsg#52 is still open.", False, "so does one with a prefix"),
     ([USER] + GHISSUE_VIEW, "mcsg#52 is still open.", False, "so does gh issue view 52"),
     ([USER] + GHISSUE, "mcsg#53 is still open.", True, "an issues/52 read does not cover #53"),

@@ -12583,7 +12583,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         ann_ok, ann_issues = checker.check_ci_runs("sha123", TEST_REPO)
         check("passing run with annotations fails check_ci_runs and names the read command",
               not ann_ok and len(ann_issues) == 1
-              and "check-runs/77/annotations" in ann_issues[0])
+              and "batch-read-annotations.py --repo" in ann_issues[0])
         # ai-config#4893: marking runs read is not enough; a PR comment newer
         # than the head commit must record the dispositions.
         head_date = "2026-11-12T22:00:00Z"
@@ -12693,13 +12693,13 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
                 x_ok, x_issues = checker.check_ci_runs("sha1234abc", TEST_REPO)
             check("--annotations-base: a run with an annotation the base lacks "
                   "still needs reading",
-                  not x_ok and any("check-runs/77/annotations" in i for i in x_issues)
+                  not x_ok and any("--annotations-read 77`" in i for i in x_issues)
                   and any("0 annotated run(s)" in i for i in x_issues))
             notices = [warn("platform notice", level="notice")]
             with patch.object(checker, "run_cmd", side_effect=base_router(notices, [], rid=79)):
                 n_ok, n_issues = checker.check_ci_runs("sha1234abc", TEST_REPO)
             check("--annotations-base: a notice-only run is not set aside unread",
-                  not n_ok and any("check-runs/79/annotations" in i for i in n_issues))
+                  not n_ok and any("--annotations-read 79`" in i for i in n_issues))
             with patch.object(checker, "run_cmd",
                               side_effect=base_router(moved[:1], same, rid=80)):
                 m_ok, _ = checker.check_ci_runs("sha1234abc", TEST_REPO)
@@ -12727,7 +12727,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
                 p_ok, p_issues = checker.check_ci_runs("sha1234abc", TEST_REPO)
             check("--annotations-base: an unfinished base fails closed and says so",
                   not p_ok and any("could not compare" in i for i in p_issues)
-                  and any("check-runs/77/annotations" in i for i in p_issues))
+                  and any("--annotations-read 77`" in i for i in p_issues))
         finally:
             checker._ANNOTATIONS_BASE = None
     check("--annotations-base parses, and is off by default",

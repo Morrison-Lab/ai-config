@@ -29,13 +29,21 @@ FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n(.*?)^[ \t]*\1[ \t]*$", re.S | 
 # Asking the user to type a line: the verb only as an imperative or request,
 # so "the return type of" or "the docs say" is not an ask.
 VERB = r"(?:type|paste|say|reply|respond|send)"
+# What follows a sentence-initial verb that is no imperative. It sits inside ASK's negative
+# lookahead, so a sentence that matches it is not an ask.
+_NOT_A_LINE = r"(?!mwc\b|approve\b|retry\b|merge\b)"
+VERB_SUBJECT = (
+    r"\s+(?:`" + _NOT_A_LINE + r"[^`\n]*`|\"" + _NOT_A_LINE + r"[^\"\n]*\"|\u201c" + _NOT_A_LINE
+    + r"[^\u201d\n]*\u201d|(?![`\"\u201c]|mwc\b|approve\b|retry\b|merge\b)\S+)"
+    r"\s+(?:(?!this\b|thus\b|plus\b)[a-z]{3,}s|is|has|does|are|was|were|have|will|can|must|should)\b")
 ASK = re.compile(
-    r"(?:[:;,]\s*|\b(?:please|just|then|(?:can|could|would)\s+you|you\s+(?:can|should|need\s+to|must)"
+    # ", say `Org/repo`" gives an example (ai-config#5786).
+    r"(?:(?!,\s*say\s+`[\w.-]+/[\w.-]+`)[:;,]\s*|\b(?:please|just|then|(?:can|could|would)\s+you|you\s+(?:can|should|need\s+to|must)"
     r"|(?:need|want|like|asking|ask)\s+you\s+to)\s+)" + VERB + r"\b"
     # A sentence-initial verb is an imperative unless its object is a verb's subject ("Type `int` encodes").
     # "Ready for your merge word:", "approve with": asks that use none of the verbs (ai-config#5685).
     r"|\b(?:merge|approval)\s+(?:word|line)s?\b|\bapprove\s+(?:\w+\s+)?with\b"
-    r"|^\s*" + VERB + r"\b(?!\s+(?:`(?!mwc\b|approve\b|retry\b|merge\b)[^`\n]*`|\"(?!mwc\b|approve\b|retry\b|merge\b)[^\"\n]*\"|\u201c(?!mwc\b|approve\b|retry\b|merge\b)[^\u201d\n]*\u201d|(?![`\"\u201c]|mwc\b|approve\b|retry\b|merge\b)\S+)\s+(?:(?!this\b|thus\b|plus\b)[a-z]{3,}s|is|has|does|are|was|were|have|will|can|must|should)\b)",
+    r"|^\s*" + VERB + r"\b(?!" + VERB_SUBJECT + ")",
     re.I)
 # An inline line counts only as the verb's own object: "type `X`",
 # "reply with `X`", "type this line: `X`". "paste the log from `debug.log`" does not.

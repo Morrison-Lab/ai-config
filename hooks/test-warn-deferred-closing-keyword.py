@@ -244,6 +244,31 @@ class CommentsAreOutOfScope(unittest.TestCase):
         self.assertEqual(run_hook(bash(command)), "")
 
 
+class PartialDelivery(unittest.TestCase):
+    """ai-config#5700: a body that closes #N and also says #N keeps some of the work."""
+
+    def note(self, body):
+        return run_hook({"tool_name": "mcp__github__create_pull_request",
+                         "tool_input": {"body": body}})
+
+    def test_the_5864_body_warns(self):
+        note = self.note("Closes #5853\n\nNot in this PR: the gate half; it stays in #5853.")
+        self.assertIn("Part of #5853", note)
+
+    def test_other_wordings_warn(self):
+        for rest in ("Part of #5853.", "#5853 remains open for the hook.",
+                     "The hook is tracked in [ai-config#5853](https://github.com/o/r/issues/5853).",
+                     "[#5853](https://github.com/o/r/issues/5853) stays open."):
+            with self.subTest(rest):
+                self.assertIn("reminder", self.note("Fixes o/r#5853\n\n" + rest))
+
+    def test_another_issue_is_silent(self):
+        self.assertEqual(self.note("Closes #5853\n\nPart of #5000. The rest stays in #5854."), "")
+
+    def test_no_closing_keyword_is_silent(self):
+        self.assertEqual(self.note("Part of #5853. The hook half stays in #5853."), "")
+
+
 class McpSurface(unittest.TestCase):
     def test_create_pull_request_body(self):
         payload = {

@@ -1,16 +1,14 @@
-A **forward reference** is any mention that points a reader ahead to
-content they haven't reached yet --- a phrase like "as discussed below",
-"in the following section", "we'll cover this later", or "as we'll see" ---
-where the thing being pointed at genuinely comes later in reading order.
-Good technical prose avoids these: they force the reader to hold an
-unresolved pointer, and they're a common enough weakness that they're worth
-a dedicated check, distinct from
-[`definition-crossrefs.md`](definition-crossrefs.md)'s narrower check of
-formal Quarto crossref-div ordering (`{#def-...}`, `{#thm-...}`, etc.) for
-term and result definitions specifically. This fragment covers the general
-case: **any** plain-text forward-pointing phrase, about **any** kind of
-content (a section, a figure, a table, an argument, not just a formal
-definition), in any prose --- READMEs, docs, papers, PR descriptions.
+# Avoid forward references
+
+A **forward reference** points a reader to content that comes later, as in "as discussed below" or "we'll cover this later".
+Move the content ahead of the pointer, or keep a working link and say that the target comes later.
+
+psw holds the rule: [Avoid forward references](https://morrison-lab.github.io/psw/chapters/paper-organization.html#avoid-forward-references).
+Read that section for the common forms, the fix, when to keep a linked forward reference, and the four cases that need no fix.
+
+This file holds only what an agent needs in addition: how to find a forward reference, and what goes wrong while fixing one.
+It covers every plain-text pointer to any later content (a section, a figure, a table, an argument) in any prose, including READMEs, docs, papers, and PR descriptions.
+[`definition-crossrefs.md`](definition-crossrefs.md) checks the order of formal Quarto crossref divs.
 
 Worked-example case records for the rules below live in
 [`forward-references.cases.md`](forward-references.cases.md), moved out of the auto-loaded context.
@@ -130,42 +128,28 @@ ahead is a forward reference to fix.
 
 ## Fixing a confirmed forward reference
 
-Three options, in order of preference:
+Take the first option that works:
 
-1. **Reorder.** Move the referenced content (the section, paragraph, div,
-   figure, or table) earlier so it precedes the mention, then update the
-   directional word ("below" → "above", or drop it if a working crossref
-   link already carries the point). This is the strong fix: the reader
-   never has to hold an unresolved pointer.
+1. **Reorder**, as psw's section says.
 2. **Add a smaller copy**, when the target cannot move because it holds more than the mention needs, such as a figure that also draws the answer to a later exercise.
    Make a new figure, table, or div with only what the mention needs, place it right after the mention, and point the mention at it (Ezra, 2026-11-23: "why not create an additional figure?", on a proposal to reword a pointer to a figure of a fitted line and cubic).
    Generate both from one source, such as one plotting function with a switch, so they cannot drift apart.
    **Do:** add a figure of the fitted line alone in the solution that fits the line.
    **Don't:** reword the pointer to "Figure 10, in the next section" when a line-only figure would serve.
-3. **Reword**, when no reordering and no smaller copy works: no reordering exists, or every one would hurt the material (e.g., a result genuinely depends on setup that must come first, or moving a div would split a group the reader needs together), and the mention needs the whole target.
-   Turn
-   the vague pointer into a precise, working link (a real crossref or
-   anchor) instead of a bare "below" --- this doesn't remove the forward
-   reference, but at least lets the reader jump to it rather than search.
-   Use this only when reordering is genuinely worse, not as a default
-   shortcut.
+3. **Keep the pointer as a precise, working link**, when no reordering and no smaller copy works.
+   Do not use this as a shortcut when reordering is possible.
+
+psw's section does not name the second option (read 2026-12-26).
 
 ### Keep the crossref
 
 Removing the link is not a fourth option.
-When there is no good way to reorder the material,
-a forward reference with a working link is better than no link at all
+psw's section says to keep a linked forward reference when no reordering works
 (Ezra, 2026-11-19: "when there's no good way to reorder materials to avoid a forward reference,
 it's better to allow one than to avoid linking at all").
-When a forward pointer is an `@`-crossref of any kind ---
-`@def-x`, `@sec-x`, `@fig-x`, `@tbl-x`, `@thm-x`, `@eq-x`, and so on ---
-or a Markdown link to a later anchor (`[term](#def-x)`, `[term](page.qmd#def-x)`),
-and reordering is not the fix,
-keep the crossref and signpost it,
-so the reader knows the target is coming and can jump to it.
-Deleting the link and leaving only the bare name
-is worse than the forward reference it replaces:
-the reader loses both the warning and the jump.
+This covers an `@`-crossref of any kind
+(`@def-x`, `@sec-x`, `@fig-x`, `@tbl-x`, `@thm-x`, `@eq-x`, and so on)
+and a Markdown link to a later anchor (`[term](#def-x)`, `[term](page.qmd#def-x)`).
 
 The one exception is a passage that motivates the definition that follows.
 There the motivation leads into the definition,
@@ -283,13 +267,10 @@ so the next insertion cannot silently invalidate the reference.
 
 ## The roadmap exception
 
-A deliberate scene-setting overview near the start of a document or
-section ("this paper first covers X, then Y, then Z") is a conventional,
-expected forward reference, not an error --- the reader isn't meant to
-resolve it immediately, just to know what's coming. Scope this check to
-places where the reader needs the pointed-at content *to understand the
-current sentence*, not to a roadmap paragraph that's explicitly previewing
-structure.
+psw's first exempt case is an overview near the start that previews the structure of the document.
+An overview near the start of one section is exempt too.
+Flag a pointer only when the reader needs the pointed-at content *to understand the current sentence*,
+which a roadmap paragraph never asks for.
 
 ## Relationship to other checks
 

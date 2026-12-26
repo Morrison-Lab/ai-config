@@ -493,7 +493,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/wrap-up-merged-pr.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/write-know-how-into-skills.md` | Ezra, 2026-12-03 (ai-config#6434): "every time you or any agent figures out how to do something, they must immediately must write it into at least one skill". |  |
 | `shared/writing/ai-tells.md` | Write plainly up front, then **scan the draft for AI tells before sending**. Before presenting non-trivial prose --- PR/issue descriptions, commit bodies, RE... |  |
-| `shared/writing/ambiguous-reference.md` | Avoid ambiguity in writing. A referring expression --- a pronoun, a demonstrative, a relative `which` --- must have exactly one reading, and the reading a re... |  |
+| `shared/writing/ambiguous-reference.md` | A referring expression (a pronoun, a demonstrative, or a relative `which`) must have exactly one reading, and the reading a reader reaches first has to be th... |  |
 | `shared/writing/avoid-unintentional-plagiarism.md` | The text you write must be your own, or be a marked quotation, and a citation alone does not cure a copied passage. A language model can reproduce a textbook... |  |
 | `shared/writing/axis-tick-labels.md` | Name each axis in plain words, put ticks at round values in the variable's original scale, and print them as plain numbers. Ezra set the three rules on 2026-... |  |
 | `shared/writing/citations.md` | When explaining a concept or writing documentation, **cite claims to their primary or authoritative source, thoroughly and by default** --- not only when ask... |  |
@@ -507,7 +507,7 @@ its description does not use (ai-config#949).
 | `shared/writing/fact-check-prose.md` | When reviewing prose in a PR/MR --- documentation, lecture notes, a README, any non-code narrative content --- assess it for **accuracy and clarity**, not ju... |  |
 | `shared/writing/fact-check-records.md` | Split out of `fact-check-prose.md` (ai-config#6821). Read that fragment first: it states what to check in prose and how to report it. |  |
 | `shared/writing/file-formatting-and-links.md` | Formatting defaults for responses and documentation: GitHub-style markdown, liberal hyperlinks, links or backticks for files and symbols, linked PRs and issu... |  |
-| `shared/writing/forward-references.md` | A **forward reference** is any mention that points a reader ahead to content they haven't reached yet --- a phrase like "as discussed below", "in the followi... |  |
+| `shared/writing/forward-references.md` | A **forward reference** points a reader to content that comes later, as in "as discussed below" or "we'll cover this later". Move the content ahead of the po... |  |
 | `shared/writing/graph-and-equation-defaults.md` | Defaults for analysis figures, visuals and display math: `ggplot2`, worded axes and plain-number ticks, a visual wherever one helps, one equation per display... |  |
 | `shared/writing/grouping-levels.md` | A grouping level must earn its place: introducing one costs the reader a level of nesting, and that cost is only repaid when the level actually separates som... |  |
 | `shared/writing/hyperlink-liberally.md` | Make it easy for readers to find more information by hyperlinking liberally. When writing documentation, guides, READMEs, rules, skills, memories, PR descrip... |  |
@@ -527,7 +527,7 @@ its description does not use (ai-config#949).
 | `shared/writing/quarto-divs-for-typed-content.md` | In every repository with Quarto content, put each block that has a type into the div or callout of that type. Ezra asked for this on 2026-10-02, for "everyth... |  |
 | `shared/writing/quarto-figure-captions.md` | Label and caption figures and tables with Quarto's div syntax, and open each caption with a sentence that says what the float shows. |  |
 | `shared/writing/quarto-remarks-vs-callouts.md` | Choose between a remark and a callout by what the block says: a remark comments on the math, and a callout speaks to the reader. psw holds the rule: Choose a... |  |
-| `shared/writing/quarto-revealjs-div-styling.md` | Theorem-like and callout divs (`#def-`, `#thm-`, `#exr-`, `#sol-`, custom callouts) render as boxed, colored blocks in HTML, but the `revealjs` format render... |  |
+| `shared/writing/quarto-revealjs-div-styling.md` | Slides need the same div boxes and colors as the web page, and each slide should fit one screen where that costs nothing. |  |
 | `shared/writing/quarto-visible-chunk-results.md` | End each code chunk that readers can see with a figure, a table or console output. psw holds the rule: Show a result from each visible chunk. Read that secti... |  |
 | `shared/writing/record-pattern-and-anti-pattern.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/writing/reorganize-prose.md` | When writing or editing prose, rearranging is part of the edit, not a separate permission to seek. A section, subsection, paragraph, or sentence may move ---... |  |

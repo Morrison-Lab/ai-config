@@ -1,6 +1,8 @@
 # Manuscript float layout: figures, tables, and captions
 
-In a manuscript for journal submission, put the figures and tables (the "floats") after the references, keep each caption with its float, and number every caption with the tool.
+In a manuscript for journal submission, put the figures and tables (the "floats") after the references and before the supplement.
+Start the supplement on a new page, keep each caption on its float's page, and number every caption with the tool.
+(Ezra, 2026-10-01.)
 
 psw holds the rules:
 
@@ -19,10 +21,11 @@ For Quarto's div syntax, see [`quarto-figure-captions`](quarto-figure-captions.m
 
 ## Fix a stranded caption with a page break
 
-Do not shrink the float or cut the caption to make them fit on one page.
+When a caption lands on a different page from its float, insert a page break before the float.
+Do not shrink the float or cut the caption instead.
 When a float and its caption are taller than a full page, keep the float whole and let the caption continue onto the next page.
 
-`{{< pagebreak >}}` also breaks the page when HTML output is printed.
+Besides PDF and Word output, `{{< pagebreak >}}` breaks the page when HTML output is printed.
 
 ## Change the caption's label word in Quarto
 
@@ -33,7 +36,8 @@ Either way, the number comes from the tool, never typed into a heading.
 
 ## Check the layout on the render, not the source
 
-None of these rules shows in a source diff, or in a comparison of the rendered text and numbers.
+A source diff does not show where a float, a caption, or a page break lands.
+A comparison of the rendered text and numbers does not show it either.
 Measured 2026-10-01 on a private manuscript render:
 an uncaptioned two-column `kable` table passed a review that compared the rendered text and numbers against the expected values,
 because a missing caption or a misplaced float changes none of them.

@@ -60,10 +60,11 @@ These come from Ezra's reviews of the lab's notes repositories (2026-10-14 to 20
   Add a package to the render workflows' `r-packages` in its own PR before a page relies on it.
 - **Word a caption for the reader who sees only the float.**
   gha `check-self-contained-captions` checks its opening sentence ([gha#1241](https://github.com/Morrison-Lab/gha/pull/1241)).
-  psw states no rule for the next three points (read 2026-12-26).
   Describe what the reader sees (lines, points, panels), not a property of the objects drawn ("linear functions are linear in $x$" describes nothing visible).
+  psw states no rule for that point (read 2026-12-26).
   Word the panels of a multi-panel float in parallel
   ("On the left, ...; on the right, ...").
-  Link each cross-reference or hyperlink target once per caption.
+  Link each cross-reference or hyperlink target once per caption, as psw's
+  [Define and link every technical term](https://morrison-lab.github.io/psw/chapters/referring-to-terms.html#define-and-link-every-technical-term-at-its-first-use-in-each-div) asks for terms.
 - **Format axis ticks** as [`axis-tick-labels`](axis-tick-labels.md) shows for each tool.
 - **Print no warning or message under a figure chunk** (Ezra, 2026-10-26): name `method` and `formula` in `geom_smooth()` and `bins`, `binwidth` or `breaks` in `geom_histogram()` ([`no-code-messages`](no-code-messages.md)).

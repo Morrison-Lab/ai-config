@@ -976,6 +976,16 @@ jobs:
           python3 scripts/check-bare-forge-refs.py --advisory FETCH_HEAD
       - name: Run check-bare-forge-refs tests
         run: python3 scripts/test_check_bare_forge_refs.py
+      - name: List new raises that a caller in the same file swallows (advisory)
+        # ai-config#2105. Advisory because catching a helper's exception is often
+        # right, as in a hook that lets the call through. It exits 1 only when it
+        # cannot diff or parse. Needs history to diff, so it fetches the base.
+        run: |
+          git fetch --quiet --unshallow origin || true
+          git fetch --quiet origin "${{ github.base_ref || github.event.repository.default_branch }}"
+          python3 scripts/check-caught-raises.py FETCH_HEAD
+      - name: Run check-caught-raises tests
+        run: python3 scripts/test_check_caught_raises.py
       - name: Check shared files for new hardcoded machine names, paths and accounts
         # Step (b) of making ai-config usable by others: the maintainer's own
         # machines and accounts are moved into per-user configuration, and this

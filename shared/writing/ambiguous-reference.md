@@ -150,6 +150,16 @@ re-read would pass straight through.
   referent; a sentence with exactly one wrong-antecedent pronoun is outside
   what a referent *count* can see.
 
+The same run lists one shape the count cannot see:
+a bare `the section above` (or `paragraph`, `rule`, `bullet` and similar, `above` or `below`)
+whose only nearby link goes to another file.
+"Above" cannot point into another file,
+so the reader lands on this file's previous section and credits it with the other file's claim
+(`memories/git-diffing.md`, [ai-config#3855](https://github.com/Morrison-Lab/ai-config/issues/3855)).
+
+- **Do:** name the section, as in `The "Picking the diff range" section above`, or link it when it is in another file.
+- **Don't:** write `the section above` right after citing a section of another file.
+
 (Measured 2026-09-09, in a manuscript-review session, drafting a supplement's
 prose: "integrate over 0 <= t <= a to that probability and to its complement
 respectively, so the bracket is itself a probability density on that

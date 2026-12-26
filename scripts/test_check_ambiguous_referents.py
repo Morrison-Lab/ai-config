@@ -7,7 +7,8 @@ flagged, and raising the threshold above its own count must silence it
 (confirming the threshold is load-bearing rather than an always-fire
 check). Two negative controls -- a single clause-referring "which" and a
 single pronoun -- must stay quiet, and a fenced code block must contribute
-no referents.
+no referents. The second list (a bare "section above" beside a link to another
+file, ai-config#3855) has its own positive and quiet cases there.
 """
 import importlib.util
 from pathlib import Path

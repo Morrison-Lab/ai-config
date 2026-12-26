@@ -141,5 +141,11 @@ GitHub strips an angle-bracket placeholder such as `<gha>` from a posted body, i
 A heredoc terminator left as the last line of a `commit_message` lands on the default branch for good once the merge runs.
 `hooks/warn-mcp-body-artifacts.py` warns on both, and never blocks ([ai-config#1836](https://github.com/Morrison-Lab/ai-config/issues/1836)).
 
+In a claude.ai cloud session, GitHub access removes an exclamation mark that stands directly before an opening square bracket, in a code span and a fence too, and reports success (measured 2026-12-25 on a pull request description and an issue comment, [ai-config#3975](https://github.com/Morrison-Lab/ai-config/issues/3975)).
+An image becomes a plain link, and a regular expression with a negated group comes back meaning the opposite.
+It appears to be a deliberate block on remote images, so work within it rather than around it.
+`hooks/no-dropped-image-mark-in-cloud.py` denies such a `gh` post.
+
 - **Do:** write a placeholder as `$NAME` or `path/to/name`, and end a `commit_message` on its last sentence.
+- **Do:** from a cloud session, link an image, and say in words what a pattern matches or link the line that holds it.
 - **Don't:** read a code span or fence as protection for an angle-bracket token, or paste a message composed for `git commit -F -` into a tool call with its terminator.

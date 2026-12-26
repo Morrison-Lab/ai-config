@@ -80,6 +80,24 @@ CASES = [
      {"body": "No page in this PR defines a rank function."}, False,
      "no prereq site is named: silent"),
     ([USER], "Bash", {"command": "gh pr view 36"}, False, "an unrelated Bash call"),
+    ([USER], "mcp__hearthbot__post_message", {"text": CLAIM}, True, "the claim in a reply to the user"),
+    ([USER], "mcp__hearthbot__edit_message", {"message_id": "m", "text": CLAIM}, True, "the claim in an edited reply"),
+    ([USER, GREP, result()], "mcp__hearthbot__post_message", {"text": CLAIM}, False, "a reply after a def- search"),
+    ([USER], "mcp__hearthbot__post_message", {"text": "There is no definition of *design vector* in mcs, mds or sds."},
+     True, "no definition of <term> in <site>"),
+    ([USER], "mcp__hearthbot__post_message", {"text": "This page has no definition of rank in its first section."},
+     False, "no definition on this page alone"),
+    ([USER], "mcp__hearthbot__post_message", {"text": "mds defines rank, so I linked it."}, False,
+     "a reply with no such claim"),
+    ([USER], "Bash", {"command": "gh api repos/o/r/issues/3/comments -f body='" + CLAIM + "'"}, True,
+     "the claim through gh api"),
+    ([USER], "Bash", {"command": "gh api repos/o/r/issues/3/comments -F body=@{BODY}"}, True,
+     "the claim in a body file that gh api posts"),
+    ([USER], "Bash", {"command": "gh pr comment 3 --body-file {BODY}"}, True, "the claim in a --body-file"),
+    ([USER, GREP, result()], "Bash", {"command": "gh api repos/o/r/issues/3/comments -F body=@{BODY}"}, False,
+     "a body file after a def- search"),
+    ([USER], "Bash", {"command": "gh api repos/o/r/issues/3 --jq .body; grep -n x {BODY}"}, False,
+     "a command that posts nothing"),
 ]
 
 
@@ -89,6 +107,10 @@ def run(entries, tool, tool_input, transcript_ok=True):
         with open(path, "w", encoding="utf-8") as fh:
             for e in entries:
                 fh.write(json.dumps(e) + "\n")
+        body = os.path.join(tmp, "body.md")
+        with open(body, "w", encoding="utf-8") as fh:
+            fh.write("Links added.\n\n" + CLAIM + "\n")
+        tool_input = {k: v.replace("{BODY}", body) for k, v in tool_input.items()}
         payload = {"tool_name": tool, "tool_input": tool_input,
                    "transcript_path": path if transcript_ok else os.path.join(tmp, "missing.jsonl")}
         proc = subprocess.run([sys.executable, SUBJECT], input=json.dumps(payload),

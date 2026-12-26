@@ -173,6 +173,8 @@ one of:
   An answer on 2026-11-12 rested on a search of lds alone,
   and Ezra had to ask "are you sure there's no definition even in sds?"
   ([ai-config#5586](https://github.com/Morrison-Lab/ai-config/issues/5586)).
+  `hooks/no-undefined-claim-without-def-search.py` denies a reply or a forge comment that makes the claim about a site
+  before a search for a `def-` id in the same turn.
   When an earlier site has a definition, link it;
   otherwise write one in the earliest document that needs the term.
   Land the missing definition in the same PR as the link,

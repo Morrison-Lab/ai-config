@@ -1,21 +1,32 @@
 #!/usr/bin/env python3
-"""PreToolUse deny: a forge comment says no prereq site defines a term, and
-this turn never searched the sites for a `def-` anchor.
+"""PreToolUse deny: a forge comment or a reply to the user says no prereq site
+defines a term, and this turn never searched the sites for a `def-` anchor.
 
 Measured on Morrison-Lab/dds#36 (2026-11-04): a PR comment said "no lds, mds,
 pds or sds page defines them" with no search; mds had `def-rank` and lds had
 `def-reinforcement`. The prose rules were read, then broken at composition time.
 
-Denies when the body of a GitHub comment tool call (or `gh pr|issue comment`)
-makes that claim AND no tool call since the last user message named a `def-`
+Denies when the body of a GitHub comment tool call, of a `gh` or `glab` post
+(`gh pr comment`, `gh api .../comments`, a body file included), or of a project
+thread's `post_message` or `edit_message` (ai-config#7353) makes that claim AND no tool call since the last user message named a `def-`
 anchor with a search verb (grep, rg, find, curl, `gh api`, `search/code`).
 Posting tools are excluded from the scan, so a comment mentioning `def-rank` is
 not evidence. A quoted or backticked claim is a citation. The denial names the
 search to run, and the retry after it passes. Fails OPEN on parse trouble.
 """
 import json
+import os
 import re
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "scripts", "lib"))
+try:
+    from sibling import load_sibling
+    from tool_names import reply_text
+except ImportError as exc:
+    print(f"no-undefined-claim-without-def-search: cannot load scripts/lib ({exc}); "
+          "reading only direct comments", file=sys.stderr)
+    load_sibling = reply_text = None
 
 TOOL = re.compile(
     r"^mcp__github__(?:add_issue_comment|update_issue_comment"
@@ -23,9 +34,12 @@ TOOL = re.compile(
     r"|pull_request_review_write)$"
 )
 GH_COMMENT = re.compile(r"\bgh\s+(?:pr|issue)\s+comment\b")
+# A command worth loading the sibling that finds a post's body, on disk or not.
+MAY_POST = re.compile(r"\b(?:gh|glab)\s+(?:api|pr|issue|mr)\b")
+REPLIES = ("mcp__hearthbot__post_message", "mcp__hearthbot__edit_message")
 
 # The prereq sites a claim may name (course-sequence.md).
-SITE = r"(?:lds|mds|pds|sds|rme|dds|win|cie|ids|cds)"
+SITE = r"(?:lds|mds|pds|sds|rme|dds|win|cie|ids|cds|mcs|acc|lads|vcods)"
 CLAIMS = (
     # "no lds, mds, pds or sds page defines them"
     re.compile(
@@ -43,6 +57,9 @@ CLAIMS = (
     re.compile(r"\bno prereq\w*\s+(?:site|page|chapter)s?\b[^.\n]{0,30}\bdefin", re.I),
     # "none of the lds, mds ... pages defines it"
     re.compile(rf"\bnone of (?:the )?[^.\n]{{0,40}}\b{SITE}\b[^.\n]{{0,40}}\bdefin", re.I),
+    # "no definition of *design vector* in mcs, mds or sds"
+    re.compile(rf"\bno definition (?:of|for)\b[^.\n]{{0,60}}\b(?:in|on)\s+(?:any of\s+)?(?:the\s+)?"
+               rf"(?:prereq\w*|course\s+sites?|{SITE})\b", re.I),
 )
 
 QUOTED = re.compile(r"```.*?```|^>[^\n]*|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d|`[^`\n]*`", re.S | re.M)
@@ -59,7 +76,7 @@ ANCHOR = re.compile(r"\bdef-[\w-]+|\{#def\b|#def-", re.I)
 SEARCH = re.compile(r"\b(?:grep|rg|ag|find|curl|search/code|gh api|git grep)\b|^Grep$", re.I)
 
 REASON = (
-    "[hook: no-undefined-claim-without-def-search] This comment says no prereq "
+    "[hook: no-undefined-claim-without-def-search] This text says no prereq "
     "site defines a term (\"{claim}\"), but this turn never searched the sites "
     "for a `def-` anchor. On Morrison-Lab/dds#36 that claim was wrong: `def-rank` "
     "was in mds and `def-reinforcement` in lds. Search each site, then post: "
@@ -85,10 +102,17 @@ def bodies(payload):
         return []
     if TOOL.search(name):
         return [v for v in (tool_input.get("body"), tool_input.get("text")) if isinstance(v, str)]
+    if name in REPLIES and reply_text:
+        return [reply_text(name, tool_input)]
     if name == "Bash":
         cmd = tool_input.get("command")
-        if isinstance(cmd, str) and GH_COMMENT.search(cmd):
-            return [cmd]
+        if isinstance(cmd, str) and MAY_POST.search(cmd):
+            reader = load_sibling(__file__, "warn-unmeasured-capability-claim.py") if load_sibling else None
+            if reader:
+                body, _ = reader._extract_body(name, tool_input, payload.get("cwd") or "")
+                return [body] if body else []
+            if GH_COMMENT.search(cmd):
+                return [cmd]
     return []
 
 

@@ -201,10 +201,18 @@ A caller stub is already the decomposed form, so copying one is not the copy [`d
 a sibling workflow that runs its own steps instead of calling gha is a setup to decompose into gha first.
 Copy the caller stubs wholesale and then adapt only what is genuinely repo-specific --- the `claude-bot.yml` header comment naming the repo's own visibility posture, a `review-workflow-file:` value, any `install-quarto`/`setup-r` flags the new repo's content actually needs.
 Do not copy blind: a caller file carries prose that describes the repo it came from, and leaving that prose unedited in the new repo is a smaller version of the same problem [`check-the-renders`](check-the-renders.md) names for a stale claim about a different artifact.
+The same holds for what a caller's comment says about the check it calls.
+Three callers of `check-forward-crossrefs` shipped a wrong one in two days:
+one said "warn-only" where the annotation gate fails the PR,
+one described an input wrongly, and one named one of the check's two passes
+([ai-config#6902](https://github.com/Morrison-Lab/ai-config/issues/6902)).
 
 - **Do:** add `.github/workflows/` in the repo's first PR, alongside its first real content, not in a later PR.
 - **Do:** start from the baseline set (`claude-review` + `claude-bot`, `check-secrets`, `check-junk-files`, `check-typos`, `lint-workflows` with `zizmor.yml` and `dependabot.yml`), then add what the repo's type needs.
 - **Do:** copy a sibling repo's callers as the fast path, and actually re-read the copied prose rather than leaving it describing the wrong repo.
+- **Do:** check each claim in a caller's comment against the callee's own script: its finding passes, its imports, and the default of each input it names.
+  Then update any nearby comment that lists the same things.
+- **Don't:** describe a check from its issue or its reference page alone.
 - **Do:** reach for a well-maintained third-party action or `r-lib/actions`, SHA-pinned per gha's own third-party-pinning guidance, wherever gha itself has no capability.
 - **Don't:** create a repo with no `.github/workflows/` at all and plan to add CI "later" --- that is the exact failure this section exists to name.
 - **Don't:** treat the baseline set as optional scaffolding to skip for a small or private repo;

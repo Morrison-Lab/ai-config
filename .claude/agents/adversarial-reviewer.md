@@ -444,6 +444,7 @@ Flag one that did not look at that agent's commits, with `scripts/heartbeat-work
 
 ## A check turned off by the diff
 
+On a diff that adds or edits a caller of a gha workflow, check each claim in the caller's comments against the callee's script and its input defaults ([`upgrade-to-gha`](../../shared/workflow/upgrade-to-gha.md)).
 On a diff in a repository that calls gha's checks, look for a change that makes a check report less: a new `paths-ignore` entry, `fail: false`, an allow comment, a removed caller, or a word added to an allowlist.
 Flag it when the diff or the PR description gives no reason, or when the reason does not fit what the check found.
 This also covers the checks that decide alone and so need no other reviewer instruction, such as `check-caller-permissions`, `check-python-package`, `check-repo-hygiene`, `check-junk-files`, `check-phi`, `check-secrets` and `check-typos`

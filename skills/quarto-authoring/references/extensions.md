@@ -170,9 +170,40 @@ lightbox: true
 quarto add quarto-ext/include-code-files
 ```
 
+The [extension's README](https://github.com/quarto-ext/include-code-files) (read 2026-12-26) documents a filter, not a shortcode.
+Turn it on in the page's front matter or in `_quarto.yml`:
+
+```yaml
+filters:
+  - include-code-files
+```
+
+Then name the file in the `include` attribute of an empty code block:
+
 ````markdown
-{{< include-code example.py >}}
+```{.python include="script.py"}
+```
 ````
+
+Show part of a file with `start-line` and `end-line`, or with `snippet="main"` for the lines between `# start snippet main` and `# end snippet main`:
+
+````markdown
+```{.python include="script.py" start-line=35 end-line=80 dedent=4}
+```
+````
+
+A snippet name survives edits higher in the file, which shift line numbers.
+
+**When to use it:** a page shows code that already lives in a script, a package or another page.
+Keep that code in one file and include it wherever it is shown, since a pasted copy goes stale when the file changes ([ai-config#4023](https://github.com/Morrison-Lab/ai-config/issues/4023)).
+The lab's rule is in [Principles of Scientific Writing](https://github.com/Morrison-Lab/psw/blob/main/chapters/teaching-code/include-code-files.qmd).
+
+The block is displayed and never run.
+Code whose output the page shows stays an executed chunk;
+to share that code between pages, put it in a function or script that each chunk calls.
+
+- **Do:** include `R/fit_model.R` in the page that explains it.
+- **Don't:** paste the function's body into the page, or show an included block beside output that a different copy produced.
 
 ### Fancy Text
 

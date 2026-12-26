@@ -85,6 +85,7 @@ Otherwise:
    - In the same pages, read the diff for these defects in the families the gha checks leave uncovered or unwired ([ai-config#5181](https://github.com/Morrison-Lab/ai-config/issues/5181)):
      - math written with raw LaTeX where a shared macro names the concept, or a bare `\exp` where the macros redefine it;
        a repo's `latex-macros` pin that lacks the macro is not an excuse, since the PR can bump the pin;
+     - a displayed code block that repeats a file or chunk already in the repository, which the page should include from its one source instead ([`include-code-files`](../../skills/quarto-authoring/references/extensions.md#include-code-from-files));
      - a figure with no real `fig-alt`, a matplotlib call without a trailing `;`, or `code-fold: false` on a chunk whose output is the point;
      - a bracketed citation that should be bare, or the reverse, where the author is not the sentence's subject;
      - three or more parallel items in running prose instead of a bullet list, or `---` where `{{< slidebreak >}}` belongs;

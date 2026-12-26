@@ -77,8 +77,8 @@ command after the request, takes that status for itself. This is the shape:
 
 Run the request ALONE, with nothing chained after it and no pipe:
 
-    gh api "repos/<owner>/<repo>/pulls/<N>/requested_reviewers" \\
-      -X POST -f 'reviewers[]=copilot-pull-request-reviewer[bot]'
+    gh api "repos/<owner>/<repo>/pulls/<N>/copilot-code-review" \\
+      -X POST -f review_effort=balanced
 
 Then verify separately that a review actually landed. If a later `Stop` block \
 still says no successful request was made, the request did not fail -- it was \

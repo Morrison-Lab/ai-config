@@ -11884,6 +11884,47 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     check("check_review_comments: pending review request blocks clean status", not ok)
     check("check_review_comments: pending review request names in-flight reviewer", any("copilot-pull-request-reviewer" in i for i in issues))
 
+    # ai-config#3965: a comment that asks for a review blocks until a review answers it
+    def _asked(body, asked="2026-09-10T00:00:00Z", later=(), assoc="OWNER", login="d-morrison"):
+        rows = [{"author": {"login": login}, "authorAssociation": assoc,
+                 "createdAt": asked, "body": body}] + list(later)
+        payload = json.dumps({"comments": rows, "reviews": [copilot_review]})
+        with patch.object(checker, "run_cmd", return_value=payload):
+            _, got = checker.check_review_comments("3965", "sha123", TEST_REPO)
+        return any("ai-config#3965" in i for i in got)
+
+    def _later(login, body, assoc="NONE"):
+        return [{"author": {"login": login}, "authorAssociation": assoc,
+                 "createdAt": "2026-09-10T00:09:00Z", "body": body}]
+
+    for ask in ("@claude review", "@claude review again please", "@Claude, please re-review.",
+                "/review", "Merge when you're ready.\n\n@claude review\n",
+                "@claude review\r\nmerge when ready", "@claude review, please",
+                "@claude review?", "@claude review again, thanks!"):
+        check(f"review request {ask!r} blocks while unanswered (ai-config#3965)", _asked(ask))
+    for talk in ("`@claude review`", "> @claude review", "```\n@claude review\n```",
+                 "@claude review the parser and fix the test", "@claude reviewer",
+                 "I will post @claude review later", "/reviews", "LGTM"):
+        check(f"{talk!r} is not a review request (ai-config#3965)", not _asked(talk))
+    check("a review request older than the verdict does not block (ai-config#3965)",
+          not _asked("@claude review", asked="2026-09-09T18:00:00Z"))
+    check("an outsider's review request does not block (ai-config#3965)",
+          not _asked("@claude review", assoc="NONE", login="passerby"))
+    check("an agent's review request blocks (ai-config#3965)",
+          _asked("/review", assoc="NONE", login="claude"))
+    claude_verdict = "**Claude finished review**\n\n### Verdict\n\nReady for merge.\n"
+    check("a later verdict answers the request (ai-config#3965)",
+          not _asked("@claude review", later=_later("github-actions", claude_verdict)))
+    check("a later progress comment does not answer it (ai-config#3965)",
+          _asked("@claude review", later=_later("github-actions", "**Claude is working...**")))
+    unavailable = checker.REVIEWER_UNAVAILABLE_MARKERS[0]
+    check("a later outage notice answers it (ai-config#3965)",
+          not _asked("@claude review", later=_later("github-actions", unavailable)))
+    check("the same notice from a person does not (ai-config#3965)",
+          _asked("@claude review", later=_later("passerby", unavailable)))
+    with patch.object(checker, "_WAIVED_REVIEWERS", {"claude"}):
+        check("waiving Claude lifts the request (ai-config#3965)", not _asked("@claude review"))
+
     # ai-config#4473: pending review request on a dependency-bot PR is an informational note, not a blocker
     class FakeBotPRWithRequests:
         def __init__(self, author, review_requests):

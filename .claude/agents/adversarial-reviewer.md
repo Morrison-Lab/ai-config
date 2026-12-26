@@ -1593,7 +1593,9 @@ See [`store-secrets-in-keychain`](../../shared/workflow/store-secrets-in-keychai
 
 On a message, comment or script that posts a body or commit message through a GitHub MCP write tool, check that no angle-bracket placeholder such as `<gha>` sits in it, including inside a code span or fence, and that a `commit_message` does not end on a leftover heredoc terminator (`MSG`, `EOF`).
 Flag wording the hook cannot parse, such as a placeholder built in a variable and interpolated into the body.
-Read the text; do not report `hooks/warn-mcp-body-artifacts.py`'s verdict as your finding.
+On a post made from a cloud session, compare each quoted pattern and image with its source: GitHub access there removes an exclamation mark directly before an opening square bracket, so a negated pattern reads as its opposite.
+Flag a post that got its image or pattern through by respelling the characters, since the removal appears to be a deliberate block.
+Read the text; do not report the verdict of `hooks/warn-mcp-body-artifacts.py` or `hooks/no-dropped-image-mark-in-cloud.py` as your finding.
 See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md#check-what-a-forge-write-tool-will-keep).
 
 ## PR called unreviewed without reading its comments

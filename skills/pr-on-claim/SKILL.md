@@ -71,13 +71,22 @@ Opening a PR or marking a draft ready can trigger the repo's own review workflow
 If Copilot is a configured reviewer, request it immediately after `gh pr create` for a non-draft PR, or immediately after `gh pr ready` for a draft PR --- the `REQUEST_COPILOT_REVIEW` operation token (`tool-mappings.md`):
 
 ```bash
-gh api -X POST "repos/<owner>/<repo>/pulls/<N>/requested_reviewers" \
-  -f 'reviewers[]=copilot-pull-request-reviewer[bot]'   # REQUEST_COPILOT_REVIEW
+gh api -X POST "repos/<owner>/<repo>/pulls/<N>/copilot-code-review" \
+  -f review_effort=balanced   # REQUEST_COPILOT_REVIEW
+```
+
+Send that request in a Bash call of its own, since the hooks do not credit a request chained to another command.
+Then check it in a later call:
+
+```bash
 gh pr view <N> --json reviewRequests,reviews
 gh pr checks <N>
 ```
 
-In a remote/web session without `gh`, use `mcp__github__request_copilot_review` instead.
+Ask for Balanced effort, since a PR gets one Copilot review and a Lite one can decline to approve a large diff ([ai-config#3967](https://github.com/Morrison-Lab/ai-config/issues/3967)).
+When that endpoint answers 404, or 422 naming the effort, use the older form (`requested_reviewers` with `reviewers[]=copilot-pull-request-reviewer[bot]`), which has no effort setting.
+A 422 naming the quota means no Copilot review is coming, so go on with the other reviewers.
+In a remote/web session without `gh`, use `mcp__github__request_copilot_review` instead, which has no effort setting either.
 
 **Some repos schedule Copilot automatically via a `copilot_code_review` ruleset rule** (`review_on_push: true`, optionally `review_draft_pull_requests: true`), which re-requests Copilot on every push --- see [`pr-on-claim`](../../shared/workflow/pr-on-claim.md) for how to read that off a repo's rulesets, and [`memories/gh-cli.md`](../../memories/gh-cli.md) for the case record.
 Request explicitly anyway when you can't tell whether that applies, or when no `copilot-pull-request-reviewer` check run appears about a minute after the PR becomes ready.
@@ -85,7 +94,7 @@ Do not repeat the request after a later push or round: Copilot reviews a PR once
 A duplicate request spends one call on a run that may only have been delayed.
 That is the accepted risk, weighed against a round that never starts.
 
-Verify the request landed before writing a status report: the POST response should include the reviewer, then a fresh read should show either a pending request or a new review/check from that reviewer.
+Verify the request landed before writing a status report: `copilot-code-review` answers 201 with `state: PENDING`, and the older form's response lists the reviewer, then a fresh read should show either a pending request or a new review/check from that reviewer.
 If the request disappears with no review, report that blocker and start the fallback.
 Do not write "review owed" as a status item.
 

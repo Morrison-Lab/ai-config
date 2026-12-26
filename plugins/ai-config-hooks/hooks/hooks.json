@@ -775,6 +775,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-dropped-image-mark-in-cloud.py'",
+            "timeout": 10,
+            "script": "no-dropped-image-mark-in-cloud.py",
+            "why": "ai-config#3975: GitHub access in a claude.ai cloud session removes an exclamation mark directly before an opening square bracket, code included, and reports success, so an image became a link and a negated pattern came back meaning the opposite (measured 2026-12-25). In a cloud session, DENIES a gh post whose body holds one; images under github.com/user-attachments/ pass. The refusal can always be met by linking the image or describing the pattern. Fails open."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-backtick-in-unquoted-heredoc.py'",
             "timeout": 10,
             "script": "no-backtick-in-unquoted-heredoc.py",

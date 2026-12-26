@@ -21,12 +21,17 @@ HOOK = Path(sys.argv[1] if len(sys.argv) > 1
 
 REQ = ("gh api \"repos/Morrison-Lab/ai-config/pulls/3403/requested_reviewers\" "
        "-X POST -f 'reviewers[]=copilot-pull-request-reviewer[bot]'")
+# The form that takes an effort (ai-config#3967).
+BALANCED = ("gh api \"repos/Morrison-Lab/ai-config/pulls/3403/copilot-code-review\" "
+            "-X POST -f review_effort=balanced")
 
 # (name, command, expect_warning)
 CASES = [
     # --- the measured incident, and the form that actually discharged --------
     ("the incident: request piped to tail", REQ + " --jq '.number' 2>&1 | tail -3", True),
     ("the bare request that discharged", REQ, False),
+    ("a Balanced request piped to tail", BALANCED + " | tail -3", True),
+    ("a bare Balanced request", BALANCED, False),
 
     # --- position is the whole rule -----------------------------------------
     # A request LAST after `&&` is creditable: either it ran and its status is

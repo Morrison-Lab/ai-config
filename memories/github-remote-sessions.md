@@ -184,6 +184,11 @@ Split out of [`github.md`](github.md) (ai-config#694 pattern) at the 1200-line g
     - **Do:** read a GraphQL-backed call's 403 body in a CCR session before assuming there is no substitute --- it names the specific REST route to use.
     - **Don't:** treat a GraphQL failure in one of these sessions as a dead end merely because GraphQL or a GraphQL-backed `gh` subcommand is the path documented elsewhere in this corpus.
 
+## Posts lose an exclamation mark before an opening square bracket
+
+Measured 2026-12-25: a pull request description and an issue comment posted with `gh api` came back without the mark, and the calls reported success.
+What to write instead is in [`link-forge-artifacts`](../shared/writing/link-forge-artifacts.md#check-what-a-forge-write-tool-will-keep) ([ai-config#3975](https://github.com/Morrison-Lab/ai-config/issues/3975)).
+
 ## The proxy refuses git-data writes over REST, but not the PR path or `git push`
 
 Measured 2026-10-02 in a claude.ai cloud/project session, through the agent proxy.

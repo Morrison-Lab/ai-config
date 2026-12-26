@@ -144,7 +144,7 @@ def replay(gha, row, folder, source):
     found = findings(gha, where, row["commit"], row["base"], row["check"], own_settings=False)
     if any(PLACE_RX.search(line)[2] == row["file"] and row["says"] in line for line in found):
         return None
-    return f"{row['mistake']}: `{row['check']}` no longer reports {row['repo']}@{row['commit'][:8]}"
+    return f"{quoted(row['mistake'])}: `{row['check']}` no longer reports {row['repo']}@{row['commit'][:8]}"
 
 
 def last_week(gha, name, checks, days, folder, source):

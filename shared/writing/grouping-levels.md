@@ -6,6 +6,7 @@ psw holds the rules:
 
 - [Heading levels](https://morrison-lab.github.io/psw/chapters/paper-organization.html#heading-levels) for headings.
 - [Navigation groups](https://morrison-lab.github.io/psw/chapters/paper-organization.html#navigation-groups) for a sidebar section or navbar menu that holds one page.
+- [The order of a menu](https://morrison-lab.github.io/psw/chapters/paper-organization.html#menu-order) for the order of a site's pages and groups.
 - [Give each page one topic](https://morrison-lab.github.io/psw/chapters/paper-organization.html#one-topic-per-page) for a page that holds two topics.
 - [Split a page before it grows too long](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#split-a-page-before-it-grows-too-long) for a page that loads slowly.
 
@@ -209,14 +210,8 @@ drop-downs to group them, both in sidebars and menu bars.")
 ### Order
 
 Once the items and the groups are settled, their order is a separate question.
-psw holds the rule: [List the pages of a website's menu in the order in which they build on each other](https://morrison-lab.github.io/psw/chapters/paper-organization.html#menu-order).
-Read that section for how to compare two pages, what to do when each page uses the other, which pages can come first, and what to check after moving a page.
-
-In practice:
-
-- **Do:** derive a menu's order, page by page and group by group, from what each page uses.
-- **Do:** choose either order for two pages when neither uses the other, and do not invent a reason for it.
-- **Don't:** keep the order in which the pages were created, or alphabetical order, when some of the pages use content from others.
+psw's [menu order](https://morrison-lab.github.io/psw/chapters/paper-organization.html#menu-order) rule answers it from what each page uses.
+When neither of two pages uses the other, do not invent a reason for the order you choose.
 
 (Ezra, 2026-09-28: "the ordering of items in the menu bars should follow the natural progression of topics as much as possible."
 psw's example is the navbar that [mds#13](https://github.com/Morrison-Lab/mds/pull/13) reordered.)

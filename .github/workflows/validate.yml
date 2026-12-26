@@ -211,6 +211,8 @@ jobs:
       - name: Run mutate-changed-lines tests
         # ai-config#3941: the sweep itself is run by hand, since it takes minutes.
         run: python3 scripts/test_mutate_changed_lines.py
+      - name: Run heartbeat-worktree-check tests
+        run: python3 scripts/test_heartbeat_worktree_check.py
       - name: Run check-pr-fully-clean tests
         run: python3 scripts/test_check_pr_fully_clean.py
       - name: Run check-validate-duration tests

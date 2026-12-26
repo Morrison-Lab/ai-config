@@ -67,7 +67,7 @@ There is no JS-regex matcher form.
 | OpenCode tool | Transformed | Reachable matchers |
 |---|---|---|
 | `bash` | `Bash` | `Bash` rows work. |
-| `task` | `Task` | `Task` rows work; the `Agent`-matcher slice (e.g. `flag-unassigned-worktree.py`) never fires. |
+| `task` | `Task` | Rows that name `Task` work; every subagent guard names both `Agent` and `Task` (ai-config#3188). |
 | `github_add_issue_comment` | `GithubAddIssueComment` | `mcp__github__.*` patterns never match, so the MCP-matcher slices (`require-agent-disclosure.py`, `no-unauthorized-merge.py`, `warn-pr-create-without-dupe-check.py`, the MCP slice of `flag-unmeasured-timestamp.py`) are inert for MCP calls. Their Bash siblings still cover the CLI paths. |
 
 ## Transcript
@@ -133,7 +133,7 @@ Representative classes, after #3168:
 | `UserPromptSubmit` transcript readers (`remind-ums-after-error.py`, ...) | their transcript half no-ops (no `transcript_path` in the payload) |
 | `Stop` git-state guards (`no-unshipped-commit.py`) | work |
 | `Stop` reply-text guards (`require-stopping-point.py`, `flag-cop-out-offer.py`, `no-placeholder-reply.py`, `no-empty-promise.py`) | silent: the OMO transcript carries no assistant text, so nothing to scan |
-| `Agent`-matcher guard (`flag-unassigned-worktree.py`) | inert (no `Agent` tool name) |
+| Subagent guard (`flag-unassigned-worktree.py`) | binds `Agent\|Task`, so it matches `Task` |
 | MCP-matcher guards | inert (see tool-name mapping) |
 | `SendMessage`-matcher slice of `remind-brief-premises.py` | inert |
 

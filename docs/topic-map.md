@@ -535,5 +535,5 @@ its description does not use (ai-config#949).
 | `shared/writing/semantic-line-breaks.md` | Break lines in prose at major phrase and sentence boundaries  ---  one clause per line, roughly 60 to 80 characters  ---  rather than wrapping at a fixed col... |  |
 | `shared/writing/tag-chat-output.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/writing/timestamp-volatile-claims.md` | For a factual claim about a condition that can change, give the date on which the claim was true, such as "as of 2026-07-24" or "(checked 2026-07)". |  |
-| `shared/writing/visible-attributions.md` | Credit a source where the document's readers can see it. An HTML comment (`<!-- Source: ... -->`), a commit message, or a PR description is not an attributio... |  |
+| `shared/writing/visible-attributions.md` | Credit a source where the document's readers can see it. |  |
 | `shared/writing/visuals-everywhere.md` | Include a visual (graph, diagram, figure) wherever one helps a reader, in new work and in existing content (Ezra, 2026-10-14: "going forward, we want to incl... |  |

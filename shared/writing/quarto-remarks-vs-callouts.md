@@ -68,7 +68,7 @@ Some text stays where it is:
 - a hint inside an exercise, which belongs to that exercise
 - a restatement of the result itself, such as the same equation in Leibniz notation
 - a `.callout-tip` with software advice, such as an R idiom
-- the credit: a final "Source:" line that holds only the citation, or the collapsed "Source" callout ([`visible-attributions`](visible-attributions.md#where-the-credit-goes))
+- the credit: a citation at the end of the sentence it supports, or the collapsed "Source" callout ([`visible-attributions`](visible-attributions.md#where-the-credit-goes))
 
 In practice:
 
@@ -83,9 +83,9 @@ Tracked in [ai-config#7482](https://github.com/Morrison-Lab/ai-config/issues/748
 
 ## Source credits: a bare citation goes in the div, prose goes in a remark
 
-A credit that is only a citation goes inside the definition or result div.
-It is the div's final line, starting "Source:" and followed by the citation.
-One reference adds no commentary to the statement (Ezra, 2026-10-15).
+A credit that is only a citation goes inside the definition or result div (Ezra, 2026-10-15).
+Put it at the end of the sentence it supports, not on a separate "Source:" line, as psw's [Cite at the end of the sentence](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-at-sentence-end) section says.
+One reference adds no commentary to the statement.
 
 Substantial prose about the source or history of the content is commentary.
 Examples are a comparison of notation, an account of who proved what, and a note that a proof is omitted.
@@ -101,7 +101,7 @@ James et al. write the quantity as $\generr$, without the argument.
 :::
 ```
 
-- **Do:** end a definition div with a "Source:" line that holds only the citation.
+- **Do:** end the defining sentence with its citation, as `[@key]`.
 - **Do:** put "James et al. write the quantity as $\generr$, without the argument" in a `#rem-source-` remark.
 - **Don't:** make a one-line remark div whose only content is a citation.
 - **Don't:** put a paragraph of history inside the definition.

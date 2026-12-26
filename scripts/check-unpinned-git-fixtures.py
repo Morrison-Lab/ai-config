@@ -22,6 +22,10 @@ from pathlib import Path
 DEFAULT_TARGETS = (("hooks", "test-*.py"), ("scripts", "test_*.py"))
 
 GIT_CMD_RE = re.compile(r'(?:git|_git)[\s"\'`,()[\]a-zA-Z0-9_]*\b(?:init|clone)\b')
+# A variable that happens to be named clone or init, passed as an argument:
+# `git(clone, "fetch")` runs fetch (ai-config#6432). A subcommand is quoted
+# or follows a space, so it is not removed.
+VARIABLE_ARG_RE = re.compile(r'([(\[,]\s*)(?:init|clone)\b(?=\s*[,)\]./])')
 BRANCH_FLAG_RE = re.compile(r'-b\b|--initial-branch\b|--branch\b|init\.defaultBranch')
 
 STRING_TOKEN_TYPES = {tokenize.STRING} | {
@@ -112,7 +116,7 @@ def main(argv):
             if line_str.startswith("#"):
                 continue
 
-            if not GIT_CMD_RE.search(line_str):
+            if not GIT_CMD_RE.search(VARIABLE_ARG_RE.sub(r'\1', line_str)):
                 continue
 
             call_sites_examined += 1

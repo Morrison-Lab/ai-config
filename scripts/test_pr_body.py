@@ -38,7 +38,7 @@ class CurrentBody(unittest.TestCase):
         self.addCleanup(server.shutdown)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        event = Path(tmp.name) / "event.json"
+        self.event = event = Path(tmp.name) / "event.json"
         event.write_text(json.dumps({"pull_request": {"number": 7}}), encoding="utf-8")
         old = dict(os.environ)
         self.addCleanup(lambda: (os.environ.clear(), os.environ.update(old)))
@@ -48,6 +48,18 @@ class CurrentBody(unittest.TestCase):
 
     def test_reads_the_body_as_it_is_now(self):
         self.assertEqual(current_body("old"), BODY)
+
+    def test_a_dispatched_run_reads_the_pull_request_its_input_names(self):
+        self.event.write_text(json.dumps({"inputs": {"pr_number": "7"}}), encoding="utf-8")
+        self.assertEqual(current_body(""), BODY)
+
+    def test_a_run_that_names_no_pull_request_makes_no_request(self):
+        for payload in ({"inputs": None}, {"inputs": {"pr_number": ""}}, {"after": "0"}):
+            self.event.write_text(json.dumps(payload), encoding="utf-8")
+            out = io.StringIO()
+            with self.subTest(payload), contextlib.redirect_stdout(out):
+                self.assertEqual(current_body("old"), "old")
+                self.assertEqual(out.getvalue(), "")
 
     def test_without_a_token_the_event_body_stands(self):
         del os.environ["PR_BODY_TOKEN"]

@@ -242,6 +242,8 @@ LOCAL_EQUIVALENTS = {
     # A model review run on GitHub; no local equivalent before a push.
     "opencode-code-review": lambda j, b: None,
     "check-caller-permissions": lambda j, b: None,
+    # Dispatches missing PR runs on GitHub on a schedule; nothing to run before a push.
+    "pr-ci-watchdog": lambda j, b: None,
     "cancel-superseded": lambda j, b: None,
     "cleanup-pr-previews": lambda j, b: None,
     "preview-deploy": lambda j, b: None,

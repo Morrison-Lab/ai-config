@@ -1,0 +1,33 @@
+# Starts the PR checks that never started (ai-config#6428). GitHub sometimes delivers
+# no `pull_request` event for a push, so the head carries no review or validate run and
+# cannot be re-run. Every half hour gha's reusable workflow looks at each open, non-draft
+# PR whose head was pushed at least 20 minutes ago, dispatches each workflow listed below
+# that has no run of any event there, and comments once per head. Its job log lists what
+# it looked at.
+#
+# List only workflows that run on every PR, with no path filter, and that check the PR
+# named by their `pr_number` input as their `pull_request` run does.
+name: PR CI watchdog
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pr-ci-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    permissions:
+      actions: write
+      issues: write
+      checks: read
+      pull-requests: read
+      contents: read
+    uses: Morrison-Lab/gha/.github/workflows/pr-ci-watchdog.yml@v3
+    with:
+      workflows: validate.yml, claude-review.yml, opencode-code-review.yml

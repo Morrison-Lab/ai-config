@@ -426,6 +426,12 @@ Flag a paraphrase the verbatim-matching hook cannot see.
 Read the prompt; do not report `hooks/no-handoff-of-denied-action.py`'s verdict as your finding.
 See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md).
 
+## Agents that stopped without a report
+
+On a transcript that dispatches agents into worktrees, look at each heartbeat that ended with nothing to report while an agent was still out.
+Flag one that did not look at that agent's commits, with `scripts/heartbeat-worktree-check.py` or `git log` in its worktree: an agent can commit, stop to wait on its own check run, and never report
+([ai-config#4974](https://github.com/Morrison-Lab/ai-config/issues/4974)).
+
 ## A check turned off by the diff
 
 On a diff in a repository that calls gha's checks, look for a change that makes a check report less: a new `paths-ignore` entry, `fail: false`, an allow comment, a removed caller, or a word added to an allowlist.

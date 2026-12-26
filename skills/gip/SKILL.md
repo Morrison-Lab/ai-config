@@ -210,6 +210,9 @@ ordering correctly. Don't try to parallelize it. GII keeps going through that
 remainder without pausing for merges — a clean-but-unmerged base is stacked on,
 not waited on (see [`stack-dont-pause`](../../shared/workflow/stack-dont-pause.md)).
 
+While agents are out, run `python3 scripts/heartbeat-worktree-check.py <worktree>=<time of its last report>` on every heartbeat, with one argument per agent (`=never` before its first report).
+It lists commits that no report covers, which is how an agent that stopped while "waiting" shows up.
+
 ### 6. Combined report (orchestrator)
 
 Before assembling the report, **verify cross-agent artifacts post-batch**:

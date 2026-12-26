@@ -379,6 +379,10 @@ Do not use the pay-as-you-go path `/zen/v1`, which has no funds and returns 402 
   judge from the diff alone and answer now" in the prompt returned `VERDICT: CLEAN` ([gha#2257 relay](https://github.com/Morrison-Lab/gha/pull/2257#issuecomment-7330697734)).
 
   - **Do:** tell a free reviewer in the prompt that it has no tools and must judge from the diff, and print `reasoning_content` when `content` comes back empty, to see why.
+  - **Do:** build the diff with `git diff origin/main...HEAD`, over every file it names.
+    A diff limited to the files of the PR's own non-merge commits left out subfiles that a merge commit had added, and the reviewer reported their text as lost ([mds#943](https://github.com/Morrison-Lab/mds/pull/943)).
+  - **Do:** answer a false finding with evidence, such as a browser test, state that evidence in the prompt, and send the read again.
+    That gave a clean second read on [mds#939](https://github.com/Morrison-Lab/mds/pull/939) and [mds#944](https://github.com/Morrison-Lab/mds/pull/944).
   - **Don't:** read an empty `parse-sse.py` output as a timeout and retry the same prompt unchanged.
 
   On 2026-12-02, in a cloud session reviewing [ai-config#6375](https://github.com/Morrison-Lab/ai-config/pull/6375), every paid Go model returned `GoUsageLimitError` with `limitName` `monthly` ("resets in 6d 3h").

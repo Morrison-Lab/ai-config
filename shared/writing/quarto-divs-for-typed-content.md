@@ -15,6 +15,8 @@ This file holds only what an agent needs in addition.
 - [`divs-and-spans.md`](../../skills/quarto-authoring/references/divs-and-spans.md): nesting.
   Layout wrappers and callouts may contain a theorem-type div.
 
+## Solutions and hints
+
 A solution div carries a `#sol-` id, and it is `::: solution` or the `.sol` class that [gha's `student-qmd`](https://github.com/Morrison-Lab/gha/tree/main/student-qmd) removes from student copies.
 Use the one the repository already uses.
 A hint goes inside its exercise when it helps with that exercise, and in a `.callout-tip` otherwise.

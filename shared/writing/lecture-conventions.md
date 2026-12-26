@@ -69,7 +69,7 @@ This fragment is the agent-facing copy: follow the rules, and link to psw instea
 
 ## Content
 
-- **State the notation, and name the alternatives** a reader will meet in other sources, in the definition div or a callout beside it.
+- **State the notation, and name the alternatives** a reader will meet in other sources, in the definition div, or in a remark or callout beside it, until [psw#1032](https://github.com/Morrison-Lab/psw/issues/1032) picks one place.
 - **Name synonyms and near-synonyms** where a term is defined, and say which one the notes use.
   Put every alias in the `#def-` div title, as in "Risk, expected loss, population risk, true risk, generalization error, expected prediction error", and bold each alias where the definition names it, including the name another source uses, such as a textbook's (Ezra, 2026-10-15).
   The rule holds in every repository, including `mds`, `pds`, `sds`, `lds` and `rme`.

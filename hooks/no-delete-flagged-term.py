@@ -62,6 +62,9 @@ FINDING = re.compile(r"^\s+(?P<path>.+?):(?P<line>\d+): \[(?P<rule>[\w-]+)\] (?P
 QUOTED = re.compile(r"^(?:Bold term )?'(?P<term>.+?)' (?:is a defined term|has no definition)")
 
 
+LINK = re.compile(r"\[([^\[\]]*)\]\([^()\s]*\)")
+
+
 def _notes_checks():
     if load_sibling is None:
         return None
@@ -92,7 +95,12 @@ def replaced_blocks(before: str, after: str):
 
 
 def count(term: str, text: str) -> int:
-    """Whole-word, case-blind uses of `term`, its words allowed to wrap across lines."""
+    """Whole-word, case-blind uses of `term`, its words allowed to wrap across lines.
+
+    A link counts as its text, so `[instruction](#def-instruction)s` holds
+    "instructions" (ai-config#6238).
+    """
+    text = LINK.sub(r"\1", text)
     words = term.split()
     if not words:
         return 0

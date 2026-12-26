@@ -238,10 +238,28 @@ def test_passes_pinned_call_sharing_the_closing_quote_line():
     return True
 
 
+def test_reads_a_variable_named_clone_as_no_subcommand():
+    call = "g" + "it"
+    quiet = [f'    {call}(clone, "fetch", "-q")', f'    {call}(tmp, clone, "fetch")',
+             f'    {call}(init.parent, "status")']
+    flagged = [f'    {call}(clone, "clone", url)', f'    {call}(clone, "init", "-q")',
+               f'    {call}("clone", url)', f'    run("({call} init)")']
+    with tempfile.TemporaryDirectory() as tmp:
+        target = Path(tmp) / "test_variable.py"
+        target.write_text("\n".join(["def build(tmp):", *quiet, *flagged, ""]), encoding="utf-8")
+        r = run(str(target))
+    ok = examined(len(flagged)) in r.stdout and all(line.strip() in r.stdout for line in flagged)
+    print("PASS" if ok else "FAIL", "a variable named clone is not the clone subcommand")
+    if not ok:
+        print(r.stdout)
+    return ok
+
+
 def main():
     os.chdir(Path(__file__).resolve().parent.parent)
     results = [
         test_baseline_passes(),
+        test_reads_a_variable_named_clone_as_no_subcommand(),
         test_reports_site_after_bare_closing_triple_quote(),
         test_skips_call_site_inside_a_multiline_string(),
         test_reports_unpinned_call_sharing_the_opening_quote_line(),

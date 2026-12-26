@@ -30,6 +30,8 @@ What counts:
     "that thread", "the ab12-03 session"). Any other word before it, as in
     "the R session", "a training session" or "the support thread", names
     nothing to link, so it is not a mention.
+  - "Thread pool", "thread count" and "thread safety" are about operating
+    system threads, so they name no project thread (ai-config#6251).
   - A session or thread word inside a hyphenated compound ("the thread-link
     warning") names no session (ai-config#6912). A possessive in a general
     description ("its session log") still counts, since the text alone cannot
@@ -58,7 +60,9 @@ MENTION = re.compile(
 # session or thread, however it is named ("the ab12-03 session", "the runner
 # thread", "that session"). The word before it decides: a determiner that
 # names this session or an unspecific one is not a mention.
-GENERIC = re.compile(r"(?<![\w-])([\w-]+) (sessions?|threads?)\b(?!-\w)", re.I)
+NOT_A_MENTION = r"(?!-\w| (?:pools?|counts?|safety)\b)"
+GENERIC = re.compile(
+    r"(?<![\w-])([\w-]+) (sessions?|threads?)\b" + NOT_A_MENTION, re.I)
 POINTING = {"the", "that", "those", "other", "another", "my", "our", "their",
             "its", "previous", "earlier", "prior", "parent", "child",
             "sibling"}
@@ -69,7 +73,7 @@ HOST_ID = re.compile(r"[a-z]+\d+-\d+", re.I)
 # technical or forge thread instead and stay exempt.
 NAMED_THREAD = re.compile(
     r"(?<![\w-])(?:the|that|those|other|another|my|our|their|its|your)"
-    r" ([\w-]+) threads?\b(?!-\w)", re.I)
+    r" ([\w-]+) threads?\b" + NOT_A_MENTION, re.I)
 TECHNICAL_THREAD = {
     "main", "worker", "review", "support", "comment", "email", "forum",
     "discussion", "reply", "background", "conversation", "os", "kernel", "gui",

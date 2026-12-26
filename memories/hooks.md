@@ -503,6 +503,8 @@ When authoring a new hook:
    [ai-config#5678](https://github.com/Morrison-Lab/ai-config/pull/5678) spent four review rounds on a hand-written one before switching to the splitter.
    [`shell.md`](shell.md#a-hook-that-parses-bash-commands-reuses-scriptslibshellcmdpy) has the case.
    A test that runs `git` calls `isolate_test_process()` from `scripts/lib/git_config_env.py` right after its imports, before any fixture.
+   Its `git init` and `git clone` fixtures pin the branch (`-b main`), since the default branch name varies by machine;
+   `scripts/check-unpinned-git-fixtures.py` fails one that does not.
    Without that call, an inherited `GIT_DIR` or `OLDPWD` sends the test's commits to the caller's checkout when the file is run on its own ([ai-config#6744](https://github.com/Morrison-Lab/ai-config/issues/6744)).
    `scripts/test_git_config_env.py` fails when a suite that passes a `"git"` argument list lacks the call.
 3. Register the hook in [`hooks/hooks.json`](../hooks/hooks.json) under the correct event and matcher.

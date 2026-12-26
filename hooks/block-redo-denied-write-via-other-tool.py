@@ -518,6 +518,10 @@ def _shell_targets(tool_input):
                     m = RX_URL_NUM.search(tok)
                     if m:
                         num = int(m.group(1))
+                    # The merge gate reads only ASCII digits. Other digits
+                    # must not hide a retry of the same write from this one.
+                    elif tok.isdecimal() and not tok.isascii():
+                        num = int(tok)
             if num is None:
                 continue
             repo = repo.lower() if repo else None

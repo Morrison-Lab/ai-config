@@ -148,7 +148,7 @@ These steps come from [dds#137](https://github.com/Morrison-Lab/dds/pull/137).
 
 - **Do:** check each use on its own, because one old anchor can need two targets.
 - **Don't:** take the new target from `anchor-index.json` alone.
-  On dds#137 it gave the wrong sense for affine function, noise, and standard error.
+  On [dds#137](https://github.com/Morrison-Lab/dds/pull/137) it gave the wrong sense for affine function, noise, and standard error.
 
 ## Relationship to other skills
 

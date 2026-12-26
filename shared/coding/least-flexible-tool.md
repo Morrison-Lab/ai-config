@@ -145,9 +145,9 @@ leaving the next.
 That `Don't` fires on a second *widening*.
 Here a widening and a run of **narrowings** sit in one matcher's history, which is the same rule from the other side: a pattern that cannot locate a token is equally unable to decide either direction.
 
-`COMMENT_FLAG_RE` in `hooks/require-agent-disclosure.py` decides whether a `gh issue|pr close|reopen` segment posts a comment, which it does only when `--comment` or its shorthand `-c` is present.
-It is defined on [ai-config#2185](https://github.com/Morrison-Lab/ai-config/pull/2185)'s branch only, that PR being open as of 2026-08-24.
-Its short-flag alternative was edited four times on that branch, through five forms.
+`COMMENT_FLAG_RE` in `hooks/require-agent-disclosure.py` decided whether a `gh issue|pr close|reopen` segment posts a comment, which it does only when `--comment` or its shorthand `-c` is present.
+The hook no longer has that pattern: it now splits the command into words and options, and looks for the option.
+The pattern's short-flag alternative was edited four times on the branch of [ai-config#2185](https://github.com/Morrison-Lab/ai-config/pull/2185), through five forms.
 It began as `-c\s`, matching only the spaced spelling.
 `-c(?:\s|=|\S)` accepts the attached and `=` spellings `gh` also takes, and puts `-c` within reach of the middle of a word --- executed against a **compliant** `gh issue close 5 -R Morrison-Lab/ai-config`, it is the one of the five that warns, on the `-co` inside `ai-config`.
 Then three left-boundary conditions, in that order: `(?<![\w-])`, `(?<![\w\-"'])` once a preceding quote was found to slip past, and `(?<![^\s])` at `15b63d91`.
@@ -155,7 +155,7 @@ Then three left-boundary conditions, in that order: `(?<![\w-])`, `(?<![\w\-"'])
 Every one of those four edits asks where a token's boundaries are, so they are one finding about tokenization wearing four costumes.
 The last of them answered it by hand-rolling a boundary test rather than by asking what already computes one.
 `shlex` is in the standard library and nine hooks in this repo already imported it at the first of those forms, so the layer that would answer the question was reachable throughout.
-The layer change is **filed rather than shipped**, as [ai-config#2189](https://github.com/Morrison-Lab/ai-config/issues/2189), so this records a diagnosis rather than a demonstrated repair.
+The layer change was filed rather than shipped, as [ai-config#2189](https://github.com/Morrison-Lab/ai-config/issues/2189), and shipped four months later.
 
 **The paragraph above makes no claim about which form answered which, deliberately.**
 Two of the commits are concurrent siblings merged back together (see [`claim-pr`](../workflow/claim-pr.md)'s second-occurrence entry), so listing order does not carry the causal order there, and successive review rounds each refuted a different reconstruction of it.

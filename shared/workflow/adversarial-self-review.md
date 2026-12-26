@@ -599,7 +599,7 @@ A cross-vendor pass on that same head then returned 11 findings, 8 of them block
 **State what is observable, which is narrower than it first looks.**
 That verdict also lists nine verification steps it ran, so "it probed less" is a claim about effort that those steps weigh against, and at least one other explanation fits --- the reviewer probed normally and the diff was, in its own words, "almost entirely prose/documentation plus one well-isolated, warn-only hook with unusually thorough self-testing".
 What is observable is that **the history entered the justification**: a reason for finding nothing was supplied by the artifact rather than derived from the diff.
-That is enough, because a verdict resting partly on prior rounds is partly a re-reading of those rounds, so it is worth less as corroboration than its independence suggests --- however hard it worked.
+That is enough, because a verdict resting partly on prior rounds is partly a re-reading of those rounds, so it is worth less as corroboration than its independence suggests --- however hard the reviewer worked.
 
 **A `# round-N` marker is a changelog of past MISSES, not a certificate of coverage.**
 It records that one defect was found there once.

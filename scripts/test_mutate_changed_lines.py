@@ -82,7 +82,8 @@ def sweep(top, name, files, *args):
     git(repo, "init", "-q", "-b", "main")
     git(repo, "config", "user.name", "T")
     git(repo, "config", "user.email", "t@example.org")
-    write(repo, {"hooks/a.py": SUBJECT, "scripts/b-c.py": SUBJECT, "scripts/lib/d.py": SUBJECT})
+    write(repo, {"hooks/a.py": SUBJECT, "scripts/b-c.py": SUBJECT, "scripts/lib/d.py": SUBJECT,
+                 "hooks/e.sh": "exit 1\n"})
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "Start")
     write(repo, files)
@@ -159,13 +160,17 @@ def main():
         code, out = sweep(top, "lib", {"scripts/lib/d.py": CHANGED})
         check("a file with no suite is named",
               code == 2 and "NOT EXAMINED scripts/lib/d.py" in out, out)
+        code, out = sweep(top, "shell", {"hooks/e.sh": "exit 0\n",
+                                         "hooks/test-e.py": "pass\n"})
+        check("a shell file is named for what it is",
+              code == 2 and "NOT EXAMINED hooks/e.sh: only Python files" in out, out)
         code, out = sweep(top, "capped", {"hooks/a.py": CHANGED,
                                           "hooks/test-a.py": HOOK_SUITE + FULL}, "--max", "1")
         check("a cap is not a clean result", code == 2 and "1 not run" in out, out)
         loop = SUBJECT + "\n\ndef wait(n):\n    while n > 0:\n        n -= 1\n    return n\n"
         code, out = sweep(top, "loop", {"hooks/a.py": loop, "hooks/test-a.py":
-                                        HOOK_SUITE + "assert s.wait(3) == 0\n"
-                                        "assert s.wait(0) == 0\n"}, "--timeout", "3")
+                                        HOOK_SUITE + "assert s.wait(0) == 0\n"
+                                        "assert s.wait(3) == 0\n"}, "--timeout", "3")
         check("a mutant that hangs is killed", code == 0 and "killed 1" in out, out)
         code, out = sweep(top, "none", {"hooks/other.txt": "x\n"})
         check("nothing to mutate is not a clean result", code == 2, out)

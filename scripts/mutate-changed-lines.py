@@ -23,8 +23,8 @@ hand-run sweep reads as "survived" are ruled out before any result is counted:
     the copy rather than some other file.
 
 A survivor is a line no case pins, or an equivalent mutant. Read each one.
-Files under scripts/lib and shell hooks have no suite of their own here, and
-are listed as not examined.
+Files under scripts/lib have no suite of their own here, and a shell file
+cannot be parsed into mutants. Both are listed as not examined.
 
 Exit 0 every mutant was killed, 1 at least one survived, 2 nothing was
 attempted, or a file could not be examined.
@@ -86,10 +86,10 @@ def changed_lines(root, base, path):
 def suite_for(root, path):
     """The suite that tests path, or None."""
     folder, name = os.path.split(path)
-    stem, ext = os.path.splitext(name)
+    stem = os.path.splitext(name)[0]
     names = {"hooks": f"test-{stem}.py", "scripts": f"test_{stem.replace('-', '_')}.py"}
     suite = os.path.join(folder, names.get(folder, ""))
-    return suite if ext == ".py" and (root / suite).is_file() else None
+    return suite if (root / suite).is_file() else None
 
 
 def is_suite(path):
@@ -310,6 +310,9 @@ def survivors(copies, path, suite, mutants, timeout):
 
 def examine(root, copies, base, path, args):
     """Print one file's verdicts. Returns (attempted, survived, problems)."""
+    if not path.endswith(".py"):
+        print(f"NOT EXAMINED {path}: only Python files can be mutated")
+        return 0, 0, 1
     suite = suite_for(root, path)
     if not suite:
         print(f"NOT EXAMINED {path}: no suite of its own")

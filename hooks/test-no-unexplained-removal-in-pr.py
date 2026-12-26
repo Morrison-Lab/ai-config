@@ -145,6 +145,12 @@ def main():
                   "-f body='Tidy.'")
         check("gh api names the item", run(repo, create.format("O/R"))[0] == "deny")
         check("another repository passes", run(repo, create.format("o/other"))[0] is None)
+        git(repo, "remote", "set-url", "origin", "git@github.com:o/r.git")
+        check("an ssh remote names the item", run(repo, create.format("o/r"))[0] == "deny")
+        git(repo, "remote", "set-url", "origin", "https://github.com/big-o/r.git")
+        check("an owner that only ends the same passes",
+              run(repo, create.format("o/r"))[0] is None)
+        git(repo, "remote", "set-url", "origin", "https://github.com/o/r.git")
         mcp = {"tool_name": "mcp__github__create_pull_request", "tool_input": {
             "owner": "o", "repo": "r", "title": "T", "head": "work", "base": "main",
             "body": "Tidy."}}

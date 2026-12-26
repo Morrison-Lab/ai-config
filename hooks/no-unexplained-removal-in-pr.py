@@ -136,7 +136,9 @@ def same_repo(cwd, target):
     if not target or not all(target):
         return True
     url = (git(cwd, "remote", "get-url", "origin") or "").strip().lower()
-    return re.sub(r"\.git$", "", url).endswith("/".join(target).lower())
+    # The separator keeps big-o/r from reading as o/r.
+    name = re.escape("/".join(target).lower())
+    return bool(re.search(r"[/:]" + name + r"(?:\.git)?/?$", url))
 
 
 def pushed(command, cwd, size):

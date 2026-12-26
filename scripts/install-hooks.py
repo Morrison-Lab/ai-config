@@ -45,9 +45,10 @@ itself the outage described below.
 
 A hook that an older manifest bound once per tool, and that this one binds
 under a single name list, is reported as DOUBLED, since both groups would fire
-it. `--fix` removes the narrower binding (ai-config#7232). A copy of a hook
-that the user edited is never removed. It is listed as KEPT, and `--fix` does
-not add the merged binding over one that is the only copy on some tool.
+it. `--fix` removes the narrower binding (ai-config#7232), also when only its
+timeout is shorter than the repo's. A copy of a hook that the user edited in any
+other way is never removed. It is listed as KEPT, and `--fix` does not add the
+merged binding over one that is the only copy on some tool.
 
 ## `--check`
 
@@ -212,7 +213,7 @@ def classify(settings: dict, entry: dict, hooks_dir: Path) -> str:
         return "missing"
     if not (hooks_dir / entry["script"]).exists():
         return "stale"
-    if found["command"].startswith(OLD_PYTHON) or short_timeout(found, entry):
+    if found["command"].startswith(OLD_PYTHON) or needs_timeout(found, entry):
         return "outdated"
     return "registered"
 
@@ -221,9 +222,22 @@ def short_timeout(found: dict, entry: dict) -> bool:
     """Whether FOUND gives the hook less time than ENTRY does (ai-config#7496).
 
     A hook that times out lets the call through. A longer time, or none, is
-    the user's own choice and stays.
+    the user's own choice and stays. So does a timeout that is not a number,
+    which Claude Code itself has to judge.
     """
-    return bool(found.get("timeout")) and found["timeout"] < entry.get("timeout", 0)
+    given = found.get("timeout")
+    is_number = isinstance(given, (int, float)) and not isinstance(given, bool)
+    return is_number and 0 < given < entry.get("timeout", 0)
+
+
+def needs_timeout(found: dict, entry: dict) -> bool:
+    """Whether FOUND is this script's own binding of ENTRY with too short a timeout.
+
+    `find_entry` matches any command that holds the script's name, so another
+    hook, such as `my-<script>`, can be found. Its timeout is not ours to raise.
+    """
+    command = found["command"].replace(OLD_PYTHON, NEW_PYTHON, 1)
+    return command == command_for(entry) and short_timeout(found, entry)
 
 
 def upgrade_entry(settings: dict, entry: dict) -> None:
@@ -231,7 +245,7 @@ def upgrade_entry(settings: dict, entry: dict) -> None:
     found = find_entry(settings, entry)
     if found["command"].startswith(OLD_PYTHON):
         found["command"] = found["command"].replace(OLD_PYTHON, NEW_PYTHON, 1)
-    if short_timeout(found, entry):
+    if needs_timeout(found, entry):
         found["timeout"] = entry["timeout"]
 
 

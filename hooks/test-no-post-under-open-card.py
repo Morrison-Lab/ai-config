@@ -143,12 +143,22 @@ check("a second posting of a question passes", card_reason(transcript(ONCE)) == 
 check("a third posting of a question is denied", "already been posted 2 times" in card_reason(transcript(TWICE)))
 check("the denial asks for no option list, which another hook denies",
       "with no list of options" in card_reason(transcript(TWICE)))
-spec = importlib.util.spec_from_file_location("plain", os.path.join(HERE, "no-plain-text-choice.py"))
-plain = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(plain)
-WAITS = "The page split waits on your choice between two layouts, and I will ask on a card when you next write."
+def sibling(filename):
+    """Another hook of this directory, loaded as a module."""
+    spec = importlib.util.spec_from_file_location("sibling", os.path.join(HERE, filename))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+plain = sibling("no-plain-text-choice.py")
+waits = sibling("no-unspecified-wait-on-user.py")
+WAITS = "The page split waits on your answer to one question: which layout should the page use."
 check("the sentence the denial asks for passes no-plain-text-choice",
       plain.denial({"tool_name": POST, "tool_input": {"text": WAITS}}) is None)
+check("it passes no-unspecified-wait-on-user too", not waits.find_unspecified(WAITS))
+check("a sentence that names no question does not",
+      waits.find_unspecified("The page split waits on your answer."))
 check("extra spaces do not make it a new question", card_reason(transcript(TWICE), " Pick?\n") != "")
 check("a different question passes", card_reason(transcript(TWICE), "Merge it?") == "")
 check("a question with no text passes", card_reason(transcript(TWICE), None) == "")

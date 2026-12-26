@@ -485,6 +485,23 @@ with tempfile.TemporaryDirectory() as tmp:
           and settings_path.read_text(encoding="utf-8") == longer)
     timeouts(lambda hook: hook.pop("timeout", None))
     check("an entry with no timeout stays", install().returncode == 0)
+    timeouts(lambda hook: hook.update(timeout="3"))
+    worded = install()
+    check("a timeout that is not a number stays, and does not crash the run",
+          worded.returncode == 0 and "outdated=0" in worded.stdout)
+
+    # Another hook whose file name ends in a registered script's name.
+    def rename(hook):
+        if "/flag-dispatch-over-uncommitted.py" in hook["command"]:
+            hook.update(command='node "/proj/hooks/my-flag-dispatch-over-uncommitted.py"',
+                        timeout=1)
+    timeouts(rename)
+    foreign = settings_path.read_text(encoding="utf-8")
+    ran = install("--fix")
+    check("the case holds another hook with a short timeout", "my-flag-dispatch" in foreign)
+    check("--fix leaves another hook's short timeout alone",
+          "Traceback" not in ran.stderr
+          and settings_path.read_text(encoding="utf-8") == foreign)
     write_settings(home, json.loads(current))
 
     # --- an install from before name lists were merged (ai-config#7232) --------

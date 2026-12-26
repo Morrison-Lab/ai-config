@@ -69,6 +69,11 @@ The rest are prose because no condition in the transcript can decide them.
   Never ask him to type that act again ("sweep", "open the PR in X") after he tapped it (Ezra, 2026-11-18: "you're asking for too much work from me", ai-config#5839).
   The PR hooks read verified taps through `scripts/lib/card_answer.py`;
   a merge still needs his typed `mwc`, and card text never counts as one.
+  A tap satisfies those hooks but not the auto-mode classifier of a Remote Control session, which sees the tap only as a relayed note.
+  - **Do:** when that classifier, and not a hook, refuses a step on Ezra's device and [`ask-for-manual-approval`](ask-for-manual-approval.md) leaves only an ask, skip the card.
+    Ask once for the typed line that names the step, in a fenced block.
+  - **Don't:** post a card for such a step and then ask for the typed line as well.
+    On 2026-12-04 the classifier refused a write on a lab host again after he tapped "Write the drop-ins", so he acted twice for one decision ([ai-config#6502](https://github.com/Morrison-Lab/ai-config/issues/6502)).
 - When a thread is blocked only because its session predates a hook fix (a hook reaches only sessions started after the merge, from the synced plugin snapshot), restart the work in a fresh thread session instead of asking Ezra to type the old hook's word.
   The coordinator does the restart, with the blocked thread's state in the new brief.
   Collect every typed ask that is still unavoidable (a classifier line, an `mwc` line) into one post, in one fenced block, rather than one post per thread.
@@ -275,3 +280,7 @@ The rest are prose because no condition in the transcript can decide them.
 - Ask for `mwc` only once the whole stack is ready: green on every head (all checks, paged) with a clean review of each head.
   Post that as one line when it is true, not before.
   Not hookable: readiness depends on live GitHub state.
+- When the question is whether to merge a content PR, give the typed merge line in the same turn as the card, in a fenced block in a message before it.
+  A tap is not merge permission, so a card alone makes him act twice, as on Morrison-Lab/lds#3710 (2026-12-04, [ai-config#6517](https://github.com/Morrison-Lab/ai-config/issues/6517)).
+  - **Do:** give the `mwr` line when the open item is a review finding you rebutted, since the checker refuses that merge under `mwc`.
+  - **Don't:** write a card option that says he will type the merge line afterwards.

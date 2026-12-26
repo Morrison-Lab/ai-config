@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Tests for scripts/lib/git_config_env.py."""
+"""Tests for scripts/lib/git_config_env.py, and that every hook suite running git uses it."""
+import glob
 import os
+import re
 import subprocess
 import sys
 import tempfile
 from unittest.mock import patch
 
+HOOKS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks")
 LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib")
 sys.path.insert(0, LIB)
 import git_config_env as gce  # noqa: E402
@@ -89,6 +92,31 @@ with tempfile.TemporaryDirectory(prefix="git-config-env-") as tmp:
     gce.drop_caller_checkout(env, "/scratch")
     check("PATH, HOME and PWD are left alone",
           env == {**untouched, "OLDPWD": "/scratch"}, env)
+
+RUNS_GIT = re.compile(r"""[\[(]\s*["']git["']\s*,""")
+ISOLATES = re.compile(r"^isolate_test_process\(\)$", re.M)
+
+
+def lacks_isolation(source):
+    """True when a suite passes a "git" argv and does not isolate itself first."""
+    git_call, isolated = RUNS_GIT.search(source), ISOLATES.search(source)
+    return bool(git_call) and (not isolated or isolated.start() > git_call.start())
+
+
+ARGV = 'subprocess.run(["git", "status"])\n'
+check("a suite with no isolate_test_process() call is reported", lacks_isolation(ARGV))
+check("a suite that calls it after git is reported",
+      lacks_isolation(ARGV + "isolate_test_process()\n"))
+check("a suite that calls it first passes",
+      not lacks_isolation("isolate_test_process()\n" + ARGV))
+sources = {}
+for path in sorted(glob.glob(os.path.join(HOOKS, "test-*.py"))):
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        sources[os.path.basename(path)] = fh.read()
+runs_git = [name for name, text in sources.items() if RUNS_GIT.search(text)]
+check(f"hook suites that run git were found ({len(runs_git)} of {len(sources)})", runs_git)
+bad = [name for name in runs_git if lacks_isolation(sources[name])]
+check("every hook suite that runs git calls isolate_test_process() first", not bad, bad)
 
 print(f"{len(failures)} failure(s)")
 sys.exit(1 if failures else 0)

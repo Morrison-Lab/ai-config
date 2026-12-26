@@ -10,6 +10,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from git_config_env import isolate_test_process  # noqa: E402
+
+isolate_test_process()
+
 # Stay offline: no amwr marker read (ai-config#3946, step 3). The off
 # switch only takes an amwr grant away; the amwr tests patch repo_amwr.
 os.environ["AI_CONFIG_AMWR_OFF"] = "1"

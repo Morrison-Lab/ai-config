@@ -137,12 +137,17 @@ LATER_RX = re.compile(
     r"\b(?:retry|try again|re-?run|rerun|check back|come back to it|revisit|resume|pick (?:it|this) up)"
     r"(?:\s+(?:it|again|the\s+(?:(?:" + PROVIDER[2:-2] + r"|cross-model)\s+)?"
     r"(?:read|review)|" + PROVIDER[2:-2] + r"))?\s+(?:on\s+|in\s+)?" + TIME
-    + r"|\b(?:until|till|wait(?:s|ing)? (?:for|until))\s+" + TIME, re.I)
+    # "Parked until Monday" waits; "CI is green until Monday" does not.
+    + r"|\b(?:parked|park|parking|held|hold|holding|paused|blocked|on hold"
+    r"|wait(?:s|ing)?)\b(?:\s+[\w'-]+){0,3}?\s+(?:until|till|for)\s+" + TIME, re.I)
 # A sentence that refuses the wait, or reports that nothing waits.
 REFUSE_RX = re.compile(
     r"(?:\b(?:rather than|instead of|without|never|won't|will not|don't|do not|not"
     r"|no longer|nothing|stopped|none of \w+(?: \w+)?|no \w+ (?:is|are)|denies|deny|denied|blocks|refuses|forbids|catches|flags)"
-    r"\W+(?:\w+\W+){0,2}?(?:wait|park|hold|block))", re.I)
+    r"\W+(?:\w+\W+){0,2}?(?:wait|park|hold|block))"
+    # "Waiting for the OpenCode reset is not allowed": the refusal comes last.
+    r"|\b(?:is|are)\s+(?:not allowed|never allowed|forbidden|prohibited|banned|ruled out"
+    r"|not an option|not ok(?:ay)?)\b", re.I)
 # A route the work took: past or present, never a plan.
 TOOK = (
     r"\b(?:posted|posting|used|using|took|taking|ran|running|applied|applying"

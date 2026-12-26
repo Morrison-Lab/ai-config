@@ -103,6 +103,8 @@ PASSED = [
     "Waiting on the Claude review quota; the OpenCode read was clean.",
     "OpenCode is back; I'll merge after CI returns.",
     "OpenCode is back, then I'll run the read.",
+    "Waiting for the OpenCode reset is not allowed.",
+    "OpenCode is at its limit. CI is green until Monday.",
     "OpenCode hit its limit, so I switched to OpenRouter instead. I'll merge when CI returns.",
     "OpenCode read clean. The Claude review hit its usage limit, so the merge waits until it resets.",
     "The cross-model read was clean. Holding for the Claude review, which hit its quota and resets at 5pm.",

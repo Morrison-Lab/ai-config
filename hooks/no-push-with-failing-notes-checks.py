@@ -115,7 +115,6 @@ CHECKS = {
         "inputs": {"globs": "GLOBS", "paths-ignore": "PATHS_IGNORE", "config": "CONFIG"},
         "base": "BASE_REF",
         "fail": "FAIL",
-        "extra": {"TYPOS_TARGET": "."},
     },
     "check-self-credits": {
         "script": "check-self-credits/check-self-credits.py",
@@ -607,6 +606,16 @@ def typos_dir(gha_dir: str) -> str | None:
     return os.path.dirname(found) if found and os.path.basename(found) == "typos" else None
 
 
+def add_typos(env: dict, gha_dir: str) -> str | None:
+    """Point a check-typos run at its program; return why it cannot run, or None."""
+    bin_dir = typos_dir(gha_dir)
+    if bin_dir is None:
+        return "no `typos` program; run `pip install typos`"
+    env.update(TYPOS_BIN_DIR=bin_dir)
+    env.setdefault("TYPOS_TARGET", ".")
+    return None
+
+
 def run_check(git_root: str, gha_dir: str, call: dict, base: str, terms_dirs: str = ""):
     """Run one check; return (name, status, output) with status ok|fail|error."""
     if call.get("kind") == "bundled":
@@ -631,10 +640,9 @@ def run_check(git_root: str, gha_dir: str, call: dict, base: str, terms_dirs: st
     if terms_dirs and call["name"] == "check-term-links":
         env["TERM_LINKS_TERMS_DIRS"] = terms_dirs
     if call["name"] == "check-typos":
-        bin_dir = typos_dir(gha_dir)
-        if bin_dir is None:
-            return call["name"], "error", "no `typos` program; run `pip install typos`"
-        env["TYPOS_BIN_DIR"] = bin_dir
+        missing = add_typos(env, gha_dir)
+        if missing:
+            return call["name"], "error", missing
     try:
         proc = subprocess.run([sys.executable, script], capture_output=True, text=True,
                               cwd=git_root, env=env, timeout=CHECK_TIMEOUT)
@@ -674,6 +682,10 @@ def run_bundled(git_root: str, gha_dir: str, call: dict, base: str):
     # Inherited variables with the check's own prefix are dropped; nothing else is touched.
     env = {k: v for k, v in os.environ.items() if not k.startswith(prefix)}
     env.update(assigns)
+    if name == "check-typos":
+        missing = add_typos(env, gha_dir)
+        if missing:
+            return name, "error", missing
     command = [sys.executable] + [os.path.join(gha_dir, a[len(".gha/"):]) if a.startswith(".gha/") else a
                                   for a in call["command"][1:]]
     try:

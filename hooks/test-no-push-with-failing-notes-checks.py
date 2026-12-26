@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from git_config_env import isolate_test_process  # noqa: E402
@@ -75,6 +76,10 @@ TYPOS_ACTION = """inputs:
     default: 'abc123'
   fail:
     default: 'true'
+runs:
+  steps:
+    - env:
+        TYPOS_BASE_REF: ${{ inputs.base-ref }}
 """
 
 
@@ -634,30 +639,41 @@ if os.name == "posix":  # the installer is a shell script, and Windows names the
     open(os.path.join(on_path, "typos"), "w", encoding="utf-8").write("")
     os.chmod(os.path.join(on_path, "typos"), 0o755)
     path = {"PATH": on_path + os.pathsep + os.environ["PATH"]}
+    typos_log = os.path.join(LOG, "check-typos.py.env")
     verdict, _ = run("git push origin feat", typos_repo, 1, extra=path)
-    expect("T93 a typo denies the push", verdict, "DENY")
-    env_ty = json.load(open(os.path.join(LOG, "check-typos.py.env"), encoding="utf-8"))
-    expect("T94 the repository's globs, the base and the root reach the check",
+    expect("T109 a typo denies the push", verdict, "DENY")
+    env_ty = json.load(open(typos_log, encoding="utf-8"))
+    expect("T110 the repository's globs, the base and the root reach the check",
            (env_ty.get("TYPOS_GLOBS"), env_ty.get("TYPOS_BASE_REF"), env_ty.get("TYPOS_TARGET")),
            ("*.md *.qmd", "origin/main", "."))
-    hook.platform.system, hook.platform.machine = lambda: "Linux", lambda: "x86_64"
-    hook.CACHE_ROOT = tempfile.mkdtemp(prefix="npc-typos-")
-    installed = hook.typos_dir(GHA)
-    expect("T95 gha's pinned version is installed, not one the repository names",
-           (os.path.basename(installed or ""),
-            open(os.path.join(installed or "", "typos"), encoding="utf-8").read().strip()),
-           ("1.49.0", "1.49.0 abc123"))
+    os.remove(typos_log)
+    line = next(ln for ln in BUNDLED.splitlines(True) if "check-new-line-breaks" in ln)
+    with_typos = BUNDLED.replace(line, line.replace("check-new-line-breaks", "check-typos").replace("NLB_", "TYPOS_"))
+    run("git push origin feat", make_repo({"cluster-checks.yml": with_typos}), 0, extra=path)
+    env_ty = json.load(open(typos_log, encoding="utf-8"))
+    expect("T111 a bundled line gets the program and the root too",
+           (env_ty.get("TYPOS_GLOBS"), bool(env_ty.get("TYPOS_BIN_DIR")), env_ty.get("TYPOS_TARGET")),
+           ("*.bundled", True, "."))
     no_install = stub_dir()
     os.remove(os.path.join(no_install, "check-typos", "install-typos.sh"))
-    expect("T96 an installed version is reused", hook.typos_dir(no_install), installed)
-    hook.CACHE_ROOT = tempfile.mkdtemp(prefix="npc-typos-")
-    hook.shutil.which = lambda name: "/opt/bin/typos"
-    expect("T97 a failed install falls back to PATH", hook.typos_dir(no_install), "/opt/bin")
-    hook.shutil.which = lambda name: None
-    expect("T98 no program at all is an error, not a finding",
-           hook.run_check(typos_repo, no_install, {"name": "check-typos", "ref": "v3", "inputs": {}}, "origin/main")[1],
-           "error")
-expect("T99 the count after the findings does not make an uncommitted typo look committed",
+    with mock.patch.multiple(hook.platform, system=lambda: "Linux", machine=lambda: "x86_64"):
+        with mock.patch.object(hook, "CACHE_ROOT", tempfile.mkdtemp(prefix="npc-typos-")):
+            installed = hook.typos_dir(GHA)
+            expect("T112 gha's pinned version is installed, not one the repository names",
+                   (os.path.basename(installed or ""),
+                    open(os.path.join(installed or "", "typos"), encoding="utf-8").read().strip()),
+                   ("1.49.0", "1.49.0 abc123"))
+            expect("T113 an installed version is reused", hook.typos_dir(no_install), installed)
+        with mock.patch.object(hook, "CACHE_ROOT", tempfile.mkdtemp(prefix="npc-typos-")):
+            with mock.patch.object(hook.shutil, "which", lambda name: "/opt/bin/typos"):
+                expect("T114 a failed install falls back to PATH", hook.typos_dir(no_install), "/opt/bin")
+            with mock.patch.object(hook.shutil, "which", lambda name: None):
+                calls = [{"name": "check-typos", "ref": "v3", "inputs": {}}]
+                calls += [c for c in hook.parse_run_check_lines(with_typos) if c["name"] == "check-typos"]
+                expect("T115 no program at all is an error, not a finding",
+                       [hook.run_check(typos_repo, no_install, call, "origin/main")[1:] for call in calls],
+                       [("error", "no `typos` program; run `pip install typos`")] * 2)
+expect("T116 the count after the findings does not make an uncommitted typo look committed",
        bool(hook.FINDING_COUNT.match("::error::check-typos: 1 typo(s) found.")), True)
 
 real = os.environ.get("GHA_REAL_DIR")

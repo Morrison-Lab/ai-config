@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from git_config_env import isolate_test_process  # noqa: E402
@@ -47,11 +48,38 @@ jobs:
 """
 STUB = """import json, os, sys
 open(os.path.join(os.environ["STUB_LOG"], os.path.basename(__file__) + ".env"), "w", encoding="utf-8").write(
-    json.dumps({k: v for k, v in os.environ.items() if k.startswith(("TERM_LINKS_", "NLB_", "CTR_", "RC_", "CAW_", "QL_"))}))
+    json.dumps({k: v for k, v in os.environ.items() if k.startswith(("TERM_LINKS_", "NLB_", "CTR_", "RC_", "CAW_", "QL_", "TYPOS_"))}))
 code = int(open(".stub-exit", encoding="utf-8").read().strip()) if os.path.exists(".stub-exit") else 0
 if code:
     print(os.environ.get("STUB_FINDINGS") or "::error file=chapters/a.qmd,line=3::unlinked-first-use: model")
 sys.exit(code)
+"""
+
+
+TYPOS = """name: Check typos
+on:
+  pull_request:
+jobs:
+  check:
+    uses: Morrison-Lab/gha/.github/workflows/check-typos.yml@v3
+    with:
+      globs: '*.md *.qmd'
+      version: '6.6.6'
+"""
+TYPOS_ACTION = """inputs:
+  version:
+    description: >-
+      The release to install.
+    default: '1.49.0'
+  checksums-sha256:
+    description: The digest.
+    default: 'abc123'
+  fail:
+    default: 'true'
+runs:
+  steps:
+    - env:
+        TYPOS_BASE_REF: ${{ inputs.base-ref }}
 """
 
 
@@ -79,6 +107,7 @@ def stub_dir():
     for sub, name in (("check-term-links", "check-term-links.py"), ("check-new-line-breaks", "check-new-line-breaks.py"),
                       ("check-title-references", "check-title-references.py"),
                       ("check-self-credits", "check-self-credits.py"),
+                      ("check-typos", "check-typos.py"),
                       ("check-avoided-words", "check-avoided-words.py"),
                       ("check-quarto-links", "check-quarto-links.py")):
         os.makedirs(os.path.join(g, sub))
@@ -86,6 +115,10 @@ def stub_dir():
     for sub, prefix in (("check-avoided-words", "CAW_"), ("check-new-line-breaks", "NLB_")):
         open(os.path.join(g, sub, "action.yml"), "w", encoding="utf-8").write(
             f"runs:\n  steps:\n    - env:\n        {prefix}BASE_REF: ${{{{ inputs.base-ref }}}}\n")
+    open(os.path.join(g, "check-typos", "action.yml"), "w", encoding="utf-8").write(TYPOS_ACTION)
+    open(os.path.join(g, "check-typos", "install-typos.sh"), "w", encoding="utf-8").write(
+        'mkdir -p "$TYPOS_BIN_DIR" && echo "$TYPOS_VERSION $TYPOS_CHECKSUMS_SHA256" > "$TYPOS_BIN_DIR/typos"'
+        ' && chmod 755 "$TYPOS_BIN_DIR/typos"\n')
     return g
 
 
@@ -599,8 +632,64 @@ for label, target, want in (
     verdict, out = run("git push origin feat", r, 1)
     expect(label, (verdict, "`m.qmd`" in out.get("systemMessage", "")), (want, want == "NOTE"))
 
+# ai-config#4760: check-typos, and where its program comes from.
+if os.name == "posix":  # the installer is a shell script, and Windows names the program typos.exe
+    typos_repo = make_repo({"check-typos.yml": TYPOS})
+    on_path = tempfile.mkdtemp(prefix="npc-bin-")
+    open(os.path.join(on_path, "typos"), "w", encoding="utf-8").write("")
+    os.chmod(os.path.join(on_path, "typos"), 0o755)
+    path = {"PATH": on_path + os.pathsep + os.environ["PATH"]}
+    typos_log = os.path.join(LOG, "check-typos.py.env")
+    verdict, _ = run("git push origin feat", typos_repo, 1, extra=path)
+    expect("T109 a typo denies the push", verdict, "DENY")
+    env_ty = json.load(open(typos_log, encoding="utf-8"))
+    expect("T110 the repository's globs, the base and the root reach the check",
+           (env_ty.get("TYPOS_GLOBS"), env_ty.get("TYPOS_BASE_REF"), env_ty.get("TYPOS_TARGET")),
+           ("*.md *.qmd", "origin/main", "."))
+    os.remove(typos_log)
+    line = next(ln for ln in BUNDLED.splitlines(True) if "check-new-line-breaks" in ln)
+    with_typos = BUNDLED.replace(line, line.replace("check-new-line-breaks", "check-typos").replace("NLB_", "TYPOS_"))
+    run("git push origin feat", make_repo({"cluster-checks.yml": with_typos}), 0, extra=path)
+    env_ty = json.load(open(typos_log, encoding="utf-8"))
+    expect("T111 a bundled line gets the program and the root too",
+           (env_ty.get("TYPOS_GLOBS"), bool(env_ty.get("TYPOS_BIN_DIR")), env_ty.get("TYPOS_TARGET")),
+           ("*.bundled", True, "."))
+    no_install = stub_dir()
+    os.remove(os.path.join(no_install, "check-typos", "install-typos.sh"))
+    with mock.patch.multiple(hook.platform, system=lambda: "Linux", machine=lambda: "x86_64"):
+        with mock.patch.object(hook, "CACHE_ROOT", tempfile.mkdtemp(prefix="npc-typos-")):
+            installed = hook.typos_dir(GHA)
+            expect("T112 gha's pinned version is installed, not one the repository names",
+                   (os.path.basename(installed or ""),
+                    open(os.path.join(installed or "", "typos"), encoding="utf-8").read().strip()),
+                   ("1.49.0", "1.49.0 abc123"))
+            expect("T113 an installed version is reused", hook.typos_dir(no_install), installed)
+        with mock.patch.object(hook, "CACHE_ROOT", tempfile.mkdtemp(prefix="npc-typos-")):
+            with mock.patch.object(hook.shutil, "which", lambda name: "/opt/bin/typos"):
+                expect("T114 a failed install falls back to PATH", hook.typos_dir(no_install), "/opt/bin")
+            with mock.patch.object(hook.shutil, "which", lambda name: None):
+                calls = [{"name": "check-typos", "ref": "v3", "inputs": {}}]
+                calls += [c for c in hook.parse_run_check_lines(with_typos) if c["name"] == "check-typos"]
+                expect("T115 no program at all is an error, not a finding",
+                       [hook.run_check(typos_repo, no_install, call, "origin/main")[1:] for call in calls],
+                       [("error", "no `typos` program; run `pip install typos`")] * 2)
+expect("T116 the count after the findings does not make an uncommitted typo look committed",
+       bool(hook.FINDING_COUNT.match("::error::check-typos: 1 typo(s) found.")), True)
+
 real = os.environ.get("GHA_REAL_DIR")
 if real:
+    r = make_repo({"check-typos.yml": TYPOS})
+    open(os.path.join(r, "bad.md"), "w", encoding="utf-8").write("# T\n\nWe recieve the data.\n")
+    git(r, "add", "-A"); git(r, "commit", "-qm", "bad")
+    verdict, _ = run("git push origin feat", r, 0, gha=real)
+    expect("R7 real typos script denies a misspelling", verdict, "DENY")
+    git(r, "reset", "-q", "--soft", "HEAD~1"); git(r, "reset", "-q")
+    open(os.path.join(r, "a.qmd"), "w", encoding="utf-8").write("We receive the data.\n")
+    git(r, "commit", "-qam", "good")
+    open(os.path.join(r, "a.qmd"), "w", encoding="utf-8").write("We recieve the data.\n")
+    verdict, out = run("git push origin feat", r, 0, gha=real)
+    expect("R8 real typos script only notes a misspelling left uncommitted",
+           (verdict, "check-typos reports only uncommitted text" in out.get("systemMessage", "")), ("NOTE", True))
     r = make_repo({"check-new-line-breaks.yml": NLB})
     open(os.path.join(r, "bad.md"), "w", encoding="utf-8").write("# T\n\nFirst sentence. Second sentence on the same line.\n")
     git(r, "add", "-A"); git(r, "commit", "-qm", "bad")

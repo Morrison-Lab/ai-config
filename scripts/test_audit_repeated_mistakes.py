@@ -185,6 +185,12 @@ class AuditTest(unittest.TestCase):
             self.assertRegex(row["check"], r"^check-[a-z-]+$")
             self.assertTrue(row["file"] and row["says"] and row["mistake"] and row["repo"])
 
+    def test_a_row_with_an_empty_cell_is_refused(self):
+        path = self.root / "mistakes.csv"
+        path.write_text(",".join(audit.COLUMNS) + "\n2026-01-01,A bad page,site,a,b,check-bad,page.qmd\n", encoding="utf-8")
+        with self.assertRaisesRegex(audit.AuditError, "line 2 has no says"):
+            audit.read_mistakes(path)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -33,6 +33,7 @@ from pathlib import Path
 
 ORG = "Morrison-Lab"
 MISTAKES = Path(__file__).resolve().parent.parent / "memories" / "past-mistakes.csv"
+COLUMNS = ("date", "mistake", "repo", "base", "commit", "check", "file", "says")
 FINDING_RX = re.compile(r"^::(?:error|warning)\b")
 PLACE_RX = re.compile(r"title=([^,:]+).*?file=([^,:]+),line=(\d+)")
 CALLER_RX = re.compile(
@@ -175,6 +176,10 @@ def read_mistakes(path):
         rows = list(csv.DictReader(handle))
     if not rows:
         raise AuditError(f"{path} lists no mistake")
+    for number, row in enumerate(rows, start=2):
+        empty = [column for column in COLUMNS if not row.get(column)]
+        if empty:
+            raise AuditError(f"{path} line {number} has no {', '.join(empty)}")
     return rows
 
 
@@ -182,7 +187,7 @@ def attempt(job):
     """(result, None), or (None, why) when the audit could not read something."""
     try:
         return job(), None
-    except (AuditError, OSError, ValueError) as err:
+    except (AuditError, OSError, ValueError, LookupError) as err:
         return None, str(err)
 
 

@@ -13286,6 +13286,30 @@ def _test_opencode_ci_read():
     check("gha#2294: a later clean OpenCode review supersedes its own not-clean",
           code == 0 and lines[-2] == ci_line)
 
+    other = "ff392796a054530aaef16480931f4ebe0784a3a7"
+
+    def named_review(commit, verdict="CLEAN"):
+        return dict(bot_clean, body=(
+            f"**Claude finished review**\n\nReviewed commit: {head_sha}\n\n"
+            "### Verdict\n**No blocking issues**\n\n"
+            f'<!-- review-data: {{"schema_version": "1.1", "commit_sha": "{commit}", '
+            f'"verdict": "{verdict}", "findings": [], '
+            '"detailed_assessment": "Read the parser and its tests; no defect.", '
+            '"holistic_assessment": "Small change, covered by tests."} -->'))
+
+    def mismatch(lines):
+        return [ln for ln in lines if "review-data payload of" in ln]
+
+    code, lines = run_cloud([named_review(other)])
+    check("ai-config#3508: a payload naming another commit is noted and does not block",
+          code == 0 and lines[-1] == gate_line and len(mismatch(lines)) == 1
+          and other in mismatch(lines)[0] and head_sha[:8] in mismatch(lines)[0])
+    for label, commit in (("the head", head_sha), ("a short head", head_sha[:8]),
+                          ("no commit", "")):
+        code, lines = run_cloud([named_review(commit)])
+        check(f"ai-config#3508: a payload naming {label} gets no note",
+              code == 0 and lines[-1] == gate_line and not mismatch(lines))
+
 
 if __name__ == "__main__":
     sys.exit(main())

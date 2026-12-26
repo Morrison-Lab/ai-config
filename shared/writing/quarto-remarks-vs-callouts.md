@@ -38,17 +38,16 @@ Any other claim made in prose rests on this rule and on the reviewer.
 
 ## Classify a note before you move it
 
-Moving or unnesting a note does not settle what kind of statement it is.
-Before you give it a div, read what it says and choose the div from that:
+psw holds the rule: [Move each comment out of a definition, result, or example](https://morrison-lab.github.io/psw/chapters/note-units.html#move-comments-out-of-results).
+Read that section for which block each kind of comment takes, where the block goes, and what stays in the div.
+An agent needs these details too:
 
-- It gives a hypothesis and a conclusion, such as "if $g$ is continuous at $c$, then $G$ is differentiable at $c$": a result div, with a proof.
-- It is a displayed equation that follows from a result and says something new, such as the theorem applied to a named function: a corollary, with a proof.
+- A displayed equation that follows from a result and says something new, such as the theorem applied to a named function, is a corollary, with a proof.
   The same equation in another notation is a restatement, and stays in the result.
-- It is one concrete instance: an example.
-- It says something about the item and claims nothing new: a remark.
+- A theorem whose text goes on to a second conclusion under a weaker condition states two results,
+  and [each block holds one](math-derivation-steps.md#teaching-material-exercise-solution-theorem-proof).
 
-Read each result the same way: a theorem whose text goes on to a second conclusion under a weaker condition states two results,
-and [each block holds one](math-derivation-steps.md#teaching-material-exercise-solution-theorem-proof).
+In practice:
 
 - **Do:** when you unnest a note saying that continuity at one point is enough, write it as a theorem of its own, with that condition as its hypothesis and a proof.
 - **Don't:** change a nested note into a `#rem-` div because the task was to unnest it.
@@ -58,18 +57,10 @@ The session had just moved that note out of the theorem's div and never asked wh
 
 ## Give commentary on a result its own remark
 
-A definition, theorem, lemma, corollary, proposition, conjecture, or example div holds only its own content.
-Commentary on it goes in a `#rem-` div of its own, right after it and after its proof, in a subfile of its own.
-There it has a title, a number, and a link target.
-Inside the theorem, a reader cannot tell the comment from the hypotheses and the conclusion.
-
-This holds for a nested callout and for a plain sentence alike.
-Some text stays where it is:
-
-- a hint inside an exercise, which belongs to that exercise
-- a restatement of the result itself, such as the same equation in Leibniz notation
-- a `.callout-tip` with software advice, such as an R idiom
-- the credit: a citation at the end of the sentence it supports, or the collapsed "Source" callout ([`visible-attributions`](visible-attributions.md#where-the-credit-goes))
+A comment about the item that adds no claim about the math, such as a limit on its scope, goes in a `#rem-` div of its own, in a subfile of its own.
+The psw section linked in [Classify a note before you move it](#classify-a-note-before-you-move-it) says where that div goes, and which comments take another block instead.
+A hint inside an exercise is not such a comment: it belongs to the exercise, and stays there.
+Software advice moves out too, into a `.callout-tip` after the item, as psw says.
 
 In practice:
 
@@ -77,7 +68,8 @@ In practice:
 - **Don't:** nest a `.callout-note` in the theorem div.
 - **Don't:** add the comment as a loose sentence between the theorem's equations.
 
-gha's `check-def-commentary` flags a note, warning, caution, or important callout nested in one of these divs.
+gha's `check-def-commentary` flags a note, warning, caution, or important callout nested in a definition, result, or example div.
+It says nothing about a nested `.callout-tip`, so look for those yourself.
 A plain comment sentence in a result is a judgment, so that half rests on this rule and on the reviewer.
 (Ezra, 2026-12-25, on the Fundamental Theorem of Calculus in [mds#1052](https://github.com/Morrison-Lab/mds/pull/1052): "should we unnest notes like the one in" the theorem, and "similarly remarks like 'The accumulation function in Theorem 1 is one antiderivative'".
 Tracked in [ai-config#7482](https://github.com/Morrison-Lab/ai-config/issues/7482).)

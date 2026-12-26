@@ -27,9 +27,9 @@ Check each displayed line against [that list](https://morrison-lab.github.io/psw
 
 The justification that each displayed line needs is written beside it, the first equality included:
 a definition, a named result, an assumption, or the operation.
-A line with nothing beside it hides a skipped step, because nobody had to say what the step was.
 psw asks for [a justification on each line](https://morrison-lab.github.io/psw/chapters/derivations.html#one-operation-per-step),
 and names the two kinds of line that need none.
+Any other line with nothing beside it hides a skipped step, because nobody had to say what the step was.
 
 - **Do:** write "LOTUS" beside the line that turns $\Exp[f(X)]$ into a sum.
 - **Don't:** go from "the definition of cross-entropy" straight to that sum, with nothing beside the line.

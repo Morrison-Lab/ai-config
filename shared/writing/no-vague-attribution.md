@@ -8,8 +8,8 @@ This file holds only what an agent needs in addition.
 
 ## When you write a claim
 
-- Never invent one of the phrases that psw lists to give a claim the look of support.
-- Cite the source through the repository's bibliography ([`citations`](citations.md)).
+- Never add a vague attribution, such as those psw lists, to give a claim the look of support.
+- Cite the claim's source through the repository's bibliography ([`citations`](citations.md)).
 - If the claim came from a lecturer, a slide deck or an earlier version of the text, say so by name ([`visible-attributions`](visible-attributions.md)).
 
 ## When a reviewer says a claim has no citation

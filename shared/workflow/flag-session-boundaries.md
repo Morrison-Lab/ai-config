@@ -209,6 +209,7 @@ Where a one-click mechanism exists, attach it as the ask rather than writing "wa
 Archiving the current session stays with the user.
 
 - **Do:** attach the way to start the session (the chip, the terminal offer, or the paste-ready prompt) in the same reply that recommends it.
+- **Do:** list the user's live grants in the prompt, as [the grants section](#carry-the-users-live-grants-in-the-brief) describes.
 - **Don't:** recommend a fresh session and leave the user to open it and reconstruct the next prompt.
 
 (User directive, 2026-10-03, Morrison-Lab/mds: "when you recommend a new session, you should offer to start it yourself";
@@ -282,6 +283,28 @@ last and clearly visible.
 - **Do:** prefix any recommendation with the flag, instead of offering to take on more tasks.
 - **Don't:** ask "what next?" when you just finished a task.
 - **Don't:** trust `wrap-up`'s raw stopping-point declaration when the only open item belongs to another session --- this file's criteria decide the declaration.
+
+## Carry the user's live grants in the brief
+
+A grant such as `mwc` or `away` lasts for the session it was given in.
+A brief that leaves it out makes the user type it again, or makes the next session stop on a question the user already answered ([ai-config#4276](https://github.com/Morrison-Lab/ai-config/issues/4276)).
+So a handoff brief, a spawned session's prompt, and a relaunch prompt each list the live grants:
+
+- the user's exact words, in quotes, with the date;
+- the scope: which repositories or PRs, and whether it lasts for the session;
+- the message id or a link, attached with `context_message_ids` where the tool has that field;
+- any grant that does not carry over, and why (it covered one PR, or the user revoked it).
+
+`daytb` hands back one decision, so it ends with that decision and never carries.
+
+Listing a grant does not create one.
+For a merge, the receiving session follows [`mwc`](../../skills/mwc/SKILL.md)'s rule on relayed grants:
+the user's own message has to arrive as a cited entry, and a quotation typed into the brief is only a pointer to it.
+When the merge guard does not count the carried grant, the receiving session asks once, in one line, for the user to type `mwc`.
+An infrastructure PR needs no carried grant, since `AGENTS.md` gives those a standing one.
+
+- **Do:** write `mwc, 2026-10-15, "mwc for this repo until I'm back", message <id>, still live` in the brief, and have the next session acknowledge it in one line.
+- **Don't:** write "you may merge" as your own words, drop a live grant without saying so, or carry one the user limited to a single PR.
 
 ## Flag good moments to run `compress-session`, too
 

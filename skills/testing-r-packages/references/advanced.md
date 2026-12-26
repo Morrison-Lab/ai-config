@@ -132,7 +132,10 @@ test_that("API client works", {
   if (api_key == "") {
     # Mock the API when credentials unavailable
     local_mocked_bindings(
-      make_api_call = function(...) list(status = "success", data = "mocked")
+      make_api_call = function(...) list(
+        status = "success",
+        data = "mocked"
+      )
     )
   }
 
@@ -398,7 +401,11 @@ test_that("R6 class works", {
 
 ```r
 test_that("S4 validity works", {
-  obj <- new("MyClass", slot1 = 10, slot2 = "test")
+  obj <- new(
+    "MyClass",
+    slot1 = 10,
+    slot2 = "test"
+  )
 
   expect_s4_class(obj, "MyClass")
   expect_equal(obj@slot1, 10)

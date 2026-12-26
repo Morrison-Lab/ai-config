@@ -42,13 +42,20 @@ Handle side effects using `withr::defer()`:
 
 ```r
 local_temp_csv <- function(data, pattern = "test", env = parent.frame()) {
-  path <- withr::local_tempfile(pattern = pattern, fileext = ".csv", .local_envir = env)
+  path <- withr::local_tempfile(
+    pattern = pattern,
+    fileext = ".csv",
+    .local_envir = env
+  )
   write.csv(data, path, row.names = FALSE)
   path
 }
 
 test_that("CSV reading works", {
-  data <- data.frame(x = 1:3, y = letters[1:3])
+  data <- data.frame(
+    x = 1:3,
+    y = letters[1:3]
+  )
   csv_path <- local_temp_csv(data)
 
   result <- read_my_csv(csv_path)
@@ -119,7 +126,11 @@ expect_valid_user <- function(user) {
 
 # Test data constructors
 new_user <- function(id = 1L, name = "Test User", email = "test@example.com") {
-  list(id = id, name = name, email = email)
+  list(
+    id = id,
+    name = name,
+    email = email
+  )
 }
 
 # Shared fixtures
@@ -266,7 +277,10 @@ Use in tests:
 test_that("predictions work", {
   model <- readRDS(test_path("fixtures", "trained_model.rds"))
 
-  new_data <- data.frame(x = 1:5, y = 6:10)
+  new_data <- data.frame(
+    x = 1:5,
+    y = 6:10
+  )
   predictions <- predict(model, new_data)
 
   expect_length(predictions, 5)

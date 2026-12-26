@@ -125,7 +125,11 @@ When there is no way to view HTML at all, take the text summary instead:
 ```r
 source("<script>.R")
 tmp <- tempfile()
-Rprof(tmp, interval = 0.01, memory.profiling = TRUE)
+Rprof(
+  tmp,
+  interval = 0.01,
+  memory.profiling = TRUE
+)
 <call-under-test>
 Rprof(NULL)
 summaryRprof(tmp, memory = "both")$by.self

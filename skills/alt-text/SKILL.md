@@ -175,7 +175,11 @@ plotting_data |>
   ggplot(aes(value)) +
   geom_histogram(binwidth = 0.2) +
   facet_grid(name~., scales = "free_y") +
-  geom_line(aes(x, y), data = norm_curve, color = "green4")
+  geom_line(
+    aes(x, y),
+    data = norm_curve,
+    color = "green4"
+  )
 ```
 
 **Surrounding prose says:** "Normalization doesn't make data more normal"

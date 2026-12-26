@@ -213,15 +213,33 @@ library(plotly)
 library(brand.yml)
 
 # Create branded plotly chart
-plot_ly(mtcars, x = ~mpg, y = ~hp, type = "scatter", mode = "markers") |>
+plot_ly(
+  mtcars,
+  x = ~mpg,
+  y = ~hp,
+  type = "scatter",
+  mode = "markers"
+) |>
   theme_brand_plotly()
 
 # With explicit brand
-plot_ly(mtcars, x = ~mpg, y = ~hp, type = "scatter", mode = "markers") |>
+plot_ly(
+  mtcars,
+  x = ~mpg,
+  y = ~hp,
+  type = "scatter",
+  mode = "markers"
+) |>
   theme_brand_plotly(brand = "_brand.yml")
 
 # Override colors
-plot_ly(mtcars, x = ~mpg, y = ~hp, type = "scatter", mode = "markers") |>
+plot_ly(
+  mtcars,
+  x = ~mpg,
+  y = ~hp,
+  type = "scatter",
+  mode = "markers"
+) |>
   theme_brand_plotly(
     background = "white",
     foreground = "brand-gray",
@@ -314,7 +332,10 @@ library(brand.yml)
 ```{r plot}
 ggplot(mtcars, aes(mpg, hp, color = factor(cyl))) +
   geom_point(size = 3) +
-  labs(title = "MPG vs Horsepower", color = "Cylinders") +
+  labs(
+    title = "MPG vs Horsepower",
+    color = "Cylinders"
+  ) +
   theme_brand_ggplot2()
 ```
 
@@ -371,7 +392,12 @@ p <- ggplot(mtcars, aes(mpg, hp)) +
   theme_brand_ggplot2()
 
 # Save with brand colors
-ggsave("output.png", p, width = 8, height = 6)
+ggsave(
+  "output.png",
+  p,
+  width = 8,
+  height = 6
+)
 ```
 
 ## Benefits

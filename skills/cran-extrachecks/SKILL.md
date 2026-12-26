@@ -343,10 +343,17 @@ For packages in Posit-related GitHub organizations (posit-dev, rstudio, r-lib, t
 
 ```r
 Authors@R: c(
-  person("Jane", "Doe", role = c("aut", "cre"),
-         email = "jane.doe@posit.co"),
-  person("Posit Software, PBC", role = c("cph", "fnd"),
-         comment = c(ROR = "03wc8by49"))
+  person(
+    "Jane",
+    "Doe",
+    role = c("aut", "cre"),
+    email = "jane.doe@posit.co"
+  ),
+  person(
+    "Posit Software, PBC",
+    role = c("cph", "fnd"),
+    comment = c(ROR = "03wc8by49")
+  )
 )
 ```
 

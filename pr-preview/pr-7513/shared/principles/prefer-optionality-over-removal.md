@@ -1,11 +1,35 @@
 # Prefer optionality over removing functionality
 
+Never lose content or functionality: only move it, consolidate it, or extend or improve it
+(Ezra, 2026-10-23, [ai-config#4717](https://github.com/Morrison-Lab/ai-config/issues/4717)).
+Content is prose, definitions, exercises, figures and files.
+Functionality is functions, inputs, outputs, flags and defaults.
+["What counts as kept"](#what-counts-as-kept) covers both, and the rest of this page is the functionality half.
+
 Never remove existing functionality entirely when you can add optionality instead.
 When changing default behavior, addressing an edge-case bug, or refactoring a workflow,
 do not delete an existing working capability, code path or guard outright if it served a legitimate purpose.
 Instead, make the improved behavior the default
 and preserve the previous (legacy) or alternative behavior behind an explicit, documented opt-in parameter,
 environment variable, or configuration toggle.
+
+## What counts as kept
+
+- **Moved:** the same content or function now lives somewhere else, and the PR says where.
+- **Consolidated:** two copies became one, and the copy that stays covers everything both did.
+- **Extended or improved:** the new version does everything the old one did.
+- **Set aside:** good content with no place on the page goes to the repository's outtakes file
+  (["Keep removed content"](../workflow/standing-habits-from-ezra.md#keep-removed-content)).
+
+Anything else is a loss.
+When a loss is meant, the PR body names what went and why.
+
+Before pushing, read `git diff --diff-filter=D --name-only origin/main...HEAD`
+and the removed lines of the changed files, and account for each file, definition and function that is gone.
+`hooks/no-unexplained-removal-in-pr.py` lists deleted files, cross-reference ids and public functions at push time,
+and refuses to open a PR whose body does not account for them.
+It does not see a removed input, flag, private function or sentence, so check those yourself;
+in a repository that calls gha's `check-removed-content`, that check reads the sentences.
 
 ## Why
 
@@ -74,6 +98,9 @@ This principle does not contradict [`least-flexible-tool`](../coding/least-flexi
 
 ## Provenance
 
+(Ezra, 2026-10-23, [ai-config#4717](https://github.com/Morrison-Lab/ai-config/issues/4717): "general principle: never lose content or functionality;
+only move it, consolidate it, or extend/improve it.")
+
 (User directive, 2026-08-31: "never remove functionality when you can add optionality instead",
 originating from `health-analytics-core/HACtions` MR !54 / issue #74 where merge-commit review skipping
 was made opt-in via `HAC_SKIP_MERGE_COMMITS=true` rather than deleted outright.)
@@ -83,8 +110,10 @@ was made opt-in via `HAC_SKIP_MERGE_COMMITS=true` rather than deleted outright.)
 - **Do:** make the improved behavior the default while preserving the previous capability behind an opt-in toggle.
 - **Do:** document the configuration toggle and its default value clearly in templates, manuals, or docstrings.
 - **Do:** test both the default behavior and the opt-in behavior in automated test suites.
-- **Don't:** delete a working feature, guard, or workflow step to fix a default behavior issue when it could be preserved as a configuration option.
+- **Do:** say in the PR body where each removed file, definition or function went, or what replaces it.
 - **Do:** repair the setting that breaks a build, and confirm that every output it produced is still produced.
+- **Don't:** delete a working feature, guard, or workflow step to fix a default behavior issue when it could be preserved as a configuration option.
+- **Don't:** drop content or a function because it was in the way of the change, and leave a reader to notice.
 - **Don't:** delete that setting, or comment out a failing test, and report the passing build as the fix.
 - **Don't:** break backwards compatibility for existing consumers when an opt-in parameter achieves the fix safely.
 
@@ -94,3 +123,6 @@ Flag diffs that completely delete working logic, guards, or features to fix an i
 - Ask whether the previous behavior has valid use cases that should be preserved under an opt-in configuration parameter.
 - Ask of each error fix whether the system can still do everything it could do before.
 - Require both default and opt-in paths to be tested and documented.
+- Check each reason the PR body gives for a removal against the diff: open the place it says the item moved to,
+  and for a consolidation, read both old copies against the one that stays.
+- Look for the losses the hook cannot see: a removed input, flag, default, private function or sentence.

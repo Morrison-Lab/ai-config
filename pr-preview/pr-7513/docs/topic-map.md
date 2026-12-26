@@ -305,7 +305,7 @@ its description does not use (ai-config#949).
 | `shared/principles/no-gameable-rules.md` | No gameable rules. A rule, instruction, metric, hook condition, or checklist item has to target the outcome it actually cares about, so that no behaviour can... |  |
 | `shared/principles/no-llm-algorithmic-thinking.md` | Never use LLMs for algorithmic thinking --- use validated algorithmic software instead. When an operation is algorithmic --- counting, arithmetic, algebra, d... |  |
 | `shared/principles/or-means-and-or.md` | In instructions, requirements, prompts, checklists, specifications, and issue descriptions, treat "or" as inclusive ("and/or") unless exclusive choice is exp... |  |
-| `shared/principles/prefer-optionality-over-removal.md` | Never remove existing functionality entirely when you can add optionality instead. When changing default behavior, addressing an edge-case bug, or refactorin... |  |
+| `shared/principles/prefer-optionality-over-removal.md` | Never lose content or functionality: only move it, consolidate it, or extend or improve it (Ezra, 2026-10-23, ai-config#4717). Content is prose, definitions,... |  |
 | `shared/principles/prefer-systemic-solutions-over-one-off-fixes.md` | When addressing a defect, failure, edge case, or recurring mistake, prefer systemic, structural solutions over one-off, ad-hoc patches. Fix the underlying me... |  |
 | `shared/principles/proactively-suggest-alternatives.md` | When asked to accomplish a goal using a specific approach, suggest a better alternative if one exists. Do not treat the proposed mechanism as an immutable re... |  |
 | `shared/principles/refactor-before-modifying-substance.md` | Always refactor before modifying substance, and do the modifications in a separate PR stacked on top of the refactor PR, so it is easier to see what is actua... |  |
@@ -494,13 +494,13 @@ its description does not use (ai-config#949).
 | `shared/workflow/write-know-how-into-skills.md` | Ezra, 2026-12-03 (ai-config#6434): "every time you or any agent figures out how to do something, they must immediately must write it into at least one skill". |  |
 | `shared/writing/ai-tells.md` | Write plainly up front, then **scan the draft for AI tells before sending**. Before presenting non-trivial prose --- PR/issue descriptions, commit bodies, RE... |  |
 | `shared/writing/ambiguous-reference.md` | Avoid ambiguity in writing. A referring expression --- a pronoun, a demonstrative, a relative `which` --- must have exactly one reading, and the reading a re... |  |
-| `shared/writing/avoid-unintentional-plagiarism.md` | A language model that has read a textbook can reproduce its sentences from memory without knowing it, and a bulk-generated chapter ("content from multiple so... |  |
+| `shared/writing/avoid-unintentional-plagiarism.md` | The text you write must be your own, or be a marked quotation, and a citation alone does not cure a copied passage. A language model can reproduce a textbook... |  |
 | `shared/writing/axis-tick-labels.md` | Name the quantity on each axis in plain words, and add its symbol only as an option (Ezra, 2026-10-26). Write "Probability, p" and "Log-odds, η", not a bare... |  |
 | `shared/writing/citations.md` | When explaining a concept or writing documentation, **cite claims to their primary or authoritative source, thoroughly and by default** --- not only when ask... |  |
 | `shared/writing/course-sequence.md` | The Morrison-Lab course sites form a prerequisite sequence. Place content, and direct links, according to it. |  |
 | `shared/writing/definition-crossrefs.md` | When reviewing prose that defines technical terms or named results via formal cross-reference divs --- Quarto's theorem-like div syntax (`::: {#def-...}`,... |  |
 | `shared/writing/dont-hedge-gratuitously.md` | Ezra, 2026-11-10: "cai: don't hedge gratuitously" (ai-config#5263). |  |
-| `shared/writing/exam-answer-space.md` | Every exam question gets room to write that is sized to its answer in the key (Ezra, 2026-12-01, approving the proposal in the course project chat). By defau... |  |
+| `shared/writing/exam-answer-space.md` | Every exam question gets room to write that is sized to its answer in the key (Ezra, 2026-12-01, approving the proposal in the course project chat). psw hold... |  |
 | `shared/writing/exam-calculator.md` | "it's ok to expect a scientific calculator on exams" (Ezra, 2026-12-24, in the CSCI 481 course project). |  |
 | `shared/writing/examples-are-scanned.md` | An illustrative example sits inside the document, so a mechanical check that scans the document may scan the example too. When the document's subject *is* a... |  |
 | `shared/writing/explain-analysis-choices.md` | Explain each arbitrary analysis choice, such as a bin width, a cutoff or a random seed, in detail in the prose next to it (Ezra, 2026-11-03, ai-config#4905).... |  |
@@ -518,8 +518,8 @@ its description does not use (ai-config#949).
 | `shared/writing/manuscript-float-layout.md` | These rules govern the layout of a manuscript prepared for journal submission, whatever tool produces it --- Quarto, R Markdown, LaTeX, or Word. They concern... |  |
 | `shared/writing/math-derivation-steps.md` | When writing or reviewing a mathematical derivation --- an algebraic manipulation, a proof, a statistical argument --- hold it to a stricter completeness bar... |  |
 | `shared/writing/media-links-beside-content.md` | In lecture notes and other teaching pages, put each video or other external media link in a short note right after the exercise, figure or definition it supp... |  |
-| `shared/writing/models-vs-inference.md` | Keep a model's structure and its estimation or inference method separate, in wording as well as in the exposition itself. |  |
-| `shared/writing/no-code-messages.md` | Code in the notes prints its output and no warning or non-output message (Ezra, 2026-10-26, Morrison-Lab/lds#1440). A reader should never see "... |  |
+| `shared/writing/models-vs-inference.md` | Keep a model's structure and the method that fits it separate, in wording and in the exposition itself: a model is never "Bayesian", only how it is fitted is... |  |
+| `shared/writing/no-code-messages.md` | Code in the notes prints its output and no warning or non-output message (Ezra, 2026-10-26, Morrison-Lab/lds#1440). psw holds the rule: Show output without w... |  |
 | `shared/writing/no-rug-pulls.md` | Don't write "rug-pulls": present a model, claim, or picture, and then a sentence or two later retract or replace it. Every individual sentence in a rug-pull... |  |
 | `shared/writing/no-vague-attribution.md` | Name the real source of a claim, and when the draft has none, go and find one (Ezra, 2026-11-06). psw holds the rule: Name the source of every attribution. R... |  |
 | `shared/writing/notes-content-rules.md` | Rules from Ezra, starting 2026-10-16. Each has a canonical prose rule in `psw`, possibly still in review. This fragment only points agents to it. |  |

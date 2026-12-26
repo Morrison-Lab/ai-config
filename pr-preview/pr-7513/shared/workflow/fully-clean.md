@@ -997,7 +997,12 @@ than compare two readings taken at different times.
 Take the pending request from the scorer's own output, or from the payload
 that same run consumed, rather than from a separate fetch made alongside it.
 
-Only the named reviewer clears it, by reviewing or by being un-requested.
+A review asked for in a comment (`@claude review`, `/review`) leaves no pending-request entry, so the scorer reads the comments too.
+It blocks until a review newer than the newest such comment is posted
+([ai-config#3965](https://github.com/Morrison-Lab/ai-config/issues/3965): a merge went through 14 seconds after Ezra asked for a fresh review).
+Any later verdict answers it, including the self-review that stands in for a reviewer that is down.
+
+Only the named reviewer clears a pending request, by reviewing or by being un-requested.
 A request made correctly is cleared by its reviewer, not by the session.
 Where the request was created in error --- by a session requesting human
 review before any AI verdict, against this corpus's own ordering rule ---
@@ -1012,6 +1017,8 @@ See
   payload that run consumed.
 - **Do:** say the request is still pending, and leave clearing it to its
   reviewer.
+- **Do:** wait for the review a person just asked for, also when the same
+  comment says "merge when you're ready".
 - **Do:** after an interrupted command, read the PR's timeline for each step
   the command contained before saying any of them did not run.
 - **Do:** run a write that changes a PR's reviewers as a command of its own,

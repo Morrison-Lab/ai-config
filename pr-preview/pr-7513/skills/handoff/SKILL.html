@@ -443,6 +443,7 @@ cookieconsent.run({
 <li><strong>In-flight jobs</strong> — exact IDs, how to check status, expected outputs + paths, rough ETA.</li>
 <li><strong>Backups/archives</strong> — paths to anything moved aside, and when it’s safe to delete.</li>
 <li><strong>Open decisions</strong> — questions still owned by the user.</li>
+<li><strong>Live grants</strong>: every session grant the user gave that is still in force (<code>mwc</code>, <code>away</code>), and no others. For each, give the user’s exact words, the date, the scope, and the message id or link. Say so too when a grant must not carry over, because it covered one PR or the user revoked it. Write “none” when there are none, so the next session knows it was checked (<a href="../../shared/workflow/flag-session-boundaries.md#carry-the-users-live-grants-in-the-brief">what a brief says about grants</a>).</li>
 <li><strong>Pick-up steps</strong> — a numbered, copy-pasteable sequence to resume. End with a one-line “next session, in one line” summary.</li>
 </ul>
 <p>Link related memories with <code>[[name]]</code> (e.g.&nbsp;any runtime-quirk memory the pick-up steps depend on). Then add a one-line pointer to <code>MEMORY.md</code> (or update the existing one).</p>

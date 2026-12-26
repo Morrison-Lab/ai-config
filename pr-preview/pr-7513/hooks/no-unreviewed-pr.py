@@ -37,7 +37,7 @@ bug in the position/timestamp model this replaces:
     matched by tool_use id -- not by the first result in a batch, which may
     belong to an unrelated tool.
   * A read of the `requested_reviewers` endpoint (a GET) is not a request;
-    only a mutating POST (or a `--reviewer`/`--add-reviewer`/
+    only a mutating POST there or to `copilot-code-review` (or a `--reviewer`/`--add-reviewer`/
     `request_copilot_review` form) discharges the obligation.
 
 Obligations carry owner/repo when the transcript provides it, so the same PR
@@ -680,8 +680,8 @@ def _argv_request(argv):
         if sub == "edit" and _has_flag(rest, "--add-reviewer"):
             num, repo = _verb_ident(argv)
             return True, num, repo
-    # `gh api`/`curl`/`wget` hitting the requested_reviewers endpoint with a
-    # POST. The same endpoint is read via GET (to CHECK who is requested), and
+    # `gh api`/`curl`/`wget` hitting the requested_reviewers or
+    # copilot-code-review endpoint with a POST. The same endpoint is read via GET (to CHECK who is requested), and
     # a GET must NOT discharge, which is why the method is required.
     #
     # The endpoint has to BE the request path, exactly as in _argv_probe: a
@@ -1766,12 +1766,13 @@ RX_CMD_PULL = re.compile(
     r"(?:https?://[^/\s]+)?/?(?:api/v3/)?"
     r"repos/([\w.-]+)/([\w.-]+)/pulls?/(\d+)(?:[?#]|$)", re.I)
 
-# The same path with `/requested_reviewers` after the number, used by
+# The same path with `/requested_reviewers`, or `/copilot-code-review` (which
+# takes a `review_effort`, ai-config#3967), after the number, used by
 # _argv_request for the same reason and with the same anchoring: the endpoint
 # has to BE the request path, not a string quoted inside a `-f body=` payload.
 RX_CMD_REVIEWERS = re.compile(
     r"(?:https?://[^/\s]+)?/?(?:api/v3/)?"
-    r"repos/([\w.-]+)/([\w.-]+)/pulls?/(\d+)/requested_reviewers(?:[?#]|$)",
+    r"repos/([\w.-]+)/([\w.-]+)/pulls?/(\d+)/(?:requested_reviewers|copilot-code-review)(?:[?#]|$)",
     re.I)
 
 # The same endpoint with the owner, repo, and number left unread, for the path
@@ -1780,7 +1781,7 @@ RX_CMD_REVIEWERS = re.compile(
 # recorded number-less and the result backfills it.
 RX_CMD_REVIEWERS_ANY = re.compile(
     r"(?:https?://[^/\s]+)?/?(?:api/v3/)?"
-    r"repos/\S*/requested_reviewers(?:[?#]|$)", re.I)
+    r"repos/\S*/(?:requested_reviewers|copilot-code-review)(?:[?#]|$)", re.I)
 
 # An `Accept:` media type asking for a pull's DIFF or PATCH instead of its JSON.
 # GitHub selects the representation by header alone, so `.../pulls/<N>` with
@@ -2655,9 +2656,11 @@ def main() -> int:
             "attributed to it, and the request is not credited. Quote "
             "every placeholder -- "
             "an unquoted `<` is a shell redirect:\n\n"
-            "    gh api \"repos/<owner>/<repo>/pulls/<N>/requested_reviewers\" "
-            "\\\n      -X POST -f "
-            "'reviewers[]=copilot-pull-request-reviewer[bot]'\n\n"
+            "    gh api \"repos/<owner>/<repo>/pulls/<N>/copilot-code-review\" "
+            "\\\n      -X POST -f review_effort=balanced\n\n"
+            "If that answers 404, or 422 naming the effort, use the older "
+            "form: POST to `requested_reviewers` with "
+            "'reviewers[]=copilot-pull-request-reviewer[bot]'.\n\n"
             "Then, in a SEPARATE call, verify a review actually lands -- the "
             "request itself can 422, and a pending request can vanish from "
             "both `reviewRequests` and the GET endpoint (see "

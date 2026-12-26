@@ -36,10 +36,12 @@ VERB_SUBJECT = (
     r"\s+(?:`" + _NOT_A_LINE + r"[^`\n]*`|\"" + _NOT_A_LINE + r"[^\"\n]*\"|\u201c" + _NOT_A_LINE
     + r"[^\u201d\n]*\u201d|(?![`\"\u201c]|mwc\b|approve\b|retry\b|merge\b)\S+)"
     r"\s+(?:(?!this\b|thus\b|plus\b)[a-z]{3,}s|is|has|does|are|was|were|have|will|can|must|should)\b")
-# The noun: "Type `int` in Python is arbitrary precision" (ai-config#5671).
+# The noun: "Type `int` in Python is arbitrary precision" (ai-config#5671). One exact form:
+# a preposition, one capitalized name, then "is" or its like. "Type `yes` in the terminal
+# is enough" keeps its article, so it stays an ask.
 NOUN_TYPE = (
     r"(?<=\btype)\s+`" + _NOT_A_LINE + r"[^`\s]*`"
-    r"\s+(?:in|of|from|for)\s+(?:\w+\s+){1,2}(?:is|has|does|are|was)\b")
+    r"\s+(?:in|of|from|for)\s+(?-i:[A-Z])\w*\s+(?:is|has|does|are|was)\b")
 ASK = re.compile(
     # ", say `Org/repo`" gives an example (ai-config#5786).
     r"(?:(?!,\s*say\s+`[\w.-]+/[\w.-]+`)[:;,]\s*|\b(?:please|just|then|(?:can|could|would)\s+you|you\s+(?:can|should|need\s+to|must)"

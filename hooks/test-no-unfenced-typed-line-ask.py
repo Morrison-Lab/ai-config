@@ -136,6 +136,8 @@ CASES = [
     ("Type a line in a place still asks", POST, {"text": "Type `yes` in the terminal."}, True),
     ("Type a line in a place, then more, still asks", POST,
      {"text": "Type `yes` in the terminal, which is open."}, True),
+    ("Type a line in a place is enough still asks", POST,
+     {"text": "Type `yes` in the terminal is enough."}, True),
     ("Type a merge line in a place still asks", POST,
      {"text": "Type `mwc 5` in chat is enough."}, True),
     ("bare mwc fenced", POST, {"text": "Please type this:\n" + FENCE + "\nmwc\n" + FENCE}, False),

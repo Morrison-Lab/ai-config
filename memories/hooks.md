@@ -118,6 +118,7 @@ Blocking hooks deny execution (exit code 2), while warning hooks emit actionable
 | [`require-agent-disclosure.py`](../hooks/require-agent-disclosure.py) | **Deny** | Denies comments posted via MCP without the disclosure trailer. | Include `\n\n_Posted by <Agent Name> (AI agent) --- not written by a human._` in the `body` argument of MCP comment tools. |
 | [`flag-unmeasured-timestamp.py`](../hooks/flag-unmeasured-timestamp.py) | Warn | Warns when the `body` of any `mcp__github__` comment tool that `require-agent-disclosure.py` covers states a Pacific clock time with no clock read in the current turn. | Run `TZ=America/Los_Angeles date "+%Y-%m-%d %H:%M %Z"` before typing a time into the `body` argument of MCP comment tools. |
 | [`warn-excuse-instead-of-fix.py`](../hooks/warn-excuse-instead-of-fix.py) | Warn | Warns when a `mcp__hearthbot__` message or decision card gives one of six excuses with no fix, issue, cause or blocker in that sentence or the ones beside it. | Do the fix, then report it, or name the blocker and who will clear it. |
+| [`no-wait-for-hosted-minutes.py`](../hooks/no-wait-for-hosted-minutes.py) | **Deny** | Denies a `mcp__hearthbot__` post, or an own `send_later` or `create_trigger` reminder, that puts work off until GitHub-hosted minutes or billing return. | Move the refused job in the same turn, and say where it runs now. |
 
 ### 2.4 Write, Edit & NotebookEdit Interceptors
 

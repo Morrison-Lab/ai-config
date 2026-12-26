@@ -2199,6 +2199,18 @@
         ]
       },
       {
+        "matcher": "mcp__hearthbot__.*|mcp__claude-code-remote__send_later|mcp__claude-code-remote__create_trigger|mcp__claude-code-remote__update_trigger|mcp__Claude_Code_Remote__send_later|mcp__Claude_Code_Remote__create_trigger|mcp__Claude_Code_Remote__update_trigger",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-wait-for-hosted-minutes.py",
+            "timeout": 10,
+            "script": "no-wait-for-hosted-minutes.py",
+            "why": "Ezra, 2026-12-25: 'never wait for github minutes' (ai-config#7500). Denies a hearthbot post or an own scheduled reminder that puts work off until GitHub-hosted minutes or billing return, unless the paragraph says where the job moved. See shared/workflow/lab-operating-rules.md#actions-budget. Fails open."
+          }
+        ]
+      },
+      {
         "matcher": "Bash|Monitor|mcp__github__.*",
         "hooks": [
           {

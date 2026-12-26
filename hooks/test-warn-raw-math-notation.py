@@ -143,7 +143,7 @@ QUIET = [
     ("Write", {"file_path": "x.md", "content": "````\n```\n$\\mathbb{E}[Y]$\n```\n````"}, "a nested fence"),
     ("Write", {"file_path": "x.md", "content": "~~~\n```\n$\\mathbb{E}[Y]$\n~~~"}, "a tilde fence holding a backtick line"),
     ("Write", {"file_path": "x.md", "content": "> ```\n> $\\mathbb{E}[Y]$\n> ```"}, "a fence inside a blockquote"),
-    ("Write", {"file_path": "x.md", "content": "    ```\n$\\mathbb{E}[Y]$"}, "an indented fence line (treated as a fence)"),
+    ("Write", {"file_path": "x.md", "content": "    ```\n    $\\mathbb{E}[Y]$\n    ```"}, "a fragment of a list item holding a whole fence"),
     ("Write", {"file_path": "x.md", "content": "- ```\n  $\\mathbb{E}[Y]$\n  ```"}, "a fence inside a list item"),
     ("Write", {"file_path": "x.md", "content": "use ``$\\mathbb{E}$`` here"}, "a double-backtick code span"),
     ("Write", {"file_path": "x.md", "content": "use \\``$\\mathbb{E}$` here"}, "a span after an escaped backtick"),
@@ -448,6 +448,33 @@ t0 = time.monotonic()
 hits = list(find_raw(big, markdown=True))
 check(len(hits) == 1 and time.monotonic() - t0 < 5,
       "a line with 40,000 unmatched backticks scans in under 5 s")
+
+for shape, big in (
+    ("nested list markers", "- " * 20_000 + "x\n\n$\\mathbb{E}[X]$"),
+    ("nested quote markers", ">" * 40_000 + "x\n\n$\\mathbb{E}[X]$"),
+    ("over-indented fence lines", "    ```a\n" * 5_000 + "\n$\\mathbb{E}[X]$"),
+):
+    t0 = time.monotonic()
+    hits = list(find_raw(big, markdown=True))
+    check(len(hits) == 1 and time.monotonic() - t0 < 5, f"many {shape} scan in under 5 s")
+
+# --- a fence ends with the blockquote or list item that holds it (ai-config#4231)
+MATH = "$\\mathbb{E}[X]$"
+for text, found, why in (
+    (f"para\n\n    ```\n    x\n\nreal {MATH}", 1, "an indented code block line is not a fence"),
+    (f"- - ```\n    x\n  ```\n\nreal {MATH}", 1, "a fence in a list item in a list item ends with it"),
+    (f"- - ```\n    {MATH}\n    ```\n", 0, "a fence in a list item in a list item hides its content"),
+    (f"- > ```\n  > {MATH}\n  > ```\n\nreal {MATH}", 1, "a fence in a blockquote in a list item closes"),
+    (f"> - ```\n>   {MATH}\n>   ```\n> real {MATH}", 1, "a fence in a list item in a blockquote closes"),
+    (f"- ```\n  x\n\n{MATH}", 1, "an unclosed fence ends with its list item"),
+    (f"> ```\n> x\n\n{MATH}", 1, "an unclosed fence ends with its blockquote"),
+    (f"1. a\n\n   ```\n   {MATH}\n   ```\n\n{MATH}", 1, "a fence after a blank line in a list item"),
+    (f"1.  a\nlazy\n    ```\n    {MATH}\n    ```\n", 0, "a fence after a lazy continuation line"),
+    (f"- a\n\n- - -\n\n```\n{MATH}\n```\n{MATH}", 1, "a thematic break is not three list items"),
+    (f"-\t```\n\t{MATH}\n\t```\n{MATH}", 1, "a tab after a list marker"),
+):
+    n = len(list(find_raw(text, markdown=True)))
+    check(n == found, f"{why}: {n} hit(s)")
 
 # --- \\mathbb{F} is a finite field; Greek letters are advisory (ai-config#4517)
 with tempfile.TemporaryDirectory() as d:

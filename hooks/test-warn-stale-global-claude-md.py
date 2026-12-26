@@ -25,7 +25,8 @@ isolate_test_process()
 
 HOOK = os.path.realpath(sys.argv[1])
 ENV = {k: v for k, v in os.environ.items()
-       if not k.startswith("GIT_") or k in ("GIT_EXEC_PATH",)}
+       if (not k.startswith("GIT_") or k == "GIT_EXEC_PATH")
+       and k != "AI_CONFIG_NO_AUTO_REFRESH"}
 ENV.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
 FAILURES = []
 
@@ -274,8 +275,86 @@ def case_broken_symlink_and_bad_stdin():
         expect("N4 broken symlink is silent", run(home, stdin="not json"), False)
 
 
+def dedicated(tmp):
+    """Return (origin, worktree, home): a detached `ai-config-global` one commit behind."""
+    origin, work, home = build(tmp)
+    top = os.path.join(tmp, "ai-config-global")
+    git(work, "worktree", "add", "-q", "--detach", top, "origin/main")
+    link(home, os.path.join(top, "CLAUDE.md"))
+    commit(origin, "v2")
+    return origin, top, home
+
+
+def expect_head(name, top, origin, same):
+    if (out(top, "rev-parse", "HEAD") == out(origin, "rev-parse", "HEAD")) != same:
+        FAILURES.append(f"{name}: HEAD {'did not move' if same else 'moved'}")
+    else:
+        print(f"ok   {name}")
+
+
+def case_dedicated_refreshes():
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, top, home = dedicated(tmp)
+        expect("G1 a dedicated worktree is updated", run(home), True, "was 1 commit(s) behind")
+        expect_head("G1 HEAD is origin's tip", top, origin, True)
+        expect("G2 a current dedicated worktree is silent", run(home), False)
+        with open(os.path.join(top, "CLAUDE.md"), "a", encoding="utf-8") as handle:
+            handle.write("edit")
+        expect("G2 a changed file in a current one is silent", run(home), False)
+        os.rename(origin, origin + "-gone")
+        expect("G3 a failed fetch is reported", run(home), True, "could not be fetched")
+
+
+def case_dedicated_kept():
+    def dirty(top):
+        with open(os.path.join(top, "CLAUDE.md"), "a", encoding="utf-8") as handle:
+            handle.write("edit")
+
+    def rebasing(top):
+        os.makedirs(os.path.join(out(top, "rev-parse", "--absolute-git-dir"), "rebase-merge"))
+
+    def untracked_in_the_way(top):
+        with open(os.path.join(top, "NEW.md"), "w", encoding="utf-8") as handle:
+            handle.write("mine")
+
+    for name, spoil, needle in (
+        ("a changed file", dirty, "a tracked file in it is changed"),
+        ("a commit of its own", lambda top: commit(top, "own"), "not known to be contained"),
+        ("a rebase under way", rebasing, "a rebase, merge or bisect"),
+        ("an untracked file in the way", untracked_in_the_way, "`git checkout` failed"),
+    ):
+        with tempfile.TemporaryDirectory() as tmp:
+            origin, top, home = dedicated(tmp)
+            with open(os.path.join(origin, "NEW.md"), "w", encoding="utf-8") as handle:
+                handle.write("theirs")
+            git(origin, "add", "NEW.md")
+            git(origin, "commit", "-q", "-m", "new")
+            spoil(top)
+            before = out(top, "rev-parse", "HEAD"), out(top, "status", "--porcelain")
+            expect(f"K1 {name} is reported", run(home), True, needle)
+            if before != (out(top, "rev-parse", "HEAD"), out(top, "status", "--porcelain")):
+                FAILURES.append(f"K1 {name}: the checkout changed")
+
+
+def case_dedicated_opt_out_and_name():
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, top, home = dedicated(tmp)
+        ENV["AI_CONFIG_NO_AUTO_REFRESH"] = "1"
+        try:
+            expect("O1 the opt-out does not fetch", run(home), False)
+            git(top, "fetch", "-q", "origin")
+            expect("O1 the opt-out is honoured", run(home), True, "AI_CONFIG_NO_AUTO_REFRESH")
+        finally:
+            del ENV["AI_CONFIG_NO_AUTO_REFRESH"]
+        expect_head("O1 HEAD stays", top, origin, False)
+        git(top, "switch", "-q", "-c", "topic")
+        expect("O2 a branch in it is only reported", run(home), True, "`topic`")
+        expect_head("O2 HEAD stays", top, origin, False)
+
+
 def main():
-    for case in (case_current, case_behind, case_feature_branch,
+    for case in (case_dedicated_refreshes, case_dedicated_kept,
+                 case_dedicated_opt_out_and_name, case_current, case_behind, case_feature_branch,
                  case_feature_branch_not_behind, case_not_a_checkout,
                  case_missing, case_no_origin, case_detached, case_master_default,
                  case_ahead, case_untracked_in_repo, case_config_dir,

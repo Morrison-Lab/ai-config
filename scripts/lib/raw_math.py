@@ -442,25 +442,101 @@ def _mask_definitions(text: str) -> str:
     return "".join(pieces)
 
 
-# A fence line, optionally inside a blockquote or after a list marker.
-# Any indent is accepted, so a fence inside a list item opens and closes
-# by the same rule; a backtick fence's info string cannot contain a
-# backtick.
-_FENCE = re.compile(r"^((?: {0,3}>)*) *((?:[-*+]|[0-9]{1,9}[.)]) +)?(`{3,}|~{3,})(.*)$")
-_QUOTE = re.compile(r"(?: {0,3}>)*")
+# Markdown block structure, as CommonMark nests it: a fence belongs to the
+# blockquotes and list items around it, and ends when one of them ends.
+_QUOTE = re.compile(r" {0,3}> ?")
+_ITEM = re.compile(r"( {0,3})([-*+]|[0-9]{1,9}[.)])( +|$)")
+_RULE = re.compile(
+    r" {0,3}(?:- *- *-[- ]*|\* *\* *\*[* ]*|_ *_ *_[_ ]*)$"
+)
+_HEADING = re.compile(r" {0,3}#{1,6}(?: |$)")
+_FENCE = re.compile(r"( *)(`{3,}|~{3,})(.*)$")
+_IN_QUOTE = -1  # a container that is a blockquote; a list item is its width
+# Bounds that keep the scan linear on hostile input. Past either one, a line
+# is scanned as text, so nothing is hidden.
+_MAX_NESTING = 50  # containers opened by one line
+_MAX_LOOKAHEAD = 1000  # lines searched for an over-indented fence's closer
 
 
-def _fence(line: str):
-    """Return the fence marker a line opens or closes, or None."""
-    m = _FENCE.match(line)
-    if not m or (m.group(3)[0] == "`" and "`" in m.group(4)):
+def _fence(rest: str):
+    """Return the match for a line that has the shape of a fence, or None."""
+    m = _FENCE.match(rest)
+    # A backtick fence's info string cannot contain a backtick.
+    if not m or (m.group(2)[0] == "`" and "`" in m.group(3)):
         return None
     return m
 
 
-def _quote_depth(line: str) -> int:
-    """Count the blockquote markers (`>`) that prefix a line."""
-    return _QUOTE.match(line).group(0).count(">")
+def _closes(rest: str, opener: str) -> bool:
+    """True when `rest` closes the fence that `opener` opened."""
+    run = rest.lstrip(" ").rstrip()
+    return len(run) >= len(opener) and run == opener[0] * len(run)
+
+
+def _indent(rest: str) -> int:
+    return len(rest) - len(rest.lstrip(" "))
+
+
+def _continue(rest: str, containers: list[int]) -> tuple[int, str]:
+    """Match a line against the open containers.
+
+    Returns how many of them it continues and what is left of the line.
+    """
+    for k, width in enumerate(containers):
+        if width == _IN_QUOTE:
+            m = _QUOTE.match(rest)
+            if not m:
+                return k, rest
+            rest = rest[m.end():]
+        elif rest.strip():
+            if _indent(rest) < width:
+                return k, rest
+            rest = rest[width:]
+    return len(containers), rest
+
+
+def _interrupts(rest: str, item) -> bool:
+    """True when a list item may end a paragraph: it has text and starts at 1."""
+    return bool(rest[item.end():].strip()) and item.group(2) in ("-", "*", "+", "1.", "1)")
+
+
+def _open_containers(rest: str, in_paragraph: bool) -> tuple[list[int], str]:
+    """Return the blockquotes and list items a line opens, and the rest of it."""
+    opened: list[int] = []
+    while len(opened) < _MAX_NESTING:
+        quote = _QUOTE.match(rest)
+        item = None if _RULE.match(rest) else _ITEM.match(rest)
+        if quote:
+            opened.append(_IN_QUOTE)
+            rest = rest[quote.end():]
+        elif item and not (in_paragraph and not opened and not _interrupts(rest, item)):
+            # Five or more spaces after the marker start an indented code
+            # block one column after it, and so does an empty first line.
+            spaces = len(item.group(3))
+            fits = 1 <= spaces <= 4 and item.end() < len(rest)
+            width = item.end(2) + (spaces if fits else 1)
+            opened.append(width)
+            rest = rest[width:]
+        else:
+            break
+    return opened, rest
+
+
+def _indented_fence_end(lines: list[str], start: int, m) -> int | None:
+    """Return the line that closes a fence-like line indented 4 or more spaces.
+
+    Such a line is an indented code block, not a fence, unless the text is a
+    fragment of a list item whose marker is not in it, as an edit's new text
+    often is. It counts as a fence only when a closer comes before the
+    indentation ends.
+    """
+    margin = m.group(1)
+    for k in range(start + 1, min(len(lines), start + 1 + _MAX_LOOKAHEAD)):
+        if not lines[k].startswith(margin) and lines[k].strip():
+            return None
+        if _closes(lines[k], m.group(2)):
+            return k
+    return None
 
 
 def _mask_spans(line: str) -> str:
@@ -508,24 +584,43 @@ def _mask_spans(line: str) -> str:
 
 def _mask_code(lines):
     """Blank fenced blocks and inline code spans in Markdown-like text."""
+    lines = [line.expandtabs(4) for line in lines]
+    containers: list[int] = []
     opener = None  # the open fence's marker, e.g. "````"
-    depth = 0  # blockquote depth the fence opened at
-    for line in lines:
-        m = _fence(line)
-        if opener is not None and _quote_depth(line) < depth:
-            opener = None  # the blockquote ended, and the fence with it
-        if opener is None and m:
-            opener = m.group(3)
-            depth = m.group(1).count(">")
+    in_paragraph = False
+    skip_to = -1  # the last line of a fence in a list-item fragment
+    for number, line in enumerate(lines):
+        if number <= skip_to:
             yield ""
-        elif opener is not None:
-            if (m and m.group(1).count(">") == depth and not m.group(2)
-                    and m.group(3)[0] == opener[0] and len(m.group(3)) >= len(opener)
-                    and not m.group(4).strip()):
+            continue
+        kept, rest = _continue(line, containers)
+        if opener is not None and kept == len(containers):
+            if _closes(rest, opener) and _indent(rest) < 4:
                 opener = None
             yield ""
-        else:
-            yield _mask_spans(line)
+            continue
+        opener = None  # a container that held the fence ended, and it with it
+        opened, rest = _open_containers(
+            rest, in_paragraph and kept == len(containers))
+        m = _fence(rest)
+        if m and len(m.group(1)) < 4:
+            containers = containers[:kept] + opened
+            opener = m.group(2)
+            in_paragraph = False
+            yield ""
+            continue
+        ends = not rest.strip() or _HEADING.match(rest) or _RULE.match(rest)
+        lazy = in_paragraph and not opened and not ends
+        if not lazy:
+            containers = containers[:kept] + opened
+        end = _indented_fence_end(lines, number, m) if m and not containers else None
+        if end is not None:
+            skip_to = end
+            in_paragraph = False
+            yield ""
+            continue
+        in_paragraph = not ends and (lazy or _indent(rest) < 4)
+        yield _mask_spans(line)
 
 
 def _scannable_lines(text: str, markdown: bool) -> list[str]:

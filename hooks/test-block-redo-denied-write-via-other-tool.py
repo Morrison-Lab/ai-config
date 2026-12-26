@@ -682,7 +682,8 @@ def routine_retry_cases():
     check("denies a second identical retry sent in parallel", not first.strip() and "deny" in second)
     # ai-config#6423: two plugins can run this hook for one call.
     path = transcript([denied("Bash", {"command": allowed_cmd})])
-    outs = [subprocess.run([sys.executable, HOOK], capture_output=True, text=True, input=json.dumps(
+    outs = [subprocess.run([sys.executable, HOOK], capture_output=True, encoding="utf-8",
+                           errors="replace", input=json.dumps(
         {"tool_name": "Bash", "tool_input": hook_in, "transcript_path": path, "tool_use_id": i})).stdout
         for i in ("toolu_a", "toolu_a", "toolu_b")]
     check("allows a second run of the hook for the same call", not outs[0].strip() and not outs[1].strip())

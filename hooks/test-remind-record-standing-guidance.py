@@ -221,7 +221,7 @@ print(f"  {'ok' if ok else 'WRONG':<7} missing transcript still reminds for the 
 
 # Without person_words.py, a recorded rule still counts as recorded.
 broken = tempfile.mkdtemp()
-root = os.path.dirname(os.path.dirname(os.path.abspath(HOOK)))
+root = os.path.dirname(os.path.dirname(os.path.realpath(HOOK)))
 shutil.copytree(os.path.join(root, "scripts", "lib"), os.path.join(broken, "scripts", "lib"),
                 ignore=shutil.ignore_patterns("person_words.py", "__pycache__"))
 os.mkdir(os.path.join(broken, "hooks"))

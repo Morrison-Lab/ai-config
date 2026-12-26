@@ -469,8 +469,8 @@ def _fence(rest: str):
 
 def _closes(rest: str, opener: str) -> bool:
     """True when `rest` closes the fence that `opener` opened."""
-    m = _fence(rest)
-    return bool(m and m.group(2).startswith(opener) and not m.group(3).strip())
+    run = rest.lstrip(" ").rstrip()
+    return len(run) >= len(opener) and run == opener[0] * len(run)
 
 
 def _indent(rest: str) -> int:
@@ -530,9 +530,9 @@ def _indented_fence_end(lines: list[str], start: int, m) -> int | None:
     often is. It counts as a fence only when a closer comes before the
     indentation ends.
     """
-    indent = len(m.group(1))
+    margin = m.group(1)
     for k in range(start + 1, min(len(lines), start + 1 + _MAX_LOOKAHEAD)):
-        if lines[k].strip() and _indent(lines[k]) < indent:
+        if not lines[k].startswith(margin) and lines[k].strip():
             return None
         if _closes(lines[k], m.group(2)):
             return k

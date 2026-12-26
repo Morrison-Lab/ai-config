@@ -298,6 +298,9 @@ def case_dedicated_refreshes():
         expect("G1 a dedicated worktree is updated", run(home), True, "was 1 commit(s) behind")
         expect_head("G1 HEAD is origin's tip", top, origin, True)
         expect("G2 a current dedicated worktree is silent", run(home), False)
+        with open(os.path.join(top, "CLAUDE.md"), "a", encoding="utf-8") as handle:
+            handle.write("edit")
+        expect("G2 a changed file in a current one is silent", run(home), False)
         os.rename(origin, origin + "-gone")
         expect("G3 a failed fetch is reported", run(home), True, "could not be fetched")
 
@@ -338,6 +341,8 @@ def case_dedicated_opt_out_and_name():
         origin, top, home = dedicated(tmp)
         ENV["AI_CONFIG_NO_AUTO_REFRESH"] = "1"
         try:
+            expect("O1 the opt-out does not fetch", run(home), False)
+            git(top, "fetch", "-q", "origin")
             expect("O1 the opt-out is honoured", run(home), True, "AI_CONFIG_NO_AUTO_REFRESH")
         finally:
             del ENV["AI_CONFIG_NO_AUTO_REFRESH"]

@@ -37,8 +37,9 @@ exists only to serve `~/.claude`, and no session works in it. For that one
 form the hook fetches and checks out `origin/<default>` itself, then says that
 it did. It moves nothing when a tracked file is changed, when HEAD holds a
 commit `origin/<default>` lacks, when a rebase, merge or bisect is under way,
-or when AI_CONFIG_NO_AUTO_REFRESH is set. It then warns, with the reason. A
-current dedicated worktree is not reported.
+or when AI_CONFIG_NO_AUTO_REFRESH is set, which also stops the fetch. It then
+warns, with the reason, when the worktree is behind. A current dedicated
+worktree is not reported.
 
 WHY A WARNING AND NOT A DENY
 ----------------------------
@@ -119,8 +120,6 @@ def default_branch(top: Path) -> str:
 
 def refresh_blocker(top: Path, upstream: str) -> str | None:
     """Return why the dedicated worktree must not be moved, or None."""
-    if os.environ.get("AI_CONFIG_NO_AUTO_REFRESH"):
-        return "AI_CONFIG_NO_AUTO_REFRESH is set"
     git_dir = git(top, "rev-parse", "--absolute-git-dir")
     if not git_dir:
         return "its git directory could not be read"
@@ -138,27 +137,30 @@ def refresh_blocker(top: Path, upstream: str) -> str | None:
 
 def refresh_dedicated(top: Path, default: str, upstream: str) -> str | None:
     """Bring the dedicated worktree to `upstream`; return what to report, or None."""
-    fetched = git(top, "fetch", "--quiet", "origin",
-                  f"+refs/heads/{default}:{upstream}", timeout=FETCH_TIMEOUT) is not None
+    opted_out = bool(os.environ.get("AI_CONFIG_NO_AUTO_REFRESH"))
+    fetched = not opted_out and git(
+        top, "fetch", "--quiet", "origin",
+        f"+refs/heads/{default}:{upstream}", timeout=FETCH_TIMEOUT) is not None
     behind = git(top, "rev-list", "--count", f"HEAD..{upstream}")
-    blocker = refresh_blocker(top, upstream)
-    if behind == "0" and blocker is None:
-        return None if fetched else (
+    count = behind if behind else "an unknown number of"
+    if behind == "0":
+        return None if fetched or opted_out else (
             f"The global instructions checkout {top} could not be fetched, so "
             "whether it is current is unknown (ai-config#6582).")
+    blocker = ("AI_CONFIG_NO_AUTO_REFRESH is set" if opted_out
+               else refresh_blocker(top, upstream))
     if blocker is None:
         # No repository hook runs: the checkout only has to place files.
         moved = git(top, "-c", f"core.hooksPath={os.devnull}", "checkout", "--quiet",
                     "--detach", upstream, timeout=CHECKOUT_TIMEOUT)
         if moved is not None:
             return (
-                f"UPDATED GLOBAL CLAUDE.md (ai-config#6582): {top} was {behind} "
+                f"UPDATED GLOBAL CLAUDE.md (ai-config#6582): {top} was {count} "
                 f"commit(s) behind `origin/{default}` and is now at it. This session "
                 "may have loaded the older text, so read a rule again from there "
                 "before relying on it.")
         blocker = "`git checkout` failed or ran out of time"
     q_top = shlex.quote(str(top))
-    count = behind if behind else "an unknown number of"
     return (
         f"STALE GLOBAL CLAUDE.md (ai-config#6582): the dedicated checkout {top} is "
         f"{count} commit(s) behind `origin/{default}` and was not updated, because "

@@ -5,7 +5,9 @@ Every case drives the hook the way the harness does: a JSON payload on stdin
 and a real transcript file on disk, reading the EXIT STATUS first so a crash
 cannot pass as "silent".
 """
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import re
@@ -360,6 +362,43 @@ def no_transcript_cases():
             forwarder = int(re.search(r"^DEADLINE_S = ([0-9]+)$", fh.read(), re.M).group(1))
         check("...and the renamed-server forwarder waits longer than that timeout",
               all(forwarder > h["timeout"] for h in entries))
+
+
+def failed_read_cases():
+    """A transcript or a merge call the gate cannot parse is never a free pass."""
+    hook = load_hook()
+
+    def broken(*_args, **_kwargs):
+        raise ValueError("unreadable")
+
+    def decision(problem, **patches):
+        """(denied, live runs) for one MCP merge, with PATCHES set on the hook."""
+        module, ran = load_hook(), []
+        module.live_problem = lambda *args: ran.append(args[:3]) or problem
+        for name, value in patches.items():
+            setattr(module, name, value)
+        payload = {"tool_name": MCP, "transcript_path": HOOK, "tool_input": {
+            "owner": "Morrison-Lab", "repo": "psw", "pullNumber": 354, "expectedHeadSha": SHA}}
+        out, stdin = io.StringIO(), sys.stdin
+        sys.stdin = io.StringIO(json.dumps(payload))
+        try:
+            with contextlib.redirect_stdout(out):
+                module.main()
+        finally:
+            sys.stdin = stdin
+        return '"deny"' in out.getvalue(), ran
+
+    for reader in ("evidence", "typed_override", "tapped_waivers"):
+        assert hasattr(hook, reader), f"the hook no longer has {reader}()"
+        denied, ran = decision("", **{reader: broken})
+        check(f"{reader}() fails on a transcript: the checker is run, and a pass allows the merge",
+              not denied and ran == [(REPO, 354, SHA)])
+        check(f"{reader}() fails on a transcript: a live run that does not pass denies it",
+              decision("not clean", **{reader: broken})[0])
+    for step in ("merge_targets", "decide"):
+        assert hasattr(hook, step), f"the hook no longer has {step}()"
+        check(f"{step}() fails: the merge is denied, without a run",
+              decision("", **{step: broken}) == (True, []))
 
 
 def load_hook():
@@ -969,6 +1008,7 @@ def main():
     check("fails open on a malformed payload",
           proc.returncode == 0 and not proc.stdout.strip())
     no_transcript_cases()
+    failed_read_cases()
 
     # --- typed override (Ezra, 2026-11-02, epi202#4) ----------------------
     check("allows a pinned merge after the user types 'merge it anyway'",

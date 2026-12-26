@@ -37,17 +37,18 @@ A plain `gh repo create` produces an empty repository that lacks the lab's workf
 - For a site template (`qwt`, `qbt`, `qmt`) or the extension template (`qet`), turn on Pages in the same Remote Control session that creates the repository, never as a later ask.
   For an R package (`rpt`), whose documentation site needs Pages too, ask the owner first, then use the same chain if they agree.
   The hook refuses a create from one of those four templates when the command has no Pages step.
-  Run the whole chain in the background or with a timeout over 10 minutes:
+  Run the whole chain in the background or with a timeout over 16 minutes:
 
   ```bash
   gh repo create Morrison-Lab/<name> --template Morrison-Lab/<template> --private &&
   <plugin root>/examples/branch-rulesets/apply-all.sh --org Morrison-Lab --apply <name> &&
-  for i in $(seq 40); do gh api repos/Morrison-Lab/<name>/branches/gh-pages --silent && break; sleep 15; done &&
+  for i in $(seq 8); do sleep 120; gh api repos/Morrison-Lab/<name>/branches/gh-pages --silent && break; done &&
   gh api -X POST repos/Morrison-Lab/<name>/pages -f 'source[branch]=gh-pages' -f 'source[path]=/' &&
   gh api -X PUT repos/Morrison-Lab/<name>/pages -F public=true
   ```
 
-  The loop waits up to 10 minutes for the copy's first publish run to make the `gh-pages` branch.
+  The loop waits up to 16 minutes for the copy's first publish run to make the `gh-pages` branch.
+  It looks every 2 minutes, because `no-tight-github-polling.py` denies a shorter sleep.
   If the branch is still missing then, the Pages call fails with GitHub's error: read the publish run, and run the last two lines again once the branch exists.
   Without the wait the Pages call can fail with a 422, "The gh-pages branch must exist before GitHub Pages can be built" (2026-12-19, csci481, [#6947](https://github.com/Morrison-Lab/ai-config/issues/6947)).
   The last step opens a private repository's site to everyone.

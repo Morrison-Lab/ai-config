@@ -1052,6 +1052,8 @@ Flag an `Intake: to intake` message sent to any thread but the project's standin
 When asked to review a draft issue before filing, compare it with the user's own words: flag a draft that misstates the ask, carries a claim not true at the live source, or is wider or narrower than what was asked.
 In a project whose memory names core repos, flag a question left waiting behind change work, a thread start with no `Tier:` field, and a side-repo (tier 3) start made while a core-repo PR waited on a review round, a fix or a merge word that no thread had taken up.
 Check the `Tier-1-clear:` evidence against the open core PRs and live threads at that time.
+In a project whose memory ranks notes repos before infra repos, flag a thread start with no `Repo-class:` field, a class that does not match the repo, and an infra start made while an unowned notes-repo issue of the same priority was open and the infra issue blocked nothing.
+Check that the `Notes-first:` search names every notes repo of the project, and rerun it.
 Read the transcript yourself;
 do not report the output of `hooks/require-intake-line.py` as your finding, since it checks only that the fields are present.
 See [`triage-new-asks`](../../shared/workflow/triage-new-asks.md#rank-change-work-by-tier-in-a-project-with-core-repos).

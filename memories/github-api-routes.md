@@ -216,7 +216,7 @@ Satellite of [`github-mcp-tools.md`](github-mcp-tools.md), split when that file 
   returned the same 404, which is the reading that stopped the investigation
   going one PR deeper.
   This is
-  [`algorithmatize-checks`](../shared/workflow/algorithmatize-checks.md)'s
+  [`validate-instruments`](../shared/workflow/validate-instruments.md)'s
   "A negative control must enter at the real input" rule with the polarity
   reversed: there a control establishes that a detector can report a finding,
   and here it establishes that a failure is not about the subject.

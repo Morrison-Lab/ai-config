@@ -423,8 +423,9 @@ reviews indefinitely because nobody had asked.
 That absence is **silent and shaped like patience**: green checks plus no
 review is indistinguishable from a review still running, so the natural
 response is to wait for something that was never scheduled.
-[`fully-clean`](../shared/workflow/fully-clean.md)'s criterion 2 separates "no
-findings" from "no verdict"; there, nobody asked.
+[`fully-clean`](../shared/workflow/fully-clean.md)'s criterion 2 separates a
+review that found nothing from one that never gave a verdict.
+There, nobody asked.
 Copilot was no fallback either --- `repos/Morrison-Lab/ai-config/rulesets`
 returned one ruleset, `main`, carrying `deletion,non_fast_forward,pull_request`
 and no `copilot_code_review` rule.

@@ -1040,6 +1040,21 @@ def main():
                 "", "/tmp", target_repo="Morrison-Lab/ai-config", target_number=7
             )
 
+    # ai-config#7091: the repository was renamed and the session holds the old
+    # name, so the new name in the PR's URL has no route here (a 403 there).
+    renamed = dict(rest_pr, html_url="https://github.com/Morrison-Lab/renamed/pull/7")
+    pr_data, err = fetch({f"{repo}/pulls/7": ok(renamed)})
+    check("A renamed repository is read under the name the command gave",
+          err is None and len((pr_data or {}).get("comments", [])) == 1, str(err))
+    with patch.object(gate, "run_gh", fake_gh({f"{repo}/pulls/7": ok(renamed)})):
+        pr_data, err = gate.fetch_pr_data(
+            "gh api -X PUT repos/Morrison-Lab/ai-config/pulls/7/merge -f merge_method=squash", "/tmp")
+    check("A renamed repository is read under the name in a gh api merge path", err is None, str(err))
+    other = dict(rest_pr, html_url="https://github.com/Morrison-Lab/renamed/pull/8")
+    pr_data, err = fetch({f"{repo}/pulls/7": ok(other)})
+    check("A URL with another PR number is not read under the command's name",
+          pr_data is None and "renamed/issues/8" in (err or ""), str(err))
+
     threads = f"{repo}/pulls/7/ccr/review_threads?per_page=100"
     pr_data, err = fetch()
     pr_data = pr_data or {}

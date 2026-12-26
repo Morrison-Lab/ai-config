@@ -576,7 +576,7 @@ for a reason the comment gets wrong.
 
 **Mutation is the remedy for the neighbouring case and is unavailable for this
 one.**
-[`algorithmatize-checks`](algorithmatize-checks.md)'s "An attribution claim in a
+[`mutation-testing`](mutation-testing.md)'s "An attribution claim in a
 guide-for-future-edits comment is settled by mutation" governs a claim about
 which part of **your own code** produces a behaviour, and removing that part
 decides it.

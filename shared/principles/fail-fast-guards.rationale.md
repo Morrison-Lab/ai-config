@@ -383,7 +383,7 @@ fail-opens until the guard was inverted to blank inert quoted spans and treat
 every remaining position as live.
 
 (Distinct from
-[`algorithmatize-checks`](../workflow/algorithmatize-checks.md)'s "A reminder
+[`guard-discharge-conditions`](../workflow/guard-discharge-conditions.md)'s "A reminder
 guard's discharge condition is a second matcher": that governs a discharge
 *condition* too broad to begin with, this governs a correct condition *firing*
 on evidence it cannot attribute.)

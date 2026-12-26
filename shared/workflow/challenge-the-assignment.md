@@ -139,8 +139,8 @@ that something fired.
   cannot make is yours to make.
 
 This composes with
-[`metacognitive-monitoring`](metacognitive-monitoring.md)'s "The guard's own
-prose is usually what supplies the false generality", which governs the
+[`metacognitive-instruments`](metacognitive-instruments.md)'s paragraph on a
+guard whose own prose supplies the false generality, which governs the
 neighbouring failure: there the guard's decision is *true* and you widen it
 into a claim about the world, here the guard's premise is *unestablished* for
 your case and you adopt it.

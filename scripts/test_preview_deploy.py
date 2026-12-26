@@ -429,6 +429,17 @@ def main():
                                pages_commits=old, pages_runs=old_ok, jobs=job), login,
                  fetch_text=lambda path: done)
     check("a rebuild that deployed but wrote no newer commit is not deployed", r.status == "missing")
+    # ai-config#7054: gha's preview-deploy.yml says so in its own words.
+    held = "gh-pages already holds this pr-preview/pr-{}; nothing to push."
+    for label, log, want in (
+            ("gha's own no-change line counts", f"{stamp}{held.format(N)}\n", "deployed"),
+            ("gha's no-change line for another PR does not count", f"{stamp}{held.format(N + '1')}\n", "missing"),
+            ("the source of gha's no-change line, echoed in the log, does not count",
+             f'{stamp}  echo "{held.format(N)}"\n', "missing")):
+        r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                                   pages_commits=old, pages_runs=old_ok, jobs=job), login,
+                     fetch_text=lambda path, log=log: log)
+        check(f"ai-config#7054: {label}", r.status == want)
     r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
                                pages_commits=old, pages_runs=[], jobs=job), login,
                  fetch_text=lambda path: noop)

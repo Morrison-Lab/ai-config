@@ -658,7 +658,7 @@ The wrong reading is the plausible one: the run takes a while, produces divergen
 
 It matters most when a **no-op** is the expected answer.
 A negative control for a two-revision comparison is normally "run it against identical revisions and confirm it reports zero", and that control is precisely what a dirty tree makes unreachable --- so a control that never once produced its own expected answer can be believed for an entire session, while CI, which always runs from a clean checkout, sees the true zero on its first attempt.
-[`algorithmatize-checks.md`](../shared/workflow/algorithmatize-checks.md)'s "A control's patch point drifts" section carries the case where that gap hid a dead control.
+[`validate-instruments.md`](../shared/workflow/validate-instruments.md#a-negative-control-must-enter-at-the-real-input)'s paragraph on a control whose patch point drifts carries the case where that gap hid a dead control.
 
 Pass **both** revisions explicitly whenever the intent is a self-comparison, rather than naming one and letting the other default.
 Read the tool's own `--help` for the second flag rather than guessing its name: `scripts/check-verdict-scan-parity.py` calls it `--candidate-rev`, whose help reads, in full, "Compare a committed revision instead of the working tree.

@@ -402,7 +402,7 @@ only a working control on a different credential did.
   A job can fail for either reason with a similar-looking short run.
 - **`ardi`** is what resumes once reviews work again.
   A reviewer that never posts is not a clean verdict,
-  per [`fully-clean`](../../shared/workflow/fully-clean.md)'s
-  "no findings" versus "no verdict" distinction.
+  since [`fully-clean`](../../shared/workflow/fully-clean.md)
+  needs a stated verdict, not only an absence of findings.
 - **`cdu`** audits stale pinned dependencies.
   A stale credential is a different kind of staleness and is not in its sweep.

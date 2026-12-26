@@ -750,7 +750,7 @@ Treat that as the fallback it is, not as the primary check.
 Two consequences beyond getting one number wrong.
 A guard consulted this way reports on the wrong tree, so it can pass a worktree
 whose content would fail --- the fail-green direction, per
-[`fail-fast`](../shared/principles/fail-fast.md)'s "A proxy that answers a
+[`fail-fast-guards`](../shared/principles/fail-fast-guards.md)'s "A proxy that answers a
 narrower question passes the same way".
 And a brief that tells a subagent to run a check without saying *which copy*
 hands it the same ambiguity, which is

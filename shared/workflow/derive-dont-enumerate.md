@@ -282,7 +282,7 @@ Two things keep it from being noticed.
 
 **The conclusion is usually correct.**
 Collisions are rare, so "nothing to collide with" is right most of the time, and being right is exactly what stops anyone examining the reason.
-That makes this the shape [`fail-fast`](../principles/fail-fast.md)'s "A proxy that answers a narrower question passes the same way" describes: a test that is usually right, for a reason it never checked.
+That makes this the shape [`fail-fast-guards`](../principles/fail-fast-guards.md)'s "A proxy that answers a narrower question passes the same way" describes: a test that is usually right, for a reason it never checked.
 
 **A reviewer will not supply the missing half.**
 The premise is about the *tracker* rather than about the diff, so it sits outside what a diff review reads at all --- which is [`fully-clean`](fully-clean.md)'s ratification case one step further out.

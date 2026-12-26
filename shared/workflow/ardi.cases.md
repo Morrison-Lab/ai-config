@@ -552,7 +552,7 @@ target was already terminal when the reference landed.
 That is a fact about the target's timing, not about the keyword, and the
 instance therefore cannot support the general claim it was offered as evidence
 for --- the shape
-[`fail-fast`](../principles/fail-fast.md) records as "a proxy that answers a
+[`fail-fast-guards`](../principles/fail-fast-guards.md) records as "a proxy that answers a
 narrower question passes the same way".
 Had #1358 still been open, merging #1361 would have closed it.)
 

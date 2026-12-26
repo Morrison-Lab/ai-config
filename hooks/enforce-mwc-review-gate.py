@@ -2695,8 +2695,15 @@ def fetch_pr_data(cmd, cwd, target_repo=None, target_number=None):
             "Hook could not resolve the PR's repository and number from its "
             "URL, so the review thread cannot be verified."
         )
+    # Read with the repository name the command gave. After a rename GitHub
+    # reports the new name in the PR's URL, and a cloud session whose access
+    # was granted under the old name gets a 403 for it (ai-config#7091). The
+    # number must agree, so the two names can only be one repository's.
+    repo_name, pr_number = url_match.group(1), url_match.group(2)
+    if rest_target and rest_target[1] == pr_number:
+        repo_name = rest_target[0]
     comments_result = run_gh(
-        ["api", f"repos/{url_match.group(1)}/issues/{url_match.group(2)}/comments",
+        ["api", f"repos/{repo_name}/issues/{pr_number}/comments",
          "--paginate", "--jq", "[.[] | {author: {login: (.user.login // \"\")}, body: .body, createdAt: (.created_at // \"\"), authorAssociation: (.author_association // \"\")}]"],
         cwd,
     )
@@ -2719,7 +2726,7 @@ def fetch_pr_data(cmd, cwd, target_repo=None, target_number=None):
     # `original_commit_id` are the two fields that let the caller tie a
     # comment to the current head (see `_has_live_inline_bot_item`).
     review_comments_result = run_gh(
-        ["api", f"repos/{url_match.group(1)}/pulls/{url_match.group(2)}/comments",
+        ["api", f"repos/{repo_name}/pulls/{pr_number}/comments",
          "--paginate", "--jq",
          "[.[] | {author: {login: (.user.login // \"\")}, "
          "commit_id: (.commit_id // \"\"), "
@@ -2742,7 +2749,7 @@ def fetch_pr_data(cmd, cwd, target_repo=None, target_number=None):
     head_oid = pr_data.get("headRefOid", "") or ""
     if head_oid:
         check_runs_result = run_gh(
-            ["api", f"repos/{url_match.group(1)}/commits/{head_oid}/check-runs",
+            ["api", f"repos/{repo_name}/commits/{head_oid}/check-runs",
              "--paginate", "--jq", "[.check_runs[]? | {name: .name, status: (.status // \"\"), conclusion: (.conclusion // \"\"), completed_at: (.completed_at // \"\"), started_at: (.started_at // \"\"), details_url: (.details_url // \"\"), html_url: (.html_url // \"\")}]"],
             cwd,
         )
@@ -2773,21 +2780,21 @@ def fetch_pr_data(cmd, cwd, target_repo=None, target_number=None):
                 "startedAt": cr.get("started_at") or "",
                 "detailsUrl": details,
             })
-        mark_cancelled_after_pass(existing_rollup, url_match.group(1), cwd)
+        mark_cancelled_after_pass(existing_rollup, repo_name, cwd)
         pr_data["statusCheckRollup"] = existing_rollup
 
     # Resolution is reported only by GraphQL, so a failed fetch denies rather
     # than reading as "no open threads".
-    owner, _, name = url_match.group(1).partition("/")
+    owner, _, name = repo_name.partition("/")
     threads_result = run_gh(
         ["api", "graphql", "--paginate", "-f", f"query={REVIEW_THREADS_QUERY}",
          "-F", f"owner={owner}", "-F", f"name={name}",
-         "-F", f"n={url_match.group(2)}", "--jq", REVIEW_THREADS_JQ],
+         "-F", f"n={pr_number}", "--jq", REVIEW_THREADS_JQ],
         cwd,
     )
     if threads_result.returncode != 0 and _graphql_blocked(threads_result.stderr):
         threads, error = fetch_review_threads_ccr(
-            url_match.group(1), url_match.group(2), cwd
+            repo_name, pr_number, cwd
         )
         if error:
             return None, (

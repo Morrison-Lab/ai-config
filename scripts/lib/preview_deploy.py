@@ -40,7 +40,8 @@ A rebuild whose output did not change writes no preview commit, so step 3
 finds none since the build. For a private site, where step 4 cannot look,
 the older preview commit counts as this head's only when the head's build run
 logged pr-preview-action's `deployment_status: skipped` for a deploy (no
-change to publish) and a successful Pages deployment published that commit
+change to publish), or the matching line of gha's own `preview-deploy.yml`
+(ai-config#7054), and a successful Pages deployment published that commit
 (ai-config#6627). A split build/deploy pair is not read this way.
 
 Residual gap, stated rather than hidden: an older head's deploy that was
@@ -168,6 +169,10 @@ def gh_text(path: str) -> str:
 # 2026-12-10).
 UNCHANGED_RX = re.compile(r"^\S*\s*deployment_action: deploy\s*$[\s\S]{0,1500}?"
                           r"^\S*\s*deployment_status: skipped\s*$", re.M)
+# gha's own preview-deploy.yml prints this line instead when gh-pages already
+# holds the same files (csci201g#381, 2026-12-22, ai-config#7054). A log also
+# echoes the script's source, where the number is still `${target}`.
+GHA_UNCHANGED = r"^\S*\s*gh-pages already holds this pr-preview/pr-{n}; nothing to push\.\s*$"
 
 
 # A repo with no Pages site cannot publish a preview at all. The lab's Pages
@@ -286,13 +291,16 @@ def preview_jobs_skipped(repo: str, runs: List[dict], paths: "dict[object, str]"
     return bool(runs)
 
 
-def deploy_unchanged(repo: str, run_id, fetch: Fetch, fetch_text: Callable[[str], str]) -> bool:
+def deploy_unchanged(repo: str, run_id, number: str, fetch: Fetch,
+                     fetch_text: Callable[[str], str]) -> bool:
     """True when a successful job of the build run deployed nothing new."""
+    gha_rx = re.compile(GHA_UNCHANGED.format(n=re.escape(number)), re.M)
     jobs = (fetch(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100") or {}).get("jobs", [])
     for job in jobs:
         if job.get("conclusion") != "success":
             continue
-        if UNCHANGED_RX.search(fetch_text(f"repos/{repo}/actions/jobs/{job.get('id')}/logs") or ""):
+        log = fetch_text(f"repos/{repo}/actions/jobs/{job.get('id')}/logs") or ""
+        if UNCHANGED_RX.search(log) or gha_rx.search(log):
             return True
     return False
 
@@ -709,7 +717,7 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
     unprobed = "private site" if code == PAGES_AUTH else ("this session's network proxy refuses the Pages host"
                                                           f" ({ACCESS_HINT})")
     if (code in (PAGES_AUTH, PROXY_BLOCKED) and state == "unknown" and not split and fetch_text is not None
-            and deploy_unchanged(repo, run.get("id"), fetch, fetch_text)):
+            and deploy_unchanged(repo, run.get("id"), number, fetch, fetch_text)):
         # The head's build changed nothing, so the newest preview commit, from
         # before it, is this head's preview if Pages published it.
         floor = datetime.min.replace(tzinfo=since.tzinfo)

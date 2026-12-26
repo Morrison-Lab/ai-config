@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stop hook: a turn that pushes must refresh the PR's title and body after it.
+"""Stop and PostToolUse hook: a turn that pushes must refresh the PR's title and body after it.
 
 THE GAP THIS FILLS (ai-config#5871)
 -----------------------------------
@@ -25,6 +25,13 @@ review nit often leaves the body accurate), so the reply may say the body
 still covers the diff and stop.
 Blocks at most once per turn (agent_notice.stop_notice) and fails open on any
 parse trouble.
+
+WHERE THE STOP CHECK IS BLIND (ai-config#6037)
+----------------------------------------------
+A claude.ai project thread keeps no transcript of its turns, so the Stop check
+sees no push there and stays silent, as it did on ai-config#6035.
+There, and only there, the PostToolUse half gives the same rule as a note right
+after a push that no body write follows in the same call.
 """
 import json
 import os
@@ -35,12 +42,15 @@ _LIB = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "scripts"
 if os.path.isdir(_LIB):
     sys.path.insert(0, os.path.realpath(_LIB))
 from agent_notice import stop_notice  # noqa: E402
-from transcript_meta import opens_stop_turn  # noqa: E402
+from transcript_meta import opens_stop_turn, transcript_readable  # noqa: E402
 from shellcmd import git_subcommand, simple_commands, strip_env  # noqa: E402
 
 PUSH_TOOLS = ("push_files", "create_or_update_file", "delete_file")
 BODY_FLAGS = ("--title", "--body", "--body-file", "-t", "-b", "-F")
 RX_PULL_PATH = re.compile(r"(?:^|/)pulls/\d+$")
+PUSH_NOTE = (
+    "[no-push-without-pr-body-refresh] If this push went to an open PR, check that its "
+    "title and body cover the whole diff, and update them this turn if not (ai-config#5871).")
 
 
 def blocks(record):
@@ -101,6 +111,12 @@ def classify(block):
     return [kind for kind in map(classify_argv, commands) if kind]
 
 
+def ends_unrefreshed(events):
+    """True when the last push in `events` has no body write after it."""
+    last_push = max((i for i, kind in enumerate(events) if kind == "push"), default=None)
+    return last_push is not None and "body" not in events[last_push + 1:]
+
+
 def unrefreshed_push(path):
     events = []
     with open(path, encoding="utf-8", errors="replace") as stream:
@@ -115,13 +131,30 @@ def unrefreshed_push(path):
             for block in blocks(record):
                 if block.get("type") == "tool_use":
                     events.extend(classify(block))
-    last_push = max((i for i, kind in enumerate(events) if kind == "push"), default=None)
-    return last_push is not None and "body" not in events[last_push + 1:]
+    return ends_unrefreshed(events)
+
+
+def push_note(payload):
+    """The PostToolUse output: the rule after a push, where the Stop check cannot see."""
+    if transcript_readable(payload.get("transcript_path")):
+        return ""
+    call = {"name": payload.get("tool_name"), "input": payload.get("tool_input")}
+    if not ends_unrefreshed(classify(call)):
+        return ""
+    return json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PostToolUse",
+        "additionalContext": PUSH_NOTE,
+    }})
 
 
 def main():
     try:
         payload = json.load(sys.stdin)
+        if payload.get("hook_event_name") == "PostToolUse":
+            note = push_note(payload)
+            if note:
+                print(note)
+            return 0
         path = payload.get("transcript_path")
         if not path or not os.path.exists(path) or not unrefreshed_push(path):
             return 0

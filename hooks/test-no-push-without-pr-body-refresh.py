@@ -103,3 +103,39 @@ def test_wakes_after_a_block():
 
 
 test_wakes_after_a_block()
+
+
+def note_after(record, project=True, turns=False):
+    """The PostToolUse output for one call, in a project thread or an ordinary session."""
+    block = record["message"]["content"][0]
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "t.jsonl")
+        with open(path, "w", encoding="utf-8") as stream:
+            stream.write(json.dumps(prompt() if turns else {"type": "pr-link"}) + "\n")
+        payload = json.dumps({"hook_event_name": "PostToolUse", "transcript_path": path,
+                              "tool_name": block["name"], "tool_input": block["input"]})
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("CLAUDE_CODE_PROJECTS_SESSION", "CLAUDE_CODE_ENTRYPOINT")}
+        if project:
+            env["CLAUDE_CODE_PROJECTS_SESSION"] = "1"
+        return subprocess.run([sys.executable, HOOK], input=payload, capture_output=True,
+                              text=True, encoding="utf-8", errors="replace", env=env, check=True).stdout
+
+
+def test_note_where_the_stop_check_is_blind():
+    """A project thread keeps no transcript, so the push itself draws the rule (ai-config#6037)."""
+    for label, record, wanted in (
+            ("git push", PUSH, True), ("MCP push_files", MCP_PUSH, True),
+            ("a body edit then a push", CHAINED_REVERSED, True),
+            ("a push then a body edit", CHAINED, False), ("a body edit", GH_EDIT, False),
+            ("a commit that mentions git push", COMMIT_MENTIONS_PUSH, False)):
+        out = note_after(record)
+        got = bool(out) and "title and body" in json.loads(out)["hookSpecificOutput"]["additionalContext"]
+        assert got == wanted, f"{label}: {out!r}"
+        print(f"PASS: with no transcript, {label} {'draws' if wanted else 'draws no'} note")
+    assert not note_after(PUSH, project=False), "an ordinary session has the Stop check"
+    assert not note_after(PUSH, turns=True), "a project thread with a transcript has the Stop check"
+    print("PASS: a readable transcript leaves the push to the Stop check")
+
+
+test_note_where_the_stop_check_is_blind()

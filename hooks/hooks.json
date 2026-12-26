@@ -2728,6 +2728,13 @@
             "timeout": 10,
             "script": "no-tight-github-polling.py",
             "why": "ai-config#6648: the PreToolUse registration logged a GitHub read before it ran, so a call that another hook then denied started the 120 s repeat cooldown, and the corrected retry was refused for a read that never reached GitHub. This registration writes the read log only after a call has run (a write or git push clears it); the PreToolUse one only checks it. Records only, never blocks. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-push-without-pr-body-refresh.py",
+            "timeout": 10,
+            "script": "no-push-without-pr-body-refresh.py",
+            "why": "ai-config#6037 -- a project thread keeps no transcript, so the Stop half is blind there; a push draws the rule as a note instead"
           }
         ]
       },

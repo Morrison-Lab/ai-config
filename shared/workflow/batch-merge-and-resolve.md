@@ -1010,6 +1010,21 @@ The `^-[^-]` check had reported zero removals against 35 deleted blank lines.
 The repair was a union over `:2:`/`:3:` validated by a real citation render.
 Tracked as Morrison-Lab/wai#236.)
 
+## Give each open branch its own place in a shared file
+
+Two branches that add lines at the same spot conflict, even when neither changes what the other wrote.
+The end of a file is the spot that every writer picks,
+so a session with several open branches in one repository chooses a different place for each.
+
+On 2026-12-25 one session had five open branches in Morrison-Lab/ifp, each with new entries at the end of `references.bib`.
+`git merge-tree` showed that all 10 pairs would conflict.
+Putting each branch's entries after a different existing entry brought that to none
+([#7436](https://github.com/Morrison-Lab/ai-config/issues/7436)).
+
+- **Do:** insert new entries after an existing entry that no other open branch uses.
+- **Do:** test each pair with `git merge-tree --write-tree <branch A> <branch B>` before you hand over the pull requests.
+- **Don't:** append to the end of the same file from more than one open branch.
+
 ## The batch pass
 
 1. **Measure the two intervals** above, once, and say which is larger.

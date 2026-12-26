@@ -131,6 +131,25 @@ format:
   docx: default
 ```
 
+## Aliases for a Renamed Page
+
+Quarto writes one redirect page per alias.
+When a page renders to HTML and to slides, a top-level `aliases:` applies to both, and the output written last wins,
+so the old address can open the slide deck, which has no menu bar or sidebar.
+This happened on some builds of a lab site and not on others
+([psw#1005](https://github.com/Morrison-Lab/psw/issues/1005), fixed in [psw#1006](https://github.com/Morrison-Lab/psw/pull/1006)).
+
+- **Do:** on a page that renders to HTML and slides, list the old address under `format: html:`.
+- **Don't:** list `aliases:` at the top level of that page's front matter.
+
+```yaml
+format:
+  html:
+    aliases:
+      - old-name.html
+  revealjs: default
+```
+
 ## HTML Format Options
 
 ```yaml

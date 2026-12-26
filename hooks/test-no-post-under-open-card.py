@@ -143,6 +143,10 @@ check("a second posting of a question passes", card_reason(transcript(ONCE)) == 
 check("a third posting of a question is denied", "already been posted 2 times" in card_reason(transcript(TWICE)))
 check("the denial asks for no option list, which another hook denies",
       "with no list of options" in card_reason(transcript(TWICE)))
+check("the denial asks for the question to be named",
+      "which question Ezra has to answer" in card_reason(transcript(TWICE)))
+
+
 def sibling(filename):
     """Another hook of this directory, loaded as a module."""
     spec = importlib.util.spec_from_file_location("sibling", os.path.join(HERE, filename))

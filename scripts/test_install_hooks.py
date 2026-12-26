@@ -491,17 +491,37 @@ with tempfile.TemporaryDirectory() as tmp:
           worded.returncode == 0 and "outdated=0" in worded.stdout)
 
     # Another hook whose file name ends in a registered script's name.
-    def rename(hook):
-        if "/flag-dispatch-over-uncommitted.py" in hook["command"]:
-            hook.update(command='node "/proj/hooks/my-flag-dispatch-over-uncommitted.py"',
-                        timeout=1)
-    timeouts(rename)
-    foreign = settings_path.read_text(encoding="utf-8")
-    ran = install("--fix")
-    check("the case holds another hook with a short timeout", "my-flag-dispatch" in foreign)
-    check("--fix leaves another hook's short timeout alone",
-          "Traceback" not in ran.stderr
-          and settings_path.read_text(encoding="utf-8") == foreign)
+    for runner in ("node", "python3"):
+        def rename(hook):
+            if "/flag-dispatch-over-uncommitted.py" in hook["command"]:
+                hook.update(timeout=1,
+                            command=f'{runner} "/proj/hooks/my-flag-dispatch-over-uncommitted.py"')
+        timeouts(rename)
+        foreign = settings_path.read_text(encoding="utf-8")
+        ran = install("--fix")
+        check(f"the {runner} case holds another hook with a short timeout",
+              "my-flag-dispatch" in foreign)
+        check(f"--fix leaves another hook run by {runner} alone",
+              "Traceback" not in ran.stderr
+              and settings_path.read_text(encoding="utf-8") == foreign)
+
+    # The same hook in front of ours must not hide that ours is outdated.
+    shadowed = json.loads(current)
+    group, guard = next(
+        (group, hook) for groups in shadowed["hooks"].values() for group in groups
+        for hook in group["hooks"] if "/flag-dispatch-over-uncommitted.py" in hook["command"])
+    first = {"type": "command", "timeout": 1,
+             "command": 'node "/proj/hooks/my-flag-dispatch-over-uncommitted.py"'}
+    group["hooks"].insert(0, first)
+    right = json.dumps(shadowed, sort_keys=True)
+    guard["timeout"] = 1
+    write_settings(home, shadowed)
+    check("another hook in front does not hide our short timeout",
+          "outdated=1" in install().stdout)
+    install("--fix")
+    check("--fix raises ours and leaves the one in front",
+          json.dumps(json.loads(settings_path.read_text(encoding="utf-8")),
+                     sort_keys=True) == right)
     write_settings(home, json.loads(current))
 
     # --- an install from before name lists were merged (ai-config#7232) --------

@@ -39,7 +39,7 @@ settings file produces.
 Exit code is 0 when everything is registered, 1 otherwise, so it can gate CI.
 `--fix` merges the missing entries in and brings the outdated ones up to date,
 backing the file up first. That raises a timeout shortened by hand too; a
-longer one, or none, stays. It never touches another hook. It refuses to
+longer one, or none, stays. It never changes a command it did not write. It refuses to
 register a hook whose script is not on disk, because that registration is
 itself the outage described below.
 
@@ -197,14 +197,27 @@ def enabled_ai_config_plugin(settings: dict) -> str | None:
     return enabled[0] if enabled else None
 
 
+def is_ours(hook: dict, entry: dict) -> bool:
+    """Whether the hook's command is one this script wrote for the entry.
+
+    Another hook can hold the script's name, such as `my-<script>`. Its
+    command and its timeout are not ours to change.
+    """
+    command = hook.get("command", "").replace(OLD_PYTHON, NEW_PYTHON, 1)
+    return command == command_for(entry)
+
+
 def find_entry(settings: dict, entry: dict) -> dict | None:
+    """The hook that runs the entry's script: ours if there is one, else the first."""
+    named = []
     for group in settings.get("hooks", {}).get(entry["event"], []):
         if entry.get("matcher") and group.get("matcher") != entry["matcher"]:
             continue
         for hook in group.get("hooks", []):
             if entry["script"] in hook.get("command", ""):
-                return hook
-    return None
+                named.append(hook)
+    return next((hook for hook in named if is_ours(hook, entry)),
+                named[0] if named else None)
 
 
 def classify(settings: dict, entry: dict, hooks_dir: Path) -> str:
@@ -213,7 +226,8 @@ def classify(settings: dict, entry: dict, hooks_dir: Path) -> str:
         return "missing"
     if not (hooks_dir / entry["script"]).exists():
         return "stale"
-    if found["command"].startswith(OLD_PYTHON) or needs_timeout(found, entry):
+    old_command = found["command"].startswith(OLD_PYTHON)
+    if is_ours(found, entry) and (old_command or short_timeout(found, entry)):
         return "outdated"
     return "registered"
 
@@ -230,22 +244,14 @@ def short_timeout(found: dict, entry: dict) -> bool:
     return is_number and 0 < given < entry.get("timeout", 0)
 
 
-def needs_timeout(found: dict, entry: dict) -> bool:
-    """Whether FOUND is this script's own binding of ENTRY with too short a timeout.
-
-    `find_entry` matches any command that holds the script's name, so another
-    hook, such as `my-<script>`, can be found. Its timeout is not ours to raise.
-    """
-    command = found["command"].replace(OLD_PYTHON, NEW_PYTHON, 1)
-    return command == command_for(entry) and short_timeout(found, entry)
-
-
 def upgrade_entry(settings: dict, entry: dict) -> None:
-    """Bring an entry an earlier version of this script wrote up to date."""
+    """Bring an entry an earlier version of this script wrote up to date.
+
+    Only `classify`'s "outdated" entries come here, and those are all ours.
+    """
     found = find_entry(settings, entry)
-    if found["command"].startswith(OLD_PYTHON):
-        found["command"] = found["command"].replace(OLD_PYTHON, NEW_PYTHON, 1)
-    if needs_timeout(found, entry):
+    found["command"] = command_for(entry)
+    if short_timeout(found, entry):
         found["timeout"] = entry["timeout"]
 
 

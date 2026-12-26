@@ -661,6 +661,12 @@ def main():
     for cmd in ("-d x --url=" + ollama, "-d -X GET " + ollama, "-d -G " + ollama, "-sSd x " + ollama,
                 "-d x --vlan-priority 3 " + ollama, "--expand-data x " + ollama):
         check("silent after curl " + cmd, not run(MERGE, [step("curl " + cmd)])[0])
+    # A value inside its own word (`-d@req.json`) leaves the next word alone.
+    for cmd in ("-sS -d@req.json " + ollama, "-sSd@req.json " + ollama, "-d'{}' " + ollama,
+                "-XPOST %s -dx" % ollama, "-H'X: y' -oout -uu:p -dx " + ollama):
+        check("silent with an inline value: curl " + cmd, not run(MERGE, [step("curl " + cmd)])[0])
+    check("warns when an inline -XGET sets the method",
+          run(MERGE, [step("curl -dx -XGET " + ollama)])[0])
     for cmd in ("-- %s -d x" % ollama, "-H -d " + ollama, "-d x --ip-tos %s https://example.com" % ollama,
                 "-d x -X -d " + ollama):
         check("warns after curl " + cmd, run(MERGE, [step("curl " + cmd)])[0])

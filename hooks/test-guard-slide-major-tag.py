@@ -1016,6 +1016,16 @@ def main() -> int:
             check(v15f == "deny", f"{key}=true from a subdirectory still denies",
                   f"got verdict={v15f}, reason={r15f}")
 
+        # 15h. A non-ASCII file name is read as it is, not as git quotes it (ai-config#5448).
+        accented = "r\u00e9view.yml"
+        repo15h = _make_repo(workflow_name=accented)
+        _advance_commit(repo15h, accented, (
+            "name: Workflow\non:\n  workflow_call:\njobs:\n  review:\n    runs-on: ubuntu-latest\n"
+            "    permissions:\n      contents: read\n      checks: read\n    steps:\n      - run: echo ok\n"))
+        v15h, r15h, _ = run_hook(HOOK, "gh workflow run slide-major-tag.yml", repo15h)
+        check(v15h == "deny" and accented in r15h, "an added permission in a non-ASCII file name denies",
+              f"got verdict={v15h}, reason={r15h}")
+
         # 15g. A git grep error counts as referenced, which keeps the deny.
         check(
             guard_mod._referenced_elsewhere(

@@ -656,6 +656,14 @@ def main():
           run(MERGE, [step("which codex agy gemini cursor-agent",
                            out="Exit code 127\nbash: which: command not found",
                            is_error=True)] + probe_all[1:])[0])
+    # ai-config#5501: one walk serves the URL, method and payload scans.
+    ollama = "https://api.ollama.com/api/chat"
+    for cmd in ("-d x --url=" + ollama, "-d -X GET " + ollama, "-d -G " + ollama, "-sSd x " + ollama,
+                "-d x --vlan-priority 3 " + ollama, "--expand-data x " + ollama):
+        check("silent after curl " + cmd, not run(MERGE, [step("curl " + cmd)])[0])
+    for cmd in ("-- %s -d x" % ollama, "-H -d " + ollama, "-d x --ip-tos %s https://example.com" % ollama,
+                "-d x -X -d " + ollama):
+        check("warns after curl " + cmd, run(MERGE, [step("curl " + cmd)])[0])
     check("warns after an Ollama Cloud curl with no payload",
           run(MERGE, [step("curl -sS https://api.ollama.com/api/chat")])[0])
 

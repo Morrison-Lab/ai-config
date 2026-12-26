@@ -362,6 +362,7 @@ Flag a follow-up described as waiting ("should wait until #N merges", "later") w
 Check the same for a new check, script, filter or workflow, and for an edit to one copy of a file several repositories share: ask which other repository could use it, and flag it when the answer is any and no `repo-only: <why>` holds up.
 On a PR that answers a caught mistake, check that it names the general mistake and says where else it looked (other repositories, file types, routes, roles), with each place fixed or filed.
 Try to get past any new guard the PR adds, and report the route that works.
+On a PR that adds a shared `gha` check for a mistake already in a public repository's history, check that a row in `memories/past-mistakes.csv` replays that mistake, here or in a linked ai-config PR.
 Read the diff yourself; do not report the output of `hooks/no-standing-rule-outside-ai-config.py` or `hooks/no-one-repo-push.py` as your finding.
 See [`global-by-default`](../../shared/workflow/global-by-default.md) and [`no-empty-promises`](../../shared/workflow/no-empty-promises.md) (ai-config#6482).
 

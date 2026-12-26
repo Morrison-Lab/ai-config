@@ -147,6 +147,9 @@ jobs:
       - name: Run check-org-rulesets tests
         # ai-config#5610: the daily check that a ruleset covers every lab repository's default branch.
         run: python3 scripts/test_check_org_rulesets.py
+      - name: Run audit-repeated-mistakes tests
+        # ai-config#7498: the weekly replay of past mistakes against the shared checks.
+        run: python3 scripts/test_audit_repeated_mistakes.py
       - name: Run cluster LLM pilot tests
         # ai-config#6988: smoke tests for the HTCondor pilot scripts.
         run: python3 scripts/test_cluster_llm_pilot.py

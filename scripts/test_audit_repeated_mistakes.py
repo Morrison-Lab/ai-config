@@ -1,0 +1,136 @@
+"""Tests for scripts/audit-repeated-mistakes.py on small local repositories."""
+
+import importlib.util
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).with_name("audit-repeated-mistakes.py")
+SPEC = importlib.util.spec_from_file_location("audit_repeated_mistakes", SCRIPT)
+audit = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(audit)
+
+# Stands in for gha's runner: reports each file of the diff whose text holds "bad".
+RUNNER = '''import subprocess, sys
+base = sys.argv[sys.argv.index("--base-ref") + 1]
+print("content-checks: 1 check(s) to run")
+names = subprocess.run(["git", "diff", "--name-only", base, "HEAD"], capture_output=True, text=True).stdout
+hits = [n for n in names.split() if "bad" in open(n).read()]
+for n in hits:
+    print(f"::error title=check-bad,file={n},line=1::Bad.")
+sys.exit(bool(hits))
+'''
+CALLER = "jobs:\n  c:\n    uses: Morrison-Lab/gha/.github/workflows/content-checks.yml@v3\n"
+
+
+def git(where, *args, date="2026-01-01T00:00:00Z"):
+    """Runs git in `where` as a made-up author."""
+    env = {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date, "PATH": "/usr/bin:/bin:/usr/local/bin"}
+    done = subprocess.run(
+        ["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+        capture_output=True, encoding="utf-8", errors="replace", check=True, env=env,
+    )
+    return done.stdout.strip()
+
+
+class AuditTest(unittest.TestCase):
+    """One source repository, `site`, whose second commit holds a mistake."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.site = self.root / "source" / "site"
+        self.site.mkdir(parents=True)
+        self.gha = self.root / "gha"
+        (self.gha / "content-checks").mkdir(parents=True)
+        self.runner = self.gha / "content-checks" / "run-content-checks.py"
+        self.runner.write_text(RUNNER, encoding="utf-8")
+        git(self.site, "init", "-q", "-b", "main")
+        git(self.site, "config", "uploadpack.allowAnySHA1InWant", "true")
+        self.base = self.commit("page.qmd", "good")
+        self.mistake = self.commit("page.qmd", "bad")
+
+    def commit(self, name, text, date="2026-01-01T00:00:00Z"):
+        """Commits one file and returns the commit."""
+        path = self.site / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        git(self.site, "add", "-A")
+        git(self.site, "commit", "-q", "-m", name, date=date)
+        return git(self.site, "rev-parse", "HEAD")
+
+    def audit(self, expect="page.qmd", commit=None):
+        """Runs the audit over the one repository; returns (report text, found, unread)."""
+        row = {
+            "mistake": "A bad page", "repo": "site", "base": self.base,
+            "commit": commit or self.mistake, "check": "check-bad", "expect": expect,
+        }
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        report, found, unread = audit.audit(
+            self.gha, [row], ["site"], 8, work.name, str(self.root / "source")
+        )
+        return "\n".join(report), found, unread
+
+    def test_a_caught_mistake_is_not_reported(self):
+        self.commit(".github/workflows/content-checks.yml", CALLER)
+        report, found, unread = self.audit()
+        self.assertFalse(found or unread, report)
+
+    def test_a_guard_that_went_quiet_is_reported(self):
+        self.runner.write_text(RUNNER.replace('"bad" in', '"worse" in'), encoding="utf-8")
+        report, found, _ = self.audit()
+        self.assertTrue(found)
+        self.assertIn("no longer reports site@" + self.mistake[:8], report)
+
+    def test_a_finding_elsewhere_does_not_count_as_caught(self):
+        self.assertIn("no longer reports", self.audit(expect="other.qmd")[0])
+
+    def test_a_replay_reads_a_commit_on_no_branch(self):
+        git(self.site, "checkout", "-q", "-b", "side", self.base)
+        side = self.commit("side.qmd", "bad")
+        git(self.site, "checkout", "-q", "main")
+        git(self.site, "branch", "-q", "-D", "side")
+        report, _, unread = self.audit(expect="side.qmd", commit=side)
+        self.assertFalse(unread, report)
+        self.assertNotIn("no longer reports", report)
+
+    def test_what_reached_the_default_branch_this_week_is_reported(self):
+        now = subprocess.run(["date", "-u", "+%FT%TZ"], capture_output=True, encoding="utf-8", errors="replace").stdout.strip()
+        self.commit("new.qmd", "bad", date=now)
+        report, found, _ = self.audit()
+        self.assertTrue(found)
+        self.assertIn("site: 1 from `check-bad`, at `new.qmd:1`", report)
+
+    def test_a_repository_that_runs_no_checks_is_listed(self):
+        self.assertIn("run none of these checks\n\n- site", self.audit()[0])
+
+    def test_a_runner_that_dies_is_never_a_pass(self):
+        self.runner.write_text("import sys; sys.exit(1)", encoding="utf-8")
+        report, _, unread = self.audit()
+        self.assertTrue(unread)
+        self.assertIn("## Not read", report)
+
+    def test_a_missing_repository_is_never_a_pass(self):
+        _, why = audit.attempt(lambda: audit.clone("gone", self.root, str(self.root / "source")))
+        self.assertIn("failed", why)
+
+    def test_long_lists_name_the_first_places(self):
+        lines = [f"::error title=check-bad,file=p{i}.qmd,line=2::Bad." for i in range(5)]
+        self.assertEqual(
+            audit.grouped("site", lines),
+            ["site: 5 from `check-bad`, at `p0.qmd:2`, `p1.qmd:2`, `p2.qmd:2`, ..."],
+        )
+
+    def test_the_registry_is_well_formed(self):
+        for row in audit.read_mistakes(audit.MISTAKES):
+            self.assertRegex(row["base"], r"^[0-9a-f]{40}$")
+            self.assertRegex(row["commit"], r"^[0-9a-f]{40}$")
+            self.assertRegex(row["check"], r"^check-[a-z-]+$")
+            self.assertTrue(row["expect"] and row["mistake"] and row["repo"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,48 +1,32 @@
-A grouping level must earn its place: introducing one costs the reader a
-level of nesting, and that cost is only repaid when the level actually
-separates something from something else.
-Headings are the clearest case, site navigation menus follow the same logic,
-and a page's own scope is the inverse question --- the three sections below
-are instances of one test, not three rules.
+# A grouping level must earn its place
+
+A heading level, a menu, or a page that groups content has to separate that content from something else.
+
+psw holds the rules:
+
+- [Heading levels](https://morrison-lab.github.io/psw/chapters/paper-organization.html#heading-levels) for headings.
+- [Navigation groups](https://morrison-lab.github.io/psw/chapters/paper-organization.html#navigation-groups) for a sidebar section or navbar menu that holds one page.
+- [Give each page one topic](https://morrison-lab.github.io/psw/chapters/paper-organization.html#one-topic-per-page) for a page that holds two topics.
+- [Split a page before it grows too long](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#split-a-page-before-it-grows-too-long) for a page that loads slowly.
+
+Read those sections for the tests, the fixes, and the examples.
+This file holds only what an agent needs in addition.
 
 ## Headings
 
-Headings form an outline, and an outline entry only means something when it
-has a sibling.
-"1.1" implies "1.2" --- a numbered subsection with no peer at its own level
-is not a subsection at all, it is the parent renumbered one level deeper.
-The Markdown/Quarto analogue: a heading level is meaningful only when its
-parent contains **at least two** headings at that level.
-A lone child heading adds nesting without adding structure.
-Either promote it into its parent (drop the heading, keep the prose) or drop
-the parent and promote the lone child's own children up a level.
+psw's section differs from an earlier version of this file in two ways, and psw wins:
 
-### The common case: a wrapper that restates the title
+- **The fix for a lone heading** is usually to add a sibling heading, or to promote a child of the lone heading to be its sibling.
+  Remove the lone heading only when it names the same topic as its parent (Ezra, 2026-11-20).
+  This file used to say to drop it in every case.
+- **The first level in a Quarto page's body** is level 1 (`#`).
+  This file used to say `##`.
 
-The shape that keeps recurring is a page whose YAML `title` already names the
-topic, and whose entire body then sits under one `##` section restating it:
-a page titled "Algebra" whose whole body sits under `## Elementary Algebra`,
-with `### Equalities`, `### Inequalities`, and the rest of the real sections
-nested a level below that.
-The wrapper heading has no sibling --- there is no second `##` beside it --- so
-it is not doing outline work, and it pushes every real section one level
-deeper than it needs to be.
+When you write or review an outline:
 
-Drop the wrapper heading and promote its children (`### Equalities` becomes
-`## Equalities`, and so on).
-The page's actual sections --- which *do* have siblings --- become the
-document's top level.
-
-- **Do:** treat "does this level have a second heading beside it" as the test
-  for whether a heading level belongs, the way "1.1" implies "1.2".
-- **Do:** promote a lone child's contents and delete the wrapper heading that
-  only restated the page or document title.
-- **Don't:** nest real, multi-sibling sections one level deeper than they
-  need to be, just because a solitary wrapper heading sits above them.
-- **Don't:** read one first-level heading under the page title as normal
-  Quarto structure without checking whether it has a sibling --- a single
-  `#`/`##` wrapping the *whole* body is the wrapper case above, not an
-  ordinary lead section.
+- **Do:** ask whether a heading level has a second heading beside it, the way "1.1" implies "1.2".
+- **Don't:** read one first-level heading under the page title as normal Quarto structure.
+  A single heading that wraps the whole body restates the title, and it pushes every real section one level deeper.
 
 ### Check the headings of every page you change
 
@@ -73,25 +57,6 @@ it cannot judge whether each heading fits the content under it.
 added a page with no headings:
 "did you remember to check for top level headings in each changed page".)
 
-### In a Quarto website or book chapter
-
-The YAML `title` renders as the page's `<h1>`, so body sections start at
-`##`.
-Never skip a level (a `####` heading directly under a `#`, with no `##`/`###`
-in between), and never place a higher-level heading as a peer *after*
-lower-level content --- a `# References` heading following a run of `##`
-sections reads as a step back up the outline, not a new top-level part.
-
-**Exception:** a trailing, unnumbered References or Further-reading section
-may stand alone at the content-section level --- `## References`, a sibling
-of the page's other `##` sections, never a `#` --- even though it never gets
-a sibling of its own.
-It closes the document instead of organizing it, so the "needs a sibling"
-test does not apply to it.
-This exception licenses a `##` at that level with no sibling; it says nothing
-about the `# References` shape the paragraph above already rules out, which
-stays wrong regardless of where in the document it sits.
-
 ### Preserve crossref ids and anchors when restructuring
 
 In a repository whose fragments are included by other sites (this corpus's
@@ -115,23 +80,18 @@ auto-generated slug the restructuring removed:
 
 Quarto's `revealjs` format slices slides at `slide-level`, so a heading-level
 change is also a slide-boundary change.
-Dropping a wrapper heading can merge what used to be two slides into one;
+Dropping a wrapper heading can merge what used to be two slides into one, and
 promoting a lone child can split a slide that used to hold several sections.
 After restructuring, re-render the deck and check it did not gain a
 title-only slide --- the failure mode a promoted or demoted heading produces
 most often.
 
-(User question, 2026-09-28, on
-<https://morrison-lab.github.io/mds/pr-preview/pr-11/algebra.html>: "has only
+(User question, 2026-09-28, on a preview of the mds algebra page: "has only
 one first-level header; should the header levels for that page be adjusted?
 in general, don't headers only make sense in a document when there are
 multiple at the same level (nested within the prior level)?"
-Answer: yes --- as of 2026-09-28, before `Morrison-Lab/mds`#11's commit
-`c21197a` fixed it, `_algebra.qmd` was exactly this shape: a lone
-`## Elementary Algebra` wrapping every `### Equalities`, `### Inequalities`,
-and so on.
-Read this section's worked example as that history, not as mds's current
-state.)
+psw's Heading levels section uses that page as its example, and
+[mds#11](https://github.com/Morrison-Lab/mds/pull/11) fixed it.)
 
 ## Site navigation
 
@@ -201,14 +161,9 @@ A site can use dropdowns, a sidebar, or both for the same grouping --- the
 test is about whether the grouping divides something, not about which
 control renders it.
 
-The test applies to each sidebar section on its own, too.
-A sidebar section, or a navbar menu, that holds a single page is a grouping
-level with one member: it adds a click and divides nothing.
-Link that page directly at the section's level, with the section's label
-(module number included) as the link text (Ezra, 2026-12-10, on the ifp
-Introduction module, fixed in
-[ifp#11](https://github.com/Morrison-Lab/ifp/pull/11); psw states it in
-[Heading levels](https://morrison-lab.github.io/psw/chapters/paper-organization.html#navigation-groups),
+The test applies to each sidebar section on its own, too:
+psw's [navigation groups](https://morrison-lab.github.io/psw/chapters/paper-organization.html#navigation-groups) rule says to link a one-page module directly, with the section's label (module number included) as the link text
+(Ezra, 2026-12-10, on the ifp Introduction module, fixed in [ifp#11](https://github.com/Morrison-Lab/ifp/pull/11);
 [psw#799](https://github.com/Morrison-Lab/psw/pull/799)).
 gha's `check-heading-siblings` fails a pull request that adds, changes, or
 deletes a line of a one-entry sidebar section or navbar menu
@@ -297,37 +252,20 @@ See `Morrison-Lab/mds`#13.)
 
 ## Page scope
 
-The test above also runs in reverse, on a page instead of on a section
-within it: a title, or a table of contents, can signal that a page is
-carrying two topics instead of one --- a grouping that never earned its
-place because it should not exist at all.
+The sibling test also runs in reverse, on a whole page:
+a title or a table of contents can show that a page carries two topics instead of one.
 
-psw states the rule for readers and writers, with a worked example of a split:
-[Give each page one topic](https://morrison-lab.github.io/psw/chapters/paper-organization.html#one-topic-per-page)
-([psw#695](https://github.com/Morrison-Lab/psw/issues/695)).
-This section is the review-side restatement of it.
+psw's [Give each page one topic](https://morrison-lab.github.io/psw/chapters/paper-organization.html#one-topic-per-page) section
+([psw#695](https://github.com/Morrison-Lab/psw/issues/695)) names three reliable signs:
+a title that joins two independent nouns with "and", a vague catch-all title, and top-level sections that do not build on each other.
 
 The length of a title or a table of contents is a weak signal.
 A long title naming one concept ("Maximum Likelihood Inference") is fine,
 and near-synonyms joined by "and" ("Exploratory and Descriptive Methods")
 call for a shorter title, not a split.
-Three signals are reliable instead:
-
-- **A title joining two nouns with "and", where neither part depends on the
-  other.**
-  "Key Distributions and the CLT" names two topics that do not need each
-  other.
-  "Variance and Covariance" is one topic under a compound name, because
-  $\mathrm{Var}(X) = \mathrm{Cov}(X, X)$ --- the second term is a special
-  case of the first, not an independent one.
-- **A vague catch-all title**, such as "Basic Statistical Methods", that
-  names no specific concept a reader could look up.
-- **A table of contents with many top-level sections that do not build on
-  each other** --- each section stands alone; none of the later ones
-  depends on an earlier one.
 
 A page that is too long to load well is a separate reason, and enough by itself, even when the page holds one topic.
-psw says to split a page that takes 5 seconds or more to finish rendering its math, or whose scroll bar shrinks to its smallest length:
+psw gives the limits:
 [Split a page before it grows too long](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#split-a-page-before-it-grows-too-long).
 gha's [`check-page-length`](https://morrison-lab.github.io/gha/reference/check-page-length.html) estimates both from the source.
 
@@ -364,5 +302,5 @@ split page needs updating, not just the navbar entry.
 
 (User question, 2026-09-28: "are long titles an indication that a page
 might be better split into two topics?"
-Answer: length is a weak signal; the three signals above are the reliable
+Answer: length is a weak signal, and psw's three signs are the reliable
 ones.)

@@ -1,22 +1,31 @@
 # Hyperlink liberally
 
-Make it easy for readers to find more information by hyperlinking liberally.
-When writing documentation, guides, READMEs, rules, skills, memories, PR descriptions, issue comments, commit explanations, or agent replies, connect named concepts, tools, artifacts, and references to clickable URLs.
+Link named concepts, tools, artifacts, and references so that a reader can check a claim or learn more in one click.
 
-A plain-text mention --- "use Quarto", "per the strict merge policy", "filed issue 4066", "tested with testthat" --- forces the reader to leave the document, switch to a search engine or terminal, formulate a query, and guess whether the search result they found is what the author actually intended.
-A hyperlink provides 1-click access directly to the authoritative documentation, repository, definition, or artifact, preserving reader momentum and eliminating ambiguity.
+psw holds the rules:
+
+- [Link liberally](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-liberally) for what to link.
+- [Link a phrase that no notes site covers](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-out-of-scope-phrases) for the choice between an outside page and a new page.
+- [Link the words, not a trailing citation](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-the-words) for where the link goes and how long its text is.
+- [Link the term where the sentence uses it](https://morrison-lab.github.io/psw/chapters/referring-to-terms.html#link-the-term-where-the-sentence-uses-it-not-in-a-parenthetical-list) for definition links.
+- [No links in div titles](https://morrison-lab.github.io/psw/chapters/paper-organization.html#no-links-in-div-titles) for the one place a link never goes.
+
+Read those sections for the tests and examples.
+This file holds only what an agent needs in addition.
+It applies to documentation, guides, READMEs, rules, skills, memories, PR descriptions, issue comments, commit explanations, and agent replies too.
 
 ## What to hyperlink
 
-- **External tools, packages, and frameworks.**
-  When citing an external tool, library, package, standard, or service, link to its official documentation or upstream repository on first or key mention (e.g. [Quarto](https://quarto.org), [testthat](https://testthat.r-lib.org), [CommonMark](https://commonmark.org)).
+psw's list covers terms, results, sources, software, people, courses, notes, and back-references.
+Agents also link these:
+
+- **External tools, standards, and services**, to their official documentation or upstream repository (e.g. [Quarto](https://quarto.org), [CommonMark](https://commonmark.org)).
 - **Internal rules, skills, fragments, and memories.**
   When citing a policy, operating rule, skill, memory file, or repository script, provide a clickable relative markdown link to the file (e.g. [`strict-merge-policy`](../workflow/strict-merge-policy.md), [`use-preferred-style`](../../skills/use-preferred-style/SKILL.md), [`check-context-closure.py`](../../scripts/check-context-closure.py)).
 - **Forge artifacts.**
   Always format issues, pull requests, commits, discussions, workflow runs, and review comments as clickable hyperlinks to their forge URLs (e.g. [issue #4066](https://github.com/Morrison-Lab/ai-config/issues/4066), [PR #4152](https://github.com/Morrison-Lab/ai-config/pull/4152)), never as bare numbers, review ids, or SHAs.
   See [`link-forge-artifacts`](link-forge-artifacts.md).
-- **Technical terms and formal concepts.**
-  Hyperlink technical terms and named concepts on first mention to their defining section, glossary anchor, or canonical specification.
+- **Technical terms**, to their defining section, glossary anchor, or canonical specification.
   See [`definition-crossrefs`](definition-crossrefs.md).
 - **The exact content a reply mentions, not its container.**
   When a reply names a figure, page, section, file, comment, or preview, link that item itself (Ezra, 2026-11-03: "always give me direct links to content you mention").
@@ -50,17 +59,9 @@ A hyperlink provides 1-click access directly to the authoritative documentation,
 
 ## A topic no notes repo covers still gets a link
 
-"None of our notes repos covers this" is not a reason to leave a hyperlinkable phrase without a link (Ezra, 2026-12-09).
-For such a phrase, choose one of two targets:
-
-- an external reference, such as the concept's Wikipedia article or a tool's official documentation, when the topic lies outside what the notes teach;
-- a new notes page, or a new notes repository through [`configure-repo`](../../skills/configure-repo/SKILL.md), when the notes will keep needing the topic (a course here teaches it, or several pages already mention it).
-  Link the phrase to the new page in the same change.
-
-Leaving the phrase without a link is not a third choice.
-When the phrase names a specific API, command, or language feature (Java's `Arrays.binarySearch`, the `du` command, a Python keyword), the external reference is that tool's official documentation;
-Wikipedia is the fallback for a general concept (Ezra, 2026-12-09, review of [mcs#274](https://github.com/Morrison-Lab/mcs/pull/274)).
-The reader-facing rule is psw's [link a phrase that no notes site covers](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-out-of-scope-phrases) ([psw#792](https://github.com/Morrison-Lab/psw/pull/792)).
+psw's rule on [a phrase that no notes site covers](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-out-of-scope-phrases)
+([psw#792](https://github.com/Morrison-Lab/psw/pull/792), Ezra, 2026-12-09) gives two targets, an external reference or a new page of our own.
+A new notes repository goes through [`configure-repo`](../../skills/configure-repo/SKILL.md).
 
 Observed on [mcs#274](https://github.com/Morrison-Lab/mcs/pull/274) (2026-12-09): an exercise in the contrapositive chapter named the "SHA-256 hash" of a download with no link, since no lab notes repo covers cryptography.
 The fix links it to [SHA-2 on Wikipedia](https://en.wikipedia.org/wiki/SHA-2).
@@ -73,11 +74,10 @@ So it is a writer and reviewer instruction.
 
 ## No links in div titles
 
-Do not put a hyperlink in the title of a div: a definition, result, example, exercise, proof, remark, solution, or callout
+psw's [rule on div titles](https://morrison-lab.github.io/psw/chapters/paper-organization.html#no-links-in-div-titles) is the one exception to linking every hyperlinkable phrase
 (Ezra, 2026-12-23: "let's stop hyperlinking in div titles").
-This is the one exception to linking every hyperlinkable phrase.
 Leave the title's words plain, and link them where the body uses them.
-psw states the reader-facing rule at [`#no-links-in-div-titles`](https://morrison-lab.github.io/psw/chapters/paper-organization.html#no-links-in-div-titles).
+The rule covers every div type, proofs and solutions included.
 
 The links Ezra saw were on ifp's Anonymous Functions page, where the [racket-doc-links](https://github.com/Morrison-Lab/racket-doc-links) extension linked the code in "Definition 1 (`lambda`)" when the page rendered.
 [racket-doc-links#9](https://github.com/Morrison-Lab/racket-doc-links/pull/9) stops that.
@@ -103,9 +103,10 @@ It missed UC Davis, Kristen Aiemjoy, two cited books, Quarto, GitHub Actions, an
 
 ## Link the maximal phrase
 
-When a link explains or supports a claim, make the whole claim the link text, not one word of it and not a trailing pointer (Ezra, 2026-11-10: "as always, link the maximal phrase").
+psw's [Link the words](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-the-words) section holds the rule
+(Ezra, 2026-11-10: "as always, link the maximal phrase").
 The maximal phrase is the longest clause or sentence that the target actually explains.
-Links cannot nest, so term links inside the claim are dropped in favor of the one link on the claim.
+Links cannot nest, so the one link on the claim replaces any term links inside it.
 
 - **Do:** link `[it measures the average number of bits per symbol needed to encode a source with a code designed for another distribution](https://morrison-lab.github.io/ids/source-coding.html#thm-wrong-code)`, the whole claim the page explains.
 - **Don't:** link one word of that clause, or leave the claim unlinked and add "The coding theorems behind these statements are in Source Coding" two paragraphs later.
@@ -116,13 +117,16 @@ a writer links the whole claim, and a reviewer checks each link text against the
 
 ## Link a term where the sentence names it, not in a trailing parenthetical
 
-A list of definition links after the sentence --- "(definitions: bias, variance, irreducible error)" --- makes the reader find each term twice, once in the sentence and once in the list.
-Put each link on the word the sentence already uses, once per passage as in [`definition-crossrefs`](definition-crossrefs.md).
-A single crossref after the term it defines, such as "differentiable at $c$ (@def-differentiable)", is the same defect:
-the reader must look past the word to a parenthetical, and on a split site the crossref renders as "(Definition 6 in Derivatives and Taylor Series)", which is longer than the word it explains.
-Link the term itself, as in `[differentiable at](#def-differentiable) $c$` (Ezra, 2026-11-02, [Morrison-Lab/mds](https://morrison-lab.github.io/mds/optimization-critical-points.html), `_def-critical-point.qmd`).
-The same holds for a parenthetical `([why](url))` or `([proof](url))` after a claim:
-make the whole claim the link text, as in `[A kernel has the same mode as its density](url)`, and drop the parenthetical (same date, `_exr-miller-deriv-opt-gamma-kernel.qmd`).
+psw's [Link the term where the sentence uses it](https://morrison-lab.github.io/psw/chapters/referring-to-terms.html#link-the-term-where-the-sentence-uses-it-not-in-a-parenthetical-list) section holds the rule.
+Three cases it does not spell out:
+
+- A single crossref after the term it defines, such as "differentiable at $c$ (@def-differentiable)", is the same defect.
+  On a split site the crossref renders as "(Definition 6 in Derivatives and Taylor Series)", which is longer than the word it explains.
+  Link the term itself, as in `[differentiable at](#def-differentiable) $c$` (Ezra, 2026-11-02, [Morrison-Lab/mds](https://morrison-lab.github.io/mds/optimization-critical-points.html), `_def-critical-point.qmd`).
+- A parenthetical `([why](url))` or `([proof](url))` after a claim is the same defect too.
+  Make the whole claim the link text, as in `[A kernel has the same mode as its density](url)`, and drop the parenthetical (same date, `_exr-miller-deriv-opt-gamma-kernel.qmd`).
+- Link each term once per passage, as in [`definition-crossrefs`](definition-crossrefs.md).
+
 A crossref stays only where the sentence has no word to carry it, such as "see @thm-x" naming a result as a whole.
 
 The test is observable: does a sentence in the passage use the term as a word?

@@ -51,8 +51,8 @@ read it before running this skill; the steps below are the short version.
    ```
 3. **Check for a real dataset already in scope** — a `read.csv`/
    `read_csv`/`glm(...)`-style loading chunk earlier in the same document,
-   or a project-level running-example dataset convention. No real dataset
-   in scope at all means the hit isn't a finding — skip it.
+   or a project-level running-example dataset convention. If none is in scope, look in the datasets that the course and its
+   reference texts use.
 4. **Confirm each remaining candidate** against the checklist in the
    fragment: does the loaded dataset actually have the variables this
    example needs? Is the example illustrating a general mechanism that
@@ -60,10 +60,12 @@ read it before running this skill; the steps below are the short version.
    [Invent numbers only when real data cannot make the point](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point) section hold?
    Drop anything that fails the "real data available, number actually needed,
    no psw reason to invent it" bar.
+   When a reason holds, still check the example against psw's other rules for invented numbers.
 5. **Fix each confirmed finding**, per the fragment's fix menu — recompute
-   from the real dataset first; if the real effect is much weaker, search
-   for a more naturally illustrative real covariate/subset before falling
-   back to explicitly hedged toy numbers; verify any real substitute's
+   from the real dataset first; if the real effect is too weak to show the point, search
+   for a more naturally illustrative real covariate/subset, and tell the
+   reader why you chose it, before falling back to labeled invented numbers
+   beside a real-data version; verify any real substitute's
    arithmetic numerically against the actual data before publishing.
 6. **Re-check the surrounding text** after substituting real numbers — a
    sentence built around the invented effect size's magnitude ("a stark
@@ -101,9 +103,9 @@ read it before running this skill; the steps below are the short version.
 
 ## Anti-patterns
 
-- ❌ Flagging every invented number as a finding — first confirm a real
-  dataset with the needed variables actually exists in scope; if none
-  does, there's nothing to substitute.
+- ❌ Flagging every invented number as a finding — first confirm that a real dataset
+  with the needed variables exists, on the page or among the datasets that
+  the course and its reference texts use.
 - ❌ Treating an abstract statement that never needed a specific numeric
   example as a finding just because it names a general mechanism.
 - ❌ Mechanically substituting real numbers into an example without
@@ -114,6 +116,6 @@ read it before running this skill; the steps below are the short version.
   the new arithmetic against the actual dataset.
 - ❌ Leaving a stale magnitude description ("a large gap", "20 points
   higher") in the surrounding prose after the underlying numbers changed.
-- ❌ Silently keeping invented numbers without hedging them, when a real
-  substitute wasn't available — present a toy scenario as a toy scenario,
+- ❌ Silently keeping invented numbers without psw's label and real-data
+  version, when a real substitute wasn't available — present a toy scenario as a toy scenario,
   not as if it were computed from data.

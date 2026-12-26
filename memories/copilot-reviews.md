@@ -79,6 +79,10 @@ ai-config#2969 (ai-config#694 pattern) to keep both files well under the
   after one PR had asked for a review on each of 41 pushes.
   - **Do:** request it once, right after `gh pr create` for a ready PR or `gh pr ready` for a draft.
     Check that a `copilot-pull-request-reviewer` run appears within about a minute, and ask again only if none does.
+  - **Do:** ask for Balanced effort: `gh api -X POST repos/<owner>/<repo>/pulls/<N>/copilot-code-review -f review_effort=balanced` ([ai-config#3967](https://github.com/Morrison-Lab/ai-config/issues/3967)).
+    A Lite review of a large diff can end in `Needs a closer look` with no finding, which still blocks the merge checker.
+    The [endpoint's documentation](https://docs.github.com/en/rest/pulls/copilot-code-review), read 2026-12-26, gives 201 with `state: PENDING` for an accepted request, 409 when one is already pending, 422 when the quota is used up or the effort is unknown, and 429 when rate limited.
+    `requested_reviewers` and `mcp__github__request_copilot_review` have no effort setting: use one of them only where this endpoint answers 404, refuses the effort, or `gh` is missing.
   - **Do:** answer every finding it posted, whichever commit it read, in one PR comment.
     Its first line is exactly `Copilot findings answered on <sha>:`, naming the commit Copilot reviewed.
     A list item for each finding follows, and the agent footer ends it.

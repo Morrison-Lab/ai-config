@@ -185,6 +185,7 @@ PUSH_CORPUS = [
 # and a DELETE removes a reviewer. curl keeps the explicit-POST rule.
 REQ_FIELDS = " -f 'reviewers[]=copilot-pull-request-reviewer[bot]'"
 REQ_PATH = "gh api repos/o/r/pulls/1038/requested_reviewers"
+COPILOT_PATH = "gh api repos/o/r/pulls/1038/copilot-code-review"
 REQUEST_METHOD_CORPUS = [
     (REQ_PATH + REQ_FIELDS, True),
     (REQ_PATH + " -F 'reviewers[]=x'", True),
@@ -252,6 +253,14 @@ REQUEST_METHOD_CORPUS = [
     # A value flag with nothing after it: gh exits without a request.
     (REQ_PATH + REQ_FIELDS + " -X", False),
     (REQ_PATH + REQ_FIELDS + " --method", False),
+    (COPILOT_PATH + " -X POST -f review_effort=balanced", True),
+    (COPILOT_PATH + " -f review_effort=balanced", True),
+    (COPILOT_PATH + " -X POST", True),
+    (COPILOT_PATH.replace("/1038/", "/$N/") + " -X POST", True),
+    (COPILOT_PATH, False),
+    (COPILOT_PATH + "s -X POST", False),
+    ("gh api repos/o/r/issues/9/comments -X POST -f "
+     "'body=repos/o/r/pulls/1038/copilot-code-review'", False),
     (REQ_PATH + " -X POST -f", False),
     (REQ_PATH + " -X POST --field", False),
     ("curl -s https://api.github.com/repos/o/r/pulls/1038/requested_reviewers"

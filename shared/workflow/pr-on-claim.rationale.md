@@ -48,11 +48,11 @@ So immediately before `gh pr ready`, confirm both: `git rev-parse HEAD` equals
 `gh pr diff <N> --name-only` is non-empty (the branch carries a diff).
 
 **Request the external reviewer in the same stride.** Opening a PR or marking a draft ready can trigger the repo's own review workflow, but that does not summon every reviewer.
-For a repository whose Copilot review isn't already scheduled automatically (see the caveat below), Copilot only reviews when explicitly requested with the requested-reviewers API or the equivalent UI action --- the `REQUEST_COPILOT_REVIEW` operation token (`tool-mappings.md`):
+For a repository whose Copilot review isn't already scheduled automatically (see the caveat below), Copilot only reviews when explicitly requested with its review-request API or the equivalent UI action --- the `REQUEST_COPILOT_REVIEW` operation token (`tool-mappings.md`):
 
 ```bash
-gh api -X POST "repos/<owner>/<repo>/pulls/<N>/requested_reviewers" \
-  -f 'reviewers[]=copilot-pull-request-reviewer[bot]'   # REQUEST_COPILOT_REVIEW
+gh api -X POST "repos/<owner>/<repo>/pulls/<N>/copilot-code-review" \
+  -f review_effort=balanced   # REQUEST_COPILOT_REVIEW
 ```
 
 Then, in a **separate** call (see the sole-command rule below), verify it landed:
@@ -65,7 +65,7 @@ gh pr checks <N>
 In a remote/web session without `gh`, use the equivalent tool
 (`mcp__github__request_copilot_review`) instead.
 
-**Run that `requested_reviewers` POST as the sole command in its Bash call.**
+**Run that review-request POST as the sole command in its Bash call.**
 The [`no-unreviewed-pr`](../../hooks/no-unreviewed-pr.py) Stop hook discharges the reviewer-request obligation only on positive evidence the request itself succeeded, and the one reliable success signal is the whole Bash call's exit status --- which the hook attributes to a command only when that command is the call's **last**.
 It does not attribute it to the last command as a rule, which would be false: a failing `&&` short-circuits everything after it, so the status can be an *earlier* command's.
 What holds is the converse the hook actually relies on --- in last position after `&&` or `;`, the status is either that command's own or a short-circuit failure, and the discharge is safe under both.

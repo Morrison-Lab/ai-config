@@ -89,7 +89,7 @@ See [`pr-on-claim.cases.md`](pr-on-claim.cases.md),
 
 **Request the external reviewer in the same stride.** Opening a PR or marking a draft ready can trigger the repo's own review workflow, but that does not summon every reviewer.
 
-**Run that `requested_reviewers` POST as the sole command in its Bash call.**
+**Run that review-request POST as the sole command in its Bash call.**
 Sole, not merely last: a request last after `||` is skipped when the left operand succeeds, and the call still exits 0, so that status is evidence about the read rather than about the request.
 The hook now withholds the discharge there, treating the request as unattributable exactly as it treats a non-last one ([ai-config#3139](https://github.com/Morrison-Lab/ai-config/issues/3139));
 until that fix it discharged the obligation on a request that never ran.

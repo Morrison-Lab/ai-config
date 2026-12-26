@@ -101,8 +101,8 @@ operations:
     cli: gh pr view "<N>" --json reviews
     github_mcp: mcp__github__pull_request_read (method=get_reviews)
   - id: REQUEST_COPILOT_REVIEW
-    description: Request a GitHub Copilot code review on a pull request.
-    cli: gh api "repos/<owner>/<repo>/pulls/<N>/requested_reviewers" -X POST -f "reviewers[]=copilot-pull-request-reviewer[bot]"
+    description: Request a GitHub Copilot code review on a pull request, at Balanced effort. Where that endpoint answers 404 or refuses the effort, POST `reviewers[]=copilot-pull-request-reviewer[bot]` to `pulls/<N>/requested_reviewers` instead. That form and the MCP tool have no effort setting.
+    cli: gh api "repos/<owner>/<repo>/pulls/<N>/copilot-code-review" -X POST -f review_effort=balanced
     github_mcp: mcp__github__request_copilot_review
   - id: CREATE_PR
     description: Open a new pull request.

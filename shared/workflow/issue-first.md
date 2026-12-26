@@ -228,6 +228,18 @@ The splitting rule directly above already existed and was simply not applied
 when #847 was filed, which is the argument for stating its consequence rather
 than only its instruction.)
 
+## A correction from the user can already be someone else's task
+
+The user may give the same instruction to several sessions within minutes.
+A correction made in the middle of your task feels like work only you know about, so the search is easy to skip.
+
+- **Do:** search issues and pull requests in every state for the correction's own keywords before you file or build, as for any other task.
+- **Don't:** treat a correction as work that nobody else can have started.
+
+(2026-09-01, [ai-config#2941](https://github.com/Morrison-Lab/ai-config/issues/2941): two sessions got the same instruction about Fable subagents.
+The second filed #2929 twelve minutes after #2927, and built #2931, a hook with the same file name as #2930.
+#2930 merged first, so #2931 was closed after a paid review.)
+
 ## A closing keyword plus #N closes #N even when the sentence negates it
 
 GitHub's parser matches `KEYWORD #N` as a substring.

@@ -62,6 +62,10 @@ read it before running this skill; the steps below are the short version.
    no psw reason to invent it" bar, with one exception:
    when a reason holds, keep the numbers, and still flag the example
    if it breaks psw's other rules for invented numbers.
+   An example adapted from a source is outside this bar:
+   keep the source's data or numbers unless a different dataset is better for the point,
+   and if the source invented its numbers, say so where they first appear
+   (psw's [Match datasets and assignments to the reference texts](https://morrison-lab.github.io/psw/chapters/teaching.html#match-datasets-and-assignments-to-the-reference-texts) section).
 5. **Fix each confirmed finding**, per the fragment's fix menu — recompute
    from the real dataset first; if the real effect is too weak to show the point, search
    for a more naturally illustrative real covariate/subset, and tell the

@@ -13,7 +13,7 @@ Read these sections of it:
 - [How to use this list](https://morrison-lab.github.io/psw/chapters/avoid-cliches.html#how-to-use-this-list): judge the cluster, not one match, and ban no word outright.
 
 gha's `check-ai-tells` scans for the patterns a program can detect.
-Add a new pattern to psw's chapter, and only its search command or threshold to this file.
+Add a new pattern to psw's chapter, and only what psw lacks, such as its search command or threshold, to this file.
 This file holds only what an agent needs in addition.
 
 ## When to scan
@@ -25,7 +25,7 @@ This file holds only what an agent needs in addition.
 
 ## Cues and measures
 
-These patterns add search commands, thresholds and wordings to psw's catalog:
+These patterns add to psw's catalog, with search commands and thresholds:
 
 - **Formulaic openers:** a declarative sentence fronted by one of four shapes.
   An underspecified reference: a bare demonstrative ("This is", "That is",
@@ -57,6 +57,8 @@ These patterns add search commands, thresholds and wordings to psw's catalog:
   Cut "of the", or give the count (-> "Many checks fail", "Four of the nine
   checks fail").
   State the main assertion first, then qualify it, or split into two sentences.
+- **Disclaimer openers:** "Note that..." and "It is important to remember that...".
+  Fix: delete the opener and state the point.
 - **Cleft sentences and stock words:** unnecessary copulas, stock metaphors, and
   contrastive closes used as reflexes.
   A contrastive close used as the default end of a claim ("rather than",
@@ -94,7 +96,7 @@ These patterns add search commands, thresholds and wordings to psw's catalog:
   Post, and excerpts from novels published between 1950 and 2022.
   Sparse punctuation beat the em-dash as a marker, and only Claude used
   em-dashes more often than the human writers did.
-  So read psw's em-dash bullet as model-specific, not universal.
+  So read the em-dash bullet of psw's [Formatting habits](https://morrison-lab.github.io/psw/chapters/avoid-cliches.html#formatting-habits) section as model-specific, not universal.
   Re-check that finding before relying on it: a model release can overturn
   which model over-punctuates
   (see [`timestamp-volatile-claims`](timestamp-volatile-claims.md)).

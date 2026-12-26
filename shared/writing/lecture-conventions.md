@@ -161,5 +161,6 @@ The detailed rules are in [`plain-prose`](plain-prose.md), [`ai-tells`](ai-tells
 
 - [`definition-crossrefs`](definition-crossrefs.md), [`informal-definitions`](informal-definitions.md), [`forward-references`](forward-references.md), [`semantic-line-breaks`](semantic-line-breaks.md)
 - [`notes-content-rules`](notes-content-rules.md): state the estimand, link prerequisite definitions, talk about ideas not the notes, keep expository content out of labs.
-- [`quarto-divs-for-typed-content`](quarto-divs-for-typed-content.md): custom div types and how to check a page; psw's [Choose unboxed prose or a div](https://morrison-lab.github.io/psw/chapters/note-units.html#choose-unboxed-prose-or-a-div) section says which div holds which content.
+- [`quarto-divs-for-typed-content`](quarto-divs-for-typed-content.md): custom div types and how to check a page.
+  psw's [Choose unboxed prose or a div](https://morrison-lab.github.io/psw/chapters/note-units.html#choose-unboxed-prose-or-a-div) section says which div holds which content.
 - [`quarto-revealjs-div-styling`](quarto-revealjs-div-styling.md): style div boxes on slides as on the web page.

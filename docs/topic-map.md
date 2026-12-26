@@ -511,7 +511,7 @@ its description does not use (ai-config#949).
 | `shared/writing/graph-and-equation-defaults.md` | Defaults for analysis figures, visuals and display math: `ggplot2`, worded axes and plain-number ticks, a visual wherever one helps, one equation per display... |  |
 | `shared/writing/grouping-levels.md` | A grouping level must earn its place: introducing one costs the reader a level of nesting, and that cost is only repaid when the level actually separates som... |  |
 | `shared/writing/hyperlink-liberally.md` | Make it easy for readers to find more information by hyperlinking liberally. When writing documentation, guides, READMEs, rules, skills, memories, PR descrip... |  |
-| `shared/writing/hypothetical-examples.md` | A worked example that illustrates a definition or theorem with **invented, round-number quantities** --- "Suppose a binary covariate Z...", "If 20% of the ex... |  |
+| `shared/writing/hypothetical-examples.md` | Use a real dataset, not invented round numbers, in a worked example that needs data. |  |
 | `shared/writing/informal-definitions.md` | An **informal definition** is prose that does the work of defining a concept --- naming it, giving it a precise meaning, often an equation or an `\eqdef` ---... |  |
 | `shared/writing/lecture-conventions.md` | Rules for writing lecture notes, slides and teaching pages in any Morrison-Lab course repository. They come from Ezra's directions for DATA 571, recorded in... |  |
 | `shared/writing/link-forge-artifacts.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
@@ -520,7 +520,7 @@ its description does not use (ai-config#949).
 | `shared/writing/media-links-beside-content.md` | In lecture notes and other teaching pages, put each video or other external media link in a short note right after the exercise, figure or definition it supp... |  |
 | `shared/writing/models-vs-inference.md` | Keep a model's structure and the method that fits it separate, in wording and in the exposition itself: a model is never "Bayesian", only how it is fitted is... |  |
 | `shared/writing/no-code-messages.md` | Code in the notes prints its output and no warning or non-output message (Ezra, 2026-10-26, Morrison-Lab/lds#1440). psw holds the rule: Show output without w... |  |
-| `shared/writing/no-rug-pulls.md` | Don't write "rug-pulls": present a model, claim, or picture, and then a sentence or two later retract or replace it. Every individual sentence in a rug-pull... |  |
+| `shared/writing/no-rug-pulls.md` | Lead with what is true, and do not present a model or claim that a later sentence retracts or replaces. This repository calls such a passage a "rug-pull". |  |
 | `shared/writing/no-vague-attribution.md` | Name the real source of a claim, and when the draft has none, go and find one (Ezra, 2026-11-06). psw holds the rule: Name the source of every attribution. R... |  |
 | `shared/writing/notes-content-rules.md` | Rules from Ezra, starting 2026-10-16. Each has a canonical prose rule in `psw`, possibly still in review. This fragment only points agents to it. |  |
 | `shared/writing/plain-prose.md` | Write user-facing prose in a plain, direct style. This applies to everything a reader sees --- PR/issue/commit text, docs, READMEs, code comments, release no... |  |
@@ -534,6 +534,6 @@ its description does not use (ai-config#949).
 | `shared/writing/semantic-line-breaks-local-runs.md` | Split out of `semantic-line-breaks.md` (ai-config#6821). That file states the rule and the advisory-exit-0 trap. This one holds the ways a local run of the... |  |
 | `shared/writing/semantic-line-breaks.md` | Break lines in prose at major phrase and sentence boundaries  ---  one clause per line, roughly 60 to 80 characters  ---  rather than wrapping at a fixed col... |  |
 | `shared/writing/tag-chat-output.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
-| `shared/writing/timestamp-volatile-claims.md` | When you state a factual claim about a **condition that can change over time**, attach the time the claim was true --- "as of 2026-07-24", or the abbreviated... |  |
+| `shared/writing/timestamp-volatile-claims.md` | Give a factual claim about a condition that can change the date on which it was true, such as "as of 2026-07-24" or "(checked 2026-07)". |  |
 | `shared/writing/visible-attributions.md` | Credit a source where the document's readers can see it. An HTML comment (`<!-- Source: ... -->`), a commit message, or a PR description is not an attributio... |  |
 | `shared/writing/visuals-everywhere.md` | Include a visual (graph, diagram, figure) wherever one helps a reader, in new work and in existing content (Ezra, 2026-10-14: "going forward, we want to incl... |  |

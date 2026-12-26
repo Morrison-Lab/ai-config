@@ -1,16 +1,12 @@
-Don't write "rug-pulls": present a model, claim, or picture, and then a
-sentence or two later retract or replace it.
-Every individual sentence in a rug-pull can be true, cited, and checked ---
-the defect is in the order, not in any one claim.
+# Do not state a claim and then retract it
 
-## The tells
+Lead with what is true, and do not present a model or claim that a later sentence retracts or replaces.
+This repository calls such a passage a "rug-pull".
 
-Treat these as a prompt to check the structure, not as banned strings:
+psw holds the rule: [Lead with what is true](https://morrison-lab.github.io/psw/chapters/paper-organization.html#lead-with-what-is-true).
+Read that section for the common forms, the fix by reordering, and the one case where a wrong model comes first.
 
-- "X.
-  However, the implementation actually Y."
-- "In principle X; in practice Y."
-- Any sentence whose entire job is to withdraw the one before it.
+This file holds only what an agent needs in addition.
 
 ## Why it passes every check this corpus has
 
@@ -22,35 +18,13 @@ No existing check in this corpus --- [`fact-check-prose`](fact-check-prose.md),
 [`ai-tells`](ai-tells.md), [`plain-prose`](plain-prose.md) --- looks at
 *order* across sentences the way this rule has to.
 
-## The near-miss: autobiography instead of exposition
+## Why it survives self-review
 
-A rug-pull is the natural shape to write when you discovered the facts in
-that order.
-You started from the idealized model, found the correction, and the prose
-narrates that path --- which reads, to the person who wrote it, as a
-complete and honest account.
-It is: an honest account of the *author's* path to the fact, not an
-exposition of the fact for a reader who has not made that journey and does
-not need to retrace it.
-That is what makes it survive self-review --- nothing about a true,
-well-cited, fluently-ordered paragraph looks like a defect from the inside.
-
-## The fix: lead with what is true of the subject
-
-Write the thing that is actually the case first, in full, and present the
-alternative --- the idealization, the in-progress work, the historical
-approach --- afterward, framed as an extension or as future work.
-Do not soften the retraction; remove it, by reordering.
-
-## The exception
-
-Presenting a wrong model first is legitimate when the **reader** already
-holds it, and the passage exists to correct that specific belief.
-The discriminator is whose model it was: the reader's, walked in with, not
-the author's, arrived at during drafting.
-A paragraph correcting a documented misconception is not a rug-pull; a
-paragraph correcting the author's own first draft, in front of the reader,
-is.
+An agent often learns the simple version first and the correction second, and its draft retraces that path.
+The draft is an honest account of the author's path, so it reads as complete to its author.
+Ask whose model the first sentence states.
+When the reader held it before reading, stating it first is right.
+When it is only your own first draft, reorder the passage.
 
 - **Do:** lead with what the software, method, or system actually does or
   is, in full, before presenting an idealization, a prior approach, or
@@ -81,6 +55,8 @@ the report's order is its author's, so reorder it.
 [`hooks/no-trailing-prerequisite-in-chat.py`](../../hooks/no-trailing-prerequisite-in-chat.py) denies a chat post whose prose after its last list item states a prerequisite.
 
 ## The same failure stretched across revisions: a persisted comment narrating its own edit history
+
+The linked section ends with the rule for a revised comment; this section gives its reasons and cases.
 
 Everything above is about order **within one passage**, read once.
 The identical failure recurs across **revisions of one persisted artifact**

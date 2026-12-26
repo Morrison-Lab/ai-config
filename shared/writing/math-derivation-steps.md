@@ -64,6 +64,33 @@ Check each line against those tells:
   OLS solutions did ("(inner derivative is $-1$)" over a line that also
   factored and summed).
 
+### Give every step a reason
+
+In a derivation of three or more steps, each line after the first carries the reason it follows from the line above:
+a definition, a named result, an assumption, or the operation.
+A line with nothing beside it hides a skipped step, because nobody had to say what the step was.
+Arithmetic on numbers needs no reason.
+
+- **Do:** write "LOTUS" beside the line that turns $\Exp[f(X)]$ into a sum.
+- **Don't:** go from "the definition of cross-entropy" straight to that sum, with the reason in no line and no sentence.
+
+When the sentence before the display says "from the definition", the first right-hand side is the definition's own form
+([Label a step that applies a definition, and link the definition](#label-a-step-that-applies-a-definition-and-link-the-definition)).
+(Ezra, 2026-12-25, on a pds solution that began at the sum:
+"should [the solution] cite [the theorem for discrete variables]?"
+[gha#2923](https://github.com/Morrison-Lab/gha/issues/2923) tracks a check.)
+
+### Say in the display where it holds, with quantifier symbols
+
+A display that holds only for some values says so in the display, not only in the sentence around it.
+Write the quantifier there as a symbol, $\forall$ or $\exists$, through the shared macros (`\all`), and keep the words for running prose.
+The canonical rules, with their examples, are in psw's *Mathematical Writing* chapter ([psw#1025](https://github.com/Morrison-Lab/psw/pull/1025)).
+
+- **Do:** end the display with `\quad \all x \in (a, b)`.
+- **Don't:** display the bare equation and leave "for $x$ in $(a, b)$" to the next sentence.
+
+(Ezra, 2026-12-25: "should display equations [...] include their domain limitations", "let's revise psw to prefer quantifier symbols in display equations?")
+
 ### One equals sign per line
 
 Put at most one equals sign on each line of math, display or inline.

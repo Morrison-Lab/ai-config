@@ -446,7 +446,9 @@ def _mask_definitions(text: str) -> str:
 # blockquotes and list items around it, and ends when one of them ends.
 _QUOTE = re.compile(r" {0,3}> ?")
 _ITEM = re.compile(r"( {0,3})([-*+]|[0-9]{1,9}[.)])( +|$)")
-_RULE = re.compile(r" {0,3}([-*_])(?: *\1){2,} *$")
+_RULE = re.compile(
+    r" {0,3}(?:- *- *-[- ]*|\* *\* *\*[* ]*|_ *_ *_[_ ]*)$"
+)
 _HEADING = re.compile(r" {0,3}#{1,6}(?: |$)")
 _FENCE = re.compile(r"( *)(`{3,}|~{3,})(.*)$")
 _IN_QUOTE = -1  # a container that is a blockquote; a list item is its width

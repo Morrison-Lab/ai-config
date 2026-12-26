@@ -4,7 +4,7 @@ Rules for writing lecture notes, slides, and teaching pages in any Morrison-Lab 
 They come from Ezra's directions for DATA 571, recorded in the private `Morrison-Lab/lds` repository's `AUTHORING.md`, and apply to every course site: `mcs`, `mds`, `pds`, `sds`, `lds`, and `rme` included.
 psw holds the rules, their reasons, and their examples:
 
-- **Exercises:** [Pair each exercise with its solution](https://morrison-lab.github.io/psw/chapters/exercises.html#pair-each-exercise-with-its-solution), and [Keep each question an exercise, and give examples to definitions and results](https://morrison-lab.github.io/psw/chapters/exercises.html#keep-each-question-an-exercise-and-give-examples-to-definitions-and-results)
+- **Exercises:** [Pair each exercise with its solution](https://morrison-lab.github.io/psw/chapters/exercises.html#pair-each-exercise-with-its-solution), [Keep each question an exercise, and give examples to definitions and results](https://morrison-lab.github.io/psw/chapters/exercises.html#keep-each-question-an-exercise-and-give-examples-to-definitions-and-results), and [Limit the repeats of one example or exercise](https://morrison-lab.github.io/psw/chapters/exercises.html#limit-the-repeats-of-one-example-or-exercise)
 - **The order of a page:** [Order each page from its problem to its answer](https://morrison-lab.github.io/psw/chapters/teaching.html#order-each-page-from-its-problem-to-its-answer)
 - **Units:** [Build every unit from smaller atomic units](https://morrison-lab.github.io/psw/chapters/note-units.html#build-every-unit-from-smaller-atomic-units), [Give each defined term its own div](https://morrison-lab.github.io/psw/chapters/note-units.html#give-each-defined-term-its-own-div), and [Name the synonyms](https://morrison-lab.github.io/psw/chapters/naming-terms.html#name-the-synonyms)
 - **Citing results:** [Cite results, not solutions](https://morrison-lab.github.io/psw/chapters/theorems.html#cite-results-not-solutions)
@@ -77,15 +77,9 @@ This file holds only what an agent needs in addition, and some rules that psw do
   See [`media-links-beside-content`](media-links-beside-content.md).
 - **Place each topic in the earliest course site whose readers need it.**
   See [`course-sequence`](course-sequence.md).
-- **Sort redundant versions: example, exercise, lab exercise, then the bank** (Ezra, 2026-11-19, amended 2026-11-20).
-  When examples or exercises repeat one idea with different numbers or data, keep the first as a worked `#exm-` and the second as an in-notes `#exr-`.
-  The third may be a lab exercise, where the course has labs.
-  Move every version beyond those slots to the exercise bank for homeworks and exams:
-  the fourth and later where a lab takes the third, and the third and later where there is no lab exercise.
-  A lab never reuses a lecture example or exercise: labs have their own set, parallel to the lecture's.
-  See [`course-repos`](../../memories/course-repos.md) for where the bank lives and how to move an item.
-  Apply it to a passage you are editing, not as a sweep.
-  A hand-worked question and its real-data version are not redundant versions, as psw's section on keeping each question an exercise says.
+- **Redundant versions of an example or exercise:** psw's [Limit the repeats of one example or exercise](https://morrison-lab.github.io/psw/chapters/exercises.html#limit-the-repeats-of-one-example-or-exercise) section says which versions stay in the notes, which may go to a lab, and which go to the exercise bank.
+  [`course-repos`](../../memories/course-repos.md#redundant-examples-and-exercises-example-exercise-lab-exercise-then-the-bank) says where the bank lives and how to move an item.
+  Apply the rule to a passage you are editing, not as a sweep.
 - **Do not answer graded work in student-facing notes.**
   Check the grading repository before writing a solution, and use a different example when an exercise is graded.
 - **Never name a private repository or its paths on a student-facing page, not even in an HTML comment.**

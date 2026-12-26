@@ -53,31 +53,25 @@ until someone makes that decision and retires the graded item.
 
 ## Redundant examples and exercises: example, exercise, lab exercise, then the bank
 
-When a notes repo holds several examples or exercises that teach the same idea with different numbers or data, sort the versions in order.
-The first is a worked example (`#exm-`) and the second an in-notes exercise (`#exr-`).
-The third may be a lab exercise, and only as a different version: a lab never reuses a lecture example or exercise, because labs have their own set, parallel to the lecture's.
-Move every version beyond those slots to the evaluation repo's exercise bank (`exercises/` in `mlg`) for homeworks and exams:
-the fourth and later where a lab takes the third, and the third and later where the course or topic has no lab exercise.
+psw holds the rule: [Limit the repeats of one example or exercise](https://morrison-lab.github.io/psw/chapters/exercises.html#limit-the-repeats-of-one-example-or-exercise).
+Read that section for the order of the places, what a lab may use, what happens to a moved version's solution, and which versions are not repeats.
+An agent needs these details too:
 
+- The bank is the `exercises/` directory of the evaluation repo `mlg`.
 - The move is intentional in the sense of the section above: the PR says so, the item and its solution leave the notes, and the item joins the question bank.
-- Never bank a version that stays in the notes (the example, the exercise or a lab exercise), and never leave a banked item's solution in the notes.
 - Removing a solution from the notes does not withdraw it from the published site or git history.
-  A banked version whose solution the notes already showed needs new numbers or data before any assessment grades it.
-  Only a version that never had a solution in the notes may be graded as it stands
+  That is why psw asks for new numbers or data before any assessment grades a version whose solution the notes showed
   (Claude review of Morrison-Lab/lds#2878, 2026-11-19).
 - Apply it to a passage you are editing anyway, not as a sweep ([`no-sweeps-by-default`](../shared/workflow/no-sweeps-by-default.md)).
   List other candidates in one issue for Ezra to release.
 - A parallel pair that teaches two different things (LDA and QDA discriminant functions) is not redundant.
-- Only definitions and results need worked examples, so the first version is an `#exm-` only when it illustrates a definition or result.
-  A hand-workable toy question stays an `#exr-` with its `#sol-`, never converted to an `#exm-`.
-  A real-data version of the same question follows the toy as a second exercise, in the notes:
-  the toy practices the method by hand and the real-data version practices applying it to data with code,
-  so the pair is not redundant and neither member goes to the bank or to a lab.
+- A hand-workable toy question stays an `#exr-` with its `#sol-`, never converted to an `#exm-`, and its real-data version follows it as a second exercise.
+  Neither goes to the bank or to a lab.
   (Ezra, 2026-11-20:
   "maybe we should keep the toy examples in https://github.com/Morrison-Lab/lds/pull/2913 as exercises?
   only definitions and results really need examples?",
   then "Both stay as exercises" on the follow-up card.
-  Human-facing copy: [psw#682](https://github.com/Morrison-Lab/psw/pull/682), the section "Keep each question an exercise, and give examples to definitions and results" in psw's [Writing exercises](https://morrison-lab.github.io/psw/chapters/exercises.html#keep-each-question-an-exercise-and-give-examples-to-definitions-and-results) chapter.)
+  psw's section: [Keep each question an exercise, and give examples to definitions and results](https://morrison-lab.github.io/psw/chapters/exercises.html#keep-each-question-an-exercise-and-give-examples-to-definitions-and-results).)
 - No exact detector exists, since a repeat need not share a slug, a source item or a heading.
   lds has `tools/check_redundant_examples.py`, a warn-only list that compares wording after masking numbers, math and code,
   and marks `LAB` a lab exercise (`#exr-lab-`) that reuses a lecture item (same dataset, or word for word).

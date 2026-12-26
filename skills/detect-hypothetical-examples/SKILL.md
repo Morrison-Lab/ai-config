@@ -56,10 +56,10 @@ read it before running this skill; the steps below are the short version.
 4. **Confirm each remaining candidate** against the checklist in the
    fragment: does the loaded dataset actually have the variables this
    example needs? Is the example illustrating a general mechanism that
-   never needed a specific number? Would forcing real numbers erase a
-   deliberate edge case or a proof-of-concept introduced before the real
-   data appears? Drop anything that fails the "real data available,
-   number actually needed, no unrealizable edge case" bar.
+   never needed a specific number? Does one of the reasons in psw's
+   [Invent numbers only when real data cannot make the point](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point) section hold?
+   Drop anything that fails the "real data available, number actually needed,
+   no psw reason to invent it" bar.
 5. **Fix each confirmed finding**, per the fragment's fix menu — recompute
    from the real dataset first; if the real effect is much weaker, search
    for a more naturally illustrative real covariate/subset before falling

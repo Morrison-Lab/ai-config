@@ -4,6 +4,7 @@ Use a real dataset, not invented round numbers, in a worked example that needs d
 
 psw holds the rule: [Use real data and compute every number](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#use-real-data-and-compute-every-number).
 Read that section for which data to prefer, how to show and cite them, simulated data, and what counts as a toy example.
+The [Invent numbers only when real data cannot make the point](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point) section gives the only reasons to invent numbers, and says how to label them.
 
 This file holds only what an agent needs in addition: how to find an example that misses the rule, and how to fix it.
 It covers the clearest case, where the document already has a real, loaded dataset that it uses elsewhere.
@@ -55,16 +56,13 @@ these before flagging it:
    ("as the sample size grows, the estimator's variance shrinks") doesn't
    need real numbers to make its point --- don't flag prose that never
    needed a worked numeric example in the first place.
-3. **Would forcing real numbers actually erase the point being
-   illustrated?** A deliberately extreme edge case (complete separation, a
-   degenerate distribution), a proof-of-concept introduced before the real
-   dataset appears in the document, or a scenario the real data simply
-   doesn't contain, are all legitimate reasons to keep an invented
-   scenario. Confirm this by checking whether the real dataset can
+3. **Does one of psw's reasons to invent numbers hold?**
+   Read them in [Invent numbers only when real data cannot make the point](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point).
+   Confirm the reason by checking whether the real dataset can
    actually produce the pattern being taught, not by assuming it can't.
 
 Only a candidate with an available real substitute, a genuine need for a
-concrete number, and no dependence on an unrealizable edge case is a
+concrete number, and none of psw's reasons to invent numbers is a
 confirmed finding.
 
 ## Fixing a confirmed finding
@@ -90,8 +88,7 @@ exists to teach. Work through the fix menu in order:
      illustration, suppose..." or a labeled toy scenario clearly
      distinguished from the document's real running example, rather
      than silently presenting invented numbers as if they were data.
-     This exception is ai-config's own.
-     psw defines a toy example but does not say when to use one instead of real data.
+     psw's [Invent numbers only when real data cannot make the point](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point) section allows this case and gives the rest of the labeling rule.
 3. **When a real substitute is used, verify the arithmetic numerically
    against the actual data** --- rerun the computation against the loaded
    dataset and compare --- before publishing. Don't eyeball whether the

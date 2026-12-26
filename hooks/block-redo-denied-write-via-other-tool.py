@@ -121,8 +121,8 @@ So a COMMENT retry is let through when every one of these holds
     timeout);
   * that earlier call is the only identical attempt with a result (and no
     other identical call is awaiting one, which a marker file in the temp folder
-    decides for calls sent together), and the classifier refused it. A second classifier denial, a person's "no" at the
-    prompt, or a permission rule's refusal each spends the one retry, and the
+    decides for calls sent together), and the classifier refused it. A second
+    classifier denial, a person's "no" at the prompt, or a permission rule's refusal each spends the one retry, and the
     typed go-ahead is the only release again;
   * it posts a new comment on an issue or PR of a named `Morrison-Lab/*`
     repository on github.com, in one of three exact shapes and nothing else:

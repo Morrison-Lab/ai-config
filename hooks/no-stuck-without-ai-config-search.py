@@ -15,10 +15,10 @@ edit_message, request_decision, message_coordinator, message_thread) that says
 the session is stuck or hands a step back to the user ("I couldn't", "from
 here", "every route I tried", "please run", "do it yourself", "I'm stuck",
 "blocked"), unless the transcript shows a search of ai-config since the user's
-last message: a Grep, Glob or Read whose path names ai-config or the plugin
-cache, a Bash command that searches file contents there (grep, rg, git grep),
-or a gh api search over Morrison-Lab/ai-config. Listing a folder or printing a
-file with Bash is no search (ai-config#6548). Text that the harness injects does
+last message: a Grep or Glob whose path names ai-config or the plugin cache, a
+Bash command that searches file contents there (grep, rg, git grep), or a gh
+api search over Morrison-Lab/ai-config. Listing a folder or reading one file,
+with any tool, is no search (ai-config#6548). Text that the harness injects does
 not count as the user's message.
 
 Writer instruction: before saying you are stuck, search ai-config's skills,
@@ -82,8 +82,8 @@ def is_aiconfig_search(block: dict) -> bool:
     args = block.get("input") or {}
     if not isinstance(args, dict):
         return False
-    if name in ("Grep", "Glob", "Read"):
-        return bool(AICONFIG.search(str(args.get("path") or args.get("file_path") or "")))
+    if name in ("Grep", "Glob"):
+        return bool(AICONFIG.search(str(args.get("path") or "")))
     if name == "Bash":
         cmd = str(args.get("command") or "")
         return bool(AICONFIG.search(cmd) and SEARCH_CMD.search(cmd))

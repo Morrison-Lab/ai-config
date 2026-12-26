@@ -42,6 +42,7 @@ GREP_TOOL = [user("tag it"), tool("Grep", pattern="tag", path="/root/.claude/plu
 SEARCH_API = [user("tag it"), tool(
     "Bash", command="gh api -X GET search/code -f q='repo:Morrison-Lab/ai-config tag'")]
 LISTED = [user("tag it"), tool("Bash", command="ls /home/user/ai-config/skills; cat /home/user/ai-config/README.md")]
+READ_ONE = [user("tag it"), tool("Read", file_path="/home/user/ai-config/README.md")]
 NOTICE = [user("tag it"), tool("Grep", pattern="tag", path="/home/user/ai-config"),
           user("<system-reminder>The date changed.</system-reminder>"),
           user("[SYSTEM NOTIFICATION - NOT USER INPUT]\n<task-notification>done</task-notification>")]
@@ -57,6 +58,7 @@ CASES = [
     ("searched with Grep tool", STUCK_TEXT, GREP_TOOL, False),
     ("searched with gh api search/code", STUCK_TEXT, SEARCH_API, False),
     ("only listed and printed files", STUCK_TEXT, LISTED, True),
+    ("only read one file", STUCK_TEXT, READ_ONE, True),
     ("searched before a harness notice", STUCK_TEXT, NOTICE, False),
     ("search before the last user message", STUCK_TEXT, STALE, True),
     ("I'm stuck", "I'm stuck on the proxy.", NO_SEARCH, True),

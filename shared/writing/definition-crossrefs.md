@@ -17,8 +17,9 @@ The formal divs are Quarto's theorem-like divs (`::: {#def-...}`, `{#thm-...}`, 
 Check each of these for every mention:
 
 - **Linked at its first use in each div or passage.**
+  psw states this rule for technical terms, and it holds for named results too.
   The link is a Quarto crossref (`@def-token-budget`, `@thm-cauchy-schwarz`) or a Markdown link to the div's anchor.
-  A slide break ends a passage too, as a heading or a div does.
+  A bare mention forces the reader to search instead of click.
   A div's title takes no link, so the first use in the body carries it
   ([`hyperlink-liberally`](hyperlink-liberally.md#no-links-in-div-titles)).
   One exception: you may leave out the pointer when the passage motivates the definition that follows, per
@@ -49,7 +50,8 @@ Check each of these for every mention:
   reads correctly with no prefix of your own --- `(@def-hessian)` renders
   as "(Definition 5)", and `of @prp-x` as "of Proposition 4".
 - **No forward references.**
-  The div itself appears before its first mention in reading order, and a crossref to a div that the reader has not reached yet is a forward reference.
+  Each definition or result div must appear before its first mention in reading order, in the same document.
+  A crossref to a div that the reader has not reached yet is a forward reference.
   Move the div earlier, or, when it has to stay where it is, keep the crossref and signpost it,
   per [keep the crossref](forward-references.md#keep-the-crossref).
 
@@ -144,6 +146,7 @@ one of:
   Follow psw's rule on flagged terms (Ezra, 2026-11-20:
   "never remove technical terms that get flagged as unlinked;
   always link to them to a definition instead, writing one if necessary").
+  Never swap the term for another word either.
   Deleting "finite" from an exercise in lds#3017 passed the check and lost the precision that the word carried.
   The same holds when no check flagged anything:
   never replace a technical term with a plain word to avoid defining it

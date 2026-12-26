@@ -163,7 +163,8 @@ Fix step 5 below says which box each one moves to.
 
 ## A definition stated in words also gets a symbolic form
 
-psw holds the rule: [Give a defined quantity its expression and its prose reading](https://morrison-lab.github.io/psw/chapters/defining-terms.html#give-a-defined-quantity-its-expression-and-its-prose-reading).
+psw holds the rule in its [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms), under "State technical definitions and results in both prose and a display equation".
+The [Give a defined quantity its expression and its prose reading](https://morrison-lab.github.io/psw/chapters/defining-terms.html#give-a-defined-quantity-its-expression-and-its-prose-reading) section shows the pair.
 A term with no mathematical form, such as "active voice", keeps its prose definition alone.
 Ezra asked for the missing half on 2026-12-07 (mcs#242, the definition of "operation"): "why didn't you add an equivalent symbolic expression?"
 
@@ -174,7 +175,9 @@ Ezra asked for the missing half on 2026-12-07 (mcs#242, the definition of "opera
 
 psw holds the rule: [Keep the formula when you reword the passage](https://morrison-lab.github.io/psw/chapters/mathematical-writing.html#keep-the-formula-when-you-reword-the-passage).
 It covers prose, code comments, captions, and plot labels.
-Ezra asked on 2026-12-24, about a comment in [rme#1612](https://github.com/Morrison-Lab/rme/pull/1612): "why was the symbolic expression `H(t) = -log(S(t))` removed?", and then "did you similarly remove symbolic math anywhere else".
+Fix an outdated symbol by changing that symbol, not by rewriting the sentence around it.
+A notation cleanup in [rme#1612](https://github.com/Morrison-Lab/rme/pull/1612) turned the comment `# plot the cumulative hazard H(t) = -log(S(t))` into words only, when only the letter `H` was at issue.
+Ezra asked (2026-12-24): "why was the symbolic expression `H(t) = -log(S(t))` removed?", and then "did you similarly remove symbolic math anywhere else".
 Five more pull requests from the same work had, because each rewrite was checked for style and none was compared with the math it replaced.
 
 - **Do:** before committing a rewording, read the removed lines of the diff, and find each formula again on the added lines or at the place you moved it to and linked.
@@ -305,9 +308,10 @@ is the sibling case in
 
 ## A bolded keyword is one signal; every defined term gets its own div
 
-psw's guidelines ask for one `#def-` div per term, with commentary after the div, and treat a bolded term in running prose as an inline definition to convert.
-Its [Name the synonyms](https://morrison-lab.github.io/psw/chapters/naming-terms.html#name-the-synonyms) section says where synonyms and near-synonyms go.
-This file is how an agent checks those rules.
+psw's guidelines ask for one `#def-` div per term, with commentary after the div.
+They say that a bolded term in running prose is usually an inline definition that belongs in a div.
+This file is how an agent checks those two rules.
+The [Name the synonyms](https://morrison-lab.github.io/psw/chapters/naming-terms.html#name-the-synonyms) section of psw's next chapter says where synonyms and near-synonyms go.
 In lecture material, a definition or theorem div follows an exercise that asks for it,
 placed after that exercise's informal solution rather than inside it;
 Morrison-Lab/mln's [`AUTHORING.md`](https://github.com/Morrison-Lab/mln/blob/main/AUTHORING.md#lectures-are-built-from-exercise-and-solution-pairs) is the canonical statement.
@@ -335,7 +339,6 @@ Ezra asked about a definition of "function" on 2026-12-21 ([mcs#458](https://git
 ## A misnomer is explained where it is defined
 
 psw holds the rule: [Keep an entrenched misnomer, and clarify it once](https://morrison-lab.github.io/psw/chapters/naming-terms.html#keep-an-entrenched-misnomer).
-The explanation goes in the definition div, or in a remark div right after the definition and its example.
 No pattern check can tell a misleading name from an accurate one, so this is a reviewer instruction, not a hook.
 
 ## Among equivalent definitions, the definition is the one the name means
@@ -346,17 +349,112 @@ Which form a name means is a judgment about language, not a pattern that a scrip
 - **Do:** state each other form as a result (theorem, lemma, corollary, or proposition) with its proof or a cited one.
 - **Don't:** pick the form that is shortest, or easiest to prove with, or that the current chapter happens to have the tools for, and leave the name's meaning to a remark.
 
-## Example: tightening a definition, and turning a note into a theorem
+## Worked before-and-after example: tightening definitions and extracting formal theorems
 
-[pds#22](https://github.com/Morrison-Lab/pds/pull/22) applies two of psw's guidelines, "Make a definition as concise as possible" and [Put only the defining equation in a definition](https://morrison-lab.github.io/psw/chapters/defining-terms.html#put-only-the-defining-equation-in-a-definition), to the definition of a probability measure:
+psw's guidelines say to make a definition as concise as possible, and to [put only the defining equation in a definition](https://morrison-lab.github.io/psw/chapters/defining-terms.html#put-only-the-defining-equation-in-a-definition), with each equivalence stated as a result.
+The refactor in
+[`Morrison-Lab/pds#22`](https://github.com/Morrison-Lab/pds/pull/22)
+demonstrates both techniques:
 
-- **A redundant clause and list go.**
-  The old text called the measure "a function that assigns a number $\Pr(A)$ to each event $A$" and then listed two conditions.
-  Being a measure on the events already assigns each event a number, and one condition beyond that needs no list.
-  The new text says that it is a measure on the events of $\Omega$ that gives the whole sample space probability 1, and displays $\Pr(\Omega) = 1$.
-- **An informal equivalence becomes a theorem.**
-  A note said that the definition and the Kolmogorov axioms "are equivalent", with no proof and no id to cite.
-  The new text states an "if and only if" theorem, `#thm-kolmogorov-axioms`, with a proof in both directions, so other pages can cite it.
+### Tightening `def-probability` by eliminating redundant conditions
+
+The probability measure definition was originally written with an unnecessary
+preamble and redundant bulleted conditions:
+
+**Before (redundant and cluttered):**
+
+```markdown
+A **probability measure** on a [sample space](#def-sample-space) $\Omega$,
+often denoted $\Pr()$ or $\P()$,
+is a function that assigns a number $\Pr(A)$ to each [event](#def-event) $A$
+and satisfies:
+
+- $\Pr$ is a [measure](#def-measure) on the events of $\Omega$.
+- The whole sample space has probability 1: $\Pr(\Omega) = 1$.
+```
+
+*Critique*:
+"is a function that assigns a number $\Pr(A)$ to each event $A$" is redundant
+because being a measure on events already means assigning a value to each event.
+Furthermore, having only a single condition left beyond being a measure
+($\Pr(\Omega) = 1$) makes a bulleted list unnecessary scaffolding.
+
+**After (concise and explicit):**
+
+```markdown
+A **probability measure** on a [sample space](#def-sample-space) $\Omega$,
+often denoted $\Pr()$ or $\P()$,
+is a [measure](#def-measure) on the [events](#def-event) of $\Omega$
+that gives the whole sample space probability 1:
+
+$$\Pr(\Omega) = 1$$
+```
+
+*Improvement*:
+The definition states the concept in one direct sentence,
+embeds the condition as a prominent display equation,
+and eliminates the redundant clause and bullet list.
+
+### Elevating informal equivalence notes into a citable theorem
+
+In the same file, the notes after the definition previously made an informal,
+un-citable claim:
+
+**Before (informal equivalence in notes):**
+
+```markdown
+::: notes
+
+Many sources state this definition as three axioms instead
+(the Kolmogorov axioms):
+
+1. For any event $A$, $\Pr(A) \ge 0$.
+2. The probability of the whole sample space is 1:
+   $$\Pr(\Omega) = 1$$
+3. $\Pr$ is [countably additive](#def-countable-additivity):
+   for any [mutually exclusive](#def-mutually-exclusive) events $A_1, A_2, \ldots$,
+   $$\Pr\!\left(\bigcup_{i=1}^{\infty} A_i\right) = \sum_{i=1}^{\infty} \Pr(A_i)$$
+
+The two forms are equivalent.
+The axioms do not list $\Pr(\emptyset) = 0$, but they imply it...
+:::
+```
+
+*Critique*:
+Claiming "the two forms are equivalent" in informal running notes gives
+downstream proofs and notes no stable id to cite,
+leaves the equivalence unproven,
+and clutters the definition notes with a major mathematical result.
+
+**After (formal theorem with two-direction proof):**
+
+```markdown
+:::{#thm-kolmogorov-axioms}
+#### Kolmogorov axioms
+
+A function $\Pr$ that assigns a real number $\Pr(A)$ to each [event](#def-event) $A$
+of a sample space $\Omega$
+is a [probability measure](#def-probability) if and only if it satisfies:
+
+1. For any event $A$, $\Pr(A) \ge 0$.
+2. The probability of the whole sample space is 1:
+   $$\Pr(\Omega) = 1$$
+3. $\Pr$ is [countably additive](#def-countable-additivity):
+   for any [mutually exclusive](#def-mutually-exclusive) events $A_1, A_2, \ldots$,
+   $$\Pr\!\left(\bigcup_{i=1}^{\infty} A_i\right) = \sum_{i=1}^{\infty} \Pr(A_i)$$
+
+:::
+
+::: proof
+Suppose $\Pr$ is a probability measure...
+Conversely, suppose $\Pr$ satisfies the three axioms...
+:::
+```
+
+*Improvement*:
+The equivalence becomes a formal, citable theorem with a complete proof,
+and downstream references (such as in `rme` or course notes) can cite
+`@thm-kolmogorov-axioms` directly.
 
 ## Relationship to other checks
 

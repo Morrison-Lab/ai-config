@@ -51,6 +51,8 @@ EDITS_THAT_WARN = [
      "callers use `@v1`.", "@v1"),
     ("a renamed owner", "see d-morrison/gha for it", "see Morrison-Lab/gha for it",
      "clone d-morrison/gha first", "d-morrison/gha"),
+    ("a moved file", "see hooks/a-hook.py here", "see scripts/a-hook.py here",
+     "run hooks/a-hook.py", "hooks/a-hook.py"),
     ("a version", "needs lychee 0.24.2 or later", "needs lychee 0.25.0 or later",
      "measured with 0.24.2.", "0.24.2"),
     ("a value ending a sentence", "pin it at @v1.", "pin it at @v2.",

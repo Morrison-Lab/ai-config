@@ -8,9 +8,10 @@ around a committed change; this looks through the whole file (ai-config#3458).
 
 The hook lists the distinctive values of `old_string` and `new_string`: a number
 with the word after it (`46 minutes`), a percentage, a tag or version (`@v1`,
-`1.2.3`), or an `owner/repo` pair. A value was replaced when the edit dropped it
-and brought in another of the same kind: the same unit, the same shape of tag, or
-the same repository under another owner. A number alone, code punctuation, a full
+`1.2.3`), or a two-part name with one slash. A value was replaced when the edit
+dropped it and brought in another of the same kind: the same unit, the same shape
+of tag, or the same name after the slash, which is a repository under another
+owner or a file moved to another directory. A number alone, code punctuation, a full
 web address and an issue reference never count.
 
 Measured 2026-12-25 with each changed hunk of the last 330 commits of ai-config

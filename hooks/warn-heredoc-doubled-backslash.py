@@ -185,17 +185,32 @@ def find_offenses(command):
 # `jq` as a command or a flag, not part of a longer word such as `x.jq`.
 _JQ = re.compile(r"(?<![\w.-])(?:--)?jq(?![\w.-])")
 
+# One piece of that command: a quoted string, an escape or a plain character.
+# An unquoted newline, `;`, `|` or `&` is no piece, so it ends the command.
+_JQ_PIECE = re.compile(
+    r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\.|[^'"\\;|&\n]""", re.S)
+
+
+def _jq_end(command, pos):
+    """Where the `jq` command whose arguments start at POS ends."""
+    while piece := _JQ_PIECE.match(command, pos):
+        pos = piece.end()
+    return pos
+
 
 def find_jq_offense(command):
-    """The first line, from a `jq` word on, that holds two consecutive
-    backslashes outside every heredoc body, or None."""
+    """The first line of a `jq` command's own arguments that holds two
+    consecutive backslashes outside every heredoc body, or None."""
     for _delim, body, _opener_line in _heredoc_bodies(command):
         command = command.replace(body, "", 1)
     word = _JQ.search(command)
-    if word is None:
-        return None
-    lines = command[word.start():].split("\n")
-    return next((line for line in lines if _DOUBLED_BACKSLASH.search(line)), None)
+    while word is not None:
+        end = _jq_end(command, word.end())
+        for line in command[word.end():end].split("\n"):
+            if _DOUBLED_BACKSLASH.search(line):
+                return line
+        word = _JQ.search(command, end)
+    return None
 
 
 JQ_NOTE = (

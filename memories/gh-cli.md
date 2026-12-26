@@ -213,10 +213,10 @@
   ```bash
   gh api repos/<owner>/<repo>/issues/<N>/comments --paginate \
     | jq -s '[.[][] | select(.body | test("[*][*]Claude finished"))] | last.body
-             | capture("review-data:\\s*(?<j>\\{[\\s\\S]*?\\})\\s*-->").j
+             | split("<!-- review-data:")[1] | split("-->")[0]
              | fromjson | {verdict, findings: (.findings | length)}'
   ```
-  The `fromjson` is load-bearing and easy to drop: `capture(...).j` yields a jq
+  The `fromjson` is load-bearing and easy to drop: `split(...)[0]` yields a jq
   *string*, so a trailing bare `| jq .` re-emits it still escaped rather than
   parsing it, and nothing downstream (`.verdict`, `.findings`) is queryable.
   The failure is quiet --- the output still looks like JSON.

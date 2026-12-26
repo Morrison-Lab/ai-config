@@ -117,6 +117,8 @@ SHOULD_STAY_SILENT = [
      "a file name that ends in `.jq` is not the `jq` command"),
     ("J7", "printf 'a" + B * 2 + "b' > f; jq . f.json",
      "a doubled backslash before the `jq` word"),
+    ("J8", "echo needs jq" + chr(10) + "printf 'a" + B * 2 + "b' > f",
+     "a doubled backslash in the command after the one that names `jq`"),
     ("S1", "python3 " + heredoc("PY", 'target = "a' + B + 'nb"'),
      "a heredoc body with only SINGLE backslashes -- the shape that "
      "survives transport intact and needs no warning"),
@@ -310,10 +312,10 @@ MUTATIONS = {
         # unterminated) body and flips S6 from silent to WARN.
         {"S6"},
     ),
-    "M5_jq_word": (
-        "a doubled backslash outside a heredoc counts only after a `jq` word",
-        [("word.start():", "0:")],
-        {"J7"},
+    "M5_jq_own_arguments": (
+        "the scan stops where the `jq` command ends",
+        [(";|&" + B + "n]", "]")],
+        {"J8"},
     ),
     "M6_jq_word_boundary": (
         "`run.jq` is a file name, not the command",

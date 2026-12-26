@@ -86,7 +86,7 @@ found" rather than "nothing found yet."
 [`Morrison-Lab/ai-config#3286`](https://github.com/Morrison-Lab/ai-config/pull/3286)
 (`hooks/flag-nonconvergent-review.py`, unmerged at the time of writing) is the
 algorithmatized detector for the pattern this section fixes by hand: several
-`[FINDINGS_COUNT: N]` verdicts with a recurring category or a non-shrinking
+not-clean verdicts with a recurring category or a non-shrinking
 tail.
 That hook flags the symptom and asks whether to keep going; this section is
 one concrete answer to "keep going, but change what you are asking for."

@@ -244,6 +244,9 @@ REVIEWED_COMMIT = re.compile(
     re.I,
 )
 
+# The payload's `commit_sha`, under the same length rule as the line above.
+PAYLOAD_COMMIT = re.compile(r"[0-9a-fA-F]{7,40}")
+
 # Matched against an Agent/Task call's `subagent_type` ONLY. An earlier revision
 # also matched the call's free-text `prompt`, which any prompt containing the
 # word "adversarial" satisfied. A plugin-namespaced name
@@ -816,8 +819,9 @@ def _load_review_payload():
         from scripts.lib.review_payload import (
             extract_review_payload,
             payload_is_blocking,
+            payload_is_clean,
         )
-        return extract_review_payload, payload_is_blocking
+        return extract_review_payload, payload_is_blocking, payload_is_clean
     except ImportError:
         pass
     repo_root = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
@@ -835,17 +839,18 @@ def _load_review_payload():
                 spec.loader.exec_module(module)
                 extract_fn = getattr(module, "extract_review_payload", None) or getattr(module, "extract_structured_review", None)
                 blocking_fn = getattr(module, "payload_is_blocking", None)
-                if extract_fn and blocking_fn:
-                    return extract_fn, blocking_fn
+                clean_fn = getattr(module, "payload_is_clean", None)
+                if extract_fn and blocking_fn and clean_fn:
+                    return extract_fn, blocking_fn, clean_fn
         except Exception:
             pass
-    return None, None
+    return None, None, None
 
 
 try:
-    _extract_review_payload, _payload_is_blocking = _load_review_payload()
+    _extract_review_payload, _payload_is_blocking, _payload_is_clean = _load_review_payload()
 except Exception:
-    _extract_review_payload, _payload_is_blocking = None, None
+    _extract_review_payload = _payload_is_blocking = _payload_is_clean = None
 
 
 def _load_shellcmd():
@@ -2213,10 +2218,41 @@ def _blank_quoted_regions(text: str) -> tuple[str, bool]:
     return "".join(out), False
 
 
+def _payload_report(text: str) -> tuple[str | None, str | None]:
+    """(verdict, commit) from the report's JSON payload, ``None`` where unread.
+
+    The payload is the reviewer's hand-back, so it is read before the prose
+    (ai-config#6850). The verdict needs either a blocking payload or one that
+    affirmatively clears; a clean verdict with no ``findings`` list is neither.
+    The commit needs a 7-40 digit hex ``commit_sha``.
+    """
+    if _extract_review_payload is None:
+        return None, None
+    try:
+        payload = _extract_review_payload(text)
+        if _payload_is_blocking(payload):
+            verdict = "needs_work"
+        elif _payload_is_clean(payload):
+            verdict = "clean"
+        else:
+            verdict = None
+    except Exception:
+        return None, None
+    sha = payload.get("commit_sha") if payload else None
+    if not isinstance(sha, str) or not PAYLOAD_COMMIT.fullmatch(sha.strip()):
+        return verdict, None
+    return verdict, sha.strip().lower()
+
+
 def parse_report_all(text: str) -> tuple[str | None, list[str]]:
     """(verdict, reviewed_commits) from one reviewer report.
 
-    The verdict is the LAST verdict LINE, and the fingerprints are every one
+    The JSON payload decides when it states both a verdict and a commit; see
+    `_payload_report`. The prose decides otherwise, for a report with no
+    payload or an incomplete one. Whichever decides, a `needs_work` stated by
+    the other one stands, so the two disagreeing never clears a push.
+
+    In the prose, the verdict is the LAST verdict LINE, and the fingerprints are every one
     found after it, in order, deduplicated. Both halves matter: taking the
     last verdict anywhere lets a closing sentence that quotes the other
     verdict decide the report, and taking a fingerprint from anywhere lets a
@@ -2229,6 +2265,19 @@ def parse_report_all(text: str) -> tuple[str | None, list[str]]:
     count: each is still found by the same scan, over the same blanked text,
     starting at the same position, that always looked for one.
     """
+    payload_verdict, payload_sha = _payload_report(text)
+    verdict, shas = _prose_report(text)
+    if payload_verdict == "needs_work" and (verdict is not None or payload_sha):
+        verdict = "needs_work"
+    elif payload_verdict == "clean" and payload_sha and verdict is None:
+        verdict = "clean"
+    if payload_verdict and payload_sha:
+        shas = [payload_sha] + [sha for sha in shas if sha != payload_sha]
+    return verdict, shas
+
+
+def _prose_report(text: str) -> tuple[str | None, list[str]]:
+    """(verdict, reviewed_commits) from the report's verdict and commit lines."""
     # BOTH searches run against the blanked text. Blanking only the verdict
     # search left the asymmetry that mattered: a fenced example whose
     # illustrative fingerprint happened to name the current HEAD was found
@@ -2258,13 +2307,6 @@ def parse_report_all(text: str) -> tuple[str | None, list[str]]:
         if sha not in seen:
             seen.add(sha)
             shas.append(sha)
-    if verdict == "clean" and _extract_review_payload is not None and _payload_is_blocking is not None:
-        try:
-            payload = _extract_review_payload(text)
-            if _payload_is_blocking(payload):
-                verdict = "needs_work"
-        except Exception:
-            pass
     return verdict, shas
 
 

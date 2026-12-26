@@ -4,6 +4,7 @@ import importlib.util
 import subprocess
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("audit-repeated-mistakes.py")
@@ -19,9 +20,12 @@ names = subprocess.run(["git", "diff", "--name-only", base, "HEAD"], capture_out
 hits = [n for n in names.split() if "bad" in open(n).read()]
 for n in hits:
     print(f"::error title=check-bad,file={n},line=1::Bad.")
+if hits:
+    print("::error title=content-checks::1 check(s) failed: check-bad")
 sys.exit(bool(hits))
 '''
-CALLER = "jobs:\n  c:\n    uses: Morrison-Lab/gha/.github/workflows/content-checks.yml@v3\n"
+NOW = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+CALLER = "on:\n  pull_request:\njobs:\n  c:\n    uses: Morrison-Lab/gha/.github/workflows/content-checks.yml@v3\n"
 
 
 def git(where, *args, date="2026-01-01T00:00:00Z"):
@@ -61,11 +65,11 @@ class AuditTest(unittest.TestCase):
         git(self.site, "commit", "-q", "-m", name, date=date)
         return git(self.site, "rev-parse", "HEAD")
 
-    def audit(self, expect="page.qmd", commit=None):
+    def audit(self, file="page.qmd", says="Bad", commit=None):
         """Runs the audit over the one repository; returns (report text, found, unread)."""
         row = {
             "mistake": "A bad page", "repo": "site", "base": self.base,
-            "commit": commit or self.mistake, "check": "check-bad", "expect": expect,
+            "commit": commit or self.mistake, "check": "check-bad", "file": file, "says": says,
         }
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
@@ -86,26 +90,56 @@ class AuditTest(unittest.TestCase):
         self.assertIn("no longer reports site@" + self.mistake[:8], report)
 
     def test_a_finding_elsewhere_does_not_count_as_caught(self):
-        self.assertIn("no longer reports", self.audit(expect="other.qmd")[0])
+        self.assertIn("no longer reports", self.audit(file="other.qmd")[0])
+        self.assertIn("no longer reports", self.audit(says="Worse")[0])
+
+    def test_a_check_that_crashes_is_never_a_pass(self):
+        crash = 'print("content-checks: 1 check(s) to run")\n' \
+            'print("::error title=content-checks::1 check(s) failed: check-bad")\nraise SystemExit(1)\n'
+        self.runner.write_text(crash, encoding="utf-8")
+        self.assertIn("failed with no finding: check-bad", "".join(self.audit()[2]))
+
+    def test_a_check_that_could_not_look_is_never_a_finding(self):
+        skip = 'print("content-checks: 1 check(s) to run")\nprint("::warning::Could not diff. Skipping.")\n'
+        self.runner.write_text(skip, encoding="utf-8")
+        report, found, unread = self.audit()
+        self.assertIn("could not look", "".join(unread))
+        self.assertNotIn("no longer reports", report)
+
+    def test_a_check_the_settings_turn_off_still_runs(self):
+        off = 'import sys\nif "--config" not in sys.argv:\n' \
+            '    print("content-checks: 0 check(s) to run")\n' \
+            '    print("::notice title=content-checks::turned off by the config: check-bad")\n    sys.exit()\n'
+        self.runner.write_text(off + RUNNER, encoding="utf-8")
+        self.commit("new.qmd", "bad", date=NOW)
+        self.assertIn("at `new.qmd:1`", self.audit()[0])
+
+    def test_a_young_repository_is_read_from_its_first_commit(self):
+        where = audit.clone("site", self.root / "young", str(self.root / "source"))
+        found, _ = audit.last_week(self.gha, "site", ["check-bad"], 100_000, self.root / "young", "")
+        self.assertTrue(where.exists() and found)
 
     def test_a_replay_reads_a_commit_on_no_branch(self):
         git(self.site, "checkout", "-q", "-b", "side", self.base)
         side = self.commit("side.qmd", "bad")
         git(self.site, "checkout", "-q", "main")
         git(self.site, "branch", "-q", "-D", "side")
-        report, _, unread = self.audit(expect="side.qmd", commit=side)
+        report, _, unread = self.audit(file="side.qmd", commit=side)
         self.assertFalse(unread, report)
         self.assertNotIn("no longer reports", report)
 
     def test_what_reached_the_default_branch_this_week_is_reported(self):
-        now = subprocess.run(["date", "-u", "+%FT%TZ"], capture_output=True, encoding="utf-8", errors="replace").stdout.strip()
-        self.commit("new.qmd", "bad", date=now)
+        self.commit("new.qmd", "bad", date=NOW)
         report, found, _ = self.audit()
         self.assertTrue(found)
         self.assertIn("site: 1 from `check-bad`, at `new.qmd:1`", report)
 
     def test_a_repository_that_runs_no_checks_is_listed(self):
-        self.assertIn("run none of these checks\n\n- site", self.audit()[0])
+        listed = "calls content-checks\n\n- site"
+        self.assertIn(listed, self.audit()[0])
+        for text in (CALLER.replace("    uses", "    # uses"), CALLER.replace("pull_request", "workflow_dispatch")):
+            self.commit(".github/workflows/content-checks.yml", text)
+            self.assertIn(listed, self.audit()[0])
 
     def test_a_runner_that_dies_is_never_a_pass(self):
         self.runner.write_text("import sys; sys.exit(1)", encoding="utf-8")
@@ -129,7 +163,7 @@ class AuditTest(unittest.TestCase):
             self.assertRegex(row["base"], r"^[0-9a-f]{40}$")
             self.assertRegex(row["commit"], r"^[0-9a-f]{40}$")
             self.assertRegex(row["check"], r"^check-[a-z-]+$")
-            self.assertTrue(row["expect"] and row["mistake"] and row["repo"])
+            self.assertTrue(row["file"] and row["says"] and row["mistake"] and row["repo"])
 
 
 if __name__ == "__main__":

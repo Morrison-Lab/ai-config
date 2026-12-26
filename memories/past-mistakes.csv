@@ -1,6 +1,6 @@
-date,mistake,repo,base,commit,check,expect
-2026-12-25,"A link names a page in front of an id, on a site whose filter finds the page",pds,a7caabe7378acb6bc5374013d6bebb2ef82384aa,95660535fd346b26e61520a6c44f3522c2498177,check-page-prefixed-links,.qmd
-2026-12-26,"A new check script reaches one repository only",pds,651d4af481a7565a7e59e81f370d36a2652a2ad5,d6e5d8b4c15bf700a40c11dd6f179631b0ac2b52,check-one-repo-only,tools/check_blank_slides.py
-2026-12-25,"A note is nested inside a theorem",mds,2c29e2c96f40078845c5761995fd9b165ca2e7c9,24808606277729d0dca04a2014344c5caa25a144,check-def-commentary,ftc
-2026-12-25,"A derivation step has no reason beside it",mds,7323dfb6cc1e262673a0ee8415d1e1bf603cf292,2c56a8f448adaf293446f47da05d0189f8869fc1,check-step-reasons,.qmd
-2026-12-25,"A remark states a result",mds,7323dfb6cc1e262673a0ee8415d1e1bf603cf292,36a3311f092d23c8d3d00591b9f6ba851985ea5f,check-results-in-remarks,ftc
+date,mistake,repo,base,commit,check,file,says
+2026-12-25,"A link names a page in front of an id, on a site whose filter finds the page",pds,a7caabe7378acb6bc5374013d6bebb2ef82384aa,95660535fd346b26e61520a6c44f3522c2498177,check-page-prefixed-links,_subfiles/_thm-total-variance.qmd,conditional-expectation.qmd#thm-cond-pull-out
+2026-12-26,"A new check script reaches one repository only",pds,651d4af481a7565a7e59e81f370d36a2652a2ad5,d6e5d8b4c15bf700a40c11dd6f179631b0ac2b52,check-one-repo-only,tools/check_blank_slides.py,reaches one repository only
+2026-12-25,"A note is nested inside a theorem",mds,2c29e2c96f40078845c5761995fd9b165ca2e7c9,24808606277729d0dca04a2014344c5caa25a144,check-def-commentary,_subfiles/integrals-ftc/_thm-ftc.qmd,nested inside a theorem div
+2026-12-25,"A derivation step has no reason beside it",mds,7323dfb6cc1e262673a0ee8415d1e1bf603cf292,2c56a8f448adaf293446f47da05d0189f8869fc1,check-step-reasons,_subfiles/integrals-ftc/_exm-ftc-integral-of-deriv.qmd,has no reason beside it
+2026-12-25,"A remark states a result",mds,7323dfb6cc1e262673a0ee8415d1e1bf603cf292,36a3311f092d23c8d3d00591b9f6ba851985ea5f,check-results-in-remarks,_subfiles/integrals-ftc/_rem-ftc-part1-weaker-condition.qmd,a hypothesis and then a conclusion

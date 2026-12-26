@@ -1,6 +1,6 @@
 # Weekly audit (ai-config#7498): replays past mistakes against the shared checks that should
 # catch them, reads what reached each public repository's default branch in the last days, and
-# lists the repositories whose pull requests run none of the checks. One issue holds the
+# lists the repositories where no pull request workflow calls content-checks. One issue holds the
 # result: opened when there is something, rewritten each week, closed when there is nothing.
 # The built-in token sees public repositories only, and this log is public.
 name: Repeated mistakes
@@ -49,9 +49,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -uo pipefail
-          python3 scripts/audit-repeated-mistakes.py --gha "$PWD/gha" > "$RUNNER_TEMP/report.md"
-          status=$?
+          set -euo pipefail
+          # 1 is a finding and 2 an unread part, and the steps below act on both.
+          status=0
+          python3 scripts/audit-repeated-mistakes.py --gha "$PWD/gha" > "$RUNNER_TEMP/report.md" || status=$?
           echo "status=$status" >> "$GITHUB_OUTPUT"
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
           case "$status" in 0|1|2) ;; *) echo "::error::the audit stopped with status $status"; exit 1 ;; esac

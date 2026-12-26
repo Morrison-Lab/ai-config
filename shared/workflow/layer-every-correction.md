@@ -105,9 +105,9 @@ The registry is also the audit for this rule itself: reading it shows which corr
 3. Add the audit (a reviewer-agent section is the usual one), or file an issue for it.
 4. Add the registry row, and name the three layers in the PR description and in the report to Ezra.
 5. When the gate is a shared `gha` check and the mistake is in a public repository's history, add the commit that held it to `memories/past-mistakes.csv`:
-   the two commits (`base`, `commit`), the check, and text that its finding must contain (`expect`).
+   the two commits (`base`, `commit`), the check, the `file` its finding names, and text that the finding's message holds (`says`).
    [`repeated-mistakes.yml`](../../.github/workflows/repeated-mistakes.yml) replays every row each Monday, and keeps one issue with
-   the mistakes that would get through again, what reached a default branch that week, and the repositories whose pull requests run none of the checks.
+   the mistakes that would get through again, what those checks report on each public repository's default branch, and the repositories where no pull request workflow calls `content-checks`.
 
 A layer that is filed but not built counts as tracked, not as done.
 The report names it as a gap.

@@ -38,9 +38,7 @@ PLACE_RX = re.compile(r"title=([^,:]+).*?file=([^,:]+),line=(\d+)")
 CALLER_RX = re.compile(
     r"^\s*(?:-\s+)?uses:\s*[\"']?Morrison-Lab/gha/(?:\.github/workflows/)?content-checks(?:\.ya?ml)?@", re.I | re.M
 )
-PULL_REQUEST_RX = re.compile(r"^\s*(?:pull_request:|on:.*\bpull_request\b)", re.M)
-TURNED_OFF_RX = re.compile(r"turned off by the config: (.+)")
-FAILED_RX = re.compile(r"title=content-checks::\d+ check\(s\) failed: (.+)")
+PULL_REQUEST_RX = re.compile(r"^\s*(?:-\s+)?pull_request\b|^on:[^#\n]*\bpull_request\b", re.M)
 # Repositories that need no caller, each with the reason.
 NO_CALLER = {"gha": "its self-tests run every check on its own pull requests"}
 MAX_REPORT = 60_000  # GitHub refuses an issue body over 65,536 characters
@@ -89,44 +87,45 @@ def clone(name, folder, source):
     return where
 
 
-def findings(gha, where, commit, base, checks, own_settings):
-    """The finding lines that gha's checks print for `base`..`commit`.
+def findings(gha, where, commit, base, check, own_settings):
+    """The finding lines that one of gha's checks prints for `base`..`commit`.
 
     A finding names a file. A check that could not look prints an annotation
     without one, and a check that crashed fails with no finding at all.
+    Settings that turn the check off are ignored: it runs at its defaults.
 
     Raises:
-      AuditError: the runner or one of the checks did not do its work.
+      AuditError: the runner or the check did not do its work.
     """
     git(where, "checkout", "-q", "--force", commit)
-    command = [sys.executable, str(Path(gha) / "content-checks" / "run-content-checks.py"), "--base-ref", base]
+    command = [
+        sys.executable, str(Path(gha) / "content-checks" / "run-content-checks.py"),
+        "--base-ref", base, "--only", check,
+    ]
     if not own_settings:
         command += ["--config", str(Path(where) / "no-such-config.yml")]
-    for check in checks:
-        command += ["--only", check]
-    # The checks read other repositories' files, so they get no token.
-    env = {name: value for name, value in os.environ.items() if name not in ("GH_TOKEN", "GITHUB_TOKEN")}
+    # The checks read other repositories' files, so they get no token; without
+    # GITHUB_STEP_SUMMARY they add no tables of their own to the job summary.
+    env = {k: v for k, v in os.environ.items() if k != "GH_TOKEN" and not k.startswith("GITHUB_")}
     done = subprocess.run(
         command, cwd=where, capture_output=True, encoding="utf-8", errors="replace", env=env
     )
     said = (done.stdout + done.stderr).strip()[-300:]
     if done.returncode not in (0, 1) or "check(s) to run" not in done.stdout:
-        raise AuditError(f"gha's checks did not run: {said}")
+        raise AuditError(f"{check} did not run: {said}")
+    if own_settings and "turned off by the config" in done.stdout:
+        return findings(gha, where, commit, base, check, own_settings=False)
     lines = [
         line for line in done.stdout.splitlines()
         if FINDING_RX.match(line) and "title=content-checks::" not in line
     ]
+    if done.returncode == 1 and not lines:
+        raise AuditError(f"{check} failed with no finding: {said}")
+    if "Traceback (most recent call last)" in done.stderr:
+        raise AuditError(f"{check} crashed: {said}")
     for line in lines:
         if not PLACE_RX.search(line):
-            raise AuditError(f"a check could not look: {line[:200]}")
-    reported = {PLACE_RX.search(line)[1] for line in lines}
-    failed = FAILED_RX.search(done.stdout)
-    silent = sorted(set(failed[1].split(", ")) - reported) if failed else []
-    if silent or (done.returncode == 1 and not failed):
-        raise AuditError(f"failed with no finding: {', '.join(silent)}: {said}")
-    off = TURNED_OFF_RX.search(done.stdout)
-    if off and own_settings:
-        lines += findings(gha, where, commit, base, off[1].strip().split(", "), own_settings=False)
+            raise AuditError(f"{check} could not look: {line[:200]}")
     return lines
 
 
@@ -140,14 +139,19 @@ def replay(gha, row, folder, source):
     """Why the row's mistake would get through today, or None when it is caught."""
     where = clone(row["repo"], folder, source)
     fetch_commits(where, row)
-    found = findings(gha, where, row["commit"], row["base"], [row["check"]], own_settings=False)
+    found = findings(gha, where, row["commit"], row["base"], row["check"], own_settings=False)
     if any(PLACE_RX.search(line)[2] == row["file"] and row["says"] in line for line in found):
         return None
     return f"{row['mistake']}: `{row['check']}` no longer reports {row['repo']}@{row['commit'][:8]}"
 
 
 def last_week(gha, name, checks, days, folder, source):
-    """(findings on the default branch from the last `days` days, whether pull requests run content-checks)."""
+    """What the last `days` days brought to a repository's default branch.
+
+    Returns:
+      (finding lines, why each unread check was not read, whether a pull
+      request workflow calls content-checks).
+    """
     where = clone(name, folder, source)
     head = git(where, "rev-parse", "origin/HEAD").strip()
     git(where, "checkout", "-q", "--force", head)
@@ -155,13 +159,14 @@ def last_week(gha, name, checks, days, folder, source):
     texts = [path.read_text(encoding="utf-8") for path in workflows.glob("*.y*ml")]
     called = any(CALLER_RX.search(text) and PULL_REQUEST_RX.search(text) for text in texts)
     base = git(where, "rev-list", "-1", "--first-parent", f"--before={days} days ago", head).strip()
-    if base == head:
-        return [], called
     if not base:  # younger than `days`: compare with its first commit
         base = git(where, "rev-list", "--first-parent", "--reverse", head).split()[0]
-        if base == head:
-            raise AuditError("it has one commit, so there is nothing to compare it with")
-    return findings(gha, where, head, base, checks, own_settings=True), called
+    lines, unread = [], []
+    for check in checks if base != head else []:
+        found, why = attempt(lambda check=check: findings(gha, where, head, base, check, own_settings=True))
+        lines += found or []
+        unread += [why] if why else []
+    return lines, unread, called
 
 
 def read_mistakes(path):
@@ -222,15 +227,16 @@ def audit(gha, rows, repos, days, folder, source):
             if why:
                 unread.append(f"{name}: {quoted(why)}")
                 continue
-            found, called = result
+            found, whys, called = result
+            unread += [f"{name}: {quoted(why)}" for why in whys]
             got_past += grouped(name, found)
             if not called and name not in NO_CALLER:
                 no_caller.append(name)
     report = [
+        *section("Not read", unread),
         *section("Past mistakes that would get through today", missed),
         *section(f"Reported by these checks on default branches, from the last {days} days", got_past),
         *section("Repositories where no pull request workflow calls content-checks", no_caller),
-        *section("Not read", unread),
         f"Replayed {len(rows)} past mistakes and read {len(repos)} public repositories. "
         "Private repositories are not covered here.",
     ]

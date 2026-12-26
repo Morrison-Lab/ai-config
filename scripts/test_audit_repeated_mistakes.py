@@ -97,7 +97,7 @@ class AuditTest(unittest.TestCase):
         crash = 'print("content-checks: 1 check(s) to run")\n' \
             'print("::error title=content-checks::1 check(s) failed: check-bad")\nraise SystemExit(1)\n'
         self.runner.write_text(crash, encoding="utf-8")
-        self.assertIn("failed with no finding: check-bad", "".join(self.audit()[2]))
+        self.assertIn("check-bad failed with no finding", "".join(self.audit()[2]))
 
     def test_a_check_that_could_not_look_is_never_a_finding(self):
         skip = 'print("content-checks: 1 check(s) to run")\nprint("::warning::Could not diff. Skipping.")\n'
@@ -105,6 +105,26 @@ class AuditTest(unittest.TestCase):
         report, found, unread = self.audit()
         self.assertIn("could not look", "".join(unread))
         self.assertNotIn("no longer reports", report)
+
+    def test_a_check_that_crashes_after_a_finding_is_never_a_pass(self):
+        self.runner.write_text(RUNNER.replace("sys.exit(", "raise ValueError("), encoding="utf-8")
+        self.assertIn("check-bad crashed", "".join(self.audit()[2]))
+
+    def test_one_unread_check_keeps_the_others(self):
+        only = 'import sys\nif "check-gone" in sys.argv:\n    sys.exit(2)\n'
+        self.runner.write_text(only + RUNNER, encoding="utf-8")
+        found, unread, _ = audit.last_week(
+            self.gha, "site", ["check-gone", "check-bad"], 100_000, self.root / "young", str(self.root / "source")
+        )
+        self.assertEqual((len(found), len(unread)), (1, 1))
+
+    def test_every_way_to_name_the_trigger(self):
+        for text, expected in {
+            "on:\n  pull_request:\n": True, "on: [push, pull_request]\n": True,
+            "on:\n  - pull_request\n": True, "on: pull_request\n": True,
+            "on:  # pull_request later\n  push:\n": False, "on:\n  pull_request_target:\n": False,
+        }.items():
+            self.assertEqual(bool(audit.PULL_REQUEST_RX.search(text)), expected, text)
 
     def test_a_check_the_settings_turn_off_still_runs(self):
         off = 'import sys\nif "--config" not in sys.argv:\n' \
@@ -116,7 +136,7 @@ class AuditTest(unittest.TestCase):
 
     def test_a_young_repository_is_read_from_its_first_commit(self):
         where = audit.clone("site", self.root / "young", str(self.root / "source"))
-        found, _ = audit.last_week(self.gha, "site", ["check-bad"], 100_000, self.root / "young", "")
+        found, _, _ = audit.last_week(self.gha, "site", ["check-bad"], 100_000, self.root / "young", "")
         self.assertTrue(where.exists() and found)
 
     def test_a_replay_reads_a_commit_on_no_branch(self):

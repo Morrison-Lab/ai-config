@@ -81,8 +81,8 @@ need to retrace.
 
 This is the third site this exact principle has landed on, and naming the
 other two is more useful than restating the argument a third time.
-[`verify-the-right-artifact`](../workflow/verify-the-right-artifact.md)'s
-"Re-reading each round does not fix it" section gives the same remedy for a
+[`verify-comparisons`](../workflow/verify-comparisons.md)'s
+paragraph on re-reading a description each round gives the same remedy for a
 PR body: organize around invariants and an append-only history rather than
 around how the change currently works, because a body describing the
 mechanism goes stale on every round while one recording present state does

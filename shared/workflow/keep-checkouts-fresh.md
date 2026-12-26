@@ -10,7 +10,7 @@ In every session --- at session start, and again periodically during long sessio
    **Don't decide this by matching the divergent commits' subjects against `git log origin/main`.**
    A squash merge writes one commit, and when the branch had two or more commits its default subject is the PR title, so that branch's own subjects are absent from `origin/main` by construction (a one-commit branch keeps its own subject).
    The check then reports "orphaned" for ordinary merged work --- the alarming direction.
-   See [`fail-fast`](../principles/fail-fast.md), "A proxy that answers a narrower question passes the same way".
+   See [`fail-fast-guards`](../principles/fail-fast-guards.md), "A proxy that answers a narrower question passes the same way".
    Still flag it rather than force if the tree is dirty, or if a path on local `main` is genuinely missing from `origin/main`.
    **If `main` isn't the currently checked-out branch** (the session is already working on a feature branch), skip the checkout dance entirely --- `git branch -f main origin/main` realigns the ref in place without touching the working tree or switching away from the branch you're actively on.
 

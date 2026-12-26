@@ -299,7 +299,7 @@ Same author, same commit, same shape as the case above.
 What it adds is which of the two adjacent blocks fires.
 The case above records a comment that removed nothing, so there was no survivor set to sweep and the hazard sentence itself was the whole predicate.
 Here the comment states an **exclusion criterion**, so it is the "apply a comment's stated exclusion reason as a predicate to the members still present" block that governs --- and applying it was fully decidable rather than a matter of reading, because the repository's own green spellcheck already labels every in-scope word as accepted.
-See [`algorithmatize-checks`](../workflow/algorithmatize-checks.md)'s "A green check on the default branch is a free labelled corpus" for the audit that mechanized it.)
+See [`validate-instruments`](../workflow/validate-instruments.md)'s "A green check on the default branch is a free labelled corpus" for the audit that mechanized it.)
 
 ## "Enumerate the qualifier classes by which SIDE of the phrase they sit on"
 

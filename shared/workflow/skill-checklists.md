@@ -193,7 +193,7 @@ The two rules this most resembles are scoped elsewhere, and the difference
 decides the remedy.
 [`fail-fast-guards`](../principles/fail-fast-guards.md)'s "A guard's discharge fires on
 positive success, not the absence of failure" and
-[`algorithmatize-checks`](algorithmatize-checks.md)'s "A reminder guard's
+[`guard-discharge-conditions`](guard-discharge-conditions.md)'s "A reminder guard's
 discharge condition is a second matcher" both govern a guard you **ship** ---
 code, a hook, a matcher --- where the fix is to narrow the condition or gate it
 on attributable evidence.

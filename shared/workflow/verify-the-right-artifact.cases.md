@@ -359,7 +359,7 @@ That happened twice more, in the identical shape.
 
 The claim was about a different artifact than the one being read.
 The block's text is a report of the hook's own attribution logic, not a report of GitHub's state --- `no-unreviewed-pr.py` credits a request by the **whole Bash call's exit status**, so a request piped into `tail` is not the call's last command and cannot be credited to it, whatever GitHub did with the POST.
-[`pr-on-claim.rationale.md`](pr-on-claim.rationale.md)'s "Run that `requested_reviewers` POST as the sole command in its Bash call" section carries the full mechanism;
+[`pr-on-claim.rationale.md`](pr-on-claim.rationale.md)'s rule to run the `requested_reviewers` POST as the sole command in its Bash call carries the full mechanism;
 this entry is the corrected-belief record of hitting it live.
 
 Reading the hook's source settled it in one look, the same remedy [`get-under-the-hood`](../principles/get-under-the-hood.md)'s "A guard's refusal message goes unread" section already names for a sibling case against the same hook (2026-09-02/03, a different attempt count and a different unread qualifier).

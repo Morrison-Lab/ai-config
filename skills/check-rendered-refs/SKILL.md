@@ -127,6 +127,29 @@ stray citation syntax in <target>". Don't edit source here; fixing the
 underlying `.qmd` is a normal edit the user can ask for next (or hand to
 `purge-hallucinations` to trace the dangling key back to source).
 
+## Repoint dead links to another lab site
+
+A definition that moves to another page or site leaves links such as
+`https://morrison-lab.github.io/<site>/<page>.html#def-x` pointing at an id the page no longer has.
+The link still opens the page, so a check for a 404 passes it.
+These steps come from [dds#137](https://github.com/Morrison-Lab/dds/pull/137).
+
+1. List every `morrison-lab.github.io/...#anchor` link in the source,
+   fetch each page once,
+   and keep the links whose page has no element with that id.
+2. Find where the id went.
+   Load each dead URL in a headless browser and read the address it lands on,
+   since the old page's redirect table records where its authors sent the id.
+   Use the site's `anchor-index.json` for an id the old page does not redirect.
+3. Read the sentence around each use, and confirm that the new target defines the sense used there.
+4. Write the new link as `@<site>:<id>` where the site loads `cross-site-xrefs.lua`,
+   so the next move needs no edit.
+5. Plan the batches within the pull request size cap before the first commit.
+
+- **Do:** check each use on its own, because one old anchor can need two targets.
+- **Don't:** take the new target from `anchor-index.json` alone.
+  On dds#137 it gave the wrong sense for affine function, noise, and standard error.
+
 ## Relationship to other skills
 
 - **`purge-hallucinations` / `ph`** — the source-side counterpart. It audits

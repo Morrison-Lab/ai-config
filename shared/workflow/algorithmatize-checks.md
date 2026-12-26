@@ -615,7 +615,7 @@ The mechanism, its two shapes, and its remedies belong to
 [`errexit-is-not-uniform`](../coding/errexit-is-not-uniform.md)'s "A pipe
 discards the status of everything left of it" and the ad-hoc-chain section
 after it, which measure both.
-[`fail-fast.rationale`](../principles/fail-fast.rationale.md)'s "`$?` belongs
+[`fail-fast-guards`](../principles/fail-fast-guards.md)'s "`$?` belongs
 to the last thing evaluated" separates this from the neighbouring case where a
 command substitution misdirects the read and `pipefail` changes nothing.
 Read those two fragments for the mechanism.

@@ -200,7 +200,7 @@ Recovering the history shows the decay story is wrong.
 The claim was introduced by `936aea2`, the very commit that widened the corpus, so it never faced the smaller one.
 What produced it was the **dead negative control** that commit also carried: patching `strip_cited_finding_vocab` after the scans had moved to `strip_cited_finding_vocab_with_mask`.
 Measured at `936aea2` against base `936aea2^`, the dead control reports **0** divergences over the first 8,000 while the repaired control reports **120** over the identical corpus and revisions.
-So the blind reading was an artifact of a control patching code nothing called, which is the failure [`algorithmatize-checks.md`](../shared/workflow/algorithmatize-checks.md)'s "A control's patch point drifts" section describes, not the widening failure it was filed under.
+So the blind reading was an artifact of a control patching code nothing called, which is the failure [`validate-instruments.md`](../shared/workflow/validate-instruments.md#a-negative-control-must-enter-at-the-real-input)'s paragraph on a control whose patch point drifts describes, not the widening failure it was filed under.
 The same stale sentence is still a source comment on `main`, tracked as [ai-config#2532](https://github.com/Morrison-Lab/ai-config/issues/2532). (For the record, the widening did happen and was substantial --- `FILLER_EXTRA` from 0 to 8 entries, `LEAD` from 4 to 7, `NEGATION` from 4 to 6, and a fourth template becoming a fifth --- it simply is not what made the figure wrong.)
 Re-derive a blind-prefix length before quoting one;
 quote the axis structure freely, since it does not decay.

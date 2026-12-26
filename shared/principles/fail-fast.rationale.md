@@ -253,7 +253,7 @@ Its *second* habit is the one that would have caught this, and it generalizes
 past `awk`: run the selection once **without** the counting stage, and look at
 what it selected.
 
-That is the same point [`algorithmatize-checks`](../workflow/algorithmatize-checks.md)
+That is the same point [`validate-instruments`](../workflow/validate-instruments.md)
 makes in "A negative control must enter at the real input", where extraction is
 named as the usual culprit "precisely because it looks like plumbing rather than
 logic".

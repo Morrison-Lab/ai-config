@@ -50,17 +50,30 @@ A term that no lab notes define yet is in no term list, so no check can tell it 
 - **Do:** keep "smooth function" and link it to its definition, writing one if the notes have none.
 - **Don't:** write "a nice curve" because "smooth" has no definition yet, or caption a histogram "bars" because "histogram" would need a link.
 
-## Join independent clauses with a coordinating conjunction
+## Keep to one subordinate clause per sentence, and join clauses with a conjunction
 
+One dependent (subordinate) clause per sentence is plenty.
 Prefer "and", "but", "so", or "or" between two complete thoughts over a subordinate construction.
 
 - **Do:** write "X is fast, but Y is correct".
+- **Do:** split a sentence that holds two or more subordinate clauses.
 - **Don't:** write "While X is fast, Y is correct".
+
+## Garden-path sentences that start with an "-ing" word
+
+psw's section covers a missing "that" and a dangling opening phrase.
+A third common cause is an "-ing" subject followed by a word that is both a plural noun and a verb, such as "needs", "uses", or "fits"
+(Ezra, 2026-11-29, on an exam solution in Morrison-Lab/mlg#462).
+No deterministic check can tell which of these words a reader will misparse, so this rule rests on review.
+
+- **Do:** write "To compare the two models, we need data that neither model was trained on".
+- **Don't:** write "Comparing the two needs data that neither model was trained on", which reads "the two needs" as one noun phrase until "data".
 
 ## Reviews and other posted text
 
 The rules cover every text that an agent posts, reviews and review comments included (Ezra, 2026-12-02, on a review comment on Morrison-Lab/lds#3507).
-A review that follows an earlier one marks each earlier finding fixed, rebutted, or still open.
+psw's rule for a follow-up review names two states for each earlier finding, fixed and still open.
+An agent's review also uses "rebutted".
 
 [`hooks/no-unsettled-question-prose.py`](../../hooks/no-unsettled-question-prose.py) denies the two shapes of an unsettled question that a tool can see in posted text.
 [gha#2271](https://github.com/Morrison-Lab/gha/pull/2271) makes gha's `classify-review-verdict.sh` read a CLEAN review that leaves earlier findings unsettled as not clean.
@@ -74,29 +87,26 @@ The adversarial reviewer's checklist names the same defect, under "Questions rai
 Ezra and d-morrison, 2026-10-15, on [psc#39](https://github.com/Morrison-Lab/psc/pull/39):
 a concision edit cut a relative pronoun, and a citation duplicated a link, both against psw pages that the editor had not read.
 Read the psw sections that cover the edit, then check the edit against them.
-Give each source one citation.
-
-No deterministic check can tell which noun-or-verb words, such as "needs", "uses", or "fits", a reader will misparse.
-So the garden-path rule rests on review.
+One psw section to check is [Cite a source once per passage](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-once-per-passage).
 
 - **Do:** write "the add-on packages that R Markdown needed".
 - **Don't:** write "the add-on packages R Markdown needed" to save a word.
 
-## Idioms that psw's table does not list
+## Additions to psw's table of idioms
 
-- "agree" for equality: write "are equal" or "give the same result".
-- "vanish": also "converge to $0$" or "cancel".
-- "recover": also "equal" or "reduce to".
-- "the boundary decides", "the derivative recommends a step", and other verbs of thought or speech applied to a model or an equation: state the constraint or condition under which the claim holds.
-  gha's `check-ai-tells` flags the literal phrasings as warnings ([gha#1326](https://github.com/Morrison-Lab/gha/issues/1326)).
+- "agree" for equality: "give the same result" also works.
+- "vanish": "converge to $0$" or "cancel" also works.
+- "recover": "equal" or "reduce to" also works.
+- "the boundary decides", like "the derivative recommends a step", applies a verb of thought or speech to a mathematical object: state the constraint or condition under which the claim holds.
+  gha's `check-ai-tells` warns only on certain nouns, such as "model" and "derivative", followed by certain verbs, such as "knows" and "recommends" ([gha#1326](https://github.com/Morrison-Lab/gha/issues/1326)).
 - "use it as it stands" and "as is": write "without a further assumption", "without changes", or the specific condition (Ezra, 2026-12-14, on Morrison-Lab/lds#4033).
-  gha's `check-quarto-prose` lists these idioms in its `banned-idioms.txt` ([gha#2461](https://github.com/Morrison-Lab/gha/pull/2461)).
+  gha's `check-quarto-prose` lists "as it stands", "use it as is", "use them as is", and "used as is" in its `banned-idioms.txt`, but not "as is" alone ([gha#2461](https://github.com/Morrison-Lab/gha/pull/2461)).
 - "Say why": write "Explain why".
 
 ## Limits of these rules
 
 These rules are defaults.
-Keep a clause or a technical term when removing it would lose meaning or precision, and never trade an honest hedge for false confidence.
+psw's [Common ways to improve conciseness](https://morrison-lab.github.io/psw/chapters/conciseness.html#common-ways-to-improve-conciseness) says when to keep a clause or a technical term, and never to trade an honest hedge for false confidence.
 A simile or an as-though construction is a hedge too.
 Swapping one for its "precise equivalent" can assert a mechanism that the original only likened, with no hedge word deleted
 (see [`find-ai-tells`](../../skills/find-ai-tells/SKILL.md)'s anti-patterns).

@@ -20,6 +20,11 @@ import subprocess
 import sys
 import types
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "lib"))
+from git_config_env import isolate_test_process  # noqa: E402
+
+isolate_test_process()
+
 HERE = os.path.dirname(os.path.realpath(__file__))
 HOOK = os.path.join(HERE, "no-commit-chained-to-push.py")
 

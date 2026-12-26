@@ -47,6 +47,11 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "lib"))
+from git_config_env import isolate_test_process  # noqa: E402
+
+isolate_test_process()
+
 # A mutant is written to a temporary directory, where the hook's own
 # `scripts/lib` lookup (relative to its file) finds nothing, so every hook run
 # gets the shared splitter on `PYTHONPATH` (ai-config#3178).

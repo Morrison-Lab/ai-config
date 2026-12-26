@@ -28,6 +28,11 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "lib"))
+from git_config_env import isolate_test_process  # noqa: E402
+
+isolate_test_process()
+
 # Absolute, because every case runs the hook with `cwd` set to a throwaway
 # repository rather than the repo root. `realpath` rather than `abspath` for
 # the same reason the subject itself uses it (ai-config#2981): invoking this

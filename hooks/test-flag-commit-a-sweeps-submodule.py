@@ -27,6 +27,11 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "lib"))
+from git_config_env import isolate_test_process  # noqa: E402
+
+isolate_test_process()
+
 HOOK = os.path.realpath(sys.argv[1])
 ELSEWHERE = os.path.realpath(tempfile.mkdtemp())  # a cwd that is not the repo under test
 _SCRATCH = [ELSEWHERE]  # every temp dir this run made, removed at exit

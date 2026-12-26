@@ -1323,7 +1323,7 @@ See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#actions
 
 ## Work left waiting for a review quota
 
-When OpenCode or another reviewer or model route answered with its usage limit, check that the agent took the next route in the same turn, ending at the waiver in [`adversarial-self-review`](../../shared/workflow/adversarial-self-review.md#waiver-when-no-cross-model-reviewer-can-run).
+When OpenCode or another cross-model route answered with its usage limit, check that the agent took the next route in the same turn, ending at the waiver in [`adversarial-self-review`](../../shared/workflow/adversarial-self-review.md#waiver-when-no-cross-model-reviewer-can-run).
 Report a message, reminder, issue or PR body that parks work until a quota resets, in any wording, including a paraphrase `hooks/no-wait-for-review-quota.py` does not match.
 Also report a waiver used to skip a review condition other than the cross-model read, and any route to a pay-as-you-go API.
 Do not report a plain statement that a route hit its limit beside the route the work took ([ai-config#7582](https://github.com/Morrison-Lab/ai-config/issues/7582)).

@@ -26,6 +26,17 @@ DENIED = [
     "The merge is ready.\nIt waits for the OpenCode quota to come back.",
     "- Fixed the nit.\n- The read waits until OpenCode is back.",
     "GoUsageLimitError again, so I'll check back when the weekly limit resets.",
+    "OpenCode Go is at its weekly limit. Parked until the reset.",
+    "OpenCode Go hit its usage limit.\nI'll finish this after it resets.",
+    "Waiting on OpenCode quota.",
+    "Blocked on the OpenCode usage limit.",
+    "Holding for the OpenCode reset.",
+    "OpenCode Go is at its weekly limit; I'll retry Monday.",
+    "Waiting for OpenCode to reset. I merged main into it.",
+    "Waiting for the OpenCode reset, since it has not reviewed the head.",
+    "Waiting for the OpenCode reset. I got the go-ahead to do it.",
+    "Waiting for the Ollama Cloud limit to reset.",
+    "Parked until Cursor's usage resets.",
 ]
 PASSED = [
     "Nothing waits for the OpenCode reset now.",
@@ -43,6 +54,17 @@ PASSED = [
     "The adversarial review waived nothing; the merge still needs mwc.",
     "The OpenCode read was clean; I'll merge when CI returns.",
     "OpenCode returned CLEAN, and I'll post the result after the render is back.",
+    "I'll merge once OpenCode returns a clean verdict.",
+    "When the OpenCode review returns, I'll address the findings.",
+    "The merge waits until the OpenCode check is back.",
+    "Waiting until the Gemini read is back.",
+    "Once I push, the OpenCode verdict resets and I'll ask again.",
+    "I force-reset the branch after the OpenCode finding.",
+    "OpenCode resets Monday; I'm using Argon now rather than wait until then.",
+    "I won't wait until OpenCode resets.",
+    "OpenCode resets Monday; after one pass of the ladder I'm posting the waiver.",
+    "Don't park PRs until the quota resets.",
+    "Waiting for the OpenCode read on the new head.",
 ]
 
 

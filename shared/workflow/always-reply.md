@@ -87,6 +87,19 @@ nothing, and a claim about the **work**: `Nothing to report.` and
 behaviour this file requires.
 Tracked as ai-config#1579.)
 
+**A `Stop` hook does not run on a turn the user interrupts**,
+which is when a placeholder is most likely
+([ai-config#3074](https://github.com/Morrison-Lab/ai-config/issues/3074)).
+So `hooks/no-placeholder-reply.py` runs the same test again when the next prompt arrives,
+and adds a note asking for the report the user did not get.
+Every other `Stop` guard is skipped on such a turn too, and has no second look:
+the stopping-point line, the unshipped-commit check and the empty-promise check
+are yours to do by hand after an interrupt.
+
+- **Do:** open the first reply after an interrupt with what finished and what did not,
+  whether or not a note asks for it.
+- **Don't:** read the absence of a hook message after an interrupt as a pass.
+
 **Not every `No response requested.` is a model lapse.**
 The string has been observed as a stand-in assistant turn the model never generated,
 in a desktop session branched at a user interrupt.
@@ -96,6 +109,10 @@ the next real reply still reports what finished before the interrupt.
 (Measured 2026-10-08 in session `b6f20ba3`, transcript line 188:
 `"model":"<synthetic>"`, `"stop_reason":"stop_sequence"`, `output_tokens` 0,
 and a parent that is a `[Request interrupted by user]` message from another session.)
+
+A resumed session is told the same thing at its start:
+`hooks/inject-core-rules.py` says that work in flight is still wanted, whatever a restart notice says
+([#2379](https://github.com/Morrison-Lab/ai-config/issues/2379)).
 
 - **Do:** check the transcript's `model` field
   before recording a placeholder reply as a recurrence of this rule.

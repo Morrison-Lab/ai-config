@@ -172,6 +172,67 @@ def run_direct_payload(payload):
     return '"decision": "block"' in out or '"decision":"block"' in out
 
 
+def output(payload, env):
+    return subprocess.run(
+        [sys.executable, HOOK], input=json.dumps(payload), capture_output=True,
+        encoding="utf-8", errors="replace", env=env,
+    ).stdout
+
+
+def session_and_prompt_cases():
+    """(label, passed) for the per-session sentinel and the next-prompt note."""
+    results = []
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, TMPDIR=tmp)
+        path = os.path.join(tmp, "transcript.jsonl")
+
+        def prompt(events, **extra):
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.writelines(json.dumps(e) + "\n" for e in events)
+            return output({"hook_event_name": "UserPromptSubmit",
+                           "transcript_path": path, **extra}, env)
+
+        placeholder = [TOOL, say("No response requested.")]
+        prompt(placeholder)
+        blocks = [
+            "block" in output({"transcript_path": path, "session_id": sid}, env)
+            for sid in ("one", "one", "two")]
+        results.append(("a block in one session does not silence another",
+                        blocks == [True, False, True]))
+
+        user = {"type": "user", "message": {"content": "and the tests?"}}
+        stand_in = {"type": "assistant", "message": {
+            "model": "<synthetic>",
+            "content": [{"type": "text", "text": "No response requested."}]}}
+        for label, events, wanted in [
+            ("an interrupted turn's placeholder is noted on the next prompt",
+             placeholder, True),
+            ("the note comes when the new prompt is already in the transcript",
+             placeholder + [user], True),
+            ("the harness's own stand-in is noted too", [TOOL, stand_in], True),
+            ("a posted placeholder is noted", [TOOL, reply("N/A")], True),
+            ("a real reply after the placeholder ends the note",
+             placeholder + [user, say("Both suites pass.")], False),
+            ("a real reply is not noted", [TOOL, say("Pushed the fix.")], False),
+            ("a reply that quotes the string is not noted",
+             [say("The guard blocks `No response requested.` whole.")], False),
+        ]:
+            out = prompt(events)
+            results.append((label, bool(out) == wanted))
+        out = json.loads(prompt(placeholder))["hookSpecificOutput"]
+        results.append(("the note is context for the prompt and names the reply",
+                        out["hookEventName"] == "UserPromptSubmit"
+                        and '"No response requested."' in out["additionalContext"]
+                        and "{" not in out["additionalContext"]))
+        results.append(("a prompt that is itself such a phrase is not a reply",
+                        prompt([say("Pushed the fix.")], prompt="N/A",
+                               text="N/A", message="N/A") == ""))
+        results.append(("no transcript, no note",
+                        output({"hook_event_name": "UserPromptSubmit",
+                                "message": "N/A"}, env) == ""))
+    return results
+
+
 def main():
     passes = failures = 0
     for events, expected, label in CASES:
@@ -239,6 +300,11 @@ def main():
     else:
         print("FAIL: sentinel did not suppress the repeat block")
         failures += 1
+
+    for label, ok in session_and_prompt_cases():
+        print(f"{'PASS' if ok else 'FAIL'}: {label}")
+        passes += ok
+        failures += not ok
 
     # The complement: no-offer-to-file.py must NOT fire on a bare placeholder,
     # which is why this hook is needed rather than a widening of that one. If

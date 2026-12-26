@@ -31,6 +31,8 @@ contract:
  11. On a made-up AGENTS.md, the index lists each top-level bold bullet lead
      under its heading, and leaves out a bullet before the first heading,
      Do/Don't bullets (straight or curly apostrophe), and nested bullets.
+ 12. A resumed session gets only the short note to continue its work
+     (ai-config#2379), and a compacted one still gets the full text.
 """
 import json
 import os
@@ -49,6 +51,9 @@ RULES = "# AGENTS.md\n\n## Rule one: verify\n\nBody text that is never inlined.\
 def make_root(base, with_agents=True, plugin=True, agents=RULES):
     (base / "hooks").mkdir(parents=True)
     shutil.copy(HOOK, base / "hooks" / "inject-core-rules.py")
+    (base / "hooks" / "messages").mkdir()
+    shutil.copy(HOOK.resolve().parent / "messages" / "inject-core-rules-resume.md",
+                base / "hooks" / "messages")
     if plugin:
         (base / ".claude-plugin").mkdir()
         (base / ".claude-plugin" / "plugin.json").write_text("{}", encoding="utf-8")
@@ -174,4 +179,10 @@ with tempfile.TemporaryDirectory() as tmp:
     for absent in ("Preamble", "Nested", "  - Do\n", "  - Don't\n", curly):
         assert absent not in ctx, (absent, ctx)
 
-print("ok: inject-core-rules.py, 11 cases")
+    # 12. A resumed session, against a compacted one.
+    ctx = context(run(root, consumer, stdin=json.dumps({"source": "resume"})))
+    assert "Work that was in flight is still wanted" in ctx, ctx
+    assert "paused or stopped it" in ctx and "Rule one" not in ctx, ctx
+    assert "Rule one" in context(run(root, consumer, stdin=json.dumps({"source": "compact"})))
+
+print("ok: inject-core-rules.py, 12 cases")

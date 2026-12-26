@@ -320,7 +320,8 @@ The same holds when a thread reports its work done.
 Three mechanisms now do, all in `hooks/require-ums-before-resolve.py` (ai-config#4480):
 
 - **Before resolve:** every `set_thread_resolved(true)` is denied when the transcript has no UMS tool call (a `ums` Skill or Agent dispatch, or a write under an ai-config memory or shared path) since the last user message.
-  Run `ums`, end the reply with a `UMS executed: <what you recorded, or nothing to record>` line, then resolve.
+  Run `ums`, end the reply with a `UMS executed: <what you recorded and where, or nothing to record>` line, then resolve.
+  Name the place as [Say where you recorded it](global-by-default.md#say-where-you-recorded-it) asks: a file path, a linked PR or issue, or the memory note's path.
   If nothing was learned, run `ums` anyway: the run is the evidence, and a retry without one is denied again (Ezra, 2026-11-20: "make sure every thread runs ums before you resolve it", ai-config#6027).
 - **A coordinator resolving another thread:** a resolve that names `thread_id` passes only when a `read_thread` of that thread, since the last user message, shows the thread's newest reply carrying a `UMS executed:` line.
   The coordinator's own UMS pass does not count for another thread.

@@ -92,12 +92,16 @@ committed pass.
 - **Before a thread is resolved, by itself or by the coordinator.**
   Run the pass even when nothing was learned,
   and end the thread's last report with
-  `UMS executed: <what was recorded, or nothing to record>`,
+  `UMS executed: <what was recorded and where, or nothing to record>`,
   so a coordinator reading the thread can see it ran
   (Ezra, 2026-11-20: "make sure every thread runs ums before you resolve it").
   `hooks/require-ums-before-resolve.py` denies the thread's own resolve without a UMS run,
   and a resolve by thread id unless the thread's newest reply carries that line
   ([ai-config#6027](https://github.com/Morrison-Lab/ai-config/issues/6027)).
+  `hooks/no-unplaced-rule-claim-in-chat.py` refuses the line when it names no place,
+  per [Say where you recorded it](../../shared/workflow/global-by-default.md#say-where-you-recorded-it):
+  - **Do:** name the file path, the linked PR or issue, or the memory note's path in the same paragraph as the line.
+  - **Don't:** write "saved in project memory" with no path.
   Finish the pass first, and keep the thread open until any PR it opens merges or closes:
   a thread that resolves and then pushes a lesson PR gets no wake to drive it
   (ai-config#6253, #6256, #6260 and mlg#465, 2026-12-01).

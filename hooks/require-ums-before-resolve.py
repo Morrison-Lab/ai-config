@@ -258,7 +258,7 @@ DENY = (
     "(ai-config for agent rules, psw for prose rules, the repo's own instructions "
     "for repo-only rules). No UMS action appears since the last user message. "
     "Run `ums` (or `wrap-up` / `post-merge` when a PR merged) now, end your reply "
-    "with a `UMS executed: <what you recorded, or nothing to record>` line, then call "
+    "with a `UMS executed: <what you recorded and where, or nothing to record>` line, then call "
     "set_thread_resolved again. If nothing was learned, run `ums` anyway: the run is "
     "the evidence this check reads, and it denies every resolve without one "
     "(ai-config#6027)."

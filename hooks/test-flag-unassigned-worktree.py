@@ -350,7 +350,8 @@ for payload, desc in [
 # ai-config#6903: where isolation cannot work, the note must not ask for it.
 def note_for(cwd):
     env = {k: v for k, v in os.environ.items() if k != "ALLOW_UNISOLATED_AGENT_LAUNCH"}
-    p = subprocess.run([sys.executable, HOOK], env=env, capture_output=True, text=True,
+    p = subprocess.run([sys.executable, HOOK], env=env, capture_output=True, encoding="utf-8",
+                       errors="replace",
                        input=json.dumps({**unisolated("general-purpose"), "cwd": cwd}))
     return json.loads(p.stdout)["hookSpecificOutput"]["additionalContext"]
 

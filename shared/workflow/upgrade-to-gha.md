@@ -212,8 +212,8 @@ one described an input wrongly, and one named one of the check's two passes
 - **Do:** copy a sibling repo's callers as the fast path, and actually re-read the copied prose rather than leaving it describing the wrong repo.
 - **Do:** check each claim in a caller's comment against the callee's own script: its finding passes, its imports, and the default of each input it names.
   Then update any nearby comment that lists the same things.
-- **Don't:** describe a check from its issue or its reference page alone.
 - **Do:** reach for a well-maintained third-party action or `r-lib/actions`, SHA-pinned per gha's own third-party-pinning guidance, wherever gha itself has no capability.
+- **Don't:** describe a check from its issue or its reference page alone.
 - **Don't:** create a repo with no `.github/workflows/` at all and plan to add CI "later" --- that is the exact failure this section exists to name.
 - **Don't:** treat the baseline set as optional scaffolding to skip for a small or private repo;
   `Morrison-Lab/mlr` was both, and shipped with no CI anyway.

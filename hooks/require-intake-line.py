@@ -129,11 +129,9 @@ STARTS = ("`Starts-now: nothing open outranks or ties it -- <the query you ran a
           "showed>`")
 TEMPLATE = ("`Intake: accurate -- <evidence you checked>; Filed: <issue links>; "
             "Priority: <P1|P2|P3>` and, for P2 or P3 only, `; " + STARTS[1:] + "\n"
-            "or, to launch on an issue already filed and triaged:\n"
-            "`Intake: backlog -- <issue link>, <P1|P2|P3>` (plus the same Starts-now "
-            "field for P2 or P3)\n"
-            "or, for work on an open PR that has no issue:\n"
-            "`Intake: pr -- <PR URL>, <P1|P2|P3>` (plus the same Starts-now field)\n"
+            "or, for a filed issue or an open PR with no issue (Starts-now as above):\n"
+            "`Intake: backlog -- <issue link>, <P1|P2|P3>`\n"
+            "`Intake: pr -- <PR URL>, <P1|P2|P3>`\n"
             "or, for an ask that raises no concern (a draft, a lookup):\n"
             "`Intake: not an issue -- <what the ask is>`")
 FORWARD = ("\nor, in a message forwarding a raw ask to the standing intake thread only:\n"

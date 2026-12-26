@@ -12327,6 +12327,11 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         {"filename": wf, "status": "modified", "patch": body}]})
     check("check_base_drift: a step-only edit to a workflow is a NOTE (#4911)",
           ok and issues and issues[0].startswith("NOTE"))
+    check("check_base_drift: that NOTE names the edited workflow and denies nothing (#7112)",
+          "annotation-gate.yml" in issues[0] and "none of them changed" not in " ".join(issues))
+    ok, issues, _ = drift({"ahead_by": 1, "files": [{"filename": "a.md", "status": "modified"}]})
+    check("check_base_drift: drift with no workflow edit still says none changed (#7112)",
+          ok and "none of them changed" in issues[0])
     for label, step_patch in (
             ("an action version pin", "@@ -1 +1 @@\n-      - uses: actions/checkout@v4\n+      - uses: actions/checkout@v5\n"),
             ("a step condition", "@@ -1 +1 @@\n-        if: github.event_name == 'push'\n+        if: always()\n")):
@@ -12401,7 +12406,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
           ok and "not checked" in issues[-1])
 
     # ai-config#7049: a new workflow that could not have run on this PR is no gate.
-    def new_wf(on, pr_files="scripts/a.py", status="added", name="new.yml", cut=False):
+    def new_wf(on, pr_files="scripts/a.py", status="added", name="new.yml", cut=False, beside=()):
         lines = ["name: n", *on.splitlines(), "jobs: {}"]
         text = "\n".join(f"+{line}" for line in (lines[:-1] if cut else lines))
         entry = {"filename": f".github/workflows/{name}", "status": status,
@@ -12411,7 +12416,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
 
         def fake_fetch(cmd):
             if "/files" not in cmd[2]:
-                return json.dumps({"ahead_by": 1, "files": [entry]})
+                return json.dumps({"ahead_by": 1, "files": [entry, *beside]})
             if pr_files is None:
                 raise RuntimeError("HTTP 502")
             return pr_files
@@ -12423,6 +12428,10 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     ok, issues = new_wf(filtered)
     check("check_base_drift: a new workflow whose paths miss the PR is a NOTE naming it (#7049)",
           ok and issues[0].startswith("NOTE") and "new.yml" in issues[0])
+    step_edit = {"filename": ".github/workflows/old.yml", "status": "modified", "patch": body}
+    ok, issues = new_wf(filtered, beside=[step_edit])
+    check("check_base_drift: a skipped new workflow and a step edit each get a NOTE (#7112)",
+          ok and "new.yml" in issues[0] and "old.yml" in issues[1])
     for label, on in (("a string trigger", "on: workflow_dispatch"),
                       ("a list of triggers", "on: [schedule, workflow_dispatch]")):
         check(f"check_base_drift: a new workflow with only {label} that skips PRs is a NOTE (#7049)",

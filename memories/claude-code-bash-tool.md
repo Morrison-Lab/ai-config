@@ -10,6 +10,13 @@ Satellite of [`claude-code.md`](claude-code.md), split when that file was 9 line
   `read-only variable: status` and aborts the command.
 - Use neutral names instead --- `st`, `rc`, `out`, `p`.
   Bit a `gh run view` status-poll loop once; renaming `status`→`st` fixed it.
+- **Give a helper function a name of three or more letters.**
+  On a Mac whose zsh profile loads git aliases, a one- or two-letter name such as `g`, `gp` or `ll` can already be an alias.
+  zsh then rejects the whole command with `defining function based on alias`, so nothing in it runs
+  ([#7235](https://github.com/Morrison-Lab/ai-config/issues/7235), fixed there by renaming the helper to `glq`).
+  No hook checks this, because the shell's own error names the alias.
+  - **Do:** name it `get_checks() { ...; }`.
+  - **Don't:** name it `g() { ...; }`.
 - **No bash-only builtins.**
   `mapfile`/`readarray` are undefined in zsh ---
   `mapfile -t arr < <(cmd)` fails with `command not found: mapfile`. Iterate the

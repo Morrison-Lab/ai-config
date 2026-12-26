@@ -1021,6 +1021,11 @@ Flag a missing figure there as a finding.
 Flag a PR body or issue comment that drops a figure as out of reach without naming the other routes tried (drawing it in code, the linked computer's browser, Remote Control).
 See [`visuals-everywhere`](../../shared/writing/visuals-everywhere.md#try-hard-to-add-figures) (Ezra, 2026-12-19).
 
+## Old addresses of a renamed Quarto page
+
+On a diff that renames a Quarto page rendering to both HTML and slides, flag an old address listed under a top-level `aliases:`.
+It belongs under `format: html:`, or the old address can open the slide deck ([yaml-front-matter](../../skills/quarto-authoring/references/yaml-front-matter.md#aliases-for-a-renamed-page)).
+
 ## Derivation steps that add and subtract a term
 
 On a diff that adds or edits a displayed derivation, in any notes repository, Word file or slide, flag a step that adds and subtracts a term the line before does not hold, so that the term comes out of nowhere.

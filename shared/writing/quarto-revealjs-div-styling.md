@@ -71,6 +71,21 @@ No check can tell a needed split from an excessive one, since a short slide is s
 (Ezra, 2026-12-15: "even in formats with scrolling-slide options, try to keep each slide to a single screen?";
 a sweep that day measured 350 of about 2,000 slides in ifp, mcs, dsc and csci201 taller than the frame.)
 
+## Split a long proof into two proof divs
+
+A proof that the audience must follow as one unit stays on one long slide.
+When a proof does have a natural seam, each slide must make sense to a reader who sees only that slide.
+The three proofs of [mcs#516](https://github.com/Morrison-Lab/mcs/pull/516) took six reviews, mostly for the points below
+([#7438](https://github.com/Morrison-Lab/ai-config/issues/7438)).
+
+- **Do:** end the first proof div, add a `{{< slidebreak >}}`, and open a second `::: {.proof name="continued"}` div.
+- **Do:** start the second part by restating the facts it uses.
+  Link each term again at its first use there, and give the same reasons the first part gives, such as "since $q s + t$ is an integer".
+- **Do:** before the first push, render the changed divs alone in a deck, and compare each slide's height with the deck's frame (1050 x 700 by default).
+- **Don't:** split an exercise's solution into a "continued" div.
+  gha's `check-exercise-before-result` then reports that the result after it has no exercise.
+  Split the exercise into two single questions instead.
+
 ## A section header gets its own slide
 
 Put a slide break between every section (level 1) header and the content after it,

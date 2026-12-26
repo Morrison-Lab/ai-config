@@ -36,6 +36,8 @@ When a rule changes, the linked source changes and this skill does not.
 - Fetch the live page and the source together.
   The source is the truth.
   The live page shows what a reader sees (slides and handout too, when the site builds them).
+  To split a proof that is too long for its slide, follow
+  [Split a long proof into two proof divs](../../shared/writing/quarto-revealjs-div-styling.md#split-a-long-proof-into-two-proof-divs).
 
 ### 2. Survey overlap before editing
 

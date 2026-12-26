@@ -27,6 +27,8 @@ Ask whose model the first sentence states.
 When the reader already holds it and the passage exists to correct it, stating it first is right.
 When it is only your own first draft, reorder the passage.
 
+## What to write instead
+
 - **Do:** lead with what the software, method, or system actually does or
   is, in full, before presenting an idealization, a prior approach, or
   planned work as an alternative.

@@ -1,6 +1,6 @@
 # Timestamp a claim that can change
 
-Give a factual claim about a condition that can change the date on which it was true, such as "as of 2026-07-24" or "(checked 2026-07)".
+For a factual claim about a condition that can change, give the date on which the claim was true, such as "as of 2026-07-24" or "(checked 2026-07)".
 
 psw holds the rule: [Date a claim that can change](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#date-volatile-claims).
 Read that section for the kinds of claim that need a date, why a reader needs it, and the claims that need none.

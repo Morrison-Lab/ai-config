@@ -7,7 +7,7 @@ Read that section for which data to prefer, how to show and cite them, simulated
 The [Invent numbers only when real data cannot make the point](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point) section gives the only reasons to invent numbers, and says how to label them.
 
 This file holds only what an agent needs in addition: how to find an example that misses the rule, and how to fix it.
-It covers the clearest case, where the document already has a real, loaded dataset that it uses elsewhere.
+The clearest case is a document that already loads a real dataset and uses it elsewhere.
 Typical signs are "Suppose a binary covariate Z...", "If 20% of the exposed group experience the outcome...", and "Consider a hypothetical scenario with two strata...".
 The math in such an example can be right, and the example can sit in a well-formed `{#exm-...}` div, so neither a fact-check nor
 [`informal-definitions.md`](informal-definitions.md) catches it.
@@ -47,11 +47,10 @@ so look in the datasets that the course and its reference texts use.
 Not every invented-number example is a finding. Check each hit against
 these before flagging it:
 
-1. **Is a real dataset actually already available for this specific
-   illustration?** The check above only confirms *a* dataset is loaded
-   somewhere in the document --- confirm it also has the variables the
-   example needs (the right covariate, the right outcome, a comparable
-   stratification).
+1. **Does a real dataset have the variables that this illustration needs?**
+   Look at the document's loaded data first,
+   then at the datasets that the course and its reference texts use:
+   the right covariate, the right outcome, a comparable stratification.
 2. **Is the invented-number version teaching a general mechanism that
    doesn't depend on a specific numeric example?** An abstract statement
    ("as the sample size grows, the estimator's variance shrinks") doesn't
@@ -60,15 +59,21 @@ these before flagging it:
 3. **Does one of psw's reasons to invent numbers hold?**
    Read them in [Invent numbers only when real data cannot make the point](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point).
    Confirm the reason by looking, not by assuming:
-   check those datasets for the pattern, other variables and subsets included,
+   check the datasets that the course and its reference texts use for the pattern, other variables and subsets included,
    or, for steps worked by hand, for real rows with simple enough values.
 
-Only a candidate with an available real substitute, a genuine need for a
-concrete number, and none of psw's reasons to invent numbers is a
-confirmed finding.
-When a reason does hold, the numbers may stay,
-but the example is still a finding if it breaks psw's other rules for invented numbers,
+A candidate with a real substitute, a genuine need for a concrete number,
+and none of psw's reasons to invent numbers is a confirmed finding.
+Fix it with the menu below.
+
+When a reason does hold, the numbers may stay.
+The example is still a finding if it breaks psw's other rules for invented numbers,
 such as the label and the real-data version.
+Then skip the menu, keep the numbers, and apply psw's [rules for invented numbers](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point).
+
+An example adapted from a source follows psw's
+[Match datasets and assignments to the reference texts](https://morrison-lab.github.io/psw/chapters/teaching.html#match-datasets-and-assignments-to-the-reference-texts) section instead.
+If the source invented its numbers, say so where they first appear.
 
 ## Fixing a confirmed finding
 

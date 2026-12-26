@@ -54,13 +54,14 @@ read it before running this skill; the steps below are the short version.
    or a project-level running-example dataset convention. If none is in scope, look in the datasets that the course and its
    reference texts use.
 4. **Confirm each remaining candidate** against the checklist in the
-   fragment: does the loaded dataset actually have the variables this
-   example needs? Is the example illustrating a general mechanism that
+   fragment: does a real dataset (loaded, or used by the course or its
+   reference texts) have the variables this example needs? Is the example illustrating a general mechanism that
    never needed a specific number? Does one of the reasons in psw's
    [Invent numbers only when real data cannot make the point](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point) section hold?
    Drop anything that fails the "real data available, number actually needed,
-   no psw reason to invent it" bar.
-   When a reason holds, still check the example against psw's other rules for invented numbers.
+   no psw reason to invent it" bar, with one exception:
+   when a reason holds, keep the numbers, and still flag the example
+   if it breaks psw's other rules for invented numbers.
 5. **Fix each confirmed finding**, per the fragment's fix menu — recompute
    from the real dataset first; if the real effect is too weak to show the point, search
    for a more naturally illustrative real covariate/subset, and tell the
@@ -103,9 +104,8 @@ read it before running this skill; the steps below are the short version.
 
 ## Anti-patterns
 
-- ❌ Flagging every invented number as a finding — first confirm that a real dataset
-  with the needed variables exists, on the page or among the datasets that
-  the course and its reference texts use.
+- ❌ Flagging every invented number as a finding. An example whose numbers
+  psw allows, and that follows psw's rules for invented numbers, is not one.
 - ❌ Treating an abstract statement that never needed a specific numeric
   example as a finding just because it names a general mechanism.
 - ❌ Mechanically substituting real numbers into an example without

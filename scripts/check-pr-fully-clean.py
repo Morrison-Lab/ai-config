@@ -6350,11 +6350,20 @@ def _commit_activity(pr) -> Dict[str, str]:
 # tail, like the one gha's detect-review-request.sh uses, so "@claude review
 # this and fix the test" and prose about the command stay out.
 _REVIEW_REQUEST_LINE = re.compile(
-    r"^ {0,3}(?:@claude[ \t,:]+(?:(?:please|pls|kindly)[ \t]+)?(?:re-?)?review|/review)"
-    r"(?:[ \t]+(?:this|the|pr|again|now|please|latest|changes))*[ \t.!]*\r?$",
+    r"^ {0,3}(?:@claude[ \t,:]+(?:please |pls |kindly )?(?:re-?)?review|/review)\b([^\n]*)$",
     re.IGNORECASE | re.MULTILINE,
 )
+_REVIEW_REQUEST_TAIL = frozenset(
+    {"this", "the", "pr", "again", "now", "please", "latest", "changes"})
 _REVIEW_REQUEST_BOTS = frozenset({"claude", "claude[bot]", "cursor", "cursor[bot]"})
+
+
+def _asks_for_review(body: str) -> bool:
+    """Whether a line of `body`, outside code and quotes, is only a review request."""
+    return any(
+        set(re.findall(r"[^\s.!]+", tail.lower())) <= _REVIEW_REQUEST_TAIL
+        for tail in _REVIEW_REQUEST_LINE.findall(_blank_fences_and_spans(body))
+    )
 
 
 def check_unanswered_review_request(
@@ -6382,8 +6391,7 @@ def check_unanswered_review_request(
         if not trusted and login.lower() not in _REVIEW_REQUEST_BOTS:
             continue
         when = c.get("createdAt") or ""
-        if when > asked and _REVIEW_REQUEST_LINE.search(
-                _blank_fences_and_spans(c.get("body") or "")):
+        if when > asked and _asks_for_review(c.get("body") or ""):
             asked, asker = when, login
     if not asked:
         return []

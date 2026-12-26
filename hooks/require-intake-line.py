@@ -101,6 +101,7 @@ TIER = re.compile(r"^\s*([123])\s*$")
 REPO_CLASS = re.compile(r"^\s*(notes|infra)\s*$", re.I)
 NO_NOTES = re.compile(r"^\s*no\s+open,?\s+unowned\s+notes-repo\s+issues?\s+at\s+P([123])\s*--", re.I)
 UNBLOCKS = re.compile(r"^\s*unblocks\s+(.*?)\s--\s", re.I)
+SEARCH_TERMS = (r'is:issue\b', r'is:open\b', r'label:"?P{level}\b', r'repo:"?[\w.-]+/\w')
 BLOCKED_REF = re.compile(r"#0*[1-9]\d*\b|/(?:issues|pull)/0*[1-9]\d*\b|\bcmsg_\w+")
 NOT_ISSUE = re.compile(r"^\s*not\s+an?\s+(?:issue|concern)\b", re.I)
 TO_INTAKE = re.compile(r"^\s*to\s+intake\b", re.I)
@@ -210,8 +211,9 @@ def notes_first_problem(fields, level):
     value = fields.get("notes-first", "")
     evidence = value.partition("--")[2]
     none_open = NO_NOTES.match(value)
-    if none_open and none_open.group(1) == level and "repo:" in evidence and all(
-            re.search(term + r"\b", evidence) for term in ("is:issue", "is:open", f"label:P{level}")):
+    if none_open and none_open.group(1) == level and all(
+            re.search(r"(?<![\w-])" + term.replace("{level}", level), evidence, re.I)
+            for term in SEARCH_TERMS):
         return []
     unblocks = UNBLOCKS.match(value)
     if unblocks and BLOCKED_REF.search(unblocks.group(1)) and _words(evidence) >= MIN_WORDS:

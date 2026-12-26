@@ -165,6 +165,18 @@ check("a query naming no repo denied",
       verdict(ST, INFRA + NONE_OPEN.replace("repo:", "")), "deny")
 check("a query at another priority denied",
       verdict(ST, INFRA + NONE_OPEN.replace("P2", "P1")), "deny")
+check("a claim about another priority than the item's denied",
+      verdict(ST, INFRA + NONE_OPEN.replace("issue at P2", "issue at P3")), "deny")
+for term in ("is:issue ", "is:open ", "label:P2 ", "repo:"):
+    check(f"a query excluding {term}denied",
+          verdict(ST, INFRA + NONE_OPEN.replace(term, "-" + term)), "deny")
+for a, b in (("is:issue", "is:issues"), ("is:open", "is:opened"), ("label:P2", "label:P20"),
+             ("repo:", "notes-repo:")):
+    check(f"a query with {b} for {a} denied",
+          verdict(ST, INFRA + NONE_OPEN.replace(a, b)), "deny")
+for label in ('label:"P2"', "label:p2"):
+    check(f"the {label} spelling allowed",
+          verdict(ST, INFRA + NONE_OPEN.replace("label:P2", label)), None)
 check("a claim with no query denied",
       verdict(ST, INFRA + "; Notes-first: no open, unowned notes-repo issue at P2"), "deny")
 check("a bare none denied", verdict(ST, INFRA + "; Notes-first: none"), "deny")
@@ -176,6 +188,10 @@ for ref in ("Morrison-Lab/lds#4189", "https://github.com/Morrison-Lab/lds/pull/4
 check("the unblock form naming nothing denied",
       verdict(ST, INFRA + "; Notes-first: unblocks a merge -- its link check fails on this"),
       "deny")
+check("the unblock form naming #0 denied",
+      verdict(ST, INFRA + "; Notes-first: unblocks #0 -- its link check fails on this"), "deny")
+check("Repo-class read in any case",
+      verdict(ST, INFRA.replace("infra", "Infra") + NONE_OPEN), None)
 check("the unblock form with a thin reason denied",
       verdict(ST, INFRA + "; Notes-first: unblocks lds#4189 -- yes"), "deny")
 check("a notes item needs no Notes-first",

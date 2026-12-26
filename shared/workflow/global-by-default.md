@@ -45,6 +45,30 @@ The reviewer checks it too ([`adversarial-reviewer`](../../.claude/agents/advers
 
 `hooks/no-standing-rule-outside-ai-config.py` denies an edit that adds Ezra-attributed rule text to such a file without an ai-config pointer or a `repo-only:` marker quoting his scoping.
 
+## A check, filter or workflow in one repo is the same mistake
+
+Ezra, 2026-12-26: "and same with the check?" and "breadth also means generality".
+The rule to link by id alone went only into lds's `CLAUDE.md`, and its check only into lds's `tools/`.
+A month later pds's `CLAUDE.md` still asked for the page name, and pds#707 wrote 58 links that way ([ai-config#7498](https://github.com/Morrison-Lab/ai-config/issues/7498)).
+
+Shared is the default for anything a second repository could use:
+
+| What you made | Where it goes |
+| --- | --- |
+| Agent rule, hook, skill | ai-config |
+| Prose or notation rule | psw |
+| Check or CI workflow | gha |
+| Quarto filter | qwx |
+| Site scaffolding (pickers, `anchor-*`, install scripts) | qwt |
+
+- **Do:** write `repo-only: <why>` beside a rule, or near the top of a script, filter or workflow, that fits one repository alone.
+- **Do:** change a synced file in the repository it is synced from.
+- **Don't:** edit one site's copy of a shared file.
+  The next sync overwrites the edit, or the copies drift apart.
+
+`scripts/lib/one_repo.py` decides what counts.
+`hooks/no-standing-rule-outside-ai-config.py` runs it when a file is written, and `hooks/no-one-repo-push.py` runs it on the branch's diff at `git push`, so an edit made by a script is seen too.
+
 ## Project memory is not the home either
 
 Ezra, 2026-12-07: "why do you keep doing that?" and "stop making this mistake",

@@ -13,6 +13,53 @@ This is [defense in depth](https://morrison-lab.github.io/psc/chapters/coding-pr
 Each layer fails for a different reason: prose is context a session reads past ([ai-config#4741](https://github.com/Morrison-Lab/ai-config/issues/4741)), a hook sees only the shapes its pattern matches, and an audit runs only after the work.
 A miss has to slip through all three.
 
+## When a mistake is caught
+
+Ezra, 2026-12-26: "and how about how we respond when we catch a mistake".
+He had caught page-based links on one page.
+The reply fixed that page and gave a wrong reason, so he had to ask in turn about the rule, the check, the old content and the other repositories.
+
+One catch sets off every step below, unasked, whoever caught it.
+A mistake you catch yourself gets the same steps as one Ezra catches.
+
+1. **Say it plainly.**
+   State what was wrong, and correct anything false you already told him.
+2. **Contain it.**
+   Stop the work that is still spreading it, and undo what you can ([`fixing-mistakes-is-top-priority`](fixing-mistakes-is-top-priority.md)).
+3. **Look for siblings.**
+   Name the general mistake, then list where else it could be: other pages, repositories, kinds of file, routes to the same result, and roles (writer, subagent, reviewer).
+   Fix or file each one; existing content is filed, not swept ([`no-sweeps-by-default`](no-sweeps-by-default.md)).
+4. **Find why every layer missed it,** not only why the writer did.
+5. **Repair the layer that should have caught it first,** and show that it now stops the original mistake.
+6. **Report once,** with a link to each part.
+
+- **Do:** answer the first catch with the whole list, siblings included.
+- **Don't:** fix the instance he pointed at and wait for "and same with the check?".
+
+## Questions the fix has to answer
+
+Ezra, 2026-12-26: "'make sure' means defense in depth and breadth", "breadth also means generality", "how about height", and "how about defense in durability, density, and counter offensiveness".
+
+- **Depth:** what catches it when the first layer misses?
+- **Breadth and generality:** what is the widest true statement of the mistake, and which other repositories, file types, routes and roles does it reach?
+- **Height:** what is the highest level (case, rule, process, design) where a fix is still concrete and worth its cost?
+- **Density:** which cases slip through every layer at once?
+  Layers that miss the same case count as one layer, so list the routes each one covers and misses.
+- **Time:** does the fix cover what exists, what is in progress and what comes next?
+- **Earliness:** what is the earliest moment the mistake can be seen?
+- **Proof:** does the guard stop the real mistake, and does it pass good work?
+- **Durability:** will anyone notice when the guard stops working?
+  A hook that fails open looks the same broken as idle, so its test replays the original mistake, and the audit replays it again later.
+- **Counter-offense:** has someone tried to get past the guard, and has the cause that makes the mistake easy been removed?
+- **Cost:** how many false alarms, and how much friction for good work?
+- **Follow-up:** who or what watches it after today?
+
+Use the fewest layers that cover the real failures.
+The PR description answers the questions that changed the design, not all of them.
+
+- **Do:** tell the reviewer of a new guard to look for a route around it.
+- **Don't:** add a layer that misses the same cases as the one before it.
+
 ## Why this rule exists
 
 Before 2026-12-02, each correction was handled with one layer: a memory line, a fragment, or one hook.

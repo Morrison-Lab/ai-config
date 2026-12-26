@@ -43,6 +43,12 @@ memory_append on its content, and memory_write (which rewrites the whole
 file, old rules included) only on lines dated within RECENT_DAYS of today,
 so an old rule already in the file does not block an unrelated write.
 
+The same holds for a tool. Ezra, 2026-12-26: "and same with the check?", after
+the page-free link check went only into lds's tools/ (ai-config#7498). A Write
+that creates a script, filter or workflow other repositories could use is
+denied by the test in scripts/lib/one_repo.py, unless it says `repo-only: <why>`
+near its top.
+
 Fails OPEN on any parse trouble.
 """
 import datetime
@@ -51,16 +57,14 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from one_repo import ADVICE, ATTRIBUTION_RX, new_tool_without_reason  # noqa: E402
+
 TOOLS = {"Write", "Edit", "MultiEdit"}
 TARGET_RX = re.compile(
     r"(^|/)(CLAUDE\.md|AGENTS\.md|copilot-instructions\.md)$"
     r"|(^|/)\.github/instructions/[^/]+\.md$"
-)
-# "Ezra, 2026-12-03" / "Ezra said" / "Ezra asked" / "Ezra's rule" / "Ezra's directive"
-ATTRIBUTION_RX = re.compile(
-    r"\bEzra(?:,\s*20\d\d-\d\d-\d\d"
-    r"|\s+(?:said|asked|wrote|directed|decided|restated)\b"
-    r"|\W{1,2}s (?:rule|directive))"
 )
 POINTER_RX = re.compile(r"ai-config|repo-only:", re.I)
 
@@ -185,6 +189,9 @@ def main() -> int:
         if tool not in TOOLS:
             return 0
         path = str(inp.get("file_path") or "")
+        if tool == "Write" and new_tool_without_reason(path, added_text(tool, inp)):
+            deny("[hook: no-standing-rule-outside-ai-config] " + ADVICE["tool"])
+            return 0
         if not TARGET_RX.search(path.replace("\\", "/")) or in_ai_config(path):
             return 0
         text = added_text(tool, inp)

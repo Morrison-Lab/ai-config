@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-standing-rule-outside-ai-config.py")
@@ -76,9 +77,27 @@ def run(tool, path, extra):
     return "deny" in out.stdout
 
 
+def tool_cases():
+    """A new tool written into a notes site, which only one repository would get."""
+    root = tempfile.mkdtemp()
+    for args in (["init", "-q"], ["remote", "add", "origin", "https://github.com/Morrison-Lab/pds.git"]):
+        subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+    for name in ("_quarto.yml", "old.lua"):
+        with open(os.path.join(root, name), "w", encoding="utf-8") as handle:
+            handle.write("x\n")
+    check = os.path.join(root, "tools", "check_links.py")
+    return [
+        ("Write", check, {"content": "print()"}, True, "a new check in one site is denied"),
+        ("Write", check, {"content": "# repo-only: this site's data\nprint()"}, False, "a repo-only reason passes"),
+        ("Write", os.path.join(root, "old.lua"), {"content": "y"}, False, "rewriting an existing filter passes"),
+        ("Write", os.path.join(root, "chapters", "x.qmd"), {"content": "y"}, False, "a page is not a tool"),
+        ("Write", "/w/none/tools/check_x.py", {"content": "y"}, False, "outside a repository it passes"),
+    ]
+
+
 def main():
     bad = 0
-    for tool, path, extra, want, label in CASES:
+    for tool, path, extra, want, label in CASES + tool_cases():
         got = run(tool, path, extra)
         if got != want:
             bad += 1

@@ -5,8 +5,8 @@
 # that has no run of any event there, and comments once per head. Its job log lists what
 # it looked at.
 #
-# List only workflows that run on every PR, with no path filter, and that check the PR
-# named by their `pr_number` input as their `pull_request` run does.
+# List only workflows that run on every PR, with no path filter, and that take a
+# `pr_number` input. The watchdog dispatches them on the PR's own branch.
 name: PR CI watchdog
 
 on:

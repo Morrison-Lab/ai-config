@@ -3,9 +3,12 @@ name: validate
 on:
   push:
   pull_request:
-  # With `pr_number`, checks that PR's merge ref as its pull_request run would;
-  # pr-ci-watchdog.yml dispatches it for a head whose run never started
-  # (ai-config#6428). Without it, checks the dispatched ref as a push does.
+  # With `pr_number`, also runs the checks that diff a PR against its base;
+  # pr-ci-watchdog.yml dispatches it on the PR's own branch for a head whose
+  # run never started (ai-config#6428). Every job checks out the dispatched
+  # ref, never `refs/pull/N/merge`: a dispatch from the default branch would
+  # then run the PR's code with the default branch's cache (CodeQL's
+  # cache-poisoning alert), so the PR's merge with its base is not checked.
   workflow_dispatch:
     inputs:
       pr_number:
@@ -43,7 +46,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.pr_number && format('refs/pull/{0}/merge', inputs.pr_number) || '' }}
           submodules: true
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -71,7 +73,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.pr_number && format('refs/pull/{0}/merge', inputs.pr_number) || '' }}
           # Populate shared/sembr-skills so the marketplace plugin source is a
           # real directory rather than an empty placeholder; without this, the
           # plugin-source check below can only ever report the warning branch.
@@ -1136,7 +1137,6 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.pr_number && format('refs/pull/{0}/merge', inputs.pr_number) || '' }}
           # Full history so PR runs can diff added lines against the base. The
           # action skips with a warning rather than scanning the whole tree
           # when the base commit is absent, so a shallow clone here would turn

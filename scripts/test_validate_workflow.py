@@ -8,7 +8,7 @@ those two lines, so reverting either would leave every other suite green.
 
 Morrison-Lab/ai-config#6428: pr-ci-watchdog.yml dispatches workflows with a
 `pr_number`, so each one it lists must take that input and run on every PR, and
-validate.yml must then check the PR rather than the branch.
+validate.yml must then also run the checks that diff the PR against its base.
 """
 import re
 import sys
@@ -59,11 +59,12 @@ if job is not None:
              if "pull_request.base.sha" in str(st.get("run", ""))]
     check("no step diffs against the event's base SHA", not stale, repr(stale))
 
-MERGE_REF = "${{ inputs.pr_number && format('refs/pull/{0}/merge', inputs.pr_number) || '' }}"
-refs = [(st.get("with") or {}).get("ref") for j in doc["jobs"].values()
-        for st in j.get("steps", []) if "actions/checkout" in str(st.get("uses", ""))]
-check("every checkout takes a dispatched PR's merge ref",
-      bool(refs) and all(ref == MERGE_REF for ref in refs), repr(refs))
+checkouts = [st.get("with") or {} for j in doc["jobs"].values()
+             for st in j.get("steps", []) if "actions/checkout" in str(st.get("uses", ""))]
+# A PR ref here would run the PR's code in a run dispatched from the default
+# branch, with that branch's cache.
+check("every checkout takes the dispatched ref, never a PR's",
+      bool(checkouts) and not any("ref" in w for w in checkouts), repr(checkouts))
 names = [st.get("name", "") for st in (job or {}).get("steps", [])]
 check("a dispatched run refuses a PR with another base before any diff",
       "Check that a dispatched run's PR targets the default branch" in names[:3], repr(names[:4]))

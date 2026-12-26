@@ -145,6 +145,11 @@ CASES = [
     ("unknown extension is not detected", POST, "Run setup.exe now.", None),
     ("email is not a file", POST, "Write to me@example.md please.", None),
     ("no mention", POST, "Done.", None),
+    ("compound after the", POST, "It gave the thread-link warning.", None),
+    ("compound after a name", POST, "It gave the PR thread-link warning.", None),
+    ("session compound", POST, "The Mac session-lock file is stale.", None),
+    ("a dash after a session", POST, "It is in that session - see it.", "that session"),
+    ("a possessive still counts", POST, "Read its session log first.", "its session"),
 ]
 
 

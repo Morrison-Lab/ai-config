@@ -55,7 +55,7 @@ When the claim says that something has mean zero, name what the mean is conditio
 "The error has mean zero given the inputs" and "the error has mean zero" are different claims, and only the first makes the function the conditional mean.
 
 gha's `check-results-in-remarks` ([gha#1571](https://github.com/Morrison-Lab/gha/issues/1571)) sees a claim when the remark displays an equation.
-From [gha#2925](https://github.com/Morrison-Lab/gha/pull/2925) on, it also sees a remark in the form "Let ... Then ...", with or without an equation.
+From [gha#2925](https://github.com/Morrison-Lab/gha/pull/2925) on, it also sees a remark with a sentence that opens with "let" and a later one that opens with "then", with or without an equation.
 Any other claim made in prose rests on this rule and on the reviewer.
 (Ezra, 2026-12-21, on a pds remark that argued in prose that requiring mean zero does not change which distributions the data can have: "should the remark be a result?")
 
@@ -64,7 +64,7 @@ Any other claim made in prose rests on this rule and on the reviewer.
 Moving or unnesting a note does not settle what kind of statement it is.
 Before you give it a div, read what it says and choose the div from that:
 
-- It gives a hypothesis and a conclusion ("Let $g$ be integrable ... Then $G$ is ..."): a result div, with a proof.
+- It gives a hypothesis and a conclusion, such as "if $g$ is continuous at $c$, then $G$ is differentiable at $c$": a result div, with a proof.
 - It is a displayed equation that follows from a result and says something new, such as the theorem applied to a named function: a corollary, with a proof.
   The same equation in another notation is a restatement, and stays in the result.
 - It is one concrete instance: an example.

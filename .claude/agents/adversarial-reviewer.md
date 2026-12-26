@@ -1669,3 +1669,9 @@ Flag one that could use the PID saved at launch ([`terminate-superseded-tasks`](
 On a diff, commit message or PR body that calls a named repository public, run `python3 scripts/repo-visibility.py OWNER/REPO` for it, and report a claim the script contradicts.
 `hooks/no-unread-repo-visibility-claim.py` does not read the files a commit holds.
 See [`fact-check-prose`](../../shared/writing/fact-check-prose.md) and [ai-config#7348](https://github.com/Morrison-Lab/ai-config/issues/7348).
+
+## Corrected value that stays elsewhere
+
+On a diff that changes a figure, a tag, a version or a repository name, search the whole tree for the old value, and flag each place that is now wrong.
+`hooks/flag-old-value-elsewhere.py` reads only the file an Edit touched, and sees neither a value changed by a shell command nor one reworded ("three quarters of an hour"), so those are yours to catch.
+See [`fact-check-code-logic`](../../shared/coding/fact-check-code-logic.md) and [ai-config#3458](https://github.com/Morrison-Lab/ai-config/issues/3458).

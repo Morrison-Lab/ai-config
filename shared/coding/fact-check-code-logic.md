@@ -329,6 +329,9 @@ Reading the flagged comment is the whole of the response.
 Confirming it is deliberately historical discharges the warning.
 
 - **Do:** read the comment lines above and below a literal before changing it, and update them in the same commit.
+- **Do:** search the whole file, then the repository, for the old value once you have changed it.
+  `hooks/flag-old-value-elsewhere.py` names the lines of the same file after an `Edit`, and sees no other file and no change made by a shell command
+  ([ai-config#3458](https://github.com/Morrison-Lab/ai-config/issues/3458)).
 - **Do:** treat a comment that justifies a value as a record of a past incident, and find out what happened before overriding it.
 - **Do:** recompute any arithmetic a nearby comment derives from the value.
 - **Don't:** read "my changed line is correct" as the change being finished --- the line that contradicts it is the one outside your diff.

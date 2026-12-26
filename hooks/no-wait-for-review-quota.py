@@ -25,9 +25,15 @@ read:
   * "waiting on" or "blocked on" the quota or limit, with no reset verb;
   * a retry or wait put off to a day ("I'll retry Monday", "parked until
     Monday").
+  * a bare "Waiting." or "Parked." sentence.
 
-It passes when the sentence refuses the wait ("rather than wait", "won't
-wait"), when it only quotes the phrase, and when that sentence or a later one
+A sentence about the Claude reviewer's quota is skipped, since
+self-review-fallback.md lets the merge wait for it, and so is a past-tense
+report that a reset already happened ("After the OpenCode reset, I ran the
+read").
+
+It passes when the sentence refuses or describes the wait ("rather than
+wait", "won't wait", "the hook denies waiting"), when it only quotes the phrase, and when that sentence or a later one
 in its paragraph names a route the work took, past or present: the waiver, an
 adversarial or Claude review, Argon, another model. A promised route ("I'll
 post the waiver once OpenCode resets") is still a wait.
@@ -76,11 +82,11 @@ PROVIDER = (
 )
 LIMIT = (
     r"\b(?:usage limits?|weekly limits?|daily limits?|rate limits?|limits?|quotas?"
-    r"|usage|credits?|allowance)\b"
+    r"|usage|credits?|allowance|rate[- ]limited|go ?usage ?limit ?error)\b"
 )
 TIME = (
     r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow"
-    r"|tonight|next week|later this week|in \w+ days?)\b"
+    r"|tonight|next week|later this week|later|in \w+ days?|in (?:a few|\w+) hours?)\b"
 )
 # The hook reads only a paragraph about a cross-model route at its limit: it
 # names a route and a limit word, or a route's own reset ("the OpenCode
@@ -119,8 +125,10 @@ WAIT_RX = re.compile(WAIT, re.I)
 # "Waiting on OpenCode quota": a wait that names the limit with no reset verb.
 WAIT_ON_RX = re.compile(
     r"\b(?:wait(?:s|ing)? (?:on|for)|blocked (?:on|by)|holding (?:on|for)|parked (?:on|for)"
-    r"|on hold for|held for)\b[^.!?\n]{0,40}?\b(?:quota|usage limit|weekly limit"
+    r"|on hold for|held for|queued for)\b[^.!?\n]{0,40}?\b(?:quota|usage limit|weekly limit"
     r"|rate limit|limit|reset)\b", re.I)
+BARE_WAIT_RX = re.compile(
+    r"^\W*(?:still\s+)?(?:waiting|parked|holding|on hold)\W*$", re.I)
 # "I'll retry Monday", "Parked until Monday".
 LATER_RX = re.compile(
     r"\b(?:retry|try again|re-?run|rerun|check back|resume|pick (?:it|this) up"
@@ -128,19 +136,30 @@ LATER_RX = re.compile(
 # A sentence that refuses the wait, or reports that nothing waits.
 REFUSE_RX = re.compile(
     r"(?:\b(?:rather than|instead of|without|never|won't|will not|don't|do not|not"
-    r"|no longer|nothing|stopped|none of \w+(?: \w+)?|no \w+ (?:is|are))"
+    r"|no longer|nothing|stopped|none of \w+(?: \w+)?|no \w+ (?:is|are)|denies|deny|denied|blocks|refuses|forbids|catches|flags)"
     r"\W+(?:\w+\W+){0,2}?(?:wait|park|hold|block))", re.I)
 # A route the work took: past or present, never a plan.
-WENT_ON_RX = re.compile(
+TOOK = (
     r"\b(?:posted|posting|used|using|took|taking|ran|running|applied|applying"
-    r"|switched|switching|routed|routing|sent|moved|reviewed|now runs?)\b"
-    r"[^.!?\n]{0,60}?\b(?:waiver|adversarial|claude review|subagent|argon|agy"
-    r"|another model|other model|next route|next model|deepseek|kimi|iceman|beam"
-    r"|codex|gemini|cursor|ollama)\b"
-    r"|\bwaiver (?:is |was )?(?:posted|on the pr|recorded)\b"
+    r"|switched|switching|routed|routing|sent|moved|reviewed|now runs?)\b")
+ROUTE_TAKEN = (
+    r"\b(?:waiver|adversarial|claude review|subagent|argon|agy|another model"
+    r"|other model|next route|next model|deepseek|kimi|iceman|beam|codex|gemini"
+    r"|cursor|ollama)\b")
+WENT_ON_RX = re.compile(
+    TOOK + r"[^.!?\n]{0,60}?" + ROUTE_TAKEN
+    + r"|\bwaiver (?:is |was )?(?:posted|on the pr|recorded|covers)\b"
+    r"|\b(?:came back|was|is) clean\b|\bran the (?:read|review)\b"
     r"|\breviewed by (?:an? )?(?:adversarial|claude|argon|agy|another|subagent)\b", re.I)
 PLAN_RX = re.compile(
     r"\b(?:i'll|i will|will|going to|plan to|once|when|after|until)\b", re.I)
+# self-review-fallback.md lets the merge wait for the Claude reviewer's quota.
+CLAUDE_RX = re.compile(r"\bclaude(?:'s)?\s+(?:code\s+)?(?:review|reviewer|bot|ci)\b", re.I)
+# "After the OpenCode reset this morning, I ran the read": already happened.
+PAST_RESET_RX = re.compile(
+    r"\b(?:after|once|since)\b[^.!?\n]{0,60}?\b(?:reset|was reset|lifted|refilled)\b"
+    r"(?![^.!?\n]{0,80}?\b(?:i'll|will|going to)\b)"
+    r"[^.!?\n]{0,80}?\b(?:ran|came|was|were|merged|posted|reviewed|answered)\b", re.I)
 # A route the sentence only promises ("I'll post the waiver") settles nothing.
 FUTURE_RX = re.compile(r"\b(?:i'll|i will|will|going to|plan to)\b", re.I)
 
@@ -160,13 +179,15 @@ def in_scope(paragraph):
 
 def sentence_wait(sentence):
     """The phrase in one in-scope sentence that waits for the quota, or None."""
-    if REFUSE_RX.search(sentence):
+    if REFUSE_RX.search(sentence) or CLAUDE_RX.search(sentence):
+        return None
+    if PAST_RESET_RX.search(sentence):
         return None
     for match in QUOTA_BACK_RX.finditer(sentence):
         if WAIT_RX.search(sentence[:match.start()]) or (
                 PLAN_RX.search(sentence) and WAIT_RX.search(sentence)):
             return match.group(0)
-    for rx in (WAIT_ON_RX, LATER_RX):
+    for rx in (WAIT_ON_RX, LATER_RX, BARE_WAIT_RX):
         match = rx.search(sentence)
         if match:
             return match.group(0)

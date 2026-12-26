@@ -37,6 +37,11 @@ DENIED = [
     "Waiting for the OpenCode reset. I got the go-ahead to do it.",
     "Waiting for the Ollama Cloud limit to reset.",
     "Parked until Cursor's usage resets.",
+    "OpenCode Go hit GoUsageLimitError. Waiting.",
+    "OpenCode at limit. Parked.",
+    "OpenCode Go is rate limited; I'll rerun the review later.",
+    "OpenCode Go hit its limit. Will try again in a few hours.",
+    "OpenCode Go hit its weekly limit; the review is queued for the reset.",
     "OpenCode Go quota exhausted. Parked until Monday.",
     "OpenCode is at its limit, so I'm waiting until Monday.",
 ]
@@ -84,6 +89,14 @@ PASSED = [
     "OpenCode answered with its usage limit, so I'm using the waiver.",
     "OpenCode returned a GoUsageLimitError. Then I ran an adversarial subagent review.",
     "The OpenCode quota is fine; I'll merge after CI finishes.",
+    "Waiting on the Claude review quota; the OpenCode read was clean.",
+    "OpenCode read clean. The Claude review hit its usage limit, so the merge waits until it resets.",
+    "The cross-model read was clean. Holding for the Claude review, which hit its quota and resets at 5pm.",
+    "I added a hook that denies waiting until the OpenCode reset.",
+    "The hook now blocks posts that park work until the OpenCode quota resets.",
+    "After the OpenCode reset this morning, I ran the read and it was clean.",
+    "Once OpenCode's weekly limit reset, the read came back clean.",
+    "The OpenCode usage limit resets Monday; until then the waiver covers the read.",
 ]
 
 

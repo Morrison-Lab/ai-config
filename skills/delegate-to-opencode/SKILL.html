@@ -809,6 +809,11 @@ cookieconsent.run({
 <li><strong>Do:</strong> call <code>https://api.ollama.com/api/chat</code> exactly, as in the loop below.</li>
 <li><strong>Don’t:</strong> record Ollama as blocked after a <code>/v1/</code> probe or an <code>ollama.com</code> request, as a gha#2323 waiver did.</li>
 </ul></li>
+<li>Outside a cloud session nothing injects the credential. In a Remote Control session on Ezra’s Linux machine (2026-11-17) no key was set in the environment, and <code>/api/chat</code> answered <code>{"error":"Unauthorized"}</code>. Auto mode denied a search of config files and the keyring for a key. The key pair in <code>~/.ollama</code> works only through a local <code>ollama serve</code>, which the ban on local models forbids.
+<ul>
+<li><strong>Do:</strong> use a key only from an environment variable Ezra set or a location he named, and otherwise run the review from a cloud session.</li>
+<li><strong>Don’t:</strong> search a device’s files or keyring for the key.</li>
+</ul></li>
 <li>On this account’s free plan only <code>gpt-oss:120b</code> and <code>gemma4:31b-cloud</code> answered (2026-11-09). <code>/api/tags</code> lists <code>gemma4:31b</code>, but the id that answered was <code>gemma4:31b-cloud</code>. No review from <code>gemma4:31b-cloud</code> is recorded here, so the quality of its reviews has not been measured. <code>kimi-k3</code>, <code>glm-5.3</code> and <code>deepseek-v4-pro:0813</code> were refused as “not included in your free usage” (2026-11-09). On 2026-11-14 every model tried, <code>gpt-oss:120b</code> and <code>gemma4:31b-cloud</code> included, was refused with “Add usage credits or subscribe”, so the free allowance can run out too (<a href="https://github.com/Morrison-Lab/gha/pull/2004">gha#2004</a>). Try both free-plan ids before recording Ollama as unavailable in a waiver. A 200 from <code>/api/tags</code> says nothing about whether a review can run: on 2026-11-29 the tags probe returned 200 while a <code>kimi-k3</code> request to <code>/api/generate</code> returned 402 (<a href="https://github.com/Morrison-Lab/ai-config/pull/6204">ai-config#6204</a>).
 <ul>
 <li><strong>Do:</strong> send the review to <code>/api/chat</code> with <code>gpt-oss:120b</code>, then <code>gemma4:31b-cloud</code>.</li>

@@ -14,19 +14,34 @@ This file holds only what an agent needs in addition.
 
 ## Headings
 
-psw's section differs from an earlier version of this file in two ways, and psw wins:
+psw's section differs from an earlier version of this file in these ways, and psw wins:
 
 - **The fix for a lone heading** is usually to add a sibling heading, or to promote a child of the lone heading to be its sibling.
   Remove the lone heading only when it names the same topic as its parent (Ezra, 2026-11-20).
   This file used to say to drop it in every case.
 - **The first level in a Quarto page's body** is level 1 (`#`).
-  This file used to say `##`.
+  The YAML `title` renders as the page's `<h1>`, and this file used to start the sections at `##` for that reason.
+- **Any unnumbered heading may stand alone**, such as a closing References section.
+  This file used to allow only a trailing References or Further-reading section.
+
+psw does not state one more rule (read 2026-12-26):
+never place a higher-level heading after lower-level sections as if it were their peer.
+A `# References` heading after a run of `##` sections reads as a step back up the outline.
 
 When you write or review an outline:
 
 - **Do:** ask whether a heading level has a second heading beside it, the way "1.1" implies "1.2".
 - **Don't:** read one first-level heading under the page title as normal Quarto structure.
-  A single heading that wraps the whole body restates the title, and it pushes every real section one level deeper.
+  A single heading that wraps the whole body and names the page's topic again pushes every real section one level deeper.
+
+(User question, 2026-09-28, on
+<https://morrison-lab.github.io/mds/pr-preview/pr-11/algebra.html>: "has only
+one first-level header; should the header levels for that page be adjusted?
+in general, don't headers only make sense in a document when there are
+multiple at the same level (nested within the prior level)?"
+Answer: yes.
+`_algebra.qmd` had a lone `## Elementary Algebra` above every real section until commit `c21197a` of
+[mds#11](https://github.com/Morrison-Lab/mds/pull/11), and psw's section uses that page as its example.)
 
 ### Check the headings of every page you change
 
@@ -85,13 +100,6 @@ promoting a lone child can split a slide that used to hold several sections.
 After restructuring, re-render the deck and check it did not gain a
 title-only slide --- the failure mode a promoted or demoted heading produces
 most often.
-
-(User question, 2026-09-28, on a preview of the mds algebra page: "has only
-one first-level header; should the header levels for that page be adjusted?
-in general, don't headers only make sense in a document when there are
-multiple at the same level (nested within the prior level)?"
-psw's Heading levels section uses that page as its example, and
-[mds#11](https://github.com/Morrison-Lab/mds/pull/11) fixed it.)
 
 ## Site navigation
 
@@ -257,7 +265,8 @@ a title or a table of contents can show that a page carries two topics instead o
 
 psw's [Give each page one topic](https://morrison-lab.github.io/psw/chapters/paper-organization.html#one-topic-per-page) section
 ([psw#695](https://github.com/Morrison-Lab/psw/issues/695)) names three reliable signs:
-a title that joins two independent nouns with "and", a vague catch-all title, and top-level sections that do not build on each other.
+a title that joins two independent nouns with "and", a vague catch-all title, and many top-level sections that do not build on each other.
+"Key Distributions and the CLT" shows the first sign, and "Basic Statistical Methods" shows the second.
 
 The length of a title or a table of contents is a weak signal.
 A long title naming one concept ("Maximum Likelihood Inference") is fine,
@@ -267,7 +276,7 @@ call for a shorter title, not a split.
 A page that is too long to load well is a separate reason, and enough by itself, even when the page holds one topic.
 psw gives the limits:
 [Split a page before it grows too long](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#split-a-page-before-it-grows-too-long).
-gha's [`check-page-length`](https://morrison-lab.github.io/gha/reference/check-page-length.html) estimates both from the source.
+gha's [`check-page-length`](https://morrison-lab.github.io/gha/reference/check-page-length.html) estimates from the source whether a page passes those limits.
 
 Splitting a page adds a navbar entry, so re-apply the navigation test above
 after a split: group the new pages into topical dropdowns where that fits
@@ -293,7 +302,7 @@ split page needs updating, not just the navbar entry.
 - **Don't:** split a page merely because its title or table of contents is
   long --- check for independence, vagueness, or non-building sections
   first.
-- **Do:** split a page over psw's rendering limits along the headings that already divide it, without looking for one of the three signals.
+- **Do:** split a page over psw's rendering limits along the headings that already divide it, without looking for one of psw's three signs.
 - **Do:** on a site with the moved-anchor redirect, keep every id's name,
   check that no id is lost or duplicated, and open old links on the preview.
 - **Don't:** rename a page's `#id` anchors during a split, or move them on a

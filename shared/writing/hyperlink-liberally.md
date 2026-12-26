@@ -8,16 +8,16 @@ psw holds the rules:
 - [Link a phrase that no notes site covers](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-out-of-scope-phrases) for the choice between an outside page and a new page.
 - [Link the words, not a trailing citation](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-the-words) for where the link goes and how long its text is.
 - [Link the term where the sentence uses it](https://morrison-lab.github.io/psw/chapters/referring-to-terms.html#link-the-term-where-the-sentence-uses-it-not-in-a-parenthetical-list) for definition links.
-- [No links in div titles](https://morrison-lab.github.io/psw/chapters/paper-organization.html#no-links-in-div-titles) for the one place a link never goes.
+- [No links in div titles](https://morrison-lab.github.io/psw/chapters/paper-organization.html#no-links-in-div-titles) for why a div title holds no link.
 
 Read those sections for the tests and examples.
 This file holds only what an agent needs in addition.
-It applies to documentation, guides, READMEs, rules, skills, memories, PR descriptions, issue comments, commit explanations, and agent replies too.
+psw's rules also apply to documentation, guides, READMEs, rules, skills, memories, PR descriptions, issue comments, commit explanations, and agent replies.
 
 ## What to hyperlink
 
 psw's list covers terms, results, sources, software, people, courses, notes, and back-references.
-Agents also link these:
+An agent also links these, and aims each link as follows:
 
 - **External tools, standards, and services**, to their official documentation or upstream repository (e.g. [Quarto](https://quarto.org), [CommonMark](https://commonmark.org)).
 - **Internal rules, skills, fragments, and memories.**
@@ -44,13 +44,14 @@ Agents also link these:
 - **Use informative anchor text.**
   Wrap the name of the subject or entity in the link (e.g. [`strict-merge-policy.md`](../workflow/strict-merge-policy.md) or [Quarto documentation](https://quarto.org)).
   Avoid vague link labels such as "here", "click here", "link", or pasting bare URLs.
-- **Link on first or key mention.**
-  Link when a concept, tool, or document is first introduced or when it serves as the central reference for an argument or step.
-  Avoid linking the exact same common term in every single sentence of a paragraph, which creates visual noise without adding information.
+- **Link once per div or passage.**
+  psw's [Define and link every technical term](https://morrison-lab.github.io/psw/chapters/referring-to-terms.html#define-and-link-every-technical-term-at-its-first-use-in-each-div) section sets how often to repeat a link.
 - **Use relative markdown links for repository files.**
   Keep links to files within the repository portable by using relative paths rather than absolute filesystem paths or forge URLs.
 - **Preserve semantic line breaks and ASCII punctuation.**
   Write one sentence per line (SemBr) and use ASCII punctuation (`---` for em-dashes).
+
+In short:
 
 - **Do:** hyperlink tools, libraries, internal rules, forge artifacts, and technical terms to make finding more information effortless.
 - **Do:** use informative anchor text naming the referenced entity.
@@ -74,7 +75,7 @@ So it is a writer and reviewer instruction.
 
 ## No links in div titles
 
-psw's [rule on div titles](https://morrison-lab.github.io/psw/chapters/paper-organization.html#no-links-in-div-titles) is the one exception to linking every hyperlinkable phrase
+psw's [rule on div titles](https://morrison-lab.github.io/psw/chapters/paper-organization.html#no-links-in-div-titles) is an exception to linking every hyperlinkable phrase
 (Ezra, 2026-12-23: "let's stop hyperlinking in div titles").
 Leave the title's words plain, and link them where the body uses them.
 The rule covers every div type, proofs and solutions included.
@@ -118,20 +119,20 @@ a writer links the whole claim, and a reviewer checks each link text against the
 ## Link a term where the sentence names it, not in a trailing parenthetical
 
 psw's [Link the term where the sentence uses it](https://morrison-lab.github.io/psw/chapters/referring-to-terms.html#link-the-term-where-the-sentence-uses-it-not-in-a-parenthetical-list) section holds the rule.
-Three cases it does not spell out:
+Two cases agents miss:
 
 - A single crossref after the term it defines, such as "differentiable at $c$ (@def-differentiable)", is the same defect.
   On a split site the crossref renders as "(Definition 6 in Derivatives and Taylor Series)", which is longer than the word it explains.
   Link the term itself, as in `[differentiable at](#def-differentiable) $c$` (Ezra, 2026-11-02, [Morrison-Lab/mds](https://morrison-lab.github.io/mds/optimization-critical-points.html), `_def-critical-point.qmd`).
 - A parenthetical `([why](url))` or `([proof](url))` after a claim is the same defect too.
   Make the whole claim the link text, as in `[A kernel has the same mode as its density](url)`, and drop the parenthetical (same date, `_exr-miller-deriv-opt-gamma-kernel.qmd`).
-- Link each term once per passage, as in [`definition-crossrefs`](definition-crossrefs.md).
 
 A crossref stays only where the sentence has no word to carry it, such as "see @thm-x" naming a result as a whole.
 
 The test is observable: does a sentence in the passage use the term as a word?
 If so, link it there, rewriting the sentence in prose when the term sat only in a formula.
-If the term occurs only as a math label (for example an underbrace in a displayed equation), keep a "Hint: see the definitions of ..." line.
+If the term occurs only as a math label (for example an underbrace in a displayed equation), name it in words in the sentence and link those words, as psw says.
+This file used to keep a "Hint: see the definitions of ..." line there, and psw wins.
 
 Observed on a private `Morrison-Lab/mlg` exercise and practice exam question (issue 203, fixed in pull request 204 in `exercises/generalization/_exr-kfold-cv-feature-count.qmd`, which the Midterm 1 practice exam includes as question 3(c), with duplicate pull request 205 closed unmerged, 2026-10-26;
 no link is given because the repository is private, per psw's [Links to videos and other media](https://morrison-lab.github.io/psw/chapters/paper-organization.html#links-to-videos-and-other-media)).

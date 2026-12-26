@@ -430,6 +430,24 @@ what matters to a dispatcher is that the run's own report cannot be taken as evi
 - **Don't:** expect the `agentapi` transcript file to update instantly;
   it is a log a background process appends to, not a synchronous response.
 
+## Which lanes a cloud session has
+
+A claude.ai cloud session starts with none of `opencode`, `codex` and `agy` on `PATH`
+(measured 2026-08-26, [ai-config#2344](https://github.com/Morrison-Lab/ai-config/issues/2344), and again 2026-12-26).
+So the CLI ladder at the top of this file does not apply there as written:
+
+| Lane | In a cloud session |
+|---|---|
+| OpenCode | `curl` to OpenCode Go, or `npm i -g opencode-ai`; see [`delegate-to-opencode`](../skills/delegate-to-opencode/SKILL.md) for which environments hold the key |
+| `agy` | Not available: no login or headless token reaches the container, so dispatch from Ezra's Linux box through Remote Control |
+| `codex` | Not installed, and limited to UCDH projects anyway |
+| Claude subagents | Available, at the session's own quota |
+
+The agy-only rule for subagents, near the end of this file, cannot be followed in a session that has no `agy`.
+
+- **Do:** try one OpenCode call, and when it fails, do the work in the session or on the cheapest Claude subagent that fits, and say which lane was missing.
+- **Don't:** probe for each CLI in turn, or fall back to Claude without saying so.
+
 ## agy on Linux (Ezra's work box)
 
 Measured 2026-10-13 in a Remote Control session on Ezra's Linux box, `cf463-02`, his default device for Remote Control.

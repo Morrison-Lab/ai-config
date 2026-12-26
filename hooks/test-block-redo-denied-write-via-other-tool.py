@@ -1856,6 +1856,16 @@ def main():
     check("a later hook/rule-denied write does not end it",
           run(*MCP_CLOSE, [d, call(*MCP_CLOSE, out=RULE, denial="rule")])[0])
 
+    # --- a host in front of the repository (ai-config#6356) ---------------
+    mcp_merge = lambda repo: ("mcp__github__merge_pull_request",
+                              {"owner": "Morrison-Lab", "repo": repo, "pullNumber": 6260})
+    for flag in ("-R github.com/Morrison-Lab/ai-config", "--repo=github.com/Morrison-Lab/ai-config"):
+        hosted = denied("Bash", {"command": f"gh pr merge 6260 {flag}"})
+        check(f"denies an MCP redo of a merge denied under {flag}",
+              run(*mcp_merge("ai-config"), [hosted])[0])
+        check(f"allows another repository's merge after {flag}",
+              not run(*mcp_merge("gha"), [hosted])[0])
+
     # --- fail open ---------------------------------------------------------
     proc = subprocess.run(
         [sys.executable, HOOK], input=json.dumps(

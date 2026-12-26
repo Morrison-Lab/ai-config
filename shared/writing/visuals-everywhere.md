@@ -45,9 +45,7 @@ gha's `check-geometric-figures` looks by default only at definitions of geometri
 Set its `definitions: all` input to require a figured example after every definition ([gha#2257](https://github.com/Morrison-Lab/gha/pull/2257)).
 
 - **Do:** draw the example's own case in its div, even when a later figure on the page draws something related.
-- **Do:** write a definition in general terms, then an example whose figure shows one instance (Ezra, 2026-12-01).
 - **Don't:** write `<!-- no-figure: the level-set figure of this section draws the hyperplane -->`.
-- **Don't:** put a graph of one particular instance inside the definition, such as plotting $e^x$ in the definition of a Taylor polynomial.
 
 ## Backfill existing content
 

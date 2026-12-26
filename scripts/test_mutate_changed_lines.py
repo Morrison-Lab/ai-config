@@ -58,6 +58,9 @@ IMPORT = ("import importlib.util, sys\n"
 HOOK_SUITE = IMPORT.format(path="sys.argv[1]")
 FULL = "assert s.both(1, 1) and not s.both(0, 1) and not s.both(1, 0)\n"
 HALF = "assert s.both(1, 1) and not s.both(0, 1)\n"
+VALUES = "import re\nON = True\nWORDS = ('a', 'b')\nNAME = re.compile(r'x|y')\n"
+VALUES_FULL = ("assert s.ON and 'a' in s.WORDS and 'b' in s.WORDS\n"
+               "assert s.NAME.match('x') and s.NAME.match('y')\n")
 
 
 def git(repo, *args):
@@ -115,6 +118,8 @@ def main():
     check("a condition that ends on a changed line is mutated",
           [m.label for m in mutate.mutants_of(split, {2})] == ["negate `a == b`"])
 
+    check("at most four checkout copies by default", 1 <= mutate.parse_args([]).jobs <= 4)
+
     with tempfile.TemporaryDirectory() as top:
         code, out = sweep(top, "killed", {"hooks/a.py": CHANGED,
                                           "hooks/test-a.py": HOOK_SUITE + FULL})
@@ -123,6 +128,23 @@ def main():
                                          "hooks/test-a.py": HOOK_SUITE + HALF})
         check("a thin suite leaves a survivor",
               code == 1 and "SURVIVED hooks/a.py:6 ignore `b`" in out, out)
+        code, out = sweep(top, "values", {"hooks/a.py": VALUES,
+                                          "hooks/test-a.py": HOOK_SUITE + VALUES_FULL})
+        check("a full suite kills flipped, dropped and regex mutants",
+              code == 0 and "attempted 5, killed 5" in out, out)
+        code, out = sweep(top, "unread", {"hooks/a.py": VALUES, "hooks/test-a.py": HOOK_SUITE})
+        check("a suite that checks no value leaves all of them",
+              code == 1 and "attempted 5, killed 0, survived 5" in out, out)
+        code, out = sweep(top, "strict", {"hooks/a.py": CHANGED, "hooks/test-a.py":
+                                          HOOK_SUITE + FULL + "s = '" + chr(92) + "s'\n"
+                                          "import os\nassert 'SyntaxWarning' in "
+                                          "os.environ['PYTHONWARNINGS']\n"})
+        check("a hook suite runs under CI's warning setting",
+              code == 2 and "fails before any mutation" in out, out)
+        code, out = sweep(top, "warned", {"hooks/a.py": CHANGED, "hooks/test-a.py":
+                                          HOOK_SUITE + FULL + "import os\nassert 'SyntaxWarning'"
+                                          " in os.environ['PYTHONWARNINGS']\n"})
+        check("that setting reaches a hook suite", code == 0 and "killed 2" in out, out)
         beside = "__file__.replace('test_b_c', 'b-c')"
         code, out = sweep(top, "script", {"scripts/b-c.py": CHANGED,
                                           "scripts/test_b_c.py": IMPORT.format(path=beside) + FULL})

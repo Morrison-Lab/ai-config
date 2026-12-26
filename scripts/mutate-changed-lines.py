@@ -256,6 +256,8 @@ def suite_passes(copy, path, suite, timeout):
     command = [sys.executable, str(copy / suite)]
     if path.startswith("hooks/"):
         command.append(str(copy / path))
+        # As scripts/test_hooks.py sets it; validate.yml runs a script's suite without it.
+        env["PYTHONWARNINGS"] = "error::SyntaxWarning,error:invalid escape sequence::"
     with tempfile.TemporaryDirectory(prefix="mutant-", ignore_cleanup_errors=True) as scratch:
         env.update(TMPDIR=scratch, TEMP=scratch, TMP=scratch)
         drop_caller_checkout(env, scratch)
@@ -338,7 +340,8 @@ def parse_args(argv):
     parser.add_argument("--root", type=Path, default=ROOT, help=argparse.SUPPRESS)
     parser.add_argument("--max", type=int, default=200, help="mutants to run in each file")
     parser.add_argument("--timeout", type=float, default=600, help="seconds for one suite run")
-    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
+    parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1),
+                        help="suites to run at once, each on its own copy of the checkout")
     return parser.parse_args(argv)
 
 

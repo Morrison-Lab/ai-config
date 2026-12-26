@@ -95,6 +95,7 @@ A survivor is a missing case, a redundant guard, or a mutant that behaves the sa
 The script cannot tell those apart, so name which one each is.
 
 - **Do:** report the counts it prints, attempted beside killed.
+- **Do:** raise `--max` and rerun when it prints "not run (raise --max)".
 - **Don't:** write "all killed" over zero attempts, or read exit code 2 as a pass.
 
 Elsewhere, or for a change the script does not make, mutate by hand:

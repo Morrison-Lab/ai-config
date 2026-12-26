@@ -628,6 +628,9 @@ Measured in claude.ai cloud sessions on the dates each entry gives (2026-11-19 u
 
 - **Do:** search issues over REST with `gh api -X GET search/issues -f q='repo:<owner>/<repo> is:issue <terms>'`.
   In a cloud session the query must include `is:issue` or `is:pull-request`.
+- **Do:** leave `--state` out of `gh search issues` to search open and closed issues together.
+- **Don't:** pass it `--state all`, which it refuses, since the flag takes only `open` or `closed`
+  ([ai-config#6898](https://github.com/Morrison-Lab/ai-config/issues/6898)).
 - **Don't:** omit the type qualifier in a cloud session: there `search/issues` answers 422 "Query must include 'is:issue' or 'is:pull-request'".
   (2nd occurrence, 2026-11-20, an lds CI-logjam thread).
   The same query without it returned 200 from `gh` on a PC the same day, so the 422 is the cloud session's, not GitHub's everywhere.

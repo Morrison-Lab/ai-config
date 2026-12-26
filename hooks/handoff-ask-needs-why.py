@@ -97,6 +97,11 @@ whose `transcript_path` names no readable file, those two checks let the call th
 naming what they could not see (transcript_meta.missing_transcript_context).
 The text-only checks still run.
 
+ai-config#7150 (2026-12-25): a session started from a project over Remote Control
+posts to the user with `mcp__claude-code-remote__send_message` and `visibility:
+posted_to_shared_channel`. That call is read as a post_message. Any other
+visibility goes to another Claude, or says nothing about who reads it, and passes.
+
 ALLOW_HANDOFF_WITHOUT_WHY=1 overrides. Fails open on parse trouble.
 """
 import json
@@ -131,6 +136,8 @@ TOOL = re.compile(
     r"^mcp__hearthbot__(?:reply|post_message|update_message|edit_message|request_decision)$")
 EXPLAIN_TOOL = re.compile(r"^mcp__hearthbot__(?:reply|post_message|update_message|edit_message)$")
 RELAY_TOOL = re.compile(r"^mcp__hearthbot__(?:message_coordinator|message_thread)$")
+# Posts to the user when its `visibility` says so (ai-config#7150).
+REMOTE_SEND_TOOL = re.compile(r"^mcp__claude[-_]code[-_]remote__send_message$", re.I)
 
 # A claim that a step cannot be done at all: the impossibility words sit right
 # before the step, so "I can't find the merge commit" is not one.
@@ -722,6 +729,9 @@ def main() -> int:
         return 0
     tool = str(payload.get("tool_name") or "")
     tool_input = payload.get("tool_input")
+    if (REMOTE_SEND_TOOL.search(tool) and isinstance(tool_input, dict)
+            and tool_input.get("visibility") == "posted_to_shared_channel"):
+        tool, tool_input = "mcp__hearthbot__post_message", {"text": tool_input.get("message")}
     if not isinstance(tool_input, dict) or not (TOOL.search(tool) or RELAY_TOOL.search(tool)):
         return 0
     text = user_text(tool_input)

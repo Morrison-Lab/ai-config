@@ -1158,6 +1158,18 @@
         ]
       },
       {
+        "matcher": "mcp__claude-code-remote__send_message|mcp__Claude_Code_Remote__send_message|mcp__hearthbot__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" handoff-ask-needs-why.py",
+            "timeout": 10,
+            "script": "handoff-ask-needs-why.py",
+            "why": "ai-config#6068. Ezra, 2026-11-21: \"when you ask me to do something you were supposed to do yourself, you must tell me why no other way would work\", then \"and tell me all the ways you tried\". The coordinator had asked him to press merge on ai-config#6066 after a classifier blocked a thread's merge, naming neither the block nor the routes tried. Blocks (deny) a user-visible hearthbot reply or decision card whose sentence hands the user one of the agent's own steps (merge, press a button, run, push, re-run, restart, edit and the like) unless the message says why no other way works and every way tried. A card passes when a message earlier in the same turn carried both. Secret, sign-in and connector asks are exempt. ALLOW_HANDOFF_WITHOUT_WHY=1 overrides. Fails open on parse trouble. ai-config#6075. Ezra, 2026-11-22: \"why not use tools to commit\", \"dont bs me\" (a relay said a thread had no other way to commit while the GitHub API tools could), then \"you must adversarially check every claim that my input is needed\". Also denies, in replies and relays (message_coordinator, message_thread), a claim that a step cannot be done that names no alternatives checked (a commit or push claim must name the GitHub API tools), and any claim that the user's input is needed (a needs-your sentence, a hand-off, or any decision card) unless a subagent launched this turn without error was briefed to refute it adversarially by finding a route without the user. ai-config#7150, 2026-12-25: a session on Ezra's Mac, started from a project over Remote Control, posted an approval question with send_message and `visibility: posted_to_shared_channel`; only the Stop half saw it, after it had gone out, and the pull request was already merged. Reads such a call as a post_message. A call with any other visibility goes to another Claude or names no reader, and passes."
+          }
+        ]
+      },
+      {
         "matcher": "Agent|Task|SendMessage",
         "hooks": [
           {
@@ -1716,13 +1728,6 @@
             "timeout": 10,
             "script": "no-manual-step-ask.py",
             "why": "Ezra, 2026-10-29 (ai-config#4842): also denies a reply that tells the user to type or run a shell command (ask permission and run it yourself; a message naming a secret, token, password or credential is exempt). ai-config#4698. Ezra, 2026-10-23: \"don't make me intervene manually to prompt threads to 'go' if there's any other way\"; no merge buttons or manual steps. Blocks (deny) a user-visible reply tool call that asks the user to type go into a Remote Control session or to click a Merge button, or asks the user to paste or hand-add text into a file (Ezra, 2026-10-26: \"never ask me to paste anything into a file; always give me a script-based command to run that does it for me\"), and points at the substitutes (fresh session on an approved environment; plain mwc; an idempotent script run by one command). See shared/workflow/lab-operating-rules.md. Fails open on any parse trouble."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" handoff-ask-needs-why.py",
-            "timeout": 10,
-            "script": "handoff-ask-needs-why.py",
-            "why": "ai-config#6068. Ezra, 2026-11-21: \"when you ask me to do something you were supposed to do yourself, you must tell me why no other way would work\", then \"and tell me all the ways you tried\". The coordinator had asked him to press merge on ai-config#6066 after a classifier blocked a thread's merge, naming neither the block nor the routes tried. Blocks (deny) a user-visible hearthbot reply or decision card whose sentence hands the user one of the agent's own steps (merge, press a button, run, push, re-run, restart, edit and the like) unless the message says why no other way works and every way tried. A card passes when a message earlier in the same turn carried both. Secret, sign-in and connector asks are exempt. ALLOW_HANDOFF_WITHOUT_WHY=1 overrides. Fails open on parse trouble. ai-config#6075. Ezra, 2026-11-22: \"why not use tools to commit\", \"dont bs me\" (a relay said a thread had no other way to commit while the GitHub API tools could), then \"you must adversarially check every claim that my input is needed\". Also denies, in replies and relays (message_coordinator, message_thread), a claim that a step cannot be done that names no alternatives checked (a commit or push claim must name the GitHub API tools), and any claim that the user's input is needed (a needs-your sentence, a hand-off, or any decision card) unless a subagent launched this turn without error was briefed to refute it adversarially by finding a route without the user."
           },
           {
             "type": "command",

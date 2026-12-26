@@ -30,7 +30,8 @@ FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n(.*?)^[ \t]*\1[ \t]*$", re.S | 
 # so "the return type of" or "the docs say" is not an ask.
 VERB = r"(?:type|paste|say|reply|respond|send)"
 ASK = re.compile(
-    r"(?:[:;,]\s*|\b(?:please|just|then|(?:can|could|would)\s+you|you\s+(?:can|should|need\s+to|must))\s+)" + VERB + r"\b"
+    r"(?:[:;,]\s*|\b(?:please|just|then|(?:can|could|would)\s+you|you\s+(?:can|should|need\s+to|must)"
+    r"|(?:need|want|like|asking|ask)\s+you\s+to)\s+)" + VERB + r"\b"
     # A sentence-initial verb is an imperative unless its object is a verb's subject ("Type `int` encodes").
     # "Ready for your merge word:", "approve with": asks that use none of the verbs (ai-config#5685).
     r"|\b(?:merge|approval)\s+(?:word|line)s?\b|\bapprove\s+(?:\w+\s+)?with\b"

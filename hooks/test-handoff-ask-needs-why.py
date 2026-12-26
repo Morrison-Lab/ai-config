@@ -21,6 +21,7 @@ HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
 POST = "mcp__hearthbot__post_message"
 DECIDE = "mcp__hearthbot__request_decision"
 COORD = "mcp__hearthbot__message_coordinator"
+REMOTE = "mcp__claude-code-remote__send_message"
 
 EXPLAINED = (
     " Why no other way works: the auto-mode classifier denied the merge call twice, and only you can "
@@ -31,6 +32,17 @@ EXPLAINED = (
 # (name, tool, tool_input, should_deny)
 CASES = [
     ("the 2026-11-21 ask", POST, {"text": "Please press merge on ai-config#6066."}, True),
+    ("a remote session's post to the user", REMOTE,
+     {"message": "Please press merge on ai-config#6066.", "visibility": "posted_to_shared_channel"}, True),
+    ("the same post under the tool's other name", "mcp__Claude_Code_Remote__send_message",
+     {"message": "Please press merge on ai-config#6066.", "visibility": "posted_to_shared_channel"}, True),
+    ("a remote status post", REMOTE,
+     {"message": "Status: the checks on #12 are green.", "visibility": "posted_to_shared_channel"}, False),
+    ("a remote note to another agent", REMOTE,
+     {"message": "Please press merge on ai-config#6066.", "visibility": "sent_to_shared_agent"}, False),
+    ("a remote message that names no reader", REMOTE,
+     {"message": "Please re-run the checker."}, False),
+    ("a remote post with no text", REMOTE, {"visibility": "posted_to_shared_channel"}, False),
     ("you'll need to merge", POST, {"text": "The checks are green; you'll need to merge it."}, True),
     ("I need you to re-run", POST, {"text": "I need you to re-run the failed job."}, True),
     ("can you push", POST, {"text": "Can you push the branch from your laptop?"}, True),

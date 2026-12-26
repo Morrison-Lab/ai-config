@@ -6085,6 +6085,24 @@ def main() -> int:
     check("the clean-verdict line regex is linear on a 60k padding run "
           "(ai-config#5783)", time.monotonic() - t0 < 1.0)
 
+    # ai-config#5417: one line that repeats a findings heading. Before the fix
+    # the `Findings` form took 9.6 s of CPU at 2000 repeats.
+    for heading_5417 in ("### Findings: none, ", "### Issues: None, "):
+        t0 = time.process_time()
+        checker._unresolved_finding_pattern(heading_5417 * 2000)
+        check("the findings-heading scan is linear on 2000 repeats of "
+              f"{heading_5417.strip()!r} (ai-config#5417)",
+              time.process_time() - t0 < 2.0)
+    # The exemption still reads what follows a second "findings".
+    for line_5417, expect_5417 in (
+            ("### Findings and more findings (resolved)", True),
+            ("### Findings, findings: non-blocking", True),
+            ("### Old resolved findings", True),
+            ("### Findings and more findings", False)):
+        check(f"ai-config#5417: exempt heading {line_5417!r} is {expect_5417}",
+              checker._is_exempt_findings_heading(line_5417, 0, len(line_5417))
+              is expect_5417)
+
     # ai-config#5819: the reviewer-name scan stays linear on a long run of
     # path characters (a regex anchored with \Z took 23 s on 60k).
     t0 = time.monotonic()

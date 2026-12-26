@@ -27,6 +27,7 @@ sys.exit(bool(hits))
 '''
 NOW = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 CALLER = "on:\n  pull_request:\njobs:\n  c:\n    uses: Morrison-Lab/gha/.github/workflows/content-checks.yml@v3\n"
+REVIEW = CALLER.replace("content-checks.yml", "claude-code-review.yml")
 
 
 def git(where, *args, date="2026-01-01T00:00:00Z"):
@@ -115,7 +116,7 @@ class AuditTest(unittest.TestCase):
     def test_one_unread_check_keeps_the_others(self):
         only = 'import sys\nif "check-gone" in sys.argv:\n    sys.exit(2)\n'
         self.runner.write_text(only + RUNNER, encoding="utf-8")
-        found, unread, _, _ = audit.last_week(
+        found, unread, _, _, _ = audit.last_week(
             self.gha, "site", ["check-gone", "check-bad"], 100_000, self.root / "young", str(self.root / "source")
         )
         self.assertEqual((len(found), len(unread)), (1, 1))
@@ -138,7 +139,7 @@ class AuditTest(unittest.TestCase):
 
     def test_a_young_repository_is_read_from_its_first_commit(self):
         where = audit.clone("site", self.root / "young", str(self.root / "source"))
-        found, _, _, _ = audit.last_week(self.gha, "site", ["check-bad"], 100_000, self.root / "young", "")
+        found, _, _, _, _ = audit.last_week(self.gha, "site", ["check-bad"], 100_000, self.root / "young", "")
         self.assertTrue(where.exists() and found)
 
     def test_a_repository_with_a_single_commit_is_listed(self):
@@ -173,6 +174,30 @@ class AuditTest(unittest.TestCase):
         for text in (CALLER.replace("    uses", "    # uses"), CALLER.replace("pull_request", "workflow_dispatch")):
             self.commit(".github/workflows/content-checks.yml", text)
             self.assertIn(listed, self.audit()[0])
+
+    def test_a_review_that_misses_new_pull_requests_is_listed(self):
+        self.commit(".github/workflows/content-checks.yml", CALLER)
+        self.commit(".github/workflows/review.yml", REVIEW.replace("pull_request", "workflow_dispatch"))
+        report, status, _ = self.audit()
+        self.assertEqual(status, 1)
+        self.assertIn("when a pull request opens\n\n- site", report)
+        self.commit(".github/workflows/review.yml", REVIEW)
+        self.assertEqual(self.audit()[1], 0)
+
+    def test_which_triggers_review_a_new_pull_request(self):
+        def typed(types):
+            return REVIEW.replace("pull_request:\n", f"pull_request:\n    # why\n    types:{types}\n")
+
+        for texts, expected in (
+            ([], False), ([CALLER], False), ([REVIEW], False),
+            ([typed(" [opened, synchronize]")], False), ([typed(" [synchronize, reopened]")], True),
+            ([typed("\n      - opened\n      - reopened")], False), ([typed("\n      - labeled")], True),
+            ([REVIEW.replace("pull_request", "issue_comment")], True),
+            ([REVIEW.replace("pull_request", "issue_comment"), REVIEW], False),
+            ([typed(" [labeled]").replace("jobs:", "  issue_comment:\n    types: [opened]\njobs:")], True),
+        ):
+            with self.subTest(texts=texts):
+                self.assertEqual(audit.misses_new_prs(texts), expected)
 
     def test_a_runner_that_dies_is_never_a_pass(self):
         self.runner.write_text("import sys; sys.exit(1)", encoding="utf-8")

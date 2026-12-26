@@ -12,7 +12,9 @@ audit looks from outside, in three parts:
   repository's default branch in the last days, with that repository's own
   settings, or a check's defaults where the settings turn it off.
 * Reach: list the repositories where no pull request workflow calls gha's
-  content-checks, the bundle that brings each new check to a repository.
+  content-checks, the bundle that brings each new check to a repository, and
+  those whose Claude review does not start when a pull request opens, so that
+  a new pull request waits for a review that never comes (ai-config#6509).
 
 It reads public repositories only: the report is public, and the built-in
 token sees no others. Private repositories have the pull request check alone.
@@ -41,6 +43,14 @@ CALLER_RX = re.compile(
     r"^\s*(?:-\s+)?uses:\s*[\"']?Morrison-Lab/gha/(?:\.github/workflows/)?content-checks(?:\.ya?ml)?@", re.I | re.M
 )
 PULL_REQUEST_RX = re.compile(r"^\s*(?:-\s+)?pull_request\b|^on:[^#\n]*\bpull_request\b", re.M)
+REVIEW_RX = re.compile(
+    r"^\s*uses:\s*[\"']?Morrison-Lab/gha/\.github/workflows/claude-code-review\.ya?ml@", re.I | re.M
+)
+# The `types:` of a pull_request trigger, as `[a, b]` or as a list with one item on each line.
+TYPES_RX = re.compile(
+    r"^[ \t]*pull_request:[^\n]*\n(?:[ \t]*(?:#[^\n]*)?\n)*[ \t]+types:[ \t]*"
+    r"(\[[^\]]*\]|(?:(?:#[^\n]*)?\n[ \t]*-[ \t]*\w+[ \t]*)+)", re.M
+)
 # Repositories that need no caller, each with the reason.
 NO_CALLER = {"gha": "its self-tests run every check on its own pull requests"}
 MAX_REPORT = 60_000  # GitHub refuses an issue body over 65,536 characters
@@ -147,13 +157,28 @@ def replay(gha, row, folder, source):
     return f"{quoted(row['mistake'])}: `{row['check']}` no longer reports {row['repo']}@{row['commit'][:8]}"
 
 
+def misses_new_prs(texts):
+    """Whether workflows call gha's Claude review, and none of them on a new pull request.
+
+    A trigger without `types:` covers `opened`, which is one of GitHub's defaults.
+    """
+    callers = [text for text in texts if REVIEW_RX.search(text)]
+
+    def starts(text):
+        types = TYPES_RX.search(text)
+        return bool(PULL_REQUEST_RX.search(text)) and (types is None or bool(re.search(r"\bopened\b", types[1])))
+
+    return bool(callers) and not any(starts(text) for text in callers)
+
+
 def last_week(gha, name, checks, days, folder, source):
     """What the last `days` days brought to a repository's default branch.
 
     Returns:
       (finding lines, why each unread check was not read, whether a pull
-      request workflow calls content-checks, whether the repository has a
-      single commit, so that there is no change to read).
+      request workflow calls content-checks, whether the Claude review misses
+      new pull requests, whether the repository has a single commit, so that
+      there is no change to read).
     """
     where = clone(name, folder, source)
     head = git(where, "rev-parse", "origin/HEAD").strip()
@@ -170,7 +195,7 @@ def last_week(gha, name, checks, days, folder, source):
         found, why = attempt(lambda check=check: findings(gha, where, head, base, check, own_settings=True))
         lines += found or []
         unread += [why] if why else []
-    return lines, unread, called, young and base == head
+    return lines, unread, called, misses_new_prs(texts), young and base == head
 
 
 def read_mistakes(path):
@@ -224,7 +249,7 @@ def grouped(name, lines):
 
 def audit(gha, rows, repos, days, folder, source):
     """(report lines, what could not be read, exit status)."""
-    unread, missed, got_past, no_caller, one_commit = [], [], [], [], []
+    unread, missed, got_past, no_caller, no_review, one_commit = [], [], [], [], [], []
     for row in rows:
         reason, why = attempt(lambda row=row: replay(gha, row, folder, source))
         if why:
@@ -240,11 +265,13 @@ def audit(gha, rows, repos, days, folder, source):
             if why:
                 unread.append(f"{name}: {quoted(why)}")
                 continue
-            found, whys, called, single = result
+            found, whys, called, late_review, single = result
             unread += [f"{name}: {quoted(why)}" for why in whys]
             got_past += grouped(name, found)
             if not called and name not in NO_CALLER:
                 no_caller.append(name)
+            if late_review:
+                no_review.append(name)
             if single:
                 one_commit.append(name)
     report = [
@@ -252,6 +279,7 @@ def audit(gha, rows, repos, days, folder, source):
         *section("Past mistakes that would get through today", missed),
         *section(f"Reported by these checks on default branches, from the last {days} days", got_past),
         *section("Repositories where no pull request workflow calls content-checks", no_caller),
+        *section("Repositories whose Claude review does not start when a pull request opens", no_review),
         *section("Repositories with a single commit, whose files no check here has read", one_commit),
         f"Replayed {len(rows)} past mistakes and read {len(repos)} public repositories. "
         "Private repositories are not covered here.",
@@ -261,7 +289,7 @@ def audit(gha, rows, repos, days, folder, source):
     elif missed:
         status = 3
     else:
-        status = int(bool(got_past or no_caller or one_commit))
+        status = int(bool(got_past or no_caller or no_review or one_commit))
     return report, unread, status
 
 

@@ -323,6 +323,13 @@ def main():
         check(hook.find_claim(claim, set(), hook.live_verifier(fake_check("deployed"))) is None
               and [(r.lower(), n) for r, n in calls] == [("lacaedemon/sparta", "2230")],
               f"{claim[:30]!r} is checked in Lacaedemon")
+    other = "```\nmerge Lacaedemon/lds 5\n```\n"
+    check(hook.find_merge_line(other, {("morrison-lab/lds", "5")}) is not None
+          and hook.find_merge_line(other, {("lds", "5")}) is not None,
+          "a stamp for one owner's repository does not cover another owner's")
+    check(hook.find_merge_line(other, {("lacaedemon/lds", "5")}) is None
+          and hook.find_merge_line("```\nmerge lds 5\n```\n", {("morrison-lab/lds", "5")}) is None,
+          "a stamp covers its own repository, with or without the owner in the line")
     calls.clear()
     hook.find_claim("d-morrison/gha#5 is ready to merge.", set(), hook.live_verifier(fake_check("deployed")))
     check(calls == [("Morrison-Lab/gha", "5")], "a former owner's link is checked in Morrison-Lab")

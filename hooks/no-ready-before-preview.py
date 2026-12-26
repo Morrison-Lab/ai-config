@@ -219,7 +219,7 @@ def turn_state(path):
                         if tid not in stamp_calls:
                             continue
                         for u in STAMP_RX.finditer(text):
-                            repo = (u.group("r1") or u.group("r2")).rsplit("/", 1)[-1].lower()
+                            repo = (u.group("r1") or u.group("r2")).lower()
                             stamped.add((repo, u.group("n1") or u.group("n2")))
     except Exception:
         pass
@@ -367,10 +367,12 @@ def _covered(repo, number, stamped):
     A merge line that names a repo needs that repo's stamp. A bare number
     (no repo anywhere earlier in the line) is covered by a stamp for that
     number in any repo, since the line alone cannot say which repo it means.
+    Owners are compared too, so a stamp for one owner's repository does not
+    cover another owner's repository of the same name.
     """
     if repo is None:
         return any(n == number for _, n in stamped)
-    return (repo.rsplit("/", 1)[-1], number) in stamped
+    return any(n == number and full_name(r).lower() == full_name(repo).lower() for r, n in stamped)
 
 
 MERGE_LINE_MESSAGE = os.path.join(

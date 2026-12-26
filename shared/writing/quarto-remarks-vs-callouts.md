@@ -101,7 +101,7 @@ James et al. write the quantity as $\generr$, without the argument.
 :::
 ```
 
-- **Do:** end the defining sentence with its citation, as `[@key]`.
+- **Do:** put the citation, as `[@key]`, at the end of the sentence it supports.
 - **Do:** put "James et al. write the quantity as $\generr$, without the argument" in a `#rem-source-` remark.
 - **Don't:** make a one-line remark div whose only content is a citation.
 - **Don't:** put a paragraph of history inside the definition.

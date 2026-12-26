@@ -48,8 +48,10 @@ show it, so that half rests on the writer and reviewer instructions.
 
 Writer rule: shared/workflow/cite-style-rules-in-review.md.
 Reviewer: .claude/agents/adversarial-reviewer.md#style-guide-cited-without-a-section-link.
-`ALLOW_UNLINKED_STYLE_CITATION=1` overrides. Fails open on any parse trouble.
+`ALLOW_UNLINKED_STYLE_CITATION=1` in front of the `gh` command, or in the
+session's environment, overrides (ai-config#7473). Fails open on any parse trouble.
 """
+import itertools
 import json
 import os
 import re
@@ -271,11 +273,17 @@ def segment_words(segment):
     return segment.split()
 
 
-def bash_bodies(command, cwd, more_verbs=frozenset(), more_paths=None):
+def leading_assignments(argv):
+    """The `NAME=value` words before a simple command's program."""
+    return list(itertools.takewhile(re.compile(r"[A-Za-z_]\w*=").match, argv))
+
+
+def bash_bodies(command, cwd, more_verbs=frozenset(), more_paths=None, override=None):
     """Each comment body a Bash command would post.
 
     A caller that also reads issue or pull request bodies names their `gh`
     verbs in `more_verbs` and their API paths in the pattern `more_paths`.
+    A command that starts with the assignment `<override>=1` is left out.
 
     A body built from a command substitution over a heredoc
     (`--body "$(cat <<'EOF' ... EOF)"`) cannot be read from the argv, so
@@ -294,6 +302,9 @@ def bash_bodies(command, cwd, more_verbs=frozenset(), more_paths=None):
     bodies, argv, posts = [], [], False
     for token in tokens + [";"]:
         if token and set(token) <= set(";&|\n()"):
+            if override and f"{override}=1" in leading_assignments(argv):
+                argv = []
+                continue
             words = gh_words([w.lstrip("$") for w in argv])
             if words[:1] == ["cd"] and len(words) > 1:
                 cwd = os.path.join(cwd, os.path.expanduser(words[1]))
@@ -382,7 +393,7 @@ def denial(payload):
         return None
     cwd = str(payload.get("cwd") or os.getcwd())
     if tool.lower() in BASH_TOOLS:
-        bodies = bash_bodies(str(tool_input.get("command") or ""), cwd)
+        bodies = bash_bodies(str(tool_input.get("command") or ""), cwd, override=OVERRIDE)
     elif MCP_TOOL.search(tool):
         bodies = list(strings(tool_input))
     else:

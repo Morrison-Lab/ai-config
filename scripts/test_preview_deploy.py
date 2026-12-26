@@ -110,6 +110,18 @@ def main():
     check("the mcs#275 incident: a comment older than the head build is not deployed",
           r.status == "missing" and "no preview comment updated" in r.detail)
 
+    # ai-config#7509: the old one-run preview comments before its run ends, and
+    # the deploy half of the new pair is already on the default branch.
+    within = comment("2026-12-09T23:09:57Z")
+    commit = [{"sha": "b70225b", "commit": {"committer": {"date": "2026-12-09T23:09:50Z"}}}]
+    one_run = "on:\n  pull_request:\njobs:\n  p:\n    steps:\n      - uses: rossjrw/pr-preview-action@v1\n"
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[within], pages_commits=commit, workflow_yaml=one_run), ok200)
+    check("a build that deploys in its own run is judged from its start", r.status == "deployed")
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[stale], pages_commits=commit, workflow_yaml=one_run), ok200)
+    check("and a comment from before that start is still stale", r.status == "missing")
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[within], pages_commits=commit), ok200)
+    check("the build half of a pair is still judged from its end", r.status == "missing")
+
     r = pd.check(REPO, N, fake(runs=[run(status="in_progress", conclusion=None)], comments=[stale]), ok200)
     check("a head build still running is not deployed", r.status == "missing" and "in_progress" in r.detail)
 

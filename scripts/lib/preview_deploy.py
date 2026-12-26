@@ -77,6 +77,11 @@ CONTENT_RX = re.compile(
     r"^\s*(?:-\s*)?uses:\s*['\"]?(?:rossjrw/pr-preview-action@"
     r"|Morrison-Lab/gha/\.github/workflows/[\w-]*preview[\w-]*\.ya?ml@"
     r"|\./\.github/workflows/[\w-]*preview[\w-]*\.ya?ml)", re.M | re.I)
+# A build that runs the preview action itself deploys and comments within its
+# own run, so it is not half of a pair. A repository that moves to the pair
+# holds both kinds for a while, since the deploy half has to reach the default
+# branch first (quarto-callouty-theorem#54, 2026-12-26, ai-config#7509).
+SELF_DEPLOY_RX = re.compile(r"^\s*(?:-\s*)?uses:\s*['\"]?rossjrw/pr-preview-action@", re.M | re.I)
 PR_EVENTS = ("pull_request", "pull_request_target")
 COMMENT_RX = r"pr-?previews?/pr-?{n}/"
 # The rossjrw/pr-preview-action sticky comment, as on mcs#275 (2026-12-09).
@@ -659,13 +664,21 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
                       f"preview build run {run.get('id')} ended {run.get('conclusion')}")
     if fetch_text is not None and pages_disabled(repo, run.get("id"), fetch, fetch_text):
         return Result("exempt", repo, number, head, NO_PAGES_DETAIL)
-    since = _time(run.get("updated_at") if split else run.get("run_started_at") or run.get("created_at"))
-    if since is None:
+    started = _time(run.get("run_started_at") or run.get("created_at"))
+    since = _time(run.get("updated_at")) if split else started
+    if since is None or started is None:
         raise PreviewError(f"preview build run {run.get('id')} has no readable time")
     rx = re.compile(COMMENT_RX.format(n=re.escape(number)), re.I)
     marks = [c for c in _paged(fetch, f"repos/{repo}/issues/{number}/comments") if _is_preview_comment(c, rx)]
     # An unreadable comment time counts as stale, so it cannot pass the gate.
-    fresh = [c for c in marks if (_time(c.get("updated_at")) or datetime.min.replace(tzinfo=since.tzinfo)) >= since]
+    updated = {id(c): _time(c.get("updated_at")) or datetime.min.replace(tzinfo=since.tzinfo) for c in marks}
+    fresh = [c for c in marks if updated[id(c)] >= since]
+    if split and not fresh and any(updated[id(c)] >= started for c in marks):
+        # Read the build's file only here, so other heads cost no extra call.
+        path = next((w.get("path", "") for w in builds if w.get("id") == run.get("workflow_id")), "")
+        if SELF_DEPLOY_RX.search(_workflow_text(repo, path, fetch, head)):
+            split, since = False, started
+            fresh = [c for c in marks if updated[id(c)] >= since]
     if not fresh:
         # Read the jobs only here, so a deployed head costs no extra call.
         if render_bypassed(repo, run.get("id"), fetch):

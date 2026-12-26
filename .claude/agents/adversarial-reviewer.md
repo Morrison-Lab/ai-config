@@ -187,7 +187,7 @@ Flag, quoting the passage:
 - an exercise or example that needs a table, figure, term or dataset the page shows only later, including one that appears only in its own solution;
 - a definite reference ("the question", "the examples", "this data") to something neither this page nor an earlier one stated, and a figure said to ask a question the text never asks.
 
-gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454), not yet merged as of 2026-12-14), once merged and called by a repository, warns on three cases:
+gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454)), in a repository that calls it, warns on three cases:
 
 - a citation inside an exercise, example, solution, definition or result div of a label defined later on the same page;
 - a citation of a label defined on a later page;
@@ -309,6 +309,8 @@ See [`fully-clean`](../../shared/workflow/fully-clean.md#read-the-check-runs-bef
 On added prose that cites a PR by number, read each cited PR's live state, whether or not `scripts/check-pr-citations.py` ran.
 Flag a sentence that says the PR's change happened ("which is what #1413 then did") when the PR is open or closed unmerged.
 Flag a hedge ("not yet merged", "once it merges") on a PR that has merged.
+Search the whole repository for a hedge about the PR under review, since its merge makes that hedge false in files its diff does not touch (ai-config#3672);
+`--self <N>` reports those as `expires-on-merge`.
 Re-read the state at the head you review, since a PR can merge between rounds.
 See [`learn-from-review-findings`](../../shared/workflow/learn-from-review-findings.md).
 

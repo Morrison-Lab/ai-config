@@ -211,6 +211,7 @@ sits unread.
    git merge origin/main
    ```
    Resolve conflicts, run the repo's pre-commit checks, then re-scan the PR's touched files with whitespace-normalizing search for merge-status hedges that `main` may have falsified (`still open`, `not yet merged`, `once that merges`, `as of`, `will live at`, `proposed in`) before pushing.
+   In ai-config, `python3 scripts/check-pr-citations.py --base origin/main --self <N>` also finds hedges about this PR in files it does not touch.
    Do not use line-oriented literal grep; semantic line breaks can split the phrase this check needs to find.
    Don't rebase/squash a published branch -- a merge commit matches GitHub's "Update branch" button. (The `sync-pr-branch` skill does exactly this.)
 

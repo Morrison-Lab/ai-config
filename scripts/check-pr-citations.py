@@ -12,7 +12,21 @@ both are decidable from one API field per citation:
 `shared/workflow/ardi.md`'s `main`-merge sweep greps for hedge forms, so it
 sees only the second direction; the first has no hedge to match.
 
-Only the ADDED lines of Markdown and Quarto files in `git diff <base>...HEAD`
+Two whole-tree modes cover the hedge in a file nobody is editing, which goes
+false when somebody else's PR merges (ai-config#3672):
+
+* On a PR, every tracked file is searched for a hedge about that PR itself, and
+  each is reported as ``expires-on-merge``: this PR's merge makes it false, so
+  the PR is the place to update it.  No API call is needed.
+* ``--all`` reads every tracked file and reports a hedge on a PR that has merged
+  or was closed unmerged.  It exits 1 on a finding, and on an unresolved state.
+  A citation of a private repository the token cannot read gets the same 404 as
+  an issue, so both are counted together.
+
+These modes use the narrower ``OPEN_NOW_RE``, near the citation, and pass a
+sentence that dates itself ("at the time this entry was written").
+
+Otherwise, only the ADDED lines of Markdown and Quarto files in `git diff <base>...HEAD`
 are read, outside fenced code and inline code spans (a quoted citation is not
 a claim).  Consecutive added lines form one paragraph and each paragraph is
 split into sentences after whitespace is collapsed, so a citation and its hedge
@@ -22,7 +36,7 @@ A citation is `#N`, `owner/repo#N`, or a github.com `/pull/N` URL.  `#N` means
 `--repo` (default Morrison-Lab/ai-config).  `--self N` excludes the PR's own
 number.  A number that is an issue, not a PR, is skipped and counted.
 
-Advisory: exits 0 whatever it finds, since both rules are heuristics over
+Advisory, except with ``--all``: exits 0 whatever it finds, since both rules are heuristics over
 prose.  It reports `N citations examined, M resolved, K flagged` so a run that
 resolved nothing reads differently from a clean one
 (shared/principles/fail-fast.md).  `--self-test` is the negative control: it
@@ -33,6 +47,7 @@ Usage:
     python3 scripts/check-pr-citations.py --self-test
     python3 scripts/check-pr-citations.py --base origin/main --self 7102
     python3 scripts/check-pr-citations.py --base origin/main --states-file s.json
+    python3 scripts/check-pr-citations.py --all
 """
 from __future__ import annotations
 
@@ -79,6 +94,22 @@ STALE_RE = re.compile(
     r"as of this writing|open (?:PR|pull))\b",
     re.IGNORECASE,
 )
+
+# Present-tense wording that says a PR is open now.  Narrower than STALE_RE,
+# because a whole-tree read has no author at hand to judge each hit.
+OPEN_NOW_RE = re.compile(
+    r"\b(not yet (?:merged|on)|not merged yet|"
+    r"(?:is|are|stays?|remains?)(?: still)? (?:open|unmerged)|"
+    r"(?<!was )(?<!were )(?<!still )open as of|"
+    r"(?:once|until) (?:that PR|this PR|it|[^.;]{0,50}#\d+\)?) (?:merges|lands))\b",
+    re.IGNORECASE,
+)
+# Wording that dates the claim to when it was written, so it stays true.
+SELF_DATED_RE = re.compile(
+    r"\bat (?:the|that) (?:time|moment|point)\b|\bwhen (?:this|it) was (?:written|filed)\b",
+    re.IGNORECASE,
+)
+NEAR = 90  # characters between a citation and the hedge that is about it
 
 
 def load_added_lines():
@@ -145,6 +176,63 @@ def classify(sentence: str, state: str) -> str | None:
     return None
 
 
+def claims_open(sentence: str, repo: str, number: int, default_repo: str) -> bool:
+    """Whether `sentence` says, near a citation of this PR, that it is open now."""
+    if SELF_DATED_RE.search(sentence):
+        return False
+    sentence = sentence.replace("*", "")
+    hedges = [m.span() for m in OPEN_NOW_RE.finditer(sentence)]
+    for cite in CITE_RE.finditer(sentence):
+        if ((cite.group("repo") or default_repo).lower(), int(cite.group("num"))) != (
+                repo.lower(), number):
+            continue
+        for start, end in hedges:
+            if start - cite.end() <= NEAR and cite.start() - end <= NEAR:
+                return True
+    return False
+
+
+def open_claims(root: Path, default_repo: str):
+    """Yield (file, line, sentence, repo, number) over every tracked prose file."""
+    listing = subprocess.run(
+        ["git", "-C", str(root), "ls-files", "-z", "*.md", "*.qmd"],
+        capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    for rel in filter(None, listing.split("\0")):
+        path = root / rel
+        if path.is_symlink() or not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if not OPEN_NOW_RE.search(" ".join(text.replace("*", "").split())):
+            continue
+        lines = list(enumerate(text.splitlines(), 1))
+        for first, paragraph in prose_paragraphs(root, rel, lines):
+            seen = set()
+            for sentence, repo, number in citations(paragraph, default_repo):
+                key = (sentence, repo, number)
+                if key not in seen and claims_open(sentence, repo, number, default_repo):
+                    seen.add(key)
+                    yield rel, first, sentence, repo, number
+
+
+def check_all(root: Path, default_repo: str, states: dict | None) -> int:
+    """Report each whole-tree hedge on a PR that is no longer open."""
+    cache: dict[str, str] = {}
+    found = examined = unread = 0
+    for rel, line, sentence, repo, number in open_claims(root, default_repo):
+        examined += 1
+        key = f"{repo}#{number}"
+        if key not in cache:
+            cache[key] = states.get(key, "error") if states is not None else live_state(repo, number)
+        if cache[key] in ("merged", "closed"):
+            found += 1
+            print(f"{rel}:{line}: {key} is {cache[key]}, but the text says it is open: {sentence[:200]}")
+        unread += cache[key] == "error"
+    not_prs = sum(state == "issue" for state in cache.values())
+    print(f"{examined} open-PR hedges examined, {found} stale, {unread} unresolved, "
+          f"{not_prs} cited numbers are issues or in a repository this token cannot read.")
+    return 1 if found or unread else 0
+
+
 def live_state(repo: str, number: int) -> str:
     proc = subprocess.run(
         ["gh", "api", f"repos/{repo}/pulls/{number}", "--jq",
@@ -198,6 +286,8 @@ def main() -> int:
         help="this PR's number; defaults to the one in GITHUB_REF (refs/pull/N/merge)",
     )
     ap.add_argument("--states-file", help="JSON {'owner/repo#N': state}; skips the API")
+    ap.add_argument("--all", action="store_true",
+                    help="read every tracked prose file for hedges that have expired")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
     if args.self_test:
@@ -209,13 +299,20 @@ def main() -> int:
         ref = re.fullmatch(r"refs/pull/(\d+)/merge", os.environ.get("GITHUB_REF", ""))
         args.self_number = int(ref.group(1)) if ref else None
     root = Path(args.root).resolve()
+    states = json.loads(Path(args.states_file).read_text(encoding="utf-8")) if args.states_file else None
+    if args.all:
+        return check_all(root, args.repo, states)
+    if args.self_number is not None:
+        for rel, line, sentence, repo, number in open_claims(root, args.repo):
+            if (repo.lower(), number) == (args.repo.lower(), args.self_number):
+                print(f"::warning file={rel},line={line}::expires-on-merge: merging "
+                      f"this PR makes this false, so update it here -- {sentence[:140]}")
     try:
         added = load_added_lines()(root, args.base)
     except subprocess.CalledProcessError as exc:
         print(f"::warning::check-pr-citations: git diff against {args.base} "
               f"failed, so nothing was examined: {(exc.stderr or '').strip()}")
         return 0
-    states = json.loads(Path(args.states_file).read_text(encoding="utf-8")) if args.states_file else None
     cache: dict[str, str] = {}
     examined = resolved = skipped_self = 0
     findings: list[tuple[str, int, str, str, str]] = []

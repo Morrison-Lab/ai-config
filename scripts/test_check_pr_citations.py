@@ -101,6 +101,50 @@ def test_url_form_and_other_repo(tmp_path):
     assert "unhedged-open" in out
 
 
+def run_all(root: Path, states: dict) -> subprocess.CompletedProcess:
+    sf = root / "states.json"
+    sf.write_text(json.dumps(states), encoding="utf-8")
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--root", str(root), "--all", "--states-file", str(sf)],
+        capture_output=True, encoding="utf-8", errors="replace")
+
+
+def test_all_reads_lines_the_diff_never_touched(tmp_path):
+    """The #3672 case: the hedge sits in a file nobody is editing."""
+    root = make_repo(tmp_path, "Unrelated.\n")
+    (root / "old.md").write_text(
+        "gha's check ([gha#24](https://github.com/Morrison-Lab/gha/pull/24),\n"
+        "**not yet merged** as of 2026-12-14) warns on it.\n", encoding="utf-8")
+    git(root, "add", "old.md")
+    git(root, "commit", "-q", "-m", "old")
+    for state, code in (("merged", 1), ("closed", 1), ("open", 0), ("issue", 0), ("error", 1)):
+        out = run_all(root, {"Morrison-Lab/gha#24": state})
+        assert out.returncode == code, (state, out.stdout, out.stderr)
+        assert ("old.md:1: Morrison-Lab/gha#24" in out.stdout) == (state in ("merged", "closed"))
+        assert "1 open-PR hedges examined" in out.stdout
+
+
+def test_claims_open_wordings():
+    def says(sentence):
+        return mod.claims_open(sentence, "Morrison-Lab/ai-config", 7, "Morrison-Lab/ai-config")
+    for text in ("#7 is not yet merged.", "#7 is still open.", "Once #7 merges, this holds.",
+                 "Until it merges, #7 changes nothing.", "The check warns once #7 merges.",
+                 "It ships in #7 (open as of 2026-12-02)."):
+        assert says(text), text
+    for text in ("#7 was not yet merged at the time this entry was written.",
+                 "#7 was still open as of 2026-07-31.", "#7 merged on 2026-12-02.",
+                 "#8 is still open, unlike the other.", "#7 adds the check. " + "x" * 120 + " it is open"):
+        assert not says(text), text
+
+
+def test_self_hedge_expires_on_merge(tmp_path):
+    root = make_repo(tmp_path, "Unrelated.\n")
+    (root / "old.md").write_text("Nothing checks this until #50 merges.\n", encoding="utf-8")
+    git(root, "add", "old.md")
+    assert "old.md,line=1::expires-on-merge" in run(root, {}, "--self", "50")
+    assert "expires-on-merge" not in run(root, {}, "--self", "51")
+
+
 if __name__ == "__main__":
     import tempfile
     import traceback

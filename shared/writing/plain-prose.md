@@ -138,7 +138,7 @@ When PSW and this guidance disagree, PSW wins.
   ("the model knows nothing about $[0, 1]$", "the boundary decides",
   "the derivative recommends a step", "the recommendation is trustworthy" (Ezra, 2026-10-29, mds#529)
   --- state the constraint or condition under which the claim holds;
-  gha's `check-ai-tells` flags the literal phrasings as warn-only once gha#1326 merges),
+  gha's `check-ai-tells` flags the literal phrasings as warn-only (gha#1326)),
   idioms for "without changes" or "unmodified"
   ("use it as it stands", "as is" --- write "without a further assumption", "without changes", or the specific condition;
   Ezra, 2026-12-14, on [lds#4033](https://github.com/Morrison-Lab/lds/pull/4033);

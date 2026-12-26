@@ -6,7 +6,7 @@ Name the quantity on each axis in plain words, and add its symbol only as an opt
 Write "Probability, p" and "Log-odds, η", not a bare symbol or expression such as "p", "η", "x1" or "f(x)".
 A reader should not have to look up a symbol to know what an axis shows.
 The gha check `check-axis-titles` ([Morrison-Lab/gha#1240](https://github.com/Morrison-Lab/gha/pull/1240))
-flags a title with no plain word in it once that PR merges,
+flags a title with no plain word in it,
 in ggplot2 `labs()`, `xlab()` and `ylab()`, in matplotlib `set_xlabel()` and `set_ylabel()`,
 and in plotly axis titles.
 

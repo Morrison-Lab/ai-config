@@ -124,7 +124,10 @@ test_that("API integration works", {
   local_mocked_bindings(
     httr2::request = function(url) list(url = url),
     httr2::req_perform = function(req) {
-      list(status_code = 200, content = '{"success": true}')
+      list(
+        status_code = 200,
+        content = '{"success": true}'
+      )
     }
   )
 

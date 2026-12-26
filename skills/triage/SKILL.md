@@ -50,6 +50,18 @@ Collect corrections as `--override N=P` arguments.
 Skim P2 and P3 for the same two mistakes; reading them in full is not
 required.
 
+Then look for issues whose fix has already merged, which the plan cannot see because it reads only titles and labels ([#3875](https://github.com/Morrison-Lab/ai-config/issues/3875)):
+
+```sh
+python3 scripts/find-fixed-issues.py -R <owner>/<repo> --days 90
+```
+
+It lists each open issue that a merged pull request names, with the ones named in a title first.
+Read the issue's last comments and the pull requests before closing one, since `Refs #N` often means part of the work.
+
+- **Do:** close an issue only when each thing it asks for is on `main`, with a comment that links where.
+- **Don't:** close an issue because a pull request names it.
+
 ### 3. Apply
 
 ```sh

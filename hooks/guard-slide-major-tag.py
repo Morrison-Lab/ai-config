@@ -267,12 +267,16 @@ def _find_added_permissions(
 
 
 def _git(args: list[str], cwd: str | None = None, timeout: int = 8) -> str | None:
-    """Run a git command; return stdout on success, else None."""
+    """Run a git command; return stdout on success, else None.
+
+    `core.quotePath=false`, so git prints a non-ASCII file name as it is
+    instead of quoted and escaped, which matched no path (ai-config#5448).
+    """
     try:
         res = subprocess.run(
-            ["git", *args],
+            ["git", "-c", "core.quotePath=false", *args],
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
             cwd=cwd,
             timeout=timeout,
         )
@@ -468,7 +472,7 @@ def evaluate(command: str, base_cwd: str | None = None) -> tuple[str, str] | Non
         if not chunk.strip():
             continue
         m_dst = re.search(r"^\+\+\+ b/(.+)$", chunk, flags=re.MULTILINE)
-        if not m_dst:
+        if not m_dst:  # a pure rename or a mode change, which changes no permission
             continue
         filepath = m_dst.group(1).strip()
         if filepath == "/dev/null":

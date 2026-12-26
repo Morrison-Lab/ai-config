@@ -169,10 +169,11 @@ RX_CLASSIFIER_DENIAL = re.compile(
     r"^(?:\s|\\n)*(?:Error: )?Permission for this action was denied by the "
     r"Claude Code auto mode classifier")
 # curl options whose next word is a value, never the request URL: every
-# option `curl --help all` (curl 8.5.0) shows taking an argument, plus
-# `--haproxy-clientip` (its help line omits the argument), `--ech` (curl 8.8)
-# and the bundled `-sd`/`-sF`. `--url` is left out, since its value is the
-# target (ai-config#5383).
+# option `curl --help all` (curl 8.5.0) shows taking an argument, plus every
+# such option in the table of curl's src/tool_getparam.c on 2026-12-26
+# (ai-config#5501). `--url` is left out, since its value is the target
+# (ai-config#5383). An abbreviated option (`--outp`) is not resolved: that
+# table is matched in full, so a current curl refuses it.
 CURL_VALUE_OPTS = frozenset({
     "--abstract-unix-socket", "--alt-svc", "--aws-sigv4", "--cacert",
     "--capath", "--cert", "--cert-type", "--ciphers", "--config",
@@ -181,36 +182,38 @@ CURL_VALUE_OPTS = frozenset({
     "--data-ascii", "--data-binary", "--data-raw", "--data-urlencode",
     "--delegation", "--dns-interface", "--dns-ipv4-addr", "--dns-ipv6-addr",
     "--dns-servers", "--doh-url", "--dump-header", "--ech", "--egd-file",
-    "--engine", "--haproxy-clientip",
-    "--etag-compare", "--etag-save", "--expect100-timeout", "--form",
-    "--form-string", "--ftp-account", "--ftp-alternative-to-user",
+    "--engine", "--etag-compare", "--etag-save", "--expect100-timeout",
+    "--form", "--form-string", "--ftp-account", "--ftp-alternative-to-user",
     "--ftp-method", "--ftp-port", "--ftp-ssl-ccc-mode",
-    "--happy-eyeballs-timeout-ms", "--header", "--help", "--hostpubmd5",
-    "--hostpubsha256", "--hsts", "--interface", "--ipfs-gateway", "--json",
-    "--keepalive-time", "--key", "--key-type", "--krb", "--libcurl",
-    "--limit-rate", "--local-port", "--login-options", "--mail-auth",
-    "--mail-from", "--mail-rcpt", "--max-filesize", "--max-redirs",
-    "--max-time", "--netrc-file", "--noproxy", "--oauth2-bearer",
-    "--output", "--output-dir", "--parallel-max", "--pass",
-    "--pinnedpubkey", "--preproxy", "--proto", "--proto-default",
-    "--proto-redir", "--proxy", "--proxy1.0", "--proxy-cacert", "--proxy-capath",
-    "--proxy-cert", "--proxy-cert-type", "--proxy-ciphers",
-    "--proxy-crlfile", "--proxy-header", "--proxy-key", "--proxy-key-type",
-    "--proxy-pass", "--proxy-pinnedpubkey", "--proxy-service-name",
-    "--proxy-tls13-ciphers", "--proxy-tlsauthtype", "--proxy-tlspassword",
-    "--proxy-tlsuser", "--proxy-user", "--pubkey", "--quote",
-    "--random-file", "--range", "--rate", "--referer", "--request",
-    "--request-target", "--resolve", "--retry", "--retry-delay",
-    "--retry-max-time", "--sasl-authzid", "--service-name", "--socks4",
-    "--socks4a", "--socks5", "--socks5-gssapi-service", "--socks5-hostname",
-    "--speed-limit", "--speed-time", "--stderr", "--telnet-option",
-    "--tftp-blksize", "--time-cond", "--tls-max", "--tls13-ciphers",
-    "--tlsauthtype", "--tlspassword", "--tlsuser", "--trace",
-    "--trace-ascii", "--trace-config", "--unix-socket", "--upload-file",
-    "--url-query", "--user", "--user-agent", "--variable", "--write-out",
+    "--happy-eyeballs-timeout-ms", "--haproxy-clientip", "--header", "--help",
+    "--hostpubmd5", "--hostpubsha256", "--hsts", "--httpsig-algo",
+    "--httpsig-headers", "--httpsig-key", "--httpsig-keyid", "--interface",
+    "--ip-tos", "--ipfs-gateway", "--json", "--keepalive-cnt",
+    "--keepalive-time", "--key", "--key-type", "--knownhosts", "--krb",
+    "--krb4", "--libcurl", "--limit-rate", "--local-port", "--login-options",
+    "--mail-auth", "--mail-from", "--mail-rcpt", "--max-filesize",
+    "--max-redirs", "--max-time", "--netrc-file", "--noproxy",
+    "--oauth2-bearer", "--output", "--output-dir", "--parallel-max",
+    "--parallel-max-host", "--pass", "--pinnedpubkey", "--preproxy",
+    "--proto", "--proto-default", "--proto-redir", "--proxy",
+    "--proxy-cacert", "--proxy-capath", "--proxy-cert", "--proxy-cert-type",
+    "--proxy-ciphers", "--proxy-crlfile", "--proxy-header", "--proxy-key",
+    "--proxy-key-type", "--proxy-pass", "--proxy-pinnedpubkey",
+    "--proxy-service-name", "--proxy-tls13-ciphers", "--proxy-tlsauthtype",
+    "--proxy-tlspassword", "--proxy-tlsuser", "--proxy-user", "--proxy1.0",
+    "--pubkey", "--quote", "--random-file", "--range", "--rate", "--referer",
+    "--request", "--request-target", "--resolve", "--retry", "--retry-delay",
+    "--retry-max-time", "--sasl-authzid", "--service-name", "--sigalgs",
+    "--socks4", "--socks4a", "--socks5", "--socks5-gssapi-service",
+    "--socks5-hostname", "--speed-limit", "--speed-time", "--ssl-sessions",
+    "--stderr", "--telnet-option", "--tftp-blksize", "--time-cond",
+    "--tls-max", "--tls13-ciphers", "--tlsauthtype", "--tlspassword",
+    "--tlsuser", "--trace", "--trace-ascii", "--trace-config",
+    "--unix-socket", "--upload-file", "--upload-flags", "--url-query",
+    "--user", "--user-agent", "--variable", "--vlan-priority", "--write-out",
     "-A", "-C", "-D", "-E", "-F", "-H", "-K", "-P", "-Q", "-T", "-U", "-X",
-    "-Y", "-b", "-c", "-d", "-e", "-h", "-m", "-o", "-r", "-sF", "-sd",
-    "-t", "-u", "-w", "-x", "-y", "-z",
+    "-Y", "-b", "-c", "-d", "-e", "-h", "-m", "-o", "-r", "-t", "-u", "-w",
+    "-x", "-y", "-z",
 })
 # Claude Code's "Exit code N" or Antigravity's header, never a refusal: an attempt at any exit, a probe at 1 only.
 RX_RAN_FAILED = re.compile(r"^(?:\s|\\n)*(?:Exit code [1-9]|Command timed out)|^(?:\w+ At: .*\n)*(?:the )?command exited with code [1-9]", re.I)
@@ -365,47 +368,77 @@ def _bundle_verb(word, nxt):
     return None
 
 
+def _bundle_has(word, letters):
+    """True when the short-option bundle *word* sets one of *letters* as an option."""
+    for letter in word[1:]:
+        if letter in letters:
+            return True
+        if "-" + letter in CURL_VALUE_OPTS:
+            return False
+    return False
+
+
+def _walk_curl(args):
+    """(options, urls): curl's reading of *args*, from the left.
+
+    Each option is (word, value), where the value is the next word when the
+    option takes one from there. Every scan reads this one walk, so a value
+    that looks like an option (`-d -X`) or a word after `--` is never taken
+    for one (ai-config#5501).
+    """
+    options, urls, i = [], [], 0
+    while i < len(args):
+        word = args[i]
+        i += 1
+        if word == "--":
+            urls.extend(args[i:])
+            break
+        if word.startswith("--url="):
+            urls.append(word.split("=", 1)[1])
+        elif not word.startswith("-") or word == "-":
+            urls.append(word)
+        elif _takes_value(word):
+            options.append((word, args[i] if i < len(args) else ""))
+            i += 1
+        else:
+            options.append((word, ""))
+    return options, urls
+
+
+def _sends_payload(word):
+    """True when a curl option word carries a request body."""
+    if word.startswith("--"):
+        return word.replace("--expand-", "--", 1).startswith(("--data", "--form", "--json"))
+    return _bundle_has(word, "dF")
+
+
+def _curl_verb(word, value):
+    """The method a curl option word sets, else None."""
+    if word in ("--get", "--head"):
+        return word[2:]
+    if word == "--request":
+        return value
+    if word.startswith("--request="):
+        return word.split("=", 1)[1]
+    return None if word.startswith("--") else _bundle_verb(word, value)
+
+
 def _curl_route(rest):
     """The HTTP_ROUTES entry a `curl` POST in *rest* reaches, else None."""
     if HELP_FLAGS.intersection(rest[1:]):
         return None
+    options, urls = _walk_curl(rest[1:])
     # A review requires a POST payload with the prompt; a smoke test does not qualify
-    has_data = any(
-        arg.startswith(("-d", "-F", "-sd", "-sF", "--data", "--form", "--json"))
-        or arg in ("-d", "-F", "-sd", "-sF", "--data", "--form", "--json")
-        for arg in rest[1:]
-    )
-    if not has_data:
+    if not any(_sends_payload(word) for word, _ in options):
         return None
-    args = rest[1:]
-    for i, arg in enumerate(args):
-        prev = args[i - 1] if i else ""
-        # `-X GET`, `-XGET`, `--request=GET`, `-G` and `-I` are not a POST,
-        # and neither is a bundle holding one of them (`-sSXGET`, `-sI`).
-        verb = arg if prev == "--request" else None
-        if arg.startswith("--request="):
-            verb = arg.split("=", 1)[1]
-        elif arg.startswith("-") and not arg.startswith("--"):
-            verb = _bundle_verb(arg, args[i + 1] if i + 1 < len(args) else "")
-        if (verb is not None and verb.upper() != "POST") or arg in (
-                "--get", "--head"):
-            return None
-    # Only a bare URL word is the target, never an option value (`-d URL`, `--form-string URL`).
-    # Walk from the left, so a value that looks like an option (`-d -e`) takes nothing.
-    values, takes = set(), False
-    for i, arg in enumerate(args):
-        if takes:
-            values.add(i)
-            takes = False
-        elif arg == "--":
-            break
-        else:
-            takes = _takes_value(arg)
-    for i, arg in enumerate(args):
-        if not arg.lower().startswith(("http://", "https://")) or i in values:
+    verbs = [_curl_verb(word, value) for word, value in options]
+    if any(verb is not None and verb.upper() != "POST" for verb in verbs):
+        return None
+    for url in urls:
+        if not url.lower().startswith(("http://", "https://")):
             continue
         try:
-            parts = urllib.parse.urlsplit(arg)
+            parts = urllib.parse.urlsplit(url)
         except Exception:
             continue
         host = (parts.hostname or "").lower()

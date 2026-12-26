@@ -43,6 +43,8 @@ DENIED = [
     "OpenCode Go hit its limit. Will try again in a few hours.",
     "OpenCode Go hit its weekly limit; the review is queued for the reset.",
     "OpenCode Go quota exhausted. Parked until Monday.",
+    "The policy denies waiting, but I'm parked until the OpenCode reset.",
+    "OpenCode is at its limit. I will retry the OpenCode read tomorrow.",
     "OpenCode is at its limit, so I'm waiting until Monday.",
 ]
 PASSED = [
@@ -94,6 +96,8 @@ PASSED = [
     "Status: cross-model review done with Argon. GitHub API rate limit hit; I'll retry later.",
     "Codex usage report: CI pending, I'll retry the deploy later if the flaky test fails.",
     "Waiting on the Claude review quota; the OpenCode read was clean.",
+    "OpenCode is back; I'll merge after CI returns.",
+    "OpenCode hit its limit, so I switched to OpenRouter instead. I'll merge when CI returns.",
     "OpenCode read clean. The Claude review hit its usage limit, so the merge waits until it resets.",
     "The cross-model read was clean. Holding for the Claude review, which hit its quota and resets at 5pm.",
     "I added a hook that denies waiting until the OpenCode reset.",
@@ -145,8 +149,15 @@ def main():
     check(decision("mcp__claude-code-remote__create_trigger",
                    {"name": "x", "prompt": note, "initiation": "own_initiative"})
           == "deny", "a scheduled task's prompt is read")
+    updated = "mcp__claude-code-remote__update_trigger"
+    check(decision(updated, {"prompt": note, "initiation": "own_initiative"})
+          == "deny", "an edited scheduled task's prompt is read")
+    check(decision(updated, {"prompt": note, "initiation": "human_request"}) == "",
+          "an edit the person asked for passes")
     check(decision(LATER, {"message": note, "initiation": "human_request"}) == "",
           "a reminder the person asked for passes")
+    check(decision(LATER, {"message": note, "initiation": "human_schedule"}) == "",
+          "a reminder on the person's schedule passes")
     check(decision(POST, {"text": note, "initiation": "human_request"}) == "deny",
           "that release does not reach a post")
     check(decision("Bash", {"command": note, "text": note}) == "",

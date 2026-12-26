@@ -135,8 +135,8 @@ BARE_WAIT_RX = re.compile(
 # Monday"); "I'll retry the deploy later" is some other job.
 LATER_RX = re.compile(
     r"\b(?:retry|try again|re-?run|rerun|check back|resume|pick (?:it|this) up)"
-    r"(?:\s+(?:it|again|the\s+(?:read|review|cross-model\s+read)|"
-    + PROVIDER[2:-2] + r"))?\s+(?:on\s+|in\s+)?" + TIME
+    r"(?:\s+(?:it|again|the\s+(?:(?:" + PROVIDER[2:-2] + r"|cross-model)\s+)?"
+    r"(?:read|review)|" + PROVIDER[2:-2] + r"))?\s+(?:on\s+|in\s+)?" + TIME
     + r"|\b(?:until|till|wait(?:s|ing)? (?:for|until))\s+" + TIME, re.I)
 # A sentence that refuses the wait, or reports that nothing waits.
 REFUSE_RX = re.compile(
@@ -150,14 +150,12 @@ TOOK = (
 ROUTE_TAKEN = (
     r"\b(?:waiver|adversarial|claude review|subagent|argon|agy|another model"
     r"|other model|next route|next model|deepseek|kimi|iceman|beam|codex|gemini"
-    r"|cursor|ollama)\b")
+    r"|cursor|ollama|openrouter|zen)\b")
 WENT_ON_RX = re.compile(
     TOOK + r"[^.!?\n]{0,60}?" + ROUTE_TAKEN
     + r"|\bwaiver (?:is |was )?(?:posted|on the pr|recorded|covers)\b"
     r"|\b(?:came back|was|is) clean\b|\bran the (?:read|review)\b"
     r"|\breviewed by (?:an? )?(?:adversarial|claude|argon|agy|another|subagent)\b", re.I)
-PLAN_RX = re.compile(
-    r"\b(?:i'll|i will|will|going to|plan to|once|when|after|until)\b", re.I)
 # self-review-fallback.md lets the merge wait for the Claude reviewer's quota.
 CLAUDE_RX = re.compile(r"\bclaude(?:'s)?\s+(?:code\s+)?(?:review|reviewer|bot|ci)\b", re.I)
 # "After the OpenCode reset this morning, I ran the read": already happened.
@@ -182,18 +180,37 @@ def in_scope(paragraph):
     return bool(PROVIDER_RX.search(paragraph) and LIMIT_RX.search(paragraph))
 
 
+# "OpenCode resets Monday, and I'll run the read after that": a wait that
+# points back at the reset. "I'll merge after CI returns" points elsewhere.
+BACK_REF_RX = re.compile(
+    r"\b(?:i'll|i will|will)\b[^.!?\n]{0,60}?\b(?:after|once|when|until) (?:that|then|it does)\b"
+    r"|\bthen\b", re.I)
+
+
 def sentence_wait(sentence):
-    """The phrase in one in-scope sentence that waits for the quota, or None."""
-    if REFUSE_RX.search(sentence) or CLAUDE_RX.search(sentence):
+    """The phrase in one in-scope sentence that waits for the quota, or None.
+
+    Each clause around "but" is read on its own, so "the policy denies
+    waiting, but I'm parked until the OpenCode reset" is still a wait.
+    """
+    for clause in re.split(r",?\s+\bbut\b\s+", sentence, flags=re.I):
+        phrase = clause_wait(clause)
+        if phrase:
+            return phrase
+    return None
+
+
+def clause_wait(clause):
+    if REFUSE_RX.search(clause) or CLAUDE_RX.search(clause):
         return None
-    if PAST_RESET_RX.search(sentence):
+    if PAST_RESET_RX.search(clause):
         return None
-    for match in QUOTA_BACK_RX.finditer(sentence):
-        if WAIT_RX.search(sentence[:match.start()]) or (
-                PLAN_RX.search(sentence) and WAIT_RX.search(sentence)):
+    for match in QUOTA_BACK_RX.finditer(clause):
+        if WAIT_RX.search(clause[:match.start()]) or BACK_REF_RX.search(
+                clause[match.end():]):
             return match.group(0)
     for rx in (WAIT_ON_RX, LATER_RX, BARE_WAIT_RX):
-        match = rx.search(sentence)
+        match = rx.search(clause)
         if match:
             return match.group(0)
     return None

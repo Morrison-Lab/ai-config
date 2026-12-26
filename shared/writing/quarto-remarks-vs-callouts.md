@@ -56,12 +56,10 @@ The session had just moved that note out of the theorem's div and never asked wh
 
 ## Give commentary on a result its own remark
 
-A comment that claims nothing new goes in a `#rem-` div of its own, in a subfile of its own.
-The psw section in [Classify a note before you move it](#classify-a-note-before-you-move-it) says where that div goes.
-Besides the text that psw leaves in the div, two more kinds stay:
-
-- a hint inside an exercise, which belongs to that exercise
-- a `.callout-tip` with software advice, such as an R idiom
+A comment about the item that adds no claim about the math, such as a limit on its scope, goes in a `#rem-` div of its own, in a subfile of its own.
+The psw section linked in [Classify a note before you move it](#classify-a-note-before-you-move-it) says where that div goes, and which comments take another block instead.
+A hint inside an exercise is not such a comment: it belongs to the exercise, and stays there.
+Software advice moves out too, into a `.callout-tip` after the item, as psw says.
 
 In practice:
 
@@ -69,7 +67,8 @@ In practice:
 - **Don't:** nest a `.callout-note` in the theorem div.
 - **Don't:** add the comment as a loose sentence between the theorem's equations.
 
-gha's `check-def-commentary` flags a note, warning, caution, or important callout nested in one of these divs.
+gha's `check-def-commentary` flags a note, warning, caution, or important callout nested in a definition, result, or example div.
+It says nothing about a nested `.callout-tip`, so look for those yourself.
 A plain comment sentence in a result is a judgment, so that half rests on this rule and on the reviewer.
 (Ezra, 2026-12-25, on the Fundamental Theorem of Calculus in [mds#1052](https://github.com/Morrison-Lab/mds/pull/1052): "should we unnest notes like the one in" the theorem, and "similarly remarks like 'The accumulation function in Theorem 1 is one antiderivative'".
 Tracked in [ai-config#7482](https://github.com/Morrison-Lab/ai-config/issues/7482).)

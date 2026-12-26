@@ -15,21 +15,29 @@ edit_message, request_decision, message_coordinator, message_thread) that says
 the session is stuck or hands a step back to the user ("I couldn't", "from
 here", "every route I tried", "please run", "do it yourself", "I'm stuck",
 "blocked"), unless the transcript shows a search of ai-config since the user's
-last message: a Grep or Glob whose path names ai-config or the plugin cache, or
-a Bash command that greps, git-greps or finds under such a path, or a
-gh api search over Morrison-Lab/ai-config.
+last message: a Grep, Glob or Read whose path names ai-config or the plugin
+cache, a Bash command that searches file contents there (grep, rg, git grep),
+or a gh api search over Morrison-Lab/ai-config. Listing a folder or printing a
+file with Bash is no search (ai-config#6548). Text that the harness injects does
+not count as the user's message.
 
 Writer instruction: before saying you are stuck, search ai-config's skills,
 shared/ and memories/ for the blocked action and try what it documents.
 Reviewer instruction: flag a hand-off or "blocked" report with no ai-config
 search behind it.
 
-ALLOW_STUCK_WITHOUT_AICONFIG_SEARCH=1 overrides. Fails open on any trouble.
+ALLOW_STUCK_WITHOUT_AICONFIG_SEARCH=1 overrides, but only from the environment the
+session starts with, since a message tool's call takes no variable. A session
+with no checkout can still pass, with the gh api search. Fails open on any
+trouble.
 """
 import json
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
+                                "scripts", "lib"))
 
 OVERRIDE = "ALLOW_STUCK_WITHOUT_AICONFIG_SEARCH"
 TOOL = re.compile(
@@ -51,7 +59,7 @@ STUCK_PATTERNS = [
 STUCK = re.compile(r"\b(?:" + "|".join(STUCK_PATTERNS) + ")", re.I)
 CODE = re.compile(r"```.*?```|~~~.*?~~~|`[^`\n]*`", re.S)
 AICONFIG = re.compile(r"ai-config|plugins/cache|plugins/marketplaces", re.I)
-SEARCH_CMD = re.compile(r"\b(?:grep|rg|git\s+grep|find|ls|cat|sed|head|git\s+show|search/code)\b")
+SEARCH_CMD = re.compile(r"\b(?:grep|rg|search/code)\b")
 
 
 def user_text(tool_input: dict) -> str:
@@ -65,17 +73,6 @@ def user_text(tool_input: dict) -> str:
 def stuck_phrase(text: str):
     match = STUCK.search(CODE.sub(" ", text))
     return match.group(0) if match else None
-
-
-def is_user_turn(entry: dict) -> bool:
-    if entry.get("type") != "user":
-        return False
-    content = (entry.get("message") or {}).get("content")
-    if isinstance(content, str):
-        return bool(content.strip())
-    if isinstance(content, list):
-        return any(isinstance(c, dict) and c.get("type") == "text" for c in content)
-    return False
 
 
 def is_aiconfig_search(block: dict) -> bool:
@@ -94,6 +91,8 @@ def is_aiconfig_search(block: dict) -> bool:
 
 
 def searched_since_last_user(transcript_path: str) -> bool:
+    from transcript_meta import is_real_user_turn
+
     entries = []
     with open(transcript_path, encoding="utf-8") as handle:
         for line in handle:
@@ -104,7 +103,7 @@ def searched_since_last_user(transcript_path: str) -> bool:
                 entries.append(json.loads(line))
             except ValueError:
                 continue
-    last_user = max((i for i, e in enumerate(entries) if is_user_turn(e)), default=-1)
+    last_user = max((i for i, e in enumerate(entries) if is_real_user_turn(e)), default=-1)
     for entry in entries[last_user + 1:]:
         content = (entry.get("message") or {}).get("content")
         if isinstance(content, list) and any(

@@ -171,6 +171,12 @@ class TestHelpers(unittest.TestCase):
     def test_count_is_whole_word_and_case_blind(self):
         self.assertEqual(guard.count("finite", "Finite, infinite, finite-dimensional"), 1)
 
+    def test_count_reads_a_link_as_its_text(self):
+        linked = "a list of [instruction](#def-instruction)s that"
+        self.assertEqual(guard.count("instructions", linked), 1)
+        self.assertEqual(guard.count("instruction", "the [instruction](#def-x) and"), 1)
+        self.assertEqual(guard.count("instructions", "a list of [steps](#def-instructions)"), 0)
+
     def test_after_text_refuses_a_missing_old_string(self):
         self.assertIsNone(guard.after_text("Edit", {"old_string": "zzz", "new_string": ""}, BEFORE))
 

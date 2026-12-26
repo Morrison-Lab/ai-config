@@ -33,6 +33,28 @@ Each numbered rule is a past mistake on a real dispatch, stated as the action th
     A bare `<path>` is read as an HTML tag and can vanish from the rendered page, and a bare command is indistinguishable from prose. (A section giving its command and a `<path>` placeholder as plain text, 2026-09-12.)
 12. Delete only files you created, and only in the directory your brief tells you to clean.
     A scratch directory your brief names for helper scripts is shared with the session that dispatched you, and its other contents are that session's. (A cleanup job told to remove its own files from a repository checkout also deleted every brief and log in the orchestrator's scratch directory on 2026-09-12, destroying the record of what two jobs reported.)
+13. Open the file at each line you cite, and copy the line number from what you see.
+    (A line number cited from memory in a sparta dispatch, 2026-09-02, ai-config#3080.)
+14. Leave a blank line before and after every Markdown list, and put one clause on each line.
+    (Two lists glued to the paragraph above, on two branches, 2026-09-02, ai-config#3080.)
+15. Before you write a regular expression or a classifier, list the input forms from the real files, not from memory.
+    Run a one-line self-test over those forms, and show its output.
+    Never use `\b` in awk, where GNU awk reads it as a backspace.
+    (A declaration pattern that missed `@onready` and `func`, and an awk `\b`, 2026-09-02, ai-config#3080.)
+16. When you change a default, a path or an error message, search the repository for the old one.
+    Update every docstring and README that names it.
+    (A sibling docstring and a README left stale, 2026-09-02, ai-config#3080.)
+17. Give every edited executable line a test that runs it, even when only its comment changed.
+    A coverage check counts each modified line.
+    (Asked for in ai-config#3080.)
+18. Do not put a number that looks like an issue reference, such as `#12`, in an example name or a code comment.
+    (Example names in a comment that read as issue numbers, 2026-09-02, ai-config#3080.)
+19. When you rewrap a comment, keep each closing bracket on the line it was on, and check that every bracket is closed.
+    (A closing bracket moved to the next line three times in one series, 2026-09-03, ai-config#3104.)
+20. When you move text or code that should not change, compare the old and new copies with `diff`, and show the empty result.
+    (Moves called verbatim that gained or lost a word, 2026-09-03, ai-config#3104.)
+21. Do not add a cast that changes a value's type, an alias, or a method nothing calls, and keep a comment that gives a reason.
+    (All four in helpers written in the same series, 2026-09-03, ai-config#3104.)
 
 ## Orchestrator-side rules (for the session writing the brief)
 

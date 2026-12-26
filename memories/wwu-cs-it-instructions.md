@@ -105,6 +105,11 @@ queue commands, common shell built-ins, viewing and editing files, light git, `s
   A value passed through the submit file's `environment` is different: it lands in the job ClassAd, which any pool user can read with `condor_q -l`.
   Check this before calling a design a credential exposure (gha#2247, 2026-11-30).
 - `condor-batch` in `Morrison-Lab/gha` (the `condor-batch` composite action) is the CI route: one HTCondor job per workflow job, on `cse-head.cluster.cs.wwu.edu`.
+- "Migrate to clusters", said of CI, means that route or a job in `cluster-checks.yml`.
+  It does not mean `vars.CI_RUNNER`, which selects the lab's self-hosted runner pool ([ai-config#5183](https://github.com/Morrison-Lab/ai-config/issues/5183)).
+  - **Do:** port each check to an HTCondor job, as [lds#2247](https://github.com/Morrison-Lab/lds/issues/2247) plans.
+  - **Don't:** change a job's `runs-on` from a GitHub-hosted label to `vars.CI_RUNNER`.
+    GitHub-hosted runners are free for public repositories, and [lds#2246](https://github.com/Morrison-Lab/lds/pull/2246), which proposed this, was closed without merging on 2026-11-09.
 
 ## Known deviation to fix
 

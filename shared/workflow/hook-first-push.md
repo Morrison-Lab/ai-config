@@ -96,6 +96,11 @@ The forwarder does not run for a hook on another tool or event, such as `Bash` o
 - **Do:** read the transcript the same way in any hook that counts, pairs or lists its events.
   After a compaction the file can repeat its earlier lines under the same `uuid`, and `standard_lines` gives each line once ([#4390](https://github.com/Morrison-Lab/ai-config/issues/4390)).
 - **Do:** when a hook gains an import from `scripts/lib`, keep what it did before when that one file is missing, and say on stderr that the file is missing, as the hooks in `READERS` do.
+- **Do:** test that fallback with a fresh import: delete the module from `sys.modules`, block the library, and import again.
+  Then run the hook's own reader on a transcript in that state.
+  `scripts/test_tool_names.py` has a working example of both.
+- **Don't:** use `importlib.reload` for that test, or stop at "the hook still loads".
+  A reload keeps the module's old names, so the test passes with the fallback missing ([#7031](https://github.com/Morrison-Lab/ai-config/pull/7031)).
 - **Don't:** count a raw transcript line, or keep a hook's own set of seen `uuid`s.
 - **Don't:** compare a name from a raw transcript line with `mcp__github__...`.
   `scripts/test_tool_names.py` fails on a hook that writes such a name in a string and reads a transcript with no `standard_lines` call, unless `EXEMPT` there gives the reason.

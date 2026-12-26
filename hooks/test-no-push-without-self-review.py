@@ -2591,7 +2591,7 @@ def verdict_map_cases() -> tuple[int, int]:
             ("an unnamed commit is not blamed on a descendant's blocking verdict", PUSH,
              ((clean, FEATURE), (nmw, FEATURE)), f"No verdict covers {HEAD[:12]}, but", None),
             ("a voided clean report after a blocking one is named", PUSH,
-             verdicts((nmw, HEAD)) + mixed, "A later clean report naming it was voided", None),
+             verdicts((nmw, HEAD)) + mixed, "naming it was voided: it also named a commit", None),
             ("a voided clean report before a blocking one is not called later", PUSH,
              mixed + verdicts((nmw, HEAD)), "!A later clean report naming it was voided", None),
             ("an uncovered commit names a report with no fingerprint", PUSH,

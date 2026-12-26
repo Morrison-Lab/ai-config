@@ -27,6 +27,10 @@ Status as of 2026-11-12.
 
 - **No Claude Code plugin delivers instruction files.**
   A plugin has no slot for `AGENTS.md` or `CLAUDE.md`, which is why `inject-core-rules.py` names them at session start ([#4206](https://github.com/Morrison-Lab/ai-config/issues/4206)).
+- **An Antigravity cloud session gets `~/.gemini/GEMINI.md` and nothing it imports.**
+  The sync leaves out the linked `ai-config-AGENTS.md`, the skills and the staged plugin, and its loader shows the import line as plain text ([#6569](https://github.com/Morrison-Lab/ai-config/issues/6569), seen 2026-12-08).
+  So the import block also gives the URL of `AGENTS.md` and the path of a skill, for the session to fetch.
+  The hooks do not reach it.
 - **A plugin update reaches the next session, not the running one.**
   Claude Code runs a plugin's hooks from the pinned cache snapshot it started with, so a refreshed pin takes effect only after a restart.
   In a cloud session, [`refresh-live-ai-config.py`](../hooks/refresh-live-ai-config.py) also keeps `main` in `~/.claude/ai-config-live/`, outside the plugin directory.

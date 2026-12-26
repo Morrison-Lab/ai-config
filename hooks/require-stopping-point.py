@@ -8,10 +8,11 @@ scripts/lib/agent_notice.py's stop_notice, so the agent reads the warning and
 adds the statement. #4322 had made it warn through systemMessage only, which the
 user sees and the agent never does, so the miss recurred unchanged (#4796).
 Handles streamed assistant chunk concatenation (#2500).
-Skips a missing declaration on a GitHub Actions runner and in a Claude project
-thread (a transcript that calls an mcp__hearthbot__ tool), whose checklist and
-resolved state already show whether the work is done (#6815); a false
-"session done" claim is still flagged in both.
+Skips a missing declaration on a GitHub Actions runner, in a one-shot
+`claude -p` run (#5330), and in a Claude project thread (a transcript that
+calls an mcp__hearthbot__ tool), whose checklist and resolved state already
+show whether the work is done (#6815); a false "session done" claim is still
+flagged in all three.
 """
 from __future__ import annotations
 
@@ -473,6 +474,18 @@ def _in_ci() -> bool:
     return (os.environ.get("GITHUB_ACTIONS") or "").strip().lower() == "true"
 
 
+def _in_one_shot_run() -> bool:
+    """True in a headless `claude -p` run, whose caller keeps only the last message.
+
+    Blocking the stop there makes the declaration the last message, so the
+    answer is lost (ai-config#5330). Claude Code sets CLAUDE_CODE_ENTRYPOINT to
+    `sdk-cli` for such a run and `cli` for an interactive one, as reported in
+    anthropics/claude-code#97074; the variable is undocumented, so any other
+    value, or none, keeps the check.
+    """
+    return (os.environ.get("CLAUDE_CODE_ENTRYPOINT") or "").strip() == "sdk-cli"
+
+
 PROJECT_THREAD_TOOL = re.compile(r'"name"\s*:\s*"mcp__hearthbot__')
 
 
@@ -510,7 +523,7 @@ def main() -> int:
     # little while the hook only warned the user, but since #4799 it blocks the
     # agent once, which made CI reviews append the line (mds#591). A false
     # "session done" claim is still flagged in CI.
-    in_ci = _in_ci()
+    harness_posts = _in_ci() or _in_one_shot_run()
     text = extract_text_from_payload(payload)
     if not text:
         return 0
@@ -521,7 +534,7 @@ def main() -> int:
 
     if has_decl and not disqualification:
         return 0
-    if (in_ci or _in_project_thread(payload)) and not disqualification:
+    if (harness_posts or _in_project_thread(payload)) and not disqualification:
         return 0
 
     # Scope sentinel deduplication to current session and turn so identical replies

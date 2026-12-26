@@ -1,48 +1,20 @@
 # Quarto: remarks for commentary on the math, callouts for guidance to the reader
 
-In lecture notes where every block sits in a typed div,
-a reader should be able to tell from the box alone
-whether a block is part of the mathematical development
-or a sign by the road.
-A remark and a callout look similar and are easy to swap,
-so choose by what the content is about.
-That every typed block belongs in a div in the first place
-is [`quarto-divs-for-typed-content.md`](quarto-divs-for-typed-content.md)'s rule;
-this file decides between two of the boxes.
+Choose between a remark and a callout by what the block says: a remark comments on the math, and a callout speaks to the reader.
+psw holds the rule: [Choose a remark or a callout by what the block is about](https://morrison-lab.github.io/psw/chapters/note-units.html#choose-a-remark-or-a-callout-by-what-the-block-is-about).
+Read that section for what goes in each one.
+A synonym goes in neither: it stays in the definition div of the term it names ([Name the synonyms](https://morrison-lab.github.io/psw/chapters/naming-terms.html#name-the-synonyms)).
+Whether a block needs a box at all is [`quarto-divs-for-typed-content`](quarto-divs-for-typed-content.md)'s question.
+This file holds only what an agent needs in addition, and some details that psw does not state yet.
 
-## Which one
+## Markup
 
-- **Remark** (`::: {.remark .notes}` for commentary kept off the slides,
-  `::: remark` for commentary shown on them;
-  a long paragraph is the first form, per [`lecture-conventions`](lecture-conventions.md)):
-  commentary on the mathematical content,
-  attached to the definition, result or example just before it.
-  Typical content:
-  - synonyms and alternative notation
-  - history and naming
-  - scope limits ("the rigorous version also needs ...")
-  - motivation ("this matters because ...")
-  - pointers to other sources
-
-  The test: the text is about the math,
-  and it belongs to the item above it.
-- **Callout** (`.callout-*`):
-  guidance addressed to the reader
-  that is not part of the mathematical development.
-  - `.callout-warning` or `.callout-caution`: a common mistake or trap
-  - `.callout-tip`: study or software advice, such as an R idiom
-  - `.callout-important` or `.callout-note`:
-    course logistics, or a note about the document itself
-- **Collapsible callout** (`collapse="true"`):
-  optional material a reader may skip,
-  such as a long digression or an advanced aside.
+- `::: {.remark .notes}` keeps a remark off the slides, and `::: remark` shows it on them.
+  A long paragraph is the first form, per [`lecture-conventions`](lecture-conventions.md).
+- `.callout-caution` also fits a common mistake, and `.callout-important` also fits course logistics.
+- `collapse="true"` on a callout marks optional material, such as a long digression or an advanced aside.
   Proofs and solutions already fold through their own configuration.
-
-A remark is never a container:
-no theorem-type div goes inside it
-(see `skills/quarto-authoring/references/divs-and-spans.md`).
-A claim that needs a proof is a result div, not a remark;
-a concrete instance is an example div.
+- No theorem-type div goes inside a remark (see [`divs-and-spans.md`](../../skills/quarto-authoring/references/divs-and-spans.md)).
 
 ## A claim argued in a remark is a result
 
@@ -134,7 +106,7 @@ James et al. write the quantity as $\generr$, without the argument.
 
 - **Do:** put "Other sources write $A^c$ for $\neg A$" in a remark after the definition.
 - **Do:** put "R's `var()` divides by $n - 1$, not $n$" in a `.callout-tip`.
-- **Don't:** put a synonym or a historical note in a `.callout-note`.
+- **Don't:** put a historical note in a `.callout-note`.
 - **Don't:** put a result, with or without its proof, in a remark.
 - **Don't:** leave "requiring mean zero does not change which distributions the data can have, because ..." in a remark.
   State it as a result and prove it.

@@ -57,6 +57,11 @@ DEFERRED = re.compile(r"n't\b|\bnot\b|\bnever\b|\bwon'?t\b|\bwill\b|'ll\b|\blate
 RULE_QUOTE = re.compile(
     r"\b(?:no|not\s+an?|never\s+an?)\s+(?:valid\s+)?(?:excuse|reason)\b"
     r"|\b(?:never|don'?t|do\s+not)\s+skip\b", re.I)
+# "check-macro-expansions skipped, since the clone has no macros submodule" reports a check
+# that did not run, not a macro left out (ai-config#6078). In a sentence naming such a
+# check, neither the check's name nor the submodule's counts as naming a macro.
+CHECK_NAME = re.compile(r"\bcheck-[\w-]+")
+SUBMODULE_NAME = re.compile(r"\b(?:latex-)?macros\s+(?:submodule|copy|pin|checkout|clone)\b|\blatex-macros\b", re.I)
 GIT_COMMIT = re.compile(r"\bgit\s+(?:-[cC]\s+\S+\s+)*commit\b")
 FILE_FLAGS = ("-F", "--file", "--body-file")
 
@@ -110,6 +115,12 @@ def commit_messages(command, cwd):
     return "\n".join(out)
 
 
+def names_macro(window):
+    if CHECK_NAME.search(window):
+        window = SUBMODULE_NAME.sub(" ", CHECK_NAME.sub(" ", window))
+    return MACRO.search(window)
+
+
 def excuse(text):
     """The first one- or two-sentence window that excuses a skipped macro by the pin."""
     sentences = [s.strip() for s in SENTENCE.findall(text) if s.strip()]
@@ -117,7 +128,7 @@ def excuse(text):
         for window in (sentences[i], " ".join(sentences[i:i + 2])):
             if RULE_QUOTE.search(window) or (MOVED.search(window) and not DEFERRED.search(window)):
                 continue
-            if MACRO.search(window) and PIN.search(window) and LACKS.search(window) \
+            if names_macro(window) and PIN.search(window) and LACKS.search(window) \
                     and SKIPPED.search(window):
                 return window
     return None

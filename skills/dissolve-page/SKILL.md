@@ -84,7 +84,11 @@ never ask ([`start-or-file`](../../shared/workflow/start-or-file.md)).
 - Keep a heading's explicit id when its section moves (`# The anatomy of a learning system {#sec-anatomy}`).
 - List the section headings of every page that gave or received content.
   A moved unit often arrives without the heading it sat under ([`grouping-levels`](../../shared/writing/grouping-levels.md#check-the-headings-of-every-page-you-change)).
-- Add the ids this PR moves to the redirect script's map and its hidden `<span id>` list.
+- First check `_quarto*.yml` for an `anchor-index.py` post-render step.
+  A site with it sends `page.html#id` to the page that holds the id now, so skip the redirect map in this step and in step 5 for an unrenamed id that one page holds
+  ([ai-config#6115](https://github.com/Morrison-Lab/ai-config/issues/6115)).
+  There, add a map entry only for an id that was renamed on the way, that is still on the old page, or that several pages hold.
+- On a site without that step, add the ids this PR moves to the redirect script's map and its hidden `<span id>` list.
   Retarget the links that name those ids (`<page>.qmd#fig-x` to `<new-page>.qmd#fig-x`), which are few because the ids are new to the map.
   Links to ids that earlier splits already moved off the page keep working through the redirect and wait for step 5.
 - Turn the page into a stub: `format: html: default` only (a deck with one slide fails the site check, and the handout has no content), `search: false`, the redirect include, and a short list of the pages that now hold the content.

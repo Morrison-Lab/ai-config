@@ -510,7 +510,10 @@ NOTE = (
     "shipped half of it, the decision that was already taken. A body-only "
     "read cannot support a claim about what the issue still needs.\n\n"
     "    gh issue view {n} --comments    (gh pr view {n} --comments for a "
-    "pull request)\n\n"
+    "pull request)\n"
+    "    gh api repos/<owner>/<repo>/issues/{n}/comments    (where `gh issue "
+    "view` is refused, as in a cloud session)\n\n"
+    "Write the number out: a read through a loop variable is not seen.\n\n"
     "Also worth one look: whether the work landed already --\n\n"
     "    git log --oneline -20 | grep -i '#{n}'\n\n"
     "Measured twice on the same repository (ai-config#3823). The second time, "
@@ -685,7 +688,7 @@ def main() -> int:
                 f"Unread-issue reminder: #{n} is reported as open or blocked, "
                 f"but its comments were never read. Run "
                 f"`gh issue view {n} --comments` (`gh pr view` for a pull "
-                f"request) before asserting what it needs.")
+                f"request) or `gh api repos/<owner>/<repo>/issues/{n}/comments` before asserting what it needs.")
         print(json.dumps(out))
     except Exception:
         return 0

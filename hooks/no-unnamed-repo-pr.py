@@ -356,7 +356,8 @@ def brief_scope(first_prompt):
     configured repos and in any repo the ask or the coordinator's brief names. Only the first prompt counts:
     a later message carrying the same markup is not the harness's spawn message.
     """
-    text = html.unescape(first_prompt or "")
+    # A block the user pasted is not the harness's spawn message (ai-config#5832).
+    text = html.unescape(PASTED.sub(" ", first_prompt or ""))
     listed = PROJECT_REPOS.search(text)
     lines = listed.group(1).splitlines() if listed else []
     keys = {k for k in (_key(line.strip().lstrip("-").strip()) for line in lines) if k}

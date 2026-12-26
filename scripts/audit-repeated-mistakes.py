@@ -18,7 +18,8 @@ It reads public repositories only: the report is public, and the built-in
 token sees no others. Private repositories have the pull request check alone.
 
 The report goes to stdout. Exit status: 0 for nothing to report, 1 when there
-is something, 2 when a part could not be read, which is never a pass.
+is something, 2 when a part could not be read, which is never a pass, and 3 when
+a past mistake would get through today, which a pull request here must not merge with.
 """
 import argparse
 import csv
@@ -220,7 +221,7 @@ def grouped(name, lines):
 
 
 def audit(gha, rows, repos, days, folder, source):
-    """(report lines, whether anything was found, what could not be read)."""
+    """(report lines, what could not be read, exit status)."""
     unread, missed, got_past, no_caller = [], [], [], []
     for row in rows:
         reason, why = attempt(lambda row=row: replay(gha, row, folder, source))
@@ -250,7 +251,13 @@ def audit(gha, rows, repos, days, folder, source):
         f"Replayed {len(rows)} past mistakes and read {len(repos)} public repositories. "
         "Private repositories are not covered here.",
     ]
-    return report, bool(missed or got_past or no_caller), unread
+    if unread:
+        status = 2
+    elif missed:
+        status = 3
+    else:
+        status = int(bool(got_past or no_caller))
+    return report, unread, status
 
 
 def main():
@@ -269,10 +276,10 @@ def main():
         print(f"::error::{err}", file=sys.stderr)
         return 2
     with tempfile.TemporaryDirectory() as folder:
-        report, found, unread = audit(args.gha, rows, repos, args.days, folder, args.source)
+        report, _, status = audit(args.gha, rows, repos, args.days, folder, args.source)
     text = "\n".join(report)
     print(text if len(text) <= MAX_REPORT else text[:MAX_REPORT] + "\n\nCut short here.")
-    return 2 if unread else int(found)
+    return status
 
 
 if __name__ == "__main__":

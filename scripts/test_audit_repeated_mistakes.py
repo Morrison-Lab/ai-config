@@ -4,6 +4,7 @@ import importlib.util
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -66,27 +67,27 @@ class AuditTest(unittest.TestCase):
         return git(self.site, "rev-parse", "HEAD")
 
     def audit(self, file="page.qmd", says="Bad", commit=None):
-        """Runs the audit over the one repository; returns (report text, found, unread)."""
+        """Runs the audit over the one repository; returns (report text, exit status, unread)."""
         row = {
             "mistake": "A bad page", "repo": "site", "base": self.base,
             "commit": commit or self.mistake, "check": "check-bad", "file": file, "says": says,
         }
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
-        report, found, unread = audit.audit(
+        report, unread, status = audit.audit(
             self.gha, [row], ["site"], 8, work.name, str(self.root / "source")
         )
-        return "\n".join(report), found, unread
+        return "\n".join(report), status, unread
 
     def test_a_caught_mistake_is_not_reported(self):
         self.commit(".github/workflows/content-checks.yml", CALLER)
-        report, found, unread = self.audit()
-        self.assertFalse(found or unread, report)
+        report, status, unread = self.audit()
+        self.assertEqual((status, unread), (0, []), report)
 
     def test_a_guard_that_went_quiet_is_reported(self):
         self.runner.write_text(RUNNER.replace('"bad" in', '"worse" in'), encoding="utf-8")
-        report, found, _ = self.audit()
-        self.assertTrue(found)
+        report, status, _ = self.audit()
+        self.assertEqual(status, 3)
         self.assertIn("no longer reports site@" + self.mistake[:8], report)
 
     def test_a_finding_elsewhere_does_not_count_as_caught(self):
@@ -102,7 +103,8 @@ class AuditTest(unittest.TestCase):
     def test_a_check_that_could_not_look_is_never_a_finding(self):
         skip = 'print("content-checks: 1 check(s) to run")\nprint("::warning::Could not diff. Skipping.")\n'
         self.runner.write_text(skip, encoding="utf-8")
-        report, found, unread = self.audit()
+        report, status, unread = self.audit()
+        self.assertEqual(status, 2)
         self.assertIn("could not look", "".join(unread))
         self.assertNotIn("no longer reports", report)
 
@@ -150,8 +152,8 @@ class AuditTest(unittest.TestCase):
 
     def test_what_reached_the_default_branch_this_week_is_reported(self):
         self.commit("new.qmd", "bad", date=NOW)
-        report, found, _ = self.audit()
-        self.assertTrue(found)
+        report, status, _ = self.audit()
+        self.assertEqual(status, 1)
         self.assertIn("site: 1 from `check-bad`, at `new.qmd:1`", report)
 
     def test_a_repository_that_runs_no_checks_is_listed(self):
@@ -170,6 +172,14 @@ class AuditTest(unittest.TestCase):
     def test_a_missing_repository_is_never_a_pass(self):
         _, why = audit.attempt(lambda: audit.clone("gone", self.root, str(self.root / "source")))
         self.assertIn("failed", why)
+
+    def test_an_unread_part_outranks_a_missed_replay(self):
+        quiet = RUNNER.replace('"bad" in', '"worse" in')
+        self.runner.write_text(quiet, encoding="utf-8")
+        with unittest.mock.patch.object(audit, "last_week", side_effect=audit.AuditError("gone")):
+            report, status, _ = self.audit()
+        self.assertEqual(status, 2)
+        self.assertIn("no longer reports", report)
 
     def test_long_lists_name_the_first_places(self):
         lines = [f"::error title=check-bad,file=p{i}.qmd,line=2::Bad." for i in range(5)]

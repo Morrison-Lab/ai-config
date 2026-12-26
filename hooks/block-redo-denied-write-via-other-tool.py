@@ -528,7 +528,9 @@ def _shell_targets(tool_input):
                         num = int(tok)
             if num is None:
                 continue
-            repo = repo.lower() if repo else None
+            # gh takes `-R [HOST/]OWNER/REPO`, and the MCP tools name no host
+            # (ai-config#6356).
+            repo = "/".join(repo.lower().split("/")[-2:]) if repo else None
             out.append((repo, num, verb))
             if verb == "close" and any(
                     t in ("-c", "--comment") or t.startswith("--comment=")

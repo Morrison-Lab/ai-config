@@ -93,6 +93,10 @@ that issue tracks both.
   Then a later conflict-resolving merge stays under the cap.
 - **Do:** when a push is denied, report it and split.
   `ALLOW_LARGE_PR=1` is for mechanical or stacked PRs.
+- **Do:** when an over-cap PR must ship whole, as a new gha check must, cut what it says twice, then push:
+  a docstring that restates the reference page, or a comment that the page's example repeats.
+  That took 36 lines off [gha#2267](https://github.com/Morrison-Lab/gha/pull/2267), enough to reach the cap.
+- **Don't:** ask for `size-exempt` on a PR that is not mechanical.
 - **Don't:** build a 500-line single-concern PR and rely on the merge-from-base exemption to keep it pushable.
 - **Don't:** run `git checkout <commit> -- <file>` to carry a change onto a newer base.
   It carries the whole old file, so it silently reverts what `main` changed since the branch point

@@ -11,8 +11,9 @@ import re
 import sys
 
 # `untested.py` is the hook that scripts/test_test_hooks.py plants to check this very line, so every run of
-# that suite prints it, in CI too (ai-config#2988).
-MISSING = re.compile(r"FAIL:\s+hooks/(?!untested\.py)[^\s]+\.py has no test \((test-[^)]+\.py)\)")
+# that suite prints it, in CI too (ai-config#2988). `tmp_mut_*.py` is a mutated copy that a mutation run
+# leaves for a moment, so no test is owed for it (ai-config#6273).
+MISSING = re.compile(r"FAIL:\s+hooks/(?!untested\.py|tmp_mut_)[^\s]+\.py has no test \((test-[^)]+\.py)\)")
 
 
 def scan(path):

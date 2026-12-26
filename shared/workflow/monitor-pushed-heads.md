@@ -37,4 +37,7 @@ The budget ran out twice more on 2026-11-19, from CI watchers polling every few 
 To wait for CI, subscribe to the PR or schedule one wake for when it should finish, and check `gh api rate_limit`, which costs nothing, before a batch of reads.
 
 - **Do:** subscribe to the PR, or poll no faster than every two minutes (`gh pr checks N --watch --interval 120`), and keep a head's annotations from the first read, as `hooks/no-tight-github-polling.py` and the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#github-polling-that-drains-the-shared-budget) checklist require.
+- **Do:** to wait a few minutes in a cloud session, run a background `sleep N; echo done` sized to the job, then read the result once when it fires.
+  `no-tight-github-polling` and `prefer-mcp-over-bash-in-cloud` each refused a loop around `gh api`, and both pass this form
+  ([ai-config#6222](https://github.com/Morrison-Lab/ai-config/issues/6222)).
 - **Don't:** run `gh pr checks --watch` at its 10-second default, loop a short `sleep` around a GitHub call, or read the same head's annotations again.

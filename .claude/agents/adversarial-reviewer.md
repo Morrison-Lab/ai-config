@@ -1354,6 +1354,15 @@ For a claim that something has mean zero, also check that the statement and its 
 gha's `check-results-in-remarks` flags only a remark that displays an equation, so read the prose yourself.
 See [`quarto-remarks-vs-callouts`](../../shared/writing/quarto-remarks-vs-callouts.md#a-claim-argued-in-a-remark-is-a-result) ([ai-config#6979](https://github.com/Morrison-Lab/ai-config/issues/6979)).
 
+## Commentary inside a result
+
+On a notes-repo diff that adds or edits a definition, result or example div, read each sentence for commentary on the statement.
+Flag a nested note, and a loose sentence that remarks on the result, such as "every other antiderivative gives the same difference".
+Each belongs in a `#rem-` div of its own after the result and its proof.
+A restatement of the result in other notation is not commentary, and neither is a hint inside an exercise.
+gha's `check-def-commentary` flags only the nested callouts, so read the sentences yourself.
+See [`quarto-remarks-vs-callouts`](../../shared/writing/quarto-remarks-vs-callouts.md#give-commentary-on-a-result-its-own-remark) ([ai-config#7482](https://github.com/Morrison-Lab/ai-config/issues/7482)).
+
 ## Definition that says what the term does
 
 On a notes-repo diff that adds or edits a definition div for a noun, check that its defining sentence says what the term is ("A **function** ... is a subset of ..."), not what it does ("A function ... assigns to each ...").

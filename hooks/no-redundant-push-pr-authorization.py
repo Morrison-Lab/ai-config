@@ -14,8 +14,8 @@ because they need explicit authorization under the merge and push safeguards.
 An explicit request remains permitted when the transcript says the membership
 or access gate for an external repository is unverified: that gate is stricter
 than the ordinary standing grant.
-So does a request that names a repository `no-unnamed-repo-pr.py` refused a PR
-in, since asking the user is the only remedy that refusal offers (ai-config#6136).
+So does a request whose own sentence names a repository
+`no-unnamed-repo-pr.py` refused a PR in, since asking the user is the only remedy that refusal offers (ai-config#6136).
 
 The reader is imported from ``no-offer-to-file.py`` so project-thread reply
 payloads, Antigravity transcripts, and code-fence stripping stay consistent.
@@ -90,9 +90,10 @@ def scope_denied_repos(path):
 
 
 def asks_about_denied_repo(path, text):
-    """True when the reply names a repository the scope hook refused, by full or short name."""
-    words = set(re.findall(r"[\w.-]*\w", text.lower()))
-    return any(repo.split("/")[1] in words for repo in scope_denied_repos(path))
+    """True when every sentence that asks names a refused repository, by full or short name."""
+    names = {repo.split("/")[1] for repo in scope_denied_repos(path)}
+    asks = [ask for ask in re.split(r"[.?!]\s|\n", text) if RX.search(ask)]
+    return bool(asks) and all(names & set(re.findall(r"[\w.-]*\w", ask.lower())) for ask in asks)
 
 
 def main() -> int:

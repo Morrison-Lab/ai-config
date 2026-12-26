@@ -20,10 +20,10 @@ so the chain reaches the reader rather than stopping one hop short.
 
 When a PR description or commit message says content was adapted from, based on or inspired by a source, or links an outside page as the material's origin, the changed page credits that source too, in the same PR.
 Writing the credit in the PR is a sign the page owes one, not a substitute for it.
-Check this by hand before pushing: every source the PR body or a commit names appears on a changed page.
+Before pushing, check that every source the PR body or a commit names appears on a changed page.
 A link given only as evidence (a bug report, a tool's source code) is not a source.
-[gha#2361](https://github.com/Morrison-Lab/gha/pull/2361) proposes `check-source-credits` to automate this check, with `source-credit-ok: <reason>` in the PR body for evidence links;
-until it merges and a repository calls it, nothing enforces the rule.
+gha's `check-source-credits` ([gha#2361](https://github.com/Morrison-Lab/gha/pull/2361)) fails a PR that misses one, in a repository that calls it, and takes `source-credit-ok: <reason>` in the PR body for evidence links.
+Where no workflow calls it, check by hand.
 That check cannot see adaptation nobody named, so the reviewer still reads added content for structure, lists or examples that follow an outside work with no credit anywhere.
 
 - **Do:** add the page's Source callout or "Source:" line in the same commit that writes "adapted from" into the PR.

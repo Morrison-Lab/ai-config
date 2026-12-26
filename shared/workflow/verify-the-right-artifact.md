@@ -99,8 +99,8 @@ passed, because the skill was self-consistent --- the falsehood lived in the
 The delegating skill is `skills/clean-git/SKILL.md`, added by that PR, and the
 delegate is [`clean-worktrees`](../../skills/clean-worktrees/SKILL.md) step 2,
 which runs `git worktree prune -v` rather than `--dry-run`.
-Note that a grep of `main` cannot corroborate this while #1849 is unmerged,
-since the delegating skill does not exist there yet --- which is the case for
+A grep of `main` could not corroborate this until #1849 merged,
+since the delegating skill did not exist there --- which is the case for
 citing the PR rather than the file.
 Fixed in `c59ae986` by narrowing the gate's invariant to "nothing that can lose
 work happens before confirmation".)

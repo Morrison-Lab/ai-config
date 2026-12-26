@@ -473,7 +473,7 @@ Three things to know, in the order they bite.
   placeholders in an earlier step and pass the result as a step output
   ([lds#3559](https://github.com/Morrison-Lab/lds/pull/3559)).
   [ai-config#6357](https://github.com/Morrison-Lab/ai-config/pull/6357)
-  (open as of 2026-12-02) makes `check-pr-fully-clean.py` fail a head with
+  makes `check-pr-fully-clean.py` fail a head with
   such a run ([ai-config#6325](https://github.com/Morrison-Lab/ai-config/issues/6325)).
 - **Sweep by grep, and re-grep after every fix.**
   A partial rename leaves the repo worse off than before, because the workflows

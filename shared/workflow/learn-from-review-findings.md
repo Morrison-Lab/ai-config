@@ -21,6 +21,9 @@ So when you Address a finding --- as opposed to Rebut or Defer it, per [`ardi`](
    `python3 scripts/check-pr-citations.py --base origin/main --self <your PR number>` is the companion for PR numbers (ai-config#1445).
    It reads each `#N` in your added prose against that PR's live state, and reports an unhedged citation of a PR that is still open or closed unmerged ("which is what #1413 then did"), and a hedge on a PR that has since merged ("not yet merged").
    Writer: before a push, hedge or rewrite each flagged sentence, and hedge by stating the PR's state as of a time.
+   With `--self`, it also reads the whole repository for a hedge about your own PR (`expires-on-merge`), which your merge makes false in a file your diff may not touch (ai-config#3672).
+   Rewrite each one in the same PR as it will read after the merge.
+   `--all` lists the hedges that have already expired, whoever's PR they cite.
    Reviewer: re-run it at the head you review, since a PR can merge between rounds, and read its `N citations examined, M resolved` line, because a run that resolved nothing says nothing.
 
 The UMS pass itself now fires earlier than Address: on *reading* the review,

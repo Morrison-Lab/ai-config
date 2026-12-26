@@ -931,7 +931,7 @@
   Whether it never resumed or its report was lost is not established.
   The next heartbeat (17:17 PT) ended in `no_reply_needed` without looking at the worktree, and the work sat idle until the user asked "did you stop working?" at 22:29 PT.
   - **Do:** when a notice says an agent is "waiting on its own background work", arm a one-shot wake to check its worktree, due shortly after that check run should finish (on sparta, about 60 minutes out).
-  - **Do:** on every heartbeat, run `git -C <worktree> log --oneline -3` for each in-flight item and act on any commit newer than the last report received.
+  - **Do:** on every heartbeat, run `python3 scripts/heartbeat-worktree-check.py <worktree>=<time of its last report>` with one argument for each in-flight item ([ai-config#4974](https://github.com/Morrison-Lab/ai-config/issues/4974)), and act on each commit it lists.
   - **Don't:** end a heartbeat with nothing to report while an item waits on an agent you have not confirmed is still running.
 - Before trusting a subagent's claim that it pushed a specific fix commit, independently verify the SHA actually reached the remote --- `gh pr view <N> --json headRefOid` (or `git ls-remote origin <branch>`) compared against the claimed SHA --- rather than trusting narrative confidence in the report.
   A subagent reported "both fixed, pushed in f7d5c60" with full circumstantial detail (file names, line numbers, a plausible-sounding diff); the commit was never actually on the remote branch, and only an independent PR-state check caught it before it was reported upstream as done.

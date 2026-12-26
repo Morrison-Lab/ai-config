@@ -455,6 +455,7 @@ Work GitHub issue <strong>#<n></n></strong> (“
 &lt;section id="work-the-dependent-remainder-serially-orchestrator" class="level3"&gt;
 &lt;h3&gt;5. Work the dependent remainder serially (orchestrator)&lt;/h3&gt;
 &lt;p&gt;After the parallel wave, run the &lt;strong&gt;dependent remainder&lt;/strong&gt; through the normal serial &lt;a href="../gii/SKILL.md"&gt;&lt;code&gt;gii&lt;/code&gt;&lt;/a&gt; loop — it stacks branches and handles same-file ordering correctly. Don’t try to parallelize it. GII keeps going through that remainder without pausing for merges — a clean-but-unmerged base is stacked on, not waited on (see &lt;a href="../../shared/workflow/stack-dont-pause.md"&gt;&lt;code&gt;stack-dont-pause&lt;/code&gt;&lt;/a&gt;).&lt;/p&gt;
+&lt;p&gt;While agents are out, run &lt;code&gt;python3 scripts/heartbeat-worktree-check.py &lt;worktree&gt;=&lt;time of its last report&gt;&lt;/code&gt; on every heartbeat, with one argument per agent (&lt;code&gt;=never&lt;/code&gt; before its first report). It lists commits that no report covers, which is how an agent that stopped while “waiting” shows up.&lt;/p&gt;
 &lt;/section&gt;
 &lt;section id="combined-report-orchestrator" class="level3"&gt;
 &lt;h3&gt;6. Combined report (orchestrator)&lt;/h3&gt;

@@ -145,6 +145,12 @@ An agent does these things in addition:
 - **Do:** list, in the PR body of a move, each example or transition left behind and the lead-in or rewrite it got.
 - **Do:** do the after-removal read on the rendered page (the PR preview or a local render), from the heading above the first cut to the heading below the last, before the PR goes to a reviewer or onto a merge card.
   The source diff hides what an include, an inline value, or a link's text does to the sentence around it.
+- **Do:** after you insert a sentence, read the first words of the next one.
+  A "For example", "So" or "This" there leaned on the sentence that is now one place too far back, so move the insertion or reword the opening.
+  On mds#1052 a sentence about the value at zero went in between a formula and the "For example" that computes one of its values, at 1.5
+  (Ezra, 2026-12-25: "is 'For example,' a non sequitur", and "you should have rechecked narrative flow after inserting content?").
+  gha's [`check-stranded-transitions`](https://morrison-lab.github.io/gha/reference/check-stranded-transitions.html) warns on an unchanged line that opens this way after its passage was replaced.
+  It cannot see a transition whose own line the diff edits, or one that opens in other words, so it does not replace the read.
 - **Don't:** count term-link, link and lone-subfloat checks going green as that read.
   On sds#717 (2026-12-13, Ezra: "are you checking that what's left behind is coherent?") every check passed while the page held a dropped word ("using and the `cv_mse()` function"), a parenthetical whose link text was a stranded title ("what the cross-validation estimate estimates"), and an example that still leaned on an lds exercise for its setup.
 - **Don't:** call a move done because the moved text landed and every link resolves;

@@ -63,7 +63,7 @@ done
 - Never lose content: moved or removed text goes to the repository's outtakes location, not the bin ([`prefer-optionality-over-removal`](../../shared/principles/prefer-optionality-over-removal.md#what-counts-as-kept)).
 - Text copied back from the outtakes is deleted from the outtakes file in the same PR, with the file and its disabled include when the file is empty, and text sent to the outtakes is deleted from the page ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#restored-content-is-deleted-from-the-outtakes)).
   Name the outtakes file you trimmed, and the text deleted from it, in the PR description, or, when an opt-out keeps the outtakes copy, the outtakes file and the opt-out's reason.
-- Keep the page readable after each move, link-out or duplicate cleanup: reread the text around every cut and insertion, and give an example whose definition or result moved away a linked lead-in to what it applies, rather than copying the definition back ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#keep-the-narrative-intact-around-every-insertion-and-removal)).
+- Keep the page readable after each move, link-out or duplicate cleanup: reread the text around every cut and insertion, the first words of the sentence after it included, and give an example whose definition or result moved away a linked lead-in to what it applies, rather than copying the definition back ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#keep-the-narrative-intact-around-every-insertion-and-removal)).
 - A move across repositories is a separate PR per repository, stacked, with the issue linked in GitHub's relationships field.
   Use [`send-notes`](../send-notes/SKILL.md) to route content to the destination repo.
 
@@ -87,6 +87,7 @@ Read these, rather than working from memory:
   Move commentary nested in a definition, result, or example, whether a callout or a loose sentence, into a remark of its own after it ([same file](../../shared/writing/quarto-remarks-vs-callouts.md#give-commentary-on-a-result-its-own-remark)).
   First [classify the note](../../shared/writing/quarto-remarks-vs-callouts.md#classify-a-note-before-you-move-it): one with a hypothesis and a conclusion is a result, not a remark.
 - Derivations and displayed equations: check that [every step has its reason beside it](../../shared/writing/math-derivation-steps.md#give-every-step-a-reason),
+  that ["by definition" names and links the definition](../../shared/writing/math-derivation-steps.md#label-a-step-that-applies-a-definition-and-link-the-definition),
   and that [each display says where it holds, with quantifier symbols](../../shared/writing/math-derivation-steps.md#say-in-the-display-where-it-holds-with-quantifier-symbols).
 - Definitions of a rate, a score or any other statistic: define the quantity as its estimand first, then its formula in the data as the estimate, with its own div and an estimate macro ([`notes-content-rules`](../../shared/writing/notes-content-rules.md#state-the-estimand), and psw's [Distinguish estimands from estimators](https://morrison-lab.github.io/psw/chapters/statistical-terms.html#distinguish-estimands-from-estimators)).
   [lds#3974](https://github.com/Morrison-Lab/lds/pull/3974) did so for the false negative rate, which the page had defined only as a fraction of counts.

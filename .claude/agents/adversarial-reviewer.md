@@ -197,7 +197,9 @@ Flag, quoting the passage:
 
 - a paragraph that does not follow from the one before it, such as a dataset introduced with no question that needs its data;
 - an exercise or example that needs a table, figure, term or dataset the page shows only later, including one that appears only in its own solution;
-- a definite reference ("the question", "the examples", "this data") to something neither this page nor an earlier one stated, and a figure said to ask a question the text never asks.
+- a definite reference ("the question", "the examples", "this data") to something neither this page nor an earlier one stated, and a figure said to ask a question the text never asks;
+- a "For example", "So" or "This" just after an inserted, removed or rewritten passage that no longer follows from the sentence before it, even when its own line is unchanged
+  ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#keep-the-narrative-intact-around-every-insertion-and-removal)).
 
 gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454)), in a repository that calls it, warns on three cases:
 
@@ -232,6 +234,7 @@ Do not flag an existing step the diff does not touch: the rule carries no sweep.
 On a diff that adds or edits a displayed derivation of three or more steps, read the reason beside each line, the first equality included, and flag a line with nothing beside it
 ([`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#give-every-step-a-reason)).
 Flag a derivation introduced as "from the definition" whose first right-hand side is not the definition's own form.
+Flag "by definition", in prose or beside a step, that does not name and link the definition.
 Flag an equation displayed on its own that holds only for some values and does not say which in the display, a derivation whose introducing sentence does not say which, and a display that spells out "for all" or "there exists" where the symbol belongs
 ([`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#say-in-the-display-where-it-holds-with-quantifier-symbols)).
 Do not flag a line the diff does not touch, or a step that is only arithmetic on numbers.

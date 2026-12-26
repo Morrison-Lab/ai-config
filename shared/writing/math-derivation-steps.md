@@ -711,6 +711,13 @@ and may take it for a derived fact (Ezra, 2026-12-02, lds#3538,
 - **Don't:** label it with a description of the quantity ("variance of a prediction"),
   or link a page-local display equation as if that were the definition.
 
+Running prose follows the same rule: "by definition" names the definition and links it
+(Ezra, 2026-12-25, on "By definition $G(0) = 0$" in mds#1052: "which definition?").
+gha's [`check-step-reasons`](https://morrison-lab.github.io/gha/reference/check-step-reasons.html) flags one that names none.
+
+- **Do:** write `By the definition of the [accumulation function](#def-accumulation-function), $G(0) = 0$.`
+- **Don't:** write "By definition, $G(0) = 0$."
+
 Apply the definition or result in the form the notes state it, too
 (Ezra, 2026-12-02, lds#3538).
 Read the form from the canonical definition's own display equation,

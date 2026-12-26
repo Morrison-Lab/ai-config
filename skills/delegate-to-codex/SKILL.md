@@ -192,6 +192,17 @@ Then poll for `$WORK/DONE` in a **background Bash task** (so the wait itself
 doesn't hit the foreground timeout), reading `$WORK/status.log` for per-item
 exit code / byte count / `RATELIMIT` flags.
 
+### Call `codex review` on a branch
+
+Measured on qwt#247, 2026-12-10 ([ai-config#6652](https://github.com/Morrison-Lab/ai-config/issues/6652)).
+
+- **Do:** run `codex review --base origin/main` with no prompt.
+  For a focused prompt, save the diff and pass it to `codex exec -s read-only`.
+- **Do:** save the output, which was about 1 MB of traces, count the findings with `grep -c '\[P[0-3]\]'`, and read only the end.
+- **Do:** check each finding against the source before acting on it.
+  One P2 named `quarto.project.profiles`, and Quarto 1.10.18 defines `project.profile`.
+- **Don't:** pass `--base` and a prompt together: it exits with "the argument '--base <BRANCH>' cannot be used with '[PROMPT]'".
+
 ### 3a. Send the fix for a Codex mistake back to Codex, with its own UMS pass
 
 Inferred from Ezra's `agy` directive (2026-09-02, [ai-config#3073](https://github.com/Morrison-Lab/ai-config/issues/3073)).

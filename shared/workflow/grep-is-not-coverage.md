@@ -432,6 +432,14 @@ it ships only in #1849, which was open at review time and remained open when thi
 Resolved in [review comment 3834476527](https://github.com/Morrison-Lab/ai-config/pull/1864#discussion_r3834476527): "Your greps finding nothing is itself part of the record...
 `clean-git` does not exist on `main`... so no search of `main` can corroborate the anecdote.")
 
+A grep of `main` cannot see what an open pull request adds.
+On 2026-12-10 a session that was asked whether we link to a page answered "no" from `main` and began a duplicate,
+while an open csci201 pull request already added the link
+([ai-config#6644](https://github.com/Morrison-Lab/ai-config/issues/6644)).
+
+- **Do:** answer "do we have, link or cover X" in two parts, "on main" and "in open pull requests", and search the diffs of the open ones before starting a new one for X.
+- **Don't:** say X is absent after searching only the default branch.
+
 ## A non-null result has the same defect, when the hits go unenumerated
 
 Everything above governs a grep that returns **nothing** and a conclusion

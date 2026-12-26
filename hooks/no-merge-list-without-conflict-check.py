@@ -23,7 +23,8 @@ The miss is decidable from the transcript:
 
 DENIES an mcp__hearthbot__ reply, post_message, update_message, edit_message,
 message_coordinator or message_thread in that case. One PR alone is not a
-list. A ref after "closes", "fixes", "see", "stacked on" and the like is a
+list, and nor is one PR in each of several repositories: two PRs of different
+repositories cannot conflict (ai-config#6649). A ref after "closes", "fixes", "see", "stacked on" and the like is a
 mention, not a listed PR, and in a list item (a bullet, a number or a table
 row) only the first ref is the listed PR. Saying the cross-PR conflicts are
 unverified passes for the sentence, list or group it is said of, as does a
@@ -216,6 +217,14 @@ def _distinct(refs):
     return {(r, n) for r, n in refs if r or n not in named}
 
 
+def _comparable(refs):
+    """The refs that share a repo with another ref; every ref when one names no repo."""
+    repos = [r for r, _ in refs]
+    if None in repos:
+        return refs
+    return {(r, n) for r, n in refs if repos.count(r) > 1}
+
+
 def turn_checks(path, sib):
     """(repos an overlap run covered, any_repo) since the last user turn."""
     calls, errored = {}, {}
@@ -305,7 +314,7 @@ def denial(payload):
     if not isinstance(text, str) or not text.strip():
         return None
     sib = _sibling()
-    refs = _distinct(listed_prs(text, sib))
+    refs = _comparable(_distinct(listed_prs(text, sib)))
     # A list is two or more PRs; _distinct already folded a bare #N into the
     # repo-qualified ref with its number, so lds#12 and mlg#12 count as two.
     if len(refs) < 2:

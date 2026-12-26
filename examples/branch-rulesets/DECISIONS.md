@@ -21,7 +21,7 @@ The rule was merged in [ai-config#4672](https://github.com/Morrison-Lab/ai-confi
   The apply used `mcs=qwt` and `mcsg=grt`, so `mcs` got `qwt`'s example and `mcsg` got `grt`'s.
 - **Applied the same day** from cf463-02 with `apply-all.sh --apply`, after a dry run:
   - `gw` got `rpt`'s example.
-  - `ids`, `cds`, `career` and `mcs` got `qwt`'s.
+  - `ids`, `cds` (now `acc`), `career` and `mcs` got `qwt`'s.
   - `mcsg` got `grt`'s.
   - `dlg`, `dds`, `grt`, `qet`, `qmt`, `lds-site`, `gla`, `glr`, `stats-allowlist`, `swc`, `canvas`, `test.quarto.website`, `demo2` and `slidebreak` got `base.json`.
   - A fresh dry run then showed no repo without a ruleset.

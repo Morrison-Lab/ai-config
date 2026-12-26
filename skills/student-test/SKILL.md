@@ -86,6 +86,11 @@ It applies equally to the CSCI 481 assessments in `Morrison-Lab/dlg`, which copy
    Check the real student render against anything about formatting, and re-derive anything called a key error.
 7. **Write the report** to the repository's report folder (`reports/student-test/<date>-<topic>/` in the assessment repository, `mlg` or `dlg`): a README table of item, score and tools allowed, plus the grader reports and the student answers.
    Open it as a PR.
+   - **Do:** correct a factual slip in a student or grader file in place, and say in the report README what was corrected.
+     Tie each timing or judgment claim in the README to the grader reports that made it, by name.
+   - **Don't:** rebut a review finding on a report file by calling the file a verbatim record, or write "every grader" when two said so
+     ([ai-config#6532](https://github.com/Morrison-Lab/ai-config/issues/6532): six review rounds, nearly all on the README's prose).
+
    Fixing the assessment wording is a separate PR per item.
 8. **Pilot first when new.**
    Run one homework and one exam, report the method, and then run the rest unless the pilot shows the method is broken.

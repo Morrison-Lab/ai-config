@@ -13,6 +13,11 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
 
 [ai-config#5117](https://github.com/Morrison-Lab/ai-config/pull/5117) took four pushes because scripts that decide each miss ran only in CI and review (2026-11-08).
 
+- **Do:** before the first push of a hook that parses shell commands or prose, write a list of the forms an agent would really produce, and run the hook on each:
+  wrappers (`sudo`, `uv run`, `{ ...; }`), options that take a value (`git --git-dir`, `make -C`), quoting, `bash -c`, absolute paths, negations, and synonyms.
+  Add a test for each form that the hook gets wrong.
+  [ai-config#6409](https://github.com/Morrison-Lab/ai-config/pull/6409) skipped the list and took 18 review rounds, nearly every one for one more form ([ai-config#6422](https://github.com/Morrison-Lab/ai-config/issues/6422)).
+  A form outside the list is where [`avoid-rabbit-holes`](avoid-rabbit-holes.md) applies.
 - **Do:** run `python3 scripts/check-text-encoding.py` (every `open()` takes `encoding="utf-8"`), `python3 scripts/check-hook-output-shape.py` (a Stop hook's test parses the output and asserts `decision` and `reason`), and `python3 scripts/check-hook-catalog.py` before pushing.
 - **Do:** make a test's fake `gh`, `glab` or other program exit 1 on a call it does not expect, so a hook that asks the wrong question fails its test.
   A reviewer asks which argument the fake would reject.

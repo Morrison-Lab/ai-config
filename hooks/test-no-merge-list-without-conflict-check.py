@@ -187,7 +187,13 @@ CASES = [
     ("'can merge now, in that order' denies",
      "lds#3501 and lds#3502 can merge now, in that order.", (), True, {}),
     ("two repos' PRs with one number are two PRs",
-     "lds#12 is ready for merge, and mlg#12 is ready for merge.", (), True, {}),
+     "lds#12 is ready for merge, and mlg#12 and mlg#13 are ready for merge.", (), True, {}),
+    # ai-config#6649: PRs of different repositories cannot conflict with each other.
+    ("one PR in each of two repos passes",
+     "lds#12 is ready for merge, and mlg#12 is ready for merge.", (), False, {}),
+    ("a merge order with one PR per repo passes",
+     "### MERGE ORDER\n\n1. csci201#126\n2. ifp#17\n", (), False, {}),
+    ("a bare number may be of either repo", "Merge list: lds#12 then #13.", (), True, {}),
 ]
 
 

@@ -290,7 +290,8 @@ READERS = [
     ("no-macro-claim-without-definition", lambda m, p: m.defined_names(p),
      "get_file_contents", {}, r"\newcommand{\foo}{x} \def\bar{y}", []),
     ("no-memory-only-learning", lambda m, p: m.owed(p), "issue_write", {}, "ok", MEMORY),
-    ("no-owner-silence-while-pr-waits", lambda m, p: m.scan(p), "create_pull_request", {}, "ok", []),
+    ("no-owner-silence-while-pr-waits", lambda m, p: m.scan(p), "create_pull_request", {}, "ok",
+     [use("mcp__hearthbot__react", {})]),  # it reads only a project thread (ai-config#6136)
     ("no-ready-before-preview", lambda m, p: m.turn_state(p), "push_files", {}, "ok", PREVIEW),
     ("no-unchecked-empty-pr-claim", lambda m, p: m.scan(p), "pull_request_read", PULL, "ok", []),
     ("no-unfetched-pr-state-claim", lambda m, p: m.turn_reads(p), "pull_request_read", PULL, "ok", []),

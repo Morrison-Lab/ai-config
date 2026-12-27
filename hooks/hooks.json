@@ -845,6 +845,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-remove-working-folder.py",
+            "timeout": 10,
+            "script": "no-remove-working-folder.py",
+            "why": "ai-config#7643: on 2026-12-27 a session removed the worktree it was working in, and every later tool call was refused, so two unpushed branches were lost. DENIES git worktree remove/move, rm -r, rmdir and mv of the payload's cwd or a folder that holds it. ALLOW_REMOVE_WORKING_FOLDER=1 overrides."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-blanket-worktree-force-remove.py",
             "timeout": 20,
             "script": "warn-blanket-worktree-force-remove.py",

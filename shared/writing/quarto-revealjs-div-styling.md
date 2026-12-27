@@ -6,7 +6,6 @@ psw holds the rule: [Structure slides for the reader](https://morrison-lab.githu
 Read that section for what goes on a slide, speaker-notes remarks, proofs, and when to leave a slide long.
 
 This file holds only what an agent needs in addition.
-psw does not state the font-size rule (read 2026-12-26), so this file does.
 psw keeps body text off section slides, and this file adds how to do that once for a whole project.
 
 ## Give slides the same div boxes and colors as HTML
@@ -24,11 +23,9 @@ commentary begins", stated as a general principle for every project.)
 
 ## Slide text fills the slide
 
-Do not shrink the base font of a `revealjs` deck (for example with
-`smaller: true`).
-A shrunken base leaves most of a short slide empty, as on the lds big-ideas deck.
-Keep the default size, and split a dense slide rather than shrinking the font.
-Check the rendered deck in the light and dark palettes: sweep every slide with
+psw holds the rule: [keep a deck's text at the default size of its theme, or larger](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#keep-slide-text-at-its-default-size).
+
+To check it, read the rendered deck in the light and dark palettes: step through every slide with
 `Reveal.next()`, count the slides that scroll, and look at the densest ones
 (long solutions, figures, code).
 

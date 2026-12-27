@@ -80,6 +80,24 @@ class SessionFolder(unittest.TestCase):
             'git worktree remove "$(pwd)"',
         ], wt)
 
+    def test_wrapped_and_grouped_forms_are_denied(self):
+        wt = self.wt
+        self.assert_denied([
+            f"{{ rm -rf {wt}; }}",
+            f"(cd {self.repo} && rm -rf {wt})",
+            f"if true; then rm -rf {wt}; fi",
+            f"for d in a; do git worktree remove {wt}; done",
+            f"timeout 60 git worktree remove {wt}",
+            f"env X=1 rm -rf {wt}",
+            f"X=1 rm -rf {wt}",
+            f"git -c core.quotepath=false worktree remove {wt}",
+            f"rm -fR '{wt}'",
+            f'rm -rf "{wt}"',
+            f"git worktree prune && git worktree remove {wt}",
+            f"rm -rf {self.other} {wt}",
+            f"rm {wt} -rf",
+        ], wt)
+
     def test_a_parent_of_the_working_folder_is_denied(self):
         self.assert_denied([f"git worktree remove {self.wt}", f"rm -rf {self.wt}"], self.sub)
 

@@ -60,7 +60,9 @@ read where it appears, in the directory and with the names of each way the
 command may run up to there (a `sh -c` text also with the `NAME=value`
 words before its shell, `sudo D=/x sh -c`, and once without them, since
 bash expands a double-quoted text with the outer names and a wrapper such
-as `sudo` or `env -i` may drop them; a target `~` is judged both as this
+as `sudo` or `env -i` may drop them; a single-quoted text also without the
+names this command assigns and never exports, which its shell does not see:
+`D=/x; bash -c 'chmod -R 755 "$D/"'` runs on `/` (#5418); a target `~` is judged both as this
 process's home and as a HOME the command assigns), to MAX_NESTED levels,
 and deeper with no
 directory, to MAX_DEPTH. A `cd` up the tree
@@ -110,8 +112,9 @@ at `/`), a top-level directory written in a value beside an unset name
 (`DIRS="$X /opt"` splits to a `/opt` read as taken as empty, which a system
 tree or home is not), a `-R` held in a variable (`chown $FLAGS root /usr`
 is not seen as recursive), a name assigned earlier in the command and not
-exported, which a `sh -c` text is read with though its shell does not see
-it (`D=/x; bash -c 'chmod -R 755 "$D/"'` runs on `/`), a `sh -c` text
+exported, when the `sh -c` text that uses it is quoted some way other than
+one plain `'...'`, or when an `export` of it may not run or runs only in a
+subshell, a `sh -c` text
 after `NAME=value` words, read without them too, which refuses more than
 bash runs for a single-quoted text or a `~` (`HOME=/tmp/h sh -c 'chmod -R
 u+w "$HOME"'` and `HOME=/tmp/h; chmod -R u+w ~` are judged at the real
@@ -785,6 +788,40 @@ def _nested(words):
                     if "\\$" in t or "\\`" in t]
 
 
+def _note_exports(argv, ctx):
+    """Record in CTX the names the simple command ARGV exports to the shells
+    started after it: `export D`, `declare -x D`, or `set -a` for them all."""
+    flags = "".join(w[1:] for w in argv[1:] if re.fullmatch(r"-\w+", w))
+    if argv[:1] == ["set"]:
+        ctx["allexport"] = ctx["allexport"] or "a" in flags or "allexport" in argv
+    elif argv[:1] == ["export"] or (argv and argv[0] in DECLARE_BUILTINS and "x" in flags):
+        names = {w.partition("=")[0] for w in argv[1:] if not w.startswith(("-", "+"))}
+        if argv[0] == "export" and "n" in flags:
+            ctx["exported"] -= names
+        else:
+            ctx["exported"] |= names
+
+
+def _child_names(text, names, ctx):
+    """The NAMES that TEXT uses, as a shell started here sees them: without
+    those this command assigned and did not export. None when it sees all."""
+    used = {k: names[k] for k in _uses(text, ctx) if k in names}
+    hidden = {k for k in used if NAME.fullmatch(k) and k not in os.environ
+              and k not in ctx["exported"]}
+    if ctx["allexport"] or not hidden:
+        return None
+    return {k: v for k, v in used.items() if k not in hidden}
+
+
+def _uses(text, ctx):
+    """The names whose value can change how TEXT is read."""
+    if text not in ctx["uses"]:
+        ctx["uses"][text] = sorted({m.group(1) or m.group(2) for m in VARIABLE.finditer(text)
+                                    if m.group(1) or m.group(2)}
+                                   | {WEAK_PWD} | ({"HOME"} if "~" in text else set()))
+    return ctx["uses"][text]
+
+
 def _scan(piece, cwd, home, outer, level=0, ctx=None):
     """The first `(segment, program, target, path, why)` hit in PIECE, or None.
 
@@ -800,7 +837,8 @@ def _scan(piece, cwd, home, outer, level=0, ctx=None):
     ways the command may run are merged into one, with the directory unknown
     and the first way's names.
     """
-    ctx = {"seen": set(), "work": 0, "split": {}, "uses": {}} if ctx is None else ctx
+    ctx = {"seen": set(), "work": 0, "split": {}, "uses": {},
+           "exported": set(), "allexport": False} if ctx is None else ctx
     if not PROGRAM_TEXT.search(re.sub(r"[\\'\"]", "", piece)):
         return None  # no chown, chmod or chgrp anywhere in it, quotes aside
     if piece not in ctx["split"]:
@@ -851,6 +889,7 @@ def _scan(piece, cwd, home, outer, level=0, ctx=None):
         while lead and lead[0] in ("time", "-p", "command", "builtin"):
             lead = lead[1:]
         lead = _without_redirects(lead)  # `pushd d >/dev/null` has one operand
+        _note_exports(lead, ctx)
         is_cd = bool(lead) and lead[0] in ("cd", "pushd", "popd")
         count = sum(w.count(SUB) for w in argv)
         shell_texts = _nested(words)
@@ -877,7 +916,11 @@ def _scan(piece, cwd, home, outer, level=0, ctx=None):
                 # A double-quoted text was expanded with the outer names before
                 # the shell ran, a single-quoted one with these, and a wrapper
                 # (`sudo`, `env -i`) may drop them: read it both ways.
-                for names in ([ChainMap(prefix, assigned), assigned] if prefix else [assigned]):
+                readings = [ChainMap(prefix, assigned), assigned] if prefix else [assigned]
+                if k >= first_shell and f"'{text}'" in piece:
+                    child = _child_names(text, assigned, ctx)
+                    readings += [] if child is None else [ChainMap(prefix, child)]
+                for names in readings:
                     hit = _nested_hit(text, None if over else here, home, names, level, ctx)
                     if hit:
                         return hit
@@ -1002,11 +1045,7 @@ def _nested_hit(text, here, home, names, level, ctx):
     """`_scan` of a nested TEXT, unless it is past MAX_DEPTH or read already."""
     if level >= MAX_NESTED:
         here = None  # deeper texts are read once, with no directory
-    if text not in ctx["uses"]:
-        ctx["uses"][text] = sorted({m.group(1) or m.group(2) for m in VARIABLE.finditer(text)
-                                    if m.group(1) or m.group(2)}
-                                   | {WEAK_PWD} | ({"HOME"} if "~" in text else set()))
-    names = {k: names[k] for k in ctx["uses"][text] if k in names}
+    names = {k: names[k] for k in _uses(text, ctx) if k in names}
     key = (text, here, repr(sorted(names.items())))
     if level >= MAX_DEPTH or key in ctx["seen"]:
         return None

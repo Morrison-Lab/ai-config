@@ -56,7 +56,7 @@ A candidate with a real substitute, a genuine need for a concrete number, and no
 Fix it with the menu below.
 
 When a reason does hold, the numbers may stay.
-The example is still a finding if it breaks psw's other rules for invented numbers, such as the label and the real-data version.
+The example is still a finding if it breaks psw's other rules for invented numbers, such as the label, and the real-data version or the reason why there is none.
 Then skip the menu, keep the numbers, and apply psw's [rules for invented numbers](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point).
 
 An example adapted from a source follows psw's [Match datasets and assignments to the reference texts](https://morrison-lab.github.io/psw/chapters/teaching.html#match-datasets-and-assignments-to-the-reference-texts) section instead.

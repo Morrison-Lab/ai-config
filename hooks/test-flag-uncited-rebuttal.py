@@ -176,6 +176,9 @@ def unit_checks(mod):
     check("extract_number from gh api issues/N/comments",
           mod.extract_number(
               "gh api repos/o/r/issues/99/comments -f body=x"), 99)
+    check("extract_number from gh api with its flags first",
+          mod.extract_number(
+              "gh api -X POST repos/o/r/issues/99/comments -f body=x"), 99)
 
     # RX_COMMENT_POST: `gh api` posts only with a field, a payload or a
     # method, so a read of the comments route is not a post (ai-config#7651).
@@ -206,6 +209,19 @@ def unit_checks(mod):
             (True, 'gh api "repos/o/r/issues/5/comments" -f body="a; b"'),
             (False, route + " -f per_page=100 --method=GET"),
             (True, route + " -f body=x; gh api repos/o/r/pulls -X GET"),
+            # The flags may come before the route (ai-config#7661).
+            (True, "gh api -X POST repos/o/r/issues/5/comments -f body=x"),
+            (True, "gh api -f body=x repos/o/r/issues/5/comments"),
+            (True, "gh api -f body='a; b' repos/o/r/issues/5/comments"),
+            (True, "gh api --method POST repos/o/r/issues/5/comments"
+                   " --input f.json"),
+            (True, "X=1 gh api -X POST \\\n  repos/$R/issues/5/comments"),
+            (True, "gh api -X POST repos/o/r/pulls/5/comments/7/replies"),
+            (False, "gh api -X GET repos/o/r/issues/5/comments -f per_page=9"),
+            (False, "gh api --paginate repos/o/r/issues/5/comments"),
+            (False, "gh api -X POST repos/o/r/issues -f body=issues/5/comments"),
+            (False, "gh api repos/o/r/issues -f title=x;"
+                    " gh api repos/o/r/issues/5/comments"),
     ):
         check(f"RX_COMMENT_POST {'matches' if posts else 'skips'}: {cmd}",
               bool(mod.RX_COMMENT_POST.search(cmd)), posts)

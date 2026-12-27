@@ -361,7 +361,8 @@ def main():
     with tempfile.TemporaryDirectory() as fresh:
         out = subprocess.run(
             [sys.executable, HOOK], input=json.dumps({"transcript_path": path}),
-            capture_output=True, text=True, env=dict(os.environ, TMPDIR=fresh),
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            env=dict(os.environ, TMPDIR=fresh),
         ).stdout
     os.unlink(path)
     reason = json.loads(out).get("reason", "") if out.strip() else ""

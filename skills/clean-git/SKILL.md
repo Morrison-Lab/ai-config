@@ -301,7 +301,7 @@ and deletes a remote branch only when it is 0 commits ahead of main or every PR 
 A failed worktree removal is reported, and that worktree's branch is kept while the rest of the plan goes on.
 It passes `--force` only for a row the plan marks `remove-force`:
 a worktree that holds submodules, which git refuses to remove any other way, with every submodule clean and pushed (ai-config#6118).
-A local branch is force-deleted (`git branch -D`) only when its fresh row is `delete-D`: a PR from it merged and its tip predates the merge.
+A local branch is force-deleted (`git branch -D`) only when its fresh row is `delete-D`: a PR from it merged, and its tip is that PR's head commit or an ancestor of it.
 Its `kept` list is the input to step 4's report, including the `Survived both passes --- needs a person` rows.
 
 Without the script, run `clean-worktrees` steps 5 and 6,

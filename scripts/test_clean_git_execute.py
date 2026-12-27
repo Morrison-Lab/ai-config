@@ -36,7 +36,8 @@ def commit(cwd, name):
 
 def pr(n, head, author="t"):
     return {"number": n, "headRefName": head, "baseRefName": "main", "state": "MERGED",
-            "mergedAt": "2026-06-01T00:00:00Z", "author": {"login": author}}
+            "mergedAt": "2026-06-01T00:00:00Z", "author": {"login": author},
+            "headRefOid": git(repo, "rev-parse", head).strip()}
 
 
 def check(name, got, want):

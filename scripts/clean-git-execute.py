@@ -27,7 +27,7 @@ the remote; the rest of the plan goes on. A worktree is removed with
 `--force` only when its row is `remove-force`, both as confirmed and as read
 again right before the removal: git refuses to remove a worktree that holds
 submodules any other way (ai-config#6118). A local branch is force-deleted (`git branch -D`) only when its
-fresh row is `delete-D`: a PR from it merged and its tip predates the merge,
+fresh row is `delete-D`: a PR from it merged, and its tip is that PR's head or an ancestor,
 so a squash or rebase merge left its commits unreachable from main.
 
 Usage:

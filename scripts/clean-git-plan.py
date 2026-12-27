@@ -17,7 +17,6 @@ import os
 import subprocess
 import sys
 import time
-from datetime import datetime
 
 WEEK = 7 * 86400
 LIVE = 600  # a worktree directory touched this recently may have a live owner
@@ -46,6 +45,7 @@ def load_prs_rest(slug):
             sys.exit(f"clean-git-plan: gh api pulls page {page} failed for {slug}: {r.stderr.strip()}")
         rows = json.loads(r.stdout)
         prs += [{"number": p["number"], "headRefName": p["head"]["ref"],
+                 "headRefOid": p["head"]["sha"],
                  "baseRefName": p["base"]["ref"], "mergedAt": p["merged_at"],
                  "state": "MERGED" if p["merged_at"] else p["state"].upper(),
                  "author": {"login": (p["user"] or {}).get("login", "")}} for p in rows]
@@ -64,7 +64,7 @@ def load_prs(repo, prs_json, limit):
     slug = "/".join(url.removesuffix(".git").replace(":", "/").split("/")[-2:])
     r = subprocess.run(
         ["gh", "pr", "list", "-R", slug, "--state", "all", "--limit", str(limit),
-         "--json", "number,headRefName,baseRefName,state,mergedAt,author"],
+         "--json", "number,headRefName,headRefOid,baseRefName,state,mergedAt,author"],
         capture_output=True, check=False, text=True, encoding="utf-8")
     if r.returncode != 0:
         print(f"clean-git-plan: gh pr list failed for {slug} ({r.stderr.strip()}); using REST",
@@ -129,14 +129,20 @@ class Repo:
         return int(t) if t else None
 
     def merged_pr(self, branch, ref):
-        """(number, tip predates the merge) for the branch's last merged PR.
-        An unreadable tip counts as not predating it, so the row is flagged."""
-        done = sorted(self.merged.get(branch, []), key=lambda p: p["mergedAt"])
-        if not done:
-            return None
-        at = datetime.fromisoformat(done[-1]["mergedAt"].replace("Z", "+00:00"))
-        tip = self.tip_time(ref)
-        return done[-1]["number"], tip is not None and tip < at.timestamp()
+        """(number, tip is in it) for a merged PR from the branch.
+
+        "In it" means that the tip is the PR's head commit or an ancestor of
+        it. A tip merely older than the merge can be a commit nobody pushed,
+        whose only copy a deletion would lose (ai-config#7629). A head
+        commit this clone does not have proves nothing, so the row is flagged."""
+        done = sorted(self.merged.get(branch, []), key=lambda p: p["mergedAt"], reverse=True)
+        tip = git(self.path, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}")
+        for p in done:
+            head = p.get("headRefOid")
+            if tip and head and (tip == head or git(
+                    self.path, "merge-base", "--is-ancestor", tip, head) is not None):
+                return p["number"], True
+        return (done[0]["number"], False) if done else None
 
     def branch(self, name, ref, local):
         """(status, action) for a branch, local or remote."""
@@ -145,10 +151,11 @@ class Repo:
         ahead = self.ahead(ref)
         landed = self.merged_pr(name, ref)
         if landed and landed[1]:
-            return f"Dead (PR #{landed[0]} merged, tip predates it)", (
+            return f"Dead (PR #{landed[0]} merged with its tip)", (
                 "delete-D" if local else "delete")
         if landed:
-            return f"Inspect (PR #{landed[0]} merged, tip after it)", "flag"
+            return (f"Inspect (PR #{landed[0]} merged, but its head does not show this tip; "
+                    f"git fetch origin refs/pull/{landed[0]}/head, then plan again)"), "flag"
         if ahead == 0:
             tip = self.tip_time(ref)
             young = tip is None or self.now - tip < WEEK  # unreadable: keep it

@@ -68,20 +68,27 @@ EDIT_VERB = re.compile(
     r"|roll|bring|edit|change|add|enable|install|wire|clean|sweep)\w*\b", re.I)
 # A clause about PRs, CI or hooks is driving infrastructure, not editing content.
 INFRA = re.compile(r"\bPRs?\b|\bCI\b|\bpull\s+requests?\b|\bmerg\w*|\bhooks?\b|\bbranch(?:es)?\b", re.I)
-NEGATED = re.compile(r"\b(?:don'?t|do\s+not|never|no|not|stop|without|isn'?t|must\s+not)\b", re.I)
+NEGATED = re.compile(r"\b(?:don'?t|do\s+not|never|no|not|stop|without|isn'?t|must\s+not)\b(?!-)", re.I)
 # A clause that recounts past work ("summarize how a thread replaced ...") describes
 # it rather than ordering it; see recounts().
 DESCRIBE = re.compile(r"\b(?:incident|what\s+happened|summari[sz]\w*|describ\w*|recount\w*)\b", re.I)
 # A token that is a path or file name: "claude/sweep-fix", "repo-wide-settings.md",
 # "skills/repo-wide/SKILL.md". "notes/repos" and "full-sweep" are not.
 PATH_TOKEN = re.compile(r"\.\w|_|/.*/|/.*-|-.*/")
+# A file extension: lowercase, or one of R's capitalized ones. "done.Then" holds none.
+EXTENSION = r"(?:[a-z]{1,8}|R|Rd|Rmd|Rnw|Rproj|RData|MD)\b"
+# What follows a repo name that only begins a file name, as in "lds/chapters/foo.qmd".
+# "lds/mds/pds", "Morrison-Lab/lds" and "lds/chapters" still name the repo.
+FILE_TAIL = re.compile(r"[\w/-]*\." + EXTENSION)
 OFFER = re.compile(
     r"\b(?:offer|follow[- ]?up|suggest|propose|ask\s+(?:the\s+user|ezra|him|them)|file\s+an?\s+issue)\w*",
     re.I)
 # A typed backlog-run skill asks for many PRs across repos by design (as in no-unrequested-sweep-pr.py).
 BACKLOG_SKILL = re.compile(r"(?:^|\s)/?(?:gia|gii|gip|gmd|giardia|ardia|ardiaei)\b", re.I)
 REVIEWERS = {"adversarial-reviewer", "ai-config:adversarial-reviewer"}
-SENTENCE = re.compile(r"[^.!?\n]+[.!?]*")
+# A period inside a file name ("defect-sweep.yml") does not end a sentence. Cut there, the
+# clause would hold "defect-sweep" with no sign that it is a file (ai-config#6250).
+SENTENCE = re.compile(r"(?:[^.!?\n]|(?<=[\w-])\.(?=" + EXTENSION + r"))+[.!?]*")
 CLAUSE = re.compile(r"[,;:]")
 CARD_BROAD = re.compile(r"\bsweep|\ball\s+(?:the\s+)?(?:notes\s+)?repos|\beverywhere\b", re.I)
 
@@ -123,11 +130,20 @@ def token_at(text, start, end):
     return token.rstrip(".,;:!?)\"'`")
 
 
-def live(clause, match):
-    """A phrase match that is not negated and not inside a path or file name."""
-    if not match or NEGATED.search(clause[:match.start()]):
-        return False
-    return not PATH_TOKEN.search(token_at(clause, match.start(), match.end()))
+def outside_paths(text, pattern):
+    """The first match of `pattern` that is not inside a path or file name, or None."""
+    for match in pattern.finditer(text):
+        if not PATH_TOKEN.search(token_at(text, match.start(), match.end())):
+            return match
+    return None
+
+
+def live(clause, pattern):
+    """The first match of `pattern` outside a path or file name, or None when it is negated."""
+    match = outside_paths(clause, pattern)
+    if match and outside_paths(clause[:match.start()], NEGATED):
+        return None
+    return match
 
 
 def recounts(text):
@@ -141,8 +157,9 @@ def recounts(text):
 
 
 def named_repos(sentence):
-    """Three or more notes repos named in one sentence, or None."""
-    names = {m.group(0).lower() for m in NOTES_REPO.finditer(sentence)}
+    """Three or more notes repos named in one sentence, or None; a file in a repo is not the repo."""
+    names = {m.group(0).lower() for m in NOTES_REPO.finditer(sentence)
+             if not FILE_TAIL.match(sentence, m.end())}
     return ", ".join(sorted(names)) if len(names) >= 3 else None
 
 
@@ -154,18 +171,18 @@ def widening(text):
         for clause in CLAUSE.split(sentence):
             if OFFER.search(clause):
                 continue
-            hit = BROAD.search(clause)
-            if live(clause, hit):
+            hit = live(clause, BROAD)
+            if hit:
                 return "sweep", hit.group(0)
             if recounts(clause):
                 continue
-            hit = SCOPE.search(clause)
-            if live(clause, hit) and EDIT_VERB.search(clause) and not INFRA.search(clause):
+            hit = live(clause, SCOPE)
+            if hit and EDIT_VERB.search(clause) and not INFRA.search(clause):
                 return "scope", hit.group(0)
         names = named_repos(sentence)
         if names and EDIT_VERB.search(sentence) and not (
                 OFFER.search(sentence) or recounts(sentence)
-                or NEGATED.search(sentence) or INFRA.search(sentence)):
+                or outside_paths(sentence, NEGATED) or INFRA.search(sentence)):
             return "scope", names
     return None
 
@@ -179,12 +196,12 @@ def user_grants(text, typed):
     for sentence in SENTENCE.findall(text):
         if sentence.rstrip().endswith("?"):
             continue
-        if named_repos(sentence) and not NEGATED.search(sentence):
+        if named_repos(sentence) and not outside_paths(sentence, NEGATED):
             kinds.add("scope")
         for clause in CLAUSE.split(sentence):
-            if live(clause, BROAD.search(clause)):
+            if live(clause, BROAD):
                 kinds.update({"sweep", "scope"})
-            elif live(clause, SCOPE.search(clause)):
+            elif live(clause, SCOPE):
                 kinds.add("scope")
     return kinds
 

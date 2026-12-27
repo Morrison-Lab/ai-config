@@ -28,9 +28,13 @@ What counts, so the warning stays rare enough to be read:
     code is not a mention.
   - In a project thread session (its transcript says "You are a Thread Session")
     the note says never to link the thread itself (ai-config#4843).
-  - Nothing can be derived about whether a thread exists for the PR ("wherever
-    a thread exists and is relevant"), so the note says to ignore it for a PR
-    with no thread.
+  - A PR counts only when the session was told of a thread for it: a wake or a
+    tool result in the transcript that names both the PR and a `cmsg_` id. A PR
+    that no thread owns, such as one surveyed on GitHub before any thread
+    started, gets no warning (ai-config#6907). A message from the user that
+    links a PR also carries a `cmsg_` id, so it can still warn for such a PR.
+  - With no readable transcript, nothing says which PRs have threads, so every
+    unlinked PR is named, and the note says to ignore it for a PR with no thread.
 """
 import json
 import re
@@ -93,6 +97,36 @@ def in_thread_session(transcript_path) -> bool:
         return False
 
 
+def with_threads(prs: list[str], transcript_path) -> list[str]:
+    """The PRs that some wake or tool result names beside a thread's id.
+
+    All of them when the transcript cannot be read.
+    """
+    wanted = {pr: re.compile("(?:#|/pull/)".join(map(re.escape, pr.split("#"))) + r"(?!\d)", re.I)
+              for pr in prs}
+    known: set[str] = set()
+    try:
+        with open(transcript_path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if "cmsg_" not in line:
+                    continue
+                named = {pr for pr, ref in wanted.items() if pr not in known and ref.search(line)}
+                if named and not from_assistant(line):
+                    known |= named
+    except (OSError, TypeError, ValueError):
+        return prs
+    return [pr for pr in prs if pr in known]
+
+
+def from_assistant(line: str) -> bool:
+    """True for the agent's own record: its earlier post is no evidence of a thread."""
+    try:
+        record = json.loads(line)
+    except ValueError:
+        return False
+    return isinstance(record, dict) and record.get("type") == "assistant"
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -106,7 +140,7 @@ def main() -> int:
     text = tool_input.get("text") if isinstance(tool_input, dict) else None
     if not isinstance(text, str):
         return 0
-    prs = unlinked_prs(text)
+    prs = with_threads(unlinked_prs(text), payload.get("transcript_path"))
     if not prs:
         return 0
     shown = ", ".join(f"`{p}`" for p in prs[:5])

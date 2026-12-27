@@ -416,7 +416,7 @@ cookieconsent.run({
 <section id="procedure" class="level2">
 <h2 class="anchored" data-anchor-id="procedure">Procedure</h2>
 <ol type="1">
-<li><p><strong>Identify the target.</strong> A file, a PR/MR diff, or pasted prose.</p></li>
+<li><p><strong>Identify the target.</strong> A file, a PR/MR diff, or pasted prose. On a branch that adds Markdown to ai-config, <code>python3 scripts/check-added-prose.py origin/main</code> lists the plainest pointers first.</p></li>
 <li><p><strong>Grep for candidates</strong> using the heuristic in <a href="../../shared/writing/forward-references.md#the-detection-heuristic"><code>forward-references.md</code></a> — start with the bare directional word (below, later, following, subsequently, further down, next, afterward); use the narrower reference-cue-paired pattern as a higher-confidence secondary filter when the primary grep returns too many idiom hits:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Primary grep: directional words</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">rg</span> <span class="at">-ni</span> <span class="st">'\b(below|later|following|subsequently|further down|next|afterward)\b'</span> <span class="op">&lt;</span>file<span class="op">&gt;</span></span>

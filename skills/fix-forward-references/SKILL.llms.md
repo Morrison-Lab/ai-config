@@ -12,7 +12,7 @@ The full detection heuristic, confirmation checklist, and fix menu live in [`sha
 
 ## Procedure
 
-1.  **Identify the target.** A file, a PR/MR diff, or pasted prose.
+1.  **Identify the target.** A file, a PR/MR diff, or pasted prose. On a branch that adds Markdown to ai-config, `python3 scripts/check-added-prose.py origin/main` lists the plainest pointers first.
 
 2.  **Grep for candidates** using the heuristic in [`forward-references.md`](../../shared/writing/forward-references.md#the-detection-heuristic) — start with the bare directional word (below, later, following, subsequently, further down, next, afterward); use the narrower reference-cue-paired pattern as a higher-confidence secondary filter when the primary grep returns too many idiom hits:
 

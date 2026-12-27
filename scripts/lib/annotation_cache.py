@@ -33,6 +33,17 @@ def expected_count(run):
     return (run.get("output") or {}).get("annotations_count") or 0
 
 
+def is_finished(run):
+    """True for a run that ended, also when GitHub's `status` was left behind.
+
+    GitHub can keep `status` at `in_progress` for tens of minutes after a run
+    has its `conclusion` and `completed_at`; check-pr-fully-clean.py counts such
+    a run as completed (ai-config#5637), so the annotation tools do too. The
+    cache below still waits for the status itself.
+    """
+    return run.get("status") == "completed" or bool(run.get("conclusion") and run.get("completed_at"))
+
+
 def cached(cache_dir, repo, run):
     """The cached annotations of `run`, or None when no trustworthy copy exists."""
     if cache_dir is None or run.get("status") != "completed":

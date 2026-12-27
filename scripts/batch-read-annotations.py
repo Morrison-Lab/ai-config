@@ -91,10 +91,10 @@ def main(argv=None, api=gh_api, sleep=time.sleep, cache_dir=None, log=annotation
     done, bad, stopped, hidden = [], [], None, {}
     try:
         listed = pages(api, f"repos/{args.repo}/commits/{args.sha}/check-runs", "check_runs")
-        unfinished = [r for r in listed if r.get("status") != "completed"]
+        unfinished = [r for r in listed if not annotation_cache.is_finished(r)]
         bad = [f"run {r['id']} ({r.get('name')}) is {r.get('status')}; "
                "its annotations may not exist yet" for r in unfinished]
-        runs = [r for r in listed if r.get("status") == "completed"
+        runs = [r for r in listed if annotation_cache.is_finished(r)
                 and (r.get("output") or {}).get("annotations_count")]
         for n, run in enumerate(runs):
             rid, count = run["id"], run["output"]["annotations_count"]

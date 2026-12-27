@@ -69,11 +69,11 @@ def check_runs(api, repo, sha):
         raise ReadError(f"{sha}: read {len(runs)} check runs, GitHub reports {total}")
     # A Dependabot updater run tests nothing about the commit, and one stayed
     # in progress on main for over 35 minutes (ai-config#6776).
-    updaters = [r for r in runs if r["name"] == UPDATER and r.get("status") != "completed"]
+    updaters = [r for r in runs if r["name"] == UPDATER and not annotation_cache.is_finished(r)]
     if updaters:
         print(f"{sha[:12]}: skipped {len(updaters)} unfinished {UPDATER} updater run(s)", file=sys.stderr)
         runs = [r for r in runs if r not in updaters]
-    pending = [r["name"] for r in runs if r.get("status") != "completed"]
+    pending = [r["name"] for r in runs if not annotation_cache.is_finished(r)]
     if pending:
         raise ReadError(f"{sha}: {len(pending)} run(s) not completed, "
                         f"e.g. {pending[0]}; their annotations may not exist yet")

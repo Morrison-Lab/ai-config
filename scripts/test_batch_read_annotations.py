@@ -109,6 +109,22 @@ check("an unfinished run with no annotations yet makes the read incomplete; a fi
       code == 2 and "INCOMPLETE: run 34 (" in err and "run 36" not in err
       and "read 1 of 1 finished run(s)" in out and out.strip().splitlines()[-1] == "35")
 
+# GitHub can leave `status` behind on a run that ended (ai-config#5637).
+for extra, finished in (({"conclusion": "success", "completed_at": "2026-12-27T23:21:45Z"}, True),
+                        ({"conclusion": "success"}, False),
+                        ({"completed_at": "2026-12-27T23:21:45Z"}, False)):
+    stale_api, _ = fake_api({37: [ann("a")]}, status={37: "in_progress"})
+
+    def left_behind(path, api=stale_api, extra=extra):
+        data = api(path)
+        if "/commits/" in path:
+            data["check_runs"] = [dict(r, **extra) for r in data["check_runs"]]
+        return data
+    code, out, err = run([], left_behind)
+    check(f"an in_progress run with {sorted(extra)} is {'read' if finished else 'unfinished'}",
+          (code == 0 and out.strip().splitlines()[-1] == "37") if finished
+          else (code == 2 and "INCOMPLETE: run 37 (" in err))
+
 # 503 - listing - run 11 - run 12 = 500; run 13 would leave 499, below the floor.
 api, calls = fake_api(RUNS, remaining=503, status={14: "in_progress"})
 code, out, err = run(["--floor", "500"], api)

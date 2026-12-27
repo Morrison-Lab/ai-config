@@ -117,7 +117,8 @@ QUOTA_BACK_RX = re.compile(
     + "|" + PROVIDER + r"(?:\s+(?:go|zen))?\s+(?:is|comes|are) back\b"
     + r"|\b(?:it|they)\s+(?:resets?|refills?|lifts?|comes back|is back|are back)" + END
     + r"|\bthe\s+(?:(?:open ?code(?: go)?|weekly|quota|limit|usage)\s+)?reset" + END
-    + r"|\b(?:new|next)\s+(?:usage\s+)?(?:window|week)\b", re.I)
+    + r"|\b(?:new|next)\s+(?:usage\s+|quota\s+)?window\b"
+    + r"|\b(?:new|next)\s+(?:usage|quota)\s+week\b", re.I)
 WAIT = (
     r"\b(?:wait(?:s|ed|ing)?|parked|parking|park|blocked|held|holding|hold"
     r"|paused|on hold|until|till|once|when|after|then)\b"

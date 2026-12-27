@@ -27,41 +27,6 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
-/* CSS for syntax highlighting */
-html { -webkit-text-size-adjust: 100%; }
-pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
-pre > code.sourceCode > span:empty { height: 1.2em; }
-.sourceCode { overflow: visible; }
-code.sourceCode > span { color: inherit; text-decoration: inherit; }
-div.sourceCode { margin: 1em 0; }
-pre.sourceCode { margin: 0; }
-@media screen {
-div.sourceCode { overflow: auto; }
-}
-@media print {
-pre > code.sourceCode { white-space: pre-wrap; }
-pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
-}
-pre.numberSource code
-  { counter-reset: source-line 0; }
-pre.numberSource code > span
-  { position: relative; left: -4em; counter-increment: source-line; }
-pre.numberSource code > span > a:first-child::before
-  { content: counter(source-line);
-    position: relative; left: -1em; text-align: right; vertical-align: baseline;
-    border: none; display: inline-block;
-    -webkit-touch-callout: none; -webkit-user-select: none;
-    -khtml-user-select: none; -moz-user-select: none;
-    -ms-user-select: none; user-select: none;
-    padding: 0 4px; width: 4em;
-  }
-pre.numberSource { margin-left: 3em;  padding-left: 4px; }
-div.sourceCode
-  {   }
-@media screen {
-pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
-}
 </style>
 
 
@@ -384,21 +349,7 @@ cookieconsent.run({
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#ts-test-slide" id="toc-ts-test-slide" class="nav-link active" data-scroll-target="#ts-test-slide">TS — Test + Slide</a>
-  <ul class="collapse">
-  <li><a href="#when-this-fires" id="toc-when-this-fires" class="nav-link" data-scroll-target="#when-this-fires">When this fires</a></li>
-  <li><a href="#procedure" id="toc-procedure" class="nav-link" data-scroll-target="#procedure">Procedure</a>
-  <ul class="collapse">
-  <li><a href="#ensure-were-on-main-and-up-to-date" id="toc-ensure-were-on-main-and-up-to-date" class="nav-link" data-scroll-target="#ensure-were-on-main-and-up-to-date">1. Ensure we’re on main and up to date</a></li>
-  <li><a href="#run-tests-invoke-the-test-skill-logic" id="toc-run-tests-invoke-the-test-skill-logic" class="nav-link" data-scroll-target="#run-tests-invoke-the-test-skill-logic">2. Run tests (invoke the <code>test</code> skill logic)</a></li>
-  <li><a href="#gate-on-results" id="toc-gate-on-results" class="nav-link" data-scroll-target="#gate-on-results">3. Gate on results</a></li>
-  <li><a href="#slide-the-tag-invoke-the-slide-tag-skill-logic" id="toc-slide-the-tag-invoke-the-slide-tag-skill-logic" class="nav-link" data-scroll-target="#slide-the-tag-invoke-the-slide-tag-skill-logic">4. Slide the tag (invoke the <code>slide-tag</code> skill logic)</a></li>
-  <li><a href="#report" id="toc-report" class="nav-link" data-scroll-target="#report">5. Report</a></li>
-  </ul></li>
-  <li><a href="#determining-the-tag" id="toc-determining-the-tag" class="nav-link" data-scroll-target="#determining-the-tag">Determining the tag</a></li>
-  <li><a href="#edge-cases" id="toc-edge-cases" class="nav-link" data-scroll-target="#edge-cases">Edge cases</a></li>
-  <li><a href="#anti-patterns" id="toc-anti-patterns" class="nav-link" data-scroll-target="#anti-patterns">Anti-patterns</a></li>
-  </ul></li>
+  <li><a href="#ts-test-then-slide" id="toc-ts-test-then-slide" class="nav-link active" data-scroll-target="#ts-test-then-slide">TS — Test, then Slide</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/Morrison-Lab/ai-config/edit/main/skills/ts/SKILL.md" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/Morrison-Lab/ai-config/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Morrison-Lab/ai-config/blob/main/skills/ts/SKILL.md" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></nav>
     </div>
@@ -409,94 +360,11 @@ cookieconsent.run({
 
 
 
-<section id="ts-test-slide" class="level1">
-<h1>TS — Test + Slide</h1>
-<p>Run the appropriate tests for the current repo state, and <strong>only if they pass</strong>, slide the floating version tag (e.g., <code>v2</code>) to the current main HEAD. This is the safe post-merge workflow: verify before publishing.</p>
-<section id="when-this-fires" class="level2">
-<h2 class="anchored" data-anchor-id="when-this-fires">When this fires</h2>
-<ul>
-<li>User says “ts”, “test and slide”, “test then slide”</li>
-<li>User says “verify then bump the tag”, “test before sliding v2”</li>
-<li>After merging an MR when the user wants gated tag advancement</li>
-</ul>
-</section>
-<section id="procedure" class="level2">
-<h2 class="anchored" data-anchor-id="procedure">Procedure</h2>
-<section id="ensure-were-on-main-and-up-to-date" class="level3">
-<h3 class="anchored" data-anchor-id="ensure-were-on-main-and-up-to-date">1. Ensure we’re on main and up to date</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> checkout main <span class="kw">&amp;&amp;</span> <span class="fu">git</span> pull origin main</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</section>
-<section id="run-tests-invoke-the-test-skill-logic" class="level3">
-<h3 class="anchored" data-anchor-id="run-tests-invoke-the-test-skill-logic">2. Run tests (invoke the <code>test</code> skill logic)</h3>
-<p>Follow the full test procedure from the <code>test</code> skill:</p>
-<ul>
-<li><strong>Local tests</strong> if the repo has them (syntax checks, unit tests)</li>
-<li><strong>Downstream pipeline</strong> if this is a template/infrastructure repo</li>
-</ul>
-<p>For HACtions: run <code>bash -n</code> on all scripts, then trigger a pipeline on <code>test.hac</code> (project 1611) and wait for it to succeed.</p>
-</section>
-<section id="gate-on-results" class="level3">
-<h3 class="anchored" data-anchor-id="gate-on-results">3. Gate on results</h3>
-<ul>
-<li><strong>All tests pass → proceed to slide</strong> (step 4)</li>
-<li><strong>Any test fails → STOP.</strong> Report the failure to the user. Do NOT slide the tag. The user must fix the issue first.</li>
-</ul>
-</section>
-<section id="slide-the-tag-invoke-the-slide-tag-skill-logic" class="level3">
-<h3 class="anchored" data-anchor-id="slide-the-tag-invoke-the-slide-tag-skill-logic">4. Slide the tag (invoke the <code>slide-tag</code> skill logic)</h3>
-<p>Follow the slide-tag procedure. A cloud session gets a 403 on the tag pushes, so there take a route from <a href="../../memories/git-tags.md#create-or-move-a-tag-from-a-cloud-session"><code>git-tags.md</code></a>.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> fetch origin main <span class="at">--tags</span>   <span class="co"># FETCH</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"Current v2: </span><span class="va">$(</span><span class="fu">git</span> log <span class="at">--oneline</span> <span class="at">-1</span> v2<span class="va">)</span><span class="st">"</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"Target:     </span><span class="va">$(</span><span class="fu">git</span> log <span class="at">--oneline</span> <span class="at">-1</span> origin/main<span class="va">)</span><span class="st">"</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> log <span class="at">--oneline</span> v2..origin/main <span class="kw">|</span> <span class="fu">head</span> <span class="at">-20</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> tag <span class="at">-d</span> v2</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> tag v2 origin/main</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> push origin :refs/tags/v2   <span class="co"># DELETE_REF</span></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> push origin v2              <span class="co"># PUSH</span></span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"Confirmed: </span><span class="va">$(</span><span class="fu">git</span> log <span class="at">--oneline</span> <span class="at">-1</span> v2<span class="va">)</span><span class="st">"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</section>
-<section id="report" class="level3">
-<h3 class="anchored" data-anchor-id="report">5. Report</h3>
-<pre><code>✅ Test + Slide complete:
-- Tests: &lt;summary of what passed&gt;
-- Tag: v2 moved from &lt;old&gt; to &lt;new&gt; (&lt;N&gt; commits)
-- Consumers pinned to v2 will pick up changes on next pipeline run
-
-— or —
-
-❌ Test + Slide BLOCKED:
-- Tests failed: &lt;summary&gt;
-- Tag NOT moved — fix the failure first</code></pre>
-</section>
-</section>
-<section id="determining-the-tag" class="level2">
-<h2 class="anchored" data-anchor-id="determining-the-tag">Determining the tag</h2>
-<ul>
-<li>Default: <code>v2</code> (the repository owner’s HACtions floating tag — substitute your repo’s floating tag name if different)</li>
-<li>If the user specifies a different tag (e.g., “ts v3”), use that instead</li>
-<li>If the repo doesn’t use floating tags, skip the slide step and just report test results (effectively degrades to the <code>test</code> skill)</li>
-</ul>
-</section>
-<section id="edge-cases" class="level2">
-<h2 class="anchored" data-anchor-id="edge-cases">Edge cases</h2>
-<ul>
-<li><strong>Tag already at main HEAD:</strong> Report “v2 already at main HEAD, nothing to slide” after tests pass. Still run the tests.</li>
-<li><strong>Multiple tags to slide:</strong> If the user says “ts v2 v3”, slide each one after tests pass.</li>
-<li><strong>Downstream pipeline slow:</strong> Wait up to 10 minutes. If it hasn’t finished, report the pipeline URL and let the user decide whether to wait or slide optimistically.</li>
-</ul>
-</section>
-<section id="anti-patterns" class="level2">
-<h2 class="anchored" data-anchor-id="anti-patterns">Anti-patterns</h2>
-<ul>
-<li>Never slide a tag when tests are failing — that publishes broken templates to every consumer.</li>
-<li>Never skip the test step “because we just ran tests in the MR pipeline” — post-merge main may differ (merge commit, other MRs merged between).</li>
-<li>Don’t slide without pulling main first — you might tag a stale local ref.</li>
-</ul>
+<section id="ts-test-then-slide" class="level1">
+<h1>TS — Test, then Slide</h1>
+<p>This is an alias for the <strong>slide-tag</strong> skill with its tests first. Follow <a href="../../skills/slide-tag/SKILL.html">slide-tag</a>, starting at its <a href="../../skills/slide-tag/SKILL.html#test-first-ts">“Test first” section</a>.</p>
 
 
-</section>
 </section>
 
 <a onclick="window.scrollTo(0, 0); return false;" role="button" id="quarto-back-to-top"><i class="bi bi-arrow-up"></i> Back to top</a></main> <!-- /main -->

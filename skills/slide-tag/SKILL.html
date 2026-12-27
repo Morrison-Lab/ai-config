@@ -388,6 +388,7 @@ cookieconsent.run({
   <ul class="collapse">
   <li><a href="#when-this-fires" id="toc-when-this-fires" class="nav-link" data-scroll-target="#when-this-fires">When this fires</a></li>
   <li><a href="#never-ask-before-sliding-an-infra-tag" id="toc-never-ask-before-sliding-an-infra-tag" class="nav-link" data-scroll-target="#never-ask-before-sliding-an-infra-tag">Never ask before sliding an infra tag</a></li>
+  <li><a href="#test-first-ts" id="toc-test-first-ts" class="nav-link" data-scroll-target="#test-first-ts">Test first (<code>ts</code>)</a></li>
   <li><a href="#procedure" id="toc-procedure" class="nav-link" data-scroll-target="#procedure">Procedure</a>
   <ul class="collapse">
   <li><a href="#determine-tag-and-target" id="toc-determine-tag-and-target" class="nav-link" data-scroll-target="#determine-tag-and-target">1. Determine tag and target</a></li>
@@ -421,6 +422,7 @@ cookieconsent.run({
 <li>User says “slide v2”, “slide the tag”, “move tag to main”</li>
 <li>User says “update the v2 tag”, “bump the floating tag”</li>
 <li>After merging work to main when the repo uses floating version tags</li>
+<li>User says “ts”, “test and slide”, or “verify then bump the tag”: start at <a href="#test-first-ts">“Test first”</a></li>
 </ul>
 </section>
 <section id="never-ask-before-sliding-an-infra-tag" class="level2">
@@ -436,6 +438,21 @@ cookieconsent.run({
 <li><strong>Don’t:</strong> arm a fixed-delay reminder and treat the wait as covered.</li>
 </ul>
 <p>Moving a tag <strong>backward</strong> is not covered: it still needs explicit confirmation (see “Edge cases”).</p>
+</section>
+<section id="test-first-ts" class="level2">
+<h2 class="anchored" data-anchor-id="test-first-ts">Test first (<code>ts</code>)</h2>
+<p>A slide publishes main to every consumer of the tag, so the commit that is tagged is the commit that must have passed.</p>
+<ol type="1">
+<li>Fetch main, and note its head SHA.</li>
+<li>Read that commit’s own check runs when the repository’s CI runs on main. Otherwise run its tests with the <a href="../../skills/test/SKILL.html"><code>test</code></a> skill, downstream pipeline included.</li>
+<li>If anything fails, stop: report what failed, and do not slide. If a downstream pipeline has not finished in 10 minutes, report its URL and slide when it passes.</li>
+<li>If all pass, follow the procedure below for that SHA, for each tag the user named. When a tag is already there, say so; the tests still ran.</li>
+</ol>
+<p>A repository with no floating tag gets only the test report.</p>
+<ul>
+<li><strong>Do:</strong> test main’s head after the merge, since it can differ from the head the pull request tested.</li>
+<li><strong>Don’t:</strong> skip the tests because the pull request’s own checks passed.</li>
+</ul>
 </section>
 <section id="procedure" class="level2">
 <h2 class="anchored" data-anchor-id="procedure">Procedure</h2>

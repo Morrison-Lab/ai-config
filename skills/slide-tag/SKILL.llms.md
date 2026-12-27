@@ -7,6 +7,7 @@ Force-move a floating Git tag to a new target commit. Used for repos where consu
 - User says “slide v2”, “slide the tag”, “move tag to main”
 - User says “update the v2 tag”, “bump the floating tag”
 - After merging work to main when the repo uses floating version tags
+- User says “ts”, “test and slide”, or “verify then bump the tag”: start at [“Test first”](#test-first-ts)
 
 ## Never ask before sliding an infra tag
 
@@ -21,6 +22,20 @@ A merge ends the PR’s activity subscription, so nothing wakes you when CI on t
 - **Don’t:** arm a fixed-delay reminder and treat the wait as covered.
 
 Moving a tag **backward** is not covered: it still needs explicit confirmation (see “Edge cases”).
+
+## Test first (`ts`)
+
+A slide publishes main to every consumer of the tag, so the commit that is tagged is the commit that must have passed.
+
+1.  Fetch main, and note its head SHA.
+2.  Read that commit’s own check runs when the repository’s CI runs on main. Otherwise run its tests with the [`test`](../../skills/test/SKILL.llms.md) skill, downstream pipeline included.
+3.  If anything fails, stop: report what failed, and do not slide. If a downstream pipeline has not finished in 10 minutes, report its URL and slide when it passes.
+4.  If all pass, follow the procedure below for that SHA, for each tag the user named. When a tag is already there, say so; the tests still ran.
+
+A repository with no floating tag gets only the test report.
+
+- **Do:** test main’s head after the merge, since it can differ from the head the pull request tested.
+- **Don’t:** skip the tests because the pull request’s own checks passed.
 
 ## Procedure
 

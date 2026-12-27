@@ -128,9 +128,9 @@ check(
     "Comments come from the bot, by a human, or by a re-trigger,\n"
     "@claude bot, by a human, or by a re-trigger), and that newer review may\n"
     "contain findings the old one missed. Always check.\n",
-    "Comments come from the bot, by a human, or by a re-trigger, @claude bot, "
-    "by a human, or by a re-trigger), and that newer review may contain "
-    "findings the old one missed.\n"
+    "Comments come from the bot, by a human, or by a re-trigger,\n"
+    "@claude bot, by a human, or by a re-trigger), and that newer review may "
+    "contain findings the old one missed.\n"
     "Always check.\n",
 )
 
@@ -1035,6 +1035,34 @@ expect(
     scoped_clauses_res == expected_scoped_clauses,
     f"expected:\n{expected_scoped_clauses!r}\ngot:\n{scoped_clauses_res!r}",
 )
+
+# #5344: a clause break already in a TOUCHED sentence is kept, in every kind of
+# block; a column wrap in the same sentence is still joined.
+for _label, _first, _rest in (
+    ("a paragraph", "", ""),
+    ("a bullet", "- ", "  "),
+    ("a blockquote", "> ", "> "),
+):
+    _src = (
+        f"{_first}The gate reads added lines only,\n"
+        f"{_rest}because a file can hold\n"
+        f"{_rest}older text\n"
+        f"{_rest}and nobody asked to change it ---\n"
+        f"{_rest}so a clean run says little (the rest,\n"
+        f"{_rest}as ever, is unread).\n"
+    )
+    _want = (
+        f"{_first}The gate reads added lines only,\n"
+        f"{_rest}because a file can hold older text\n"
+        f"{_rest}and nobody asked to change it ---\n"
+        f"{_rest}so a clean run says little (the rest, as ever, is unread).\n"
+    )
+    for _scope in (None, {2}):
+        _got = slb.reformat(_src, changed=_scope)
+        expect(f"#5344 clause breaks in {_label} are kept, changed={_scope}",
+               _got == _want, f"got:\n{_got}")
+        expect(f"#5344 a second run changes nothing in {_label}, changed={_scope}",
+               slb.reformat(_got, changed=_scope) == _got)
 
 # Bullet continuation: first piece keeps the marker, later pieces indent.
 BULLET_SEMI = (

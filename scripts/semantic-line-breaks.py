@@ -10,18 +10,20 @@ column boundary.
 This is NARROWER by design than the house style documented in
 `shared/writing/semantic-line-breaks.md` ("one clause per line"), which also
 breaks at comma and conjunction boundaries this tool does not detect.
-Prose hand-broken at those wider boundaries gets REJOINED into one line when
-run through this tool in whole-file mode (`--all`), since it first joins a
-paragraph's lines and then only re-splits at the sentence/semicolon boundaries
-above (ai-config#1416, #2586).
+It never adds a break at those wider boundaries, but it keeps one already in the
+source: a line that ends in `,`, `;`, `:` or `---`, or whose next line opens
+with a conjunction such as `because`, stays broken there, unless the break is
+inside parentheses (ai-config#5344).
+Any other break inside a sentence is a column wrap, and is joined.
 The tool deliberately stays narrower by design: natural language clause
 detection at comma and coordinating-conjunction boundaries requires a full
 syntactic parser; heuristic regex splits on those boundaries yield massive
 false-positive rates (>50% on commas per check-new-line-breaks measurements)
 and diverge from CI.
-Don't run `--all` over already-compliant prose expecting it to be a no-op;
-use diff-scoping (the default for `--write`) which preserves hand-broken clause
-formatting on untouched sentences in modified paragraphs (ai-config#1599).
+Don't run `--all` over already-compliant prose expecting it to be a no-op: a
+clause break with neither sign, such as one before `to`, is still joined.
+Diff-scoping (the default for `--write`) leaves untouched sentences in modified
+paragraphs exactly as they were (ai-config#1599).
 
 Sentence and clause predicates come from the same
 `check-new-line-breaks.py` CI pins in `.github/workflows/validate.yml`
@@ -114,6 +116,20 @@ def _is_new_block(line: str) -> bool:
     )
 
 
+# Source line breaks that mark a clause
+
+_CLAUSE_END_RE = re.compile(r'(?:[,;:]|--|\u2014)[)"\'*_`\]]*$')
+_CLAUSE_START_RE = re.compile(
+    r'(?:and|but|or|nor|so|yet|because|since|while|whereas|which|who|where|when|'
+    r'if|unless|until|although|though|whether|rather than)\b'
+)
+
+
+def _is_clause_break(before: str, after: str) -> bool:
+    """True when the source line break between two lines falls between clauses."""
+    return bool(_CLAUSE_END_RE.search(before) or _CLAUSE_START_RE.match(after))
+
+
 # Blockquote prose flusher
 
 def _emit_prose_sentences(
@@ -139,6 +155,7 @@ def _emit_prose_sentences(
         raw_lines = orig_lines
 
     line_spans: list[tuple[int, int, int]] = []  # (line_index, start_pos, end_pos)
+    clause_starts: list[int] = []  # where a kept clause line starts in para_text
     para_text_parts: list[str] = []
     pos = 0
     for offset, line in enumerate(orig_lines):
@@ -148,6 +165,8 @@ def _emit_prose_sentences(
             continue
         if para_text_parts:
             pos += 1
+            if _is_clause_break(para_text_parts[-1], s):
+                clause_starts.append(pos)
         start_pos = pos
         end_pos = start_pos + len(s)
         line_spans.append((orig_start_idx + offset, start_pos, end_pos))
@@ -164,17 +183,16 @@ def _emit_prose_sentences(
         output.extend(raw_lines)
         return
 
-    def emit_clean(s: str, prefix: str) -> None:
-        pieces = _nlb_gate.emit_gate_clean(s)
+    def emit_clean(s: str, prefix: str, start: int | None = None) -> None:
+        cuts = [] if start is None else [
+            c - start for c in clause_starts if start < c < start + len(s)]
+        # Inside parentheses a comma separates parts of a remark, not clauses.
+        cuts = [c for c in cuts if s.count('(', 0, c) <= s.count(')', 0, c)]
+        clauses = [s[a:b].strip() for a, b in zip([0, *cuts], [*cuts, len(s)])]
+        pieces = [p for clause in clauses for p in _nlb_gate.emit_gate_clean(clause)]
         for j, piece in enumerate(pieces):
             line_prefix = prefix if j == 0 else indent_str
             output.append(line_prefix + piece)
-
-    if changed is None:
-        for k, s in enumerate(sentences):
-            prefix = first_prefix if (k == 0 and first_prefix is not None) else indent_str
-            emit_clean(s, prefix)
-        return
 
     curr_pos = 0
     for k, s in enumerate(sentences):
@@ -189,6 +207,9 @@ def _emit_prose_sentences(
         s_start = s_idx
         s_end = s_idx + len(s)
         curr_pos = s_end
+        if changed is None:
+            emit_clean(s, prefix, s_start)
+            continue
 
         overlapping = [
             line_idx for line_idx, l_start, l_end in line_spans
@@ -209,7 +230,7 @@ def _emit_prose_sentences(
             for line_idx in overlapping:
                 output.append(raw_lines[line_idx - orig_start_idx])
         else:
-            emit_clean(s, prefix)
+            emit_clean(s, prefix, s_start)
 
 
 def _flush_bq_prose(

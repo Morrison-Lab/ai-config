@@ -157,10 +157,11 @@ join that would fail the gate is split rather than written.
   so the invocation's behaviour differed by file
   and its own verdict said nothing about either.
   Restored from a backup and re-broken by hand.
-  It also rejoins the clause lines of a bullet you split by hand,
-  and a second run can change them again
-  ([ai-config#3511](https://github.com/Morrison-Lab/ai-config/issues/3511)),
-  so on a bullet use the preview only.
+  The tool no longer joins a line that ends in a comma, semicolon, colon, or dash,
+  or one before a conjunction such as `because`
+  ([ai-config#5344](https://github.com/Morrison-Lab/ai-config/issues/5344)).
+  It still joins a clause break with neither sign, such as one before `to`,
+  so keep reading the preview for joined lines.
 
 (Morrison-Lab/ai-config, 2026-08-15, measured on this machine with the gate at
 `Morrison-Lab/gha@da46419`, whose `_DEFAULT_CLAUSE_BREAKS` is `True` and
@@ -317,8 +318,8 @@ The reformatter also worked against the fix once found, in both directions
 already named above.
 On #3007, splitting a comma-and-conjunction line at the conjunction still
 left `scripts/semantic-line-breaks.py` wanting to rejoin the halves,
-because a comma-clause split creates no sentence-ending punctuation for it
-to preserve.
+because it then kept only breaks that end a sentence
+(it now keeps these too, [ai-config#5344](https://github.com/Morrison-Lab/ai-config/issues/5344)).
 On #3016 the split fell into this file's own digit/parenthesis-opener case,
 first recorded at
 [ai-config#2127](https://github.com/Morrison-Lab/ai-config/pull/2127): a
@@ -341,8 +342,9 @@ script and the gate at once instead of trading one off against the other.
 - **Don't:** treat the reformatter's silence on a comma-or-conjunction-joined
   line as clearance; a reviewer applying the convention by eye still flags
   it, and did, twice, the same day.
-- **Don't:** fight the reformatter's rejoin by reinstating the same
-  hand-break; convert the clause pair into two genuine sentences instead.
+- **Don't:** fight the reformatter's rejoin of a break it does not keep by
+  reinstating the same hand-break;
+  convert the clause pair into two genuine sentences instead.
 
 (Morrison-Lab/ai-config, 2026-09-02.
 Copilot findings read one endpoint at a time, since `gh api` takes a single

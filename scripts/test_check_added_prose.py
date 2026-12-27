@@ -69,6 +69,30 @@ class Intervals(unittest.TestCase):
         self.assertEqual(scan("CI takes 25 minutes. Wait 2 minutes, then `sleep 1h2m after`."), [])
 
 
+class ForwardPointers(unittest.TestCase):
+    def assert_pointer(self, text, line, words):
+        found = scan(text)
+        self.assertEqual([number for number, _ in found], [line], found)
+        self.assertIn(f'"{words}" points to later text', found[0][1])
+
+    def test_each_wording_is_listed(self):
+        self.assert_pointer("Try the 2026-10-22 recipe below.", 1, "the 2026-10-22 recipe below")
+        self.assert_pointer("See the rule below.", 1, "See the rule below")
+        self.assert_pointer("The cases are listed below.", 1, "The cases are listed below")
+        self.assert_pointer("The hook appears later in this section.", 1, "later in this section")
+
+    def test_a_step_counts_only_when_it_comes_later(self):
+        steps = "1. Pick one (see the end of step 3).\n2. Run it.\n3. Read it."
+        self.assert_pointer(steps, 1, "end of step 3")
+        self.assertEqual(scan("1. Pick one.\n2. Run it, per step 1."), [])
+        self.assertEqual(scan("1. A.\n2. B.\n\n## Notes\n\nSee step 2.\n\n## More\n\n1. C.\n2. D."), [])
+
+    def test_comparisons_links_quotes_and_code_pass(self):
+        for text in ("Values fall below zero.", "Keep the file below the cap.", "The score is below 3.", "Stop once the loss falls below $c$.",
+                     "See [the rule below](#rule).", "Search for `see below`.", 'Never write "see the rule below".', "Below, a list."):
+            self.assertEqual(scan(text), [], text)
+
+
 class CommandLine(unittest.TestCase):
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()

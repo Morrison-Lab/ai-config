@@ -51,24 +51,27 @@ read it before running this skill; the steps below are the short version.
    ```
 3. **Check for a real dataset already in scope** --- a `read.csv`/`read_csv`/`glm(...)`-style loading chunk earlier in the same document, or a project-level running-example dataset convention.
    If none is in scope, look in the datasets that the course and its reference texts use.
-4. **Confirm each remaining candidate** against the checklist in the fragment: does a real dataset (loaded, or used by the course or its reference texts) have the variables this example needs?
-   Is the example illustrating a general mechanism that never needed a specific number?
-   Does one of the reasons in psw's [Invent numbers only when real data cannot make the point](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point) section hold?
-   Drop anything that fails the "real data available, number actually needed, no psw reason to invent it" bar, with one exception: when a reason holds, keep the numbers, and still flag the example if it breaks psw's other rules for invented numbers.
-   An example adapted from a source is outside this bar: keep the source's data or numbers unless a different dataset is better for the point (psw's [Match datasets and assignments to the reference texts](https://morrison-lab.github.io/psw/chapters/teaching.html#match-datasets-and-assignments-to-the-reference-texts) section).
-   Flag it if the source invented its numbers and the text does not say so where they first appear.
-   The fix is to add that statement, not to follow step 5.
-5. **Fix each confirmed finding**, per the fragment's fix menu --- recompute from the real dataset first;
-   if the real effect is too weak to show the point, search for a more naturally illustrative real covariate/subset, and tell the reader why you chose it, before falling back to labeled invented numbers;
-   beside those, give a real-data version, or say in the text why there is none;
-   verify any real substitute's arithmetic numerically against the actual data before publishing.
+4. **Sort each remaining candidate** with the fragment's checklist, and take the first case that fits:
+   - **It illustrates a general mechanism that never needed a specific number:** drop it.
+   - **It is adapted from a source:** it follows psw's [Match datasets and assignments to the reference texts](https://morrison-lab.github.io/psw/chapters/teaching.html#match-datasets-and-assignments-to-the-reference-texts) section.
+     It is a finding if the source invented its numbers and the text does not say so where they first appear.
+   - **One of the reasons in psw's [Invent numbers only when real data cannot make the point](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point) section holds:** it is a finding only if it breaks that section's rules for invented numbers.
+     Confirm the reason by looking in the datasets, not by assuming.
+   - **A real dataset has the variables that it needs** (loaded, or used by the course or its reference texts): it is a finding.
+5. **Fix each finding according to its case:**
+   - **Adapted from a source:** keep the source's numbers, and add the missing statement.
+   - **A psw reason holds:** keep the numbers, and apply that section's rules, which include a label and either a real-data version or a reason in the text why there is none.
+   - **A real dataset has the variables:** follow the fragment's [fix menu](../../shared/writing/hypothetical-examples.md#fixing-a-confirmed-finding) in order.
+     Recompute from the real dataset first.
+     If the real effect is too weak to show the point, search for a real covariate or subset that shows it, and tell the reader why you chose it.
+     If none does, keep the invented numbers and treat the example as one where a psw reason holds.
+     Verify any real substitute's arithmetic numerically against the actual data before publishing.
 6. **Re-check the surrounding text** after substituting real numbers — a
    sentence built around the invented effect size's magnitude ("a stark
    40 percentage-point gap") often needs rewording once the real number is
    much smaller.
-7. **Report.** For each finding: the phrase and location, whether a real
-   substitute worked or the fix was a hedge/search-for-a-better-covariate,
-   the before/after numbers, and the diff.
+7. **Report.** For each finding: the phrase and location, its case in step 4,
+   the fix, the before/after numbers if they changed, and the diff.
 
 ## Relationship to other skills
 

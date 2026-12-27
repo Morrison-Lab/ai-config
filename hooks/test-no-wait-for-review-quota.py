@@ -106,6 +106,7 @@ PASSED = [
     "OpenCode is back; I'll merge after CI returns.",
     "OpenCode is back, then I'll run the read.",
     "Waiting for the OpenCode reset is not allowed.",
+    "After the OpenCode reset, I took the read.",
     "OpenCode is at its limit. CI is green until Monday.",
     "OpenCode hit its limit, so I switched to OpenRouter instead. I'll merge when CI returns.",
     "OpenCode read clean. The Claude review hit its usage limit, so the merge waits until it resets.",

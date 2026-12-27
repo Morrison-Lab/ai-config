@@ -168,7 +168,8 @@ CLAUDE_RX = re.compile(r"\bclaude(?:'s)?\s+(?:code\s+)?(?:review|reviewer|bot|ci
 PAST_RESET_RX = re.compile(
     r"\b(?:after|once|since)\b[^.!?\n]{0,60}?\b(?:reset|was reset|lifted|refilled)\b"
     r"(?![^.!?\n]{0,80}?\b(?:i'll|will|going to)\b)"
-    r"[^.!?\n]{0,80}?\b(?:ran|came|was|were|merged|posted|reviewed|answered)\b", re.I)
+    r"[^.!?\n]{0,80}?\b(?:ran|came|was|were|merged|posted|reviewed|answered|took|used"
+    r"|switched|moved|routed|got|did|finished|completed)\b", re.I)
 # A route the sentence only promises ("I'll post the waiver") settles nothing.
 FUTURE_RX = re.compile(r"\b(?:i'll|i will|will|going to|plan to)\b", re.I)
 

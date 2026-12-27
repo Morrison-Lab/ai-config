@@ -1,7 +1,7 @@
 # Put media links beside the content they support
 
 In lecture notes and other teaching pages, put each video or other external media link in a short note beside the text it supports.
-A link to material on the topic of the whole page goes in a Further reading section at the end of the page.
+Only a link to material on the topic of the whole page goes in a Further reading section at the end of the page.
 psw holds the rule: [Links to videos and other media](https://morrison-lab.github.io/psw/chapters/paper-organization.html#links-to-videos-and-other-media).
 Read that section for where the note goes, what it says, what to do with an old end-of-page list of links, and which sites it may link.
 This file holds only what an agent needs in addition.

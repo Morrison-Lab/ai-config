@@ -10,7 +10,8 @@ The primary home is the first of these that applies:
 - the Further reading section of the closest lds page, when no notes repo covers the subject, because lds is where the lab's resource directories live.
 
 Wherever this rule places a resource in the Further reading section of a page that has none, add one headed `## Further reading`.
-A video, podcast or other media item that supports only part of a page goes in a note beside that part instead
+That section is only for resources on the topic of the whole page:
+a resource of any kind that supports only part of a page goes in a note beside that part instead
 ([`media-links-beside-content`](../writing/media-links-beside-content.md)).
 The rule covers any content relevant to any Morrison-Lab repo, course or project, and the goal is to build comprehensive directories of content relevant to all our interests over time.
 Each tracked resource is a small contribution to a directory, not a one-off link.

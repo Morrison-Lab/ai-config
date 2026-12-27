@@ -64,9 +64,9 @@ Typical destinations:
 - a definition or result goes to the page whose topic it defines, next to the definitions it uses;
 - a recap exercise goes at the start of the page whose lecture it opens;
 - each reading or video item goes to the page whose content it covers:
-  a video or other media item that supports part of that page goes in a note beside that part
+  an item that supports part of that page goes in a note beside that part
   ([`media-links-beside-content`](../../shared/writing/media-links-beside-content.md)),
-  and every other item goes under a `# Reading {.unnumbered}` section before the dependency graph;
+  and an item on the topic of the whole page goes under a `# Reading {.unnumbered}` section before the dependency graph;
 - each line of a source callout goes to the callout of the page whose content it credits;
 - a navigation list ("the rest of this chapter") is dropped when the sidebar already lists those pages;
 - prose that only frames the page (an opening "this page collects..." remark) and fits no destination goes to the site's outtakes, never only deleted, and any sentence of it that motivates the topic can stay on the stub.

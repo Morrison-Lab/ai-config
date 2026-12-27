@@ -71,13 +71,27 @@ SELF_VERB_RX = re.compile(
 # A promise to record something later must name the place too
 # (Ezra, 2026-12-26, Machine Learning course project: "cai: when you say
 # you'll record something, you must say where", after "I'll also record the
-# miss so it doesn't recur" named none). The bare future verbs need no noun
-# beside them, since the object is often a word like "the miss" or "it".
+# miss so it doesn't recur" named none). These verbs have ordinary senses
+# ("I'll note that the test fails", "I'll log in", "I'll save time"), so a
+# promise counts only when its object is a record: a lesson-type noun ("the
+# miss", "that lesson", "the earlier rule"), or a bare it/this/that that ends
+# the clause or is followed by where or why ("I'll record that in memory",
+# "We will note it for next time").
+_RECORD_NOUN = (
+    r"(?:miss(?:es)?|mistakes?|lessons?|rules?|notes?|fix(?:es)?|preferences?|conventions?"
+    r"|habits?|instructions?|guidance|corrections?|learnings?|takeaways?|patterns?"
+    r"|decisions?|feedback)")
+_PRONOUN_OBJECT = (
+    r"(?:it|that|this)(?=\s*(?:[.,;:!?)]|$)"
+    r"|\s+(?:in|into|to|for|so|as|somewhere|later|now|too|also|down|up)\b)")
+_NOUN_OBJECT = (
+    r"(?:(?:the|a|an|this|that|these|those|my|our)\s+)?(?:\w+\s+)?" + _RECORD_NOUN + r"\b")
 FUTURE_VERB_RX = re.compile(
     r"\b(?:I|we)(?:'ll| will|'m going to| am going to| are going to|'re going to)\s+"
     r"(?:also\s+|now\s+|then\s+)?"
-    r"(?:record|save|note|log|bank|persist|capture|codify|memori[sz]e|write\s+(?:it|that|this)?\s*(?:up|down))\b"
-    r"(?!\s+(?:the\s+|a\s+)?(?:file|changes?|commit|screenshot|gif|video)\b)",
+    r"(?:write\s+(?:it|that|this)\s+(?:up|down)\b"
+    r"|(?:record|save|note|log|bank|persist|capture|codify|memori[sz]e|write\s+(?:up|down))\s+"
+    r"(?:" + _PRONOUN_OBJECT + r"|" + _NOUN_OBJECT + r"))",
     re.I)
 NOUN_RX = re.compile(
     r"\b(?:rules?|notes?|fix(?:es)?|lessons?|hooks?|guidance|instructions?|memor(?:y|ies)"

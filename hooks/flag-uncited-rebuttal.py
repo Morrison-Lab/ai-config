@@ -112,16 +112,20 @@ def strip_heredocs(command):
 # repo's own fragments (and this docstring) quote constantly.
 #
 # `gh api` sends a GET unless a field, a payload or a method says otherwise,
-# so the two API routes below count as a post only with one of those flags,
-# and not with an explicit `-X GET` (ai-config#7651). `_REST_OF_CALL` walks the
-# rest of this one command and steps over quoted text whole, so neither a flag
-# of a later command nor one quoted inside a body or a `--jq` filter counts.
-_REST_OF_CALL = (
-    r"[^\s'\"]*['\"]?(?=\s)(?:\"(?:[^\"\\]|\\[\s\S])*\"|'[^']*'|\\[\s\S]|[^;&|\n'\"\\])*?\s")
-_API_WRITES = (
-    r"(?=" + _REST_OF_CALL +
-    r"(?:-[fFX]|--(?:raw-)?field\b|--input\b|--method\b))"
-    r"(?!" + _REST_OF_CALL + r"(?:-X\s*|--method[=\s]\s*)GET\b)"
+# so a call to one of the two API routes counts as a post only with one of
+# those flags, and not with an explicit `-X GET` (ai-config#7651). The flags
+# and the route come in any order (ai-config#7661). `_ARGS` walks the words of
+# this one call and takes quoted text whole, so neither a flag of a later
+# command nor one quoted inside a body or a `--jq` filter counts.
+_WORD = r"(?:\"(?:[^\"\\]|\\[\s\S])*\"|'[^']*'|\\[^\n]|[^\s;&|'\"\\])+"
+_SPACE = r"(?:[ \t]|\\\n)+"
+_ARGS = r"gh\s+api" + _SPACE + r"(?:" + _WORD + _SPACE + r")*"
+_ROUTE = r"['\"]?[^\s'\"=]*"
+_API_COMMENT_POST = (
+    r"(?=" + _ARGS + _ROUTE +
+    r"(?:(?:issues|pulls)/\d+/comments|/comments/\d+/replies)\b)"
+    r"(?=" + _ARGS + r"(?:-[fFX]|--(?:raw-)?field\b|--input\b|--method\b))"
+    r"(?!" + _ARGS + r"(?:-X\s*|--method[=\s]\s*)GET\b)"
 )
 RX_COMMENT_POST = re.compile(
     r"(?:^|[;&|\n])\s*"
@@ -129,8 +133,7 @@ RX_COMMENT_POST = re.compile(
     r"(?:"
     r"gh\s+pr\s+comment\b"
     r"|gh\s+issue\s+comment\b"
-    r"|gh\s+api\s+\S*(?:issues|pulls)/\d+/comments\b" + _API_WRITES +
-    r"|gh\s+api\s+\S*/comments/\d+/replies\b" + _API_WRITES +
+    r"|" + _API_COMMENT_POST + r"gh\s+api\b"
     r")",
     re.I | re.M,
 )
@@ -138,7 +141,7 @@ RX_COMMENT_POST = re.compile(
 RX_PR_COMMENT_NUM = re.compile(r"gh\s+pr\s+comment\s+(\d+)", re.I)
 RX_ISSUE_COMMENT_NUM = re.compile(r"gh\s+issue\s+comment\s+(\d+)", re.I)
 RX_API_COMMENTS_NUM = re.compile(
-    r"gh\s+api\s+\S*(?:issues|pulls)/(\d+)/comments\b", re.I)
+    _ARGS + _ROUTE + r"(?:issues|pulls)/(\d+)/comments\b", re.I)
 
 RX_REPO_FLAG = re.compile(r"(?:^|\s)(?:-R|--repo)\s+([\w.-]+)/([\w.-]+)")
 RX_API_REPO = re.compile(r"repos/([\w.-]+)/([\w.-]+)/")

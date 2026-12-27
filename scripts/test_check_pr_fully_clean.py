@@ -9009,8 +9009,8 @@ Found defects.
     unclosed_block = ("### Verdict: Ready for merge\n\n"
                       "Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b\n\n"
                       "Prior round, for reference:\n\n```json\n" + payload_block)
-    check("classify_verdict: a payload quoted in an unclosed fence mints no veto",
-          checker.classify_verdict(unclosed_block) == "clean")
+    check("classify_verdict: a payload in an unclosed fence mints no veto and no clean",
+          checker.classify_verdict(unclosed_block) == "unreadable")
     check("_unresolved_finding_pattern: a payload quoted in an unclosed fence mints no finding",
           checker._unresolved_finding_pattern(unclosed_block) is None)
 
@@ -13456,6 +13456,73 @@ def _test_opencode_ci_read():
         code, lines = run_cloud([named_review(commit)])
         check(f"ai-config#3508: a payload naming {label} gets no note",
               code == 0 and lines[-1] == gate_line and not mismatch(lines))
+
+    # ai-config#4426: a payload that does not say clean withholds the prose's.
+    ready = "### Verdict\n\n**Ready for merge.**\n\n"
+
+    def data(verdict):
+        return (f'<!-- review-data: {{"schema_version": "1.0", "verdict": "{verdict}", '
+                '"findings": []} -->')
+
+    lost = "```text\nexample\n    ```\n\n" + data("NOT_CLEAN")
+    for label, body, want in (
+        ("a SKIPPED payload", ready + data("SKIPPED"), "unreadable"),
+        ("a CLEAN payload", ready + data("CLEAN"), "clean"),
+        ("a NOT_CLEAN payload", ready + data("NOT_CLEAN"), "not-clean"),
+        ("a payload lost in an unclosed fence", ready + lost, "unreadable"),
+        ("a CLEAN payload before a lost one", ready + data("CLEAN") + "\n\n" + lost,
+         "unreadable"),
+        ("a payload quoted in a closed fence",
+         ready + "```text\n" + data("NOT_CLEAN") + "\n```\n", "clean"),
+        ("an unclosed fence with no payload", ready + "```text\nexample\n", "clean"),
+    ):
+        got = checker.classify_verdict(body)
+        check(f"ai-config#4426: {label} reads {want}", got == want)
+
+    # ai-config#3957: a section that never closes may hold a live count.
+    overview = ("<!-- ccr-overview-v2 -->\n\n## Copilot review overview\n\n"
+                "### \U0001f7e2 Approval recommended\n\n**Findings:** None\n\n")
+    count = "\n**Findings:** 3 <picture><img></picture>\n"
+    for label, tail, want in (
+        ("a count in an open section", "<details>\nx\n" + count, ""),
+        ("a None in an open section", "<details>\nx\n\n**Findings:** None\n", "clean"),
+        ("a count quoted in a closed section",
+         "<details>\nx\n" + count + "\n</details>\n", "clean"),
+        ("a count after a closed section",
+         "<details>\nx\n</details>\n" + count, "not-clean"),
+        ("a closed section, then a count in an open one",
+         "<details>\nx\n</details>\n\n<details>\ny\n" + count, ""),
+    ):
+        check(f"ai-config#3957: {label} reads {want or 'no verdict'}",
+              checker.copilot_verdict(overview + tail) == want)
+
+    # ai-config#5393: an answer on one line does not negate the next block.
+    for label, body in (
+        ("a blank line", "Needs more work: none\n\n## Nits\nReal finding here"),
+        ("CRLF", "Needs more work: none\r\n\r\n## Nits\r\nReal finding here"),
+        ("no blank line", "Needs more work: no\n## Nits\nReal finding here"),
+        ("a paragraph", "Open questions: none\n\nBlocking: the parser drops a row"),
+        ("the next line", "Open questions: none\nBlocking: the parser drops a row"),
+    ):
+        check(f"ai-config#5393: 'none' across {label} does not hide a finding",
+              checker._unresolved_finding_pattern(body) is not None)
+    for label, body in (
+        ("on one line", "There are no blocking findings here."),
+        ("wrapped once", "There are no\nblocking findings here."),
+        ("wrapped once, CRLF", "There are no\r\nblocking findings here."),
+    ):
+        check(f"ai-config#5393: 'no' {label} still negates",
+              checker._unresolved_finding_pattern(body) is None)
+
+    # ai-config#3956: an HTML block and a heading each end a paragraph, so
+    # backticks on the lines around them make no code span, and they count.
+    for label, body in (
+        ("the marker", overview.replace("<!-- ccr-overview-v2 -->",
+                                        "``\n<!-- ccr-overview-v2 -->\n``", 1)),
+        ("the overview", "``\n" + overview + "``\n"),
+    ):
+        check(f"ai-config#3956: backtick lines around {label} are not a code span",
+              checker.copilot_verdict(body) == "clean")
 
 
 if __name__ == "__main__":

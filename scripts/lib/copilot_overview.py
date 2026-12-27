@@ -679,6 +679,19 @@ def _find_details_regions(
     cited: bytearray,
     match_is_cited: Callable[[bytearray, int, int], bool],
 ) -> List[Tuple[int, int]]:
+    """The regions of `_scan_details_regions`, without its open start."""
+    return _scan_details_regions(
+        scan, comment_spans, comment_span_starts, cited, match_is_cited
+    )[0]
+
+
+def _scan_details_regions(
+    scan: str,
+    comment_spans: List[Tuple[int, int]],
+    comment_span_starts: List[int],
+    cited: bytearray,
+    match_is_cited: Callable[[bytearray, int, int], bool],
+) -> Tuple[List[Tuple[int, int]], Optional[int]]:
     """Find every `<details>...</details>` region in `scan`, one linear
     pass, so a marker+heading pair sitting inside an already-open
     `<details>` section can be excluded from
@@ -717,7 +730,10 @@ def _find_details_regions(
     An opening with no closing `</details>` anywhere after it is treated
     as extending to the end of the string -- the same fail-closed
     direction `_find_html_comment_spans` already takes for an
-    unterminated comment.
+    unterminated comment. The second return value is where that open
+    region starts, or None when every region is closed, so a caller that
+    skips a region's content can tell a quoted section from the rest of a
+    review whose section never closed ([ai-config#3957](https://github.com/Morrison-Lab/ai-config/issues/3957)).
 
     NESTED `<details>` are tracked by DEPTH, not skipped (PR
     [ai-config#3906](https://github.com/Morrison-Lab/ai-config/pull/3906) Copilot review, eleventh round -- this function's own
@@ -845,7 +861,8 @@ def _find_details_regions(
                 regions.append((region_start, close_end))
     if depth > 0:
         regions.append((region_start, n))
-    return regions
+        return regions, region_start
+    return regions, None
 
 
 def _position_in_spans(
@@ -1175,7 +1192,9 @@ def _copilot_v2_findings_count(
     # marker was excluded (cited) while its real content was not, so that
     # content is orphaned before the next block. A line inside a
     # `<details>` region is skipped here for the same reason a block start
-    # there is: that region quotes an earlier round's overview.
+    # there is: that region quotes an earlier round's overview. A region
+    # that never closes cannot be told apart from the rest of the review,
+    # so a line in it that does not say `None` gives no verdict.
     # Its nonzero count is still decisive, and an unparseable one makes
     # the result None, rather than letting a later clean block speak for
     # the whole body. A zero one is ignored, exactly as before this scan
@@ -1186,6 +1205,7 @@ def _copilot_v2_findings_count(
     orphan_comment_starts: List[int] = []
     orphan_details: List[Tuple[int, int]] = []
     orphan_details_starts: List[int] = []
+    open_details: Optional[int] = None
     for m in COPILOT_FINDINGS_LINE.finditer(scan):
         if _position_in_spans(m.start(), block_starts, blocks):
             continue
@@ -1196,16 +1216,18 @@ def _copilot_v2_findings_count(
                 scan, cited, match_is_cited
             )
             orphan_comment_starts = [a for a, _ in orphan_comment_spans]
-            orphan_details = _find_details_regions(
+            orphan_details, open_details = _scan_details_regions(
                 scan, orphan_comment_spans, orphan_comment_starts, cited, match_is_cited
             )
             orphan_details_starts = [a for a, _ in orphan_details]
         if _position_in_spans(m.start(), orphan_comment_starts, orphan_comment_spans):
             continue
-        if _position_in_spans(m.start(), orphan_details_starts, orphan_details):
-            continue
         rest = m.group("rest") or ""
         if _COPILOT_NONE_LINE.match(rest):
+            continue
+        if _position_in_spans(m.start(), orphan_details_starts, orphan_details):
+            if open_details is not None and m.start() >= open_details:
+                saw_unparseable = True
             continue
         count = _copilot_v2_line_findings_count(rest)
         if count is None:

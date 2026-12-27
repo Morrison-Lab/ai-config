@@ -388,6 +388,7 @@ cookieconsent.run({
 <h2 class="anchored" data-anchor-id="what-it-never-merges">What it never merges</h2>
 <ul>
 <li>A PR that changes anything under <code>.github/</code>, since it could edit the CI that <code>mwr</code> relies on.</li>
+<li>A PR that changes a file the workflows run, load or name, such as anything in a folder that holds a script they run (<code>scripts/lib/ci_scripts.py</code>).</li>
 <li>A PR that changes the root <code>AGENTS.md</code>, since it could switch <code>amwr</code> on.</li>
 <li>A PR with a DISMISSED, CHANGES_REQUESTED or REJECTED review.</li>
 <li>A PR whose head moved after the checker ran.</li>

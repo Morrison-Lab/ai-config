@@ -512,11 +512,11 @@ cookieconsent.run({
 <li><strong>A check exists but did not run before the push.</strong> For example, the local runner skipped it. Fix the runner, or file the gap.</li>
 <li><strong>A check ran and missed it.</strong> Fix the check so it would have fired, with a test case built from this finding, or file the gap.</li>
 <li><strong>No check covers it, and one could.</strong> File an issue in the check’s home repository, with this finding as the case.</li>
-<li><strong>No algorithmic check could catch it.</strong> First rule out the checks that cover part of the class. For a claim about a source, <code>scripts/check-prose-citations.py</code> catches a quote missing from the file or issue it is attributed to, and a <code>path:N</code> past the end of a file. What stays uncatchable is a judgment no check can decide, such as whether a cited source supports a paraphrase, or which sense of a word a link means. Say so, and name the writer instruction or the reviewer pass that covers it instead.</li>
+<li><strong>No algorithmic check could catch it.</strong> First rule out the checks that cover part of the class. For a claim about a source, <code>scripts/check-prose-citations.py</code> catches a quote missing from the file it is attributed to (and, with <code>--issues</code>, from the issue), and a <code>path:N</code> past the end of a file. What stays uncatchable is a judgment no check can decide, such as whether a cited source supports a paraphrase, or which sense of a word a link means. Say so, and name the writer instruction or the reviewer pass that covers it instead.</li>
 </ul>
 <p>Do this as part of the round, unasked. Record it in the step-4 summary’s “Gate gap” column, one cell per finding, and add a row for each failed CI check that no finding covers.</p>
 <ul>
-<li><strong>Do:</strong> file or fix the gap in the same round as the fix.</li>
+<li><strong>Do:</strong> where a check could have caught it, file or fix the gap in the same round as the fix.</li>
 <li><strong>Don’t:</strong> fix only the instance and wait to be asked why no check flagged it (<a href="https://github.com/Morrison-Lab/lds/pull/4353">lds#4353</a>, 2026-12-27, Ezra: “and why didn’t you automatically investigate why the checks failed”).</li>
 </ul>
 </section>

@@ -37,7 +37,9 @@ URLs, so the next call can read them and retry.
 
 Exempt: files under `memories/`, `shared/` and `outtakes/`, which hold no
 running code or figures, and test files of hooks (`hooks/test-*.py`), whose
-payloads quote chunk and figure markers as data.
+payloads quote chunk and figure markers as data. A scratch file is not exempt:
+its path cannot show whether the code will be copied into a repository, and one
+read of the chapters covers the whole session (ai-config#6595).
 
 Fails OPEN and SILENT on any payload, transcript or parse trouble: a wedged
 session is worse than a missed gate.
@@ -200,10 +202,15 @@ def gated(payload):
 def source_line(guide, page):
     """Where to read a missing chapter; `page` is its path with no extension."""
     url = f"https://morrison-lab.github.io/{guide}/{page}.html"
+    api = f"gh api repos/Morrison-Lab/{guide}/contents/{page}"
+    # The pipe into `cat` is what makes it a read command to READ_CMD_RE (ai-config#6595).
+    raw = "-H 'Accept: application/vnd.github.raw' | cat -"
     if GUIDES[guide].get("stubs"):
         return (f"- {url}, or the files under {guide}/{page}/ that cover this edit "
-                f"({guide}/{page}.qmd holds only include lines, so it does not count)")
-    return f"- {guide}/{page}.qmd ({url})"
+                f"({guide}/{page}.qmd holds only include lines, so it does not count).\n"
+                f"  With no checkout, list them with `{api} --jq '.[].name'`,\n"
+                f"  then print one with `{api}/<file>.qmd {raw}`")
+    return f"- {guide}/{page}.qmd ({url}).\n  With no checkout: `{api}.qmd {raw}`"
 
 
 def main() -> int:

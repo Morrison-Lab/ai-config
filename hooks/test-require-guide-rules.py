@@ -2,6 +2,7 @@
 """Tests for require-guide-rules.py (the psc and pdv read-before-edit gate)."""
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -96,6 +97,16 @@ check("Bash cat reads discharge", run(edit("/repo/R/f.R", bash)) is None)
 ls = [("Bash", {"command": "ls /home/u/psc/chapters/%s/" % n})
       for n in ("coding-style", "coding-practices")]
 check("Bash ls does not discharge", run(edit("/repo/R/f.R", ls)) is not None)
+# The commands the deny text prints must themselves count as reads (ai-config#6595).
+PRINTED = r"`(gh api [^`]+ \| cat -)`"
+psc_commands = [("Bash", {"command": c.replace("<file>", "naming")})
+                for c in re.findall(PRINTED, reason(run(edit("/repo/R/f.R", []))))]
+check("the psc commands in the deny reason discharge the gate as written",
+      len(psc_commands) == 2 and run(edit("/repo/R/f.R", psc_commands)) is None)
+pdv_commands = [("Bash", {"command": c})
+                for c in re.findall(PRINTED, reason(run(edit("/repo/chapters/a.qmd", [], OJS_FIG))))]
+check("the pdv commands in the deny reason discharge the gate as written",
+      len(pdv_commands) == 3 and run(edit("/repo/chapters/a.qmd", pdv_commands, OJS_FIG)) is None)
 check("non-psc read does not count",
       run(edit("/repo/R/f.R", [("Read", {"file_path": "/x/coding-style/_a.qmd"}),
                                ("Read", {"file_path": "/x/coding-practices/_a.qmd"})])) is not None)

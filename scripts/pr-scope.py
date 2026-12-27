@@ -41,12 +41,8 @@ normalized listing is kept in the output so a caller can still map stacks
 over out-of-scope PRs (`skills/ardia/SKILL.md` step 3 needs the bases it is
 not allowed to drive).
 
-DRW: no upstream package models this repo's own scope rule. The nearest
-existing implementation is the inline `jq` filter in
-`skills/chores/SKILL.md` step 1, whose `PR_SCOPE_ALIASES`,
-`PR_SCOPE_REQUESTED`, and `PR_SCOPE_EXCLUDED` inputs this script
-generalizes; `gh`'s own `--search` filters cannot express the alias or
-veto arms.
+DRW: no upstream package models this repo's own scope rule, and `gh`'s
+own `--search` filters cannot express the alias or veto arms.
 
 Usage:
 

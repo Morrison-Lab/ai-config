@@ -252,6 +252,8 @@ LOCAL_EQUIVALENTS = {
     "sync-shared-fragments": lambda j, b: None,
     # Labels issues on GitHub on a schedule; nothing to run before a push.
     "triage-backlog": lambda j, b: None,
+    # Files an issue on GitHub when a scheduled run fails; nothing to run before a push.
+    "open-failure-issue": lambda j, b: None,
 }
 
 

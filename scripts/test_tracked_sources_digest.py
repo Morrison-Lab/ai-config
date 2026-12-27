@@ -1,12 +1,14 @@
 """Tests for scripts/tracked-sources-digest.py on fixture API responses."""
 
 import contextlib
+import http.server
 import importlib.util
 import io
 import os
 import shutil
 import subprocess
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -281,6 +283,72 @@ class PostingStepTest(unittest.TestCase):
         ):
             with self.subTest(unread=unread, older=older):
                 self.assertEqual(self.closed(unread, older), closed)
+
+    def test_any_failed_step_files_an_issue(self):
+        workflow = yaml.safe_load((tsd.ROOT / ".github/workflows/tracked-sources.yml").read_text(encoding="utf-8"))
+        last = workflow["jobs"]["digest"]["steps"][-1]
+        self.assertEqual(last["if"], "failure()")
+        self.assertIn("/open-failure-issue@", last["uses"])
+        # The title is the key that finds the open issue, so it must not vary by run.
+        self.assertNotIn("${{", last["with"]["title"])
+
+
+class FakeApi(http.server.BaseHTTPRequestHandler):
+    """Records each request, and answers by path."""
+
+    def do_GET(self):
+        self.server.seen.append((self.path, self.headers.get("Authorization"), self.headers.get("Accept")))
+        code, body = {"/api/v3/ok": (200, b'{"sha": "x"}'), "/api/v3/text": (200, b"<html>"),
+                      "/api/v3/gone": (404, b"{}")}.get(self.path, (500, b"{}"))
+        self.send_response(code)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        """Keep the test output quiet."""
+
+
+class HttpFetch(unittest.TestCase):
+    """http_fetch against a local server (ai-config#5931)."""
+
+    def setUp(self):
+        self.server = http.server.HTTPServer(("127.0.0.1", 0), FakeApi)
+        self.server.seen = []
+        self.addCleanup(self.server.server_close)
+        thread = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01})
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(self.server.shutdown)
+        self.api = f"http://127.0.0.1:{self.server.server_port}/api/v3"
+        # A proxy from the environment must not take a request for this machine.
+        no_proxy = mock.patch.dict(os.environ, {"no_proxy": "127.0.0.1", "NO_PROXY": "127.0.0.1"})
+        no_proxy.start()
+        self.addCleanup(no_proxy.stop)
+
+    def test_url_and_headers(self):
+        self.assertEqual(tsd.http_fetch(self.api + "/", "t0k")("/ok"), {"sha": "x"})
+        self.assertEqual(self.server.seen, [("/api/v3/ok", "Bearer t0k", "application/vnd.github+json")])
+
+    def test_no_token_sends_no_authorization(self):
+        tsd.http_fetch(self.api, "")("/ok")
+        self.assertIsNone(self.server.seen[0][1])
+
+    def test_failures_become_digest_errors(self):
+        fetch = tsd.http_fetch(self.api, "")
+        with self.assertRaises(tsd.NotFound):
+            fetch("/gone")
+        for path in ("/broken", "/text"):  # a server error, and a body that is not JSON
+            with self.subTest(path=path), self.assertRaises(tsd.DigestError) as caught:
+                fetch(path)
+            self.assertNotIsInstance(caught.exception, tsd.NotFound)
+            self.assertIn(f"GET {path} failed", str(caught.exception))
+
+    def test_unreachable_server_is_a_digest_error(self):
+        with http.server.HTTPServer(("127.0.0.1", 0), FakeApi) as closed:
+            port = closed.server_port
+        with self.assertRaises(tsd.DigestError):
+            tsd.http_fetch(f"http://127.0.0.1:{port}", "")("/ok")
 
 
 if __name__ == "__main__":

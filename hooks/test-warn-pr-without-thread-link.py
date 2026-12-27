@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(__file__), "warn-pr-without-thread-link.py")
@@ -81,21 +82,56 @@ def run(tool, text):
     return proc.returncode, proc.stdout
 
 
+def warned(log, text):
+    """The hook's note for *text* after a transcript holding *log*, or "" when it is silent."""
+    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as f:
+        f.write(log)
+    event = {"tool_name": POST, "tool_input": {"text": text}, "transcript_path": f.name}
+    proc = subprocess.run([sys.executable, HOOK], input=json.dumps(event),
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+    os.unlink(f.name)
+    if proc.returncode != 0:
+        return f"exit {proc.returncode}: {proc.stderr}"
+    return json.loads(proc.stdout)["hookSpecificOutput"]["additionalContext"] if proc.stdout else ""
+
+
+def ownership_cases():
+    """Only a PR the session saw beside a thread's id is named (ai-config#6907)."""
+    def record(kind, text):
+        return json.dumps({"type": kind, "message": {"role": kind, "content": [
+            {"type": "tool_result", "content": text}]}}) + "\n"
+
+    owned = record("user", f'{{"url": "{A}", "thread_id": "cmsg_01A"}}')
+    cases = [
+        ("a PR in a thread listing", owned, f"See {A}.", True),
+        ("a PR named by its short form", record("user", "psw thread cmsg_01A: Morrison-Lab/psw#201"),
+         f"See {A}.", True),
+        ("a PR no thread owns", record("user", f"open: {A}"), f"See {A}.", False),
+        ("a longer number is another PR", record("user", f"{A}5 cmsg_01A"), f"See {A}.", False),
+        ("the agent's own earlier post", record("assistant", f"{A} [t](#cmsg_01A)"), f"See {A}.", False),
+        ("the id and the PR in separate records", record("user", A) + record("user", "cmsg_01A"),
+         f"See {A}.", False),
+    ]
+    failures = 0
+    for name, log, text, want in cases:
+        note = warned(log, text)
+        if ("psw#201" in note) != want or note.startswith("exit"):
+            failures += 1
+            print(f"FAIL ownership, {name}: {note[:120]!r}")
+    note = warned(owned, f"See {A} and {B}.")
+    if "psw#201" not in note or "psw#202" in note:
+        failures += 1
+        print(f"FAIL ownership, one of two PRs: {note[:120]!r}")
+    return failures
+
+
 def thread_note_cases():
     """In a thread session the note says never to link the thread itself (ai-config#4843)."""
-    import tempfile
     url = "https://github.com/Morrison-Lab/lds/pull/1"
     failures = 0
     for log, want in (("You are a Thread Session. <thread ts=\"cmsg_01\">", "never link this thread"),
                       ("<wake>coordinator</wake>", "without linking the project thread")):
-        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as f:
-            f.write(log)
-        event = {"tool_name": POST, "tool_input": {"text": f"See {url}."},
-                 "transcript_path": f.name}
-        proc = subprocess.run([sys.executable, HOOK], input=json.dumps(event),
-                              capture_output=True, text=True)
-        os.unlink(f.name)
-        ctx = json.loads(proc.stdout)["hookSpecificOutput"]["additionalContext"]
+        ctx = warned(f"{log}\n{url} cmsg_01\n", f"See {url}.")
         if want not in ctx:
             failures += 1
             print(f"FAIL thread note for {log[:20]!r}: {ctx[:80]!r}")
@@ -103,7 +139,7 @@ def thread_note_cases():
 
 
 def main():
-    failures = thread_note_cases()
+    failures = thread_note_cases() + ownership_cases()
     for name, tool, text, expected in CASES:
         code, out = run(tool, text)
         ok = code == 0

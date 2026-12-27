@@ -36,7 +36,8 @@ def commit(cwd, name):
 
 def pr(n, head, author="t"):
     return {"number": n, "headRefName": head, "baseRefName": "main", "state": "MERGED",
-            "mergedAt": "2026-06-01T00:00:00Z", "author": {"login": author}}
+            "mergedAt": "2026-06-01T00:00:00Z", "author": {"login": author},
+            "headRefOid": git(repo, "rev-parse", head).strip()}
 
 
 def check(name, got, want):
@@ -204,6 +205,40 @@ with tempfile.TemporaryDirectory() as root:
     check("work added after the plan was confirmed keeps its worktree",
           why.get(("worktree", os.path.join(root, "late"))), "now flag, was remove-force")
 
+with tempfile.TemporaryDirectory() as root:
+    # A teammate pushes after the last fetch, and a stale record holds the only
+    # name of a commit: the remote delete and the prune must both hold back.
+    origin, repo, mate = (os.path.join(root, d) for d in ("origin.git", "repo", "mate"))
+    git(root, "init", "-q", "--bare", "-b", "main", origin)
+    git(root, "clone", "-q", "-c", "init.defaultBranch=main", origin, repo)
+    commit(repo, "a")
+    git(repo, "push", "-q", "origin", "main", "main:shared")
+    git(repo, "fetch", "-q", "origin")
+    git(root, "clone", "-q", "-b", "shared", origin, mate)
+    commit(mate, "late-push")
+    git(mate, "push", "-q", "origin", "shared")
+    for name in ("gone", "only-copy"):
+        git(repo, "worktree", "add", "-q", "--detach", os.path.join(root, name))
+    commit(os.path.join(root, "only-copy"), "only-copy")
+    for name in ("gone", "only-copy"):
+        shutil.rmtree(os.path.join(root, name))
+    prs_file, plan_file = os.path.join(root, "prs.json"), os.path.join(root, "plan.json")
+    with open(prs_file, "w", encoding="utf-8") as fh:
+        json.dump([], fh)
+    with open(plan_file, "w", encoding="utf-8") as fh:
+        fh.write(subprocess.run([sys.executable, PLAN, "--repo", repo, "--prs-json", prs_file],
+                                capture_output=True, check=True, encoding="utf-8").stdout)
+    with open(plan_file, encoding="utf-8") as fh:
+        planned = {r["branch"]: r["action"] for r in json.load(fh)[0]["remote"]}
+    check("fixture: the stale tracking ref is planned for deletion", planned.get("shared"), "delete")
+    r = subprocess.run([sys.executable, EXECUTE, "--plan", plan_file, "--prs-json", prs_file,
+                        "--user", "t", "--execute"], capture_output=True, check=False, encoding="utf-8")
+    report = json.loads(r.stdout)["repos"][0]
+    check("a branch pushed to since the fetch survives", "shared" in branches(origin, "refs/heads"), True)
+    check("its refused delete is reported", [f["name"] for f in report["failed"]], ["shared"])
+    check("no record is pruned while one is the only name of a commit",
+          git(repo, "worktree", "list").count("\n"), 3)
+
 spec = importlib.util.spec_from_file_location("clean_git_execute", EXECUTE)
 executor = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(executor)
@@ -213,6 +248,20 @@ bare = executor.Executor(".", [], types.SimpleNamespace(user="t", alias=[], main
                          lambda number: [], time.time())
 check("an ahead remote branch with no PR is kept",
       bool(bare.blocked("orphan", remote=True)), True)
+NOW = time.time()
+
+
+def said(body, minutes_ago, login="t"):
+    at = datetime.fromtimestamp(NOW - 60 * minutes_ago, timezone.utc).isoformat()
+    return {"body": body, "createdAt": at, "author": {"login": login}}
+
+
+check("a later release by the same login ends its claim", executor.claimed(
+    [said("Please hold off.", 60), said("Done, unclaiming.", 5)], NOW), False)
+check("a release before the claim does not end it", executor.claimed(
+    [said("Done, unclaiming.", 60), said("Please hold off.", 5)], NOW), True)
+check("someone else's release does not end it", executor.claimed(
+    [said("Please hold off.", 60), said("Done, unclaiming.", 5, "other")], NOW), True)
 check("an old claim does not", executor.claimed(
     [{"body": "hold off please", "createdAt": OLD}], time.time()), False)
 

@@ -20,7 +20,7 @@ Filing rose faster, and nothing filed was ever declined.
 
 ## The pass
 
-`scripts/triage-backlog.py` is the deterministic half.
+[`triage-backlog.py`](https://github.com/Morrison-Lab/gha/blob/v3/triage-backlog/triage-backlog.py) in `Morrison-Lab/gha` is the deterministic half.
 It reads every open issue, assigns each one a disposition from its title and labels, and reports how many it examined alongside the per-bucket counts, so an empty bucket reads as a measurement rather than as an unrun rule.
 The [`triage`](../../skills/triage/SKILL.md) skill runs it, reviews the plan, applies overrides, and performs the label and close operations.
 
@@ -38,7 +38,7 @@ Reading all of P2 is not required: the default bucket is where a wrong guess cos
 
 ## The unattended half: labels only
 
-`scripts/triage-backlog.py --apply --labels-only` adds priority labels and closes nothing ([ai-config#3147](https://github.com/Morrison-Lab/ai-config/issues/3147)).
+`triage-backlog.py --apply --labels-only` adds priority labels and closes nothing ([ai-config#3147](https://github.com/Morrison-Lab/ai-config/issues/3147)).
 It is the mode for a scheduled run, where nobody reads the plan.
 A wrong priority costs one label edit, and a wrong close hides an issue.
 A row the plan would close is left exactly as it is, so the attended pass proposes the same close again and a reader decides it.
@@ -51,10 +51,8 @@ The run stops when the repository has `--limit` open issues (1000 by default) or
 ai-config's workflow and the [`triage`](../../skills/triage/SKILL.md) skill pass `--limit 10000`, because its backlog passed 1000 in November 2026 and the default stopped the weekly run from 2026-11-23 on ([#7026](https://github.com/Morrison-Lab/ai-config/issues/7026)).
 
 In ai-config, `.github/workflows/triage-backlog.yml` runs this mode every Monday at 07:00 UTC, and on a manual dispatch.
-It calls the shared workflow [`triage-backlog.yml`](https://github.com/Morrison-Lab/gha/blob/v3/.github/workflows/triage-backlog.yml) in `Morrison-Lab/gha` ([gha#1900](https://github.com/Morrison-Lab/gha/issues/1900)), which runs gha's copy of the script.
-The workflow's `script-drift` job fails when that copy and `scripts/triage-backlog.py` differ, so a change to either one is ported to the other.
-That job also runs on a pull request that changes the script or the workflow file.
-The job reads gha at the `v3` tag, so change gha's copy first: merge the gha pull request, wait for the `v3` tag to move, then merge the same change here.
+It calls the shared workflow [`triage-backlog.yml`](https://github.com/Morrison-Lab/gha/blob/v3/.github/workflows/triage-backlog.yml) in `Morrison-Lab/gha` ([gha#1900](https://github.com/Morrison-Lab/gha/issues/1900)), which runs the script.
+The script lives in gha alone ([gha#3029](https://github.com/Morrison-Lab/gha/issues/3029)), so a change to it is one gha pull request, and it reaches this workflow and the skill when the `v3` tag moves.
 The `label` job passes `--ceiling` only when the repository variable `ISSUE_CEILING` is set.
 The plan, one row per issue with its priority and reason, goes to the run's log, and the counts go to the run's job summary.
 A labelling step that fails before it counts puts its error in the job summary instead.

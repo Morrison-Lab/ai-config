@@ -39,6 +39,8 @@ three `/actions/runs/` reads below (the third is the own-job lookup).
 A Copilot finding inside a collapsed `<details>` block creates no inline comment
 and states no verdict, so `check_copilot_suppressed` looks for the block's label
 and blocks until an agent reply answers it (ai-config#3170).
+A Claude review can be clean and still list suggestions, so `check_review_suggestions`
+blocks until an agent reply answers those (ai-config#7600).
 Measured on ai-config#3167, where this
 script printed FULLY CLEAN twice over a standing finding -- an inline comment
 at head 16544c50, and a suppressed "previously missed" item at head 7e1294b0.
@@ -117,6 +119,8 @@ from fences import (  # noqa: E402
 )
 from payload_fetcher import PayloadError, PayloadFetcher  # noqa: E402
 from copilot_suppressed import suppressed_block_labels  # noqa: E402
+from review_suggestions import suggestion_labels  # noqa: E402
+from ci_scripts import ci_files, workflow_entries  # noqa: E402
 from maintainer_feedback import (  # noqa: E402
     AGENT_REPLY_RE, maintainer_logins, unread_maintainer_feedback)
 from pull_request import extract_request_names  # noqa: E402
@@ -2146,9 +2150,56 @@ def check_maintainer_feedback(pr) -> Tuple[bool, List[str]]:
     return False, [f"Maintainer feedback no agent reply has answered: {item}" for item in unread]
 
 
+# What was done: on the opening line, or as a list that starts under it.
+# An item needs a word: not a separator, an empty checkbox or an HTML comment.
+_ANSWER_TEXT = (r"(?:[ \t]*\S|\s*\n[ \t]*(?:[-*+]|\d+[.)])[ \t]+(?![ \t])"
+                r"(?:\[[ xX]\][ \t]+(?![ \t]))?(?!<!--)(?!\[[ xX]\])[^\w\n]{0,6}\w)")
 # The comment opening that answers Copilot's suppressed findings (ai-config#3170).
-SUPPRESSED_ANSWER_RE = re.compile(
-    r"Suppressed findings:[ \t]*\S", re.IGNORECASE)
+SUPPRESSED_ANSWER_RE = re.compile(r"Suppressed findings:" + _ANSWER_TEXT, re.IGNORECASE)
+
+
+# The comment opening that answers a Claude review's suggestions (ai-config#7600).
+SUGGESTIONS_ANSWER_RE = re.compile(r"Suggestions answered:" + _ANSWER_TEXT, re.IGNORECASE)
+
+
+def _last_agent_reply(pr, opening: "re.Pattern[str]") -> str:
+    """When a maintainer login's latest agent reply that starts with *opening* was posted, or ""."""
+    data = getattr(pr, "_data", {}) or {}
+    maintainers = maintainer_logins()
+    return max(
+        (item.get("createdAt") or item.get("submittedAt") or ""
+         for item in [*(data.get("comments") or []), *(data.get("reviews") or [])]
+         if ((item.get("author") or {}).get("login") or "").lower() in maintainers
+         and AGENT_REPLY_RE.search(item.get("body") or "")
+         and opening.match(item.get("body") or "")),
+        default="")
+
+
+def check_review_suggestions(pr) -> Tuple[bool, List[str]]:
+    """Fail when a Claude review lists suggestions that no later agent reply answers (ai-config#7600).
+
+    A review can be clean and still list them, so the verdict check does not see
+    them. The answer is an agent reply from a maintainer login that opens with
+    `Suggestions answered:`, posted after the review. A later clean review is not
+    an answer: it may not repeat an older round's suggestions."""
+    data = getattr(pr, "_data", {}) or {}
+    answered = _last_agent_reply(pr, SUGGESTIONS_ANSWER_RE)
+    issues: List[str] = []
+    for item in [*(data.get("comments") or []), *(data.get("reviews") or [])]:
+        body, author = item.get("body") or "", (item.get("author") or {}).get("login") or ""
+        when = item.get("createdAt") or item.get("submittedAt") or ""
+        if (answered and answered > when) or _reviewer_identity(body, author) != "Claude":
+            continue
+        labels = suggestion_labels(body)
+        if labels:
+            issues.append(
+                f"Claude review at {when} lists suggestions ({'; '.join(labels)[:200]}) that no "
+                "agent reply has answered: address, rebut or defer each one, and post a PR "
+                "comment that opens with `Suggestions answered:` and says what you did with "
+                "each (ai-config#7600)")
+    if not issues:
+        print("✓ No Claude review suggestion is unanswered.")
+    return not issues, issues
 
 
 def check_copilot_suppressed(pr) -> Tuple[bool, List[str]]:
@@ -2163,23 +2214,11 @@ def check_copilot_suppressed(pr) -> Tuple[bool, List[str]]:
     comment that mentions the block, quotes the form, or puts the line under
     a heading, as a review does, does not answer it."""
     data = getattr(pr, "_data", {}) or {}
-    comments, reviews = data.get("comments") or [], data.get("reviews") or []
-    maintainers = maintainer_logins()
-
-    def login(item) -> str:
-        return (item.get("author") or {}).get("login") or ""
-
-    answered = max(
-        (item.get("createdAt") or item.get("submittedAt") or ""
-         for item in [*comments, *reviews]
-         if login(item).lower() in maintainers
-         and AGENT_REPLY_RE.search(item.get("body") or "")
-         and SUPPRESSED_ANSWER_RE.match(item.get("body") or "")),
-        default="")
+    answered = _last_agent_reply(pr, SUPPRESSED_ANSWER_RE)
 
     issues: List[str] = []
-    for review in reviews:
-        body, author = review.get("body") or "", login(review)
+    for review in data.get("reviews") or []:
+        body, author = review.get("body") or "", (review.get("author") or {}).get("login") or ""
         if _reviewer_identity(body, author) != "Copilot":
             continue
         labels = suppressed_block_labels(
@@ -7139,8 +7178,29 @@ PR_FILES_CAP = 3000
 MWR_AMWR_FILE = "agents.md"
 
 
+def ci_workflows(pr) -> Dict[str, str]:
+    """The workflow files on the PR's base commit, as path to text.
+
+    Empty when the base has none. Raises RuntimeError, PayloadError or
+    ValueError when they cannot be read.
+    """
+    if _FETCHER is not None:
+        found = _FETCHER.payload.get("ci_workflows")
+        if not isinstance(found, dict) or "error" in found or not all(
+                isinstance(text, str) for text in found.values()):
+            why = found.get("error") if isinstance(found, dict) else None
+            raise PayloadError(f"payload 'ci_workflows': {why or 'missing or malformed'}")
+        return found
+    base = fetch(["gh", "api", f"repos/{pr.repo}/pulls/{pr.pr_num}", "--jq", ".base.sha"]).strip()
+    tree = json.loads(fetch(["gh", "api", f"repos/{pr.repo}/git/trees/{base}?recursive=1"]))
+    return {entry["path"]: fetch(["gh", "api", f"repos/{pr.repo}/contents/{entry['path']}?ref={base}",
+                                  "-H", "Accept: application/vnd.github.raw+json"])
+            for entry in workflow_entries(tree)}
+
+
 def check_mwr_ci_edits(pr) -> List[str]:
-    """Under --mwr, block a PR that changes any file under `.github/`.
+    """Under --mwr, block a PR that changes any file under `.github/`, or a file
+    that the base branch's workflows run from elsewhere (ai-config#5981).
 
     Fails closed: a file list that cannot be read, or that reaches the
     endpoint's cap, blocks too. A rename counts on both its old and new path.
@@ -7172,6 +7232,21 @@ def check_mwr_ci_edits(pr) -> List[str]:
             f"mwr cannot merge a PR that edits CI: it changes {shown}, and the CI "
             "it requires could be made green by the PR itself. Merge it under "
             "mwc, with a clean review (ai-config#3946)")
+    if not edits:
+        try:
+            run_by_ci = ci_files(names, ci_workflows(pr), pr.repo)
+        except (RuntimeError, PayloadError, ValueError) as exc:
+            problems.append(
+                f"mwr could not read the base branch's workflows ({exc}), so it cannot "
+                "rule out a change to a script they run; merge it under mwc "
+                "instead (ai-config#5981)")
+        else:
+            if run_by_ci:
+                shown = ", ".join(run_by_ci[:5]) + (" ..." if len(run_by_ci) > 5 else "")
+                problems.append(
+                    f"mwr cannot merge a PR that edits what its own CI runs: it changes {shown}, "
+                    "which the workflows run, load or name. Merge it under mwc, with a "
+                    "clean review (ai-config#5981)")
     marker_edits = sorted({n for n in names if n.lower() == MWR_AMWR_FILE})
     if marker_edits:
         problems.append(
@@ -7196,7 +7271,7 @@ def check_mwr_dismissed_reviews(pr) -> List[str]:
     return issues
 
 
-def _auto_build_payload(repo: str, pr_number: str) -> str:
+def _auto_build_payload(repo: str, pr_number: str, mwr: bool = False) -> str:
     """Write a REST payload for *repo*#*pr_number* with build-pr-payload.py.
 
     The file is removed at interpreter exit. Returns its path.
@@ -7211,7 +7286,7 @@ def _auto_build_payload(repo: str, pr_number: str) -> str:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     try:
-        payload = module.fetch_payload(repo, int(pr_number), module._token())
+        payload = module.fetch_payload(repo, int(pr_number), module._token(), mwr=mwr)
     except module.PayloadBuildError as exc:
         die(f"build-pr-payload.py could not gather the payload: {exc}")
     fd, path = tempfile.mkstemp(prefix="pr-payload-", suffix=".json")
@@ -7292,7 +7367,7 @@ def main():
     if (not args.from_json and args.repo
             and os.environ.get("CLAUDE_CODE_REMOTE") == "true"
             and (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN"))):
-        args.from_json = _auto_build_payload(args.repo, args.pr_number)
+        args.from_json = _auto_build_payload(args.repo, args.pr_number, args.mwr)
         _AUTO_PAYLOAD = shutil.which("gh") is not None
 
     # Installed before resolve_repo, because repo resolution is itself one of
@@ -7333,6 +7408,7 @@ def main():
     threads_ok, thread_issues = check_review_threads(pr)
     feedback_ok, feedback_issues = check_maintainer_feedback(pr)
     _, suppressed_issues = check_copilot_suppressed(pr)
+    _, suggestion_issues = check_review_suggestions(pr)
     # Under an `mwr` grant (ai-config#3946: "Skip review, keep green CI",
     # Ezra 2026-11-19) a merge needs no clean review verdict and no quorum.
     # A formal CHANGES_REQUESTED or REJECTED still blocks: it is somebody's
@@ -7372,7 +7448,7 @@ def main():
     # Kept under --mwr too: merge order is not a review verdict.
     _, blocker_issues = check_merge_blockers(pr)
 
-    all_issues = (ci_issues + thread_issues + feedback_issues + suppressed_issues + review_issues
+    all_issues = (ci_issues + thread_issues + feedback_issues + suppressed_issues + suggestion_issues + review_issues
                   + mwr_issues + drift_issues + required_issues + section_issues
                   + preview_issues + blocker_issues)
 

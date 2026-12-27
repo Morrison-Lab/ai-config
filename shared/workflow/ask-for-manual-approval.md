@@ -11,6 +11,7 @@ Leaving auto mode is available whenever the conditions under [When to switch or 
 switch the session yourself where that section allows it,
 or ask the user to switch.
 Do that before improvising anything else.
+How to write the request for a destructive command is in [`isolate-agent-execution`](isolate-agent-execution.md#asking-a-person-to-approve-a-command).
 
 The denial is not a verdict on the action.
 A standing grant does not clear a classifier denial.

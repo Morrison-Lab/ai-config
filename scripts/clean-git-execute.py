@@ -27,7 +27,7 @@ the remote; the rest of the plan goes on. A worktree is removed with
 `--force` only when its row is `remove-force`, both as confirmed and as read
 again right before the removal: git refuses to remove a worktree that holds
 submodules any other way (ai-config#6118). A local branch is force-deleted (`git branch -D`) only when its
-fresh row is `delete-D`: a PR from it merged and its tip predates the merge,
+fresh row is `delete-D`: a PR from it merged, and its tip is that PR's head or an ancestor,
 so a squash or rebase merge left its commits unreachable from main.
 
 Usage:
@@ -81,20 +81,34 @@ def gh_comments(slug, number):
 
 def claimed(comments, now):
     """True when a comment within CLAIM_WINDOW claims the branch, or when the
-    comments could not be read (None): an unknown claim keeps the branch."""
+    comments could not be read (None): an unknown claim keeps the branch.
+    A later release by the same login ends that login's claim."""
     if comments is None:
         return True
+
+    def posted(c):
+        """When C was posted, or None when its timestamp cannot be read."""
+        try:
+            at = datetime.fromisoformat(str(c.get("createdAt", "")).replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        return (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).timestamp()
+
+    def login(c):
+        return ((c.get("author") or {}).get("login") or "").lower()
+
+    released = {}
+    for c in comments:
+        if RELEASE.search(c.get("body") or "") and login(c) and posted(c):
+            released[login(c)] = max(posted(c), released.get(login(c), 0))
     for c in comments:
         body = c.get("body") or ""
         if not CLAIM.search(body) or RELEASE.search(body):
             continue
-        try:
-            at = datetime.fromisoformat(str(c.get("createdAt", "")).replace("Z", "+00:00"))
-        except ValueError:
+        at = posted(c)
+        if at is None:
             return True  # a claim of unknown age keeps the branch
-        if at.tzinfo is None:
-            at = at.replace(tzinfo=timezone.utc)
-        if now - at.timestamp() < CLAIM_WINDOW:
+        if now - at < CLAIM_WINDOW and at >= released.get(login(c), 0):
             return True
     return False
 
@@ -150,8 +164,13 @@ class Executor:
         wanted = [w for w in confirmed["worktrees"] if w["action"] in ("prune", *plan_mod.REMOVES)]
         removed = []
         if any(w["action"] == "prune" for w in wanted):
-            if all(fresh.get(w["path"], {}).get("action") == "prune"
-                   for w in wanted if w["action"] == "prune"):
+            # `git worktree prune` drops every stale record, so one that must
+            # stay keeps them all.
+            if any(w["action"] == "flag" and not os.path.isdir(w["path"]) for w in fresh.values()):
+                self.keep("worktree", "stale records",
+                          "one names a commit main lacks; branch or drop it first")
+            elif all(fresh.get(w["path"], {}).get("action") == "prune"
+                     for w in wanted if w["action"] == "prune"):
                 self.act("worktree", "stale records", ["worktree", "prune"])
             else:
                 self.keep("worktree", "stale records", "a record changed since the plan")
@@ -204,7 +223,15 @@ class Executor:
             if why:
                 self.keep("remote", branch, why)
                 continue
-            self.act("remote", branch, ["push", "origin", "--delete", branch])
+            # The lease refuses the delete when someone pushed since the fetch.
+            # AGENTS.md asks for both flags; git ignores the second when the
+            # lease names its commit, as here.
+            sha = plan_mod.git(self.path, "rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}")
+            if not sha:
+                self.keep("remote", branch, "its tracking ref is gone")
+                continue
+            self.act("remote", branch, ["push", f"--force-with-lease=refs/heads/{branch}:{sha}",
+                                        "--force-if-includes", "origin", f":refs/heads/{branch}"])
 
     def execute(self, confirmed):
         self.branch_pass(confirmed, self.worktree_pass(confirmed))

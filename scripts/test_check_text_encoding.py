@@ -324,19 +324,6 @@ def main() -> int:
         check("--allow-empty still fails on a base it cannot read",
               run_script(*empty, "--allow-empty")[0] == 2)
 
-        # A mirrored file is fixed in the repository that owns it.
-        (repo_dir / "scripts").mkdir()
-        write_file(repo_dir, "scripts/triage-backlog.py", bad)
-        code, _, _ = run_script("--diff", "--base", "HEAD", "--repo-root", str(repo_dir))
-        check("diff mode skips an untracked mirrored file's subprocess calls", code == 0)
-        write_file(repo_dir, "scripts/triage-backlog.py", "x = 1\n")
-        git("add", "scripts")
-        git("commit", "-m", "mirror")
-        write_file(repo_dir, "scripts/triage-backlog.py", bad)
-        code, _, _ = run_script("--diff", "--base", "HEAD", "--repo-root", str(repo_dir))
-        check("diff mode skips a mirrored file's subprocess calls", code == 0)
-        git("checkout", "--", "scripts")
-
         # What the base changed after the branch left it is not the branch's.
         write_file(repo_dir, "moved.py", bad)
         git("add", "moved.py")

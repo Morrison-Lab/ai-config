@@ -97,6 +97,16 @@ glab api --paginate "projects/:id/merge_requests/<N>/notes?per_page=100"  # auth
 glab api "projects/:id/merge_requests/<N>/discussions"                    # thread identifiers for replies/resolution
 ```
 
+Read each review comment to its end, not only to its blocking list.
+A review that sorts its items under headings such as **Blocking** and **Suggestions (not blocking)** puts findings under both, and every item under each heading is a finding.
+
+- **Do:** copy every item (bullet, numbered point or prose sentence) under a review's suggestions, notes or "consider" heading into the finding set, beside its blocking items.
+- **Do:** after you push the fixes, post a PR comment that opens with `Suggestions answered:` and says what you did with each suggestion.
+  `scripts/check-pr-fully-clean.py` blocks on a Claude review's suggestions until a later agent comment under a maintainer login opens that way.
+  The summary of step 4 can be that comment when it opens with the line.
+- **Don't:** fix a round's blocking list and record only those fixes.
+  On [lds#4317](https://github.com/Morrison-Lab/lds/pull/4317) that left five rounds of suggestions undispositioned until Ezra asked "have you ardi'd all the suggestions" (2026-12-26, [#7600](https://github.com/Morrison-Lab/ai-config/issues/7600)).
+
 Bots often post the same finding twice — once inline and once in the summary comment. Collect the **union and dedupe** before numbering, so one issue doesn't get two rows (or two conflicting dispositions). Then number 1..n; every number must end up with a row in the summary.
 
 Filter the paginated notes response for `.resolvable == true and .resolved == false`;
@@ -108,6 +118,31 @@ A PR can also carry **more than one review surface from different reviewers**: a
 ### 2. Disposition each one
 
 Apply the decision order above. For Address items, make the edits now.
+
+#### 2a. Ask which check should have caught it
+
+A reviewer's finding means something got past every check before the review.
+This is step 2 of [`learn-from-review-findings`](../../shared/workflow/learn-from-review-findings.md) ("ask whether it is algorithmatizable"), made a step of the round, so it does not depend on remembering that fragment.
+For each Addressed or Deferred finding, and for each check that failed in CI, name the check that should have caught it, and say why it did not:
+
+- **A check exists but did not run before the push.**
+  For example, the local runner skipped it.
+  Fix the runner, or file the gap.
+- **A check ran and missed it.**
+  Fix the check so it would have fired, with a test case built from this finding, or file the gap.
+- **No check covers it, and one could.**
+  File an issue in the check's home repository, with this finding as the case.
+- **No algorithmic check could catch it.**
+  First rule out the checks that cover part of the class.
+  For a claim about a source, `scripts/check-prose-citations.py` catches a quote missing from the file it is attributed to (and, with `--issues`, from the issue), and a `path:N` past the end of a file.
+  What stays uncatchable is a judgment no check can decide, such as whether a cited source supports a paraphrase, or which sense of a word a link means.
+  Say so, and name the writer instruction or the reviewer pass that covers it instead.
+
+Do this as part of the round, unasked.
+Record it in the step-4 summary's "Gate gap" column, one cell per finding, and add a row for each failed CI check that no finding covers.
+
+- **Do:** where a check could have caught it, file or fix the gap in the same round as the fix.
+- **Don't:** fix only the instance and wait to be asked why no check flagged it ([lds#4353](https://github.com/Morrison-Lab/lds/pull/4353), 2026-12-27, Ezra: "and why didn't you automatically investigate why the checks failed").
 
 ### 3. Commit Addressed fixes (one commit per review round)
 
@@ -167,12 +202,13 @@ Summary format:
 ```
 Addressed findings from review of <commit-or-range>:
 
-| # | Finding | Disposition | Detail |
-|---|---------|-------------|--------|
-| 1 | <summary> | ✅ Address | Fixed in <commit-sha> |
-| 2 | <summary> | 🔄 Rebut | <one-line reason> |
-| 3 | <summary> | 📌 Defer | <issue-link> |
-| 4 | <summary> | 👍 Acknowledge | <one-line thanks / note> |
+| # | Finding | Disposition | Detail | Gate gap |
+|---|---------|-------------|--------|----------|
+| 1 | <summary> | ✅ Address | Fixed in <commit-sha> | <check that should have caught it, and its fix or issue link> |
+| 2 | <summary> | 🔄 Rebut | <one-line reason> | n/a |
+| 3 | <summary> | 📌 Defer | <issue-link> | <as for Address> |
+| 4 | <summary> | 👍 Acknowledge | <one-line thanks / note> | n/a |
+| CI | <failed check> | ✅ Address | Fixed in <commit-sha> | <why no check caught it before the push> |
 
 ### Rebuttal: Finding 2
 <full explanation with evidence>
@@ -332,6 +368,7 @@ Do-Confirm; per
       [`address-every-comment`](../../shared/workflow/address-every-comment-verify-findings.md)'s
       "The same reviewer's case, never run at all".
 - [ ] Every Defer row links a filed tracking issue.
+- [ ] Every Address and Defer row, and every failed CI check, has a Gate gap cell (step 2a) that names a check and its fix or issue, or says why no check could catch it.
 - [ ] **Killer item:** every inline thread has a reply; settled
       Address/Defer/Acknowledge threads are **resolved**; unresolved rebuttals
       stay open.

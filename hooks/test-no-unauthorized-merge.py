@@ -840,6 +840,42 @@ BLOCK = [
     ("http PUT https://ghe.corp.example/api/v3/repos/o/r/pulls/1/mer{g,}e", "a bash brace for httpie"),
     ("curl -X POST https://api.github.com/graphql --json '{\"query\":\"mutation{merge\\u00' --json '50ullRequest(input:{pullRequestId:\\\"X\\\"}){clientMutationId}}\"}'",
      "a JSON escape split across two --json words"),
+    # ai-config#6806: what stays blocked beside the one local form it allows.
+    ("curl -X PUT -d @u.txt", "a write with no URL in sight"),
+    # Harmless, but the quoted separator splits the segment. ai-config#6800 was
+    # closed as not planned, so this stays denied (fails closed).
+    ("curl -s https://example.com/up -F 'file=@a.txt;type=text/plain'", "a form field with a quoted semicolon"),
+    ("curl -X PUT @u.txt", "a write whose only word is @file"),
+    ("curl localhost:9200 -T a -T merge ghe/api/v3/repos/o/r/pulls/1/",
+     "a second transfer to an unread host beside localhost"),
+    ("curl -X POST -d @b.json localhost ghe/api/graphql", "an unread host after localhost"),
+    ("curl -X POST localhost:9200 -d @b.json ghe/api/graphql", "an unread host after the body"),
+    ("curl -X POST localhost/graphql -d @b --connect-to ::api.github.com:443",
+     "localhost connected to GitHub"),
+    ("curl -X POST localhost/graphql -d @b --resolve localhost:80:140.82.112.6",
+     "localhost resolved to another address"),
+    ("curl -X POST -d @b 'localhost%2Fx@ghe/api/graphql'", "localhost as a user name"),
+    ("curl -X POST ghe:443/api/graphql -d @b.json", "a one-word host that may be an enterprise server"),
+    ("curl -X POST localhost -d {a,ghe/api/graphql}", "a brace expansion adding a URL"),
+    ("curl -X POST localhost -d $B", "an unquoted variable adding words"),
+    ("curl -X POST localhost -d *", "a file glob adding words"),
+    ("curl -X POST localhost -K cfg", "a config file beside localhost"),
+    ("curl -X POST localhost -L", "a redirect followed from localhost"),
+    ("curl -X POST localhost --next -X POST -d @b ghe/api/graphql", "a second request"),
+    ("https_proxy=http://api.github.com curl -X POST localhost -d @b", "a proxy set before curl"),
+    ("curl -X PUT ghe:8080/api/v3/repos/o/r/pulls/1/merge", "a merge path on a bare host:port"),
+    ("curl -T merge ghe:8080/api/v3/repos/o/r/pulls/1/", "-T making a merge path on a bare host:port"),
+    ("curl -T merge localhost:8080/api/v3/repos/o/r/pulls/1/", "-T making a merge path on localhost"),
+    ("curl -x localhost:3128 -T merge ghe/api/v3/repos/o/r/pulls/1/", "a proxy value is not the URL"),
+    ("curl -u me:1234/ -T merge ghe/api/v3/repos/o/r/pulls/1/", "credentials are not the URL"),
+    ("curl --made-up localhost:3128 -T merge ghe/api/v3/repos/o/r/pulls/1/",
+     "a word after an unknown option may be its value"),
+    ('curl -X PUT localhost:9200/x "$U"', "a second URL in a variable beside localhost"),
+    ('curl -X PUT "localhost:9200/$P"', "a localhost path in a variable"),
+    ('curl -X PUT "localhost:$PORT/x"', "a localhost port in a variable"),
+    ("echo https://api.github.com/repos/O/R/merges | xargs curl -X POST localhost:9200",
+     "xargs adding a URL after localhost"),
+    ('http --auth me:1234/ PUT "$H:x"', "httpie credentials are not the URL"),
 ]
 
 ALLOW = [
@@ -887,6 +923,13 @@ ALLOW = [
     ("curl -sS --location-trusted -d '{\"a\":1}' https://example.com/x", "--location-trusted before a body"),
     ("curl -s http://[::1]:8080/health", "an IPv6 host"),
     ("curl -T report.txt https://upload.example.com/files/", "-T to a non-merge path"),
+    # ai-config#6806: a write to a local service.
+    ("curl -s -X POST localhost:9200/idx/_search -d '{\"q\":1}'", "a POST to a local service"),
+    ("curl -X POST localhost:9200", "a POST to localhost with no path"),
+    ("curl -X POST localhost", "a POST to localhost with no port"),
+    ("curl -s -X POST localhost:9200/idx/_search -H 'Content-Type: application/json' --data-binary @q.json",
+     "the call ai-config#6806 reports"),
+    ("curl -X POST 127.0.0.1:9200", "a POST to a bare IP address"),
     ("command -v curl", "command -v curl: a client name with no arguments"),
     ("command -v curl >/dev/null || apt-get install -y curl", "installing curl if missing"),
     ("brew install curl", "brew install curl"),
@@ -3436,12 +3479,105 @@ for _desc, _tail in [
         ("an empty heading", "##\n\nBody.\n")]:
     _relevel_case(f"a sibling in {_desc} is not adopted by a promotion", "BLOCK", _PROMOTE2,
                   _BIAS + _tail)
-# The seventh round, at 57f2ce6: an include or child chunk can hold a
-# subsection the outline never sees, and a tabset's tab headings are labels.
+# The seventh round, at 57f2ce6: a child chunk can hold a subsection the
+# outline never sees, and a tabset's tab headings are labels.
+_relevel_case("a promotion over a child chunk is not infra", "BLOCK", _PROMOTE2,
+              _BIAS + "Prose.\n\n```{r}\n#| child: _subfiles/x/_sec.qmd\n```\n")
+# ai-config#6211: an include is read, and denies only when a file it loads may
+# hold a heading.
+_SEC = "Prose.\n\n{{< include _subfiles/x/_sec.qmd >}}\n"
+_DEF = "::: {#def-bias}\n#### Bias\n\nThe mean error.\n:::\n"
+_SUB, _DEEP = "chapters/_subfiles/x/_sec.qmd", "chapters/_subfiles/x/_deep.qmd"
+_NEST = "Text.\n\n{{< include _subfiles/x/_deep.qmd >}}\n"
+
+
+def _include_case(desc, want, loaded, tail=_SEC, diff="", page=_HP):
+    # A file a case does not name is absent, where _move_case alone would
+    # read it as plain prose.
+    loaded = {_SUB: None, _DEEP: None, "_subfiles/x/_sec.qmd": None, **loaded}
+    _move_case(desc, want, [page], {
+        (_L, 15, "diff"): _hunks(page, _PROMOTE2) + diff, (_L, page, TEST_HEAD_SHA): _BIAS + tail,
+        **{(_L, path, TEST_HEAD_SHA): text for path, text in loaded.items()}})
+
+
+for _desc, _loaded in [
+        ("plain text", {_SUB: "Text.\n"}),
+        ("a titled definition div", {_SUB: _DEF}),
+        ("a nested include with no heading", {_SUB: _NEST, _DEEP: _DEF}),
+        ("a code comment", {_SUB: "Text.\n\n" + _FENCE + "{r}\n# Fit\n" + _FENCE + "\n\nMore.\n"}),
+        ("a slide break and math", {_SUB: "Text.\n\n---\n\n$$\nx - y\n$$\n\n<!-- a note -->\n"})]:
+    _include_case(f"a promotion over an include of {_desc} is infra", "allow", _loaded)
+_include_case("a promotion over an include written from the root is infra", "allow",
+              {"_subfiles/x/_sec.qmd": _DEF}, "Prose.\n\n{{< include /_subfiles/x/_sec.qmd >}}\n")
+for _desc, _text in [
+        ("a heading", "## The variance of it all\n\nBody.\n"),
+        ("a setext heading", "The variance of it all\n---\n\nBody.\n"),
+        ("a heading in an untitled div", "::: {.box}\n## The variance\n\nBody.\n:::\n"),
+        ("a second heading in a titled div", _DEF.replace("The mean", "## The variance\n\nThe mean")),
+        ("a heading right above math", "## The variance\n$$\nx\n$$\n"),
+        ("a heading between two rules", "---\n\n## The variance\n\ntext\n\n---\n"),
+        ("a heading between comment marks in code spans",
+         "Use `<!--` to open.\n\n## The variance\n\nand `-->` closes.\n"),
+        ("a heading after an inline triple-backtick span", "```x```\n\n## The variance\n"),
+        ("a heading after a fence with loose text", "``` two words\n## The variance\n```\n"),
+        ("an HTML heading", "<h2>The variance</h2>\n"),
+        ("a chunk that prints Markdown", _FENCE + "{r}\n#| output: asis\ncat(x)\n" + _FENCE + "\n"),
+        ("a quoted heading", "> ## The variance\n>\n> Body.\n"),
+        ("a quoted setext heading", "> The variance\n> ---\n"),
+        ("a heading in a list item", "- ## The variance\n\n  Body.\n"),
+        ("a setext heading in a list item", "1.  The variance\n    ===\n"),
+        ("a heading in a footnote", "Text.[^1]\n\n[^1]: ## The variance\n"),
+        ("a raw HTML block", _FENCE + "{=html}\n<h2>The variance</h2>\n" + _FENCE + "\n"),
+        ("a raw LaTeX block", _FENCE + "{=latex}\n\\section{The variance}\n" + _FENCE + "\n"),
+        ("a raw Markdown block", _FENCE + " {=markdown}\n## The variance\n" + _FENCE + "\n"),
+        ("a child chunk", _FENCE + "{r}\n#| child: _x.qmd\n" + _FENCE + "\n"),
+        ("a comment left open", "Text.\n\n<!-- note\n"),
+        ("a comment's close", "<!-- c -->\n\ntext -->\n"),
+        ("a div left open", "::: {.box}\n\nText.\n"),
+        ("a div opener with text after it", "::: {.box} text\n\nBody.\n\n:::\n"),
+        ("a div opener inside a paragraph", "Text.\n::: {.box}\n\nBody.\n\n:::\n"),
+        ("a fence inside a fence", _FENCE + "{r}\nx\n" + _FENCE + " two words\n:::\n" + _FENCE + "\n"),
+        ("a div close a footnote takes in", "::: {.box}\n\n[^1]: Note.\n:::\n"),
+        ("an indented div close", "::: {.box}\n\nBody.\n\n  :::\n"),
+        ("a stray div close", "Text.\n\n:::\n"),
+        ("a fence left open", _FENCE + "{r}\nx <- 1\n"),
+        ("an include of a file that cannot be read", "Text.\n\n{{< include _gone.qmd >}}\n"),
+        ("an include inside a paragraph", "Text.\n{{< include _subfiles/x/_deep.qmd >}}\n")]:
+    _include_case(f"a promotion over an include of {_desc} is not infra", "BLOCK",
+                  {_SUB: _text, _DEEP: "Text.\n", "chapters/_gone.qmd": None})
+# Quarto resolves a nested include from the page, never from the subfile that
+# holds it (measured with 1.11.10; see _page_include).
+_BESIDE = "chapters/_subfiles/x/_deep.qmd"
+for _desc, _want, _page_copy, _sub_copy in [
+        ("whose page copy holds a heading is not", "BLOCK", "## The variance\n\nBody.\n", "Text.\n"),
+        ("whose unused subfile copy holds a heading is", "allow", "Text.\n", "## The variance\n\nBody.\n"),
+        ("that only the subfile's folder holds is not", "BLOCK", None, "Text.\n")]:
+    _include_case(f"a promotion over a nested include {_desc} infra", _want,
+                  {_SUB: "Text.\n\n{{< include _deep.qmd >}}\n", "chapters/_deep.qmd": _page_copy,
+                   _BESIDE: _sub_copy})
+_include_case("a promotion over a nested include of a heading is not infra", "BLOCK",
+              {_SUB: _NEST, _DEEP: "## The variance\n\nBody.\n"})
 for _desc, _tail in [
-        ("an include shortcode", "Prose.\n\n{{< include _subfiles/x/_sec.qmd >}}\n"),
-        ("a child chunk", "Prose.\n\n```{r}\n#| child: _subfiles/x/_sec.qmd\n```\n")]:
-    _relevel_case(f"a promotion over {_desc} is not infra", "BLOCK", _PROMOTE2, _BIAS + _tail)
+        ("above a row of dashes", "Prose.\n\n{{< include _subfiles/x/_sec.qmd >}}\n---\n"),
+        ("inside a paragraph", "Prose.\n{{< include _subfiles/x/_sec.qmd >}}\n"),
+        ("in a one-line comment", "Prose.\n\n<!-- {{< include _subfiles/x/_sec.qmd >}} -->\n"),
+        ("in a longer comment", "Prose.\n\n<!--\n\n{{< include _subfiles/x/_sec.qmd >}}\n\n-->\n")]:
+    _include_case(f"a promotion over an include {_desc} is not infra", "BLOCK", {_SUB: "Text.\n"}, _tail)
+_include_case("a promotion over an include of a file the PR changes is not infra", "BLOCK", {_SUB: "Text.\n"},
+              diff=_hunks(_SUB, [(1, 1, ["[Text](a.qmd)."], ["Text."])]))
+for _page in ("chapters/_part.qmd", "chapters/_subfiles/part.qmd"):
+    # Every place the include could resolve to holds plain text, so only the page's name decides.
+    _include_case(f"a promotion in {_page}, whose page is unknown, is not infra over an include", "BLOCK",
+                  {_SUB: "Text.\n", "chapters/_subfiles/_subfiles/x/_sec.qmd": "Text.\n"}, page=_page)
+# psw keeps subfiles under plain names; what they lack is front matter.
+_move_case("a promotion in a file with no front matter is not infra over an include", "BLOCK", [_HP], {
+    (_L, 15, "diff"): _hunks(_HP, [(1, 1, *_PROMOTE2[0][2:])]),
+    (_L, _HP, TEST_HEAD_SHA): _BIAS.split("---\n")[-1] + _SEC, (_L, _SUB, TEST_HEAD_SHA): "Text.\n"})
+_move_case("the same promotion with no include is infra", "allow", [_HP], {
+    (_L, 15, "diff"): _hunks(_HP, [(1, 1, *_PROMOTE2[0][2:])]),
+    (_L, _HP, TEST_HEAD_SHA): _BIAS.split("---\n")[-1] + "Prose.\n"})
+_relevel_case("a promotion over a heading right above math is not infra", "BLOCK", _PROMOTE2,
+              _BIAS + "Prose.\n\n" + _SIB + "$$\nx\n$$\n")
 _TABS = ("---\ntitle: x\n---\n# In code\n\n::: {.panel-tabset}\n## Python\n\nCode.\n\n{inner}"
          "## R\n\nCode.\n:::\n\n# Next section\n")
 # Tab labels are real headings in the PDF handout, so a shift must carry them.
@@ -4710,6 +4846,29 @@ _run = subprocess.run([sys.executable, HOOK, '--dry-run', 'gh pr merge 411 --squ
                       capture_output=True, text=True, env=_bare_env)
 _check("refusal text carries the grant lookup line", "Grant lookup:" in _run.stdout
        or "Grant lookup for session id" in _run.stdout)
+_check("a refusal with no transcript does not blame the wording (ai-config#6096)",
+       "no transcript that holds the user's messages" in _run.stdout
+       and "the words were not recognized" not in _run.stdout)
+with tempfile.TemporaryDirectory() as _tmp:
+    _det = _guard._load_merge_word_detector()
+    _det.GRANT_LEDGER_DIR = Path(_tmp)
+    _real_load = _guard._load_merge_word_detector
+    _guard._load_merge_word_detector = lambda: _det  # each load is a fresh module
+    try:
+        _pl = {"session_id": "note/1", "transcript_path": os.path.join(_tmp, "absent.jsonl")}
+        _check("no record of a grant: says the record is empty",
+               "That record is empty here" in _guard.typed_words_note(_pl))
+        _det._ledger_file("note/1").write_text("{}\n", encoding="utf-8")
+        _check("a record that does not cover the merge: says so",
+               "none that covers this merge" in _guard.typed_words_note(_pl))
+        _typed = os.path.join(_tmp, "typed.jsonl")
+        Path(_typed).write_text(json.dumps({"type": "user", "message": {
+            "role": "user", "content": "please merge it soon"}}) + "\n", encoding="utf-8")
+        _check("a transcript with the user's words: the wording is the cause",
+               "the words were not recognized"
+               in _guard.typed_words_note(dict(_pl, transcript_path=_typed)))
+    finally:
+        _guard._load_merge_word_detector = _real_load
 
 
 # Transcript merge grant (ai-config#5612): a plain-English merge word the user

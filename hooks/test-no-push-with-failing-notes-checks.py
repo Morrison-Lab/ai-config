@@ -689,6 +689,58 @@ if os.name == "posix":  # the installer is a shell script, and Windows names the
 expect("T116 the count after the findings does not make an uncommitted typo look committed",
        bool(hook.FINDING_COUNT.match("::error::check-typos: 1 typo(s) found.")), True)
 
+# ai-config#4760: gha's bundle, which one `content-checks.yml` caller runs.
+BUNDLE = """name: Content checks
+on:
+  pull_request:
+jobs:
+  check:
+    uses: Morrison-Lab/gha/.github/workflows/content-checks.yml@v3
+    with:
+      config: .github/own.yml
+      whole-tree: ${{ github.event_name == 'workflow_dispatch' }}
+"""
+BUNDLE_STUB = """import os, sys
+assert sys.argv[sys.argv.index("--base-ref") + 1] == "origin/main"
+assert sys.argv[sys.argv.index("--config") + 1] == ".github/own.yml"
+rows = [r.split("=", 1) for r in os.environ["BUNDLE_ROWS"].split("|")]
+if "--list" in sys.argv:
+    sys.exit(print(*(name for name, _ in rows), sep="\\n"))
+for name, line in rows:
+    if name in sys.argv:
+        print(f"::group::{name}", line, "::endgroup::",
+              f"| {name} | {'FAIL' if line.startswith('::error') else 'pass'} | 0 |", sep="\\n")
+"""
+os.makedirs(os.path.join(GHA, "content-checks"))
+open(os.path.join(GHA, "content-checks", "run-content-checks.py"), "w", encoding="utf-8").write(BUNDLE_STUB)
+os.makedirs(os.path.join(GHA, "check-removed-content"))
+open(os.path.join(GHA, "check-removed-content", "action.yml"), "w", encoding="utf-8").write("inputs:\n  pr-body:\n")
+
+
+def push_bundle(rows, workflows=None):
+    kind, answer = run("git push origin feat", make_repo({"content-checks.yml": BUNDLE, **(workflows or {})}), 0,
+                       extra={"BUNDLE_ROWS": rows})
+    return kind, answer.get("hookSpecificOutput", {}).get("permissionDecisionReason", "") + answer.get("systemMessage", "")
+
+
+AT = "file=a.qmd,line=1::"
+kind, text = push_bundle(f"check-a=fine|check-b=::error {AT}wrong")
+expect("T100 a failing check of the bundle denies, naming it and not the others",
+       (kind, "check-b failed" in text, "wrong" in text, "check-a" in text), ("DENY", True, True, False))
+expect("T101 a passing bundle is silent", push_bundle("check-a=fine|check-b=fine")[0], "silent")
+kind, text = push_bundle(f"check-removed-content=::error {AT}say why")
+expect("T102 a check that the description can clear only notes", (kind, "say why" in text), ("NOTE", True))
+expect("T103 a warning is silent without an annotation gate", push_bundle(f"check-a=::warning {AT}maybe")[0], "silent")
+kind, text = push_bundle(f"check-a=::warning {AT}maybe", {"annotation-gate.yml": GATE})
+expect("T104 a warning notes where the annotation gate would fail on it",
+       (kind, "check-a warns" in text, "maybe" in text), ("NOTE", True, True))
+kind, text = push_bundle(f"check-term-links=::error {AT}bundled copy|check-b=fine", {"check-term-links.yml": WORKFLOW})
+expect("T105 a check with its own caller does not run from the bundle too", (kind, "bundled copy" in text), ("silent", False))
+no_bundle = stub_dir()
+kind, answer = run("git push origin feat", make_repo({"content-checks.yml": BUNDLE}), 0, gha=no_bundle)
+expect("T106 a gha checkout with no bundle fails open with a note",
+       (kind, "content-checks could not run locally" in answer.get("systemMessage", "")), ("NOTE", True))
+
 real = os.environ.get("GHA_REAL_DIR")
 if real:
     r = make_repo({"check-typos.yml": TYPOS})
@@ -729,6 +781,43 @@ if real:
     git(r, "commit", "-qam", "credit")
     verdict, _ = run("git push origin feat", r, 0, gha=real)
     expect("R6 real self-credits script denies that credit once committed", verdict, "DENY")
+
+# gha's changed-line R lint (ai-config#7603). scripts/test_changed_r_lint.py covers the module;
+# this pins that the hook reads the workflow and passes on what the lint says.
+R_LINT = """name: Lint changed lines
+on:
+  pull_request:
+jobs:
+  lint:
+    uses: Morrison-Lab/gha/.github/workflows/lint-changed-lines.yml@v3
+    with:
+      file-pattern: '[.]([Rr]|[Rr]md|[Qq]md)$'
+      install-package: false
+"""
+r_bin = tempfile.mkdtemp(prefix="npc-r-")
+with open(os.path.join(r_bin, "Rscript"), "w", encoding="utf-8") as handle:
+    handle.write("""#!/bin/sh
+case "$1 $2" in
+  "--no-init-file "*/lint-changed-lines.R) ;;
+  *) echo "unexpected call: $*" >&2; exit 9 ;;
+esac
+if [ -n "$STUB_LINT" ]; then echo "$STUB_LINT"; exit 1; fi
+""")
+os.chmod(os.path.join(r_bin, "Rscript"), 0o755)
+r_path = {"PATH": r_bin + os.pathsep + os.environ["PATH"]}
+r_repo = make_repo({"lint-changed-lines.yaml": R_LINT})
+verdict, _ = run("git push origin feat", r_repo, extra=r_path)
+expect("R1 clean R code stays silent", verdict, "silent")
+lint_line = "::warning file=a.qmd,line=1,col=1::[assignment_linter] Use <-."
+verdict, out = run("git push origin feat", r_repo, extra={**r_path, "STUB_LINT": lint_line})
+expect("R2 a lint on a changed line denies", verdict, "DENY")
+expect("R3 the reason names the lint",
+       "assignment_linter" in out["hookSpecificOutput"]["permissionDecisionReason"], True)
+verdict, out = run("git push origin feat", r_repo, extra={**r_path, "STUB_LINT": "no package called lintr"})
+expr_repo = make_repo({"lint-changed-lines.yaml": R_LINT.replace("'[.]([Rr]|[Rr]md|[Qq]md)$'", "${{ vars.PATTERN }}")})
+_, expr_out = run("git push origin feat", expr_repo, extra={**r_path, "STUB_LINT": lint_line})
+expect("R5 an input only CI knows is a note", "`file-pattern` input is not a plain value" in json.dumps(expr_out), True)
+expect("R4 an R error is a note", (verdict, "lint-changed-lines could not run locally" in json.dumps(out)), ("NOTE", True))
 
 if fails:
     sys.exit("FAILED:\n" + "\n".join(fails))

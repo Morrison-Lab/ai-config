@@ -36,6 +36,21 @@ A mistake you catch yourself gets the same steps as one Ezra catches.
 - **Do:** answer the first catch with the whole list, siblings included.
 - **Don't:** fix the instance Ezra pointed at and wait for "and same with the check?".
 
+### Never make Ezra ask the next question
+
+Ezra, 2026-12-27: "cai: don't make me pull teeth".
+On [mcs#532](https://github.com/Morrison-Lab/mcs/pull/532) Ezra asked why a repeated synonym was not caught, why a definition holding two concepts was not caught, why the review instructions had not changed, and why the rule had not been opened.
+Each reply answered only the question asked, and named a missing check or rule without building it.
+
+A "why" about a miss asks for the cause and the repair together.
+Before you send the answer, write down the next question it invites, and do the work that answers it first.
+If the work takes more than a few minutes, say in one line what you are doing, then send one reply with the finished links.
+
+- **Do:** answer "why wasn't that caught?" with the cause, the pull request that closes the gap, the siblings checked, and any review suggestion you had declined on the same point.
+- **Don't:** answer "no check looks for that" and stop, or say what could be built instead of building it.
+- **Don't:** treat a second question about the same miss as a new question.
+  It means the first answer was incomplete, so finish every step above before you reply again.
+
 ## Questions the fix has to answer
 
 Ezra, 2026-12-26: "'make sure' means defense in depth and breadth", "breadth also means generality", "how about height", "how about defense in durability, density, and counter offensiveness", "how about defense in resilience and responsiveness", and "how about defense through organization, coordination, structure, dissemination, etc".

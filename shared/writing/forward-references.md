@@ -39,6 +39,11 @@ rg -ni '(@[a-z0-9_-]+|section|figure|table|chapter)[^.]{0,60}\b(below|later|foll
 rg -ni '\b(below|later|following|subsequently|further down|next|afterward)\b[^.]{0,60}(@[a-z0-9_-]+|section|figure|table|chapter)' <file>
 ```
 
+`python3 scripts/check-added-prose.py origin/main` lists the plainest pointers in the Markdown a branch adds,
+such as "see the rule below", and "see step 5" ahead of step 5.
+Run it before pushing;
+it misses wordings that the greps catch, so run those too.
+
 Treat every hit --- from either pattern --- as a **candidate**, not a
 confirmed finding --- see the false positives below.
 

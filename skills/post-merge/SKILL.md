@@ -470,6 +470,32 @@ whatever the test says.
 
 ### 2. Tidy the local branch
 
+**On GitHub, run the cleanup scripts on this one branch.**
+They compare the branch's tip with the merged pull request's head, remove its worktree, delete the local branch, and delete the remote one if GitHub has not.
+Run them from an ai-config checkout:
+
+```bash
+TMP=$(mktemp -d); REPO=/path/to/the/main/checkout; BRANCH=<merged-branch>
+[ "$(git -C "$REPO" branch --show-current)" = main ] || git -C "$REPO" switch main
+git -C "$REPO" fetch --prune origin
+git -C "$REPO" merge --ff-only origin/main
+python3 scripts/clean-git-plan.py --repo "$REPO" \
+  | jq --arg b "$BRANCH" 'map((.worktrees, .local, .remote) |= map(select(.branch == $b)))' > "$TMP/plan.json"
+python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)" --execute
+```
+
+When a row is not deleted, read its `status` in the plan and its `why` in the second script's report:
+
+- `Live? (touched <10 min ago)`: you or another agent used the worktree just now.
+  Run it again later.
+- `Dirty` or `Inspect`: the worktree or branch holds work the pull request did not.
+  Look at it before anything else.
+- `claim comment on PR ...`: someone asked others to hold off in the last 24 hours and has not released it.
+  If the claim is yours, post the release comment and run it again.
+
+No confirmation is needed here: the branch is this session's own, and its pull request merged.
+The rest of this step is the same work by hand, for GitLab or for a row the scripts flagged.
+
 ```bash
 if [ "$(git branch --show-current)" != "main" ]; then
   git checkout main

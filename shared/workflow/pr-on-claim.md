@@ -29,6 +29,15 @@ Two threads made the same change three times on 2026-12-24 and 2026-12-25
 
 `hooks/warn-overlapping-open-pr.py` names an open PR that changes mostly the same files, when you open yours.
 
+**An issue page that shows no linked PR does not show that none is open.**
+GitHub links a closing keyword only when its PR targets the default branch, so a stacked PR is missing there.
+On 2026-11-16 a session opened a second PR for an issue that way ([ai-config#5714](https://github.com/Morrison-Lab/ai-config/issues/5714)).
+
+- **Do:** search the open PRs' text for the issue's number before you write "Closes #N", and name the other PR in your body when yours builds on it or replaces it.
+- **Don't:** rely on `closed_by_pull_requests`, or on the issue's sidebar.
+
+`hooks/no-second-pr-for-issue.py` denies opening a PR that closes an issue another open PR already closes, unless its body names that PR.
+
 **Mechanics.** Branch, then open the PR against an empty commit:
 
 ```bash

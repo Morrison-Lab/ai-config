@@ -57,6 +57,9 @@ A sweep named only in chat is an empty promise: no later session can find it.
   I'll start it when you say sweep."
 - **Don't:** write "that would be a sweep, so I left it out" with no issue link, or file the issue and then start the edits.
 
+[`hooks/flag-idea-without-issue.py`](../../hooks/flag-idea-without-issue.py) stops a reply whose paragraph says something "would be a sweep" and links no issue there.
+It cannot see a sweep described in other words, so the reviewer reads for those.
+
 ## Approving a check is not approving a sweep
 
 On 2026-11-17 Ezra approved a British-spelling check, and the thread that built it opened about 25 PRs fixing existing pages ([ai-config#5773](https://github.com/Morrison-Lab/ai-config/issues/5773)).

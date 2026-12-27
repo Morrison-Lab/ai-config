@@ -374,6 +374,8 @@ class TestCopilotSuppressed(unittest.TestCase):
         self.assertEqual(self.run_check(pr_data([comment(ANSWER)], reviews)), [])
         self.assertEqual(
             self.run_check(pr_data(reviews=[*reviews, review(ANSWER)])), [])
+        listed = "Suppressed findings:\n\n- **The loop.** Fixed in abc1234.\n\n" + REPLY
+        self.assertEqual(self.run_check(pr_data([comment(listed)], reviews)), [])
 
     def test_other_comments_do_not_answer(self):
         cases = {
@@ -414,6 +416,97 @@ class TestCopilotSuppressed(unittest.TestCase):
         self.assertIn("collapsed findings block", text)
         code, _ = TestCheckerGate.run_main(self, pr_data(
             [comment(ANSWER)], [review(BLOCK_SUMMARY, COPILOT, when=EARLIER)]))
+        self.assertEqual(code, 0)
+
+
+CLAUDE = "**Claude finished review** \u2014 [View run](https://github.com/o/r/actions/runs/1)\n\n---\n\n"
+VERDICT = "\n### Verdict\n\n**No blocking issues**\n"
+# The label forms seen on ai-config#7613, ai-config#7614, psw#1049, psw#1053 and lds#4317.
+SUGGESTIONS = {
+    "bold, plural": "**Suggestions**\n\n- Rename `x`.\n",
+    "bold, not blocking": "**Suggestions (not blocking)**\n\n- Rename `x`.\n",
+    "heading": "### Suggestion (non-blocking)\n\nRename `x`.\n",
+    "bold with a title": "**Suggestion: describe the test**\n- Say how it ran.\n",
+    "list item": "- **Suggestion** \u2014 `a.yml:6`: the header is stale.\n",
+    "plain line": "Suggestions (optional):\n\n- Rename `x`.\n",
+}
+NO_SUGGESTIONS = {
+    "none, on the same line": "**Suggestions:** none.\n",
+    "none, on the next line": "**Suggestions (not blocking)**\n\nNone.\n",
+    "a sentence": "Suggestions are optional, and I have a suggestion for no file.\n",
+    "an earlier round": "### Earlier findings\n\n- **Suggestion, rename `x`**: fixed by abc1234.\n",
+    "code": "```text\n**Suggestions**\n- x\n```\n",
+    "a quotation": "> **Suggestions**\n> - x\n",
+    "a comment": "<!--\n**Suggestions**\n- x\n-->\n",
+    "a collapsed block": "<details>\n**Suggestions**\n- x\n</details>\n",
+}
+SUGGESTIONS_ANSWER = "Suggestions answered: renamed `x` in abc1234.\n\n" + REPLY
+
+
+class TestReviewSuggestions(unittest.TestCase):
+    """A Claude review's suggestions block until they are answered (ai-config#7600)."""
+
+    def run_check(self, comments):
+        with contextlib.redirect_stdout(io.StringIO()):
+            ok, issues = checker.check_review_suggestions(FakePR(pr_data(comments), []))
+        self.assertEqual(ok, not issues)
+        return issues
+
+    @staticmethod
+    def claude(text, when=EARLIER):
+        return comment(CLAUDE + "### Findings\n\n" + text + VERDICT, login="github-actions", when=when)
+
+    def test_each_label_form_blocks(self):
+        for name, text in SUGGESTIONS.items():
+            with self.subTest(name):
+                self.assertEqual(len(self.run_check([self.claude(text)])), 1)
+
+    def test_no_live_suggestion_passes(self):
+        for name, text in NO_SUGGESTIONS.items():
+            with self.subTest(name):
+                self.assertEqual(self.run_check([self.claude(text)]), [])
+
+    def test_the_section_after_earlier_findings_is_read(self):
+        text = NO_SUGGESTIONS["an earlier round"] + "\n### New findings\n\n" + SUGGESTIONS["bold, plural"]
+        self.assertEqual(len(self.run_check([self.claude(text)])), 1)
+
+    def test_a_later_answer_clears_every_earlier_round(self):
+        rounds = [self.claude(SUGGESTIONS["heading"]), self.claude(SUGGESTIONS["list item"])]
+        self.assertEqual(len(self.run_check(rounds)), 2)
+        self.assertEqual(self.run_check([*rounds, comment(SUGGESTIONS_ANSWER)]), [])
+        for listed in ("Suggestions answered:\n\n- **Rename `x`.** Done.\n\n",
+                       "Suggestions answered:\r\n\r\n* Done.\r\n\r\n",
+                       "Suggestions answered:\n\n1. Done.\n\n",
+                       "Suggestions answered:\n+ [x] `x` renamed.\n\n"):
+            self.assertEqual(self.run_check([*rounds, comment(listed + REPLY)]), [])
+        for empty in ("- - -", "* * *", "- [ ]", "- [ ] <!-- x -->", "- <!-- x -->", "-   <!-- x -->"):
+            with self.subTest(empty):
+                self.assertEqual(len(self.run_check(
+                    [*rounds, comment(f"Suggestions answered:\n\n{empty}\n\n" + REPLY)])), 2)
+
+    def test_other_comments_do_not_answer(self):
+        cases = {
+            "before the review": ([comment(SUGGESTIONS_ANSWER, when=EARLIER)], LATER),
+            "a reply in other words": ([comment("Fixed the suggestions.\n\n" + REPLY)], EARLIER),
+            "empty answer line": ([comment("Suggestions answered:\n\n" + REPLY)], EARLIER),
+            "no agent marker": ([comment("Suggestions answered: all done.")], EARLIER),
+            "not a maintainer": ([comment(SUGGESTIONS_ANSWER, login="someone")], EARLIER),
+            "a later clean review": ([self.claude("No new findings.\n", when=LATER)], EARLIER),
+        }
+        for name, (comments, when) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(len(self.run_check(
+                    [self.claude(SUGGESTIONS["bold, plural"], when=when), *comments])), 1)
+
+    def test_another_author_is_not_read(self):
+        self.assertEqual(self.run_check([comment(SUGGESTIONS["bold, plural"])]), [])
+
+    def test_main_reports_it(self):
+        review_text = self.claude(SUGGESTIONS["bold, plural"])
+        code, text = TestCheckerGate.run_main(self, pr_data([review_text]))
+        self.assertEqual(code, 1)
+        self.assertIn("lists suggestions", text)
+        code, _ = TestCheckerGate.run_main(self, pr_data([review_text, comment(SUGGESTIONS_ANSWER)]))
         self.assertEqual(code, 0)
 
 

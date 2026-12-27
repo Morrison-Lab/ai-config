@@ -59,7 +59,8 @@ CHANGES_REQUESTED or REJECTED review and every non-review gate still deny.
 Before such a merge is allowed, live data read in the same hook call is
 checked again (`fetch_mwr_live`, `mwr_live_problem`; round 7): no review in
 any state DISMISSED, CHANGES_REQUESTED or REJECTED, no change under
-`.github/` between the live base and the pinned head, and a live head equal
+`.github/`, or to a file the live base's workflows run (ai-config#5981),
+between the live base and the pinned head, and a live head equal
 to the pinned sha. Any unreadable field denies. These re-checks also run
 when the ordinary gate allows (a stale formal APPROVED, a trusted verdict)
 but the merge rests on the MERGE-READY line, not a FULLY CLEAN line (round
@@ -1929,9 +1930,25 @@ MWR_CI_DIR = ".github/"
 # The root AGENTS.md holds the repository's amwr marker; an mwr merge never
 # changes it, so it cannot switch the marker on.
 MWR_AMWR_FILE = "agents.md"
+# This hook has 30 seconds (hooks.json), and a hook that runs out of time does
+# not block. The workflow reads stop well before that, which denies.
+MWR_WORKFLOW_SECONDS = 12
+MWR_WORKFLOW_CALL_SECONDS = 5
 # GitHub's compare endpoint lists at most this many changed files.
 MWR_COMPARE_FILES_CAP = 300
 SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
+
+
+def _ci_scripts():
+    """`scripts/lib/ci_scripts.py`, the rule the checker's `--mwr` run uses.
+    Raises on failure, which both callers turn into a denial."""
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                        "..", "scripts", "lib", "ci_scripts.py")
+    spec = importlib.util.spec_from_file_location("_mwr_ci_scripts", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def mwr_live_problem(pr_data):
@@ -1993,17 +2010,61 @@ def mwr_live_problem(pr_data):
                 "which holds the repository's amwr marker; mwr never merges that. "
                 "Ask the user to type `mwc` for it, which still needs a clean "
                 "review; do not create an mwc grant yourself.")
-    return ""
+    return _mwr_ci_script_problem(live, {n for f in files for n in f})
+
+
+def _mwr_ci_script_problem(live, names):
+    """The reason the changed NAMES rule out an mwr merge because the live
+    base's workflows run one of them, or "" (ai-config#5981)."""
+    workflows, repo = live.get("workflows"), live.get("repo")
+    if not isinstance(repo, str) or not repo or not isinstance(workflows, dict) or not all(
+            isinstance(text, str) for text in workflows.values()):
+        return "the live base's workflow files could not be read."
+    try:
+        edits = _ci_scripts().ci_files(names, workflows, repo)
+    except Exception as exc:  # fail closed
+        return f"the files that CI runs could not be worked out ({exc})."
+    if not edits:
+        return ""
+    shown = ", ".join(edits[:5]) + (" ..." if len(edits) > 5 else "")
+    return (f"the PR changes {shown}, which the base branch's own CI runs or reads; "
+            "mwr never merges a PR that can change its own checks. Ask the user to "
+            "type `mwc` for it, which still needs a clean review; do not create an "
+            "mwc grant yourself.")
+
+
+def fetch_mwr_workflows(repo, base, cwd):
+    """BASE's workflow files as path to text. Raises on any failed, partial
+    or late read."""
+    import base64
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    deadline = time.monotonic() + MWR_WORKFLOW_SECONDS
+
+    def read(path):
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise TimeoutError("reading the base's workflow files took too long")
+        body, error = _gh_rest_json(path, cwd, timeout=min(left, MWR_WORKFLOW_CALL_SECONDS))
+        if error:
+            raise RuntimeError(error)
+        return body
+
+    entries = _ci_scripts().workflow_entries(read(f"repos/{repo}/git/trees/{base}?recursive=1"))
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        blobs = list(pool.map(lambda e: read(f"repos/{repo}/git/blobs/{e['sha']}"), entries))
+    return {e["path"]: base64.b64decode(b["content"]).decode("utf-8", "replace")
+            for e, b in zip(entries, blobs)}
 
 
 def fetch_mwr_live(pr_data, cwd):
     """Read, at merge time, the live data `mwr_live_problem` checks.
 
     Returns a dict with `headSha` and `baseSha` (from `pulls/N`), `reviews`
-    (every review, not only each reviewer's latest, with its state) and
+    (every review, not only each reviewer's latest, with its state),
     `files` (one list per file object of
     `compare/<live base>...<pinned head>`: its path, then a rename's
-    previous path). Any failed or malformed read
+    previous path), and `repo` with `workflows` (`fetch_mwr_workflows`). Any failed or malformed read
     gives {"error": reason}; never a partial dict read as clean.
     """
     try:
@@ -2058,7 +2119,8 @@ def fetch_mwr_live(pr_data, cwd):
             if f.get("previous_filename"):
                 names.append(str(f["previous_filename"]))
             files.append(names)
-        return {"headSha": head, "baseSha": base, "reviews": reviews, "files": files}
+        return {"headSha": head, "baseSha": base, "reviews": reviews, "files": files,
+                "repo": repo, "workflows": fetch_mwr_workflows(repo, base, cwd)}
     except Exception as exc:  # fail closed
         return {"error": f"exception while reading live state: {exc}"}
 
@@ -2506,10 +2568,11 @@ def _graphql_blocked(stderr):
     return GRAPHQL_BLOCKED_MARKER in (stderr or "")
 
 
-def _gh_rest_json(path, cwd, paginate=False):
-    """Return (parsed JSON, error text) for one REST read through `gh api`."""
+def _gh_rest_json(path, cwd, paginate=False, timeout=None):
+    """Return (parsed JSON, error text) for one REST read through `gh api`.
+    A call that outlasts TIMEOUT seconds raises."""
     args = ["api", path] + (["--paginate"] if paginate else [])
-    result = run_gh(args, cwd)
+    result = run_gh(args, cwd) if timeout is None else run_gh(args, cwd, timeout=timeout)
     if result.returncode != 0:
         return None, f"gh api {path} returned non-zero. Output: " + result.stderr
     text = result.stdout.strip()

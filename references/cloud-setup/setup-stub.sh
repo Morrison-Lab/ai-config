@@ -7,6 +7,13 @@
 # (ai-config#6728) It then uninstalls the marketplace ai-config plugin that
 # cloud-setup.sh installs, so the claude.ai-synced copy is the only installed
 # ai-config copy and no hook is registered twice (ai-config#6720).
+# An account whose plugin sync does not deliver ai-config has no other copy, so
+# the uninstall leaves its sessions with no hooks and nothing to say so
+# (ai-config#7611). Paste "no" here for such an account. A Setup script cannot
+# read the environment's saved variables, so the choice is a line in this file.
+# If the sync delivers ai-config later, refresh-stale-plugin-pin-cloud.py removes
+# the marketplace copy at the next session start.
+account_syncs_ai_config=yes
 set -u
 url=https://raw.githubusercontent.com/Morrison-Lab/ai-config/main/references/cloud-setup/cloud-setup.sh
 tmp="$(mktemp --suffix=.sh)"
@@ -16,7 +23,7 @@ else
   echo "WARNING: could not fetch $url" >&2
 fi
 rm -f "$tmp"
-if command -v claude >/dev/null 2>&1; then
+if [ "$account_syncs_ai_config" != no ] && command -v claude >/dev/null 2>&1; then
   claude plugin uninstall ai-config@Morrison-Lab \
     || echo "NOTE: uninstall of ai-config@Morrison-Lab exited $? (not installed, or failed)." >&2
 fi

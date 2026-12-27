@@ -28,6 +28,16 @@ In every session --- at session start, and again periodically during long sessio
    - **Don't:** debug the hook's logic, or override the guard, before checking the primary checkout's freshness.
 
 2. **The `~/.claude` consumer install.**
+   First check that the plugin is there at all: `claude plugin list` names it `ai-config@synced` (from the claude.ai account) or `ai-config@Morrison-Lab` (from the marketplace).
+   The [cloud-setup README](../../references/cloud-setup/README.md) shows the output with a synced copy.
+   Confirm a missing entry on disk before you install: `ls ~/.claude/plugins/synced/*/ai-config/hooks/hooks.json` finds a synced copy, and installing beside one loads every hook twice ([#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)).
+   With neither copy, none of the hooks run, and no hook can report that.
+   On 2026-12-27 a cloud project thread ran that way and nothing said so ([ai-config#7611](https://github.com/Morrison-Lab/ai-config/issues/7611)).
+
+   - **Do:** run `claude plugin marketplace add Morrison-Lab/ai-config` and `claude plugin install ai-config@Morrison-Lab`, then tell the user that the plugin was missing.
+     In a cloud session, name the lasting fix too: `account_syncs_ai_config=no` in the environment's [Setup stub](../../references/cloud-setup/README.md), or ai-config in the account's plugin settings.
+   - **Don't:** read a quiet session as one whose hooks passed.
+
    Claude Code and Cursor no longer read this repo's `skills/` and `commands/` as a symlinked copy under `~/.claude` at all.
    They install this repo as a native plugin, which auto-updates at session start (see README's *Verify the install*),
    so the freshness question moves from a symlinked copy to the pinned snapshot the plugin serves.

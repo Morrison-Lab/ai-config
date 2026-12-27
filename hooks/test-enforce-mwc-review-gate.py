@@ -8,6 +8,7 @@ and handles GitLab merges, GraphQL mutations, chained merges, and auto-merge too
 """
 from __future__ import annotations
 
+import base64
 import importlib.util
 import io
 import json
@@ -206,18 +207,20 @@ MAIN_BASE = "b" * 40
 DECOY_BASE = "d" * 40
 
 
-def live_gh(head=HEAD, base=MAIN_BASE, reviews=None, compare=None, fail=()):
+def live_gh(head=HEAD, base=MAIN_BASE, reviews=None, compare=None, fail=(), workflow="",
+            truncated=False):
     """A `run_gh` stand-in for the gate's merge-time mwr reads (round 7).
 
     `compare` maps a base sha to the changed files of
     `compare/<base>...<head>`, as (filename, previous_filename) pairs. A path
-    containing any string in `fail` answers non-zero.
+    containing any string in `fail` answers non-zero. `workflow` is the text of
+    the base's only workflow file, and `truncated` cuts its file list short.
     """
     reviews = [] if reviews is None else reviews
     compare = {MAIN_BASE: [("src/a.py", None)], DECOY_BASE: [("src/a.py", None)]} \
         if compare is None else compare
 
-    def run(args, cwd):
+    def run(args, cwd, timeout=None):
         path = args[1] if len(args) > 1 else ""
         if any(f in path for f in fail):
             return SimpleNamespace(returncode=1, stdout="", stderr="HTTP 502")
@@ -232,6 +235,12 @@ def live_gh(head=HEAD, base=MAIN_BASE, reviews=None, compare=None, fail=()):
                 return SimpleNamespace(returncode=1, stdout="", stderr="HTTP 404")
             body = {"files": [dict({"filename": n}, **({"previous_filename": p} if p else {}))
                               for n, p in compare[left]]}
+        elif path.endswith(f"/git/trees/{base}?recursive=1"):
+            body = {"truncated": truncated, "tree": [
+                {"type": "blob", "path": ".github/workflows/ci.yml", "sha": "e" * 40},
+                {"type": "blob", "path": "src/a.py", "sha": "f" * 40}]}
+        elif path.endswith("/git/blobs/" + "e" * 40):
+            body = {"content": base64.b64encode(workflow.encode()).decode()}
         else:
             return SimpleNamespace(returncode=1, stdout="", stderr=f"unexpected {path}")
         return SimpleNamespace(returncode=0, stdout=json.dumps(body), stderr="")
@@ -510,7 +519,43 @@ def mwr_live_checks(ready):
     check("mwr live: the mwc path never reads the live mwr data",
           mwr_decision([("user", "mwc"), ("checker", "")], clean_pr_state(),
                        live=live_gh(fail=("/",))) == "allow")
+    ci_script_checks(grant, ready)
     ordinary_allow_checks(grant, ready)
+
+
+def ci_script_checks(grant, ready):
+    """A changed file that the live base's workflows run denies (ai-config#5981)."""
+    runs = "jobs:\n  a:\n    steps:\n      - run: python3 scripts/check.py\n"
+    script = {MAIN_BASE: [("scripts/check.py", None)]}
+
+    def decision(**kw):
+        return mwr_decision([grant, ready], not_clean_pr_state(), live=live_gh(**kw))
+
+    check("mwr live: a changed script that a base workflow runs denies",
+          decision(compare=script, workflow=runs) == "deny")
+    check("mwr live: a rename away from that script denies",
+          decision(compare={MAIN_BASE: [("old/check2.py", "scripts/check.py")]},
+                   workflow=runs) == "deny")
+    check("mwr live: the same script, run by no workflow, allows (control)",
+          decision(compare=script, workflow="jobs: {}\n") == "allow")
+    check("mwr live: another file beside that workflow allows (control)",
+          decision(workflow=runs) == "allow")
+    for desc, kw in (("file list", {"fail": ("/git/trees/",)}),
+                     ("workflow text", {"fail": ("/git/blobs/",)}),
+                     ("whole file list", {"truncated": True})):
+        check(f"mwr live: an unreadable {desc} of the base denies", decision(**kw) == "deny")
+    with patch.object(gate, "MWR_WORKFLOW_SECONDS", 0):
+        check("mwr live: workflow reads that run out of time deny", decision() == "deny")
+    with patch.object(gate, "_ci_scripts", side_effect=OSError("missing")):
+        check("mwr live: a missing ci_scripts module denies", decision() == "deny")
+    live = {"headSha": HEAD, "baseSha": MAIN_BASE, "reviews": [], "files": [["src/a.py"]],
+            "repo": MWR_REPO, "workflows": {}}
+    check("mwr live: a complete live record passes (control)",
+          gate.mwr_live_problem({"headRefOid": HEAD, "mwrLive": live}) == "")
+    for key, value in (("workflows", None), ("workflows", {"a.yml": None}), ("repo", "")):
+        check(f"mwr live: {key}={value!r} is a problem",
+              "workflow files" in gate.mwr_live_problem(
+                  {"headRefOid": HEAD, "mwrLive": dict(live, **{key: value})}))
 
 
 def stale_approved_state():

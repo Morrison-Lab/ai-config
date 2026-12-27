@@ -59,7 +59,7 @@ import subprocess
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Callable, List, Optional
 
@@ -626,6 +626,11 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
           fetch_text: Optional[Callable[[str], str]] = None) -> Result:
     """Preview state of `repo#number` at `head` (the PR's current head if None).
 
+    The result names the repository by its current name, read from the pull
+    request, while every API call keeps the name given: a cloud session may
+    reach a renamed repository only under its old name, and GitHub Pages does
+    not redirect the old address (ai-config#7015).
+
     `fetch_text` reads job logs; it defaults to `gh_text` only when `fetch`
     is `gh_api`, so another fetcher never reaches `gh` behind its back.
     build-pr-payload.py passes its own (ai-config#6627).
@@ -633,8 +638,26 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
     if fetch_text is None and fetch is gh_api:
         fetch_text = gh_text
     number = str(number).lstrip("#")
-    if head is None:
-        head = fetch(f"repos/{repo}/pulls/{number}")["head"]["sha"]
+    pull = fetch(f"repos/{repo}/pulls/{number}")
+    name = current_name(pull, repo)
+    result = _check_head(repo, name, number, fetch, probe, head or pull["head"]["sha"], fetch_text)
+    return replace(result, repo=name)
+
+
+def current_name(pull: object, given: str) -> str:
+    """The repository's current full name from its pull request, else `given`.
+
+    A payload with no name (a trimmed or test payload) keeps the given one.
+    """
+    base = pull.get("base") if isinstance(pull, dict) else None
+    named = base.get("repo") if isinstance(base, dict) else None
+    full = named.get("full_name") if isinstance(named, dict) else None
+    return full if isinstance(full, str) and full else given
+
+
+def _check_head(repo: str, name: str, number: str, fetch: Fetch, probe: Probe, head: str,
+                fetch_text: Optional[Callable[[str], str]]) -> Result:
+    """`check` at one head: `repo` is the name to call, `name` the one Pages serves."""
     flows = preview_workflows(_all_workflows(repo, fetch), repo, fetch, head)
     if not flows:
         return Result("exempt", repo, number, head, "the repo has no preview workflow")
@@ -707,7 +730,7 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
     # the preview: the search skips to the preview URL inside it (ai-config#6639).
     found = re.search(r"https?://[^\s)\]>\"'?&=]*" + COMMENT_RX.format(n=re.escape(number)),
                       latest.get("body") or "", re.I)
-    url = found.group(0) if found else site_url(repo) + f"pr-preview/pr-{number}/"
+    url = found.group(0) if found else site_url(name) + f"pr-preview/pr-{number}/"
     state, why = pages_deploy(repo, number, latest.get("body") or "", since, fetch)
     if state == "missing":
         if not has_pages(repo, fetch):

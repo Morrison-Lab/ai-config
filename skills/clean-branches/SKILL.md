@@ -48,6 +48,24 @@ the **local** pass (step 8). A branch can need both — e.g. delete the remote r
 
 ## Procedure
 
+**On GitHub, let the scripts classify and delete.**
+[`scripts/clean-git-plan.py`](../../scripts/clean-git-plan.py) applies step 3's tests a, b, c and f and step 8's tests to every local and remote branch, and prints one JSON row per branch with its `action`.
+It reads the pull requests with `gh pr list`, or over REST where that is refused, so it works in a cloud session.
+[`scripts/clean-git-execute.py`](../../scripts/clean-git-execute.py) deletes what the confirmed plan names, after checking each branch again and looking for a claim comment (test e).
+
+```bash
+TMP=$(mktemp -d); REPO=/path/to/the/checkout
+git -C "$REPO" for-each-ref --format='%(objectname) %(refname)' refs/remotes/origin > "$TMP/pre-prune-refs.txt"
+git -C "$REPO" fetch --prune origin
+python3 scripts/clean-git-plan.py --repo "$REPO" | jq 'map(.worktrees = [])' > "$TMP/plan.json"
+python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)"   # dry run; add --execute once confirmed
+```
+
+Run them from an ai-config checkout.
+The `jq` step drops the plan's worktree rows; [`clean-git`](../clean-git/SKILL.md) cleans both.
+What stays with you: test d on each row marked `delete` (keep a branch whose name points to an open issue), the confirmation in step 4, reading the diff of each `flag` row (test f), and steps 6 and 7 (rebasing stale branches, opening pull requests for orphaned work).
+The numbered steps below say why each test exists, and are the whole procedure on GitLab.
+
 ### 1. Detect the forge
 
 ```bash
@@ -411,9 +429,18 @@ gh pr list --head <branch> --state merged --json number,mergedAt | cat   # LIST_
 glab mr list --source-branch=<branch> --state merged 2>&1 | cat
 ```
 
-- PR merged → `git branch -D <branch>` is acceptable here (the work landed via
-  squash/rebase merge, so `-d` may not see it as merged). Confirm the merge
-  first.
+- PR merged, and the branch's tip is in it → `git branch -D <branch>` is acceptable here (the work landed via
+  squash/rebase merge, so `-d` may not see it as merged).
+  Show both halves first: the merge from the listing above, and the tip by comparing it with the merged head.
+
+  ```bash
+  merged=$(gh pr view <N> --json headRefOid --jq .headRefOid)   # VIEW_PR
+  git fetch -q origin "refs/pull/<N>/head"                      # FETCH
+  git merge-base --is-ancestor <branch> "$merged" && echo "in the PR" || echo "not shown to be in it: keep, and ask"
+  ```
+
+  On GitLab the head is the merge request's `sha`, and the ref is `refs/merge-requests/<N>/head`.
+  A commit made before the merge but never pushed is not in the PR, and `-D` would delete its only copy ([#7629](https://github.com/Morrison-Lab/ai-config/issues/7629)).
   Where CC Safety Net blocks `-D`, set the branch's upstream to the PR's fetched head and use `-d`,
   as step 2 of [`post-merge`](../post-merge/SKILL.md) shows.
 - No merged PR and unique commits exist → **stale local work**: don't delete;
@@ -429,7 +456,7 @@ because the squash commit is a different commit.
 So treat a `-d` refusal as *unproven*,
 never as evidence the branch holds unique local work ---
 that is what the merged-PR lookup above is for,
-and why `-D` is the right tool once it comes back positive.
+and why `-D` is the right tool once the lookup and the comparison both come back positive.
 
 The converse still holds and is what keeps this safe: no merged PR **and**
 unique commits means the work may exist nowhere else,

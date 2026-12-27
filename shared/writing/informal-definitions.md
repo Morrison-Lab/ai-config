@@ -316,12 +316,30 @@ In lecture material, a definition or theorem div follows an exercise that asks f
 placed after that exercise's informal solution rather than inside it;
 Morrison-Lab/mln's [`AUTHORING.md`](https://github.com/Morrison-Lab/mln/blob/main/AUTHORING.md#lectures-are-built-from-exercise-and-solution-pairs) is the canonical statement.
 
-## Cite the Wiktionary entries of a defined phrase's meaningful parts
+## Each alias names the same concept as the title
 
-psw holds the rule: [Cite the Wiktionary or Wikipedia entries for a defined name](https://morrison-lab.github.io/psw/chapters/naming-terms.html#cite-defined-name-entries).
-Read that section for the citation form, the bibliography keys, and how to split a phrase into the runs of words that have entries.
+psw holds the rule: [Tell synonyms from equivalent concepts](https://morrison-lab.github.io/psw/chapters/naming-terms.html#tell-synonyms-from-equivalent-concepts) and [Tell synonyms from hyponyms](https://morrison-lab.github.io/psw/chapters/naming-terms.html#tell-synonyms-from-hyponyms).
+gha's `check-informal-definitions` accepts any name introduced by "also called", so no check sees a name that belongs to another concept.
+For each comma-separated name in the title, and each "also called" name in the text, ask what kind of thing it names: a connective, a proposition, an operation, its result.
+A name for a different kind of thing gets its own div, and the two divs link to each other.
 
-gha's [`check-def-wiktionary`](https://github.com/Morrison-Lab/gha/blob/main/website/reference/check-def-wiktionary.qmd) checks which entries exist and whether they are cited ([gha#2489](https://github.com/Morrison-Lab/gha/pull/2489)).
+[mcs#532](https://github.com/Morrison-Lab/mcs/pull/532) titled one div "Implies, conditional, implication".
+"Implies" is a connective, while an implication is the proposition that the connective builds.
+The author had declined a review comment on a repeated sentence because "the parenthetical names the connective, and the later sentence names the proposition", which was the evidence for two divs.
+Ezra, 2026-12-27: "if there's two different concepts, they need two different divs".
+
+- **Do:** define "implies" in one div and "implication, conditional" in another.
+- **Do:** split the div when the reason for keeping two similar sentences is that they name different things.
+- **Don't:** put a name in the title because another source, or a remark, lists it beside the term.
+
+## Cite a dictionary entry only when the whole defined name has one
+
+psw holds the rule: [Cite the Wiktionary or Wikipedia entry for a defined name](https://morrison-lab.github.io/psw/chapters/naming-terms.html#cite-defined-name-entries).
+Read that section for the citation form and the bibliography keys.
+A made-up name such as "training-size gap" cites nothing, not even an entry for "gap"
+(Ezra, 2026-12-27: "No, only for names with an entry", on a card asking whether such a name needs a citation for each word).
+
+gha's [`check-def-wiktionary`](https://github.com/Morrison-Lab/gha/blob/main/website/reference/check-def-wiktionary.qmd) checks which entries exist and whether they are cited ([gha#3011](https://github.com/Morrison-Lab/gha/pull/3011)).
 Whether an entry fits the sense is a judgment that it leaves to the reviewer (`wrong-sense` comments).
 
 ## A definition says what the term is, not what it does

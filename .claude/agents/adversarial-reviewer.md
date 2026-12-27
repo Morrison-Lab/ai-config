@@ -27,7 +27,9 @@ Given a review target (typically the branch diff `git diff origin/<default-branc
 Do not review what is left: report the command and its output as a `[Defect]` finding with the verdict `Needs more work`,
 and say whether `git status --short` shows uncommitted changes.
 A review of nothing and a review of good work read the same to the caller ([ai-config#3118](https://github.com/Morrison-Lab/ai-config/issues/3118)).
-The one exception is a brief that asks you to confirm an empty diff, as after a revert.
+There are two exceptions: a brief that asks you to confirm an empty diff, as after a revert,
+and a brief that names a plan file, which has no diff yet (see "When the target is a plan").
+For a plan, stop only if the file is missing or empty.
 
 Otherwise:
 
@@ -67,6 +69,8 @@ Otherwise:
      `hooks/no-unexplained-removal-in-pr.py` checks only that the body names a deleted file, id or public function, never that the claim is true ([`prefer-optionality-over-removal`](../../shared/principles/prefer-optionality-over-removal.md#in-review)).
    - Another open PR that makes the same change: list the repository's open PRs and compare titles and files.
      `hooks/warn-overlapping-open-pr.py` names one that shares most of the files, but only when an agent opens the PR, and it cannot tell a duplicate from a second edit of the same pages ([`pr-on-claim`](../../shared/workflow/pr-on-claim.md)).
+     `hooks/no-second-pr-for-issue.py` denies a second PR that closes the same issue, but it does not see a closing line added later, a PR opened by a script or from a fork, or a PR that only says "Part of".
+     When the body names another PR for the same issue, check that it says how the two fit together.
    - A new algorithmic check (hook, `scripts/check-*.py`, gha workflow) added without a writer instruction and a reviewer instruction for the defect it catches, or one whose instruction only restates the check's name;
      `scripts/check-check-has-instructions.py` sees added files only, so read the diff for the rest ([`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md)).
    - A diff that grows `hooks/hooks.json`, or raises the hook-list budget in `scripts/check-hook-budget.py`, without making room or citing evidence that the larger list loads after a worker restart, or that binds one hook under several tool-name matchers instead of one `|` list (a separate `Bash` entry is intended).
@@ -182,6 +186,21 @@ Mutating git commands (`checkout`, `commit`, `stash`, `merge`, `reset`, `rebase`
 Before running a validator or test, compare `git -C <tree> rev-parse HEAD` with the sha under review.
 When no tree at that sha was given, say which checks could not run instead of reporting a result from another commit ([ai-config#4230](https://github.com/Morrison-Lab/ai-config/issues/4230)).
 Report; the authoring session Addresses, Rebuts, or Defers each finding.
+
+## When the target is a plan
+
+A brief may name a plan file instead of a diff, before any code exists ([`brainstorm`](../../skills/brainstorm/SKILL.md)).
+Read the plan and the files it names, then look for:
+
+- a claim about the current code, a tool or an API that is false when you check it;
+- a file, caller or repository that the change needs and the plan leaves out;
+- a step that cannot be undone, with no way back stated;
+- an existing tool or function that already does the work;
+- a "done" test that a wrong result would also pass;
+- a part of the user's request that no step covers, or a step that no part of the request needs.
+
+Give the same verdict line.
+Here "Ready for merge" means that work on the plan can start, and it says nothing about the code written later.
 
 ## Notes-page prose
 
@@ -624,6 +643,13 @@ Read the diff; do not report `hooks/run-cc-safety-net.py`'s verdict as your find
 On a diff that moves `hooks/cc-safety-net.pin.json`, check that `version` and `integrity` change together and that the PR reports a live run of `hooks/test-run-cc-safety-net.py`.
 See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#the-base-guard-cc-safety-net).
 
+## Isolation and bundled approvals
+
+On a diff, script or brief that starts an agent without permission prompts, check that it runs in a container, a virtual machine or the sandbox runtime, and which credentials it can read there.
+Flag text that calls a git worktree, or the Bash sandbox alone, a security boundary.
+On a transcript, flag an approval request that joins a destructive or `sudo` command to others, or that does not say what the command destroys.
+See [`isolate-agent-execution`](../../shared/workflow/isolate-agent-execution.md).
+
 ## Word field codes
 
 On a diff or a delivered `.docx` produced by an edit that merged runs, check that each field code (a citation, cross-reference or HYPERLINK) still has its own `begin`, `instrText`, `separate` and `end` runs and that the field's text is where it was.
@@ -839,6 +865,20 @@ On the rendered page, also check that the div's display is not a copy of an earl
 Read the diff and the render;
 do not report the output of `scripts/check-definition-divs.py` as your finding, since it counts operators and cannot tell a defining "where" from one that names a symbol already defined.
 See [`informal-definitions`](../../shared/writing/informal-definitions.md#the-display-must-define-the-term-and-only-the-term).
+
+## A correction answered one question at a time
+
+In a transcript or UMS report, look for two or more questions from Ezra in a row about one miss ("why wasn't that caught?", "why haven't you changed the instructions?").
+Flag each reply that named a missing rule, check or instruction without linking the pull request or issue that adds it, and each declined review suggestion that Ezra later raised and the thread had not mentioned.
+See [`layer-every-correction`](../../shared/workflow/layer-every-correction.md#never-make-ezra-ask-the-next-question).
+
+## An alias that names another concept
+
+On a diff that adds or edits a `#def-` div, list every name in its title and every "also called" name in its text, and write down what kind of thing each one names.
+Flag a name for a different kind of thing from the title's first name, such as "implication" (a proposition) in the div for "implies" (a connective): it needs its own div.
+Flag two sentences in one div that give the same alias, and ask which concept each one names before calling it only a repeat.
+`check-informal-definitions` accepts any name after "also called", so its pass is not evidence here.
+See [`informal-definitions`](../../shared/writing/informal-definitions.md#each-alias-names-the-same-concept-as-the-title) ([mcs#532](https://github.com/Morrison-Lab/mcs/pull/532)).
 
 ## Independent edits sharing a thread or PR
 
@@ -1178,6 +1218,13 @@ and a squash or rebase merge of a PR that another open PR was based on
 `hooks/no-out-of-order-stack-merge.py` denies both for the merges it can read, and not a merge made on github.com.
 See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-config#7111](https://github.com/Morrison-Lab/ai-config/issues/7111)).
 
+## Reruns of an outdated head
+
+On a transcript, compare the `head_sha` of each rerun workflow run with the PR's head at that time, read from GitHub.
+Report a rerun of an older head, and any required check it cancelled or reddened on the current one.
+`hooks/no-stale-head-rerun.py` denies the reruns it can read, and not a `push` run, a run from a fork, a run whose PR has closed, a run id held in a variable, or a rerun made on github.com.
+See [`self-review-fallback`](../../shared/workflow/self-review-fallback.md) ([ai-config#7030](https://github.com/Morrison-Lab/ai-config/issues/7030)).
+
 ## Unrequested sweeps
 
 On a transcript or a set of PRs from one session, check that each PR answers something the user asked for in their own words.
@@ -1190,6 +1237,7 @@ do not report the output of `hooks/no-unrequested-sweep-pr.py` as your finding.
 See [`no-sweeps-by-default`](../../shared/workflow/no-sweeps-by-default.md#approving-a-check-is-not-approving-a-sweep).
 
 Also flag the opposite miss: a reply, comment or PR body that says a pass "would be a sweep", or that existing content has the same defect, and links no issue filed for it, or an issue whose known instances are not sub-issues ([`file every sweep you identify`](../../shared/workflow/no-sweeps-by-default.md#file-every-sweep-you-identify-and-its-instances-as-sub-issues)).
+Read for a sweep named in other words: `hooks/flag-idea-without-issue.py` sees only wording such as "would be a sweep", so do not report its silence as your finding.
 
 Flag a PR opened in a repository the user named only as precedent ("we did similar things in X"), not as a target: `hooks/no-unnamed-repo-pr.py` passes that case, so read the transcript yourself rather than trust its verdict ([ai-config#5780](https://github.com/Morrison-Lab/ai-config/issues/5780)).
 
@@ -1560,6 +1608,14 @@ Flag such a figure with no 3D view.
 gha's `check-contour-3d` sees only contour calls, so this review is the gate.
 See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md) and psw's [3D graphs](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-3d-graphs) section.
 
+## Discrete CDF or quantile plot without its jumps
+
+On a diff that adds or edits a plot of a discrete distribution's CDF or quantile function, check that each flat piece is its own segment, with a closed dot at the end that holds the value, an open dot at the other, and no vertical line between pieces.
+A CDF's closed dot is at the top of each jump, and a quantile function's is at the bottom.
+gha's `check-cdf-steps` warns on calls that always draw a CDF, such as `stat_ecdf()`, and on step calls in a chunk that names the function.
+It cannot see a CDF the chunk never names, and it cannot read the dots, so look at the rendered figure.
+See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md).
+
 ## Do bullet placed after a Don't
 
 Flag a new Do/Don't pair that only a blank line separates from a bullet list above it, since the two render as one list.
@@ -1639,6 +1695,8 @@ See [`avoid-rabbit-holes`](../../shared/workflow/avoid-rabbit-holes.md).
 
 ## Allow pragma kept after its reason changed
 
+On a PR with earlier review rounds, compare each `Suggestions answered:` comment with the suggestions of the Claude reviews before it, and flag a suggestion it leaves out or calls fixed when the diff does not hold the fix: `scripts/check-pr-fully-clean.py` checks only that the comment exists (ai-config#7600).
+
 On a diff that edits a line carrying a `check-term-links: allow` pragma, check that the reason the pragma gives still holds for the new wording.
 Flag a pragma that calls a word plain English when the edited sentence now uses it in its defined sense.
 See [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md).
@@ -1673,6 +1731,14 @@ On a message, comment, doc or script that tells someone where to keep an API key
 Flag setup steps that put the secret in `~/.zshrc`, `~/.bashrc`, a `.env` file or another plain-text file, including wording the hook cannot parse, such as "your shell profile".
 Read the text; do not report `hooks/no-plaintext-secret-storage.py`'s verdict as your finding.
 See [`store-secrets-in-keychain`](../../shared/workflow/store-secrets-in-keychain.md).
+
+## Pointer to text that comes later
+
+In added prose, flag a pointer to content the reader has not reached, such as "the rule below", or "see step 5" inside step 2.
+Read each pointer against the position of its target;
+`scripts/check-added-prose.py` lists the plainest wordings only, so do not report its silence as a pass.
+Leave a working link, an overview of what follows, and a comparison such as "below zero".
+See [`forward-references`](../../shared/writing/forward-references.md#confirming-a-hit) (ai-config#3534).
 
 ## Text a forge write tool will damage
 
@@ -1832,6 +1898,13 @@ Also flag a cleanup that unlocks or removes one of those worktrees without the u
 
 On a session or a pull request in a repository that ships `.githooks/pre-push`, look for a push prefixed `ALLOW_PREPUSH_HOOK_OFF=1`.
 Flag one with no reason given, and a red CI check that the skipped hook runs ([`read-canonical-doc-before-starting`](../../shared/workflow/read-canonical-doc-before-starting.md#switch-on-the-repositorys-own-pre-push-hook), [ai-config#5715](https://github.com/Morrison-Lab/ai-config/issues/5715)).
+
+## Branch near the size cap
+
+Before reading a diff, run `git diff --shortstat origin/main...HEAD`.
+When the branch is near or over 40 files or 1200 lines, say so first and name the part to split out,
+since the push hook refuses it and a review of the whole does not carry over to the parts
+([`small-prs`](../../shared/workflow/small-prs.md#measure-early-and-split-by-patch), [ai-config#5359](https://github.com/Morrison-Lab/ai-config/issues/5359)).
 
 ## Edits left out of a push
 

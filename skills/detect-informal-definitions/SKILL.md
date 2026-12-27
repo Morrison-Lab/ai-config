@@ -75,7 +75,7 @@ read it before running this skill; the steps below are the short version.
    Check, too, that each noun's definition says what the term is, not what it does:
    `python3 scripts/check-definition-divs.py predicate <file>` lists definitions whose first sentence puts an action verb ("assigns", "maps") before any "is"
    ([`informal-definitions`](../../shared/writing/informal-definitions.md#a-definition-says-what-the-term-is-not-what-it-does)).
-   Check, too, that the definition cites the Wiktionary entry of the bolded defined word as a `[@key]` citation, not a link on the bold, or, for a defined phrase, the entry of each longest run of its words with a Wiktionary entry or Wikipedia article, so a phrase with an entry of its own gets one citation: [`informal-definitions`](../../shared/writing/informal-definitions.md#cite-the-wiktionary-entries-of-a-defined-phrases-meaningful-parts).
+   Check, too, that the definition cites the Wiktionary entry, or else the Wikipedia article, of the whole bolded name as a `[@key]` citation, not a link on the bold, and cites none when the whole name has neither: [`informal-definitions`](../../shared/writing/informal-definitions.md#cite-a-dictionary-entry-only-when-the-whole-defined-name-has-one).
 5. **Fix each confirmed finding**, per the fragment's fix menu:
    - Wrap it in its own formal-definition div, with its own id and
      heading.

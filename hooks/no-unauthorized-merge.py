@@ -1812,6 +1812,20 @@ _JSON_ESCAPE = re.compile(r"\\u([0-9A-Fa-f]{4})")
 _URL_WORD = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*://|[\w-]+(?:\.[\w-]+)+(?::\d+)?/)")
 _LITERAL_HOST = re.compile(
     r"^(?:[A-Za-z][A-Za-z0-9+.-]*://)?(\[[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*\]|[\w.-]+)(?::\d+)?(?:/|$)")
+# The one write with no readable URL that is allowed (ai-config#6806): a whole
+# command `curl <options> <loopback URL> <options>`, each option from this
+# closed list and each value one literal word. A second URL, a second
+# transfer, a config file, a redirect, `--connect-to`, or a variable falls
+# outside the form and stays denied. Extend the list only with an option that
+# cannot name a host or add a transfer.
+_LOOPBACK_VALUE = r"""(?:'[^']*'|"[^"$`\\]*"|[\w@./:=,+-]+)"""
+_LOOPBACK_OPTION = (
+    r"(?:-[sSifv]+|(?:-X|--request)[ ]+[A-Z]+"
+    r"|(?:-H|--header|-d|--data|--data-raw|--data-binary|--json)[ ]+" + _LOOPBACK_VALUE + ")")
+_LOOPBACK_WRITE = re.compile(
+    r"\s*curl(?:[ ]+" + _LOOPBACK_OPTION + r")*"
+    r"[ ]+(?:localhost|127\.0\.0\.1)(?::\d+)?(?:/[\w./-]*)?"
+    r"(?:[ ]+" + _LOOPBACK_OPTION + r")*\s*")
 # Client options that build the request from text the hook cannot read.
 # Case-sensitive, as curl's options are: `-k` is not `-K`.
 _OPAQUE_OPTION = re.compile(
@@ -2526,7 +2540,8 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
         or any(_URL_WORD.search(w) and re.search(r"[{}\[\]]", w) for w in parsed)
     )
     url_words = [w for w in parsed if _URL_WORD.search(w)]
-    if not url_words and any(_WRITE_WORD.search(w) for w in parsed):
+    if (not url_words and any(_WRITE_WORD.search(w) for w in parsed)
+            and not _LOOPBACK_WRITE.fullmatch(raw_seg)):
         opaque = True  # a write whose URL comes from somewhere else
     if opaque:
         # "github" anywhere outside a web-only host's name: in the raw text,
@@ -6988,6 +7003,10 @@ def _outline(lines: list) -> tuple | None:
             # check cannot see, so a shifted section over it denies.
             unsure.add(i)
         if hidden(i):
+            # A paragraph that holds `$$` is hidden whole, with any heading
+            # right above the math (review of ai-config#6211).
+            if not mask[i] and _ATX.fullmatch(line):
+                unsure.add(i)
             continue
         indented = line[:1].isspace()
         h = None if indented else _heading(line)
@@ -7025,7 +7044,142 @@ def _outline(lines: list) -> tuple | None:
     return out, unsure
 
 
-def relevel_headings(files: dict, diff_text: str, head_text) -> dict | None:
+# A page with more include files than this under its shifted sections is
+# denied: each file costs one read of the fetch budget.
+MAX_INCLUDE_READS = 100
+_SUB_FENCE = re.compile(r"(`{3,}|~{3,})[ \t]*(\{[^`]*\}|[\w+-]*)[ \t]*")
+# A run of `#` standing as a word, wherever it is: a heading can sit in a quote,
+# a list item, a footnote or a table cell, so no list of openers is complete.
+_SUB_ATX = re.compile(r"(?:^|[\s>|])#{1,6}(?:\s|$)")
+_SUB_SETEXT = re.compile(r"[\s>]*(?:=+|-+)\s*")
+# HTML that is a heading, or that hides what follows it when left open.
+_SUB_HTML = re.compile(r"<(?:h[1-6]|pre|script|style|textarea)\b|<[!?]", re.I)
+
+
+def _stands_apart(lines: list, i: int) -> bool:
+    """True when line `i` has a blank line, or the page's edge, on each side,
+    so the text it loads cannot join a paragraph into a setext heading."""
+    return ((i == 0 or not lines[i - 1].strip())
+            and (i + 1 >= len(lines) or not lines[i + 1].strip()))
+
+
+def _headless_includes(lines: list) -> list | None:
+    """The include lines of a subfile that surely holds no heading and leaves
+    nothing open, or None when it might.
+
+    `_outline` weighs what Pandoc may read as a heading; here any line shaped
+    like one is refused, but for a comment in a plain code fence and the title
+    of a titled div, since a false refusal only costs a typed merge line
+    (review of ai-config#6211)."""
+    fence, depth, title, note, includes = None, 0, False, False, []
+    for i, line in enumerate(lines):
+        s = line.strip()
+        if fence:
+            if s and set(s) == {fence[0]} and len(s) >= len(fence) and line[0] == fence[0]:
+                fence = None
+            elif (re.search(r"\basis\b", line) or _LOADS_TEXT.search(line)
+                    or s.startswith(fence)):
+                # The chunk may print a heading or load a file, or Pandoc may
+                # end it at this line.
+                return None
+            continue
+        if not s:
+            note = False
+            continue
+        note = note or bool(re.match(r"\s*\[\^[^\]]+\]:", line))
+        after_break = i == 0 or not lines[i - 1].strip()
+        opens = _SUB_FENCE.fullmatch(line)
+        if opens and (after_break or _DIV_FENCE.fullmatch(lines[i - 1].strip())):
+            # A raw block (`{=html}`, `{=latex}`) can hold a heading of its format.
+            if re.search(r"\basis\b|\bchild\b|\{\s*=", line):
+                return None
+            fence, title = opens.group(1), False
+            continue
+        div = _DIV_FENCE.fullmatch(s)
+        if div and (note or line[0].isspace()):
+            return None  # text of a footnote, a list item or the div itself
+        if div:
+            attrs = div.group(2)
+            named = bool(attrs) and not attrs.startswith(":")
+            # An opener Pandoc reads as text would leave its `:::` to close a
+            # div of the page that includes this file.
+            if named and not (_valid_opener(attrs) and (
+                    after_break or _DIV_FENCE.fullmatch(lines[i - 1].strip()))):
+                return None
+            depth += 1 if named else -1
+            if depth < 0:
+                return None
+            title = named and after_break and _titled_div(attrs)
+            continue
+        bare = strip_comments(line)
+        if _SUB_HTML.search(bare) or "-->" in bare:
+            return None
+        if _LOADS_TEXT.search(line):
+            if _include_ref(line) is None or not _stands_apart(lines, i):
+                return None
+            includes.append(line)
+        elif _SUB_ATX.search(line):
+            if not (title and _heading(line)):
+                return None
+        elif _SUB_SETEXT.fullmatch(line) and (">" in line or not after_break):
+            return None
+        title = False
+    return None if fence or depth else includes
+
+
+def _page_include(page: str, ref: str, self_link) -> str | None:
+    """The repo path that an include of `ref` loads while `page` renders.
+    Quarto resolves it from the page, in a nested include too, and never from
+    the subfile that holds it. Measured with Quarto 1.11.10 on 2026-12-27:
+    with `_c.qmd` beside both, an include of it in a subfile loaded the page's
+    copy, and with only the subfile's copy the render failed."""
+    path = _repo_join("page" if ref.startswith("/") else page, ref)
+    if path and self_link and path.startswith(self_link + "/"):
+        path = path[len(self_link) + 1:]
+    return path
+
+
+def _renders_alone(path: str, lines: list) -> bool:
+    """True when `path` is a page Quarto renders, so includes resolve from it.
+
+    Quarto renders no file in or under a name that starts with `_`. A subfile
+    named otherwise (`chapters/notation/macros.qmd` in psw) has no front
+    matter, so a file that opens without one is refused too."""
+    return bool(lines) and lines[0].rstrip() == "---" and not any(
+        part.startswith("_") for part in path.split("/"))
+
+
+def _includes_hold_no_heading(todo: list, changed: set, head_text, self_link) -> bool:
+    """True when no file that the (page, line) includes of `todo` load, at any
+    depth, may hold a heading (ai-config#6211).
+
+    Anything else is False: a file the PR changes, since its base text would
+    need reading too; and a file that cannot be read."""
+    from concurrent.futures import ThreadPoolExecutor
+    seen = set()
+    while todo:
+        paths = {_page_include(page, _include_ref(line) or "", self_link) for page, line in todo}
+        if None in paths or paths & changed or len(seen | paths) > MAX_INCLUDE_READS:
+            return False
+        fresh = sorted(paths - seen)
+        seen |= paths
+        if not fresh:
+            return True
+        with ThreadPoolExecutor(max_workers=min(PREFETCH_WORKERS, len(fresh))) as pool:
+            texts = dict(zip(fresh, pool.map(head_text, fresh)))
+        deeper = []
+        for page, line in todo:
+            text = texts.get(_page_include(page, _include_ref(line), self_link), "")
+            nested = (None if text is None or _OTHER_BREAK.search(text)
+                      else _headless_includes(text.split("\n")))
+            if nested is None:
+                return False
+            deeper += [(page, sub) for sub in nested]
+        todo = sorted(set(deeper))
+    return True
+
+
+def relevel_headings(files: dict, diff_text: str, head_text, self_link=None) -> dict | None:
     """`files` (diff_lines output) with each heading whose level alone
     changed rewritten to its old line, so the move detector pays it as moved;
     None to deny. Ezra, 2026-11-29: "that kind of heading adjustment counts
@@ -7041,7 +7195,7 @@ def relevel_headings(files: dict, diff_text: str, head_text) -> dict | None:
     and two headings cannot trade levels. A heading whose words change, a
     heading in a file that is not a page, and a line that reads as a
     heading only on one side stay content (round 1 of #6210)."""
-    pages, unsure = [], {}
+    pages, unsure, texts, loads = [], {}, {}, []
     for path, (status, hunks) in sorted(_file_hunks(diff_text).items()):
         if path not in files or is_infra_path(path) or not path.endswith(_HEADING_PAGES):
             continue
@@ -7059,6 +7213,7 @@ def relevel_headings(files: dict, diff_text: str, head_text) -> dict | None:
         if bo is None or ho is None:
             return None
         unsure[path] = (bo[1], ho[1])
+        texts[path] = (base, head)
         pages.append((path, [[*e, 0] for e in bo[0]], gone, [[*e, 0] for e in ho[0]], came))
     olds = [(p, e) for p, bo, gone, _, _ in pages for e in bo if e[0] in gone]
     news = [(p, e) for p, _, _, ho, came in pages for e in ho if e[0] in came]
@@ -7081,7 +7236,7 @@ def relevel_headings(files: dict, diff_text: str, head_text) -> dict | None:
     for _, o, e in pairs:
         o[3] = e[3] = e[1] - o[1]
     for path, bo, _, ho, _ in pages:
-        for outline, doubt in zip((bo, ho), unsure[path]):
+        for outline, doubt, lines in zip((bo, ho), unsure[path], texts[path]):
             for j, (at, level, _, delta) in enumerate(outline):
                 if not delta:
                     continue
@@ -7093,9 +7248,18 @@ def relevel_headings(files: dict, diff_text: str, head_text) -> dict | None:
                     if sub_delta != delta:
                         return None
                 # A line Pandoc may read as a heading, inside the section,
-                # could be a sibling the shift adopts (round 3 of #6210).
-                if any(at < k and (end is None or k < end) for k in doubt):
-                    return None
+                # could be a sibling the shift adopts (round 3 of #6210). An
+                # include is one only when a file it loads may hold a heading;
+                # one in a comment could close it and reveal what follows.
+                for k in doubt:
+                    if at < k and (end is None or k < end):
+                        if (_include_ref(lines[k]) is None or not _stands_apart(lines, k)
+                                or _code_mask(lines)[k] or not _renders_alone(path, lines)):
+                            return None
+                        loads.append((path, lines[k]))
+    if loads and not _includes_hold_no_heading(
+            sorted(set(loads)), set(_file_hunks(diff_text)), head_text, self_link):
+        return None
     out = {p: (list(a), list(d)) for p, (a, d) in files.items()}
     for q, o, e in pairs:
         if not e[3]:
@@ -7313,7 +7477,7 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
         return False
     # An empty `own` is a pass: every non-infra file was a hyperlink change or
     # a 100% rename (a PR with no non-infra path passed the path test already).
-    own = relevel_headings(dict(own), own_text, own_head)
+    own = relevel_headings(dict(own), own_text, own_head, self_link)
     if own is None:
         return False
 
@@ -8922,6 +9086,27 @@ def _transcript_has_prompts(payload: dict | None) -> bool:
         return False
 
 
+def typed_words_note(payload: dict | None) -> str:
+    """What a refusal says about words the user did type; never raises.
+
+    With no transcript to read, blaming the wording sends the user to retype a
+    line the guard never saw (ai-config#6096).
+    """
+    if _transcript_has_prompts(payload):
+        return ("If the user typed a grant and this still blocks, the words were not recognized, "
+                "so say so rather than retrying.")
+    try:
+        ledger = _load_merge_word_detector()._ledger_file(resolve_session_id(payload))
+        held = ("The record holds an entry, but none that covers this merge."
+                if ledger.is_file() else "That record is empty here.")
+    except Exception:
+        held = "That record could not be read here."
+    return ("This session has no transcript that holds the user's messages, so the guard "
+            f"reads only the grants recorded as messages arrived. {held} If the user did type a "
+            "grant, its wording may not be the cause: say that the guard has no record of it, "
+            "and do not ask for the same line in other words.")
+
+
 def typed_mwc_on_record(payload: dict | None) -> bool:
     """Whether the user typed an `mwc` grant this session.
 
@@ -9148,9 +9333,7 @@ def main() -> int:
         "(The per-repository standing grant has no such form requirement.) "
         "Re-run the exact form before concluding the PR is not infra.\n\n"
         "A plain-English grant the user typed in this session (`mwc`, `mwr`, `mwrs`, \"merge them all\", "
-        "\"merge when ready\") is read from the transcript and needs no command; if one was "
-        "given and this still blocks, the words were not recognized, so say so rather than "
-        "retrying. An `mwr` grant is read only from a message that is nothing but the grant "
+        "\"merge when ready\") is read from the transcript and needs no command. An `mwr` grant is read only from a message that is nothing but the grant "
         "and names the PR with its repository (\"mwr owner/repo#N\", or \"mwr repo#N\" "
         "for Morrison-Lab/repo); a bare `mwr`, or a repo-less \"mwr #N\", grants nothing, so "
         "ask the user to name the repository and PR, or to type `mwrs` for the session. Under `mwr` only a PR merge "
@@ -9164,7 +9347,7 @@ def main() -> int:
         "`check-mwc`, then retry; the marker is refused with no typed grant on record "
         "(ai-config#5959). "
         "Without that grant, do not merge.\n\n"
-        + mwc_diagnosis(payload)
+        + typed_words_note(payload) + "\n\n" + mwc_diagnosis(payload)
     )
     print(json.dumps({
         "hookSpecificOutput": {

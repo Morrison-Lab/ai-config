@@ -117,8 +117,9 @@ The mechanism is gha's `check-self-credits` ([gha#1249](https://github.com/Morri
 which needs each repository's own tools and templates listed under `names` in `.github/own-works.yml`.
 Before a push, `hooks/no-push-with-failing-notes-checks.py` runs it on the added lines
 ([psw#761](https://github.com/Morrison-Lab/psw/issues/761)).
-The hook covers a repository that calls `check-self-credits.yml` or runs the check on a `run-check.sh` line,
-not one that gets it only through gha's `content-checks.yml` bundle.
+The hook covers a repository that calls `check-self-credits.yml`, runs the check on a `run-check.sh` line,
+or gets it through gha's `content-checks.yml` bundle
+([ai-config#4760](https://github.com/Morrison-Lab/ai-config/issues/4760)).
 It denies the push only when the check blocks in that repository's CI,
 and only notes a credit that is still uncommitted.
 So word a pointer to a lab page as further reading the first time.

@@ -43,9 +43,10 @@ def closes(body, repo):
 
 
 def names(body, repo, number):
-    """Whether BODY names PR NUMBER of REPO, by number or by address."""
+    """Whether BODY names PR NUMBER of REPO, by number or by address, outside code."""
+    from fences import strip_code
     return re.search(rf"(?:(?<![\w/])#|\b{re.escape(repo)}(?:#|/pull/)){number}(?!\d)",
-                     body, re.IGNORECASE) is not None
+                     strip_code(body), re.IGNORECASE) is not None
 
 
 def rivals(pulls, repo, head, body):

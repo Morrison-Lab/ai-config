@@ -132,7 +132,8 @@ QUOTED_RX = re.compile(r'"[^"\n]*"|\u201c[^\u201d\n]*\u201d|^[ \t]*>.*$', re.M)
 PREVIEW_URL_RX = re.compile(r"\bpr-?previews?/pr-?(\d+)\b|\bpreviews?/pr-?(\d+)\b", re.I)
 # A status line, or curl's `%{http_code}` at the start of a line.
 FETCHED_OK_RX = re.compile(r"\bHTTP/[\d.]+\s+200\b|^\s*200\b", re.M)
-CURL_RX = re.compile(r"\bcurl\s")
+# At the start of a command, so `echo "curl ..."` fetches nothing.
+CURL_RX = re.compile(r"(?:^|[;&|(])\s*(?:\w+=\S*\s+)*curl\s", re.M)
 # The stamps scripts/check-preview-deployed.py and check-pr-fully-clean.py
 # print; either is evidence for a merge line (ai-config#6603).
 STAMP_RX = re.compile(

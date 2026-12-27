@@ -117,6 +117,10 @@ CASES = [
     ([USER] + curl(HEADERS, numbers=(3130, 3131)), CLAIM, True,
      "one curl of two previews blocks: the status may be the other one's"),
     ([USER] + curl(HEADERS) + PUSH, CLAIM, True, "a push after the curl voids it"),
+    ([USER] + [call("c3", command="echo 'curl https://morrison-lab.github.io/lds/pr-preview/pr-3130/'"),
+               result("c3", "200")], CLAIM, True, "a command that only prints a curl line blocks"),
+    ([USER] + [call("c4", command="cd /tmp && X=1 curl -sI https://morrison-lab.github.io/lds/pr-preview/pr-3130/"),
+               result("c4", HEADERS)], CLAIM, False, "a curl later in the command passes"),
     ([USER] + [call("c2", command="echo https://morrison-lab.github.io/lds/pr-preview/pr-3130/ > u"),
                result("c2", "200")], CLAIM, True, "a command that fetches nothing blocks"),
 

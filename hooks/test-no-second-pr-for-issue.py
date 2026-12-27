@@ -28,7 +28,7 @@ print(json.dumps(table[sys.argv[2]]))
 
 def table(body, ref="other", source="o/r"):
     return {"repos/o/r/pulls?state=open&per_page=100": [
-        {"number": 14, "title": "Fix the grader", "body": body, 
+        {"number": 14, "title": "Fix the grader", "body": body,
          "head": {"ref": ref, "repo": source and {"full_name": source}}}]}
 
 
@@ -50,6 +50,8 @@ CASES = [
     ("gh pr create", "gh pr create -R o/r -H mine -t T -b 'Closes #13'", OPEN, True),
     ("gh pr create in a checkout", "gh pr create -t T -b 'Closes #13'", OPEN, True),
     ("a body that names another PR", API.format("Closes #13. Stacked on #15."), OPEN, True),
+    ("a body that names the PR only in code",
+     "gh pr create -R o/r -H mine -t T -b 'Closes #13. It printed `#14`.'", OPEN, True),
     ("a body whose number only starts the same", API.format("Closes #13. See #141."), OPEN, True),
     ("a PR of that number elsewhere", API.format("Closes #13. See a/b#14."), OPEN, True),
     ("a fork's PR from a branch of the same name", API.format("Closes #13"),

@@ -23,7 +23,7 @@ else
   echo "WARNING: could not fetch $url" >&2
 fi
 rm -f "$tmp"
-if [ "$account_syncs_ai_config" = yes ] && command -v claude >/dev/null 2>&1; then
+if [ "$account_syncs_ai_config" != no ] && command -v claude >/dev/null 2>&1; then
   claude plugin uninstall ai-config@Morrison-Lab \
     || echo "NOTE: uninstall of ai-config@Morrison-Lab exited $? (not installed, or failed)." >&2
 fi

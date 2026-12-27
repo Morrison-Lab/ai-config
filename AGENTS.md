@@ -163,7 +163,7 @@ Never use a pay-per-use API anywhere (Ezra, 2026-10-17).
 
 Before starting work, update the current checkout and relevant submodules (`git pull --ff-only`, `git submodule update --init --recursive`).
 [`keep-checkouts-fresh`](shared/workflow/keep-checkouts-fresh.md) gives the four checks and the Read-Do checklist to run before the first edit.
-If `claude plugin list` shows no ai-config, no hook runs: install it and tell the user.
+If `claude plugin list` shows no ai-config, no hook runs: follow its check 2 and tell the user.
 
 ## Remove redundant submodules when using native plugins
 

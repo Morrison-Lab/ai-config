@@ -16,7 +16,9 @@ The condition is decidable from the transcript:
 
 Evidence of a deployed preview is a successful tool result whose text holds a
 preview URL for that PR number (`pr-preview/pr-N`, `previews/pr-N`), which the
-deploy workflow posts only once the deploy finishes. A memory note or an
+deploy workflow posts only once the deploy finishes. A `curl` of one PR's own
+preview URL that answered 200 counts too, though its output holds no URL: a
+coordinator with no GitHub access has no other read (ai-config#6827). A memory note or an
 earlier turn does not count, and neither does evidence older than a push,
 since a push starts a new deploy. When the transcript shows none and the
 sentence names the PR with its repository (`lds#3130`, `.../lds/pull/3130`),
@@ -128,6 +130,9 @@ NO_PREVIEW_RX = re.compile(
 QUOTED_RX = re.compile(r'"[^"\n]*"|\u201c[^\u201d\n]*\u201d|^[ \t]*>.*$', re.M)
 
 PREVIEW_URL_RX = re.compile(r"\bpr-?previews?/pr-?(\d+)\b|\bpreviews?/pr-?(\d+)\b", re.I)
+# A status line, or curl's `%{http_code}` at the start of a line.
+FETCHED_OK_RX = re.compile(r"\bHTTP/[\d.]+\s+200\b|^\s*200\b", re.M)
+CURL_RX = re.compile(r"\bcurl\s")
 # The stamps scripts/check-preview-deployed.py and check-pr-fully-clean.py
 # print; either is evidence for a merge line (ai-config#6603).
 STAMP_RX = re.compile(
@@ -179,6 +184,11 @@ def _is_push(block):
     return isinstance(cmd, str) and bool(PUSH_CMD_RX.search(cmd))
 
 
+def _preview_numbers(text):
+    """The PR numbers whose preview URLs TEXT holds."""
+    return {u.group(1) or u.group(2) for u in PREVIEW_URL_RX.finditer(text)}
+
+
 def turn_state(path):
     """(preview-URL PR numbers, stamped PR numbers, whether a reply went
     through, the turn's index).
@@ -187,7 +197,7 @@ def turn_state(path):
     push since then clears every number seen before it.
     """
     deployed, stamped, replies, errored, pushes = set(), set(), set(), set(), set()
-    stamp_calls = set()
+    stamp_calls, fetched = set(), {}
     turn = 0
     try:
         with open(path, encoding="utf-8", errors="ignore") as fh:
@@ -211,8 +221,11 @@ def turn_state(path):
                             pushes.add(b.get("id"))
                         else:
                             inp = b.get("input") if isinstance(b.get("input"), dict) else {}
-                            if STAMP_CMD_RX.search(str(inp.get("command") or "")):
+                            command = str(inp.get("command") or "")
+                            if STAMP_CMD_RX.search(command):
                                 stamp_calls.add(b.get("id"))
+                            if CURL_RX.search(command):
+                                fetched[b.get("id")] = _preview_numbers(command)
                     elif b.get("type") == "tool_result":
                         tid = b.get("tool_use_id")
                         if b.get("is_error"):
@@ -222,8 +235,10 @@ def turn_state(path):
                             deployed, stamped = set(), set()
                             continue
                         text = _result_text(b)
-                        for u in PREVIEW_URL_RX.finditer(text):
-                            deployed.add(u.group(1) or u.group(2))
+                        deployed |= _preview_numbers(text)
+                        # One status cannot say which of two URLs answered.
+                        if len(fetched.get(tid, ())) == 1 and FETCHED_OK_RX.search(text):
+                            deployed |= fetched[tid]
                         if tid not in stamp_calls:
                             continue
                         for u in STAMP_RX.finditer(text):

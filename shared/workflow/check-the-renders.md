@@ -139,7 +139,7 @@ A `tippy` exclusion for the hover popups was tried and removed: that markup is i
 - **Don't:** treat a correct source diff as evidence the published page is correct.
 - **Do:** wait for a PR's preview to finish deploying before calling the PR ready for review or merge, and link the preview in that message.
   When the deploy is still running, say so and that the PR is ready once it lands (Ezra, 2026-11-23: "don't tell me a PR is ready for review when its preview isn't finished deploying").
-  `hooks/no-ready-before-preview.py` refuses a reply that calls a named PR ready with no `pr-preview/pr-N` URL read since the last user turn and the last push.
+  `hooks/no-ready-before-preview.py` refuses a reply that calls a named PR ready with no `pr-preview/pr-N` URL read, or fetched with `curl` and a 200 answer, since the last user turn and the last push.
 - **Do:** before handing the user a merge line (`merge mcs 275`, `mwc lds 25`), run `python3 scripts/check-preview-deployed.py N -R OWNER/REPO` for each PR in it, in the same turn and after the last push.
   Give the line only on `PREVIEW DEPLOYED` or `PREVIEW EXEMPT` (no preview workflow, or its paths filter skips the diff).
   On `PREVIEW NOT DEPLOYED`, say the preview for this head is still deploying and set a wake (Ezra, 2026-12-09: "don't give me merge lines when the up-to-date preview build isn't deployed", [ai-config#6603](https://github.com/Morrison-Lab/ai-config/issues/6603)).

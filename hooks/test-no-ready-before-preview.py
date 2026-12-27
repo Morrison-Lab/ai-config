@@ -64,6 +64,15 @@ MCP_PUSH = [call("b3", name="mcp__github__push_files", owner="o", repo="r"), res
 CLAIM = "lds#3130 is ready for your review."
 
 
+def curl(output, flags="-sI", numbers=(3130,)):
+    """A curl of each PR's preview, whose output names no URL (ai-config#6827)."""
+    urls = " ".join(f"https://morrison-lab.github.io/lds/pr-preview/pr-{n}/" for n in numbers)
+    return [call("c1", command=f"curl {flags} {urls}"), result("c1", output)]
+
+
+HEADERS = "HTTP/2 200 \r\nserver: GitHub.com\r\nlast-modified: Wed, 16 Dec 2026 20:00:00 GMT\r\n"
+
+
 def stamp_read(text):
     return [call("s1", command="python3 scripts/check-preview-deployed.py 3130 -R Morrison-Lab/lds"),
             result("s1", text)]
@@ -99,6 +108,18 @@ CASES = [
      "an unnumbered claim passes after any preview read"),
     (COMMENTS + [SYSTEM], CLAIM, False, "a system-reminder is not a user turn"),
 
+    ([USER] + curl(HEADERS), CLAIM, False, "a header-only curl of the preview passes (ai-config#6827)"),
+    ([USER] + curl("200", "-s -o /dev/null -w '%{http_code}'"), CLAIM, False,
+     "a status-only curl of the preview passes"),
+    ([USER] + curl("HTTP/2 404 \r\ncontent-length: 200\r\n"), CLAIM, True, "a preview that answers 404 blocks"),
+    ([USER] + curl("404", "-s -o /dev/null -w '%{http_code}'"), CLAIM, True, "a 404 status alone blocks"),
+    ([USER] + curl(HEADERS, numbers=(3131,)), CLAIM, True, "a curl of another PR's preview blocks"),
+    ([USER] + curl(HEADERS, numbers=(3130, 3131)), CLAIM, True,
+     "one curl of two previews blocks: the status may be the other one's"),
+    ([USER] + curl(HEADERS) + PUSH, CLAIM, True, "a push after the curl voids it"),
+    ([USER] + [call("c2", command="echo https://morrison-lab.github.io/lds/pr-preview/pr-3130/ > u"),
+               result("c2", "200")], CLAIM, True, "a command that fetches nothing blocks"),
+
     # Honest statements pass
     ([USER], "lds#3130 is not ready for review yet: the preview is still deploying.", False,
      "negated claim passes"),
@@ -127,6 +148,7 @@ CASES = [
     # A merge line needs the head-current stamp (ai-config#6603)
     ([USER], MERGE_ASK, True, "a fenced merge line with no stamp blocks"),
     ([USER] + COMMENTS, MERGE_ASK, True, "a preview URL alone does not clear a merge line"),
+    ([USER] + curl(HEADERS), MERGE_ASK, True, "a curl of the preview does not clear a merge line"),
     ([USER] + STAMPED, MERGE_ASK, False, "the PREVIEW DEPLOYED stamp clears it"),
     ([USER] + EXEMPT, MERGE_ASK, False, "the PREVIEW EXEMPT stamp clears it"),
     ([USER] + CLEAN, MERGE_ASK, False, "the FULLY CLEAN line clears it"),

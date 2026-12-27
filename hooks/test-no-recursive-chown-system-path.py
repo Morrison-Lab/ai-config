@@ -662,6 +662,18 @@ class Denies(unittest.TestCase):
     def test_absolute_target_inside_a_nested_shell(self):
         self.assert_denied("cd /tmp && bash -c 'chmod -R 755 /usr'")
 
+    def test_a_name_never_exported_is_empty_in_a_single_quoted_text(self):
+        # ai-config#5418: bash gives the child shell exported names only.
+        for cmd in ("D=/tmp/x; bash -c 'chmod -R 755 \"$D/\"'",
+                    "D=/tmp/x && sudo sh -c 'chown -R me $D/'",
+                    "d=$(mktemp -d); sh -c 'chmod -R u+w \"$d\"/'",
+                    "D=/tmp/x; E=1 bash -c 'chmod -R 755 \"$D/\"'",
+                    "D=/tmp/x; export E=1; bash -c 'chmod -R 755 \"$D/\"'",
+                    "D=/tmp/x; bash -c \"sh -c 'chmod -R 755 \\$D/'\"",
+                    "D=/tmp/x; bash -c 'chmod -R 755 \"$D/etc\"'"):
+            with self.subTest(cmd):
+                self.assert_denied(cmd)
+
 
 class Allows(unittest.TestCase):
     def assert_allowed(self, command, **kw):
@@ -1025,6 +1037,29 @@ class Allows(unittest.TestCase):
         text = f'sh -c "chmod -R u+w ./x {words}"'
         # Once in each of the 16 directories, not once per repeat.
         self.assertLess(self.count_calls("_scan", guards + "; ".join([text] * 200)), 40)
+
+    def test_a_name_the_child_shell_sees_is_not_refused(self):
+        for cmd in ("export D=/tmp/x; bash -c 'chmod -R 755 \"$D/\"'",
+                    "D=/tmp/x; export D; bash -c 'chmod -R 755 \"$D/\"'",
+                    "export C D; D=/tmp/x; bash -c 'chmod -R 755 \"$D/\"'",
+                    "declare -x D=/tmp/x; bash -c 'chmod -R 755 \"$D/\"'",
+                    "declare -r -x D=/tmp/x; bash -c 'chmod -R 755 \"$D/\"'",
+                    "set -a; D=/tmp/x; bash -c 'chmod -R 755 \"$D/\"'",
+                    "set -o allexport; D=/tmp/x; bash -c 'chmod -R 755 \"$D/\"'",
+                    "D=/tmp/x bash -c 'chmod -R 755 \"$D/y\"'",
+                    "bash -c 'D=/tmp/x; chmod -R 755 \"$D/\"'",
+                    # The shell that runs this expands a double-quoted text itself.
+                    'D=/tmp/x; bash -c "chmod -R 755 $D/"',
+                    # Empty, it names a top-level directory, which passes everywhere.
+                    "D=/tmp/x; bash -c 'chmod -R 755 \"$D/dist\"'",
+                    "D=/tmp/x; bash -c 'echo \"$D/\"; chmod -R 755 ./x'"):
+            with self.subTest(cmd):
+                self.assert_allowed(cmd)
+
+    def test_a_name_already_in_the_environment_stays_exported(self):
+        cmd = "D=/tmp/x; bash -c 'chmod -R 755 \"$D/\"'"
+        with mock.patch.dict(os.environ, {"D": "/tmp/y"}):
+            self.assert_allowed(cmd)
 
     def test_override(self):
         self.assert_allowed("ALLOW_RECURSIVE_SYSTEM_CHOWN=1 chown -R me /usr/local/share")

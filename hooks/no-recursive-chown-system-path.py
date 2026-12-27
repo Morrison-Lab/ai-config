@@ -60,7 +60,9 @@ read where it appears, in the directory and with the names of each way the
 command may run up to there (a `sh -c` text also with the `NAME=value`
 words before its shell, `sudo D=/x sh -c`, and once without them, since
 bash expands a double-quoted text with the outer names and a wrapper such
-as `sudo` or `env -i` may drop them; a target `~` is judged both as this
+as `sudo` or `env -i` may drop them; a single-quoted text also without the
+names this command assigns and never exports, which its shell does not see:
+`D=/x; bash -c 'chmod -R 755 "$D/"'` runs on `/` (#5418); a target `~` is judged both as this
 process's home and as a HOME the command assigns), to MAX_NESTED levels,
 and deeper with no
 directory, to MAX_DEPTH. A `cd` up the tree
@@ -110,8 +112,9 @@ at `/`), a top-level directory written in a value beside an unset name
 (`DIRS="$X /opt"` splits to a `/opt` read as taken as empty, which a system
 tree or home is not), a `-R` held in a variable (`chown $FLAGS root /usr`
 is not seen as recursive), a name assigned earlier in the command and not
-exported, which a `sh -c` text is read with though its shell does not see
-it (`D=/x; bash -c 'chmod -R 755 "$D/"'` runs on `/`), a `sh -c` text
+exported, when the `sh -c` text that uses it is quoted some way other than
+one plain `'...'`, or when the command names it in an `export` that comes
+too late or may not run, a `sh -c` text
 after `NAME=value` words, read without them too, which refuses more than
 bash runs for a single-quoted text or a `~` (`HOME=/tmp/h sh -c 'chmod -R
 u+w "$HOME"'` and `HOME=/tmp/h; chmod -R u+w ~` are judged at the real
@@ -259,6 +262,11 @@ BLOCK_CLOSE = {"fi", "done", "esac"}
 # Keywords whose own condition always runs (`if cd x; then`).
 CONDITION_OPEN = {"if", "while", "until"}
 LOOPS = {"while", "until", "for", "select"}
+# What exports a name to the shells a command starts: `export D`, `declare -x D`,
+# or `set -a`, which exports every later assignment.
+EXPORTING = re.compile(
+    r"\bexport\b([^;&|\n]*)|\b(?:declare|typeset|local|readonly)\s+(?:[-+]\w+\s+)*-\w*x\w*([^;&|\n]*)")
+ALLEXPORT = re.compile(r"\bset\s+(?:-\w+\s+)*-\w*a|\ballexport\b")
 DECLARE_BUILTINS = ("export", "local", "declare", "readonly", "typeset")
 # chmod's own short options (GNU and BSD); any other `-w` or `-x` is a mode.
 CHMOD_OPTIONS = set("cfvRHLPh")
@@ -785,6 +793,22 @@ def _nested(words):
                     if "\\$" in t or "\\`" in t]
 
 
+def _exported(command):
+    """The names COMMAND exports anywhere, or None when `set -a` exports all."""
+    if ALLEXPORT.search(command):
+        return None
+    return {m.group(0) for pair in EXPORTING.findall(command) for words in pair
+            for m in re.finditer(r"(?<![\w$/.-])[A-Za-z_]\w*", words)}
+
+
+def _child_names(names, ctx):
+    """NAMES as a shell started here sees them: without those this command
+    assigned and did not export, or None when it sees them all."""
+    hidden = {k for k in names if NAME.fullmatch(k) and k not in os.environ
+              and k not in (ctx["exported"] or ())} if ctx["exported"] is not None else None
+    return {k: names[k] for k in names if k not in hidden} if hidden else None
+
+
 def _scan(piece, cwd, home, outer, level=0, ctx=None):
     """The first `(segment, program, target, path, why)` hit in PIECE, or None.
 
@@ -800,7 +824,8 @@ def _scan(piece, cwd, home, outer, level=0, ctx=None):
     ways the command may run are merged into one, with the directory unknown
     and the first way's names.
     """
-    ctx = {"seen": set(), "work": 0, "split": {}, "uses": {}} if ctx is None else ctx
+    ctx = {"seen": set(), "work": 0, "split": {}, "uses": {},
+           "exported": _exported(piece)} if ctx is None else ctx
     if not PROGRAM_TEXT.search(re.sub(r"[\\'\"]", "", piece)):
         return None  # no chown, chmod or chgrp anywhere in it, quotes aside
     if piece not in ctx["split"]:
@@ -877,7 +902,11 @@ def _scan(piece, cwd, home, outer, level=0, ctx=None):
                 # A double-quoted text was expanded with the outer names before
                 # the shell ran, a single-quoted one with these, and a wrapper
                 # (`sudo`, `env -i`) may drop them: read it both ways.
-                for names in ([ChainMap(prefix, assigned), assigned] if prefix else [assigned]):
+                readings = [ChainMap(prefix, assigned), assigned] if prefix else [assigned]
+                if k >= first_shell and f"'{text}'" in piece:
+                    child = _child_names(assigned, ctx)
+                    readings += [] if child is None else [ChainMap(prefix, child)]
+                for names in readings:
                     hit = _nested_hit(text, None if over else here, home, names, level, ctx)
                     if hit:
                         return hit

@@ -82,6 +82,23 @@ That rule is a **gate**: a fan-out across four or more verification-bearing targ
 This one is a **grant**: a single `Agent` call covering one sidecar task is cheap, needs no opt-in, and the cost it prevents is an idle parallel track rather than an overspend.
 So when a task clears that fragment's three-part bar, follow it and propose the workflow; everything below that bar is a subagent to launch now.
 
+## Several independent tasks at once: delegate, and keep the quick approved steps first
+
+Ezra, 2026-12-26: "if you have multiple independent things to do, delegate".
+The rule applies the moment one message, or one queue, leaves you holding two or more tasks that do not depend on each other.
+In a Claude Project, a task that is separate from the thread's own work goes to another thread, as [`dont-get-sidetracked`](dont-get-sidetracked.md#when-the-orchestrators-attention-splits) says;
+a task that belongs to it goes to a subagent.
+
+A subagent call can hold up every other call sent with it.
+On 2026-12-26 a thread sent a long content move to a subagent in the same batch as the first checks for seven merges Ezra had just approved.
+The subagent ran for 28 minutes, the turn ended before any of the checks reported, and the merges had not started an hour and a half after the approval.
+
+- **Do:** list the independent tasks when they arrive, then give each one that takes more than a few calls its own subagent or thread.
+- **Do:** finish the short steps that the user has approved or is waiting for, such as a merge or an answer, before you send a long subagent call.
+- **Do:** run a long subagent in the background where the harness allows it.
+- **Don't:** work through independent tasks one after another in one context.
+- **Don't:** put a long subagent call in the same batch as a step that the user is waiting for.
+
 ## A brief naming specific files owes a check of open PRs' file sets, not just staleness
 
 [`check-open-prs-before-duplicating`](check-open-prs-before-duplicating.md) already requires a dupe-check before scaffolding a new tool, by keyword search over open PR titles and bodies.

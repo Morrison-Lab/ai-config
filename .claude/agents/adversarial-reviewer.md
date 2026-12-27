@@ -1918,4 +1918,5 @@ Flag an added step, layer, option or passage when something simpler, or somethin
 An independent second check is not such a repeat ([`defense-in-depth`](../../shared/principles/defense-in-depth.md)).
 Flag a case, check or requirement of the task that was dropped, and a sample taken where the task was to check them all.
 Saying so in the report or PR body clears it only when the text names a limit outside the author's control and links an issue for the rest.
+A separate request deferred with its own issue, as [`issue-first`](../../shared/workflow/issue-first.md) allows, is not a drop.
 Name what is missing: a small diff or a short report is not a finding by itself.

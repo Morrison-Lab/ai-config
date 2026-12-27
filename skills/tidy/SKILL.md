@@ -60,8 +60,9 @@ Evaluate the codebase along these axes (in priority order):
 - Overly defensive code for impossible states.
 
 Before you propose a cut, ask what the code would lose.
-Keep a part that covers a case or requirement nothing else covers, and keep an independent second check.
-Dropping either is lazy, not efficient ([`thorough-not-convoluted`](../../shared/principles/thorough-not-convoluted.md)).
+If a simpler part would cover the same cases and requirements, propose it as the replacement.
+Never propose a cut that leaves a case or requirement uncovered, or that removes an independent second check.
+Either cut is lazy, not efficient ([`thorough-not-convoluted`](../../shared/principles/thorough-not-convoluted.md)).
 
 ### 5. Reduce maintenance burden
 - Pinned dependency versions that could use ranges.

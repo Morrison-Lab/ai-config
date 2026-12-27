@@ -29,6 +29,7 @@ If it loses a case, a check or a requirement, the cut is lazy: do the part.
 
 Admitting a lazy cut does not make it efficient.
 When something outside your control stops you from doing a part, such as access you do not have, name that limit and the part in the report, and file an issue for the rest.
+A separate request that you defer with its own issue, as [`issue-first`](../workflow/issue-first.md) allows, is outside this task and is not a cut.
 
 The two questions are independent, so work can fail both.
 A workaround with many moving parts that avoids fixing the cause is convoluted and lazy at once.

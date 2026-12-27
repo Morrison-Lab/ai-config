@@ -49,7 +49,7 @@ read it before running this skill; the steps below are the short version.
    rg -n '\b(hypothetical|[Ss]uppose a\b|[Ss]uppose the\b|[Ss]uppose only\b|[Ii]n a population where\b|[Cc]onsider a hypothetical|[Ii]f \d+% of\b)' <file>
    rg -n '\b\d+%|\b0\.[1-9]0?\b' <file>
    ```
-3. **Check for a real dataset already in scope** --- a `read.csv`/`read_csv`/`glm(...)`-style loading chunk earlier in the same document, or a project-level running-example dataset convention.
+3. **Look for a real dataset**, first in scope --- a `read.csv`/`read_csv`/`glm(...)`-style loading chunk earlier in the same document, or a project-level running-example dataset convention.
    If none is in scope, look in the datasets that the course and its reference texts use.
 4. **Sort each remaining candidate** with the fragment's checklist, and take the first case that fits:
    - **It illustrates a general mechanism that never needed a specific number:** drop it.
@@ -59,7 +59,8 @@ read it before running this skill; the steps below are the short version.
      Confirm the reason by looking in the datasets, not by assuming.
    - **A real dataset has the variables that it needs** (loaded, or used by the course or its reference texts): it is a finding.
 5. **Fix each finding according to its case:**
-   - **Adapted from a source:** keep the source's numbers, and add the missing statement.
+   - **Adapted from a source:** add the missing statement.
+     Keep the source's data or numbers, unless a different dataset is better for the point.
    - **A psw reason holds:** keep the numbers, and apply that section's rules, which include a label and either a real-data version or a reason in the text why there is none.
    - **A real dataset has the variables:** follow the fragment's [fix menu](../../shared/writing/hypothetical-examples.md#fixing-a-confirmed-finding) in order.
      Recompute from the real dataset first.

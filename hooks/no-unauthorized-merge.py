@@ -1812,6 +1812,20 @@ _JSON_ESCAPE = re.compile(r"\\u([0-9A-Fa-f]{4})")
 _URL_WORD = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*://|[\w-]+(?:\.[\w-]+)+(?::\d+)?/)")
 _LITERAL_HOST = re.compile(
     r"^(?:[A-Za-z][A-Za-z0-9+.-]*://)?(\[[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*\]|[\w.-]+)(?::\d+)?(?:/|$)")
+# The one write with no readable URL that is allowed (ai-config#6806): a whole
+# command `curl <options> <loopback URL> <options>`, each option from this
+# closed list and each value one literal word. A second URL, a second
+# transfer, a config file, a redirect, `--connect-to`, or a variable falls
+# outside the form and stays denied. Extend the list only with an option that
+# cannot name a host or add a transfer.
+_LOOPBACK_VALUE = r"""(?:'[^']*'|"[^"$`\\]*"|[\w@./:=,+-]+)"""
+_LOOPBACK_OPTION = (
+    r"(?:-[sSifv]+|(?:-X|--request)[ ]+[A-Z]+"
+    r"|(?:-H|--header|-d|--data|--data-raw|--data-binary|--json)[ ]+" + _LOOPBACK_VALUE + ")")
+_LOOPBACK_WRITE = re.compile(
+    r"\s*curl(?:[ ]+" + _LOOPBACK_OPTION + r")*"
+    r"[ ]+(?:localhost|127\.0\.0\.1)(?::\d+)?(?:/[\w./-]*)?"
+    r"(?:[ ]+" + _LOOPBACK_OPTION + r")*\s*")
 # Client options that build the request from text the hook cannot read.
 # Case-sensitive, as curl's options are: `-k` is not `-K`.
 _OPAQUE_OPTION = re.compile(
@@ -2526,7 +2540,8 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
         or any(_URL_WORD.search(w) and re.search(r"[{}\[\]]", w) for w in parsed)
     )
     url_words = [w for w in parsed if _URL_WORD.search(w)]
-    if not url_words and any(_WRITE_WORD.search(w) for w in parsed):
+    if (not url_words and any(_WRITE_WORD.search(w) for w in parsed)
+            and not _LOOPBACK_WRITE.fullmatch(raw_seg)):
         opaque = True  # a write whose URL comes from somewhere else
     if opaque:
         # "github" anywhere outside a web-only host's name: in the raw text,

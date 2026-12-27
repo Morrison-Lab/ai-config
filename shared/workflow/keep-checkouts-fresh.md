@@ -34,8 +34,12 @@ In every session --- at session start, and again periodically during long sessio
    With neither copy, none of the hooks run, and no hook can report that.
    On 2026-12-27 a cloud project thread ran that way and nothing said so ([ai-config#7611](https://github.com/Morrison-Lab/ai-config/issues/7611)).
 
-   - **Do:** run `claude plugin marketplace add Morrison-Lab/ai-config` and `claude plugin install ai-config@Morrison-Lab`, then tell the user that the plugin was missing.
-     In a cloud session, name the lasting fix too: `account_syncs_ai_config=no` in the environment's [Setup stub](../../references/cloud-setup/README.md), or ai-config in the account's plugin settings.
+   - **Do:** in a local session, run `claude plugin marketplace add Morrison-Lab/ai-config` and `claude plugin install ai-config@Morrison-Lab`, then tell the user that the plugin was missing.
+   - **Do:** in a cloud session, tell the user that the plugin is missing and that the fix is ai-config in the account's claude.ai plugin settings.
+     Read `AGENTS.md` from the repository, and follow by hand the rules that the hooks would enforce.
+   - **Don't:** install the plugin by hand in a running cloud thread.
+     On 2026-12-27 a thread did, and within about 12 minutes every tool call was refused, posting included, through two worker restarts ([#7648](https://github.com/Morrison-Lab/ai-config/issues/7648)).
+   - **Don't:** recommend `account_syncs_ai_config=no` in the environment's [Setup stub](../../references/cloud-setup/README.md) before it has been tried in a separate environment: it gives every new thread that same marketplace copy.
    - **Don't:** read a quiet session as one whose hooks passed.
 
    Claude Code and Cursor no longer read this repo's `skills/` and `commands/` as a symlinked copy under `~/.claude` at all.

@@ -11,17 +11,24 @@ What is measured:
 
 - one copy of ai-config's hooks loads: 334 entries, 340,978 bytes
   (84aa9de, 2026-12-15), and 335 entries, 342,216 bytes (2b43e87, 2026-12-16);
-- two copies (the account-synced copy plus a marketplace install) do not.
+- two copies (the account-synced copy plus a marketplace install) do not;
+- on 2026-12-27 a thread with one copy of a 361,869-byte list, installed by hand
+  while the thread ran, refused every call too (ai-config#7648). Whether the size
+  or the install during the session caused that is not known.
 
-So the cap lies somewhere above one copy and at or below two, by entry count,
-by bytes, or both. The cap applies to the combined list of every hook source a
-session loads; this check guards only ai-config's own hooks.json, keeping it
-near the size known to load:
-it fails above MAX_ENTRIES hook entries or MAX_BYTES bytes. Raise a budget only
+So MAX_BYTES is the largest list measured to load, with nothing added: a
+cautious limit, not a measured cap.
+The cap applies to the combined list of every hook source a session loads; this
+check guards only ai-config's own two lists, hooks/hooks.json and its generated
+copy for the hooks-only plugin, keeping each near the size known to load: it
+fails above MAX_ENTRIES hook entries or MAX_BYTES bytes. Raise a budget only
 with evidence that a larger list loads in a cloud session after a worker
 restart, and record that evidence in memories/claude-app-projects.md.
-Shrinking the list (retiring a superseded hook, merging matchers, moving the
-long `why` texts out of hooks.json) is the way to make room.
+Shrinking the list (retiring a superseded hook, merging matchers, moving
+text to hooks/hook-notes.json) is the way to make room.
+
+It also fails on text that belongs in hooks/hook-notes.json, which nothing loads:
+any `_note` key.
 
 It also fails when one PreToolUse entry is bound twice, since one group with a
 joined matcher (`Write|Edit`, `mcp__github__.*|Bash`) does the same work with
@@ -29,8 +36,8 @@ one entry (ai-config#7232). A joined matcher that holds `.*` is an unanchored
 regex, so anchor a short tool name in it: `^Write$|mcp__github__.*`, or
 `TodoWrite` fires the hook too.
 
-Usage: check-hook-budget.py [PATH ...]   (default: hooks/hooks.json)
-Exit 0 within budget, 1 over budget or a split entry, 2 unreadable or malformed input.
+Usage: check-hook-budget.py [PATH ...]   (default: both lists)
+Exit 0 within budget, 1 over budget, long text or a split entry, 2 unreadable or malformed input.
 """
 from __future__ import annotations
 
@@ -39,11 +46,14 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT = ROOT / "hooks" / "hooks.json"
+DEFAULTS = [ROOT / "hooks" / "hooks.json",
+            ROOT / "plugins" / "ai-config-hooks" / "hooks" / "hooks.json"]
 
-# Known-good size (335 entries, 342,216 bytes on 2026-12-16) plus about 8%.
+# The largest list measured to load: 335 entries, 342,216 bytes (2026-12-16).
+# MAX_ENTRIES is about 8% above it, because main already held 347 entries when
+# the byte budget came down to the measured size (ai-config#7648).
 MAX_ENTRIES = 360
-MAX_BYTES = 370_000
+MAX_BYTES = 342_216
 
 
 def measure(path: Path) -> tuple[int, int]:
@@ -79,10 +89,21 @@ def split_entries(path: Path) -> list[str]:
             for key, found in matchers.items() if len(found) > 1]
 
 
+def long_text(path: Path) -> list[str]:
+    """Return one line per piece of text that belongs in hooks/hook-notes.json."""
+    found = []
+    for groups in json.loads(path.read_bytes())["hooks"].values():
+        for hook in (h for group in groups for h in group["hooks"]):
+            name = hook.get("script") or hook.get("command")
+            found += [f"{name}: `{key}`" for key in hook if key.startswith("_note")]
+    return found
+
+
 def check(path: Path) -> int:
     try:
         entries, size = measure(path)
         split = split_entries(path)
+        long = long_text(path)
     except (OSError, ValueError) as err:
         print(f"check-hook-budget: {path}: {err}", file=sys.stderr)
         return 2
@@ -97,6 +118,13 @@ def check(path: Path) -> int:
               "Shrink the list instead of raising the budget; see this script's "
               "docstring.")
         return 1
+    if long:
+        print(f"FAIL {path}: text that only readers need belongs in "
+              "hooks/hook-notes.json, so that it does not count toward the hook "
+              "list a cloud session takes (ai-config#7648):")
+        for line in long:
+            print(f"  {line}")
+        return 1
     if split:
         print(f"FAIL {path}: the same hook is bound under several tool-name "
               "matchers. Bind it once, with the names joined by `|` "
@@ -110,7 +138,7 @@ def check(path: Path) -> int:
 
 
 def main(argv: list[str]) -> int:
-    paths = [Path(a) for a in argv] or [DEFAULT]
+    paths = [Path(a) for a in argv] or DEFAULTS
     return max(check(p) for p in paths)
 
 

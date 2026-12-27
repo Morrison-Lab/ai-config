@@ -49,8 +49,9 @@ Status as of 2026-11-12.
   One that looks only for a marketplace install finds none, installs it, and leaves two copies
   ([#6730](https://github.com/Morrison-Lab/ai-config/issues/6730); lds's `ai-config-skills.sh` checks for the synced copy).
   Since 2026-12-14 the lab's Setup stub ([#6729](https://github.com/Morrison-Lab/ai-config/pull/6729)) runs `cloud-setup.sh` and then uninstalls the marketplace copy.
-  An account whose plugin sync does not deliver ai-config then has no copy at all, so its environment needs the stub with `account_syncs_ai_config=no`
+  An account whose plugin sync does not deliver ai-config then has no copy at all, so ai-config belongs in that account's claude.ai plugin settings
   ([#7611](https://github.com/Morrison-Lab/ai-config/issues/7611): on 2026-12-27 a project thread ran with no ai-config hooks, and nothing said so).
+  The stub's `account_syncs_ai_config=no` keeps the marketplace copy for such an account, but it is untested, and a thread whose only copy was a marketplace install refused every tool call ([#7648](https://github.com/Morrison-Lab/ai-config/issues/7648)).
   `refresh-stale-plugin-pin-cloud.py` updates a marketplace copy only where no synced copy is present.
   The stub runs only when a container is built, so a marketplace install already in a container's user state stayed, and on 2026-12-15 threads broke when a worker restart loaded it beside the synced copy ([#6752](https://github.com/Morrison-Lab/ai-config/issues/6752)).
   [#6752](https://github.com/Morrison-Lab/ai-config/issues/6752) makes `refresh-stale-plugin-pin-cloud.py` uninstall the marketplace copy at session start whenever a synced ai-config copy with a hook list is present, unless `AI_CONFIG_KEEP_MARKETPLACE_COPY=1`.

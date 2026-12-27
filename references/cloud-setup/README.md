@@ -29,7 +29,12 @@ setting up a new repo's cloud environment.
 > ([ai-config#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)).
 > The synced copy is refreshed by the account's plugin sync, not by this script,
 > so an account without ai-config in its claude.ai plugin settings gets no
-> ai-config copy from this stub.
+> ai-config copy from the stub as written.
+> For such an account, change `account_syncs_ai_config=yes` to `no` in the pasted
+> stub, which keeps the marketplace copy
+> ([ai-config#7611](https://github.com/Morrison-Lab/ai-config/issues/7611)).
+> `claude plugin list` in a cloud session shows which case applies:
+> a synced copy is listed as `ai-config@synced`.
 > `cloud-setup.sh` still installs the marketplace copy because its next step
 > reads `install-github-mcp.sh` from that copy's cache.
 >

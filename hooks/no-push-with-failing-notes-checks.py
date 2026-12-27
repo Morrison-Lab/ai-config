@@ -28,6 +28,10 @@ What it does, for each `git push` in the command:
      (`scripts/lib/content_checks_bundle.py`, ai-config#4760), with the repo's own
      `.github/content-checks.yml`. A failure that the pull request's description or a label
      can clear is a note, since a push can come before either.
+     It also lints the R code the branch adds, when the repo calls gha's
+     `lint-changed-lines.yml` (`scripts/lib/changed_r_lint.py`, ai-config#7603), with the
+     lab's linters at the commit the workflow pins and nothing installed. It needs R with
+     `lintr`, `cyclocomp`, `rex` and `xml2`, and gives a note where one is missing.
   2. Runs gha's own scripts at the ref the workflow pins (`@v3`) from a cached
      shallow clone in `~/.cache/ai-config/gha/` (refetched whenever `git ls-remote`
      shows the tag or branch moved, since `v3` slides; the daily stamp is the
@@ -184,11 +188,12 @@ try:
     from sibling import load_sibling
     from shellcmd import _comment_free
     from content_checks_bundle import NAME as BUNDLE, run_bundle
+    from changed_r_lint import NAME as R_LINT, run_lint
 except ImportError as _exc:
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/sibling.py "
           f"({_exc}); running without its sibling hooks", file=sys.stderr)
-    load_sibling = _comment_free = run_bundle = None  # evaluate() stops early without the sibling
-    BUNDLE = "content-checks"
+    load_sibling = _comment_free = run_bundle = run_lint = None  # evaluate() stops early without the sibling
+    BUNDLE, R_LINT = "content-checks", "lint-changed-lines"
 
 
 def _load_sibling():
@@ -225,10 +230,11 @@ def parse_workflow(text: str) -> list[dict]:
     lines = text.splitlines()
     for i, line in enumerate(lines):
         m = USES.match(line)
-        if not m or m.group("name") not in (*CHECKS, BUNDLE):
+        if not m or m.group("name") not in (*CHECKS, BUNDLE, R_LINT):
             continue
         uses_indent = len(line) - len(line.lstrip())
         inputs: dict[str, str] = {}
+        dropped: set[str] = set()
         # The job mapping is every contiguous line indented at least as far as `uses:`,
         # on either side of it, since YAML puts `with:` before or after `uses:`.
         start = i
@@ -254,6 +260,7 @@ def parse_workflow(text: str) -> list[dict]:
                 continue
             value = kv.group("value")
             if "${{" in value or not value or value[0] in "|>":
+                dropped.add(kv.group("key"))
                 continue
             quoted = re.match(r"""^(['"])(.*?)\1(?:\s+#.*)?$""", value)
             if quoted:
@@ -263,7 +270,7 @@ def parse_workflow(text: str) -> list[dict]:
             if not value:
                 continue
             inputs[kv.group("key")] = value
-        calls.append({"name": m.group("name"), "ref": m.group("ref"), "inputs": inputs})
+        calls.append({"name": m.group("name"), "ref": m.group("ref"), "inputs": inputs, "dropped": dropped})
     return calls
 
 
@@ -637,6 +644,8 @@ def run_call(git_root: str, gha_dir: str, call: dict, base: str, terms_dirs: str
     """Run one call's checks; return a list of (name, status, output), one for each check."""
     if call["name"] == BUNDLE:
         return run_bundle(git_root, gha_dir, base, call["inputs"], call["elsewhere"])
+    if call["name"] == R_LINT:
+        return [run_lint(git_root, gha_dir, base, call["inputs"], call["dropped"], call["gated"], CACHE_ROOT)]
     return [run_check(git_root, gha_dir, call, base, terms_dirs)]
 
 

@@ -479,6 +479,10 @@ jobs:
         # ai-config#4760: scripts/lib/content_checks_bundle.py, which runs gha's
         # bundle of content checks before a push from a notes repository.
         run: python3 scripts/test_content_checks_bundle.py
+      - name: Test the push hook's R lint
+        # ai-config#7603: scripts/lib/changed_r_lint.py, with a stand-in Rscript.
+        # Takes about 10 seconds.
+        run: python3 scripts/test_changed_r_lint.py
       - name: Run sibling-loader tests
         # ai-config#2018: scripts/lib/sibling.py, the one loader for a hook's
         # hyphenated sibling module.

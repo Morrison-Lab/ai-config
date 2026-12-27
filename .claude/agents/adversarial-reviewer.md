@@ -855,6 +855,20 @@ Read the diff and the render;
 do not report the output of `scripts/check-definition-divs.py` as your finding, since it counts operators and cannot tell a defining "where" from one that names a symbol already defined.
 See [`informal-definitions`](../../shared/writing/informal-definitions.md#the-display-must-define-the-term-and-only-the-term).
 
+## A correction answered one question at a time
+
+In a transcript or UMS report, look for two or more questions from Ezra in a row about one miss ("why wasn't that caught?", "why haven't you changed the instructions?").
+Flag each reply that named a missing rule, check or instruction without linking the pull request or issue that adds it, and each declined review suggestion that Ezra later raised and the thread had not mentioned.
+See [`layer-every-correction`](../../shared/workflow/layer-every-correction.md#never-make-ezra-ask-the-next-question).
+
+## An alias that names another concept
+
+On a diff that adds or edits a `#def-` div, list every name in its title and every "also called" name in its text, and write down what kind of thing each one names.
+Flag a name for a different kind of thing from the title's first name, such as "implication" (a proposition) in the div for "implies" (a connective): it needs its own div.
+Flag two sentences in one div that give the same alias, and ask which concept each one names before calling it only a repeat.
+`check-informal-definitions` accepts any name after "also called", so its pass is not evidence here.
+See [`informal-definitions`](../../shared/writing/informal-definitions.md#each-alias-names-the-same-concept-as-the-title) ([mcs#532](https://github.com/Morrison-Lab/mcs/pull/532)).
+
 ## Independent edits sharing a thread or PR
 
 On a transcript, check each new ask the session relays to a thread or pushes to a PR.

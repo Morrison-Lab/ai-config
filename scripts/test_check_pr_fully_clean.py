@@ -7056,6 +7056,13 @@ def main() -> int:
     check("and it still classifies as not-clean",
           checker.classify_verdict(fallback_self_review) == "not-clean")
 
+    # Every agent comment ends in this line, so reading it as a review would
+    # make each of those comments count as one.
+    disclosure = "_Posted by Claude Code (AI agent) --- not written by a human._"
+    check("the agent disclosure line alone is not read as a review",
+          checker._detect_review_agent(disclosure) is None
+          and not checker.has_review_body_marker(disclosure))
+
     # The two predicates must not drift apart again: anything wide enough to be
     # ADMITTED as a review must be wide enough to be PROTECTED from exclusion.
     for marker in checker.REVIEW_BODY_MARKERS:

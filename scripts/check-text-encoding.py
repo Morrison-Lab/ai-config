@@ -67,9 +67,6 @@ IGNORED_DIRS = {
 }
 
 
-# A byte-for-byte copy of a file another repository owns, so a call in it is fixed there.
-MIRRORED_FILES = {"scripts/triage-backlog.py"}
-
 SUBPROCESS_KIND = "subprocess"
 SUBPROCESS_FUNCS = {"run", "check_output", "check_call", "call", "Popen", "getoutput", "getstatusoutput"}
 
@@ -580,13 +577,6 @@ def get_untracked_python_files(repo_root: Path) -> List[Path]:
     return untracked
 
 
-def without_mirrored_subprocess(rel_path: str, violations: List[Violation]) -> List[Violation]:
-    """*violations* less the subprocess ones when another repository owns the file."""
-    if rel_path not in MIRRORED_FILES:
-        return violations
-    return [v for v in violations if v.call_kind != SUBPROCESS_KIND]
-
-
 def scan_diff(repo_root: Path, base_ref: str) -> ScanResult:
     """Scan the lines this branch adds in Python files since it left base_ref."""
     merge_base = subprocess.run(
@@ -643,7 +633,7 @@ def scan_diff(repo_root: Path, base_ref: str) -> ScanResult:
         total_calls += calls_count
         if error:
             errors.append(error)
-        for v in without_mirrored_subprocess(rel_path, file_violations):
+        for v in file_violations:
             end_l = v.end_line_number or v.line_number
             if any(l in added_set for l in range(v.line_number, end_l + 1)):
                 violations.append(v)
@@ -656,7 +646,7 @@ def scan_diff(repo_root: Path, base_ref: str) -> ScanResult:
         total_calls += calls_count
         if error:
             errors.append(error)
-        violations.extend(without_mirrored_subprocess(rel_path, file_violations))
+        violations.extend(file_violations)
 
     if not total_scanned_files or total_added_lines == 0:
         return ScanResult(

@@ -951,8 +951,6 @@ jobs:
       - name: Run PR-citation state check tests
         # ai-config#1445.
         run: python3 scripts/test_check_pr_citations.py
-      - name: Run backlog-triage instrument tests
-        run: python3 scripts/test_triage_backlog.py
       - name: Run check-rendered-page tests
         # The suite pins two decisions that a later edit would otherwise
         # silently undo: exact class-TOKEN exclusion (substring matching

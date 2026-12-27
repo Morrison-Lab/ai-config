@@ -79,6 +79,7 @@ ALLOWED = [
     "cat >> ~/.env <<EOF\nA=1\nEOF", "cat .env.example > ~/.env", "cat a &> ~/.env",
     "grep -q '^KEY=' ~/.env && echo set", "grep -ic KEY ~/.env", "rg --count KEY ~/.env",
     "bash -c 'curl -n https://x'", "bash deploy.sh", "eval \"$(ssh-agent -s)\"",
+    "grep -q \"$(cat ~/.netrc)\" notes.md", "grep \"$(cat ~/.netrc)\" notes.md",  # the token is a search pattern
     "grep -f ~/.netrc notes.md",  # reads patterns from the file and prints lines of notes.md
     "timeout 5 curl -n https://x", "for f in a b; do cat $f; done", "sudo cp ~/.netrc /root/",
     "source ~/.env && ./run", "cat ~/.ssh/config", "cat ~/proj/.env",

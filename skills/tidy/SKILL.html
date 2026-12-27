@@ -426,6 +426,7 @@ cookieconsent.run({
 <li>Complex shell pipelines that could be a single tool invocation.</li>
 <li>Overly defensive code for impossible states.</li>
 </ul>
+<p>Before you propose a cut, ask what the code would lose. If a simpler part would cover the same cases and requirements, propose it as the replacement. Never propose a cut that leaves a case or requirement uncovered, or that removes an independent second check. Either cut is lazy, not efficient (<a href="../../shared/principles/thorough-not-convoluted.md"><code>thorough-not-convoluted</code></a>).</p>
 </section>
 <section id="reduce-maintenance-burden" class="level3">
 <h3 class="anchored" data-anchor-id="reduce-maintenance-burden">5. Reduce maintenance burden</h3>

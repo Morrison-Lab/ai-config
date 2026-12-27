@@ -433,6 +433,15 @@ When a reviewer offers several fixes, take the one that meets the rule.
 Full statement: [`no-cheap-fixes`](no-cheap-fixes.md).
 Related: [`no-gameable-rules`](no-gameable-rules.md), the same gap seen from the rule author's side.
 
+## Thorough is not convoluted, and efficient is not lazy
+
+Judge work by what it covers, not by how much of it there is.
+Before adding a part, name what the task would miss without it that nothing simpler covers;
+before cutting one, name what the result loses.
+
+Full statement: [`thorough-not-convoluted`](thorough-not-convoluted.md).
+Related: [`challenge-unnecessary-complexity`](../workflow/challenge-unnecessary-complexity.md) and [`no-cheap-fixes`](no-cheap-fixes.md).
+
 ## Build defense in depth
 
 A rule that matters is enforced by several independent layers (writer instruction, gate, audit, delivery check), and each layer works with the others switched off.

@@ -14,7 +14,8 @@ path after `cd` are read too (ai-config#5443). Writing to such a file, and a
 Override, in Bash only: ALLOW_CREDENTIAL_READ=1.
 Layers: "Credential files printed".
 
-Not covered: this stops an accidental print, not a determined one. Code given
+Not covered: this stops an accidental print, not a determined one, so a wrapper
+missing from WRAPPERS is not a gap to chase one at a time. Code given
 to `python3 -c` or `perl -e` is not read, because a script that opens a token
 to use it looks the same as one that prints it, and `xargs` does not see the
 paths it reads from a pipe. A heredoc fed to `bash` is not read either.
@@ -64,8 +65,8 @@ PRINTERS = {"echo", "printf", "print"}
 CHANGES_DIR = {"cd", "pushd", "popd"}
 # Every program this guard acts on, so that each one is found behind a wrapper.
 KNOWN = READERS | PRINTERS | CHANGES_DIR | {"cp", "eval"}
-WRAPPERS = COMMAND_WRAPPERS | {"xargs"}
-ARG_WINDOW = 10  # how far past a wrapper to look: `xargs -P 4 -n 1 -I {} cat`
+WRAPPERS = COMMAND_WRAPPERS | {"xargs", "setsid", "flock", "watch"}
+ARG_WINDOW = 16  # how far past a wrapper to look: room for two, `xargs -P 4 -n 1 -I {} timeout -k 5 10 cat`
 SUBSTITUTION = re.compile(r"\$\(([^()]*)\)")
 GREPS = {"grep", "egrep", "fgrep", "rg"}
 PATTERN_FIRST = GREPS | {"sed", "awk"}
@@ -131,27 +132,33 @@ def _printed_commands(tokens, cwd):
             yield frame["argv"], frame
 
 
+def _base(word):
+    """The program a command word names, so that `/usr/bin/timeout` counts as `timeout`."""
+    return word.rsplit("/", 1)[-1]
+
+
 def _program(argv):
     """(program name, its arguments), skipping assignments, keywords (`do`) and wrappers (`timeout 5`)."""
     i, wrapped = 0, False
-    while i < len(argv) and (argv[i] in WRAPPERS | SHELL_KEYWORDS or (
+    while i < len(argv) and (_base(argv[i]) in WRAPPERS | SHELL_KEYWORDS or (
             "=" in argv[i] and argv[i].split("=", 1)[0].isidentifier())):
-        wrapped = wrapped or argv[i] in WRAPPERS
+        wrapped = wrapped or _base(argv[i]) in WRAPPERS
         i += 1
     if i >= len(argv):
         return None, []
     if wrapped:  # a wrapper's own arguments come before the program
         i += next((k for k, a in enumerate(argv[i:i + ARG_WINDOW])
-                   if a.rsplit("/", 1)[-1] in KNOWN), 0)
-    return argv[i].rsplit("/", 1)[-1], argv[i + 1:]
+                   if _base(a) in KNOWN), 0)
+    return _base(argv[i]), argv[i + 1:]
 
 
 def _nested_scripts(name, argv, args):
     """The texts `argv` runs as commands: `bash -c`, `env -S`, `eval`, and `xargs bash -c`."""
     if name == "eval":
         return [" ".join(args)]
-    # `xargs` is no wrapper to shellcmd, so try each start past its options.
-    starts = range(min(len(argv), ARG_WINDOW)) if "xargs" in argv else [0]
+    # shellcmd looks a shorter way past fewer wrappers, so try each start here.
+    wrapped = any(_base(a) in WRAPPERS for a in argv[:ARG_WINDOW])
+    starts = range(min(len(argv), ARG_WINDOW)) if wrapped else [0]
     return [text for k in starts for text in nested_shell_commands(argv[k:])]
 
 

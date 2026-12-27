@@ -254,6 +254,8 @@ LOCAL_EQUIVALENTS = {
     "triage-backlog": lambda j, b: None,
     # Files an issue on GitHub when a scheduled run fails; nothing to run before a push.
     "open-failure-issue": lambda j, b: None,
+    # Files an issue on GitHub when a run on main fails; nothing to run before a push.
+    "report-main-failure": lambda j, b: None,
 }
 
 

@@ -113,11 +113,15 @@ def strip_heredocs(command):
 #
 # `gh api` sends a GET unless a field, a payload or a method says otherwise,
 # so the two API routes below count as a post only with one of those flags,
-# and not with an explicit `-X GET` (ai-config#7651). The GET must stand
-# before any quote or separator, so a posted body that quotes one stays a post.
+# and not with an explicit `-X GET` (ai-config#7651). `_REST_OF_CALL` walks the
+# rest of this one command and steps over quoted text whole, so neither a flag
+# of a later command nor one quoted inside a body or a `--jq` filter counts.
+_REST_OF_CALL = (
+    r"[^\s'\"]*['\"]?(?=\s)(?:\"(?:[^\"\\]|\\[\s\S])*\"|'[^']*'|\\[\s\S]|[^;&|\n'\"\\])*?\s")
 _API_WRITES = (
-    r"(?=[\s\S]*?\s(?:-[fFX]|--(?:raw-)?field\b|--input\b|--method\b))"
-    r"(?!\S*[^;&|\n'\"]*\s(?:-X\s*|--method[=\s]\s*)GET\b)"
+    r"(?=" + _REST_OF_CALL +
+    r"(?:-[fFX]|--(?:raw-)?field\b|--input\b|--method\b))"
+    r"(?!" + _REST_OF_CALL + r"(?:-X\s*|--method[=\s]\s*)GET\b)"
 )
 RX_COMMENT_POST = re.compile(
     r"(?:^|[;&|\n])\s*"

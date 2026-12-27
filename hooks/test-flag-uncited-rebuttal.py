@@ -196,6 +196,16 @@ def unit_checks(mod):
             (False, "gh api repos/o/r/pulls/5/comments/7/replies"),
             (True, route + ' -f body="do not run gh api x -X GET here"'),
             (True, "gh pr comment 5"),
+            # A flag of a later command, or one inside quotes, is not this
+            # call's; a separator inside quotes does not end the call.
+            (False, route + ' --jq ".[]" ; echo x -f y'),
+            (False, route + " && gh api repos/o/r/issues -f title=x"),
+            (False, route + " --jq '.[] | select(.body == \"a -f b\")'"),
+            (True, route + " --jq '.id; .url' -f body=x"),
+            (True, route + " \\\n  -f body=x"),
+            (True, 'gh api "repos/o/r/issues/5/comments" -f body="a; b"'),
+            (False, route + " -f per_page=100 --method=GET"),
+            (True, route + " -f body=x; gh api repos/o/r/pulls -X GET"),
     ):
         check(f"RX_COMMENT_POST {'matches' if posts else 'skips'}: {cmd}",
               bool(mod.RX_COMMENT_POST.search(cmd)), posts)

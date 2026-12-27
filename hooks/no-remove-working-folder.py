@@ -57,10 +57,11 @@ OVERRIDE = "ALLOW_REMOVE_WORKING_FOLDER"
 RECURSIVE = re.compile(r"-[A-Za-z]*[rR][A-Za-z]*|--recursive")
 VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)(?::?[-?=][^}]*)?\})")  # `$D`, `${D}`, `${D:?}`
 ASSIGNMENT = re.compile(r"(\w+)=(.*)", re.S)
+GIT_TOP = "_no_remove_working_folder_git_top"  # a name no command would use
 # Commands that print a folder known before they run, and the name each is read as.
 PRINTS_FOLDER = ((re.compile(r"\$\(\s*pwd\s*\)|`pwd`"), "${PWD}"),
                  (re.compile(r"\$\(\s*git rev-parse --show-toplevel\s*\)"
-                             r"|`git rev-parse --show-toplevel`"), "${GIT_TOP}"))
+                             r"|`git rev-parse --show-toplevel`"), "${%s}" % GIT_TOP))
 DECLARERS = {"export", "declare", "local", "readonly", "typeset"}
 REMOVERS = {"rm", "rmdir", "mv", "git"}
 # `mv`'s option for the folder to move into; that folder is the next word when nothing follows it.
@@ -156,8 +157,8 @@ def _git_top(where):
 
 
 def _record_names(argv, where, names):
-    """Add ARGV's assignments, also under `export`, to NAMES, and set PWD and GIT_TOP."""
-    for name, folder in (("PWD", where), ("GIT_TOP", where and _git_top(where))):
+    """Add ARGV's assignments, also under `export`, to NAMES, and set PWD and GIT_TOP's name."""
+    for name, folder in (("PWD", where), (GIT_TOP, where and _git_top(where))):
         names.pop(name, None)
         if folder:
             names[name] = folder

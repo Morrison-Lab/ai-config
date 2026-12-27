@@ -134,6 +134,7 @@ class Allows(unittest.TestCase):
             "rm -rf \"$UNKNOWN_FOLDER_NAME/wt\"",
             "rm -rf $(cat list)",
             "rm -rf \"$(pwd)/build\"",
+            "GIT_TOP=ROOT/repo; rm -rf \"$GIT_TOP\"",
             "W=\"$(pwd)\"; cd ROOT/repo; git worktree remove \"$W\"",
             "cd ROOT/repo && rm -rf \"$(pwd)/build\"",
             "rm -rf 'unclosed",
@@ -147,6 +148,12 @@ class Allows(unittest.TestCase):
                 "cd \"$(git rev-parse --show-toplevel)\" && rm -rf sub"):
             with self.subTest(command=command):
                 self.assertEqual(run(command, cwd=WT / "sub"), "")
+
+    def test_no_repository_around_the_folder(self):
+        command = "git worktree remove \"$(git rev-parse --show-toplevel)\""
+        for cwd in (REPO, "/"):
+            with self.subTest(cwd=cwd):
+                self.assertEqual(run(command, cwd=cwd), "")
 
     def test_a_sibling_whose_name_starts_the_same(self):
         self.assertEqual(run("rm -rf ROOT/trees/wt", cwd=ROOT / "trees" / "wt2"), "")

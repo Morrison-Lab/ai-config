@@ -48,6 +48,10 @@ class Denies(unittest.TestCase):
             "rm -rf ROOT/trees/*",
             "rm -rf ../wt",
             "rm -rf $PWD",
+            "rm -rf \"$(pwd)\"",
+            "rm -rf `pwd`",
+            "git worktree remove \"$(git rev-parse --show-toplevel)\"",
+            "W=$(git rev-parse --show-toplevel); git worktree remove \"$W\"",
             "W=ROOT/trees/wt; rm -rf \"$W\"",
             "W=ROOT/trees; git worktree remove ${W}/wt",
             "rmdir ROOT/trees/wt",
@@ -124,6 +128,9 @@ class Allows(unittest.TestCase):
             "git commit -m 'rm -rf ROOT/trees/wt'",
             "rm -rf \"$UNKNOWN_FOLDER_NAME/wt\"",
             "rm -rf $(cat list)",
+            "rm -rf \"$(pwd)/build\"",
+            "W=\"$(pwd)\"; cd ROOT/repo; git worktree remove \"$W\"",
+            "cd ROOT/repo && rm -rf \"$(pwd)/build\"",
             "rm -rf 'unclosed",
         ):
             with self.subTest(command=command):

@@ -17,17 +17,18 @@ DENIES, when the target is the payload's `cwd` or a folder that contains it:
 
 They are read under a wrapper such as `sudo` and inside `sh -c` too. A target
 is resolved against the directory the command runs in, with `~`, `$HOME`,
-`$PWD`, a glob, and a name assigned earlier in the same command expanded.
+`$PWD`, `$(pwd)`, `$(git rev-parse --show-toplevel)`, a glob, and a name
+assigned earlier in the same command expanded.
 
 ALLOWS a command whose own `cd` leaves the session outside the target, as in
 `cd /repo && git worktree remove /tmp/wt`, or goes somewhere the text does not
 say (`cd "$(mktemp -d)"`), and any command prefixed
 `ALLOW_REMOVE_WORKING_FOLDER=1`, for a removal that is the session's last call.
 
-NOT READ, by choice: `find -delete`, `xargs rm`, a script file, a path from
-`$(...)`, a folder the same command moves into and removes, and a folder removed
-by another session. Fails open on input it
-cannot parse, and says so.
+NOT READ, by choice: `find -delete`, `xargs rm`, a script file, a path from any
+other `$(...)`, a worktree given by its name rather than its path, a folder the
+same command moves into and removes, and a folder removed by another session.
+Fails open on input it cannot parse, and says so.
 """
 from __future__ import annotations
 
@@ -56,6 +57,9 @@ OVERRIDE = "ALLOW_REMOVE_WORKING_FOLDER"
 RECURSIVE = re.compile(r"-[A-Za-z]*[rR][A-Za-z]*|--recursive")
 VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)(?::?[-?=][^}]*)?\})")  # `$D`, `${D}`, `${D:?}`
 ASSIGNMENT = re.compile(r"(\w+)=(.*)", re.S)
+# A command that prints the working folder, or its repository's top, which holds that folder.
+PRINTS_FOLDER = re.compile(r"\$\(\s*(?:pwd|git rev-parse --show-toplevel)\s*\)"
+                           r"|`(?:pwd|git rev-parse --show-toplevel)`")
 DECLARERS = {"export", "declare", "local", "readonly", "typeset"}
 REMOVERS = {"rm", "rmdir", "mv", "git"}
 # `mv`'s option for the folder to move into; that folder is the next word when nothing follows it.
@@ -172,6 +176,7 @@ def _steps(line, start, names):
 def _targets(line, start, names, depth=0):
     """`(targets, end)`: each path LINE removes with the folders it names, and where LINE ends."""
     targets, end = [], start
+    line = PRINTS_FOLDER.sub("${PWD}", line)
     for argv, where, known in _steps(line, start, dict(names)):
         end = where
         if env_value(strip_env(argv)[0], OVERRIDE) == "1":

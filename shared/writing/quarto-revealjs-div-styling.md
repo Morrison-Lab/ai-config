@@ -3,10 +3,9 @@
 Slides need the same div boxes and colors as the web page, and each slide should fit one screen where that costs nothing.
 
 psw holds the rule: [Structure slides for the reader](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#structure-slides-for-the-reader).
-Read that section for what goes on a slide, speaker-notes remarks, proofs, and when to leave a slide long.
+Read that section for what goes on a slide, text size, speaker-notes remarks, proofs, and when to leave a slide long.
 
 This file holds only what an agent needs in addition.
-psw does not state the font-size rule (read 2026-12-26), so this file does.
 psw keeps body text off section slides, and this file adds how to do that once for a whole project.
 
 ## Give slides the same div boxes and colors as HTML
@@ -24,16 +23,11 @@ commentary begins", stated as a general principle for every project.)
 
 ## Slide text fills the slide
 
-Do not shrink the base font of a `revealjs` deck (for example with
-`smaller: true`).
-A shrunken base leaves most of a short slide empty, as on the lds big-ideas deck.
-Keep the default size, and split a dense slide rather than shrinking the font.
-Check the rendered deck in the light and dark palettes: sweep every slide with
-`Reveal.next()`, count the slides that scroll, and look at the densest ones
-(long solutions, figures, code).
+psw holds the rule: [keep a deck's text at the default size of its theme, or larger](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#keep-slide-text-at-its-default-size).
+It covers Quarto's `smaller` option, custom themes, what to do with a dense slide, and what to check before and after you change a deck's text size.
 
-- **Do:** render the deck and check slide density before and after any change to its font size.
-- **Don't:** set `smaller: true` to avoid scrolling on a few dense slides.
+To look at every slide in a headless browser, step through the deck with `Reveal.next()`.
+The rule began with the lds big-ideas deck, where a smaller base font left most of each short slide empty.
 
 (Directive from the user, 2026-10-02: "can we make the default font size bigger in revealjs format? ... most of the slide is empty", stated as a general principle for every project.)
 

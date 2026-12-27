@@ -649,7 +649,7 @@ its output in front of you, before the gated command is composed at all.
 **The missing-search instrument does not reach this, so do not expect it to warn here.**
 `hooks/warn-pr-create-without-dupe-check.py` guards `gh pr create` / `glab mr create` / `mcp__github__create_pull_request` and, as of #2324 (closing the proposal in #2088), `gh issue create` / `glab issue create` / the MCP create-issue tools.
 Its discharge is a session-wide lexical scan of the transcript for any earlier qualifying search, so it asks whether a query happened rather than whether its result was read --- which is the distinction this section is entirely about.
-`hooks/warn-dupe-check-chained-to-create.py` is the instrument for the same-call shape this section names.
+`hooks/warn-dupe-check-chained-to-create.py` is the instrument for the same-call shape this section names, and denies it ([ai-config#4250](https://github.com/Morrison-Lab/ai-config/issues/4250)).
 
 - **Do:** run the gating query in its own call, read its result, and only then
   run the action it gates.

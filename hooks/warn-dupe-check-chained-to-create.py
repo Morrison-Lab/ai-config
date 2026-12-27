@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse reminder: a gating search and the create it gates in ONE Bash call.
+"""PreToolUse guard: a gating search and the create it gates in ONE Bash call.
 
 [`report-mistakes-proactively`](../shared/workflow/report-mistakes-proactively.md)
 makes a tracker dupe-check step 2 of filing, and the shape this hook watches for
@@ -72,6 +72,14 @@ mistake feels bad.
 
 If it turns out noisy in practice, the right response is to delete it, not to
 tune it. README's "A hook that misfires is worse than a missing one" governs.
+
+IT DENIES, SINCE 2026-12-27
+---------------------------
+It warned until ai-config#4250: the same shape came back three times in two
+days on Lacaedemon/sparta, each time with the warning printed on the call. The
+remedy is one more call, so a refusal costs little. A list saved to a file
+(`gh issue list ... > report.md`) usually feeds the create instead of gating
+it, so that shape still gets only the note.
 
 WHAT THIS CANNOT DETECT --- READ THIS BEFORE TRUSTING ITS SILENCE
 ------------------------------------------------------------------
@@ -182,9 +190,8 @@ A list whose output FEEDS the create rather than gating it, e.g.
     gh issue list --label bug > /tmp/report.md
     gh issue create --title "bug roundup" --body-file /tmp/report.md
 
-This is a genuine misfire. Detecting it would mean tracking the redirect target
-into the create's `--body-file`, which is more machinery than a one-line note is
-worth.
+This is a genuine misfire, and the reason a list with a redirect or a `tee` gets
+the note and not the refusal. Whether the create reads that file is not tracked.
 
 REGISTERED UNDER Bash ONLY
 --------------------------
@@ -293,8 +300,14 @@ Run the query in its OWN call, read what it returns, and only then compose the
 create. If the search finds an existing {kind}, the disposition is to add to it
 rather than to file again.
 
-If the list here FEEDS the create rather than gating it --- building a body from
-its output --- carry on. This is a reminder, not a refusal.
+"""
+FEEDS_NOTE = """
+The list is saved to a file, so it may FEED the create (a body built from its
+output) instead of gating it. If so, carry on.
+"""
+DENY_NOTE = """
+Denied: split the call in two (ai-config#4250). A list that builds the create's
+body passes when it is saved to a file.
 """
 
 
@@ -332,6 +345,17 @@ def find_chained_pair(command):
         elif kind in first_check:
             return (first_check[kind], text, kind)
     return None
+
+
+def list_is_saved(command):
+    """True when some tracker search in *command* writes its output to a file."""
+    text = normalize(command)
+    for match in RX_COMMAND.finditer(text):
+        role, _ = ROLES.get((match.group("tool"), match.group("obj"), match.group("verb")), ("", ""))
+        segment = re.split(r"[;&\n]", text[match.end():], maxsplit=1)[0]
+        if role == "check" and re.search(r"(?<!\d)>|\|\s*tee\b", segment):
+            return True
+    return False
 
 
 def _read_payload() -> tuple[dict, bool]:
@@ -398,14 +422,22 @@ def main():
 
     check_text, create_text, kind = pair
 
+    note = NOTE.format(check=check_text, create=create_text, kind=kind)
+    if not list_is_saved(command):
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": note + DENY_NOTE,
+        }}))
+        return 0
+
     # No `permissionDecision` key at all: an absent decision defers to the
     # normal permission flow. Naming "allow" would suppress a prompt the user
     # would otherwise have seen.
     out = {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
-            "additionalContext": NOTE.format(
-                check=check_text, create=create_text, kind=kind),
+            "additionalContext": note + FEEDS_NOTE,
         },
     }
     if not os.environ.get("ANTIGRAVITY_AGENT"):

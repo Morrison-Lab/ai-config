@@ -63,7 +63,6 @@ warn-browser-without-route-check.py
 warn-claim-without-comments-read.py
 warn-cross-drive-toolchain-move.py
 warn-deferred-closing-keyword.py
-warn-dupe-check-chained-to-create.py
 warn-duplicate-key-blind-verification.py
 warn-example-without-figure.py
 warn-generated-file-stale.py

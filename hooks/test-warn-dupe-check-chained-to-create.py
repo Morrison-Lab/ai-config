@@ -285,9 +285,23 @@ check("unterminated quote leaves the text alone",
 
 # --------------------------------------------------------------- end-to-end
 
+for label, command in (
+    ("a chained pair", 'gh issue list -R o/r --search "x"; gh issue create -R o/r --title t'),
+    ("a pair whose search drops its stderr", "gh issue list -R o/r 2>/dev/null; gh issue create -R o/r"),
+    ("a pair whose search is trimmed", "gh issue list -R o/r | head -5 && gh issue create -R o/r"),
+    ("a pair that saves only the body", "gh pr list -R o/r; echo b > /tmp/b.md; gh pr create -F /tmp/b.md"),
+):
+    decision = json.loads(run_hook(command) or "{}").get("hookSpecificOutput", {})
+    check(f"end-to-end denies {label} (ai-config#4250)", decision.get("permissionDecision"), "deny")
+    check(f"the refusal of {label} names both commands and the fix",
+          all(words in decision.get("permissionDecisionReason", "")
+              for words in (" list", " create", "OWN call")), True)
+check("a list saved with tee gets the note, not the refusal",
+      "additionalContext" in run_hook("gh issue list | tee /tmp/r.md; gh issue create -F /tmp/r.md"), True)
+
 out = run_hook(
-    "gh issue list -R o/r --search \"x\"; gh issue create -R o/r --title t")
-check("end-to-end fires on a chained pair", bool(out), True)
+    "gh issue list -R o/r > /tmp/r.md; gh issue create -R o/r --title t --body-file /tmp/r.md")
+check("end-to-end notes a list that is saved to a file", bool(out), True)
 if out:
     try:
         payload = json.loads(out)
@@ -302,7 +316,7 @@ if out:
               bool(payload.get("systemMessage")), True)
         check("systemMessage names the defect",
               "gates nothing" in payload["systemMessage"], True)
-        # Warn-only: no decision key of any kind may appear.
+        # A note only: no decision key of any kind may appear.
         check("no permissionDecision emitted",
               "permissionDecision" in json.dumps(payload), False)
         check("no decision emitted", "decision" in json.dumps(payload), False)

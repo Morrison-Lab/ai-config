@@ -6,6 +6,7 @@ allowed-tools:
   - Read
   - Write
   - Edit
+  - Agent
 ---
 
 # brainstorm — pre-implementation Socratic planning
@@ -57,7 +58,17 @@ filing an issue now would lock in the wrong scope.
    Keep it scannable ---
    a few paragraphs plus a short list of concrete steps,
    not an exhaustive spec.
-5. **Hand off to `st`** (or `gi` if an issue already exists): the plan file
+5. **Have a separate agent review the plan** when a wrong plan would be costly:
+   it touches several files or repositories, changes something hard to undo,
+   or chooses between designs.
+   Skip this for a plan you could redo in one sitting.
+   Dispatch [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md)
+   with the path of the plan file and the user's request, and nothing else.
+   Leave out why you chose the approach:
+   the reviewer should find that in the plan, or report that it is missing.
+   Fix what it finds in the plan file.
+   If a finding would change what the user agreed to, ask the user before going on.
+6. **Hand off to `st`** (or `gi` if an issue already exists): the plan file
    becomes the input `st` restates into an issue body, instead of writing
    the issue from scratch. Reference the plan file's path in the issue.
 
@@ -90,3 +101,5 @@ filing an issue now would lock in the wrong scope.
   now instead of building the wrong thing.
 - ❌ Treating a well-scoped, unambiguous task as needing a brainstorm round —
   that's added latency for no benefit; use `st` directly.
+- ❌ Reviewing the plan yourself and counting that as the plan review ---
+  you already accepted each decision while writing it.

@@ -164,6 +164,9 @@ git checkout -b <type>/<slug> origin/main   # CREATE_BRANCH — fix/ feat/ docs/
 
   WIP — opened up front to claim the issue; implementing now."   # CREATE_PR
   ```
+- If the work turns out to need more than the issue says, follow
+  [`issue-first`](../../shared/workflow/issue-first.md#scope-that-grows-while-you-implement)
+  before you widen it.
 - Implement (code, tests, docs), researching existing libraries/functions before
   hand-rolling custom code, run the repo's standard checks, and push the
   implementation onto the PR, committing with a message referencing the issue

@@ -33,8 +33,11 @@ plugin can carry broken hooks indefinitely without any visible symptom.
 
 **Extra keys are tolerated.**
 The native schema ignores unknown keys, verified with `claude plugin validate`,
-so metadata can live co-located on each hook entry (`script`, `why`, doc
-`_note` arrays) plus a top-level `_comment`.
+so metadata can live co-located on each hook entry (`script`, `why`) plus a
+top-level `_comment`.
+Longer notes go in `hooks/hook-notes.json`, which nothing loads, because the
+size of `hooks.json` counts toward the list a cloud session takes
+([#7648](https://github.com/Morrison-Lab/ai-config/issues/7648)).
 That lets one file serve both the plugin loader and `install-hooks.py`, which
 reads the same file and keys off the preserved `script` to build its own
 `~/.claude/settings.json` command.

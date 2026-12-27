@@ -71,7 +71,7 @@ class HookBudget(unittest.TestCase):
             for m, extra in groups]}})
 
     def test_one_hook_under_two_name_lists_fails(self):
-        out = self.split(("Write", {"why": "a"}), ("Edit|NotebookEdit", {"_note": ["b"]}))
+        out = self.split(("Write", {"why": "a"}), ("Edit|NotebookEdit", {"why": "b"}))
         self.assertEqual(out.returncode, 1)
         self.assertIn("python3 h.py: Write, Edit|NotebookEdit", out.stdout)
 
@@ -91,6 +91,22 @@ class HookBudget(unittest.TestCase):
             with self.subTest(groups=groups):
                 out = self.split(*groups)
                 self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+    def test_text_for_readers_only_fails(self):
+        out = self.split(("Bash", {"_note_blocks": ["b"]}))
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("hook-notes.json", out.stdout)
+
+    def test_every_note_names_a_registered_hook(self):
+        hooks_dir = SCRIPT.parent.parent / "hooks"
+        events = json.loads((hooks_dir / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+        registered = {(hook["script"], event, group.get("matcher", ""))
+                      for event, groups in events.items()
+                      for group in groups for hook in group["hooks"]}
+        notes = json.loads((hooks_dir / "hook-notes.json").read_text(encoding="utf-8"))["notes"]
+        noted = {(script, note["event"], note["matcher"])
+                 for script, records in notes.items() for note in records}
+        self.assertEqual(noted - registered, set())
 
     def test_repo_hooks_json_within_budget(self):
         out = subprocess.run([sys.executable, str(SCRIPT)],

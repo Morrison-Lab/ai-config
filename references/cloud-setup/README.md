@@ -30,9 +30,13 @@ setting up a new repo's cloud environment.
 > The synced copy is refreshed by the account's plugin sync, not by this script,
 > so an account without ai-config in its claude.ai plugin settings gets no
 > ai-config copy from the stub as written.
-> For such an account, change `account_syncs_ai_config=yes` to `no` in the pasted
-> stub, which keeps the marketplace copy
-> ([ai-config#7611](https://github.com/Morrison-Lab/ai-config/issues/7611)).
+> For such an account, the first fix is to add ai-config to its claude.ai plugin settings.
+> Changing `account_syncs_ai_config=yes` to `no` in the pasted stub keeps the marketplace copy instead
+> ([ai-config#7611](https://github.com/Morrison-Lab/ai-config/issues/7611)),
+> but that setting is untested, and it may stop every thread in the environment:
+> on 2026-12-27 a thread whose only copy was a marketplace install, made by hand while it ran, refused every tool call
+> ([ai-config#7648](https://github.com/Morrison-Lab/ai-config/issues/7648)).
+> Try `no` in a separate environment first: start a thread there, and check that it still runs tools after a worker restart.
 > `claude plugin list` in a cloud session shows which case applies.
 > With a synced copy it printed this (Claude Code 2.1.358, 2026-12-27, path shortened):
 >

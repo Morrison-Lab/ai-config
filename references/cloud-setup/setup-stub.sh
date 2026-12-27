@@ -9,8 +9,12 @@
 # ai-config copy and no hook is registered twice (ai-config#6720).
 # An account whose plugin sync does not deliver ai-config has no other copy, so
 # the uninstall leaves its sessions with no hooks and nothing to say so
-# (ai-config#7611). Paste "no" here for such an account. A Setup script cannot
-# read the environment's saved variables, so the choice is a line in this file.
+# (ai-config#7611). "no" keeps the marketplace copy for such an account.
+# WARNING: "no" is untested, and a thread whose only copy was a marketplace
+# install refused every tool call (ai-config#7648). Try it in a separate
+# environment first: start a thread there, and check that it still runs tools
+# after a worker restart. A Setup script cannot read the environment's saved
+# variables, so the choice is a line in this file.
 # If the sync delivers ai-config later, refresh-stale-plugin-pin-cloud.py removes
 # the marketplace copy at the next session start.
 account_syncs_ai_config=yes

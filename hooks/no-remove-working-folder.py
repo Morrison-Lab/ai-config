@@ -58,6 +58,8 @@ VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)(?::?[-?=][^}]*)?\})")  # `$D`, `${D}`
 ASSIGNMENT = re.compile(r"(\w+)=(.*)", re.S)
 DECLARERS = {"export", "declare", "local", "readonly", "typeset"}
 REMOVERS = {"rm", "rmdir", "mv", "git"}
+# `mv`'s option for the folder to move into; that folder is the next word when nothing follows it.
+TARGET_OPTION = re.compile(r"-[A-Za-z]*t|--target-directory")
 MAX_NESTED = 3
 # The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
 DENY_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
@@ -82,6 +84,16 @@ def _operands(words):
         cut = words.index("--")
         return _operands(words[:cut]) + words[cut + 1:]
     return [w for w in words if not w.startswith("-")]
+
+
+def _moved(words):
+    """The paths `mv WORDS` moves away: all but the last, or but the folder `-t` names."""
+    sources = []
+    for before, word in zip(["", *words], words):
+        if not TARGET_OPTION.fullmatch(before):
+            sources.append(word)
+    into = any(TARGET_OPTION.match(w) for w in words)
+    return _operands(sources) if into else _operands(sources)[:-1]
 
 
 def _program_words(argv):
@@ -110,8 +122,7 @@ def _removed(argv, where):
     if program == "rmdir" or program == "rm" and any(map(RECURSIVE.fullmatch, words[1:])):
         return paths, where
     if program == "mv":
-        into = any(re.match(r"-\w*t|--target-directory", w) for w in words[1:])
-        return paths if into else paths[:-1], where
+        return _moved(words[1:]), where
     return [], where
 
 

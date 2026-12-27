@@ -216,11 +216,19 @@ def sentence_wait(sentence):
     """
     # "because the Claude review is still pending" is its own clause too, so a
     # Claude mention there cannot hide the OpenCode wait before it.
-    for clause in re.split(r",?\s+\b(?:but|because|while|since)\b\s+", sentence, flags=re.I):
+    clauses = re.split(r",?\s+\b(?:but|because|while|since)\b\s+", sentence, flags=re.I)
+    for clause in clauses:
         phrase = clause_wait(clause)
         if phrase:
             return phrase
+    # "I'll park this since OpenCode resets tomorrow" splits the wait from its
+    # reset, so read the whole sentence too, unless it names the Claude review.
+    if len(clauses) > 1 and not CLAUDE_RX.search(sentence) and not BUT_RX.search(sentence):
+        return clause_wait(sentence)
     return None
+
+
+BUT_RX = re.compile(r"\bbut\b", re.I)
 
 
 def clause_wait(clause):

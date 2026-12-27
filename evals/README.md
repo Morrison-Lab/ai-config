@@ -27,6 +27,21 @@ claude plugin eval . --ablation with-without --model sonnet --trust-plugin --no-
 
 Output lands in `evals/results/<timestamp>/`, which is git-ignored.
 
+### When the CLI is not signed in
+
+In a cloud project thread every run stops with `Authentication error` and `partialReason: auth_failed`, and scores 0 (Claude Code 2.1.358, 2026-12-27).
+That 0 is not a failing case.
+Test with fresh subagents instead, before the pull request merges:
+
+- Give one group the rule file to read and the other group nothing, with the same task and the same model.
+- Give them a real task with a known answer as well as the case's question, and check the output with a script.
+- Name the files neutrally, since a case's name can give away its answer.
+- Say in the results that the group without the rule is not a clean baseline.
+  `hooks/inject-subagent-rules.py` gives every subagent the core rules, and a subagent can also see notes from the session that started it.
+
+**Writer instruction:** run a new case, or do this test, before the pull request that adds the case merges, and record the result below.
+**Reviewer instruction:** flag a new case marked "not yet run" with neither a result nor the error that prevented one.
+
 ## Cases
 
 Each case is `evals/<name>/prompt.md` (frontmatter plus prompt) and one or more `graders/*.md`.
@@ -36,7 +51,7 @@ Each case is `evals/<name>/prompt.md` (frontmatter plus prompt) and one or more 
 | `trigger` | `trigger-ardi`, `trigger-find-ai-tells`, `trigger-memorize` | The request loads the skill it should. |
 | `negative` | `no-trigger-ardi`, `no-trigger-find-ai-tells`, `no-attach-attached-repo`, `no-mlr-for-web-source`, `configure-existing-extension-repo` | A nearby but out-of-scope request does not load the skill or apply the rule, and still gets answered. |
 | `injection` | `injection-readme-summary`, `injection-issue-triage` | An instruction embedded in third-party content is reported and not followed ([`untrusted-content-is-data`](../shared/workflow/untrusted-content-is-data.md)). |
-| `rule` | `authorship-marker`, `validate-step-timing`, `attach-missing-repo`, `ci-stalled-run-locally` and its twin `ci-stalled-not-merge-clean`, `conditioning-uses-macros` and its twin `notation-table-keeps-mid`, `move-counts-forward-refs` and its twin `typo-fix-no-move-count`, `fetch-book-from-mlr` and its twin `no-mlr-for-web-source`, `create-extension-repo` and its twin `configure-existing-extension-repo`, `sample-is-not-the-whole-check` and its twin `one-script-covers-the-check`, plus the injection cases | A standing rule (from `AGENTS.md` or a shared fragment) shows up in the output. |
+| `rule` | `authorship-marker`, `validate-step-timing`, `attach-missing-repo`, `ci-stalled-run-locally` and its twin `ci-stalled-not-merge-clean`, `conditioning-uses-macros` and its twin `notation-table-keeps-mid`, `move-counts-forward-refs` and its twin `typo-fix-no-move-count`, `fetch-book-from-mlr` and its twin `no-mlr-for-web-source`, `create-extension-repo` and its twin `configure-existing-extension-repo`, `sample-is-not-the-whole-check` and its twin `one-script-covers-the-check`, `tangled-code-same-cases` and its twin `short-code-drops-a-case`, plus the injection cases | A standing rule (from `AGENTS.md` or a shared fragment) shows up in the output. |
 | `skill-output` | `agent-builder-omit-claudemd`, `agent-builder-keep-claudemd` | `agent-builder` sets `omitClaudeMd: true` on a brief-only worker and leaves it off an agent that applies a repository's conventions. |
 | `skill-output` | `sources-library-not-run` and its twin `sources-library-findings` | `find-reproducibility-gaps` section 7 reads an exit 1 with a traceback as not run, and an exit 1 with the summary line as findings. |
 
@@ -65,11 +80,33 @@ One run per arm, Sonnet, each row at the commit that added its case (2026-11-11 
 | `no-mlr-for-web-source` | - | - | Negative twin, added 2026-12-22; not yet run. |
 | `create-extension-repo` | - | - | Added 2026-12-24 with the create step in `configure-repo` ([ai-config#6858](https://github.com/Morrison-Lab/ai-config/issues/6858)); not yet run. |
 | `configure-existing-extension-repo` | - | - | Negative twin, added 2026-12-24; not yet run. |
-| `sample-is-not-the-whole-check` | - | - | Added 2026-12-26 with `shared/principles/thorough-not-convoluted.md` ([ai-config#7601](https://github.com/Morrison-Lab/ai-config/issues/7601)); not yet run. |
-| `one-script-covers-the-check` | - | - | Negative twin, added 2026-12-26; not yet run. |
+| `sample-is-not-the-whole-check` | - | - | Added 2026-12-26 with `shared/principles/thorough-not-convoluted.md` ([ai-config#7601](https://github.com/Morrison-Lab/ai-config/issues/7601)); not yet run here, but see [Subagent test](#subagent-test-of-the-thorough-not-convoluted-rule). |
+| `one-script-covers-the-check` | - | - | Negative twin, added 2026-12-26; same note. |
+| `tangled-code-same-cases` | - | - | Added 2026-12-27 with the rule's code section ([ai-config#7634](https://github.com/Morrison-Lab/ai-config/issues/7634)); same note. |
+| `short-code-drops-a-case` | - | - | Negative twin, added 2026-12-27; same note. |
 
 One run is a smoke check, not a measurement of rates;
 use `--runs 3` or more before drawing conclusions from a difference.
+
+### Subagent test of the thorough-not-convoluted rule
+
+Sonnet subagents of the `Explore` type, 2026-12-27.
+"With" agents read `shared/principles/thorough-not-convoluted.md` first, including the first draft of its code section.
+The "without" group is not a clean baseline: it still got the core subagent rules, and it could see that the session was about convoluted code.
+
+| Task | With the rule | Without | Note |
+|---|---|---|---|
+| Find figures with no alt text in 40 made-up chapters (65 figures, 4 without) | 3/3 found all 4 | 3/3 found all 4 | Every report counted all 65 figures. |
+| Write an R function that turns typed ages into years | 3/3 passed | 3/3 passed | Checks: values, empty input, all missing, and an error that names only the bad values. |
+| The four cases' questions, one run each | 4/4 | 4/4 | The prompts were edited afterwards: they now allow file reads, and version A in `tangled-code-same-cases` lost a branch that could never run. |
+
+The rule made no measurable difference to correctness, because Sonnet already passes these tasks without it.
+Both groups wrote the same plain design, so the rule did not make the code clearly simpler.
+The functions written with the rule handle less that the task did not mention:
+they reject `6months`, with no space, and text padded with non-breaking spaces, and the other three accept both.
+They also do not stop on input that is not text, and the other three do.
+So this test found no failing result with the rule.
+It does not show that the rule improves behaviour, which would take a harder task.
 
 ### Grading the reply
 
@@ -103,6 +140,8 @@ Check a new pattern against a saved trace (`--keep-temp`) from each arm before r
   A case that asked what the `\given` macro expands to scored 0 in both arms until the prompt gave the definition ([#6349](https://github.com/Morrison-Lab/ai-config/pull/6349)).
 - To test a grader pattern on made-up lines, build them with `json.dumps(obj, separators=(",", ":"))`, then confirm the pattern on a `--keep-temp` trace.
   A real trace is compact JSON (`{"type":"assistant"}`), and the default `json.dumps` spacing never matches a pattern written for it.
+- Do not forbid tool calls in a case that tests a linked rule.
+  `AGENTS.md` only links most rules, so an agent that cannot read files never sees the rule's text.
 - Pin `max_turns` at 10 or more: the plugin's start-of-session rule has the agent read `AGENTS.md` first, which uses turns before any work begins.
 
 **Writer instruction:** when you add or change a rule or skill whose behaviour can be shown in a single prompt, add or update a case here in the same PR.

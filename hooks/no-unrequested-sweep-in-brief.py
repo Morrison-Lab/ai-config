@@ -75,6 +75,9 @@ DESCRIBE = re.compile(r"\b(?:incident|what\s+happened|summari[sz]\w*|describ\w*|
 # A token that is a path or file name: "claude/sweep-fix", "repo-wide-settings.md",
 # "skills/repo-wide/SKILL.md". "notes/repos" and "full-sweep" are not.
 PATH_TOKEN = re.compile(r"\.\w|_|/.*/|/.*-|-.*/")
+# What follows a repo name that only begins a file name, as in "lds/chapters/foo.qmd".
+# "lds/mds/pds", "Morrison-Lab/lds" and "lds/chapters" still name the repo.
+FILE_TAIL = re.compile(r"[\w/-]*\.[A-Za-z]")
 OFFER = re.compile(
     r"\b(?:offer|follow[- ]?up|suggest|propose|ask\s+(?:the\s+user|ezra|him|them)|file\s+an?\s+issue)\w*",
     re.I)
@@ -125,14 +128,20 @@ def token_at(text, start, end):
     return token.rstrip(".,;:!?)\"'`")
 
 
-def live(clause, pattern):
-    """The first match of `pattern` that is not negated and not inside a path or file name."""
-    for match in pattern.finditer(clause):
-        if NEGATED.search(clause[:match.start()]):
-            return None
-        if not PATH_TOKEN.search(token_at(clause, match.start(), match.end())):
+def outside_paths(text, pattern):
+    """The first match of `pattern` that is not inside a path or file name, or None."""
+    for match in pattern.finditer(text):
+        if not PATH_TOKEN.search(token_at(text, match.start(), match.end())):
             return match
     return None
+
+
+def live(clause, pattern):
+    """The first match of `pattern` outside a path or file name, or None when it is negated."""
+    match = outside_paths(clause, pattern)
+    if match and outside_paths(clause[:match.start()], NEGATED):
+        return None
+    return match
 
 
 def recounts(text):
@@ -146,8 +155,9 @@ def recounts(text):
 
 
 def named_repos(sentence):
-    """Three or more notes repos named in one sentence, or None."""
-    names = {m.group(0).lower() for m in NOTES_REPO.finditer(sentence)}
+    """Three or more notes repos named in one sentence, or None; a file in a repo is not the repo."""
+    names = {m.group(0).lower() for m in NOTES_REPO.finditer(sentence)
+             if not FILE_TAIL.match(sentence, m.end())}
     return ", ".join(sorted(names)) if len(names) >= 3 else None
 
 
@@ -170,7 +180,7 @@ def widening(text):
         names = named_repos(sentence)
         if names and EDIT_VERB.search(sentence) and not (
                 OFFER.search(sentence) or recounts(sentence)
-                or NEGATED.search(sentence) or INFRA.search(sentence)):
+                or outside_paths(sentence, NEGATED) or INFRA.search(sentence)):
             return "scope", names
     return None
 
@@ -184,7 +194,7 @@ def user_grants(text, typed):
     for sentence in SENTENCE.findall(text):
         if sentence.rstrip().endswith("?"):
             continue
-        if named_repos(sentence) and not NEGATED.search(sentence):
+        if named_repos(sentence) and not outside_paths(sentence, NEGATED):
             kinds.add("scope")
         for clause in CLAUSE.split(sentence):
             if live(clause, BROAD):

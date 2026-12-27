@@ -80,7 +80,8 @@ Credit every adapted source visibly, per [`visible-attributions`](../writing/vis
 
    A survey that finds nothing for a page still adds a row, with `title` set to `none found` and `covers` naming the page, so a later session can tell "searched" from "never searched".
    The file is structured data, per AGENTS.md "Store structured data in structured formats".
-2. **Further reading** links on each covered page, per [`track-useful-resources`](track-useful-resources.md).
+
+2. **Links** on each covered page, placed per [`track-useful-resources`](track-useful-resources.md).
 3. **PDFs** of openly licensed works go to the lab's private reading shelf (`Morrison-Lab/mlr`).
 4. **A survey summary**, such as a published Artifact or doc, when the survey informs a decision Ezra makes (which textbook to assign, what to adapt).
 

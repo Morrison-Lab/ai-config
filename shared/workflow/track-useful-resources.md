@@ -10,6 +10,8 @@ The primary home is the first of these that applies:
 - the Further reading section of the closest lds page, when no notes repo covers the subject, because lds is where the lab's resource directories live.
 
 Wherever this rule places a resource in the Further reading section of a page that has none, add one headed `## Further reading`.
+A resource of any kind that supports only part of a page goes in a note beside that part, not in a Further reading section
+([`media-links-beside-content`](../writing/media-links-beside-content.md)).
 The rule covers any content relevant to any Morrison-Lab repo, course or project, and the goal is to build comprehensive directories of content relevant to all our interests over time.
 Each tracked resource is a small contribution to a directory, not a one-off link.
 
@@ -30,7 +32,7 @@ Decide at tracking time, for each notes repo, whether the resource covers a topi
 A catalog entry in lds (a course list, a channels table) does not substitute for an entry in any other notes repo that covers the same topic.
 
 - The primary home entry is always made.
-  In every other notes repo whose topic it covers, put a resource with a topical scope (a course on multiple testing, a book chapter) in the Further reading section of the page it matches.
+  In every other notes repo whose topic it covers, put a resource with a topical scope (a course on multiple testing, a book chapter) on the page it matches, in Further reading or beside the part it supports.
   Put a resource that spans topics (a channel) in that repo's catalog if it has one, and otherwise in the Further reading section of the page closest to the resource's scope.
 - Respect each resource's license in each repo.
   When the resource is not adaptable (no license and not in the public domain, or a license that forbids derivatives), link to it and do not copy it.

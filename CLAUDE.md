@@ -1244,7 +1244,8 @@ Detail, rationale, and cases: [`shared/writing/hyperlink-liberally.md`](shared/w
 
 [`shared/writing/media-links-beside-content.md`](shared/writing/media-links-beside-content.md)
 
-In lecture notes, put each video or other external media link in a one-line note right after the exercise, figure or definition it supports, never in an end-of-page list.
+In lecture notes, put a link to a video or other external material in a one-line note right after the text it supports, or after the first such text when it supports several sections.
+Only a link to material on the topic of the whole page goes in a Further reading section at the end of the page.
 External sites are fine to link.
 Never link private repositories, such as ones that hold graded homework or exams.
 

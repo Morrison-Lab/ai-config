@@ -4753,6 +4753,29 @@ _run = subprocess.run([sys.executable, HOOK, '--dry-run', 'gh pr merge 411 --squ
                       capture_output=True, text=True, env=_bare_env)
 _check("refusal text carries the grant lookup line", "Grant lookup:" in _run.stdout
        or "Grant lookup for session id" in _run.stdout)
+_check("a refusal with no transcript does not blame the wording (ai-config#6096)",
+       "no transcript that holds the user's messages" in _run.stdout
+       and "the words were not recognized" not in _run.stdout)
+with tempfile.TemporaryDirectory() as _tmp:
+    _det = _guard._load_merge_word_detector()
+    _det.GRANT_LEDGER_DIR = Path(_tmp)
+    _real_load = _guard._load_merge_word_detector
+    _guard._load_merge_word_detector = lambda: _det  # each load is a fresh module
+    try:
+        _pl = {"session_id": "note/1", "transcript_path": os.path.join(_tmp, "absent.jsonl")}
+        _check("no record of a grant: says the record is empty",
+               "That record is empty here" in _guard.typed_words_note(_pl))
+        _det._ledger_file("note/1").write_text("{}\n", encoding="utf-8")
+        _check("a record that does not cover the merge: says so",
+               "none that covers this merge" in _guard.typed_words_note(_pl))
+        _typed = os.path.join(_tmp, "typed.jsonl")
+        Path(_typed).write_text(json.dumps({"type": "user", "message": {
+            "role": "user", "content": "please merge it soon"}}) + "\n", encoding="utf-8")
+        _check("a transcript with the user's words: the wording is the cause",
+               "the words were not recognized"
+               in _guard.typed_words_note(dict(_pl, transcript_path=_typed)))
+    finally:
+        _guard._load_merge_word_detector = _real_load
 
 
 # Transcript merge grant (ai-config#5612): a plain-English merge word the user

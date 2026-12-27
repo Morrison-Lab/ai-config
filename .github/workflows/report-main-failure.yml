@@ -1,0 +1,35 @@
+# Files an issue when a workflow fails on main, and closes it once the
+# workflow passes again (Morrison-Lab/gha#1775). A failure that looks like
+# infrastructure is run again once first, and a cancelled run is ignored.
+#
+# `workflow_run` takes workflow names, not globs, so add each new workflow that
+# runs on a push to main or on a schedule. The workflows that themselves run on
+# `workflow_run`, such as the preview deploy, stay out: they run on main's
+# copy for a pull request, so their failure says nothing about main.
+name: Report main failure
+
+on:  # zizmor: ignore[dangerous-triggers] -- the job checks out nothing and runs no code from the triggering run
+  workflow_run:
+    workflows:
+      - Check caller permissions
+      - cross-platform
+      - Organization rulesets
+      - PR CI watchdog
+      - Website Preview Cleanup
+      - Quarto Publish
+      - Repeated mistakes
+      - Tracked sources digest
+      - "Triage backlog (labels only)"
+      - validate-duration
+      - validate
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  report:
+    permissions:
+      issues: write  # file and close the issue
+      actions: write  # run a failed job again
+    uses: Morrison-Lab/gha/.github/workflows/report-main-failure.yml@v3

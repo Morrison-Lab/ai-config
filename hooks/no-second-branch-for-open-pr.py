@@ -73,7 +73,10 @@ def git(directory, *args):
 
 
 def push_words(argv):
-    """The remote and refspec words of a push, with every option dropped."""
+    """The remote and refspec words of a push, with every option dropped.
+
+    The first word is always the remote. Git reads it so even after `--repo=<url>`,
+    and reads `HEAD:dst` alone as an address, so neither form can push a branch."""
     args = list(argv or [])
     i = 1 if args[:1] == ["git"] else 0
     while i < len(args) and args[i] != "push":

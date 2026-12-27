@@ -144,3 +144,15 @@ In general practice, place the link on the term where the sentence uses it and s
 
 - **Do:** link each term at its mention, and check matches of `grep -n -E '\((definitions?|see)[: ]' <files>` over the document you are editing for trailing link lists, and `grep -n -E '\(@(def|thm|lem|prp|cor)-' <files>` for a trailing crossref (keeping only one with no word to carry it, such as `see @thm-x`).
 - **Don't:** append a parenthetical list of links after a sentence whose words could carry them.
+
+## Link a lab site's page, not the file its text is in
+
+A lab site keeps many sections in files that a page includes.
+Such a file has no page of its own, so a link built from its path is dead.
+On [ai-config#6381](https://github.com/Morrison-Lab/ai-config/pull/6381), a link to `chapters/defining-terms/derivation-format.html` led nowhere, because `chapters/defining-terms.qmd` includes that file.
+
+- **Do:** find the page that includes the file, and link that page with the section's anchor.
+- **Do:** run `python3 scripts/check-site-links.py --base origin/main` from ai-config before you push, with `--root <repository>` for another repository.
+- **Don't:** turn a `.qmd` path into a `.html` address without checking that the site has the page.
+
+`validate.yml` runs the same check on the lines a pull request adds to ai-config ([ai-config#6391](https://github.com/Morrison-Lab/ai-config/issues/6391)).

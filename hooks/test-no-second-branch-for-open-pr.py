@@ -3,6 +3,7 @@
 
 Run: python3 hooks/test-no-second-branch-for-open-pr.py hooks/no-second-branch-for-open-pr.py
 """
+import importlib.util
 import json
 import os
 import subprocess
@@ -54,7 +55,8 @@ def run(command, on="fix", detach=False, tool="Bash", cwd=clone, **env):
     git(clone, "checkout", "-q", *(["--detach"] if detach else []), on)
     payload = {"tool_name": tool, "tool_input": {"command": command}, "cwd": cwd}
     proc = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), capture_output=True,
-                          encoding="utf-8", env={**ENV, **env})
+                          encoding="utf-8",
+                          env={k: v for k, v in {**ENV, **env}.items() if v is not None})
     if proc.returncode != 0:
         sys.exit(f"FATAL exit {proc.returncode}: {proc.stderr}")
     if not proc.stdout.strip():
@@ -91,13 +93,30 @@ expect("a tag is quiet", run("git push origin HEAD:refs/tags/v1"), False)
 expect("an unexpanded name is quiet", run('git push origin "HEAD:$branch"'), False)
 expect("a branch with no open PR is quiet", run(stray, NO_SECOND_BRANCH_PRS_JSON="{}"), False)
 expect("a remote that is not GitHub is quiet",
-       run(stray, NO_SECOND_BRANCH_PRS_JSON=""), False)
+       run(stray, NO_SECOND_BRANCH_PRS_JSON=None), False)
+# `mirror` and `gone` have the same tracking branch; only `mirror` answers.
+for name, address in (("mirror", server), ("gone", server + "-gone")):
+    git(clone, "remote", "add", name, address)
+    for branch in ("main", PR_BRANCH):
+        git(clone, "update-ref", f"refs/remotes/{name}/{branch}", branch)
+expect("a second remote is checked", run(f"git push mirror HEAD:{STRAY}", on="plain"), True)
 expect("a remote that does not answer is quiet",
-       run(f"git push nowhere HEAD:{STRAY}"), False)
+       run(f"git push gone HEAD:{STRAY}", on="plain"), False)
 expect("another tool is quiet", run(stray, tool="Read"), False)
 expect("quoted text about a push is quiet", run(f"echo '{stray}'"), False)
 expect("the override lets a push through", run(f"ALLOW_NEW_PR_BRANCH=1 {stray}"), False)
 expect("an override of 0 does not count", run(f"ALLOW_NEW_PR_BRANCH=0 {stray}"), True)
+
+spec = importlib.util.spec_from_file_location("hook", HOOK)
+hook = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hook)
+os.environ.pop("NO_SECOND_BRANCH_PRS_JSON", None)
+hook.run = lambda args, directory, timeout=8: json.dumps([{"number": 7}])
+for url, number in (("https://github.com/o/r.git", 7), ("git@github.com:o/r", 7),
+                    ("ssh://git@github.com/o/r.git", 7), ("https://gitlab.com/o/r.git", None)):
+    hook.git = lambda directory, *args, url=url: url
+    got = hook.open_pr_number(clone, "origin", "b")
+    expect(f"the pull request of {url} is {number}", "" if got == number else str(got), False)
 
 if fails:
     print("\n".join(fails))

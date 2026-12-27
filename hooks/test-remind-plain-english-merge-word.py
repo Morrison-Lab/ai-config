@@ -322,6 +322,36 @@ NAMED_CASES = [
     ("mwc prs 14", set()),
     # A repo that merely starts with "pr" is still a repo.
     ("mwc prism 14", {("prism", 14)}),
+    # ai-config#7378: the merge line the posts hand the user.
+    ("merge qwx 3", {("qwx", 3)}),
+    ("Merge mcs 275.", {("mcs", 275)}),
+    ("merge gha 2152 d6004d3", {("gha", 2152)}),
+    ("merge gha 2152 18b2b32f044bb058944ab79b99bdf432a4cd2f92, lds 7 1234abc", {("gha", 2152), ("lds", 7)}),
+    ("merge qwx 3 merge qwx 2", {("qwx", 3), ("qwx", 2)}),
+    ("merge ifp 98, ifp 99, ifp 102", {("ifp", 98), ("ifp", 99), ("ifp", 102)}),
+    ("merge lds 25 and 26", {("lds", 25), ("lds", 26)}),
+    ("merge lds 25, mcs 30, and 31", {("lds", 25), ("mcs", 30), ("mcs", 31)}),
+    ("merge Morrison-Lab/csci201 #12", {("csci201", 12)}),
+    ("merge lds#25, mcs#30", {("lds", 25), ("mcs", 30)}),
+    ("merge lds 25\nmerge mcs 30", {("lds", 25), ("mcs", 30)}),
+    (_WAKE.format("merge ifp 98, ifp 99"), {("ifp", 98), ("ifp", 99)}),
+    # Not that line: no repository first, prose around it, a question, a
+    # quote, a negation, or a number that is part of something else.
+    ("merge 3 sections", set()),
+    ("merge 98, ifp 99", set()),
+    ("merge lds 25 tomorrow", set()),
+    ("merge lds 25 once it is green", set()),
+    ("merge lds 25?", set()),
+    ("don't merge lds 25", set()),
+    ("I would merge lds 25", set()),
+    ("`merge lds 25`", set()),
+    ("> merge lds 25", set()),
+    ("merge issue 25", set()),
+    ("merge anyway 94", set()),
+    ("merge lds 2.5", set()),
+    ("merge lds 25 - 30", set()),
+    ("merge lds 25, then mcs 30", set()),
+    ("merge\nlds 25", set()),
     # The older named form still grants.
     ("merge lds#12", {("lds", 12)}),
 ]

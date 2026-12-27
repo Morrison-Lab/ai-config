@@ -3479,12 +3479,73 @@ for _desc, _tail in [
         ("an empty heading", "##\n\nBody.\n")]:
     _relevel_case(f"a sibling in {_desc} is not adopted by a promotion", "BLOCK", _PROMOTE2,
                   _BIAS + _tail)
-# The seventh round, at 57f2ce6: an include or child chunk can hold a
-# subsection the outline never sees, and a tabset's tab headings are labels.
+# The seventh round, at 57f2ce6: a child chunk can hold a subsection the
+# outline never sees, and a tabset's tab headings are labels.
+_relevel_case("a promotion over a child chunk is not infra", "BLOCK", _PROMOTE2,
+              _BIAS + "Prose.\n\n```{r}\n#| child: _subfiles/x/_sec.qmd\n```\n")
+# ai-config#6211: an include is read, and denies only when a file it loads may
+# hold a heading.
+_SEC = "Prose.\n\n{{< include _subfiles/x/_sec.qmd >}}\n"
+_DEF = "::: {#def-bias}\n#### Bias\n\nThe mean error.\n:::\n"
+_SUB, _DEEP = "chapters/_subfiles/x/_sec.qmd", "chapters/_subfiles/x/_deep.qmd"
+_NEST = "Text.\n\n{{< include _subfiles/x/_deep.qmd >}}\n"
+
+
+def _include_case(desc, want, loaded, tail=_SEC, diff="", page=_HP):
+    # A file a case does not name is absent, where _move_case alone would
+    # read it as plain prose.
+    loaded = {_SUB: None, _DEEP: None, "_subfiles/x/_sec.qmd": None, **loaded}
+    _move_case(desc, want, [page], {
+        (_L, 15, "diff"): _hunks(page, _PROMOTE2) + diff, (_L, page, TEST_HEAD_SHA): _BIAS + tail,
+        **{(_L, path, TEST_HEAD_SHA): text for path, text in loaded.items()}})
+
+
+for _desc, _loaded in [
+        ("plain text", {_SUB: "Text.\n"}),
+        ("a titled definition div", {_SUB: _DEF}),
+        ("a nested include with no heading", {_SUB: _NEST, _DEEP: _DEF}),
+        ("a code comment", {_SUB: "Text.\n\n" + _FENCE + "{r}\n# Fit\n" + _FENCE + "\n\nMore.\n"}),
+        ("a slide break and math", {_SUB: "Text.\n\n---\n\n$$\nx - y\n$$\n\n<!-- a note -->\n"})]:
+    _include_case(f"a promotion over an include of {_desc} is infra", "allow", _loaded)
+_include_case("a promotion over an include written from the root is infra", "allow",
+              {"_subfiles/x/_sec.qmd": _DEF}, "Prose.\n\n{{< include /_subfiles/x/_sec.qmd >}}\n")
+for _desc, _text in [
+        ("a heading", "## The variance of it all\n\nBody.\n"),
+        ("a setext heading", "The variance of it all\n---\n\nBody.\n"),
+        ("a heading in an untitled div", "::: {.box}\n## The variance\n\nBody.\n:::\n"),
+        ("a second heading in a titled div", _DEF.replace("The mean", "## The variance\n\nThe mean")),
+        ("a heading right above math", "## The variance\n$$\nx\n$$\n"),
+        ("a heading between two rules", "---\n\n## The variance\n\ntext\n\n---\n"),
+        ("a heading between comment marks in code spans",
+         "Use `<!--` to open.\n\n## The variance\n\nand `-->` closes.\n"),
+        ("a heading after an inline triple-backtick span", "```x```\n\n## The variance\n"),
+        ("a heading after a fence with loose text", "``` two words\n## The variance\n```\n"),
+        ("an HTML heading", "<h2>The variance</h2>\n"),
+        ("a chunk that prints Markdown", _FENCE + "{r}\n#| output: asis\ncat(x)\n" + _FENCE + "\n"),
+        ("a child chunk", _FENCE + "{r}\n#| child: _x.qmd\n" + _FENCE + "\n"),
+        ("a comment left open", "Text.\n\n<!-- note\n"),
+        ("a comment's close", "<!-- c -->\n\ntext -->\n"),
+        ("a div left open", "::: {.box}\n\nText.\n"),
+        ("a stray div close", "Text.\n\n:::\n"),
+        ("a fence left open", _FENCE + "{r}\nx <- 1\n"),
+        ("an include of a file that cannot be read", "Text.\n\n{{< include _gone.qmd >}}\n"),
+        ("an include inside a paragraph", "Text.\n{{< include _subfiles/x/_deep.qmd >}}\n")]:
+    _include_case(f"a promotion over an include of {_desc} is not infra", "BLOCK",
+                  {_SUB: _text, _DEEP: "Text.\n", "chapters/_gone.qmd": None})
+_include_case("a promotion over a nested include of a heading is not infra", "BLOCK",
+              {_SUB: _NEST, _DEEP: "## The variance\n\nBody.\n"})
 for _desc, _tail in [
-        ("an include shortcode", "Prose.\n\n{{< include _subfiles/x/_sec.qmd >}}\n"),
-        ("a child chunk", "Prose.\n\n```{r}\n#| child: _subfiles/x/_sec.qmd\n```\n")]:
-    _relevel_case(f"a promotion over {_desc} is not infra", "BLOCK", _PROMOTE2, _BIAS + _tail)
+        ("above a row of dashes", "Prose.\n\n{{< include _subfiles/x/_sec.qmd >}}\n---\n"),
+        ("inside a paragraph", "Prose.\n{{< include _subfiles/x/_sec.qmd >}}\n"),
+        ("in a one-line comment", "Prose.\n\n<!-- {{< include _subfiles/x/_sec.qmd >}} -->\n"),
+        ("in a longer comment", "Prose.\n\n<!--\n\n{{< include _subfiles/x/_sec.qmd >}}\n\n-->\n")]:
+    _include_case(f"a promotion over an include {_desc} is not infra", "BLOCK", {_SUB: "Text.\n"}, _tail)
+_include_case("a promotion over an include of a file the PR changes is not infra", "BLOCK", {_SUB: "Text.\n"},
+              diff=_hunks(_SUB, [(1, 1, ["[Text](a.qmd)."], ["Text."])]))
+_include_case("a promotion in a subfile, whose page is unknown, is not infra over an include", "BLOCK",
+              {_SUB: "Text.\n"}, page="chapters/_part.qmd")
+_relevel_case("a promotion over a heading right above math is not infra", "BLOCK", _PROMOTE2,
+              _BIAS + "Prose.\n\n" + _SIB + "$$\nx\n$$\n")
 _TABS = ("---\ntitle: x\n---\n# In code\n\n::: {.panel-tabset}\n## Python\n\nCode.\n\n{inner}"
          "## R\n\nCode.\n:::\n\n# Next section\n")
 # Tab labels are real headings in the PDF handout, so a shift must carry them.

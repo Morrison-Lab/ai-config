@@ -181,6 +181,8 @@ CASES = [
      "Label the equations in lds, mds and pds.", True, {}),
     ("a negation inside a file name negates nothing", [DO_THAT],
      "Read docs/no.sweep.md and sweep the pages.", True, {}),
+    ("nor does a file named for a negation", [DO_THAT],
+     "Read docs/no.md and sweep the pages for the same defect.", True, {}),
     ("a negation inside a file name does not excuse a scope", [DO_THAT],
      "Read docs/no.md, then label the equations in lds, mds and pds.", True, {}),
     ("a user order after a file name grants the sweep",

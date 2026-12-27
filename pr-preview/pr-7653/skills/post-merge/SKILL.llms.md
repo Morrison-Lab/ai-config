@@ -188,7 +188,7 @@ For each in-scope PR where `mergeable == "CONFLICTING"` **or `"UNKNOWN"`** (GitH
     git push origin <branch>   # PUSH — only if the remote hasn't moved
     ```
 
-    Then leave the worktree in a call of its own, `cd <main checkout>`, and in the next call run `git worktree remove .claude/worktrees/pr-<N>`.
+    Then leave the worktree in a call of its own, `cd <main checkout>`, and in the next call run `git worktree remove .claude/worktrees/pr-<N>`. Keep the local branch: this pull request is still open, so the branch is not merged.
 
 8.  **Unclaim** with a brief resolution summary:
 

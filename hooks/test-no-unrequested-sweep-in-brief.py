@@ -191,6 +191,14 @@ CASES = [
      "Read defect-sweep.R and defect-sweep.Rmd, then fix the clip.", False, {}),
     ("a capital after a period still starts a sentence", [DO_THAT],
      "Do not wait.Sweep the pages.", True, {}),
+    ("a slash list of scope words is a scope", [DO_THAT], "Replace the macro across the notes/repos/sites.", True, {}),
+    ("so is a list with another kind of word", [DO_THAT],
+     "Replace the macro across the notes/pages/repos and stop there.", True, {}),
+    ("a slash list of two scope words is a scope", [DO_THAT], "Replace the macro across the notes/pages.", True, {}),
+    ("a slash list late in a long scope is found", [DO_THAT],
+     "Fix the macro in every one of the old notes/repos/sites and the repos.", True, {}),
+    ("a folder with a scope word in it is a path", [DO_THAT],
+     "Replace the macro across the notes/repos/lds folder.", False, {}),
     ("another tool is not checked", [DO_THAT], WIDE, False, {"tool": "Bash", "field": "command"}),
 ]
 

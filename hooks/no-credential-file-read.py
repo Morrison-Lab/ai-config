@@ -182,11 +182,11 @@ def offending_bash_path(command, cwd):
     for argv, frame in _printed_commands(tokens or [], start):
         cwd = frame["cwd"]
         name, args = _program(argv)
-        if OVERRIDE in argv[:len(argv) - len(args)]:
-            continue
         if name in CHANGES_DIR:
             # A target this cannot resolve (`$X`, `popd`) counts as the starting directory.
             frame["cwd"] = resolve_cd_target([name, *args], cwd) or start
+            continue
+        if OVERRIDE in argv[:len(argv) - len(args)]:
             continue
         for script in _nested_scripts(name, argv, args):
             hit = offending_bash_path(script, cwd)

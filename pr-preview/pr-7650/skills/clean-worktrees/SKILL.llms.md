@@ -272,6 +272,7 @@ git worktree prune -v               # clears any record left by the removals
 ## Safety rules
 
 - **Never remove the main working tree** (`git worktree remove` refuses anyway).
+- **Never remove the folder this session stands in**, or one that holds it: every later tool call is then refused. Run `cd` to another folder in a call of its own first (`hooks/no-remove-working-folder.py`).
 - **Never remove the current worktree** — the one you’re running in (`git rev-parse --show-toplevel`).
 - **Never `--force` a dirty worktree without explicit confirmation** — uncommitted or unpushed work exists nowhere else.
 - **Never remove a worktree with a live `session-lock` session** — another agent is working there.

@@ -637,6 +637,8 @@ Each fact below was measured in a claude.ai cloud session on the date given, so 
   A request to `ollama.com` itself failed at CONNECT with 403 (2026-11-05).
   On 2026-12-03, `https://api.ollama.com/v1/models` answered with a 301 to `ollama.com`, which the proxy refuses, so the OpenAI-style `/v1/` paths do not work from a cloud session.
   - **Do:** call `https://api.ollama.com/api/chat` exactly, as in the loop below.
+  - **Do:** use `curl`, or set a `User-Agent` header of your own.
+    Python's default `urllib` one got HTTP 403 with Cloudflare error 1010 on 2026-12-04, which is a refusal of the client and not of the route ([ai-config#6521](https://github.com/Morrison-Lab/ai-config/issues/6521)).
   - **Don't:** record Ollama as blocked after a `/v1/` probe or an `ollama.com` request, as a gha#2323 waiver did.
 - Outside a cloud session nothing injects the credential.
   In a Remote Control session on Ezra's Linux machine (2026-11-17) no key was set in the environment, and `/api/chat` answered `{"error":"Unauthorized"}`.

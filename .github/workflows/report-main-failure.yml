@@ -7,6 +7,10 @@
 # `workflow_run`, such as the preview deploy, stay out: they run on main's
 # copy for a pull request, so their failure says nothing about main.
 #
+# `validate-duration` stays on the list although it files its own issue for a
+# slowdown: it files none for any other failure. A slowdown therefore gets a
+# second issue, which closes itself at the next passing run.
+#
 # not-watched: cross-platform -- files its own issue
 # not-watched: Tracked sources digest -- files its own issue
 name: Report main failure

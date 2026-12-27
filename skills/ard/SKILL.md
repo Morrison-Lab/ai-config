@@ -100,7 +100,7 @@ glab api "projects/:id/merge_requests/<N>/discussions"                    # thre
 Read each review comment to its end, not only to its blocking list.
 A review that sorts its items under headings such as **Blocking** and **Suggestions (not blocking)** puts findings under both, and every item under each heading is a finding.
 
-- **Do:** copy every bullet under a review's suggestions, notes or "consider" heading into the finding set, beside its blocking items.
+- **Do:** copy every item (bullet, numbered point or prose sentence) under a review's suggestions, notes or "consider" heading into the finding set, beside its blocking items.
 - **Don't:** fix a round's blocking list and record only those fixes.
   On [lds#4317](https://github.com/Morrison-Lab/lds/pull/4317) that left five rounds of suggestions undispositioned until Ezra asked "have you ardi'd all the suggestions" (2026-12-26, [#7600](https://github.com/Morrison-Lab/ai-config/issues/7600)).
 

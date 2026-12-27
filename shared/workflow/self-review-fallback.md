@@ -337,6 +337,8 @@ Merging autonomously under `mwc` (merge-when-confident) unconditionally requires
 A fallback self-review allows iteration and unblocks PR progress.
 However, it NEVER authorizes autonomous merge under MWC.
 During a quota outage the merge waits for the reviewer's quota to reset, the review account to be switched, an approving review from someone other than the PR author, or the maintainer's own merge, so do not spend rounds retrying a merge the gate will refuse.
+That wait is for this external Claude reviewer only.
+A cross-model route at its limit never holds work, per [Never wait for an OpenCode reset](adversarial-self-review.md#waiver-when-no-cross-model-reviewer-can-run).
 A clean fallback verdict you posted on an earlier head stops blocking the merge once you post a clean one whose `Reviewed commit:` line names the current head, so post a fresh one after each push rather than deleting the old comment.
 A not-clean or unreadable (ambiguous) verdict on an earlier head keeps blocking until the reviewer bot posts a verdict after it ([ai-config#5698](https://github.com/Morrison-Lab/ai-config/issues/5698)).
 

@@ -340,7 +340,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/build-replacement-under-temporary-name.md` | When a repository's replacement is a history-free snapshot (a public release, a purge of history), build the new version under a *temporary name* and swap na... |  |
 | `shared/workflow/centralize-or-distribute.md` | Choose explicitly whether to centralize or distribute. |  |
 | `shared/workflow/challenge-ambiguous-terminology.md` | When reviewing code or prose, challenge ambiguous phrasing and terminology instead of silently accepting it. Flag a term or phrase when its meaning depends o... |  |
-| `shared/workflow/challenge-redundant-content.md` | When reviewing code or prose --- including mathematical content (derivations, proofs, restated formulas) --- check for redundant content that could be consol... |  |
+| `shared/workflow/challenge-redundant-content.md` | When reviewing code or prose --- including mathematical content (derivations, proofs, restated formulas) --- flag redundant content wherever it occurs, and q... |  |
 | `shared/workflow/challenge-the-assignment.md` | Question what you are asked to **do**, not only what you are told is **true**. |  |
 | `shared/workflow/challenge-unnecessary-complexity.md` | When reviewing prose, math, or code, check for unnecessary complexity --- not just correctness or clarity of meaning. Flag content that is harder to read, de... |  |
 | `shared/workflow/check-before-pushing.md` | Take a fresh reading of the remote branch **immediately** before every `git push`, and reconcile what it shows rather than overwriting it. Not at the start o... |  |

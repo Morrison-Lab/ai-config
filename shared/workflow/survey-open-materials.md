@@ -26,6 +26,9 @@ It applies to every course and every notes repo, not only CSCI 201.
 
 Search the lab's own repos first, then open textbook libraries (the Open Textbook Library, the American Institute of Mathematics' approved textbooks, OpenStax), course sites at other universities, and curated lists.
 For a broad survey, use the `deep-research` skill.
+Then read each useful work's own reading list: its bibliography, its "further reading" sections and its syllabus.
+Consider each book or resource it recommends for our list too, and take it through the same license check ([ai-config#4273](https://github.com/Morrison-Lab/ai-config/issues/4273), Ezra).
+One step out is enough; do not follow the reading lists of what you find there.
 Read [`track-useful-resources`](track-useful-resources.md) for where each found resource is linked.
 
 ## Read the license from the work itself
@@ -108,6 +111,7 @@ CSCI 201 (WWU, Winter 2027):
 
 - **Do:** survey before writing a new chapter, and add a `data/sources.csv` row for each work found, or one `none found` row.
 - **Do:** read the license on the work's own page and record that URL.
+- **Do:** check a textbook's bibliography and a course site's syllabus for works to add.
 - **Do:** link an ND or unlicensed work as further reading.
 - **Don't:** start writing a page from memory and look for sources afterward.
 - **Don't:** take a license from a catalog, a search snippet or a "free full text" label.

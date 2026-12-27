@@ -131,6 +131,7 @@ _ADMISSION_RE = re.compile(
     # Three plain ways to own a mistake (ai-config#2446). "I caused" and
     # "I made" need an object, and an "error message" is not an error.
     | \bi\s+caused\s+(?:a|an|the|this|that|it)\b
+    | \b(?:i|we)\s+(?:(?:really|clearly|also)\s+)?dropped\s+the\s+ball\b  # ai-config#4378
     | \bi\s+made\s+(?:a|an|the|this|that)\s+(?:\w+\s+)?
         (?:mistake|error(?!\s+(?:message|handler|page|class|type|code|check|log|text)))\b(?!-)
     # The one exception to the first-person rule above: the issue names it,

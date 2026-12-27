@@ -68,6 +68,7 @@ These patterns add to psw's catalog, with search commands and thresholds:
   the check runs" -> "the check runs here").
   Metaphor cliches and sports jargon: "the whole of it" (-> "all of it",
   "the entirety"), "own-goal" (sports jargon for self-inflicted error),
+  "dropped the ball" (-> say what was not done),
   "load-bearing" (architectural metaphor for "essential").
   Overused verbs: "carries"/"carry" standing in for a specific verb, and
   "tells"/"doesn't tell"/"does not tell" standing in for a plain verb of report.
@@ -77,7 +78,7 @@ These patterns add to psw's catalog, with search commands and thresholds:
   (-> "disagreed on the requirements", not "disagreed about what was needed").
   Cue: count them per page, since each is ordinary English at one or two hits
   and a verbal tic at ten ---
-  `grep -ioE "rather than|not the same as|load-bearing|carr(y|ies)|\btells\b|does(n't| not) tell|the whole of it|own-goal|is (what|where|when|how)|\babout what\b|\bthings?\b|, however," FILE | wc -l`.
+  `grep -ioE "rather than|not the same as|load-bearing|carr(y|ies)|\btells\b|does(n't| not) tell|the whole of it|own-goal|dropp?(ed|ing)? the ball|is (what|where|when|how)|\babout what\b|\bthings?\b|, however," FILE | wc -l`.
   The pattern also counts "thing", which psw's [Say which thing](https://morrison-lab.github.io/psw/chapters/word-choice.html#say-which-thing) section covers.
   Fix: state the claim positively, and keep one contrast per paragraph at most.
   Say what a thing **is**, not what it is not (-> "the lease compares against

@@ -2,7 +2,7 @@
 
 In lecture notes and other teaching pages, put each video or other external media link in a short note right after the exercise, figure or definition it supports.
 psw holds the rule: [Links to videos and other media](https://morrison-lab.github.io/psw/chapters/paper-organization.html#links-to-videos-and-other-media).
-Read that section for where the note goes, what it says, and which sites it may link.
+Read that section for where the note goes, what it says, what to do with an old end-of-page list of links, and which sites it may link.
 This file holds only what an agent needs in addition.
 
 ## Format of the note
@@ -13,13 +13,6 @@ This file holds only what an agent needs in addition.
 - Cite the source with a bracketed citation key after the link, such as `[@weinberger-lecture]`, so the source also appears in the references.
 - In `Morrison-Lab/lds` (a private repository), follow the format in [`AUTHORING.md`](https://github.com/Morrison-Lab/lds/blob/main/AUTHORING.md), "Put each video and other external media link beside the content it supports" (Ezra, 2026-10-02):
   each video note goes in a `::: {.videos}` callout titled "Watch", and other material gets a `*Media:*` note.
-
-## Two cases psw does not spell out
-
-- **A page that has only an end-of-page list**: move each link to the section it supports, then remove the list.
-  A link with no sensible home goes to an outtakes file, not the bin.
-- **A public course site that hosts its own solutions**: link it like any other public site.
-  Students and their AI tools already know everything public, so leaving the link out gains nothing (Ezra, 2026-10-02).
 
 ## Look up a video's title before writing about it
 

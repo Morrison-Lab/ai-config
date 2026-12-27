@@ -25,6 +25,8 @@ import tempfile
 if len(sys.argv) < 2:
     sys.exit(f"Usage: python3 {sys.argv[0]} <path-to-hook>")
 HOOK = os.path.realpath(sys.argv[1])
+# The hook marks each note it gave in the temp folder: keep those marks here.
+MARKS = tempfile.TemporaryDirectory()
 
 import importlib.util
 
@@ -84,6 +86,7 @@ def run_hook(transcript_path, tool_name="Write", extra_input=None, agent_id=None
         **({"agent_id": agent_id} if agent_id else {}),
     })
     env = {k: v for k, v in os.environ.items() if k != "ANTIGRAVITY_AGENT"}
+    env["TMPDIR"] = MARKS.name
     proc = subprocess.run(
         [sys.executable, HOOK],
         input=payload,
@@ -880,10 +883,10 @@ check("heredoc quoting the checks does not discharge", warned(out), True)
 out = run_hook(missing, tool_name="Bash")
 check("Bash (not a write) stays silent even with an issue", warned(out), False)
 
-out = run_hook(missing, tool_name="Edit")
+out = run_hook(write_transcript([NAMING]), tool_name="Edit")
 check("Edit is a write tool and warns", warned(out), True)
 
-out = run_hook(missing, tool_name="NotebookEdit")
+out = run_hook(write_transcript([NAMING]), tool_name="NotebookEdit")
 check("NotebookEdit is a write tool and warns", warned(out), True)
 
 out = run_hook(open_ok, tool_name="StrReplace")
@@ -992,6 +995,30 @@ for _ in range(20):
     subject.strip_heredocs(cmd_95k)
 elapsed_total = time.perf_counter() - t0
 check("strip_heredocs on 20x95KB (1.9MB) adversarial input runs in under 0.2s", elapsed_total < 0.2, True)
+
+# ---------------------------------------------------------------------------
+# One note per issue and check state (ai-config#6396)
+# ---------------------------------------------------------------------------
+
+
+def append(path, *entries):
+    with open(path, "a", encoding="utf-8") as fh:
+        for entry in entries:
+            fh.write(json.dumps(entry) + "\n")
+
+
+repeat = write_transcript([NAMING])
+check("first edit gets the note", kind_of(run_hook(repeat)), "missing")
+check("the next edit in the same state is silent", kind_of(run_hook(repeat)), "silent")
+append(repeat, FETCH)
+check("a fetch alone is a new state: one more note", kind_of(run_hook(repeat)), "missing")
+check("and then silent again", kind_of(run_hook(repeat)), "silent")
+append(repeat, VIEW, VIEW_CLOSED)
+check("a closed issue still speaks", kind_of(run_hook(repeat)), "closed")
+append(repeat, user("Now implement https://github.com/Morrison-Lab/ai-config/issues/9999"))
+check("another issue gets its own note", warned(run_hook(repeat)), True)
+check("another transcript gets its own note",
+      kind_of(run_hook(write_transcript([NAMING]))), "missing")
 
 if failures:
     sys.exit(f"{failures} failure(s)")

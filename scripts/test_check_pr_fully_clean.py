@@ -1034,7 +1034,7 @@ def main() -> int:
     # CLI agents post under human accounts, but MUST have an authorized association.
     authorized_cli_agent_comment = {
         "createdAt": "2026-08-06T00:00:00Z",
-        "body": "**Claude finished** review\n\n### Verdict\n\n**Ready for merge**\n\n(reviewed at `sha123`)",
+        "body": "### \U0001f916 Antigravity agent report\n\n### Verdict\n\n**Ready for merge**\n\n(reviewed at `sha123`)",
         "author": {"login": "the-repo-owner"},
         "authorAssociation": "OWNER"
     }
@@ -1045,6 +1045,45 @@ def main() -> int:
             "authorized human comment with agent marker DOES satisfy review admission (CLI agents)",
             auth_ok and len(auth_issues) == 0,
         )
+
+    # ai-config#4444: only the Claude workflow's bot writes "**Claude finished",
+    # so a session's own review carrying it stays its poster's.
+    own = {
+        "createdAt": "2026-08-06T00:00:00Z",
+        "body": "**Claude finished** review\n\nI traced the parser and found "
+                "no defects.\n\n### Verdict\n\n**Ready for merge**\n\nReviewed commit: sha123",
+        "author": {"login": "the-repo-owner"},
+        "authorAssociation": "OWNER",
+    }
+    bot_unclean = {
+        "createdAt": "2026-08-05T00:00:00Z",
+        "body": "**Claude finished review**\n\n### Verdict\n\n**Needs more work**\n\n"
+                "Reviewed commit: sha123",
+        "author": {"login": "github-actions"},
+        "authorAssociation": "NONE",
+    }
+    agy_clean = dict(authorized_cli_agent_comment, createdAt="2026-08-07T00:00:00Z")
+
+    def _claude_marker(*comments, reviews=()):
+        data = json.dumps({"comments": list(comments), "reviews": list(reviews)})
+        with patch.object(checker, "run_cmd", return_value=data):
+            return checker.check_review_comments("1167", "sha123", TEST_REPO)
+
+    check("a person's comment with the Claude marker does not meet quorum (#4444)",
+          not _claude_marker(own)[0])
+    own_review = dict(own, submittedAt=own["createdAt"], state="COMMENTED",
+                      commit={"oid": "sha123"})
+    check("nor does a person's formal review with that marker (#4444)",
+          not _claude_marker(reviews=[own_review])[0])
+    check("the same comment from the workflow's bot does (#4444, positive control)",
+          _claude_marker(dict(own, author={"login": "github-actions"}))[0])
+    check("a person's Claude-marked clean does not supersede the bot's not-clean (#4444)",
+          not _claude_marker(bot_unclean, own, agy_clean)[0])
+    check("the bot's own later clean does (#4444, positive control)",
+          _claude_marker(bot_unclean, dict(own, author={"login": "github-actions"}), agy_clean)[0])
+    check("a person's Claude-marked not-clean still blocks (#4444)",
+          not _claude_marker(dict(bot_unclean, author=own["author"], authorAssociation="OWNER"),
+                             agy_clean)[0])
 
     # Regression (PR #2180 round 6): comment with author: None (deleted account) cannot spoof review
     spoofed_null_author_comment = {
@@ -1801,7 +1840,7 @@ def main() -> int:
         check(f"stub: {label} scores {want} (#3495)",
               checker._is_bare_verdict_stub(link + text) is want)
     check("quorum: a person's bare verdict still counts (#3495)",
-          _quorum("**Claude finished** review\n\n### Verdict\n\n**Ready for merge**"
+          _quorum("### \U0001f916 Antigravity agent report\n\n### Verdict\n\n**Ready for merge**"
                   "\n\nReviewed commit: " + stub_sha,
                   "the-repo-owner")[0])
     check("quorum: a bot's formal approval still counts (#3495)",

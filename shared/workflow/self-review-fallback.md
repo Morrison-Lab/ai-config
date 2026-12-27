@@ -312,8 +312,16 @@ Three self-reviews were posted to `ucdavis/hac.sap#37` on 2026-09-03 before
 one counted, and each rejection was diagnosed by guessing at a rule the
 classifier would have answered for free.
 
-- **Do:** open or close the comment with the agent's own marker line, so the
-  first or last line resolves to an agent.
+- **Do:** let a relayed command-line report from another harness (Antigravity, Codex, OpenCode) keep its own marker line first or last,
+  so the comment resolves to that reviewer.
+- **Do:** treat your own fallback review as a way to keep iterating, never as a vote for the merge:
+  it does not count toward the quorum,
+  so when it is the only review, the merge waits for an external review or the maintainer's word for that PR.
+- **Don't:** open or close your own review with `**Claude finished`.
+  Only the Claude review workflow writes that line, always from its bot account,
+  and the checker reads it under a person's login as that person's own comment
+  ([ai-config#4444](https://github.com/Morrison-Lab/ai-config/issues/4444)).
+  Editing a comment so that the checker counts it is getting around the gate, whichever marker you use.
 - **Do:** write `### Verdict: Clean` on one line.
 - **Do:** run the draft through `check-review-body.py` before posting it,
   rather than diagnosing a rejection afterwards.
@@ -330,6 +338,7 @@ and was never admitted, though it quoted the commit correctly at seven
 characters.
 The second opened with the marker, was admitted, and then failed on the split
 verdict heading instead.
+Since [ai-config#4444](https://github.com/Morrison-Lab/ai-config/issues/4444), Claude's marker no longer makes a person's comment count.
 Six fallback reviews across that sweep used the split form; reposting them
 inline moved every PR from `0 bore a verdict, latest = NONE` to
 `1 bore a verdict, latest = clean`, with no change to any review's content.)

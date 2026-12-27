@@ -95,7 +95,9 @@ def _is_clean(body: str, author: str) -> bool:
 
 
 def _identity(body: str, author: str) -> str:
-    return _PR._reviewer_identity(body, author)
+    # GitLab review jobs post under project-access-token logins, which
+    # `_is_bot_author` does not know, so no marker is limited to bots here.
+    return _PR._reviewer_identity(body, author, bot_only_agents=frozenset())
 
 
 def _mr_author(mr: dict) -> str:

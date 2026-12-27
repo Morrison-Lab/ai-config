@@ -428,6 +428,15 @@ REVIEW_AGENT_MARKERS: Dict[str, str] = {
     # A Claude review identifies itself by "**Claude finished" instead.
 }
 
+# Reviewers whose marker only their own bot account writes. The Claude review
+# workflow always posts as github-actions[bot], so "**Claude finished" under a
+# person's login is a session's own text: on macros#117 a session edited its
+# self-review to open that way and the PR read as fully clean (ai-config#4444).
+# Such a comment keeps its poster's identity, so it can neither meet the quorum
+# nor supersede the real Claude review. Antigravity, Codex and OpenCode are not
+# here: their command-line reports are relayed under a person's login.
+BOT_ONLY_AGENTS = frozenset({"Claude"})
+
 # Logins that are one reviewer, never shared. Claude and Antigravity both post
 # as github-actions, so they cannot live here; Jules posts as jules[bot], and
 # its body marker (`verdict: block`) is only present on the not-clean form.
@@ -554,8 +563,12 @@ def has_review_body_marker(body: str) -> bool:
     return any(marker in body_lower for marker in REVIEW_BODY_MARKERS)
 
 
-def _reviewer_identity(body: str, author: str = "") -> str:
+def _reviewer_identity(body: str, author: str = "",
+                       bot_only_agents: "frozenset[str]" = BOT_ONLY_AGENTS) -> str:
     """Stable identity for per-reviewer latest-verdict grouping (#2274).
+
+    A marker in *bot_only_agents* counts only from a bot login, or when the
+    login is unknown (see BOT_ONLY_AGENTS).
 
     GitHub Actions posts Claude and Antigravity under the same bot login, so
     author alone cannot tell two reviewers apart. Exclusive bots (Jules) are
@@ -585,6 +598,8 @@ def _reviewer_identity(body: str, author: str = "") -> str:
     first_line = strip_cited_finding_vocab(strip_code_spans(lines[0])) if lines else ""
     last_line = strip_cited_finding_vocab(strip_code_spans(lines[-1])) if lines else ""
     agent = _detect_review_agent(first_line) or _detect_review_agent(last_line)
+    if agent in bot_only_agents and login and not _is_bot_author(login):
+        agent = None
     if agent:
         return agent
     relayed = _relayed_reviewer_identity(body)

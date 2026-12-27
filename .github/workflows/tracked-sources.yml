@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
       - name: Build the digest from the state of the last one sifted
         id: scan
-        # Shorter than the job's limit: a job that times out is cancelled, and the report below is skipped.
+        # Shorter than the job's limit, so a slow scan fails this step and the report step still runs.
         timeout-minutes: 8
         env:
           GH_TOKEN: ${{ github.token }}

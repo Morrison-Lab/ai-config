@@ -508,6 +508,13 @@ cookieconsent.run({
 <li>text hygiene: <code>check-non-standard-chars</code>, <code>check-typos</code>, <code>check-links</code>.</li>
 </ul>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="va">NLB_GLOBS</span><span class="op">=</span><span class="st">'*.qmd'</span> <span class="va">NLB_BASE_REF</span><span class="op">=</span>origin/main <span class="ex">python3</span> <span class="op">&lt;</span>gha-checkout<span class="op">&gt;</span>/check-new-line-breaks/check-new-line-breaks.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Commit before you run them, since a check that compares two commits, such as <code>check-removed-content</code>, cannot see uncommitted text. <code>hooks/no-push-with-failing-notes-checks.py</code> runs the checks that the repository’s workflows call before each push: the ones with a workflow of their own, and gha’s whole <code>content-checks.yml</code> bundle with the settings in <code>.github/content-checks.yml</code> (<a href="https://github.com/Morrison-Lab/ai-config/issues/4760">ai-config#4760</a>).</p>
+<ul>
+<li><strong>Do:</strong> fix every finding it refuses the push for, then commit and push once.</li>
+<li><strong>Do:</strong> answer the findings it only notes. A check that the PR’s description can clear needs its line there (<code>removed-content-ok: &lt;reason&gt;</code>) when the PR opens, and a warning fails CI where the repository runs the annotation gate.</li>
+<li><strong>Don’t:</strong> read a silent push as “every check passed” when the hook said that some checks could not run or did not finish. CI still runs those.</li>
+<li><strong>Don’t:</strong> expect it to lint R code: run the <a href="../../skills/lint/SKILL.html"><code>lint</code></a> skill for that.</li>
+</ul>
 <p>Then render the page to every format the site builds, and read the rendered output against the prose. A renamed heading changes its anchor: grep the repository for the old <code>#slug</code> before pushing. Checks are diff-scoped. Do not sweep other pages (AGENTS.md, “No sweeps for new rules by default”).</p>
 </section>
 <section id="ship" class="level3">

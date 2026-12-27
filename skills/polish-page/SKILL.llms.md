@@ -112,6 +112,13 @@ Run at least the ones that match the edit, per each check’s `README` or `actio
 NLB_GLOBS='*.qmd' NLB_BASE_REF=origin/main python3 <gha-checkout>/check-new-line-breaks/check-new-line-breaks.py
 ```
 
+Commit before you run them, since a check that compares two commits, such as `check-removed-content`, cannot see uncommitted text. `hooks/no-push-with-failing-notes-checks.py` runs the checks that the repository’s workflows call before each push: the ones with a workflow of their own, and gha’s whole `content-checks.yml` bundle with the settings in `.github/content-checks.yml` ([ai-config#4760](https://github.com/Morrison-Lab/ai-config/issues/4760)).
+
+- **Do:** fix every finding it refuses the push for, then commit and push once.
+- **Do:** answer the findings it only notes. A check that the PR’s description can clear needs its line there (`removed-content-ok: <reason>`) when the PR opens, and a warning fails CI where the repository runs the annotation gate.
+- **Don’t:** read a silent push as “every check passed” when the hook said that some checks could not run or did not finish. CI still runs those.
+- **Don’t:** expect it to lint R code: run the [`lint`](../../skills/lint/SKILL.llms.md) skill for that.
+
 Then render the page to every format the site builds, and read the rendered output against the prose. A renamed heading changes its anchor: grep the repository for the old `#slug` before pushing. Checks are diff-scoped. Do not sweep other pages (AGENTS.md, “No sweeps for new rules by default”).
 
 ### 7. Ship

@@ -14,15 +14,18 @@ What the result covers can:
 
 ## Two questions
 
-**Before adding a part, ask what would be missed without it.**
+**Before adding a part, ask what this task would miss without it.**
 A part is a step, check, layer, option or paragraph.
-If you can name a case, a claim or a requirement, the part is thorough.
-If you cannot, leave it out.
+The part is thorough if you can name a case, claim or requirement of this task that nothing simpler, and nothing already there, covers.
+Otherwise leave it out, or use the simpler thing.
 
 **Before skipping or shortening a part, ask what the result loses.**
-If it loses nothing, because the part repeats another or a cheaper method gives the same answer, the cut is efficient.
+If it loses nothing, because a cheaper method gives the same answer with the same evidence, the cut is efficient.
 If it loses a case, a check or a requirement, the cut is lazy: do the part.
-When a real limit forces the cut, say in the report what was left out.
+An independent second check, such as a review after a passing test, is not a repeat: it catches what the first one misses ([`defense-in-depth`](defense-in-depth.md)).
+
+Admitting a lazy cut does not make it efficient.
+When something outside your control stops you from doing a part, such as access you do not have, name that limit and the part in the report, and file an issue for the rest.
 
 The two questions are independent, so work can fail both.
 A workaround with many moving parts that avoids fixing the cause is convoluted and lazy at once.
@@ -30,7 +33,8 @@ A workaround with many moving parts that avoids fixing the cause is convoluted a
 ## Neither word excuses the other fault
 
 - **Do:** check every item, by the simplest method that really checks it, such as one script over all the files instead of a separate look at each.
-- **Do:** reuse a result that is still valid, and say that you reused it.
+- **Do:** reuse a result when you have confirmed that its inputs have not changed, such as a test run on the same commit, and say that you reused it.
+  Query live state, such as a PR's checks, again each time.
 - **Do:** state a result briefly after checking it fully.
   A short report is not a lazy one.
 - **Don't:** call extra machinery, repeated passes over unchanged work, or a longer report "thorough".

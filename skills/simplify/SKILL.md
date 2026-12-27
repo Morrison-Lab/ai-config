@@ -81,6 +81,9 @@ unreachable.
   (prose and math too, not just code). Run this skill when code just
   became unreachable; the fragment's check applies continuously, to code
   that is fully reachable but more complex than it needs to be.
+- [`thorough-not-convoluted`](../../shared/principles/thorough-not-convoluted.md):
+  the test for what a simplification may drop.
+  Keep a part that covers a case, claim or requirement of the task that nothing simpler covers.
 - **`tidy`** — the broader on-demand code audit (5 axes, one of which is
   "Simplify"); this skill is narrower and specifically about dead-code
   removal after a context change.

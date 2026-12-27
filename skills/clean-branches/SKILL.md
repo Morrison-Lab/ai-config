@@ -48,6 +48,23 @@ the **local** pass (step 8). A branch can need both — e.g. delete the remote r
 
 ## Procedure
 
+**On GitHub, let the scripts classify and delete.**
+[`scripts/clean-git-plan.py`](../../scripts/clean-git-plan.py) applies step 3's and step 8's tests to every local and remote branch, reads the pull requests over REST (so it works in a cloud session), and prints one JSON row per branch with its `action`.
+[`scripts/clean-git-execute.py`](../../scripts/clean-git-execute.py) deletes what the confirmed plan names, after checking each branch again.
+
+```bash
+TMP=$(mktemp -d); REPO=/path/to/the/checkout
+git -C "$REPO" for-each-ref --format='%(objectname) %(refname)' refs/remotes/origin > "$TMP/pre-prune-refs.txt"
+git -C "$REPO" fetch --prune origin
+python3 scripts/clean-git-plan.py --repo "$REPO" | jq 'map(.worktrees = [])' > "$TMP/plan.json"
+python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)"   # dry run; add --execute once confirmed
+```
+
+Run them from an ai-config checkout.
+The `jq` step drops the plan's worktree rows; [`clean-git`](../clean-git/SKILL.md) cleans both.
+What stays with you: the confirmation in step 4, the "f" test on each `flag` row, and steps 6 and 7 (rebasing stale branches, opening pull requests for orphaned work).
+The numbered steps below say why each test exists, and are the whole procedure on GitLab.
+
 ### 1. Detect the forge
 
 ```bash

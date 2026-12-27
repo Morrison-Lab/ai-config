@@ -144,16 +144,23 @@ ASSERT = [
     r"\b(?:is|was|are|were|remains?|stays?|sits?)\s+(?:still\s+)?untracked\b",
     r"\bstill\s+needs\s+a\s+tracking\s+issue\b",
     r"\bi\s+owe\b[^.!?\n]{0,60}\ban\s+issue\b",
-    # Work deferred in a status line: "held until the split settles".
-    # issue-first.md's "Say which parts you deferred" requires the tracking
-    # issue in the same reply (Ezra, 2026-12-09: "filed?" after a reply
-    # held per-chapter video work with no issue). Phrase-bound, so "waiting
-    # on CI" and "held the PR open" do not match.
+]
+RX_ASSERT = re.compile("|".join(ASSERT), re.I)
+
+# Work deferred in a status line: "held until the split settles".
+# issue-first.md's "Say which parts you deferred" requires the tracking
+# issue in the same reply (Ezra, 2026-12-09: "filed?" after a reply
+# held per-chapter video work with no issue). Phrase-bound, so "waiting
+# on CI" and "held the PR open" do not match. These words name no issue, so
+# they count only in a session that has used a repository: copying someone's
+# own files and holding some back has no tracker to file in (ai-config#6746).
+DEFERRED = [
     r"\b(?:held|deferred|parked|postponed)\s+(?:until|till)\b",
     r"\bholding\s+(?:[\w-]+\s+){0,5}(?:until|till)\b",
     r"\bon\s+hold\s+(?:until|till)\b",
 ]
-RX_ASSERT = re.compile("|".join(ASSERT), re.I)
+RX_DEFERRED = re.compile("|".join(DEFERRED), re.I)
+RX_REPO_COMMAND = re.compile(r"(?<![\w./-])(?:git|gh|glab)\s+[a-z-]")
 
 # The sibling's own RX_ALREADY recognizes `#123`-shaped citations; it has
 # no URL form, so a reply citing a plain issue URL (no `#N`, no
@@ -162,21 +169,50 @@ RX_ASSERT = re.compile("|".join(ASSERT), re.I)
 RX_ALREADY_URL = re.compile(r"https?://\S*/issues/\d+", re.I)
 
 
+def uses_repository(path):
+    """True when a tool call in the transcript ran git, gh or glab, or used a
+    GitHub server. An unreadable transcript counts as True, so the note stays."""
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as fh:
+            lines = fh.readlines()
+    except OSError:
+        return True
+    for line in lines:
+        try:
+            content = (json.loads(line).get("message") or {}).get("content")
+        except (ValueError, AttributeError):
+            continue
+        for block in content if isinstance(content, list) else ():
+            if not isinstance(block, dict) or block.get("type") != "tool_use":
+                continue
+            if "github" in str(block.get("name") or "").lower():
+                return True
+            tool_input = block.get("input")
+            command = tool_input.get("command") if isinstance(tool_input, dict) else None
+            if isinstance(command, str) and RX_REPO_COMMAND.search(command):
+                return True
+    return False
+
+
 def main() -> int:
     if visible_prose is None or scan is None or RX_ALREADY is None:
         return 0  # sibling unavailable; degrade to silence
 
     try:
         payload = json.load(sys.stdin)
-        last_file, last_say, text = scan(payload.get("transcript_path") or "")
+        transcript = payload.get("transcript_path") or ""
+        last_file, last_say, text = scan(transcript)
     except Exception:
         return 0  # fail open
 
     if not text:
         return 0
-    hit = RX_ASSERT.search(visible_prose(text))
+    prose = visible_prose(text)
+    hit = RX_ASSERT.search(prose)
     if not hit:
-        return 0
+        hit = RX_DEFERRED.search(prose)
+        if not hit or not uses_repository(transcript):
+            return 0
     # The message already cites the issue, so the gap is recorded, not
     # merely reported. Checked against the RAW text (not the fence-stripped
     # prose), the same way the sibling checks its own RX_ALREADY, since a

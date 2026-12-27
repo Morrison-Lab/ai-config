@@ -1605,6 +1605,13 @@ Flag such a figure with no 3D view.
 gha's `check-contour-3d` sees only contour calls, so this review is the gate.
 See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md) and psw's [3D graphs](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-3d-graphs) section.
 
+## Discrete CDF or quantile plot without its jumps
+
+On a diff that adds or edits a plot of a discrete distribution's CDF or quantile function, check that each flat piece is its own segment, with a closed dot at the end that holds the value, an open dot at the other, and no vertical line between pieces.
+A CDF's closed dot is at the top of each jump, and a quantile function's is at the bottom.
+gha's `check-cdf-steps` warns only on step calls in a chunk that names the function, and it cannot read the dots, so look at the rendered figure.
+See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md).
+
 ## Do bullet placed after a Don't
 
 Flag a new Do/Don't pair that only a blank line separates from a bullet list above it, since the two render as one list.

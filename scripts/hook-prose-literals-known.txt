@@ -28,7 +28,7 @@ flag-unassigned-worktree.py 2
 flag-unattributable-reviewer-request.py 1
 flag-unchained-branch-switch.py 1
 flag-unchanged-test-sibling.py 1
-flag-uncited-rebuttal.py 3
+flag-uncited-rebuttal.py 2
 flag-uncounted-comment-claims.py 1
 flag-unfiled-issue.py 1
 flag-unmeasured-digest.py 2

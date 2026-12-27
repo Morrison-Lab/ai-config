@@ -209,7 +209,7 @@ class FakeNotes:
     def ensure_gha(self, ref):
         return self.gha_dir
 
-    def terms_from(self, git_root, call):
+    def terms_from(self, git_root, call, gha_dir):
         return []
 
 

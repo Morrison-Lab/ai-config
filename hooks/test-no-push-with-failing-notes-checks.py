@@ -123,7 +123,20 @@ def stub_dir():
     return g
 
 
+# The arms of the `case` in gha's check-term-links.yml, as of v3 on 2026-12-27.
+TERMS_CASE = """            case "$repo_lc" in
+              morrison-lab/pds | morrison-lab/cds | morrison-lab/mcs) TERMS_FROM="Morrison-Lab/mds" ;;
+              morrison-lab/sds | morrison-lab/ids) TERMS_FROM="Morrison-Lab/mds Morrison-Lab/pds" ;;
+              morrison-lab/lds | morrison-lab/rme) TERMS_FROM="Morrison-Lab/mds Morrison-Lab/pds Morrison-Lab/sds" ;;
+              # dds (deep learning) builds on lds
+              morrison-lab/mlg | morrison-lab/dds) TERMS_FROM="Morrison-Lab/mds Morrison-Lab/pds Morrison-Lab/sds Morrison-Lab/lds" ;;
+              *) TERMS_FROM="" ;;
+            esac
+"""
 GHA = stub_dir()
+os.makedirs(os.path.join(GHA, ".github", "workflows"))
+TERMS_WORKFLOW = os.path.join(GHA, ".github", "workflows", "check-term-links.yml")
+open(TERMS_WORKFLOW, "w", encoding="utf-8").write(TERMS_CASE)
 LOG = tempfile.mkdtemp(prefix="npc-log-")
 fails = []
 
@@ -322,7 +335,19 @@ env_tl = json.load(open(os.path.join(LOG, "check-term-links.py.env"), encoding="
 # ai-config#6173: gha gives dds the four sites it gives mlg.
 expect("T37b dds gets mds, pds, sds and lds as terms dirs, as CI does",
        env_tl.get("TERM_LINKS_TERMS_DIRS"), " ".join(os.path.join(terms_root, s) for s in ("mds", "pds", "sds", "lds")))
-none =make_repo({"check-term-links.yml": WORKFLOW.replace("whole-tree:", "terms-from: none\n      whole-tree:")})
+# ai-config#6175: the sites come from gha's workflow, so a change there needs no edit here.
+open(TERMS_WORKFLOW, "w", encoding="utf-8").write(TERMS_CASE.replace("morrison-lab/mlg | ", "").replace(
+    'dds) TERMS_FROM="Morrison-Lab/mds ', 'dds) TERMS_FROM="'))
+run("git push origin feat", dds, 0, extra={"PUSH_CHECK_TERMS_ROOT": terms_root})
+env_tl = json.load(open(os.path.join(LOG, "check-term-links.py.env"), encoding="utf-8"))
+expect("T37c a site gha drops is dropped here",
+       env_tl.get("TERM_LINKS_TERMS_DIRS"), " ".join(os.path.join(terms_root, s) for s in ("pds", "sds", "lds")))
+os.remove(TERMS_WORKFLOW)
+verdict, out = run("git push origin feat", dds, 0, extra={"PUSH_CHECK_TERMS_ROOT": terms_root})
+expect("T37d an unreadable list of sites is reported",
+       (verdict, "could not read which sites" in str(out)), ("NOTE", True))
+open(TERMS_WORKFLOW, "w", encoding="utf-8").write(TERMS_CASE)
+none = make_repo({"check-term-links.yml": WORKFLOW.replace("whole-tree:", "terms-from: none\n      whole-tree:")})
 git(none, "remote", "add", "origin", "https://github.com/Morrison-Lab/lds.git")
 run("git push origin feat", none, 0, extra={"PUSH_CHECK_TERMS_ROOT": terms_root})
 env_tl = json.load(open(os.path.join(LOG, "check-term-links.py.env"), encoding="utf-8"))
@@ -592,6 +617,15 @@ expect("T105 a line that starts ./.gha/ is read like one that starts .gha/",
 _, out = run("git push origin feat", make_repo({"cluster-checks.yml": BUNDLED.replace(CMD, "bash -c `" + "z" * 5000)}), 0)
 expect("T106 a note holds a short piece of the line's text, with no backtick from it",
        (len(out["systemMessage"]) < 1200, "bash -c 'zz" in out["systemMessage"]), (True, True))
+# A check-term-links line that is refused before any gha fetch must still reach the notes.
+ONE_LINE = BUNDLED[:BUNDLED.index(LINE)] + LINE.replace("check-avoided-words", "check-term-links").replace(FAIL, FAIL + " stray")
+terms_line = make_repo({"cluster-checks.yml": ONE_LINE})
+git(terms_line, "remote", "add", "origin", "https://github.com/Morrison-Lab/dds.git")
+verdict, out = run("git push origin feat", terms_line, 0, extra=NO_TERMS)
+expect("T106b a refused check-term-links line gets a note",
+       (verdict, "check-term-links could not run locally" in out.get("systemMessage", "")), ("NOTE", True))
+expect("T106c and no second note about its sites, since no gha checkout was read for it",
+       "could not read which sites" in out.get("systemMessage", ""), False)
 twice = make_repo({"cluster-checks.yml": BUNDLED.replace(LINE, LINE.replace(FAIL, FAIL + " stray") + LINE)})
 verdict, out = run("git push origin feat", twice, 1)
 expect("T107 a refused line does not hide a later runnable one with the same name",

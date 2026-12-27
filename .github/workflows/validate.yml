@@ -898,7 +898,7 @@ jobs:
           if [ -f "$(git rev-parse --git-dir)/shallow" ]; then
             git fetch --quiet --unshallow origin || true
           fi
-          git fetch --quiet origin "$BASE" || true
+          bash scripts/fetch-ci-base.sh "$BASE" || true
           GATE=""
           if REV="$(git merge-base HEAD FETCH_HEAD 2>/dev/null)"; then
             echo "baseline: merge base with origin/$BASE ($REV)"
@@ -1012,8 +1012,10 @@ jobs:
         # pushing a prose change. Needs history to diff, so it fetches the base.
         run: |
           git fetch --quiet --unshallow origin || true
-          git fetch --quiet origin "${{ github.base_ref || github.event.repository.default_branch }}"
+          bash scripts/fetch-ci-base.sh "${{ github.base_ref || github.event.repository.default_branch }}"
           python3 scripts/check-bare-forge-refs.py --advisory FETCH_HEAD
+      - name: Run fetch-ci-base tests
+        run: python3 scripts/test_fetch_ci_base.py
       - name: Run check-bare-forge-refs tests
         run: python3 scripts/test_check_bare_forge_refs.py
       - name: List new raises that a caller in the same file swallows (advisory)
@@ -1022,7 +1024,7 @@ jobs:
         # cannot diff or parse. Needs history to diff, so it fetches the base.
         run: |
           git fetch --quiet --unshallow origin || true
-          git fetch --quiet origin "${{ github.base_ref || github.event.repository.default_branch }}"
+          bash scripts/fetch-ci-base.sh "${{ github.base_ref || github.event.repository.default_branch }}"
           python3 scripts/check-caught-raises.py FETCH_HEAD
       - name: List spacing and elapsed-time slips in added Markdown (advisory)
         # ai-config#3396. Advisory because a measured duration may be the point
@@ -1030,7 +1032,7 @@ jobs:
         # diff, so it fetches the base.
         run: |
           git fetch --quiet --unshallow origin || true
-          git fetch --quiet origin "${{ github.base_ref || github.event.repository.default_branch }}"
+          bash scripts/fetch-ci-base.sh "${{ github.base_ref || github.event.repository.default_branch }}"
           python3 scripts/check-added-prose.py FETCH_HEAD
       - name: Run check-added-prose tests
         run: python3 scripts/test_check_added_prose.py
@@ -1054,7 +1056,7 @@ jobs:
         # Needs history to diff, so it fetches the base.
         run: |
           git fetch --quiet --unshallow origin || true
-          git fetch --quiet origin "${{ github.base_ref || github.event.repository.default_branch }}"
+          bash scripts/fetch-ci-base.sh "${{ github.base_ref || github.event.repository.default_branch }}"
           python3 scripts/check-do-dont-order.py --strict --base-ref FETCH_HEAD
       - name: Run check-do-dont-order tests
         run: python3 scripts/test_check_do_dont_order.py
@@ -1064,7 +1066,7 @@ jobs:
         # Needs history to diff, so it fetches the base.
         run: |
           git fetch --quiet --unshallow origin || true
-          git fetch --quiet origin "${{ github.base_ref || github.event.repository.default_branch }}"
+          bash scripts/fetch-ci-base.sh "${{ github.base_ref || github.event.repository.default_branch }}"
           python3 scripts/check-psw-home.py FETCH_HEAD
       - name: Run check-psw-home tests
         run: python3 scripts/test_check_psw_home.py
@@ -1154,12 +1156,12 @@ jobs:
           # when the base commit is absent, so a shallow clone here would turn
           # the gate vacuous without turning anything red.
           fetch-depth: 0
-      - name: Check that the base branch was fetched
-        # Every step below diffs against this ref, and two of them only warn
+      - name: Fetch the base branch
+        # Every step below diffs against origin/<base>, and two of them only warn
         # when it is missing, so its absence fails the job here (ai-config#7412).
-        run: >-
-          git rev-parse --verify
-          "origin/${{ github.base_ref || github.event.repository.default_branch }}^{commit}"
+        run: |
+          bash scripts/fetch-ci-base.sh "${{ github.base_ref || github.event.repository.default_branch }}"
+          git rev-parse --verify "origin/${{ github.base_ref || github.event.repository.default_branch }}^{commit}"
       - name: Check that a dispatched run's PR targets the default branch
         # A dispatch has no base_ref, so the steps below diff against the
         # default branch, which is the wrong base for a stacked PR.

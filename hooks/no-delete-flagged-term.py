@@ -128,7 +128,7 @@ def flagged(git_root: str, rel: str, lines: set, notes) -> list[tuple[int, str]]
             env[spec["prefix"] + spec["inputs"][k]] = v
     env["TERM_LINKS_FAIL"] = "false"
     dirs = []
-    for slug in notes.terms_from(git_root, call):
+    for slug in notes.terms_from(git_root, call, gha):
         cached = os.path.join(notes.TERMS_CACHE, slug.replace("/", "__"))
         if os.path.isdir(cached):
             dirs.append(cached)

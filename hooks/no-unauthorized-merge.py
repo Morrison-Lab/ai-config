@@ -7077,8 +7077,11 @@ def _headless_includes(lines: list) -> list | None:
         if fence:
             if s and set(s) == {fence[0]} and len(s) >= len(fence) and line[0] == fence[0]:
                 fence = None
-            elif re.search(r"\basis\b", line) or _LOADS_TEXT.search(line):
-                return None  # the chunk may print a heading, or load a file
+            elif (re.search(r"\basis\b", line) or _LOADS_TEXT.search(line)
+                    or s.startswith(fence)):
+                # The chunk may print a heading or load a file, or Pandoc may
+                # end it at this line.
+                return None
             continue
         if not s:
             continue
@@ -7094,10 +7097,15 @@ def _headless_includes(lines: list) -> list | None:
         if div:
             attrs = div.group(2)
             named = bool(attrs) and not attrs.startswith(":")
+            # An opener Pandoc reads as text would leave its `:::` to close a
+            # div of the page that includes this file.
+            if named and not (_valid_opener(attrs) and (
+                    after_break or _DIV_FENCE.fullmatch(lines[i - 1].strip()))):
+                return None
             depth += 1 if named else -1
             if depth < 0:
                 return None
-            title = named and after_break and _valid_opener(attrs) and _titled_div(attrs)
+            title = named and after_break and _titled_div(attrs)
             continue
         bare = strip_comments(line)
         if _SUB_HTML.search(bare) or "-->" in bare:

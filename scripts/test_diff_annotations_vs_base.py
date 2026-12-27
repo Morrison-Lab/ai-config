@@ -74,6 +74,16 @@ for name, want in (("Dependabot", 0), ("lint", 2)):
     check(f"an unfinished {name} run on the base exits {want}",
           code == want and ("skipped 1 unfinished Dependabot" in out) == (want == 0))
 
+    def left_behind(path, name=name, one_pending=one_pending):
+        data = one_pending(path)
+        if "/commits/" in path:
+            data["check_runs"] = [dict(r, conclusion="success", completed_at="2026-12-27T23:21:45Z")
+                                  for r in data["check_runs"]]
+        return data
+    code, out = run(ARGS, left_behind)
+    check(f"a {name} run GitHub left in_progress after it ended is compared (ai-config#5637)",
+          code == 0 and "skipped" not in out)
+
 # A run at GitHub's cap is compared by its log too (ai-config#6883).
 tenfold = [ann(f"kept {i}") for i in range(10)]
 capped_api = fake_api({"b" * 40: [("lint", tenfold)], "a" * 40: [("lint", tenfold)]})

@@ -12697,9 +12697,11 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
 
     def base_router(head_anns, base_anns, base_status="completed", rid=77):
         def runs(status, rid, count):
+            ended = status == "completed"
             return {"total_count": 1, "check_runs": [
                 {"id": rid, "name": "lint", "status": status,
-                 "conclusion": "success", "completed_at": "2026-11-12T22:02:00Z",
+                 "conclusion": "success" if ended else None,
+                 "completed_at": "2026-11-12T22:02:00Z" if ended else None,
                  "html_url": "https://github.com/o/r/actions/runs/9/job/9",
                  "output": {"annotations_count": count}}]}
         # A distinct head id per case: the annotation cache is keyed by id.

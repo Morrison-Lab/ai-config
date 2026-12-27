@@ -185,6 +185,10 @@ CASES = [
      "Read docs/no.md, then label the equations in lds, mds and pds.", True, {}),
     ("a user order after a file name grants the sweep",
      [wake("Read defect-sweep.yml and sweep all the notes repos")], WIDE, False, {}),
+    ("an R script's name is read whole", [DO_THAT],
+     "Read defect-sweep.R and defect-sweep.Rmd, then fix the clip.", False, {}),
+    ("a capital after a period still starts a sentence", [DO_THAT],
+     "Do not wait.Sweep the pages.", True, {}),
     ("another tool is not checked", [DO_THAT], WIDE, False, {"tool": "Bash", "field": "command"}),
 ]
 

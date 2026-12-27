@@ -75,9 +75,11 @@ DESCRIBE = re.compile(r"\b(?:incident|what\s+happened|summari[sz]\w*|describ\w*|
 # A token that is a path or file name: "claude/sweep-fix", "repo-wide-settings.md",
 # "skills/repo-wide/SKILL.md". "notes/repos" and "full-sweep" are not.
 PATH_TOKEN = re.compile(r"\.\w|_|/.*/|/.*-|-.*/")
+# A file extension: lowercase, or one of R's capitalized ones. "done.Then" holds none.
+EXTENSION = r"(?:[a-z]{1,8}|R|Rd|Rmd|Rnw|Rproj|RData|MD)\b"
 # What follows a repo name that only begins a file name, as in "lds/chapters/foo.qmd".
 # "lds/mds/pds", "Morrison-Lab/lds" and "lds/chapters" still name the repo.
-FILE_TAIL = re.compile(r"[\w/-]*\.[A-Za-z]")
+FILE_TAIL = re.compile(r"[\w/-]*\." + EXTENSION)
 OFFER = re.compile(
     r"\b(?:offer|follow[- ]?up|suggest|propose|ask\s+(?:the\s+user|ezra|him|them)|file\s+an?\s+issue)\w*",
     re.I)
@@ -86,7 +88,7 @@ BACKLOG_SKILL = re.compile(r"(?:^|\s)/?(?:gia|gii|gip|gmd|giardia|ardia|ardiaei)
 REVIEWERS = {"adversarial-reviewer", "ai-config:adversarial-reviewer"}
 # A period inside a file name ("defect-sweep.yml") does not end a sentence. Cut there, the
 # clause would hold "defect-sweep" with no sign that it is a file (ai-config#6250).
-SENTENCE = re.compile(r"(?:[^.!?\n]|(?<=[\w-])\.(?=[a-z]{1,5}\b))+[.!?]*")
+SENTENCE = re.compile(r"(?:[^.!?\n]|(?<=[\w-])\.(?=" + EXTENSION + r"))+[.!?]*")
 CLAUSE = re.compile(r"[,;:]")
 CARD_BROAD = re.compile(r"\bsweep|\ball\s+(?:the\s+)?(?:notes\s+)?repos|\beverywhere\b", re.I)
 

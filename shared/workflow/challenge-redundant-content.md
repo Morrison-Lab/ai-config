@@ -14,7 +14,7 @@ A merge that drops a distinctive part is worse than the duplication, so name
 those parts in the finding.
 Content that only looks similar repeats nothing, and is no finding.
 
-- **Do:** "Sections 2 and 5 both explain the merge order.
+- **Do:** in a review of a guide, "Sections 2 and 5 both explain the merge order.
   Keep section 2's, move section 5's hotfix case into it, and link section 2 from section 5."
 - **Don't:** pass over two explanations because one of them has an extra case.
 - **Don't:** delete a copy without moving what only it says.

@@ -38,6 +38,10 @@ A repository's `CLAUDE.md` pre-commit checklist usually names this step.
      Install `lms` at the commit the workflow pins as `lms-ref`: `Rscript -e 'remotes::install_github("Morrison-Lab/psc/lms@<lms-ref>")'`.
    - Otherwise lint against the repository's `.lintr` or `.lintr.R`, which `lintr::lint()` reads by itself.
 
+   Where the repository calls gha's `lint-changed-lines.yml`, `hooks/no-push-with-failing-notes-checks.py` runs that lint before each push, on the added lines and with the linters at `lms-ref`, and denies the push on a finding.
+   Any note from it that the lint could not run means that the code is unchecked, so run the next step by hand.
+   It gives one when R or a linter package is missing, a changed file has uncommitted edits, the branch changes a `.lintr` file, or the workflow lints a subfolder.
+
 3. **Lint each changed file by path.**
 
    ```sh

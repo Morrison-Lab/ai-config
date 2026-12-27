@@ -782,6 +782,43 @@ if real:
     verdict, _ = run("git push origin feat", r, 0, gha=real)
     expect("R6 real self-credits script denies that credit once committed", verdict, "DENY")
 
+# gha's changed-line R lint (ai-config#7603). scripts/test_changed_r_lint.py covers the module;
+# this pins that the hook reads the workflow and passes on what the lint says.
+R_LINT = """name: Lint changed lines
+on:
+  pull_request:
+jobs:
+  lint:
+    uses: Morrison-Lab/gha/.github/workflows/lint-changed-lines.yml@v3
+    with:
+      file-pattern: '[.]([Rr]|[Rr]md|[Qq]md)$'
+      install-package: false
+"""
+r_bin = tempfile.mkdtemp(prefix="npc-r-")
+with open(os.path.join(r_bin, "Rscript"), "w", encoding="utf-8") as handle:
+    handle.write("""#!/bin/sh
+case "$1 $2" in
+  "--no-init-file "*/lint-changed-lines.R) ;;
+  *) echo "unexpected call: $*" >&2; exit 9 ;;
+esac
+if [ -n "$STUB_LINT" ]; then echo "$STUB_LINT"; exit 1; fi
+""")
+os.chmod(os.path.join(r_bin, "Rscript"), 0o755)
+r_path = {"PATH": r_bin + os.pathsep + os.environ["PATH"]}
+r_repo = make_repo({"lint-changed-lines.yaml": R_LINT})
+verdict, _ = run("git push origin feat", r_repo, extra=r_path)
+expect("R1 clean R code stays silent", verdict, "silent")
+lint_line = "::warning file=a.qmd,line=1,col=1::[assignment_linter] Use <-."
+verdict, out = run("git push origin feat", r_repo, extra={**r_path, "STUB_LINT": lint_line})
+expect("R2 a lint on a changed line denies", verdict, "DENY")
+expect("R3 the reason names the lint",
+       "assignment_linter" in out["hookSpecificOutput"]["permissionDecisionReason"], True)
+verdict, out = run("git push origin feat", r_repo, extra={**r_path, "STUB_LINT": "no package called lintr"})
+expr_repo = make_repo({"lint-changed-lines.yaml": R_LINT.replace("'[.]([Rr]|[Rr]md|[Qq]md)$'", "${{ vars.PATTERN }}")})
+_, expr_out = run("git push origin feat", expr_repo, extra={**r_path, "STUB_LINT": lint_line})
+expect("R5 an input only CI knows is a note", "`file-pattern` input is not a plain value" in json.dumps(expr_out), True)
+expect("R4 an R error is a note", (verdict, "lint-changed-lines could not run locally" in json.dumps(out)), ("NOTE", True))
+
 if fails:
     sys.exit("FAILED:\n" + "\n".join(fails))
 print("all passed")

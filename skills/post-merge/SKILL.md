@@ -445,6 +445,7 @@ conflicting PR can sit in `UNKNOWN` and get missed if you filter for
    ```
    Then leave the worktree in a call of its own, `cd <main checkout>`,
    and in the next call run `git worktree remove .claude/worktrees/pr-<N>`.
+   Keep the local branch: this pull request is still open, so the branch is not merged.
 
 8. **Unclaim** with a brief resolution summary:
    ```bash

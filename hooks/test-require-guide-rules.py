@@ -2,6 +2,7 @@
 """Tests for require-guide-rules.py (the psc and pdv read-before-edit gate)."""
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -96,6 +97,42 @@ check("Bash cat reads discharge", run(edit("/repo/R/f.R", bash)) is None)
 ls = [("Bash", {"command": "ls /home/u/psc/chapters/%s/" % n})
       for n in ("coding-style", "coding-practices")]
 check("Bash ls does not discharge", run(edit("/repo/R/f.R", ls)) is not None)
+RAW = " -H 'Accept: application/vnd.github.raw'"
+
+
+def gh_api(tail):
+    """A `gh api` call on each psc chapter's folder, ending in `tail` (ai-config#6595)."""
+    return [("Bash", {"command": "gh api repos/Morrison-Lab/psc/contents/chapters/%s%s" % (n, tail)})
+            for n in ("coding-style", "coding-practices")]
+
+
+check("a gh api call that prints a chapter file discharges",
+      run(edit("/repo/R/f.R", gh_api("/naming.qmd" + RAW))) is None)
+check("its error output may be merged",
+      run(edit("/repo/R/f.R", gh_api("/naming.qmd" + RAW + " 2>&1"))) is None)
+check("its error output may be dropped, and the call may continue on a second line",
+      run(edit("/repo/R/f.R", gh_api("/naming.qmd \\\n " + RAW + " 2>/dev/null"))) is None)
+check("a gh api call with --silent does not discharge",
+      run(edit("/repo/R/f.R", gh_api("/naming.qmd --silent" + RAW))) is not None)
+mixed = [("Bash", {"command": " && ".join(
+    "gh api repos/Morrison-Lab/pdv/contents/chapters/%s.qmd%s" % pair for pair in (
+        ("colors", RAW), ("legends", " --jq .sha"), ("interactive-figures", " --jq .sha")))})]
+mixed_missing = reason(run(edit("/repo/chapters/a.qmd", mixed, OJS_FIG)))
+check("only the chapter a gh api call prints counts, not others named beside it",
+      "pdv/colors.qmd" not in mixed_missing and "pdv/legends.qmd" in mixed_missing)
+check("a gh api listing does not discharge",
+      run(edit("/repo/R/f.R", gh_api(" --jq '.[].name'"))) is not None)
+check("a gh api call without the raw media type does not discharge",
+      run(edit("/repo/R/f.R", gh_api("/naming.qmd --jq .sha"))) is not None)
+check("a gh api call that saves the file does not discharge",
+      run(edit("/repo/R/f.R", gh_api("/naming.qmd" + RAW + " > /tmp/x.qmd"))) is not None)
+check("the deny reason gives the command that prints a psc file",
+      "`gh api repos/Morrison-Lab/psc/contents/chapters/coding-style/<file>.qmd" + RAW + "`"
+      in reason(run(edit("/repo/R/f.R", []))))
+pdv_commands = [("Bash", {"command": c}) for c in re.findall(
+    r"With no checkout: `([^`]+)`", reason(run(edit("/repo/chapters/a.qmd", [], OJS_FIG))))]
+check("the pdv commands in the deny reason discharge the gate as written",
+      len(pdv_commands) == 3 and run(edit("/repo/chapters/a.qmd", pdv_commands, OJS_FIG)) is None)
 check("non-psc read does not count",
       run(edit("/repo/R/f.R", [("Read", {"file_path": "/x/coding-style/_a.qmd"}),
                                ("Read", {"file_path": "/x/coding-practices/_a.qmd"})])) is not None)

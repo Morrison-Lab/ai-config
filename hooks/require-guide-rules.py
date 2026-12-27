@@ -29,7 +29,8 @@ A read-shaped call naming the chapter under a `psc` or `pdv` directory,
 `morrison-lab.github.io/<guide>` or `Morrison-Lab/<guide>` (for pdv, its old
 name `vds` counts too, since older clones keep that directory name): a Read, a WebFetch,
 a GitHub file-contents call, or a Bash command using a read command (cat,
-head, sed, grep, curl and the like). An Edit, a Write, or a Bash `ls` that
+head, sed, grep, curl and the like) or a `gh api` call that prints a chapter
+file (ai-config#6595). An Edit, a Write, or a Bash `ls` that
 merely names the path does not count. psc's chapter `.qmd` files are only lists
 of `include` lines, so a read of one does not count either (ai-config#6825):
 read the rendered page, or a subfile under `chapters/<chapter>/`. The deny reason lists the paths and
@@ -37,7 +38,9 @@ URLs, so the next call can read them and retry.
 
 Exempt: files under `memories/`, `shared/` and `outtakes/`, which hold no
 running code or figures, and test files of hooks (`hooks/test-*.py`), whose
-payloads quote chunk and figure markers as data.
+payloads quote chunk and figure markers as data. A scratch file is not exempt:
+its path cannot show whether the code will be copied into a repository, and one
+read of the chapters covers the whole session (ai-config#6595).
 
 Fails OPEN and SILENT on any payload, transcript or parse trouble: a wedged
 session is worse than a missed gate.
@@ -87,6 +90,9 @@ EDIT_TOOLS = {"Write", "Edit", "MultiEdit"}
 READ_TOOLS = {"Read", "WebFetch", "mcp__github__get_file_contents"}
 READ_CMD_RE = re.compile(
     r"(?:^|[;&|(\s])(?:cat|bat|head|tail|less|more|sed|awk|grep|rg|nl|view|curl|wget)\s")
+# `gh api` prints a file only with the raw media type (ai-config#6595).
+GH_FILE_RE = re.compile(r"\bgh\s+api\b.*/contents/chapters/[^\s'\"]*\.qmd\b")
+GH_RAW_RE = re.compile(r"\bvnd\.github\.(?:v3\.)?raw\b")
 EXEMPT_RE = re.compile(r"(?:^|/)(?:memories|shared|outtakes)/|(?:^|/)hooks/test-[^/]*\.py$")
 CODE_EXT_RE = re.compile(r"\.(?:R|r|py|jl)$")
 DOC_EXT_RE = re.compile(r"\.(?:qmd|Rmd|rmd|md)$")
@@ -144,6 +150,15 @@ def source_re(guide):
         re.I)
 
 
+def gh_prints(command):
+    """The `gh api` calls in `command` that print a chapter file, not a listing or a saved copy."""
+    # A backslash that continues the line reads as a slash here: see chapters_read.
+    joined = re.sub(r"\s[\\/]\n", " ", command)
+    parts = re.split(r"[;|\n]|&&", re.sub(r"2>\s*(?:&1|/dev/null)", "", joined))
+    return " ".join(p for p in parts if GH_FILE_RE.search(p) and GH_RAW_RE.search(p)
+                    and ">" not in p and "--silent" not in p)
+
+
 def chapters_read(transcript_path, guides, own=False):
     seen = set()
     sources = {g: source_re(g) for g in guides}
@@ -158,7 +173,7 @@ def chapters_read(transcript_path, guides, own=False):
         text = text.replace("\\", "/")
         if tool == "Bash":
             if not READ_CMD_RE.search(text):
-                continue
+                text = gh_prints(text)  # only the calls that print a chapter count
         elif tool not in READ_TOOLS:
             continue
         for guide in guides:
@@ -200,10 +215,14 @@ def gated(payload):
 def source_line(guide, page):
     """Where to read a missing chapter; `page` is its path with no extension."""
     url = f"https://morrison-lab.github.io/{guide}/{page}.html"
+    api = f"gh api repos/Morrison-Lab/{guide}/contents/{page}"
+    raw = "-H 'Accept: application/vnd.github.raw'"
     if GUIDES[guide].get("stubs"):
         return (f"- {url}, or the files under {guide}/{page}/ that cover this edit "
-                f"({guide}/{page}.qmd holds only include lines, so it does not count)")
-    return f"- {guide}/{page}.qmd ({url})"
+                f"({guide}/{page}.qmd holds only include lines, so it does not count).\n"
+                f"  With no checkout, list them with `{api} --jq '.[].name'`,\n"
+                f"  then print one with `{api}/<file>.qmd {raw}`")
+    return f"- {guide}/{page}.qmd ({url}).\n  With no checkout: `{api}.qmd {raw}`"
 
 
 def main() -> int:

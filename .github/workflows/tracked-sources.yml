@@ -28,6 +28,8 @@ jobs:
           persist-credentials: false
       - name: Build the digest from the state of the last one sifted
         id: scan
+        # Shorter than the job's limit: a job that times out is cancelled, and the report below is skipped.
+        timeout-minutes: 8
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -96,3 +98,20 @@ jobs:
         run: |
           echo "::error::Not read: $UNREAD. The digest covers the other sources; the reasons are in the job summary."
           exit 1
+      # Nobody watches a scheduled run, so a failure is filed once and later ones comment on it (ai-config#5931).
+      - name: Report the failure on an issue
+        if: failure()
+        uses: Morrison-Lab/gha/.github/actions/open-failure-issue@v3
+        with:
+          title: The tracked-sources digest run failed
+          labels: ai-authored,bug,P2
+          body: |
+            The daily digest of tracked outside sources failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            - Sources it could not read: `${{ steps.scan.outputs.unread || 'unknown, the run stopped before it listed them' }}`
+            - The reason is in the run's log or job summary.
+              A deleted or renamed repository needs its row in `memories/tracked-sources.csv` changed.
+
+            Close this issue once a later run passes.
+
+            _Posted by the Tracked sources digest workflow (automation) --- not written by a human._

@@ -89,44 +89,40 @@ With all three unset the filter keeps only the resolved login's own PRs, the
 assigned ones, and the bots', which is the fail-closed default.
 
 ```bash
-set -eo pipefail   # a failed command, or a failed gh pr list in the pipeline below, stops here
+set -eo pipefail   # a failed command, or a failed gh pr list, stops here
 ME=$(gh api user --jq .login 2>/dev/null) || ME=""   # WHO_AM_I
-if [ -z "$ME" ]; then
-  # Fail closed, and say so: with no identity the author and assignee arms
-  # stay unevaluated (aliases included), so only bot-authored and explicitly
-  # requested PRs pass.
-  PR_SCOPE_ALIASES=""
-  echo "::warning::identity lookup failed; author/assignee arms unevaluated (report this)" >&2
-fi
 # e.g. PR_SCOPE_ALIASES=other-login      # from memories/reviewing-prs.md
 # e.g. PR_SCOPE_REQUESTED=123,456       # PRs the user asked this run to work on
 # e.g. PR_SCOPE_EXCLUDED=789            # PRs the user told this run not to touch
-IDS=$(jq -cn --arg me "$ME" --arg al "${PR_SCOPE_ALIASES:-}" \
-  '[$me] + ($al | split(",") | map(select(length > 0))) | map(select(length > 0)) | unique')
-REQ=$(jq -cn --arg r "${PR_SCOPE_REQUESTED:-}" \
-  '$r | split(",") | map(select(length > 0) | tonumber)')
-EXC=$(jq -cn --arg x "${PR_SCOPE_EXCLUDED:-}" \
-  '$x | split(",") | map(select(length > 0) | tonumber)')
+LIST=$(mktemp); SCOPE=$(mktemp)
 gh pr list --repo "$REPO" --state open --limit 200 \
-  --json number,title,author,assignees,labels,mergeable \
-  | jq -r --argjson ids "$IDS" --argjson req "$REQ" --argjson exc "$EXC" '.[] | select(
-          ((.number as $n | $exc | index($n)) == null)
+  --json number,title,author,assignees,labels,mergeable > "$LIST"   # LIST_PRS
+python3 scripts/pr-scope.py --user "$ME" --alias "${PR_SCOPE_ALIASES:-}" \
+  --requested "${PR_SCOPE_REQUESTED:-}" --excluded "${PR_SCOPE_EXCLUDED:-}" \
+  < "$LIST" > "$SCOPE"
+jq -r '"identity resolved: \(.identity_resolved)", .warnings[]' "$SCOPE" >&2
+jq -r --slurpfile scope "$SCOPE" '$scope[0] as $s | .[] | select(
+    .number as $n
+    | (($s.vetoed | index($n)) == null)
+      and (
+        (.author.login | test("^(app/(dependabot|renovate)|(dependabot|renovate)[[]bot[]])$"))
+        or (
+          (($s.included | index($n)) != null)
           and (
-          (.author.login | test("^(app/(dependabot|renovate)|(dependabot|renovate)[[]bot[]])$"))
-          or (
-            (
-              (.author.login | test("^(app/github-actions|github-actions[[]bot[]]|github-actions)$"))
-              or ((.author.login as $a | $ids | index($a)) != null)
-              or any(.assignees[].login; . as $x | ($ids | index($x)) != null)
-              or ((.number as $n | $req | index($n)) != null)
-            ) and (
-              (.title | startswith("chore("))
-              or (([.labels[].name] | index("dependencies")) != null)
-            )
+            (.title | startswith("chore("))
+            or (([.labels[].name] | index("dependencies")) != null)
           )
-          )
-        ) | "\(.number)\t\(.mergeable)\t\(.title)"'   # LIST_PRS
+        )
+      )
+  ) | "\(.number)\t\(.mergeable)\t\(.title)"' "$LIST"
 ```
+
+[`scripts/pr-scope.py`](../../scripts/pr-scope.py) decides which PRs are the user's, assigned, requested, or the Actions app's, as in `ardia` step 1;
+`scripts/` is the ai-config checkout's (`$CLAUDE_PLUGIN_ROOT/scripts/` in a plugin install).
+Two things are this skill's own.
+Dependabot's and Renovate's PRs count although the script lists them as `excluded`, unless they are in its `vetoed` list,
+and any other in-scope PR counts only with a `chore(` title or the `dependencies` label.
+With no resolvable identity the script fails closed and its warning says so: report it.
 
 `--limit 200` because `gh pr list` defaults to 30 — a piled-up weekly backlog
 would otherwise be silently truncated.
@@ -136,7 +132,7 @@ If there are none, say so and stop.
 That listing is a snapshot.
 Assignment, the title, and the labels can all change while the sweep runs,
 so re-fetch every input the predicate reads (author, assignees, title,
-labels) and reapply the same predicate, the `PR_SCOPE_EXCLUDED` veto
+labels) and run the same commands on that copy, the `PR_SCOPE_EXCLUDED` veto
 included, immediately before each write action in steps 2-5 (closing a bump
 PR, a `@dependabot` comment, a merge), and drop and report a PR that no longer
 passes.

@@ -5323,11 +5323,11 @@ def copilot_answered(answers, review_oid, review_when):
 # at the end. It is the agent's answer to that reviewer, never a verdict, so
 # it leaves the verdict scan. The header starts at the very first character
 # (no leading blank line) and ends that line; the model is in backticks and
-# the sha is bare, as fully-clean.md writes it.
+# the sha is bare, as fully-clean.md writes it. The wording, case and single
+# spaces are literal (ai-config#6049); only the model id may have capitals.
 _RELAY_REBUTTAL_HEADER_RE = re.compile(
-    r"\ARebuttals[ \t]+for[ \t]+model[ \t]+`([A-Za-z0-9][\w.:/-]*)`[ \t]+"
-    r"on[ \t]+head[ \t]+([0-9a-f]{7,40})[ \t]*:[ \t]*(?:\r?\n|\Z)",
-    re.IGNORECASE,
+    r"\ARebuttals for model `([A-Za-z0-9][\w.:/-]*)` "
+    r"on head ([0-9a-f]{7,40}):[ \t]*(?:\r?\n|\Z)"
 )
 # Free-tier suffixes name the same model as their base id.
 _FREE_MODEL_SUFFIX_RE = re.compile(r"[-:]free\Z", re.IGNORECASE)

@@ -5638,6 +5638,19 @@ def main() -> int:
     tie_rebuttal_nofooter = dict(tie_rebuttal, body=tie_rebuttal[
         "body"].replace(relay_footer, ""))
     tie_rebuttal_contrib = dict(tie_rebuttal, authorAssociation="CONTRIBUTOR")
+    tie_person = dict(tie_other, author={"login": "someone-else"}, body=(
+        "Verdict: Clean. I read head d917514 and found nothing.\n"))
+    tie_other_colon_free = dict(tie_other, body=tie_other["body"].replace(
+        "`glm-5.3`", "`Kimi-K3:free`"))
+    tie_rebuttal_colon_free = dict(tie_rebuttal, body=tie_rebuttal[
+        "body"].replace("`kimi-k3`", "`kimi-k3:free`"))
+    tie_rebuttal_caps = dict(tie_rebuttal, body=tie_rebuttal["body"].replace(
+        "`kimi-k3`", "`KIMI-K3`"))
+    tie_notclean_caps = dict(relay_notclean, body=relay_notclean[
+        "body"].replace("`kimi-k3`", "`Kimi-K3`"))
+    check("the tie fixtures with another model id differ from their base",
+          tie_other_colon_free != tie_other
+          and tie_notclean_caps != relay_notclean)
     for label, rounds, expect_ok in (
         ("a rebuttal record and a different model's later CLEAN on the head "
          "break the tie (ai-config#6046)",
@@ -5669,6 +5682,19 @@ def main() -> int:
          [relay_notclean, tie_rebuttal_nofooter, tie_other, relay_bot], False),
         ("a rebuttal from a non-member does not count",
          [relay_notclean, tie_rebuttal_contrib, tie_other, relay_bot], False),
+        ("a later CLEAN from a person, not a relay, does not break the tie "
+         "(ai-config#6049)",
+         [relay_notclean, tie_rebuttal, tie_person, relay_bot], False),
+        ("capitals in the model id on either side still match "
+         "(ai-config#6049)",
+         [tie_notclean_caps, tie_rebuttal_caps, tie_other, relay_bot], True),
+        ("the same model under a `:free` suffix and capitals does not break "
+         "the tie (ai-config#6049)",
+         [relay_notclean, tie_rebuttal, tie_other_colon_free, relay_bot],
+         False),
+        ("a rebuttal naming the model's `:free` id counts (ai-config#6049)",
+         [relay_notclean, tie_rebuttal_colon_free, tie_other, relay_bot],
+         True),
     ):
         mock_tie = json.dumps({"comments": rounds, "reviews": []})
         with patch.object(checker, "run_cmd", return_value=mock_tie):
@@ -5690,6 +5716,14 @@ def main() -> int:
     check("a rebuttal header with text after the colon does not parse",
           checker.relay_rebuttal_record(tie_rebuttal["body"].replace(
               "d917514:", "d917514: all fine")) is None)
+    for label, old, new in (
+            ("in lower case", "Rebuttals for", "rebuttals for"),
+            ("with two spaces", "for model", "for  model"),
+            ("with a tab", "on head", "on\thead"),
+            ("with a space before the colon", "d917514:", "d917514 :")):
+        check(f"a rebuttal header {label} does not parse (ai-config#6049)",
+              checker.relay_rebuttal_record(
+                  tie_rebuttal["body"].replace(old, new, 1)) is None)
     check("a rebuttal header without backticks on the model does not parse",
           checker.relay_rebuttal_record(tie_rebuttal["body"].replace(
               "`kimi-k3`", "kimi-k3")) is None)
@@ -5716,6 +5750,25 @@ def main() -> int:
             {"comments": [relay_notclean, tie_rebuttal, tie_other, relay_bot],
              "reviews": []})):
         _, tie_notes = checker.check_review_comments("2115", relay_head, TEST_REPO)
+        # The head's own scan drops the released identity by the key it gives
+        # each reviewer, so a release under any other key would drop nothing.
+        released = set()
+        real_latest = checker.check_latest_verdict
+
+        def rekeyed(*args, **kwargs):
+            result = real_latest(*args, **kwargs)
+            released.update(kwargs["tie_released"])
+            kwargs["tie_released"].clear()
+            return result
+        with patch.object(checker, "check_latest_verdict", rekeyed):
+            undropped_ok, _ = checker.check_review_comments(
+                "2115", relay_head, TEST_REPO)
+        check("the released identity is keyed as the head scan keys it "
+              "(ai-config#6049)",
+              released == {checker._reviewer_identity(
+                  relay_notclean["body"], "d-morrison")})
+        check("without the drop, the released relay's findings still block "
+              "the head (ai-config#6049)", not undropped_ok)
         check("the tie-break release is reported as a NOTE",
               any("second free model breaks the tie" in n for n in tie_notes))
     mock_relay_solo = json.dumps({"comments": [relay_clean], "reviews": []})

@@ -120,12 +120,12 @@ grep -rniE "\b($tells)\b" <target>       # no ripgrep — same pattern, via grep
   and "not the same as" ending a claim by default, unnecessary copula clefts
   ("is what", "is where", "is when", "is how"), "carries"/"carry" and
   "tells"/"doesn't tell"/"does not tell" standing in for a plain verb,
-  "load-bearing" standing in for "essential", "the whole of it", "own-goal",
+  "load-bearing" standing in for "essential", "the whole of it", "own-goal", "dropped the ball",
   mid-phrase conjunctives (", however, "), indirect "about what", and the vague placeholder noun "thing"/"things"
   (name the object, quantity, step or idea).
   Each is ordinary English at one or two hits, so count density instead of
   banning them:
-  `grep -ioE "rather than|not the same as|load-bearing|carr(y|ies)|\btells\b|does(n't| not) tell|the whole of it|own-goal|is (what|where|when|how)|\babout what\b|\bthings?\b|, however," <target> | wc -l`.
+  `grep -ioE "rather than|not the same as|load-bearing|carr(y|ies)|\btells\b|does(n't| not) tell|the whole of it|own-goal|dropp?(ed|ing)? the ball|is (what|where|when|how)|\babout what\b|\bthings?\b|, however," <target> | wc -l`.
   Fix: state the claim positively, use direct verbs ("the lease stops collisions",
   not "the lease is what stops collisions"), drop copula clefts, and replace
   metaphor cliches with plain wording.

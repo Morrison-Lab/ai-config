@@ -121,6 +121,8 @@ REMIND = [
     # all catch a FACTUAL retraction rather than a behavioral gap.
     ([txt("The user is right -- I should have proactively found the open PRs.")],
      "should have + verb, the exact quoted case"),
+    ([txt("I dropped the ball on the second review.")],
+     "'I dropped the ball' (ai-config#4378)"),
     ([txt("I should have checked the review before pushing.")],
      "should have + verb"),
     ([txt("I should" + chr(0x2019) + "ve verified that first.")],
@@ -320,6 +322,7 @@ SILENT = [
     # that actually exercises this alternative's anchor.
     ([txt("Scientists at Fermi need to retract the finding.")],
      "word ending in i + retract"),
+    ([txt("The juggler dropped the ball twice.")], "someone else dropped the ball"),
     ([txt("The AI should have caught it.")], "the already-anchored sibling"),
     ([txt("The review was wrong about the pathspec.")],
      "correcting SOMEONE ELSE, not myself"),

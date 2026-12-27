@@ -1,21 +1,27 @@
 When reviewing code or prose --- including mathematical content (derivations,
-proofs, restated formulas) --- check for redundant content that could be
-consolidated, and question it rather than silently accepting duplication.
+proofs, restated formulas) --- flag redundant content wherever it occurs, and
+question it rather than silently accepting duplication
+([ai-config#3869](https://github.com/Morrison-Lab/ai-config/issues/3869), Ezra).
 Redundancy is doubly costly: more to read, and more to keep in sync when one
 copy changes and the other doesn't.
 
-**The litmus test: only flag content as redundant when consolidating it would
-lose nothing.** If removing one copy would drop a case, an edge condition, a
-generality, or a distinct meaning, it is not redundant --- it's merely similar.
-Flagging similar-but-distinct content as a duplicate recommends a merge that
-loses something; that's a worse outcome than leaving the duplication alone.
-Question the content, don't assume either way: check what each copy actually
-covers before deciding whether one subsumes the other.
+**Consolidate the shared part, and keep every distinctive part.**
+A copy that adds a case, an edge condition, a generality or a distinct meaning
+is still a finding for the part it repeats.
+Compare what each copy covers, then propose one statement of the shared part
+that carries each copy's own additions, or a cross-reference to it.
+A merge that drops a distinctive part is worse than the duplication, so name
+those parts in the finding.
+Content that only looks similar repeats nothing, and is no finding.
 
+- **Do:** "Sections 2 and 5 both explain the merge order.
+  Keep section 2's, move section 5's hotfix case into it, and link section 2 from section 5."
+- **Don't:** pass over two explanations because one of them has an extra case.
+- **Don't:** delete a copy without moving what only it says.
 
 **The inverse failure: consolidation can gain a trigger even while removing
 duplication.**
-The litmus test above asks whether consolidating copies would lose a case.
+The rule above asks whether consolidating copies would lose a case.
 The mirror image is whether it would add one.
 A shared helper can be called from places whose old predicates differed, or from
 a place that had no guard at all, so the helper is not automatically any one

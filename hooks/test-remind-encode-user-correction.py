@@ -65,6 +65,11 @@ FIRES = [
     "you ignored my instruction",
     # A correction asked as a question (ai-config#4480).
     "why didn't you update reticulate?",
+    # The question names the miss, not the agent.
+    "why wasn't that caught automatically?",
+    "why wasn't THAT caught",
+    "why didn't the review catch this?",
+    "and why does this feel like pulling teeth",
     "why not using a semantic macro for the P in P(A)?",
     "how come you haven't recorded this yet?",
     "shouldn't you have checked the rendered page?",
@@ -85,6 +90,8 @@ FIRES = [
     + "</event></wake>",
 ]
 SILENT = [
+    "why isn't the --strict flag documented?",
+    "why wasn't the build faster?",
     "what does the cai: prefix in his messages mean?",
     "please render the manuscript again",
     "always use Pacific time in recaps",

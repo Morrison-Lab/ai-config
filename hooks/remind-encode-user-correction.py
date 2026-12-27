@@ -90,6 +90,11 @@ PATTERNS = [
     # "why aren't we using a semantic macro for F?").
     r"\bwhy (?:(?:aren't|weren't|didn't|haven't|hadn't|wasn't) (?:you|we)"
     r"|(?:are|were|did|have) (?:you|we) not)\b",
+    # The same question about the miss instead of the agent (Ezra, 2026-12-27:
+    # "why wasn't that caught automatically?").
+    r"\bwhy (?:(?:wasn't|weren't|isn't|hasn't)\b[^.?!\n]{0,60}"
+    r"\b(?:caught|flagged|noticed)|didn't\b[^.?!\n]{0,60}\b(?:catch|flag|notice))\b",
+    r"\bpulling teeth\b",
     r"\bwhy not using\b",
     r"\bhow come (?:you|we) (?:didn't|haven't|aren't|weren't)\b",
     r"\b(?:shouldn't|should not) (?:you|we) have\b",

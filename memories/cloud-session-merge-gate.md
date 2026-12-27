@@ -380,7 +380,7 @@ Learned on [ai-config#6415](https://github.com/Morrison-Lab/ai-config/pull/6415)
 For the MERGE-READY (`mwr`) evidence, the merge hook credits only the plugin-root copy of `check-pr-fully-clean.py`, and a session's copy is the commit it started on.
 The checker fix ai-config#6415 merged was therefore absent for the gha#2291 gate.
 
-- **Do:** after a checker or hook fix merges, send the next call a few minutes later.
+- **Do:** after a checker or hook fix merges, send the call in a later turn: the session reads `main` when a turn starts, at most once in 5 minutes.
   Since 2026-12-23 a cloud session keeps a copy of `main` in `~/.claude/ai-config-live/`, and the checker and the Python hooks run from it when it is newer ([ai-config#6401](https://github.com/Morrison-Lab/ai-config/issues/6401)).
   `~/.claude/ai-config-live/state.json` names the commit it holds.
 - **Don't:** run `claude plugin update ai-config@Morrison-Lab` in a cloud session that has a synced copy under `~/.claude/plugins/synced/`.

@@ -46,6 +46,12 @@ message_thread), where a thread's claim reaches the coordinator first:
 A sentence that ties the step to the user's grant ("without your mwc") is a
 statement of permission, not of impossibility, and is left alone.
 
+The can't-do check has a sibling for computers (ai-config#4918): "I have no live
+connection to a machine that can do it" or "the Mac is offline" is denied, in the
+same tools, unless a tool call since the person's last turn looked at the
+devices (list_devices, start_remote_control and the like). With no readable
+transcript it stays quiet.
+
 A third check follows Ezra's rule of the same night: "you must adversarially
 check every claim that my input is needed". A message claims his input is
 needed when a sentence says so ("needs your approval", "waiting on you",
@@ -161,6 +167,20 @@ GIT_WRITE = re.compile(r"\b(?:commit(?:s|ting|ted)?|push(?:es|ing|ed)?)\b", re.I
 PERMISSION = re.compile(
     r"\b(?:without|until|before|unless)\s+(?:your|you|Ezra)\b|\byour\s+(?:mwc|approval|grant|word|go-?ahead|yes)\b",
     re.I)
+# "I have no live connection to a machine that can do the rebuild" (ai-config#4918): a
+# thread parked work on this claim while list_devices showed a computer that could do it.
+COMPUTER = r"(?:machine|device|computer|laptop|desktop|Mac|lab\s+box)"
+NO_DEVICE = re.compile(
+    r"\bno\s+(?:live\s+|working\s+|open\s+)?connection\s+to\s+(?:(?:a|an|any|the|your|his|Ezra's)\s+)?"
+    + COMPUTER + r"\b"
+    r"|\b(?:can't|cannot|can\s+not|couldn't|could\s+not|unable\s+to)\s+(?:reach|connect\s+to)\s+"
+    r"(?:(?:a|an|any|the|your|his|Ezra's)\s+)?" + COMPUTER + r"\b"
+    r"|\b" + COMPUTER + r"(?:,\s+which)?\s+(?:is\s+(?:currently\s+)?(?:unreachable|offline)|"
+    r"(?:isn't|is\s+not)\s+(?:currently\s+)?(?:reachable|connected))\b",
+    re.I)
+DEVICE_TOOL = re.compile(
+    r"^mcp__hearthbot__(?:list_devices|start_remote_control|connect_device|remote_control_status)$"
+    r"|^mcp__remote-devices__")
 CHECKED = re.compile(
     r"\b(?:I|we)\s+(?:have\s+|'ve\s+|also\s+)?(?:tried|attempted|retried|checked|ruled\s+out)\b"
     r"|\b(?:I|we)'ve\s+(?:tried|attempted|retried|checked|ruled\s+out)\b"
@@ -342,6 +362,16 @@ CLAIM_REASON = (
     "tools could. Before calling a step impossible, try the other routes, then name each one you "
     "checked and its result (\"Checked: ...\"). If one of them works, use it instead of the claim. "
     "See shared/workflow/lab-operating-rules.md."
+)
+
+
+DEVICE_REASON = (
+    '[hook: handoff-ask-needs-why] "{sentence}" says a computer cannot be reached, and nothing this '
+    "turn looked. On 2026-11-03 a thread parked work with \"no live connection to a machine\" while "
+    "list_devices showed one that could do it (ai-config#4918). Call mcp__hearthbot__list_devices, "
+    "start the work on a computer that can do it with start_remote_control (the person only approves "
+    "the prompt), and report a blocker only after every candidate was tried, each with its result. "
+    "See shared/workflow/lab-operating-rules.md#remote-control."
 )
 
 
@@ -715,6 +745,16 @@ def claim_reason(text: str) -> str:
     return CLAIM_REASON.format(sentence=sentence[:160], missing="; ".join(gaps))
 
 
+def device_reason(text: str, path: str) -> str:
+    """The denial for a computer called unreachable in a turn that never looked, or ""."""
+    if any(DEVICE_TOOL.search(name) for name, *_ in turn_tool_uses(path)):
+        return ""
+    for sentence in SPLIT.split(own_words(text)):
+        if NO_DEVICE.search(sentence) and not sentence.rstrip().endswith("?"):
+            return DEVICE_REASON.format(sentence=" ".join(sentence.split())[:160])
+    return ""
+
+
 def main() -> int:
     if os.environ.get("ALLOW_HANDOFF_WITHOUT_WHY") == "1":
         return 0
@@ -763,7 +803,7 @@ def main() -> int:
             if explained_earlier_this_turn(path):
                 reason = ""
     if not reason and not tool.endswith("request_decision"):
-        reason = claim_reason(text)
+        reason = claim_reason(text) or ("" if blind else device_reason(text, path))
     if not reason and not menu:
         if blind and input_claim(text, tool):
             print(missing_transcript_context(

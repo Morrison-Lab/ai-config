@@ -216,6 +216,12 @@ REPEAT_WAKE = wake("thread-reply",
                    '      <message trigger="true" from="assistant" trust="relay">done</message>')
 
 
+def tool_call(name):
+    """An assistant record that calls the tool NAME."""
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "toolu_" + uuid.uuid4().hex[:8], "name": name, "input": {}}]}}
+
+
 def typed(text):
     """A record the person typed in the CLI: no promptSource and no origin."""
     return {"type": "user", "message": {"role": "user", "content": text}}
@@ -357,6 +363,24 @@ INPUT_CASES = [
      False),
     ("check, hand-back, then the person's own wake still resets (negative control)",
      DECIDE, CARD, check_entries() + [HANDBACK_PEER, HUMAN_WAKE], True),
+    # ai-config#4918: a computer called unreachable in a turn that never looked.
+    ("no live connection, nothing looked", POST,
+     {"text": "I have no live connection to a machine that can do the rebuild, so I parked it."}, None, True),
+    ("the same claim relayed to the coordinator", COORD,
+     {"text": "The rebuild waits: the lab box is unreachable from here."}, None, True),
+    ("can't reach the device", POST, {"text": "I can't reach the device, so the rebuild waits."}, None, True),
+    ("the Mac isn't connected", POST, {"text": "The Mac isn't connected right now."}, None, True),
+    ("the same claim after list_devices", POST,
+     {"text": "I have no live connection to a machine that can do the rebuild. The lab box is offline."},
+     [tool_call("mcp__hearthbot__list_devices")], False),
+    ("a start that failed counts as looking", POST, {"text": "The Mac is offline."},
+     [tool_call("mcp__hearthbot__start_remote_control")], False),
+    ("looked before the person's last message", POST, {"text": "The Mac is offline."},
+     [tool_call("mcp__hearthbot__list_devices"), HUMAN_WAKE], True),
+    ("the Mac is connected", POST, {"text": "The Mac is connected, so the rebuild is running there."}, None, False),
+    ("a question about the computer", POST, {"text": "The log stopped at 14:02. Is it that the Mac is offline?"},
+     None, False),
+    ("a host, not a computer of theirs", POST, {"text": "The job can't reach the package server."}, None, False),
     ("answer to next still claims input", POST, {"text": "Two things need you: lds#12 and lds#13."},
      None, True),
     # ai-config#6370: a check the classifier refused, and its retry, with the refusal said.

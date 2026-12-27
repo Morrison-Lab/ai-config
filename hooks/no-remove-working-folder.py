@@ -25,7 +25,7 @@ is resolved against the directory the command runs in, with `~`, `$HOME`,
 
 ALLOWS a command whose own `cd` leaves the session outside the target, as in
 `cd /repo && git worktree remove /tmp/wt`, or goes somewhere the text does not
-say (`cd "$(mktemp -d)"`), and any command prefixed
+say (`cd "$(mktemp -d)"`), unless the target holds the start folder, and any command prefixed
 `ALLOW_REMOVE_WORKING_FOLDER=1`, for a removal that is the session's last call.
 
 NOT READ, by choice: `find -delete`, `xargs rm`, a script file, a path from

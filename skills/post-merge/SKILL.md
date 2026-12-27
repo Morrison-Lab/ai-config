@@ -442,10 +442,10 @@ conflicting PR can sit in `UNKNOWN` and get missed if you filter for
    a duplicate merge commit. Only push your own resolution if the remote is
    still where you left it.
    ```bash
-   git fetch origin <branch>   # FETCH
+   git -C .claude/worktrees/pr-<N> fetch origin <branch>   # FETCH
    # If origin/<branch> already carries an equivalent fix, stop here — don't push.
    git -C .claude/worktrees/pr-<N> diff HEAD origin/<branch>   # empty/equivalent means the bot beat you to it
-   git push origin <branch>   # PUSH — only if the remote hasn't moved
+   git -C .claude/worktrees/pr-<N> push origin <branch>   # PUSH — only if the remote hasn't moved
    git worktree remove .claude/worktrees/pr-<N>
    ```
 8. **Unclaim** with a brief resolution summary:

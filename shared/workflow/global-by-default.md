@@ -120,7 +120,14 @@ it names no file, and a standing rule does not belong only in project memory.
 - **Don't:** write "Added a standing rule", "Saved it" or "I'll remember that" with no place.
 - **Don't:** write "in project memory" or "in the memory index" as the place.
 
-`hooks/no-unplaced-rule-claim-in-chat.py` denies a chat post whose sentence says a rule, note or fix was recorded, or says in the first person that it remembered something, when its paragraph names no openable place,
+The same holds for a promise.
+Ezra, 2026-12-26: "cai: when you say you'll record something, you must say where",
+after a reply promised "I'll also record the miss so it doesn't recur" and named no place.
+
+- **Do:** write "I'll add it to `skills/ard/SKILL.md` in an ai-config PR", naming the file or the issue the record will go in.
+- **Don't:** write "I'll record that", "I'll note it" or "I'll write it up" with no place.
+
+`hooks/no-unplaced-rule-claim-in-chat.py` denies a chat post whose sentence says a rule, note or fix was recorded, says in the first person that it remembered something, or promises in the first person to record, save or note something, when its paragraph names no openable place,
 or says something was recorded in project memory when its paragraph names a rule and links no ai-config, psw, psc or gha PR, issue or URL.
 
 ## What to do

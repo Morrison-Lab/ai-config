@@ -181,9 +181,9 @@ one of:
   or in a PR stacked under it (see [`stack-prs`](../../skills/stack-prs/SKILL.md)),
   so no merged page links to a definition that does not exist yet.
   [`informal-definitions.md`](informal-definitions.md) covers a concept defined only in plain prose.
-  - **Do:** write "No definition of *design vector* in mcs, mds, pds, ids, acc, sds, lds, rme, win or cie:
+  - **Do:** write "No definition of *design vector* in mcs, mds, lads, vcods, pds, ids, acc, sds, lds, win or cie:
     I searched each for a `#def-` id, a `#def-` div title and the bolded term.
-    I did not search lads or vcods, which are not published yet."
+    I could not search rme, because its clone failed."
   - **Don't:** write "it isn't defined" after searching the site you are working in.
 - **Missing definition link** --- a `#thm-`, `#lem-`, `#cor-`, or `#prp-` div
   links no definition; link each defined term it uses to its definition,

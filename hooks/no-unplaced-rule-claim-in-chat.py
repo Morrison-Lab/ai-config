@@ -13,7 +13,8 @@ Both misses are decidable from the post's text, paragraph by paragraph:
   1. A sentence says something was recorded (added, saved, recorded, wrote,
      stored, noted, encoded, codified, captured) and names what (a rule, note,
      fix, lesson, hook, guidance, instruction or memory), or says in the first
-     person that it remembered something, and its paragraph names no place:
+     person that it remembered something, or promises in the first person to
+     record, save or note something later, and its paragraph names no place:
      no `repo#N`, URL, Markdown link or file path. "Project memory" and "the
      memory index" are not places (Ezra, 2026-12-15, "insufficient", after
      "The earlier rule went into this project's memory index"); a memory note
@@ -66,6 +67,17 @@ SELF_VERB_RX = re.compile(
     r"\b(?:I|we)(?:'ve|'ll| have| will)\s+(?:also\s+|now\s+)?"
     r"(?:remember(?:ed)?|memori[sz]ed?|made a note|keep (?:that|this|it) in mind)\b(?!\s+to\b)"
     r"|^\s*(?:Remembered|Memori[sz]ed)\b",
+    re.I)
+# A promise to record something later must name the place too
+# (Ezra, 2026-12-26, Machine Learning course project: "cai: when you say
+# you'll record something, you must say where", after "I'll also record the
+# miss so it doesn't recur" named none). The bare future verbs need no noun
+# beside them, since the object is often a word like "the miss" or "it".
+FUTURE_VERB_RX = re.compile(
+    r"\b(?:I|we)(?:'ll| will|'m going to| am going to| are going to|'re going to)\s+"
+    r"(?:also\s+|now\s+|then\s+)?"
+    r"(?:record|save|note|log|bank|persist|capture|codify|memori[sz]e|write\s+(?:it|that|this)?\s*(?:up|down))\b"
+    r"(?!\s+(?:the\s+|a\s+)?(?:file|changes?|commit|screenshot|gif|video)\b)",
     re.I)
 NOUN_RX = re.compile(
     r"\b(?:rules?|notes?|fix(?:es)?|lessons?|hooks?|guidance|instructions?|memor(?:y|ies)"
@@ -132,6 +144,7 @@ def findings(text):
         for sentence in SENTENCE_SPLIT_RX.split(para):
             claims = ((VERB_RX.search(sentence) and NOUN_RX.search(sentence))
                       or SELF_VERB_RX.search(sentence)
+                      or FUTURE_VERB_RX.search(sentence)
                       or MEMORY_VERB_RX.search(sentence))
             if not claims:
                 continue

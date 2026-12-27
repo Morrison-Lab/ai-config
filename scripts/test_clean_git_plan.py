@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory() as root:
 
     def sha(ref):
         return subprocess.run(["git", "rev-parse", ref], cwd=repo, check=True,
-                              capture_output=True, text=True).stdout.strip()
+                              capture_output=True, encoding="utf-8").stdout.strip()
 
     # `behind` missed the PR's last commit; `unpushed` holds one the PR never
     # had, older than the merge all the same (every commit here is dated OLD).

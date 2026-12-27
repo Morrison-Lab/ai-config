@@ -6,21 +6,22 @@
 # runs on a push to main or on a schedule. The workflows that themselves run on
 # `workflow_run`, such as the preview deploy, stay out: they run on main's
 # copy for a pull request, so their failure says nothing about main.
+#
+# not-watched: cross-platform -- files its own issue
+# not-watched: Tracked sources digest -- files its own issue
+# not-watched: validate-duration -- files its own issue
 name: Report main failure
 
 on:  # zizmor: ignore[dangerous-triggers] -- the job checks out nothing and runs no code from the triggering run
   workflow_run:
     workflows:
       - Check caller permissions
-      - cross-platform
       - Organization rulesets
       - PR CI watchdog
       - Website Preview Cleanup
       - Quarto Publish
       - Repeated mistakes
-      - Tracked sources digest
       - "Triage backlog (labels only)"
-      - validate-duration
       - validate
     types: [completed]
     branches: [main]

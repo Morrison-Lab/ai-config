@@ -809,6 +809,7 @@ cookieconsent.run({
 <li>The proxy injects the Ollama credential for <code>https://api.ollama.com/api/chat</code>, so the request carries no key (2026-11-05). A request to <code>ollama.com</code> itself failed at CONNECT with 403 (2026-11-05). On 2026-12-03, <code>https://api.ollama.com/v1/models</code> answered with a 301 to <code>ollama.com</code>, which the proxy refuses, so the OpenAI-style <code>/v1/</code> paths do not work from a cloud session.
 <ul>
 <li><strong>Do:</strong> call <code>https://api.ollama.com/api/chat</code> exactly, as in the loop below.</li>
+<li><strong>Do:</strong> use <code>curl</code>, or set a <code>User-Agent</code> header of your own. Python’s default <code>urllib</code> one got HTTP 403 with Cloudflare error 1010 on 2026-12-04, which is a refusal of the client and not of the route (<a href="https://github.com/Morrison-Lab/ai-config/issues/6521">ai-config#6521</a>).</li>
 <li><strong>Don’t:</strong> record Ollama as blocked after a <code>/v1/</code> probe or an <code>ollama.com</code> request, as a gha#2323 waiver did.</li>
 </ul></li>
 <li>Outside a cloud session nothing injects the credential. In a Remote Control session on Ezra’s Linux machine (2026-11-17) no key was set in the environment, and <code>/api/chat</code> answered <code>{"error":"Unauthorized"}</code>. Auto mode denied a search of config files and the keyring for a key. The key pair in <code>~/.ollama</code> works only through a local <code>ollama serve</code>, which the ban on local models forbids.

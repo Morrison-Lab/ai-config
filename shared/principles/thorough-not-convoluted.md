@@ -1,5 +1,6 @@
 # Thorough is not convoluted, and efficient is not lazy
 
+Judge work by what it covers, not by how much of it there is.
 Ezra, 2026-12-26: "distinguish between thorough work vs convoluted, and efficient vs lazy".
 
 Each pair looks alike from the outside.

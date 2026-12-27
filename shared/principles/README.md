@@ -436,7 +436,7 @@ Related: [`no-gameable-rules`](no-gameable-rules.md), the same gap seen from the
 ## Thorough is not convoluted, and efficient is not lazy
 
 Judge work by what it covers, not by how much of it there is.
-Before adding a part, name what the task would miss without it;
+Before adding a part, name what the task would miss without it that nothing simpler covers;
 before cutting one, name what the result loses.
 
 Full statement: [`thorough-not-convoluted`](thorough-not-convoluted.md).

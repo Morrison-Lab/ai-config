@@ -428,6 +428,7 @@ conflicting PR can sit in `UNKNOWN` and get missed if you filter for
    In steps 6 and 7, run each git command as `git -C .claude/worktrees/pr-<N>`,
    edit the files under that folder,
    and run other checks as `(cd .claude/worktrees/pr-<N> && <check>)`, which does not move the session.
+
 6. **Resolve conflicts** using the `resolve-conflicts` skill (consolidate both
    sides' intent; do not blindly pick one side wholesale).
 7. **Run the repo's pre-commit checks, `git fetch` the branch again, then push.**

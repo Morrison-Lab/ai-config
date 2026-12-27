@@ -108,10 +108,11 @@ class HookBudget(unittest.TestCase):
                  for script, records in notes.items() for note in records}
         self.assertEqual(noted - registered, set())
 
-    def test_repo_hooks_json_within_budget(self):
+    def test_both_repo_lists_within_budget(self):
         out = subprocess.run([sys.executable, str(SCRIPT)],
                              capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual(out.stdout.count("OK "), 2)
 
 
 if __name__ == "__main__":

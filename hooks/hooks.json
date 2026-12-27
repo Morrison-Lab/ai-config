@@ -13,8 +13,8 @@
     "tolerates and ignores. `event` is the object key; `matcher` sits at the",
     "group level; `timeout` and an optional `if` sit on the hook entry.",
     "",
-    "Keep each `why` under 1,000 characters: the whole file counts toward the",
-    "size a cloud session takes. Longer text goes in hooks/hook-notes.json."
+    "Keep each `why` short: the whole file counts toward the size a cloud",
+    "session takes. Longer text goes in hooks/hook-notes.json."
   ],
   "hooks": {
     "SessionStart": [

@@ -16,10 +16,12 @@ What is measured:
   while the thread ran, refused every call too (ai-config#7648). Whether the size
   or the install during the session caused that is not known.
 
-So MAX_BYTES is the largest list measured to load, with nothing added.
+So MAX_BYTES is the largest list measured to load, with nothing added: a
+cautious limit, not a measured cap.
 The cap applies to the combined list of every hook source a session loads; this
-check guards only ai-config's own hooks.json, keeping it near the size known to
-load: it fails above MAX_ENTRIES hook entries or MAX_BYTES bytes. Raise a budget only
+check guards only ai-config's own two lists, hooks/hooks.json and its generated
+copy for the hooks-only plugin, keeping each near the size known to load: it
+fails above MAX_ENTRIES hook entries or MAX_BYTES bytes. Raise a budget only
 with evidence that a larger list loads in a cloud session after a worker
 restart, and record that evidence in memories/claude-app-projects.md.
 Shrinking the list (retiring a superseded hook, merging matchers, moving
@@ -34,7 +36,7 @@ one entry (ai-config#7232). A joined matcher that holds `.*` is an unanchored
 regex, so anchor a short tool name in it: `^Write$|mcp__github__.*`, or
 `TodoWrite` fires the hook too.
 
-Usage: check-hook-budget.py [PATH ...]   (default: hooks/hooks.json)
+Usage: check-hook-budget.py [PATH ...]   (default: both lists)
 Exit 0 within budget, 1 over budget, long text or a split entry, 2 unreadable or malformed input.
 """
 from __future__ import annotations
@@ -44,7 +46,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT = ROOT / "hooks" / "hooks.json"
+DEFAULTS = [ROOT / "hooks" / "hooks.json",
+            ROOT / "plugins" / "ai-config-hooks" / "hooks" / "hooks.json"]
 
 # The largest list measured to load: 335 entries, 342,216 bytes (2026-12-16).
 # MAX_ENTRIES is about 8% above it, because main already held 347 entries when
@@ -135,7 +138,7 @@ def check(path: Path) -> int:
 
 
 def main(argv: list[str]) -> int:
-    paths = [Path(a) for a in argv] or [DEFAULT]
+    paths = [Path(a) for a in argv] or DEFAULTS
     return max(check(p) for p in paths)
 
 

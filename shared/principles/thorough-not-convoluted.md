@@ -38,7 +38,9 @@ A workaround with many moving parts that avoids fixing the cause is convoluted a
 
 Ezra, 2026-12-27: "what about convoluted code".
 
-Code is convoluted when a simpler version gives the same results and the same errors for every input that can occur.
+Code is convoluted when a simpler version behaves the same for every input that can occur.
+Behaving the same means the same results (up to rounding), errors, warnings and side effects, and speed that still meets the need.
+An independent guard is not convoluted, as the two questions above say.
 It takes two forms:
 
 - **An extra part:** a wrapper that only forwards, an option that no caller sets, or a branch for a case that cannot occur.
@@ -46,8 +48,9 @@ It takes two forms:
 - **Tangled flow:** a flag set in one place and read in another, conditions nested inside conditions, or one function doing several jobs.
   Every part may be needed, so the first question misses it.
 
-So once code works, and before you show it, ask whether a simpler version would pass the same tests.
+So once code works, and before you show it, ask whether a simpler version would behave the same.
 If one would, write that version.
+Passing the same tests shows this only when the tests cover every kind of input that can occur, so add a missing test first.
 
 - **Do:** handle each case that can occur, such as a missing value or an empty input, and test it.
   That is thorough, even though it adds lines.

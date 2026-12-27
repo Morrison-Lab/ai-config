@@ -91,18 +91,20 @@ use `--runs 3` or more before drawing conclusions from a difference.
 ### Subagent test of the thorough-not-convoluted rule
 
 Sonnet subagents of the `Explore` type, 2026-12-27.
-"With" agents read `shared/principles/thorough-not-convoluted.md` first, including its code section.
+"With" agents read `shared/principles/thorough-not-convoluted.md` first, including the first draft of its code section.
+The "without" group is not a clean baseline: it still got the core subagent rules, and it could see that the session was about convoluted code.
 
 | Task | With the rule | Without | Note |
 |---|---|---|---|
 | Find figures with no alt text in 40 made-up chapters (65 figures, 4 without) | 3/3 found all 4 | 3/3 found all 4 | Every report counted all 65 figures. |
 | Write an R function that turns typed ages into years | 3/3 passed | 3/3 passed | Checks: values, empty input, all missing, and an error that names only the bad values. |
-| The four cases' questions, one run each | 4/4 | 4/4 | |
+| The four cases' questions, one run each | 4/4 | 4/4 | The prompts were edited afterwards: they now allow file reads, and version A in `tangled-code-same-cases` lost a branch that could never run. |
 
 The rule made no measurable difference to correctness, because Sonnet already passes these tasks without it.
 The functions written with the rule were shorter (12 to 13 lines, against 17 to 19).
+Part of that is a check they leave out: the other three stop on input that is not text, and these three do not.
 They also reject `6months`, with no space, which the other three accept.
-The task did not say which is right.
+The task did not ask for the check, or say whether `6months` is valid.
 So this test found no failing result with the rule.
 It does not show that the rule improves behaviour, which would take a harder task.
 
@@ -138,6 +140,8 @@ Check a new pattern against a saved trace (`--keep-temp`) from each arm before r
   A case that asked what the `\given` macro expands to scored 0 in both arms until the prompt gave the definition ([#6349](https://github.com/Morrison-Lab/ai-config/pull/6349)).
 - To test a grader pattern on made-up lines, build them with `json.dumps(obj, separators=(",", ":"))`, then confirm the pattern on a `--keep-temp` trace.
   A real trace is compact JSON (`{"type":"assistant"}`), and the default `json.dumps` spacing never matches a pattern written for it.
+- Do not forbid tool calls in a case that tests a linked rule.
+  `AGENTS.md` only links most rules, so an agent that cannot read files never sees the rule's text.
 - Pin `max_turns` at 10 or more: the plugin's start-of-session rule has the agent read `AGENTS.md` first, which uses turns before any work begins.
 
 **Writer instruction:** when you add or change a rule or skill whose behaviour can be shown in a single prompt, add or update a case here in the same PR.

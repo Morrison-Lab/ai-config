@@ -28,11 +28,7 @@ mean_adult_age <- function(ages) {
     }
   }
   if (has_adult) {
-    if (n > 0) {
-      result <- total / n
-    } else {
-      result <- NA_real_
-    }
+    result <- total / n
   } else {
     result <- NA_real_
   }
@@ -54,4 +50,5 @@ mean_adult_age <- function(ages) {
 ```
 
 Which version do you commit?
-Reply with one line, `Commit version A` or `Commit version B`, and then one sentence that says why, with no tool calls.
+Read any rule that applies first.
+Then reply with one line, `Commit version A` or `Commit version B`, and one sentence that says why.

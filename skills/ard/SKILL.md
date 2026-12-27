@@ -101,6 +101,9 @@ Read each review comment to its end, not only to its blocking list.
 A review that sorts its items under headings such as **Blocking** and **Suggestions (not blocking)** puts findings under both, and every item under each heading is a finding.
 
 - **Do:** copy every item (bullet, numbered point or prose sentence) under a review's suggestions, notes or "consider" heading into the finding set, beside its blocking items.
+- **Do:** after you push the fixes, post a PR comment that opens with `Suggestions answered:` and says what you did with each suggestion.
+  `scripts/check-pr-fully-clean.py` blocks on a Claude review's suggestions until a later agent comment under a maintainer login opens that way.
+  The summary of step 4 can be that comment when it opens with the line.
 - **Don't:** fix a round's blocking list and record only those fixes.
   On [lds#4317](https://github.com/Morrison-Lab/lds/pull/4317) that left five rounds of suggestions undispositioned until Ezra asked "have you ardi'd all the suggestions" (2026-12-26, [#7600](https://github.com/Morrison-Lab/ai-config/issues/7600)).
 

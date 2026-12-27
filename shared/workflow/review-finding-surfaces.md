@@ -134,6 +134,16 @@ and the verdict's own conclusion every round.**
 
   A later clean review does not replace the reply, and a comment that only mentions the block does not answer it.
 
+  The checker treats the suggestions in a Claude review the same way, since such a review can be clean and still list them
+  ([#7600](https://github.com/Morrison-Lab/ai-config/issues/7600)).
+  Answer them in a later PR comment that opens with this line:
+
+  ```text
+  Suggestions answered: added the test in abc1234; the rename is deferred to #123.
+  ```
+
+  One comment answers every round before it, so list each round's suggestions.
+
   One surface stays outside it.
   A body carrying findings under no parsable verdict *is* fetched, and
   simply not counted, because the verdict scan has nothing to key on.
@@ -199,6 +209,10 @@ and the verdict's own conclusion every round.**
 - **Do:** run all three queries above alongside
   `scripts/check-pr-fully-clean.py`, unfiltered by head SHA and printing
   each body, and cite what they showed when reporting a PR ready.
+- **Do:** answer a suppressed block with a later PR comment that opens
+  with `Suppressed findings:` and says what you did with each.
+- **Do:** answer a Claude review's suggestions with a later PR comment that opens
+  with `Suggestions answered:` and says what you did with each.
 - **Don't:** report clean on a zero thread count, however many checks are
   green.
 - **Don't:** treat an empty review body as an all-clear without checking the
@@ -218,10 +232,9 @@ and the verdict's own conclusion every round.**
   however many the round posted, and it never says which.
 - **Don't:** read `FULLY CLEAN` from `scripts/check-pr-fully-clean.py` as
   having performed this section --- it covers check runs and verdict-bearing
-  review items, thread state, and Copilot's suppressed block, and a body that
+  review items, thread state, Copilot's suppressed block, and a Claude
+  review's labeled suggestions, and a body that
   carries findings under no parsable verdict is outside what it counts.
-- **Do:** answer a suppressed block with a later PR comment that opens
-  with `Suppressed findings:` and says what you did with each.
 
 **A comment can be evidence-dense, correct throughout, and state no verdict at
 all --- and its density is what gets read as the conclusion.**

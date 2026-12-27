@@ -75,6 +75,9 @@ DESCRIBE = re.compile(r"\b(?:incident|what\s+happened|summari[sz]\w*|describ\w*|
 # A token that is a path or file name: "claude/sweep-fix", "repo-wide-settings.md",
 # "skills/repo-wide/SKILL.md". "notes/repos" and "full-sweep" are not.
 PATH_TOKEN = re.compile(r"\.\w|_|/.*/|/.*-|-.*/")
+# A slashed list of these words is a scope, not a path: "notes/repos/sites" (ai-config#6358).
+SCOPE_WORD = r"(?:notes|repos?|repositories|sites?|pages?|chapters?|slides?|figures?|equations?)"
+SCOPE_LIST = re.compile(r"(?<![\w/.-])" + SCOPE_WORD + r"(?:/" + SCOPE_WORD + r")+(?![\w/-]|\.\w)", re.I)
 # A file extension: lowercase, or one of R's capitalized ones. "done.Then" holds none.
 EXTENSION = r"(?:[a-z]{1,8}|R|Rd|Rmd|Rnw|Rproj|RData|MD)\b"
 # What follows a repo name that only begins a file name, as in "lds/chapters/foo.qmd".
@@ -133,7 +136,8 @@ def token_at(text, start, end):
 def outside_paths(text, pattern):
     """The first match of `pattern` that is not inside a path or file name, or None."""
     for match in pattern.finditer(text):
-        if not PATH_TOKEN.search(token_at(text, match.start(), match.end())):
+        token = SCOPE_LIST.sub("", token_at(text, match.start(), match.end()))
+        if not PATH_TOKEN.search(token):
             return match
     return None
 

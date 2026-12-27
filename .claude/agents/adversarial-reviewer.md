@@ -1609,7 +1609,8 @@ See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defa
 
 On a diff that adds or edits a plot of a discrete distribution's CDF or quantile function, check that each flat piece is its own segment, with a closed dot at the end that holds the value, an open dot at the other, and no vertical line between pieces.
 A CDF's closed dot is at the top of each jump, and a quantile function's is at the bottom.
-gha's `check-cdf-steps` warns only on step calls in a chunk that names the function, and it cannot read the dots, so look at the rendered figure.
+gha's `check-cdf-steps` warns on calls that always draw a CDF, such as `stat_ecdf()`, and on step calls in a chunk that names the function.
+It cannot see a CDF the chunk never names, and it cannot read the dots, so look at the rendered figure.
 See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md).
 
 ## Do bullet placed after a Don't

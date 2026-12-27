@@ -248,6 +248,20 @@ bare = executor.Executor(".", [], types.SimpleNamespace(user="t", alias=[], main
                          lambda number: [], time.time())
 check("an ahead remote branch with no PR is kept",
       bool(bare.blocked("orphan", remote=True)), True)
+NOW = time.time()
+
+
+def said(body, minutes_ago, login="t"):
+    at = datetime.fromtimestamp(NOW - 60 * minutes_ago, timezone.utc).isoformat()
+    return {"body": body, "createdAt": at, "author": {"login": login}}
+
+
+check("a later release by the same login ends its claim", executor.claimed(
+    [said("Please hold off.", 60), said("Done, unclaiming.", 5)], NOW), False)
+check("a release before the claim does not end it", executor.claimed(
+    [said("Done, unclaiming.", 60), said("Please hold off.", 5)], NOW), True)
+check("someone else's release does not end it", executor.claimed(
+    [said("Please hold off.", 60), said("Done, unclaiming.", 5, "other")], NOW), True)
 check("an old claim does not", executor.claimed(
     [{"body": "hold off please", "createdAt": OLD}], time.time()), False)
 

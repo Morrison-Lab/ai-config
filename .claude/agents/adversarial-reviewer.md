@@ -1979,6 +1979,12 @@ Do not report the printed list as your finding: an equivalent mutant and a redun
 and only a reader can tell.
 Flag a claim of "all killed" that gives no count of mutants attempted.
 
+## Working folder removed
+
+On a transcript, check each removal of a folder or worktree against the session's working folder at that time, which a lone `cd` moves.
+Report a removal that took it away, and any work in the container that was not pushed by then.
+`hooks/no-remove-working-folder.py` denies the forms it can read, and not `find -delete`, `xargs rm`, or a script ([ai-config#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)).
+
 ## Link to a comment, review, run or job
 
 Open each such link that a pull request body or the diff adds, and flag one that returns nothing or shows something other than what the text says.

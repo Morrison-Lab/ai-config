@@ -160,6 +160,11 @@ for text in ("see `a.py`.", "see sub/index.md", "see (./sub/index.md)", "x/a.py 
     write(named, "notes.md", text + "\n")
     expect(f"`{text}` names an added file", run("git push", named), True, "notes.md")
 
+folder = make_repo()
+commit(folder, "my dir (1)/new.qmd", "1\n")
+write(folder, "notes.md", "include my dir (1)/new.qmd\n")
+expect("a folder name with a space and parentheses is read", run("git push", folder), True, "notes.md")
+
 large = make_repo()
 git(large, "rm", "-q", "_parts/_old.qmd")
 git(large, "commit", "-qm", "delete")

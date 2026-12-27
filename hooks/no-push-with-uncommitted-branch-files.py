@@ -18,7 +18,7 @@ uncommitted edits, staged or not, and either
 left alone.
 
 Not checked: a push of another commit, of tags only or of a deletion; a dry run;
-`--all`, `--branches` and `--mirror`; an edit to a file over 2 MB; and a command
+`--all`, `--branches` and `--mirror`; the names inside a file over 2 MB; and a command
 that runs any git subcommand in `CHANGES_TREE` before its first push. Such a
 command changes the tree or index after this hook has read them, so
 `git add a && git commit -m x && git push` passes even when it leaves `b` out.
@@ -143,13 +143,16 @@ def working_text(top, path):
 def mentions(text, path):
     """Whether `text` names `path`: its basename, with any directories written before it matching."""
     *parents, base = path.split("/")
+    folder = path[:-len(base)]
     start = text.find(base)
     while start != -1:
         after = text[start + len(base):start + len(base) + 1]
         run = re.split(r"[^\w./-]", text[max(0, start - 200):start])[-1]
         written = [part for part in run.split("/")[:-1] if part not in ("", ".", "..")]
-        ends_clean = not re.match(r"[\w-]", after)
-        if ends_clean and (not run or run.endswith("/")) and written == parents[len(parents) - len(written):]:
+        # A folder name with a space does not survive the split, so look for the whole path too.
+        whole = bool(folder) and text.startswith(folder, max(0, start - len(folder)))
+        partial = (not run or run.endswith("/")) and written == parents[len(parents) - len(written):]
+        if (whole or partial) and not re.match(r"[\w-]", after):
             return True
         start = text.find(base, start + 1)
     return False

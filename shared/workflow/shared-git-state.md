@@ -2,6 +2,7 @@
 
 Worktrees isolate a branch, its index and its working tree.
 They do not isolate everything git keeps per repository, and parallel sessions in one repository share the rest ([ai-config#5315](https://github.com/Morrison-Lab/ai-config/issues/5315)).
+Nor do they limit what a command can reach: see [`isolate-agent-execution`](isolate-agent-execution.md).
 
 ## The stash stack
 

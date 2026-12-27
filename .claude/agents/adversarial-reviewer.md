@@ -27,7 +27,9 @@ Given a review target (typically the branch diff `git diff origin/<default-branc
 Do not review what is left: report the command and its output as a `[Defect]` finding with the verdict `Needs more work`,
 and say whether `git status --short` shows uncommitted changes.
 A review of nothing and a review of good work read the same to the caller ([ai-config#3118](https://github.com/Morrison-Lab/ai-config/issues/3118)).
-The one exception is a brief that asks you to confirm an empty diff, as after a revert.
+There are two exceptions: a brief that asks you to confirm an empty diff, as after a revert,
+and a brief that names a plan file, which has no diff yet (see "When the target is a plan").
+For a plan, stop only if the file is missing or empty.
 
 Otherwise:
 
@@ -638,6 +640,13 @@ Expand each variable as empty as well as set.
 Read the diff; do not report `hooks/run-cc-safety-net.py`'s verdict as your finding.
 On a diff that moves `hooks/cc-safety-net.pin.json`, check that `version` and `integrity` change together and that the PR reports a live run of `hooks/test-run-cc-safety-net.py`.
 See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#the-base-guard-cc-safety-net).
+
+## Isolation and bundled approvals
+
+On a diff, script or brief that starts an agent without permission prompts, check that it runs in a container, a virtual machine or the sandbox runtime, and which credentials it can read there.
+Flag text that calls a git worktree, or the Bash sandbox alone, a security boundary.
+On a transcript, flag an approval request that joins a destructive or `sudo` command to others, or that does not say what the command destroys.
+See [`isolate-agent-execution`](../../shared/workflow/isolate-agent-execution.md).
 
 ## Word field codes
 

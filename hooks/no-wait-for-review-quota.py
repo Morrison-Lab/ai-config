@@ -177,7 +177,8 @@ CLAUDE_RX = re.compile(r"\bclaude(?:'s)?\s+(?:code\s+)?(?:review|reviewer|bot|ci
 PAST_RESET_RX = re.compile(
     r"\b(?:after|once|since)\b[^.!?\n]{0,60}?\b(?:reset|was reset|lifted|refilled)\b"
     r"(?![^.!?\n]{0,80}?\b(?:i'll|will|going to|need to|needs to|have to|has to"
-    r"|want to|plan to|intend to|must|should)\b)"
+    r"|want to|plan to|intend to|must|should|needed to|had to|wanted to|planned to"
+    r"|intended to)\b)"
     r"[^.!?\n]{0,80}?\b(?:ran|came|was|were|merged|posted|reviewed|answered|took|used"
     r"|switched|moved|routed|got|did|finished|completed|saw|found|read|left|sent|made"
     r"|(?!(?:need|feed|seed|speed|bleed|parked|blocked|paused|deferred|postponed|stalled|stopped|queued)\b)\w{2,}ed)\b",
@@ -204,7 +205,7 @@ def in_scope(paragraph):
 BACK_REF_RX = re.compile(
     r"\b(?:i'll|i will|will)\b[^.!?\n]{0,60}?\b(?:after|once|when|until) (?:that|then|it does)\b"
     r"|\bthen\b", re.I)
-PRESENT_BACK_RX = re.compile(r"\b(?:is|are) back\b", re.I)
+PRESENT_BACK_RX = re.compile(r"\b(?:is|are|comes|come) back\b", re.I)
 JOINT_RX = re.compile(r",?\s+\b(?:and|so)\b\s+|;\s*", re.I)
 
 

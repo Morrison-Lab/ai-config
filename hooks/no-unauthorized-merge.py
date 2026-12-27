@@ -8937,6 +8937,27 @@ def _transcript_has_prompts(payload: dict | None) -> bool:
         return False
 
 
+def typed_words_note(payload: dict | None) -> str:
+    """What a refusal says about words the user did type; never raises.
+
+    With no transcript to read, blaming the wording sends the user to retype a
+    line the guard never saw (ai-config#6096).
+    """
+    if _transcript_has_prompts(payload):
+        return ("If the user typed a grant and this still blocks, the words were not recognized, "
+                "so say so rather than retrying.")
+    try:
+        ledger = _load_merge_word_detector()._ledger_file(resolve_session_id(payload))
+        held = ("The record holds an entry, but none that covers this merge."
+                if ledger.is_file() else "That record is empty here.")
+    except Exception:
+        held = "That record could not be read here."
+    return ("This session has no transcript that holds the user's messages, so the guard "
+            f"reads only the grants recorded as messages arrived. {held} If the user did type a "
+            "grant, its wording may not be the cause: say that the guard has no record of it, "
+            "and do not ask for the same line in other words.")
+
+
 def typed_mwc_on_record(payload: dict | None) -> bool:
     """Whether the user typed an `mwc` grant this session.
 
@@ -9163,9 +9184,7 @@ def main() -> int:
         "(The per-repository standing grant has no such form requirement.) "
         "Re-run the exact form before concluding the PR is not infra.\n\n"
         "A plain-English grant the user typed in this session (`mwc`, `mwr`, `mwrs`, \"merge them all\", "
-        "\"merge when ready\") is read from the transcript and needs no command; if one was "
-        "given and this still blocks, the words were not recognized, so say so rather than "
-        "retrying. An `mwr` grant is read only from a message that is nothing but the grant "
+        "\"merge when ready\") is read from the transcript and needs no command. An `mwr` grant is read only from a message that is nothing but the grant "
         "and names the PR with its repository (\"mwr owner/repo#N\", or \"mwr repo#N\" "
         "for Morrison-Lab/repo); a bare `mwr`, or a repo-less \"mwr #N\", grants nothing, so "
         "ask the user to name the repository and PR, or to type `mwrs` for the session. Under `mwr` only a PR merge "
@@ -9179,7 +9198,7 @@ def main() -> int:
         "`check-mwc`, then retry; the marker is refused with no typed grant on record "
         "(ai-config#5959). "
         "Without that grant, do not merge.\n\n"
-        + mwc_diagnosis(payload)
+        + typed_words_note(payload) + "\n\n" + mwc_diagnosis(payload)
     )
     print(json.dumps({
         "hookSpecificOutput": {

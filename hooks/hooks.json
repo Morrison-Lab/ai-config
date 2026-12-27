@@ -1898,6 +1898,13 @@
             "timeout": 30,
             "script": "warn-overlapping-open-pr.py",
             "why": "ai-config#7439 and #7248: two threads opened PRs for the same change three times on 2026-12-24 and 2026-12-25, and neither second agent had listed the open PRs. On a call that opens a PR, WARNS, never denies, when an open PR of the repository shares at least 60% of the files that either one changes, and names it. In psw most such pairs are different rules on the same pages, so only a reader can tell. Quiet when the body names the other PR. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-second-pr-for-issue.py",
+            "timeout": 20,
+            "script": "no-second-pr-for-issue.py",
+            "why": "ai-config#5714: on 2026-11-16 a session opened teaching-tools#28 with 'Closes #13' while teaching-tools#14 was open for that issue, and read past a warning. On a call that opens a PR, DENIES when another open PR of the repository, on another branch, closes an issue the new body closes. A body that names that PR passes. Fails open."
           }
         ]
       },

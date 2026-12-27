@@ -22,8 +22,8 @@ TARGET = (rf"\s+(?:{PLACE}(?:{APOS}s\s+(?:github\s+)?(?:repos|repositories|repo\
           r"right|today|currently|either|even|i|we|it|you|is|was)\b)[a-z])|my\s+(?:repos|repositories)\b|the\s+(?:repos|repositories)\s+(?:attached|available|in|for)\b)")
 SUBJ_NEG = re.compile(
     rf"(?:\b{NEG}\s+(?:(?:yet|currently|actually|even|already|really|been)\s+){{0,2}}(?:in|on|within|part\s+of|among|one\s+of|"
-    rf"(?:attached|added|accessible|reachable)(?:\s+(?:to|in|into|from|on|for))?)"
-    rf"|\b(?:outside|missing\s+from)){TARGET}", re.I)  # not "available": "mlr is not available" may be the R package
+    rf"(?:attached|added|accessible|reachable|configured)(?:\s+(?:to|in|into|from|on|for))?)"
+    rf"|\b(?:outside|missing\s+from|inaccessible\s+(?:from|in|to)|out\s+of\s+scope\s+(?:for|in))){TARGET}", re.I)  # not "available": "mlr is not available" may be the R package
 LOC = re.compile(rf"\b{PLACE}\b|\bmy\s+(?:repos|repositories)\b", re.I)
 REPO_LIST = re.compile(
     rf"\b{PLACE}{APOS}s\s+(?:github\s+)?(?:repos|repositories|repo\s+scope|repo\s+list)\b"

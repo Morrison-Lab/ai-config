@@ -14,9 +14,19 @@ Commands are annotated with their abstract operation token; in a session without
 
 ### 1. Build the plan
 
+The instrument is [`triage-backlog.py`](https://github.com/Morrison-Lab/gha/blob/v3/triage-backlog/triage-backlog.py) in `Morrison-Lab/gha`, its only home. Fetch it at the `v3` tag first:
+
 ``` sh
-python3 scripts/triage-backlog.py -R <owner>/<repo> --limit 10000 --json > /tmp/triage-plan.json   # LIST_ISSUES
-python3 scripts/triage-backlog.py -R <owner>/<repo> --limit 10000
+gh api 'repos/Morrison-Lab/gha/contents/triage-backlog/triage-backlog.py?ref=v3' \
+  -H 'Accept: application/vnd.github.raw' > /tmp/triage-backlog.py
+```
+
+- **Do:** change the script, and its tests, in gha.
+- **Don’t:** keep a copy of it in this repository ([gha#3029](https://github.com/Morrison-Lab/gha/issues/3029)).
+
+``` sh
+python3 /tmp/triage-backlog.py -R <owner>/<repo> --limit 10000 --json > /tmp/triage-plan.json   # LIST_ISSUES
+python3 /tmp/triage-backlog.py -R <owner>/<repo> --limit 10000
 ```
 
 The stderr summary reports `examined N open issues` and the per-bucket counts. `N` must equal the repo’s open-issue count; a smaller number means the fetch was truncated.
@@ -39,8 +49,8 @@ It lists each open issue that a merged pull request names, with the ones named i
 ### 3. Apply
 
 ``` sh
-python3 scripts/triage-backlog.py -R <owner>/<repo> --limit 10000 --override N=P ... --apply --dry-run
-python3 scripts/triage-backlog.py -R <owner>/<repo> --limit 10000 --override N=P ... --apply   # LABEL_ISSUE, CLOSE_ISSUE
+python3 /tmp/triage-backlog.py -R <owner>/<repo> --limit 10000 --override N=P ... --apply --dry-run
+python3 /tmp/triage-backlog.py -R <owner>/<repo> --limit 10000 --override N=P ... --apply   # LABEL_ISSUE, CLOSE_ISSUE
 ```
 
 Adding a label the repo lacks creates it with GitHub’s default colour.

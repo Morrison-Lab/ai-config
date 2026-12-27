@@ -422,7 +422,7 @@ conflicting PR can sit in `UNKNOWN` and get missed if you filter for
    git fetch origin main <branch>   # FETCH — fetch both: we need the new main tip
    git worktree add .claude/worktrees/pr-<N> origin/<branch>
    git -C .claude/worktrees/pr-<N> checkout -b <branch>   # or --track origin/<branch> if the name is free
-   git -C .claude/worktrees/pr-<N> merge origin/main      # MERGE_BRANCH — picks up the new squash-merge commit
+   git -C .claude/worktrees/pr-<N> merge origin/main      # MERGE_BRANCH -- picks up the new squash-merge commit
    ```
    The shell is still in the main checkout.
    In steps 6 and 7, run each git command as `git -C .claude/worktrees/pr-<N>`,

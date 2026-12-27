@@ -29,7 +29,9 @@ In every session --- at session start, and again periodically during long sessio
 
 2. **The `~/.claude` consumer install.**
    First check that the plugin is there at all: `claude plugin list` names it `ai-config@synced` (from the claude.ai account) or `ai-config@Morrison-Lab` (from the marketplace).
-   With neither, none of the hooks run, and no hook can report that.
+   The [cloud-setup README](../../references/cloud-setup/README.md) shows the output with a synced copy.
+   Confirm a missing entry on disk before you install: `ls ~/.claude/plugins/synced/*/ai-config/hooks/hooks.json` finds a synced copy, and installing beside one loads every hook twice ([#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)).
+   With neither copy, none of the hooks run, and no hook can report that.
    On 2026-12-27 a cloud project thread ran that way and nothing said so ([ai-config#7611](https://github.com/Morrison-Lab/ai-config/issues/7611)).
 
    - **Do:** run `claude plugin marketplace add Morrison-Lab/ai-config` and `claude plugin install ai-config@Morrison-Lab`, then tell the user that the plugin was missing.

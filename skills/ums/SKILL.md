@@ -503,7 +503,8 @@ committed pass.
    If you do chain them and the call is **denied**, *nothing* was committed -- verify with `git status` / `git log` before any `git reset --hard`, or you'll silently discard the still-uncommitted edits.
 
    **After the PR merges**, remove the worktree so it doesn't accumulate.
-   If the shell is inside it, run `cd` to the main checkout as a call of its own first:
+   If the shell is inside it, first run `cd` to the main checkout as a call of its own.
+   Then run:
    `git -C "$repo" worktree remove "../ai-config-worktrees/<branch>"` (the
    `post-merge` skill's own tidy step does this automatically).
 

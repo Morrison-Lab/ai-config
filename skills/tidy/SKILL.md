@@ -59,6 +59,10 @@ Evaluate the codebase along these axes (in priority order):
 - Complex shell pipelines that could be a single tool invocation.
 - Overly defensive code for impossible states.
 
+Before you propose a cut, ask what the code would lose.
+Keep a part that covers a case or requirement nothing else covers, and keep an independent second check.
+Dropping either is lazy, not efficient ([`thorough-not-convoluted`](../../shared/principles/thorough-not-convoluted.md)).
+
 ### 5. Reduce maintenance burden
 - Pinned dependency versions that could use ranges.
 - CI/CD steps that could be consolidated or parallelized.

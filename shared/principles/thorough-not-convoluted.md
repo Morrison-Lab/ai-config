@@ -15,6 +15,9 @@ What the result covers can:
 
 ## Two questions
 
+In both questions, an independent second check, such as a review after a passing test, counts as covering something new:
+it catches what the first check misses ([`defense-in-depth`](defense-in-depth.md)).
+
 **Before adding a part, ask what this task would miss without it.**
 A part is a step, check, layer, option or paragraph.
 The part is thorough if you can name a case, claim or requirement of this task that nothing simpler, and nothing already there, covers.
@@ -23,7 +26,6 @@ Otherwise leave it out, or use the simpler thing.
 **Before skipping or shortening a part, ask what the result loses.**
 If it loses nothing, because a cheaper method gives the same answer with the same evidence, the cut is efficient.
 If it loses a case, a check or a requirement, the cut is lazy: do the part.
-An independent second check, such as a review after a passing test, is not a repeat: it catches what the first one misses ([`defense-in-depth`](defense-in-depth.md)).
 
 Admitting a lazy cut does not make it efficient.
 When something outside your control stops you from doing a part, such as access you do not have, name that limit and the part in the report, and file an issue for the rest.

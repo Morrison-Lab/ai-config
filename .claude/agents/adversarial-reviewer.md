@@ -1913,8 +1913,9 @@ Open each such link that a pull request body or the diff adds, and flag one that
 
 ## Convoluted or lazy work
 
-Judge the diff, and any report or PR body you are given about the checks, by what they cover, not by their size ([`thorough-not-convoluted`](../../shared/principles/thorough-not-convoluted.md)).
-Flag an added step, layer, option or passage when something simpler covers every case, claim and requirement of the task that it covers, and give the simpler form.
+Judge the diff, and any report or PR body you are given, by what they cover, not by their size ([`thorough-not-convoluted`](../../shared/principles/thorough-not-convoluted.md)).
+Flag an added step, layer, option or passage when something simpler, or something already there, covers every case, claim and requirement of the task that it covers, and name what does.
+An independent second check is not such a repeat ([`defense-in-depth`](../../shared/principles/defense-in-depth.md)).
 Flag a case, check or requirement of the task that was dropped, and a sample taken where the task was to check them all.
-Saying so in the PR body clears it only when the body names a limit outside the author's control and links an issue for the rest.
+Saying so in the report or PR body clears it only when the text names a limit outside the author's control and links an issue for the rest.
 Name what is missing: a small diff or a short report is not a finding by itself.

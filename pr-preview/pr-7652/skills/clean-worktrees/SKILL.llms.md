@@ -238,7 +238,7 @@ git branch -d <branch>              # -d refuses unless merged; the work landed,
 
 If `git worktree remove` reports the tree is dirty, that worktree was misclassified — re-inspect, don’t reach for `--force`. Only `--force` after the user explicitly OKs discarding that worktree’s changes.
 
-Run `pwd` on its own first. Never remove a worktree the shell is inside: `cd` out in a separate call ([`shared-git-state`](../../shared/workflow/shared-git-state.md#the-sessions-own-working-folder); `hooks/no-removing-session-folder.py` denies it).
+Run `pwd` on its own first. Never remove the worktree the session started in. Before removing any other worktree the shell is inside, `cd` out in a separate call ([`shared-git-state`](../../shared/workflow/shared-git-state.md#the-sessions-own-working-folder); `hooks/no-remove-working-folder.py` denies it).
 
 **This rules out a blanket fallback, written as either an explicit `||` retry or a loop that forces every iteration** — `git worktree remove <path> || git worktree remove --force <path>` discards the refusal’s own signal before anyone reads it, which is the same mistake as skipping the re-check above, just moved one line down. (`hooks/warn-blanket-worktree-force-remove.py` warns on exactly this shape in a Bash command.)
 
@@ -274,6 +274,7 @@ git worktree prune -v               # clears any record left by the removals
 ## Safety rules
 
 - **Never remove the main working tree** (`git worktree remove` refuses anyway).
+- **Never remove the folder this session stands in**, or one that holds it: every later tool call is then refused. Run `cd` to another folder in a call of its own first (`hooks/no-remove-working-folder.py`). Leave the folder the session started in where it is, even after a `cd`.
 - **Never remove the current worktree** — the one you’re running in (`git rev-parse --show-toplevel`).
 - **Never `--force` a dirty worktree without explicit confirmation** — uncommitted or unpushed work exists nowhere else.
 - **Never remove a worktree with a live `session-lock` session** — another agent is working there.

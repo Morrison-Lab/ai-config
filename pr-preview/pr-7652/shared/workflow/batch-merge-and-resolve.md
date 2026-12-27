@@ -879,7 +879,7 @@ it against the current file shows otherwise.
 - **Do:** run that diff after every hand-written recovery, since the batch
   pass's per-merge re-check does not reach this one.
 - **Do:** re-derive every claim inside a restored region --- a docstring, a
-  `_note_*` field, a README row --- against the file as it now stands.
+  `hooks/hook-notes.json` entry, a README row --- against the file as it now stands.
 - **Don't:** reach for `git show :<path>` without checking which state the path
   is in --- it fails while the path is conflicted, and once you have staged
   anything it returns what *you* staged, which is the bad restore itself if

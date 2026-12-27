@@ -183,12 +183,13 @@ For each in-scope PR where `mergeable == "CONFLICTING"` **or `"UNKNOWN"`** (GitH
 7.  **Run the repo’s pre-commit checks, `git fetch` the branch again, then push.** The claim comment isn’t an atomic lock — a repo’s own automated bot (e.g. an `@claude` CI agent triggered independently by the same merge event) can pick up and resolve the identical cascade conflict in parallel even when no claim comment was posted. If the fetch shows the remote has moved with an **equivalent** fix already pushed, adopt it (verify with `git merge-tree --write-tree origin/main origin/<branch>` \[git ≥ 2.38\] — no remaining conflict — plus a content diff against what you were about to push) instead of force-pushing a duplicate merge commit. Only push your own resolution if the remote is still where you left it.
 
     ``` bash
-    git fetch origin <branch>   # FETCH
+    git -C .claude/worktrees/pr-<N> fetch origin <branch>   # FETCH
     # If origin/<branch> already carries an equivalent fix, stop here — don't push.
     git -C .claude/worktrees/pr-<N> diff HEAD origin/<branch>   # empty/equivalent means the bot beat you to it
-    git push origin <branch>   # PUSH — only if the remote hasn't moved
-    git worktree remove .claude/worktrees/pr-<N>
+    git -C .claude/worktrees/pr-<N> push origin <branch>   # PUSH -- only if the remote hasn't moved
     ```
+
+    Then leave the worktree in a call of its own, `cd <main checkout>`, and in the next call run `git worktree remove .claude/worktrees/pr-<N>`. Keep the local branch: this pull request is still open, so the branch is not merged.
 
 8.  **Unclaim** with a brief resolution summary:
 
@@ -260,19 +261,18 @@ git branch -d <merged-branch>     # now succeeds
 
 **Worktree containing a submodule:** `git worktree remove <path>` refuses with `fatal: working trees containing submodules cannot be moved or removed` even when the tree is perfectly clean (`git status --short` empty) — this is a different refusal than the dirty-tree one above, triggered by the mere presence of a submodule, not by uncommitted state. Confirm clean with `git status --short` first (as always), then `git worktree remove --force <path>` is the correct move here, not a sign of misclassification.
 
-**Running from within the worktree:** if post-merge fires while the shell is inside the worktree being tidied, move out first, and remove it in a later call. Removing the folder the shell stands in can refuse every later tool call ([`shared-git-state`](../../shared/workflow/shared-git-state.md#the-sessions-own-working-folder)). If the session started in that worktree, leave it in place.
-
-Read both paths first:
+**Running from within the worktree:** if post-merge fires while the shell is inside the worktree being tidied, `git checkout main` is blocked (worktrees are locked to their branch). Removing the folder the session stands in makes every later tool call fail ([\#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)), and `hooks/no-remove-working-folder.py` refuses it. Read both paths, then leave in a call of its own, then remove:
 
 ``` bash
-git rev-parse --show-toplevel                 # the worktree root
-git rev-parse --path-format=absolute --git-common-dir   # <main checkout>/.git
+git worktree list   # the first path is the main checkout
 ```
 
-Then run `cd <main checkout>` as a call of its own, and after it:
+``` bash
+cd <main checkout>
+```
 
 ``` bash
-git worktree remove <worktree root>
+git worktree remove <worktree path>
 git branch -d <merged-branch>
 ```
 

@@ -628,7 +628,7 @@ cookieconsent.run({
 <section id="wrap-up" class="level3">
 <h3 class="anchored" data-anchor-id="wrap-up">6. Wrap Up</h3>
 <ul>
-<li>Once the PR is merged into <code>main</code>, remove any temporary worktree or clone: <code>git -C "$repo_path" worktree remove "$wt"</code> (or <code>rm -rf "$tmp_dir"</code>).</li>
+<li>Once the PR is merged into <code>main</code>, <code>cd</code> out of any temporary worktree or clone in a call of its own (<a href="https://github.com/Morrison-Lab/ai-config/issues/7643">#7643</a>), then remove it: <code>git worktree remove &lt;worktree path&gt;</code> from the repository’s main checkout (or <code>rm -rf &lt;clone path&gt;</code>). Write the paths out, since a later call does not keep the variables step 4 set.</li>
 </ul>
 </section>
 </section>

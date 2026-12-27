@@ -45,10 +45,12 @@ there.
   `find ... -exec rm -rf` (`find.exec-rm-recursive-force`),
   and `xargs rm -rf` over a list file (`xargs.rm-recursive-force-dynamic`).
   Measured 2026-11-30 on a Linux desktop whose home is on NFS.
-  - **Do:** leave the worktree the session started in where it is.
-    `cd` out in a separate call before removing any other worktree you are inside
-    ([`shared-git-state`](../shared/workflow/shared-git-state.md#the-sessions-own-working-folder)).
-    `hooks/no-removing-session-folder.py` denies the removal.
+  It happened again on 2026-12-27, after a lone `cd` into a temporary worktree had made it the working folder,
+  and two unpushed branches were lost ([#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)).
+  [`no-remove-working-folder.py`](../hooks/no-remove-working-folder.py) now denies the removal in the forms its header lists,
+  and denies removing the folder the session started in.
+  - **Do:** use `git -C <worktree>` and absolute paths, so the session's working folder stays the main checkout.
+  - **Do:** before removing the worktree the session stands in, `cd` to another existing folder in a call of its own.
   - **Do:** for a bulk delete outside the working tree, give the user the one-line command to run.
   - **Don't:** remove the worktree the session started in while more shell work is due.
 - The branch can't be deleted while the worktree still references it

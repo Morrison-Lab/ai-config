@@ -54,17 +54,23 @@ two of which can refuse.
 
   * `RX_HEREDOC_OPEN` is QUOTE-BLIND. A `<<` inside a quoted argument -- a commit
     message that mentions a heredoc, say -- can be treated as a real operator,
-    and consuming up to a delimiter then unbalances the quote. `shlex` raises
-    `ValueError` and `simple_commands` returns `None`. Measured, writing LF
+    and everything up to its delimiter is then blanked. Measured, writing LF
     for a literal newline:
 
         simple_commands("git commit -m 'fix a << b'" LF "b=1" LF "git push")
-        ->  None
+        ->  [['git', 'commit', '-m', 'fix a  << ']]
 
   * The NEWLINE REWRITE is quote-blind for the same reason, so a newline
     INSIDE a quoted argument (a multi-line `-m` message) arrives in the token
     as `;`. The command boundaries are unaffected; the argument's TEXT is not,
-    so a caller must never present a rejoined argv as the user's original.
+    so a caller must never present a rejoined argv as the user's original,
+    and a caller that needs the text reads it from the raw command.
+
+    Keeping such a newline was tried and dropped (ai-config#6374). Hooks parse
+    a nested script's token a second time, and with its line breaks kept, that
+    second parse hid commands from the hooks that deny: after `cat <<EOF 2>&1`
+    in a `bash -c`, in a heredoc fed to a nested shell, and in an `env -S`
+    text that ends in a newline.
 
   * WHEN THAT REWRITE CONSUMES THE WHOLE TOKEN, the boundary moves too. This
     is the case the two above do not cover, and the one that breaks the tidy
@@ -318,8 +324,15 @@ RX_COMMENT_END = re.compile(r"[^\n]*")
 RX_TICK_COMMENT_END = re.compile(r"(?:\\.|[^\n`\\]|\\(?=\n|\Z))*")
 
 
-def _comment_free(command):
+RX_CONTINUATION = re.compile(r"\\\r?\n")
+
+
+def _comment_free(command, join_lines=False):
     """Drop unquoted `#` comments, keeping the newlines that terminate them.
+
+    With `join_lines`, a backslash that continues a line is written with its
+    newline as a blank. One that is itself escaped, or that ends a comment,
+    continues nothing, and joining there hid the next line's command.
 
     `simple_commands` turns a newline into `;` so a script's second line is
     seen as its own command. A `#` comment must therefore be removed BEFORE
@@ -374,6 +387,11 @@ def _comment_free(command):
     n = len(command)
     while i < n:
         ch = command[i]
+        joined = RX_CONTINUATION.match(command, i) if join_lines else None
+        if joined:
+            out.append(" ")
+            i = joined.end()
+            continue
         if ch == "\\" and not single and i + 1 < n:
             out.append(ch)
             out.append(command[i + 1])
@@ -429,8 +447,7 @@ def shell_tokens(command):
     # backslash in it continues nothing, so it must be removed BEFORE the
     # continuation join runs over what remains.
     command = _heredoc_free(command)
-    command = re.sub(r"\\\r?\n", " ", command)
-    command = _comment_free(command)
+    command = _comment_free(command, join_lines=True)
     command = command.replace("\n", ";")
     try:
         lex = shlex.shlex(command, posix=True, punctuation_chars=True)

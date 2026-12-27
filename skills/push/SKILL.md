@@ -285,6 +285,7 @@ Actively query current-head CI/pipeline status (`gh pr checks` / `glab ci list` 
   Always run `git ls-remote --heads origin <branch>` immediately before pushing,
   and use `--force-with-lease --force-if-includes`.
 - **`no-unshipped-commit.py`**: Stop guard that blocks turn completion when unpushed commits remain on the branch.
+- **`no-push-with-uncommitted-branch-files.py`**: denies a push that leaves out uncommitted edits belonging to the branch.
 
 ## Anti-patterns
 

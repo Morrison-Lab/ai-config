@@ -445,6 +445,7 @@ conflicting PR can sit in `UNKNOWN` and get missed if you filter for
    ```
    Then leave the worktree in a call of its own, `cd <main checkout>`,
    and in the next call run `git worktree remove .claude/worktrees/pr-<N>`.
+
 8. **Unclaim** with a brief resolution summary:
    ```bash
    gh pr comment <N> --body "Conflict resolved — branch is now mergeable. <one-line summary of what conflicted and how it was resolved>

@@ -51,6 +51,7 @@ class Denies(unittest.TestCase):
             "rm -rf $PWD",
             "rm -rf \"$(pwd)\"",
             "rm -rf `pwd`",
+            "git worktree remove `git rev-parse --show-toplevel`",
             "git worktree remove \"$(git rev-parse --show-toplevel)\"",
             "W=$(git rev-parse --show-toplevel); git worktree remove \"$W\"",
             "W=ROOT/trees/wt; rm -rf \"$W\"",
@@ -84,7 +85,7 @@ class Denies(unittest.TestCase):
                 self.assertIn("working folder", run(command))
 
     def test_from_a_folder_inside_the_target(self):
-        for command in ("git worktree remove ROOT/trees/wt",
+        for command in ("git worktree remove ROOT/trees/wt", "rm -rf \"$(pwd)\"",
                         "git worktree remove \"$(git rev-parse --show-toplevel)\"",
                         "rm -rf \"$(git rev-parse --show-toplevel)/sub\""):
             with self.subTest(command=command):

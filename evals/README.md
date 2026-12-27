@@ -101,10 +101,10 @@ The "without" group is not a clean baseline: it still got the core subagent rule
 | The four cases' questions, one run each | 4/4 | 4/4 | The prompts were edited afterwards: they now allow file reads, and version A in `tangled-code-same-cases` lost a branch that could never run. |
 
 The rule made no measurable difference to correctness, because Sonnet already passes these tasks without it.
-The functions written with the rule were shorter (12 to 13 lines, against 17 to 19).
-Part of that is a check they leave out: the other three stop on input that is not text, and these three do not.
-They also reject `6months`, with no space, which the other three accept.
-The task did not ask for the check, or say whether `6months` is valid.
+Both groups wrote the same plain design, so the rule did not make the code clearly simpler.
+The functions written with the rule handle less that the task did not mention:
+they reject `6months`, with no space, and text padded with non-breaking spaces, and the other three accept both.
+They also do not stop on input that is not text, and the other three do.
 So this test found no failing result with the rule.
 It does not show that the rule improves behaviour, which would take a harder task.
 

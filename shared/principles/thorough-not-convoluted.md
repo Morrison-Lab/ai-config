@@ -40,11 +40,12 @@ Ezra, 2026-12-27: "what about convoluted code".
 
 Code is convoluted when a simpler version behaves the same for every input that can occur.
 Behaving the same means the same results (up to rounding), errors, warnings and side effects, and speed that still meets the need.
-An independent guard is not convoluted, as the two questions above say.
 It takes two forms:
 
-- **An extra part:** a wrapper that only forwards, an option that no caller sets, or a branch for a case that cannot occur.
+- **An extra part:** a wrapper that only forwards, an option that no caller could reasonably want to change, or a branch that handles a case that cannot occur and carries on.
   The first question above finds these.
+  A check that stops with an error when something impossible happens is a guard, not an extra part ([`fail-fast`](fail-fast.md)).
+  A parameter with a sensible default is not one either ([`configurable-parameters`](../coding/configurable-parameters.md)).
 - **Tangled flow:** a flag set in one place and read in another, conditions nested inside conditions, or one function doing several jobs.
   Every part may be needed, so the first question misses it.
 

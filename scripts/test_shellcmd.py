@@ -96,6 +96,13 @@ check("a newline inside a quoted argument arrives in the token as a semicolon",
       [["git", "commit", "-m", "line1;line2"]])
 check("but the command boundaries around it are still right",
       subs("git commit -m 'line1\nline2'\ngit push"), ["commit", "push"])
+check("a backslash before a newline joins the lines",
+      shellcmd.simple_commands("git push \\\n  --force \\\r\n origin"),
+      [["git", "push", "--force", "origin"]])
+for name, line in (("an escaped backslash", "echo a\\\\"),
+                   ("a backslash ending a comment", "echo a # c:\\")):
+    check(f"{name} at the end of a line does not join the next one",
+          shellcmd.simple_commands(line + "\ngit push")[-1], ["git", "push"])
 # ... EXCEPT when the rewritten token is nothing BUT separator characters.
 # The separator test is `set(tok) <= _SHELL_OPS`, so such an argument becomes
 # a separator: it vanishes from the argv and splits the command. Documented as

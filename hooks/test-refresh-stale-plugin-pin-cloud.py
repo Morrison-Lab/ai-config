@@ -17,6 +17,7 @@ fake marketplace repository by one commit, `plugin update` rewrites the pin to i
  12. Synced directory with no hooks/hooks.json: not counted, refreshes as in 1.
  13. setup-stub.sh as written: runs cloud-setup.sh, then uninstalls the marketplace copy.
  14. setup-stub.sh with account_syncs_ai_config=no: keeps the marketplace copy (ai-config#7611).
+ 15. setup-stub.sh with any other value: uninstalls, as the default does.
 """
 import json
 import os
@@ -160,4 +161,7 @@ if sys.platform.startswith("linux"):  # the stub runs only in a Linux container,
           got == (0, "cloud-setup\nclaude plugin uninstall ai-config@Morrison-Lab\n"), str(got))
     got = stub_calls("no")
     check("14 stub: keeps the marketplace copy", got == (0, "cloud-setup\n"), str(got))
+    got = stub_calls("noo")
+    check("15 stub: a mistyped setting uninstalls, as the default does",
+          got == (0, "cloud-setup\nclaude plugin uninstall ai-config@Morrison-Lab\n"), str(got))
 sys.exit(1 if failures else 0)

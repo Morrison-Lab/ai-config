@@ -7096,7 +7096,7 @@ def _headless_includes(lines: list) -> list | None:
                 return None
             title = named and after_break and _valid_opener(attrs) and _titled_div(attrs)
             continue
-        bare = re.sub(r"<!--.*?-->", "", line)
+        bare = strip_comments(line)
         if _SUB_HTML.search(bare) or "-->" in bare:
             return None
         if _LOADS_TEXT.search(line):

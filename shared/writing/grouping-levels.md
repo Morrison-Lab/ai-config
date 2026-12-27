@@ -6,6 +6,7 @@ psw holds the rules:
 
 - [Heading levels](https://morrison-lab.github.io/psw/chapters/paper-organization.html#heading-levels) for headings.
 - [Navigation groups](https://morrison-lab.github.io/psw/chapters/paper-organization.html#navigation-groups) for a sidebar section or navbar menu that holds one page.
+- [The order of a menu](https://morrison-lab.github.io/psw/chapters/paper-organization.html#menu-order) for the order of a site's pages and groups.
 - [Give each page one topic](https://morrison-lab.github.io/psw/chapters/paper-organization.html#one-topic-per-page) for a page that holds two topics.
 - [Split a page before it grows too long](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#split-a-page-before-it-grows-too-long) for a page that loads slowly.
 
@@ -208,48 +209,12 @@ drop-downs to group them, both in sidebars and menu bars.")
 
 ### Order
 
-Grouping is not the only question a navbar or sidebar raises --- once the
-items and the groups are settled, their order is a separate question, and it
-has the same answer as the rest of this document: derive it, don't inherit
-it.
-Menu items follow "the natural progression of topics as much as possible",
-so each item comes after what it builds on.
-Extending that rule to sidebar items and to the groups themselves is
-inferred, not quoted: the directive names only "menu bars", but the user's
-separate sidebar clarification above treats a sidebar and a navbar as the
-same kind of thing for grouping purposes, and nothing suggests ordering
-should split the two where grouping does not.
-Find that progression from the dependencies among the pages --- which page's
-content a reader needs before another page's makes sense --- rather than from
-the order the pages were created in or from the alphabet, neither of which
-tracks what a reader needs first.
-"As much as possible" is doing real work, not softening the rule into
-politeness.
-When no dependency runs between two items in either direction, this rule has
-nothing to say about their relative order.
-That is the case where neither page's content is a prerequisite for the
-other's.
-Creation order, the alphabet, or any other tiebreak is fine for that pair.
+Once the items and the groups are settled, their order is a separate question.
+psw's [menu order](https://morrison-lab.github.io/psw/chapters/paper-organization.html#menu-order) rule answers it from what each page uses.
+When neither of two pages uses the other, do not invent a reason for the order you choose.
 
-- **Do:** derive a menu's order, item by item and group by group, from the
-  dependencies among the pages it lists, so each item comes after the
-  content it builds on.
-- **Do:** leave the order between two items undictated when neither depends
-  on the other, rather than forcing a dependency-based rationale where none
-  exists.
-- **Don't:** order menu items by creation date or alphabetically and call
-  that the natural order for items where a real dependency exists --- neither
-  tracks what a reader needs first.
-
-(Repo owner directive, 2026-09-28: "the ordering of items in the menu bars
-should follow the natural progression of topics as much as possible."
-Example, inferred: `Morrison-Lab/mds`'s navbar placed "Proof Writing" second
---- ahead of "Algebra", "Calculus", "Linear Algebra", and "Vector Calculus"
---- although the page's own worked example derives a linear-algebra result
-(the hat matrix's idempotence) and links into `linear-algebra.qmd` for the
-definitions and facts it uses, so a reader reached that example before the
-page introducing the objects in it.
-See `Morrison-Lab/mds`#13.)
+(Ezra, 2026-09-28: "the ordering of items in the menu bars should follow the natural progression of topics as much as possible."
+psw's example is the navbar that [mds#13](https://github.com/Morrison-Lab/mds/pull/13) reordered.)
 
 ## Page scope
 

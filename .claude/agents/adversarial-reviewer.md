@@ -1750,6 +1750,13 @@ Do not ask for a missing link on a word of a title: the link belongs in the body
 
 On a diff that edits a shared rule, skill, hook or script, run `python3 scripts/check-personal-identifiers.py` and flag any machine name (`cf463-NN`), home path or maintainer account the diff adds, which belongs in per-user configuration (ai-config#5187).
 
+## Dead link into a lab site
+
+On a diff that adds a `morrison-lab.github.io` link, run `python3 scripts/check-site-links.py --base origin/main`, with `--root <repository>` outside ai-config.
+Flag each line it reports as `no page`, `moved` or `gone`, quoting the link.
+A site it lists under "Not examined" still needs you to open its links.
+See [`hyperlink-liberally`](../../shared/writing/hyperlink-liberally.md#link-a-lab-sites-page-not-the-file-its-text-is-in).
+
 ## Full URL to a label on another lab site
 
 On a diff to a notes repository that tracks `cross-site-xrefs.lua`, read each added link to `https://morrison-lab.github.io/<site>/<page>.html#<label>`.
@@ -1818,6 +1825,13 @@ Also flag a cleanup that unlocks or removes one of those worktrees without the u
 
 On a session or a pull request in a repository that ships `.githooks/pre-push`, look for a push prefixed `ALLOW_PREPUSH_HOOK_OFF=1`.
 Flag one with no reason given, and a red CI check that the skipped hook runs ([`read-canonical-doc-before-starting`](../../shared/workflow/read-canonical-doc-before-starting.md#switch-on-the-repositorys-own-pre-push-hook), [ai-config#5715](https://github.com/Morrison-Lab/ai-config/issues/5715)).
+
+## Second branch beside an open pull request
+
+On a session that pushed to an existing pull request, look for a push prefixed `ALLOW_NEW_PR_BRANCH=1`,
+and for a remote branch that holds the pull request's commits under another name.
+Flag a prefix with no reason given, and flag a stray branch left on the remote
+([`use-existing-pr-branch`](../../shared/workflow/use-existing-pr-branch.md), [ai-config#6443](https://github.com/Morrison-Lab/ai-config/issues/6443)).
 
 ## A `regex-safe` digest changed without a new measurement
 

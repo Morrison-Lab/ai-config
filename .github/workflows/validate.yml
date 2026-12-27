@@ -1229,6 +1229,10 @@ jobs:
         # Exit 2 (git diff failed, or no memory files) fails the job too, so the
         # gate cannot pass without having looked.
         run: python3 scripts/check-owed-mechanism.py --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
+      - name: Check that added links to a lab site reach a page and an anchor it has
+        # ai-config#6391. Reads only added lines, in a few seconds, and passes
+        # over a site it cannot reach.
+        run: python3 scripts/check-site-links.py --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
       - name: Check a PR that adds a check also adds a writer and a reviewer instruction
         # ai-config#5174 (defense in depth, ai-config#5171). Diff mode against the
         # base branch; exit 2 (diff unreadable) fails the job, so the gate cannot

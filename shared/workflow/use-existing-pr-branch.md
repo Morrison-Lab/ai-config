@@ -76,6 +76,10 @@ When a task involves an existing PR or branch, work on that PR's branch instead:
 1. Find the branch name: call `mcp__github__pull_request_read` (`method: get`) or (in CLI sessions) `gh pr view <N> --json headRefName -q .headRefName`.
 2. Check it out or create a worktree from `origin/<branch>`.
 3. Push back to that branch and update the existing PR --- do not open a new one.
+   Copy the PR's `headRefName` into the refspec; never retype the name from memory.
+   `hooks/no-second-branch-for-open-pr.py` denies a push that would create a second remote branch
+   from commits whose own branch already has an open PR
+   ([ai-config#6443](https://github.com/Morrison-Lab/ai-config/issues/6443)).
 
 Use the harness-specified branch only when starting work with no existing PR and no existing branch to continue.
 

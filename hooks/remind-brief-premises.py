@@ -492,7 +492,8 @@ def own_repo():
 # ISSUE (`fix/3117-brief-premises-cardinality`) while a brief names the PR, so
 # neither of the last two alone covers a local session. A branch number counts
 # only where this corpus puts an item number: at the start of the last path
-# segment (`fix/3117-...`), or right after `issue` or `pr` (`issue-3117-...`).
+# segment (`fix/3117-...`), or right after an `issue` or `pr`
+# that starts the last path segment (`issue-3117-...`).
 # A bare digit run anywhere read `release-2026-cleanup` as item 2026 (#3218).
 # Two digits minimum, so `fix/2-...` does not claim an item either.
 GH_REF_ITEM = re.compile(r"^refs/(?:pull|merge-requests)/(\d+)/")

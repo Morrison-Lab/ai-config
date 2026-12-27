@@ -31,7 +31,7 @@ import sys
 try:
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
         os.path.realpath(__file__))), "scripts", "lib"))
-    from shellcmd import (COMMAND_WRAPPERS, SHELL_KEYWORDS, WRAPPER_ARG_WINDOW, is_operator_token,
+    from shellcmd import (COMMAND_WRAPPERS, SHELL_KEYWORDS, is_operator_token,
                           nested_shell_commands, resolve_cd_target, shell_tokens)
 except Exception as _exc:  # broken install: degrade, never block
     print(f"no-credential-file-read: no shellcmd ({_exc})", file=sys.stderr)
@@ -61,6 +61,11 @@ CONFIG_SECRET_NAME = re.compile(
 CODE_SUFFIXES = (".py", ".lua", ".js", ".ts", ".sh", ".md", ".vim", ".el")
 # Programs that print their arguments, so `echo $(cat token)` still prints.
 PRINTERS = {"echo", "printf", "print"}
+CHANGES_DIR = {"cd", "pushd", "popd"}
+# Every program this guard acts on, so that each one is found behind a wrapper.
+KNOWN = READERS | PRINTERS | CHANGES_DIR | {"cp", "eval"}
+WRAPPERS = COMMAND_WRAPPERS | {"xargs"}
+ARG_WINDOW = 10  # how far past a wrapper to look: `xargs -P 4 -n 1 -I {} cat`
 SUBSTITUTION = re.compile(r"\$\(([^()]*)\)")
 GREPS = {"grep", "egrep", "fgrep", "rg"}
 PATTERN_FIRST = GREPS | {"sed", "awk"}
@@ -129,15 +134,15 @@ def _printed_commands(tokens, cwd):
 def _program(argv):
     """(program name, its arguments), skipping assignments, keywords (`do`) and wrappers (`timeout 5`)."""
     i, wrapped = 0, False
-    while i < len(argv) and (argv[i] in COMMAND_WRAPPERS | SHELL_KEYWORDS or (
+    while i < len(argv) and (argv[i] in WRAPPERS | SHELL_KEYWORDS or (
             "=" in argv[i] and argv[i].split("=", 1)[0].isidentifier())):
-        wrapped = wrapped or argv[i] in COMMAND_WRAPPERS
+        wrapped = wrapped or argv[i] in WRAPPERS
         i += 1
     if i >= len(argv):
         return None, []
     if wrapped:  # a wrapper's own arguments come before the program
-        i += next((k for k, a in enumerate(argv[i:i + WRAPPER_ARG_WINDOW])
-                   if a.rsplit("/", 1)[-1] in READERS | PRINTERS), 0)
+        i += next((k for k, a in enumerate(argv[i:i + ARG_WINDOW])
+                   if a.rsplit("/", 1)[-1] in KNOWN), 0)
     return argv[i].rsplit("/", 1)[-1], argv[i + 1:]
 
 
@@ -145,18 +150,9 @@ def _nested_scripts(name, argv, args):
     """The texts `argv` runs as commands: `bash -c`, `env -S`, `eval`, and `xargs bash -c`."""
     if name == "eval":
         return [" ".join(args)]
-    # The program `xargs` runs comes after its own options, so try each start.
-    starts = [args[k:] for k in range(min(len(args), 8))] if name == "xargs" else [argv]
-    return [text for start in starts for text in nested_shell_commands(start)]
-
-
-def _after_xargs(name, args):
-    """(program, arguments) with an `xargs` in front dropped, when a reader follows it."""
-    if name == "xargs":
-        for k, arg in enumerate(args):
-            if arg.rsplit("/", 1)[-1] in READERS:
-                return arg.rsplit("/", 1)[-1], args[k + 1:]
-    return name, args
+    # `xargs` is no wrapper to shellcmd, so try each start past its options.
+    starts = range(min(len(argv), ARG_WINDOW)) if "xargs" in argv else [0]
+    return [text for k in starts for text in nested_shell_commands(argv[k:])]
 
 
 def _without_outputs(args):
@@ -181,7 +177,7 @@ def offending_bash_path(command, cwd):
         name, args = _program(argv)
         if OVERRIDE in argv[:len(argv) - len(args)]:
             continue
-        if name in ("cd", "pushd", "popd"):
+        if name in CHANGES_DIR:
             # A target this cannot resolve (`$X`, `popd`) counts as the starting directory.
             frame["cwd"] = resolve_cd_target([name, *args], cwd) or start
             continue
@@ -189,7 +185,7 @@ def offending_bash_path(command, cwd):
             hit = offending_bash_path(script, cwd)
             if hit:
                 return hit
-        name, args = _after_xargs(name, _without_outputs(args))
+        args = _without_outputs(args)
         if _prints_no_line(name, args):
             continue
         if name in PATTERN_FIRST:  # drop option values and the search pattern

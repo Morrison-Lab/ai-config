@@ -47,6 +47,8 @@ DENIED = [
     "cp ~/.netrc /dev/stdout", "paste ~/.netrc", "column -t ~/.netrc", "fold ~/.netrc",
     "cat ~/.env", "cat ~/.claude/.credentials.json",
     "cat ~/.config/gcloud/legacy_credentials/me/adc.json",
+    "timeout 5 cp ~/.netrc /dev/stdout", "xargs -P 4 -n 1 -I {} cp ~/.netrc /dev/stdout",
+    "timeout 5 xargs cat ~/.netrc", "xargs timeout 5 cat ~/.netrc", "timeout 5 xargs sh -c 'cat ~/.netrc'",
     "timeout 5 cat ~/.netrc", "nice -n 5 /bin/cat ~/.netrc", "sudo -u me cat ~/.netrc",
     "while read f; do cat ~/.netrc; done", "if true; then head ~/.netrc; fi",
     "grep -L x ~/.netrc notes.md", "grep --color x ~/.netrc",

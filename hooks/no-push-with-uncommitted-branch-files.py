@@ -18,16 +18,20 @@ uncommitted edits, staged or not, and either
 left alone.
 
 Not checked: a push of another commit, of tags only or of a deletion; a dry run;
-and a command that commits, stages, stashes or switches before it pushes, since
-the working tree it pushes from is not the one this hook sees.
+`--all`, `--branches` and `--mirror`; an edit to a file over 2 MB; and a command
+that runs any git subcommand in `CHANGES_TREE` before its first push. Such a
+command changes the tree or index after this hook has read them, so
+`git add a && git commit -m x && git push` passes even when it leaves `b` out.
 
 Bypass: prefix the push with `ALLOW_PARTIAL_PUSH=1`.
 
-Fails open, with a line on stderr, when the payload, the command or the
-repository cannot be read: a push must not be wedged on a guess.
+Fails open, with a line on stderr, when the payload or the checkout cannot be
+read, and silently when `origin` has no known default branch: a push must not be
+wedged on a guess.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -53,8 +57,11 @@ BYPASS = "ALLOW_PARTIAL_PUSH"
 CHANGES_TREE = frozenset((
     "add", "am", "apply", "checkout", "cherry-pick", "commit", "merge", "mv", "pull",
     "rebase", "reset", "restore", "revert", "rm", "stash", "switch"))
-SHIPS_NO_BRANCH = frozenset(("--delete", "-d", "--dry-run", "-n"))
+# A deletion or a dry run, alone or bundled with push's other valueless short options.
+SHIPS_NO_BRANCH = re.compile(r"--del|--dry|-[46fquv]*[dn][46fdnquv]*$")
+ADDS_TAGS = frozenset(("--tags", "--follow-tags"))
 MAX_NAMED = 5
+MAX_READ = 200
 MAX_BYTES = 2_000_000
 
 # `no-push-without-self-review.py`, whose `iter_pushes` decides what a push is.
@@ -99,9 +106,10 @@ def changes_tree_first(command):
 
 def ships_head(directory, argv):
     """Whether this push sends the checked-out commit to a branch."""
-    if SHIPS_NO_BRANCH.intersection(argv):
+    if any(SHIPS_NO_BRANCH.match(arg) for arg in argv):
         return False
-    refspecs = _SIBLING.push_refspecs(argv)
+    # Either option adds tags to what the refspecs send; `push_refspecs` gives up on both.
+    refspecs = _SIBLING.push_refspecs([arg for arg in argv if arg not in ADDS_TAGS])
     if refspecs is None:
         return False
     if not refspecs:
@@ -122,12 +130,29 @@ def branch_changes(directory, base):
 
 
 def working_text(top, path):
-    """The file's text in the working tree; empty when absent or too large to scan."""
+    """The file's text in the working tree: empty when absent, None when too large to scan."""
     full = os.path.join(top, path)
-    if not os.path.isfile(full) or os.path.getsize(full) > MAX_BYTES:
+    if not os.path.isfile(full):
         return ""
+    if os.path.getsize(full) > MAX_BYTES:
+        return None
     with open(full, encoding="utf-8", errors="replace") as handle:
         return handle.read()
+
+
+def mentions(text, path):
+    """Whether `text` names `path`: its basename, with any directories written before it matching."""
+    *parents, base = path.split("/")
+    start = text.find(base)
+    while start != -1:
+        after = text[start + len(base):start + len(base) + 1]
+        run = re.split(r"[^\w./-]", text[max(0, start - 200):start])[-1]
+        written = [part for part in run.split("/")[:-1] if part not in ("", ".", "..")]
+        ends_clean = not re.match(r"[\w-]", after)
+        if ends_clean and (not run or run.endswith("/")) and written == parents[len(parents) - len(written):]:
+            return True
+        start = text.find(base, start + 1)
+    return False
 
 
 def other_half_of(top, path, changes):
@@ -135,13 +160,15 @@ def other_half_of(top, path, changes):
     names = {name: status for name, status in changes.items() if status in ("A", "D")}
     if not names:
         return None
-    before, after = git(top, "show", f"HEAD:{path}") or "", working_text(top, path)
+    after = working_text(top, path)
+    if after is None:
+        return None
+    before = git(top, "show", f"HEAD:{path}") or ""
     for name, status in names.items():
-        base = os.path.basename(name)
-        if status == "D" and base in before and base not in after:
-            return f"drops {base}, which the branch deletes"
-        if status == "A" and base in after and base not in before:
-            return f"adds {base}, which the branch adds"
+        if status == "D" and mentions(before, name) and not mentions(after, name):
+            return f"drops {name}, which the branch deletes"
+        if status == "A" and mentions(after, name) and not mentions(before, name):
+            return f"adds {name}, which the branch adds"
     return None
 
 
@@ -157,8 +184,10 @@ def left_out(directory):
     if not changes:
         return top, []
     found = []
-    for path in dirty:
-        why = "the branch also changes it" if path in changes else other_half_of(top, path, changes)
+    for index, path in enumerate(dirty):
+        why = "the branch also changes it" if path in changes else None
+        if why is None and index < MAX_READ:  # each of these costs a git call
+            why = other_half_of(top, path, changes)
         if why:
             found.append((path, why))
     return top, found

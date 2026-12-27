@@ -274,6 +274,8 @@
   merged=$(gh pr view <N> --json mergedAt --jq '.mergedAt|fromdateiso8601')
   [[ "$tip" -lt "$merged" ]] && echo "tip predates merge" || echo "tip AFTER merge"
   ```
+  This compares times only.
+  It does not show that the branch can go: a commit made before the merge and never pushed also predates it, so compare the tip with the PR's `headRefOid` instead ([ai-config#7629](https://github.com/Morrison-Lab/ai-config/issues/7629)).
   `fromdateiso8601` is available in the jq that `gh --jq` embeds, confirmed by `gh pr view <N> --json createdAt --jq '.createdAt|fromdateiso8601'` returning an integer.
   So this needs no external `jq` and no `date -d`, which is GNU-only and absent on macOS.
   (Morrison-Lab/ai-config#908, 2026-07-30: the `clean-worktrees` merged-PR guard shipped the string comparison.

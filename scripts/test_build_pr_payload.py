@@ -723,6 +723,8 @@ def test_fetch_preview_deploy():
         seen.append(path)
         if "/actions/workflows" in path:
             return [{"id": 1, "name": "Docs", "path": ".github/workflows/gone.yml", "state": "active"}]
+        if path.endswith("/pulls/7"):
+            return {"base": {"repo": {"full_name": "o/renamed"}}}
         raise build_pr_payload.PayloadBuildError(f"GET {path} failed: 404 {{}}", status=404)
 
     try:
@@ -732,6 +734,8 @@ def test_fetch_preview_deploy():
         build_pr_payload.rest_get = real
     check("a listed workflow missing at the head is skipped in payload mode",
           skipped.get("status") == "exempt" and any("/contents/" in p for p in seen))
+    check("a renamed repo's payload stamp carries its current name (ai-config#7015)",
+          skipped["stamp"].startswith("PREVIEW EXEMPT: o/renamed#7 "))
 
     # ai-config#6627: the payload path reads job logs too, through its own token.
     got = {}

@@ -44,7 +44,7 @@ PAGES_OK = [{"path": "dynamic/pages/pages-build-deployment", "status": "complete
 
 def fake(flows=(BUILD, DEPLOY, CLEANUP, OTHER), runs=(), comments=(), workflow_yaml="on:\n  pull_request:\n    types: [opened]\n", files=(),
          contents=None, pages_commits=PAGES_COMMIT, pages_runs=PAGES_OK, seen=None, compare=None, jobs=None,
-         repo_pages=True):
+         repo_pages=True, now_named=None):
     def fetch(path):
         if seen is not None:
             seen.append(path)
@@ -55,7 +55,8 @@ def fake(flows=(BUILD, DEPLOY, CLEANUP, OTHER), runs=(), comments=(), workflow_y
         if "/jobs?" in path:
             return {"jobs": list(jobs or [])}
         if path == f"repos/{REPO}/pulls/{N}":
-            return {"head": {"sha": HEAD}}
+            pull = {"head": {"sha": HEAD}}
+            return dict(pull, base={"repo": {"full_name": now_named}}) if now_named else pull
         if path.startswith(f"repos/{REPO}/commits?"):
             if pages_commits is None:
                 raise pd.PreviewError("gh: Not Found (HTTP 404)")
@@ -105,6 +106,21 @@ def main():
           r.status == "deployed" and r.url == URL)
     check("the deployed stamp names repo, number and head",
           r.stamp().startswith("PREVIEW DEPLOYED: Morrison-Lab/mcs#275 head 4eb760e"))
+
+    # ai-config#7015: the API answers under the old name, REPO, only.
+    seen, probed = [], []
+    bare = comment("2026-12-09T23:12:00Z", "Preview available at: /pr-preview/pr-275/ on branch gh-pages")
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[bare], now_named="Morrison-Lab/newname", seen=seen),
+                 lambda url: probed.append(url) or 200)
+    check("a renamed repo's stamp and Pages address use its current name",
+          r.stamp() == "PREVIEW DEPLOYED: Morrison-Lab/newname#275 head 4eb760e "
+                       "https://morrison-lab.github.io/newname/pr-preview/pr-275/"
+          and probed == [r.url])
+    check("a renamed repo's API calls keep the name given",
+          len(seen) > 3 and all(p.startswith(f"repos/{REPO}") for p in seen))
+    r = pd.check(REPO, N, fake(flows=[OTHER], now_named="Morrison-Lab/newname"), ok200, head=HEAD)
+    check("a caller that passes the head gets the current name too",
+          r.stamp().startswith("PREVIEW EXEMPT: Morrison-Lab/newname#275 head 4eb760e"))
 
     r = pd.check(REPO, N, fake(runs=[run()], comments=[stale]), ok200)
     check("the mcs#275 incident: a comment older than the head build is not deployed",

@@ -77,7 +77,7 @@ DESCRIBE = re.compile(r"\b(?:incident|what\s+happened|summari[sz]\w*|describ\w*|
 PATH_TOKEN = re.compile(r"\.\w|_|/.*/|/.*-|-.*/")
 # A slashed list of these words is a scope, not a path: "notes/repos/sites" (ai-config#6358).
 SCOPE_WORD = r"(?:notes|repos?|repositories|sites?|pages?|chapters?|slides?|figures?|equations?)"
-SCOPE_LIST = re.compile(r"(?<!\S)" + SCOPE_WORD + r"(?:/" + SCOPE_WORD + r")+(?!\S)", re.I)
+SCOPE_LIST = re.compile(r"(?<![\w/.-])" + SCOPE_WORD + r"(?:/" + SCOPE_WORD + r")+(?![\w/-]|\.\w)", re.I)
 # A file extension: lowercase, or one of R's capitalized ones. "done.Then" holds none.
 EXTENSION = r"(?:[a-z]{1,8}|R|Rd|Rmd|Rnw|Rproj|RData|MD)\b"
 # What follows a repo name that only begins a file name, as in "lds/chapters/foo.qmd".

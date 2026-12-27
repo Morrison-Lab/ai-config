@@ -208,9 +208,9 @@ CASES = [
         "[lds#5](https://github.com/Morrison-Lab/lds/pull/5)."
     )], True, "\"tracked in\" a PR does not stand in for the sweep's issue"),
     ([say(
-        "Fixing the rest would be a sweep.\n\nSeparately, I filed "
+        "Fixing the rest would be a sweep.\n\nThe page is done.\n\nSeparately, I filed "
         "[lds#9](https://github.com/Morrison-Lab/lds/issues/9) for a typo."
-    )], True, "an issue linked in another paragraph does not discharge the sweep"),
+    )], True, "an issue linked further down does not discharge the sweep"),
     ([say("Fixing the rest would be a sweep."), PR_CLI], True,
      "opening a PR afterwards does not discharge an unfiled sweep"),
     ([say(
@@ -218,8 +218,12 @@ CASES = [
         "[lds#4097](https://github.com/Morrison-Lab/lds/issues/4097), "
         "with eight sub-issues."
     )], False, "a sweep with its issue linked beside it does not warn"),
-    ([say("Fixing the rest would be a sweep, filed as lds#4097.")], False,
-     "a sweep \"filed as\" an issue does not warn"),
+    ([say(
+        "Fixing the rest would be a sweep, so I filed it:\n\n"
+        "- [lds#4097](https://github.com/Morrison-Lab/lds/issues/4097)"
+    )], False, "an issue linked in the next paragraph discharges the sweep"),
+    ([say("I opened lds#5 for one page; the rest would be a sweep.")], True,
+     "a bare number can be a PR, so it does not discharge"),
     ([say("Fixing the rest would be a sweep."), ISSUE_CLI], False,
      "filing the issue after the reply discharges the sweep"),
     ([say("Fixing the rest would be a sweep."), ISSUE_REST], False,
@@ -232,9 +236,45 @@ CASES = [
      "a finished sweep does not warn"),
     ([say("This is a sweep you asked for, so I started it.")], False,
      "a sweep the user asked for does not warn"),
+    ([say("Fixing the rest would be an all-repos sweep.")], True,
+     "warns: Fixing the rest would be an all-repos sweep."),
+    ([say("That would be a separate, repo-wide **sweep**.")], True,
+     "warns: That would be a separate, repo-wide **sweep**."),
+    ([say("That'll be a sweep.")], True,
+     "warns: That'll be a sweep."),
+    ([say("Those would be sweeps.")], True,
+     "warns: Those would be sweeps."),
+    ([say("Neither edit would be a sweep.")], False,
+     "does not warn: Neither edit would be a sweep."),
+    ([say("I don't think this would be a sweep.")], False,
+     "does not warn: I don't think this would be a sweep."),
+    ([say("This is a sweep you explicitly asked for, so I started it.")], False,
+     "does not warn: This is a sweep you explicitly asked for, so I started it."),
+    ([say("This is a sweep Ezra authorized on Tuesday.")], False,
+     "does not warn: This is a sweep Ezra authorized on Tuesday."),
+    ([say("That would be a hyperparameter sweep.")], False,
+     "does not warn: That would be a hyperparameter sweep."),
+    ([say("It's a clean sweep.")], False,
+     "does not warn: It's a clean sweep."),
+    ([say("The hook stops a reply that says something \"would be a sweep\".")], False,
+     "does not warn: The hook stops a reply that says something \"would be a sweep\"."),
     ([say("Do not write `that would be a sweep` with no link.")], False,
      "the wording quoted in a code span does not warn"),
 ]
+for _command, _warns in (
+    ("gh api -f title=x repos/o/r/issues", False),
+    ("gh api \"repos/$OWNER/$REPO/issues\" -f title=x", False),
+    ("gh api repos/o/r/issues -f 'body=A & B' -f title=x", False),
+    ("gh api repos/o/r/issues --input issue.json", False),
+    ("gh api -X PATCH repos/o/r/issues/5 -f title=x", True),
+):
+    CASES.append(([say("Fixing the rest would be a sweep."), {"type": "assistant", "message": {
+        "content": [{"type": "tool_use", "name": "Bash", "input": {"command": _command}}]}}],
+        _warns, f"after the sweep, `{_command}` {'files nothing' if _warns else 'files it'}"))
+CASES.append(([{"type": "assistant", "message": {"content": [{
+    "type": "tool_use", "name": "mcp__hearthbot__post_message",
+    "input": {"text": "That would be a sweep. I can run gh issue create later."}}]}}],
+    True, "a posted reply that mentions a filing command does not discharge itself"))
 
 
 def run(events):
@@ -310,6 +350,26 @@ def main():
     else:
         print(f"FAIL: expected a bare systemMessage while stop_hook_active was set: "
               f"rc={again.returncode} {again.stdout!r}")
+        failures += 1
+
+    # A reply with both an unfiled idea and an unfiled sweep gets both warnings.
+    fd, path = tempfile.mkstemp(suffix=".jsonl")
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(say(
+            "\U0001F4A1 **OFFER** --- we could add a hook.\n\nThe old pages would be a sweep."
+        )) + "\n")
+    with tempfile.TemporaryDirectory() as fresh:
+        out = subprocess.run(
+            [sys.executable, HOOK], input=json.dumps({"transcript_path": path}),
+            capture_output=True, text=True, env=dict(os.environ, TMPDIR=fresh),
+        ).stdout
+    os.unlink(path)
+    reason = json.loads(out).get("reason", "") if out.strip() else ""
+    if "OFFER block" in reason and "would be a sweep" in reason:
+        print("PASS: an unfiled idea and an unfiled sweep are both named")
+        passes += 1
+    else:
+        print(f"FAIL: expected both warnings, got {out!r}")
         failures += 1
 
     # Fires at most once per distinct message.

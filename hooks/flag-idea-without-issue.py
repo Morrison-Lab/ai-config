@@ -83,11 +83,12 @@ Ezra, 2026-12-17: "when you identify motivation for a sweep, always file it,
 even if I don't tell you to start executing it."  That reply had no marker:
 it said two passes "would be a sweep" and left them unfiled.  So
 `find_unfiled_sweep()` reads every paragraph of the reply for that wording
-(SWEEP_NAMED) and needs an issue cited in the same paragraph.  A link to a PR
-does not count, because the reply that prompted this linked PRs.  Filing or
-extending an issue after the message discharges it; opening a PR does not.
-A sweep named in other words ("the other 40 pages have this too") is left to
-the reviewer.
+(SWEEP_NAMED) and needs a link to an issue in the same paragraph or the next
+one.  Only an `/issues/N` link counts: a bare `lds#5` can be a PR, and the
+reply that prompted this linked PRs.  Filing or extending an issue after the
+message discharges it; opening a PR does not.
+The wording is one narrow family on purpose.  "Fixing the rest is a sweep",
+or a sweep described in other words, is left to the reviewer.
 
 LEXICAL LIMITS
 --------------
@@ -108,8 +109,8 @@ LEXICAL LIMITS
 
 WHAT THIS HOOK CANNOT SEE, AND WHY THE RULE STILL COVERS IT
 -------------------------------------------------------------
-This hook is lexical: it can only warn on a FLAG or OFFER that was actually
-typed into the reply. It has no way to notice a defect that a session
+This hook is lexical: it can only warn on a FLAG, an OFFER or a sweep that was
+actually named in the reply. It has no way to notice a defect that a session
 noticed and never mentioned at all -- a plain prose aside describing another
 repo's content in passing, with no marker and no proposal language, is
 invisible to a pattern match by construction.
@@ -228,8 +229,9 @@ _ISSUE_CREATE = (
     r"issues/\d+/comments|mcp__github__create_issue|"
     r"mcp__github__issue_write|add_issue_comment|"
     r"glab\s+issue\s+create|"
-    # The REST form, `gh api repos/O/R/issues -f title=...`.
-    r"repos/[\w.-]+/[\w.-]+/issues\b(?![/?])[^|;&]{0,400}\btitle="
+    # The REST form, `gh api repos/O/R/issues -f title=...`, fields in either order.
+    r"gh\s+api\b(?=[^\n]{0,600}(?:\btitle=|--input\b))"
+    r"[^\n]{0,600}?\brepos/[^\s/]{1,80}/[^\s/\"'\\]{1,80}/issues\b(?![/?])"
 )
 RX_ISSUE_CREATE = re.compile(_ISSUE_CREATE, re.I)
 RX_CREATE = re.compile(
@@ -238,17 +240,22 @@ RX_CREATE = re.compile(
     re.I,
 )
 
-# "that would be a sweep", "it's a separate sweep". Not "was a sweep" (done),
-# "would not be a sweep" (denied), or a sweep the user asked for.
+# "that would be a sweep", "it's a separate sweep", "those would be sweeps".
 SWEEP_NAMED = re.compile(
-    r"(?:\b(?:would|will)\s+be|['\u2019]d\s+be|"
+    r"(?:\b(?:would|will)\s+be|['\u2019](?:d|ll)\s+be|"
     r"\b(?:that|this|it|which)(?:\s+is|['\u2019]s))\s+"
-    r"(?:a|another|its\s+own)\s+(?:[\w-]+\s+){0,2}sweep\b"
-    r"(?!\s+(?:that\s+)?(?:you|he|she|they|Ezra)\s+(?:asked|approved|requested))",
+    r"(?:(?:an?|another|its\s+own)\s+)?[*_]{0,2}"
+    r"(?P<adj>(?:[\w-]+,?\s+){0,3})[*_]{0,2}sweeps?\b(?P<rest>[^.\n]{0,60})",
     re.I,
 )
-RX_ISSUE_URL = re.compile(r"https?://\S*/issues/\d+", re.I)
-RX_PR_LINK = re.compile(r"\[[^\]\n]*\]\([^)\s]*/(?:pull|pulls|merge_requests)/\d+[^)\s]*\)", re.I)
+# Another meaning of the word: a model's parameter sweep, "a clean sweep".
+SWEEP_OTHER_SENSE = re.compile(r"\b(?:\w*parameter|grid|clean|not|never|no)\b", re.I)
+SWEEP_ASKED = re.compile(
+    r"^[*_]{0,2}\s+(?:that\s+)?(?:you|Ezra)\b[^.\n]{0,30}\b(?:asked|approved|authorized|requested)\b", re.I)
+SWEEP_DENIED = re.compile(r"\b(?:neither|nor|nothing|none|no|(?:do|does)(?:\s+not|n['\u2019]t)\s+think)\b[^.\n]*$", re.I)
+QUOTED = re.compile(r"\"[^\"\n]{0,200}\"|\u201c[^\u201d\n]{0,200}\u201d")
+RX_REPLY_TOOL = re.compile(r"(?:^|__)(?:reply|post_message|update_message)$", re.I)
+RX_ISSUE_URL = re.compile(r"https?://\S{1,300}?/issues/\d", re.I)
 
 
 def find_unfiled_idea(text):
@@ -268,16 +275,24 @@ def find_unfiled_idea(text):
     return None
 
 
+def _names_sweep(para):
+    """Whether `para` says that some work would be a sweep."""
+    para = QUOTED.sub(" ", para)
+    return any(
+        not SWEEP_OTHER_SENSE.search(m.group("adj"))
+        and not SWEEP_ASKED.search(m.group("rest"))
+        and not SWEEP_DENIED.search(para[max(0, m.start() - 200):m.start()])
+        for m in SWEEP_NAMED.finditer(para)
+    )
+
+
 def find_unfiled_sweep(text):
-    """Whether a paragraph names a sweep and cites no issue for it (ai-config#6885)."""
-    stripped = visible_prose(text) if visible_prose else text
-    for para in re.split(r"\n[ \t]*\n", stripped):
-        if not SWEEP_NAMED.search(para) or RX_ISSUE_URL.search(para):
-            continue
-        # A PR link is not an issue, so "tracked in [#5](.../pull/5)" is dropped first.
-        if not RX_ALREADY.search(RX_PR_LINK.sub(" ", para)):
-            return True
-    return False
+    """Whether a paragraph names a sweep and links no issue there or in the next one (ai-config#6885)."""
+    paras = re.split(r"\n[ \t]*\n", visible_prose(text) if visible_prose else text)
+    return any(
+        _names_sweep(para) and not RX_ISSUE_URL.search("\n".join(paras[i:i + 2]))
+        for i, para in enumerate(paras)
+    )
 
 
 def _last_create_index(path, pattern=RX_CREATE):
@@ -303,7 +318,10 @@ def _last_create_index(path, pattern=RX_CREATE):
                 for b in blocks:
                     if not isinstance(b, dict) or b.get("type") != "tool_use":
                         continue
-                    blob = (b.get("name") or "") + " " + json.dumps(b.get("input") or {})
+                    name = b.get("name") or ""
+                    if RX_REPLY_TOOL.search(name):
+                        continue  # a reply that mentions a filing command files nothing
+                    blob = name + " " + json.dumps(b.get("input") or {})
                     if pattern.search(blob):
                         last = i
     except Exception:
@@ -358,24 +376,25 @@ def main() -> int:
     except Exception:
         pass
 
+    notices = []
+    if label:
+        article = "an" if label == "OFFER" else "a"
+        notices.append(
+            f"Your reply raises an idea in {article} {label} block with no "
+            "issue or PR filed for it in this transcript. Per "
+            "shared/workflow/report-mistakes-proactively.md's 'An idea is filed "
+            "the same way a mistake is', a chat-only FLAG or OFFER is a "
+            "heads-up, not a filing -- file it now (dupe-check, then "
+            "`gh issue create` / `mcp__github__issue_write`), or say why this "
+            "one is passing speculation rather than a concrete, actionable idea.")
     if sweep:
-        print(stop_notice(payload, "Your reply says that something would be a sweep, and cites no "
-            "issue for it in that paragraph. File the sweep now, with each known instance as a "
-            "sub-issue (search all issue states first and extend one that exists), then link it "
-            "in the reply. Filing is not starting it: change no existing content until Ezra says "
-            "\"sweep\". See shared/workflow/no-sweeps-by-default.md "
-            "(File every sweep you identify, and its instances as sub-issues).",
-            "flag-idea-without-issue"))
-        return 0
-
-    article = "an" if label == "OFFER" else "a"
-    print(stop_notice(payload, f"Your reply raises an idea in {article} {label} block with no "
-        "issue or PR filed for it in this transcript. Per "
-        "shared/workflow/report-mistakes-proactively.md's 'An idea is filed "
-        "the same way a mistake is', a chat-only FLAG or OFFER is a "
-        "heads-up, not a filing -- file it now (dupe-check, then "
-        "`gh issue create` / `mcp__github__issue_write`), or say why this "
-        "one is passing speculation rather than a concrete, actionable idea.", "flag-idea-without-issue"))
+        notices.append(
+            "Your reply says that something would be a sweep, and links no issue for it there. "
+            "File the sweep now, with each known instance as a sub-issue (search all issue "
+            "states first and extend one that exists), then link it in the reply. "
+            "Filing is not starting it: change no existing content until Ezra says \"sweep\". "
+            "See shared/workflow/no-sweeps-by-default.md.")
+    print(stop_notice(payload, "\n\n".join(notices), "flag-idea-without-issue"))
     return 0
 
 

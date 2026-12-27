@@ -3538,6 +3538,7 @@ for _desc, _text in [
         ("a div opener inside a paragraph", "Text.\n::: {.box}\n\nBody.\n\n:::\n"),
         ("a fence inside a fence", _FENCE + "{r}\nx\n" + _FENCE + " two words\n:::\n" + _FENCE + "\n"),
         ("a div close a footnote takes in", "::: {.box}\n\n[^1]: Note.\n:::\n"),
+        ("an indented div close", "::: {.box}\n\nBody.\n\n  :::\n"),
         ("a stray div close", "Text.\n\n:::\n"),
         ("a fence left open", _FENCE + "{r}\nx <- 1\n"),
         ("an include of a file that cannot be read", "Text.\n\n{{< include _gone.qmd >}}\n"),

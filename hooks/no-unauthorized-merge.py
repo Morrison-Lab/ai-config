@@ -7096,8 +7096,8 @@ def _headless_includes(lines: list) -> list | None:
             fence, title = opens.group(1), False
             continue
         div = _DIV_FENCE.fullmatch(s)
-        if div and note:
-            return None  # a footnote takes the line in as its own text
+        if div and (note or line[0].isspace()):
+            return None  # text of a footnote, a list item or the div itself
         if div:
             attrs = div.group(2)
             named = bool(attrs) and not attrs.startswith(":")

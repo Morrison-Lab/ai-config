@@ -2740,6 +2740,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-branch-near-size-cap.py",
+            "timeout": 30,
+            "script": "warn-branch-near-size-cap.py",
+            "why": "ai-config#5359. Two branches grew past the size cap over six and seven review rounds before the push hook refused them. Warns after the commit that takes a branch past three quarters of the cap, and after the one that takes it over. Fails open."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-commit-after-refused-edit.py",
             "timeout": 10,
             "script": "no-commit-after-refused-edit.py",

@@ -87,6 +87,7 @@ Report the new tag position to the user.
 A consumer run that failed before the slide still pins the reusable workflow it started with. Re-running only its failed jobs (`rerun-failed-jobs`) replays that old workflow, so the fix never runs. Re-run the whole run (`gh api -X POST repos/O/R/actions/runs/<id>/rerun`), or push, instead.
 
 - **Do:** after a slide that fixes a consumer’s red check, re-run that consumer’s whole run.
+- **Do:** pick the run at the consumer PR’s current head; [`self-review-fallback`](../../shared/workflow/self-review-fallback.md) says why.
 - **Don’t:** use “Re-run failed jobs” on it and read the second red as the fix not working (Morrison-Lab/mlr#64 after gha#2318, 2026-12-03).
 
 ## Edge cases

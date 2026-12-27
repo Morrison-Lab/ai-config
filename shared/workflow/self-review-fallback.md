@@ -44,6 +44,18 @@ which reads the same missing verdict and fails again.
 (2026-12-02, Morrison-Lab/lds#3532: `rerun-failed-jobs` re-ran only the gate, which failed again;
 the full `rerun` produced a clean review on the same head.)
 
+Read the PR's head again right before any rerun, since another session may have pushed.
+A rerun of an older head's run says nothing about the current head,
+and where the workflow keeps one run per PR it cancels the current head's run.
+
+- **Do:** read the PR's `head.sha`, and rerun only the run whose `head_sha` matches it.
+- **Don't:** rerun a run id you noted before the last push to the branch.
+
+`hooks/no-stale-head-rerun.py` denies such a rerun of a pull request or manually started run that GitHub still links to an open PR.
+It cannot judge a run from a fork, a run whose PR is closed, or a run id held in a variable.
+(2026-12-22, [ai-config#7030](https://github.com/Morrison-Lab/ai-config/issues/7030):
+a rerun of ai-config#6995's old OpenCode run cancelled the review of its new head.)
+
 **Provider quotas reset independently, and each has to be checked on its own, not inferred from another provider's state.**
 [`memories/copilot-reviews.md`](../../memories/copilot-reviews.md) already records that Copilot and `claude-review` **fail** independently (one quota-dead does not mean the other is);
 the same independence applies to **resetting**.

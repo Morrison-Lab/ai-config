@@ -483,6 +483,7 @@ cookieconsent.run({
 <p>A consumer run that failed before the slide still pins the reusable workflow it started with. Re-running only its failed jobs (<code>rerun-failed-jobs</code>) replays that old workflow, so the fix never runs. Re-run the whole run (<code>gh api -X POST repos/O/R/actions/runs/&lt;id&gt;/rerun</code>), or push, instead.</p>
 <ul>
 <li><strong>Do:</strong> after a slide that fixes a consumer’s red check, re-run that consumer’s whole run.</li>
+<li><strong>Do:</strong> pick the run at the consumer PR’s current head; <a href="../../shared/workflow/self-review-fallback.md"><code>self-review-fallback</code></a> says why.</li>
 <li><strong>Don’t:</strong> use “Re-run failed jobs” on it and read the second red as the fix not working (Morrison-Lab/mlr#64 after gha#2318, 2026-12-03).</li>
 </ul>
 </section>

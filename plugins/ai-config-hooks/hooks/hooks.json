@@ -740,6 +740,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-push-with-uncommitted-branch-files.py'",
+            "timeout": 20,
+            "script": "no-push-with-uncommitted-branch-files.py",
+            "why": "ai-config#5710. DENIES a git push of the checked-out commit while a tracked file has uncommitted edits that belong to the branch: mcs#181 pushed a page split with the page's own rewrite never staged, and its includes pointed at deleted files. Clear with ALLOW_PARTIAL_PUSH=1. Fails open."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-second-branch-for-open-pr.py'",
             "timeout": 40,
             "script": "no-second-branch-for-open-pr.py",

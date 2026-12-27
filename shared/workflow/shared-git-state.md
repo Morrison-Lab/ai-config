@@ -50,6 +50,20 @@ The message file of `git add -A && git commit -F msg.txt` is staged before the c
 `hooks/no-add-sweeping-scratch.py` refuses an add that would stage an embedded repository, and a commit whose `-F` file is staged or would be swept in by an earlier add-everything on the same line.
 `ALLOW_SCRATCH_ADD=1` clears one command.
 
+## Edits left out of a push
+
+A push sends commits, so an edit you never staged stays behind and CI tests half a change.
+A commit on [mcs#181](https://github.com/Morrison-Lab/mcs/pull/181) split a page into new files and deleted the old ones,
+but the page's own rewrite was not staged, so the pushed page still included the deleted files
+([ai-config#5710](https://github.com/Morrison-Lab/ai-config/issues/5710)).
+
+- **Do:** read `git status --short` before you push, and commit every edit that belongs to the branch.
+- **Don't:** take a finished `git commit` as proof that all of the change is in it.
+
+`hooks/no-push-with-uncommitted-branch-files.py` refuses the push when the branch also changes the uncommitted file,
+or when the edit drops the name of a file the branch deletes or adds the name of one it adds.
+`ALLOW_PARTIAL_PUSH=1` clears one push that leaves the edits out on purpose.
+
 ## The main checkout's branch
 
 A repository's main worktree is the checkout other sessions, subagents and background jobs open by default, so its branch and index are shared even when everyone else works in a linked worktree.

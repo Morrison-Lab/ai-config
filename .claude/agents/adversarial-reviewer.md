@@ -1826,6 +1826,12 @@ Also flag a cleanup that unlocks or removes one of those worktrees without the u
 On a session or a pull request in a repository that ships `.githooks/pre-push`, look for a push prefixed `ALLOW_PREPUSH_HOOK_OFF=1`.
 Flag one with no reason given, and a red CI check that the skipped hook runs ([`read-canonical-doc-before-starting`](../../shared/workflow/read-canonical-doc-before-starting.md#switch-on-the-repositorys-own-pre-push-hook), [ai-config#5715](https://github.com/Morrison-Lab/ai-config/issues/5715)).
 
+## Edits left out of a push
+
+On a diff that deletes, renames or splits a file, search the tree at the head for the old file's name.
+Flag a page, script or list that still names it, since the edit that removes the name may be uncommitted on the author's side.
+On a session, look for a push prefixed `ALLOW_PARTIAL_PUSH=1` with no reason given ([`shared-git-state`](../../shared/workflow/shared-git-state.md#edits-left-out-of-a-push), [ai-config#5710](https://github.com/Morrison-Lab/ai-config/issues/5710)).
+
 ## Second branch beside an open pull request
 
 On a session that pushed to an existing pull request, look for a push prefixed `ALLOW_NEW_PR_BRANCH=1`,

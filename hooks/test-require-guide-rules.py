@@ -114,6 +114,11 @@ check("its error output may be dropped, and the call may continue on a second li
       run(edit("/repo/R/f.R", gh_api("/naming.qmd \\\n " + RAW + " 2>/dev/null"))) is None)
 check("a gh api call with --silent does not discharge",
       run(edit("/repo/R/f.R", gh_api("/naming.qmd --silent" + RAW))) is not None)
+check("a gh api call piped onward does not discharge",
+      run(edit("/repo/R/f.R", gh_api("/naming.qmd" + RAW + " | wc -c"))) is not None)
+captured = [("Bash", {"command": "x=$(" + call["command"] + ")"}) for _, call in gh_api("/naming.qmd" + RAW)]
+check("a gh api call captured in a variable does not discharge",
+      run(edit("/repo/R/f.R", captured)) is not None)
 mixed = [("Bash", {"command": " && ".join(
     "gh api repos/Morrison-Lab/pdv/contents/chapters/%s.qmd%s" % pair for pair in (
         ("colors", RAW), ("legends", " --jq .sha"), ("interactive-figures", " --jq .sha")))})]

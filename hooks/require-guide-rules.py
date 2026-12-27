@@ -91,7 +91,7 @@ READ_TOOLS = {"Read", "WebFetch", "mcp__github__get_file_contents"}
 READ_CMD_RE = re.compile(
     r"(?:^|[;&|(\s])(?:cat|bat|head|tail|less|more|sed|awk|grep|rg|nl|view|curl|wget)\s")
 # `gh api` prints a file only with the raw media type (ai-config#6595).
-GH_FILE_RE = re.compile(r"\bgh\s+api\b.*/contents/chapters/[^\s'\"]*\.qmd\b")
+GH_FILE_RE = re.compile(r"\s*gh\s+api\b.*/contents/chapters/[^\s'\"]*\.qmd\b")
 GH_RAW_RE = re.compile(r"\bvnd\.github\.(?:v3\.)?raw\b")
 EXEMPT_RE = re.compile(r"(?:^|/)(?:memories|shared|outtakes)/|(?:^|/)hooks/test-[^/]*\.py$")
 CODE_EXT_RE = re.compile(r"\.(?:R|r|py|jl)$")
@@ -151,14 +151,16 @@ def source_re(guide):
 
 
 def gh_prints(command):
-    """The `gh api` calls in `command` that print a chapter file, not a listing or a saved copy.
+    """The `gh api` calls in `command` that print a chapter file, in the form the deny text gives.
 
-    Only a redirect or `--silent` hides the text: `gh api` has no option that writes a file."""
+    A call that is saved, silenced, captured in a variable or piped onward earns nothing here;
+    `gh api` has no option that writes a file."""
     # A backslash that continues the line reads as a slash here: see chapters_read.
     joined = re.sub(r"\s[\\/]\n", " ", command)
-    parts = re.split(r"[;|\n]|&&", re.sub(r"2>\s*(?:&1|/dev/null)", "", joined))
-    return " ".join(p for p in parts if GH_FILE_RE.search(p) and GH_RAW_RE.search(p)
-                    and ">" not in p and "--silent" not in p)
+    parts = re.split(r"([;|\n]|&&)", re.sub(r"2>\s*(?:&1|/dev/null)", "", joined))
+    calls = zip(parts[::2], parts[1::2] + [""])
+    return " ".join(p for p, then in calls if GH_FILE_RE.match(p) and GH_RAW_RE.search(p)
+                    and then != "|" and ">" not in p and "--silent" not in p)
 
 
 def chapters_read(transcript_path, guides, own=False):

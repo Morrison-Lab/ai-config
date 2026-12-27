@@ -60,15 +60,30 @@ class Clock:
         return max(self.end - time.monotonic(), 0.1)
 
 
-def git(root: str, *args: str, clock: Clock) -> str | None:
-    """git's output in `root`, or None when it fails or the time runs out."""
+def run_git(where: list[str], args: tuple, clock: Clock, empty: tuple = ()) -> str | None:
+    """git's output, or None when it fails or the time runs out.
+
+    An exit status in `empty` counts as an empty answer, not a failure."""
     try:
-        done = subprocess.run(["git", "-C", root, *args], capture_output=True, encoding="utf-8",
+        done = subprocess.run(["git", *where, *args], capture_output=True, encoding="utf-8",
                               errors="replace", timeout=clock.left(),
                               env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
     except (OSError, subprocess.SubprocessError):
         return None
+    if done.returncode in empty:
+        return ""
     return done.stdout if done.returncode == 0 else None
+
+
+def git(root: str, *args: str, clock: Clock, empty: tuple = ()) -> str | None:
+    """`run_git` in the working tree `root`."""
+    return run_git(["-C", root], args, clock, empty)
+
+
+def git_bare(clone: str, *args: str, clock: Clock) -> str | None:
+    """`run_git` on a bare clone, named outright: with `safe.bareRepository=explicit`,
+    git refuses one it finds by itself."""
+    return run_git([f"--git-dir={clone}"], args, clock)
 
 
 def names(listing: str) -> set[str]:
@@ -80,9 +95,9 @@ def why_not(git_root: str, start: str, wanted: list[str], changed: set[str], clo
     # Ignored files count too: lintr reads a `.lintr` whatever git thinks of it.
     stray = git(git_root, "ls-files", "--others", "-z", "--", *LINT_CONFIG_PATHS, clock=clock)
     edited = git(git_root, "diff", "--name-only", "-z", "HEAD", clock=clock)
-    # git grep fails when nothing matches, so None means no such file.
-    configs = git(git_root, "grep", "-lzE", READS_CODE, start, "--", *LINT_CONFIG_PATHS, clock=clock)
-    if stray is None or edited is None:
+    configs = git(git_root, "grep", "-lzE", READS_CODE, start, "--", *LINT_CONFIG_PATHS,
+                  clock=clock, empty=(1,))  # 1: nothing matched
+    if stray is None or edited is None or configs is None:
         return "git could not list the repository's files"
     if stray or any(LINT_CONFIG.search(name) for name in changed):
         return "this branch or folder has its own `.lintr` file, which lintr runs as code"
@@ -98,7 +113,7 @@ def open_clone(cache: str, url: str, clock: Clock) -> str | None:
     """A bare clone of psc's main without its file contents, made whole or not at all."""
     clone = os.path.join(cache, "psc.git")
     if os.path.isdir(clone):
-        if git(clone, "rev-parse", "--verify", "--quiet", "main", clock=clock):
+        if git_bare(clone, "rev-parse", "--verify", "--quiet", "main", clock=clock):
             return clone
         shutil.rmtree(clone, ignore_errors=True)
     part = tempfile.mkdtemp(dir=cache)
@@ -128,14 +143,14 @@ def lms_folder(ref: str, cache: str, clock: Clock, url: str = PSC_URL) -> str | 
         if clone is None:
             return None
         in_main = ("merge-base", "--is-ancestor", ref, "main")
-        if git(clone, *in_main, clock=clock) is None:
-            git(clone, "fetch", "-q", "origin", "+main:main", clock=clock)
-            if git(clone, *in_main, clock=clock) is None:
+        if git_bare(clone, *in_main, clock=clock) is None:
+            git_bare(clone, "fetch", "-q", "origin", "+main:main", clock=clock)
+            if git_bare(clone, *in_main, clock=clock) is None:
                 return None
         # Unpack beside the final folder, so a run that stops halfway leaves no half copy.
         part = tempfile.mkdtemp(dir=cache)
         archive = os.path.join(part, "lms.tar")
-        if git(clone, "archive", "-o", archive, ref, "lms/R", clock=clock) is None:
+        if git_bare(clone, "archive", "-o", archive, ref, "lms/R", clock=clock) is None:
             return None
         with tarfile.open(archive) as tar:
             tar.extractall(part, filter="data")

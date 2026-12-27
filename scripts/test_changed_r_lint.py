@@ -165,6 +165,12 @@ class TestRunLint(Case):
         self.assertEqual((status, "loads other code" in why), ("error", True))
         self.assertIsNone(self.call)
 
+    def test_an_unreadable_config_search_stops_the_lint(self):
+        self.change()
+        with mock.patch.object(lint, "READS_CODE", "("):  # git grep then fails instead of finding nothing
+            self.assertEqual(self.run_lint()[0], "error")
+        self.assertIsNone(self.call)
+
     def test_an_ignored_lint_config_is_not_run(self):
         write(self.repo, ".gitignore", ".lintr\n")
         self.change()
@@ -280,6 +286,11 @@ class TestLmsFolder(Case):
     def test_a_broken_clone_is_replaced(self):
         os.makedirs(os.path.join(self.cache, "lms", "psc.git"))
         self.assertIsNotNone(self.folder(self.pin))
+
+    def test_a_git_that_wants_bare_clones_named_is_enough(self):
+        strict = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "safe.bareRepository", "GIT_CONFIG_VALUE_0": "explicit"}
+        with mock.patch.dict(os.environ, strict):
+            self.assertIsNotNone(self.folder(self.pin))
 
     def test_two_pushes_at_once_both_get_the_linters(self):
         with ThreadPoolExecutor(4) as pool:

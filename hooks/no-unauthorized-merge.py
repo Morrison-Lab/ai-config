@@ -7048,8 +7048,10 @@ def _outline(lines: list) -> tuple | None:
 # denied: each file costs one read of the fetch budget.
 MAX_INCLUDE_READS = 100
 _SUB_FENCE = re.compile(r"(`{3,}|~{3,})[ \t]*(\{[^`]*\}|[\w+-]*)[ \t]*")
-_SUB_ATX = re.compile(r" {0,3}#{1,6}(?:[ \t]|$)")
-_SUB_SETEXT = re.compile(r" {0,3}(?:=+|-+)[ \t]*")
+# A run of `#` standing as a word, wherever it is: a heading can sit in a quote,
+# a list item, a footnote or a table cell, so no list of openers is complete.
+_SUB_ATX = re.compile(r"(?:^|[\s>|])#{1,6}(?:\s|$)")
+_SUB_SETEXT = re.compile(r"[\s>]*(?:=+|-+)\s*")
 # HTML that is a heading, or that hides what follows it when left open.
 _SUB_HTML = re.compile(r"<(?:h[1-6]|pre|script|style|textarea)\b|<[!?]", re.I)
 
@@ -7104,10 +7106,10 @@ def _headless_includes(lines: list) -> list | None:
             if _include_ref(line) is None or not _stands_apart(lines, i):
                 return None
             includes.append(line)
-        elif _SUB_ATX.match(line):
+        elif _SUB_ATX.search(line):
             if not (title and _heading(line)):
                 return None
-        elif _SUB_SETEXT.fullmatch(line) and not after_break:
+        elif _SUB_SETEXT.fullmatch(line) and (">" in line or not after_break):
             return None
         title = False
     return None if fence or depth else includes

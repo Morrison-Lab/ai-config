@@ -41,11 +41,15 @@ DENIED = [
     'bash -c "cat ~/.netrc"', "sh -c 'head ~/.netrc'", 'eval "cat ~/.netrc"',
     "sudo bash -lc 'ls && cat ~/.netrc'", "env -S 'cat ~/.netrc'",
     "xargs cat ~/.netrc < /dev/null", "xargs -n 1 /bin/cat ~/.netrc",
+    "ls | xargs bash -c 'cat ~/.netrc' _", "xargs -I {} env A=1 sh -c 'head ~/.netrc'",
     "cd ~/.config/canvas && cat token", "cd /tmp; cd ~; cat .netrc",
     "bash -c 'cd ~/.config/canvas && cat token'",
     "cp ~/.netrc /dev/stdout", "paste ~/.netrc", "column -t ~/.netrc", "fold ~/.netrc",
     "cat ~/.env", "cat ~/.claude/.credentials.json",
     "cat ~/.config/gcloud/legacy_credentials/me/adc.json",
+    "timeout 5 cat ~/.netrc", "nice -n 5 /bin/cat ~/.netrc", "sudo -u me cat ~/.netrc",
+    "while read f; do cat ~/.netrc; done", "if true; then head ~/.netrc; fi",
+    "grep -L x ~/.netrc notes.md", "grep --color x ~/.netrc",
     # a `cd` this cannot resolve, or one in a subshell, leaves HOME, the starting directory
     'cd "$X" && cat .netrc', "(cd /tmp && ls); cat .netrc", "pushd /tmp; popd; cat .netrc",
     "cat ~/.netrc > /tmp/copy", "grep -C 3 x ~/.netrc", "cut -d= -f1 ~/.config/canvas/token",
@@ -68,8 +72,9 @@ ALLOWED = [
     "cat >> ~/.env <<EOF\nA=1\nEOF", "cat .env.example > ~/.env", "cat a &> ~/.env",
     "grep -q '^KEY=' ~/.env && echo set", "grep -ic KEY ~/.env", "rg --count KEY ~/.env",
     "bash -c 'curl -n https://x'", "bash deploy.sh", "eval \"$(ssh-agent -s)\"",
+    "timeout 5 curl -n https://x", "for f in a b; do cat $f; done", "sudo cp ~/.netrc /root/",
     "source ~/.env && ./run", "cat ~/.ssh/config", "cat ~/proj/.env",
-    "find . -name '*.md' | xargs grep .netrc",
+    "find . -name '*.md' | xargs grep .netrc", "ls | xargs -I {} sh -c 'cat {}'",
 ]
 
 for c in DENIED:

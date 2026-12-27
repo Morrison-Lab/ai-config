@@ -31,11 +31,12 @@ import sys
 try:
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
         os.path.realpath(__file__))), "scripts", "lib"))
-    from shellcmd import (is_operator_token, nested_shell_commands,
-                          resolve_cd_target, shell_tokens)
+    from shellcmd import (COMMAND_WRAPPERS, SHELL_KEYWORDS, WRAPPER_ARG_WINDOW, is_operator_token,
+                          nested_shell_commands, resolve_cd_target, shell_tokens)
 except Exception as _exc:  # broken install: degrade, never block
     print(f"no-credential-file-read: no shellcmd ({_exc})", file=sys.stderr)
     shell_tokens = None
+    COMMAND_WRAPPERS = SHELL_KEYWORDS = frozenset()
 
 OVERRIDE = "ALLOW_CREDENTIAL_READ=1"
 READERS = {
@@ -61,7 +62,6 @@ CODE_SUFFIXES = (".py", ".lua", ".js", ".ts", ".sh", ".md", ".vim", ".el")
 # Programs that print their arguments, so `echo $(cat token)` still prints.
 PRINTERS = {"echo", "printf", "print"}
 SUBSTITUTION = re.compile(r"\$\(([^()]*)\)")
-LEAD_WORDS = {"sudo", "command", "exec", "nohup", "time", "doas", "env"}
 GREPS = {"grep", "egrep", "fgrep", "rg"}
 PATTERN_FIRST = GREPS | {"sed", "awk"}
 # `-q`, `-c` or `-l`, alone or clustered; `-e` and `-f` would take the rest as a value.
@@ -127,19 +127,27 @@ def _printed_commands(tokens, cwd):
 
 
 def _program(argv):
-    """(program name, its arguments), skipping assignments and LEAD_WORDS."""
-    i = 0
-    while i < len(argv) and (argv[i] in LEAD_WORDS or (
+    """(program name, its arguments), skipping assignments, keywords (`do`) and wrappers (`timeout 5`)."""
+    i, wrapped = 0, False
+    while i < len(argv) and (argv[i] in COMMAND_WRAPPERS | SHELL_KEYWORDS or (
             "=" in argv[i] and argv[i].split("=", 1)[0].isidentifier())):
+        wrapped = wrapped or argv[i] in COMMAND_WRAPPERS
         i += 1
     if i >= len(argv):
         return None, []
+    if wrapped:  # a wrapper's own arguments come before the program
+        i += next((k for k, a in enumerate(argv[i:i + WRAPPER_ARG_WINDOW])
+                   if a.rsplit("/", 1)[-1] in READERS | PRINTERS), 0)
     return argv[i].rsplit("/", 1)[-1], argv[i + 1:]
 
 
 def _nested_scripts(name, argv, args):
-    """The texts `argv` runs as commands: `bash -c`, `env -S`, `eval`."""
-    return nested_shell_commands(argv) + ([" ".join(args)] if name == "eval" else [])
+    """The texts `argv` runs as commands: `bash -c`, `env -S`, `eval`, and `xargs bash -c`."""
+    if name == "eval":
+        return [" ".join(args)]
+    # The program `xargs` runs comes after its own options, so try each start.
+    starts = [args[k:] for k in range(min(len(args), 8))] if name == "xargs" else [argv]
+    return [text for start in starts for text in nested_shell_commands(start)]
 
 
 def _after_xargs(name, args):

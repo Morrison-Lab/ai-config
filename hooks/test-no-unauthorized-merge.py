@@ -3552,8 +3552,17 @@ for _desc, _tail in [
     _include_case(f"a promotion over an include {_desc} is not infra", "BLOCK", {_SUB: "Text.\n"}, _tail)
 _include_case("a promotion over an include of a file the PR changes is not infra", "BLOCK", {_SUB: "Text.\n"},
               diff=_hunks(_SUB, [(1, 1, ["[Text](a.qmd)."], ["Text."])]))
-_include_case("a promotion in a subfile, whose page is unknown, is not infra over an include", "BLOCK",
-              {_SUB: "Text.\n"}, page="chapters/_part.qmd")
+for _page in ("chapters/_part.qmd", "chapters/_subfiles/part.qmd"):
+    # Every place the include could resolve to holds plain text, so only the page's name decides.
+    _include_case(f"a promotion in {_page}, whose page is unknown, is not infra over an include", "BLOCK",
+                  {_SUB: "Text.\n", "chapters/_subfiles/_subfiles/x/_sec.qmd": "Text.\n"}, page=_page)
+# psw keeps subfiles under plain names; what they lack is front matter.
+_move_case("a promotion in a file with no front matter is not infra over an include", "BLOCK", [_HP], {
+    (_L, 15, "diff"): _hunks(_HP, [(1, 1, *_PROMOTE2[0][2:])]),
+    (_L, _HP, TEST_HEAD_SHA): _BIAS.split("---\n")[-1] + _SEC, (_L, _SUB, TEST_HEAD_SHA): "Text.\n"})
+_move_case("the same promotion with no include is infra", "allow", [_HP], {
+    (_L, 15, "diff"): _hunks(_HP, [(1, 1, *_PROMOTE2[0][2:])]),
+    (_L, _HP, TEST_HEAD_SHA): _BIAS.split("---\n")[-1] + "Prose.\n"})
 _relevel_case("a promotion over a heading right above math is not infra", "BLOCK", _PROMOTE2,
               _BIAS + "Prose.\n\n" + _SIB + "$$\nx\n$$\n")
 _TABS = ("---\ntitle: x\n---\n# In code\n\n::: {.panel-tabset}\n## Python\n\nCode.\n\n{inner}"

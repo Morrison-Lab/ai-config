@@ -7124,16 +7124,23 @@ def _page_include(page: str, ref: str, self_link) -> str | None:
     return path
 
 
+def _renders_alone(path: str, lines: list) -> bool:
+    """True when `path` is a page Quarto renders, so includes resolve from it.
+
+    Quarto renders no file in or under a name that starts with `_`. A subfile
+    named otherwise (`chapters/notation/macros.qmd` in psw) has no front
+    matter, so a file that opens without one is refused too."""
+    return bool(lines) and lines[0].rstrip() == "---" and not any(
+        part.startswith("_") for part in path.split("/"))
+
+
 def _includes_hold_no_heading(todo: list, changed: set, head_text, self_link) -> bool:
     """True when no file that the (page, line) includes of `todo` load, at any
     depth, may hold a heading (ai-config#6211).
 
-    Anything else is False: a page that is itself a subfile, since the page
-    that resolves its includes is unknown; a file the PR changes, since its
-    base text would need reading too; and a file that cannot be read."""
+    Anything else is False: a file the PR changes, since its base text would
+    need reading too; and a file that cannot be read."""
     from concurrent.futures import ThreadPoolExecutor
-    if any(os.path.basename(page).startswith("_") for page, _ in todo):
-        return False
     seen = set()
     while todo:
         paths = {_page_include(page, _include_ref(line) or "", self_link) for page, line in todo}
@@ -7232,7 +7239,7 @@ def relevel_headings(files: dict, diff_text: str, head_text, self_link=None) -> 
                 for k in doubt:
                     if at < k and (end is None or k < end):
                         if (_include_ref(lines[k]) is None or not _stands_apart(lines, k)
-                                or _code_mask(lines)[k]):
+                                or _code_mask(lines)[k] or not _renders_alone(path, lines)):
                             return None
                         loads.append((path, lines[k]))
     if loads and not _includes_hold_no_heading(

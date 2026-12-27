@@ -287,7 +287,7 @@ So may whatever a knitr `child` chunk loads, or an include shortcode (`{{< inclu
 Such a line denies the change when it sits inside a shifted section, since it could hold a sibling the shift adopts.
 An include with a blank line on each side is read instead, with the includes inside it:
 it passes when no file it loads holds a line shaped like a heading, apart from the title of a titled div and a comment in a code chunk.
-It denies when one does, when a loaded file leaves a comment, a div or a fence open, when the pull request changes that file, when the file cannot be read, or when the changed page is itself a subfile ([#6211](https://github.com/Morrison-Lab/ai-config/issues/6211)).
+It denies when one does, when a loaded file leaves a comment, a div or a fence open, when the pull request changes that file, when the file cannot be read, or when the changed file is itself a subfile (its path has a name starting with `_`, or it opens without front matter) ([#6211](https://github.com/Morrison-Lab/ai-config/issues/6211)).
 So a section whose subsections sit in subfiles still needs a typed merge line.
 In a `.panel-tabset` div outside any other div, a heading at the level of the tabset's first heading is a tab label in HTML but a real heading in the PDF and Word handouts, so the guard counts it: a shift passes only when it moves the tab labels by the same number of levels.
 A page whose div fences are unbalanced, or with a div opener where no block may start or with text after its attributes, is denied too.

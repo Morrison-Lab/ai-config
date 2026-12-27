@@ -327,6 +327,8 @@ So the cap is probably enforced on the cloud host, and its number cannot be read
 Measured: one copy of `hooks/hooks.json` loads (334 entries and 340,978 bytes at 84aa9de, 2026-12-15).
 Two copies, the account-synced copy plus a marketplace install, do not.
 So the cap lies above one copy and at or below two, by entry count, by bytes, or both.
+One copy can fail too: on 2026-12-27 a thread with no synced copy ran `claude plugin install ai-config@Morrison-Lab` by hand, with `hooks/hooks.json` at 361,869 bytes, and within about 12 minutes every call was refused, through two worker restarts ([#7648](https://github.com/Morrison-Lab/ai-config/issues/7648)).
+Whether the size or the install during the session caused that is not known, so `MAX_BYTES` is now the largest size measured to load, 342,216 bytes.
 `scripts/check-hook-budget.py` fails `validate` when `hooks/hooks.json` goes over its `MAX_ENTRIES` or `MAX_BYTES`.
 It guards ai-config's own list only, keeping it near the size known to load, so it cannot prove that the combined list of every source fits.
 
@@ -336,5 +338,6 @@ Each source of a second copy needs its own guard:
 - an install left in a container's user state (`refresh-stale-plugin-pin-cloud.py` uninstalls it, #6759);
 - a repository's own SessionStart hook that installs the plugin, such as lds's `.claude/hooks/ai-config-skills.sh`, which runs in a single-repository lds session.
 
-- **Do:** make room by shrinking the list (merge PreToolUse matchers, move `why` texts out of `hooks.json`), and raise the budget only with evidence that a larger list loads after a worker restart.
+- **Do:** make room by shrinking the list (merge PreToolUse matchers, move text to `hooks/hook-notes.json`), and raise the budget only with evidence that a larger list loads after a worker restart.
+- **Don't:** install `ai-config@Morrison-Lab` by hand in a running cloud thread: it can end the thread.
 - **Don't:** install `ai-config@Morrison-Lab` from any hook or script when `~/.claude/plugins/synced/*/ai-config/hooks/hooks.json` exists.

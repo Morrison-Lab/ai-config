@@ -446,8 +446,11 @@ conflicting PR can sit in `UNKNOWN` and get missed if you filter for
    # If origin/<branch> already carries an equivalent fix, stop here — don't push.
    git -C .claude/worktrees/pr-<N> diff HEAD origin/<branch>   # empty/equivalent means the bot beat you to it
    git -C .claude/worktrees/pr-<N> push origin <branch>   # PUSH -- only if the remote hasn't moved
-   git worktree remove .claude/worktrees/pr-<N>
    ```
+   Then leave the worktree in a call of its own, `cd <main checkout>`,
+   and in the next call run `git worktree remove .claude/worktrees/pr-<N>`.
+   Keep the local branch: this pull request is still open, so the branch is not merged.
+
 8. **Unclaim** with a brief resolution summary:
    ```bash
    gh pr comment <N> --body "Conflict resolved — branch is now mergeable. <one-line summary of what conflicted and how it was resolved>
@@ -570,22 +573,23 @@ presence of a submodule, not by uncommitted state. Confirm clean with
 <path>` is the correct move here, not a sign of misclassification.
 
 **Running from within the worktree:** if post-merge fires while the shell is
-inside the worktree being tidied, move out first, and remove it in a later call.
-Removing the folder the shell stands in can refuse every later tool call
-([`shared-git-state`](../../shared/workflow/shared-git-state.md#the-sessions-own-working-folder)).
-If the session started in that worktree, leave it in place.
-
-Read both paths first:
+inside the worktree being tidied, `git checkout main` is blocked (worktrees are
+locked to their branch).
+Removing the folder the session stands in makes every later tool call fail
+([#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)),
+and `hooks/no-remove-working-folder.py` refuses it.
+Read both paths, then leave in a call of its own, then remove:
 
 ```bash
-git rev-parse --show-toplevel                 # the worktree root
-git rev-parse --path-format=absolute --git-common-dir   # <main checkout>/.git
+git worktree list   # the first path is the main checkout
 ```
 
-Then run `cd <main checkout>` as a call of its own, and after it:
+```bash
+cd <main checkout>
+```
 
 ```bash
-git worktree remove <worktree root>
+git worktree remove <worktree path>
 git branch -d <merged-branch>
 ```
 

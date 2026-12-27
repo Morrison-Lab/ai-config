@@ -1,0 +1,473 @@
+{
+  "_comment": [
+    "Longer notes on the hooks that hooks.json registers, keyed by script name.",
+    "Nothing loads this file at run time. It keeps text for readers out of",
+    "hooks.json, whose size counts toward the hook list a cloud session takes",
+    "(ai-config#6752, ai-config#7648). `why` is the full text of a `why` that",
+    "hooks.json shortens; every other key is a note on how the hook behaves."
+  ],
+  "notes": {
+    "flag-add-a-outside-pathspec.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "reads_live_git_status": "Unlike most hooks here, this one shells out to `git status` at match time to compute what is actually untracked -- a pure text match on the command string cannot answer 'does the exclusion pathspec actually cover everything untracked', since that depends on the live working tree, not the command. Fails open on any git failure, timeout, or non-repo cwd.  Emits only `additionalContext` and a `systemMessage`; no `permissionDecision`, so the normal permission flow is untouched."
+      }
+    ],
+    "flag-blocker-without-retry.py": [
+      {
+        "event": "Stop",
+        "matcher": "",
+        "why": "ai-config#3389 -- Stop-side sibling of remind-retry-before-declaring-blocked.py (#2994), one turn earlier. Measured 2026-09-22: the auto-mode classifier denied `ALLOW_MERGE=1 gh pr merge 5 -R Morrison-Lab/mlg --squash --delete-branch`, and the reply that followed posted a BLOCKER box saying the PR 'needs you to merge it' and 'the permission classifier denied my merge, and I'm not routing around it' -- the next turn re-ran the byte-identical command and it merged. Interrupts the stop once per turn so the agent reads the warning (agent_notice.stop_notice, ai-config#4796), when the final message pairs a blocker/handoff marker (a boxed BLOCKER, 'needs you to', 'not routing around', 'I cannot') with an explicit attribution to a permission/classifier denial, AND the transcript's most recent classifier denial has no later attempt of a command with the same normalized shape (a leading env-var prefix, a trailing pipeline, and redirections are stripped before comparing, so `ALLOW_MERGE=1 gh pr merge 5 ...` and `gh pr merge 5 ...` count as the same attempt). Anchored on the ATTRIBUTION side rather than the escalation side, since 'I cannot' alone is common in this corpus for reasons that have nothing to do with a permission classifier. Reuses `is_classifier_denial` from the sibling hook (with a local fallback) so the two guards agree on what counts as a denial; command-identity normalization is its own, stronger than the sibling's whitespace-only collapse. Fenced code, blockquotes, and inline code spans are stripped before matching, so a reply that quotes the classifier's own denial text in backticks does not self-trigger."
+      }
+    ],
+    "flag-clean-claim-over-findings.py": [
+      {
+        "event": "Stop",
+        "matcher": "",
+        "why": "Morrison-Lab/ai-config#3578: a session read a review body stating `Ready for merge` under `### Verdict` that ALSO carried a `### Findings` section with two entries, and reported the round clean -- backwards per fully-clean.md, whose test is the ABSENCE of findings, not the presence of a clean verdict line. Interrupts the stop once per turn so the agent reads the warning (agent_notice.stop_notice, ai-config#4796), when (1) a review body fetched by something REVIEW_FETCH/SAVED_BODY-shaped (reused from remind-ums-on-scrutiny.py / no-handrolled-verdict-parse.py) and carrying the corpus's own paste marker, is scored -- via check-pr-fully-clean.py's OWN `classify_verdict()`/`_unresolved_finding_pattern()`, not a re-derived heuristic -- as stating a clean verdict while still carrying an unresolved finding, AND (2) the reply states a clean-claim phrase (the same `VERDICT_CLEAN_PATTERNS` list the checker itself uses) outside any fenced/backtick code span, with no findings-acknowledgment vocabulary, AND (3) `check-pr-fully-clean.py` has not been run for that PR since (reused from `no-handrolled-verdict-parse.py`'s own `checked_prs()` discharge). Only the MOST RECENT hazard is consulted. Deliberately narrow so a message merely quoting `Ready for merge`/`### Verdict` while discussing this very rule cannot self-trigger: no hazard is ever recorded from a local file read (only an actual GitHub review fetch or a saved-and-reread body qualifies), and a backtick-quoted mention of the phrase is stripped before matching. Three things discharge a hazard, not two: the reply acknowledging findings vocabulary, check-pr-fully-clean.py having been run for that PR since, and a later review fetch of that same PR coming back genuinely clean -- the last of these is what stops the hook nagging through the ordinary fetch, fix, re-fetch, report loop. A not-clean re-read does not discharge, and neither does one whose PR cannot be recovered from the command."
+      }
+    ],
+    "flag-commit-a-sweeps-submodule.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "reads_live_git_status": "Reads live `git status`, `git ls-files -s` and the submodule's own HEAD at match time, since whether a pin is about to move is a fact about the working tree, not the command text. Fails open on any git failure, timeout, missing `-C` directory, or non-repo cwd.  Emits only `additionalContext` and a `systemMessage`; no `permissionDecision`, so the normal permission flow is untouched."
+      }
+    ],
+    "flag-idea-without-issue.py": [
+      {
+        "event": "Stop",
+        "matcher": "",
+        "why": "shared/workflow/report-mistakes-proactively.md's 'An idea is filed the same way a mistake is' -- user directive 2026-09-28, verbatim: 'cai: always file ideas proactively', after a session found `Morrison-Lab/qwt` lacked the ai-config plugin declaration, ended its reply with a chat-only ⚠️ FLAG proposing two ideas (a repo sweep, a template-propagation mechanism), and filed neither until the user asked -- they landed as ai-config#4035 and #4036 only after that prompt. Interrupts the stop once per turn so the agent reads the warning (agent_notice.stop_notice, ai-config#4796), when a reply carries a `💡 **OFFER**` or a `⚠️ **FLAG**` with idea-proposal vocabulary, every alternative phrase-bound to a proposal form rather than a bare word (`we could`, `worth adding`, `worth an improvement`, `a mechanism to`, `add a mechanism`, `propose`, `a sweep for`, `file a follow-up`, and similar) -- not bare `could`/`mechanism`/`improvement`/`propos*`/`sweep*`/`follow-up`, since an earlier revision matched those as bare words and fired on 'review could take a while', 'the retry mechanism failed twice this run', 'I already ran a sweep ... found three, all pre-existing', and 'no improvement over the previous run', none of them proposals; the `worth ...` alternative also dropped a bare `\\ba\\b` branch that matched 'isn't worth a redo/rewrite' and 'worth a shot re-running'. Discharges when no issue-create, issue-comment, or PR-create call ran at or after that message (turn-scoped by the same `scan()` `last_file`/`last_say` ordering the sibling hooks use, compared with `>=` so a same-message text-plus-tool_use filing also discharges, not a whole-transcript search), and no citation of an already-filed issue or PR sits in that same message. Distinct from `no-unfiled-finding.py` / `flag-unfiled-issue.py`, which key on a MISTAKE described as worth tracking or still unfiled -- an idea isn't phrased as a defect, so neither fired on the incident's own FLAG. Distinct from `flag-cop-out-offer.py`, which keys on an offer's closing PERMISSION-ASKING phrasing (`want me to`, `say the word`) -- the incident's FLAG asked no such question and simply moved on, so it never matched that hook's OFFERS list either. An OFFER also needs the idea-proposal cue (not an unconditional pass), so a routine continuation offer like 'want me to merge this now that it's clean?' does not warn. IDEA_CUE is checked only within 400 characters of the marker (a documented lexical limit, not desired behaviour). Reuses the `no-unfiled-finding.py` sibling's `visible_prose`/`scan`/`RX_ALREADY` via the same dynamic-import pattern `flag-unfiled-issue.py` uses, degrading to silence if unavailable. Also fires, with no marker needed, when a paragraph says something 'would be a sweep' and links no issue there or in the next paragraph (ai-config#6885)."
+      }
+    ],
+    "flag-positional-figure-in-commit-message.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "scope_is_deliberately_narrow": "A bare dimensional count with no positional word is NOT matched. Measured over the same roughly 2400 commits, `\\d+ (characters|chars|words)` alone matches 53, overwhelmingly legitimate measured facts -- a skill-listing context budget, GitHub's 65536-character comment cap, a line length against the style guide. (3 of the 53 also carry a positional figure, so they fire on that arm anyway.) Warning on the rest is the noise that costs a warn-only hook its credibility, so a dimensional figure fires only alongside above/below/earlier/later. Diffstats (`3 files changed`), version numbers, issue and PR numbers, SHAs, dates and clock times are all out of scope for the same reason.  A `\\d+-to-\\d+ range` arm was written and then DROPPED after measuring it. Its only match in the whole history was 0709c1a28's \"The 60-to-80 range is human guidance\", which states what a style guide asks, locates no passage, and loses its meaning if the number is deleted -- a misfire, not a hit. Zero measured true positives against one measured false positive is a losing trade for a guard whose only capital is that a fire means something. Two tests pin that this shape must stay silent.  `commit(?![\\w-])`, not `commit\\b`, per no-unshipped-commit.py: a word boundary sits happily between `commit` and `-`, so `\\b` matches `git commit-tree` and `git commit-graph write`, neither of which writes a commit message at all.",
+        "fails_silent": "Every parse failure -- unbalanced quotes, an unreadable or stdin `-F` target, an unrecognised payload shape -- returns with no output. A commit is the worst thing for a hook to break, and a missed warning costs one stale figure in one commit message. An unreadable `-F` also abandons the whole segment rather than judging the `-m` fraction it can see, so the warning never asserts more than it observed.  That guarantee once had an exception, recorded here because the shape is worth keeping: a copied `_GIT_FLAGS` regex backtracked catastrophically on a command line carrying many flag-shaped tokens, so such a command stalled this hook until its 10s timeout rather than returning silently. ai-config#3172 fixed that and moved the patterns to `scripts/lib/git_cmd.py`; this hook imports `COMMIT` from there rather than copying it, so the exception no longer applies."
+      }
+    ],
+    "flag-prose-relationship-without-link.py": [
+      {
+        "event": "Stop",
+        "matcher": "",
+        "why": "shared/workflow/github-relationships.md -- Ezra, 2026-11-03 (cai:), verbatim: 'agents must use the \"relationships\" field in github to mark all relationships among issues and PRs' (ai-config#4907). Interrupts the stop once per turn (agent_notice.stop_notice) when the turn created or edited an issue (issue_write, gh issue create|edit) whose body, code spans and fences excluded, states a relationship in prose (blocked by, blocks, depends on, stacked on, part of, parent, child of, sub-issue of, tracked in/by plus an issue reference) and no relationship call (sub_issue_write, parent_issue_number, /sub_issues, dependencies/blocked_by|blocking, --add-blocked-by|--add-blocking|--add-parent) ran at or after it. A closing keyword is not a cue, since it is the linked-PR mechanism itself. A PR body is never flagged, since GitHub rejects a PR on either end of a dependency link, except when the same Bash command also runs, or literally names, gh issue create|edit (at most one block per turn). Turn-scoped: a human message resets the check. Fails open."
+      }
+    ],
+    "flag-reset-hard-uncommitted-work.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "why": "On 2026-08-09, in the same session as the git-add incident above, a `git reset --hard <ref>` run to drop a throwaway probe commit also discarded UNRELATED uncommitted edits to .Rbuildignore and NEWS.md sitting in the same working tree -- both had to be redone. `reset --hard` resetting the entire working tree (not just the commit being undone) is exactly its documented behaviour; the mistake was reaching for it in a tree with unrelated live edits, for an experiment that never needed to touch that tree. Warns rather than blocks: discarding a commit is frequently exactly the point, and this hook cannot tell 'this dirty state is unrelated' from 'this dirty state is what I meant to discard'. Extended in ai-config#2560 to `git checkout <pathspec>` and `git restore <pathspec>`: those forms revert the named paths to the INDEX rather than to the pre-edit tree, so an edit made since the last `git add` is discarded silently at exit 0. A plain branch switch (`git checkout <ref>`) stays out of scope because git refuses one that would clobber local changes and otherwise carries them across, and `git restore --staged` without `--worktree` stays out of scope because it rewrites only the index. The FORCED `git checkout` forms discard tracked working-tree changes too, and ai-config#2524 closed that gap rather than justifying it. Measured 2026-09-04 on git 2.43.0: `git checkout -f other` over a modified tracked file printed only 'Switched to branch' and exited 0 with the edit gone, `git checkout --force -b feature` did the same, and `git checkout -f` with no operand at all reverted every tracked file to HEAD with no output whatsoever -- so a forced checkout that resolves to no pathspec is now scoped to the whole tracked tree, exactly like `reset --hard`. That needed no new command parsing: `git checkout` was already read and `-f` was already a known flag. `git switch -f` / `--discard-changes` stays uncovered, and that one IS a scope decision: `switch` is a fourth command this guard does not read at all, and reading it would widen the guard past the three it was built for. The catalogs name that remaining gap.",
+        "reads_live_git_status": "Also reads live `git status`, same reasoning as the sibling hook above: whether uncommitted tracked-file changes exist is a fact about the working tree, not about the command text. Untracked files are deliberately out of scope -- `reset --hard` does not touch them, `git clean` does -- so an untracked scratch file alone does not trigger this.  Emits only `additionalContext` and a `systemMessage`; no `permissionDecision`."
+      }
+    ],
+    "flag-stale-branch-mutation.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "warns_never_blocks": "Emits `additionalContext` and a `systemMessage` and nothing else -- no `permissionDecision` key at all, so the normal permission flow is untouched. A drifted checkout can be exactly what is wanted, so a blocking guard would refuse legitimate work whenever the answer is 'yes, work on whatever is actually checked out'."
+      }
+    ],
+    "flag-unassigned-worktree.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Agent|Task",
+        "cross_repo": "ai-config#1594: also warns when isolation: worktree is set and the prompt names an absolute path in another git repository, since the worktree lands in the session's own repo.",
+        "warns_never_blocks": "Emits `additionalContext` and a `systemMessage` and nothing else -- no `permissionDecision` key at all, so the normal permission flow is untouched. Naming `allow` there would BYPASS a prompt the user would otherwise have seen, which is a hook making the harness more permissive than it was without it.  Deny was considered and rejected on the numbers: 60 of 121 real Agent launches in this machine's transcripts are write-capable with no `isolation`, so a blocking guard would interrupt 49% of agent launches. The lapse it catches is a visibility failure, and a warning at the moment of the call fixes visibility completely.  Activation follows this file's uniform model (see the top-level _comment and README): the plugin loads it on enable, and install-hooks.py --fix registers it for a non-plugin install."
+      }
+    ],
+    "flag-unattributable-reviewer-request.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "warns_never_blocks": "Emits `additionalContext` and a `systemMessage` and nothing else -- no `permissionDecision` key, so the normal permission flow is untouched. A non-last request is legitimate when one call requests reviewers for several PRs, which is why undischargeable_requests returns a LIST at all, so a blocking guard would refuse a real shape."
+      }
+    ],
+    "flag-unchained-branch-switch.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "warns_never_blocks": "Emits `additionalContext` and a `systemMessage` and nothing else -- no `permissionDecision` key at all, so the normal permission flow is untouched. Naming `allow` there would BYPASS a prompt the user would otherwise have seen.  Deny was rejected on the merits, not by analogy. A multi-line git script whose later lines mutate is frequently CORRECT: the author may know the checkout cannot fail, may have run it already, or may intend the mutation on the current branch regardless. That is a fact about intent, which the command does not carry -- so a blocking guard would refuse a large class of legitimate scripts, and per README a hook that misfires is worse than a missing one.  Measured against 15184 real Bash tool_use records in this machine's transcripts: 4396 mention `git `, and this fires on 66 of them -- 0.43% of all Bash calls, 1.50% of the git-bearing ones. Two clauses were added BECAUSE that measurement found them: a switch used as an `if` condition, and a cascade where a second chained checkout supersedes the first."
+      }
+    ],
+    "flag-unfiled-issue.py": [
+      {
+        "event": "Stop",
+        "matcher": "",
+        "why": "shared/workflow/report-mistakes-proactively.md, CLAUDE.md's 'Status requests do not make issues report-only' -- user directive 2026-09-09, verbatim: 'always file issues immediately; is still unfiled. should be a hook trigger?'. Measured across roughly six consecutive replies in one session: a stopping-point line stated a known defect (stale equation-number comments in a C source file) was 'still unfiled', repeated turn after turn, until the user asked for it filed directly (UCD-SERG/serocalculator#694). Interrupts the stop once per turn so the agent reads the warning (agent_notice.stop_notice, ai-config#4796), when a reply reports a known gap with a RETROSPECTIVE status phrase (`is/was still unfiled`, `hasn't been filed`, `needs an issue`, `should be filed`, a copula-bound `is/remains untracked`, `still needs a tracking issue`, `I owe ... an issue`) and no issue-create or issue-comment call follows it in the transcript. Distinct from `no-unfiled-finding.py`, which blocks the FORWARD assertion that something is worth an issue and does not match this backward-looking phrasing at all -- the two share no trigger vocabulary except `needs an issue` / `should be filed`, which fire both hooks on purpose rather than being de-duplicated away. Never decides for the agent (it interrupts the stop once per turn, agent_notice.stop_notice, ai-config#4796) because whether an item should have been filed is not lexically decidable (it may already be filed, or belong to a repo this session cannot file into), and blocking a truthful status report would be worse than the report. Reuses the sibling's `visible_prose`/`scan`/`RX_ALREADY` via a dynamic import (degrading to silence if unavailable) so fenced code, blockquotes, and inline code spans are stripped before matching, the same self-implicating-example mitigation the sibling uses -- partial by design, since plain prose about the phrase with no backticks still matches."
+      }
+    ],
+    "flag-unmeasured-digest.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "mcp__github__.*|Bash",
+        "why": "AGENTS.md 'Timestamp recaps in local time' / deterministic-tools, generalized from a clock time to a digest (ai-config#3779; measured 2026-09-18: an issue body cited `3e2b9e10...` as the md5 of two files, which no command in the session had produced). Warns, never blocks, when a body about to leave through `gh` (a comment, or an issue or PR being created or edited) or `glab` (whose body is `-d`/`--description`) carries a digest-shaped token -- 7 to 64 hex characters bounded on both sides with at least one a-f, that is a canonical length (32/40/64), or truncated with an ellipsis, or preceded within 48 characters by a boundary-anchored digest word -- and no prior `user` transcript record (message or toolUseResult) or non-error Antigravity tool result / user input / background task completion (`GENERIC`, `TOOL_RESPONSE`, `USER_INPUT`, `SYSTEM_MESSAGE`, `EPHEMERAL_MESSAGE`) contains a hex run having that token as a prefix. The prefix rule keeps a legitimate abbreviation quiet, so a short SHA quoted from `git log` discharges and one typed from memory does not. The body is read from `--body-file`, `-b`, `-F`, `-d`, or -- the case the first version missed -- a heredoc in the same command, which is this corpus's own convention for a backtick-safe body and leaves no file on disk at PreToolUse time. Because body extraction is imported from flag-unmeasured-timestamp.py, a `cat >>` append to a session notebook or memory file reaches its notebook branch and warns too. Warns because a digest quoted from an upstream advisory, a lockfile, or a vendor release page is legitimate and not distinguishable by the body alone. Also warns on a GitHub link to a comment, review, run or job whose id no tool result or user message holds, as when a comment and the message linking it are sent in one batch (ai-config#3781). On `mcp__github__.*`: The MCP half of the Bash entry above, for a remote session with no `gh` on PATH. NOT full parity: it inherits MCP_POST_TOOLS from require-agent-disclosure.py, which covers the comment and review tools, so an issue or PR CREATED through mcp__github__issue_write or mcp__github__create_pull_request is not seen. That is the very case the Bash entry exists for, and closing it means widening the shared tool tuple rather than this hook's own list (ai-config#3779)."
+      }
+    ],
+    "flag-unmeasured-timestamp.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "^Bash$|^Write$|^Edit$|^NotebookEdit$|mcp__github__.*",
+        "why": "AGENTS.md 'Timestamp recaps in local time', forge-comment surface (ai-config#2900, #2903; measured 2026-09-01: claim comments stamped 12:15/12:40/12:58 PT off one 12:02 PDT reading, the next real reading 12:21 PDT). Warns, never blocks, when a `gh pr comment`/`gh issue comment`/`gh pr review`/`gh api .../comments` body about to post states a Pacific clock time (the Stop sibling's `RX_CLAIM` shape: HH:MM, optional seconds, optional AM/PM, then PDT, PST, or PT) and no clock read appears in the transcript since the current turn began -- or, when the harness's injected reading is in this turn, the stamp runs ahead of its value. The chat-recap half is `no-unmeasured-clock-claim.py` at Stop, whose `scan()`, `RX_CLAIM`, and context exemptions this hook imports so the two agree on what a turn, a clock read, and a stamp are; a comment body never reaches a Stop hook, which is the gap this fills. A post whose body the hook cannot read (a `--body-file` written by a heredoc in the same call, `--body-file -`) gets a cannot-read note rather than silence, after require-agent-disclosure.py's third verdict. Warns because a quoted or relayed time (a CI timestamp, a reviewer's own stamp) is legitimate and not distinguishable by the body alone. On `mcp__github__.*`: The MCP half of the Bash entry above, following require-agent-disclosure.py's precedent. The #2900 claim comments went out through mcp__github__add_issue_comment from a remote session with no `gh` on PATH, and hooks.json matches by tool name, so the Bash entry never sees them. Same script, same warn-only behaviour; it reads tool_input.body directly for every tool in require-agent-disclosure.py's MCP_POST_TOOLS (imported, so the two guards cover the same set) and stays silent when no string body is present. On `Write|Edit|NotebookEdit`: AGENTS.md 'Timestamp recaps in local time', session notebook / memory file edit surface (ai-config#2900, #2947). Warns when a Write, Edit or NotebookEdit to a session notebook or memory file states a Pacific clock time without a date reading in the turn."
+      }
+    ],
+    "flag-unread-commit-citation.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "^Bash$|^Write$|^Edit$|^NotebookEdit$|mcp__github__.*",
+        "why": "ai-config#3471's SHA half: a case entry cited two commit SHAs with a narrative reconstructed from `git log --oneline` alone, and got both backwards -- neither patch was actually opened. Warns, never blocks, when a `gh pr comment`/`gh issue comment`/`gh pr review`/`gh api .../comments` body about to post cites a commit SHA (a word-bounded 7-40 char hex run containing a hex letter, outside a fenced/indented evidence block, not a `Reviewed-Commit:`/`HEAD=` trailer or a position-report phrasing like \"pushed at\"/\"squash,\", and -- for a 7-char token -- carrying a nearby cue) and no command reading that commit (`git show`/`git diff`/`git cat-file`/`git log -p`/`gh api .../commits/<sha>`/`gh api .../pulls/N/commits`/`mcp__github__get_commit`) appears in the transcript since the current turn began. A `git log --oneline` that merely lists the SHA does not discharge it -- that is the exact failure this hook exists to catch. Reuses flag-unmeasured-timestamp.py's comment-post detection and no-unmeasured-clock-claim.py's scan() for the turn boundary. On `mcp__github__.*`: The MCP half of the Bash entry above, following require-agent-disclosure.py's and flag-unmeasured-timestamp.py's precedent. A remote/web session has no `gh` on PATH, so an mcp__github__ comment tool is the only way it posts, and hooks.json matches by tool name, so the Bash entry never sees it. Same script, same warn-only behaviour, reading tool_input.body directly. ai-config#3471. On `Write|Edit|NotebookEdit`: The file-tool half of the Bash entry above. ai-config#3471: warns when a Write, Edit or notebook cell edit puts a commit SHA citation into a non-scratch prose file (.md/.markdown/.txt/.rst/.qmd/.rmd/.ipynb -- a case entry, a memory file) with no read of that commit in the transcript since the current turn began. Scoped to those extensions, not every tracked file, after adversarial review found a GitHub Actions SHA pin and a lockfile hash both false-positive under a broader scope."
+      }
+    ],
+    "grant-personal-permissions.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Skill|Bash|mcp__claude-code-remote__add_repo|mcp__Claude_Code_Remote__add_repo|mcp__scheduled-tasks__create_scheduled_task",
+        "why": "The owner's personal grants (Skill(mwc), gh pr merge, glab mr merge) lived in one machine's unsynced settings.json, and a plugin settings.json cannot ship permission rules. Emits permissionDecision allow, unlike every other hook here, for Skill mwc / ai-config:mwc and for a Bash command that is exactly one gh pr merge or glab mr merge with no shell operator, substitution, escape or newline and no prefix but ALLOW_MERGE=. Hook precedence is deny > defer > ask > allow and settings deny/ask rules still apply, so no-unauthorized-merge.py keeps denying what it denies today; only the trailing prompt goes (ai-config#4374). Anything else: no output. Also allows the cloud session's add_repo for an owner whose repos d-morrison is a member of (d-morrison, Morrison-Lab, UCD-SERG), per the owner's standing rule (2026-10-28) that such repos may always be cloned: the classifier refused add_repo for Morrison-Lab/gha and Morrison-Lab/ai-config with 'Access Added As A Means'. Also allows mcp__scheduled-tasks__create_scheduled_task, per the owner's standing rule (2026-11-04) that agents in every project may create scheduled tasks without a prompt: the session refused it when an agent tried to set a durable wake for a report it had promised."
+      }
+    ],
+    "handoff-ask-needs-why.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "mcp__claude-code-remote__send_message|mcp__Claude_Code_Remote__send_message|mcp__hearthbot__.*",
+        "why": "ai-config#6068. Ezra, 2026-11-21: \"when you ask me to do something you were supposed to do yourself, you must tell me why no other way would work\", then \"and tell me all the ways you tried\". The coordinator had asked him to press merge on ai-config#6066 after a classifier blocked a thread's merge, naming neither the block nor the routes tried. Blocks (deny) a user-visible hearthbot reply or decision card whose sentence hands the user one of the agent's own steps (merge, press a button, run, push, re-run, restart, edit and the like) unless the message says why no other way works and every way tried. A card passes when a message earlier in the same turn carried both. Secret, sign-in and connector asks are exempt. ALLOW_HANDOFF_WITHOUT_WHY=1 overrides. Fails open on parse trouble. ai-config#6075. Ezra, 2026-11-22: \"why not use tools to commit\", \"dont bs me\" (a relay said a thread had no other way to commit while the GitHub API tools could), then \"you must adversarially check every claim that my input is needed\". Also denies, in replies and relays (message_coordinator, message_thread), a claim that a step cannot be done that names no alternatives checked (a commit or push claim must name the GitHub API tools), and any claim that the user's input is needed (a needs-your sentence, a hand-off, or any decision card) unless a subagent launched this turn without error was briefed to refute it adversarially by finding a route without the user. ai-config#7150, 2026-12-25: a session on Ezra's Mac, started from a project over Remote Control, posted an approval question with send_message and `visibility: posted_to_shared_channel`; only the Stop half saw it, after it had gone out, and the pull request was already merged. Reads such a call as a post_message. A call with any other visibility goes to another Claude or names no reader, and passes."
+      },
+      {
+        "event": "Stop",
+        "matcher": "",
+        "why": "ai-config#6068. The Stop half of handoff-ask-needs-why: a plain final message is no tool call, so the PreToolUse registration never sees it. Scans the final assistant message (fenced blocks removed) for the same hand-off asks and blocks the stop once per turn through stop_notice when the message does not say why no other way works and every way tried. ai-config#6075. Ezra, 2026-11-22: \"why not use tools to commit\", \"dont bs me\" (a relay said a thread had no other way to commit while the GitHub API tools could), then \"you must adversarially check every claim that my input is needed\". Also denies, in replies and relays (message_coordinator, message_thread), a claim that a step cannot be done that names no alternatives checked (a commit or push claim must name the GitHub API tools), and any claim that the user's input is needed (a needs-your sentence, a hand-off, or any decision card) unless a subagent launched this turn without error was briefed to refute it adversarially by finding a route without the user."
+      }
+    ],
+    "no-commit-with-conflict-markers.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "why": "2026-10-27, Morrison-Lab/lds#1364, during an `ardia` sweep: a `main` merge left six files conflicted, a helper script that read only its first argument resolved one, and `git add -A && git commit --no-edit` committed the other five with their `<<<<<<< HEAD` / `=======` / `>>>>>>> origin/main` blocks. The Quarto render passed because Markdown prints the markers as text, and the push-time check-term-links caught it only incidentally. DENIES a `git commit` (incl. `-a`, `--amend`, paths, `-C <dir>`, `cd <dir> &&`) or `git merge|rebase|cherry-pick|revert|am --continue` when `git diff --check` reports `leftover conflict marker` on what the commit would carry: the working tree of the `-a` paths, named paths, and paths an earlier `git add` in the same command stages, and the index for every other path, each against every parent the commit will have (HEAD plus MERGE_HEAD, HEAD's parents under --amend, the empty tree for a root commit). A flagged `=======` counts only inside an open `<<<<<<<` block, since git 2.43 flags a Markdown setext underline; aider's `<<<<<<< SEARCH`/`>>>>>>> REPLACE` blocks are exempt, and a file with real marker lines raises `conflict-marker-size` in .gitattributes. No escape variable.",
+        "reads_live_git_state": "Runs `git diff --check`, `git show :<path>` and `git rev-parse` at match time, with fsmonitor and optional locks off. Fails open on any git failure or timeout, a directory the text does not name, --git-dir/GIT_DIR, a dry run, an interactive commit or add, and when the sibling flag-commit-a-sweeps-submodule.py or scripts/lib/shellcmd.py cannot be loaded."
+      }
+    ],
+    "no-delete-branch-under-stacked-pr.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "why": "Measured on ucdavis/bcs 2026-08-27. Covers `gh pr close --delete-branch` as well as `gh pr merge`: both carry the same -d flag, and the branch deletion is the hazard rather than the merge. Merging #749 with --delete-branch removed the branch that was #750's base, and #750 went to CLOSED rather than being retargeted to main, while gh reported the merge as successful and said nothing about it. Retargeting is GitHub's DOCUMENTED behaviour for exactly this sequence and usually happens; why it failed here is not established, and this hook does not claim to know -- it warns that the flag MAY close a stacked child, which is the part that is certain. Recovery deadlocks: a closed PR cannot be retargeted, and cannot be reopened while its base branch is gone, so the only way out is to push the deleted branch back, reopen, retarget, then delete again -- possible only while a copy survives. WARNS, never blocks: the condition needs a network query, so blocking would fail closed whenever gh is unavailable, and the flag is the tidy habit on every unstacked merge. Silent when nothing is stacked, when the query fails or returns an unexpected shape, when gh is absent, when the command carries no -R or PR target, and when the delete flag is explicitly disabled (--delete-branch=false)."
+      }
+    ],
+    "no-fable-subagent.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Agent|Task|Workflow",
+        "blocks": "Emits `permissionDecision: deny` only for the two Agent cases above; every other Agent launch is untouched, and an unreadable transcript adds a note rather than a denial, so a missing file never stops work. Never emits `allow`. On a Workflow launch it only ever adds context."
+      }
+    ],
+    "no-handoff-of-denied-action.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "mcp__claude-code-remote__create_session|mcp__Claude_Code_Remote__create_session|mcp__claude-code-remote__send_message|mcp__Claude_Code_Remote__send_message",
+        "blocks": "Emits `permissionDecision: deny` only on a verbatim match with no later typed user release; fails open on unreadable input. Never emits `allow`."
+      }
+    ],
+    "no-heavy-work-on-head-node.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "safe_off_cluster": "Belongs in the shared registry rather than under dotfiles/shiva/, even though its subject is one cluster, because the cost of carrying it everywhere is ~50ms of Python startup -- the same shape as the two PreToolUse guards above -- and dotfiles/ has no hook plumbing at all, so scoping it there would mean building a second registration mechanism for a single hook.  Measured 2026-08-04 on shiva: a non-Bash call and an ordinary Bash call each cost ~52ms and never reach sinfo, because the regex prefilter returns first. Only a command that would actually be blocked pays the sinfo subprocess.  Fails OPEN in three separate ways, each verified: sinfo missing (OSError), sinfo present but erroring (non-zero return), and already-on-a-compute-node. Off a cluster the first branch is the one taken, so the guard is inert rather than merely quiet."
+      }
+    ],
+    "no-history-compare-in-shallow-clone.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "why": "ai-config#5323, measured on Morrison-Lab/lds 2026-11-11. A cloud session's shallow clone made git log --reverse, merge-base and rev-list --count answer from truncated history, so 23 branches were reported as sharing no history with main and 41 were recommended for deletion, 12 of them holding unmerged work; Ezra stopped it seconds before the deletion ran ('make sure that can never happen again'). DENIES, in a shallow repo, a revision range, merge-base A B or cherry when, checked both ways round, one side's walk reaches a cut-off commit from the shallow file that the other's does not, or the other side reaches a cut-off and the walk lists a root commit or a commit no newer than that cut-off, which may be a hidden ancestor of it (so origin/main..HEAD stays allowed; any failure to check refuses); a log, rev-list or shortlog with no range when its walk lists a cut-off commit before its limit (-n N, or a pipe to head), or, filtered by author/grep/date/path, when it lists fewer than N commits or reaches commits as old as a cut-off; show/format-patch/cherry-pick/revert ranges and diff/rev-parse A...B by the same comparison check; commands inside $(...) and backticks too; and always: a range with --all/--branches/--tags/--remotes, an endpoint starting with '-', --merged/--contains filters and accepted prefixes, ahead-behind, show-branch, range-diff, bundle create, and non-dry-run pushes that can delete a ref. A deny because the failure is silent (every command exits 0). Fix named in the message: git fetch --unshallow. Override: ALLOW_SHALLOW_HISTORY=1 on the one command. Fails open when shellcmd cannot load, the command does not parse, or the repo's shallowness cannot be read."
+      }
+    ],
+    "no-idle-wait-on-stalled-ci.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "mcp__hearthbot__.*",
+        "why": "Ezra, 2026-12-02, Machine Learning course project: 'cai: when CI is offline or backlogged, run the checks yourself to continue making progress' (ai-config#6397). That day pull_request CI in lds and pds stalled for hours, and threads waited or reported the missing CI as a blocker while every check could run in their own containers. DENIES an mcp__hearthbot__ post_message, reply, update_message, edit_message, message_coordinator or message_thread that says the work waits on CI that is stalled, queued, backlogged, offline or never started, when the transcript shows no local check run (a command segment that runs a local runner, a check or test script, a render, a test suite, a linter or typos, in Bash or device_bash) for the latest pushed head, that is, none since the push before it. A refused run, a forge read (any gh command, check-pr-fully-clean) and a program name inside echo, ls or a quoted commit message do not count. Code, code spans and blockquotes are not read. <!-- no-local-checks: <reason of four or more words> --> in the message passes. Local results unblock iteration only and never stand in for CI at merge time; see shared/workflow/run-checks-when-ci-stalls.md. Fails open on parse trouble."
+      }
+    ],
+    "no-implicit-session-environment.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "mcp__claude-code-remote__create_session|mcp__Claude_Code_Remote__create_session",
+        "blocks": "Emits `permissionDecision: deny` only when `environment_id` is absent or blank; passing any explicit id, including the caller's own, is silent. Never emits `allow`."
+      }
+    ],
+    "no-interpreter-heredoc.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "why": "CLAUDE.md 'Tool transport collapses doubled backslashes'; shared/coding/heredoc-backslash-collapse.md. The rule says do not carry content in a heredoc, and its only enforcement was the warn-only warn-heredoc-doubled-backslash.py, which did not change behaviour: measured 2026-10-05 in a Morrison-Lab/psw session, about 15 `python - <<'EOF'` heredocs despite the rule and the warnings, one of which silently turned `\\\\frac` in a LaTeX formula into a form feed plus `rac`, caught only by reading the file back. DENIES a heredoc whose body is the script an interpreter (python, py, node, Rscript, perl, ruby, bash/sh) reads from stdin AND contains a backslash or a backtick: the remedy (Write tool to a scratchpad file, run it by path) is always available and costs one call, so the refusal is always satisfiable. A heredoc fed to anything else (cat, git commit -F -) keeps the warn-only behaviour. Escape hatch: a real leading `ALLOW_INTERPRETER_HEREDOC=1` env assignment (or the hook's own environment); a mere mention of the string does not disarm it. Reuses the heredoc body parser of warn-heredoc-doubled-backslash.py and scripts/lib/shellcmd.py's RX_HEREDOC_OPEN. Fails open. Tracked as #4298."
+      }
+    ],
+    "no-manual-step-ask.py": [
+      {
+        "event": "Stop",
+        "matcher": "",
+        "activation": "Activation follows this file's uniform model (see the top-level _comment and README): the plugin loads it on enable, and install-hooks.py --fix registers it for a non-plugin install."
+      }
+    ],
+    "no-merge-list-without-conflict-check.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "mcp__hearthbot__.*",
+        "why": "Ezra, 2026-12-02: before listing a PR as ready for merge, check its conflicts with the PRs merging ahead of it (shared/workflow/surface-merge-order.md, ai-config#6330). no-unfetched-pr-state-claim.py checks each PR's own mergeable state, which compares it with main only. DENIES an mcp__hearthbot__ reply, post_message, update_message, edit_message, message_coordinator or message_thread that calls two or more PRs ready or waiting on a merge, or lists them under a merge order or merge list, when no Bash call since the last user turn ran scripts/pr-overlap.py with an -R naming each listed repo, or a git merge-tree --write-tree of two heads, exiting 0, or 1 when it found conflicts (any other exit, such as pr-overlap.py's 2 for a repo it could not examine, does not count). Reading or mentioning the script does not count. A ref after closes, fixes, see, stacked on or the like is a mention, not a listed PR. Saying the cross-PR conflicts are unverified passes for the list or sentence it is said of. ALLOW_MERGE_LIST_WITHOUT_CONFLICT_CHECK=1 overrides. Fails open on parse trouble."
+      }
+    ],
+    "no-push-with-failing-notes-checks.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "why": "Coordinator, 2026-10-26: lds#1409, lds#1422 and lds#1424 each failed CI's check-term-links or check-new-line-breaks within an hour because the thread skipped the local run that lds .claude/project-memory.md already prescribes. DENIES a `git push` when the repo's own doc checks fail locally, and only notes findings that are all on uncommitted text. It reads the repo's caller workflows for Morrison-Lab/gha check-term-links, check-new-line-breaks, check-title-references, check-typos (ai-config#4760), check-self-credits (psw#761) and check-result-definition-links (ai-config#5681) jobs and their literal `with:` inputs, and every diff-scoped `.gha/run-check/run-check.sh` line of a bundled-checks workflow such as lds's cluster-checks.yml (ai-config#4986), and runs gha's bundle of content checks for a caller of content-checks.yml (ai-config#4760, scripts/lib/content_checks_bundle.py), so every notes repo is covered with no per-repo list, lints the R code a branch adds for a caller of lint-changed-lines.yml, with R and the lms linters read from a cached clone of psc at the workflow's lms-ref (ai-config#7603, scripts/lib/changed_r_lint.py), runs gha's own scripts at the pinned ref (a bundled line runs only its own check's script, with no arguments, from a named ref, with only its prefix and a fixed set of suffixes, each value held to the form its suffix allows) from a daily-refreshed cache in ~/.cache/ai-config/gha against origin/main, and names the findings. Clearable with an AI_CONFIG_SKIP_PUSH_CHECKS='<reason>' prefix (a bare 1 is refused; each bypass is appended to ~/.cache/ai-config/push-check-bypass.log). Fails open with a visible note when gha cannot be fetched, a check times out or origin/main is missing. A bundled check that the pull request's description or a label can clear only notes, and so does a bundled check's warning where the repo runs the annotation gate. It reads a repo's direct calls of the reusable workflow, not the gha suites, which warn-new-line-breaks-on-push.py does read (ai-config#3747)."
+      }
+    ],
+    "no-repo-not-in-thread-excuse.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "mcp__hearthbot__.*",
+        "why": "Ezra, 2026-11-12: 'cai: never say a repo isn't in a thread; add it'. An mds thread told the coordinator 'ai-config isn't in this thread's repos, so could you route that as an issue?' when add_repo would have attached it. Denies a hearthbot message (post_message, reply, update_message, edit_message, request_decision, message_coordinator, message_thread) in any session whose sentence says a repository (a repo word, owner/name or lab repo name) is not in, not attached to, missing from or outside this thread or session itself or its repo list, or that the thread doesn't have, can't reach or can't access it, and points at add_repo. Precision first: 'lds is not in this thread's queue', 'I can't push to lds in this session' and missing write access pass. A sentence passes when it or the sentence before or after reports an attach ('I attached it', 'attaching mlg'), an add_repo run, or an add_repo or attach that was refused, failed, returned an error or answered with a quoted reason. A deny, not a reminder, because the failing shape is lexical (ai-config#4741). ALLOW_REPO_NOT_IN_THREAD=1 overrides. Fails open on parse trouble."
+      }
+    ],
+    "no-rm-live-render-intermediate.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "why": "2026-09-24, health-analytics-core/abridge: an agent deleted a gitignored paper-with-supplement.rmarkdown, reasoning it was a leftover from its own failed render -- it was not, the user was rendering that exact worktree from their own terminal, and Quarto recreates that intermediate at the START of every render. The render had already knitted all 251 chunks (~10 min, including a forced cache rebuild) before failing on the missing file. AGENTS.md's 'verify a dispatched agent's liveness before touching a worktree' rule already existed and did not fire at composition time. DENIES rm/trash/find -delete/git clean of *.rmarkdown, *.knit.md, *.knit.qmd, *_files/, *.quarto_ipynb, or .quarto/ ONLY when a live quarto render/preview or an Rscript/R process running knitr/rmarkdown/rmd_render is also found (pgrep -fl, injectable in tests). Clearable with ALLOW_RM_RENDER_INTERMEDIATE=1 on the same command. Fails open with no live-process check available, on any parse trouble, and when scripts/lib/shellcmd.py cannot be imported."
+      }
+    ],
+    "no-standing-rule-outside-ai-config.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Write|Edit|MultiEdit|mcp__memory__memory_write|mcp__memory__memory_str_replace|mcp__memory__memory_append",
+        "why": "Ezra, 2026-12-04, 'the preview-link rule only went into lds's own instructions ... why?' and 'empty promise?': the PR-description preview-links rule reached only lds's CLAUDE.md (lds#3672), so mds#959 lacked the links; shared/workflow/global-by-default.md already said instructions are global and nothing enforced it. DENIES a Write, Edit or MultiEdit that adds Ezra-attributed rule text ('Ezra, YYYY-MM-DD', 'Ezra said', 'Ezra's rule') to CLAUDE.md, AGENTS.md, .github/copilot-instructions.md or .github/instructions/*.md of a repository other than ai-config, unless the added text mentions ai-config (the pointer to the global copy) or carries a `repo-only:` marker quoting Ezra scoping it to one repository. Also covers the memory MCP tools: Ezra, 2026-12-07, Machine Learning course project: \"why do you keep doing that?\" and \"stop making this mistake\", after the project chat saved two of his rules only to its memory index through those tools, which a Write|Edit|MultiEdit matcher never sees. DENIES a memory_write, memory_str_replace or memory_append that adds a line attributing a rule to Ezra or carrying a dated quotation unless the line names its home (ai-config#N, ai-config/<path>, ai-config <file>.md|.py|.csv, or a psw, psc or gha issue or PR) or carries a repo-only: or project-only: marker. memory_write is judged only on lines dated within two days, so old rules already in the file do not block it. Fails open on any parse trouble."
+      }
+    ],
+    "no-thread-nudge-without-transcript-read.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "mcp__hearthbot__.*",
+        "blocks": "Emits `permissionDecision: deny` when a message_thread without an `Intake:` line targets a thread whose session no list_events call read since the last user message, or when a post_message/edit_message links a thread last listed as `blocked` whose session no such call read. Never emits `allow`."
+      }
+    ],
+    "no-tight-github-polling.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash|Monitor|mcp__github__.*",
+        "why": "ai-config#5970. The account's shared 5,000-request hourly GitHub budget hit 0 twice on 2026-11-19, pausing every merge; the merge runner named CI watchers polling every few seconds in parallel threads. Ezra, 2026-11-19: \"you should be more proactive about fixing logjams like this\". DENIES gh pr checks --watch and gh run watch below a 120 s interval (gh defaults 10 s and 3 s), watch below it on a GitHub call, and while/until loops or sleeping for loops that call GitHub with under 120 s of sleep per pass; a for loop over at most five literal words (a retry) or one that never sleeps (a batch) passes. It also DENIES an identical GitHub read (an MCP read tool with the same arguments, or the same gh read command) repeated within 120 s in one session, 1800 s for check-run annotations, which the runner saw re-read several times per head; any GitHub write or git push clears the read log, and ALLOW_REPEAT_GITHUB_READ=1 overrides a Bash read. A deny, not a warning, because the guidance in monitor-pushed-heads.md (ai-config#5045) was read past (ai-config#4741). ALLOW_GITHUB_POLL=1 overrides; AI_CONFIG_GH_POLL_FLOOR tunes the floor. Fails open."
+      }
+    ],
+    "no-unauthorized-merge.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "^Bash$|^Write$|^Edit$|^MultiEdit$|^NotebookEdit$|mcp__github__.*",
+        "why": "cai 2026-08-04 'I want a mechanistic prohibition, not just a guideline' -- mechanistically blocks unauthorized PR/MR merge commands (gh pr merge, glab mr merge, gh api .../merge) at the PreToolUse boundary unless an explicit ALLOW_MERGE=1 flag is provided. ai-config#5959: check_mwc_active() honours an ai-sessions/<id>.mwc marker only beside the user's typed mwc on record in the transcript or the typed-grant ledger, so a self-written marker grants nothing. On Bash it also denies ai-session.sh enable-mwc, or a marker write, with no typed grant on record, enable-mwc for another session's id, and a command that names the ledger directory or a session transcript (directly or relative to a cd) unless every segment of it is a plain reader called by bare name (ls, cat, head, tail, wc, grep, jq, stat, diff, echo, printf, test) with no assignment, prefix command, or redirect onto the path or to a quoted or expanded target, and it defines no shell function or alias. Paths are judged through symlinks, and a link, copy or move into ~/.claude/projects is refused. On `mcp__github__.*`: cai 2026-08-04 'I want a mechanistic prohibition, not just a guideline' -- mechanistically blocks unauthorized GitHub MCP PR merge operations (mcp__github__merge_pull_request and defensive auto-merge tool variants) at the PreToolUse boundary unless explicit permission is present. ai-config#5959: check_mwc_active() honours an ai-sessions/<id>.mwc marker only beside the user's typed mwc on record in the transcript or the typed-grant ledger, so a self-written marker grants nothing. On `Write|Edit|MultiEdit|NotebookEdit`: ai-config#5959: a Write, Edit, MultiEdit or NotebookEdit could create the typed-grant ledger that check_mwc_active() trusts beside an mwc marker, or the marker itself, where the Bash registration never looks; a forged user record in a session transcript would read as a typed grant. DENIES a file-tool write whose path is under ~/.claude/ai-config-state/, of a transcript (~/.claude/projects/**/*.jsonl or the session's transcript_path), and a write of an ai-sessions/<id>.mwc marker with no typed mwc on record."
+      }
+    ],
+    "no-unchecked-empty-pr-claim.py": [
+      {
+        "event": "Stop",
+        "matcher": "",
+        "why": "memories/github.md 'Close empty PRs' -- interrupts the stop once per turn so the agent reads the warning (agent_notice.stop_notice, ai-config#4796), when a reply characterizes a pull request as abandoned, or as empty and disposable, near a pull-request number, and no commit-list QUERY naming that number was issued this session. pr-on-claim has this repo open pull requests against an empty commit on purpose, so changed_files: 0 reads the same on a live claim, on a thread whose commits cannot be pushed (#3739 / #3743), and on a dead branch; only the last is closeable. Four narrowings, each a draft got wrong and each producing SILENCE rather than noise (#3755, review rounds 1 and 2): the mergeability query that returns the field is not evidence, evidence must name every pull request the claim names, evidence comes from an allowlist of query-bearing tools rather than from any tool call (a reply or a comment body carries prose, and 323 of the measured session's 553 calls were Bash), and a per-close exemption is scoped to its sentence. Interrupts the stop at most once per turn (agent_notice.stop_notice, ai-config#4796) and never refuses it, because abandonment is partly a judgment. Measured on #3737, 2026-09-17, against the real transcript, where the guard fires and the first draft did not."
+      }
+    ],
+    "no-unenforced-promise.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "mcp__hearthbot__.*",
+        "why": "Ezra, 2026-11-26 23:01 PST, 'why haven't you written a check': the coordinator had told him 'From now on, I'll check every PR for conflicts' and 'Until the hook lands, I'll get the conflict check from a thread', with nothing enforcing either; no-empty-promise.py runs only at Stop, after a hearthbot post has reached the person, and a memory write discharges it. Denies a hearthbot post_message, reply, update_message, edit_message, message_thread or message_coordinator call whose paragraph makes a standing first-person promise (from now on / going forward ... I'll; I'll always, never or make sure; until X lands, I'll), or an impersonal one ('From now on, plugin updates run on your machines', 2026-12-08, ai-config#6565: a clause opening with From now on, Going forward, Henceforth or From here on and a comma, with no modal and no hook, check, script or workflow before the marker or as its subject), unless that paragraph names a hook, script or workflow file that already exists in ai-config or the current repo. No resend escape; fails open."
+      }
+    ],
+    "no-unfetched-pr-state-claim.py": [
+      {
+        "event": "Stop",
+        "matcher": "",
+        "why": "ai-config#4834. 2026-10-29: a project coordinator told the user mcsg#52 was 'waiting on your merge' from a stale handoff summary after it had merged, and proposed drafting Homework 2-6 from a stale memory note after those had merged. Blocks a final message that says a PR awaits merge or review or is still open, unless a tool call since the last user turn read that PR live (pull_request_read get, issue_read, a PR list or search, hearthbot list_prs, gh pr view/list, gh api .../pulls[/N], glab mr view/list); a single-PR read must name the claimed number. Also blocks a claim that work is still to do ('Homework 3 still needs drafting', 'drafting Homework 2-6 is next'), in a sentence naming a forge item or course deliverable, when nothing since the last user turn read the forge or the remote (forge writes and remote-tracking refs read without a fetch do not count). Quoted text is skipped. Once per distinct message and at most twice per user turn; fails open. Yields at Stop when a hearthbot reply tool call went through this turn, since the PreToolUse binding judged that text."
+      }
+    ],
+    "no-unrequested-sweep-in-brief.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Agent|Task|SendMessage|mcp__hearthbot__start_thread|mcp__hearthbot__message_thread|mcp__hearthbot__message_coordinator|mcp__hearthbot__start_remote_control|mcp__claude-code-remote__send_message|mcp__claude-code-remote__send_later|mcp__claude-code-remote__create_session|mcp__Claude_Code_Remote__create_session",
+        "why": "Ezra, 2026-11-20 23:56 PST: \"did I say to sweep?\", after he said \"do that\" to moving the ids equation-label check into gha and the coordinator's brief also told the new thread to label every unlabeled equation in all the notes repos and roll the check out everywhere. no-unrequested-sweep-pr.py fires only at the 11th PR, after the widened brief has handed over the work. DENIES a brief (subagent launch, SendMessage, thread start, thread or coordinator message, remote-control instructions, scheduled send) that says \"sweep\", pairs \"all/every ... repos\", \"everywhere\" or \"existing content\" with a content-edit verb, or names three or more notes repos beside an edit verb; read clause by clause, a question, an offer, a negation before the phrase or a PR/CI/merge/hook/branch clause passes, and a typed gia/gii/gip/gmd/ardia grants it, unless the user's own words since their latest message (never a coordinator note) ask for that breadth. See shared/workflow/no-sweeps-by-default.md. Fails open on a missing transcript."
+      }
+    ],
+    "no-unreviewed-pr.py": [
+      {
+        "event": "Stop",
+        "matcher": "",
+        "why": "CLAUDE.md 'Open a PR for every pushed feature branch' + skills/ardi 'always request another review' -- opening a PR auto-triggers the repo's own review workflow but does NOT summon Copilot, and that auto-triggered half is what disguises the missing one. claude-review has failed on every attempted review this session (ai-config#897, which calls the cause an unconfirmed leading hypothesis); whatever the cause, an unrequested PR gets no review at all while it is down. One Copilot review covers the whole PR (Ezra's card, 2026-12-23, 'Once per PR', ai-config#3033), so a push after it owes no new request; later heads rely on the Claude and OpenCode CI reviews. A REDACTION PR is exempt, because there the reviewer's input IS the secret -- the removed side of every hunk carries it (ucdavis/bcs#610) -- so the exemption is asserted by a `no-ai-review` label or an `ALLOW_UNREVIEWED_REDACTION_PR=1` prefix rather than paid for by leaking (ai-config#1392). A standing directive forbids the Copilot request on all repos until the `MORATORIUM_END` date in the script, which leaves this guard no satisfiable demand at all, so it returns before scanning until its `MORATORIUM_END` date -- a date rather than a flag, so it re-arms itself when the quota returns, and in the script rather than in a settings registration, which a plugin install has nothing to remove from (ai-config#1709)."
+      }
+    ],
+    "remind-both-sides-from-git.py": [
+      {
+        "event": "UserPromptSubmit",
+        "matcher": "",
+        "warns_never_blocks": "UserPromptSubmit, inject-only, for the same reason as the reminders above: it can only ADD context, and no code path in it suppresses, delays, or alters a message.  Blocking was rejected on the merits rather than by analogy. Comparing a committed blob against the working tree is frequently CORRECT -- checking whether your own uncommitted edit changed something is exactly that comparison. What separates the hazard from the correct use is what the comparison is used to CLAIM, which is not observable from the commands. A blocking guard would therefore misfire on every legitimate did-my-edit-change-anything check, and per README a hook that misfires is worse than a missing one.  Sibling of the deserialize-before-binary-claim guard proposed in ai-config#1181 -- not on main yet, and nothing here depends on it landing. It covers a hole in that one rather than overlapping it. That guard fires when NOTHING deserialized the artifact; its discharge is a deserialization naming that path. The broken comparison above SATISFIES that discharge, because a readRDS of the path did run. Verified rather than assumed: that hook, run against a transcript of this incident, produces no output. That one asks whether the check happened; this one asks whether it compared the right two things."
+      }
+    ],
+    "remind-deserialize-before-binary-claim.py": [
+      {
+        "event": "UserPromptSubmit",
+        "matcher": "",
+        "discharge_is_path_scoped": "The discharge matches a deserialization and the artifact path in the SAME tool_use blob. A readRDS of file B must not discharge a claim about file A -- an over-broad discharge produces silence, which is indistinguishable from compliance (algorithmatize-checks, 'A reminder guard's discharge condition is a second matcher'). It also requires a command that RAN: prose asserting the check happened is the claim under suspicion, not evidence for it (fail-fast-guards, 'A guard's discharge fires on positive success')."
+      }
+    ],
+    "remind-learn-from-review.py": [
+      {
+        "event": "UserPromptSubmit",
+        "matcher": "",
+        "covers_external_correction": "UserPromptSubmit, inject-only, for the same reason as the two reminders above: accepting a reviewer's finding and fixing it is RIGHT, so this can only ADD context and never blocks. It fills the hole those two leave -- both key on a FIRST-PERSON admission and remind-ums-after-error.py explicitly excludes correcting someone else, so agreeing with a reviewer triggers neither. That is the commonest way a mistake surfaces and the class ai-config#1065 is about.  Activation follows this file's uniform model (see the top-level _comment and README): the plugin loads it on enable, and install-hooks.py --fix registers it for a non-plugin install."
+      }
+    ],
+    "remind-plain-english-merge-word.py": [
+      {
+        "event": "UserPromptSubmit",
+        "matcher": "",
+        "why": "ai-config#4698. Ezra, 2026-10-23: a typed 'merge when ready' was not recognized as a merge word and he had to retype 'mwc'. skills/mwc/SKILL.md listed fixed phrases and a model does not generalize a list. Injects, never grants: when the user's typed message is a merge instruction in plain English ('merge when ready', 'merge them all', 'merge', 'go ahead and merge', 'mwc them all'), tells the agent to treat it as a bare mwc (mwc all) and not ask for a retype or PR numbers. A question, quoted or code text, or a system reminder is ignored. The merge guards still decide. Since ai-config#5612 no-unauthorized-merge.py reads the grant from the transcript with this file's merge_word() and revokes(), so the reminder asks for no Bash step: in a cloud session enable-mwc prompted for approval on every call and its marker still did not reach the guard for an MCP merge. ai-config#5959: also appends each grant typed in the principal's own wake (a prompt that opens with <wake and a strict human-principal <message>; agent text such as a hand-back or task notification never grants) and each revocation to ~/.claude/ai-config-state/merge-grants/<session>.jsonl, because a claude.ai project thread keeps no transcript on disk and no-unauthorized-merge.py must still tell a typed mwc from a self-granted marker."
+      }
+    ],
+    "remind-retry-before-declaring-blocked.py": [
+      {
+        "event": "UserPromptSubmit",
+        "matcher": "",
+        "not_a_stop_hook": "UserPromptSubmit, inject-only, for the same reason as the reminders above: reporting a denial is RIGHT to send. The classifier's own message says to stop and explain when a capability is essential, and a user waiting on a stalled task needs to hear it. What is premature is the PERMANENCE, not the report, so this can only ADD context and never suppresses, delays, or alters a message.  Scoped to the classifier's own denial and nothing else. A user's own rejection is a decision to respect rather than a sample to re-draw, and a deterministic permission-rule or hook refusal returns the same answer by construction. All four denial shapes were measured from real transcripts; the hook's docstring carries the counts.  Activation follows this file's uniform model (see the top-level _comment and README): the plugin loads it on enable, and install-hooks.py --fix registers it for a non-plugin install."
+      }
+    ],
+    "remind-ums-after-error.py": [
+      {
+        "event": "UserPromptSubmit",
+        "matcher": "",
+        "not_a_stop_hook": "Deliberately UserPromptSubmit rather than Stop, which is the shape the Stop guards use. A Stop guard suppresses a message that is wrong to send. An error admission is RIGHT to send: blocking it would suppress the honest correction, delay it reaching the user, and remove the very signal that surfaces the mistake. So this reminds on the next prompt and can only ever ADD context -- there is no code path in it that suppresses, delays, or alters a message."
+      }
+    ],
+    "remind-ums-on-scrutiny.py": [
+      {
+        "event": "UserPromptSubmit",
+        "matcher": "",
+        "not_a_stop_hook": "UserPromptSubmit, inject-only, for the same reason as remind-ums-after-error.py and remind-learn-from-review.py: reading a review and correcting a claim are RIGHT, so this can only ADD context and never blocks. It covers a review-read before Address, and a closed Q&A whose correction never said 'I was wrong'. Those overlap the admission sibling when the correction also matches ADMISSION; that overlap is deliberate. Critical feedback that is not lexically decidable stays a written rule, not a matcher.  Activation follows this file's uniform model (see the top-level _comment and README): the plugin loads it on enable, and install-hooks.py --fix registers it for a non-plugin install."
+      }
+    ],
+    "require-agent-disclosure.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "mcp__github__.*|Bash",
+        "why": "cai 2026-08-24 'all comments online posted by bots should say so', citing UCD-SERG/ucd-serg.github.io#108's agent-authored claim comment posted under the repository owner as type: User, author_association MEMBER -- indistinguishable from a human's. memories/github.md already recorded auditors making that mistake. shared/workflow/disclose-agent-authorship.md is the rule; this is the instrument, since the rule is read at read time and the omission happens at composition time. DENIES a body it can read that lacks the marker, on Bash too since ai-config#5856, where a comment signed '(an AI agent)' went past the warning and blocked an ordered merge; notes a body it cannot read. ALLOW_UNDISCLOSED_COMMENT=1 lifts the Bash denial. Anchored at a command position over text whose heredoc BODIES have been stripped -- the opener tail is kept, so piping a heredoc into `--body-file -` still fires while a doc-writing heredoc quoting `gh pr comment` does not. This corpus quotes that command constantly, and matching such a quote is the near-miss require-gh-repo-flag.py shipped with. Fails open. On `mcp__github__.*`: The MCP half of the Bash entry above. A remote/web session has no `gh` on PATH, so mcp__github__add_issue_comment and its siblings are the ONLY way it posts a comment -- and hooks.json matches by tool name, so the Bash entry never sees them. Same script; it reads tool_input.body directly rather than parsing a command line, and stays silent when no string body is present (some pull_request_review_write methods submit without one).",
+        "marker_avoids_the_robot_emoji": "The disclosure marker is prose, NOT the robot emoji, and the hook warns separately when a body discloses with the emoji instead. scripts/check-pr-fully-clean.py matches that emoji as a REVIEW_BODY_MARKERS entry, so a disclosed claim comment would be admitted into the fully-clean verdict scan as a review -- and a claim carries no findings, so nothing blocking is found there. That is the false-clean failure shared/workflow/fully-clean.md already records for a human-authored self-review, arriving through the very mechanism added to make authorship legible.  Admission is necessary and not sufficient: the comment must also name the head SHA to count toward criterion 2. The emoji removes the one filter standing between a claim comment and that scan, rather than single-handedly manufacturing a clean verdict. Corrected after a cross-vendor review; the fragment and the hook's user-facing warning say the same thing now.",
+        "cannot_see_every_body": "--body-file, --editor, `-F <file>` and an interpolated $BODY all put the text where a literal scan cannot reach. The hook reports those as an UNREADABLE body rather than as a missing marker, so its warning never asserts more than it observed. That partial visibility is the second reason it cannot deny: a block built on a check that sees a fraction of its population would refuse compliant commands.  skills/ard/SKILL.md's per-round summary is exactly that shape -- posted via --body-file on every round of every PR -- so it states the marker requirement in its own text rather than relying on this guard.  REGISTERED TWICE, under Bash and under mcp__github__.*, because hooks.json matches by TOOL NAME: the MCP tool list inside the script is unreachable from a Bash-only entry however complete it is. A remote/web session has no `gh` at all, so a Bash-only registration would be silent in exactly the population the MCP branch was written for.",
+        "segmentation_is_quote_aware": "Segments are split on shell separators OUTSIDE quotes. A plain re.split(r'[;&|\\n]+', ...) looked adequate and was not: the marker sits on its own line at the END of a body, so splitting on every newline cuts the marker off the very command it discloses, and every correctly disclosed multi-line comment -- the normal shape -- warned. Caught by the test suite before this hook was ever registered.  Judging PER SEGMENT rather than per call is what stops one disclosed body vouching for an undisclosed sibling in a batched round, which shared/workflow/efficient-pr-babysitting.md actively encourages."
+      }
+    ],
+    "require-gh-repo-flag.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "no_if": "Deliberately carries no `if` prefilter. `Bash(gh *)` was tried and verified working in the live harness -- it fires on `cd /tmp && gh ...` and on `GH_TOKEN=x gh ...`, so it is not a strict prefix glob today. It is still removed, because the asymmetry is bad: if that matching ever tightens to a prefix check, the guard stops firing on exactly the compound and env-prefixed shapes it exists to catch, and it stops SILENTLY -- a disabled guard and a guard with nothing to block look identical. The prefilter buys one Python startup (~30ms) per gh-less Bash call; that is not worth a silent-failure mode."
+      }
+    ],
+    "require-intake-line.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "mcp__hearthbot__start_thread|mcp__hearthbot__message_thread",
+        "blocks": "Emits `permissionDecision: deny` when a start_thread, or a message_thread with no `No-new-work:` line, has no valid `Intake:` line. Never emits `allow`."
+      }
+    ],
+    "require-model-choice.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Agent|Task|mcp__hearthbot__start_thread|mcp__hearthbot__message_thread|mcp__claude-code-remote__create_session|mcp__Claude_Code_Remote__create_session",
+        "blocks": "Emits `permissionDecision: deny` when a subagent launch has no `model`; when a thread start lacks `model`, or a `Model-fit:` line naming that model with an `Alternative:`, a `Default-fit:` (default picks only) and a `Fable:` field, or reuses an earlier launch's reason verbatim; and when message_thread has no `Why-not-new-thread:` / `No-new-work:` line. Never emits `allow`."
+      }
+    ],
+    "warn-blanket-worktree-force-remove.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "why": "skills/clean-worktrees/SKILL.md step 5: a `git worktree remove` refusal is a safety net -- do NOT blindly --force it; the refusal means the worktree was likely misclassified (dirty tree, unpushed work), so the prescribed response is to re-inspect, not retry forced. Self-hit during a clean-git session on 2026-09-10: a blanket `git worktree remove \"$p\" || git worktree remove --force \"$p\"` fallback was written, contradicting the skill's own explicit warning read earlier the same session -- flagged by hooks/no-mistake-without-a-hook.py as a mistake worth mechanizing, and the auto-mode permission classifier's denial of the command is the only reason nothing was lost. WARNS, never blocks: the skill documents one legitimate single-shot --force (a genuinely clean worktree that merely contains a submodule, refused with a DIFFERENT error -- 'fatal: working trees containing submodules cannot be moved or removed' -- not the dirty-tree refusal), and that exact case occurred later in the same session and was correct, so this hook can never safely deny; it only ever adds context naming the fallback/loop shape and the submodule exception. Fires on the tokenized argv (via scripts/lib/shellcmd.py's git_subcommand, plus its own bespoke operator/segment tokenizer -- not simple_commands, which drops the operator tokens this hook needs), not raw text, so a command merely quoting or documenting the pattern (a commit message, a heredoc writing this file) does not trip it."
+      }
+    ],
+    "warn-dupe-check-chained-to-create.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "cannot_see_the_general_failure": "This detects ONE LEXICAL SHAPE: two commands sharing a call. A search run in its own call whose result was never read is indistinguishable from one that was read, so a silent run is evidence only that the two commands were not in one string -- never that a dupe-check happened or that its answer was consulted. Its sibling warn-pr-create-without-dupe-check.py has the mirror limit: a session-wide lexical scan establishes that a query ran and never that its result mattered."
+      }
+    ],
+    "warn-duplicate-key-blind-verification.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "why": "shared/workflow/algorithmatize-checks.md. yaml.safe_load/load/full_load silently keeps the LAST of a duplicate mapping key, so a check that only inspects the parsed mapping's keys or their count (.keys(), len(...), a membership test, ==set(...)) cannot see a duplicate-key defect -- the duplicate is already gone by the time either analysis runs. Measured on gha#839: a sweep asking which caller stubs would uncomment into a DUPLICATE `with:` key used exactly this shape and reported 1 broken file where the true count, under a duplicate-rejecting loader, was 5. WARNS, never blocks, and only when a Bash command actually EXECUTES python (a -c argument, a heredoc piped to python's stdin, or a heredoc that writes a .py file the same command then runs) -- parsed with `ast`, not text search, so a phrase merely quoted inside a string literal (this corpus's own docs discussing the rule) cannot trip it, and a load already guarded by a registered add_constructor is silent, since that IS the fix this hook recommends."
+      }
+    ],
+    "warn-heredoc-doubled-backslash.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "why": "CLAUDE.md 'Tool transport collapses doubled backslashes'. Reads heredoc bodies and jq filters (ai-config#3835). On this Windows/MINGW64 transport a doubled backslash typed inside a Bash-tool heredoc body -- even with a quoted delimiter, which should be fully literal -- can arrive at the interpreter as a single backslash (measured 2026-08-22, ai-config#1923). It fails silently and plausibly: a match/assert reads as a slightly-wrong anchor, or a regex/escape sequence written this way is corrupted with no syntax error and a still-green suite. Recurred twice in one session on 2026-09-08 (ai-config#3362): a printf format string's `\\n` collapsed to a literal newline in an emitted snippet, and a Python-heredoc edit writing `\\\\n` escapes into a test fixture produced literal newlines and a pushed SyntaxError. WARNS, never blocks: a doubled backslash inside a heredoc body is not always the mistake (content destined for a regex that will itself be re-escaped downstream is a legitimate exception this hook cannot distinguish), so it only ever adds context naming the offending line and the remedy (build the character with chr(92) rather than typing it doubled; print repr() before writing). Tracked as #3362."
+      }
+    ],
+    "warn-merge-without-cross-harness-review.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "mcp__github__.*|Bash",
+        "why": "ai-config#3099: shared/workflow/adversarial-self-review.md requires a merge verdict from a reviewer whose model AND harness both differ from the authoring session's, and nothing enforced it -- no-unauthorized-merge.py checks authorization and warn-merge-without-fully-clean.py checks the instrument, so merges reviewed only by Claude (an Agent subagent, the CI claude-review workflow) passed both, on 2026-09-02 and again on 2026-10-08. DENIES (since ai-config#5290: as a warning it reached the agent only with the merge result, ai-config#4587) gh pr merge, a REST merge, the MCP merge tool or MCP auto-merge, unless the transcript holds, after the last push, either a non-sidechain, non-error Bash call whose command word is a reviewer CLI of another harness (codex, opencode, agy, gemini, cursor-agent, claude; the session's own harness removed, read as Antigravity when ANTIGRAVITY_AGENT is set or when the transcript path or record types match Antigravity, excluding both agy and gemini, and Claude Code otherwise) run as a review (a listed subcommand such as codex exec or opencode run, or a print or prompt flag such as claude -p; ai-config#5383), or a curl POST to the OpenCode Go or Ollama Cloud chat endpoint (ai-config#4849); or the waiver's probe pass: every such CLI attempted with any result, or shown absent by a lone, unredirected command -v or which that exited 1, with opencode attempted rather than probed. Loading a skill such as dtc or dto credits nothing; the CLI call it makes does. Merge recognition reuses the sibling's _gh_merge and push recognition its _events, _push_before_merge and MCP_PUSH_TOOLS, but not its check-then-merge chain discharge. The invocation and the probe pass are decidable; the verdict and a multi-backend harness's configured model are not, so check-pr-fully-clean.py owns the verdict."
+      }
+    ],
+    "warn-pr-create-without-dupe-check.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "mcp__github__.*|Bash",
+        "why": "pr-on-claim.md makes an issue's cross-referenced open PRs the authoritative in-flight signal; issue-first.md and report-mistakes-proactively.md require the same search before gh issue create. Both rules are consulted at read time while the omission happens at composition time. PR half measured on Morrison-Lab/wai 2026-08-19/20: five branches fixed the same CI failure across five hours, two reaching duplicate PRs (#77, #78). Issue half measured on Morrison-Lab/ai-config 2026-08: one cp1252 decode crash had four open issues (#1984, #2040, #2048, #2049) before #2086 closed them. Issue discharge requires --state all --search (or gh search issues / MCP search_issues), not --state open, per check-open-prs-before-duplicating.md. Warns rather than blocks -- a duplicate is cheap to close and a blocked creation is expensive, since creating the PR or filing the issue is the act that makes work visible. Anchored on a command position with heredoc bodies stripped. Fails open. Tracked as #1748 (PR) and #2088 (issue). On `mcp__github__.*`: Dual-registered with the Bash entry, following no-unauthorized-merge.py's precedent. tool-mappings.md maps CREATE_PR to mcp__github__create_pull_request and CREATE_ISSUE to mcp__github__issue_write (method=create) (legacy mcp__github__create_issue still matched), and CLAUDE.md mandates that substitute in remote sessions -- so registering only under Bash let a remote session discharge the guard via MCP reads while never being able to trip it via MCP creation."
+      }
+    ],
+    "warn-stale-review-diff-base.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash|Agent|Task|SendMessage",
+        "warn_only": "Reminder only: emits hookSpecificOutput.additionalContext and never a decision. The hook cannot tell a review diff from an ordinary local comparison, and a bare local base is correct for plenty of those, so a block would refuse correct commands on a heuristic. No fetch-based discharge on purpose: keep-checkouts-fresh mandates a session-start fetch, so keying on one would silence this in exactly the sessions that follow the corpus. The Agent|Task|SendMessage matcher is there because the measured failure was a brief handed to a subagent, which cannot check a premise about the author's own environment.",
+        "deliberate_under_approximation": "The Bash matcher requires the git invocation to sit at a command position, so a range merely quoted inside another command's argument is inert -- including one inside a backtick code span, or after the words `then` or `do` used in ordinary English. That deliberately UNDER-approximates: a real backtick substitution, `bash -c \"...\"`, and any wrapper word outside sudo/env/time/nohup/xargs/command are missed. A missed reminder costs a review round; one fired on quoted prose trains everyone to ignore it. Agent|Task|SendMessage briefs are prose with no command structure, so they use an unanchored pattern instead."
+      }
+    ],
+    "warn-stale-test-claim.py": [
+      {
+        "event": "Stop",
+        "matcher": "",
+        "why": "ai-config#3318, measured 2026-09-06/07: a session edited a source file, ran an ad-hoc inline probe, saw it pass, and reported the change verified while the project's own test suite had not been run since the edit -- which then found 2 of 297 failures. Interrupts the stop once per turn so the agent reads the warning (agent_notice.stop_notice, ai-config#4796), when a reply claims tests/cases/checks pass and a source-file edit occurred after the most recent recognized test-suite invocation in the transcript (or none ever ran). Matches VISIBLE prose only (fences, blockquotes, and inline code stripped first), so a reply that quotes this rule's own example phrases in backticks does not self-trigger. Recognizes only a small explicit list of test-suite invocation shapes (pytest, `test-*.py`, `devtools::test`, `npm test`, `cargo test`, and similar) rather than a general heuristic, so an UNRECOGNIZED real suite run (a shape this list does not know about) produces a false positive rather than a missed one. Every alternative is anchored to a command position (start of the command, or right after a shell separator, with a small explicit wrapper allowance for `timeout`/`sudo`/`env`/`nohup`) and matched against the command with quoted strings and heredoc bodies blanked out first, after FIVE adversarial rounds progressively found the same mention-vs-run gap: first only the python-file alternative was anchored, then that anchor still matched a full invocation string quoted inside an `echo` or a `#` comment, then the other fifteen alternatives turned out to be unanchored entirely, then even the uniform anchor's separator characters (`;`, `&`, `&&`) still counted when they sat INSIDE a quoted string or heredoc body -- ordinary phrasing like `echo \"Build & pytest\"` or a commit message narrating `run lint; pytest; deploy` -- then an ordinary partial or adjacent script/build-target name (`npm run test:unit`, `mvn test-compile`) read as a completed full run because a following `:`/`-` still satisfies a bare `\\b`. A sixth round found the same class on the OTHER side of the mechanism: `sed -i`/`perl -i` edit a source file in place with no Edit tool call and no redirection for `BASH_WRITE_RE` to see, so a stale claim after one of those went unrecognized entirely; `_inplace_edit_target()` recognizes the common GNU/BSD/perl in-place shapes without attempting full argument parsing. A seventh round found CLAIM_RE's two claim-shaped alternatives had drifted onto different subject-noun/tense combinations, so the exact incident phrasing in past tense (\"the probe cases passed\") went unmatched while the present-tense form matched; both alternatives now share one subject-noun set and one tense group. An eighth round found the copula form (\"tests ARE passing\", \"the suite IS green\") -- as ordinary a way to report results conversationally as the forms already handled -- was still unmatched; added as its own alternative."
+      }
+    ],
+    "warn-status-read-after-pipe.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "why": "shared/coding/errexit-is-not-uniform.md, which owns the mechanism, plus the exit-status section of shared/workflow/algorithmatize-checks.md. Without `pipefail` a pipeline's status is its RIGHTMOST command's, so `checker | head -20; echo \"exit=$?\"` reports whether `head` succeeded. Measured 2026-08-24 on UCD-SERG/ucd-serg.github.io#111: that exact line reported `exit=0` while the checker exited 1, and the PR's cleanliness was reasoned from it. NOTE the honest justification -- errexit-is-not-uniform already named this exact shape, with `head` named, and was simply not consulted, so this is a guard because the condition is decidable at composition time rather than because the corpus lacked a rule. WARNS, never blocks: reading the last stage's status is correct under `pipefail` and correct when that stage is the one meant. Fires only when an expandable `$?` sits in the segment IMMEDIATELY after a pipeline, with `set ... pipefail` opening no strictly-earlier segment and appearing at the own command level of no enclosing paren group (a nested group's option does not protect its parent, measured). Excludes single-quoted spans, heredoc bodies and `#` comments (so the corpus's own documentation cannot trip it), process substitution, argument-position command substitution, any `$?` that FOLLOWS a substitution in its segment, `[[ ]]` alternation, `$(( ))` and `(( ))` arithmetic, extglob `@(a|b)`, `>|`, fd-duplication redirects like `2>&1`, and backgrounded pipelines. An assignment's substitution and a bare subshell are NOT excluded: bash reads the pipeline's status there, measured. Negative control 2026-08-24 at branch HEAD, method stated in the hook docstring so it reproduces: 657 fenced blocks over 358 tracked files, 8 of them discriminating (containing both `$?` and `|`), 2 fired, both genuine. Report the 8, not the 657; the rest could not fire under any implementation. An earlier run scored 3, and the third was a false positive caught in review -- see the docstring. Fails open. Tracked as #2149.",
+        "deliberate_under_approximation": "A `$?` inside SINGLE quotes is literal to the shell, so it is never recorded -- which also means `bash -c '... | head; echo $?'` gets no warning. That is accepted rather than overlooked: this corpus writes such demonstration lines constantly, and a warn-only guard should miss a real case before it fires on every fragment that describes the rule it enforces."
+      }
+    ],
+    "warn-title-only-issue-edit.py": [
+      {
+        "event": "Stop",
+        "matcher": "",
+        "why": "Morrison-Lab/gha#839, 2026-09-07: a session retitled an issue after a review corrected its derivation, but never edited the body -- the body's own \"Scope\" section still stood as the superseded claim, and a later PR body wrongly asserted the issue had been \"corrected ... with the flawed derivation and its replacement written up there.\" Interrupts the stop once per turn so the agent reads the warning (agent_notice.stop_notice, ai-config#4796), when a `gh issue edit` / `glab issue update` (or an `mcp__github__issue_write` update) sets a title with no body change, and no LATER call in the transcript sets a body for the same issue. Deliberately `Stop` rather than `PreToolUse`: one of its own negative controls is a title-only edit followed by a body edit for the same issue in a LATER command, which a `PreToolUse` hook firing at the title edit cannot see yet -- only a `Stop` hook, reading the whole turn (or session) after the fact, can tell that shape apart from the incident it exists to catch. Matches only actual `tool_use` invocations, never assistant prose, so this corpus quoting the command in this very file's docstring does not self-trigger."
+      }
+    ],
+    "warn-unlabelled-agent-issue.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "mcp__github__.*|Bash",
+        "why": "shared/workflow/issue-first.md, 'Label an agent-filed issue with its authorship and its model'. disclose-agent-authorship.md scopes its marker line to comment BODIES and excludes an issue body, so an agent-filed issue is the one artifact that discloses nothing -- it goes out under the account holder's login as type: User. The labels close that, and the rule is consulted at read time while the omission happens at composition time. The same section's 'Set the priority when you file' (ai-config#3140) asks for one of P1, P2 or P3 in the creating command, and the hook reminds about each missing label separately. WARNS, never blocks: an unlabelled issue is fixed by one `gh issue edit --add-label` while a blocked create loses the act that makes work visible (report-mistakes-proactively.md, 'filing is not gated on approval'), the rule is scoped to repos we administrate and this hook cannot tell which repo is ours (sup files upstream with neither label), and a repo whose labels cannot be created still gets the issue. Anchored on a command position with heredoc bodies stripped, for the reason warn-pr-create-without-dupe-check.py records: this corpus quotes `gh issue create` constantly. Fails open. Tracked as #3111."
+      }
+    ],
+    "warn-unmeasured-capability-claim.py": [
+      {
+        "event": "PreToolUse",
+        "matcher": "mcp__github__.*|Bash",
+        "why": "CLAUDE.md 'Don't take anyone's word for it' and shared/workflow/verify-the-right-artifact.md, applied to the one surface where an unmeasured claim becomes expensive (ai-config#3707, #3739; measured 2026-09-17). Warns, never blocks, when a forge write about to post carries an ABSOLUTE claim that a capability is absent -- 'is unavailable', 'is not possible', 'unbuildable', 'there is no way to', 'no X can Y' -- within 400 characters of a tooling noun (harness, guard, dispatch, transcript, agent... each pluralizable). Surfaces are derived from the siblings that already parse them: require-agent-disclosure.py's MCP post tools plus the issue/PR write tools, and flag-uncited-rebuttal.py's gh comment shapes plus gh pr review, gh issue|pr create|edit and glab issue|mr note. A negative-capability claim names no artifact, so it cannot be checked by opening the thing it is about, and so gets inferred from an adjacent observation and published as established. The two measured cases: 'foreground dispatch is unavailable' (it runs synchronously in 16.3s, though not while a sibling agent is in flight) and 'the provenance chain is unbuildable' (the linkage was on a record the author had not read) -- both posted to GitHub within an hour, both retracted in public. Requiring both factors narrows the field rather than separating system claims from ordinary prose (measured at 6a870ecc: 88 of 2010 non-overlapping 2000-character chunks of this repo's shared/ fire, 4.38%), which is why it warns rather than blocks: an exhaustively measured claim is lexically identical and is the valuable one."
+      }
+    ]
+  }
+}

@@ -71,7 +71,7 @@ class HookBudget(unittest.TestCase):
             for m, extra in groups]}})
 
     def test_one_hook_under_two_name_lists_fails(self):
-        out = self.split(("Write", {"why": "a"}), ("Edit|NotebookEdit", {"_note": ["b"]}))
+        out = self.split(("Write", {"why": "a"}), ("Edit|NotebookEdit", {"why": "b"}))
         self.assertEqual(out.returncode, 1)
         self.assertIn("python3 h.py: Write, Edit|NotebookEdit", out.stdout)
 
@@ -92,10 +92,30 @@ class HookBudget(unittest.TestCase):
                 out = self.split(*groups)
                 self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
-    def test_repo_hooks_json_within_budget(self):
+    def test_text_for_readers_only_fails(self):
+        for extra in ({"why": "x" * (mod.MAX_WHY + 1)}, {"_note_blocks": ["b"]}):
+            with self.subTest(extra=list(extra)):
+                out = self.split(("Bash", extra))
+                self.assertEqual(out.returncode, 1)
+                self.assertIn("hook-notes.json", out.stdout)
+        self.assertEqual(self.split(("Bash", {"why": "x" * mod.MAX_WHY})).returncode, 0)
+
+    def test_every_note_names_a_registered_hook(self):
+        hooks_dir = SCRIPT.parent.parent / "hooks"
+        events = json.loads((hooks_dir / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+        registered = {(hook["script"], event, group.get("matcher", ""))
+                      for event, groups in events.items()
+                      for group in groups for hook in group["hooks"]}
+        notes = json.loads((hooks_dir / "hook-notes.json").read_text(encoding="utf-8"))["notes"]
+        noted = {(script, note["event"], note["matcher"])
+                 for script, records in notes.items() for note in records}
+        self.assertEqual(noted - registered, set())
+
+    def test_both_repo_lists_within_budget(self):
         out = subprocess.run([sys.executable, str(SCRIPT)],
                              capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual(out.stdout.count("OK "), 2)
 
 
 if __name__ == "__main__":

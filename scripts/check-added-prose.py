@@ -63,7 +63,7 @@ LINK = re.compile(r"!?\[[^\]\n]*\]\([^)\n]*\)")
 # A limit after it ("below zero", "below the cap") makes a comparison instead.
 POINTER = re.compile(
     r"\b(?:see|(?:as|is|are) (?:described|discussed|shown|explained|listed|noted|given|covered)|"
-    r"the (?:[\w-]+ ){1,3})[^.;:,]{0,30}?\bbelow(?=\s*$|\s*[.,;:)!?]|\s+(?:and|or|for|in|on|before|which)\b)"
+    r"the (?:[\w-]+ ){1,3})[^.;:,]{0,30}?\bbelow(?=\s*$|\s*[.,;:)!?]|\s+(?:and|or|for|in|on|before)\b)"
     r"|\b(?:later|further down) in this (?:section|file|page|document|skill)\b",
     re.I,
 )

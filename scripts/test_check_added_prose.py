@@ -88,7 +88,7 @@ class ForwardPointers(unittest.TestCase):
         self.assertEqual(scan("1. A.\n2. B.\n\n## Notes\n\nSee step 2.\n\n## More\n\n1. C.\n2. D."), [])
 
     def test_comparisons_links_quotes_and_code_pass(self):
-        for text in ("Values fall below zero.", "Keep the file below the cap.", "The score is below 3.", "Stop once the loss falls below $c$.",
+        for text in ("Values fall below zero.", "Keep the file below the cap.", "The score is below 3.", "Set the limit below which it fails.", "Stop once the loss falls below $c$.",
                      "See [the rule below](#rule).", "Search for `see below`.", 'Never write "see the rule below".', "Below, a list."):
             self.assertEqual(scan(text), [], text)
 

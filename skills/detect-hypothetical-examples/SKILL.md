@@ -70,7 +70,7 @@ read it before running this skill; the steps below are the short version.
    sentence built around the invented effect size's magnitude ("a stark
    40 percentage-point gap") often needs rewording once the real number is
    much smaller.
-7. **Report.** For each finding: the phrase and location, its case in step 4,
+7. **Report** each finding: the phrase and location, its case in step 4,
    the fix, the before/after numbers if they changed, and the diff.
 
 ## Relationship to other skills

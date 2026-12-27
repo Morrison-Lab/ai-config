@@ -7114,7 +7114,10 @@ def _headless_includes(lines: list) -> list | None:
 
 def _page_include(page: str, ref: str, self_link) -> str | None:
     """The repo path that an include of `ref` loads while `page` renders.
-    Quarto resolves it from the page, in a nested include too."""
+    Quarto resolves it from the page, in a nested include too, and never from
+    the subfile that holds it. Measured with Quarto 1.11.10 on 2026-12-27:
+    with `_c.qmd` beside both, an include of it in a subfile loaded the page's
+    copy, and with only the subfile's copy the render failed."""
     path = _repo_join("page" if ref.startswith("/") else page, ref)
     if path and self_link and path.startswith(self_link + "/"):
         path = path[len(self_link) + 1:]

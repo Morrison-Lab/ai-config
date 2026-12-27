@@ -3532,6 +3532,16 @@ for _desc, _text in [
         ("an include inside a paragraph", "Text.\n{{< include _subfiles/x/_deep.qmd >}}\n")]:
     _include_case(f"a promotion over an include of {_desc} is not infra", "BLOCK",
                   {_SUB: _text, _DEEP: "Text.\n", "chapters/_gone.qmd": None})
+# Quarto resolves a nested include from the page, never from the subfile that
+# holds it (measured with 1.11.10; see _page_include).
+_BESIDE = "chapters/_subfiles/x/_deep.qmd"
+for _desc, _want, _page_copy, _sub_copy in [
+        ("whose page copy holds a heading is not", "BLOCK", "## The variance\n\nBody.\n", "Text.\n"),
+        ("whose unused subfile copy holds a heading is", "allow", "Text.\n", "## The variance\n\nBody.\n"),
+        ("that only the subfile's folder holds is not", "BLOCK", None, "Text.\n")]:
+    _include_case(f"a promotion over a nested include {_desc} infra", _want,
+                  {_SUB: "Text.\n\n{{< include _deep.qmd >}}\n", "chapters/_deep.qmd": _page_copy,
+                   _BESIDE: _sub_copy})
 _include_case("a promotion over a nested include of a heading is not infra", "BLOCK",
               {_SUB: _NEST, _DEEP: "## The variance\n\nBody.\n"})
 for _desc, _tail in [

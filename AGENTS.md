@@ -110,7 +110,7 @@ When the search finds a recorded answer to the user's question, give a brief dir
 
 ## Track each useful resource in each notes repo whose topic it covers
 
-Track each useful resource you or a subagent finds in its primary home (catalog or Further reading) and in each notes repo whose topic it covers, from official sources only.
+Track each useful resource you or a subagent finds in its primary home (a catalog or the matching notes page) and in each notes repo whose topic it covers, from official sources only.
 Detail: [`track-useful-resources`](shared/workflow/track-useful-resources.md).
 
 ## Place notes content by topic, never by course syllabus

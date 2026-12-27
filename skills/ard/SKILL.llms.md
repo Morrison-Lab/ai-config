@@ -57,6 +57,11 @@ glab api --paginate "projects/:id/merge_requests/<N>/notes?per_page=100"  # auth
 glab api "projects/:id/merge_requests/<N>/discussions"                    # thread identifiers for replies/resolution
 ```
 
+Read each review comment to its end, not only to its blocking list. A review that sorts its items under headings such as **Blocking** and **Suggestions (not blocking)** puts findings under both, and every item under each heading is a finding.
+
+- **Do:** copy every item (bullet, numbered point or prose sentence) under a review’s suggestions, notes or “consider” heading into the finding set, beside its blocking items.
+- **Don’t:** fix a round’s blocking list and record only those fixes. On [lds#4317](https://github.com/Morrison-Lab/lds/pull/4317) that left five rounds of suggestions undispositioned until Ezra asked “have you ardi’d all the suggestions” (2026-12-26, [\#7600](https://github.com/Morrison-Lab/ai-config/issues/7600)).
+
 Bots often post the same finding twice — once inline and once in the summary comment. Collect the **union and dedupe** before numbering, so one issue doesn’t get two rows (or two conflicting dispositions). Then number 1..n; every number must end up with a row in the summary.
 
 Filter the paginated notes response for `.resolvable == true and .resolved == false`; GitLab can return unresolved `DiffNote`s there even when a discussion-level timestamp filter finds no recent unresolved thread. The Discussions endpoint still owns the reply and resolution actions once the note has been identified.

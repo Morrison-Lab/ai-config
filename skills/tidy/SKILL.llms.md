@@ -40,6 +40,7 @@ Evaluate the codebase along these axes (in priority order):
 - Deeply nested conditionals that could be flattened with early returns or guard clauses.
 - Complex shell pipelines that could be a single tool invocation.
 - Overly defensive code for impossible states.
+- Tangled flow: a flag set in one place and read in another, or one function doing several jobs ([`thorough-not-convoluted`, “In code”](../../shared/principles/thorough-not-convoluted.md#in-code)).
 
 Before you propose a cut, ask what the code would lose. If a simpler part would cover the same cases and requirements, propose it as the replacement. Never propose a cut that leaves a case or requirement uncovered, or that removes an independent second check. Either cut is lazy, not efficient ([`thorough-not-convoluted`](../../shared/principles/thorough-not-convoluted.md)).
 

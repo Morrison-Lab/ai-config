@@ -34,6 +34,36 @@ A separate request that you defer with its own issue, as [`issue-first`](../work
 The two questions are independent, so work can fail both.
 A workaround with many moving parts that avoids fixing the cause is convoluted and lazy at once.
 
+## In code
+
+Ezra, 2026-12-27: "what about convoluted code".
+
+Code is convoluted when a simpler version behaves the same for every input that can occur.
+Behaving the same means the same results (up to rounding), errors, warnings and side effects, and speed that still meets the need.
+It takes two forms:
+
+- **An extra part:** a wrapper that only forwards, an option that no caller could reasonably want to change, or a branch that handles a case that cannot occur and carries on.
+  The first question above finds these.
+  A check that stops with an error when something impossible happens is a guard, not an extra part ([`fail-fast`](fail-fast.md)).
+  A parameter that a caller could reasonably want to vary is not one either, even while every caller takes the default ([`configurable-parameters`](../coding/configurable-parameters.md)).
+- **Tangled flow:** a flag set in one place and read in another, conditions nested inside conditions, or one function doing several jobs.
+  Every part may be needed, so the first question misses it.
+
+So once code works, and before you show it, ask whether a simpler version would behave the same.
+If one would, write that version.
+Passing the same tests shows this only when the tests cover every kind of input that can occur, so add a missing test first.
+
+- **Do:** handle each case that can occur, such as a missing value or an empty input, and test it.
+  That is thorough, even though it adds lines.
+- **Do:** return early, name each step, and give each function one job.
+- **Don't:** count lines to decide which version is simpler.
+  One dense line can be more convoluted than five plain ones.
+- **Don't:** drop a case that can occur to make the code shorter.
+  That is lazy.
+
+psc's [KISS section](https://morrison-lab.github.io/psc/chapters/coding-practices.html#sec-kiss) gives the reasons to keep code simple,
+and [`avoid-nesting`](../coding/avoid-nesting.md) covers nested calls and definitions.
+
 ## Neither word excuses the other fault
 
 - **Do:** check every item, by the simplest method that really checks it, such as one script over all the files instead of a separate look at each.

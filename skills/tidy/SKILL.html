@@ -425,6 +425,7 @@ cookieconsent.run({
 <li>Deeply nested conditionals that could be flattened with early returns or guard clauses.</li>
 <li>Complex shell pipelines that could be a single tool invocation.</li>
 <li>Overly defensive code for impossible states.</li>
+<li>Tangled flow: a flag set in one place and read in another, or one function doing several jobs (<a href="../../shared/principles/thorough-not-convoluted.md#in-code"><code>thorough-not-convoluted</code>, “In code”</a>).</li>
 </ul>
 <p>Before you propose a cut, ask what the code would lose. If a simpler part would cover the same cases and requirements, propose it as the replacement. Never propose a cut that leaves a case or requirement uncovered, or that removes an independent second check. Either cut is lazy, not efficient (<a href="../../shared/principles/thorough-not-convoluted.md"><code>thorough-not-convoluted</code></a>).</p>
 </section>

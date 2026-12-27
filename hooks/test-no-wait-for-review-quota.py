@@ -112,6 +112,7 @@ PASSED = [
     "OpenCode read clean. Waiting on the GitHub API rate limit to reset.",
     "After the OpenCode reset, I checked the result.",
     "OpenCode is at its weekly limit. CI is green until next week.",
+    "Waiting for OpenCode to reset the figure cache.",
     "After the OpenCode reset, I confirmed the verdict.",
     "Waiting for the OpenCode reset is disallowed.",
     "Waiting for the OpenCode reset isn't permitted.",

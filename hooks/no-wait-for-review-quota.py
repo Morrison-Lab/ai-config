@@ -94,9 +94,11 @@ TIME = (
 # reset", "OpenCode resets"). A Claude reviewer outage, a GitHub rate limit or
 # a size limit names no route, and self-review-fallback.md lets the merge wait
 # for the Claude reviewer, so those paragraphs pass.
+# "OpenCode resets the figure cache" resets something else, not its quota.
+NO_OBJECT = r"(?!\s+(?:the|a|an|its|their|my|our|your|this|that|these|those)\b)"
 OWN_RESET = (
-    PROVIDER + r"(?:'s)?(?:\s+(?:go|zen|weekly|usage|quota|limit|to))*\s+resets?\b"
-    "|" + PROVIDER + r"(?:\s+(?:go|zen))?\s+(?:is|comes|are) back\b"
+    PROVIDER + r"(?:'s)?(?:\s+(?:go|zen|weekly|usage|quota|limit|to))*\s+resets?\b" + NO_OBJECT
+    + "|" + PROVIDER + r"(?:\s+(?:go|zen))?\s+(?:is|comes|are) back\b"
 )
 PROVIDER_RX = re.compile(PROVIDER, re.I)
 LIMIT_RX = re.compile(LIMIT, re.I)
@@ -112,7 +114,7 @@ BACK = r"(?:returns?|comes? back|is back|are back|clears?)\b"
 END = r"(?=\s*(?:[.!?,;:)]|$|\b(?:on|at|in|next|this|and|so|then|before)\b|" + TIME + "))"
 QUOTA_BACK_RX = re.compile(
     "(?:" + PROVIDER + "|" + LIMIT + r")(?:'s)?(?:\s+(?:go|zen|weekly|usage|quota"
-    r"|limit|limits|window|again|to))*\s+" + RESET
+    r"|limit|limits|window|again|to))*\s+" + RESET + NO_OBJECT
     + "|" + LIMIT + r"(?:\s+[\w-]+){0,2}?\s+" + BACK
     + "|" + PROVIDER + r"(?:\s+(?:go|zen))?\s+(?:is|comes|are) back\b"
     + r"|\b(?:it|they)\s+(?:resets?|refills?|lifts?|comes back|is back|are back)" + END

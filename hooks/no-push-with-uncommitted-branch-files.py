@@ -150,7 +150,9 @@ def mentions(text, path):
         run = re.split(r"[^\w./-]", text[max(0, start - 200):start])[-1]
         written = [part for part in run.split("/")[:-1] if part not in ("", ".", "..")]
         # A folder name with a space does not survive the split, so look for the whole path too.
-        whole = bool(folder) and text.startswith(folder, max(0, start - len(folder)))
+        opens = start - len(folder)
+        whole = (bool(folder) and opens >= 0 and text.startswith(folder, opens)
+                 and re.fullmatch(r"[./]*", re.split(r"[^\w./-]", text[max(0, opens - 200):opens])[-1]))
         partial = (not run or run.endswith("/")) and written == parents[len(parents) - len(written):]
         if (whole or partial) and not re.match(r"[\w-]", after):
             return True

@@ -153,7 +153,8 @@ expect("a repoint of a file moved under the same name is refused", run("git push
 named = make_repo()
 commit(named, "a.py", "1\n")
 commit(named, "sub/index.md", "1\n")
-for text in ("see data.py", "see a.pyx", "see my-a.py", "see docs/index.md"):
+for text in ("see data.py", "see a.pyx", "see my-a.py", "see docs/index.md",
+             "see mysub/index.md", "see other/sub/index.md"):
     write(named, "notes.md", text + "\n")
     expect(f"`{text}` does not name an added file", run("git push", named), False)
 for text in ("see `a.py`.", "see sub/index.md", "see (./sub/index.md)", "x/a.py then a.py"):
@@ -164,6 +165,8 @@ folder = make_repo()
 commit(folder, "my dir (1)/new.qmd", "1\n")
 write(folder, "notes.md", "include my dir (1)/new.qmd\n")
 expect("a folder name with a space and parentheses is read", run("git push", folder), True, "notes.md")
+write(folder, "notes.md", "include ../my dir (1)/new.qmd\n")
+expect("a relative path to that folder is read", run("git push", folder), True, "notes.md")
 
 large = make_repo()
 git(large, "rm", "-q", "_parts/_old.qmd")

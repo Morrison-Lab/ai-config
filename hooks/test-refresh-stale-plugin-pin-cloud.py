@@ -15,6 +15,9 @@ fake marketplace repository by one commit, `plugin update` rewrites the pin to i
  10. Synced copy present, uninstall fails: exit 0, nothing on stdout.
  11. Synced copy present, only a project-scope install: no uninstall.
  12. Synced directory with no hooks/hooks.json: not counted, refreshes as in 1.
+ 13. setup-stub.sh as written: runs cloud-setup.sh, then uninstalls the marketplace copy.
+ 14. setup-stub.sh with account_syncs_ai_config=no: keeps the marketplace copy (ai-config#7611).
+ 15. setup-stub.sh with any other value: uninstalls, as the default does.
 """
 import json
 import os
@@ -126,4 +129,39 @@ check("11 synced copy, project-scope install only: no uninstall",
 out, calls, _ = scenario(synced="empty")
 check("12 synced directory without hooks.json: refreshes, no uninstall",
       "uninstall" not in calls and "plugin update ai-config@m" in calls, calls)
+
+
+def stub_calls(setting):
+    """What setup-stub.sh runs, with a fake `curl` that serves a fake cloud-setup.sh."""
+    stub = Path(__file__).resolve().parent.parent / "references" / "cloud-setup" / "setup-stub.sh"
+    text = stub.read_text(encoding="utf-8")
+    default = "\naccount_syncs_ai_config=yes\n"
+    assert text.count(default) == 1, "setup-stub.sh lost its account_syncs_ai_config=yes line"
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        log = d / "calls.log"
+        write_fake_exe(d, "curl", """#!/bin/sh
+while [ $# -gt 0 ]; do [ "$1" = -o ] && echo 'echo cloud-setup >> "$STUB_LOG"' > "$2"; shift; done
+""")
+        write_fake_exe(d, "claude", """#!/bin/sh
+echo "claude $@" >> "$STUB_LOG"
+""")
+        (d / "stub.sh").write_text(text.replace(default, f"\naccount_syncs_ai_config={setting}\n"),
+                                   encoding="utf-8")
+        out = subprocess.run(["bash", str(d / "stub.sh")], capture_output=True, text=True,
+                             encoding="utf-8", errors="replace",
+                             env={**os.environ, "STUB_LOG": str(log),
+                                  "PATH": f"{d}{os.pathsep}{os.environ['PATH']}"})
+        return out.returncode, log.read_text(encoding="utf-8") if log.exists() else out.stderr
+
+
+if sys.platform.startswith("linux"):  # the stub runs only in a Linux container, with GNU mktemp
+    got = stub_calls("yes")
+    check("13 stub: uninstalls after cloud-setup.sh",
+          got == (0, "cloud-setup\nclaude plugin uninstall ai-config@Morrison-Lab\n"), str(got))
+    got = stub_calls("no")
+    check("14 stub: keeps the marketplace copy", got == (0, "cloud-setup\n"), str(got))
+    got = stub_calls("noo")
+    check("15 stub: a mistyped setting uninstalls, as the default does",
+          got == (0, "cloud-setup\nclaude plugin uninstall ai-config@Morrison-Lab\n"), str(got))
 sys.exit(1 if failures else 0)

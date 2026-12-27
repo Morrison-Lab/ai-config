@@ -7071,7 +7071,7 @@ def _headless_includes(lines: list) -> list | None:
     like one is refused, but for a comment in a plain code fence and the title
     of a titled div, since a false refusal only costs a typed merge line
     (review of ai-config#6211)."""
-    fence, depth, title, includes = None, 0, False, []
+    fence, depth, title, note, includes = None, 0, False, False, []
     for i, line in enumerate(lines):
         s = line.strip()
         if fence:
@@ -7084,7 +7084,9 @@ def _headless_includes(lines: list) -> list | None:
                 return None
             continue
         if not s:
+            note = False
             continue
+        note = note or bool(re.match(r"\s*\[\^[^\]]+\]:", line))
         after_break = i == 0 or not lines[i - 1].strip()
         opens = _SUB_FENCE.fullmatch(line)
         if opens and (after_break or _DIV_FENCE.fullmatch(lines[i - 1].strip())):
@@ -7094,6 +7096,8 @@ def _headless_includes(lines: list) -> list | None:
             fence, title = opens.group(1), False
             continue
         div = _DIV_FENCE.fullmatch(s)
+        if div and note:
+            return None  # a footnote takes the line in as its own text
         if div:
             attrs = div.group(2)
             named = bool(attrs) and not attrs.startswith(":")

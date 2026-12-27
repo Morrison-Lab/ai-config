@@ -48,6 +48,7 @@ def load_prs_rest(slug):
                  "headRefOid": p["head"]["sha"],
                  "baseRefName": p["base"]["ref"], "mergedAt": p["merged_at"],
                  "state": "MERGED" if p["merged_at"] else p["state"].upper(),
+                 "isCrossRepository": ((p["head"]["repo"] or {}).get("full_name") or "").lower() != slug.lower(),
                  "author": {"login": (p["user"] or {}).get("login", "")}} for p in rows]
         if len(rows) < PER_PAGE:
             return prs
@@ -64,7 +65,7 @@ def load_prs(repo, prs_json, limit):
     slug = "/".join(url.removesuffix(".git").replace(":", "/").split("/")[-2:])
     r = subprocess.run(
         ["gh", "pr", "list", "-R", slug, "--state", "all", "--limit", str(limit),
-         "--json", "number,headRefName,headRefOid,baseRefName,state,mergedAt,author"],
+         "--json", "number,headRefName,headRefOid,baseRefName,state,mergedAt,author,isCrossRepository"],
         capture_output=True, check=False, text=True, encoding="utf-8")
     if r.returncode != 0:
         print(f"clean-git-plan: gh pr list failed for {slug} ({r.stderr.strip()}); using REST",
@@ -115,6 +116,8 @@ class Repo:
         for p in prs:
             if p["state"] == "OPEN":
                 self.open.update({p["headRefName"], p["baseRefName"]})
+            elif p.get("isCrossRepository"):
+                continue  # a fork's branch only shares the name of one here
             elif p["state"] == "MERGED":
                 self.merged.setdefault(p["headRefName"], []).append(p)
             self.heads.setdefault(p["headRefName"], []).append(p)
@@ -153,7 +156,7 @@ class Repo:
         if landed and landed[1]:
             return f"Dead (PR #{landed[0]} merged with its tip)", (
                 "delete-D" if local else "delete")
-        if landed:
+        if landed and ahead != 0:
             return (f"Inspect (PR #{landed[0]} merged, but its head does not show this tip; "
                     f"git fetch origin refs/pull/{landed[0]}/head, then plan again)"), "flag"
         if ahead == 0:
@@ -193,6 +196,10 @@ class Repo:
         name = str(w.get("branch", "")).removeprefix("refs/heads/") or None
         row = {"path": path, "branch": name}
         if not os.path.isdir(path):
+            if name is None and self.ahead(w["HEAD"]) != 0:
+                # The record can be the only thing that still names this commit.
+                return {**row, "status": f"Missing dir, detached at {w['HEAD'][:12]}, which main lacks",
+                        "action": "flag"}
             return {**row, "status": "Missing dir", "action": "prune"}
         if w.get("locked"):
             return {**row, "status": "Locked", "action": "skip"}

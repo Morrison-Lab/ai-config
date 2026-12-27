@@ -150,8 +150,13 @@ class Executor:
         wanted = [w for w in confirmed["worktrees"] if w["action"] in ("prune", *plan_mod.REMOVES)]
         removed = []
         if any(w["action"] == "prune" for w in wanted):
-            if all(fresh.get(w["path"], {}).get("action") == "prune"
-                   for w in wanted if w["action"] == "prune"):
+            # `git worktree prune` drops every stale record, so one that must
+            # stay keeps them all.
+            if any(w["action"] == "flag" and not os.path.isdir(w["path"]) for w in fresh.values()):
+                self.keep("worktree", "stale records",
+                          "one names a commit main lacks; branch or drop it first")
+            elif all(fresh.get(w["path"], {}).get("action") == "prune"
+                     for w in wanted if w["action"] == "prune"):
                 self.act("worktree", "stale records", ["worktree", "prune"])
             else:
                 self.keep("worktree", "stale records", "a record changed since the plan")
@@ -204,7 +209,13 @@ class Executor:
             if why:
                 self.keep("remote", branch, why)
                 continue
-            self.act("remote", branch, ["push", "origin", "--delete", branch])
+            # The lease refuses the delete when someone pushed since the fetch.
+            sha = plan_mod.git(self.path, "rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}")
+            if not sha:
+                self.keep("remote", branch, "its tracking ref is gone")
+                continue
+            self.act("remote", branch, ["push", f"--force-with-lease=refs/heads/{branch}:{sha}",
+                                        "origin", f":refs/heads/{branch}"])
 
     def execute(self, confirmed):
         self.branch_pass(confirmed, self.worktree_pass(confirmed))

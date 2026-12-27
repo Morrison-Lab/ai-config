@@ -475,8 +475,14 @@ class TestReviewSuggestions(unittest.TestCase):
         self.assertEqual(len(self.run_check(rounds)), 2)
         self.assertEqual(self.run_check([*rounds, comment(SUGGESTIONS_ANSWER)]), [])
         for listed in ("Suggestions answered:\n\n- **Rename `x`.** Done.\n\n",
-                       "Suggestions answered:\r\n\r\n* Done.\r\n\r\n"):
+                       "Suggestions answered:\r\n\r\n* Done.\r\n\r\n",
+                       "Suggestions answered:\n\n1. Done.\n\n",
+                       "Suggestions answered:\n+ [x] `x` renamed.\n\n"):
             self.assertEqual(self.run_check([*rounds, comment(listed + REPLY)]), [])
+        for empty in ("- - -", "* * *", "- [ ]", "- [ ] <!-- x -->", "- <!-- x -->", "-   <!-- x -->"):
+            with self.subTest(empty):
+                self.assertEqual(len(self.run_check(
+                    [*rounds, comment(f"Suggestions answered:\n\n{empty}\n\n" + REPLY)])), 2)
 
     def test_other_comments_do_not_answer(self):
         cases = {

@@ -2151,7 +2151,9 @@ def check_maintainer_feedback(pr) -> Tuple[bool, List[str]]:
 
 
 # What was done: on the opening line, or as a list that starts under it.
-_ANSWER_TEXT = r"(?:[ \t]*\S|\s*\n[ \t]*[-*][ \t]+\S)"
+# An item needs a word: not a separator, an empty checkbox or an HTML comment.
+_ANSWER_TEXT = (r"(?:[ \t]*\S|\s*\n[ \t]*(?:[-*+]|\d+[.)])[ \t]+(?![ \t])"
+                r"(?:\[[ xX]\][ \t]+(?![ \t]))?(?!<!--)(?!\[[ xX]\])[^\w\n]{0,6}\w)")
 # The comment opening that answers Copilot's suppressed findings (ai-config#3170).
 SUPPRESSED_ANSWER_RE = re.compile(r"Suppressed findings:" + _ANSWER_TEXT, re.IGNORECASE)
 

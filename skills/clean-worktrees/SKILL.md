@@ -292,45 +292,34 @@ A matching `origin/main` commit's subject carries the `(#N)` GitHub appends;
 that `N` is the PR to pass to `gh pr view` below.
 No match at all is inconclusive rather than proof of non-landing --- fall back to the whole-tree content diff two paragraphs up, or ask the user.
 
-Compare the branch tip's date against the PR's `mergedAt`:
+Ask whether the worktree's tip reached the PR, by comparing it with the merged head:
 
 ```bash
-tip=$(git log -1 --format='%ct' "<branch-or-$h>")                    # epoch seconds
-merged=$(gh pr view <N> --json mergedAt --jq '.mergedAt|fromdateiso8601')   # VIEW_PR
-[[ "$tip" -lt "$merged" ]] && echo "OK (tip predates merge)" || echo "tip AFTER merge -- inspect"
+merged=$(gh pr view <N> --json headRefOid --jq .headRefOid)   # VIEW_PR
+git fetch -q origin "refs/pull/<N>/head"                      # FETCH
+git merge-base --is-ancestor "<branch-or-$h>" "$merged" \
+  && echo "OK (the PR holds this tip)" || echo "not shown to be in the PR -- inspect"
 ```
 
-Compare **epochs**, not the ISO strings.
-`%cI` renders the commit's date in the machine's local zone while `mergedAt`
-is UTC, so a lexicographic `<` between them compares clock faces from two
-different zones.
-It fails in the unsafe direction: west of UTC, a tip committed *after* the
-merge still sorts first, reports `OK`, and the worktree gets removed with
-that commit on it.
-Verified with `tip=2026-07-30T18:00:00-07:00` against
-`merged=2026-07-30T23:00:00Z` --- the tip is two hours later in real time and
-the string comparison says it predates.
-`%ct` and `fromdateiso8601` put both on the same absolute scale, and
-`fromdateiso8601` is available in the jq that `gh --jq` embeds.
+`origin/main` cannot answer this in a repository that squash-merges, and the branch's remote ref may be gone, so the fetch of `refs/pull/<N>/head` is what makes the comparison possible.
+On GitLab the head is the merge request's `sha`, and the ref is `refs/merge-requests/<N>/head`.
 
-A tip predating the merge cannot carry anything the merge did not see.
-A tip *after* it is the case worth stopping for, and it is the same orphaned
-commit that
-[`CLAUDE.md`](../../CLAUDE.md)'s merge-race note describes --- work pushed
-onto a branch whose PR had already closed.
+**A tip older than the merge proves nothing.**
+This step used to compare the tip's date with `mergedAt`, and called an older tip safe.
+A commit made before the merge and never pushed passes that test, and removing it loses the only copy ([#7629](https://github.com/Morrison-Lab/ai-config/issues/7629)).
+A tip that is not in the PR is the case worth stopping for, whichever side of the merge its date is on.
 
-- **Do:** treat a merged PR plus a tip predating its merge as Dead, whatever
-  the age.
-- **Do:** compare timestamps, since `remote=GONE` is uninformative wherever
+- **Do:** treat a worktree as Dead when its tip is the merged PR's head or an ancestor of it, whatever the age.
+- **Do:** compare commits, since `remote=GONE` is uninformative wherever
   head branches are auto-deleted.
-- **Don't:** skip a worktree for recency alone once its PR has merged.
+- **Don't:** skip a worktree for recency alone once its PR has merged with its tip.
 - **Don't:** read a deleted remote branch as proof nothing local was added
   after the merge.
 
 (2026-07-29, an ai-config sweep: four worktrees, all clean, all four remotes
 gone, and PRs #625/#643/#782/#810 all merged.
 Two were 1 and 2 days old, so the recency guard alone would have kept them.
-Every tip predated its own merge by 7 to 14 hours, and the maintainer's
+The maintainer's
 standing rule is that branches from merged PRs can go unless they have
 unpushed work.)
 
@@ -439,9 +428,11 @@ git worktree prune -v               # clears any record left by the removals
   agent is working there.
 - **Always present the plan first** — no silent removals.
 - **Don't remove worktrees newer than 7 days** — likely in-progress work.
-  Unless the branch's PR has merged and its tip predates that merge, in which
+  Unless the branch's PR has merged with this tip in it, in which
   case age is irrelevant (step 3e).
-- `git worktree prune` is safe (records only, never directories) — but still
+- **Before `git worktree prune`, read `git worktree list` for a detached record whose directory is gone.**
+  The record can be the only thing that still names its commit, so put a branch on that commit first, or confirm that `origin/main` has it.
+- `git worktree prune` is otherwise safe (records only, never directories) — but still
   report what it pruned.
 
 ## Relationship to other skills

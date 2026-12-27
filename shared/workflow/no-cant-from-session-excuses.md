@@ -27,7 +27,7 @@ An mds thread had asked the coordinator to file in ai-config because "ai-config 
   He then added "never forget that again".
 
 If `add_repo` refuses or is blocked, say so in that sentence or the next and give its reason, quoted where it returned text.
-`hooks/no-repo-not-in-thread-excuse.py` denies a sentence saying a repository is not in, not attached to or outside the thread, the session or its repo list, or that the thread can't reach it.
+`hooks/no-repo-not-in-thread-excuse.py` denies a sentence saying a repository is not in, not attached to, not configured for, inaccessible from or outside the thread, the session or its repo list, or that the thread can't reach it.
 It also denies a sentence that limits the thread, the session or its access to a named repository ("can only reach lds", "access is scoped to lds").
 It passes a sentence when it or the sentence before or after it reports an attach or a refused attach, and it leaves push, write-access and edit blockers alone.
 [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#a-repository-called-out-of-the-threads-reach) looks for the same excuse in what it reviews.

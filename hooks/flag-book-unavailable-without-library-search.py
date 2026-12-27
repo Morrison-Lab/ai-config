@@ -47,9 +47,10 @@ if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
 
-# A reply sentence about a book that could not be had.
+# A reply sentence about a book that could not be had. The generic word needs
+# its own boundaries, or "MacBook" and "notebook" count as books (ai-config#7664).
 BOOK = (
-    r"(?:books?|textbooks?|\bESL\b|\bISL[RP]?\b|\bISLR2?\b|Murphy|Bishop|Hastie|"
+    r"(?:\b(?:text|hand|e)?books?\b|\bESL\b|\bISL[RP]?\b|\bISLR2?\b|Murphy|Bishop|Hastie|"
     r"Casella|Dobson|Kutner|Smola|Goodfellow|Elements of Statistical Learning|"
     r"Pattern Recognition)"
 )
@@ -129,8 +130,7 @@ def read_transcript(path):
 # from over-matching "book club" or "software library": it fires only when
 # neither place was searched, and once per message.
 # The ask drops the UNREACHED co-requirement, so it matches only NAMED books:
-# the generic `books?` alternative substring-matches "notebook" and "book club"
-# (review of #4977).
+# the generic `books?` alternative matches "book club" (review of #4977).
 BOOK_NAMED = (
     r"(?:\bESL\b|\bISL[RP]?\b|\bISLR2?\b|\bMurphy\b|\bBishop\b|\bHastie\b|"
     r"\bCasella\b|\bDobson\b|\bKutner\b|\bSmola\b|\bGoodfellow\b|"

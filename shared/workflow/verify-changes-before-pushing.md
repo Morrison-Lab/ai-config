@@ -11,6 +11,16 @@ The index check fails a memory file that `memories/MEMORY.md` does not list, and
 
 These lines moved verbatim from the "Verify changes before pushing" bullet of `AGENTS.md`'s "Ship work through a verified push and a PR" section ([ai-config#5310](https://github.com/Morrison-Lab/ai-config/issues/5310)), which keeps the rule and the data-file line and points here for the checks.
 
+## Before pushing Markdown
+
+A small documentation pull request once took nine review rounds, nearly all for slips a script can find ([#3534](https://github.com/Morrison-Lab/ai-config/issues/3534)).
+Run these on the branch before the first push, and fix what they list:
+
+- `python3 scripts/check-added-prose.py origin/main`: blank lines around lists and headings, elapsed times without their clock times, and pointers to later text.
+- `python3 scripts/check-bare-forge-refs.py`: a PR or issue named without a link.
+- `python3 scripts/semantic-line-breaks.py <file>`: a preview of the sentence breaks.
+  Its silence does not mean the line-break gate passes ([`semantic-line-breaks`](../writing/semantic-line-breaks.md)).
+
 ## When CI is offline or backlogged
 
 The same local checks are what keeps work moving when CI stalls:

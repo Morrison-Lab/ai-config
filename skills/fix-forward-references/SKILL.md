@@ -36,6 +36,7 @@ read it before running this skill; the steps below are the short version.
 ## Procedure
 
 1. **Identify the target.** A file, a PR/MR diff, or pasted prose.
+   On a branch that adds Markdown to ai-config, `python3 scripts/check-added-prose.py origin/main` lists the plainest pointers first.
 2. **Grep for candidates** using the heuristic in
    [`forward-references.md`](../../shared/writing/forward-references.md#the-detection-heuristic) ---
    start with the bare directional word (below, later, following,

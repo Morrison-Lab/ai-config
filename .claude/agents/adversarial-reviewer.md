@@ -1714,6 +1714,14 @@ Flag setup steps that put the secret in `~/.zshrc`, `~/.bashrc`, a `.env` file o
 Read the text; do not report `hooks/no-plaintext-secret-storage.py`'s verdict as your finding.
 See [`store-secrets-in-keychain`](../../shared/workflow/store-secrets-in-keychain.md).
 
+## Pointer to text that comes later
+
+In added prose, flag a pointer to content the reader has not reached, such as "the rule below", or "see step 5" inside step 2.
+Read each pointer against the position of its target;
+`scripts/check-added-prose.py` lists the plainest wordings only, so do not report its silence as a pass.
+Leave a working link, an overview of what follows, and a comparison such as "below zero".
+See [`forward-references`](../../shared/writing/forward-references.md#confirming-a-hit) (ai-config#3534).
+
 ## Text a forge write tool will damage
 
 On a message, comment or script that posts a body or commit message through a GitHub MCP write tool, check that no angle-bracket placeholder such as `<gha>` sits in it, including inside a code span or fence, and that a `commit_message` does not end on a leftover heredoc terminator (`MSG`, `EOF`).

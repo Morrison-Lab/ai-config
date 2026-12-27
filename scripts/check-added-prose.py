@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List spacing slips and unanchored intervals in the Markdown a branch adds.
+"""List spacing slips, unanchored intervals and forward pointers in added Markdown.
 
 ai-config#3395 took four paid review rounds for two notes. Five of the eight
 findings were a missing blank line or an elapsed time nobody could re-derive
@@ -14,7 +14,13 @@ For each `.md` line the branch adds, this lists:
 * unindented text right after a list item, which renders inside that item;
 * an elapsed time between two events, such as "1h37m later" or "an hour
   earlier", with fewer than two clock times nearby. Say when each event
-  happened, so that a reader can check it.
+  happened, so that a reader can check it;
+* a pointer to later text, such as "see the rule below" or "see step 5" before
+  step 5 of the same list. `shared/writing/forward-references.md` says which
+  pointers may stay, and a link never counts as one.
+
+Two sibling checks cover the other slips that ai-config#3534 counted:
+`check-bare-forge-refs.py` and gha's `check-new-line-breaks`.
 
 Moved lines, fenced code, front matter and HTML comments are skipped.
 Advisory: it exits 0 with findings, and 1 only when it cannot diff.
@@ -49,6 +55,20 @@ INTERVAL = re.compile(
     r" (?:earlier|later|before|after|apart)\b",
     re.I,
 )
+
+# A quoted pointer is an example of one.
+QUOTED = re.compile(r'"[^"\n]*"')
+LINK = re.compile(r"!?\[[^\]\n]*\]\([^)\n]*\)")
+# "below" as a pointer: a verb or a noun phrase that sends the reader there.
+# A limit after it ("below zero", "below the cap") makes a comparison instead.
+POINTER = re.compile(
+    r"\b(?:see|(?:as|is|are) (?:described|discussed|shown|explained|listed|noted|given|covered)|"
+    r"the (?:[\w-]+ ){1,3})[^.;:,]{0,30}?\bbelow(?=\s*$|\s*[.,;:)!?]|\s+(?:and|or|for|in|on|before)\b)"
+    r"|\b(?:later|further down) in this (?:section|file|page|document|skill)\b",
+    re.I,
+)
+STEP = re.compile(r"\b(?:see|per|as in|described in|from|end of) (?:the )?(?:step|item) (\d{1,2})\b", re.I)
+NUMBERED = re.compile(r"^(?P<indent> *)(\d{1,3})[.)] +\S")
 
 
 def starts_block(line: str) -> bool:
@@ -87,6 +107,35 @@ def in_list(lines: list[str | None], at: int) -> bool:
     return False
 
 
+def is_ahead(lines: list[str | None], at: int, step: int) -> bool:
+    """Whether numbered item STEP of the list around line AT starts after it."""
+    for line in lines[at + 1:]:
+        if line is None:
+            continue
+        if HEADING.match(line):
+            return False
+        item = NUMBERED.match(line)
+        if item and int(item.group(2)) == step:
+            return True
+        if item and int(item.group(2)) == 1 and not item.group("indent"):
+            return False
+    return False
+
+
+def forward_pointer(lines: list[str | None], at: int) -> str | None:
+    """The words of line AT that send a reader to later text, if any."""
+    line = lines[at]
+    for skipped in (CODE_SPAN, LINK, QUOTED):
+        line = skipped.sub(blank_out, line)
+    pointer = POINTER.search(line)
+    if pointer:
+        return pointer.group(0)
+    for step in STEP.finditer(line):
+        if is_ahead(lines, at, int(step.group(1))):
+            return step.group(0)
+    return None
+
+
 def scan(text: str, wanted: set[int]) -> list[tuple[int, str]]:
     """Each (1-based line, message) for the wanted lines of one file."""
     lines = prose_lines(text)
@@ -111,6 +160,9 @@ def scan(text: str, wanted: set[int]) -> list[tuple[int, str]]:
         near = " ".join(filter(None, lines[max(0, number - 4):number + 1]))
         if interval and len(CLOCK.findall(near)) < 2:
             found.append((number, f'"{interval.group(0)}" states an elapsed time; give the time of each event'))
+        pointer = forward_pointer(lines, number - 1)
+        if pointer:
+            found.append((number, f'"{pointer}" points to later text; move that text up, or link it'))
     return found
 
 

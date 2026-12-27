@@ -3145,6 +3145,10 @@ class StructuredReviewDataTests(unittest.TestCase):
                             payload("NOT_CLEAN", []))
         self.assertEqual(self.classify(c), "not-clean")
 
+    def test_payload_with_neither_verdict_withholds_clean_prose(self):
+        c = verdict_comment("**Ready for merge**", payload("SKIPPED", []))
+        self.assertEqual(self.classify(c), "ambiguous")
+
     def test_findings_block_despite_clean_verdict(self):
         c = verdict_comment("**Ready for merge**",
                             payload("CLEAN", [{"title": "boom"}]))

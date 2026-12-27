@@ -271,4 +271,35 @@ def payload_is_clean(payload: Optional[Dict[str, Any]]) -> bool:
     return normalize_verdict(payload.get("verdict")) in CLEAN_VERDICTS
 
 
+def payload_in_unclosed_fence(body: str) -> bool:
+    """True when a payload opener sits in a code fence left open to the end.
+
+    :func:`extract_structured_review` skips it as quoted text, which is right
+    for a closed fence. A fence nobody closed may have swallowed the review's
+    real payload: a closing fence line indented four spaces does not close
+    one, for example (ai-config#4426).
+    """
+    _, _, orphans = find_fence_spans(body)
+    if not orphans:
+        return False
+    fenced = "\n".join(body.split("\n")[min(orphans):])
+    return _PAYLOAD_OPEN_RE.search(fenced) is not None
+
+
+def payload_withholds_clean(body: str) -> bool:
+    """True when the payload stops *body*'s prose from reading as clean.
+
+    That is a payload whose verdict neither clears nor blocks, such as
+    ``SKIPPED``, or one lost in a fence that was never closed. Either way the
+    reviewer's structured answer is not a clean one, so the prose may not
+    supply it (ai-config#4426).
+    """
+    payload = extract_structured_review(body)
+    if payload is not None:
+        verdict = normalize_verdict(payload["verdict"])
+        if verdict not in CLEAN_VERDICTS | NOT_CLEAN_VERDICTS:
+            return True
+    return payload_in_unclosed_fence(body)
+
+
 extract_review_payload = extract_structured_review

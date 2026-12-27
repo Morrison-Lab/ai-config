@@ -1391,6 +1391,11 @@ def classify_verdict_body(body, head_oid, payload_stripped=False):
     # answer in.
     _, body_unreadable = blank_comment_regions(body)
     payload_unreadable = payload_unreadable or body_unreadable or payload_stripped
+    # A payload that neither clears nor blocks, such as `SKIPPED`, says the
+    # review reached no verdict, so its prose may not clear either (ai-config#4426).
+    if structured is not None:
+        payload_unreadable |= normalize_payload_verdict(structured.get("verdict")) \
+            not in PAYLOAD_CLEAN_VERDICTS | PAYLOAD_NOT_CLEAN_VERDICTS
 
     # Blocking first, and once: a payload that blocks does so whether or not
     # it carries `schema_version`, so the two tests the fast path used to run

@@ -93,9 +93,12 @@ class HookBudget(unittest.TestCase):
                 self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
     def test_text_for_readers_only_fails(self):
-        out = self.split(("Bash", {"_note_blocks": ["b"]}))
-        self.assertEqual(out.returncode, 1)
-        self.assertIn("hook-notes.json", out.stdout)
+        for extra in ({"why": "x" * (mod.MAX_WHY + 1)}, {"_note_blocks": ["b"]}):
+            with self.subTest(extra=list(extra)):
+                out = self.split(("Bash", extra))
+                self.assertEqual(out.returncode, 1)
+                self.assertIn("hook-notes.json", out.stdout)
+        self.assertEqual(self.split(("Bash", {"why": "x" * mod.MAX_WHY})).returncode, 0)
 
     def test_every_note_names_a_registered_hook(self):
         hooks_dir = SCRIPT.parent.parent / "hooks"

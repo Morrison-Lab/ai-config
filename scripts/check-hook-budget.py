@@ -28,7 +28,7 @@ Shrinking the list (retiring a superseded hook, merging matchers, moving
 text to hooks/hook-notes.json) is the way to make room.
 
 It also fails on text that belongs in hooks/hook-notes.json, which nothing loads:
-any `_note` key.
+a `why` over MAX_WHY characters, or any `_note` key.
 
 It also fails when one PreToolUse entry is bound twice, since one group with a
 joined matcher (`Write|Edit`, `mcp__github__.*|Bash`) does the same work with
@@ -54,6 +54,7 @@ DEFAULTS = [ROOT / "hooks" / "hooks.json",
 # the byte budget came down to the measured size (ai-config#7648).
 MAX_ENTRIES = 360
 MAX_BYTES = 342_216
+MAX_WHY = 1000
 
 
 def measure(path: Path) -> tuple[int, int]:
@@ -95,6 +96,9 @@ def long_text(path: Path) -> list[str]:
     for groups in json.loads(path.read_bytes())["hooks"].values():
         for hook in (h for group in groups for h in group["hooks"]):
             name = hook.get("script") or hook.get("command")
+            why = len(hook.get("why") or "")
+            if why > MAX_WHY:
+                found.append(f"{name}: `why` has {why} characters, over {MAX_WHY}")
             found += [f"{name}: `{key}`" for key in hook if key.startswith("_note")]
     return found
 

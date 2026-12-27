@@ -117,7 +117,7 @@ One copy has loaded at up to 342,216 bytes, and a thread with one copy of 361,86
 
 - **Do:** bind a hook that covers several named tools with one `|` matcher (`"Write|Edit|NotebookEdit"`, `"mcp__github__.*|Bash"`), which is one entry.
 - **Do:** make room for a new hook by retiring a superseded one or moving text to `hooks/hook-notes.json`, and run `python3 scripts/check-hook-budget.py` before pushing.
-- **Do:** keep a `why` in `hooks/hooks.json` short, and put a longer account, or a note on how the hook behaves, in `hooks/hook-notes.json` under the script's name.
+- **Do:** keep a `why` in `hooks/hooks.json` to 1,000 characters, which the check enforces, and put a longer account, or a note on how the hook behaves, in `hooks/hook-notes.json` under the script's name.
   Nothing loads that file, so its text does not count toward the list.
 - **Don't:** repeat the same entry under `Write`, `Edit` and `NotebookEdit`, which is three.
   The check fails that too, for `Bash` and pattern matchers as well ([#7232](https://github.com/Morrison-Lab/ai-config/issues/7232)).

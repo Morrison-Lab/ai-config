@@ -643,16 +643,6 @@ Read the diff; do not report `hooks/run-cc-safety-net.py`'s verdict as your find
 On a diff that moves `hooks/cc-safety-net.pin.json`, check that `version` and `integrity` change together and that the PR reports a live run of `hooks/test-run-cc-safety-net.py`.
 See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#the-base-guard-cc-safety-net).
 
-## Removing the folder a session stands in
-
-On a transcript, script or skill that removes or moves a folder, check that the shell is not inside it, and that no earlier lone `cd` left the session there.
-Look hardest at the forms `hooks/no-removing-session-folder.py` does not read:
-`find`, `xargs`, PowerShell, an interpreter's delete call, script files and computed paths.
-On a transcript that leaves a finished branch unpushed in a temporary worktree, flag it.
-Read the command and the transcript;
-do not report the hook's silence as your finding.
-See [`shared-git-state`](../../shared/workflow/shared-git-state.md#the-sessions-own-working-folder).
-
 ## Isolation and bundled approvals
 
 On a diff, script or brief that starts an agent without permission prompts, check that it runs in a container, a virtual machine or the sandbox runtime, and which credentials it can read there.
@@ -1988,6 +1978,12 @@ Flag a survivor that a realistic input would tell apart from the original, and g
 Do not report the printed list as your finding: an equivalent mutant and a redundant guard also survive,
 and only a reader can tell.
 Flag a claim of "all killed" that gives no count of mutants attempted.
+
+## Working folder removed
+
+On a transcript, check each removal of a folder or worktree against the session's working folder at that time, which a lone `cd` moves.
+Report a removal that took it away, and any work in the container that was not pushed by then.
+`hooks/no-remove-working-folder.py` denies the forms it can read, and not `find -delete`, `xargs rm`, or a script ([ai-config#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)).
 
 ## Link to a comment, review, run or job
 

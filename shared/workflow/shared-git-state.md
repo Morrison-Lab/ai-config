@@ -49,7 +49,7 @@ A cloud session locked itself out this way after a lone `cd` into a temporary wo
 - **Do:** push a finished branch as soon as it is finished, not when its turn to merge comes.
 - **Don't:** `cd` into a temporary worktree, or any folder you will remove later, outside a subshell.
 
-`hooks/no-removing-session-folder.py` denies `git worktree remove` or `move`, a recursive `rm`, `rmdir` and `mv` when the target is, or contains, the session's working folder or the folder it started in.
+`hooks/no-remove-working-folder.py` denies `git worktree remove` or `move`, a recursive `rm`, `rmdir` and `mv` when the target is, or contains, the session's working folder or the folder it started in.
 It does not read `find`, `xargs`, PowerShell, an interpreter's delete call, a script file,
 an unquoted `$(...)`, or a variable the command's own text does not settle,
 so check those by hand ([ai-config#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)).

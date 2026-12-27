@@ -72,6 +72,14 @@ Command-position matching plus heredoc-body stripping follow
 constantly, and an unanchored matcher would fire on (or, worse, discharge
 on) prose about the rule it enforces.
 
+ONCE PER ISSUE AND STATE
+------------------------
+A thread that named another issue in a recap got the same note on every edit
+until it ended (ai-config#6396). So one transcript gets one note per issue and
+per state of its two checks: running one of the checks, or finding the issue
+closed, is a new state and may speak once more. Which issue a thread is working
+on is not decidable from its text, so a wrong guess now costs one note.
+
 INSIDE A SUBAGENT
 -----------------
 The payload's `transcript_path` names the PARENT's file (ai-config#2496). Read
@@ -89,10 +97,12 @@ fire.
 from __future__ import annotations
 
 import functools
+import hashlib
 import json
 import os
 import re
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -867,6 +877,21 @@ def warning_payload(verdict):
     return res
 
 
+def first_time(transcript, verdict):
+    """True the first time this transcript reaches this issue and check state."""
+    state = (transcript, issue_label(verdict["issue"]), verdict["kind"],
+             verdict["view_after"], verdict["fetch_after"])
+    key = hashlib.sha256(repr(state).encode()).hexdigest()[:16]
+    sentinel = os.path.join(tempfile.gettempdir(), f".claude-stale-issue-{key}")
+    try:
+        open(sentinel, "x", encoding="utf-8").close()
+    except FileExistsError:
+        return False
+    except OSError as exc:  # no marker: repeat the note rather than lose it
+        print(f"warn-stale-issue-edit: cannot write {sentinel} ({exc})", file=sys.stderr)
+    return True
+
+
 def _read_payload() -> tuple[dict, bool]:
     """Parse payload from sys.argv (--dry-run / --simulate) or sys.stdin."""
     args = sys.argv[1:]
@@ -909,7 +934,7 @@ def main():
         if entries is None:
             return 0
         verdict = evaluate(entries)
-        if not verdict:
+        if not verdict or not (is_dry_run or first_time(transcript, verdict)):
             return 0
         print(json.dumps(warning_payload(verdict)))
     except Exception:

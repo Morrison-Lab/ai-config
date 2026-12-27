@@ -670,7 +670,13 @@ class Denies(unittest.TestCase):
                     "D=/tmp/x; E=1 bash -c 'chmod -R 755 \"$D/\"'",
                     "D=/tmp/x; export E=1; bash -c 'chmod -R 755 \"$D/\"'",
                     "D=/tmp/x; bash -c \"sh -c 'chmod -R 755 \\$D/'\"",
-                    "D=/tmp/x; bash -c 'chmod -R 755 \"$D/etc\"'"):
+                    "D=/tmp/x; bash -c 'chmod -R 755 \"$D/etc\"'",
+                    "D=/tmp/x; export LOG=${D}/log; bash -c 'chmod -R 755 \"$D/\"'",
+                    "D=/tmp/x; export M=\"clean D now\"; bash -c 'chmod -R 755 \"$D/\"'",
+                    "D=/tmp/x; echo export D; bash -c 'chmod -R 755 \"$D/\"'",
+                    "D=/tmp/x; export D; export -n D; bash -c 'chmod -R 755 \"$D/\"'",
+                    "echo 'set -a'; D=/tmp/x; bash -c 'chmod -R 755 \"$D/\"'",
+                    "D=/tmp/x; bash -c 'chmod -R 755 \"$D/\"'; export D"):
             with self.subTest(cmd):
                 self.assert_denied(cmd)
 
@@ -1045,6 +1051,10 @@ class Allows(unittest.TestCase):
                     "declare -x D=/tmp/x; bash -c 'chmod -R 755 \"$D/\"'",
                     "declare -r -x D=/tmp/x; bash -c 'chmod -R 755 \"$D/\"'",
                     "set -a; D=/tmp/x; bash -c 'chmod -R 755 \"$D/\"'",
+                    "D=/tmp/x; export A=\"a;b\" D; bash -c 'chmod -R 755 \"$D/\"'",
+                    "D=/tmp/x; export A=\"$(printf x | head)\" D; bash -c 'chmod -R 755 \"$D/\"'",
+                    "D=/tmp/x; export A=1 \\\n  D; bash -c 'chmod -R 755 \"$D/\"'",
+                    "set -euo pipefail -a; D=/tmp/x; bash -c 'chmod -R 755 \"$D/\"'",
                     "set -o allexport; D=/tmp/x; bash -c 'chmod -R 755 \"$D/\"'",
                     "D=/tmp/x bash -c 'chmod -R 755 \"$D/y\"'",
                     "bash -c 'D=/tmp/x; chmod -R 755 \"$D/\"'",

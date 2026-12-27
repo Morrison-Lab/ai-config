@@ -484,10 +484,14 @@ python3 scripts/clean-git-plan.py --repo "$REPO" \
 python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)" --execute
 ```
 
-Read the plan's `status` when a row is not deleted:
+When a row is not deleted, read its `status` in the plan and its `why` in the second script's report:
 
-- `Live? (touched <10 min ago)`: you or another agent used the worktree just now. Run it again later.
-- `Dirty` or `Inspect`: the worktree or branch holds work the pull request did not. Look at it before anything else.
+- `Live? (touched <10 min ago)`: you or another agent used the worktree just now.
+  Run it again later.
+- `Dirty` or `Inspect`: the worktree or branch holds work the pull request did not.
+  Look at it before anything else.
+- `claim comment on PR ...`: someone asked others to hold off in the last 24 hours and has not released it.
+  If the claim is yours, post the release comment and run it again.
 
 No confirmation is needed here: the branch is this session's own, and its pull request merged.
 The rest of this step is the same work by hand, for GitLab or for a row the scripts flagged.

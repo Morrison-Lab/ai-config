@@ -113,8 +113,8 @@ at `/`), a top-level directory written in a value beside an unset name
 tree or home is not), a `-R` held in a variable (`chown $FLAGS root /usr`
 is not seen as recursive), a name assigned earlier in the command and not
 exported, when the `sh -c` text that uses it is quoted some way other than
-one plain `'...'`, or when the command names it in an `export` that comes
-too late or may not run, a `sh -c` text
+one plain `'...'`, or when an `export` of it may not run or runs only in a
+subshell, a `sh -c` text
 after `NAME=value` words, read without them too, which refuses more than
 bash runs for a single-quoted text or a `~` (`HOME=/tmp/h sh -c 'chmod -R
 u+w "$HOME"'` and `HOME=/tmp/h; chmod -R u+w ~` are judged at the real
@@ -262,11 +262,6 @@ BLOCK_CLOSE = {"fi", "done", "esac"}
 # Keywords whose own condition always runs (`if cd x; then`).
 CONDITION_OPEN = {"if", "while", "until"}
 LOOPS = {"while", "until", "for", "select"}
-# What exports a name to the shells a command starts: `export D`, `declare -x D`,
-# or `set -a`, which exports every later assignment.
-EXPORTING = re.compile(
-    r"\bexport\b([^;&|\n]*)|\b(?:declare|typeset|local|readonly)\s+(?:[-+]\w+\s+)*-\w*x\w*([^;&|\n]*)")
-ALLEXPORT = re.compile(r"\bset\s+(?:-\w+\s+)*-\w*a|\ballexport\b")
 DECLARE_BUILTINS = ("export", "local", "declare", "readonly", "typeset")
 # chmod's own short options (GNU and BSD); any other `-w` or `-x` is a mode.
 CHMOD_OPTIONS = set("cfvRHLPh")
@@ -793,20 +788,38 @@ def _nested(words):
                     if "\\$" in t or "\\`" in t]
 
 
-def _exported(command):
-    """The names COMMAND exports anywhere, or None when `set -a` exports all."""
-    if ALLEXPORT.search(command):
+def _note_exports(argv, ctx):
+    """Record in CTX the names the simple command ARGV exports to the shells
+    started after it: `export D`, `declare -x D`, or `set -a` for them all."""
+    flags = "".join(w[1:] for w in argv[1:] if re.fullmatch(r"-\w+", w))
+    if argv[:1] == ["set"]:
+        ctx["allexport"] = ctx["allexport"] or "a" in flags or "allexport" in argv
+    elif argv[:1] == ["export"] or (argv and argv[0] in DECLARE_BUILTINS and "x" in flags):
+        names = {w.partition("=")[0] for w in argv[1:] if not w.startswith(("-", "+"))}
+        if argv[0] == "export" and "n" in flags:
+            ctx["exported"] -= names
+        else:
+            ctx["exported"] |= names
+
+
+def _child_names(text, names, ctx):
+    """The NAMES that TEXT uses, as a shell started here sees them: without
+    those this command assigned and did not export. None when it sees all."""
+    used = {k: names[k] for k in _uses(text, ctx) if k in names}
+    hidden = {k for k in used if NAME.fullmatch(k) and k not in os.environ
+              and k not in ctx["exported"]}
+    if ctx["allexport"] or not hidden:
         return None
-    return {m.group(0) for pair in EXPORTING.findall(command) for words in pair
-            for m in re.finditer(r"(?<![\w$/.-])[A-Za-z_]\w*", words)}
+    return {k: v for k, v in used.items() if k not in hidden}
 
 
-def _child_names(names, ctx):
-    """NAMES as a shell started here sees them: without those this command
-    assigned and did not export, or None when it sees them all."""
-    hidden = {k for k in names if NAME.fullmatch(k) and k not in os.environ
-              and k not in (ctx["exported"] or ())} if ctx["exported"] is not None else None
-    return {k: names[k] for k in names if k not in hidden} if hidden else None
+def _uses(text, ctx):
+    """The names whose value can change how TEXT is read."""
+    if text not in ctx["uses"]:
+        ctx["uses"][text] = sorted({m.group(1) or m.group(2) for m in VARIABLE.finditer(text)
+                                    if m.group(1) or m.group(2)}
+                                   | {WEAK_PWD} | ({"HOME"} if "~" in text else set()))
+    return ctx["uses"][text]
 
 
 def _scan(piece, cwd, home, outer, level=0, ctx=None):
@@ -825,7 +838,7 @@ def _scan(piece, cwd, home, outer, level=0, ctx=None):
     and the first way's names.
     """
     ctx = {"seen": set(), "work": 0, "split": {}, "uses": {},
-           "exported": _exported(piece)} if ctx is None else ctx
+           "exported": set(), "allexport": False} if ctx is None else ctx
     if not PROGRAM_TEXT.search(re.sub(r"[\\'\"]", "", piece)):
         return None  # no chown, chmod or chgrp anywhere in it, quotes aside
     if piece not in ctx["split"]:
@@ -876,6 +889,7 @@ def _scan(piece, cwd, home, outer, level=0, ctx=None):
         while lead and lead[0] in ("time", "-p", "command", "builtin"):
             lead = lead[1:]
         lead = _without_redirects(lead)  # `pushd d >/dev/null` has one operand
+        _note_exports(lead, ctx)
         is_cd = bool(lead) and lead[0] in ("cd", "pushd", "popd")
         count = sum(w.count(SUB) for w in argv)
         shell_texts = _nested(words)
@@ -904,7 +918,7 @@ def _scan(piece, cwd, home, outer, level=0, ctx=None):
                 # (`sudo`, `env -i`) may drop them: read it both ways.
                 readings = [ChainMap(prefix, assigned), assigned] if prefix else [assigned]
                 if k >= first_shell and f"'{text}'" in piece:
-                    child = _child_names(assigned, ctx)
+                    child = _child_names(text, assigned, ctx)
                     readings += [] if child is None else [ChainMap(prefix, child)]
                 for names in readings:
                     hit = _nested_hit(text, None if over else here, home, names, level, ctx)
@@ -1031,11 +1045,7 @@ def _nested_hit(text, here, home, names, level, ctx):
     """`_scan` of a nested TEXT, unless it is past MAX_DEPTH or read already."""
     if level >= MAX_NESTED:
         here = None  # deeper texts are read once, with no directory
-    if text not in ctx["uses"]:
-        ctx["uses"][text] = sorted({m.group(1) or m.group(2) for m in VARIABLE.finditer(text)
-                                    if m.group(1) or m.group(2)}
-                                   | {WEAK_PWD} | ({"HOME"} if "~" in text else set()))
-    names = {k: names[k] for k in ctx["uses"][text] if k in names}
+    names = {k: names[k] for k in _uses(text, ctx) if k in names}
     key = (text, here, repr(sorted(names.items())))
     if level >= MAX_DEPTH or key in ctx["seen"]:
         return None

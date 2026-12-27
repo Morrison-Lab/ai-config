@@ -14,6 +14,7 @@ Every rule here serves these three, each an act you can observe:
 
   Don't be lazy;
   be proactive, detail-oriented, and [thorough but not convoluted, efficient but not lazy](shared/principles/thorough-not-convoluted.md).
+
 ## Instruction layering
 
 `AGENTS.md` is the compact, unconditional cross-agent contract.

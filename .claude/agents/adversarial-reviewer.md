@@ -27,7 +27,9 @@ Given a review target (typically the branch diff `git diff origin/<default-branc
 Do not review what is left: report the command and its output as a `[Defect]` finding with the verdict `Needs more work`,
 and say whether `git status --short` shows uncommitted changes.
 A review of nothing and a review of good work read the same to the caller ([ai-config#3118](https://github.com/Morrison-Lab/ai-config/issues/3118)).
-The one exception is a brief that asks you to confirm an empty diff, as after a revert.
+There are two exceptions: a brief that asks you to confirm an empty diff, as after a revert,
+and a brief that names a plan file, which has no diff yet (see "When the target is a plan").
+For a plan, stop only if the file is missing or empty.
 
 Otherwise:
 

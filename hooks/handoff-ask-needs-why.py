@@ -284,6 +284,11 @@ LEAD = (
 ACTOR = re.compile(
     r"\b(?:yourself|on\s+you|over\s+to\s+you|your\s+(?:click|press|tap|hands?))\b", re.I)
 ACTOR_STEP = re.compile(r"\b" + VERB + r"\b", re.I)
+# A button the agent presses through the API: "Click Squash and merge" (ai-config#5062).
+BUTTON = (
+    r"(?:press|click|tap|hit)\s+(?:on\s+)?(?:the\s+)?(?:green\s+)?[`'\"*]*"
+    r"(?:(?:squash|rebase)\s+and\s+)?(?:merge|re-?run|approve)\b"
+)
 HANDOFF = re.compile(
     LEAD + FILLER + r"(?:" + VERB + r"|" + VERB_ING + r")\b"
     r"|\bwould\s+you\s+mind\s+" + FILLER + VERB_ING + r"\b"
@@ -292,8 +297,7 @@ HANDOFF = re.compile(
     r"|\bif\s+you\s+" + FILLER + VERB + r"\b[^.!?\n]{0,120}?,\s*(?:I'll|I\s+will|I\s+can|I'd|then\s+I)\b"
     r"|\b(?:once|when|after)\s+you(?:'ve|\s+have)\s+"
     r"(?:merged|pushed|pressed|clicked|re-?run|restarted|deployed|rebased|installed|deleted)\b"
-    r"|(?:^|[\n:])\s*(?:press|click|tap|hit)\s+(?:on\s+)?(?:the\s+)?(?:green\s+)?[`'\"*]*"
-    r"(?:merge|re-?run|approve)\b",
+    r"|(?:(?:^|[\n:])\s*|\byou\s+(?:can|could|may)\s+" + FILLER + r")" + BUTTON,
     re.I)
 # Quoted words are someone else's: a blockquote line or a double-quoted span.
 QUOTED = re.compile(r"^[ \t]*>.*$|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d", re.M)

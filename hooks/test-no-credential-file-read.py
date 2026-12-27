@@ -52,6 +52,7 @@ DENIED = [
     "/usr/bin/timeout 5 cat ~/.netrc", "/usr/bin/xargs cat ~/.netrc", "command /usr/bin/xargs -n 1 cat ~/.netrc",
     "/usr/bin/xargs -P 4 /bin/sh -c 'cat ~/.netrc'", "/usr/bin/env A=1 /bin/bash -c 'cat ~/.netrc'",
     "setsid cat ~/.netrc", "flock /tmp/l cat ~/.netrc", "watch -n 5 cat ~/.netrc",
+    "< ~/.netrc cat", "2>/dev/null cat ~/.netrc", "echo \"$(<~/.netrc)\"", "echo $(< ~/.netrc)",
     "ALLOW_CREDENTIAL_READ=1 cd ~/.config/canvas && cat token",  # it lifts one command, and `cd` still moves
     "nice -n 5 timeout -k 5 10 bash -c 'cat ~/.netrc'", "xargs -P 4 -n 1 -I {} timeout -k 5 10 cat ~/.netrc",
     "timeout 5 cat ~/.netrc", "nice -n 5 /bin/cat ~/.netrc", "sudo -u me cat ~/.netrc",
@@ -79,6 +80,7 @@ ALLOWED = [
     "cat >> ~/.env <<EOF\nA=1\nEOF", "cat .env.example > ~/.env", "cat a &> ~/.env",
     "grep -q '^KEY=' ~/.env && echo set", "grep -ic KEY ~/.env", "rg --count KEY ~/.env",
     "bash -c 'curl -n https://x'", "bash deploy.sh", "eval \"$(ssh-agent -s)\"",
+    "curl -K - < ~/.netrc", "TOKEN=$(<~/.netrc)", "while read l; do :; done < ~/.netrc", "> ~/.netrc cat a",
     "grep -q \"$(cat ~/.netrc)\" notes.md", "grep \"$(cat ~/.netrc)\" notes.md",  # the token is a search pattern
     "grep -f ~/.netrc notes.md",  # reads patterns from the file and prints lines of notes.md
     "timeout 5 curl -n https://x", "for f in a b; do cat $f; done", "sudo cp ~/.netrc /root/",

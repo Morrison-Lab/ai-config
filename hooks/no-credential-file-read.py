@@ -19,6 +19,7 @@ missing from WRAPPERS is not a gap to chase one at a time. Code given
 to `python3 -c` or `perl -e` is not read, because a script that opens a token
 to use it looks the same as one that prints it, and `xargs` does not see the
 paths it reads from a pipe. A heredoc fed to `bash` is not read either.
+ai-config#7644 lists the forms left out, and says when to add one.
 """
 
 from __future__ import annotations
@@ -107,12 +108,15 @@ def _printed_commands(tokens, cwd):
     frames = [{"argv": [], "printed": True, "cwd": cwd}]
     prev = None
     for tok in tokens:
-        if not is_operator_token(tok):
+        if not is_operator_token(tok) and tok != "(<":
             frames[-1]["argv"].append(tok)
             prev = tok
             continue
         for ch in tok:
             top = frames[-1]
+            if ch in "<>":  # `(<`, as in `$(<file)`: a redirection starts the command
+                top["argv"].append(ch)
+                continue
             if ch == "(" and prev and prev.endswith("$"):
                 outer = _program(top["argv"])[0]
                 frames.append({"argv": [], "printed": top["printed"]
@@ -162,11 +166,20 @@ def _nested_scripts(name, argv, args):
     return [text for k in starts for text in nested_shell_commands(argv[k:])]
 
 
-def _without_outputs(args):
-    """`args` with each output redirection and its target file dropped."""
-    out = [k for k, a in enumerate(args) if ">" in a and set(a) <= set("<>&|")]
-    dropped = {*out, *(k + 1 for k in out)}
-    return [a for k, a in enumerate(args) if k not in dropped]
+def _split_redirections(argv):
+    """(the command's words, the files it reads with `<`); a redirection may stand anywhere."""
+    words, sources, i = [], [], 0
+    while i < len(argv):
+        if not set(argv[i]) & set("<>") or set(argv[i]) - set("<>&|"):
+            words.append(argv[i])
+            i += 1
+            continue
+        if words and words[-1].isdigit():  # the descriptor of `2>`
+            words.pop()
+        if argv[i] in ("<", "<>"):
+            sources += argv[i + 1:i + 2]
+        i += 2
+    return words, sources
 
 
 def _prints_no_line(name, args):
@@ -181,6 +194,7 @@ def offending_bash_path(command, cwd):
     start = cwd
     for argv, frame in _printed_commands(tokens or [], start):
         cwd = frame["cwd"]
+        argv, sources = _split_redirections(argv)
         name, args = _program(argv)
         if name in CHANGES_DIR:
             # A target this cannot resolve (`$X`, `popd`) counts as the starting directory.
@@ -192,7 +206,6 @@ def offending_bash_path(command, cwd):
             hit = offending_bash_path(script, cwd)
             if hit:
                 return hit
-        args = _without_outputs(args)
         if _prints_no_line(name, args):
             continue
         if name in PATTERN_FIRST:  # drop option values and the search pattern
@@ -206,9 +219,9 @@ def offending_bash_path(command, cwd):
                 hit = offending_bash_path(inner, cwd)
                 if hit:
                     return hit
-        if name not in READERS and not (name == "cp" and args and args[-1] in TERMINALS):
+        if argv and name not in READERS and not (name == "cp" and args and args[-1] in TERMINALS):
             continue
-        for arg in args:
+        for arg in [*args, *sources]:
             if is_credential_path(arg, cwd):
                 return arg
     return None

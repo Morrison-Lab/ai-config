@@ -502,7 +502,9 @@ committed pass.
    **CAUTION:** keeping the push in its own call is what makes the commit durable before anything can refuse the push.
    If you do chain them and the call is **denied**, *nothing* was committed -- verify with `git status` / `git log` before any `git reset --hard`, or you'll silently discard the still-uncommitted edits.
 
-   **After the PR merges**, remove the worktree so it doesn't accumulate:
+   **After the PR merges**, remove the worktree so it doesn't accumulate.
+   If the session stands in it, `cd` to the main checkout in a call of its own first
+   ([#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)):
    `git -C "$repo" worktree remove "../ai-config-worktrees/<branch>"` (the
    `post-merge` skill's own tidy step does this automatically).
 

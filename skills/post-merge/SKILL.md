@@ -442,9 +442,11 @@ conflicting PR can sit in `UNKNOWN` and get missed if you filter for
    # If origin/<branch> already carries an equivalent fix, stop here — don't push.
    git diff HEAD origin/<branch>   # empty/equivalent means the bot beat you to it
    git push origin <branch>   # PUSH — only if the remote hasn't moved
-   cd -
-   git worktree remove .claude/worktrees/pr-<N>
    ```
+   Then leave the worktree in a call of its own, `cd <main checkout>`,
+   and in the next call run `git worktree remove .claude/worktrees/pr-<N>`.
+   Keep the local branch: this pull request is still open, so the branch is not merged.
+
 8. **Unclaim** with a brief resolution summary:
    ```bash
    gh pr comment <N> --body "Conflict resolved — branch is now mergeable. <one-line summary of what conflicted and how it was resolved>
@@ -567,14 +569,24 @@ presence of a submodule, not by uncommitted state. Confirm clean with
 <path>` is the correct move here, not a sign of misclassification.
 
 **Running from within the worktree:** if post-merge fires while the shell is
-inside the worktree being tidied, `git worktree remove <path>` fails ("cannot
-remove the currently checked out worktree") and `git checkout main` is blocked
-(worktrees are locked to their branch). Use the repo root instead:
+inside the worktree being tidied, `git checkout main` is blocked (worktrees are
+locked to their branch).
+Removing the folder the session stands in makes every later tool call fail
+([#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)),
+and `hooks/no-remove-working-folder.py` refuses it.
+Read both paths, then leave in a call of its own, then remove:
 
 ```bash
-REPO="$(git rev-parse --git-common-dir)/.."             # main checkout root
-git -C "$REPO" worktree remove "$(git rev-parse --show-toplevel)"   # worktree root
-git -C "$REPO" branch -d <merged-branch>
+git worktree list   # the first path is the main checkout
+```
+
+```bash
+cd <main checkout>
+```
+
+```bash
+git worktree remove <worktree path>
+git branch -d <merged-branch>
 ```
 
 **Stale is not diverged, and the two need opposite responses --- check which

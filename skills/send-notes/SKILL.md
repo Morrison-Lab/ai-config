@@ -170,8 +170,10 @@ gh pr create --repo Morrison-Lab/<repo> --base main --head notes/<slug> \
 
 ### 6. Wrap Up
 
-- Once the PR is merged into `main`, remove any temporary worktree or clone:
-  `git -C "$repo_path" worktree remove "$wt"` (or `rm -rf "$tmp_dir"`).
+- Once the PR is merged into `main`, `cd` out of any temporary worktree or clone in a call of its own
+  ([#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)), then remove it:
+  `git worktree remove <worktree path>` from the repository's main checkout (or `rm -rf <clone path>`).
+  Write the paths out, since a later call does not keep the variables step 4 set.
 
 ## Relationship to other skills
 

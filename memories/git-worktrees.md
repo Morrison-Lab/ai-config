@@ -10,8 +10,9 @@ there.
   shell in the **original** checkout.
   Subsequent bare git commands (`git checkout`,
   `git merge`, etc.) run against the original checkout, not the new worktree.
-- Always follow `git worktree add <path> …` with `cd <path>` before any further
-  git work inside that worktree.
+- Run further git work there as `git -C <path>`, with absolute paths for files.
+  A `cd` into the worktree moves the session into a folder you will later remove
+  ([`shared-git-state`](../shared/workflow/shared-git-state.md#the-sessions-own-working-folder)).
 - When creating a worktree to fix a **conflict caused by a squash-merge on main**,
   `git fetch origin main <branch>` (both refs) **before** `git worktree add` so
   the squash commit is present when you merge.
@@ -44,7 +45,8 @@ there.
   `find ... -exec rm -rf` (`find.exec-rm-recursive-force`),
   and `xargs rm -rf` over a list file (`xargs.rm-recursive-force-dynamic`).
   Measured 2026-11-30 on a Linux desktop whose home is on NFS.
-  - **Do:** leave the session's own worktree in place, or `cd` out in a separate call before removing it
+  - **Do:** leave the worktree the session started in where it is.
+    `cd` out in a separate call before removing any other worktree you are inside
     ([`shared-git-state`](../shared/workflow/shared-git-state.md#the-sessions-own-working-folder)).
     `hooks/no-removing-session-folder.py` denies the removal.
   - **Do:** for a bulk delete outside the working tree, give the user the one-line command to run.

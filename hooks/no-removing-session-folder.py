@@ -8,19 +8,24 @@ call, the `mkdir` that would repair it included, and a restart came back to the
 same deleted folder. Nothing inside the session can undo it, so deny first.
 
 DENIES `git worktree remove` or `move`, a recursive `rm`, `rmdir` and `mv`
-when a target is, or contains, the working folder: the payload's `cwd`, or the
-folder a `cd` in the same command leaves the shell in. A `cd` away in the same
-command does not clear the payload's `cwd`, since the shell keeps the new
-folder only if the whole command succeeds.
-Not read: `find -delete`, `xargs`, PowerShell, a variable or substitution the
-text does not settle (`$PWD` and `$(pwd)` are read), a script file, and a
-relative path inside `bash -c`. No override: moving out first is always open.
-Fails open.
+when a target is, or contains, the payload's `cwd`, the folder the session
+started in (`CLAUDE_PROJECT_DIR`), or the folder a `cd` in the same command
+leaves the shell in. A `cd` away in the same command does not clear the
+payload's `cwd`, since the shell keeps the new folder only if the whole command
+succeeds.
+Reads `$PWD`, `$(pwd)`, `$(git rev-parse --show-toplevel)`, a literal
+assignment or `for` list earlier in the same command, and one brace list.
+Not read: `find`, `xargs`, PowerShell, an interpreter's delete call, a script
+file, any other variable or substitution not set in the hook's environment, and
+a relative path inside `bash -c` or a heredoc script.
+No override: a `cd` in its own call, or the removal in its own call, clears
+every case but the start folder, which is left in place. Fails open.
 Writer and reviewer layers: shared-git-state.md, adversarial-reviewer.md.
 """
 import glob
 import json
 import os
+import re
 import sys
 
 try:
@@ -28,7 +33,8 @@ try:
         os.path.realpath(__file__))), "scripts", "lib"))
     from shellcmd import (COMMAND_WRAPPERS, ENV_ASSIGNMENT, SHELL_KEYWORDS,
                           WRAPPER_ARG_WINDOW, commands_with_dir, git_target,
-                          shell_c_expansions, without_redirections)
+                          shell_c_expansions, stdin_shell_scripts,
+                          without_redirections)
 except Exception as _exc:  # broken install: say so and pass
     print(f"no-removing-session-folder: not evaluating ({_exc})", file=sys.stderr)
     commands_with_dir = None
@@ -36,12 +42,24 @@ except Exception as _exc:  # broken install: say so and pass
 SHELL_TOOLS = ("Bash", "bash", "run_command", "execute_command", "terminal", "shell")
 PROGRAMS = ("git", "rm", "rmdir", "mv")
 
-DENY = ("Blocked: `{segment}` would remove or move `{target}`, which holds this session's "
-        "working folder `{cwd}`. Without that folder every later Bash, Read and Write call "
-        "is refused, and a restart comes back to it. Push any finished branch there, run "
-        "`cd <another existing folder>` as its own Bash call, confirm with `pwd`, then run "
-        "this again. If the shell returns to `{cwd}`, it is where the session started: "
-        "leave it in place.")
+DENY = ("Blocked: `{segment}` would remove or move `{target}`, which holds {what} "
+        "`{folder}`. Without that folder every later Bash, Read and Write call is refused, "
+        "and a restart comes back to it. {remedy}")
+
+# `(what the folder is, how to get out)` for each way a folder is protected.
+CASES = {
+    "cwd": ("this session's working folder",
+            "Push any finished branch there, run `cd <another existing folder>` as its own "
+            "Bash call, confirm with `pwd`, then run this again."),
+    "start": ("the folder this session started in",
+              "The shell returns there, so leave it in place. Push any finished branch there."),
+    "cd": ("the folder this command's own `cd` leaves the shell in",
+           "Run the removal as a separate call, or put the `cd` and its command in `( )`."),
+}
+
+ASSIGNMENT = re.compile(r"\A([A-Za-z_][A-Za-z0-9_]*)=(.*)\Z", re.S)
+BRACES = re.compile(r"(?<!\$)\{([^{}]*,[^{}]*)\}")
+TOPLEVEL = "$(git rev-parse --show-toplevel)"
 
 
 def _program_argv(argv):
@@ -79,7 +97,10 @@ def _targets(argv, cur):
             return None
         operands = _operands(rest[3:])[1]
         return "worktree", operands[:1], where
-    options, operands = _operands(argv[1:])
+    args, into = argv[1:], False
+    if program == "mv":
+        args, into = _without_target_folder(args)
+    options, operands = _operands(args)
     if program == "rm":
         recursive = any(o == "--recursive" or (not o.startswith("--") and ("r" in o or "R" in o))
                         for o in options)
@@ -88,18 +109,81 @@ def _targets(argv, cur):
         return "rm", operands, cur
     if program != "mv":
         return None
-    into = any(o.startswith(("-t", "--target-directory")) for o in options)
-    if "-t" in options or "--target-directory" in options:
-        operands = operands[1:]  # the first operand is the option's folder
     return "mv", operands if into else operands[:-1], cur
+
+
+def _without_target_folder(args):
+    """`(args, named)`: `mv` ARGS less the folder `-t` or `--target-directory`
+    names, which is a destination rather than a source."""
+    out, named, take = [], False, False
+    for k, arg in enumerate(args):
+        if take:
+            take = False
+        elif arg == "--":
+            return out + args[k:], named
+        elif arg == "--target-directory" or re.match(r"\A-[A-Za-z]*t\Z", arg):
+            named = take = True
+        elif arg.startswith(("--target-directory=", "-t")):
+            named = True
+        else:
+            out.append(arg)
+    return out, named
+
+
+def _worktree_root(folder):
+    """The nearest folder at or above FOLDER that holds `.git`, or None."""
+    while folder != os.path.dirname(folder):
+        if os.path.exists(os.path.join(folder, ".git")):
+            return folder
+        folder = os.path.dirname(folder)
+    return None
+
+
+def _spellings(operand, settled):
+    """OPERAND with the command's literal variables and one brace list expanded."""
+    found = [operand]
+    for name, values in settled.items():
+        ref = re.compile(r"\$(?:\{%s\}|%s(?![A-Za-z0-9_]))" % (name, name))
+        found = [ref.sub(lambda _m, v=value: v, word)
+                 for word in found for value in (values if ref.search(word) else [""])]
+    out = []
+    for word in found:
+        brace = BRACES.search(word)
+        out += ([word[:brace.start()] + part + word[brace.end():]
+                 for part in brace.group(1).split(",")] if brace else [word])
+    return out
+
+
+def _settle(argv, settled):
+    """Record the literal assignments or `for` list ARGV makes."""
+    words = [w for w in argv if w not in ("do", "then", "{", "export")]
+    if words[:1] == ["for"] and words[2:3] == ["in"]:
+        values = [w for word in words[3:] for w in _spellings(word, settled)]
+        if not any("$" in v or "`" in v for v in values):
+            settled[words[1]] = values
+        return
+    pairs = [ASSIGNMENT.match(w) for w in words]
+    if pairs and all(pairs):
+        for match in pairs:
+            values = _spellings(match.group(2), settled)
+            if len(values) == 1 and "$" not in values[0] and "`" not in values[0]:
+                settled[match.group(1)] = values
+            else:
+                settled.pop(match.group(1), None)
 
 
 def _paths(operand, folder, cwd):
     """The absolute paths OPERAND names when the shell stands in FOLDER."""
-    here = folder or cwd
     for spelling in ("$(pwd)", "`pwd`", "${PWD}", "$PWD"):
-        if folder:
-            operand = operand.replace(spelling, here)
+        if spelling in operand:
+            if folder is None:  # never the hook's own PWD
+                return []
+            operand = operand.replace(spelling, folder)
+    if TOPLEVEL in operand:
+        root = folder and _worktree_root(folder)
+        if not root:
+            return []
+        operand = operand.replace(TOPLEVEL, root)
     operand = os.path.expandvars(os.path.expanduser(operand))
     if "$" in operand or "`" in operand:
         return []
@@ -127,38 +211,48 @@ def _named_worktree(operand, folder):
     last path components, or None."""
     suffix = os.sep + os.path.normpath(operand)
     while folder != os.path.dirname(folder):
-        if os.path.isfile(os.path.join(folder, ".git")):
-            return folder if folder.endswith(suffix) else None
+        # A submodule has its own `.git` file, so a miss keeps walking up.
+        if os.path.isfile(os.path.join(folder, ".git")) and folder.endswith(suffix):
+            return folder
         folder = os.path.dirname(folder)
     return None
 
 
 def _hit(command, cwd):
-    """`(segment, target, working folder)` for the first refused command, or None."""
-    for depth, piece in enumerate(shell_c_expansions(command)):
+    """`(segment, target, case, folder)` for the first refused command, or None."""
+    started = os.environ.get("CLAUDE_PROJECT_DIR") or ""
+    pieces = shell_c_expansions(command)
+    pieces += [script for script, _ in stdin_shell_scripts(command) if script not in pieces]
+    for depth, piece in enumerate(pieces):
         start = cwd if depth == 0 else None
         cmds = commands_with_dir(piece, start)
         if cmds is None:
             continue
         ending = commands_with_dir(piece + "\n:", start)
-        protected = [cwd] + [d for d in [ending[-1][1] if ending else None]
-                             if d and os.path.isdir(d)]
+        end = ending[-1][1] if ending else None
+        protected = [("cwd", cwd)]
+        if os.path.isabs(started) and os.path.isdir(started):
+            protected.append(("start", started))
+        if end and os.path.isdir(end):
+            protected.append(("cd", end))
+        settled = {}
         for argv, cur in cmds:
+            _settle(argv, settled)
             argv = _program_argv(without_redirections(argv))
             found = _targets(argv, cur) if argv else None
             if not found:
                 continue
             kind, operands, folder = found
-            for operand in operands:
+            for operand in [w for o in operands for w in _spellings(o, settled)]:
                 if kind != "worktree" and os.path.basename(operand.rstrip("/")) in (".", ".."):
                     continue  # rm, rmdir and mv refuse these themselves
                 paths = _paths(operand, folder, cwd)
                 if kind == "worktree" and not any(os.path.exists(p) for p in paths):
                     paths = [p for p in [_named_worktree(operand, cwd)] if p]
                 for path in paths:
-                    for kept in protected:
+                    for case, kept in protected:
                         if os.path.isdir(path) and _holds(path, kept):
-                            return " ".join(argv), path, kept
+                            return " ".join(argv), path, case, kept
     return None
 
 
@@ -175,11 +269,13 @@ def main() -> int:
         print(f"no-removing-session-folder: not evaluated ({exc})", file=sys.stderr)
         return 0
     if hit:
-        segment, target, kept = hit
+        segment, target, case, kept = hit
+        what, remedy = CASES[case]
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "deny",
-            "permissionDecisionReason": DENY.format(segment=segment, target=target,
-                                                    cwd=kept)}}))
+            "permissionDecisionReason": DENY.format(
+                segment=segment, target=target, what=what, folder=kept,
+                remedy=remedy.format())}}))
     return 0
 
 

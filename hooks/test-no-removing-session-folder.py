@@ -33,10 +33,14 @@ class SessionFolder(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def run_hook(self, command, cwd, tool="Bash"):
+    def run_hook(self, command, cwd, tool="Bash", started=None):
         payload = {"tool_name": tool, "cwd": str(cwd), "tool_input": {"command": command}}
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+        if started:
+            env["CLAUDE_PROJECT_DIR"] = str(started)
         proc = subprocess.run([sys.executable, str(HOOK)], input=json.dumps(payload),
-                              capture_output=True, text=True, encoding="utf-8", check=False)
+                              capture_output=True, text=True, encoding="utf-8", check=False,
+                              env=env)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         if not proc.stdout.strip():
             return None
@@ -143,6 +147,40 @@ class SessionFolder(unittest.TestCase):
         proc = subprocess.run([sys.executable, str(HOOK)], input="not json",
                               capture_output=True, text=True, encoding="utf-8", check=False)
         self.assertEqual((proc.returncode, proc.stdout), (0, ""))
+
+    def test_targets_the_command_text_settles(self):
+        wt, root = self.wt, self.root
+        self.assert_denied([
+            f'wt={wt}; git worktree remove "$wt"',
+            f'D={wt} && rm -rf "${{D}}"',
+            f'for d in {self.other} {wt}; do git worktree remove "$d"; done',
+            f"rm -rf {root}/{{wt-other,wt-split}}",
+            'git worktree remove "$(git rev-parse --show-toplevel)"',
+            f"mv {wt} -t {self.repo}",
+            f"mv -vt {self.repo} {wt}",
+            f"bash <<'EOF'\nrm -rf {wt}\nEOF",
+        ], wt)
+        self.assert_allowed([
+            f'D={self.other} && rm -rf "$D"',
+            f"mv {self.other} -t {root}",
+        ], self.sub)
+        self.assert_allowed(['cd "$elsewhere" && rm -rf "$PWD"'], wt)
+
+    def test_removal_by_name_from_inside_a_submodule(self):
+        module = self.wt / "macros"
+        module.mkdir(exist_ok=True)
+        (module / ".git").write_text("gitdir: elsewhere\n", encoding="utf-8")
+        self.assert_denied([f"git -C {self.repo} worktree remove wt-split"], module)
+
+    def test_the_start_folder_is_kept(self):
+        reason = self.run_hook(f"rm -rf {self.wt}", self.repo, started=self.wt)
+        self.assertIn("the folder this session started in", reason)
+        self.assertIsNone(self.run_hook(f"rm -rf {self.other}", self.repo, started=self.wt))
+
+    def test_a_same_command_cd_gets_its_own_remedy(self):
+        reason = self.run_hook(f"cd {self.wt} && make && rm -rf {self.wt}", self.repo)
+        self.assertIn("the folder this command's own `cd`", reason)
+        self.assertIn("separate call", reason)
 
     def test_the_reason_says_how_to_get_out(self):
         reason = self.run_hook(f"rm -rf {self.wt}", self.wt)

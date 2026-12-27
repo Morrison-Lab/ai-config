@@ -646,7 +646,8 @@ See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-ca
 ## Removing the folder a session stands in
 
 On a transcript, script or skill that removes or moves a folder, check that the shell is not inside it, and that no earlier lone `cd` left the session there.
-Look hardest at the forms `hooks/no-removing-session-folder.py` does not read: `find -delete`, `xargs`, PowerShell and script files.
+Look hardest at the forms `hooks/no-removing-session-folder.py` does not read:
+`find`, `xargs`, PowerShell, an interpreter's delete call, script files and computed paths.
 On a transcript that leaves a finished branch unpushed in a temporary worktree, flag it.
 Read the command and the transcript;
 do not report the hook's silence as your finding.

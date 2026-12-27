@@ -567,14 +567,23 @@ presence of a submodule, not by uncommitted state. Confirm clean with
 <path>` is the correct move here, not a sign of misclassification.
 
 **Running from within the worktree:** if post-merge fires while the shell is
-inside the worktree being tidied, `git worktree remove <path>` fails ("cannot
-remove the currently checked out worktree") and `git checkout main` is blocked
-(worktrees are locked to their branch). Use the repo root instead:
+inside the worktree being tidied, move out first, and remove it in a later call.
+Removing the folder the shell stands in can refuse every later tool call
+([`shared-git-state`](../../shared/workflow/shared-git-state.md#the-sessions-own-working-folder)).
+If the session started in that worktree, leave it in place.
+
+Read both paths first:
 
 ```bash
-REPO="$(git rev-parse --git-common-dir)/.."             # main checkout root
-git -C "$REPO" worktree remove "$(git rev-parse --show-toplevel)"   # worktree root
-git -C "$REPO" branch -d <merged-branch>
+git rev-parse --show-toplevel                 # the worktree root
+git rev-parse --path-format=absolute --git-common-dir   # <main checkout>/.git
+```
+
+Then run `cd <main checkout>` as a call of its own, and after it:
+
+```bash
+git worktree remove <worktree root>
+git branch -d <merged-branch>
 ```
 
 **Stale is not diverged, and the two need opposite responses --- check which

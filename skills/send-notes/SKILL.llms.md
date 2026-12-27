@@ -17,7 +17,9 @@ Morrison-Lab maintains focused notes repositories, each with a standardized 3-le
 |----|----|----|----|
 | `psw` | `Morrison-Lab/psw` | Principles of Scientific Writing | Style guide for scientific writing, grammar, conciseness, defining terms, mathematical notation, avoiding clichés, paper organization |
 | `rme` | `Morrison-Lab/rme` | Regression Models for Epidemiology | Linear/logistic/Poisson/Cox regression, confounding, effect modification, model selection, survival analysis, epidemiology study designs |
-| `mds` | `Morrison-Lab/mds` | Mathematics for Data Science | Linear algebra, multivariate calculus, optimization, matrix decompositions, vector spaces |
+| `mds` | `Morrison-Lab/mds` | Mathematics for Data Science | Algebra, convexity, single-variable calculus, integration, measures. Its old linear algebra, vector calculus and optimization pages only redirect to `lads` and `vcods` |
+| `lads` | `Morrison-Lab/lads` | Linear Algebra for Data Science | Vectors and matrices, subspaces, inner products, eigenvalues, projections, least squares, matrix factorizations |
+| `vcods` | `Morrison-Lab/vcods` | Vector Calculus and Optimization for Data Science | Gradients, Hessians, optimality conditions, convex functions, Newton’s method, gradient descent, dynamical systems |
 | `lds` | `Morrison-Lab/lds` (private) | Machine Learning for Data Science | Supervised and unsupervised learning, deep learning, classification, clustering, dimensionality reduction |
 | `pds` | `Morrison-Lab/pds` | Probability for Data Science | Random variables, probability distributions, expectations, conditioning, joint distributions, limit theorems |
 | `sds` | `Morrison-Lab/sds` | Statistics for Data Science | Statistical inference, point and interval estimation, hypothesis testing, likelihood theory, resampling, bootstrap |

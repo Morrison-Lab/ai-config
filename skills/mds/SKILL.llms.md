@@ -1,6 +1,6 @@
 # mds (alias for `send-notes` -\> `Morrison-Lab/mds`)
 
-This is a short alias to send mathematics and linear algebra content to the **Mathematics for Data Science** repo (`Morrison-Lab/mds`). Read and follow the canonical skill:
+This is a short alias to send algebra, single-variable calculus and measure theory content to the **Mathematics for Data Science** repo (`Morrison-Lab/mds`). Linear algebra goes to `Morrison-Lab/lads`, and vector calculus and optimization go to `Morrison-Lab/vcods`: `mds` holds only redirect pages for them. Read and follow the canonical skill:
 
 → **[send-notes](../../skills/send-notes/SKILL.llms.md)**
 

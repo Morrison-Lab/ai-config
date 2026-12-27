@@ -23,6 +23,12 @@ COMMENT = {"type": "assistant", "message": {"content": [
 UNRELATED = {"type": "assistant", "message": {"content": [
     {"type": "tool_use", "input": {"command": "git status --short"}}]}}
 
+GITHUB_READ = {"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "name": "mcp__github__issue_read", "input": {}}]}}
+COPY = {"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "name": "Bash",
+     "input": {"command": "cp -R ~/OneDrive/my.git notes ~/Documents/gh copies"}}]}}
+
 
 def say(text):
     return {"type": "assistant", "message": {"content": [
@@ -59,13 +65,21 @@ CASES = [
      "'I owe ... an issue' with an intervening object still warns"),
 
     # DEFERRED WORK REPORTED WITHOUT AN ISSUE (Ezra, 2026-12-09).
-    ([say("The per-chapter videos are held until the split plan settles.")],
+    ([UNRELATED, say("The per-chapter videos are held until the split plan settles.")],
      True, "'held until' with no issue warns"),
-    ([say("I'm holding the new videos until the split settles.")], True,
+    ([UNRELATED, say("I'm holding the new videos until the split settles.")], True,
      "'holding ... until' with no issue warns"),
-    ([say("That work is on hold until Ezra answers.")], True,
+    ([GITHUB_READ, say("That work is on hold until Ezra answers.")], True,
      "'on hold until' with no issue warns"),
-    ([say("Held until the split settles; tracked in #273.")], False,
+    ([say("I copied 412 files. The three grade files are held until you "
+          "decide where they go.")], False,
+     "a deferral in a session that used no repository does not warn "
+     "(ai-config#6746)"),
+    ([COPY, say("Two folders are on hold until you pick a place.")], False,
+     "a copy command naming a .git-like path is not a repository command"),
+    ([COPY, say("That defect is still unfiled.")], True,
+     "a gap called unfiled warns with no repository call too"),
+    ([UNRELATED, say("Held until the split settles; tracked in #273.")], False,
      "a deferral citing its issue does not warn"),
     ([say("The PR is held open by a required review.")], False,
      "'held open' is not a deferral"),

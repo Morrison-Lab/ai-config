@@ -409,7 +409,7 @@ cmd_worktree() {
   printf 'Work there instead of the shared checkout. Next steps:\n'
   printf '    cd %s\n' "$path"
   printf '    ai-session.sh register --id <your-id> --task "<what you are doing>"\n'
-  printf '\nRemove it when done:  git worktree remove %s\n' "$path"
+  printf '\nWhen done, cd back to the main checkout in its own call, then:  git worktree remove %s\n' "$path"
 }
 
 # ---------------------------------------------------------------------------

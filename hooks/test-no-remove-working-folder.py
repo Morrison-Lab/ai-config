@@ -18,6 +18,7 @@ WT, REPO = ROOT / "trees" / "wt", ROOT / "repo"
 FOLDERS = [WT / "sub", REPO, ROOT / "trees" / "wt2", ROOT / "with space"]
 for _folder in FOLDERS:
     _folder.mkdir(parents=True)
+(WT / ".git").touch()  # as in a linked worktree, so its top folder can be found
 
 
 def run(command, cwd=WT, tool="Bash", raw=None):
@@ -83,7 +84,11 @@ class Denies(unittest.TestCase):
                 self.assertIn("working folder", run(command))
 
     def test_from_a_folder_inside_the_target(self):
-        self.assertTrue(run("git worktree remove ROOT/trees/wt", cwd=WT / "sub"))
+        for command in ("git worktree remove ROOT/trees/wt",
+                        "git worktree remove \"$(git rev-parse --show-toplevel)\"",
+                        "rm -rf \"$(git rev-parse --show-toplevel)/sub\""):
+            with self.subTest(command=command):
+                self.assertTrue(run(command, cwd=WT / "sub"))
 
     def test_the_message_names_the_folder_and_the_way_out(self):
         reason = run("rm -rf ROOT/trees/wt")
@@ -135,6 +140,13 @@ class Allows(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertEqual(run(command), "")
+
+    def test_leaving_through_the_top_folder(self):
+        for command in (
+                "cd \"$(git rev-parse --show-toplevel)/..\" && git worktree remove ROOT/trees/wt",
+                "cd \"$(git rev-parse --show-toplevel)\" && rm -rf sub"):
+            with self.subTest(command=command):
+                self.assertEqual(run(command, cwd=WT / "sub"), "")
 
     def test_a_sibling_whose_name_starts_the_same(self):
         self.assertEqual(run("rm -rf ROOT/trees/wt", cwd=ROOT / "trees" / "wt2"), "")

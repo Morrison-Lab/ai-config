@@ -57,9 +57,10 @@ OVERRIDE = "ALLOW_REMOVE_WORKING_FOLDER"
 RECURSIVE = re.compile(r"-[A-Za-z]*[rR][A-Za-z]*|--recursive")
 VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)(?::?[-?=][^}]*)?\})")  # `$D`, `${D}`, `${D:?}`
 ASSIGNMENT = re.compile(r"(\w+)=(.*)", re.S)
-# A command that prints the working folder, or its repository's top, which holds that folder.
-PRINTS_FOLDER = re.compile(r"\$\(\s*(?:pwd|git rev-parse --show-toplevel)\s*\)"
-                           r"|`(?:pwd|git rev-parse --show-toplevel)`")
+# Commands that print a folder known before they run, and the name each is read as.
+PRINTS_FOLDER = ((re.compile(r"\$\(\s*pwd\s*\)|`pwd`"), "${PWD}"),
+                 (re.compile(r"\$\(\s*git rev-parse --show-toplevel\s*\)"
+                             r"|`git rev-parse --show-toplevel`"), "${GIT_TOP}"))
 DECLARERS = {"export", "declare", "local", "readonly", "typeset"}
 REMOVERS = {"rm", "rmdir", "mv", "git"}
 # `mv`'s option for the folder to move into; that folder is the next word when nothing follows it.
@@ -145,11 +146,21 @@ def _expand(path, where, names):
     return [os.path.realpath(p) for p in (glob.glob(path) or [path])]
 
 
+def _git_top(where):
+    """The top folder of the repository WHERE is in, or None."""
+    while not os.path.exists(os.path.join(where, ".git")):
+        if where == os.path.dirname(where):
+            return None
+        where = os.path.dirname(where)
+    return where
+
+
 def _record_names(argv, where, names):
-    """Add ARGV's assignments, also under `export`, to NAMES, and set PWD."""
-    names.pop("PWD", None)
-    if where:
-        names["PWD"] = where
+    """Add ARGV's assignments, also under `export`, to NAMES, and set PWD and GIT_TOP."""
+    for name, folder in (("PWD", where), ("GIT_TOP", where and _git_top(where))):
+        names.pop(name, None)
+        if folder:
+            names[name] = folder
     for word in argv:
         found = ASSIGNMENT.fullmatch(word)
         if found:
@@ -176,7 +187,8 @@ def _steps(line, start, names):
 def _targets(line, start, names, depth=0):
     """`(targets, end)`: each path LINE removes with the folders it names, and where LINE ends."""
     targets, end = [], start
-    line = PRINTS_FOLDER.sub("${PWD}", line)
+    for printed, name in PRINTS_FOLDER:
+        line = printed.sub(name, line)
     for argv, where, known in _steps(line, start, dict(names)):
         end = where
         if env_value(strip_env(argv)[0], OVERRIDE) == "1":

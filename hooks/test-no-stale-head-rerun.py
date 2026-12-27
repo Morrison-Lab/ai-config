@@ -108,6 +108,8 @@ CASES = [
     ("viewing the run", bash("gh run view 1 -R o/r"), None),
     ("a rerun only quoted", bash("echo 'gh run rerun 1 -R o/r'"), None),
     ("a run id in a variable", bash("gh run rerun $ID -R o/r"), None),
+    # gh puts the argument into the API path as it is, so it refuses an address.
+    ("a run's web address", bash("gh run rerun https://github.com/o/r/actions/runs/1 -R o/r"), None),
     ("no run id", bash("gh run rerun -R o/r"), None),
     ("a trailing --job", bash("gh run rerun --job"), None),
     ("MCP run_workflow", mcp("run_workflow", 1), None),

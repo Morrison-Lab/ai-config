@@ -81,6 +81,7 @@ def gh_reruns(args, repo):
         return []
     kind, number = ("job", job) if job else ("run", (words[2:3] or [""])[0])
     repo = named or repo
+    # A run's web address is not read, since gh itself takes only a number here.
     # `-R` and GH_REPO also take HOST/OWNER/REPO.
     return [("/".join(repo.split("/")[-2:]) if repo else None, kind, number)] if number.isdigit() else []
 

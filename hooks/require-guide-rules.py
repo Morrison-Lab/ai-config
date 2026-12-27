@@ -151,7 +151,9 @@ def source_re(guide):
 
 
 def gh_prints(command):
-    """The `gh api` calls in `command` that print a chapter file, not a listing or a saved copy."""
+    """The `gh api` calls in `command` that print a chapter file, not a listing or a saved copy.
+
+    Only a redirect or `--silent` hides the text: `gh api` has no option that writes a file."""
     # A backslash that continues the line reads as a slash here: see chapters_read.
     joined = re.sub(r"\s[\\/]\n", " ", command)
     parts = re.split(r"[;|\n]|&&", re.sub(r"2>\s*(?:&1|/dev/null)", "", joined))

@@ -94,10 +94,11 @@ ME=$(gh api user --jq .login 2>/dev/null) || ME=""   # WHO_AM_I
 # e.g. PR_SCOPE_ALIASES=other-login      # from memories/reviewing-prs.md
 # e.g. PR_SCOPE_REQUESTED=123,456       # PRs the user asked this run to work on
 # e.g. PR_SCOPE_EXCLUDED=789            # PRs the user told this run not to touch
+AI_CONFIG=${CLAUDE_PLUGIN_ROOT:-.}     # with no plugin, the path of an ai-config checkout
 LIST=$(mktemp); SCOPE=$(mktemp)
 gh pr list --repo "$REPO" --state open --limit 200 \
   --json number,title,author,assignees,labels,mergeable > "$LIST"   # LIST_PRS
-python3 scripts/pr-scope.py --user "$ME" --alias "${PR_SCOPE_ALIASES:-}" \
+python3 "$AI_CONFIG/scripts/pr-scope.py" --user "$ME" --alias "${PR_SCOPE_ALIASES:-}" \
   --requested "${PR_SCOPE_REQUESTED:-}" --excluded "${PR_SCOPE_EXCLUDED:-}" \
   < "$LIST" > "$SCOPE"
 jq -r '"identity resolved: \(.identity_resolved)", .warnings[]' "$SCOPE" >&2
@@ -117,8 +118,7 @@ jq -r --slurpfile scope "$SCOPE" '$scope[0] as $s | .[] | select(
   ) | "\(.number)\t\(.mergeable)\t\(.title)"' "$LIST"
 ```
 
-[`scripts/pr-scope.py`](../../scripts/pr-scope.py) decides which PRs are the user's, assigned, requested, or the Actions app's, as in `ardia` step 1;
-`scripts/` is the ai-config checkout's (`$CLAUDE_PLUGIN_ROOT/scripts/` in a plugin install).
+[`scripts/pr-scope.py`](../../scripts/pr-scope.py) decides which PRs are the user's, assigned, requested, or the Actions app's, as in `ardia` step 1.
 Two things are this skill's own.
 Dependabot's and Renovate's PRs count although the script lists them as `excluded`, unless they are in its `vetoed` list,
 and any other in-scope PR counts only with a `chore(` title or the `dependencies` label.

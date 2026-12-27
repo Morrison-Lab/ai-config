@@ -95,7 +95,8 @@ TIME = (
 # a size limit names no route, and self-review-fallback.md lets the merge wait
 # for the Claude reviewer, so those paragraphs pass.
 # "OpenCode resets the figure cache" resets something else, not its quota.
-NO_OBJECT = r"(?!\s+(?:the|a|an|its|their|my|our|your|this|that|these|those)\b)"
+NO_OBJECT = (r"(?!\s+(?:the|a|an|its|their|my|our|your|this|that|these|those)\b"
+             r"(?!\s+(?:weekly\s+|usage\s+)?(?:limit|limits|quota|usage|window)\b))")
 OWN_RESET = (
     PROVIDER + r"(?:'s)?(?:\s+(?:go|zen|weekly|usage|quota|limit|to))*\s+resets?\b" + NO_OBJECT
     + "|" + PROVIDER + r"(?:\s+(?:go|zen))?\s+(?:is|comes|are) back\b"

@@ -8,6 +8,8 @@ psw holds the rules for a caption and for a figure's contents:
   a numbered caption on every figure and table, made with the tool's caption feature.
 - [Scientific figures](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-scientific-figures):
   self-contained captions, alt text, axis labels and ticks, a legend at the bottom, ggplot2 with a plotly version, and confidence intervals.
+- [Describe what the reader sees in a caption](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-describe-what-is-visible):
+  how to word the first sentence of a caption, and how to describe several panels, with or without subcaptions.
 
 This file holds only what an agent needs in addition.
 
@@ -60,10 +62,6 @@ These come from Ezra's reviews of the lab's notes repositories (2026-10-14 to 20
   Add a package to the render workflows' `r-packages` in its own PR before a page relies on it.
 - **Word a caption for the reader who sees only the float.**
   gha `check-self-contained-captions` checks its opening sentence ([gha#1241](https://github.com/Morrison-Lab/gha/pull/1241)).
-  Describe what the reader sees (lines, points, panels), not a property of the objects drawn ("linear functions are linear in $x$" describes nothing visible).
-  psw states no rule for that point (read 2026-12-26).
-  Word the panels of a multi-panel float in parallel
-  ("On the left, ...; on the right, ...").
   Link each cross-reference or hyperlink target once per caption, as psw's
   [Define and link every technical term](https://morrison-lab.github.io/psw/chapters/referring-to-terms.html#define-and-link-every-technical-term-at-its-first-use-in-each-div) asks for terms.
 - **Format axis ticks** as [`axis-tick-labels`](axis-tick-labels.md) shows for each tool.

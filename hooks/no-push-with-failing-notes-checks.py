@@ -970,6 +970,7 @@ def evaluate(command: str):
                 why = ("a commit pin is not fetched, since it can name a fork's commit"
                        if COMMIT_PIN.fullmatch(call["ref"]) else "could not fetch it")
                 notes.append(f"{call['name']} skipped, gha@{call['ref']}: {why}.")
+        # Only calls with a gha checkout: a refused line has none, and already has its own note.
         term_calls = [(c, g) for c, g in runnable if g and c["name"] == "check-term-links"]
         wanted = sorted({r for c, g in term_calls for r in terms_from(git_root, c, g)})
         if any(not c["inputs"].get("terms-from", "").strip() and not terms_from_defaults(g) for c, g in term_calls):

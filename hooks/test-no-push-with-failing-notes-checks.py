@@ -624,6 +624,8 @@ git(terms_line, "remote", "add", "origin", "https://github.com/Morrison-Lab/dds.
 verdict, out = run("git push origin feat", terms_line, 0, extra=NO_TERMS)
 expect("T106b a refused check-term-links line gets a note",
        (verdict, "check-term-links could not run locally" in out.get("systemMessage", "")), ("NOTE", True))
+expect("T106c and no second note about its sites, since no gha checkout was read for it",
+       "could not read which sites" in out.get("systemMessage", ""), False)
 twice = make_repo({"cluster-checks.yml": BUNDLED.replace(LINE, LINE.replace(FAIL, FAIL + " stray") + LINE)})
 verdict, out = run("git push origin feat", twice, 1)
 expect("T107 a refused line does not hide a later runnable one with the same name",

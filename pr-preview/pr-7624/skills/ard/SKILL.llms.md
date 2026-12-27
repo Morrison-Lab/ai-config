@@ -75,14 +75,17 @@ Apply the decision order above. For Address items, make the edits now.
 
 #### 2a. Ask which check should have caught it
 
-A reviewer’s finding means something got past every check before the review. For each Addressed finding, and for each check that failed in CI, name the check that should have caught it, and say why it did not:
+A reviewer’s finding means something got past every check before the review. This is step 2 of [`learn-from-review-findings`](../../shared/workflow/learn-from-review-findings.md) (“ask whether it is algorithmatizable”), made a step of the round, so it does not depend on remembering that fragment. For each Addressed or Deferred finding, and for each check that failed in CI, name the check that should have caught it, and say why it did not:
 
 - **A check exists but did not run before the push.** For example, the local runner skipped it. Fix the runner, or file the gap.
 - **A check ran and missed it.** Fix the check so it would have fired, with a test case built from this finding, or file the gap.
 - **No check covers it, and one could.** File an issue in the check’s home repository, with this finding as the case.
-- **No algorithmic check could catch it.** This covers a claim about what a source says, or a citation that does not support its sentence. Say so, and name the writer instruction or the reviewer pass that covers it instead.
+- **No algorithmic check could catch it.** First rule out the checks that cover part of the class. For a claim about a source, `scripts/check-prose-citations.py` catches a quote missing from the file or issue it is attributed to, and a `path:N` past the end of a file. What stays uncatchable is a judgment no check can decide, such as whether a cited source supports a paraphrase, or which sense of a word a link means. Say so, and name the writer instruction or the reviewer pass that covers it instead.
 
-Do this as part of the round, unasked, and list it in the step-4 summary as a “Gate gaps” line per finding. **Do:** file or fix the gap in the same round as the fix. **Don’t:** fix only the instance and wait to be asked why no check flagged it (lds#4353, 2026-12-27, Ezra: “and why didn’t you automatically investigate why the checks failed”).
+Do this as part of the round, unasked. Record it in the step-4 summary’s “Gate gap” column, one cell per finding, and add a row for each failed CI check that no finding covers.
+
+- **Do:** file or fix the gap in the same round as the fix.
+- **Don’t:** fix only the instance and wait to be asked why no check flagged it ([lds#4353](https://github.com/Morrison-Lab/lds/pull/4353), 2026-12-27, Ezra: “and why didn’t you automatically investigate why the checks failed”).
 
 ### 3. Commit Addressed fixes (one commit per review round)
 
@@ -126,12 +129,13 @@ Summary format:
 
     Addressed findings from review of <commit-or-range>:
 
-    | # | Finding | Disposition | Detail |
-    |---|---------|-------------|--------|
-    | 1 | <summary> | ✅ Address | Fixed in <commit-sha> |
-    | 2 | <summary> | 🔄 Rebut | <one-line reason> |
-    | 3 | <summary> | 📌 Defer | <issue-link> |
-    | 4 | <summary> | 👍 Acknowledge | <one-line thanks / note> |
+    | # | Finding | Disposition | Detail | Gate gap |
+    |---|---------|-------------|--------|----------|
+    | 1 | <summary> | ✅ Address | Fixed in <commit-sha> | <check that should have caught it, and its fix or issue link> |
+    | 2 | <summary> | 🔄 Rebut | <one-line reason> | n/a |
+    | 3 | <summary> | 📌 Defer | <issue-link> | <as for Address> |
+    | 4 | <summary> | 👍 Acknowledge | <one-line thanks / note> | n/a |
+    | CI | <failed check> | ✅ Address | Fixed in <commit-sha> | <why no check caught it before the push> |
 
     ### Rebuttal: Finding 2
     <full explanation with evidence>
@@ -229,6 +233,8 @@ Every Address row points to a pushed commit SHA.
 Every Address row whose finding quoted a concrete input re-ran **that** input against the fixed code, with the result in the reply — see [`address-every-comment`](../../shared/workflow/address-every-comment-verify-findings.md)’s “The same reviewer’s case, never run at all”.
 
 Every Defer row links a filed tracking issue.
+
+Every Address and Defer row, and every failed CI check, has a Gate gap cell (step 2a) that names a check and its fix or issue, or says why no check could catch it.
 
 **Killer item:** every inline thread has a reply; settled Address/Defer/Acknowledge threads are **resolved**; unresolved rebuttals stay open. Marked because addressing and resolving are separate actions and only the second clears [`fully-clean`](../../shared/workflow/fully-clean.md)’s criterion — an addressed-but-unresolved thread reads as outstanding work to every later reviewer. Sweep by thread id, not by finding: a re-raise usually opens a *second* thread on the same line, often already marked outdated.
 

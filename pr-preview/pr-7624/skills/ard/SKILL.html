@@ -507,14 +507,18 @@ cookieconsent.run({
 <p>Apply the decision order above. For Address items, make the edits now.</p>
 <section id="a.-ask-which-check-should-have-caught-it" class="level4">
 <h4 class="anchored" data-anchor-id="a.-ask-which-check-should-have-caught-it">2a. Ask which check should have caught it</h4>
-<p>A reviewer’s finding means something got past every check before the review. For each Addressed finding, and for each check that failed in CI, name the check that should have caught it, and say why it did not:</p>
+<p>A reviewer’s finding means something got past every check before the review. This is step 2 of <a href="../../shared/workflow/learn-from-review-findings.md"><code>learn-from-review-findings</code></a> (“ask whether it is algorithmatizable”), made a step of the round, so it does not depend on remembering that fragment. For each Addressed or Deferred finding, and for each check that failed in CI, name the check that should have caught it, and say why it did not:</p>
 <ul>
 <li><strong>A check exists but did not run before the push.</strong> For example, the local runner skipped it. Fix the runner, or file the gap.</li>
 <li><strong>A check ran and missed it.</strong> Fix the check so it would have fired, with a test case built from this finding, or file the gap.</li>
 <li><strong>No check covers it, and one could.</strong> File an issue in the check’s home repository, with this finding as the case.</li>
-<li><strong>No algorithmic check could catch it.</strong> This covers a claim about what a source says, or a citation that does not support its sentence. Say so, and name the writer instruction or the reviewer pass that covers it instead.</li>
+<li><strong>No algorithmic check could catch it.</strong> First rule out the checks that cover part of the class. For a claim about a source, <code>scripts/check-prose-citations.py</code> catches a quote missing from the file or issue it is attributed to, and a <code>path:N</code> past the end of a file. What stays uncatchable is a judgment no check can decide, such as whether a cited source supports a paraphrase, or which sense of a word a link means. Say so, and name the writer instruction or the reviewer pass that covers it instead.</li>
 </ul>
-<p>Do this as part of the round, unasked, and list it in the step-4 summary as a “Gate gaps” line per finding. <strong>Do:</strong> file or fix the gap in the same round as the fix. <strong>Don’t:</strong> fix only the instance and wait to be asked why no check flagged it (lds#4353, 2026-12-27, Ezra: “and why didn’t you automatically investigate why the checks failed”).</p>
+<p>Do this as part of the round, unasked. Record it in the step-4 summary’s “Gate gap” column, one cell per finding, and add a row for each failed CI check that no finding covers.</p>
+<ul>
+<li><strong>Do:</strong> file or fix the gap in the same round as the fix.</li>
+<li><strong>Don’t:</strong> fix only the instance and wait to be asked why no check flagged it (<a href="https://github.com/Morrison-Lab/lds/pull/4353">lds#4353</a>, 2026-12-27, Ezra: “and why didn’t you automatically investigate why the checks failed”).</li>
+</ul>
 </section>
 </section>
 <section id="commit-addressed-fixes-one-commit-per-review-round" class="level3">
@@ -544,12 +548,13 @@ cookieconsent.run({
 <p>Summary format:</p>
 <pre><code>Addressed findings from review of &lt;commit-or-range&gt;:
 
-| # | Finding | Disposition | Detail |
-|---|---------|-------------|--------|
-| 1 | &lt;summary&gt; | ✅ Address | Fixed in &lt;commit-sha&gt; |
-| 2 | &lt;summary&gt; | 🔄 Rebut | &lt;one-line reason&gt; |
-| 3 | &lt;summary&gt; | 📌 Defer | &lt;issue-link&gt; |
-| 4 | &lt;summary&gt; | 👍 Acknowledge | &lt;one-line thanks / note&gt; |
+| # | Finding | Disposition | Detail | Gate gap |
+|---|---------|-------------|--------|----------|
+| 1 | &lt;summary&gt; | ✅ Address | Fixed in &lt;commit-sha&gt; | &lt;check that should have caught it, and its fix or issue link&gt; |
+| 2 | &lt;summary&gt; | 🔄 Rebut | &lt;one-line reason&gt; | n/a |
+| 3 | &lt;summary&gt; | 📌 Defer | &lt;issue-link&gt; | &lt;as for Address&gt; |
+| 4 | &lt;summary&gt; | 👍 Acknowledge | &lt;one-line thanks / note&gt; | n/a |
+| CI | &lt;failed check&gt; | ✅ Address | Fixed in &lt;commit-sha&gt; | &lt;why no check caught it before the push&gt; |
 
 ### Rebuttal: Finding 2
 &lt;full explanation with evidence&gt;</code></pre>
@@ -622,6 +627,7 @@ cookieconsent.run({
 <li><label><input type="checkbox">Every Address row points to a pushed commit SHA.</label></li>
 <li><label><input type="checkbox">Every Address row whose finding quoted a concrete input re-ran <strong>that</strong> input against the fixed code, with the result in the reply — see <a href="../../shared/workflow/address-every-comment-verify-findings.md"><code>address-every-comment</code></a>’s “The same reviewer’s case, never run at all”.</label></li>
 <li><label><input type="checkbox">Every Defer row links a filed tracking issue.</label></li>
+<li><label><input type="checkbox">Every Address and Defer row, and every failed CI check, has a Gate gap cell (step 2a) that names a check and its fix or issue, or says why no check could catch it.</label></li>
 <li><label><input type="checkbox"><strong>Killer item:</strong> every inline thread has a reply; settled Address/Defer/Acknowledge threads are <strong>resolved</strong>; unresolved rebuttals stay open. Marked because addressing and resolving are separate actions and only the second clears <a href="../../shared/workflow/fully-clean.md"><code>fully-clean</code></a>’s criterion — an addressed-but-unresolved thread reads as outstanding work to every later reviewer. Sweep by thread id, not by finding: a re-raise usually opens a <em>second</em> thread on the same line, often already marked outdated.</label></li>
 <li><label><input type="checkbox">The summary comment is posted from a body file (not inline), and no accidental review-trigger mention is present unless this round must explicitly re-request review.</label></li>
 </ul>

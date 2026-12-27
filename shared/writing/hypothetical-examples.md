@@ -60,7 +60,8 @@ The example is still a finding if it breaks psw's other rules for invented numbe
 Then skip the menu, keep the numbers, and apply psw's [rules for invented numbers](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point).
 
 An example adapted from a source follows psw's [Match datasets and assignments to the reference texts](https://morrison-lab.github.io/psw/chapters/teaching.html#match-datasets-and-assignments-to-the-reference-texts) section instead.
-If the source invented its numbers, say so where they first appear.
+If the source invented its numbers and the text does not say so where they first appear, that is a finding.
+Fix it by adding that statement, and skip the menu below.
 
 ## Fixing a confirmed finding
 

@@ -55,7 +55,9 @@ read it before running this skill; the steps below are the short version.
    Is the example illustrating a general mechanism that never needed a specific number?
    Does one of the reasons in psw's [Invent numbers only when real data cannot make the point](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point) section hold?
    Drop anything that fails the "real data available, number actually needed, no psw reason to invent it" bar, with one exception: when a reason holds, keep the numbers, and still flag the example if it breaks psw's other rules for invented numbers.
-   An example adapted from a source is outside this bar: keep the source's data or numbers unless a different dataset is better for the point, and if the source invented its numbers, say so where they first appear (psw's [Match datasets and assignments to the reference texts](https://morrison-lab.github.io/psw/chapters/teaching.html#match-datasets-and-assignments-to-the-reference-texts) section).
+   An example adapted from a source is outside this bar: keep the source's data or numbers unless a different dataset is better for the point (psw's [Match datasets and assignments to the reference texts](https://morrison-lab.github.io/psw/chapters/teaching.html#match-datasets-and-assignments-to-the-reference-texts) section).
+   Flag it if the source invented its numbers and the text does not say so where they first appear.
+   The fix is to add that statement, not to follow step 5.
 5. **Fix each confirmed finding**, per the fragment's fix menu --- recompute from the real dataset first;
    if the real effect is too weak to show the point, search for a more naturally illustrative real covariate/subset, and tell the reader why you chose it, before falling back to labeled invented numbers;
    beside those, give a real-data version, or say in the text why there is none;

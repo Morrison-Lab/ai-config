@@ -159,6 +159,7 @@ After a successful push, if the branch has no PR yet, run step 0 on this head if
 
 - **`no-clobbering-push.py`**: Denies bare `git push -f`/`--force` and warns if remote tip has diverged. Always run `git ls-remote --heads origin <branch>` immediately before pushing, and use `--force-with-lease --force-if-includes`.
 - **`no-unshipped-commit.py`**: Stop guard that blocks turn completion when unpushed commits remain on the branch.
+- **`no-push-with-uncommitted-branch-files.py`**: denies a push that leaves out uncommitted edits belonging to the branch.
 
 ## Anti-patterns
 

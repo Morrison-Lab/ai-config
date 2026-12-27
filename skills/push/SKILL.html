@@ -530,6 +530,7 @@ cookieconsent.run({
 <ul>
 <li><strong><code>no-clobbering-push.py</code></strong>: Denies bare <code>git push -f</code>/<code>--force</code> and warns if remote tip has diverged. Always run <code>git ls-remote --heads origin &lt;branch&gt;</code> immediately before pushing, and use <code>--force-with-lease --force-if-includes</code>.</li>
 <li><strong><code>no-unshipped-commit.py</code></strong>: Stop guard that blocks turn completion when unpushed commits remain on the branch.</li>
+<li><strong><code>no-push-with-uncommitted-branch-files.py</code></strong>: denies a push that leaves out uncommitted edits belonging to the branch.</li>
 </ul>
 </section>
 <section id="anti-patterns" class="level2">

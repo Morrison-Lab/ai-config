@@ -12450,14 +12450,17 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     # its own REST payload; anywhere else main() leaves `gh` in charge.
     from types import SimpleNamespace as NS
 
-    def drive_main(env, from_json="", gh="/usr/bin/gh"):
+    forwarded = []
+
+    def drive_main(env, from_json="", gh="/usr/bin/gh", mwr=False):
         built = []
 
         def fake_build(repo, num, mwr=False):
             built.append((repo, num))
+            forwarded.append(mwr)
             return "/tmp/fake-payload.json"
 
-        args = NS(from_json=from_json, pr_number="7", repo="o/r", quorum=1, mwr=False)
+        args = NS(from_json=from_json, pr_number="7", repo="o/r", quorum=1, mwr=mwr)
         with patch.dict(os.environ, env, clear=True), \
                 patch.object(checker, "_AUTO_PAYLOAD", False), \
                 patch.object(checker.shutil, "which", return_value=gh), \
@@ -12476,6 +12479,9 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     built, auto = drive_main(remote)
     check("main: a cloud container with a token and -R builds the REST payload",
           built == [("o/r", "7")] and auto is True)
+    drive_main(remote, mwr=True)
+    check("main: --mwr is passed on to the payload builder, and only then (#5981)",
+          forwarded == [False, True])
     built, auto = drive_main(remote, gh=None)
     check("main: a cloud container without `gh` keeps the CI signs its payload holds",
           built == [("o/r", "7")] and auto is False)

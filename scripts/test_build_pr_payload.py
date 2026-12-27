@@ -9,6 +9,7 @@ no GITHUB_TOKEN required -- the same shape scripts/test_pull_request.py and
 scripts/test_payload_fetcher.py already use for their own mapping/scoring
 functions.
 """
+import base64
 import importlib.util
 import json
 import os
@@ -586,6 +587,50 @@ def test_review_comments_handling():
     check("pr.reviewComments carried through when provided", payload["pr"].get("reviewComments") == expected_mapped)
 
 
+def test_fetch_payload_ci_workflows():
+    """`mwr=True` puts the base's workflow files in the payload (ai-config#5981)."""
+    pr = dict(PR_RAW, base=dict(PR_RAW["base"], sha="b" * 40))
+    state = {"truncated": False, "fail": ""}
+    calls = []
+
+    def fake_rest_get(endpoint, token, envelope=None):
+        calls.append(endpoint)
+        if state["fail"] and state["fail"] in endpoint:
+            raise RuntimeError("HTTP 502")
+        if endpoint.endswith(f"/git/trees/{'b' * 40}?recursive=1"):
+            return {"truncated": state["truncated"], "tree": [
+                {"type": "blob", "path": ".github/workflows/ci.yml", "sha": "e" * 40},
+                {"type": "blob", "path": "src/a.py", "sha": "f" * 40}]}
+        if endpoint.endswith("/git/blobs/" + "e" * 40):
+            return {"content": base64.b64encode(b"run: x.py").decode()}
+        if endpoint.endswith("/pulls/123"):
+            return pr
+        if endpoint.endswith("/pulls/123/commits"):
+            return COMMITS_RAW
+        if endpoint.endswith("/check-runs"):
+            return CHECK_RUNS_RAW
+        return {} if "/compare/" in endpoint else []
+
+    def workflows(**kw):
+        calls.clear()
+        with patch.object(build_pr_payload, "rest_get", side_effect=fake_rest_get), \
+                patch.object(build_pr_payload, "fetch_actions_runs", return_value={}), \
+                patch.object(build_pr_payload, "fetch_review_threads", return_value=[]):
+            return build_pr_payload.fetch_payload("o/r", 123, "token", **kw).get("ci_workflows")
+
+    check("fetch_payload: mwr reads the base's workflow files only",
+          workflows(mwr=True) == {".github/workflows/ci.yml": "run: x.py"})
+    check("fetch_payload: without mwr there is no ci_workflows and no tree read",
+          workflows() is None and not any("/git/" in c for c in calls))
+    for route in ("/git/trees/", "/git/blobs/"):
+        state["fail"] = route
+        check(f"fetch_payload: a failed {route} read is recorded as an error",
+              list(workflows(mwr=True)) == ["error"])
+    state.update(fail="", truncated=True)
+    check("fetch_payload: a cut-short file list is recorded as an error",
+          list(workflows(mwr=True)) == ["error"])
+
+
 def test_fetch_payload_integration():
     compare_calls = []
     compare_fail = []
@@ -847,6 +892,7 @@ def main():
     test_lost_opencode_gate_is_recognised_through_the_payload()
     test_review_threads_handling()
     test_review_comments_handling()
+    test_fetch_payload_ci_workflows()
     test_fetch_payload_integration()
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0

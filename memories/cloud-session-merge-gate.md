@@ -304,6 +304,8 @@ Learned on [ai-config#6442](https://github.com/Morrison-Lab/ai-config/pull/6442)
   - **Don't:** record a waiver for the Ollama route from a `GET /api/tags` probe or an apex-host 403.
   - 2nd occurrence, 2026-12-03 on [ai-config#6449](https://github.com/Morrison-Lab/ai-config/pull/6449): the waiver note cited `ollama.com` (CONNECT 403) and `api.ollama.com/v1/chat/completions` (HTTP 301).
     The documented `POST https://api.ollama.com/api/chat` with `gpt-oss:120b`, tried after the merge, returned HTTP 402 ("Add usage credits"), so the waiver held, but the note needed a [correction comment](https://github.com/Morrison-Lab/ai-config/pull/6449#issuecomment-7398792644).
+  - 3rd occurrence, 2026-12-04 on lds#3698: the waiver note cited `ollama.com/api/chat`, the apex host again ([ai-config#6521](https://github.com/Morrison-Lab/ai-config/issues/6521)).
+    `hooks/warn-merge-without-cross-harness-review.py` counts only a chat request to `api.ollama.com/api/chat`.
 - A heredoc that feeds `python3` a script with a backslash is refused.
   - **Do:** write the script with the Write tool to the scratchpad and run it by path.
 
@@ -378,7 +380,11 @@ Learned on [ai-config#6415](https://github.com/Morrison-Lab/ai-config/pull/6415)
 For the MERGE-READY (`mwr`) evidence, the merge hook credits only the plugin-root copy of `check-pr-fully-clean.py`, and a session's copy is the commit it started on.
 The checker fix ai-config#6415 merged was therefore absent for the gha#2291 gate.
 
-- **Do:** after a checker fix merges, run `claude plugin marketplace update Morrison-Lab` and `claude plugin update ai-config@Morrison-Lab`, then run the checker from the new `~/.claude/plugins/cache/Morrison-Lab/ai-config/<sha12>/scripts/` directory (this worked within the session, with no restart).
+- **Do:** after a checker or hook fix merges, send the next call a few minutes later.
+  Since 2026-12-23 a cloud session keeps a copy of `main` in `~/.claude/ai-config-live/`, and the checker and the Python hooks run from it when it is newer ([ai-config#6401](https://github.com/Morrison-Lab/ai-config/issues/6401)).
+  `~/.claude/ai-config-live/state.json` names the commit it holds.
+- **Don't:** run `claude plugin update ai-config@Morrison-Lab` in a cloud session that has a synced copy under `~/.claude/plugins/synced/`.
+  It answers "not installed" there ([ai-config#6751](https://github.com/Morrison-Lab/ai-config/issues/6751), 2026-12-15), and a second installed copy makes the session refuse every tool call.
 - **Don't:** copy the merged script over the cached one, or run it from a checkout, for `mwr` evidence.
   The hook does not credit either there (`trusted_mwr_checker` in `hooks/block-merge-without-clean-checker.py`).
   FULLY CLEAN evidence is read more loosely.

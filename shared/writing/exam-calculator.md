@@ -3,11 +3,11 @@
 "it's ok to expect a scientific calculator on exams" (Ezra, 2026-12-24, in the CSCI 481 course project).
 
 psw holds the rule: [State which calculator the exam allows](https://morrison-lab.github.io/psw/chapters/assessment.html#state-which-calculator-the-exam-allows).
-A course's own instructions decide whether its exams may allow one.
+A course's own instructions decide whether its exams may allow a scientific calculator.
 
 ## Writer instruction
 
-- Read that section before you write or edit an exam question that needs a calculator.
+- Read that section before you write or edit an exam's cover or questions.
 
 ## Reviewer instruction
 

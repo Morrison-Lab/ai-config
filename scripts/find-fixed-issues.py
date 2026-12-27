@@ -3,7 +3,7 @@
 
 A pull request that fixes an issue without a closing keyword (`Refs #3689`, or
 a bare `(#3823)` in its title) leaves the issue open, and
-`triage-backlog.py` reads only titles and labels, so it never notices
+gha's `triage-backlog.py` reads only titles and labels, so it never notices
 (ai-config#3875). Run this in a triage pass and read each listed pull request:
 
     python3 scripts/find-fixed-issues.py -R <owner>/<repo> --days 90

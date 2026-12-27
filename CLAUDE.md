@@ -324,7 +324,7 @@ Its second half is the general principle: best practice outranks repo precedent 
 The counterweight to the filing rules around it.
 Every open issue ends the weekly pass carrying one of `P1`, `P2`, `P3`, or closed, and a bare aphorism, a filing-mechanism test, or a duplicate may be closed as not-planned on the pass's own judgment.
 A new symptom of a tracked defect family is a comment on that family's issue, not a new issue.
-`scripts/triage-backlog.py` is the instrument and the `triage` skill runs it.
+[`triage-backlog.py`](https://github.com/Morrison-Lab/gha/blob/v3/triage-backlog/triage-backlog.py) in gha is the instrument and the `triage` skill runs it.
 (Measured 2026-09-03: 15 to 410 open issues in six weeks with 14 not-planned closes in the repo's history, ai-config#3134.)
 
 ## Keep an agent working while a backlog exists

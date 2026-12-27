@@ -12,7 +12,8 @@
   The truncation was real, and the fix was to detect the ceiling instead, in the census command under "`gh search code` is not a reliable way to enumerate consumers".)
 - **A claude.ai cloud session cannot create a repository in an organization.**
   `gh api orgs/<org>/repos -F private=true` answers HTTP 403, "sessions are bound to their configured repositories", although the harness note offers that call (CSCI 201 project thread, 2026-12-26, for csci201g#452).
-  - **Do:** when asked to create an org repository from a cloud session, try the call once; on the 403, say so at once, and offer a Remote Control session on a computer where `gh` is signed in, or the org's new-repository page for the user.
+  - **Do:** when asked to create an org repository from a cloud session, try the call once.
+    On the 403, say so at once, and offer a Remote Control session on a computer where `gh` is signed in, or the org's new-repository page for the user.
   - **Don't:** promise the repository before the call has succeeded, or retry the call from the cloud after the 403.
 - **Rate limit is shared (5000/hr) and split GraphQL vs REST.**
   All tools/sessions/agents share the one user's 5000/hr, and `core` (REST)

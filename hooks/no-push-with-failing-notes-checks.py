@@ -24,6 +24,10 @@ What it does, for each `git push` in the command:
      Such a line runs only when the named check's own `action.yml` sets the line's
      `<prefix>BASE_REF`, and a line the wrapper itself would refuse gets a note
      instead of running or being skipped silently (ai-config#5955).
+     And it runs gha's bundle of content checks when the repo calls `content-checks.yml`
+     (`scripts/lib/content_checks_bundle.py`, ai-config#4760), with the repo's own
+     `.github/content-checks.yml`. A failure that the pull request's description or a label
+     can clear is a note, since a push can come before either.
   2. Runs gha's own scripts at the ref the workflow pins (`@v3`) from a cached
      shallow clone in `~/.cache/ai-config/gha/` (refetched whenever `git ls-remote`
      shows the tag or branch moved, since `v3` slides; the daily stamp is the
@@ -179,10 +183,12 @@ if _LIB not in sys.path:
 try:
     from sibling import load_sibling
     from shellcmd import _comment_free
+    from content_checks_bundle import NAME as BUNDLE, run_bundle
 except ImportError as _exc:
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/sibling.py "
           f"({_exc}); running without its sibling hooks", file=sys.stderr)
-    load_sibling = _comment_free = None  # evaluate() stops early without the sibling
+    load_sibling = _comment_free = run_bundle = None  # evaluate() stops early without the sibling
+    BUNDLE = "content-checks"
 
 
 def _load_sibling():
@@ -219,7 +225,7 @@ def parse_workflow(text: str) -> list[dict]:
     lines = text.splitlines()
     for i, line in enumerate(lines):
         m = USES.match(line)
-        if not m or m.group("name") not in CHECKS:
+        if not m or m.group("name") not in (*CHECKS, BUNDLE):
             continue
         uses_indent = len(line) - len(line.lstrip())
         inputs: dict[str, str] = {}
@@ -286,6 +292,8 @@ def find_calls(git_root: str) -> list[dict]:
             calls.append(call)
     for call in calls:
         call["gated"] = gated
+        if call["name"] == BUNDLE:
+            call["elsewhere"] = {c["name"] for c in calls} - {BUNDLE}
     return calls
 
 
@@ -625,6 +633,13 @@ def add_typos(env: dict, gha_dir: str) -> str | None:
     return None
 
 
+def run_call(git_root: str, gha_dir: str, call: dict, base: str, terms_dirs: str = "") -> list:
+    """Run one call's checks; return a list of (name, status, output), one for each check."""
+    if call["name"] == BUNDLE:
+        return run_bundle(git_root, gha_dir, base, call["inputs"], call["elsewhere"])
+    return [run_check(git_root, gha_dir, call, base, terms_dirs)]
+
+
 def run_check(git_root: str, gha_dir: str, call: dict, base: str, terms_dirs: str = ""):
     """Run one check; return (name, status, output) with status ok|fail|error."""
     if call.get("kind") == "bundled":
@@ -949,13 +964,14 @@ def evaluate(command: str):
                 notes.append(f"check-term-links: could not fetch {slug} for its terms, "
                              "so it knows fewer terms than CI. Keep every opt-out marker: this run "
                              "cannot tell a stale one.")
-            results = list(pool.map(
-                lambda cg: run_check(
+            per_call = list(pool.map(
+                lambda cg: run_call(
                     git_root, cg[1], cg[0], base,
                     " ".join(fetched[r] for r in terms_from(git_root, cg[0]) if fetched.get(r))),
                 runnable))
+        results = [(call, *result) for (call, _), found in zip(runnable, per_call) for result in found]
         failed = []
-        for (call, _), (n, status, out) in zip(runnable, results):
+        for call, n, status, out in results:
             if n == "check-term-links" and unfetched.intersection(terms_from(git_root, call)):
                 kept = without_stale_allow(out)
                 if kept != out and all(ROUTINE.match(line) for line in kept.split("\n")):
@@ -966,8 +982,14 @@ def evaluate(command: str):
                              f"you commit it; CI still checks the committed text:\n{findings(out)}")
             elif status == "fail":
                 failed.append((n, out))
-        unrun = [n for n, status, _ in results if status == "error"]
-        for n, status, out in results:
+            elif status == "body":
+                notes.append(f"{n} will fail CI unless the pull request's description or a label clears it, "
+                             f"as its message says:\n{findings(out)}\n")
+            elif status == "warn" and call.get("gated"):
+                notes.append(f"{n} warns, and this repo's annotation gate fails CI on a warning:\n"
+                             f"{findings(out, 5)}\n")
+        unrun = [n for _, n, status, _ in results if status == "error"]
+        for _, n, status, out in results:
             if status == "error":
                 notes.append(f"{n} could not run locally ({out}); CI will still run it.")
         if unrun:

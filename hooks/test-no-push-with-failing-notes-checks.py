@@ -689,6 +689,58 @@ if os.name == "posix":  # the installer is a shell script, and Windows names the
 expect("T116 the count after the findings does not make an uncommitted typo look committed",
        bool(hook.FINDING_COUNT.match("::error::check-typos: 1 typo(s) found.")), True)
 
+# ai-config#4760: gha's bundle, which one `content-checks.yml` caller runs.
+BUNDLE = """name: Content checks
+on:
+  pull_request:
+jobs:
+  check:
+    uses: Morrison-Lab/gha/.github/workflows/content-checks.yml@v3
+    with:
+      config: .github/own.yml
+      whole-tree: ${{ github.event_name == 'workflow_dispatch' }}
+"""
+BUNDLE_STUB = """import os, sys
+assert sys.argv[sys.argv.index("--base-ref") + 1] == "origin/main"
+assert sys.argv[sys.argv.index("--config") + 1] == ".github/own.yml"
+rows = [r.split("=", 1) for r in os.environ["BUNDLE_ROWS"].split("|")]
+if "--list" in sys.argv:
+    sys.exit(print(*(name for name, _ in rows), sep="\\n"))
+for name, line in rows:
+    if name in sys.argv:
+        print(f"::group::{name}", line, "::endgroup::",
+              f"| {name} | {'FAIL' if line.startswith('::error') else 'pass'} | 0 |", sep="\\n")
+"""
+os.makedirs(os.path.join(GHA, "content-checks"))
+open(os.path.join(GHA, "content-checks", "run-content-checks.py"), "w", encoding="utf-8").write(BUNDLE_STUB)
+os.makedirs(os.path.join(GHA, "check-removed-content"))
+open(os.path.join(GHA, "check-removed-content", "action.yml"), "w", encoding="utf-8").write("inputs:\n  pr-body:\n")
+
+
+def push_bundle(rows, workflows=None):
+    kind, answer = run("git push origin feat", make_repo({"content-checks.yml": BUNDLE, **(workflows or {})}), 0,
+                       extra={"BUNDLE_ROWS": rows})
+    return kind, answer.get("hookSpecificOutput", {}).get("permissionDecisionReason", "") + answer.get("systemMessage", "")
+
+
+AT = "file=a.qmd,line=1::"
+kind, text = push_bundle(f"check-a=fine|check-b=::error {AT}wrong")
+expect("T100 a failing check of the bundle denies, naming it and not the others",
+       (kind, "check-b failed" in text, "wrong" in text, "check-a" in text), ("DENY", True, True, False))
+expect("T101 a passing bundle is silent", push_bundle("check-a=fine|check-b=fine")[0], "silent")
+kind, text = push_bundle(f"check-removed-content=::error {AT}say why")
+expect("T102 a check that the description can clear only notes", (kind, "say why" in text), ("NOTE", True))
+expect("T103 a warning is silent without an annotation gate", push_bundle(f"check-a=::warning {AT}maybe")[0], "silent")
+kind, text = push_bundle(f"check-a=::warning {AT}maybe", {"annotation-gate.yml": GATE})
+expect("T104 a warning notes where the annotation gate would fail on it",
+       (kind, "check-a warns" in text, "maybe" in text), ("NOTE", True, True))
+kind, text = push_bundle(f"check-term-links=::error {AT}bundled copy|check-b=fine", {"check-term-links.yml": WORKFLOW})
+expect("T105 a check with its own caller does not run from the bundle too", (kind, "bundled copy" in text), ("silent", False))
+no_bundle = stub_dir()
+kind, answer = run("git push origin feat", make_repo({"content-checks.yml": BUNDLE}), 0, gha=no_bundle)
+expect("T106 a gha checkout with no bundle fails open with a note",
+       (kind, "content-checks could not run locally" in answer.get("systemMessage", "")), ("NOTE", True))
+
 real = os.environ.get("GHA_REAL_DIR")
 if real:
     r = make_repo({"check-typos.yml": TYPOS})

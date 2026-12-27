@@ -475,6 +475,10 @@ jobs:
       - name: Run Codex-scope tests
         # ai-config#5084: Codex runs only in UCDH projects.
         run: python3 scripts/test_codex_scope.py
+      - name: Run content-checks bundle tests
+        # ai-config#4760: scripts/lib/content_checks_bundle.py, which runs gha's
+        # bundle of content checks before a push from a notes repository.
+        run: python3 scripts/test_content_checks_bundle.py
       - name: Run sibling-loader tests
         # ai-config#2018: scripts/lib/sibling.py, the one loader for a hook's
         # hyphenated sibling module.

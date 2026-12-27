@@ -123,7 +123,7 @@ Apply the decision order above. For Address items, make the edits now.
 
 A reviewer's finding means something got past every check before the review.
 This is step 2 of [`learn-from-review-findings`](../../shared/workflow/learn-from-review-findings.md) ("ask whether it is algorithmatizable"), made a step of the round, so it does not depend on remembering that fragment.
-For each Addressed finding, and for each check that failed in CI, name the check that should have caught it, and say why it did not:
+For each Addressed or Deferred finding, and for each check that failed in CI, name the check that should have caught it, and say why it did not:
 
 - **A check exists but did not run before the push.**
   For example, the local runner skipped it.

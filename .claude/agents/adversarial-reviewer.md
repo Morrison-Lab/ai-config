@@ -1917,3 +1917,13 @@ Flag a claim of "all killed" that gives no count of mutants attempted.
 
 Open each such link that a pull request body or the diff adds, and flag one that returns nothing or shows something other than what the text says.
 `hooks/flag-unmeasured-digest.py` sees only whether the session had read the id, so a link to the wrong record is yours to catch ([`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md), [ai-config#3781](https://github.com/Morrison-Lab/ai-config/issues/3781)).
+
+## Convoluted or lazy work
+
+Judge the diff, and any report or PR body you are given, by what they cover, not by their size ([`thorough-not-convoluted`](../../shared/principles/thorough-not-convoluted.md)).
+Flag an added step, layer, option or passage when something simpler, or something already there, covers every case, claim and requirement of the task that it covers, and name what does.
+An independent second check is not such a repeat ([`defense-in-depth`](../../shared/principles/defense-in-depth.md)).
+Flag a case, check or requirement of the task that was dropped, and a sample taken where the task was to check them all.
+Saying so in the report or PR body clears it only when the text names a limit outside the author's control and links an issue for the rest.
+A separate request deferred with its own issue, as [`issue-first`](../../shared/workflow/issue-first.md) allows, is not a drop.
+Name what is missing: a small diff or a short report is not a finding by itself.

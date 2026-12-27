@@ -313,6 +313,7 @@ its description does not use (ai-config#949).
 | `shared/principles/specific-beats-general.md` | Specific beats general. When two instructions, policies, configurations, or design rules apply to the same decision, the narrower, more specific rule takes p... |  |
 | `shared/principles/teach-a-man-to-fish.md` | When an agent, subagent, or assistant produces defective, incomplete, or misaligned work, do not absorb the defect by quietly fixing it yourself. Help the ag... |  |
 | `shared/principles/think-outside-the-box.md` | Think outside the box. Do not make unnecessary assumptions about structural limitations; consider which limitations are real and which are artificial. |  |
+| `shared/principles/thorough-not-convoluted.md` | Judge work by what it covers, not by how much of it there is. Ezra, 2026-12-26: "distinguish between thorough work vs convoluted, and efficient vs lazy". |  |
 | `shared/principles/use-real-world-examples.md` | When we do or see something that would be a good example for general practice, use it. When authoring, reviewing, or observing work that exemplifies good gen... |  |
 | `shared/workflow/ad-hoc-choices-are-not-conventions.md` | An ad-hoc choice made once, for local convenience, is not a convention. Do not copy it, standardize it, or record it as a rule unless Ezra decided it or a so... |  |
 | `shared/workflow/address-every-comment-verify-findings.md` | Split out of `address-every-comment.md` (ai-config#6821). That file states the rule to address every in-scope finding and how to reply to it. This one holds... |  |

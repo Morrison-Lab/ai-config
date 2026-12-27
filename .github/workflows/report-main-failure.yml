@@ -9,7 +9,6 @@
 #
 # not-watched: cross-platform -- files its own issue
 # not-watched: Tracked sources digest -- files its own issue
-# not-watched: validate-duration -- files its own issue
 name: Report main failure
 
 on:  # zizmor: ignore[dangerous-triggers] -- the job checks out nothing and runs no code from the triggering run
@@ -22,6 +21,7 @@ on:  # zizmor: ignore[dangerous-triggers] -- the job checks out nothing and runs
       - Quarto Publish
       - Repeated mistakes
       - "Triage backlog (labels only)"
+      - validate-duration
       - validate
     types: [completed]
     branches: [main]

@@ -12488,12 +12488,29 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
                       ("a list of triggers", "on: [schedule, workflow_dispatch]")):
         check(f"check_base_drift: a new workflow with only {label} that skips PRs is a NOTE (#7049)",
               new_wf(on)[0])
+    folder = "on:\n  pull_request:\n    paths: ['tools/**', '.github/workflows/new.yml']"
+    check("check_base_drift: a new workflow for a folder the PR leaves alone is a NOTE (#7666)",
+          new_wf(folder)[0] and new_wf(folder, pr_files="tools-old/a.py\nx/tools/a.py")[0])
+    base_push = "on:\n  push:\n    branches: [main]\n    paths: ['tools/**']"
+    check("check_base_drift: a new workflow for a folder on a push to the base is a NOTE (#7666)",
+          new_wf(base_push)[0] and new_wf(folder + base_push[3:])[0])
     for label, on, kwargs in (
+            ("on a push to the base that the merge would start", base_push, {"pr_files": "tools/a.py"}),
+            ("on a push to another branch", base_push.replace("main", "dev"), {}),
+            ("on a push to the base and more", base_push.replace("[main]", "[main, 'claude/**']"), {}),
+            ("on a push to the base with no paths", "on:\n  push:\n    branches: [main]", {}),
+            ("on a push with a tag filter", base_push + "\n    tags: [v1]", {}),
+            ("for a folder the PR changes", folder, {"pr_files": "scripts/a.py\ntools/tests/a.py"}),
+            ("for a folder a rename leaves", folder, {"pr_files": "scripts/a.py\ttools/a.py"}),
             ("whose paths match the PR", filtered, {"pr_files": "scripts/b.py"}),
             ("whose paths match a renamed file's old path", filtered, {"pr_files": "scripts/c.py\tscripts/b.py"}),
             ("when the PR's files cannot be read", filtered, {"pr_files": None}),
             ("when the PR's file list is empty", filtered, {"pr_files": ""}),
-            ("with a path pattern", "on:\n  pull_request:\n    paths: ['docs/**']", {}),
+            ("with a file-type pattern", "on:\n  pull_request:\n    paths: ['**/*.md']", {}),
+            ("with a one-level pattern", "on:\n  pull_request:\n    paths: ['docs/*']", {}),
+            ("with a wildcard folder", "on:\n  pull_request:\n    paths: ['doc*/**']", {}),
+            ("on every path", "on:\n  pull_request:\n    paths: ['**']", {}),
+            ("with an excluded folder", "on:\n  pull_request:\n    paths: ['docs/**', '!docs/a/**']", {}),
             ("with paths-ignore", "on:\n  pull_request:\n    paths-ignore: [scripts/a.py]", {}),
             ("on every pull request", "on: [pull_request, schedule]", {}),
             ("on workflow_call", "on: workflow_call", {}),

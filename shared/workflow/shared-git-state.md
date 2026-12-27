@@ -51,7 +51,8 @@ A cloud session locked itself out this way after a lone `cd` into a temporary wo
 
 `hooks/no-removing-session-folder.py` denies `git worktree remove` or `move`, a recursive `rm`, `rmdir` and `mv` when the target is, or contains, the session's working folder or the folder it started in.
 It does not read `find`, `xargs`, PowerShell, an interpreter's delete call, a script file,
-or a variable the command's own text does not settle, so check those by hand.
+an unquoted `$(...)`, or a variable the command's own text does not settle,
+so check those by hand ([ai-config#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)).
 
 ## Untracked scratch swept in by `git add -A`
 

@@ -166,6 +166,20 @@ class SessionFolder(unittest.TestCase):
         ], self.sub)
         self.assert_allowed(['cd "$elsewhere" && rm -rf "$PWD"'], wt)
 
+    def test_git_dash_c_does_not_move_what_the_shell_expands(self):
+        self.assert_denied([
+            f'git -C {self.repo} worktree remove "$PWD"',
+            f'git -C "$REPO_UNSET" worktree remove "$(pwd)"',
+            'git -C "$repo" worktree remove "../wt-split"',
+        ], self.wt)
+
+    def test_a_child_shells_cd_does_not_move_the_session(self):
+        self.assert_allowed([
+            f"bash -c 'cd {self.other} && rm -rf {self.other}'",
+            f"bash <<'EOF'\ncd {self.other}\nrm -rf {self.other}\nEOF",
+            'D="" && rm -rf "$D"',
+        ], self.repo)
+
     def test_removal_by_name_from_inside_a_submodule(self):
         module = self.wt / "macros"
         module.mkdir(exist_ok=True)
@@ -177,10 +191,14 @@ class SessionFolder(unittest.TestCase):
         self.assertIn("the folder this session started in", reason)
         self.assertIsNone(self.run_hook(f"rm -rf {self.other}", self.repo, started=self.wt))
 
+    def test_the_start_folder_reason_wins_over_the_cwd_one(self):
+        reason = self.run_hook(f"rm -rf {self.wt}", self.wt, started=self.wt)
+        self.assertIn("leave it in place", reason)
+
     def test_a_same_command_cd_gets_its_own_remedy(self):
         reason = self.run_hook(f"cd {self.wt} && make && rm -rf {self.wt}", self.repo)
         self.assertIn("the folder this command's own `cd`", reason)
-        self.assertIn("separate call", reason)
+        self.assertIn("`( )`", reason)
 
     def test_the_reason_says_how_to_get_out(self):
         reason = self.run_hook(f"rm -rf {self.wt}", self.wt)

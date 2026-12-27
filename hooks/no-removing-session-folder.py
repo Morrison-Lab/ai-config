@@ -13,8 +13,8 @@ started in (`CLAUDE_PROJECT_DIR`), or the folder a `cd` in the same command
 leaves the shell in. A `cd` away in the same command does not clear the
 payload's `cwd`, since the shell keeps the new folder only if the whole command
 succeeds.
-Reads `$PWD`, `$(pwd)`, `$(git rev-parse --show-toplevel)`, a literal
-assignment or `for` list earlier in the same command, and one brace list.
+Reads `$PWD`, quoted `"$(pwd)"` and `"$(git rev-parse --show-toplevel)"`, a
+literal assignment or `for` list earlier in the same command, and one brace list.
 Not read: `find`, `xargs`, PowerShell, an interpreter's delete call, a script
 file, any other variable or substitution not set in the hook's environment, and
 a relative path inside `bash -c` or a heredoc script.
@@ -54,7 +54,7 @@ CASES = {
     "start": ("the folder this session started in",
               "The shell returns there, so leave it in place. Push any finished branch there."),
     "cd": ("the folder this command's own `cd` leaves the shell in",
-           "Run the removal as a separate call, or put the `cd` and its command in `( )`."),
+           "Put the `cd` and its command in `( )`, so the session does not move."),
 }
 
 ASSIGNMENT = re.compile(r"\A([A-Za-z_][A-Za-z0-9_]*)=(.*)\Z", re.S)
@@ -89,7 +89,8 @@ def _operands(args):
 
 
 def _targets(argv, cur):
-    """`(kind, operands, folder)` for what ARGV removes or moves away, or None."""
+    """`(kind, operands, base)` for what ARGV removes or moves away, or None.
+    `base` is the folder a relative operand is joined to."""
     program = os.path.basename(argv[0])
     if program == "git":
         rest, where = git_target(["git", *argv[1:]], cur)
@@ -172,25 +173,26 @@ def _settle(argv, settled):
                 settled.pop(match.group(1), None)
 
 
-def _paths(operand, folder, cwd):
-    """The absolute paths OPERAND names when the shell stands in FOLDER."""
+def _paths(operand, shell, base):
+    """The absolute paths OPERAND names: the shell, standing in SHELL, expands it,
+    and a relative result is joined to BASE. Either is None when unknown."""
     for spelling in ("$(pwd)", "`pwd`", "${PWD}", "$PWD"):
         if spelling in operand:
-            if folder is None:  # never the hook's own PWD
+            if shell is None:  # never the hook's own PWD
                 return []
-            operand = operand.replace(spelling, folder)
+            operand = operand.replace(spelling, shell)
     if TOPLEVEL in operand:
-        root = folder and _worktree_root(folder)
+        root = shell and _worktree_root(shell)
         if not root:
             return []
         operand = operand.replace(TOPLEVEL, root)
     operand = os.path.expandvars(os.path.expanduser(operand))
-    if "$" in operand or "`" in operand:
+    if not operand or "$" in operand or "`" in operand:
         return []
     if not os.path.isabs(operand):
-        if folder is None:
+        if base is None:
             return []
-        operand = os.path.join(folder, operand)
+        operand = os.path.join(base, operand)
     if any(ch in operand for ch in "*?["):
         return glob.glob(operand)
     return [operand]
@@ -209,7 +211,10 @@ def _holds(path, folder):
 def _named_worktree(operand, folder):
     """The linked worktree above FOLDER that git would match OPERAND to by its
     last path components, or None."""
-    suffix = os.sep + os.path.normpath(operand)
+    parts = os.path.normpath(operand).split(os.sep)
+    while parts and parts[0] == "..":  # `git -C "$repo"` left the base unknown
+        parts = parts[1:]
+    suffix = os.sep + os.sep.join(parts)
     while folder != os.path.dirname(folder):
         # A submodule has its own `.git` file, so a miss keeps walking up.
         if os.path.isfile(os.path.join(folder, ".git")) and folder.endswith(suffix):
@@ -232,8 +237,9 @@ def _hit(command, cwd):
         end = ending[-1][1] if ending else None
         protected = [("cwd", cwd)]
         if os.path.isabs(started) and os.path.isdir(started):
-            protected.append(("start", started))
-        if end and os.path.isdir(end):
+            protected.insert(0, ("start", started))
+        # A child shell's `cd` never moves the session.
+        if depth == 0 and end and os.path.isdir(end):
             protected.append(("cd", end))
         settled = {}
         for argv, cur in cmds:
@@ -242,11 +248,11 @@ def _hit(command, cwd):
             found = _targets(argv, cur) if argv else None
             if not found:
                 continue
-            kind, operands, folder = found
+            kind, operands, base = found
             for operand in [w for o in operands for w in _spellings(o, settled)]:
                 if kind != "worktree" and os.path.basename(operand.rstrip("/")) in (".", ".."):
                     continue  # rm, rmdir and mv refuse these themselves
-                paths = _paths(operand, folder, cwd)
+                paths = _paths(operand, cur, base)
                 if kind == "worktree" and not any(os.path.exists(p) for p in paths):
                     paths = [p for p in [_named_worktree(operand, cwd)] if p]
                 for path in paths:
@@ -275,7 +281,7 @@ def main() -> int:
             "hookEventName": "PreToolUse", "permissionDecision": "deny",
             "permissionDecisionReason": DENY.format(
                 segment=segment, target=target, what=what, folder=kept,
-                remedy=remedy.format())}}))
+                remedy=remedy)}}))
     return 0
 
 

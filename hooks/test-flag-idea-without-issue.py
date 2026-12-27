@@ -22,6 +22,12 @@ ISSUE_CLI = {"type": "assistant", "message": {"content": [
 PR_CLI = {"type": "assistant", "message": {"content": [
     {"type": "tool_use", "input": {
         "command": "gh pr create --title x --body y"}}]}}
+ISSUE_REST = {"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "input": {
+        "command": "gh api repos/Morrison-Lab/lds/issues -f title=x -F body=@b.md"}}]}}
+ISSUE_READ = {"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "input": {
+        "command": "gh api \"repos/Morrison-Lab/lds/issues?per_page=5\" --jq '.[].title'"}}]}}
 UNRELATED = {"type": "assistant", "message": {"content": [
     {"type": "tool_use", "input": {"command": "git status --short"}}]}}
 
@@ -186,6 +192,48 @@ CASES = [
     ]}}], False,
      "a FLAG and its filing tool_use in the SAME message discharges "
      "(>= boundary)"),
+    # A SWEEP NAMED WITHOUT ITS ISSUE (ai-config#6885), with no marker at all.
+    ([say(
+        "The rule is in. Rewriting about 110 credits across the notes repos "
+        "would be a sweep, so I left them out."
+    )], True, "\"would be a sweep\" with no issue warns"),
+    ([say("The other pages have it too. That's a separate sweep.")], True,
+     "\"that's a separate sweep\" with no issue warns"),
+    ([say(
+        "Fixing the rest would be a sweep; I changed one page in "
+        "[lds#5](https://github.com/Morrison-Lab/lds/pull/5)."
+    )], True, "a PR link beside the sweep does not stand in for its issue"),
+    ([say(
+        "Fixing the rest would be a sweep, tracked in "
+        "[lds#5](https://github.com/Morrison-Lab/lds/pull/5)."
+    )], True, "\"tracked in\" a PR does not stand in for the sweep's issue"),
+    ([say(
+        "Fixing the rest would be a sweep.\n\nSeparately, I filed "
+        "[lds#9](https://github.com/Morrison-Lab/lds/issues/9) for a typo."
+    )], True, "an issue linked in another paragraph does not discharge the sweep"),
+    ([say("Fixing the rest would be a sweep."), PR_CLI], True,
+     "opening a PR afterwards does not discharge an unfiled sweep"),
+    ([say(
+        "Fixing the rest would be a sweep: "
+        "[lds#4097](https://github.com/Morrison-Lab/lds/issues/4097), "
+        "with eight sub-issues."
+    )], False, "a sweep with its issue linked beside it does not warn"),
+    ([say("Fixing the rest would be a sweep, filed as lds#4097.")], False,
+     "a sweep \"filed as\" an issue does not warn"),
+    ([say("Fixing the rest would be a sweep."), ISSUE_CLI], False,
+     "filing the issue after the reply discharges the sweep"),
+    ([say("Fixing the rest would be a sweep."), ISSUE_REST], False,
+     "filing it through the REST API discharges the sweep"),
+    ([say("Fixing the rest would be a sweep."), ISSUE_READ], True,
+     "listing issues through the REST API files nothing"),
+    ([say("Changing one page would not be a sweep.")], False,
+     "\"would not be a sweep\" does not warn"),
+    ([say("The rename was a sweep, and it is finished.")], False,
+     "a finished sweep does not warn"),
+    ([say("This is a sweep you asked for, so I started it.")], False,
+     "a sweep the user asked for does not warn"),
+    ([say("Do not write `that would be a sweep` with no link.")], False,
+     "the wording quoted in a code span does not warn"),
 ]
 
 

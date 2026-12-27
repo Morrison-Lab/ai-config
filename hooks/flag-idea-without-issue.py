@@ -77,6 +77,18 @@ proposal phrased unusually and catch a risk note that happens to share a
 word ("consider", "worth") with a real proposal. A block on a guess this
 loose would be worse than the omission it exists to catch.
 
+A SWEEP NAMED WITHOUT ITS ISSUE (ai-config#6885)
+------------------------------------------------
+Ezra, 2026-12-17: "when you identify motivation for a sweep, always file it,
+even if I don't tell you to start executing it."  That reply had no marker:
+it said two passes "would be a sweep" and left them unfiled.  So
+`find_unfiled_sweep()` reads every paragraph of the reply for that wording
+(SWEEP_NAMED) and needs an issue cited in the same paragraph.  A link to a PR
+does not count, because the reply that prompted this linked PRs.  Filing or
+extending an issue after the message discharges it; opening a PR does not.
+A sweep named in other words ("the other 40 pages have this too") is left to
+the reviewer.
+
 LEXICAL LIMITS
 --------------
 - IDEA_CUE is checked only against the 400 characters immediately following
@@ -211,14 +223,32 @@ RX_ALREADY_URL = re.compile(
 # `_last_create_index()` and its use in `main()`), the same breadth
 # `RX_FILE`-style discharges use elsewhere in this corpus, turn-scoped rather
 # than session-scoped.
-RX_CREATE = re.compile(
+_ISSUE_CREATE = (
     r"create_issue|gh\s+issue\s+create|gh\s+issue\s+comment|"
     r"issues/\d+/comments|mcp__github__create_issue|"
     r"mcp__github__issue_write|add_issue_comment|"
-    r"gh\s+pr\s+create|glab\s+(issue|mr)\s+create|"
-    r"mcp__github__create_pull_request",
+    r"glab\s+issue\s+create|"
+    # The REST form, `gh api repos/O/R/issues -f title=...`.
+    r"repos/[\w.-]+/[\w.-]+/issues\b(?![/?])[^|;&]{0,400}\btitle="
+)
+RX_ISSUE_CREATE = re.compile(_ISSUE_CREATE, re.I)
+RX_CREATE = re.compile(
+    _ISSUE_CREATE
+    + r"|gh\s+pr\s+create|glab\s+mr\s+create|mcp__github__create_pull_request",
     re.I,
 )
+
+# "that would be a sweep", "it's a separate sweep". Not "was a sweep" (done),
+# "would not be a sweep" (denied), or a sweep the user asked for.
+SWEEP_NAMED = re.compile(
+    r"(?:\b(?:would|will)\s+be|['\u2019]d\s+be|"
+    r"\b(?:that|this|it|which)(?:\s+is|['\u2019]s))\s+"
+    r"(?:a|another|its\s+own)\s+(?:[\w-]+\s+){0,2}sweep\b"
+    r"(?!\s+(?:that\s+)?(?:you|he|she|they|Ezra)\s+(?:asked|approved|requested))",
+    re.I,
+)
+RX_ISSUE_URL = re.compile(r"https?://\S*/issues/\d+", re.I)
+RX_PR_LINK = re.compile(r"\[[^\]\n]*\]\([^)\s]*/(?:pull|pulls|merge_requests)/\d+[^)\s]*\)", re.I)
 
 
 def find_unfiled_idea(text):
@@ -238,9 +268,21 @@ def find_unfiled_idea(text):
     return None
 
 
-def _last_create_index(path):
+def find_unfiled_sweep(text):
+    """Whether a paragraph names a sweep and cites no issue for it (ai-config#6885)."""
+    stripped = visible_prose(text) if visible_prose else text
+    for para in re.split(r"\n[ \t]*\n", stripped):
+        if not SWEEP_NAMED.search(para) or RX_ISSUE_URL.search(para):
+            continue
+        # A PR link is not an issue, so "tracked in [#5](.../pull/5)" is dropped first.
+        if not RX_ALREADY.search(RX_PR_LINK.sub(" ", para)):
+            return True
+    return False
+
+
+def _last_create_index(path, pattern=RX_CREATE):
     """Index of the last transcript line carrying a tool_use block matching
-    RX_CREATE, or -1 if none. Walked separately from `scan()` because that
+    `pattern`, or -1 if none. Walked separately from `scan()` because that
     sibling function's own `last_file` tracks its own issue-only RX_FILE,
     not this hook's broader RX_CREATE (which also discharges on a PR-create
     call) -- so its index cannot be reused directly for this comparison.
@@ -262,7 +304,7 @@ def _last_create_index(path):
                     if not isinstance(b, dict) or b.get("type") != "tool_use":
                         continue
                     blob = (b.get("name") or "") + " " + json.dumps(b.get("input") or {})
-                    if RX_CREATE.search(blob):
+                    if pattern.search(blob):
                         last = i
     except Exception:
         pass
@@ -284,7 +326,8 @@ def main() -> int:
         return 0
 
     label = find_unfiled_idea(text)
-    if not label:
+    sweep = find_unfiled_sweep(text)
+    if not label and not sweep:
         return 0
 
     # Turn-scoped: a create call only discharges when it ran AT OR AFTER the
@@ -299,8 +342,11 @@ def main() -> int:
     # whole transcript instead of comparing indices at all, so an unrelated
     # filing anywhere earlier in the session silenced every later, unrelated
     # idea for the rest of that session.
-    last_create = _last_create_index(transcript_path)
-    if last_create >= last_say:
+    if label and _last_create_index(transcript_path) >= last_say:
+        label = None
+    if sweep and _last_create_index(transcript_path, RX_ISSUE_CREATE) >= last_say:
+        sweep = False
+    if not label and not sweep:
         return 0
 
     key = hashlib.sha256(text.encode()).hexdigest()[:16]
@@ -311,6 +357,16 @@ def main() -> int:
         open(sentinel, "w", encoding="utf-8").close()
     except Exception:
         pass
+
+    if sweep:
+        print(stop_notice(payload, "Your reply says that something would be a sweep, and cites no "
+            "issue for it in that paragraph. File the sweep now, with each known instance as a "
+            "sub-issue (search all issue states first and extend one that exists), then link it "
+            "in the reply. Filing is not starting it: change no existing content until Ezra says "
+            "\"sweep\". See shared/workflow/no-sweeps-by-default.md "
+            "(File every sweep you identify, and its instances as sub-issues).",
+            "flag-idea-without-issue"))
+        return 0
 
     article = "an" if label == "OFFER" else "a"
     print(stop_notice(payload, f"Your reply raises an idea in {article} {label} block with no "

@@ -134,14 +134,14 @@ For each Addressed or Deferred finding, and for each check that failed in CI, na
   File an issue in the check's home repository, with this finding as the case.
 - **No algorithmic check could catch it.**
   First rule out the checks that cover part of the class.
-  For a claim about a source, `scripts/check-prose-citations.py` catches a quote missing from the file or issue it is attributed to, and a `path:N` past the end of a file.
+  For a claim about a source, `scripts/check-prose-citations.py` catches a quote missing from the file it is attributed to (and, with `--issues`, from the issue), and a `path:N` past the end of a file.
   What stays uncatchable is a judgment no check can decide, such as whether a cited source supports a paraphrase, or which sense of a word a link means.
   Say so, and name the writer instruction or the reviewer pass that covers it instead.
 
 Do this as part of the round, unasked.
 Record it in the step-4 summary's "Gate gap" column, one cell per finding, and add a row for each failed CI check that no finding covers.
 
-- **Do:** file or fix the gap in the same round as the fix.
+- **Do:** where a check could have caught it, file or fix the gap in the same round as the fix.
 - **Don't:** fix only the instance and wait to be asked why no check flagged it ([lds#4353](https://github.com/Morrison-Lab/lds/pull/4353), 2026-12-27, Ezra: "and why didn't you automatically investigate why the checks failed").
 
 ### 3. Commit Addressed fixes (one commit per review round)

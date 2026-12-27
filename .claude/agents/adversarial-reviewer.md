@@ -1216,6 +1216,13 @@ and a squash or rebase merge of a PR that another open PR was based on
 `hooks/no-out-of-order-stack-merge.py` denies both for the merges it can read, and not a merge made on github.com.
 See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-config#7111](https://github.com/Morrison-Lab/ai-config/issues/7111)).
 
+## Reruns of an outdated head
+
+On a transcript, compare the `head_sha` of each rerun workflow run with the PR's head at that time, read from GitHub.
+Report a rerun of an older head, and any required check it cancelled or reddened on the current one.
+`hooks/no-stale-head-rerun.py` denies the reruns it can read, and not a `push` run, a run from a fork, a run whose PR has closed, a run id held in a variable, or a rerun made on github.com.
+See [`self-review-fallback`](../../shared/workflow/self-review-fallback.md) ([ai-config#7030](https://github.com/Morrison-Lab/ai-config/issues/7030)).
+
 ## Unrequested sweeps
 
 On a transcript or a set of PRs from one session, check that each PR answers something the user asked for in their own words.

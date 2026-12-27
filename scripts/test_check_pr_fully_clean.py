@@ -368,6 +368,7 @@ def _test_own_actions_job():
         out = io.StringIO()
         quiet = {name: (True, []) for name in (
             "check_review_threads", "check_maintainer_feedback", "check_copilot_suppressed",
+            "check_review_suggestions",
             "check_base_drift", "check_required_checks", "check_section_links",
             "check_preview_deployed", "check_merge_blockers")}
         with contextlib.ExitStack() as stack:

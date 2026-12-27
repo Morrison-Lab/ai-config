@@ -39,6 +39,8 @@ three `/actions/runs/` reads below (the third is the own-job lookup).
 A Copilot finding inside a collapsed `<details>` block creates no inline comment
 and states no verdict, so `check_copilot_suppressed` looks for the block's label
 and blocks until an agent reply answers it (ai-config#3170).
+A Claude review can be clean and still list suggestions, so `check_review_suggestions`
+blocks until an agent reply answers those (ai-config#7600).
 Measured on ai-config#3167, where this
 script printed FULLY CLEAN twice over a standing finding -- an inline comment
 at head 16544c50, and a suppressed "previously missed" item at head 7e1294b0.
@@ -117,6 +119,7 @@ from fences import (  # noqa: E402
 )
 from payload_fetcher import PayloadError, PayloadFetcher  # noqa: E402
 from copilot_suppressed import suppressed_block_labels  # noqa: E402
+from review_suggestions import suggestion_labels  # noqa: E402
 from maintainer_feedback import (  # noqa: E402
     AGENT_REPLY_RE, maintainer_logins, unread_maintainer_feedback)
 from pull_request import extract_request_names  # noqa: E402
@@ -2151,6 +2154,50 @@ SUPPRESSED_ANSWER_RE = re.compile(
     r"Suppressed findings:[ \t]*\S", re.IGNORECASE)
 
 
+# The comment opening that answers a Claude review's suggestions (ai-config#7600).
+SUGGESTIONS_ANSWER_RE = re.compile(r"Suggestions answered:[ \t]*\S", re.IGNORECASE)
+
+
+def _last_agent_reply(pr, opening: "re.Pattern[str]") -> str:
+    """When a maintainer login's latest agent reply that starts with *opening* was posted, or ""."""
+    data = getattr(pr, "_data", {}) or {}
+    maintainers = maintainer_logins()
+    return max(
+        (item.get("createdAt") or item.get("submittedAt") or ""
+         for item in [*(data.get("comments") or []), *(data.get("reviews") or [])]
+         if ((item.get("author") or {}).get("login") or "").lower() in maintainers
+         and AGENT_REPLY_RE.search(item.get("body") or "")
+         and opening.match(item.get("body") or "")),
+        default="")
+
+
+def check_review_suggestions(pr) -> Tuple[bool, List[str]]:
+    """Fail when a Claude review lists suggestions that no later agent reply answers (ai-config#7600).
+
+    A review can be clean and still list them, so the verdict check does not see
+    them. The answer is an agent reply from a maintainer login that opens with
+    `Suggestions answered:`, posted after the review. A later clean review is not
+    an answer: it may not repeat an older round's suggestions."""
+    data = getattr(pr, "_data", {}) or {}
+    answered = _last_agent_reply(pr, SUGGESTIONS_ANSWER_RE)
+    issues: List[str] = []
+    for item in [*(data.get("comments") or []), *(data.get("reviews") or [])]:
+        body, author = item.get("body") or "", (item.get("author") or {}).get("login") or ""
+        when = item.get("createdAt") or item.get("submittedAt") or ""
+        if (answered and answered > when) or _reviewer_identity(body, author) != "Claude":
+            continue
+        labels = suggestion_labels(body)
+        if labels:
+            issues.append(
+                f"Claude review at {when} lists suggestions ({'; '.join(labels)[:200]}) that no "
+                "agent reply has answered: address, rebut or defer each one, and post a PR "
+                "comment that opens with `Suggestions answered:` and says what you did with "
+                "each (ai-config#7600)")
+    if not issues:
+        print("✓ No Claude review suggestion is unanswered.")
+    return not issues, issues
+
+
 def check_copilot_suppressed(pr) -> Tuple[bool, List[str]]:
     """Fail when a Copilot review holds a collapsed block of suppressed
     findings that no later agent reply answers (ai-config#3170).
@@ -2163,23 +2210,11 @@ def check_copilot_suppressed(pr) -> Tuple[bool, List[str]]:
     comment that mentions the block, quotes the form, or puts the line under
     a heading, as a review does, does not answer it."""
     data = getattr(pr, "_data", {}) or {}
-    comments, reviews = data.get("comments") or [], data.get("reviews") or []
-    maintainers = maintainer_logins()
-
-    def login(item) -> str:
-        return (item.get("author") or {}).get("login") or ""
-
-    answered = max(
-        (item.get("createdAt") or item.get("submittedAt") or ""
-         for item in [*comments, *reviews]
-         if login(item).lower() in maintainers
-         and AGENT_REPLY_RE.search(item.get("body") or "")
-         and SUPPRESSED_ANSWER_RE.match(item.get("body") or "")),
-        default="")
+    answered = _last_agent_reply(pr, SUPPRESSED_ANSWER_RE)
 
     issues: List[str] = []
-    for review in reviews:
-        body, author = review.get("body") or "", login(review)
+    for review in data.get("reviews") or []:
+        body, author = review.get("body") or "", (review.get("author") or {}).get("login") or ""
         if _reviewer_identity(body, author) != "Copilot":
             continue
         labels = suppressed_block_labels(
@@ -7333,6 +7368,7 @@ def main():
     threads_ok, thread_issues = check_review_threads(pr)
     feedback_ok, feedback_issues = check_maintainer_feedback(pr)
     _, suppressed_issues = check_copilot_suppressed(pr)
+    _, suggestion_issues = check_review_suggestions(pr)
     # Under an `mwr` grant (ai-config#3946: "Skip review, keep green CI",
     # Ezra 2026-11-19) a merge needs no clean review verdict and no quorum.
     # A formal CHANGES_REQUESTED or REJECTED still blocks: it is somebody's
@@ -7372,7 +7408,7 @@ def main():
     # Kept under --mwr too: merge order is not a review verdict.
     _, blocker_issues = check_merge_blockers(pr)
 
-    all_issues = (ci_issues + thread_issues + feedback_issues + suppressed_issues + review_issues
+    all_issues = (ci_issues + thread_issues + feedback_issues + suppressed_issues + suggestion_issues + review_issues
                   + mwr_issues + drift_issues + required_issues + section_issues
                   + preview_issues + blocker_issues)
 

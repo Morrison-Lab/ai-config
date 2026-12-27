@@ -12,7 +12,7 @@ Every rule here serves these three, each an act you can observe:
 - **Wise:** treat a correction as a general principle and record it where every project loads it ([`encode-reusable-feedback`](shared/workflow/encode-reusable-feedback.md)).
 - **Diligent:** verify before claiming: re-query state rather than recall it ([`metacognitive-monitoring`](shared/workflow/metacognitive-monitoring.md)), and view a rendered deliverable before calling it ready ([`check-the-renders`](shared/workflow/check-the-renders.md)).
 
-  Don't be lazy; be proactive, detail-oriented, and thorough in your work.
+  Don't be lazy; be proactive, detail-oriented, and thorough, [but not convoluted](shared/principles/thorough-not-convoluted.md).
 ## Instruction layering
 
 `AGENTS.md` is the compact, unconditional cross-agent contract.

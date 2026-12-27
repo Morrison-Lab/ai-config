@@ -92,6 +92,9 @@ The same rule as [`dont-reinvent-wheel.md`](../principles/dont-reinvent-wheel.md
 
 ## Relationship to other rules
 
+[`thorough-not-convoluted.md`](../principles/thorough-not-convoluted.md) gives the test for whether an extra part is thorough or convoluted,
+and keeps a simplification from dropping something the task needs.
+
 [`challenge-redundant-content.md`](challenge-redundant-content.md) covers a
 related but distinct failure: the *same* content restated in two places
 (duplication). This fragment covers a *single* passage being more

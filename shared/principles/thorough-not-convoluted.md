@@ -1,0 +1,49 @@
+# Thorough is not convoluted, and efficient is not lazy
+
+Ezra, 2026-12-26: "distinguish between thorough work vs convoluted, and efficient vs lazy".
+
+Each pair looks alike from the outside.
+Thorough and convoluted work both take more steps, and efficient and lazy work both take fewer.
+So the amount of work, its length and the time it took cannot tell them apart.
+What the result covers can:
+
+- **Thorough** work covers every case, claim and requirement the task has, and checks each one.
+- **Convoluted** work adds steps, layers, options or words that cover nothing more.
+- **Efficient** work reaches the same coverage and the same evidence at a lower cost.
+- **Lazy** work lowers the cost by dropping coverage or evidence, often without saying so.
+
+## Two questions
+
+**Before adding a part, ask what would be missed without it.**
+A part is a step, check, layer, option or paragraph.
+If you can name a case, a claim or a requirement, the part is thorough.
+If you cannot, leave it out.
+
+**Before skipping or shortening a part, ask what the result loses.**
+If it loses nothing, because the part repeats another or a cheaper method gives the same answer, the cut is efficient.
+If it loses a case, a check or a requirement, the cut is lazy: do the part.
+When a real limit forces the cut, say in the report what was left out.
+
+The two questions are independent, so work can fail both.
+A workaround with many moving parts that avoids fixing the cause is convoluted and lazy at once.
+
+## Neither word excuses the other fault
+
+- **Do:** check every item, by the simplest method that really checks it, such as one script over all the files instead of a separate look at each.
+- **Do:** reuse a result that is still valid, and say that you reused it.
+- **Do:** state a result briefly after checking it fully.
+  A short report is not a lazy one.
+- **Don't:** call extra machinery, repeated passes over unchanged work, or a longer report "thorough".
+- **Don't:** call a sample "efficient" when the task was to check them all, or report the sample as the whole.
+- **Don't:** drop an edge case, a test or a verification step in the name of simplicity.
+
+## Recorded cases
+
+- **Convoluted:** a custom 50-line knitr engine, built to remove semicolons that were already the idiom ([`challenge-unnecessary-complexity`](../workflow/challenge-unnecessary-complexity.md#your-own-work-an-idiom-is-not-a-workaround)).
+- **Lazy:** dropping the bold from a hidden definition instead of giving the definition its own div ([`no-cheap-fixes`](no-cheap-fixes.md)).
+
+## Related rules
+
+- [`challenge-unnecessary-complexity`](../workflow/challenge-unnecessary-complexity.md) finds convoluted prose, math and code in review.
+- [`no-cheap-fixes`](no-cheap-fixes.md) covers the lazy fix.
+- [`manage-quota`](../workflow/manage-quota.md) and [`restructure-for-efficiency`](../workflow/restructure-for-efficiency.md) cover how to cut cost.

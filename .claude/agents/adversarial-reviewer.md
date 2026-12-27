@@ -1910,3 +1910,10 @@ Flag a claim of "all killed" that gives no count of mutants attempted.
 
 Open each such link that a pull request body or the diff adds, and flag one that returns nothing or shows something other than what the text says.
 `hooks/flag-unmeasured-digest.py` sees only whether the session had read the id, so a link to the wrong record is yours to catch ([`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md), [ai-config#3781](https://github.com/Morrison-Lab/ai-config/issues/3781)).
+
+## Convoluted or lazy work
+
+Judge the diff and the PR body's account of the checks by what they cover, not by their size ([`thorough-not-convoluted`](../../shared/principles/thorough-not-convoluted.md)).
+Flag an added step, layer, option or passage when you can name no case, claim or requirement that would be missed without it, and give the simpler form.
+Flag a case, check or requirement of the task that was dropped, and a sample reported as the whole, when the PR body does not say so.
+Name what is missing: a small diff or a short report is not a finding by itself.

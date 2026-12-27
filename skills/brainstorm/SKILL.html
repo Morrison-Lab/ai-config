@@ -384,6 +384,7 @@ cookieconsent.run({
 <li><strong>Ask 2-4 targeted clarifying questions per round</strong>, focused on the decision that most changes the shape of the work, not everything at once. Use <code>AskUserQuestion</code> for genuine either/or choices; plain questions for open-ended ones.</li>
 <li><strong>Repeat</strong> for as many rounds as it takes to reach a shape you could restate as an unambiguous “done” criterion — usually 1-3 rounds. Stop asking once further questions would be bikeshedding rather than resolving a real fork in the approach.</li>
 <li><strong>Research existing solutions &amp; write the plan file.</strong> Before committing to building custom components, research existing libraries, tools, or lab implementations (DRW check via <a href="../../skills/prefer-upstream/SKILL.html"><code>prefer-upstream</code></a>), and decide explicitly whether to centralize or distribute the work (<a href="../../shared/workflow/centralize-or-distribute.md"><code>centralize-or-distribute</code></a>). Once the approach is agreed, write it to <code>plans/&lt;slug&gt;.md</code> in the target repo (create the directory if it doesn’t exist yet), covering: the problem/context, the chosen approach (not every alternative considered), the specific files/areas it touches, and how “done” will be verified. Keep it scannable — a few paragraphs plus a short list of concrete steps, not an exhaustive spec.</li>
+<li><strong>Have a separate agent review the plan</strong> when a wrong plan would be costly: it touches several files or repositories, changes something hard to undo, or chooses between designs. Skip this for a plan you could redo in one sitting. Dispatch <a href="../../.claude/agents/adversarial-reviewer.md"><code>adversarial-reviewer</code></a> with the path of the plan file and the user’s request, and nothing else. Leave out why you chose the approach: the reviewer should find that in the plan, or report that it is missing. Fix what it finds in the plan file. If a finding would change what the user agreed to, ask the user before going on.</li>
 <li><strong>Hand off to <code>st</code></strong> (or <code>gi</code> if an issue already exists): the plan file becomes the input <code>st</code> restates into an issue body, instead of writing the issue from scratch. Reference the plan file’s path in the issue.</li>
 </ol>
 </section>
@@ -404,6 +405,7 @@ cookieconsent.run({
 <li>❌ Writing a plan file so long and exhaustive it duplicates what the eventual issue/PR description will say.</li>
 <li>❌ Skipping straight to <code>st</code>/code on a genuinely ambiguous request because asking felt like friction — the point of this skill is a little friction now instead of building the wrong thing.</li>
 <li>❌ Treating a well-scoped, unambiguous task as needing a brainstorm round — that’s added latency for no benefit; use <code>st</code> directly.</li>
+<li>❌ Reviewing the plan yourself and counting that as the plan review — you already accepted each decision while writing it.</li>
 </ul>
 
 

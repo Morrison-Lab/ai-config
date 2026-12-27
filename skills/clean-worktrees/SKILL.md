@@ -432,7 +432,7 @@ git worktree prune -v               # clears any record left by the removals
   case age is irrelevant (step 3e).
 - **Before `git worktree prune`, read `git worktree list` for a detached record whose directory is gone.**
   The record can be the only thing that still names its commit, so put a branch on that commit first, or confirm that `origin/main` has it.
-- `git worktree prune` is otherwise safe (records only, never directories) — but still
+- `git worktree prune` is otherwise safe (records only, never directories) --- but still
   report what it pruned.
 
 ## Relationship to other skills

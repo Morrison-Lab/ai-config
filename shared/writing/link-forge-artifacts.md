@@ -69,6 +69,8 @@ Outside the app, such as in a GitHub comment or a PR body, a bare fragment goes 
 
 `hooks/warn-pr-without-thread-link.py` warns, never blocks, when a project-chat reply names a PR by its `/pull/N` URL in a paragraph or list item with no thread link
 ([ai-config#4565](https://github.com/Morrison-Lab/ai-config/issues/4565), after a coordinator post linked a PR without its thread on 2026-10-16).
+It names only a PR that the session saw beside a thread id, unless it cannot read the transcript
+([ai-config#6907](https://github.com/Morrison-Lab/ai-config/issues/6907)).
 Ignore the warning for a PR that has no thread.
 
 ## Link the rendered section of a content change too

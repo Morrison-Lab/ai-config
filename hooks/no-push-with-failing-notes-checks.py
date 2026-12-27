@@ -48,9 +48,9 @@ checksum-verified script into `~/.cache/ai-config/typos/`, and falls back to a `
 It ignores a `version` the repository names, since the repository would supply its checksum too.
 
 `check-term-links` also learns terms from the prerequisite sites (mds, pds, sds, ...),
-as CI does through its `terms-dirs` input. The hook picks the same sites per repository
-(`TERMS_FROM_DEFAULTS`, mirroring gha's `check-term-links.yml`; a literal `terms-from`
-in the caller workflow overrides it), shallow-clones them into
+as CI does through its `terms-dirs` input. The hook reads each repository's sites from gha's
+own `check-term-links.yml`, in the checkout it runs the checks from (ai-config#6175; a literal
+`terms-from` in the caller workflow overrides it), shallow-clones them into
 `~/.cache/ai-config/terms-from/`, and passes them as `TERM_LINKS_TERMS_DIRS`. Without
 them the hook knew 823 terms to CI's 1909 and passed pushes CI then failed (ai-config#5022).
 When a site cannot be fetched, the check also calls an opt-out marker stale if the term it
@@ -153,19 +153,12 @@ ANNOTATION_GATE = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 
-# Mirrors the default of `terms-from` in gha's check-term-links.yml: the sites before
-# the calling repository in the course sequence. Keep in sync with that workflow.
-TERMS_FROM_DEFAULTS = {
-    "morrison-lab/pds": ["Morrison-Lab/mds"],
-    "morrison-lab/cds": ["Morrison-Lab/mds"],
-    "morrison-lab/mcs": ["Morrison-Lab/mds"],
-    "morrison-lab/sds": ["Morrison-Lab/mds", "Morrison-Lab/pds"],
-    "morrison-lab/ids": ["Morrison-Lab/mds", "Morrison-Lab/pds"],
-    "morrison-lab/lds": ["Morrison-Lab/mds", "Morrison-Lab/pds", "Morrison-Lab/sds"],
-    "morrison-lab/rme": ["Morrison-Lab/mds", "Morrison-Lab/pds", "Morrison-Lab/sds"],
-    "morrison-lab/mlg": ["Morrison-Lab/mds", "Morrison-Lab/pds", "Morrison-Lab/sds", "Morrison-Lab/lds"],
-    "morrison-lab/dds": ["Morrison-Lab/mds", "Morrison-Lab/pds", "Morrison-Lab/sds", "Morrison-Lab/lds"],
-}
+# One arm of the `case` in gha's check-term-links.yml that gives each course repository
+# the sites before it: `morrison-lab/sds | morrison-lab/ids) TERMS_FROM="..." ;;`.
+TERMS_FROM_ARM = re.compile(
+    r"""^\s*(?P<repos>[\w.-]+/[\w.-]+(?:\s*\|\s*[\w.-]+/[\w.-]+)*)\)\s*TERMS_FROM="(?P<sites>[^"]*)\"""",
+    re.MULTILINE,
+)
 TERMS_CACHE = os.path.join(CACHE_ROOT, "terms-from")
 REMOTE_SLUG = re.compile(r"github\.com[:/]+([^/\s]+/[^/\s]+?)(?:\.git)?/?$")
 
@@ -542,13 +535,26 @@ def repo_slug(git_root: str) -> str:
     return m.group(1).lower() if m else ""
 
 
-def terms_from(git_root: str, call: dict) -> list[str]:
+def terms_from_defaults(gha_dir: str) -> dict[str, list[str]]:
+    """Lower-cased `owner/repo` to its prerequisite sites, as gha's workflow lists them; {} if unreadable."""
+    if not gha_dir:  # never the calling repository's own file
+        return {}
+    path = os.path.join(gha_dir, ".github", "workflows", "check-term-links.yml")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            arms = TERMS_FROM_ARM.finditer(fh.read())
+            return {repo.strip().lower(): arm["sites"].split() for arm in arms for repo in arm["repos"].split("|")}
+    except (OSError, UnicodeDecodeError):
+        return {}
+
+
+def terms_from(git_root: str, call: dict, gha_dir: str) -> list[str]:
     """The prerequisite sites CI would clone for this call: the caller's literal
-    `terms-from` input, else the course-sequence default for the repository."""
+    `terms-from` input, else gha's course-sequence default for the repository."""
     explicit = call["inputs"].get("terms-from", "").strip()
     if explicit:
         return [] if explicit == "none" else explicit.split()
-    return TERMS_FROM_DEFAULTS.get(repo_slug(git_root), [])
+    return terms_from_defaults(gha_dir).get(repo_slug(git_root), [])
 
 
 def ensure_terms_repo(slug: str) -> str | None:
@@ -964,8 +970,11 @@ def evaluate(command: str):
                 why = ("a commit pin is not fetched, since it can name a fork's commit"
                        if COMMIT_PIN.fullmatch(call["ref"]) else "could not fetch it")
                 notes.append(f"{call['name']} skipped, gha@{call['ref']}: {why}.")
-        wanted = sorted({r for c, _ in runnable if c["name"] == "check-term-links"
-                         for r in terms_from(git_root, c)})
+        term_calls = [(c, g) for c, g in runnable if g and c["name"] == "check-term-links"]
+        wanted = sorted({r for c, g in term_calls for r in terms_from(git_root, c, g)})
+        if any(not c["inputs"].get("terms-from", "").strip() and not terms_from_defaults(g) for c, g in term_calls):
+            notes.append("check-term-links: could not read which sites gha gives this repository for its terms, "
+                         "so it may know fewer terms than CI.")
         with ThreadPoolExecutor(max_workers=max(1, len(runnable), len(wanted))) as pool:
             fetched = dict(zip(wanted, pool.map(ensure_terms_repo, wanted)))
             unfetched = {slug for slug in wanted if not fetched[slug]}
@@ -976,12 +985,12 @@ def evaluate(command: str):
             per_call = list(pool.map(
                 lambda cg: run_call(
                     git_root, cg[1], cg[0], base,
-                    " ".join(fetched[r] for r in terms_from(git_root, cg[0]) if fetched.get(r))),
+                    " ".join(fetched[r] for r in terms_from(git_root, *cg) if fetched.get(r))),
                 runnable))
         results = [(call, *result) for (call, _), found in zip(runnable, per_call) for result in found]
         failed = []
         for call, n, status, out in results:
-            if n == "check-term-links" and unfetched.intersection(terms_from(git_root, call)):
+            if n == "check-term-links" and unfetched.intersection(terms_from(git_root, call, by_ref.get(call["ref"]) or "")):
                 kept = without_stale_allow(out)
                 if kept != out and all(ROUTINE.match(line) for line in kept.split("\n")):
                     continue  # nothing else was reported, and the note above says why

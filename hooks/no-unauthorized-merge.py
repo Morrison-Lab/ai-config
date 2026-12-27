@@ -7083,7 +7083,8 @@ def _headless_includes(lines: list) -> list | None:
         after_break = i == 0 or not lines[i - 1].strip()
         opens = _SUB_FENCE.fullmatch(line)
         if opens and (after_break or _DIV_FENCE.fullmatch(lines[i - 1].strip())):
-            if re.search(r"\basis\b|\bchild\b", line):
+            # A raw block (`{=html}`, `{=latex}`) can hold a heading of its format.
+            if re.search(r"\basis\b|\bchild\b|\{\s*=", line):
                 return None
             fence, title = opens.group(1), False
             continue

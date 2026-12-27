@@ -110,14 +110,23 @@ def strip_heredocs(command):
 # Position-anchored, per this corpus's own dupe-check hooks: an unanchored
 # match would fire on prose that merely mentions `gh pr comment`, which this
 # repo's own fragments (and this docstring) quote constantly.
+#
+# `gh api` sends a GET unless a field, a payload or a method says otherwise,
+# so the two API routes below count as a post only with one of those flags,
+# and not with an explicit `-X GET` (ai-config#7651). The GET must stand
+# before any quote or separator, so a posted body that quotes one stays a post.
+_API_WRITES = (
+    r"(?=[\s\S]*?\s(?:-[fFX]|--(?:raw-)?field\b|--input\b|--method\b))"
+    r"(?!\S*[^;&|\n'\"]*\s(?:-X\s*|--method[=\s]\s*)GET\b)"
+)
 RX_COMMENT_POST = re.compile(
     r"(?:^|[;&|\n])\s*"
     r"(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*"
     r"(?:"
     r"gh\s+pr\s+comment\b"
     r"|gh\s+issue\s+comment\b"
-    r"|gh\s+api\s+\S*(?:issues|pulls)/\d+/comments\b"
-    r"|gh\s+api\s+\S*/comments/\d+/replies\b"
+    r"|gh\s+api\s+\S*(?:issues|pulls)/\d+/comments\b" + _API_WRITES +
+    r"|gh\s+api\s+\S*/comments/\d+/replies\b" + _API_WRITES +
     r")",
     re.I | re.M,
 )

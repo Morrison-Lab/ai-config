@@ -186,6 +186,14 @@ CASES = [
      {"tool_name": "Bash", "tool_input": {"command": "echo hello"}}, False,
      "a non-posting Bash command is out of scope"),
     ([PROMPT, ONELINE],
+     bash("gh api repos/Morrison-Lab/ifp/issues/124/comments "
+          """--jq '.[] | .user.login + " " + .updated_at'"""), False,
+     "#7651: a gh api GET of an issue's comments posts nothing"),
+    ([PROMPT, ONELINE],
+     bash("gh api repos/Morrison-Lab/ifp/issues/124/comments "
+          "-F body=@not-on-disk.md"), True,
+     "#7651: the same route with a body field is still a post"),
+    ([PROMPT, ONELINE],
      {"tool_name": "Edit", "tool_input": {
          "file_path": "/repo/.github/workflows/ci.yml",
          "new_string": "uses: actions/checkout@2d37c48a1b2c3d4e5f6789012345678901234ab"}},

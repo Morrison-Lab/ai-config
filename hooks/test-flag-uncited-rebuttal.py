@@ -177,6 +177,29 @@ def unit_checks(mod):
           mod.extract_number(
               "gh api repos/o/r/issues/99/comments -f body=x"), 99)
 
+    # RX_COMMENT_POST: `gh api` posts only with a field, a payload or a
+    # method, so a read of the comments route is not a post (ai-config#7651).
+    route = "gh api repos/o/r/issues/5/comments"
+    for posts, cmd in (
+            (False, route + """ --jq '.[] | .user.login + " " + .updated_at'"""),
+            (False, 'gh api "repos/o/r/issues/5/comments?per_page=100"'),
+            (False, route + " --paginate | head -5"),
+            (False, route + " -X GET -f per_page=100"),
+            (False, route + " --method GET -f per_page=100"),
+            (True, route + " -f body=x"),
+            (True, route + " -F body=@note.md"),
+            (True, route + " --raw-field body=x"),
+            (True, route + " --input note.json"),
+            (True, route + " -X POST --input note.json"),
+            (True, route + " -XPOST --input note.json"),
+            (True, "gh api repos/o/r/pulls/5/comments/7/replies -f body=x"),
+            (False, "gh api repos/o/r/pulls/5/comments/7/replies"),
+            (True, route + ' -f body="do not run gh api x -X GET here"'),
+            (True, "gh pr comment 5"),
+    ):
+        check(f"RX_COMMENT_POST {'matches' if posts else 'skips'}: {cmd}",
+              bool(mod.RX_COMMENT_POST.search(cmd)), posts)
+
     # Dispute cue: both real phrasings from the incident fire, ordinary
     # acknowledgement does not.
     check("dispute cue fires on the wrong rebuttal's phrasing",

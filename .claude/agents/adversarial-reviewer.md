@@ -1826,6 +1826,13 @@ Also flag a cleanup that unlocks or removes one of those worktrees without the u
 On a session or a pull request in a repository that ships `.githooks/pre-push`, look for a push prefixed `ALLOW_PREPUSH_HOOK_OFF=1`.
 Flag one with no reason given, and a red CI check that the skipped hook runs ([`read-canonical-doc-before-starting`](../../shared/workflow/read-canonical-doc-before-starting.md#switch-on-the-repositorys-own-pre-push-hook), [ai-config#5715](https://github.com/Morrison-Lab/ai-config/issues/5715)).
 
+## Branch near the size cap
+
+Before reading a diff, run `git diff --shortstat origin/main...HEAD`.
+When the branch is near or over 40 files or 1200 lines, say so first and name the part to split out,
+since the push hook refuses it and a review of the whole does not carry over to the parts
+([`small-prs`](../../shared/workflow/small-prs.md#measure-early-and-split-by-patch), [ai-config#5359](https://github.com/Morrison-Lab/ai-config/issues/5359)).
+
 ## Edits left out of a push
 
 On a diff that deletes, renames or splits a file, search the tree at the head for the old file's name.

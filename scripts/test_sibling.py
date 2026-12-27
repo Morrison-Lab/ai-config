@@ -136,6 +136,7 @@ USERS = (
     ("no-push-with-prepush-hook-off.py", {"_SIBLING": "no-push-without-self-review.py"}),
     ("no-push-with-uncommitted-branch-files.py", {"_SIBLING": "no-push-without-self-review.py"}),
     ("no-second-branch-for-open-pr.py", {"_SIBLING": "no-push-without-self-review.py"}),
+    ("warn-branch-near-size-cap.py", {"_SIZE": "no-oversized-pr-push.py"}),
     ("warn-new-line-breaks-on-push.py", {"_SIBLING": "no-push-without-self-review.py"}),
     ("warn-new-line-breaks-on-edit.py", {"_PUSH_HOOK": "warn-new-line-breaks-on-push.py"}),
     ("flag-clean-claim-over-findings.py", {

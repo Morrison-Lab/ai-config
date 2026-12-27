@@ -54,21 +54,19 @@ do them in minimal batches", and "every PR should be as small and focused as it 
 Learned while splitting the priority-label branch on 2026-11-11 ([ai-config#5359](https://github.com/Morrison-Lab/ai-config/issues/5359)).
 That branch reached 22 files and 488 lines over six self-review rounds before its first push was refused,
 so the split came after the review work.
-No hook warns at commit time or on a file checkout from another commit yet;
-that issue tracks both.
+`hooks/warn-branch-near-size-cap.py` adds a note after the commit that takes a branch past three quarters of the cap.
 
 - **Do:** run `git diff --shortstat origin/main...HEAD` after the first commit and after each fix round,
   and split a second concern out as soon as the branch nears the cap.
   Review fixes add tests, and tests alone carried a later branch from under the cap to 311 lines.
+  A clean review of a branch that must still be split does not carry over to the parts
+  ([sparta#2109](https://github.com/Lacaedemon/sparta/pull/2109), seven rounds, 2026-12-24).
 - **Do:** carry a change onto a new base with `git diff <merge-base> <commit> -- <files> | git apply --index --3way`,
   then compare `git diff --cached --numstat` with the original branch's numstat for those files.
   To move those files' changes off the original branch as well, save the same diff to a scratch file outside the worktree
   and run `git apply -R --index --3way` with it on the original branch (2026-11-19).
-- **Don't:** use `git checkout <ref> -- <paths>` for it, since CC Safety Net blocks it.
-  In cc-safety-net 2.7.12 its message begins "git checkout <ref> -- <path> overwrites working tree with ref version".
 - **Do:** count `git diff --stat origin/main...HEAD` before the first push of a multi-skill edit, and plan the split then.
   The pre-push hook caps a PR at 40 files and 1200 lines (2026-11-28).
-- **Don't:** find the cap after a reviewed head is refused.
 - **Do:** after a split, open each file a part cites at `origin/main` and confirm the cited rule is there.
   A citation checked against the unsplit branch can point at text that only an unmerged sibling PR adds
   ([ai-config#5369](https://github.com/Morrison-Lab/ai-config/pull/5369)).
@@ -77,18 +75,10 @@ that issue tracks both.
 - **Do:** when a branch is over the cap, `git revert` the overflow commits on that branch, so its tree matches an earlier head that was already reviewed clean.
   Then cut a new branch from the reverted tip and cherry-pick the original overflow commits onto it, not the revert commits.
   It worked for [#5814](https://github.com/Morrison-Lab/ai-config/pull/5814) (the tree matched [`59be24d`](https://github.com/Morrison-Lab/ai-config/commit/59be24d6a2163a412cc71c7c8e6a7dff2128ae01)) and [#5821](https://github.com/Morrison-Lab/ai-config/pull/5821) (2026-11-18).
-- **Don't:** reset or force-push the branch to drop the overflow commits, which erases the later heads' review record and breaks anyone tracking the branch.
-- **Don't:** leave the size check to the push.
 - **Do:** expect a merge of `main` into an over-cap branch to be refused when you resolve a conflict.
   The hook lets a `main` merge through only when the branch's own diff text is unchanged, and a resolution changes it.
   A PR that changes the cap is pushed under the installed hook's old cap until it merges, so ask Ezra on a card for an `ALLOW_LARGE_PR=1` push before the push, not after a second refusal
   ([ai-config#5874](https://github.com/Morrison-Lab/ai-config/pull/5874) needed two such pushes, 2026-11-19).
-- **Don't:** reword a conflict's text to get under the hook: the rewording adds lines, and the refusal stays.
-- **Measured case (2026-11-19):** a merge of `main` into a 7-file, 543-line branch was denied under the installed cap of 10 files and 300 lines.
-  The merge needed a conflict resolution in `.claude/agents/adversarial-reviewer.md`, keeping two sections, so the PR diff changed.
-  The hook's own wording is "A push that leaves the PR diff (merge base to tip) the same as on the server's tip passes, as after a merge from the base or a rebase", compared by `git patch-id --stable` in `hooks/no-oversized-pr-push.py`.
-  A clean merge keeps the patch id and passes.
-  A conflict-resolving merge does not.
 - **Do:** split an over-cap PR at the start into batches of one concern each: hook plus tests, registration files, rule text.
   Then a later conflict-resolving merge stays under the cap.
 - **Do:** when a push is denied, report it and split.
@@ -96,11 +86,22 @@ that issue tracks both.
 - **Do:** when an over-cap PR must ship whole, as a new gha check must, cut what it says twice, then push:
   a docstring that restates the reference page, or a comment that the page's example repeats.
   That took 36 lines off [gha#2267](https://github.com/Morrison-Lab/gha/pull/2267), enough to reach the cap.
+- **Don't:** carry a change over with `git checkout <ref> -- <paths>`, since CC Safety Net blocks it.
+  In cc-safety-net 2.7.12 its message begins "git checkout <ref> -- <path> overwrites working tree with ref version".
+- **Don't:** find the cap after a reviewed head is refused.
+- **Don't:** reset or force-push the branch to drop the overflow commits, which erases the later heads' review record and breaks anyone tracking the branch.
+- **Don't:** leave the size check to the push.
+- **Don't:** reword a conflict's text to get under the hook: the rewording adds lines, and the refusal stays.
 - **Don't:** ask for `size-exempt` on a PR that is not mechanical.
 - **Don't:** build a 500-line single-concern PR and rely on the merge-from-base exemption to keep it pushable.
 - **Don't:** run `git checkout <commit> -- <file>` to carry a change onto a newer base.
   It carries the whole old file, so it silently reverts what `main` changed since the branch point
   (`hooks/hooks.json` lost 12 lines that way, and nothing failed).
+- **Measured case (2026-11-19):** a merge of `main` into a 7-file, 543-line branch was denied under the installed cap of 10 files and 300 lines.
+  The merge needed a conflict resolution in `.claude/agents/adversarial-reviewer.md`, keeping two sections, so the PR diff changed.
+  The hook's own wording is "A push that leaves the PR diff (merge base to tip) the same as on the server's tip passes, as after a merge from the base or a rebase", compared by `git patch-id --stable` in `hooks/no-oversized-pr-push.py`.
+  A clean merge keeps the patch id and passes.
+  A conflict-resolving merge does not.
 
 ## The mechanisms
 

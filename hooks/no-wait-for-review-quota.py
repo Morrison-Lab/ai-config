@@ -147,8 +147,13 @@ REFUSE_RX = re.compile(
     r"|no longer|nothing|stopped|none of \w+(?: \w+)?|no \w+ (?:is|are)|denies|deny|denied|blocks|refuses|forbids|catches|flags)"
     r"\W+(?:\w+\W+){0,2}?(?:wait|park|hold|block))"
     # "Waiting for the OpenCode reset is not allowed": the refusal comes last.
-    r"|\b(?:is|are)\s+(?:not allowed|never allowed|forbidden|prohibited|banned|ruled out"
-    r"|not an option|not ok(?:ay)?)\b", re.I)
+    r"|\b(?:is|are)\s+(?:forbidden|prohibited|banned|ruled out|disallowed)\b"
+    r"|\b(?:is not|are not|isn't|aren't|is never|are never)\s+(?:allowed|permitted"
+    r"|acceptable|an option|ok(?:ay)?)\b", re.I)
+# "Waiting on the GitHub API rate limit": a limit some other service owns.
+OTHER_LIMIT_RX = re.compile(
+    r"\b(?:github|api|actions|runner|ci|disk|token)\b[^.!?\n]{0,20}?"
+    r"\b(?:rate limit|limit|quota)\b", re.I)
 # A route the work took: past or present, never a plan.
 TOOK = (
     r"\b(?:posted|posting|used|using|took|taking|ran|running|applied|applying"
@@ -213,6 +218,8 @@ def sentence_wait(sentence):
 
 def clause_wait(clause):
     if CLAUDE_RX.search(clause):
+        return None
+    if OTHER_LIMIT_RX.search(clause) and not PROVIDER_RX.search(clause):
         return None
     refusal = REFUSE_RX.search(clause)
     if refusal:

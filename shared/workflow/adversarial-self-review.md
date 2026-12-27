@@ -190,6 +190,17 @@ This section is the exception that the other "required for merging" statements i
   Ezra, 2026-12-23, on a decision card about finished infra work when every non-Claude reviewer is down, chose "Don't wait, use a Claude review".
   So after one try at each route, a separate Claude review of the exact head is enough, with a record on the PR saying why ([ai-config#6976](https://github.com/Morrison-Lab/ai-config/issues/6976)).
   Read that way, a project thread does not also have to ask its coordinator to route a review to a self-hosted runner, which is an agent's inference from the card, not Ezra's words ([ai-config#5576](https://github.com/Morrison-Lab/ai-config/issues/5576)).
+- **Never wait for an OpenCode reset.**
+  Ezra, 2026-12-26: "never don't wait for an opencode reset in any thread", read as "never wait for an OpenCode reset in any thread" ([ai-config#7582](https://github.com/Morrison-Lab/ai-config/issues/7582)).
+  Reading it as covering every cross-model route in the ladder above, not only OpenCode, is an agent's reading: the ladder treats them as one requirement.
+  When OpenCode Go, or another cross-model route, answers with its usage limit, take the next route in the same turn, and end at this waiver when every route has failed.
+  A thread never parks a PR, a merge or a read until that quota resets, and never sets itself a reminder for the reset.
+  This covers the cross-model read only.
+  The waiver relaxes no other condition: green CI, the repo's external automated Claude review where it has one, and `mwc` or another merge instruction still apply, and pay-as-you-go APIs stay ruled out.
+  A Claude reviewer quota outage is a different case, handled in [`self-review-fallback`](self-review-fallback.md).
+  `hooks/no-wait-for-review-quota.py` denies a project post, or a reminder an agent sets for itself, that says to wait, unless its paragraph says which route the work took.
+  - **Do:** "OpenCode Go was at its weekly limit, so I posted the waiver and an adversarial review of the head."
+  - **Don't:** "The PR is parked until the OpenCode reset."
 - **Unavailable is not "not-clean".**
   A reviewer that ran and returned Needs-more-work, or left an unresolved finding, still blocks until a re-dispatch returns all-clear.
   The waiver covers only a reviewer that could not produce any verdict.

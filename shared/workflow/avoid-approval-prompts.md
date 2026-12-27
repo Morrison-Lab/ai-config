@@ -21,6 +21,13 @@ Do file work with Read, Grep, Glob, Edit and Write, not `cat`, `grep`, `sed` or 
 Run each step as its own short command, not one chain of edits, commits and checks.
 Make this choice before the first attempt.
 
+A command that only passes delete or removal commands to a program as test data can raise a prompt too.
+A thread stopped on one while probing a guard hook with such strings (2026-12-27).
+
+- **Do:** put a guard's test cases in its test file, and run the file.
+- **Do:** tell a reviewing subagent to read the guard, and to keep delete commands out of its Bash calls.
+- **Don't:** probe a guard by piping destructive command strings into it from a Bash command.
+
 In a cloud session [`hooks/no-chained-edit-and-commit-in-cloud.py`](../../hooks/no-chained-edit-and-commit-in-cloud.py) denies a command that chains an in-place edit with `git commit` ([#5688](https://github.com/Morrison-Lab/ai-config/issues/5688)).
 An in-place edit there is `sed -i`, `perl -i`, or a redirect into a file outside `/tmp/` and a scratchpad.
 

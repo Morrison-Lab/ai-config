@@ -49,22 +49,19 @@ read it before running this skill; the steps below are the short version.
    rg -n '\b(hypothetical|[Ss]uppose a\b|[Ss]uppose the\b|[Ss]uppose only\b|[Ii]n a population where\b|[Cc]onsider a hypothetical|[Ii]f \d+% of\b)' <file>
    rg -n '\b\d+%|\b0\.[1-9]0?\b' <file>
    ```
-3. **Check for a real dataset already in scope** — a `read.csv`/
-   `read_csv`/`glm(...)`-style loading chunk earlier in the same document,
-   or a project-level running-example dataset convention. No real dataset
-   in scope at all means the hit isn't a finding — skip it.
-4. **Confirm each remaining candidate** against the checklist in the
-   fragment: does the loaded dataset actually have the variables this
-   example needs? Is the example illustrating a general mechanism that
-   never needed a specific number? Would forcing real numbers erase a
-   deliberate edge case or a proof-of-concept introduced before the real
-   data appears? Drop anything that fails the "real data available,
-   number actually needed, no unrealizable edge case" bar.
-5. **Fix each confirmed finding**, per the fragment's fix menu — recompute
-   from the real dataset first; if the real effect is much weaker, search
-   for a more naturally illustrative real covariate/subset before falling
-   back to explicitly hedged toy numbers; verify any real substitute's
-   arithmetic numerically against the actual data before publishing.
+3. **Check for a real dataset already in scope** --- a `read.csv`/`read_csv`/`glm(...)`-style loading chunk earlier in the same document, or a project-level running-example dataset convention.
+   If none is in scope, look in the datasets that the course and its reference texts use.
+4. **Confirm each remaining candidate** against the checklist in the fragment: does a real dataset (loaded, or used by the course or its reference texts) have the variables this example needs?
+   Is the example illustrating a general mechanism that never needed a specific number?
+   Does one of the reasons in psw's [Invent numbers only when real data cannot make the point](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point) section hold?
+   Drop anything that fails the "real data available, number actually needed, no psw reason to invent it" bar, with one exception: when a reason holds, keep the numbers, and still flag the example if it breaks psw's other rules for invented numbers.
+   An example adapted from a source is outside this bar: keep the source's data or numbers unless a different dataset is better for the point (psw's [Match datasets and assignments to the reference texts](https://morrison-lab.github.io/psw/chapters/teaching.html#match-datasets-and-assignments-to-the-reference-texts) section).
+   Flag it if the source invented its numbers and the text does not say so where they first appear.
+   The fix is to add that statement, not to follow step 5.
+5. **Fix each confirmed finding**, per the fragment's fix menu --- recompute from the real dataset first;
+   if the real effect is too weak to show the point, search for a more naturally illustrative real covariate/subset, and tell the reader why you chose it, before falling back to labeled invented numbers;
+   beside those, give a real-data version, or say in the text why there is none;
+   verify any real substitute's arithmetic numerically against the actual data before publishing.
 6. **Re-check the surrounding text** after substituting real numbers — a
    sentence built around the invented effect size's magnitude ("a stark
    40 percentage-point gap") often needs rewording once the real number is
@@ -101,9 +98,8 @@ read it before running this skill; the steps below are the short version.
 
 ## Anti-patterns
 
-- ❌ Flagging every invented number as a finding — first confirm a real
-  dataset with the needed variables actually exists in scope; if none
-  does, there's nothing to substitute.
+- ❌ Flagging every invented number as a finding.
+  An example whose numbers psw allows, and that follows psw's rules for invented numbers, is not one.
 - ❌ Treating an abstract statement that never needed a specific numeric
   example as a finding just because it names a general mechanism.
 - ❌ Mechanically substituting real numbers into an example without
@@ -114,6 +110,4 @@ read it before running this skill; the steps below are the short version.
   the new arithmetic against the actual dataset.
 - ❌ Leaving a stale magnitude description ("a large gap", "20 points
   higher") in the surrounding prose after the underlying numbers changed.
-- ❌ Silently keeping invented numbers without hedging them, when a real
-  substitute wasn't available — present a toy scenario as a toy scenario,
-  not as if it were computed from data.
+- ❌ Silently keeping invented numbers without psw's label, or with neither a real-data version nor a reason in the text why there is none, when a real substitute wasn't available --- present a toy scenario as a toy scenario, not as if it were computed from data.

@@ -4,9 +4,10 @@ Use a real dataset, not invented round numbers, in a worked example that needs d
 
 psw holds the rule: [Use real data and compute every number](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#use-real-data-and-compute-every-number).
 Read that section for which data to prefer, how to show and cite them, simulated data, and what counts as a toy example.
+The [Invent numbers only when real data cannot make the point](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point) section gives the only reasons to invent numbers, and says how to label them.
 
 This file holds only what an agent needs in addition: how to find an example that misses the rule, and how to fix it.
-It covers the clearest case, where the document already has a real, loaded dataset that it uses elsewhere.
+The clearest case is a document that already loads a real dataset and uses it elsewhere.
 Typical signs are "Suppose a binary covariate Z...", "If 20% of the exposed group experience the outcome...", and "Consider a hypothetical scenario with two strata...".
 The math in such an example can be right, and the example can sit in a well-formed `{#exm-...}` div, so neither a fact-check nor
 [`informal-definitions.md`](informal-definitions.md) catches it.
@@ -32,40 +33,35 @@ rather than chosen for the example):
 rg -n '\b\d+%|\b0\.[1-9]0?\b' <file>
 ```
 
-For each hit, check whether the same document (or project) already loads a
-real dataset earlier in execution order --- a `read.csv`/`read_csv`/
-`haven::read_dta` call, a `glm(...)`/`lm(...)`/`coxph(...)` fit, or a
-loaded data frame referenced elsewhere in the chapter --- or whether the
-project has a documented "running example dataset" convention (e.g. this
-book's WCGS dataset, used throughout `rme`). A hit with **no** real dataset
-available anywhere in scope isn't a finding for this check; skip it.
+For each hit, check whether the same document (or project) already loads a real dataset earlier in execution order --- a `read.csv`/`read_csv`/`haven::read_dta` call, a `glm(...)`/`lm(...)`/`coxph(...)` fit, or a loaded data frame referenced elsewhere in the chapter --- or whether the project has a documented "running example dataset" convention (e.g. this book's WCGS dataset, used throughout `rme`).
+A hit with **no** real dataset in scope is not cleared: psw says that the work of finding and loading one is not a reason to invent numbers, so look in the datasets that the course and its reference texts use.
 
 ## Confirming a candidate
 
 Not every invented-number example is a finding. Check each hit against
 these before flagging it:
 
-1. **Is a real dataset actually already available for this specific
-   illustration?** The check above only confirms *a* dataset is loaded
-   somewhere in the document --- confirm it also has the variables the
-   example needs (the right covariate, the right outcome, a comparable
-   stratification).
+1. **Does a real dataset have the variables that this illustration needs?**
+   Look at the document's loaded data first, then at the datasets that the course and its reference texts use: the right covariate, the right outcome, a comparable stratification.
 2. **Is the invented-number version teaching a general mechanism that
    doesn't depend on a specific numeric example?** An abstract statement
    ("as the sample size grows, the estimator's variance shrinks") doesn't
    need real numbers to make its point --- don't flag prose that never
    needed a worked numeric example in the first place.
-3. **Would forcing real numbers actually erase the point being
-   illustrated?** A deliberately extreme edge case (complete separation, a
-   degenerate distribution), a proof-of-concept introduced before the real
-   dataset appears in the document, or a scenario the real data simply
-   doesn't contain, are all legitimate reasons to keep an invented
-   scenario. Confirm this by checking whether the real dataset can
-   actually produce the pattern being taught, not by assuming it can't.
+3. **Does one of psw's reasons to invent numbers hold?**
+   Read them in [Invent numbers only when real data cannot make the point](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point).
+   Confirm the reason by looking, not by assuming: check the datasets that the course and its reference texts use for the pattern, other variables and subsets included, or, for steps worked by hand, for real rows with simple enough values.
 
-Only a candidate with an available real substitute, a genuine need for a
-concrete number, and no dependence on an unrealizable edge case is a
-confirmed finding.
+A candidate with a real substitute, a genuine need for a concrete number, and none of psw's reasons to invent numbers is a confirmed finding.
+Fix it with the menu below.
+
+When a reason does hold, the numbers may stay.
+The example is still a finding if it breaks psw's other rules for invented numbers, such as the label, and the real-data version or the reason why there is none.
+Then skip the menu, keep the numbers, and apply psw's [rules for invented numbers](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point).
+
+An example adapted from a source follows psw's [Match datasets and assignments to the reference texts](https://morrison-lab.github.io/psw/chapters/teaching.html#match-datasets-and-assignments-to-the-reference-texts) section instead.
+If the source invented its numbers and the text does not say so where they first appear, that is a finding.
+Fix it by adding that statement, and skip the menu below.
 
 ## Fixing a confirmed finding
 
@@ -80,18 +76,10 @@ exists to teach. Work through the fix menu in order:
    preserving the same worked-example structure (same steps, same
    notation) --- just substitute the invented inputs for values pulled from
    the data.
-2. **If the real data's effect is much weaker and that undermines the
-   teaching point**, do one of:
-   - Search the real dataset for a more naturally illustrative
-     covariate or subset first --- a different stratifying variable, a
-     different subgroup --- before giving up on a real substitute.
-   - If no real substitute makes the point clearly, keep the invented
-     numbers but **hedge them explicitly and visibly**: "for
-     illustration, suppose..." or a labeled toy scenario clearly
-     distinguished from the document's real running example, rather
-     than silently presenting invented numbers as if they were data.
-     This exception is ai-config's own.
-     psw defines a toy example but does not say when to use one instead of real data.
+2. **If the real data's effect is too weak to show the teaching point**, do one of:
+   - Search the real dataset for a more naturally illustrative covariate or subset first --- a different stratifying variable, a different subgroup --- before giving up on a real substitute.
+     If you use one, tell the reader that you chose it for that reason.
+   - If no real substitute makes the point clearly, keep the invented numbers and follow all of psw's [rules for invented numbers](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#invent-numbers-only-when-real-data-cannot-make-the-point): label them, and also give a real-data version, or say in the text why there is none.
 3. **When a real substitute is used, verify the arithmetic numerically
    against the actual data** --- rerun the computation against the loaded
    dataset and compare --- before publishing. Don't eyeball whether the

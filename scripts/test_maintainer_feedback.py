@@ -374,6 +374,8 @@ class TestCopilotSuppressed(unittest.TestCase):
         self.assertEqual(self.run_check(pr_data([comment(ANSWER)], reviews)), [])
         self.assertEqual(
             self.run_check(pr_data(reviews=[*reviews, review(ANSWER)])), [])
+        listed = "Suppressed findings:\n\n- **The loop.** Fixed in abc1234.\n\n" + REPLY
+        self.assertEqual(self.run_check(pr_data([comment(listed)], reviews)), [])
 
     def test_other_comments_do_not_answer(self):
         cases = {
@@ -472,6 +474,9 @@ class TestReviewSuggestions(unittest.TestCase):
         rounds = [self.claude(SUGGESTIONS["heading"]), self.claude(SUGGESTIONS["list item"])]
         self.assertEqual(len(self.run_check(rounds)), 2)
         self.assertEqual(self.run_check([*rounds, comment(SUGGESTIONS_ANSWER)]), [])
+        for listed in ("Suggestions answered:\n\n- **Rename `x`.** Done.\n\n",
+                       "Suggestions answered:\r\n\r\n* Done.\r\n\r\n"):
+            self.assertEqual(self.run_check([*rounds, comment(listed + REPLY)]), [])
 
     def test_other_comments_do_not_answer(self):
         cases = {

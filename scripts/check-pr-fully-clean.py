@@ -2150,13 +2150,14 @@ def check_maintainer_feedback(pr) -> Tuple[bool, List[str]]:
     return False, [f"Maintainer feedback no agent reply has answered: {item}" for item in unread]
 
 
+# What was done: on the opening line, or as a list that starts under it.
+_ANSWER_TEXT = r"(?:[ \t]*\S|\s*\n[ \t]*[-*][ \t]+\S)"
 # The comment opening that answers Copilot's suppressed findings (ai-config#3170).
-SUPPRESSED_ANSWER_RE = re.compile(
-    r"Suppressed findings:[ \t]*\S", re.IGNORECASE)
+SUPPRESSED_ANSWER_RE = re.compile(r"Suppressed findings:" + _ANSWER_TEXT, re.IGNORECASE)
 
 
 # The comment opening that answers a Claude review's suggestions (ai-config#7600).
-SUGGESTIONS_ANSWER_RE = re.compile(r"Suggestions answered:[ \t]*\S", re.IGNORECASE)
+SUGGESTIONS_ANSWER_RE = re.compile(r"Suggestions answered:" + _ANSWER_TEXT, re.IGNORECASE)
 
 
 def _last_agent_reply(pr, opening: "re.Pattern[str]") -> str:

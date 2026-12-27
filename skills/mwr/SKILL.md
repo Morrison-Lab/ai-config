@@ -39,6 +39,7 @@ It also suspends `amwr` for the rest of the session: after it, only a later type
 ## What it never merges
 
 - A PR that changes anything under `.github/`, since it could edit the CI that `mwr` relies on.
+- A PR that changes a file the workflows run, load or name, such as anything in a folder that holds a script they run (`scripts/lib/ci_scripts.py`).
 - A PR that changes the root `AGENTS.md`, since it could switch `amwr` on.
 - A PR with a DISMISSED, CHANGES_REQUESTED or REJECTED review.
 - A PR whose head moved after the checker ran.

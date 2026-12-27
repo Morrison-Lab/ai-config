@@ -45,6 +45,7 @@ verdict toward not-clean, the safe direction.
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import re
@@ -52,12 +53,14 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
 import preview_deploy  # noqa: E402
+from ci_scripts import workflow_entries  # noqa: E402
 
 USER_AGENT = "ai-config-build-pr-payload"
 
@@ -571,7 +574,21 @@ def fetch_review_threads(owner_repo: str, pr_number: int, token: str) -> Optiona
     return _fetch_review_threads_ccr(owner_repo, pr_number, token)
 
 
-def fetch_payload(owner_repo: str, pr_number: int, token: str) -> Dict[str, Any]:
+def fetch_ci_workflows(owner_repo: str, base_sha: str, token: str) -> Dict[str, str]:
+    """The base commit's workflow files as path to text, or {"error": ...}."""
+    base = f"/repos/{owner_repo}"
+    try:
+        entries = workflow_entries(rest_get(f"{base}/git/trees/{base_sha}?recursive=1", token))
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            blobs = list(pool.map(lambda e: rest_get(f"{base}/git/blobs/{e['sha']}", token), entries))
+        return {e["path"]: base64.b64decode(b["content"]).decode("utf-8", "replace")
+                for e, b in zip(entries, blobs)}
+    except Exception as exc:  # noqa: BLE001
+        # Recorded, so `--mwr` refuses the merge (ai-config#5981).
+        return {"error": f"fetch failed: {exc}"}
+
+
+def fetch_payload(owner_repo: str, pr_number: int, token: str, mwr: bool = False) -> Dict[str, Any]:
     base = f"/repos/{owner_repo}"
     pr_raw = rest_get(f"{base}/pulls/{pr_number}", token)
     reviews_raw = rest_get(f"{base}/pulls/{pr_number}/reviews", token)
@@ -658,6 +675,8 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str) -> Dict[str, Any]
                 if f.get("previous_filename") else {})}
             for f in (files_raw if isinstance(files_raw, list) else [])
             if isinstance(f, dict)]
+    if mwr:  # one read per workflow file, which only `--mwr` needs
+        payload["ci_workflows"] = fetch_ci_workflows(owner_repo, pr_raw["base"]["sha"], token)
     payload["merge_blockers"] = fetch_merge_blockers(owner_repo, pr_number, token)
     payload["preview_deploy"] = fetch_preview_deploy(owner_repo, pr_number, token, pr_raw["head"]["sha"])
     return payload

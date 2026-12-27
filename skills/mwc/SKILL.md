@@ -82,9 +82,10 @@ without asking confirmation before every merge.
   `hooks/block-merge-without-clean-checker.py` runs the same checks whenever the MERGE-READY line, not FULLY CLEAN, is what credits the merge, and so does the review gate even when its ordinary path would allow.
   It denies when any review on the PR, not only each reviewer's latest, is DISMISSED, CHANGES_REQUESTED or REJECTED.
   It denies when the files changed between the PR's live base sha and the pinned head (`compare/<base>...<head>`, renames' old names included) include anything under `.github/` or the root `AGENTS.md`, so retargeting the base after the checker run does not help.
+  It denies when one of those changed files is one that the live base's workflows run or read, such as a script a workflow calls.
   It denies when the live head sha is not the pinned sha.
   Any of this data that cannot be read denies too.
-  The checker's own `.github/` and dismissed-review checks stay as a second layer.
+  The checker's own `.github/`, CI-script and dismissed-review checks stay as a second layer.
   `hooks/remind-plain-english-merge-word.py` (`mwr_grant`) reads the words, and `no-unauthorized-merge.py` (`transcript_mwr_grant`) applies them.
 - **A bare `/mwc` means `/mwc all`** (Ezra, 2026-10-16).
   The grant covers every in-scope PR of the session or thread --- every PR the assistant has just named, opened, or been driving --- that becomes fully clean.

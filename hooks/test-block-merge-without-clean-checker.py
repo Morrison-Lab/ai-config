@@ -42,12 +42,12 @@ PASSED = []
 FAILED = []
 
 # A `gh` stand-in on PATH for the merge-time mwr reads (round 8). It answers
-# the three REST routes `fetch_mwr_live` reads from the JSON in
+# the REST routes `fetch_mwr_live` reads from the JSON in
 # FAKE_GH_LIVE, fails a route containing any string in its "fail" list, and
 # fails every other call. A call log in FAKE_GH_LOG shows whether it ran.
 _GH_DIR = tempfile.TemporaryDirectory()
 _FAKE_GH = r'''#!/usr/bin/env python3
-import json, os, sys
+import base64, json, os, sys
 cfg = json.loads(os.environ.get("FAKE_GH_LIVE") or "{}")
 args = sys.argv[1:]
 with open(os.environ["FAKE_GH_LOG"], "a") as fh:
@@ -70,6 +70,10 @@ if "/compare/" in path:
     body = {"files": [{"filename": f} for f in cfg["files"]]}
 elif "/reviews" in path:
     body = cfg["reviews"]
+elif "/git/trees/" in path:
+    body = {"tree": [{"type": "blob", "path": ".github/workflows/ci.yml", "sha": "e" * 40}]}
+elif "/git/blobs/" in path:
+    body = {"content": base64.b64encode(cfg.get("workflow", "").encode()).decode()}
 elif "/pulls/" in path:
     body = {"head": {"sha": cfg["head"]}, "base": {"sha": cfg["base"]}}
 else:
@@ -468,6 +472,11 @@ def mwr_only_fully_clean_checks():
             check(f"mwr only: FULLY CLEAN and MERGE-READY with a live .github/ change "
                   f"denies on the {route} route",
                   call([mwr, mwr_checker(), checker()], live_state=ci_edit)[0])
+            check(f"mwr only: a changed script that the base's CI runs denies on the "
+                  f"{route} route (ai-config#5981)",
+                  call([mwr, mwr_checker(), checker()], live_state=dict(
+                      live(files=["scripts/check.py"]),
+                      workflow="run: python3 scripts/check.py"))[0])
             check(f"mwr only: FULLY CLEAN and MERGE-READY with a DISMISSED review "
                   f"denies on the {route} route",
                   call([mwr, mwr_checker(), checker()],

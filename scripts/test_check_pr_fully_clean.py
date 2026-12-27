@@ -12450,14 +12450,17 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     # its own REST payload; anywhere else main() leaves `gh` in charge.
     from types import SimpleNamespace as NS
 
-    def drive_main(env, from_json="", gh="/usr/bin/gh"):
+    forwarded = []
+
+    def drive_main(env, from_json="", gh="/usr/bin/gh", mwr=False):
         built = []
 
-        def fake_build(repo, num):
+        def fake_build(repo, num, mwr=False):
             built.append((repo, num))
+            forwarded.append(mwr)
             return "/tmp/fake-payload.json"
 
-        args = NS(from_json=from_json, pr_number="7", repo="o/r", quorum=1)
+        args = NS(from_json=from_json, pr_number="7", repo="o/r", quorum=1, mwr=mwr)
         with patch.dict(os.environ, env, clear=True), \
                 patch.object(checker, "_AUTO_PAYLOAD", False), \
                 patch.object(checker.shutil, "which", return_value=gh), \
@@ -12476,6 +12479,9 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     built, auto = drive_main(remote)
     check("main: a cloud container with a token and -R builds the REST payload",
           built == [("o/r", "7")] and auto is True)
+    drive_main(remote, mwr=True)
+    check("main: --mwr is passed on to the payload builder, and only then (#5981)",
+          forwarded == [False, True])
     built, auto = drive_main(remote, gh=None)
     check("main: a cloud container without `gh` keeps the CI signs its payload holds",
           built == [("o/r", "7")] and auto is False)
@@ -12840,10 +12846,10 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     check("--mwr blocks a PR that edits .github/",
           code == 1 and ci_edit in text and "MERGE-READY" not in text)
 
-    def mwr_files_issues(payload_files, absent=False):
+    def mwr_files_issues(payload_files, absent=False, workflows={}):
         pr = PullRequest.__new__(PullRequest)
         pr.pr_num, pr.repo = "7", TEST_REPO
-        payload = {} if absent else {"pr_files": payload_files}
+        payload = {} if absent else {"pr_files": payload_files, "ci_workflows": workflows}
         with patch.object(checker, "_FETCHER", checker.PayloadFetcher(payload)):
             return checker.check_mwr_ci_edits(pr)
 
@@ -12882,6 +12888,19 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
           len(mwr_files_issues([{"filename": ""}, {"filename": "README.md"}])) == 1)
     check("an empty string entry fails closed",
           len(mwr_files_issues(["", "README.md"])) == 1)
+    # ai-config#5981: a file outside `.github/` that the workflows run.
+    ci = {".github/workflows/ci.yml": "      - run: python3 scripts/validate.py\n"}
+    ran = mwr_files_issues(["scripts/lib/shared.py", "README.md"], workflows=ci)
+    check("a file beside a script the workflows run blocks, naming mwc",
+          len(ran) == 1 and "what its own CI runs" in ran[0] and "scripts/lib/shared.py" in ran[0]
+          and "README.md" not in ran[0] and "mwc" in ran[0])
+    check("a rename out of a script folder blocks on its previous name",
+          len(mwr_files_issues([{"filename": "old.py", "previous_filename": "scripts/old.py"}], workflows=ci)) == 1)
+    check("a PR touching nothing the workflows run passes",
+          mwr_files_issues(["README.md", "src/app.py"], workflows=ci) == [])
+    for bad in ({"error": "fetch failed: 502"}, None, {"a.yml": 3}):
+        check(f"workflows recorded as {bad!r} fail closed",
+              len(mwr_files_issues(["README.md"], workflows=bad)) == 1)
     # Step 3: the root AGENTS.md holds the repository's amwr marker, so an mwr
     # merge never changes it, whatever case the name is in or however it arrives.
     marker = mwr_files_issues(["AGENTS.md", "README.md"])
@@ -12912,7 +12931,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     check("another path ending in /files is not answered with the PR's files",
           not loose)
 
-    def gh_files_issues(stdout=None, error=None):
+    def gh_files_issues(stdout=None, error=None, truncated=False):
         pr = PullRequest.__new__(PullRequest)
         pr.pr_num, pr.repo = "7", TEST_REPO
         seen = []
@@ -12921,7 +12940,18 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
             seen.append(cmd)
             if error:
                 raise RuntimeError(error)
-            return stdout
+            path = cmd[2]
+            if path.endswith("/files"):
+                return stdout
+            if path.endswith("/pulls/7"):
+                return "b" * 40 + "\n"
+            if "/git/trees/" in path:
+                return json.dumps({"truncated": truncated, "tree": [
+                    {"type": "blob", "path": ".github/workflows/ci.yml"},
+                    {"type": "blob", "path": "scripts/validate.py"}]})
+            if path == f"repos/{TEST_REPO}/contents/.github/workflows/ci.yml?ref={'b' * 40}":
+                return "      - run: python3 scripts/validate.py\n"
+            raise AssertionError(f"unexpected call {cmd}")
         with patch.object(checker, "_FETCHER", None), \
                 patch.object(checker, "run_cmd", side_effect=fake):
             return checker.check_mwr_ci_edits(pr), seen
@@ -12933,6 +12963,11 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     issues, _ = gh_files_issues("src/x.py\t.github/workflows/a.yml\n")
     check("the gh path reads a rename's old path after the tab",
           len(issues) == 1 and ".github/workflows/a.yml" in issues[0])
+    check("the gh path reads the base commit's workflows",
+          "what its own CI runs" in "".join(gh_files_issues("scripts/validate.py\n")[0])
+          and gh_files_issues("src/x.py\n")[0] == [])
+    check("a file list cut short fails closed",
+          len(gh_files_issues("src/x.py\n", truncated=True)[0]) == 1)
     issues, _ = gh_files_issues(error="HTTP 502")
     check("a failed gh files read fails closed",
           len(issues) == 1 and "could not read the PR's changed files" in issues[0])
@@ -12992,7 +13027,7 @@ def _test_cp1252_stdout_utf8_glyph():
         ],
         "review_threads": [],
         "merge_blockers": [],
-        "pr_files": ["README.md"],
+        "pr_files": ["README.md"], "ci_workflows": {},
         "preview_deploy": {"status": "exempt",
                            "stamp": f"PREVIEW EXEMPT: {TEST_REPO}#7 head 0000000 (no preview)"},
     }
@@ -13079,7 +13114,7 @@ def _test_out_of_quota_needs_self_review():
             "spec = importlib.util.spec_from_file_location('checker_cloud', script)\n"
             "mod = importlib.util.module_from_spec(spec)\n"
             "spec.loader.exec_module(mod)\n"
-            "mod._auto_build_payload = lambda repo, num: payload\n"
+            "mod._auto_build_payload = lambda repo, num, mwr=False: payload\n"
             "sys.argv = ['check-pr-fully-clean.py'] + sys.argv[3:]\n"
             "mod.main()\n")
         script = str(Path(__file__).resolve().parent / "check-pr-fully-clean.py")
@@ -13104,7 +13139,7 @@ def _test_out_of_quota_needs_self_review():
             "check_runs": [{"name": "validate", "status": "completed",
                             "conclusion": "success",
                             "html_url": "https://example.invalid/1"}],
-            "review_threads": [], "merge_blockers": [], "pr_files": ["README.md"],
+            "review_threads": [], "merge_blockers": [], "pr_files": ["README.md"], "ci_workflows": {},
             "preview_deploy": {"status": "exempt",
                                "stamp": f"PREVIEW EXEMPT: {TEST_REPO}#7 head 0000000 (no preview)"},
         }
@@ -13267,7 +13302,7 @@ def _test_opencode_ci_read():
                             "conclusion": "success",
                             "html_url": "https://example.invalid/1"}],
             "actions_runs": {run_id: {"path": path, **run}},
-            "review_threads": [], "merge_blockers": [], "pr_files": ["README.md"],
+            "review_threads": [], "merge_blockers": [], "pr_files": ["README.md"], "ci_workflows": {},
             "preview_deploy": {"status": "exempt",
                                "stamp": f"PREVIEW EXEMPT: {TEST_REPO}#7 head 0000000 (no preview)"},
         }
@@ -13284,7 +13319,7 @@ def _test_opencode_ci_read():
             "spec = importlib.util.spec_from_file_location('checker_cloud', script)\n"
             "mod = importlib.util.module_from_spec(spec)\n"
             "spec.loader.exec_module(mod)\n"
-            "mod._auto_build_payload = lambda repo, num: payload\n"
+            "mod._auto_build_payload = lambda repo, num, mwr=False: payload\n"
             "sys.argv = ['check-pr-fully-clean.py'] + sys.argv[3:]\n"
             "mod.main()\n")
         script = str(Path(__file__).resolve().parent / "check-pr-fully-clean.py")

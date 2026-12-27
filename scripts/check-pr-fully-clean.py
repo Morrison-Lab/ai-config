@@ -133,6 +133,7 @@ from review_payload import (  # noqa: E402
     payload_findings_malformed,
     payload_is_blocking,
     payload_is_clean,
+    payload_withholds_clean,
     normalize_verdict,
 )
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
@@ -3680,10 +3681,30 @@ VERDICT_NOT_CLEAN_PATTERNS = [
 # The filler-word branch stays space-separated. `not-negligible` and
 # `no-nonsense` are compound adjectives whose hyphen does not negate what
 # follows, and reading them as negated filler swallows a real finding.
+#
+# The gap crosses at most one line ending, never a blank line, and none at all
+# straight after `none`, which ends an answer (`Needs more work: none`) rather
+# than opening a wrapped phrase. A bare `\s+` read that answer as negating the
+# heading below it, so its findings passed as clean (ai-config#5393).
+_NEGATION_GAP = r"(?:[ \t]+|[ \t]*\r?\n[ \t]*)"
 NOT_CLEAN_NEGATION_PREFIX = re.compile(
-    r"\b(?:no|not|nothing|none|never)\s+(?:\w+\s+){0,2}$",
+    rf"\b(?:(?:no|not|nothing|never){_NEGATION_GAP}|none[ \t]+)"
+    rf"(?:\w+{_NEGATION_GAP}){{0,2}}$",
     re.IGNORECASE,
 )
+
+
+def _is_negated_mention(scan: str, match: re.Match) -> bool:
+    """True when a negator just before ``match`` turns it around.
+
+    A heading starts its own block, so nothing on the line above negates it.
+    """
+    before = scan[max(0, match.start() - 25):match.start()]
+    if match.group(0).startswith("#") and before.rstrip(" \t").endswith("\n"):
+        return False
+    return NOT_CLEAN_NEGATION_PREFIX.search(before) is not None
+
+
 # Two alternation groups on purpose. Emphasis markers are tolerated ONLY
 # before the alternatives that are unambiguous negations when they open the
 # emphasized text (`**None.**`, `**N/A**`): a bold `**Nothing major, but X is
@@ -4665,6 +4686,19 @@ def _blank_html_comments(text: str) -> str:
 
 
 def classify_verdict(body: str, state: str = "", author: str = "") -> str:
+    """The verdict of one automated review item, as ``_stated_verdict`` reads it.
+
+    One reading is withheld: a clean one beside a ``review-data`` payload that
+    does not say clean, such as ``SKIPPED``, or one lost in an unclosed code
+    fence. That review is ``unreadable`` (ai-config#4426).
+    """
+    verdict = _stated_verdict(body, state, author)
+    if verdict == "clean" and payload_withholds_clean(body):
+        return "unreadable"
+    return verdict
+
+
+def _stated_verdict(body: str, state: str = "", author: str = "") -> str:
     """Classify one automated review item as 'not-clean', 'clean', or '' (none).
 
     Returns '' when the item states no verdict at all. That case is the whole
@@ -4752,8 +4786,7 @@ def classify_verdict(body: str, state: str = "", author: str = "") -> str:
             if pat in BARE_NOT_CLEAN_PATTERNS:
                 if not _is_marked_or_in_verdict_section(scan, match.start()):
                     continue
-            prefix = scan[max(0, match.start() - 25):match.start()]
-            if NOT_CLEAN_NEGATION_PREFIX.search(prefix):
+            if _is_negated_mention(scan, match):
                 if not _is_negated_resolution(scan, match):
                     continue
             if pat == _BARE_REJECTION:
@@ -5107,8 +5140,7 @@ def _unresolved_finding_pattern(body: str) -> Optional[str]:
             if pat in BARE_NOT_CLEAN_PATTERNS:
                 if not _is_marked_or_in_verdict_section(scan_body, match.start()):
                     continue
-            prefix = scan_body[max(0, match.start() - 25):match.start()]
-            if NOT_CLEAN_NEGATION_PREFIX.search(prefix):
+            if _is_negated_mention(scan_body, match):
                 if not _is_negated_resolution(scan_body, match):
                     continue
             if pat == _BARE_REJECTION:

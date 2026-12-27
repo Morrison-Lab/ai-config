@@ -45,7 +45,7 @@ It takes two forms:
 - **An extra part:** a wrapper that only forwards, an option that no caller could reasonably want to change, or a branch that handles a case that cannot occur and carries on.
   The first question above finds these.
   A check that stops with an error when something impossible happens is a guard, not an extra part ([`fail-fast`](fail-fast.md)).
-  A parameter with a sensible default is not one either ([`configurable-parameters`](../coding/configurable-parameters.md)).
+  A parameter that a caller could reasonably want to vary is not one either, even while every caller takes the default ([`configurable-parameters`](../coding/configurable-parameters.md)).
 - **Tangled flow:** a flag set in one place and read in another, conditions nested inside conditions, or one function doing several jobs.
   Every part may be needed, so the first question misses it.
 

@@ -20,6 +20,8 @@ DENIED = [
     "OpenCode is limited. Parked until Monday.",
     "OpenCode hit its limit. Waiting for the OpenCode reset because the Claude review is still pending.",
     "OpenCode hit its limit, so the read is deferred until Monday.",
+    "After the OpenCode reset, I need to wait for the review.",
+    "After the OpenCode reset, we need to rerun it.",
     "The hook denies waiting and I'll wait until the OpenCode reset.",
     "This blocks waiting, so park it until the OpenCode reset.",
     "OpenCode is throttled, so I'll revisit next week.",

@@ -172,10 +172,11 @@ CLAUDE_RX = re.compile(r"\bclaude(?:'s)?\s+(?:code\s+)?(?:review|reviewer|bot|ci
 # "After the OpenCode reset this morning, I ran the read": already happened.
 PAST_RESET_RX = re.compile(
     r"\b(?:after|once|since)\b[^.!?\n]{0,60}?\b(?:reset|was reset|lifted|refilled)\b"
-    r"(?![^.!?\n]{0,80}?\b(?:i'll|will|going to)\b)"
+    r"(?![^.!?\n]{0,80}?\b(?:i'll|will|going to|need to|needs to|have to|has to"
+    r"|want to|plan to|intend to|must|should)\b)"
     r"[^.!?\n]{0,80}?\b(?:ran|came|was|were|merged|posted|reviewed|answered|took|used"
     r"|switched|moved|routed|got|did|finished|completed|saw|found|read|left|sent|made"
-    r"|(?!(?:parked|blocked|paused|deferred|postponed|stalled|stopped|queued)\b)\w{2,}ed)\b",
+    r"|(?!(?:need|feed|seed|speed|bleed|parked|blocked|paused|deferred|postponed|stalled|stopped|queued)\b)\w{2,}ed)\b",
     re.I)
 # A route the sentence only promises ("I'll post the waiver") settles nothing.
 FUTURE_RX = re.compile(r"\b(?:i'll|i will|will|going to|plan to)\b", re.I)

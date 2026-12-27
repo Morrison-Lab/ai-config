@@ -418,7 +418,8 @@ cookieconsent.run({
 <ul>
 <li>A workflow that passes <code>lms::default_linters(nested_calls = TRUE)</code> (lds, sds, pds and mds as of 2026-11-19) lints with those. Install <code>lms</code> at the commit the workflow pins as <code>lms-ref</code>: <code>Rscript -e 'remotes::install_github("Morrison-Lab/psc/lms@&lt;lms-ref&gt;")'</code>.</li>
 <li>Otherwise lint against the repository’s <code>.lintr</code> or <code>.lintr.R</code>, which <code>lintr::lint()</code> reads by itself.</li>
-</ul></li>
+</ul>
+<p>Where the repository calls gha’s <code>lint-changed-lines.yml</code>, <code>hooks/no-push-with-failing-notes-checks.py</code> runs that lint before each push, on the added lines and with the linters at <code>lms-ref</code>, and denies the push on a finding. Any note from it that the lint could not run means that the code is unchecked, so run the next step by hand. It gives one when R or a linter package is missing, a changed file has uncommitted edits, the branch changes a <code>.lintr</code> file, or the workflow lints a subfolder.</p></li>
 <li><p><strong>Lint each changed file by path.</strong></p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode sh code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">Rscript</span> <span class="at">-e</span> <span class="st">'lintr::lint("path/to/file.qmd", linters = lms::default_linters(nested_calls = TRUE))'</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">Rscript</span> <span class="at">-e</span> <span class="st">'lintr::lint("path/to/file.R")'</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>

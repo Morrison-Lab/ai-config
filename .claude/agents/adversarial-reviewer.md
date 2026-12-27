@@ -643,6 +643,15 @@ Read the diff; do not report `hooks/run-cc-safety-net.py`'s verdict as your find
 On a diff that moves `hooks/cc-safety-net.pin.json`, check that `version` and `integrity` change together and that the PR reports a live run of `hooks/test-run-cc-safety-net.py`.
 See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#the-base-guard-cc-safety-net).
 
+## Removing the folder a session stands in
+
+On a transcript, script or skill that removes or moves a folder, check that the shell is not inside it, and that no earlier lone `cd` left the session there.
+Look hardest at the forms `hooks/no-removing-session-folder.py` does not read: `find -delete`, `xargs`, PowerShell and script files.
+On a transcript that leaves a finished branch unpushed in a temporary worktree, flag it.
+Read the command and the transcript;
+do not report the hook's silence as your finding.
+See [`shared-git-state`](../../shared/workflow/shared-git-state.md#the-sessions-own-working-folder).
+
 ## Isolation and bundled approvals
 
 On a diff, script or brief that starts an agent without permission prompts, check that it runs in a container, a virtual machine or the sandbox runtime, and which credentials it can read there.

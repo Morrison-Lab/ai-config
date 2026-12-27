@@ -578,6 +578,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-removing-session-folder.py",
+            "timeout": 10,
+            "script": "no-removing-session-folder.py",
+            "why": "ai-config#7643: a session that removes its own working folder has every later tool call refused, and a restart does not help. DENIES git worktree remove or move, a recursive rm, rmdir and mv when the target is or contains the working folder. Fails open."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" flag-add-a-outside-pathspec.py",
             "timeout": 10,
             "script": "flag-add-a-outside-pathspec.py",

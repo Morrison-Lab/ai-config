@@ -359,6 +359,11 @@ git branch -d <branch>              # -d refuses unless merged; the work landed,
 If `git worktree remove` reports the tree is dirty, that worktree was misclassified — re-inspect, don't reach for `--force`.
 Only `--force` after the user explicitly OKs discarding that worktree's changes.
 
+Run `pwd` on its own first.
+Never remove a worktree the shell is inside:
+`cd` out in a separate call
+([`shared-git-state`](../../shared/workflow/shared-git-state.md#the-sessions-own-working-folder); `hooks/no-removing-session-folder.py` denies it).
+
 **This rules out a blanket fallback, written as either an explicit `||` retry or a loop that forces every iteration** --- `git worktree remove <path> || git worktree remove --force <path>` discards the refusal's own signal before anyone reads it, which is the same mistake as skipping the re-check above, just moved one line down. (`hooks/warn-blanket-worktree-force-remove.py` warns on exactly this shape in a Bash command.)
 
 **Exception — a worktree containing a submodule:** the error `fatal: working

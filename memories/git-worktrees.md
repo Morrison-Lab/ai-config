@@ -44,7 +44,9 @@ there.
   `find ... -exec rm -rf` (`find.exec-rm-recursive-force`),
   and `xargs rm -rf` over a list file (`xargs.rm-recursive-force-dynamic`).
   Measured 2026-11-30 on a Linux desktop whose home is on NFS.
-  - **Do:** leave the session's own worktree in place, or remove it as the last Bash call of the session.
+  - **Do:** leave the session's own worktree in place, or `cd` out in a separate call before removing it
+    ([`shared-git-state`](../shared/workflow/shared-git-state.md#the-sessions-own-working-folder)).
+    `hooks/no-removing-session-folder.py` denies the removal.
   - **Do:** for a bulk delete outside the working tree, give the user the one-line command to run.
   - **Don't:** remove the worktree the session started in while more shell work is due.
 - The branch can't be deleted while the worktree still references it

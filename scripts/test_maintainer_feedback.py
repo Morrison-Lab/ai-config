@@ -530,7 +530,7 @@ class TestPreviewReports(unittest.TestCase):
 
     @staticmethod
     def report(text, login="github-actions[bot]", **times):
-        return {**comment(text, login=login, when=EARLIER), **times}
+        return {**comment(text, login=login, when=EARLIER), "updatedAt": EARLIER, **times}
 
     def run_check(self, comments):
         with contextlib.redirect_stdout(io.StringIO()):
@@ -556,9 +556,11 @@ class TestPreviewReports(unittest.TestCase):
         edited = self.report(text, updatedAt="2026-10-17T07:00:00Z")
         self.assertEqual(len(self.run_check([edited, answer])), 1)
         self.assertEqual(len(self.run_check([self.report(text), comment(REPLY)])), 1)
+        # Without an edit time, no answer can be shown to follow the last edit.
+        self.assertEqual(len(self.run_check([self.report(text, updatedAt=""), answer])), 1)
 
     def test_a_live_run_reads_the_edit_time(self):
-        report = self.report(PREVIEW_REPORTS["too tall"],
+        report = self.report(PREVIEW_REPORTS["too tall"], updatedAt="",
                              url="https://github.com/o/r/pull/1#issuecomment-77")
         for edited, blocked in ((EARLIER, 0), ("2026-10-17T07:00:00Z", 1)):
             pr = FakePR(pr_data([report, comment(PREVIEW_ANSWER)]), [])

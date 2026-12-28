@@ -232,8 +232,9 @@ one-line builder was named in the instrument's own `--help`
 plus two nested shapes the scan reads directly:
 each entry of `reviews[]` needs `state`, `submittedAt`, `body`,
 `commit.oid`, `author.login`, and `authorAssociation`, and each entry of
-`comments[]` needs `body`, `author.login`, `createdAt`, and
+`comments[]` needs `body`, `author.login`, `createdAt`, `updatedAt`, and
 `authorAssociation`.
+Without `updatedAt`, a slide-overflow or PDF-margin report counts as unanswered ([#7716](https://github.com/Morrison-Lab/ai-config/issues/7716)).
 `commit.oid` is the exact-SHA gate, and `submittedAt`/`createdAt` order the
 latest-verdict selection, so a payload omitting them is accepted and scored on
 weaker evidence.

@@ -2304,12 +2304,17 @@ PREVIEW_ANSWER_RE = re.compile(r"Preview reports answered:" + _ANSWER_TEXT, re.I
 
 
 def _comment_updated(pr, comment: dict) -> str:
-    """When *comment* was last edited. `gh pr view` leaves that time out, so it is read by id."""
+    """When *comment* was last edited, or "" when that cannot be told.
+
+    `gh pr view` leaves that time out, so it is read by id. A payload without
+    it gives "", not the creation time, since an answer to an older report
+    would then pass for an answer to the current one. GitHub also moves the
+    time when a comment is hidden, which can only ask for the answer again."""
     found = re.search(r"#issuecomment-(\d+)$", comment.get("url") or "")
     if not comment.get("updatedAt") and found and _FETCHER is None:
         live = _gh_api_json(f"repos/{pr.repo}/issues/comments/{found.group(1)}")
         return live.get("updated_at") or ""
-    return comment.get("updatedAt") or comment.get("createdAt") or ""
+    return comment.get("updatedAt") or ""
 
 
 def check_preview_reports(pr) -> Tuple[bool, List[str]]:

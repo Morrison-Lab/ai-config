@@ -612,6 +612,17 @@ def main():
     check("a fetcher that returns every workflow on page 1 is not asked for page 2",
           len(asked) == 1 and r.status == "deployed")
 
+    # pds#733 (2026-12-28): a label at creation starts two builds in one second.
+    built, stopped = run(), dict(run(), id=run()["id"] + 1, conclusion="cancelled")
+    for order in ([built, stopped], [stopped, built]):
+        r = pd.check(REPO, N, fake(runs=order, comments=[fresh]), ok200)
+        check("a build cancelled in the same second as one that succeeded does not count",
+              r.status == "deployed")
+    later = dict(stopped, created_at="2099-01-01T00:00:00Z")
+    r = pd.check(REPO, N, fake(runs=[built, later], comments=[fresh]), ok200)
+    check("a build cancelled after the one that succeeded still blocks",
+          r.status == "missing" and "ended cancelled" in r.detail)
+
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0
 

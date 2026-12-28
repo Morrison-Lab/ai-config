@@ -4055,19 +4055,18 @@ def _negation_clears(pattern: "re.Pattern[str]", text: str, start: int) -> bool:
     rest of the section, its subheadings included, states a defect, when the
     paragraph after the negation's own opens with a contrast, or when the negation's paragraph is
     longer than NEGATION_SUFFIX_CAP, so that its end was not read
-    (ai-config#5389). The defect scan reads NEGATION_SUFFIX_CAP characters.
+    (ai-config#5389). The defect scan reads NEGATION_SUFFIX_CAP characters past
+    that paragraph.
     """
     suffix = _negation_suffix(text, start)
-    negation = pattern.search(suffix)
+    paragraph_end = start + len(suffix)
+    section_end = _section_end(
+        text, start, min(len(text), paragraph_end + NEGATION_SUFFIX_CAP),
+        _enclosing_heading_level(text, start))
+    negation = pattern.search(suffix[:section_end - start])
     if not negation:
         return False
-    scan_from = start + negation.end()
-    paragraph_end = start + len(suffix)
-    limit = min(len(text), scan_from + NEGATION_SUFFIX_CAP)
-    section_end = _section_end(
-        text, start, limit, _enclosing_heading_level(text, start))
-    # The paragraph itself is read to its end, whatever headings it holds.
-    if _states_defect(text[scan_from:max(section_end, paragraph_end)]):
+    if _states_defect(text[start + negation.end():section_end]):
         return False
     if section_end <= paragraph_end or paragraph_end >= len(text):
         return True

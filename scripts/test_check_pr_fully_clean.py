@@ -2616,6 +2616,15 @@ def main() -> int:
             "### Verdict\nNeeds more work: None.\n#### Details\nThe lexer is broken.\n"
         ) == "not-clean",
     )
+    for _next in ("The parser crashes on empty input.", "However small, it is ready."):
+        for _heading in ("## Summary", "### Summary"):
+            check(
+                f"classify_verdict: {_heading} right after 'Needs more work: None.' "
+                f"starts another section: {_next!r} (#5389)",
+                checker.classify_verdict(
+                    f"### Verdict\nNeeds more work: None.\n{_heading}\n{_next}\n"
+                ) != "not-clean",
+            )
     check(
         "classify_verdict: a harmless list after 'Needs more work: None.' is not a rejection (#5389)",
         checker.classify_verdict(

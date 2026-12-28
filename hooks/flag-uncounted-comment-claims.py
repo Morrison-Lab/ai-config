@@ -57,6 +57,22 @@ writing a second parser for the same six body-argument shapes would drift
 from that one exactly the way `require-agent-disclosure.py`'s own docstring
 warns four separate flags did before they were centralised.
 
+A SECOND DETECTOR: WHAT A FILE OF THIS CORPUS SAYS (ai-config#1982, #3150)
+-------------------------------------------------------------------------
+A comment or a new issue that says "`shared/workflow/x.md` already covers this"
+carries the same unverified premise as a brief, and it lasts longer. So
+`premise_claims` runs `remind-brief-premises.py`'s own `evaluate` on the body,
+with that hook's path anchor and its session-transcript discharge: an earlier
+`grep` or `Read` of the named file is enough.
+
+It covers comments and new issues, and not new pull requests. Measured
+2026-12-27 over the 300 newest ai-config bodies, with no transcript to
+discharge against: 6 of 67 issue bodies fired, and 51 of 233 pull request
+bodies did. A pull request body mostly says what its own diff just changed, so
+a reminder there would be noise. The same 300 bodies hold 11 sentences of the
+form "predates" or "merged before", nearly all first-hand accounts, so that
+claim class (#3150) has no detector.
+
 WHAT COUNTS AS A CLAIM
 -----------------------
 Two shapes, deliberately narrower than a bare number-plus-noun anywhere in
@@ -214,6 +230,33 @@ code_segments = getattr(_premises, "code_segments", lambda t: [])
 # `gh api .../comments` and `.../comments/N/replies`. See the module
 # docstring's "not reinvented here" section.
 parse_comment_post = getattr(_rebuttal, "parse_comment_post", None)
+
+# `gh issue create`, and a `gh api .../issues` call that sends a title.
+RX_ISSUE_CREATE = re.compile(
+    r"(?:^|[;&|\n])\s*(?:[A-Za-z_]\w*=\S*\s+)*"
+    r"gh\s+(?:issue\s+create\b"
+    r"|api\b(?=[^;&|\n]*\srepos/[\w.-]+/[\w.-]+/issues(?:\s|$))(?=[^;&|\n]*\stitle=))")
+
+
+def issue_create_body(command, cwd):
+    """The body of the issue this command files, or None."""
+    if _rebuttal is None:
+        return None
+    stripped = _rebuttal.strip_heredocs(command)
+    if not RX_ISSUE_CREATE.search(stripped):
+        return None
+    return _rebuttal.extract_body_text(stripped, cwd)
+
+
+def premise_claims(body_text, tpath):
+    """Unverified claims about this corpus's files, as remind-brief-premises.py finds them.
+
+    Its aggregate kind is left out: that one is about a brief's review history.
+    """
+    if _premises is None or not body_text:
+        return []
+    return [(kind, quote) for kind, quote in _premises.evaluate(body_text, tpath)
+            if kind != "aggregate"]
 
 # ---------------------------------------------------------------- vocabulary
 # Countable, listable ARTIFACTS -- the noun carries the precision burden a
@@ -1530,16 +1573,13 @@ def evaluate(command, cwd, tpath=""):
     except Exception:
         return []
     if not parsed:
-        return []
+        return premise_claims(issue_create_body(command, cwd), tpath)
     _owner, _repo, _number, body_text = parsed
     if not body_text or not body_text.strip():
         return []
 
     found = find_claims(body_text)
-    if not found:
-        return []
-
-    undischarged = []
+    undischarged = premise_claims(body_text, tpath)
     for kind, quote in found:
         need_count = kind == "cardinality"
         if _derived_in_body(body_text, need_count):
@@ -1551,15 +1591,16 @@ def evaluate(command, cwd, tpath=""):
 
 
 NOTE = (
-    "This forge-comment body asserts a count or an enumerated list, and a "
-    "posted comment is where an unverified population survives best -- once "
-    "it is on the record, a reader treats it as checked rather than as "
-    "recalled from memory.\n\n"
+    "This comment or issue body asserts a count, an enumerated list, or what "
+    "a file says, and a posted body is where an unverified claim survives "
+    "best -- once it is on the record, a reader treats it as checked rather "
+    "than as recalled from memory.\n\n"
     "Unverified claim(s):\n{claims}\n\n"
     "Either paste the deriving command beside the claim in the comment "
     "body, or run one before posting. A count needs a counting command "
     "(`grep -c`, `wc -l`, `find ... | wc -l`); listing files is enough for "
-    "an enumerated list, but not for a count.\n\n"
+    "an enumerated list, but not for a count. A claim about what a file says "
+    "([content]) needs a look at that file: a `grep` or a read.\n\n"
     "If you already derived these (a command run earlier in this same Bash "
     "call, or already pasted in the body), this is a false positive -- post "
     "anyway."
@@ -1647,7 +1688,7 @@ def main() -> int:
         }
         if not os.environ.get("ANTIGRAVITY_AGENT"):
             out["systemMessage"] = (
-                f"Forge comment asserts a count/enumeration ({len(undischarged)} "
+                f"Forge post asserts a count, a list or a file's content ({len(undischarged)} "
                 "unverified claim(s)); paste the deriving command or verify "
                 "first."
             )

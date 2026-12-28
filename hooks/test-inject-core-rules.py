@@ -34,8 +34,10 @@ contract:
  12. A resumed session gets only the short note to continue its work
      (ai-config#2379), and a compacted one still gets the full text.
 """
+import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -167,6 +169,13 @@ with tempfile.TemporaryDirectory() as tmp:
                  "Start each sentence on a new line", "call `read_thread` on it and `list_prs`",
                  "`Intake: accurate -- <evidence>", "`Model-fit: <model> -- <why>", "`Why-not-new-thread: <reason>`"):
         assert rule in ctx, (rule, ctx)
+    # The displayed Model-fit template gives the thread-start hook every field.
+    spec = importlib.util.spec_from_file_location("model_choice", HOOK.resolve().parent / "require-model-choice.py")
+    model_choice = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(model_choice)
+    template = re.search(r"`(Model-fit:[^`]*)`", ctx).group(1)
+    fields = model_choice.parse_model_fit(template)
+    assert all(fields.get(key) for key in ("model", "why", "alternative", "default-fit", "fable")), (template, fields)
 
     # 11. Index leads: a bullet before the first heading and Do/Don't
     #     bullets stay out; a lead that only starts with "Don't" stays in.

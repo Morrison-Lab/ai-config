@@ -89,6 +89,8 @@ CHECK = re.compile(
     re.I | re.S)
 CODE = re.compile(r"^ {0,3}(```|~~~).*?^ {0,3}\1[^\n]*$|`[^`\n]*`|^ {0,3}>[^\n]*$"
                   r"|^(?: {4}|\t)[^\n]*$|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d", re.M | re.S)
+# A blank of the form left as it was, such as "<reason>"; "<https://...>" is a link.
+BLANK = re.compile(r"<(?!https?:)[^<>\n]*>")
 LINK = re.compile(r"https?://\S+|\]\([^)\s]+\)")
 
 OWN_FAILURE = re.compile(
@@ -172,7 +174,7 @@ def check_problem(text):
     match = find_check(text)
     if not match:
         return "it does not say whether you should have asked yourself the question"
-    rest = match.group("rest")
+    rest = BLANK.sub("", match.group("rest"))
     if not re.search(r"\w", LINK.sub(" ", rest)):
         return "its check gives no reason after the Yes or No"
     if match.group("verdict").lower() != "no" and not LINK.search(CODE.sub(" ", rest)):

@@ -201,8 +201,14 @@ def main():
         spec = importlib.util.spec_from_file_location("hook", HOOK)
         hook = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(hook)
-        for form in (hook.NO_FORM, hook.YES_FORM):
-            name = f"the form settles, and the sentence hook passes it: {form.splitlines()[1]!r}"
+        for blank_form in (hook.NO_FORM, hook.YES_FORM):
+            results.append((f"the form with its blanks unfilled settles nothing: {blank_form.splitlines()[1]!r}",
+                            denies([WHY], blank_form)))
+            form = blank_form.replace("<link>", "<https://github.com/o/r/issues/1>").replace(
+                "<the rule, check or issue>", "the rule").replace("<reason>", "only you knew").replace(
+                "<the sign I missed>", "the refusal was the sign").replace("<when>", "a call is refused").replace(
+                "<the general question>", "what it requires")
+            name = f"the filled form settles, and the sentence hook passes it: {form.splitlines()[1]!r}"
             results.append((name, not denies([WHY], form) and not run(
                 post(form, event="PreToolUse"), folder, True, hook=SENTENCES)))
         results.append(("the sentence hook denies a form on one line", bool(run(

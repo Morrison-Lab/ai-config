@@ -110,9 +110,8 @@ each on one line, every reason 4 or more words about this task, none reused:
 `Intake: accurate -- <evidence>; Filed: <issue links>; Priority: P1` (for P2
 or P3 add `; Starts-now: nothing open outranks or ties it -- <the query>`), or
 `Intake: not an issue -- <what the ask is>`; and
-`Model-fit: <model> -- <why>; Alternative: <model> -- <why not>; Default-fit:
-<why; leave the field out unless you picked the default model>; Fable:
-<why, or not the best fit because ...>`.
+`Model-fit: <model> -- <why>; Alternative: <model> -- <why not>; Default-fit: <why>; Fable: <why, or not the best fit because ...>`
+(leave `Default-fit` out unless you picked the default model).
 A message that gives a thread new work needs an `Intake:` line and
 `Why-not-new-thread: <reason>`; one that gives none needs `No-new-work: <what it is>`.
 New work that links a PR preview also needs `Preview-scope: <which content>`.

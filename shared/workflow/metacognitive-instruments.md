@@ -110,6 +110,15 @@ the gauge is shared and so proves nothing.
 - **Don't:** read the effort of correcting yourself as evidence that the
   correction is right.
 
+A partial read misleads the same way.
+A session told its user that `git -C <path>` is a safe way to look at another worktree, which was correct.
+It then withdrew the advice, in chat and on an issue, after a search showed it one line of a hook's docstring ([ai-config#3314](https://github.com/Morrison-Lab/ai-config/issues/3314)).
+The function around that line said the opposite, and the withdrawal had to be withdrawn.
+A wrong correction does more harm than a wrong claim, because readers take the matter as settled.
+
+- **Do:** open the whole function, section or table that your correction rests on before you post the correction.
+- **Don't:** withdraw a claim because of a line that a search printed.
+
 ## "Unresolved between two sources" is a place to stop checking, not a finding
 
 The section above is one instrument read twice.
@@ -123,6 +132,16 @@ The section above is one instrument read twice.
   before it is a fact about how much you looked.
 - **Don't:** let the *number* of sources you already checked stand in for
   whether a decisive one remains unchecked.
+
+## Two careful measurements that disagree may rest on different conditions
+
+Two sessions measured whether `pkgload::load_all()` locks a package's bindings, and reported opposite results.
+Both were right ([ai-config#3012](https://github.com/Morrison-Lab/ai-config/issues/3012)).
+`library()` locks the namespace and the attached copy, while `load_all()` locks only the namespace, and neither report said how the package had been loaded.
+
+- **Do:** when a second measurement contradicts the first, list what each one took for granted (the environment, the code path, the way something was loaded, the platform) before you run either again.
+- **Do:** state such a condition beside the result it belongs to.
+- **Don't:** assume that the first measurement was careless, or repeat it under the same condition, which gives the same answer and hides the difference.
 
 ## A re-measurement with a different instrument is a second measurement, not a correction
 

@@ -13667,6 +13667,13 @@ def _test_gate_list_note():
         note = checker._gate_list_note("o/r", sha, [11, 33])
     check("ai-config#7693: an unread run the list lacks is named, with every id to pass",
           note is not None and "run(s) 33" in note and "--annotations-read 11,22,33" in note)
+    trailing = json.dumps({"check_runs": [
+        {"id": 9, "name": "annotation-gate", "html_url": "https://x/9",
+         "output": {"text": good.replace("11,22", "11,22,")}}]})
+    with patch.object(checker, "fetch", return_value=trailing):
+        note = checker._gate_list_note("o/r", sha, [11, 33, 44])
+    check("ai-config#7693: a trailing comma is ignored, and two missing runs are both named in order",
+          note is not None and "run(s) 33,44" in note and "--annotations-read 11,22,33,44" in note)
     issue = "Check run 'x' passed but carries 1 annotation(s) not yet read: ... `--annotations-read 33` (or pass"
     m = checker.UNREAD_ID_RE.search(issue)
     check("ai-config#7693: the run id is read back from the unread issue line",

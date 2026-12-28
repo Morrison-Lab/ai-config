@@ -1735,7 +1735,7 @@ See [`avoid-rabbit-holes`](../../shared/workflow/avoid-rabbit-holes.md).
 ## Allow pragma kept after its reason changed
 
 On a PR with earlier review rounds, compare each `Suggestions answered:` comment with the suggestions of the Claude reviews before it, and flag a suggestion it leaves out or calls fixed when the diff does not hold the fix: `scripts/check-pr-fully-clean.py` checks only that the comment exists (ai-config#7600).
-Do the same for a `Preview reports answered:` comment: open the slides or PDF pages the report lists, and flag a reason that does not hold for one of them (ai-config#7716).
+Do the same for a `Preview reports answered:` comment: open the slides or PDF pages the report lists, and flag a reason that does not hold for one of them ([#7716](https://github.com/Morrison-Lab/ai-config/issues/7716)).
 
 On a diff that edits a line carrying a `check-term-links: allow` pragma, check that the reason the pragma gives still holds for the new wording.
 Flag a pragma that calls a word plain English when the edited sentence now uses it in its defined sense.

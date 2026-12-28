@@ -1519,6 +1519,8 @@ See [`research-before-asking`](../../shared/workflow/research-before-asking.md#c
 
 On a transcript, reply or PR where the author says a step is blocked or hands it to the user, check that the author searched ai-config for the blocked action first.
 Flag a "couldn't", "every route I tried" or "please do it yourself" with no ai-config search behind it, especially where an ai-config skill or memory documents a route.
+Flag a claim that a token, a login or a view is missing ("there's no Canvas token on this machine", "that isn't visible to me") in the same way, and check it against the access page of the repository the job is in and the tools the session had
+([ai-config#6411](https://github.com/Morrison-Lab/ai-config/issues/6411), [ai-config#5526](https://github.com/Morrison-Lab/ai-config/issues/5526)).
 See [`research-before-asking`](../../shared/workflow/research-before-asking.md#check-ai-config-before-saying-you-are-stuck) ([ai-config#6542](https://github.com/Morrison-Lab/ai-config/issues/6542)).
 
 ## Citation interrupting a definition

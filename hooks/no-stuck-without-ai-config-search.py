@@ -14,17 +14,20 @@ Denies a user-visible hearthbot message (post_message, reply, update_message,
 edit_message, request_decision, message_coordinator, message_thread) that says
 the session is stuck or hands a step back to the user ("I couldn't", "from
 here", "every route I tried", "please run", "do it yourself", "I'm stuck",
-"blocked"), unless the transcript shows a search of ai-config since the user's
+"blocked"), or that says the session lacks an access it may have ("there's no
+Canvas token on this machine", "I don't have access to", "isn't visible to me";
+ai-config#6411, #5526), unless the transcript shows a search of ai-config since the user's
 last message: a Grep or Glob whose path names ai-config or the plugin cache, a
 Bash command that searches file contents there (grep, rg, git grep), or a gh
 api search over Morrison-Lab/ai-config. Listing a folder or reading one file,
 with any tool, is no search (ai-config#6548). Text that the harness injects does
 not count as the user's message.
 
-Writer instruction: before saying you are stuck, search ai-config's skills,
-shared/ and memories/ for the blocked action and try what it documents.
-Reviewer instruction: flag a hand-off or "blocked" report with no ai-config
-search behind it.
+Writer instruction: before saying you are stuck, or that a token, a login or a
+view is missing, search ai-config's skills, shared/ and memories/ for it and try
+what they document.
+Reviewer instruction: flag a hand-off, a "blocked" report or a missing-access
+claim with no ai-config search behind it.
 
 ALLOW_STUCK_WITHOUT_AICONFIG_SEARCH=1 overrides, but only from the environment the
 session starts with, since a message tool's call takes no variable. A session
@@ -44,6 +47,8 @@ TOOL = re.compile(
     r"^mcp__(?:hearthbot__(?:reply|post_message|update_message|edit_message|request_decision"
     r"|message_coordinator|message_thread))$")
 
+# One noun list for both "there's no ..." and "I don't have ...", so they agree.
+SECRET = r"(?:tokens?|credentials?|passwords?|api\s+keys?|logins?)"
 STUCK_PATTERNS = [
     r"I(?:'m| am)\s+stuck",
     r"I\s+(?:couldn't|could\s+not|can't|cannot)\s+(?:create|push|merge|tag)\b",
@@ -55,6 +60,18 @@ STUCK_PATTERNS = [
     r"(?:do|create|tag|run)\s+it\s+yourself",
     r"needs?\s+(?:you|your\s+hands?)\s+to\s+(?:run|create|push|tag)",
     r"(?:is|am|was)\s+blocked\s+(?:on|by)\s+(?:the\s+)?(?:proxy|classifier|permissions?)",
+    # A missing access, stated as a fact about the machine or the session. Both
+    # measured claims were false: the Canvas token was in the keyring that the
+    # repo's CANVAS.md names, and get_session did return each thread's model.
+    r"there(?:['\u2019]s|\s+is)\s+no\s+(?:\w+\s+){0,2}" + SECRET +
+    r"\s+(?:on|in|for)\s+(?:this|the|my)\b",
+    r"I\s+(?:don['\u2019]t|do\s+not)\s+have\s+(?:any\s+)?"
+    r"(?:access\s+to(?!\s+(?:(?:a|the|any)\s+)?tokens?\s+(?:counts?|budgets?|limits?|usage)\b)"
+    r"|(?:(?:an?|the|any)\s+(?:\w+\s+)?)?" + SECRET +
+    # "a token count" is no access; "a Canvas token for this" and "a login." are.
+    r"(?=\s*(?:[.,;:!?]|$)|\s+(?:for|on|in|to|here|that|from)\b))\b",
+    r"(?:isn['\u2019]t|is\s+not|aren['\u2019]t|are\s+not)\s+visible\s+to\s+me",
+    r"I\s+(?:can['\u2019]t|cannot|can\s+not)\s+see\b[^.\n]*\bfrom\s+here",
 ]
 STUCK = re.compile(r"\b(?:" + "|".join(STUCK_PATTERNS) + ")", re.I)
 CODE = re.compile(r"```.*?```|~~~.*?~~~|`[^`\n]*`", re.S)

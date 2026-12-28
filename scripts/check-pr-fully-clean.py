@@ -4013,7 +4013,8 @@ _DEFECT_SETTLED = (
 # one is meant. Only a stated condition counts after them, since "leaks" there
 # is often a noun ("The test that finds memory leaks passes"), and "that the"
 # opens a report ("It warns that the link is broken"). A past tense inside them
-# is no denial: "The code that was added is broken".
+# is no denial: "The code that was added is broken". So "The parser for config
+# files crashes" is not seen: its shape is that of "I looked for memory leaks".
 _NARROWED_SUBJECT = (
     r"(?:" + _CLAUSE_WORD + r"\s+){1,4}"
     r"(?:for|(?:that|which|who)(?!\s+(?:the|an?|it|its|this|these|those|some)\b))\s+"
@@ -4093,16 +4094,15 @@ def _negation_clears(pattern: "re.Pattern[str]", text: str, start: int) -> bool:
     *pattern* is one of the anchored suffix patterns, which reads the negation
     and a contrast after it. A match still does not clear the phrase when the
     rest of the section, its subheadings included, states a defect, when a
-    later paragraph of the section opens with a contrast, or when the
-    negation's paragraph is longer than NEGATION_SUFFIX_CAP, so that its end
-    was not read (ai-config#5389). Both scans read NEGATION_SUFFIX_CAP
-    characters past that paragraph.
+    later paragraph of the section opens with a contrast, or when the end of
+    the negation's paragraph or of the section was not read (ai-config#5389).
+    NEGATION_SUFFIX_CAP limits both the paragraph and the text read after it.
     """
     suffix = _negation_suffix(text, start)
     paragraph_end = start + len(suffix)
+    limit = min(len(text), paragraph_end + NEGATION_SUFFIX_CAP)
     section_end = _section_end(
-        text, start, min(len(text), paragraph_end + NEGATION_SUFFIX_CAP),
-        _enclosing_heading_level(text, start))
+        text, start, limit, _enclosing_heading_level(text, start))
     negation = pattern.search(suffix[:section_end - start])
     if not negation:
         return False
@@ -4112,6 +4112,8 @@ def _negation_clears(pattern: "re.Pattern[str]", text: str, start: int) -> bool:
     if section_end <= paragraph_end or paragraph_end >= len(text):
         return True
     if not _PARAGRAPH_BREAK.match(text, paragraph_end):
+        return False
+    if section_end == limit < len(text):
         return False
     return not _LATER_PARAGRAPH_CONTRAST.search(text, paragraph_end, section_end)
 
@@ -5241,7 +5243,8 @@ def _findings_section_resolves_empty(
         next_heading = _BOLD_SECTION_END.search(section, opening.end() if opening else 0)
     if next_heading:
         # A subheading's text is still part of the section: "None.", then
-        # "#### Details" and "The lexer is broken." (ai-config#5389).
+        # "#### Details" and "The lexer is broken." (ai-config#5389). A bare
+        # list item there is no finding, since the verdict often sits there.
         cut = section_start + next_heading.start()
         end = _section_end(
             scan_body, match_end, min(len(scan_body), cut + NEGATION_SUFFIX_CAP),

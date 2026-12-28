@@ -2666,6 +2666,10 @@ def main() -> int:
     ):
         check(f"a negation with no period does not hide a defect: {_body!r} (#5389)",
               checker._unresolved_finding_pattern(_body) is not None)
+    _long = ("The lexer reads well. " * 40 + "\n\n") * 4
+    check("a section whose end is past the text read keeps the finding (#5389)",
+          checker._unresolved_finding_pattern(
+              f"## Nits\n\nNone.\n\n{_long}The lexer is broken.\n") is not None)
     check("a verdict's negation with no period does not hide a defect (#5389)",
           checker.classify_verdict(
               "### Verdict\nNeeds more work: None\nThe lexer is broken.\n") == "not-clean")

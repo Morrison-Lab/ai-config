@@ -560,6 +560,16 @@ Every figure in this paragraph is a reading rather than a constant, and the cate
 The first two drafts of this section asserted the opposite premise, and ten subsequent revisions each shipped a check that certified something the user had not written;
 every one passed its own local suite, and what refuted every one was executing it.)
 
+## Where to look for the origin of a famous quotation
+
+psw's [Quote the original](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#quote-the-original) section says to quote from the primary source, and to leave a quotation out when that source cannot be reached.
+A well-known saying often carries the wrong name or altered wording, so finding its primary source takes a search.
+
+- Start from a site that traces quotations: [Quote Investigator](https://quoteinvestigator.com/), [Wikiquote](https://en.wikiquote.org/), or [WIST](https://wist.info/), which Ezra asked for ([ai-config#4275](https://github.com/Morrison-Lab/ai-config/issues/4275)).
+- Search for a distinctive phrase and the author's name, not the whole sentence, as Duke's [guide to verifying quotations](https://guides.library.duke.edu/literature/quotations) advises.
+  A search for the whole sentence finds the copies that share its mistake.
+- Open the book, letter, speech or interview the site names, and cite that, not the site.
+
 ## A permalink that resolves can still cite the wrong content
 
 The paraphrase-only section's metadata-versus-content split has a link-checking

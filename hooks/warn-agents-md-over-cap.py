@@ -58,7 +58,12 @@ def main() -> int:
         size = os.path.getsize(path)
     except (OSError, ValueError):
         return 0
-    limit = cap()
+    try:
+        limit = cap()
+    except Exception as exc:  # a broken install: say so, and leave the edit alone
+        print(f"warn-agents-md-over-cap: cannot read the cap from {CHECKER} ({exc}); "
+              "not checking", file=sys.stderr)
+        return 0
     if size > limit:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PostToolUse",

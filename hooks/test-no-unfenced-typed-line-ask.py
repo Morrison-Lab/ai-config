@@ -110,6 +110,9 @@ CASES = [
     # Adversarial review of 3a68adb.
     ("ask after a merged clause", POST, {"text": "Once 94 is merged, reply merge 95."}, True),
     ("reply with and a colon", POST, {"text": "Reply with: merge 95"}, True),
+    ("tell me about a quoted merge word", POST, {"text": "Tell me about `merge 95`."}, False),
+    ("tell me why a known line failed", POST, {"text": "Tell me why `mwc lds 2508` failed."}, False),
+    ("tell me a known line", POST, {"text": "Tell me `mwc lds 2508` when ready."}, True),
     ("tell me with a colon", POST, {"text": "When ready, tell me: merge 95"}, True),
     ("single-quoted merge word", POST, {"text": "Reply 'merge 95' when ready."}, True),
     ("merge word with repo#n", POST, {"text": "Type merge mcs#95 to land it."}, True),

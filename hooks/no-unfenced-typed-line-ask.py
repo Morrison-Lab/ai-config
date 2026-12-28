@@ -47,7 +47,8 @@ ASK = re.compile(
     # A sentence-initial verb is an imperative unless its object is a verb's subject ("Type `int` encodes").
     # "Ready for your merge word:", "approve with": asks that use none of the verbs (ai-config#5685).
     r"|\b(?:merge|approval)\s+(?:word|line)s?\b|\bapprove\s+(?:\w+\s+)?with\b"
-    r"|\btell\s+me\b|\bawaiting\s+your\s+word\b"
+    # "Tell me" asks only right before the line: "tell me why `mwc lds 2508` failed" does not.
+    r"|\btell\s+me(?=\s*:|\s*[`\"'\u201c]|\s+(?:mwc|merge|approve|retry)\b)|\bawaiting\s+your\s+word\b"
     r"|^\s*" + TYPE_NOUN + VERB + r"\b(?!" + VERB_SUBJECT + ")",
     re.I)
 # An inline line counts only as the verb's own object: "type `X`",

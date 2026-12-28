@@ -132,7 +132,8 @@ Do not retry or work around a denial.
 - Argon quota failure looks like review output: a comment headed "FINDINGS" holding only `RESOURCE_EXHAUSTED (code 429) ... Resets in 2h0m28s` and an empty `VERDICT:` (lds#1027, 2026-10-15).
   Read the reset time, ask the coordinator to re-queue after it, and merge nothing on it.
   The CI review's own 429 skip behaviour is in [`claude-review-dispatch`](claude-review-dispatch.md).
-- The checker admits a comment as a counted reviewer only through a first or last line marker in `REVIEW_AGENT_MARKERS`.
+- The checker admits a comment as a counted reviewer only through a first or last line marker in `REVIEW_AGENT_MARKERS`,
+  and Claude's marker counts only from a bot login ([ai-config#4444](https://github.com/Morrison-Lab/ai-config/issues/4444)).
   A clean read posted by `dem-extra1` with no marker never counts toward `--quorum` (lds#938, 2026-10-16), and the "_Posted by Claude Code (AI agent)_" footer is excluded on purpose.
   The XPS router therefore posts Argon reads with the Antigravity agent header as the first line.
   Keep `--quorum 2` whenever a cross-harness reviewer is available.

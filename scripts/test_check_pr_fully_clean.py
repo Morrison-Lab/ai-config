@@ -2691,6 +2691,17 @@ def main() -> int:
           checker._unresolved_finding_pattern(
               "### Findings\n\nNone. (The parser crashes) the test is fixed.\n")
           is not None)
+    for _text in (
+        "The fix is broken.",
+        "The fixes are wrong.",
+        "This fix crashes on empty input.",
+        "The parser crashes without the leak fixed.",
+        "The parser crashes with the leak fixed.",
+        "The parser crashes despite the leak being fixed.",
+    ):
+        check(f"a defect about a fix keeps the finding: {_text!r} (#5389)",
+              checker._unresolved_finding_pattern(
+                  f"### Findings\n\nNone. {_text}\n") is not None)
     check("a defect 'before this guard' keeps the finding (#5389)",
           checker._unresolved_finding_pattern(
               "### Findings\n\nNone. The parser crashes before this guard runs.\n")
@@ -2713,6 +2724,9 @@ def main() -> int:
           checker._unresolved_finding_pattern("## Nits\nNone\nThe lexer reads well.\n") is None)
     for _text in (
         "The check warns that the link is broken.",
+        "This fixes crashes in the parser.",
+        "The change is meant to fix leaks.",
+        "The parser crashes without this change.",
         "The test that finds memory leaks passes.",
         "The review looked for memory leaks.",
         "It reports a link that is broken.",

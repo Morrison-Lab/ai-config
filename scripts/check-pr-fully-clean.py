@@ -3969,11 +3969,21 @@ def _negation_suffix(text: str, start: int) -> str:
 # A word that turns the clause into a denial, a condition, a search or a report
 # of the past: "The loop no longer leaks", "It warns when a link is broken",
 # "I checked for memory leaks", "The earlier crash is fixed".
+# "fix" is the exception: in "The fix is broken" and "This fix crashes" it is
+# what has the defect. "This fixes crashes" and "to fix leaks" are not reports,
+# so before a verb "fix" needs "the" or "this" in front of it.
+_DEFECT_STATE = (
+    r"(?:is|are|looks|remains?|stays?)\s+(?:(?:still|now|also|badly)\s+)?"
+    r"(?:broken|wrong|incorrect|buggy|racy|insecure|vulnerable|inverted)"
+)
+_DEFECT_VERB = r"(?:leaks|crashes|hangs|deadlocks|segfaults|overflows|regresses)"
 _NOT_A_DEFECT_WORD = (
     r"(?:no|not|never|nothing|none|neither|nor|without|longer|\w+n't"
     r"|for|any|if|when|whenever|whether|unless|until|once|where|how|that|which|who"
     r"|would|could|might|may|can|should|was|were|had|used"
-    r"|fix(?:ed|es)?|resolved|earlier|old|previous|previously|prior|former)\b"
+    r"|fixed|fix(?:es)?(?!\s+" + _DEFECT_STATE + r"\b)"
+    r"(?!(?:(?<=the fix)|(?<=this fix))\s+" + _DEFECT_VERB + r"\b)"
+    r"|resolved|earlier|old|previous|previously|prior|former)\b"
 )
 _CLAUSE_WORD = r"(?!" + _NOT_A_DEFECT_WORD + r")[^\s.!?;:,]+(?:\.[^\s.!?;:,]+)*"
 # A clause that states a defect in the present tense, for _negation_clears().
@@ -3984,14 +3994,9 @@ _DEFECT_NOUN = (
     r"(?:crash|leak|race(?:\s+condition)?|deadlock|regression|bug"
     r"|vulnerability|overflow)(?:e?s)?"
 )
-_DEFECT_STATE = (
-    r"(?:is|are|looks|remains?|stays?)\s+(?:(?:still|now|also|badly)\s+)?"
-    r"(?:broken|wrong|incorrect|buggy|racy|insecure|vulnerable|inverted)"
-)
 _DEFECT_PREDICATE = (
-    r"(?:" + _DEFECT_STATE
-    + r"|leaks|crashes|hangs|deadlocks|segfaults|overflows|regresses"
-    r"|" + _DEFECT_NOUN + r"\s+(?:exists?|remains?|persists?)"
+    r"(?:" + _DEFECT_STATE + r"|" + _DEFECT_VERB
+    + r"|" + _DEFECT_NOUN + r"\s+(?:exists?|remains?|persists?)"
     r"|there(?:\s+(?:is|are)|'s)\s+(?:" + _CLAUSE_WORD + r"\s+){0,4}?"
     + _DEFECT_NOUN + r")"
 )
@@ -4004,7 +4009,7 @@ _DEFECT_PREDICATE = (
 _DEFECT_SETTLED = (
     r"(?:(?!\b(?:and|but|while|though|although|whereas|unless|not|never|cannot"
     r"|until|once|before|after|because|since|when|whenever|if|than|that|which|who"
-    r"|\w+n't)\b"
+    r"|with|without|despite|where|as|\w+n't)\b"
     r"|\s-{1,3}\s)[^.!?;:,)\u2013\u2014])*\b(?:(?:fixed|resolved)"
     r"(?=\W*(?:$|[.!?;:,)\u2013\u2014]|\s(?:by|in|with|at|here|now|since|via|as|on|for)\b))"
     r"|(?:(?:before|without)\s+(?:this|the)\s+(?:fix|change|commit|pr)"

@@ -114,9 +114,7 @@ In every session --- at session start, and again periodically during long sessio
    Its walk of `~/.claude/skills` is one level deep, which is what keeps that bucket out of the report:
    the bucket's skill-named directories sit at `synced/<bucket-id>/<name>` and are never reached, so only the `synced` entry itself is examined and it matches neither test.
    It skips the sweep entirely when no ai-config plugin is enabled, since a `~/.claude` copy is then likely the machine's only install.
-   **That gate resolves `enabledPlugins` by scope precedence --- local, then project, then user --- rather than reading one file**, matching the scope walk in `skills/ai-config-hooks/run-hook.sh`.
-   Only the walk matches, and the two within-file rules are not variants of one reading: `doctor.py` parses the file and counts any truthy `ai-config@*` entry in `enabledPlugins`, since a second marketplace's copy loads the same plugin, while `run-hook.sh` parses nothing and takes the first raw-text match of `"ai-config@...": true|false` wherever it lands.
-   So the two disagree on a file naming `ai-config@Morrison-Lab` false beside `ai-config@other` true --- the check reads the plugin as enabled, the runner as disabled --- and also on text the check never reads at all, such as a commented-out `// "ai-config@Morrison-Lab": true` beside an empty `enabledPlugins`, which the runner reads as enabled ([`claude-code-settings`](../../memories/claude-code-settings.md)).
+   **That gate resolves `enabledPlugins` by scope precedence --- local, then project, then user --- rather than reading one file**, and counts any truthy `ai-config@*` entry in `enabledPlugins`, since a second marketplace's copy loads the same plugin.
    `enabledPlugins` resolves by precedence rather than by unioning truthy names across files, so the first file naming an `ai-config@*` entry decides and an explicit `false` there is final --- see [`claude-code-settings`](../../memories/claude-code-settings.md).
    **Two scopes above those three stay unread, so the gate can be wrong in both directions.**
    A managed-settings `false` over a walked `true` runs the sweep on a machine whose plugin is disabled, and reports its only install as leftovers.
@@ -149,8 +147,6 @@ In every session --- at session start, and again periodically during long sessio
      a checkout left on a feature branch has neither the fix nor a warning without this check.
    - **Do:** change the documentation and the exemption together, so exactly one form of a manual step is both recommended and exempted.
    - **Don't:** exempt one form of a step the documentation offers two ways --- a reader who took the other one is red by construction, which is the failure the exemption was meant to remove.
-   - **Do:** say the *scope walk* is the shared part when describing the plugin gate, and describe each reader's own within-file rule --- the runner's raw-text grep as well as the check's parsed `enabledPlugins` union.
-   - **Don't:** present the first-versus-union rule as the whole divergence --- the runner also matches a commented-out line and text outside `enabledPlugins`, which the check never reads.
 
    The dedicated verification instrument this section used to name (`check-install.py`, which compared installed copies against the checkout and repaired drift with `--fix`) was removed along with that symlink install and has no replacement yet either.
    Until one lands, use the manual branch-plus-diff check in this file's "The blast radius is the whole consumer surface" paragraph below, which does not depend on that instrument and still works whether the local copy is a symlink or a real copy.

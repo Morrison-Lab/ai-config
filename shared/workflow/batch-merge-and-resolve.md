@@ -857,7 +857,7 @@ A count delta and a set difference fail on different things --- a count survives
 Resolving it by hand is doing by eye what a generator already computes, and the hand result is only accidentally right.
 The tell is a mirror pair whose two halves are edited together in every commit;
 the repository usually ships both the generator and a `--check` mode that CI runs, so the correct resolution is to fix the canonical file, run the generator, and let `--check` confirm.
-Measured 2026-09-08: `skills/ai-config-hooks/hooks/hooks.json` is `scripts/gen-hooks-plugin.py`'s output, and a conflict there was hand-resolved before the file was recognized as generated.
+Measured 2026-09-08: `skills/ai-config-hooks/hooks/hooks.json` was `scripts/gen-hooks-plugin.py`'s output (both since removed), and a conflict there was hand-resolved before the file was recognized as generated.
 The hand-merge happened to match the generator byte for byte, which is the point --- nothing in the diff, the tests, or the review would have said otherwise had it not.
 
 - **Do:** ask whether a conflicted file is generated before resolving it, and regenerate rather than merge when it is.

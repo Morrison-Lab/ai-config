@@ -1829,13 +1829,26 @@ def added_file_text(entry: dict) -> Optional[str]:
     return "\n".join(line[1:] for line in lines)
 
 
-def new_workflow_skips(entry: dict, pr_paths: Optional[Set[str]]) -> bool:
+def path_filter_misses(path_filter, pr_paths: Set[str]) -> bool:
+    """True when a `paths` entry is a file name or a whole folder (`tools/**`)
+    that surely matches none of the PR's files. Any other pattern is False."""
+    if not isinstance(path_filter, str):
+        return False
+    if re.fullmatch(r"[\w./-]+", path_filter):
+        return path_filter not in pr_paths
+    folder = re.fullmatch(r"([\w.-]+(?:/[\w.-]+)*/)\*\*", path_filter)
+    return bool(folder) and not any(p.startswith(folder[1]) for p in pr_paths)
+
+
+def new_workflow_skips(entry: dict, pr_paths: Optional[Set[str]], base: str) -> bool:
     """True for a new top-level workflow that could not have run on this PR.
 
     Every trigger must be one that starts no run for a pull request, or a
-    `pull_request` whose `paths` are plain file names the PR does not change.
-    Anything else, a pattern or an unreadable file included, is False
-    (ai-config#7049).
+    `pull_request` whose `paths` are file names or whole folders (`tools/**`)
+    the PR does not change. A `push` to the base branch alone, with the same
+    kind of `paths`, also passes: the merge changes only the PR's files.
+    Anything else, another pattern or an unreadable file included, is False
+    (ai-config#7049, ai-config#7666).
     """
     name = entry.get("filename") or ""
     text = added_file_text(entry)
@@ -1858,10 +1871,11 @@ def new_workflow_skips(entry: dict, pr_paths: Optional[Set[str]]) -> bool:
         if trigger in NON_PR_TRIGGERS:
             continue
         paths = options.get("paths") if isinstance(options, dict) else None
-        if (trigger != "pull_request" or pr_paths is None
+        base_push = (trigger == "push" and paths is not None
+                     and set(options) == {"branches", "paths"} and options["branches"] == [base])
+        if (not (trigger == "pull_request" or base_push) or pr_paths is None
                 or not isinstance(paths, list) or not paths
-                or not all(isinstance(p, str) and re.fullmatch(r"[\w./-]+", p) for p in paths)
-                or pr_paths & set(paths)):
+                or not all(path_filter_misses(p, pr_paths) for p in paths)):
             return False
     return True
 
@@ -1950,7 +1964,7 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
         if not changed or len(changed) >= PR_FILES_CAP:
             pr_paths = None
         skipped = sorted({f["filename"] for f in entries
-                          if f.get("filename") in gates and new_workflow_skips(f, pr_paths)})
+                          if f.get("filename") in gates and new_workflow_skips(f, pr_paths, base)})
         gates = [g for g in gates if g not in skipped]
     if not gates:
         if len(files) >= COMPARE_FILE_CAP:

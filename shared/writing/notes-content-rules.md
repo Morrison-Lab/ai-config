@@ -98,3 +98,23 @@ gha's `check-definition-equations` fails a touched definition display with no re
 from [gha#2536](https://github.com/Morrison-Lab/gha/pull/2536).
 Canonical rule: [psw#859](https://github.com/Morrison-Lab/psw/pull/859).
 Tracked in [ai-config#6948](https://github.com/Morrison-Lab/ai-config/issues/6948).
+
+The rule covers a table's "Definition" column too.
+A row of sds's table of error terms gave the prediction error only as `\fitted_\iobs - \outvar_\iobs`,
+and no check read it, because the check read only definition divs
+(Ezra, 2026-12-28: "should we have caught those notation issues automatically").
+[gha#3117](https://github.com/Morrison-Lab/gha/pull/3117) extends the check to those columns.
+
+- **Do:** fill the cell with `\prederri{\iobs} = \fitted_\iobs - \outvar_\iobs`.
+- **Don't:** leave the cell a bare expression when no other column shows the symbol.
+
+## Label an estimation error with the hatted symbol of its estimand
+
+- **Do:** state once that the estimate equals the hatted symbol, as in `\fitted_\iobs = \emean_\iobs`,
+  and use `\erf{\emean_\iobs}` for its error everywhere after that.
+- **Don't:** use `\esterr{\fitted_\iobs}{\mean_\iobs}`, a second notation for the same error.
+
+Ezra, 2026-12-28, on the same table in [sds#802](https://github.com/Morrison-Lab/sds/pull/802#issuecomment-8159352050).
+The macro library's own table had recommended the second form.
+[macros#629](https://github.com/Morrison-Lab/macros/pull/629) marks `\esterr` deprecated,
+so gha's `check-literal-math-letters` fails a new use of it wherever the macros pin holds that change.

@@ -67,6 +67,27 @@ Three existing rules sit close to this one, and each misses it:
 So the addition is narrow: a repo artifact you or a colleague wrote is not a
 source, however faithfully it is labelled.
 
+## Source and documentation do not show what a running system does
+
+Documentation and source code describe the intended mechanism.
+They do not show what the running system sends, how often, in what order, or how much of it is accepted.
+So a claim about one of those, for a system you can run, needs a reading from the running system.
+
+Three things in particular do not show in the source:
+
+- **Concurrency:** the code has a pacing delay, and only a log shows that the requests overlapped and the delay never applied.
+- **Limits:** a declared limit can be advisory, and only a response shows what was accepted.
+- **Counts:** two components can count the same payload differently, with no bug in either one.
+
+On 2026-08-26 one session gave three confident recommendations for the settings of one VS Code extension.
+They rested on the vendor's documentation, on arithmetic from its pacing model, and on its source code, and the next measurement refuted each one.
+The extension's own request log settled the question, and turning it on took one setting
+([ai-config#2396](https://github.com/Morrison-Lab/ai-config/issues/2396)).
+
+- **Do:** name the log line, response field or instrument reading behind each number you state about a running system.
+- **Do:** call the claim a hypothesis when its only support is the documentation or the source.
+- **Don't:** read the source and stop there when one setting turns on a log.
+
 ## When the claim was already published
 
 Correct it where it was published, not only in the thread that caught it, per

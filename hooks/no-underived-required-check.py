@@ -188,14 +188,14 @@ failure this guard exists to catch \
 
 A run listing is NOT a sound substitute, for the same reason. A \
 `pull_request`-only workflow has no default-branch run at all, so \
-`gh run list --branch <default>` returns `[]`; and on a mixed-trigger \
+`gh run list --branch <default-branch>` returns `[]`; and on a mixed-trigger \
 workflow the newest default-branch run may be a `workflow_dispatch` whose job \
 set differs from the `pull_request` one under an event-gated `if:`.
 
 Read the definitions, then confirm against a run of a PR built on current \
-`<default>`:
+`<default-branch>`:
 
-    git fetch origin && git show origin/<default>:.github/workflows/<file>
+    git fetch origin && git show origin/<default-branch>:.github/workflows/<file>
     gh api repos/<owner>/<repo>/actions/runs/<id>/jobs --jq '.jobs[].name'
 
 Three rules turn a definition into a context, and the last two are where a \

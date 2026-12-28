@@ -128,6 +128,9 @@ _ADMISSION_RE = re.compile(
     | \bmy\s+(earlier|previous|prior|last)\s+
         (claim|statement|report|answer|assertion|reading|count)\s+
         was\s+(?:\w+\s+and\s+)?(wrong|incorrect|false)
+    # New evidence against one's own claim (ai-config#3051).
+    | \bcontradict(?:s|ed|ing)?\s+(?:my|our)\s+(?:own\s+)?(?:earlier|previous|prior|last)\s+
+        (?:claim|statement|report|answer|assertion|reading|count|conclusion)s?\b
     # Three plain ways to own a mistake (ai-config#2446). "I caused" and
     # "I made" need an object, and an "error message" is not an error.
     | \bi\s+caused\s+(?:a|an|the|this|that|it)\b

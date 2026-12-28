@@ -621,6 +621,27 @@ RX_PR_NEARBY = re.compile(
 )
 NEARBY_WINDOW = 250
 
+# A test tally in a table row that says it is a local run and names no PR, job
+# or check: "| local unit tests | 25 pass, 0 fail | ... |" (ai-config#1854).
+# Only a row, because a row is one labelled cell set; "Local suite: 33 pass."
+# in prose still fires with the soft wording. "unit tests" alone is not enough,
+# since a CI job can carry that name.
+RX_TEST_TALLY = re.compile(r"\d+\s+pass|(?:0|zero)\s+fail(?:s|ures)?", re.I)
+RX_LOCAL_RUN = re.compile(r"\blocal(?:ly)?\b", re.I)
+MAX_ROW = 2000
+
+
+def _is_local_tally_row(text, hit):
+    """True when `hit` is a test tally in a table row labelled as a local run."""
+    if not RX_TEST_TALLY.fullmatch(hit.group(0).strip()):
+        return False
+    start = text.rfind("\n", max(0, hit.start() - MAX_ROW), hit.start()) + 1
+    end = text.find("\n", hit.end(), hit.end() + MAX_ROW)
+    row = text[start:end if end >= 0 else hit.end() + MAX_ROW]
+    if len(row) > MAX_ROW or not row.lstrip().startswith("|"):
+        return False
+    return bool(RX_LOCAL_RUN.search(row)) and not RX_PR_NEARBY.search(row)
+
 # Assertions about a PR's check state. Deliberately narrow: "checks are
 # running" or "waiting on CI" are honest and must not trip this.
 ASSERT = [
@@ -1316,7 +1337,7 @@ def all_unnegated_asserts(text):
     starts = sentence_starts(text)
     index = match_index(text)
     for hit in RX_ASSERT.finditer(text):
-        if not _is_negated(text, hit, starts, index):
+        if not _is_negated(text, hit, starts, index) and not _is_local_tally_row(text, hit):
             yield hit
 
 

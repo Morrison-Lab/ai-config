@@ -199,6 +199,16 @@ THE INCIDENT
 
 reported `exit=0`. The checker's real exit was 1, and a PR's cleanliness was
 reasoned from the wrong number. Tracked as ai-config#2149.
+
+THE SECOND SHAPE: A GATE, A TRIMMING PIPE, THEN `&&`
+----------------------------------------------------
+`check-a.py | tail -2 && check-b.py | tail -2 && git push` reads no `$?`, and
+the `&&` reads the same wrong status: `tail` succeeds, so the chain goes on
+past a red gate. It happened three times (ai-config#3184). `find_masked_gate`
+reports it, and only when the pipeline STARTS with a check (a script named
+`check*`, `test*`, `lint*`, `validate*` or `verify*`, or a known linter) and
+ENDS in `tail` or `head`. `git log | head -3 && ...` stays silent, since
+nobody gates on `git log`. A gate behind any other wrapper is a miss.
 """
 
 import json
@@ -772,7 +782,8 @@ def scan(command):
         piped = plain or (assigned
                           and body.count("$(") == 1
                           and RX_WHOLE_ASSIGN.match(body) is not None)
-        segments.append({"text": body, "has_pipe": piped})
+        segments.append({"text": body, "has_pipe": piped,
+                         "then": text[end:end + 2] == "&&"})
         spans.append((begin, end))
 
     reads = []
@@ -839,6 +850,66 @@ def find_misread(command):
     return None
 
 
+# Words before the program that a gate's first stage may open with.
+GATE_WRAPPERS = {"env", "timeout", "python", "python3", "bash", "sh", "node",
+                 "npx", "uv", "uvx", "run", "Rscript", "pre-commit"}
+RX_GATE = re.compile(
+    r"(?:check|test|lint|valid|verify)[\w.-]*\.(?:py|sh|R|js|mjs)"
+    r"|(?:markdownlint(?:-cli2?)?|pytest|ruff|flake8|mypy|actionlint|shellcheck"
+    r"|yamllint|typos|lychee)(?:@[\w.]+)?")
+RX_VENDORED_GATE = re.compile(r"[\w.-]*-(?:check|test|lint)-[\w.-]*\.(?:py|sh|R|js|mjs)")
+RX_TRIM_STAGE = re.compile(r"\s*(?:tail|head)\b")
+
+
+def _opens_with_gate(stage):
+    """True when `stage` runs a check script or a linter."""
+    skip_value = False
+    for word in stage.split():
+        if skip_value:
+            skip_value = False
+            continue
+        if word in ("-C", "-u"):   # env -C <dir>, env -u <name>
+            skip_value = True
+            continue
+        if (word.startswith("-") or word in GATE_WRAPPERS
+                or re.fullmatch(r"\d+[smh]?|[A-Za-z_]\w*=\S*", word)):
+            continue
+        name = word.strip("'\"").rsplit("/", 1)[-1]
+        return bool(RX_GATE.fullmatch(name) or RX_VENDORED_GATE.fullmatch(name))
+    return False
+
+
+def find_masked_gate(command):
+    """Return (pipeline_text, next_text) for a gate whose red `&&` cannot see."""
+    segments, _reads = scan(strip_heredoc_bodies(command))
+    for index, segment in enumerate(segments[:-1]):
+        if RX_SET_PIPEFAIL.search(RX_QUOTED.sub(" ", segment["text"])):
+            return None
+        if not (segment["has_pipe"] and segment["then"]):
+            continue
+        stages = segment["text"].split("|")
+        if RX_TRIM_STAGE.match(stages[-1]) and _opens_with_gate(stages[0]):
+            return truncate(segment["text"]), truncate(segments[index + 1]["text"])
+    return None
+
+
+# The warning's text lives in hooks/messages/ (shared/coding/prose-in-files.md).
+MASKED_GATE_MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                                   "messages", "warn-status-read-after-pipe-masked-gate.md")
+MASKED_GATE_FALLBACK = ("The `&&` after `{pipeline}` reads the status of `tail` or `head`, "
+                        "not the check's, so `{read}` runs even when the check fails.")
+
+
+def masked_gate_note(pipeline, read):
+    """The masked-gate warning, or its one-line fallback when the file is unreadable."""
+    try:
+        with open(MASKED_GATE_MESSAGE, encoding="utf-8") as fh:
+            template = fh.read()
+    except OSError:
+        template = MASKED_GATE_FALLBACK
+    return template.replace("{pipeline}", pipeline).replace("{read}", read)
+
+
 def _read_payload() -> tuple[dict, bool]:
     """Parse payload from sys.argv (--dry-run / --simulate) or sys.stdin."""
     args = sys.argv[1:]
@@ -893,6 +964,9 @@ def main():
 
     try:
         hit = find_misread(command)
+        masked = hit is None
+        if masked:
+            hit = find_masked_gate(command)
     except Exception as exc:  # fail open on any parse trouble
         print(f"warn-status-read-after-pipe: could not evaluate ({exc})",
               file=sys.stderr)
@@ -911,11 +985,15 @@ def main():
     out = {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
-            "additionalContext": NOTE.format(pipeline=pipeline, read=read),
+            "additionalContext": (masked_gate_note(pipeline, read) if masked
+                                  else NOTE.format(pipeline=pipeline, read=read)),
         },
     }
     if not os.environ.get("ANTIGRAVITY_AGENT"):
         out["systemMessage"] = (
+            f"`{pipeline}` hides its check's failure from the `&&` after it. "
+            "Take the check's status before the pipe."
+        ) if masked else (
             f"`{read}` reads the status of `{pipeline}`'s LAST stage, not the "
             "command's. Take the status before the pipe, or read "
             "${PIPESTATUS[0]}."

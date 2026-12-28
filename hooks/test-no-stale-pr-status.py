@@ -222,6 +222,18 @@ CASES = [
     ([CHECK_CLEAN_QUERY, CHECK_CLEAN_FAIL_RESULT,
       say("9 pass.")], True,
      "a bare count with nothing disclosed still blocks"),
+    # A table row that labels its tally as a local run (ai-config#1854).
+    ([QUERY, PUSH, say("| local validator unit tests | 25 pass, 0 fail | `test_validate_skills.py` |\n"
+                       "| **#1853 overall** | **NOT clean (rc=1)** | `check-pr-fully-clean.py` |")], False,
+     "a local test tally in its own table row is not a PR claim"),
+    ([QUERY, PUSH, say("| unit tests | 25 pass, 0 fail |\n| lint | done |")], True,
+     "a tally row that does not say local still fires"),
+    ([QUERY, PUSH, say("| local copy of #1853 checks | 25 pass, 0 fail |\n| lint | done |")], True,
+     "a local label beside a PR number still fires"),
+    ([QUERY, PUSH, say("| local unit tests | 25 pass |\n| PR | ready to merge |")], True,
+     "a real claim on another row still fires"),
+    ([QUERY, PUSH, say("| local branch | ready to merge |\n| lint | done |")], True,
+     "the local label exempts a tally, not a merge claim"),
     # A push the harness REFUSED moved no commit, so the earlier query is not
     # stale. The guard read the tool_use and never the result, so every
     # refused push counted -- 79 of them in one session's own transcript.

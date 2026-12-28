@@ -575,9 +575,9 @@ Those five do not all fall under this section --- two are [`verify-the-right-art
 
 ## "Blocked until X" says two things you can check now
 
-A status report said that a check was red "until PR #1267 merges and #1265 syncs `main`" ([ai-config#1492](https://github.com/Morrison-Lab/ai-config/issues/1492)).
+A status report said that a check was red "until PR [#1267](https://github.com/Morrison-Lab/ai-config/pull/1267) merges and [#1265](https://github.com/Morrison-Lab/ai-config/pull/1265) syncs `main`" ([ai-config#1492](https://github.com/Morrison-Lab/ai-config/issues/1492)).
 The check was already green.
-PR #1267 held exactly what `main` already had, so merging it would have changed nothing.
+PR [#1267](https://github.com/Morrison-Lab/ai-config/pull/1267) held exactly what `main` already had, so merging it would have changed nothing.
 The sync was not needed either, because the check reads the merged result and not the branch.
 The future tense made all of this look like a schedule instead of a claim.
 

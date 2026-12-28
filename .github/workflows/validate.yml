@@ -86,6 +86,12 @@ jobs:
         run: python3 scripts/validate-skills.py
       - name: Check markdown links
         run: python3 scripts/check-links.py
+      - name: Check that no Markdown heading was cut by an edit
+        # ai-config#1972. Under a second for all tracked Markdown.
+        run: python3 scripts/check-heading-structure.py
+      - name: Run heading-structure and find-phrase tests
+        # ai-config#1972, ai-config#1772. Under a second.
+        run: python3 scripts/test_heading_and_phrase_tools.py
       - name: Run check-links tests
         # ai-config#2881: CommonMark autolinks and relative link verification.
         run: python3 scripts/test_check_links.py

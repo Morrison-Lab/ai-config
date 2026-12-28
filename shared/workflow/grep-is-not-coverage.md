@@ -38,6 +38,8 @@ false.
 - **Do:** state the pattern, the paths searched, and the result.
 - **Do:** say "I did not find" rather than "there is no", when the evidence is
   a search rather than a reading.
+- **Do:** search for a phrase with `python3 scripts/find-phrase.py "<phrase>"`, which also finds it where it wraps over a line break.
+  Lines here break at clauses, so `git grep` for a phrase of several words often finds nothing where the phrase is present ([ai-config#1772](https://github.com/Morrison-Lab/ai-config/issues/1772)).
 - **Don't:** convert a null result into a claim about what exists.
 - **Don't:** propose new content on the strength of a phrase grep alone.
 

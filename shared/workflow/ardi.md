@@ -683,6 +683,9 @@ over, and re-reading it cannot catch a wrong number.**
   publish the command next to the count.
 - **Do:** treat any round that changes the diff as expiring every figure the
   body already states, not only the figure that round was about.
+- **Do:** when your comment answering a round gives a figure, write the same
+  figure into the body, since a careful comment is what makes the stale body
+  easy to forget ([ai-config#1470](https://github.com/Morrison-Lab/ai-config/issues/1470)).
 - **Don't:** substitute re-reading for re-deriving --- re-reading is the right
   instrument for a stale description and no instrument at all for a stale
   number.

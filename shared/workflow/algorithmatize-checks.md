@@ -337,6 +337,16 @@ Every reviewer had read the code, and the code was correct.
 - **Do:** make a gate that falls back, skips or examines nothing say so in a `::warning::`, not only in the log.
 - **Don't:** count passing tests, a clean review or a green step as proof that the gate can fail in CI.
 
+## Compare two lists in both directions
+
+`check-hook-catalog.py` compares the hook table in `README.md` with `hooks.json`.
+An edit once gave a table row a shape that the row pattern could not read, so the row left the list of parsed rows ([ai-config#1808](https://github.com/Morrison-Lab/ai-config/issues/1808)).
+A check that went through only the parsed rows would have passed, because the bad row was no longer there to compare.
+This one also goes through the registered hooks, so it failed with "registered but has no README row".
+
+- **Do:** go through each side in turn and look up every item on the other, and print how many items each side held.
+- **Don't:** trust a check that turned green on an edit made to satisfy it, until the count shows that the edited item is still being read.
+
 ## A reference frame chosen from the initial condition expires as the system moves
 
 The section above is about an instrument that **changed**, leaving every figure

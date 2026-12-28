@@ -8,14 +8,16 @@ is shared/workflow/ask-it-yourself-first.md.
 
 On UserPromptSubmit, when the user's own words ask a question, it prints the rule
 and the form of the line, and records in a small file for the session that a
-check is owed. A wake with no message from the user, another agent's message and
-a harness notice hold none of the user's words, and neither do the
-earlier messages that a wake repeats as history. A question that the coordinator
-passes on is not recorded either: the coordinator owes the user that answer. The file is the hook's own: a
+check is owed. Outside a project thread it only prints. A wake with no message
+from the user, another agent's message and a harness notice hold none of the
+user's words, and neither do the earlier messages that a wake repeats as history.
+In a project thread the user's words come inside a <message> tag, so bare text
+there is the harness's. A question that the coordinator passes on is not recorded
+either: the coordinator owes the user that answer. The file is the hook's own: a
 project thread has no transcript, and the record of its calls starts afresh at
 each turn, so a question would drop out of it before the answer.
 
-On PreToolUse it DENIES an `mcp__hearthbot__post_message` while a check is owed,
+On PreToolUse it DENIES an `mcp__hearthbot__` post_message or reply while a check is owed,
 unless the post
 - holds a complete check: "Should I have asked myself this?", then Yes or No with
   a reason, and after a Yes, in the same paragraph, a link to the rule, check or
@@ -25,12 +27,12 @@ unless the post
 Only the complete check settles what is owed. It counts when this hook passes
 the post, so one that another hook then refuses is settled too.
 
-It also DENIES a post_message, progress posts included, that says the agent's own
-attempt was refused or failed ("my first try was turned down") when nothing in
-the post introduces a cause (a word such as "because", or a colon, "with" or "as"
-right after the failure) and the failure is not under an "if". Ezra had to ask why three times that day. Only the
-cause is checked: why it was not prevented, and what prevents it now, are prose
-the reviewer reads.
+It also DENIES a post, progress posts and edits of a message included, that says
+the agent's own attempt was refused or failed ("my first try was turned down")
+when nothing in the post introduces a cause (a word such as "because", or a
+colon, "with" or "as" right after the failure) and the failure is not under an
+"if". Ezra had to ask why three times that day. Only the cause is checked: why it
+was not prevented, and what prevents it now, are prose the reviewer reads.
 
 A terminal reply is not a tool call, so there only the reminder and the reviewer
 apply. Whether the Yes or No is honest is the reviewer's to judge.
@@ -47,7 +49,9 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
 
 OVERRIDE = "ALLOW_NO_SELF_QUESTION_CHECK"
-POST = "mcp__hearthbot__post_message"
+POST = re.compile(r"^mcp__hearthbot__(?:post_message|reply)$")
+# An edit corrects an earlier message, so it owes no check of its own.
+EDIT = re.compile(r"^mcp__hearthbot__(?:edit_message|update_message)$")
 MIN_WORDS = 4
 
 # A question with no question mark: its first words must have a question's order.
@@ -91,7 +95,8 @@ OWN_FAILURE = re.compile(
     r"|\bI\s+(?:was|got)\s+(?:refused|denied|turned\s+down)\b",
     re.I)
 CAUSE = re.compile(
-    r"\b(?:because|since|due\s+to|caused?|causes|reason|why|unknown|missing|lacked|without"
+    r"\b(?:because|since|due\s+to|caused?|causes|reason|unknown|missing|lacked|without"
+    r"|(?:that|this|which|here)(?:'s|\s+is|\s+was)\s+why"
     r"|(?:had|did|was|were)(?:\s+not|n't)|forgot|skipped|left\s+out"
     r"|(?:do\s+not|don't)\s+(?:yet\s+)?know|not\s+(?:yet\s+)?(?:known|sure))\b", re.I)
 
@@ -185,7 +190,8 @@ def on_prompt(payload, status, correction):
     question = asked(words, status.REQUEST)
     if not question:
         return None
-    path = owed_path(payload)
+    from transcript_meta import is_project_session
+    path = owed_path(payload) if is_project_session() else ""
     if path:
         from call_ledger import private_opener
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
@@ -205,7 +211,7 @@ def on_post(payload, correction):
             f"This post says \"{failure}\" and gives no cause, so the user has to ask why. Say what caused "
             "it, why it was not prevented, and what prevents it now; if you do not know why yet, say that. See "
             f"shared/workflow/ask-it-yourself-first.md. {OVERRIDE}=1 overrides.")
-    path = owed_path(payload)
+    path = owed_path(payload) if POST.match(payload["tool_name"]) else ""
     if not path or not os.path.exists(path):
         return None
     problem = check_problem(text)
@@ -237,7 +243,7 @@ def main():
         if payload.get("hook_event_name") == "UserPromptSubmit":
             status = load_sibling(__file__, "no-status-line-answer-to-question.py", required=True)
             out = on_prompt(payload, status, correction)
-        elif payload.get("tool_name") == POST:
+        elif any(rx.match(str(payload.get("tool_name") or "")) for rx in (POST, EDIT)):
             out = on_post(payload, correction)
     except Exception as exc:
         print(f"require-self-question-check: {type(exc).__name__}: {exc}; not checked", file=sys.stderr)

@@ -67,6 +67,12 @@ CASES = [
     ("a wake with no words of the user's passes", [CI], BARE, False, {}),
     ("a coordinator's question passes", [COORDINATOR], BARE, False, {}),
     ("another tool passes", [WHY], BARE, False, {"tool": "mcp__hearthbot__react"}),
+    ("a reply with no check denies", [WHY], BARE, True, {"tool": "mcp__hearthbot__reply"}),
+    ("an edit owes no check", [WHY], BARE, False, {"tool": "mcp__hearthbot__edit_message"}),
+    ("a causeless failure in an edit denies", [], "My second push failed.", True,
+     {"tool": "mcp__hearthbot__edit_message"}),
+    ("a question about the failure is no cause", [], "My first try was refused. Why did that happen?", True, {}),
+    ("that is why passes", [], "It had no Intake line, and that's why my first try was refused.", False, {}),
     ("a refusal with no cause denies", [], "My first try was turned down, so I started it again.", True, {}),
     ("a causeless failure in a progress post denies", [], "My second push failed. Trying again.", True,
      {"kind": "progress"}),
@@ -151,6 +157,8 @@ def main():
             for text in texts:
                 out = run(prompt(text), folder, False)
                 results.append((f"question={want}: {text[:50]!r}", ("Should I have asked myself this?" in out) == want))
+        run(prompt(WHY), folder, False)
+        results.append(("a terminal question owes nothing", run(post(BARE), folder, True) == ""))
         results.append(("bad input fails open", run("not json", folder, False) == ""))
         nameless = {**post(BARE), "session_id": ""}
         results.append(("no session id fails open", run(nameless, folder, True) == ""))

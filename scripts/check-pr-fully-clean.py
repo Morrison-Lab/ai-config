@@ -3991,20 +3991,60 @@ _DEFECT_PREDICATE = (
     r"|there(?:\s+(?:is|are)|'s)\s+(?:" + _CLAUSE_WORD + r"\s+){0,4}?"
     + _DEFECT_NOUN + r")"
 )
+# What says the defect is gone, in the defect's own clause: "crashes without
+# this change". A comma, a conjunction or a denial ends the look, so "crashes
+# and is not fixed" and "crashes, but the test is fixed" stay defects.
+_DEFECT_SETTLED = (
+    r"(?:(?!\b(?:and|but|while|though|not|never|cannot|until|once|\w+n't)\b)"
+    r"[^.!?;,])*\b(?:fixed|resolved|before\s+this"
+    r"|without\s+(?:this|the)\s+(?:fix|change|commit|pr))\b"
+)
 _DEFECT_CLAUSE = re.compile(
     r"(?:[.!?;:,)\u2013\u2014]|\s-{1,3})[*_)\]\"']{0,4}\s+"
     r"(?:" + _CLAUSE_WORD + r"\s+){0,10}?"
     r"(?!" + _NOT_A_DEFECT_WORD + r")" + _DEFECT_PREDICATE + _WORD_END
-    + r"(?![^.!?]*\b(?:fixed|resolved|before\s+this|without\s+(?:this|the)"
-    r"\s+(?:fix|change|commit|pr))\b)",
+    + r"(?!" + _DEFECT_SETTLED + r")",
     re.IGNORECASE,
 )
 _NEXT_PARAGRAPH_CONTRAST = re.compile(
-    r"\s*(?!" + _BLOCK_START + r")" + _MARKER_OPENERS
+    r"\s*(?:#+[^\n]*\n\s*)?(?!" + _BLOCK_START + r")" + _MARKER_OPENERS
     + r"(?:" + _CONTRAST_MARKERS + r")" + _WORD_END,
     re.IGNORECASE,
 )
-_NEXT_HEADING = re.compile(r"\r?\n[ \t]*#")
+_ATX_HEADING = re.compile(r"^[ \t]*(#{1,6})(?=[ \t])[^\r\n]*", re.MULTILINE)
+
+
+def _enclosing_heading_level(text: str, start: int) -> int:
+    """Return the level of the last heading at or before *start*, else 6."""
+    line = text.rfind("\n", 0, start) + 1
+    while True:
+        heading = _ATX_HEADING.match(text, line)
+        if heading:
+            return len(heading.group(1))
+        if line == 0:
+            return 6
+        line = max(text.rfind("\n#", 0, line) + 1, 0)
+
+
+def _section_end(text: str, start: int, limit: int, level: int) -> int:
+    """Return where the section holding *start* ends, or *limit* if sooner.
+
+    A heading of *level* or a higher one ends it, so a subheading's text
+    belongs to the section.
+    """
+    for heading in _ATX_HEADING.finditer(text, start, limit):
+        if heading.start() > start and len(heading.group(1)) <= level:
+            return heading.start()
+    return limit
+
+
+def _states_defect(text: str) -> bool:
+    """Return whether a clause of *text* states a defect.
+
+    A period closes each heading and paragraph, so the next one opens a clause.
+    """
+    closed = _ATX_HEADING.sub(lambda heading: heading.group(0) + ".", text)
+    return bool(_DEFECT_CLAUSE.search(_PARAGRAPH_BREAK.sub(".\n\n", closed)))
 
 
 def _negation_clears(pattern: "re.Pattern[str]", text: str, start: int) -> bool:
@@ -4012,8 +4052,8 @@ def _negation_clears(pattern: "re.Pattern[str]", text: str, start: int) -> bool:
 
     *pattern* is one of the anchored suffix patterns, which reads the negation
     and a contrast after it. A match still does not clear the phrase when the
-    text up to the next heading states a defect, when the paragraph after the
-    negation's own opens with a contrast, or when the negation's paragraph is
+    rest of the section, its subheadings included, states a defect, when the
+    paragraph after the negation's own opens with a contrast, or when the negation's paragraph is
     longer than NEGATION_SUFFIX_CAP, so that its end was not read
     (ai-config#5389). The defect scan reads NEGATION_SUFFIX_CAP characters.
     """
@@ -4022,22 +4062,18 @@ def _negation_clears(pattern: "re.Pattern[str]", text: str, start: int) -> bool:
     if not negation:
         return False
     scan_from = start + negation.end()
-    limit = min(len(text), scan_from + NEGATION_SUFFIX_CAP)
-    heading = _NEXT_HEADING.search(text, scan_from, limit)
     paragraph_end = start + len(suffix)
-    # The paragraph itself is read to its end, a heading right after the
-    # negation included ("None.\n#### Details\nThe lexer is broken.").
-    if _DEFECT_CLAUSE.search(suffix, negation.end()):
+    limit = min(len(text), scan_from + NEGATION_SUFFIX_CAP)
+    section_end = _section_end(
+        text, start, limit, _enclosing_heading_level(text, start))
+    # The paragraph itself is read to its end, whatever headings it holds.
+    if _states_defect(text[scan_from:max(section_end, paragraph_end)]):
         return False
-    later = text[paragraph_end:heading.start() if heading else limit]
-    # The added period makes the first later paragraph the start of a clause.
-    if _DEFECT_CLAUSE.search("." + later):
-        return False
-    if (heading and heading.start() <= paragraph_end) or paragraph_end >= len(text):
+    if section_end <= paragraph_end or paragraph_end >= len(text):
         return True
     if not _PARAGRAPH_BREAK.match(text, paragraph_end):
         return False
-    return not _NEXT_PARAGRAPH_CONTRAST.match(text, paragraph_end)
+    return not _NEXT_PARAGRAPH_CONTRAST.match(text, paragraph_end, section_end)
 
 
 # Deliberately narrow. An over-broad CLEAN pattern is the dangerous direction:
@@ -5164,6 +5200,16 @@ def _findings_section_resolves_empty(
         opening = re.match(r"\s*[^\n]*\n?", section)
         next_heading = _BOLD_SECTION_END.search(section, opening.end() if opening else 0)
     if next_heading:
+        # A subheading's text is still part of the section: "None.", then
+        # "#### Details" and "The lexer is broken." (ai-config#5389).
+        cut = section_start + next_heading.start()
+        end = _section_end(
+            scan_body, match_end, min(len(scan_body), cut + NEGATION_SUFFIX_CAP),
+            _enclosing_heading_level(scan_body, match_end))
+        if not bold_heading and end > cut and (
+                _states_defect(scan_body[cut:end])
+                or _NEXT_PARAGRAPH_CONTRAST.match(scan_body, cut, end)):
+            return False
         section = section[:next_heading.start()]
     # A code span or quote is blanked in the scan text, so "- Clean `x leaks`"
     # looks like a bare label. *cited* marks such text, and a line holding any

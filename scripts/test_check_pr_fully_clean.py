@@ -2558,6 +2558,14 @@ def main() -> int:
         "None.\n\nThe lexer is broken.",
         "None.\n\nThe docs read well.\n\nThe lexer is broken.",
         "None.\n- The docs read well.\n\nBut the cache is never cleared.",
+        "None. The parser crashes and is not fixed.",
+        "None. The parser crashes and the test is fixed.",
+        "None. The parser crashes, but the test is fixed.",
+        "None. The parser crashes and has not been resolved.",
+        "None.\n\n#### Details\nThe lexer is broken.",
+        "None.\n\n#### Notes without a period\n\nThe lexer is broken.",
+        "None.\n\n#### Details\n\nBut the cache is never cleared.",
+        "None\n\nNo tests changed\n\nThe lexer is broken.",
         # "still" opens a contrast, so this harmless line costs a second look.
         "None.\n\nStill, CI is green.",
     ):
@@ -2591,6 +2599,9 @@ def main() -> int:
         "None.\n\nThe diff only renames a file.",
         "None.\n\nI ran the tests.\n\nThe parser no longer crashes.",
         "None.\n\n## Verdict\nReady for merge. The old lexer is broken on main.",
+        "None.\n\n#### Details\nThe parser no longer crashes.",
+        "None. The parser crashes without the fix.",
+        "None.\n\n## Verdict\nHowever small, the change is ready.",
     ):
         for _heading in ("## Nits", "### Findings"):
             check(

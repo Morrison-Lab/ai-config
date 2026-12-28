@@ -19,6 +19,9 @@ def wake(text):
 # Two questions Ezra asked on the day of the rule.
 WHY = wake("Why didn't you get it right the first time?")
 WHERE = wake("where's the session")
+OLD = '<message trigger="false" from="human">Why didn\'t you get it right the first time?</message>'
+LATER = f'<wake reason="mention">{OLD}<message trigger="true" from="human">merge it</message></wake>'
+LATER_CI = f'<wake reason="external-event">{OLD}<event source="github">CI passed</event></wake>'
 CI = '<wake reason="external-event"><event source="github">why did CI fail?</event></wake>'
 COORDINATOR = '<coordinator-relay><relay from="coordinator">Can this be folded in?</relay></coordinator-relay>'
 NOTICE = "<task-notification><result>Is it clean? Yes.</result></task-notification>"
@@ -56,6 +59,11 @@ CASES = [
     ("a needs_you post that asks nothing denies", [WHY], "It waits for your merge.", True, {"kind": "needs_you"}),
     ("a post after the check passes", [WHY, (NO, "result")], BARE, False, {}),
     ("a new question after the check denies", [WHY, (NO, "result"), WHERE], BARE, True, {}),
+    ("history in an instruction's wake asks nothing", [WHY, (NO, "result"), LATER], "Merged.", False, {}),
+    ("history in an event's wake asks nothing", [WHY, (NO, "result"), LATER_CI], "Merged.", False, {}),
+    ("a Yes with a relative link passes", [WHY], YES.replace("https://github.com/o/r/pull/1", "shared/x.md"), False, {}),
+    ("a quoted earlier check denies", [WHY], BARE + "\n> Should I have asked myself this? No: only you know that.",
+     True, {}),
     ("a wake with no words of the user's passes", [CI], BARE, False, {}),
     ("a coordinator's question passes", [COORDINATOR], BARE, False, {}),
     ("another tool passes", [WHY], BARE, False, {"tool": "mcp__hearthbot__react"}),
@@ -67,6 +75,11 @@ CASES = [
     ("a refusal with its cause passes", [], "My first start was refused because it had no Intake line.", False, {}),
     ("a cause in the next sentence passes", [], "My first start was refused.\nI hadn't read what it needs.", False, {}),
     ("an unknown cause passes when said", [], "My push failed. I do not know why yet.", False, {}),
+    ("a cause after since passes", [], "My push was rejected since main had moved.", False, {}),
+    ("a cause after a colon passes", [], "My push was rejected: non-fast-forward.", False, {}),
+    ("a cause after with passes", [], "My first call failed with a 403.", False, {}),
+    ("a hypothetical failure passes", [], "If my push failed, rerun it.", False, {}),
+    ("another first call passes", [], "In the test, the first call failed.", False, {}),
     ("someone else's failure passes", [], "The lint check failed on main.", False, {}),
     ("a post about a failure passes", [], "My post about the failed build is up.", False, {}),
     ("a post that reports another failure passes", [], "My post says the CI job failed.", False, {}),
@@ -75,10 +88,12 @@ CASES = [
 ]
 QUESTIONS = ["did you push it", "when will this be done", "which PR was that", "is the PR merged",
              "did the check pass", "how did that get through review", "ok so what's next",
-             "should we merge it", "It failed. Why?"]
+             "should we merge it", "It failed. Why?", "can you tell me why it failed?", "could you explain that?",
+             "what happened", "did ci pass", "has Ezra replied", "is CI green", "who owns this", "how come it failed",
+             "what about the other repos"]
 NOT_QUESTIONS = ["merge 2196", "Do the P2s next.", "When it is clean, merge it.", "What I want is a shorter page.",
                  "what a mess. fix it.", "Where possible, reuse the helper.", "How it works now is fine; merge it.",
-                 "how about you just merge it", "can you push that?", "do you mind merging it?",
+                 "how about you just merge it", "can you push that?", "do you mind merging it?", "Merge it, ok?", "Why not.", "is fine by me",
                  "> why did it fail?\n\nmerge it", "run `why?` then merge", COORDINATOR, NOTICE,
                  "<system-reminder>Is it clean?</system-reminder>\nmerge it"]
 

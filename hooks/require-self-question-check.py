@@ -9,7 +9,8 @@ is shared/workflow/ask-it-yourself-first.md.
 On UserPromptSubmit, when the user's own words ask a question, it prints the rule
 and the form of the line, and records in a small file for the session that a
 check is owed. A wake with no message from the user, another agent's message and
-a harness notice hold none of the user's words. The file is the hook's own: a
+a harness notice hold none of the user's words, and neither do the
+earlier messages that a wake repeats as history. The file is the hook's own: a
 project thread has no transcript, and the record of its calls starts afresh at
 each turn, so a question would drop out of it before the answer.
 
@@ -51,14 +52,21 @@ MIN_WORDS = 4
 _SUBJECT = r"(?:you|we|i|it|this|that|these|those|they|there|the|my|your|our)\b"
 ASKS = re.compile(
     r"^\s*(?:(?:so|and|but|ok|okay|wait|also)\b[\s,]*){0,2}(?:"
-    r"why\b"
+    r"why\b(?!\s+not\W*$)|how\s+come\b"
+    r"|what\s+(?:happened|broke|failed|changed|else|about)\b"
+    r"|who\s+\w+\s+" + _SUBJECT +
     r"|(?:what|where|when|who|how|which)(?:'s|'re|'d)\b"
     r"|(?:what|where|when|who|how|which)(?:\s+\w+){0,2}?\s+(?:is|are|was|were|do|does|did|should|will"
     r"|would|can|could|has|have|am)(?:n't)?\s+" + _SUBJECT +
-    r"|(?:is|are|was|were|did|does|has|should)(?:n't)?\s+" + _SUBJECT +
+    r"|(?:is|are|was|were|did|does|has)(?:n't)?\s+(?!(?:fine|good|ok|okay|great|done)\b)\w+\s+\w"
+    r"|should(?:n't)?\s+" + _SUBJECT +
     r"|(?:do|have)(?:n't)?\s+(?:you|we|they|i)\b)",
     re.I)
 POLITE = re.compile(r"\b(?:do|would)\s+you\s+mind\b|^\s*how\s+about\s+you\b", re.I)
+# A request for an answer is a question however politely it is put; "ok?" asks for none.
+INFORM = re.compile(r"\btell\s+me\b|\bwhy\b|\bexplain\b[^?]*\?", re.I)
+OK_TAG = re.compile(r"\bok(?:ay)?\s*\?\W*$", re.I)
+MESSAGE = re.compile(r"<message\b([^>]*)>(.*?)</message>", re.S | re.I)
 HARNESS_TAG = re.compile(r"^\s*<[a-z]+(?:-[a-z]+)+\b", re.I)
 
 CHECK = re.compile(
@@ -66,19 +74,24 @@ CHECK = re.compile(
     r"(?:\s+questions?)?(?:\s+myself)?\s*\?[\s*_]*(?P<verdict>yes|no|partly)\b"
     r"(?P<rest>.*?)(?=\n[ \t]*\n|\Z)",
     re.I | re.S)
-CODE = re.compile(r"^ {0,3}(```|~~~).*?^ {0,3}\1[^\n]*$|`[^`\n]*`", re.M | re.S)
-LINK = re.compile(r"https?://\S+")
+CODE = re.compile(r"^ {0,3}(```|~~~).*?^ {0,3}\1[^\n]*$|`[^`\n]*`|^ {0,3}>[^\n]*$", re.M | re.S)
+LINK = re.compile(r"https?://\S+|\]\([^)\s]+\)")
 
 OWN_FAILURE = re.compile(
-    r"\b(?:my|our|the\s+first)\s+(?:own\s+)?(?:(?:first|second|last|earlier|previous|initial)\s+)?"
+    r"\b(?:(?:my|our)\s+(?:own\s+)?(?:(?:first|second|last|earlier|previous|initial)\s+)?"
     r"(?:thread\s+)?(?:try|attempt|start|call|push|post|launch|request|command)"
+    r"|the\s+first\s+(?:thread\s+)?(?:try|attempt|start))"
     r"(?:\s+(?:to|at)\b[^.!?\n]{0,40}?)?\s+"
     r"(?:(?:was|were|got|has\s+been)\s+(?:\w+\s+)?(?:refused|rejected|denied|turned\s+down|blocked)|failed)\b"
     r"|\bI\s+(?:was|got)\s+(?:refused|denied|turned\s+down)\b",
     re.I)
 CAUSE = re.compile(
-    r"\b(?:because|due\s+to|caused?|causes|reason|why|unknown|missing|lacked|without"
+    r"\b(?:because|since|due\s+to|caused?|causes|reason|why|unknown|missing|lacked|without"
     r"|(?:had|did|was|were)(?:\s+not|n't)|forgot|skipped|left\s+out)\b", re.I)
+
+# "failed: <error>", "failed with a 403", "refused as main moved".
+CAUSE_NEXT = re.compile(r"\s*(?:[:;(]|(?:with|by|as|after)\b)", re.I)
+HYPOTHETICAL = re.compile(r"\b(?:if|whether|when|unless)\b[^.!?\n]*\Z", re.I)
 
 FORM = (
     "`Should I have asked myself this? No: <reason>.` or "
@@ -97,20 +110,36 @@ REMINDER = (
 def asked(text, polite_request):
     """The first sentence of the user's words that asks something, or None."""
     for sentence in re.split(r"(?<=[.!?])\s+|\n+", text.replace(chr(0x2019), "'")):
-        if polite_request.search(sentence) or POLITE.search(sentence):
+        polite = polite_request.search(sentence) or POLITE.search(sentence)
+        if (polite and not INFORM.search(sentence)) or OK_TAG.search(sentence):
             continue
+        if polite:
+            return sentence.strip()
         if re.search(r"\?[\s\"')*_]*$", sentence) or ASKS.match(sentence):
             return sentence.strip()
     return None
 
 
-def users_words(prompt, human_message, typed_text):
+def causeless_failure(prose):
+    """The words that report the agent's own failure in a post that gives no cause, or None."""
+    for match in OWN_FAILURE.finditer(prose):
+        if not (CAUSE.search(prose) or CAUSE_NEXT.match(prose, match.end())
+                or HYPOTHETICAL.search(prose[:match.start()])):
+            return match.group(0)
+    return None
+
+
+def users_words(prompt, typed_text):
     """What the user typed in this prompt; "" when it holds only agents' or harness text."""
     from transcript_meta import is_project_session, strip_injected_text
-    bodies = human_message.findall(prompt)
+    messages = MESSAGE.findall(prompt)
+    # A wake repeats earlier messages as history, marked trigger="false".
+    marked = any("trigger=" in attributes for attributes, _ in messages)
+    bodies = [body for attributes, body in messages if 'from="human"' in attributes
+              and (not marked or 'trigger="true"' in attributes)]
     if bodies:
         return typed_text("\n".join(html.unescape(body) for body in bodies))
-    if is_project_session():
+    if messages or is_project_session():
         return ""
     rest = strip_injected_text(prompt)
     return "" if HARNESS_TAG.match(rest) else typed_text(rest)
@@ -146,7 +175,7 @@ def deny(reason):
 
 def on_prompt(payload, status, correction):
     """Record a question and return the reminder, or None."""
-    words = users_words(str(payload.get("prompt") or ""), status.HUMAN_MSG, correction.typed_text)
+    words = users_words(str(payload.get("prompt") or ""), correction.typed_text)
     question = asked(words, status.REQUEST)
     if not question:
         return None
@@ -164,10 +193,10 @@ def on_post(payload, correction):
     given = payload.get("tool_input") or {}
     text = str(given.get("text") or "")
     prose = correction.typed_text(text)
-    failure = OWN_FAILURE.search(prose)
-    if failure and not CAUSE.search(prose):
+    failure = causeless_failure(prose)
+    if failure:
         return deny(
-            f"This post says \"{failure.group(0)}\" and gives no cause, so the user has to ask why. Say what caused "
+            f"This post says \"{failure}\" and gives no cause, so the user has to ask why. Say what caused "
             "it, why it was not prevented, and what prevents it now; if you do not know why yet, say that. See "
             f"shared/workflow/ask-it-yourself-first.md. {OVERRIDE}=1 overrides.")
     path = owed_path(payload)

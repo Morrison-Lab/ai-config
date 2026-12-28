@@ -317,11 +317,6 @@ classifier would have answered for free.
 - **Do:** treat your own fallback review as a way to keep iterating, never as a vote for the merge:
   it does not count toward the quorum,
   so when it is the only review, the merge waits for an external review or the maintainer's word for that PR.
-- **Don't:** open or close your own review with `**Claude finished`.
-  Only the Claude review workflow writes that line, always from its bot account,
-  and the checker reads it under a person's login as that person's own comment
-  ([ai-config#4444](https://github.com/Morrison-Lab/ai-config/issues/4444)).
-  Editing a comment so that the checker counts it is getting around the gate, whichever marker you use.
 - **Do:** write `### Verdict: Clean` on one line.
 - **Do:** run the draft through `check-review-body.py` before posting it,
   rather than diagnosing a rejection afterwards.
@@ -329,6 +324,11 @@ classifier would have answered for free.
   and the checker reads no verdict in it.
 - **Do:** read a `NOTE:` about an unreadable review as being about *your own*
   fallback, since a bot's report is already in the parsed form.
+- **Don't:** open or close your own review with `**Claude finished`.
+  Only the Claude review workflow writes that line, always from its bot account,
+  and the checker reads it under a person's login as that person's own comment
+  ([ai-config#4444](https://github.com/Morrison-Lab/ai-config/issues/4444)).
+  Editing a comment so that the checker counts it is getting around the gate, whichever marker you use.
 - **Don't:** bury the marker mid-body under a heading of your own --- that is
   the failure that reports as "nothing was posted".
 

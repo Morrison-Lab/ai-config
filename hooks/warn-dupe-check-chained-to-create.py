@@ -193,8 +193,9 @@ A list whose output FEEDS the create rather than gating it, e.g.
     gh issue list --label bug > /tmp/report.md
     gh issue create --title "bug roundup" --body-file /tmp/report.md
 
-This is a genuine misfire, and the reason a list with a redirect or a `tee` gets
-the note and not the refusal. Whether the create reads that file is not tracked.
+This is a genuine misfire, and the reason a list that ends in `> FILE` gets the
+note and not the refusal. Only that spelling counts (RX_SAVED), and whether the
+create reads the file is not tracked.
 
 REGISTERED UNDER Bash ONLY
 --------------------------
@@ -288,17 +289,17 @@ RX_HEREDOC = re.compile(
 # stays linear rather than backtracking.
 RX_QUOTED = re.compile(r"'[^']*'|\"(?:\\[\s\S]|[^\"\\])*\"")
 
-# Where a pipeline ends. The `&` of `2>&1`, `&>` and `|&` does not end one.
-RX_PIPELINE_END = re.compile(r"[;\n]|&&|\|\||(?<![>|])&(?!>)")
+# Where a pipeline ends. The `&` of `2>&1` does not end one.
+RX_PIPELINE_END = re.compile(r"[;\n]|&&|\|\||(?<!>)&")
 
-# One output redirect: the descriptor (`2>`, `&>`, or none for stdout), then the
-# target. A digit is a descriptor only as a word of its own.
-RX_REDIRECT = re.compile(
-    r"(?:(?<!\S)(?P<fd>\d+|&))?>>?\|?\s*(?P<target>&?[^\s;&|]*)")
-
-# `| tee f`, `|& tee -a f`, `| sudo tee f`.
-RX_TEE = re.compile(
-    r"\|&?\s*(?:sudo\s+)?tee\b(?:\s+-\S+)*\s*(?P<target>[^\s;&|]*)")
+# The one form that counts as saved: the pipeline ends in `> FILE` or `>> FILE`,
+# with FILE typed out unquoted, and at most `2>&1` or `2>/dev/null` after it.
+# Every other way to save a list (`tee`, `&>`, a quoted or `$VAR` path) is
+# refused, because a list of accepted shell spellings has no end (two review
+# rounds of ai-config#7681), and the refusal costs one more call.
+RX_SAVED = re.compile(
+    r"[^>#]*(?<=\s)>>?\s*(?!\S*(?:dev|proc)/)[\w./~-]+"
+    r"(?:\s+2>(?:&1|/dev/null))?\s*")
 
 NOTE = """\
 A gating check and the action it gates are in the same Bash call.
@@ -321,7 +322,7 @@ output) instead of gating it. If so, carry on.
 """
 DENY_NOTE = """
 Denied: split the call in two (ai-config#4250). A list that builds the create's
-body passes when it is saved to a file.
+body passes only when it ends in `> FILE`, with an unquoted literal path.
 """
 
 
@@ -361,38 +362,20 @@ def find_chained_pair(command):
     return None
 
 
-def is_real_file(target):
-    """False for a file descriptor (`&2`, `&-`) or a device (`/dev/null`).
-
-    An empty target is a quoted path, which `normalize` blanked.
-    """
-    return not re.match(r"&(?:\d|-)|/dev/", target)
-
-
-def output_is_saved(pipeline):
-    """True when *pipeline* sends stdout to a file, by a redirect or by `tee`."""
-    for redirect in RX_REDIRECT.finditer(pipeline):
-        if redirect.group("fd") in (None, "1", "&") and is_real_file(redirect.group("target")):
-            return True
-    return any(
-        is_real_file(tee.group("target")) for tee in RX_TEE.finditer(pipeline)
-    )
-
-
-def list_is_saved(command, kind):
-    """True when every *kind* search before the first *kind* create is saved."""
+def lists_are_saved(command):
+    """True when every search that a later create of its kind follows is saved."""
     text = normalize(command).replace("\\\n", "  ")
-    saved = []
+    steps = []
     for match in RX_COMMAND.finditer(text):
-        role, found = ROLES.get(
+        role, kind = ROLES.get(
             (match.group("tool"), match.group("obj"), match.group("verb")), ("", ""))
-        if found != kind:
-            continue
-        if role == "create" and saved:
-            break
-        if role == "check":
-            saved.append(output_is_saved(RX_PIPELINE_END.split(text[match.end():], maxsplit=1)[0]))
-    return bool(saved) and all(saved)
+        if role:
+            steps.append((role, kind, match.end()))
+    return all(
+        RX_SAVED.fullmatch(RX_PIPELINE_END.split(text[end:], maxsplit=1)[0])
+        for i, (role, kind, end) in enumerate(steps)
+        if role == "check" and any(step[:2] == ("create", kind) for step in steps[i + 1:])
+    )
 
 
 def _read_payload() -> tuple[dict, bool]:
@@ -460,7 +443,7 @@ def main():
     check_text, create_text, kind = pair
 
     note = NOTE.format(check=check_text, create=create_text, kind=kind)
-    if not list_is_saved(command, kind):
+    if not lists_are_saved(command):
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",

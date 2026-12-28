@@ -13111,6 +13111,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     _test_cp1252_stdout_utf8_glyph()
     _test_out_of_quota_needs_self_review()
     _test_opencode_ci_read()
+    _test_gate_list_note()
 
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0
@@ -13632,6 +13633,39 @@ def _test_opencode_ci_read():
     ):
         check(f"ai-config#3956: backtick lines around {label} are not a code span",
               checker.copilot_verdict(body) == "clean")
+
+
+
+def _test_gate_list_note():
+    """ai-config#7693: point at the annotation-gate check run's list, with its ids."""
+    sha = "a" * 40
+    good = f"{checker.GATE_LIST_MARKER} head={sha}\n\n| h |\n| --- |\n| 1 |\n\nCheck-run ids: 11,22"
+    check("ai-config#7693: a list for this head yields its ids",
+          checker.gate_list_ids(good, sha) == "11,22")
+    check("ai-config#7693: a list for another head yields nothing",
+          checker.gate_list_ids(good.replace(sha, "b" * 40), sha) is None)
+    cut = good.replace("Check-run ids", "3 more row(s) omitted: x\n\nCheck-run ids")
+    check("ai-config#7693: a cut list yields nothing",
+          checker.gate_list_ids(cut, sha) is None)
+    check("ai-config#7693: text with no marker yields nothing",
+          checker.gate_list_ids("Gated at ...", sha) is None)
+
+    payload = json.dumps({"check_runs": [
+        {"id": 5, "name": "annotation-gate", "html_url": "https://x/5", "output": {"text": "old"}},
+        {"id": 9, "name": "annotation-gate", "html_url": "https://x/9", "output": {"text": good}},
+        {"id": 12, "name": "build", "html_url": "https://x/12", "output": {"text": good}},
+    ]})
+    with patch.object(checker, "fetch", return_value=payload):
+        note = checker._gate_list_note("o/r", sha)
+    check("ai-config#7693: the note names the check run and the ids",
+          note is not None and "https://x/9" in note and "--annotations-read 11,22" in note)
+    with patch.object(checker, "fetch", return_value=json.dumps({"check_runs": []})):
+        check("ai-config#7693: no gate check run, no note",
+              checker._gate_list_note("o/r", sha) is None)
+    with patch.object(checker, "fetch", side_effect=RuntimeError("boom")):
+        note = checker._gate_list_note("o/r", sha)
+    check("ai-config#7693: a failed read is stated",
+          note is not None and "could not be read" in note)
 
 
 if __name__ == "__main__":

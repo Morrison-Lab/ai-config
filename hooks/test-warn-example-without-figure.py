@@ -36,6 +36,7 @@ def edit(path, old, new):
 
 CASES = [
     ("write adds bare example", write(PAGE, BARE), True),
+    ("a vcods page (ai-config#7706)", write("/home/user/vcods/chapters/a.qmd", BARE), True),
     ("edit adds bare example", edit(PAGE, "x", BARE), True),
     ("image in div", write(PAGE, "::: {#exm-a}\ntext\n![alt](a.png)\n:::\n"), False),
     ("fig label", write(PAGE, "::: {#exm-a}\n```{r}\n#| label: fig-a\n```\n:::\n"), False),

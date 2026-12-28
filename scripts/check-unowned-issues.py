@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from claim_text import (  # noqa: E402
     is_claim_text, is_person_claim, is_release, own_words, own_working)
 
-REPOS = ["lds", "mds", "pds", "sds", "mcs", "psw", "ai-config", "gha", "macros",
+REPOS = ["lds", "mds", "pds", "sds", "mcs", "lads", "vcods", "psw", "ai-config", "gha", "macros",
          "mlg", "data571"]
 ORG = "Morrison-Lab"
 # A claim naming its holder or its issue, which claim_text.py does not read (ai-config#5248).

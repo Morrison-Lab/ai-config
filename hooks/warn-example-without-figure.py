@@ -9,8 +9,8 @@ not load while drafting, so this puts it in front of the agent at the moment it
 writes the example (ai-config#4851, thread "Make agents add figures to
 examples").
 
-It fires on Write and Edit of a `.qmd` file under a notes repo (lds, mds, pds,
-sds, mcs, rme, acc, ids, win, cie) when the added text opens an `#exm-` div and
+It fires on Write and Edit of a `.qmd` file under a course notes repo (the list
+is scripts/lib/notes_repos.py) when the added text opens an `#exm-` div and
 holds no figure marker. It warns, never blocks: the figure may sit in a subfile
 the example includes, or in a later edit of the same turn.
 
@@ -26,10 +26,13 @@ Deliberate limits:
   - Fails open on any parse trouble.
 """
 import json
+import os
 import re
 import sys
 
-NOTES_REPOS = {"lds", "mds", "pds", "sds", "mcs", "rme", "cds", "ccds", "acc", "ids", "win", "cie"}
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from notes_repos import COURSE_NAMES  # noqa: E402
+
 EXAMPLE = re.compile(r"^\s*:{3,}\s*\{[^}\n]*#exm-", re.M)
 FIGURE = re.compile(r"!\[|\{#fig-|\bfig-|@fig-|_fig[\w-]*\.qmd", re.I)
 COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
@@ -75,7 +78,7 @@ NOTE = (
 def is_notes_page(path):
     if not path.endswith(".qmd") or "/outtakes/" in path:
         return False
-    return any(part in NOTES_REPOS for part in path.split("/"))
+    return any(part in COURSE_NAMES for part in path.split("/"))
 
 
 def example_segments(text):

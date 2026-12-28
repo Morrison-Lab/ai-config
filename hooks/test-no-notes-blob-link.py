@@ -20,6 +20,7 @@ SUB = "chapters/_subfiles/classification-lab/_dat-smarket.qmd"
 # (name, text, should_deny)
 CASES = [
     ("subfile on main", f"See [Smarket]({GH}/lds/blob/main/{SUB}).", True),
+    ("a vcods subfile (ai-config#7706)", f"See [it]({GH}/vcods/blob/main/{SUB}).", True),
     ("page on main", f"See {GH}/psw/blob/main/chapters/conciseness.qmd.", True),
     ("line anchor is a source view", f"{GH}/pds/blob/main/_subfiles/_def-x.qmd#L3", False),
     ("plain view is a source view", f"{GH}/pds/blob/main/_subfiles/_def-x.qmd?plain=1", False),

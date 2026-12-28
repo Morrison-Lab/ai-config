@@ -38,17 +38,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
 
+from notes_repos import NOTES_REPOS
+
 try:
     import yaml
 except ImportError:  # pragma: no cover - PyYAML is in every CI image here
     yaml = None
 
-# Repositories whose PRs owe the links: the lab's Quarto notes sites.
-# mlg is absent on purpose: its Pages site is private and carries answer keys.
-NOTES_REPOS = frozenset({
-    "lds", "mds", "pds", "sds", "mcs", "psw", "psc", "rme", "win", "cie",
-    "ids", "cds", "acc", "ccds", "dds", "vds", "pdv",
-})
+# NOTES_REPOS (imported above) holds the repositories whose PRs owe the links.
 
 # PRs opened before the rule took effect are reported, not blocked, so the
 # gate does not stop merges already queued for Ezra's word (ai-config#6291).

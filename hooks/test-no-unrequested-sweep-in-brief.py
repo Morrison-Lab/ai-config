@@ -179,6 +179,8 @@ CASES = [
      "Fix Morrison-Lab/lds, Morrison-Lab/mds and Morrison-Lab/pds.", True, {}),
     ("a user naming three files grants no scope", [wake("Read lds/foo.qmd, mds/bar.qmd and pds/baz.qmd and fix the clip.")],
      "Label the equations in lds, mds and pds.", True, {}),
+    ("lads, vcods and dds are notes repositories (ai-config#7706)", [DO_THAT],
+     "Label the equations in lads, vcods and dds.", True, {}),
     ("a negation inside a file name negates nothing", [DO_THAT],
      "Read docs/no.sweep.md and sweep the pages.", True, {}),
     ("nor does a file named for a negation", [DO_THAT],

@@ -858,19 +858,25 @@ RX_GATE = re.compile(
     r"|(?:markdownlint(?:-cli2?)?|pytest|ruff|flake8|mypy|actionlint|shellcheck"
     r"|yamllint|typos|lychee)(?:@[\w.]+)?")
 RX_VENDORED_GATE = re.compile(r"[\w.-]*-(?:check|test|lint)-[\w.-]*\.(?:py|sh|R|js|mjs)")
-RX_TRIM_STAGE = re.compile(r"\s*(?:tail|head)\b")
+RX_TRIM_STAGE = re.compile(r"&?\s*(?:tail|head)\b")   # `|& tail` leaves the `&`
+# Options that take the next word as their value, by program. `-u` is a value
+# option of `env` and a plain flag of `python3`.
+VALUE_OPTIONS = {"env": {"-C", "-u"}, "python": {"-X", "-W"}, "python3": {"-X", "-W"}}
 
 
 def _opens_with_gate(stage):
     """True when `stage` runs a check script or a linter."""
     skip_value = False
+    program = ""
     for word in stage.split():
         if skip_value:
             skip_value = False
             continue
-        if word in ("-C", "-u"):   # env -C <dir>, env -u <name>
+        if word in VALUE_OPTIONS.get(program, ()):
             skip_value = True
             continue
+        if word in GATE_WRAPPERS:
+            program = word
         if (word.startswith("-") or word in GATE_WRAPPERS
                 or re.fullmatch(r"\d+[smh]?|[A-Za-z_]\w*=\S*", word)):
             continue

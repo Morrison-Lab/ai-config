@@ -8,7 +8,7 @@ Bash or MCP call to the session's ledger, `scripts/lib/call_ledger.py`, which
 `no-unfetched-pr-state-claim.py` and `no-merge-list-without-conflict-check.py`
 read there instead (ai-config#6772).
 
-Why not deny: it keeps a record and has nothing to refuse.
+Why not deny: it keeps a record and has nothing to refuse (ai-config#6772).
 
 It runs only in a project thread, prints nothing, and on any error records
 nothing, which leaves those hooks with their notice.

@@ -21,9 +21,14 @@ Operations checked:
   `run`, `check_output`, `check_call`, `call` and `Popen` with `text=`,
   `universal_newlines=` or `errors=`, plus every `getoutput` and `getstatusoutput`.
   The tree holds hundreds of older calls, so whole-tree mode does not report them.
+- In diff mode only, two calls in a test file that Windows cannot run (ai-config#7730):
+  a `subprocess` call whose program is "bash" or "sh" by name, which starts the WSL
+  launcher there, and a `chmod` that makes a fake command executable, which
+  Windows still cannot start.
 
 Exemptions:
 - Calls on a line carrying `# noqa: text-encoding` or `# pragma: no-encoding`.
+- For the two test-file calls, `# posix-only: <reason>`, on a line of the call.
 
 Modes:
 1. Whole-tree / file mode (default): Scans whole files matching `.py`.
@@ -68,6 +73,8 @@ IGNORED_DIRS = {
 
 
 SUBPROCESS_KIND = "subprocess"
+POSIX_ONLY_KIND = "posix-only"
+DIFF_ONLY_KINDS = {SUBPROCESS_KIND, POSIX_ONLY_KIND}
 SUBPROCESS_FUNCS = {"run", "check_output", "check_call", "call", "Popen", "getoutput", "getstatusoutput"}
 
 
@@ -78,6 +85,26 @@ def is_subprocess_call(node: ast.Call, imported: Set[str]) -> bool:
         return (isinstance(func.value, ast.Name) and func.value.id == "subprocess"
                 and func.attr in SUBPROCESS_FUNCS)
     return isinstance(func, ast.Name) and func.id in imported
+
+
+POSIX_ONLY = re.compile(r"# posix-only: *\S")
+
+
+def posix_only_problem(node: ast.Call, imported: Set[str]) -> Optional[str]:
+    """What to use instead of a call in a test that Windows cannot run, or None."""
+    if is_subprocess_call(node, imported):
+        argv = node.args[0] if node.args else None
+        program = argv.elts[0] if isinstance(argv, ast.List) and argv.elts else None
+        if isinstance(program, ast.Constant) and program.value in ("bash", "sh"):
+            return (f'subprocess starts "{program.value}" by name, which is the WSL launcher on '
+                    "Windows; use findbash.native_bash()")
+    if isinstance(node.func, ast.Attribute) and node.func.attr == "chmod":
+        for part in (inner for arg in node.args for inner in ast.walk(arg)):
+            executable = isinstance(part, ast.Constant) and isinstance(part.value, int) and part.value & 0o111
+            if executable or isinstance(part, ast.Attribute) and part.attr in ("S_IXUSR", "S_IEXEC"):
+                return ("chmod makes a fake command that Windows cannot start; "
+                        "use shell_fixtures.write_fake_exe()")
+    return None
 
 
 def decodes_output(node: ast.Call, name: str) -> bool:
@@ -191,6 +218,7 @@ class TextIOVisitor(ast.NodeVisitor):
         self.lines = lines
         self.calls_count = 0
         self.violations: List[Violation] = []
+        self.is_test = Path(file_path).name.startswith(("test-", "test_"))
         self.subprocess_names: Set[str] = set()  # names bound by `from subprocess import`
 
     def _line_text(self, lineno: int) -> str:
@@ -208,6 +236,13 @@ class TextIOVisitor(ast.NodeVisitor):
         end_lineno = getattr(node, "end_lineno", lineno)
         col = getattr(node, "col_offset", 0)
         line_text = self._line_text(lineno)
+
+        # A test that only POSIX can run; scan_tree drops these too
+        problem = posix_only_problem(node, self.subprocess_names) if self.is_test else None
+        if problem and not any(POSIX_ONLY.search(self._line_text(l)) for l in range(lineno, end_lineno + 1)):
+            self.calls_count += 1
+            self.violations.append(Violation(self.file_path, lineno, col, POSIX_ONLY_KIND, problem,
+                                             line_text.strip(), end_lineno))
 
         # Check for inline exemption across all lines spanning the call
         if any(has_exemption(self._line_text(l)) for l in range(lineno, end_lineno + 1)):
@@ -467,7 +502,7 @@ def scan_tree(targets: List[Path], root: Path) -> ScanResult:
         total_calls += calls_count
         if error:
             errors.append(error)
-        all_violations.extend(v for v in violations if v.call_kind != SUBPROCESS_KIND)
+        all_violations.extend(v for v in violations if v.call_kind not in DIFF_ONLY_KINDS)
 
     if not files:
         return ScanResult(

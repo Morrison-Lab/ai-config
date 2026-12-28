@@ -559,6 +559,13 @@ A new warn-only hook with no `Why not deny:` line is caught by `scripts/check-ho
 read the rest yourself, since a copied choice is not visible in a diff.
 See [`hook-deny-default`](../../shared/workflow/hook-deny-default.md).
 
+## Tests that Windows cannot run
+
+On a diff that adds a test, look for a native path written into a shell command (`f"cd {folder}"`, `f"git -C {repo}"`) without `sh_path()`.
+On Windows its backslashes are escapes, so the command names no such folder and the case proves nothing ([ai-config#7730](https://github.com/Morrison-Lab/ai-config/issues/7730)).
+`scripts/check-text-encoding.py --diff` reports a `bash` started by name and a `chmod` that makes a fake command;
+read each `# posix-only:` reason and report one that is not true of the call.
+
 ## Stop hook tests that never send a posted reply
 
 On a diff that adds or edits a Stop hook, check that its test sends text the way each harness does, not only as a plain text block.

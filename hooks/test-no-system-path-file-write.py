@@ -6,6 +6,7 @@ directory is written.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,12 +17,12 @@ HOOK = Path(sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].endswith(".py")
             else Path(__file__).resolve().parent / "no-system-path-file-write.py")
 
 
-def run(path, tool="Write", key="file_path", cwd="/work/project", raw=None, env=None):
+def run(path, tool="Write", key="file_path", cwd="/work/project", raw=None, env=None, hook=HOOK):
     """The hook's deny reason for a write to PATH, or '' when it allows."""
     payload = raw if raw is not None else json.dumps(
         {"tool_name": tool, "cwd": cwd, "tool_input": {key: path, "content": "x"}})
     clean = {k: v for k, v in os.environ.items() if k != "ALLOW_SYSTEM_FILE_WRITE"}
-    done = subprocess.run([sys.executable, str(HOOK)], input=payload,
+    done = subprocess.run([sys.executable, str(hook)], input=payload,
                           capture_output=True, text=True, encoding="utf-8", check=True,
                           env={**clean, **(env or {})})
     if not done.stdout.strip():
@@ -57,6 +58,20 @@ class Denies(unittest.TestCase):
             link = os.path.join(folder, "settings")
             os.symlink("/etc", link)
             self.assertIn("system tree", run(os.path.join(link, "hosts")))
+
+    def test_a_missing_or_broken_message_file_still_denies(self):
+        for text in (None, "Refused: {unknown}", "Refused: {"):
+            with self.subTest(text=text), tempfile.TemporaryDirectory() as folder:
+                copy = Path(folder) / "hooks" / HOOK.name
+                (copy.parent / "messages").mkdir(parents=True)
+                shutil.copy(HOOK, copy)
+                shutil.copytree(HOOK.parent.parent / "scripts" / "lib",
+                                Path(folder) / "scripts" / "lib")
+                if text is not None:
+                    (copy.parent / "messages" / f"{HOOK.stem}.md").write_text(text, encoding="utf-8")
+                found = run("/etc/hosts", hook=copy)
+                self.assertIn("`/etc/hosts`", found)
+                self.assertIn("ALLOW_SYSTEM_FILE_WRITE=1", found)
 
 
 class Allows(unittest.TestCase):

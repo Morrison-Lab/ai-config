@@ -48,6 +48,8 @@ KERNEL_TREES = ("/proc", "/sys")
 OWN_TREES = ("/usr/local/", "/usr/src/")
 MESSAGE_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
                             "messages", "no-system-path-file-write.md")
+MESSAGE_FALLBACK = ("Refused: this {tool} call would write `{target}`, {why}. Show the user the "
+                    "exact change instead. Only the user lifts this, with `{override}=1`.")
 
 
 def reason(path):
@@ -72,6 +74,15 @@ def hit(target, cwd):
     return None
 
 
+def message(**fields):
+    """The deny text from MESSAGE_FILE, or the short one when that file is missing or broken."""
+    try:
+        with open(MESSAGE_FILE, encoding="utf-8") as handle:
+            return handle.read().strip().format(**fields)
+    except (OSError, ValueError, LookupError):
+        return MESSAGE_FALLBACK.format(**fields)
+
+
 def main() -> int:
     if protected_path_reason is None or os.environ.get(OVERRIDE) == "1":
         return 0
@@ -86,12 +97,10 @@ def main() -> int:
     if not found:
         return 0
     path, why = found
-    with open(MESSAGE_FILE, encoding="utf-8") as handle:
-        message = handle.read().strip()
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
-        "permissionDecisionReason": message.format(
+        "permissionDecisionReason": message(
             tool=tool, target=path, why=why, override=OVERRIDE),
     }}))
     return 0

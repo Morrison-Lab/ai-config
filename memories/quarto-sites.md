@@ -877,3 +877,35 @@ So a section shifted past its own tab labels changes the PDF handout's outline w
 
 - **Do:** treat tab labels as headings in any check of a page's outline.
 - **Don't:** skip them as HTML-only labels.
+
+## `page-navigation` needs a sidebar, and a sidebar breaks navbar highlighting
+
+Measured 2026-10-05 on Quarto 1.10.18 while adding sidebars to qwt, mds, rme and lbt ([ai-config#4307](https://github.com/Morrison-Lab/ai-config/issues/4307)):
+
+- `website.page-navigation: true` does nothing without a `website.sidebar`.
+- Once a sidebar exists, Quarto marks the first top-level navbar link whose address appears anywhere in the sidebar as active, on every page.
+  With Home in both places, "Home" is highlighted everywhere.
+
+Two settings avoid the wrong highlight:
+
+- Leave Home out of the sidebar and make the other navbar items dropdowns.
+  The home page then has no previous or next link.
+- Include `page-navigation.html`, a script in the qwt template that sets the active link from the current page.
+
+A script like that sets two things on two elements when a dropdown item matches the page.
+The `active` class goes on the dropdown toggle, and `aria-current="page"` goes on the matching link itself.
+It also clears `aria-current` from every other navbar link.
+
+## Mute a control with a color, not with `opacity`
+
+`opacity: 0.4` on qwt's page arrows faded the border and the icon to about 2.2:1 against the page, below the 3:1 that [WCAG 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) asks of a control ([ai-config#4307](https://github.com/Morrison-Lab/ai-config/issues/4307)).
+
+- **Do:** use a muted color at full opacity, such as Bootstrap's `--bs-secondary-color`, which measured at least 5.2:1 in all four of the lab's themes.
+- **Don't:** lower the opacity of a button, arrow or link to make it less prominent.
+
+## A public repository's link to a private one fails its link check
+
+A link from qwt's `CLAUDE.md` to a private Morrison-Lab repository returned a 404 to the lychee check ([ai-config#4307](https://github.com/Morrison-Lab/ai-config/issues/4307)).
+
+- **Do:** name the private repository in plain text, and say that it is private.
+- **Don't:** add the address to the link checker's exceptions.

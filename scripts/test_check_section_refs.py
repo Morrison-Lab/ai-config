@@ -74,6 +74,8 @@ DIRECTIONS = [
     ("the bold sentence that holds the pointer", '# T\n\n**The question in "Filing" above.** x\n', ""),
     ("a title inside a code fence", '# T\n\nThe "Filing" rule above.\n\n```\n## Filing\n```\n', ""),
     ("a pointer inside a code fence", '# T\n\n```\nThe "Filing" rule above.\n```\n\n## Filing\n', ""),
+    ("a quote and a direction on two sides of a fence",
+     '# T\n\nSee "Filing"\n```\nx\n```\nabove all.\n\n## Filing\n', ""),
     ("a wrong pointer after a code fence", '# T\n\n```\nx\n```\n\nThe "Filing" rule above.\n\n## Filing\n',
      "line 9"),
 ]

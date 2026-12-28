@@ -67,12 +67,16 @@ def norm(text: str) -> str:
 
 
 def prose_only(markdown: str) -> str:
-    """`markdown` with each line of a code fence blank, so line numbers hold."""
+    """`markdown` with each line of a code fence replaced by a bare fence mark.
+
+    Line numbers hold, and no pointer can match from one side of a fence to the
+    other, as it could across blank lines.
+    """
     kept: list[str] = []
     fence = None
     for line in markdown.splitlines():
         m = FENCE.match(line)
-        kept.append("" if m or fence else line)
+        kept.append("```" if m or fence else line)
         if m:
             fence = None if fence == m.group(1) else (fence or m.group(1))
     return "\n".join(kept)

@@ -75,6 +75,16 @@ queue commands, common shell built-ins, viewing and editing files, light git, `s
 - **Do:** write the commands in a script, `condor_submit` it, and read the output file.
 - **Don't:** run "just a quick" `curl`, `git clone` or `python3` on the head.
 
+## Load on the lab desktops
+
+`cf463-02` has 15.7 GB of memory, shares its home folder with `cf463-01`, and also runs CI.
+On 2026-11-09 several sessions rendered and checked there at once, and Ezra wrote "you're lagging out cf463-02" ([ai-config#5209](https://github.com/Morrison-Lab/ai-config/issues/5209)).
+
+- **Do:** run `uptime` and `free -m` before a render or a checker there, and wait when another one is running.
+- **Do:** submit heavy work to the cluster queue instead.
+- **Do:** poll no more often than every 10 minutes.
+- **Don't:** start a second render or checker while one runs.
+
 ## Route notes (how jobs reach the cluster; not IT instructions)
 
 - Working route: `ssh -p 922 morri313@csci-lab-head` with key `~/.ssh/id_ed25519_condor` from `cf463-02`, `GSSAPIAuthentication=no`, `+CSCI_GrpDesktop = True`.

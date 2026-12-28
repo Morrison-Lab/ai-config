@@ -31,6 +31,23 @@ The AdamW, Adam and He et al. statements in lds#599 to #602 were first written f
   if a task needs the WWU VPN, ask Ezra to connect it.
 - The standing fetch route is in [`fetch-untrusted-files`](../shared/workflow/fetch-untrusted-files.md).
 
+## Read the latest instruction again just before a student-facing upload
+
+On 2026-11-06 Ezra called a rushed Canvas upload pointless while a run on another computer was making it, and the file changed in the minute the stop was sent ([#5080](https://github.com/Morrison-Lab/ai-config/issues/5080)).
+
+- **Do:** build first, then read the newest message about the job, and only then upload.
+  Give a run on another computer the same order: build, report back, and upload on a second instruction.
+- **Don't:** put a build and a student-facing upload into one command, since nothing can stop it between the two.
+
+## Hand work over where the next reader can see it
+
+On 2026-11-03 Ezra said that another account would take over a thread.
+The thread answered that the state was "saved to project memory so the other account can pick it up".
+That was false: the project was private to one account ([#4933](https://github.com/Morrison-Lab/ai-config/issues/4933)).
+
+- **Do:** put the handoff in an issue or pull request comment when the work passes to another account, person or tool, and link it in the reply.
+- **Don't:** say that project memory, a thread, a notebook or a scratch file will reach a reader whose access you have not checked.
+
 ## Track a resource in every repo whose topic it covers
 
 Ezra's rule (2026-10-13): track any resource relevant to any of our repos or projects, not only the course in hand (for example later Deep Learning or RL courses).

@@ -560,6 +560,18 @@ Every figure in this paragraph is a reading rather than a constant, and the cate
 The first two drafts of this section asserted the opposite premise, and ten subsequent revisions each shipped a check that certified something the user had not written;
 every one passed its own local suite, and what refuted every one was executing it.)
 
+## Trace a famous quotation to its first source
+
+A well-known saying often carries the wrong name, or wording its author never used.
+Ezra asked for quotation sites such as [WIST](https://wist.info/) to be used for this ([ai-config#4275](https://github.com/Morrison-Lab/ai-config/issues/4275)).
+[Quote Investigator](https://quoteinvestigator.com/) and [Wikiquote](https://en.wikiquote.org/) also trace who said what, and Duke's library lists both in its [guide to verifying quotations](https://guides.library.duke.edu/literature/quotations).
+These sites lead to the original, and the citation names the original.
+
+- **Do:** search for a distinctive phrase and the author's name, since a search for the whole sentence finds only the copies that share its mistake.
+- **Do:** open the original book, letter, speech or interview the site names, and cite it with a page.
+- **Do:** write "attributed to" when no original can be found, and cite where the attribution comes from.
+- **Don't:** cite a quotation collection, or a page of quotations with no sources, as proof that someone said it.
+
 ## A permalink that resolves can still cite the wrong content
 
 The paraphrase-only section's metadata-versus-content split has a link-checking

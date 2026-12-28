@@ -10,7 +10,8 @@ On UserPromptSubmit, when the user's own words ask a question, it prints the rul
 and the form of the line, and records in a small file for the session that a
 check is owed. A wake with no message from the user, another agent's message and
 a harness notice hold none of the user's words, and neither do the
-earlier messages that a wake repeats as history. The file is the hook's own: a
+earlier messages that a wake repeats as history. A question that the coordinator
+passes on is not recorded either: the coordinator owes the user that answer. The file is the hook's own: a
 project thread has no transcript, and the record of its calls starts afresh at
 each turn, so a question would drop out of it before the answer.
 
@@ -25,8 +26,9 @@ Only the complete check settles what is owed. It counts when this hook passes
 the post, so one that another hook then refuses is settled too.
 
 It also DENIES a post_message, progress posts included, that says the agent's own
-attempt was refused or failed ("my first try was turned down") when no word in
-the post introduces a cause. Ezra had to ask why three times that day. Only the
+attempt was refused or failed ("my first try was turned down") when nothing in
+the post introduces a cause (a word such as "because", or a colon, "with" or "as"
+right after the failure) and the failure is not under an "if". Ezra had to ask why three times that day. Only the
 cause is checked: why it was not prevented, and what prevents it now, are prose
 the reviewer reads.
 
@@ -64,8 +66,8 @@ ASKS = re.compile(
     re.I)
 POLITE = re.compile(r"\b(?:do|would)\s+you\s+mind\b|^\s*how\s+about\s+you\b", re.I)
 # A request for an answer is a question however politely it is put; "ok?" asks for none.
-INFORM = re.compile(r"\btell\s+me\b|\bwhy\b|\bexplain\b[^?]*\?", re.I)
-OK_TAG = re.compile(r"\bok(?:ay)?\s*\?\W*$", re.I)
+INFORM = re.compile(r"\btell\s+me\b|\b(?:why|explain)\b(?!\.\w)[^?]*\?", re.I)
+OK_TAG = re.compile(r"(?:^|[,;])\s*ok(?:ay)?\s*\?\W*$", re.I)
 MESSAGE = re.compile(r"<message\b([^>]*)>(.*?)</message>", re.S | re.I)
 HARNESS_TAG = re.compile(r"^\s*<[a-z]+(?:-[a-z]+)+\b", re.I)
 
@@ -87,11 +89,12 @@ OWN_FAILURE = re.compile(
     re.I)
 CAUSE = re.compile(
     r"\b(?:because|since|due\s+to|caused?|causes|reason|why|unknown|missing|lacked|without"
-    r"|(?:had|did|was|were)(?:\s+not|n't)|forgot|skipped|left\s+out)\b", re.I)
+    r"|(?:had|did|was|were)(?:\s+not|n't)|forgot|skipped|left\s+out"
+    r"|(?:do\s+not|don't)\s+(?:yet\s+)?know|not\s+(?:yet\s+)?(?:known|sure))\b", re.I)
 
 # "failed: <error>", "failed with a 403", "refused as main moved".
 CAUSE_NEXT = re.compile(r"\s*(?:[:;(]|(?:with|by|as|after)\b)", re.I)
-HYPOTHETICAL = re.compile(r"\b(?:if|whether|when|unless)\b[^.!?\n]*\Z", re.I)
+HYPOTHETICAL = re.compile(r"\b(?:if|whether|unless)\b[^.!?\n]*\Z", re.I)
 
 FORM = (
     "`Should I have asked myself this? No: <reason>.` or "

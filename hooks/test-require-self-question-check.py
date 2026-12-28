@@ -78,6 +78,8 @@ CASES = [
     ("a cause after since passes", [], "My push was rejected since main had moved.", False, {}),
     ("a cause after a colon passes", [], "My push was rejected: non-fast-forward.", False, {}),
     ("a cause after with passes", [], "My first call failed with a 403.", False, {}),
+    ("an unknown cause passes in other words", [], "My push failed. I don't know yet; reading the log.", False, {}),
+    ("a failure told with when denies", [], "When I ran it, my push failed.", True, {}),
     ("a hypothetical failure passes", [], "If my push failed, rerun it.", False, {}),
     ("another first call passes", [], "In the test, the first call failed.", False, {}),
     ("someone else's failure passes", [], "The lint check failed on main.", False, {}),
@@ -90,10 +92,11 @@ QUESTIONS = ["did you push it", "when will this be done", "which PR was that", "
              "did the check pass", "how did that get through review", "ok so what's next",
              "should we merge it", "It failed. Why?", "can you tell me why it failed?", "could you explain that?",
              "what happened", "did ci pass", "has Ezra replied", "is CI green", "who owns this", "how come it failed",
-             "what about the other repos"]
+             "what about the other repos", "is that ok?", "did the deploy go ok?"]
 NOT_QUESTIONS = ["merge 2196", "Do the P2s next.", "When it is clean, merge it.", "What I want is a shorter page.",
                  "what a mess. fix it.", "Where possible, reuse the helper.", "How it works now is fine; merge it.",
-                 "how about you just merge it", "can you push that?", "do you mind merging it?", "Merge it, ok?", "Why not.", "is fine by me",
+                 "how about you just merge it", "can you push that?", "do you mind merging it?", "Merge it, ok?", "please document why we chose this",
+                 "can you rename why.md to reason.md?", "Why not.", "is fine by me",
                  "> why did it fail?\n\nmerge it", "run `why?` then merge", COORDINATOR, NOTICE,
                  "<system-reminder>Is it clean?</system-reminder>\nmerge it"]
 

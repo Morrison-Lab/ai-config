@@ -13,6 +13,7 @@ Finding what should have raised it fixes the ones that follow.
 
 The rule covers every question, in every project, not only questions about a mistake.
 A polite request worded as a question ("can you push that?") is an instruction and needs no check.
+A polite request for an answer ("can you tell me why it failed?") is a question.
 
 ## What to write
 
@@ -84,7 +85,8 @@ A message with the three answers would have needed none of them.
 It then denies each project-thread post until one holds a complete check, and a Yes needs its link in the same paragraph.
 Two kinds of post pass meanwhile, and the check stays owed: one marked `update_type: progress`, and one marked `needs_you` that asks the user something back.
 A terminal reply is not a tool call, so there only the reminder and the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#an-answer-without-the-self-question-check) apply.
-The same hook denies a post that says the agent's own attempt was refused or failed and has no word that introduces a cause ("because", "I had not", "the cause").
+The same hook denies a post that says the agent's own attempt was refused or failed and gives no sign of a cause, such as "because", "I had not", or a colon after the failure.
 It reads only that narrow wording, since a failure can be reported in many ways, and most sentences with "failed" in them describe a check or someone else's work.
 It cannot tell whether the cause is right, or whether the message says why nothing prevented the failure and what does now, so the reviewer checks those.
+A question that a project's coordinator passes on to a thread is not recorded for that thread, since the coordinator owes the user that answer.
 No hook can tell an honest No from a convenient one, so the reviewer judges that too.

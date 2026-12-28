@@ -100,7 +100,8 @@ Not a plan to produce one.
 
 This rule is itself a promise about future behaviour, so a version of it
 shipping as prose alone would be an instance of what it forbids.
-[`hooks/no-empty-promise.py`](../../hooks/no-empty-promise.py) is the mechanism:
+[`hooks/no-empty-promise.py`](../../hooks/no-empty-promise.py) is the mechanism,
+and it reads a promise with no "I" in it, such as "from here on, every reply links evidence", the same way ([ai-config#5597](https://github.com/Morrison-Lab/ai-config/issues/5597)):
 a `Stop` guard that blocks a reply carrying a forward-looking first-person
 commitment when the same turn wrote nothing durable.
 A project-thread post reaches the user before `Stop`, so the hook also denies a `post_message` that owes an action the turn has armed nothing for ([ai-config#6900](https://github.com/Morrison-Lab/ai-config/issues/6900)).

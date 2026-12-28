@@ -1523,6 +1523,19 @@ Flag a claim that a token, a login or a view is missing ("there's no Canvas toke
 ([ai-config#6411](https://github.com/Morrison-Lab/ai-config/issues/6411), [ai-config#5526](https://github.com/Morrison-Lab/ai-config/issues/5526)).
 See [`research-before-asking`](../../shared/workflow/research-before-asking.md#check-ai-config-before-saying-you-are-stuck) ([ai-config#6542](https://github.com/Morrison-Lab/ai-config/issues/6542)).
 
+## Nonexistence claimed without a search
+
+On a transcript, reply or PR that says an API, a flag or a feature does not exist, is not supported or cannot be done, check that the author searched for it and names what was searched.
+Flag the claim when it rests on memory, or on a route that was only blocked in that session.
+`hooks/no-stuck-without-ai-config-search.py` denies "I know of no ..." and "there is no API for ...", and leaves "not supported" and "cannot be done" to you.
+See [`research-before-asking`](../../shared/workflow/research-before-asking.md#search-before-saying-that-a-feature-does-not-exist) ([ai-config#4917](https://github.com/Morrison-Lab/ai-config/issues/4917)).
+
+## Follow-up left as an option
+
+On a reply or PR body that names a follow-up found during the task, check that it has an issue, and a pull request when the work was already authorized.
+Flag "optional follow-up: ..." and any count of its scope with no command behind it.
+See [`no-cop-out-offers`](../../shared/workflow/no-cop-out-offers.md#a-follow-up-found-during-the-task) ([ai-config#4625](https://github.com/Morrison-Lab/ai-config/issues/4625)).
+
 ## Citation interrupting a definition
 
 On a notes-repo diff that adds or edits a definition div, check where each bracketed citation sits.

@@ -5,6 +5,7 @@ Every case feeds the hook a JSON payload. No removal runs: the folders are
 throwaway ones, and the last test checks that they are all still there.
 """
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -21,13 +22,14 @@ for _folder in FOLDERS:
 (WT / ".git").touch()  # as in a linked worktree, so its top folder can be found
 
 
-def run(command, cwd=WT, tool="Bash", raw=None):
+def run(command, cwd=WT, tool="Bash", raw=None, start=""):
     """The hook's deny reason for COMMAND, or '' when it allows."""
     command = command.replace("ROOT", str(ROOT))
     payload = raw if raw is not None else json.dumps(
         {"tool_name": tool, "tool_input": {"command": command}, "cwd": str(cwd)})
     done = subprocess.run([sys.executable, str(HOOK)], input=payload,
-                          capture_output=True, text=True, encoding="utf-8", check=True)
+                          capture_output=True, text=True, encoding="utf-8", check=True,
+                          env={**os.environ, "CLAUDE_PROJECT_DIR": str(start)})
     if not done.stdout.strip():
         return ""
     out = json.loads(done.stdout)["hookSpecificOutput"]
@@ -166,6 +168,22 @@ class Allows(unittest.TestCase):
         self.assertEqual(run("rm -rf ROOT/trees/wt", tool="Read"), "")
         self.assertEqual(run("", raw="not json"), "")
         self.assertEqual(run("", raw="[]"), "")
+
+
+class StartFolder(unittest.TestCase):
+    def test_denied_from_elsewhere_and_after_a_cd(self):
+        for command in ("git worktree remove ROOT/trees/wt",
+                        "cd ROOT/repo && git worktree remove ROOT/trees/wt",
+                        "cd \"$(mktemp -d)\" && rm -rf ROOT/trees"):
+            with self.subTest(command=command):
+                self.assertIn("started in", run(command, cwd=REPO, start=WT))
+
+    def test_allows_other_folders_and_the_override(self):
+        for command in ("rm -rf ROOT/trees/wt/sub",
+                        "git worktree remove ROOT/trees/wt2",
+                        "ALLOW_REMOVE_WORKING_FOLDER=1 rm -rf ROOT/trees/wt"):
+            with self.subTest(command=command):
+                self.assertEqual(run(command, cwd=REPO, start=WT), "")
 
 
 class ZLeavesTheFoldersAlone(unittest.TestCase):

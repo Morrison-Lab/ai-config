@@ -15,6 +15,10 @@ DENIES, when the target is the payload's `cwd` or a folder that contains it:
   * `rmdir <folder>`;
   * `mv <folder>... <destination>`.
 
+It denies the same commands on the folder the session started in
+(`CLAUDE_PROJECT_DIR`), even after a `cd` out of it, because the shell can be
+returned there.
+
 They are read under a wrapper such as `sudo` and inside `sh -c` too. A target
 is resolved against the directory the command runs in, with `~`, `$HOME`,
 `$PWD`, `$(pwd)`, `$(git rev-parse --show-toplevel)`, a glob, and a name
@@ -22,7 +26,7 @@ assigned earlier in the same command expanded.
 
 ALLOWS a command whose own `cd` leaves the session outside the target, as in
 `cd /repo && git worktree remove /tmp/wt`, or goes somewhere the text does not
-say (`cd "$(mktemp -d)"`), and any command prefixed
+say (`cd "$(mktemp -d)"`), unless the target holds the start folder, and any command prefixed
 `ALLOW_REMOVE_WORKING_FOLDER=1`, for a removal that is the session's last call.
 
 NOT READ, by choice: `find -delete`, `xargs rm`, a script file, a path from any
@@ -70,18 +74,22 @@ MAX_NESTED = 3
 # The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
 DENY_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
                          "messages", "no-remove-working-folder.md")
+START_DENY_FILE = os.path.join(os.path.dirname(DENY_FILE), "no-remove-start-folder.md")
+START_DENY_FALLBACK = "Refused: `{target}` holds the folder this session started in, `{cwd}`."
 DENY_FALLBACK = ("Refused: `{target}` holds this session's working folder, `{cwd}`. "
                  "Run `cd` to another existing folder in a call of its own first.")
 
 
-def _deny_text(target, cwd):
-    """The deny text from DENY_FILE, or DENY_FALLBACK if unreadable."""
+def _deny_text(target, folder, started):
+    """The deny text for FOLDER, the start folder when STARTED, else the working folder."""
+    path, fallback = ((START_DENY_FILE, START_DENY_FALLBACK) if started
+                      else (DENY_FILE, DENY_FALLBACK))
     try:
-        with open(DENY_FILE, encoding="utf-8") as handle:
+        with open(path, encoding="utf-8") as handle:
             template = handle.read().strip()
     except OSError:
-        template = DENY_FALLBACK
-    return template.format(target=target, cwd=cwd, override=OVERRIDE)
+        template = fallback
+    return template.format(target=target, cwd=folder, override=OVERRIDE)
 
 
 def _operands(words):
@@ -206,14 +214,20 @@ def _holds(folder, inner):
     return inner == folder or inner.startswith(folder.rstrip(os.sep) + os.sep)
 
 
-def offending_target(command, cwd):
-    """The path in COMMAND whose removal takes CWD away, or None."""
+def offending_target(command, cwd, start=""):
+    """`(path, folder, started)`: the removal in COMMAND that takes away the folder
+    the session started in (START) or works in (CWD), or None."""
     inner = os.path.realpath(cwd)
     targets, end = _targets(command, cwd, {"HOME": os.path.expanduser("~")})
+    if start and os.path.isdir(start):
+        home = os.path.realpath(start)
+        for path, folders in targets:
+            if any(_holds(f, home) for f in folders):
+                return path, start, True
     if end is None:  # a `cd` this cannot follow: take it that the session leaves
         return None
     end = os.path.realpath(end) if os.path.isdir(end) else inner
-    return next((path for path, folders in targets
+    return next(((path, cwd, False) for path, folders in targets
                  if any(_holds(f, inner) and _holds(f, end) for f in folders)), None)
 
 
@@ -230,15 +244,15 @@ def main() -> int:
     if not re.search(r"\b(?:rm|rmdir|mv|worktree)\b", command) or not os.path.isdir(cwd):
         return 0
     try:
-        target = offending_target(command, cwd)
+        found = offending_target(command, cwd, os.environ.get("CLAUDE_PROJECT_DIR", ""))
     except Exception as exc:  # fail open on parse trouble, saying so
         print(f"no-remove-working-folder: could not read the command ({exc})", file=sys.stderr)
         return 0
-    if target:
+    if found:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
-            "permissionDecisionReason": _deny_text(target, cwd),
+            "permissionDecisionReason": _deny_text(*found),
         }}))
     return 0
 

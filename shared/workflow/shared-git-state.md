@@ -37,6 +37,25 @@ the original entry stays the real record of the work.
 - **Don't:** tell the user that clearing a conflicted apply needs their decision.
   This route needs none.
 
+## The session's own working folder
+
+In the main session, a successful `cd` outside a subshell into a working directory moves the session,
+alone or ahead of another command:
+later commands start there.
+When that folder is then removed or moved, CC Safety Net (`cwd.session-unusable`) refuses every Bash, Read and Write call, the `mkdir` that would repair it included, and a restart comes back to the same deleted folder.
+A cloud session locked itself out this way after a lone `cd` into a temporary worktree, with finished, unpushed branches in the container ([ai-config#7643](https://github.com/Morrison-Lab/ai-config/issues/7643), 2026-12-27).
+
+- **Do:** work in a worktree with `git -C <tree>` and absolute paths, or, for a command that is not git, in a subshell, `(cd <tree> && <command>)`.
+- **Do:** run `pwd` on its own before removing or moving a folder, and `cd` out in a separate call when it is inside that folder.
+  Leave the folder the session started in where it is, since a `cd` elsewhere does not make its removal safe.
+- **Do:** push a finished branch as soon as it is finished, not when its turn to merge comes.
+- **Don't:** `cd` into a temporary worktree, or any folder you will remove later, outside a subshell.
+
+`hooks/no-remove-working-folder.py` denies `git worktree remove` or `move`, a recursive `rm`, `rmdir` and `mv` when the target is, or contains, the session's working folder or the folder it started in.
+It does not read `find`, `xargs`, PowerShell, an interpreter's delete call, a script file,
+a path that comes from `$(...)`, or a variable the command's own text does not settle,
+so check those by hand ([ai-config#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)).
+
 ## Untracked scratch swept in by `git add -A`
 
 An add-everything (`git add -A`, `git add --all`, `git add .`) stages whatever untracked files sit in the work tree, including ones another session or your own tooling left there.

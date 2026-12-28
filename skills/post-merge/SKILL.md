@@ -421,10 +421,14 @@ conflicting PR can sit in `UNKNOWN` and get missed if you filter for
    ```bash
    git fetch origin main <branch>   # FETCH — fetch both: we need the new main tip
    git worktree add .claude/worktrees/pr-<N> origin/<branch>
-   cd .claude/worktrees/pr-<N>
-   git checkout -b <branch>         # or --track origin/<branch> if the name is free
-   git merge origin/main            # MERGE_BRANCH — picks up the new squash-merge commit
+   git -C .claude/worktrees/pr-<N> checkout -b <branch>   # or --track origin/<branch> if the name is free
+   git -C .claude/worktrees/pr-<N> merge origin/main      # MERGE_BRANCH -- picks up the new squash-merge commit
    ```
+   The shell is still in the main checkout.
+   In steps 6 and 7, run each git command as `git -C .claude/worktrees/pr-<N>`,
+   edit the files under that folder,
+   and run other checks as `(cd .claude/worktrees/pr-<N> && <check>)`, which does not move the session.
+
 6. **Resolve conflicts** using the `resolve-conflicts` skill (consolidate both
    sides' intent; do not blindly pick one side wholesale).
 7. **Run the repo's pre-commit checks, `git fetch` the branch again, then push.**
@@ -438,10 +442,10 @@ conflicting PR can sit in `UNKNOWN` and get missed if you filter for
    a duplicate merge commit. Only push your own resolution if the remote is
    still where you left it.
    ```bash
-   git fetch origin <branch>   # FETCH
+   git -C .claude/worktrees/pr-<N> fetch origin <branch>   # FETCH
    # If origin/<branch> already carries an equivalent fix, stop here — don't push.
-   git diff HEAD origin/<branch>   # empty/equivalent means the bot beat you to it
-   git push origin <branch>   # PUSH — only if the remote hasn't moved
+   git -C .claude/worktrees/pr-<N> diff HEAD origin/<branch>   # empty/equivalent means the bot beat you to it
+   git -C .claude/worktrees/pr-<N> push origin <branch>   # PUSH -- only if the remote hasn't moved
    ```
    Then leave the worktree in a call of its own, `cd <main checkout>`,
    and in the next call run `git worktree remove .claude/worktrees/pr-<N>`.

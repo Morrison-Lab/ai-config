@@ -1807,7 +1807,8 @@ def _gate_list_note(repo: str, sha: str, unread_ids: Optional[list] = None) -> O
     for cr in sorted(gates, key=lambda c: c.get("id") or 0, reverse=True):
         ids = gate_list_ids((cr.get("output") or {}).get("text") or "", sha)
         if ids:
-            listed = {int(i) for i in ids.split(",")}
+            listed = {int(i) for i in ids.split(",") if i}
+            ids = ",".join(i for i in ids.split(",") if i)
             missing = [i for i in (unread_ids or []) if i not in listed]
             if not missing:
                 return (f"NOTE: the annotation-gate check run on this head lists every annotation in its details "

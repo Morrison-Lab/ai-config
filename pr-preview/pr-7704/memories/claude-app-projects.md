@@ -127,7 +127,9 @@ Recorded from the Machine Learning course project (2026-10-12 to 2026-10-16, wit
   which reported that the session's cloud environment could not start because too many chats, tasks, or sessions were running.
   **Do:** schedule a wake before a long wait, and once calls are refused, stop after a couple of tries,
   state the next step in the turn's final text, and retry when something wakes the thread.
-  **Don't:** keep retrying inside the same turn.
+  When a scheduled wake fired unread during the outage, set a new one.
+  **Don't:** keep retrying inside the same turn, or ask the user to close sessions: the refusals ended by themselves within about an hour
+  ([ai-config#7153](https://github.com/Morrison-Lab/ai-config/issues/7153)).
 - **Transfer GitHub issues from a device session.**
   GitHub has no REST endpoint for an issue transfer: it needs the GraphQL `transferIssue` mutation,
   and cloud sessions are refused GraphQL.

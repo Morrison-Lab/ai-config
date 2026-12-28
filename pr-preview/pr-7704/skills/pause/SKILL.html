@@ -370,11 +370,13 @@ cookieconsent.run({
 <p>The user wants the session to stop starting new work for now: no new agents, pushes, reviews, issues or hooks to write. A bare <code>pause</code> or <code>/pause</code> counts. So does a short note (at most 80 characters) after <code>/pause</code>, or after <code>pause</code> and a punctuation mark (<code>pause, back after lunch</code>). <code>pause the video</code> is an ordinary request, not a pause.</p>
 <section id="what-the-pause-switches-off" class="level2">
 <h2 class="anchored" data-anchor-id="what-the-pause-switches-off">What the pause switches off</h2>
-<p>While the user’s most recent prompt is a pause command, the Stop hooks below stop asking the agent to act (<a href="https://github.com/Morrison-Lab/ai-config/issues/3911">ai-config#3911</a>). Eighteen other Stop hooks still block on their own while paused; <a href="https://github.com/Morrison-Lab/ai-config/issues/5901">ai-config#5901</a> tracks them. <code>scripts/lib/session_pause.py</code> decides this from the transcript, so there is no marker to write and nothing to clean up.</p>
+<p>While the user’s most recent prompt is a pause command, the Stop hooks below stop asking the agent to act (<a href="https://github.com/Morrison-Lab/ai-config/issues/3911">ai-config#3911</a>). <code>scripts/lib/session_pause.py</code> decides this from the transcript, so there is no marker to write and nothing to clean up.</p>
 <ul>
 <li>Stop hooks that go through <code>stop_notice</code> in <code>scripts/lib/agent_notice.py</code> (<code>require-stopping-point</code>, the UMS reminders and most others) still show their note to the user, but no longer block the stop.</li>
 <li><code>no-unshipped-commit</code> and <code>no-mistake-without-a-hook</code>, which block on their own, stay silent.</li>
+<li>The hooks that <code>scripts/lib/session_pause.py</code> lists as quiet while paused, which block on their own to ask for more work, do not run (<a href="https://github.com/Morrison-Lab/ai-config/issues/5901">ai-config#5901</a>). They include <code>no-offer-to-file</code>, <code>no-empty-promise</code> and <code>no-unreviewed-pr</code>.</li>
 </ul>
+<p>Stop hooks that check whether the reply is true or readable stay on, such as <code>no-stale-pr-status</code> and <code>no-misattributed-quote</code>: a paused session still owes the user a correct reply.</p>
 <p>Hooks that only <strong>refuse</strong> an action stay on, such as <code>no-unauthorized-merge</code> and <code>no-clobbering-push</code>. A refusal never forces work, so a pause has no reason to turn one off.</p>
 </section>
 <section id="procedure" class="level2">

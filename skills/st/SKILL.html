@@ -467,6 +467,7 @@ cookieconsent.run({
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="st">**Done when:** &lt;acceptance criteria&gt;"</span> <span class="dt">\</span></span>
 <span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">--label</span> <span class="st">"ai-authored,model:&lt;model-id&gt;,P2"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <ul>
+<li><p>A big task gets a parent issue and sub-issues before any edit, per <a href="../../shared/workflow/issue-first.md#break-a-big-task-into-sub-issues-before-you-start"><code>issue-first</code></a>.</p></li>
 <li><p>Keep scope tight — <strong>one concern per issue</strong> (see <code>split-concerns</code>). If the task is really several concerns, file several issues.</p></li>
 <li><p>Capture acceptance criteria so “done” is unambiguous later.</p></li>
 <li><p>The labels above are not optional: every issue an agent files into a repo we administrate carries <code>ai-authored</code>, <code>model:&lt;model-id&gt;</code> and one of <code>P1</code>, <code>P2</code> or <code>P3</code> (<code>P2</code> is the default), per <a href="../../shared/workflow/issue-first.md"><code>issue-first</code></a>. Normalize the model id and create the labels where they are missing, per <a href="../../shared/workflow/label-agent-filed-issues.md"><code>label-agent-filed-issues</code></a>.</p></li>

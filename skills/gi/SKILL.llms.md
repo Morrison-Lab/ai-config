@@ -65,7 +65,7 @@ Scan the triaged issues and rank by priority. Use these signals (in order):
 
 ### 3. Select top issue automatically
 
-Pick the highest-priority issue automatically based on the triage signals in step 2 (unless the user explicitly specified an issue or candidate preference). State which issue was selected and why, then proceed directly to check in-flight status and implementation without pausing for user confirmation.
+Pick the highest-priority issue automatically based on the triage signals in step 2 (unless the user explicitly specified an issue or candidate preference). State which issue was selected and why, then proceed directly to check in-flight status and implementation without pausing for user confirmation. If the issue is too big for one pull request, split it into sub-issues first and take the first unblocked one ([`issue-first`](../../shared/workflow/issue-first.md#break-a-big-task-into-sub-issues-before-you-start)).
 
 Do not describe the issue as “in progress” or say that implementation has started until steps 4, 6, 6b/7, and 8 have completed: the live claim, isolated worktree and branch, and draft PR are the observable start of work. Investigation or triage alone is preparatory work, not an active implementation.
 

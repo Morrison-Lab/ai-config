@@ -57,6 +57,8 @@ glab issue create --title "<concise title>" --description "<what & why>
   --label "ai-authored,model:<model-id>,P2"
 ```
 
+- A big task gets a parent issue and sub-issues before any edit, per [`issue-first`](../../shared/workflow/issue-first.md#break-a-big-task-into-sub-issues-before-you-start).
+
 - Keep scope tight — **one concern per issue** (see `split-concerns`). If the task is really several concerns, file several issues.
 
 - Capture acceptance criteria so “done” is unambiguous later.

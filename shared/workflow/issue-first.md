@@ -384,6 +384,35 @@ quick succession --- convert propositions to theorems, sweep the chapter for
 overclaims, reformat multi-equality display equations --- several of them
 touching prose the PR had never authored.)
 
+## Break a big task into sub-issues before you start
+
+Size the task before the first edit, whether it came as a prompt or as an issue
+([ai-config#4264](https://github.com/Morrison-Lab/ai-config/issues/4264), Ezra: "before starting work, plan the work").
+It is big when any of these holds:
+
+- it has two or more results that could each be reviewed and merged alone;
+- its diff would go over the repository's pull-request size cap;
+- one part cannot be written until another part's result is known.
+
+A big task gets a plan first:
+
+1. Write the end result and its "done" criteria on the parent issue.
+2. File one sub-issue for each separately mergeable result, and attach it to the parent
+   ([`github-relationships`](github-relationships.md)).
+   Record "blocked by" where one part needs another.
+3. Split a sub-issue that is itself big in the same way, until each leaf fits one pull request.
+4. Work the leaves that nothing blocks, most basic first, in the priority order the project uses.
+   Give independent leaves to separate agents where that helps ([`use-subagents`](use-subagents.md)).
+5. After each merge, reread the plan and correct what the work showed to be wrong.
+   Close the parent when its own "done" criteria hold, and not only because its sub-issues are closed.
+
+A task that is not big needs no plan and no sub-issues.
+Do not file a sub-issue for a step that only makes sense inside one change, such as "add tests".
+
+- **Do:** split "add a check and use it on every site" into the check, then one sub-issue for the callers, blocked by the first.
+- **Don't:** start the first edit of a five-part request with the other four parts written down nowhere.
+- **Don't:** split one small fix into sub-issues to look organized.
+
 ## Scope that grows while you implement
 
 The section on deferring covers a request the user adds.

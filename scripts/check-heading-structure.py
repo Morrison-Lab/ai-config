@@ -6,8 +6,9 @@ prose. It left a heading with a stray backtick and four indented lines under
 it, and every check passed (ai-config#1972). This fails on both signs:
 
 - a heading whose backticks do not pair up;
-- a list-indented line directly under a heading, where only the tail of a cut
-  list item or paragraph can stand.
+- an indented line directly under a heading, which is almost always the tail of
+  a cut list item or paragraph. An indented code block there fails too: put a
+  blank line before it, or use a fence.
 
 Fenced code and HTML comments are not read. Prints how many headings it read,
 and exits 2 when it read none, since that means that the listing is broken.

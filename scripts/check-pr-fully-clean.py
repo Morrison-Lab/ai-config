@@ -41,6 +41,9 @@ and states no verdict, so `check_copilot_suppressed` looks for the block's label
 and blocks until an agent reply answers it (ai-config#3170).
 A Claude review can be clean and still list suggestions, so `check_review_suggestions`
 blocks until an agent reply answers those (ai-config#7600).
+gha's checks of slide height and PDF margins always pass and report in a PR comment,
+so `check_preview_reports` blocks until an agent reply answers one that lists
+problems (ai-config#7716).
 Measured on ai-config#3167, where this
 script printed FULLY CLEAN twice over a standing finding -- an inline comment
 at head 16544c50, and a suppressed "previously missed" item at head 7e1294b0.
@@ -122,6 +125,7 @@ from fences import (  # noqa: E402
 from payload_fetcher import PayloadError, PayloadFetcher  # noqa: E402
 from copilot_suppressed import suppressed_block_labels  # noqa: E402
 from review_suggestions import suggestion_labels  # noqa: E402
+from preview_reports import reporting_check  # noqa: E402
 from ci_scripts import ci_files, workflow_entries  # noqa: E402
 from maintainer_feedback import (  # noqa: E402
     AGENT_REPLY_RE, maintainer_logins, unread_maintainer_feedback)
@@ -2292,6 +2296,52 @@ def check_review_suggestions(pr) -> Tuple[bool, List[str]]:
                 "each (ai-config#7600)")
     if not issues:
         print("✓ No Claude review suggestion is unanswered.")
+    return not issues, issues
+
+
+# The comment opening that answers a preview check's report (ai-config#7716).
+PREVIEW_ANSWER_RE = re.compile(r"Preview reports answered:" + _ANSWER_TEXT, re.IGNORECASE)
+
+
+def _comment_updated(pr, comment: dict) -> str:
+    """When *comment* was last edited, or "" when that cannot be told.
+
+    `gh pr view` leaves that time out, so it is read by id. A payload without
+    it gives "", not the creation time, since an answer to an older report
+    would then pass for an answer to the current one. GitHub also moves the
+    time when a comment is hidden, which can only ask for the answer again."""
+    found = re.search(r"#issuecomment-(\d+)$", comment.get("url") or "")
+    if not comment.get("updatedAt") and found and _FETCHER is None:
+        live = _gh_api_json(f"repos/{pr.repo}/issues/comments/{found.group(1)}")
+        return live.get("updated_at") or ""
+    return comment.get("updatedAt") or ""
+
+
+def check_preview_reports(pr) -> Tuple[bool, List[str]]:
+    """Fail when a preview check's PR comment lists problems no agent reply answers (ai-config#7716).
+
+    The check edits its one comment on every preview build, so a fix turns the
+    comment into an all-clear. Otherwise the answer is an agent reply from a
+    maintainer login that opens with `Preview reports answered:`, posted after
+    the comment's last edit."""
+    data = getattr(pr, "_data", {}) or {}
+    answered = _last_agent_reply(pr, PREVIEW_ANSWER_RE)
+    issues: List[str] = []
+    for comment in data.get("comments") or []:
+        login = ((comment.get("author") or {}).get("login") or "").removesuffix("[bot]")
+        name = reporting_check(comment.get("body") or "") if login == "github-actions" else ""
+        if not name:
+            continue
+        when = _comment_updated(pr, comment)
+        if answered and when and answered > when:
+            continue
+        issues.append(
+            f"The {name} comment (last edited {when or 'at an unknown time'}) lists problems this "
+            "PR causes, and no agent reply has answered it: fix them and wait for the next "
+            "preview to update the comment, or post a PR comment that opens with `Preview "
+            "reports answered:` and says for each one why it stays (ai-config#7716)")
+    if not issues:
+        print("✓ No slide-height or PDF-margin report is unanswered.")
     return not issues, issues
 
 
@@ -7805,6 +7855,7 @@ def main():
     feedback_ok, feedback_issues = check_maintainer_feedback(pr)
     _, suppressed_issues = check_copilot_suppressed(pr)
     _, suggestion_issues = check_review_suggestions(pr)
+    _, preview_report_issues = check_preview_reports(pr)
     # Under an `mwr` grant (ai-config#3946: "Skip review, keep green CI",
     # Ezra 2026-11-19) a merge needs no clean review verdict and no quorum.
     # A formal CHANGES_REQUESTED or REJECTED still blocks: it is somebody's
@@ -7844,7 +7895,8 @@ def main():
     # Kept under --mwr too: merge order is not a review verdict.
     _, blocker_issues = check_merge_blockers(pr)
 
-    all_issues = (ci_issues + thread_issues + feedback_issues + suppressed_issues + suggestion_issues + review_issues
+    all_issues = (ci_issues + thread_issues + feedback_issues + suppressed_issues + suggestion_issues
+                  + preview_report_issues + review_issues
                   + mwr_issues + drift_issues + required_issues + section_issues
                   + preview_issues + blocker_issues)
 

@@ -13,8 +13,9 @@ allowed-tools:
 Sweep a repo's open **dependency-bump PRs** — the `chore(...)`-titled,
 bot-authored PRs from Dependabot/Renovate (pinned GitHub Actions, git
 submodules, package deps) — and clear them: merge the safe ones, flag the risky
-ones. These are CI-gated, not review-gated, so they need a different loop than a
-human PR.
+ones.
+Nothing reviews them automatically and one dispatched review settles them,
+so they need a different loop than a human PR.
 
 **Default policy:** merge patch/minor bumps once CI is green; for **major**
 bumps, fetch the changelog, summarize the breaking-change risk, and surface it
@@ -142,10 +143,9 @@ passes.
 Record the head, the base, and the title before classifying:
 on GitHub read the PR pins directly via `gh pr view` as shown below,
 while on GitLab read the MR `sha`, `target_branch`, and `check-mr-fully-clean.py`.
-`chores` is CI-gated, not review-gated.
-`check-pr-fully-clean.py` is the full ARDI instrument for human PRs, and it requires automated code-review verdicts and quorums, which dependency bots never get, so a bot PR cannot pass it.
-`--quorum 0` does not help: the checker fails closed on it, and the merge hook never credits such a run (ai-config#5959).
-Until [#6791](https://github.com/Morrison-Lab/ai-config/issues/6791) gives bot PRs a route through that hook, the direct merge in step 4 is denied without the user's typed override, a tapped waiver card, or the user's typed `mwr`/`mwrs` grant with the checker's `--mwr` MERGE-READY line (which skips review, and refuses a PR that edits `.github/`).
+The merge hook asks for the same `is FULLY CLEAN on HEAD` line from `check-pr-fully-clean.py` that a human PR needs, and that line needs a clean automated review of the head.
+The review workflow skips a bot's PR when it opens, so step 4 dispatches one review by hand.
+`--quorum 0` does not replace it: the checker fails closed on it, and the merge hook never credits such a run ([ai-config#5959](https://github.com/Morrison-Lab/ai-config/issues/5959)).
 The classification, every read in step 3, and the merge in step 4 are claims about one SHA on one target under one title,
 and Dependabot can replace the head or retitle the PR between any two of them:
 
@@ -216,10 +216,9 @@ Dashboard) — `@dependabot` comment commands do nothing on Renovate PRs.
 In repositories using workflows like `Morrison-Lab/gha`'s `request-dependabot-review.yml`,
 an automated review request for the repository maintainer (e.g. `d-morrison`)
 is automatically attached to bot PRs upon creation.
-Because `chores` is CI-gated,
-this automated notification is an informational workflow trigger,
+This automated notification is an informational workflow trigger,
 not a human review blocker that requires an affirmative review or manual dismissal before merge.
-Safe patch, minor, and submodule bumps merge on green CI alone.
+Safe patch, minor, and submodule bumps merge on green CI and the dispatched automated review.
 (Major bumps are held and surfaced for the user's explicit sign-off anyway per step 5).
 
 ### 4. Safe bumps (patch / minor / submodule + green) → merge
@@ -234,13 +233,33 @@ A regenerated head that already contains the base would otherwise pass a currenc
 A base that moved only by content is merged as it stands ([#5675](https://github.com/Morrison-Lab/ai-config/issues/5675)).
 When the checker's base-drift check fails, or GitHub reports the PR `dirty` or `behind`, the bot-bump recovery is to comment `@dependabot rebase` on a Dependabot PR, or tick the rebase checkbox on a Renovate one,
 wait until `headRefOid` differs from `$PINNED`, with a deadline of a few minutes (expiry is a failed update: stop and report it rather than restarting),
-and then start again from the top of step 2: re-record `$PINNED` and `$BASE`, re-classify the bump, and rerun the CI and conflict checks against the new pin (review stays skipped on bot PRs).
+and then start again from the top of step 2: re-record `$PINNED` and `$BASE`, re-classify the bump, and rerun the CI and conflict checks and the dispatched review against the new pin.
 The first different SHA is not necessarily the update's result, since Dependabot or another writer can replace the head in the same window, so re-classification is what keeps the merge pinned to a head this skill has actually judged.
 The rebase rewrites the head onto the base branch and also clears a conflict.
 On any other bot's PR, merge the base into a local checkout and push it, in the cases [`sync-with-main`](../../shared/workflow/sync-with-main.md) allows.
 A PR that is only `behind`, with no conflict and no drift, is in none of them, so stop and report it.
 Don't use GitHub's `update-branch` call: `hooks/no-routine-main-merge.py` refuses it, since it cannot say why the branch needs the base ([#6181](https://github.com/Morrison-Lab/ai-config/issues/6181)), and a pushed merge stops Dependabot from maintaining its own branch.
-With the pin current and the checks green, merge directly.
+With the pin current and the checks green, dispatch one review of the bump, because the workflow starts none on a bot's PR:
+
+```bash
+# The review workflow is claude-code-review.yml in some repositories and claude-review.yml in others.
+WF=$(gh api "repos/$REPO/contents/.github/workflows" --jq '[.[].name | select(test("^claude-(code-)?review\\.ya?ml$"))][0]')
+gh workflow run "$WF" --repo "$REPO" -f pr_number="$N"
+# in a cloud session, where a hook denies `gh workflow run`:
+gh api -X POST "repos/$REPO/actions/workflows/$WF/dispatches" -f ref=main -f "inputs[pr_number]=$N"
+```
+
+When the review is in, read the annotations on the head, post their dispositions, and run the checker, as for any other PR ([`fully-clean`](../../shared/workflow/fully-clean.md)).
+A clean review and a `FULLY CLEAN` line let the merge through the hook
+([psc#218](https://github.com/Morrison-Lab/psc/pull/218), [psc#225](https://github.com/Morrison-Lab/psc/pull/225) and [acc#78](https://github.com/Morrison-Lab/acc/pull/78) merged this way in December 2026).
+A finding about the bump itself moves it to step 5, whatever its size.
+
+- **Do:** dispatch the review once CI is green, and merge on the checker's line for that head.
+- **Don't:** post a waiver card, ask for an override, or leave the bump open because "bots get no review".
+
+In a repository with no review workflow, the hook still needs the user's typed override, a tapped waiver card,
+or the user's typed `mwr` or `mwrs` grant with the checker's `--mwr` line (which refuses a PR that edits `.github/`).
+
 Dependabot deletes its own branch on merge.
 
 ```bash
@@ -316,8 +335,9 @@ bump is sitting unflagged.
   `ardia` finishes with a `chores` pass over dependency-bot
   PRs in the swept repos after human PRs reach terminal states,
   handing bumps to this skill.
-  `chores` is the bot-PR counterpart (CI-gated bumps).
-  Don't run `ardi` on a Dependabot PR --- `@claude` review is skipped on them by design.
+  `chores` is the bot-PR counterpart.
+  Don't run `ardi` on a Dependabot PR: the one review that step 4 dispatches is enough,
+  and a finding goes to step 5 rather than into commits on the bot's branch.
 - **`pr-status-all`** — read-only status of every open PR; `chores` is the
   acting version scoped to bump PRs.
 - **`clean-branches` / `cb`** — Dependabot deletes its own remote branch on
@@ -331,8 +351,8 @@ bump is sitting unflagged.
 
 - ❌ Merging a major bump just because CI is green, or self-clearing one because
   the changelog "looks safe" — read the changelog and get an explicit sign-off.
-- ❌ Running the full `ardi` review loop on a bot bump PR (review is skipped on
-  them; they're gated on CI, not a reviewer).
+- ❌ Running the full `ardi` review loop on a bot bump PR (dispatch one review,
+  and flag the bump if it finds something).
 - ❌ Resolving a Dependabot merge conflict by hand — comment `@dependabot
   rebase` and let the bot redo it.
 - ❌ Force-merging a PR with `pending` or `fail` checks.

@@ -143,8 +143,8 @@ import sys
 # under the user's own OWNER account -- that a body vetoing the PR was inert.
 BOT_FINDING_CAVEAT = (
     ", and it blocks nothing UNLESS posted under a bot identity or carrying a "
-    "review-agent marker, in which case the finding {finding} is a standing "
-    "not-clean")
+    "review-agent marker (Claude's counts only from a bot), in which case the "
+    "finding {finding} is a standing not-clean")
 
 _HERE = os.path.dirname(os.path.realpath(__file__))
 _CLASSIFIER = os.path.join(_HERE, "check-pr-fully-clean.py")
@@ -256,7 +256,9 @@ def analyse(body, mod):
     # than the poster -- so it reads CLEAN here and is DROPPED there.
     # `_reviewer_identity`'s own docstring names the shape: CLI agents like
     # Codex and OpenCode append their marker on the last line. A CLEAN answer
-    # from this tool is therefore not a guarantee of admission.
+    # from this tool is therefore not a guarantee of admission. Claude's own
+    # marker is the exception: it names Claude only under a bot login, so in
+    # another poster's comment it leaves the identity with the poster (#4444).
     #
     # A THIRD consequence, from the same un-modelled bot gap: the bot branch
     # admits with no verdict and no structure test, so a marker-carrying body

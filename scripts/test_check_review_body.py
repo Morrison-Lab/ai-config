@@ -224,7 +224,7 @@ check("the same finding inside an ADMITTED clean body does block", verdict(
 # `delegate-to-codex` / `delegate-to-opencode` post exactly that shape under
 # the user's own OWNER account. The label stays UNREADABLE -- this tool models
 # a non-bot author on purpose -- but the explanation has to say so.
-_marked = "**Claude finished review**\n\n## Nits\n\n- a small thing\n"
+_marked = "## Nits\n\n- a small thing\n\n_Posted by OpenCode (AI agent)_\n"
 _r = crb.analyse(_marked, MOD)
 check("a marker-carrying finding body is still labelled UNREADABLE",
       _r["verdict"], "UNREADABLE")

@@ -414,8 +414,8 @@ mutates a PR stays serial.
    This ensures bump PRs (from Dependabot or Renovate) never delay the user's own feature PRs during the ARDI loop,
    while preventing the sweep from reporting "nothing left in scope" while unattended bump PRs sit open.
    `chores` keeps its own rules:
-   - CI-gated, not review-gated:
-     patch, minor, and submodule bumps merge directly on green CI without waiting for an automated code-review verdict;
+   - Patch, minor, and submodule bumps merge on green CI and one clean review,
+     which `chores` dispatches by hand because the review workflow skips a bot's PR;
    - Major bumps fetch the changelog,
      summarize the breaking-change risk,
      and are flagged for human sign-off;

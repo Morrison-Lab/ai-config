@@ -10,8 +10,8 @@ A hook that reaches a sibling script or a data file computes its own directory f
 `os.path.abspath()` is the obvious call and is wrong here, because it collapses `..` **lexically** --- purely as text, without consulting the filesystem.
 
 That difference is invisible until a symlink sits in the path, and this corpus puts one there by construction.
-An ai-config checkout carries `.claude/skills` as a symlink to its own `skills/`, and the hooks-only skills-directory plugin registers every hook as `${CLAUDE_PLUGIN_ROOT}/../../hooks/<name>.py`.
-The harness resolves `CLAUDE_PLUGIN_ROOT` to `<checkout>/.claude/skills/ai-config-hooks`, the interpreter walks that `../../` **through** the symlink and opens the real file, and the hook runs normally --- so nothing about the failure looks like a path problem.
+An ai-config checkout carries `.claude/skills` as a symlink to its own `skills/`, and a hooks-only skills-directory plugin (since removed, ai-config#3950) registered every hook as `${CLAUDE_PLUGIN_ROOT}/../../hooks/<name>.py`.
+The harness resolved `CLAUDE_PLUGIN_ROOT` to `<checkout>/.claude/skills/ai-config-hooks`, the interpreter walked that `../../` **through** the symlink and opened the real file, and the hook ran normally --- so nothing about the failure looks like a path problem.
 `abspath` then collapses the same `..` against the symlink's own path and reports the hook's directory as `<checkout>/.claude/hooks`, a directory that exists and holds only `session-start.sh`.
 
 Measured 2026-09-13 in a worktree, against the real registration path:
@@ -278,7 +278,7 @@ Its output had gone only to the task output file, so it was lost with the task.
 - **Don't:** pipe it straight into `grep` with no saved log: the per-suite detail needed to find which case failed is gone once the pipe closes.
 
 Case, 2026-10-03: checking an old-based PR's merge with `main` in a cloud container, `scripts/test_hooks.py` alone ran more than 15 minutes.
-The checks that answered the actual merge-result risk ran in seconds: `check-context-closure.py` (the AGENTS.md byte cap), `check-links.py`, `validate-skills.py`, `check-hook-catalog.py`, `gen-hooks-plugin.py --check`, `check_regex_patterns.py`, `check-memory-file-size.py --strict`, and the touched hooks' own test files.
+The checks that answered the actual merge-result risk ran in seconds: `check-context-closure.py` (the AGENTS.md byte cap), `check-links.py`, `validate-skills.py`, `check-hook-catalog.py`, `gen-hooks-plugin.py --check` (since removed, ai-config#3950), `check_regex_patterns.py`, `check-memory-file-size.py --strict`, and the touched hooks' own test files.
 
 - **Do:** check an old-based PR's merge with `main` using the checks for the surfaces it touches, and leave the full suite to CI.
 - **Don't:** block on the full `validate.yml` step list locally when CI runs it anyway.

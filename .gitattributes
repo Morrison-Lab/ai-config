@@ -1,7 +1,8 @@
 * text=auto eol=lf
 *.sh text eol=lf
-# Written by scripts/gen-hooks-plugin.py, so the pull-request size check skips it.
+# Removed in ai-config#3950. The line keeps that pull request's size check from
+# counting the generated file's deletion; delete it in the next change here.
 plugins/ai-config-hooks/hooks/hooks.json linguist-generated
-# Copied from gha by scripts/sync-nlb-checker.py, so the size check skips them too.
+# Copied from gha by scripts/sync-nlb-checker.py, so the pull-request size check skips them.
 scripts/vendor/gha-check-new-line-breaks.py linguist-generated
 scripts/check-common/*.py linguist-generated

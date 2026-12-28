@@ -19,8 +19,8 @@ What is measured:
 So MAX_BYTES is the largest list measured to load, with nothing added: a
 cautious limit, not a measured cap.
 The cap applies to the combined list of every hook source a session loads; this
-check guards only ai-config's own two lists, hooks/hooks.json and its generated
-copy for the hooks-only plugin, keeping each near the size known to load: it
+check guards only ai-config's own list, hooks/hooks.json, keeping it near the
+size known to load: it
 fails above MAX_ENTRIES hook entries or MAX_BYTES bytes. Raise a budget only
 with evidence that a larger list loads in a cloud session after a worker
 restart, and record that evidence in memories/claude-app-projects.md.
@@ -36,7 +36,7 @@ one entry (ai-config#7232). A joined matcher that holds `.*` is an unanchored
 regex, so anchor a short tool name in it: `^Write$|mcp__github__.*`, or
 `TodoWrite` fires the hook too.
 
-Usage: check-hook-budget.py [PATH ...]   (default: both lists)
+Usage: check-hook-budget.py [PATH ...]   (default: hooks/hooks.json)
 Exit 0 within budget, 1 over budget, long text or a split entry, 2 unreadable or malformed input.
 """
 from __future__ import annotations
@@ -46,8 +46,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULTS = [ROOT / "hooks" / "hooks.json",
-            ROOT / "plugins" / "ai-config-hooks" / "hooks" / "hooks.json"]
+DEFAULTS = [ROOT / "hooks" / "hooks.json"]
 
 # The largest list measured to load: 335 entries, 342,216 bytes (2026-12-16).
 # MAX_ENTRIES is about 8% above it, because main already held 347 entries when

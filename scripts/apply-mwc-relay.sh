@@ -138,7 +138,7 @@ if git diff --quiet && git diff --cached --quiet; then
   echo "no changes to commit (already applied)"
 else
   python3 hooks/test-no-unauthorized-merge.py hooks/no-unauthorized-merge.py | tail -3
-  python3 scripts/gen-hooks-plugin.py --check
+  python3 scripts/check-hook-catalog.py | tail -1
   python3 scripts/check-ascii-punctuation.py | tail -1
   git add skills/mwc/SKILL.md hooks/no-unauthorized-merge.py hooks/test-no-unauthorized-merge.py
   git commit -q -m "mwc: a grant relayed with the user's message id counts; refusal points at enable-mwc

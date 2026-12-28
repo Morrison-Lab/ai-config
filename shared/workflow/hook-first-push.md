@@ -4,7 +4,7 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
 
 - `hooks/<name>.py`, and `hooks/messages/<name>.md` when its message has eight lines or more.
 - `hooks/test-<name>.py`.
-- `hooks/hooks.json`, and the copy that `python3 scripts/gen-hooks-plugin.py` writes from it.
+- `hooks/hooks.json`.
 - The hook's rows in `README.md` and in [`memories/hooks.md`](../../memories/hooks.md).
 - The writer rule, in a `shared/**/*.md` fragment, `AGENTS.md`, `CLAUDE.md` or a `skills/*/SKILL.md`.
 - `docs/topic-map.md`, when the writer rule is a new `shared/` file or changes the opening of one (`python3 scripts/gen-topic-map.py` writes it).
@@ -69,17 +69,17 @@ When you change what an existing hook or checker accepts, other tests may still 
 - **Don't:** run only the hook's own test file, or skip the test suites.
   [#7267](https://github.com/Morrison-Lab/ai-config/pull/7267) went red that way, on an example in `scripts/test_tool_names.py` that the hook no longer accepted (2026-12-24).
 
-Changing an existing hook's event or matcher in `hooks/hooks.json` needs the same two follow-ups as a new hook.
-[#5631](https://github.com/Morrison-Lab/ai-config/pull/5631) widened a matcher from `Bash` to `.*` and failed `validate` twice, once for each follow-up (2026-11-13):
+Changing an existing hook's event or matcher in `hooks/hooks.json` needs its catalog row updated, as a new hook does.
+[#5631](https://github.com/Morrison-Lab/ai-config/pull/5631) widened a matcher from `Bash` to `.*` and failed `validate` on the row it left behind (2026-11-13):
 
-- **Do:** after any edit to `hooks/hooks.json`, run `python3 scripts/gen-hooks-plugin.py`, update the hook's `README.md` catalog row, and then run `python3 scripts/check-hook-catalog.py`.
+- **Do:** after any edit to `hooks/hooks.json`, update the hook's `README.md` catalog row, and then run `python3 scripts/check-hook-catalog.py`.
 - **Don't:** treat a matcher change as a one-line edit to `hooks/hooks.json`.
 
 On Windows, Python reads a piped standard input in the system's ANSI code page, not UTF-8.
 A right double curly quote in a prompt then stops the hook's JSON parse, and the hook fails open ([#5468](https://github.com/Morrison-Lab/ai-config/issues/5468)).
 
 - **Do:** register every Python hook as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_live.py" <name>.py`.
-  `scripts/gen-hooks-plugin.py` stops on a Python command in any other form, and so does `validate`.
+  `scripts/check-hook-catalog.py`, which `validate` runs, fails on a Python command in any other form.
   `hooks/_live.py` runs the hook from a newer copy of `main` when a long-lived cloud session has one ([#6401](https://github.com/Morrison-Lab/ai-config/issues/6401)).
 - **Don't:** register a bare `python3` command, or fix the encoding inside one hook, which leaves the rest broken.
 

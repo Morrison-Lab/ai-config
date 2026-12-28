@@ -8,7 +8,6 @@
   "hooks/no-single-computer-blocker.py": 12,
   "hooks/warn-bash-command-for-powershell-user.py": 1,
   "hooks/warn-cross-drive-toolchain-move.py": 1,
-  "plugins/ai-config-hooks/hooks/hooks.json": 8,
   "scripts/agy-dispatch.py": 2,
   "scripts/pr-scope.py": 1,
   "scripts/push-wwu-gitlab.sh": 1,

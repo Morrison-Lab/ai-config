@@ -21,7 +21,7 @@ contract:
   7. Garbage stdin, project from CLAUDE_PROJECT_DIR; no env and no payload
      cwd, project from the process cwd (the Cursor adapter's case).
   8. A CLAUDE_PLUGIN_ROOT pointing at a directory with no AGENTS.md is
-     ignored, as under the generated hooks-only plugin.
+     ignored, as when another plugin runs the hook.
   9. Under Cursor (CURSOR_PROJECT_DIR set) in an ai-config workspace: silent,
      since Cursor reads that AGENTS.md itself; elsewhere it still injects.
  10. This repository's real AGENTS.md under a long plugin-cache path stays

@@ -16,6 +16,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -63,6 +64,13 @@ def skip(name, why):
     skipped += 1
 
 
+def command_for(script):
+    """The registered command form for one hook script."""
+    if script.endswith(".py"):
+        return f'python3 -X utf8 "${{CLAUDE_PLUGIN_ROOT}}/hooks/_live.py" {script}'
+    return f'"${{CLAUDE_PLUGIN_ROOT}}/hooks/{script}"'
+
+
 def hooks_json(entries):
     """entries: list of (script, event, matcher). Returns JSON text."""
     events = {}
@@ -72,7 +80,8 @@ def hooks_json(entries):
     for event, by_matcher in events.items():
         out = []
         for matcher, scripts in by_matcher.items():
-            group = {"hooks": [{"type": "command", "script": s} for s in scripts]}
+            group = {"hooks": [{"type": "command", "command": command_for(s), "script": s}
+                               for s in scripts]}
             if matcher:
                 group["matcher"] = matcher
             out.append(group)
@@ -705,6 +714,87 @@ with tempfile.TemporaryDirectory() as td:
         (fails, examined), out = modes({"x.sh": ("Stop", "")})
         check("unreadable index modes skip rather than fail",
               fails == 0 and examined == 0 and "SKIP" in out)
+
+# --- the command form (ai-config#5468, #6401), moved here from the generator
+# of the retired hooks-only plugin (ai-config#3950).
+LIVE = '"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py"'
+SH = 'sh "${CLAUDE_PLUGIN_ROOT}/hooks/a.sh"'
+FORM = "Python hook command is not"
+COMMANDS = [
+    ("the registered form", f"python3 -X utf8 {LIVE} a.py", None),
+    ("an environment setting first", f"X=1 python3 -X utf8 {LIVE} a.py", None),
+    ("a plain argument", f"python3 -X utf8 {LIVE} a.py --flag", None),
+    ("a bare shell path", '"${CLAUDE_PLUGIN_ROOT}/hooks/a.sh"', None),
+    ("a shell hook given a .py argument", f"{SH} b.py", None),
+    ("no UTF-8 flag", f"python3 {LIVE} a.py", FORM),
+    ("no launcher", 'python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/a.py"', FORM),
+    ("a second command", f"python3 -X utf8 {LIVE} a.py; python3 b.py", FORM),
+    ("a second line", f"python3 -X utf8 {LIVE} a.py\npython3 b.py", FORM),
+    ("a shell hook joined to an unflagged one", f"{SH} && python3 b.py", FORM),
+    ("a substitution in a shell hook's argument", f"{SH} $(python3 b.py)", FORM),
+    ("another interpreter name", f"/usr/bin/python3 {LIVE} a.py", FORM),
+    ("the Windows launcher", f"py -3 {LIVE} a.py", FORM),
+    ("no script after the launcher", f"python3 -X utf8 {LIVE}", FORM),
+    ("a script outside hooks/", "python3 -X utf8 a.py", "does not reference"),
+    ("no command", None, "does not reference"),
+]
+for label, command, needle in COMMANDS:
+    problem = _catalog.command_problem(command)
+    check(f"command form: {label}",
+          problem is None if needle is None else needle in (problem or ""))
+
+
+def commands(node):
+    """Yield every `command` string in a parsed hook manifest."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "command" and isinstance(value, str):
+                yield value
+            else:
+                yield from commands(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from commands(value)
+
+
+# The catalog check reads hooks/hooks.json alone, so the other harnesses'
+# manifests are held to the UTF-8 flag here.
+RX_FLAGGED = re.compile(r"(?:\w+=\S+ )*" + re.escape(_catalog.UTF8_FLAG))
+check("the manifest pattern accepts environment settings, not a missing flag",
+      RX_FLAGGED.match('X=1 python3 -X utf8 "x.py"')
+      and not RX_FLAGGED.match('X=1 python3 "x.py"'))
+for manifest in ("plugins/ai-config/codex-hooks.json",
+                 "plugins/ai-config/hooks.json", ".cursor/hooks.json"):
+    found = [c for c in commands(json.loads(
+        (ROOT / manifest).read_text(encoding="utf-8"))) if ".py" in c]
+    check(f"every Python hook command in {manifest} has the flag",
+          found and all(RX_FLAGGED.match(c) for c in found))
+
+# The flag is what makes the payload readable where the console is not UTF-8.
+# An ASCII locale stands in for Windows' cp1252, which Linux cannot select.
+READER = "import json, sys; print(json.load(sys.stdin)['prompt'] == chr(0x201c))"
+CURLY = json.dumps({"prompt": chr(0x201c)}, ensure_ascii=False).encode("utf-8")
+ENV = {k: v for k, v in os.environ.items() if k != "PYTHONIOENCODING"}
+ENV.update(LC_ALL="C", PYTHONCOERCECLOCALE="0", PYTHONUTF8="0")
+
+
+def read_payload(*flags):
+    done = subprocess.run([sys.executable, *flags, "-c", READER], input=CURLY,
+                          env=ENV, capture_output=True)
+    return done.stdout.strip()
+
+
+check("negative control: a non-UTF-8 stdin misreads a curly quote",
+      read_payload() == b"False")
+check("-X utf8 reads the curly quote under the same locale",
+      read_payload("-X", "utf8") == b"True")
+
+case("an unflagged Python command fails the run",
+     [], [("a.py", "Stop", "", "blocks x")] + ALLOW_ROWS, want_fail=True,
+     needle=FORM,
+     hooks_text=json.dumps({"hooks": {"Stop": [{"hooks": [
+         {"type": "command", "script": "a.py",
+          "command": f"python3 {LIVE} a.py"}]}]}}))
 
 print(f"\n{passes} passed, {failures} failed, {skipped} skipped "
       f"({len(ALLOWLISTED)} hook(s) in KNOWN_UNREGISTERED)")

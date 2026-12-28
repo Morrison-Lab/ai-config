@@ -185,7 +185,7 @@ Morrison-Lab/wai publishes copies of some `shared/` files: keep fragments ASCII 
 
 ## Adding an enforcement hook
 
-Add `hooks/<name>.py`, `test-<name>.py`, hooks.json entry; run `gen-hooks-plugin`, [`hook-first-push`](shared/workflow/hook-first-push.md); [deny by default](shared/workflow/hook-deny-default.md).
+Add `hooks/<name>.py`, `test-<name>.py`, hooks.json entry; see [`hook-first-push`](shared/workflow/hook-first-push.md); [deny by default](shared/workflow/hook-deny-default.md).
 
 ## Context budget
 

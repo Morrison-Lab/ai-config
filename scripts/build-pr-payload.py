@@ -59,6 +59,7 @@ from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
+import copied_check_runs  # noqa: E402
 import preview_deploy  # noqa: E402
 from ci_scripts import workflow_entries  # noqa: E402
 
@@ -604,6 +605,9 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str, mwr: bool = False
     check_runs_raw = rest_get(
         f"{base}/commits/{pr_raw['head']['sha']}/check-runs", token, envelope="check_runs"
     )
+    check_runs_raw = copied_check_runs.restore(check_runs_raw, rest_get(
+        f"{base}/commits/{pr_raw['head']['sha']}/check-runs?filter=all",
+        token, envelope="check_runs"))
     try:
         statuses = [
             {"context": s.get("context"), "state": s.get("state"),

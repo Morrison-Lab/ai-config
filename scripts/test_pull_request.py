@@ -126,7 +126,8 @@ class TestPullRequest(unittest.TestCase):
         self.assertEqual(runs[0].name, "test")
         self.assertEqual(runs[0].status, "completed")
         self.assertEqual(runs[0].conclusion, "success")
-        mock_run.assert_called_once()
+        # Once for the latest check runs, and once for those of older attempts.
+        self.assertEqual(mock_run.call_count, 2)
 
     @patch('subprocess.run')
     @patch.object(PullRequest, '_fetch_pr_data')
@@ -284,7 +285,7 @@ class TestCheckRunPagination(unittest.TestCase):
         runs = self._pr(fetcher).get_check_runs()
         self.assertEqual(len(runs), 148)
         self.assertEqual([r.name for r in runs if r.conclusion == "failure"], ["job-148"])
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 4)  # two pages for each of the two listings
 
     def test_a_fetcher_that_ignores_the_page_does_not_loop(self):
         everything = self._runs(1, 148, failing=148)
@@ -296,9 +297,9 @@ class TestCheckRunPagination(unittest.TestCase):
 
         runs = self._pr(fetcher).get_check_runs()
         self.assertEqual(len(runs), 148)
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 4)  # two pages for each of the two listings
 
-    def test_a_single_short_page_makes_one_call(self):
+    def test_a_single_short_page_makes_one_call_per_listing(self):
         calls = []
 
         def fetcher(cmd):
@@ -306,7 +307,17 @@ class TestCheckRunPagination(unittest.TestCase):
             return json.dumps({"total_count": 3, "check_runs": self._runs(1, 3)})
 
         self.assertEqual(len(self._pr(fetcher).get_check_runs()), 3)
-        self.assertEqual(len(calls), 1)
+        self.assertEqual(["filter=all" in c for c in calls], [False, True])
+
+    def test_a_job_that_a_rerun_copied_keeps_its_annotations(self):
+        url = "https://github.com/o/r/actions/runs/5/job/1"
+        old = {"id": 1, "name": "a", "started_at": "T1", "html_url": url, "output": {"annotations_count": 2}}
+        copy = {**old, "id": 9, "output": {"annotations_count": 0}}
+
+        def fetcher(cmd):
+            return json.dumps({"check_runs": [old, copy] if "filter=all" in cmd[-1] else [copy]})
+
+        self.assertEqual([(r.id, r.annotations_count) for r in self._pr(fetcher).get_check_runs()], [(1, 2)])
 
 
 if __name__ == '__main__':

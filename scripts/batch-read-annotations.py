@@ -26,6 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import annotation_cache  # noqa: E402
+import copied_check_runs  # noqa: E402
 import annotation_log  # noqa: E402
 
 PER_PAGE = 100
@@ -91,6 +92,8 @@ def main(argv=None, api=gh_api, sleep=time.sleep, cache_dir=None, log=annotation
     done, bad, stopped, hidden = [], [], None, {}
     try:
         listed = pages(api, f"repos/{args.repo}/commits/{args.sha}/check-runs", "check_runs")
+        listed = copied_check_runs.restore(
+            listed, annotation_cache.every_attempt(api, args.repo, args.sha))
         unfinished = [r for r in listed if not annotation_cache.is_finished(r)]
         bad = [f"run {r['id']} ({r.get('name')}) is {r.get('status')}; "
                "its annotations may not exist yet" for r in unfinished]

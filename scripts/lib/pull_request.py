@@ -1,6 +1,11 @@
 import json
 import subprocess
+import sys
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Any, Callable
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import copied_check_runs  # noqa: E402
 
 def default_fetcher(cmd: List[str]) -> str:
     result = subprocess.run(cmd, capture_output=True, encoding="utf-8", check=True)
@@ -178,6 +183,11 @@ class PullRequest:
         return self._check_runs
 
     def _all_check_run_data(self) -> List[Dict[str, Any]]:
+        """The head's latest check runs; one a re-run copied keeps its annotations (gha#3126)."""
+        return copied_check_runs.restore(
+            self._check_run_pages(), self._check_run_pages("filter=all&"))
+
+    def _check_run_pages(self, query: str = "") -> List[Dict[str, Any]]:
         """Every check run on the head, across pages (ai-config#4916).
 
         One `per_page=100` read drops everything past the first page: gha#1410
@@ -190,7 +200,7 @@ class PullRequest:
         seen = set()
         page = 1
         while True:
-            path = f"repos/{self.repo}/commits/{self.head_sha}/check-runs?per_page=100&page={page}"
+            path = f"repos/{self.repo}/commits/{self.head_sha}/check-runs?{query}per_page=100&page={page}"
             data = json.loads(self._fetcher(["gh", "api", path]))
             chunk = data.get("check_runs") or []
             new = [cr for cr in chunk if (cr.get("id") or json.dumps(cr, sort_keys=True)) not in seen]

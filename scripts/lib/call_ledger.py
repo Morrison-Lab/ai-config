@@ -40,14 +40,16 @@ def ledger_path(payload: dict) -> str:
 def clipped(text: str, limit: int) -> str:
     """`text`, or its two ends when it is longer than `limit`.
 
-    What the dropped middle says about whether a pull request can merge is
-    kept: a reader that missed it there would take a conflicted one for clean.
+    What it says about whether a pull request can merge is kept wherever it
+    stands, cut in two by an end included: a reader that missed it would take
+    a conflicted one for clean.
     """
     if len(text) <= limit:
         return text
     half = limit // 2
-    kept = dict.fromkeys(match.group(0) for match in MERGE_STATE_RX.finditer(text, half, len(text) - half))
-    return "\n".join([text[:half], "[...]", *list(kept)[:MAX_KEPT], text[-half:]])
+    lost = [match.group(0) for match in MERGE_STATE_RX.finditer(text)
+            if match.end() > half and match.start() < len(text) - half]
+    return "\n".join([text[:half], "[...]", *list(dict.fromkeys(lost))[:MAX_KEPT], text[-half:]])
 
 
 def response_text(response) -> str:
@@ -127,8 +129,13 @@ def record(payload: dict) -> None:
 
 
 def forget_turn(payload: dict) -> None:
-    """Remove the session's file, so a prompt that was not recorded leaves no older turn to read."""
+    """After an unrecorded prompt from the person, remove the file, which holds an older turn.
+
+    A harness notice does not end the turn, so losing one leaves the file good.
+    """
     path = ledger_path(payload)
+    if payload.get("hook_event_name") != "UserPromptSubmit" or not is_real_user_turn(records_for(payload)[0]):
+        return
     if path and os.path.exists(path):
         os.remove(path)
 

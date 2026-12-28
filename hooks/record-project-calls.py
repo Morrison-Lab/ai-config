@@ -32,8 +32,7 @@ def main() -> int:
         try:
             record(payload)
         except Exception:
-            if payload.get("hook_event_name") == "UserPromptSubmit":
-                forget_turn(payload)
+            forget_turn(payload)
             raise
     except Exception as exc:
         print(f"record-project-calls: {type(exc).__name__}: {exc}; not recorded", file=sys.stderr)

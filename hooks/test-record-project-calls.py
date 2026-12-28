@@ -74,6 +74,27 @@ def verdict(text, folder):
     return spec.get("permissionDecision") or ("notice" if spec.get("additionalContext") else "?")
 
 
+BROKEN = """
+import runpy, sys
+sys.path.insert(0, sys.argv[2])
+import call_ledger
+def fail(payload):
+    raise OSError("disk full")
+call_ledger.record = fail
+runpy.run_path(sys.argv[1], run_name="__main__")
+"""
+
+
+def run_with_broken_record(payload, folder):
+    """Run the recorder itself with a `record` that raises, as a full disk would make it."""
+    done = subprocess.run([sys.executable, "-c", BROKEN, os.path.join(HERE, "record-project-calls.py"),
+                           os.path.dirname(os.path.realpath(call_ledger.__file__))],
+                          text=True, encoding="utf-8", capture_output=True, input=json.dumps(payload), timeout=30,
+                          env=dict(BASE, AI_CONFIG_LEDGER_DIR=folder, CLAUDE_CODE_PROJECTS_SESSION="1"))
+    check("a failed record exits 0 and says so", (done.returncode, done.stdout, "not recorded" in done.stderr),
+          (0, "", True))
+
+
 MCP_READ = {"tool_name": "mcp__github__pull_request_read",
             "tool_input": {"method": "get", "owner": "Morrison-Lab", "repo": "lds", "pullNumber": 3251},
             "tool_response": [{"type": "text", "text": CLEAN["stdout"]}]}
@@ -130,25 +151,24 @@ def main():
     long_text = call_ledger.clipped("a" * 9_000 + "END", call_ledger.MAX_TEXT)
     check("a long answer keeps both ends", (len(long_text) < 8_100, long_text[0], long_text[-3:]),
           (True, "a", "END"))
-    middle = '"mergeable": false, "mergeable_state": "dirty"'
-    for case, state, want in (("dirty", middle, "deny"), ("clean", middle.replace("false", "true").replace("dirty", "clean"), "pass")):
+    dirty = '"mergeable": false, "mergeable_state": "dirty"'
+    clean = '"mergeable": true, "mergeable_state": "clean"'
+    half = call_ledger.MAX_TEXT // 2
+    for name, state, before, after, want in (
+            ("a conflict in the middle", dirty, 9_000, 9_000, "deny"),
+            ("a conflict cut by the kept start", '"mergeable": false', half - 9, 9_000, "deny"),
+            ("a conflict cut by the kept end", '"mergeable": false', 9_000, half - 9, "deny"),
+            ("a clean state in the middle", clean, 9_000, 9_000, "pass")):
         with tempfile.TemporaryDirectory() as folder:
-            answer = {"stdout": "{" + "a" * 9_000 + state + "b" * 9_000 + "}", "stderr": ""}
+            answer = {"stdout": " " * before + state + " " * after, "stderr": ""}
             record(folder, "status?", bash(READ, answer))
-            check(f"a {case} state in the middle of a long answer is kept", verdict(READY, folder), want)
-    with tempfile.TemporaryDirectory() as folder:
-        record(folder, "status?", bash(READ))
-        path = os.path.join(folder, "s-1.jsonl")
-        # A folder in the way of the file is an error that holds for root too.
-        os.remove(path)
-        os.mkdir(path)
-        run("record-project-calls.py", {"hook_event_name": "UserPromptSubmit", "prompt": "and now?"}, folder)
-        check("an unwritable file does not stop the prompt", os.path.isdir(path), True)
-    with tempfile.TemporaryDirectory() as folder:
-        record(folder, "status?", bash(READ))
-        call_ledger.os.environ["AI_CONFIG_LEDGER_DIR"] = folder
-        call_ledger.forget_turn({"session_id": "s-1"})
-        check("a prompt that was not recorded leaves no older turn to read", verdict(READY, folder), "notice")
+            check(f"a long answer keeps {name}", verdict(READY, folder), want)
+    for name, prompt, want in (("the person's prompt that fails to record", "and now?", "notice"),
+                               ("a harness notice that fails to record", NOTICE, "pass")):
+        with tempfile.TemporaryDirectory() as folder:
+            record(folder, "status?", bash(READ))
+            run_with_broken_record({"session_id": "s-1", "hook_event_name": "UserPromptSubmit", "prompt": prompt}, folder)
+            check(f"{name}: what an older read is worth", verdict(READY, folder), want)
     check("a Bash answer gives both streams",
           call_ledger.response_text({"stdout": "out", "stderr": "err"}), "out\nerr")
     bad = subprocess.run([sys.executable, os.path.join(HERE, "record-project-calls.py")], input="not json",

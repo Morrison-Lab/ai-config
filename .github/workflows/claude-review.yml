@@ -196,6 +196,10 @@ jobs:
     secrets: inherit
     with:
       pr-number: ${{ github.event.pull_request.number || inputs.pr_number }}
+      # Also take the verdict as JSON checked against a schema, so the merge
+      # check does not have to read it from the review's wording. Tried here
+      # and in psw before it becomes the default (gha#2494).
+      structured-verdict: true
       prompt-addendum: |
         ## Review scope
 

@@ -3,7 +3,7 @@
 Lead with what is true, and do not present a model or claim that a later sentence retracts or replaces.
 This repository calls such a passage a "rug-pull".
 
-psw holds the rule: [Lead with what is true](https://morrison-lab.github.io/psw/chapters/paper-organization.html#lead-with-what-is-true).
+psw holds the rule: [Lead with what is true](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#lead-with-what-is-true).
 Read that section for the common forms, the fix by reordering, and the one case where a wrong model comes first.
 Treat its common forms as a prompt to check the structure, not as banned strings.
 

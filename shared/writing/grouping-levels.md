@@ -4,10 +4,11 @@ A heading level, a menu, or a page that groups content has to separate that cont
 
 psw holds the rules:
 
-- [Heading levels](https://morrison-lab.github.io/psw/chapters/paper-organization.html#heading-levels) for headings.
-- [Navigation groups](https://morrison-lab.github.io/psw/chapters/paper-organization.html#navigation-groups) for a sidebar section or navbar menu that holds one page.
-- [The order of a menu](https://morrison-lab.github.io/psw/chapters/paper-organization.html#menu-order) for the order of a site's pages and groups.
-- [Give each page one topic](https://morrison-lab.github.io/psw/chapters/paper-organization.html#one-topic-per-page) for a page that holds two topics.
+- [Heading levels](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#heading-levels) for headings.
+- [Navigation groups](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#navigation-groups) for a sidebar section or navbar menu that holds one page.
+- [The order of a menu](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#menu-order) for the order of a site's pages and groups.
+- [Give each page one topic](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#one-topic-per-page) for a page that holds two topics.
+- [Name each menu group for the topic its pages share](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#page-groups) for a group's name and its pages.
 - [Split a page before it grows too long](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#split-a-page-before-it-grows-too-long) for a page that loads slowly.
 
 Read those sections for the tests, the fixes, and the examples.
@@ -164,7 +165,7 @@ test is about whether the grouping divides something, not about which
 control renders it.
 
 The test applies to each sidebar section on its own, too:
-psw's [navigation groups](https://morrison-lab.github.io/psw/chapters/paper-organization.html#navigation-groups) rule says to link a one-page module directly, with the section's label (module number included) as the link text
+psw's [navigation groups](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#navigation-groups) rule says to link a one-page module directly, with the section's label (module number included) as the link text
 (Ezra, 2026-12-10, on the ifp Introduction module, fixed in [ifp#11](https://github.com/Morrison-Lab/ifp/pull/11);
 [psw#799](https://github.com/Morrison-Lab/psw/pull/799)).
 gha's `check-heading-siblings` fails a pull request that adds, changes, or
@@ -210,7 +211,7 @@ drop-downs to group them, both in sidebars and menu bars.")
 ### Order
 
 Once the items and the groups are settled, their order is a separate question.
-psw's [menu order](https://morrison-lab.github.io/psw/chapters/paper-organization.html#menu-order) rule answers it from what each page uses.
+psw's [menu order](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#menu-order) rule answers it from what each page uses.
 When neither of two pages uses the other, do not invent a reason for the order you choose.
 
 (Ezra, 2026-09-28: "the ordering of items in the menu bars should follow the natural progression of topics as much as possible."
@@ -221,7 +222,7 @@ psw's example is the navbar that [mds#13](https://github.com/Morrison-Lab/mds/pu
 The sibling test also runs in reverse, on a whole page:
 a title or a table of contents can show that a page carries two topics instead of one.
 
-psw's [Give each page one topic](https://morrison-lab.github.io/psw/chapters/paper-organization.html#one-topic-per-page) section
+psw's [Give each page one topic](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#one-topic-per-page) section
 ([psw#695](https://github.com/Morrison-Lab/psw/issues/695)) names three reliable signs:
 a title that joins two independent nouns with "and", a vague catch-all title, and top-level sections that do not build on each other.
 "Key Distributions and the CLT" shows the first sign, and "Basic Statistical Methods" shows the second.

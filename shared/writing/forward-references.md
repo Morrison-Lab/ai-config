@@ -3,7 +3,7 @@
 A **forward reference** points a reader to content that comes later, as in "as discussed below", "as we'll see", or "we'll cover this later".
 Move the content ahead of the pointer, or keep a working link and say that the target comes later.
 
-psw holds the rule: [Avoid forward references](https://morrison-lab.github.io/psw/chapters/paper-organization.html#avoid-forward-references).
+psw holds the rule: [Avoid forward references](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#avoid-forward-references).
 Read that section for the common forms, the fix, when to keep a linked forward reference, and the four cases that need no fix.
 
 This file holds only what an agent needs in addition: how to find a forward reference, and what goes wrong while fixing one.

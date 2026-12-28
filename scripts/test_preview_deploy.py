@@ -156,14 +156,6 @@ def main():
                  f"Preview removed because the pull request was closed. {URL}")]), ok200)
     check("a 'preview removed' comment is not a deploy", r.status == "missing")
 
-    twin = dict(run(conclusion="cancelled"), id=100)
-    fine = [comment("2026-12-09T23:12:00Z")]
-    for runs in ([run(), twin], [twin, run()]):
-        check("a cancelled twin created in the same second does not hide the finished build",
-              pd.check(REPO, N, fake(runs=runs, comments=fine), ok200).status == "deployed")
-    r = pd.check(REPO, N, fake(runs=[run(), dict(twin, created_at="2026-12-09T23:05:00Z")], comments=fine), ok200)
-    check("a build cancelled after the finished one still blocks",
-          r.status == "missing" and "cancelled" in r.detail)
     late_skip = dict(run(conclusion="skipped", started="2026-12-09T23:05:00Z"), id=100)
     r = pd.check(REPO, N, fake(runs=[run(status="in_progress", conclusion=None), late_skip]), ok200)
     check("a later label-event skip does not hide a build still running", r.status == "missing")
@@ -619,6 +611,17 @@ def main():
     r = pd.check(REPO, N, whole, ok200)
     check("a fetcher that returns every workflow on page 1 is not asked for page 2",
           len(asked) == 1 and r.status == "deployed")
+
+    # pds#733 (2026-12-28): a label at creation starts two builds in one second.
+    built, stopped = run(), dict(run(), id=run()["id"] + 1, conclusion="cancelled")
+    for order in ([built, stopped], [stopped, built]):
+        r = pd.check(REPO, N, fake(runs=order, comments=[fresh]), ok200)
+        check("a build cancelled in the same second as one that succeeded does not count",
+              r.status == "deployed")
+    later = dict(stopped, created_at="2099-01-01T00:00:00Z")
+    r = pd.check(REPO, N, fake(runs=[built, later], comments=[fresh]), ok200)
+    check("a build cancelled after the one that succeeded still blocks",
+          r.status == "missing" and "ended cancelled" in r.detail)
 
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0

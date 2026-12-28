@@ -688,8 +688,9 @@ def _check_head(repo: str, name: str, number: str, fetch: Fetch, probe: Probe, h
     real = [r for r in runs if r.get("conclusion") != "skipped"]
     if not real:
         return Result("exempt", repo, number, head, "every preview build on this head was skipped")
-    # A pull request opened with a label starts two builds in the same second,
-    # and one cancels the other (ai-config#7732).
+    # Opening a PR with a label starts two builds in the same second, and one
+    # cancels the other. The one that went on to build speaks for the head
+    # (pds#733, 2026-12-28).
     run = max(real, key=lambda r: (r.get("created_at") or "", r.get("conclusion") != "cancelled"))
     if run.get("status") != "completed":
         return Result("missing", repo, number, head,

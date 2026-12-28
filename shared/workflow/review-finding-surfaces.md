@@ -144,6 +144,17 @@ and the verdict's own conclusion every round.**
 
   One comment answers every round before it, so list each round's suggestions.
 
+  gha's `check-slide-overflow` and `check-pdf-margins` always conclude `success` and report in one PR comment that each preview build edits.
+  The checker blocks while that comment lists problems
+  ([#7716](https://github.com/Morrison-Lab/ai-config/issues/7716)).
+  Fix them and let the next preview clear the comment, or answer in a later PR comment that opens with this line:
+
+  ```text
+  Preview reports answered: the proof slide stays long because the class follows it as one unit.
+  ```
+
+  A new preview build edits the comment again, so an answer covers only the report it follows.
+
   One surface stays outside it.
   A body carrying findings under no parsable verdict *is* fetched, and
   simply not counted, because the verdict scan has nothing to key on.
@@ -213,6 +224,8 @@ and the verdict's own conclusion every round.**
   with `Suppressed findings:` and says what you did with each.
 - **Do:** answer a Claude review's suggestions with a later PR comment that opens
   with `Suggestions answered:` and says what you did with each.
+- **Do:** answer a slide-overflow or PDF-margin report you do not fix with a later PR
+  comment that opens with `Preview reports answered:` and says why each item stays.
 - **Don't:** report clean on a zero thread count, however many checks are
   green.
 - **Don't:** treat an empty review body as an all-clear without checking the

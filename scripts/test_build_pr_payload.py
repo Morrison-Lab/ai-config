@@ -176,6 +176,7 @@ def test_comments_mapped():
         {
             "body": "looks good",
             "created_at": "2026-09-01T13:00:00Z",
+            "updated_at": "2026-09-01T14:00:00Z",
             "author_association": "MEMBER",
             "user": {"login": "carol"},
         }
@@ -185,6 +186,7 @@ def test_comments_mapped():
     )
     comment = payload["pr"]["comments"][0]
     check("comment body mapped", comment["body"] == "looks good")
+    check("comment edit time mapped", comment["updatedAt"] == "2026-09-01T14:00:00Z")
     check("comment author login mapped to nested author.login", comment["author"]["login"] == "carol")
     check("comment authorAssociation mapped", comment["authorAssociation"] == "MEMBER")
 

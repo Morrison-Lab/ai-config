@@ -332,6 +332,7 @@ def build_payload(
         {
             "body": c.get("body") or "",
             "createdAt": c.get("created_at") or "",
+            "updatedAt": c.get("updated_at") or "",
             "authorAssociation": c.get("author_association") or "",
             "author": {"login": (c.get("user") or {}).get("login", "")},
         }

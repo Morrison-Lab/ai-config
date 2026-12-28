@@ -59,6 +59,7 @@ No check can tell a needed split from an excessive one, since a short slide is s
 
 - **Do:** after adding content to a page, read the `check-slide-overflow` comment for the current head, and for each slide it lists, make a change only if it improves the slide.
 - **Do:** leave a slide long, with a reason on the PR, when no change improves it.
+  Open that PR comment with `Preview reports answered:`, since `scripts/check-pr-fully-clean.py` blocks on an unanswered report ([#7716](https://github.com/Morrison-Lab/ai-config/issues/7716)).
 - **Don't:** shrink a figure, cut prose, or add slide breaks only to get a slide under the frame.
 - **Don't:** treat one fix as the one to try first.
 

@@ -128,6 +128,8 @@ A CLI's verdict never becomes an `Agent` call's `tool_result`, so the guard cann
 Prefix the push itself with `ALLOW_UNREVIEWED_PUSH=1` there, and say in the same reply which reviewer produced the verdict and why the subagent route was unavailable --- the override covers a push whose verdict the guard cannot check, not only a push with nothing to check.
 The same applies to a session whose reviewer is registered from a stale definition, which is the case on any rollout of a change to the persona itself.
 Where no second context is reachable at all, say so in the review itself rather than letting an inline pass be reported as a dispatched one.
+Post it on the pull request too, before the CI review runs: that no separate review happened and why, what you checked yourself, and the two or three claims that you are least able to judge in your own work.
+On one pull request where six subagent launches in a row failed as overloaded, the CI reviewer read such a comment and then checked every factual claim against its source ([ai-config#2094](https://github.com/Morrison-Lab/ai-config/issues/2094)).
 
 **A harness that always backgrounds the `Agent` tool is a fourth case where the guard cannot see a verdict it should, alongside no reviewer being registered, a stale reviewer definition, and a subagent's own transcript above --- and the guard's partial fix for this one has a specific extraction bug.**
 [`ai-config#3045`](https://github.com/Morrison-Lab/ai-config/issues/3045) tracks the general case: a harness whose `Agent` dispatch never returns synchronously, so the guard's own "dispatch in the foreground" remedy is unfollowable.

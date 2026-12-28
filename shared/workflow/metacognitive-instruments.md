@@ -572,3 +572,14 @@ population asserted to fall under it".
 
 A second five-instance set, 2026-09-02/04, is recorded there as "One session, five wrong conclusions drawn from artifacts that were all real".
 Those five do not all fall under this section --- two are [`verify-the-right-artifact`](verify-the-right-artifact.md) substitutions and one is a plain misread --- and the record is worth reading for what they share instead: in each, the erroneous step felt like *reading* the evidence rather than adding to it, which is what carried every one of them through self-review.
+
+## "Blocked until X" says two things you can check now
+
+A status report said that a check was red "until PR #1267 merges and #1265 syncs `main`" ([ai-config#1492](https://github.com/Morrison-Lab/ai-config/issues/1492)).
+The check was already green.
+PR #1267 held exactly what `main` already had, so merging it would have changed nothing.
+The sync was not needed either, because the check reads the merged result and not the branch.
+The future tense made all of this look like a schedule instead of a claim.
+
+- **Do:** before you write what will clear a blocker, read whether it still blocks, and what the named remedy would change (`git diff --stat origin/main <branch>`, or the condition the check tests).
+- **Don't:** repeat a blocker from an earlier report without reading its state again.

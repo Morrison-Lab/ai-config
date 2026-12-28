@@ -1022,6 +1022,11 @@ git worktree add /tmp/base <base-sha> &&
 - **Don't:** re-run a query in your current working tree to check a number you
   are about to write about a query you ran before editing it.
 
+A job log does the same thing in one file.
+Its first few hundred lines set up the runner and hold words such as `error` and `version`, so `grep -i error <log> | head -20` shows only the setup.
+One session concluded from such a read that the endpoint returned only that part of the log, and told another agent so ([ai-config#1873](https://github.com/Morrison-Lab/ai-config/issues/1873)).
+Start from the end, or from the first `##[error]` line.
+
 The tell is structural rather than topical:
 **a capped result whose hit count equals the cap is a truncated result**, and a
 truncated result supports no claim about anything the cap did not reach.

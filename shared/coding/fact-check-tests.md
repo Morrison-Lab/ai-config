@@ -798,6 +798,12 @@ not behave the same way.
 
 - **Do:** run both mutations --- revert, and over-broaden --- on every
   predicate a fix adds that decides between two outcomes.
+- **Do:** count the failures as well: when you add one case for each of N
+  changed places, the mutation of all N must fail exactly N cases.
+  A shortfall names a case that tests nothing.
+  Six patterns were fixed with six new controls, the reverting mutation failed
+  five, and that five stood in the pull request's own table until a reviewer
+  asked about the sixth ([ai-config#1901](https://github.com/Morrison-Lab/ai-config/issues/1901)).
 - **Do:** build the over-broaden fixture to sit in the specific gap the
   wider predicate opens, since that is also the fixture a negative control
   needs to prove itself against.

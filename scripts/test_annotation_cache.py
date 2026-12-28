@@ -124,6 +124,14 @@ check("a copy of a copy is traced to the original",
       ac.copied_check_runs.restore(third, [*first, *second, *third])[0]["id"] == 1)
 
 
+twins = [job(41, "twin", "T1", 3), job(42, "twin", "T1", 0)]
+check("a same-named job of the same attempt is not an original",
+      [r["id"] for r in ac.copied_check_runs.restore(twins, twins)] == [41, 42])
+copies = [job(51, "twin", "T1", 0), job(52, "twin", "T1", 0)]
+check("one original goes to one of two same-named copies",
+      sorted(ac.expected_count(r) for r in ac.copied_check_runs.restore(copies, [*twins, *copies])) == [0, 3])
+
+
 def rerun_api(path):
     if "/commits/" in path:
         return {"check_runs": [*first, *second] if "filter=all" in path else second}

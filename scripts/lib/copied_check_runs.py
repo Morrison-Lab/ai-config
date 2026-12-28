@@ -32,16 +32,23 @@ def restore(latest, every):
 
     *every* is the same commit's check runs with `filter=all`. The id changes
     because a check run's annotations are read by its id.
+
+    Two jobs of one attempt can share a name and a start second. So a check run
+    that *latest* holds itself is never an original, and each original is given
+    to one copy only: no annotation is counted twice, and none is lost.
     """
-    holders = {}
+    current = {run.get("id") for run in latest}
+    originals = {}
     for run in every:
         key = _key(run)
-        if key and _count(run) and run["id"] > holders.get(key, {"id": 0})["id"]:
-            holders[key] = run
+        if key and _count(run) and run["id"] not in current:
+            originals.setdefault(key, []).append(run)
     out = []
     for run in latest:
-        holder = None if _count(run) else holders.get(_key(run))
-        if holder and holder["id"] < run["id"]:
+        holder = None
+        if not _count(run) and originals.get(_key(run)):
+            holder = originals[_key(run)].pop()
+        if holder:
             run = {**run, "id": holder["id"],
                    "output": {**(run.get("output") or {}), "annotations_count": _count(holder)}}
         out.append(run)

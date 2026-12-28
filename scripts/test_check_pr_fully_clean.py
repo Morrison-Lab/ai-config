@@ -2679,6 +2679,10 @@ def main() -> int:
           checker.classify_verdict(
               "### Verdict\nNeeds more work: None.\n- But the cache is never cleared.\n")
           == "not-clean")
+    check("a list item 'But' after a subheading's text keeps the finding (#5389)",
+          checker._unresolved_finding_pattern(
+              "## Nits\n\nNone.\n\n#### Details\n\nSome text\n"
+              "- But the cache is never cleared.\n") is not None)
     check("a defect 'before this guard' keeps the finding (#5389)",
           checker._unresolved_finding_pattern(
               "### Findings\n\nNone. The parser crashes before this guard runs.\n")

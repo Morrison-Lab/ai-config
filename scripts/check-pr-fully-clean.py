@@ -4110,6 +4110,17 @@ def _states_defect(text: str) -> bool:
     return bool(_DEFECT_CLAUSE.search(_PARAGRAPH_BREAK.sub(".\n\n", closed)))
 
 
+def _objects_later(text: str, start: int, end: int) -> bool:
+    """Return whether text[start:end], after a negation, states a defect or a contrast.
+
+    Both readers of a section's rest use this, so that they see the same cases.
+    """
+    # The period ends a negation written without one: "None", then a new line.
+    return (_states_defect(". " + text[start:end])
+            or bool(_BLOCK_LINE_CONTRAST.search(text, start, end))
+            or bool(_LATER_PARAGRAPH_CONTRAST.search(text, start, end)))
+
+
 def _negation_clears(pattern: "re.Pattern[str]", text: str, start: int) -> bool:
     """Return whether the text at *start* denies the phrase before it.
 
@@ -4128,20 +4139,13 @@ def _negation_clears(pattern: "re.Pattern[str]", text: str, start: int) -> bool:
     if _BOLD_LABEL_LINE.match(text, text.rfind("\n", 0, start) + 1):
         section_end = _bold_section_end(text, start, section_end)
     negation = pattern.search(suffix[:section_end - start])
-    if not negation:
-        return False
-    # The period ends a negation written without one: "None", then a new line.
-    if _states_defect(". " + text[start + negation.end():section_end]):
-        return False
-    if _BLOCK_LINE_CONTRAST.search(text, start + negation.end(), section_end):
+    if not negation or _objects_later(text, start + negation.end(), section_end):
         return False
     if section_end <= paragraph_end or paragraph_end >= len(text):
         return True
     if not _PARAGRAPH_BREAK.match(text, paragraph_end):
         return False
-    if section_end == limit < len(text):
-        return False
-    return not _LATER_PARAGRAPH_CONTRAST.search(text, paragraph_end, section_end)
+    return not section_end == limit < len(text)
 
 
 # Deliberately narrow. An over-broad CLEAN pattern is the dangerous direction:
@@ -5280,9 +5284,8 @@ def _findings_section_resolves_empty(
         # A section that runs past *limit* was not read to its end.
         if not bold_heading and end > cut and (
                 end == limit < len(scan_body)
-                or _states_defect(scan_body[cut:end])
                 or _NEXT_PARAGRAPH_CONTRAST.match(scan_body, cut, end)
-                or _LATER_PARAGRAPH_CONTRAST.search(scan_body, cut, end)):
+                or _objects_later(scan_body, cut, end)):
             return False
         section = section[:next_heading.start()]
     # A code span or quote is blanked in the scan text, so "- Clean `x leaks`"

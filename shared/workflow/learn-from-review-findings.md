@@ -290,6 +290,19 @@ The same probe returned a confirmation as well as a defect, establishing that `G
 A third family --- the GitHub MCP write tools, which reach a remote branch with no `git push` for the guard to see --- was found by a dispatched `adversarial-reviewer` subagent rather than by `claude-review`, and is filed as [#1929](https://github.com/Morrison-Lab/ai-config/issues/1929).
 That one is worth reading as evidence for the rule rather than against it: a different reviewer searched a different family, which is what makes family coverage a property of who looked rather than of how hard.)
 
+## Accepting a finding does not vouch for its example
+
+A finding is a claim about your diff, which you can check by reading the diff.
+Its example is often a claim about the rest of the repository, which the reviewer may have sampled.
+Agreeing with the finding makes the example feel checked too.
+
+- **Do:** check each file, count or name in the example before you copy it into the fix.
+- **Do:** replace a named instance of a set with the command that lists the set ([`derive-dont-enumerate`](derive-dont-enumerate.md)).
+- **Don't:** paste a reviewer's example because you accepted the point it supports.
+
+(Measured 2026-09-10 on [#3552](https://github.com/Morrison-Lab/ai-config/pull/3552): the finding was right, and one of the two scripts it named as untested had a test that `validate.yml` ran, so the copied sentence was false.
+[#3555](https://github.com/Morrison-Lab/ai-config/issues/3555).)
+
 ## A later round can find a defect in the FIX rather than in the original code
 
 Every rule above treats a review round as scrutiny of the diff you set out to write.

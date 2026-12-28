@@ -8,6 +8,7 @@ Tests:
 4. Review prose containing modifier variations like "No major changes requested".
 5. Robust handling of None author objects in review payloads.
 """
+import base64
 import contextlib
 import importlib.util
 import io
@@ -13515,6 +13516,42 @@ def _test_opencode_ci_read():
         code, lines = run_cloud([named_review(commit)])
         check(f"ai-config#3508: a payload naming {label} gets no note",
               code == 0 and lines[-1] == gate_line and not mismatch(lines))
+
+    # ai-config#5254: a finding on a line past the end of its file is noted.
+    def cited(*findings):
+        return (None, "", '<!-- review-data: ' + json.dumps(
+            {"schema_version": "1.1", "verdict": "NOT_CLEAN", "findings": list(findings)}) + " -->",
+                "", "", "github-actions[bot]")
+
+    reads = []
+
+    def served(path):
+        reads.append(path)
+        if "gone" in path:
+            raise RuntimeError("404")
+        text = b"" if "empty" in path else b"line\n" * 53
+        return {"encoding": "base64", "content": base64.b64encode(text).decode()}
+
+    with patch.object(checker, "_gh_api_json", served), \
+            patch.object(checker.shutil, "which", lambda name: "/bin/gh"):
+        def past_end(*findings):
+            return checker._past_end_notes([cited(*findings)], TEST_REPO, head_sha)
+
+        notes = past_end({"file": "a b.qmd", "line": 150}, {"path": "a b.qmd", "line": 54},
+                         {"file": "a b.qmd", "line": 53})
+        check("ai-config#5254: lines 150 and 54 of a 53-line file are noted, and 53 is not",
+              len(notes) == 2 and "a b.qmd:150" in notes[0] and "53 line(s)" in notes[0]
+              and "a b.qmd:54" in notes[1] and all(n.startswith("NOTE:") for n in notes))
+        check("ai-config#5254: each file is read once, at the head, with its path quoted",
+              reads == [f"repos/{TEST_REPO}/contents/a%20b.qmd?ref={head_sha}"])
+        check("ai-config#5254: any line of an empty file is past its end",
+              len(past_end({"file": "empty.md", "line": 1})) == 1)
+        check("ai-config#5254: nothing is noted for a file that cannot be read or a finding with no line",
+              not past_end({"file": "gone.md", "line": 9}, {"file": "x.md"}, "prose",
+                           {"file": "x.md", "line": True}, {"line": 900}, {"file": "x.md", "line": "900"}))
+    with patch.object(checker.shutil, "which", lambda name: None):
+        check("ai-config#5254: with no gh, the check is skipped",
+              checker._line_count(TEST_REPO, head_sha, "x.md") is None)
 
     # ai-config#4426: a payload that does not say clean withholds the prose's.
     ready = "### Verdict\n\n**Ready for merge.**\n\n"

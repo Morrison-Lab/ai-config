@@ -29,12 +29,18 @@ Morrison-Lab maintains focused notes repositories, each with a standardized 3-le
 | `psc` | `Morrison-Lab/psc` | Principles of Scientific Computing | Coding style (R and Python), coding practices, version control and GitHub, continuous integration, reproducible environments, Quarto, Unix, code publication |
 | `pdv` (old name `vds`) | `Morrison-Lab/pdv` | Principles of Data Visualization | Figure rules: colors, interactive figures (sliders, fixed axes, control placement, layer toggles), plots for binary outcomes |
 | `mcs` | `Morrison-Lab/mcs` | Math for Computer Science | Logic and proof writing, sets, functions, number systems, relations, induction, growth rates, algorithms, notation |
-| `ids` | `Morrison-Lab/ids` | Information Theory for Data Science | Entropy, cross-entropy, Kullback–Leibler divergence, mutual information |
+| `itds` (old name `ids`) | `Morrison-Lab/itds` | Information Theory for Data Science | Entropy, cross-entropy, Kullback–Leibler divergence, mutual information |
 | `acc` (old name `ccds`) | `Morrison-Lab/acc` | Algorithmic Computability and Complexity | Models of computation, computability, running time and big-O growth rates, P vs NP and reductions |
+| `dsc` | `Morrison-Lab/dsc` | Discrete Structures for Computing | Relations, graphs, trees, state machines and finite automata |
+| `ifp` | `Morrison-Lab/ifp` | Introduction to Functional Programming | Functional programming in Racket |
+| `afl` | `Morrison-Lab/afl` | Automata and Formal Languages | Automata and formal languages |
+| `dsa` | `Morrison-Lab/dsa` | Data Structures and Algorithms | Data structures and algorithms |
 | `dds` | `Morrison-Lab/dds` | Deep Learning | Neural networks, backpropagation, training deep models |
 | `cie` | `Morrison-Lab/cie` | Causal Inference in Epidemiology | Causal inference for epidemiology, the complement of `win` |
 
 Three of these repos are **guides**, whose rules every repo follows, not only places to send content: `psw` for prose, `psc` for code, and `pdv` for figures. `hooks/require-psw-rules.py` and `hooks/require-guide-rules.py` deny an edit of that kind until the session has read the guide’s core pages. For `psc`, read the rendered page or the subfiles that cover the edit: its chapter `.qmd` files hold only include lines and do not count. The rest hold course content.
+
+The hooks and scripts read the same repositories from [`scripts/lib/notes_repos.py`](../../scripts/lib/notes_repos.py): when you add a row here, add the name there too ([ai-config#7706](https://github.com/Morrison-Lab/ai-config/issues/7706)).
 
 *(Note: `cai` / `config-ai` routes AI configuration and agent policies to `ai-config`.)*
 

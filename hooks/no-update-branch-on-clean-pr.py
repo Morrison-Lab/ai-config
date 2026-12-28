@@ -46,6 +46,8 @@ shared/workflow/clean-is-a-snapshot.md carries them:
 - a `gh pr update-branch` given a branch name or no PR, or given a bare
   number after a `cd` or inside a `bash -c` string, since the PR or the
   directory its repository comes from is then unknown;
+- a `cd` or `export` in one stage of a pipeline (`cd ../x | cat; ...`), which
+  bash keeps inside that stage and this hook does not (ai-config#5680);
 - the holes shellcmd.py's own docstring lists, such as `xargs`, `eval`, and
   a wrapper chain longer than its look-ahead window;
 - a script a shell reads from a heredoc (`bash <<'EOF'`), since heredoc

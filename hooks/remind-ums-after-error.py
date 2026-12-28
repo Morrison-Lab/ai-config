@@ -131,6 +131,16 @@ _ADMISSION_RE = re.compile(
     # New evidence against one's own claim (ai-config#3051).
     | \bcontradict(?:s|ed|ing)?\s+(?:my|our)\s+(?:own\s+)?(?:earlier|previous|prior|last)\s+
         (?:claim|statement|report|answer|assertion|reading|count|conclusion)s?\b
+    # A conceded better answer (ai-config#6852): "that's better than my
+    # answer". The noun is required, since "better than my laptop" concedes
+    # nothing, and a question asks rather than concedes.
+    | \b(?:that|this|it|yours|(?:your|the\s+(?:user['\u2019]s|reviewer['\u2019]s))\s+\w+)
+        (?:['\u2019]s|\s+(?:is|was))\s+(?:\w+\s+)?better\s+than\s+
+        (?:(?:my|mine)(?:\s+(?:earlier|first|original|previous|initial|own))?\s+
+           (?:answer|suggestion|recommendation|proposal|pick|choice|approach|plan|idea|fix|draft)\b
+          |(?:what\s+)?i\s+(?:suggested|recommended|proposed|said|picked|chose)\b)
+        (?![^\n.!?]*\?)
+    | \byours\s+(?:is|was)\s+(?:\w+\s+)?better\s+than\s+mine\b(?![^\n.!?]*\?)
     # Three plain ways to own a mistake (ai-config#2446). "I caused" and
     # "I made" need an object, and an "error message" is not an error.
     | \bi\s+caused\s+(?:a|an|the|this|that|it)\b

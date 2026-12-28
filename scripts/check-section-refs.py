@@ -66,17 +66,22 @@ def norm(text: str) -> str:
     return " ".join(text.strip(" .:;,\u2014-").split())
 
 
+def prose_only(markdown: str) -> str:
+    """`markdown` with each line of a code fence blank, so line numbers hold."""
+    kept: list[str] = []
+    fence = None
+    for line in markdown.splitlines():
+        m = FENCE.match(line)
+        kept.append("" if m or fence else line)
+        if m:
+            fence = None if fence == m.group(1) else (fence or m.group(1))
+    return "\n".join(kept)
+
+
 def title_lines(markdown: str) -> list[tuple[int, int, str]]:
     """(line number, level, normalized title) of each heading and bold lead."""
     found: list[tuple[int, int, str]] = []
-    fence = None
-    for number, line in enumerate(markdown.splitlines(), 1):
-        m = FENCE.match(line)
-        if m:
-            fence = None if fence == m.group(1) else (fence or m.group(1))
-            continue
-        if fence:
-            continue
+    for number, line in enumerate(prose_only(markdown).splitlines(), 1):
         m = HEADING.match(line)
         if m:
             level = len(line) - len(line.lstrip("#"))
@@ -102,8 +107,9 @@ def section_end(at: tuple[int, int, str], known: list[tuple[int, int, str]]) -> 
 def wrong_directions(markdown: str):
     """Yield (line number, quote, problem) for each pointer that misses."""
     known = title_lines(markdown)
-    for m in POINTER.finditer(markdown):
-        line = markdown.count("\n", 0, m.start()) + 1
+    prose = prose_only(markdown)
+    for m in POINTER.finditer(prose):
+        line = prose.count("\n", 0, m.start()) + 1
         quote, way = m.group("q"), m.group("way")
         # A bold sentence that holds the pointer is not what it points at.
         hits = [t for t in known if t[0] != line and matches(quote, {t[2]})]

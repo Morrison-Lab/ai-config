@@ -674,8 +674,11 @@ def merge_tree_reader(base: Path, tree: str):
         for i in range(1, len(parts) + 1):
             link = "/".join(parts[:i])
             if link in links:  # a cycle runs out of hops and reads as missing
-                name = blob(link).decode("utf-8", "surrogateescape")
-                target = posixpath.normpath(posixpath.join(posixpath.dirname(link), name, *parts[i:]))
+                name = blob(link)
+                if name is None:  # listed, but its object cannot be read, as in a partial clone
+                    return None
+                target = posixpath.normpath(posixpath.join(
+                    posixpath.dirname(link), name.decode("utf-8", "surrogateescape"), *parts[i:]))
                 return read(target, hops - 1) if hops else None
         return blob(path)
 

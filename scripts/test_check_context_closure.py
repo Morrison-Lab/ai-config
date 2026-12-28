@@ -1572,10 +1572,13 @@ with tempfile.TemporaryDirectory() as tmp:
     (repo / "docs").mkdir()
     (repo / "docs" / "deep.md").write_text("d" * 200, encoding="utf-8")
     (repo / "short").symlink_to("docs")
+    (repo / "lost.md").symlink_to("a-target-no-other-object-names.md")
     (repo / os.fsdecode(b"caf\xe9.txt")).write_text("latin-1 name\n", encoding="utf-8")
     (base / "spin").symlink_to("spin")  # outside the repo
     git("add", "docs", "short", ".", ":!.ai-config", cwd=repo)
     git("commit", "-qm", "links", cwd=repo)
+    lost = git("rev-parse", "links:lost.md", cwd=repo)
+    (repo / ".git" / "objects" / lost[:2] / lost[2:]).unlink()
     linked, no_pins = ccc.merge_tree_reader(repo, "links")
     check("--merge-result: a link inside the pinned submodule is read as its target (#5380)",
           linked(".ai-config/alias.md") == b"s" * 200)
@@ -1583,6 +1586,8 @@ with tempfile.TemporaryDirectory() as tmp:
           linked("short/deep.md") == b"d" * 200)
     check("--merge-result: a missing file under a linked folder is still missing",
           linked("short/none.md") is None and linked("docs/deep.md") == b"d" * 200 and no_pins == [])
+    check("--merge-result: a link whose object cannot be read is missing, not a crash",
+          linked("lost.md") is None)
     check("--merge-result: an import into a loop on disk reads as missing (#5380)",
           linked("../spin/x.md") is None)
     check("--merge-result: a file name that is not UTF-8 is listed, not a crash (#5380)",

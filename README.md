@@ -822,6 +822,7 @@ The service runs the script at `~/.local/share/ai-config/hooks/`.
 From a clone, the installer makes that a link to the clone's own script, so a `git pull` updates it.
 From a linked worktree or a plugin cache, which can disappear, it is a copy, with the modules that the script imports beside it.
 A running monitor stops when its script changes, and the service starts it again with the new code ([#3857](https://github.com/Morrison-Lab/ai-config/issues/3857)).
+Under the cron entry, which runs only at a restart of the computer, the next prompt of an agent session starts it.
 
 On Windows the same command registers a Task Scheduler job
 (`ai-config-pr-monitor`, every five minutes) instead of systemd/cron, and

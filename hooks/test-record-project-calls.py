@@ -130,6 +130,25 @@ def main():
     long_text = call_ledger.clipped("a" * 9_000 + "END", call_ledger.MAX_TEXT)
     check("a long answer keeps both ends", (len(long_text) < 8_100, long_text[0], long_text[-3:]),
           (True, "a", "END"))
+    middle = '"mergeable": false, "mergeable_state": "dirty"'
+    for case, state, want in (("dirty", middle, "deny"), ("clean", middle.replace("false", "true").replace("dirty", "clean"), "pass")):
+        with tempfile.TemporaryDirectory() as folder:
+            answer = {"stdout": "{" + "a" * 9_000 + state + "b" * 9_000 + "}", "stderr": ""}
+            record(folder, "status?", bash(READ, answer))
+            check(f"a {case} state in the middle of a long answer is kept", verdict(READY, folder), want)
+    with tempfile.TemporaryDirectory() as folder:
+        record(folder, "status?", bash(READ))
+        path = os.path.join(folder, "s-1.jsonl")
+        # A folder in the way of the file is an error that holds for root too.
+        os.remove(path)
+        os.mkdir(path)
+        run("record-project-calls.py", {"hook_event_name": "UserPromptSubmit", "prompt": "and now?"}, folder)
+        check("an unwritable file does not stop the prompt", os.path.isdir(path), True)
+    with tempfile.TemporaryDirectory() as folder:
+        record(folder, "status?", bash(READ))
+        call_ledger.os.environ["AI_CONFIG_LEDGER_DIR"] = folder
+        call_ledger.forget_turn({"session_id": "s-1"})
+        check("a prompt that was not recorded leaves no older turn to read", verdict(READY, folder), "notice")
     check("a Bash answer gives both streams",
           call_ledger.response_text({"stdout": "out", "stderr": "err"}), "out\nerr")
     bad = subprocess.run([sys.executable, os.path.join(HERE, "record-project-calls.py")], input="not json",

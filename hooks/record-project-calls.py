@@ -10,8 +10,9 @@ read there instead (ai-config#6772).
 
 Why not deny: it keeps a record and has nothing to refuse (ai-config#6772).
 
-It runs only in a project thread, prints nothing, and on any error records
-nothing, which leaves those hooks with their notice.
+It runs only in a project thread and prints nothing. On any error it records
+nothing, and a prompt it could not record also removes the last turn's file,
+which leaves those hooks with their notice.
 """
 import json
 import os
@@ -23,11 +24,17 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath
 
 def main() -> int:
     try:
-        from call_ledger import record
+        from call_ledger import forget_turn, record
 
         payload = json.load(sys.stdin)
-        if isinstance(payload, dict):
+        if not isinstance(payload, dict):
+            return 0
+        try:
             record(payload)
+        except Exception:
+            if payload.get("hook_event_name") == "UserPromptSubmit":
+                forget_turn(payload)
+            raise
     except Exception as exc:
         print(f"record-project-calls: {type(exc).__name__}: {exc}; not recorded", file=sys.stderr)
     return 0

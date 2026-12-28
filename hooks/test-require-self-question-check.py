@@ -33,7 +33,8 @@ YES = (BARE + "\n**Should I have asked myself this?** Yes: the refusal was a sig
 YES_NO_LINK = BARE + ASKED + "Yes: I will be more careful from now on."
 
 # (name, prompts and posts in order, the post judged, denied?, options); a post in
-# the list is a (text, update_type) pair, with a tool third when it is not post_message.
+# the list is a (text, update_type) pair of a post that went out; a third item names another
+# tool, and a fourth another event.
 CASES = [
     ("an answer with no check denies", [WHY], BARE, True, {}),
     ("a question with no question mark denies", [WHERE], BARE, True, {}),
@@ -54,6 +55,8 @@ CASES = [
      True, {}),
     ("a check in double quotes denies", [WHY],
      BARE + ' Write "Should I have asked myself this? No: only you know it."', True, {}),
+    ("a check in curly quotes denies", [WHY],
+     BARE + " Write \u201cShould I have asked myself this? No: only you know it.\u201d", True, {}),
     ("a check in an indented block denies", [WHY],
      BARE + "\n\n    Should I have asked myself this? No: only you know it.", True, {}),
     ("the other word order passes", [WHY], NO.replace("asked myself this", "thought of that question myself"),
@@ -62,6 +65,10 @@ CASES = [
     ("a question back to the user passes", [WHY], "Which repo do you mean?", False, {"kind": "needs_you"}),
     ("a needs_you post that asks nothing denies", [WHY], "It waits for your merge.", True, {"kind": "needs_you"}),
     ("a post after the check passes", [WHY, (NO, "result")], BARE, False, {}),
+    ("a refused post settles nothing", [WHY, (NO, "result", POST, "PreToolUse")], BARE, True, {}),
+    ("another person's question passes", [WHY.replace('from="human"', 'from="human" trust="peer"')], BARE, False, {}),
+    ("the user's trusted question denies", [WHY.replace('from="human"', 'from="human" trust="principal"')], BARE,
+     True, {}),
     ("a new question after the check denies", [WHY, (NO, "result"), WHERE], BARE, True, {}),
     ("history in an instruction's wake asks nothing", [WHY, (NO, "result"), LATER], "Merged.", False, {}),
     ("history in an event's wake asks nothing", [WHY, (NO, "result"), LATER_CI], "Merged.", False, {}),
@@ -81,6 +88,8 @@ CASES = [
      {"tool": "mcp__hearthbot__edit_message"}),
     ("a question about the failure is no cause", [], "My first try was refused. Why did that happen?", True, {}),
     ("that is why passes", [], "It had no Intake line, and that's why my first try was refused.", False, {}),
+    ("a why inside the check is no cause", [],
+     "My first try was refused." + ASKED + "No: only you know why.", True, {}),
     ("a refusal with no cause denies", [], "My first try was turned down, so I started it again.", True, {}),
     ("a causeless failure in a progress post denies", [], "My second push failed. Trying again.", True,
      {"kind": "progress"}),
@@ -138,9 +147,9 @@ def prompt(text):
     return {"hook_event_name": "UserPromptSubmit", "session_id": "s-1", "prompt": text}
 
 
-def post(text, kind="result", tool=POST):
-    """A PreToolUse payload."""
-    return {"hook_event_name": "PreToolUse", "session_id": "s-1", "tool_name": tool,
+def post(text, kind="result", tool=POST, event="PostToolUse"):
+    """A payload for a post."""
+    return {"hook_event_name": event, "session_id": "s-1", "tool_name": tool,
             "tool_input": {"text": text, "update_type": kind}}
 
 
@@ -149,7 +158,7 @@ def denies(events, text, kind="result", tool=POST, env=None):
     with tempfile.TemporaryDirectory() as folder:
         for event in events:
             run(prompt(event) if isinstance(event, str) else post(*event), folder, True)
-        out = run(post(text, kind, tool), folder, True, env)
+        out = run(post(text, kind, tool, "PreToolUse"), folder, True, env)
     if not out:
         return False
     answer = json.loads(out)["hookSpecificOutput"]
@@ -166,9 +175,9 @@ def main():
                 out = run(prompt(text), folder, False)
                 results.append((f"question={want}: {text[:50]!r}", ("Should I have asked myself this?" in out) == want))
         run(prompt(WHY), folder, False)
-        results.append(("a terminal question owes nothing", run(post(BARE), folder, True) == ""))
+        results.append(("a terminal question owes nothing", run(post(BARE, event="PreToolUse"), folder, True) == ""))
         results.append(("bad input fails open", run("not json", folder, False) == ""))
-        nameless = {**post(BARE), "session_id": ""}
+        nameless = {**post(BARE, event="PreToolUse"), "session_id": ""}
         results.append(("no session id fails open", run(nameless, folder, True) == ""))
     failed = [name for name, ok in results if not ok]
     for name in failed:

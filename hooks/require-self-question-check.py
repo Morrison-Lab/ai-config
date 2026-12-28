@@ -24,8 +24,8 @@ unless the post
   issue that will raise the question next time (no-empty-promises.md); or
 - is marked `update_type: progress`; or
 - is marked `update_type: needs_you` and asks the user something back.
-Only the complete check settles what is owed. It counts when this hook passes
-the post, so one that another hook then refuses is settled too.
+Only the complete check settles what is owed, and it does so on PostToolUse, once
+the post has gone out, so a post that another hook refuses settles nothing.
 
 It also DENIES a post, progress posts and edits of a message included, that says
 the agent's own attempt was refused or failed ("my first try was turned down")
@@ -84,7 +84,7 @@ CHECK = re.compile(
     r"(?P<rest>.*?)(?=\n[ \t]*\n|\Z)",
     re.I | re.S)
 CODE = re.compile(r"^ {0,3}(```|~~~).*?^ {0,3}\1[^\n]*$|`[^`\n]*`|^ {0,3}>[^\n]*$"
-                  r"|^(?: {4}|\t)[^\n]*$|\"[^\"\n]*\"", re.M | re.S)
+                  r"|^(?: {4}|\t)[^\n]*$|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d", re.M | re.S)
 LINK = re.compile(r"https?://\S+|\]\([^)\s]+\)")
 
 OWN_FAILURE = re.compile(
@@ -134,6 +134,7 @@ def asked(text, polite_request):
 
 def causeless_failure(prose):
     """The words that report the agent's own failure in a post that gives no cause, or None."""
+    prose = CHECK.sub(" ", prose)  # its "only you know why" gives no cause
     for match in OWN_FAILURE.finditer(prose):
         if not (CAUSE.search(prose) or CAUSE_NEXT.match(prose, match.end())
                 or HYPOTHETICAL.search(prose[:match.start()])):
@@ -147,7 +148,9 @@ def users_words(prompt, typed_text):
     messages = MESSAGE.findall(prompt)
     # A wake repeats earlier messages as history, marked trigger="false".
     marked = any("trigger=" in attributes for attributes, _ in messages)
+    # Another person's or agent's message carries trust="peer" or trust="relay".
     bodies = [body for attributes, body in messages if 'from="human"' in attributes
+              and ("trust=" not in attributes or 'trust="principal"' in attributes)
               and (not marked or 'trigger="true"' in attributes)]
     if bodies:
         return typed_text("\n".join(html.unescape(body) for body in bodies))
@@ -202,7 +205,7 @@ def on_prompt(payload, status, correction):
 
 
 def on_post(payload, correction):
-    """The denial of this post, or None; a complete check settles what is owed."""
+    """The denial of this post, or None."""
     given = payload.get("tool_input") or {}
     text = str(given.get("text") or "")
     prose = correction.typed_text(text)
@@ -216,12 +219,9 @@ def on_post(payload, correction):
     if not path or not os.path.exists(path):
         return None
     problem = check_problem(text)
-    if problem is None:
-        os.remove(path)
+    if problem is None or EDIT.match(payload["tool_name"]):
         return None
     kind = given.get("update_type")
-    if EDIT.match(payload["tool_name"]):
-        return None
     if kind == "progress" or (kind == "needs_you" and re.search(r"\?(?=[\s*_)]|$)", prose)):
         return None
     with open(path, encoding="utf-8") as fh:
@@ -232,6 +232,13 @@ def on_post(payload, correction):
         "question yourself, and if so, how you will ask yourself those kinds of questions in the future.\" After "
         "the answer, add " + FORM + " See shared/workflow/ask-it-yourself-first.md. A post that only reports work "
         f"under way passes as `update_type: progress`. {OVERRIDE}=1 overrides.")
+
+
+def after_post(payload):
+    """Settle what is owed once a post with a complete check has gone out."""
+    path = owed_path(payload)
+    if path and os.path.exists(path) and check_problem(str((payload.get("tool_input") or {}).get("text") or "")) is None:
+        os.remove(path)
 
 
 def main():
@@ -247,7 +254,10 @@ def main():
             status = load_sibling(__file__, "no-status-line-answer-to-question.py", required=True)
             out = on_prompt(payload, status, correction)
         elif any(rx.match(str(payload.get("tool_name") or "")) for rx in (POST, EDIT)):
-            out = on_post(payload, correction)
+            if payload.get("hook_event_name") == "PostToolUse":
+                after_post(payload)
+            else:
+                out = on_post(payload, correction)
     except Exception as exc:
         print(f"require-self-question-check: {type(exc).__name__}: {exc}; not checked", file=sys.stderr)
         return 0

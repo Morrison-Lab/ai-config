@@ -2510,6 +2510,18 @@
             "why": "Ezra, 2026-12-09: a brief named his Mac, and Remote Control folder picks kept landing on cf463-02 because the Mac served no folder. PreToolUse denies start_remote_control when the brief names one computer and the folder path belongs to another (/Users/ is the Mac, /home/ a cf463 box); PostToolUse adds context when the answer names only computers the brief did not. See shared/workflow/lab-operating-rules.md#remote-control. Fails open on any parse trouble."
           }
         ]
+      },
+      {
+        "matcher": "mcp__hearthbot__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" require-self-question-check.py",
+            "timeout": 10,
+            "script": "require-self-question-check.py",
+            "why": "ai-config#7723: a complete self-question check settles the question only once its post has gone out, since another hook may refuse the post after the PreToolUse entry passes it. Never blocks."
+          }
+        ]
       }
     ],
     "PostToolUseFailure": [

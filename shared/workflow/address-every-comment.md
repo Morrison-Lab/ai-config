@@ -674,6 +674,7 @@ began, it is a stale re-raise, not a genuine disagreement.
 **The Claude review reads the diff and the files, not the PR body or the comments, so a finding it got wrong has to be answered where it can be read.**
 In [mlg#319](https://github.com/Morrison-Lab/mlg/pull/319) the review cited line 150 of a 53-line file.
 A line number past the end of the file is checkable (`wc -l` at the reviewed commit) and proves the finding is about text that is not there.
+`check-pr-fully-clean.py` prints a note for each such line in a review's structured findings, so read its notes before you act on the finding ([ai-config#5254](https://github.com/Morrison-Lab/ai-config/issues/5254)).
 Rebut it in a comment, quote the file's real length, and re-request the review with `/review`, which then reads the thread;
 a rebuttal alone never reaches the next round.
 A fact the review needs to judge the change belongs in the diff, such as a file comment or a commit, not only in the PR body.

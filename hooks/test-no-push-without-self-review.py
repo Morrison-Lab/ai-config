@@ -36,7 +36,7 @@ isolate_test_process()
 # Absolute, because every case runs the hook with `cwd` set to a throwaway
 # repository rather than the repo root. `realpath` rather than `abspath` for
 # the same reason the subject itself uses it (ai-config#2981): invoking this
-# suite against the hook's real registration path --
+# suite against the path a since-removed plugin registered the hook under --
 # `.claude/skills/ai-config-hooks/../../hooks/<name>.py`, the natural way to
 # reproduce that issue by hand -- collapses under `abspath` to
 # `<checkout>/.claude/hooks`, where no hook lives. Measured on the pre-fix
@@ -1337,7 +1337,7 @@ def symlinked_plugin_root_cases() -> tuple[int, int]:
     """The guard reached through a symlinked plugin root (ai-config#2981).
 
     An ai-config checkout carries `.claude/skills` as a symlink to its own
-    `skills/`, and the hooks-only skills-directory plugin registers each hook
+    `skills/`, and a since-removed hooks-only plugin registered each hook
     as `${CLAUDE_PLUGIN_ROOT}/../../hooks/<name>.py`. The interpreter opens
     that path through the filesystem, which walks the symlink and finds the
     real file -- so the hook runs. `os.path.abspath()` collapses the `..`

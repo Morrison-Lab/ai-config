@@ -7,8 +7,8 @@ sits in the path, so the difference is invisible in a checkout and decisive in
 an install.
 
 This corpus puts a symlink there by construction. An ai-config checkout carries
-`.claude/skills` as a symlink to its own `skills/`, and the hooks-only
-skills-directory plugin registers every hook as
+`.claude/skills` as a symlink to its own `skills/`, and a hooks-only
+skills-directory plugin (since removed, ai-config#3950) registered every hook as
 `${CLAUDE_PLUGIN_ROOT}/../../hooks/<name>.py`. The interpreter walks that
 `../../` THROUGH the symlink and opens the real file, so the hook runs and
 nothing looks wrong; `abspath` collapses the same `..` against the symlink's

@@ -185,7 +185,7 @@ build-time alternative.
 The paragraph above covers skills and commands.
 Hooks are different: `hooks/hooks.json` reaches Claude Code only through the ai-config **plugin**.
 Web sessions that open this checkout itself get it from the synced plugin (measured 2026-10-08, and again on 2026-12-22).
-A second, hooks-only plugin covered them before that
+A second, hooks-only plugin was written when they did not
 ([#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)), and has been removed
 ([#3950](https://github.com/Morrison-Lab/ai-config/issues/3950)).
 
@@ -911,7 +911,7 @@ So when adding a hook, resolve its own path with `os.path.realpath(__file__)`
 (or `Path(__file__).resolve()`), never `abspath`.
 `abspath` collapses `..` as text without consulting the filesystem, and this
 repo's `.claude/skills` is a symlink to its own `skills/`, so a hook reached
-through the skills-directory plugin registration computes its directory as
+through that link, as a since-removed plugin did, computes its directory as
 `<checkout>/.claude/hooks` --- a directory that exists and holds only
 `session-start.sh`, none of the Python hooks a sibling import would look for.
 A fail-closed guard then denies every command it can no longer classify, and a

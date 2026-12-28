@@ -189,8 +189,10 @@ JSONL for `"hookEvent"` and compare against the events the catalog declares.
 A hook that never registered produces the same observable as one that ran
 and approved.
 
-**The first fix was a hooks-only skills-directory plugin, parked since**
-([#2967](https://github.com/Morrison-Lab/ai-config/pull/2967)):
+**The first fix was a hooks-only skills-directory plugin, since removed**
+([#2967](https://github.com/Morrison-Lab/ai-config/pull/2967), [#3950](https://github.com/Morrison-Lab/ai-config/issues/3950)).
+The synced ai-config plugin now brings the hooks to these sessions (measured 2026-10-08, and again on 2026-12-22).
+How such a plugin works:
 any folder under `.claude/skills/` carrying `.claude-plugin/plugin.json`
 loads in place as `<name>@skills-dir`, no marketplace, no cache copy, no
 install step, and bundling no skills so the listing is not doubled.
@@ -242,9 +244,8 @@ ship a real generated file rather than a symlink.
 
 - **Do:** verify hook registration from the transcript's hook events, in
   the environment in question, before trusting any guard the corpus names.
-- **Do:** reach hooks in a checkout-as-project session through a
-  skills-directory plugin, and generate its manifest from the canonical
-  one.
+- **Do:** rely on the synced ai-config plugin for hooks in a session that
+  opens this checkout.
 - **Don't:** read a green skill listing as evidence the hooks loaded; the
   two arrive by different paths.
 - **Don't:** self-install the repo as a `directory` marketplace to get its

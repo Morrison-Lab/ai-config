@@ -129,9 +129,9 @@ least file an issue, instead of only rewording.
 
 
 def plugin_root() -> Path:
-    # This file lives at <root>/hooks/. CLAUDE_PLUGIN_ROOT is not used: the
-    # generated hooks-only plugin exports its own directory there, which
-    # holds no AGENTS.md.
+    # This file lives at <root>/hooks/. CLAUDE_PLUGIN_ROOT is not used:
+    # another plugin that runs this file exports its own directory there,
+    # which holds no AGENTS.md.
     return Path(__file__).resolve().parent.parent
 
 

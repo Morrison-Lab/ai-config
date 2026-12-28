@@ -10,8 +10,8 @@ A hook that reaches a sibling script or a data file computes its own directory f
 `os.path.abspath()` is the obvious call and is wrong here, because it collapses `..` **lexically** --- purely as text, without consulting the filesystem.
 
 That difference is invisible until a symlink sits in the path, and this corpus puts one there by construction.
-An ai-config checkout carries `.claude/skills` as a symlink to its own `skills/`, and the hooks-only skills-directory plugin registers every hook as `${CLAUDE_PLUGIN_ROOT}/../../hooks/<name>.py`.
-The harness resolves `CLAUDE_PLUGIN_ROOT` to `<checkout>/.claude/skills/ai-config-hooks`, the interpreter walks that `../../` **through** the symlink and opens the real file, and the hook runs normally --- so nothing about the failure looks like a path problem.
+An ai-config checkout carries `.claude/skills` as a symlink to its own `skills/`, and a hooks-only skills-directory plugin (since removed, ai-config#3950) registered every hook as `${CLAUDE_PLUGIN_ROOT}/../../hooks/<name>.py`.
+The harness resolved `CLAUDE_PLUGIN_ROOT` to `<checkout>/.claude/skills/ai-config-hooks`, the interpreter walked that `../../` **through** the symlink and opened the real file, and the hook ran normally --- so nothing about the failure looks like a path problem.
 `abspath` then collapses the same `..` against the symlink's own path and reports the hook's directory as `<checkout>/.claude/hooks`, a directory that exists and holds only `session-start.sh`.
 
 Measured 2026-09-13 in a worktree, against the real registration path:

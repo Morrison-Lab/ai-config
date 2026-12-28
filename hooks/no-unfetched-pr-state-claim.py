@@ -84,7 +84,9 @@ it reuses cannot load.
 
 In a claude.ai project thread, which keeps no transcript on disk, when
 `transcript_path` names no readable file (transcript_meta.transcript_readable;
-elsewhere a missing transcript is still judged strictly), no read can be seen, so a claim passes with a notice
+elsewhere a missing transcript is still judged strictly), the calls that
+record-project-calls.py wrote down are read instead (ai-config#6772). With no
+such record either, no read can be seen, so a claim passes with a notice
 naming the read the hook could not see, instead of a refusal that no read
 could lift (ai-config#6755).
 """
@@ -111,6 +113,7 @@ try:
     from shell_loops import expand_loops  # ai-config#6264
     from transcript_meta import is_real_user_turn as _is_user_turn  # ai-config#4983
     from transcript_meta import missing_transcript_context, transcript_readable  # ai-config#6755
+    from call_ledger import evidence_path  # ai-config#6772
     from review_verdict import is_review_verdict
     from sibling import load_sibling
 
@@ -646,7 +649,9 @@ def main() -> int:
         return 0
     path = payload.get("transcript_path") or ""
     tool_name = payload.get("tool_name")
-    if not transcript_readable(path):
+    # The recorded calls hold no reply text, so Stop still needs the transcript.
+    evidence = evidence_path(payload) if tool_name is not None else None
+    if not transcript_readable(path) and evidence is None:
         # No transcript, so no read this turn can be seen (ai-config#6755). At
         # Stop there is no message to judge either; at PreToolUse a claim
         # passes with a notice, rather than a refusal no read could lift.
@@ -676,6 +681,7 @@ def main() -> int:
         text = (inp.get("text") or inp.get("message")) if isinstance(inp, dict) else None
         if not isinstance(text, str) or not text.strip():
             return 0
+        path = evidence
         prs, pr_list, work, merge, _, turn = turn_reads(path)
     else:
         text = last_assistant_text(path)

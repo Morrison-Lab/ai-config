@@ -46,8 +46,10 @@ Limits, by design or not yet covered:
 
 In a claude.ai project thread, which keeps no transcript on disk, when
 `transcript_path` names no readable file (transcript_meta.transcript_readable;
-elsewhere a missing transcript is still judged strictly), the turn cannot be read, so a list passes with a notice
-naming the check the hook could not see (ai-config#6755).
+elsewhere a missing transcript is still judged strictly), the hook reads the
+calls that record-project-calls.py wrote down (ai-config#6772). With no such
+record either, a list passes with a notice naming the check the hook could not
+see (ai-config#6755).
 
 ALLOW_MERGE_LIST_WITHOUT_CONFLICT_CHECK=1 overrides. Fails open on parse
 trouble or when the sibling module cannot load.
@@ -118,14 +120,15 @@ FALLBACK = (
 
 
 try:
-    from transcript_meta import missing_transcript_context, transcript_readable
+    from call_ledger import evidence_path
+    from transcript_meta import missing_transcript_context
 except Exception as _exc:  # broken install: judge as before
-    print(f"no-merge-list-without-conflict-check: cannot load transcript_meta ({_exc})",
+    print(f"no-merge-list-without-conflict-check: cannot load scripts/lib ({_exc})",
           file=sys.stderr)
     missing_transcript_context = None
 
-    def transcript_readable(path):  # noqa: D103 -- assume readable, as before ai-config#6755
-        return True
+    def evidence_path(payload):  # noqa: D103 -- assume readable, as before ai-config#6755
+        return payload.get("transcript_path") or ""
 
 
 class BlindNotice:
@@ -319,10 +322,10 @@ def denial(payload):
     # repo-qualified ref with its number, so lds#12 and mlg#12 count as two.
     if len(refs) < 2:
         return None
-    path = payload.get("transcript_path") or ""
-    if not transcript_readable(path):
+    path = evidence_path(payload)
+    if path is None:
         # No transcript, no evidence either way (ai-config#6755): say so and let it through.
-        return BlindNotice(path)
+        return BlindNotice(payload.get("transcript_path") or "")
     repos, any_repo = turn_checks(path, sib)
     missing = unchecked(refs, repos, any_repo)
     return reason_for(missing) if missing else None

@@ -141,6 +141,8 @@ Both were right ([ai-config#3012](https://github.com/Morrison-Lab/ai-config/issu
 
 - **Do:** when a second measurement contradicts the first, list what each one took for granted (the environment, the code path, the way something was loaded, the platform) before you run either again.
 - **Do:** state such a condition beside the result it belongs to.
+- **Do:** when a reviewer's measurement contradicts yours, run yours again, and if both hold, record both with their conditions instead of deleting one.
+  A review called a claim fabricated because its own request returned 401 where the claim said 200, and both were right: only one of the two sessions went through a proxy that signs in for it ([ai-config#1498](https://github.com/Morrison-Lab/ai-config/issues/1498)).
 - **Don't:** assume that the first measurement was careless, or repeat it under the same condition, which gives the same answer and hides the difference.
 
 ## A re-measurement with a different instrument is a second measurement, not a correction

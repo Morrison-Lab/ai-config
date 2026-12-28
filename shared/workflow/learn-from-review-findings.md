@@ -474,6 +474,16 @@ holds.
 - **Don't:** conclude a class is covered because one member of it fired.
 - **Don't:** treat a correct diagnosis as evidence the edit implementing it is safe --- being right about the cause says nothing about the patch.
 
+## A fix can change what the unchanged text claims
+
+On one pull request, the second and third review rounds each found a defect that the round before had caused ([ai-config#1553](https://github.com/Morrison-Lab/ai-config/issues/1553)).
+One fix made an argument rest on a quantity that nothing in the section defined.
+The next fix added a third item under a heading that said "two separate things".
+Neither shows in the round's diff, because the sentence that became wrong was not edited.
+
+- **Do:** after a fix, read the whole section around it, and check its headings, its counts and each quantity the new text now depends on.
+- **Don't:** read only the changed lines, which is where this defect cannot be.
+
 ## A cosmetic pass over a paragraph is not a read of it
 
 A round whose brief is narrow and mechanical -- a red formatting check, a lint fix, a rename -- edits lines without engaging their content.
@@ -488,6 +498,16 @@ The reformat rewrote that line's neighbours and never engaged it.
 - **Do:** re-read a whole paragraph you reformat, and check it against any open finding on that file.
 - **Do:** treat a re-raised finding as evidence that the previous round's brief was too narrow, not that the reviewer is repeating itself.
 - **Don't:** count a mechanical edit as coverage of the lines it touched.
+
+## Withdraw a refuted cause instead of narrowing it
+
+A review refuted a sentence that blamed a leftover error on the bootstrap's narrow intervals.
+The rewrite said that the error "is a property of the bootstrap rather than of the generator" and, in the same sentence, that it was "not attributed further".
+The next round refuted that too ([ai-config#2031](https://github.com/Morrison-Lab/ai-config/issues/2031)).
+A weaker claim about a cause is still a claim about a cause, and nobody had measured either one.
+
+- **Do:** state what was seen, how large it was, and what measurement would settle the cause.
+- **Don't:** name a cause and say in the same breath that you are not attributing one.
 
 ## Retracting a claim means sweeping every surface it reached, not just the source
 

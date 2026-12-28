@@ -1967,6 +1967,11 @@ On a diff that adds to an `AGENTS.md`, measure the file at the head commit, and 
 `hooks/warn-agents-md-over-cap.py` misses a change made by a shell command or a merge.
 See [`context-budget`](../../shared/workflow/context-budget.md) and [ai-config#4684](https://github.com/Morrison-Lab/ai-config/issues/4684).
 
+## Text cut by an edit
+
+On a diff that moves or cuts Markdown, read the end of the section before the cut and the start of the one after it, and flag a sentence, list item or heading that lost its beginning or its end.
+`scripts/check-heading-structure.py` fails only two signs of this: a heading with unpaired backticks, and an indented line directly under a heading ([ai-config#1972](https://github.com/Morrison-Lab/ai-config/issues/1972)).
+
 ## Corrected value that stays elsewhere
 
 On a diff that changes a figure, a tag, a version or a repository name, search the whole tree for the old value, and flag each place that is now wrong.

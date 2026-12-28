@@ -336,6 +336,8 @@ Two lightweight checks keep the skill catalog well-formed:
   markdown links) on every push and PR.
   `check-links.py` also fails a `#fragment` (alone, or on a link to a Markdown file or a directory's README) that names no heading or HTML anchor in its target.
   On a "(no such heading)" report, point the link at the heading's current slug, or restore the heading ([`reorganize-prose`](shared/writing/reorganize-prose.md#do-and-dont)).
+  `scripts/check-heading-structure.py` fails a heading whose backticks do not pair up, or that has an indented line directly under it.
+  Both are signs that an edit cut the text there, so compare the place with the last version ([#1972](https://github.com/Morrison-Lab/ai-config/issues/1972)).
 - **Pre-commit** (`.pre-commit-config.yaml`) adds local secret-scanning
   ([gitleaks](https://github.com/gitleaks/gitleaks)) plus the same two
   validators. Enable once with `pre-commit install`.

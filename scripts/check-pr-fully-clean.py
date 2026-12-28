@@ -4038,13 +4038,18 @@ _NEXT_PARAGRAPH_CONTRAST = re.compile(
     + r"(?:but|however|though|although|except))" + _WORD_END,
     re.IGNORECASE,
 )
+# The same in a list item or quote that follows with no blank line.
+_BLOCK_LINE_CONTRAST = re.compile(
+    r"\n" + _BLOCK_START + _MARKER_OPENERS
+    + r"(?:but|however|though|although|except)" + _WORD_END, re.IGNORECASE)
 # The same at the start of any paragraph after the position searched from.
 _LATER_PARAGRAPH_CONTRAST = re.compile(
     r"\n[ \t]*\r?\n" + _NEXT_PARAGRAPH_CONTRAST.pattern, re.IGNORECASE)
 _ATX_HEADING = re.compile(r"^ {0,3}(#{1,6})(?=[ \t])[^\r\n]*", re.MULTILINE)
 
 _BOLD_LABEL_LINE = re.compile(r"[ \t]*\*\*")
-_LABEL_AND_FIRST_LINE = re.compile(r"[^\n]*\s*[^\n]*")
+# The rest of the label's line, and the next line only when that rest is markup.
+_LABEL_AND_FIRST_LINE = re.compile(r"(?:[^\w\n]*\n\s*)?[^\n]*")
 
 
 @functools.lru_cache(maxsize=4)
@@ -4127,6 +4132,8 @@ def _negation_clears(pattern: "re.Pattern[str]", text: str, start: int) -> bool:
         return False
     # The period ends a negation written without one: "None", then a new line.
     if _states_defect(". " + text[start + negation.end():section_end]):
+        return False
+    if _BLOCK_LINE_CONTRAST.search(text, start + negation.end(), section_end):
         return False
     if section_end <= paragraph_end or paragraph_end >= len(text):
         return True

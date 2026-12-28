@@ -2671,6 +2671,14 @@ def main() -> int:
           checker._unresolved_finding_pattern(
               f"**Nits**\n\n**None.**\n\n**Summary**\n\n{_long}The old lexer is broken.\n")
           is None)
+    check("a bold label's section ends when 'None.' is on the label's line (#5389)",
+          checker.classify_verdict(
+              "### Verdict\n**Needs more work**: None.\n\n"
+              "**Summary**\nThe old lexer is broken on main.\n") != "not-clean")
+    check("a list item 'But' right after a negation keeps the finding (#5389)",
+          checker.classify_verdict(
+              "### Verdict\nNeeds more work: None.\n- But the cache is never cleared.\n")
+          == "not-clean")
     check("a defect 'before this guard' keeps the finding (#5389)",
           checker._unresolved_finding_pattern(
               "### Findings\n\nNone. The parser crashes before this guard runs.\n")

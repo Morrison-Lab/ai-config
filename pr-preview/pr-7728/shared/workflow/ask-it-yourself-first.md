@@ -18,11 +18,17 @@ A polite request for an answer ("can you tell me why it failed?") is a question.
 ## What to write
 
 Answer the question first ([`answer-questions-directly`](answer-questions-directly.md)).
-Then add one of these to the same reply:
+Then add one of these to the same reply, with each sentence on its own line ([`semantic-line-breaks`](../writing/semantic-line-breaks.md)):
 
 ```text
-Should I have asked myself this? No: <the reason>.
-Should I have asked myself this? Yes: <the sign I missed>. Next time <when>, I ask <the general question>, in [<the rule, check or issue>](<link>).
+Should I have asked myself this?
+No: <the reason>.
+```
+
+```text
+Should I have asked myself this?
+Yes: <the sign I missed>.
+Next time <when>, I ask <the general question>, in [<the rule, check or issue>](<link>).
 ```
 
 Keep it to one or two sentences.
@@ -49,7 +55,8 @@ A new session does not remember a promise, so a Yes needs something that will ra
 
   ```text
   I started the thread before reading what a start needs.
-  Should I have asked myself this? Yes: the refusal was the sign.
+  Should I have asked myself this?
+  Yes: the refusal was the sign.
   Next time I make a kind of call for the first time in a session, I ask what it requires, in [the session-start rules](https://github.com/Morrison-Lab/ai-config/issues/7724).
   ```
 

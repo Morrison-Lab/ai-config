@@ -311,6 +311,19 @@ The retry passes.
 - **Do:** run `resolve` (an alias of `wrap-up`) or `ums` before `set_thread_resolved`, and end the last reply with a `UMS executed:` line.
 - **Don't:** read a resolve that went through as proof that UMS ran.
 
+## A project thread's own calls are recorded for hooks to read
+
+A cloud project thread keeps no transcript on disk, so a hook that needs evidence from the turn found none.
+[`hooks/record-project-calls.py`](../hooks/record-project-calls.py) now writes each prompt and each finished Bash or MCP call to a file that [`scripts/lib/call_ledger.py`](../scripts/lib/call_ledger.py) manages ([#6772](https://github.com/Morrison-Lab/ai-config/issues/6772)).
+`UserPromptSubmit` fires in a project thread for the person's messages and for turns the harness starts (measured 2026-12-28).
+Two hooks read the record: `no-unfetched-pr-state-claim.py` and `no-merge-list-without-conflict-check.py`.
+
+- **Do:** take the path from `evidence_path(payload)` in a hook that asks which calls ran this turn, and print the missing-transcript notice when it returns `None`.
+- **Do:** check that the evidence a hook wants reaches the record, before making the hook deny on it.
+  A call that another hook or auto mode refused never finishes, so it is not there.
+  `handoff-ask-needs-why.py` and `no-mwc-ask-for-infra-pr.py` look for such a refusal, so they still print the notice.
+- **Don't:** read a merge grant or any other permission from the record, since the thread can write it.
+
 ## Attach a repository before calling it unwritable
 
 A project thread's repository list is not a limit: `add_repo` attaches any repository the user can reach, with push access, and saves it to the project.

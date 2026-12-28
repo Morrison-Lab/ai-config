@@ -109,16 +109,16 @@ CAUSE = re.compile(
 CAUSE_NEXT = re.compile(r"\s*(?::|\((?:HTTP\s+)?\d{3}\b|\(?(?:with|by|as|after)\b)", re.I)
 HYPOTHETICAL = re.compile(r"\b(?:if|whether|unless)\b[^.!?\n]*\Z", re.I)
 
-FORM = (
-    "`Should I have asked myself this? No: <reason>.` or "
-    "`Should I have asked myself this? Yes: <the sign I missed>. Next time <when>, I ask "
-    "<the general question>, in [<the rule, check or issue>](<link>).` (`Partly` takes the same form as `Yes`.)"
-)
+# One sentence to a line, as no-packed-sentences-in-chat.py requires of a post.
+NO_FORM = "Should I have asked myself this?\nNo: <reason>."
+YES_FORM = ("Should I have asked myself this?\nYes: <the sign I missed>.\nNext time <when>, I ask "
+            "<the general question>, in [<the rule, check or issue>](<link>).")
+FORM = f"\n\n{NO_FORM}\n\nor, with Partly in place of Yes where it fits,\n\n{YES_FORM}\n\n"
 REMINDER = (
     "Self-question reminder: the user asked a question. In the reply that answers it, after the "
     "answer, say whether you should have thought of the question yourself, and if so how you will "
-    "ask yourself that kind of question from now on (Ezra, 2026-12-28). Write it as " + FORM +
-    " A Yes needs the rule or check changed, or an issue filed, in this turn "
+    "ask yourself that kind of question from now on (Ezra, 2026-12-28). Write it on its own lines, as" + FORM +
+    "A Yes needs the rule or check changed, or an issue filed, in this turn "
     "(shared/workflow/ask-it-yourself-first.md)."
 )
 
@@ -240,7 +240,7 @@ def on_post(payload, correction):
         f"The user asked \"{question}\", and no reply has settled the check on it: {problem}. Ezra, 2026-12-28: "
         "\"Anytime I ask you a question, your response should include whether you should have thought of that "
         "question yourself, and if so, how you will ask yourself those kinds of questions in the future.\" After "
-        "the answer, add " + FORM + " See shared/workflow/ask-it-yourself-first.md. A post that only reports work "
+        "the answer, add" + FORM + "See shared/workflow/ask-it-yourself-first.md. A post that only reports work "
         f"under way passes as `update_type: progress`. {OVERRIDE}=1 overrides.")
 
 

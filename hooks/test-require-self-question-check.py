@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests for hooks/require-self-question-check.py; optional arg: hook path."""
+import importlib.util
 import json
 import os
 import subprocess
@@ -8,6 +9,7 @@ import tempfile
 
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "require-self-question-check.py")
+SENTENCES = os.path.join(os.path.dirname(os.path.realpath(__file__)), "no-packed-sentences-in-chat.py")
 POST = "mcp__hearthbot__post_message"
 
 
@@ -151,12 +153,12 @@ NOT_QUESTIONS = ["What I want is the shorter page.", "What you need is this file
                  "<system-reminder>Is it clean?</system-reminder>\nmerge it"]
 
 
-def run(payload, folder, project, env=None):
+def run(payload, folder, project, env=None, hook=HOOK):
     """The hook's stdout for one payload."""
     environ = {k: v for k, v in os.environ.items()
                if k not in ("CLAUDE_CODE_PROJECTS_SESSION", "CLAUDE_CODE_ENTRYPOINT")}
     environ.update({"AI_CONFIG_LEDGER_DIR": folder, **({"CLAUDE_CODE_PROJECTS_SESSION": "1"} if project else {})})
-    done = subprocess.run([sys.executable, HOOK], input=payload if isinstance(payload, str) else json.dumps(payload),
+    done = subprocess.run([sys.executable, hook], input=payload if isinstance(payload, str) else json.dumps(payload),
                           capture_output=True, text=True, encoding="utf-8", timeout=20, env={**environ, **(env or {})})
     assert done.returncode == 0, done.stderr
     return done.stdout.strip()
@@ -196,6 +198,15 @@ def main():
                 results.append((f"question={want}: {text[:50]!r}", ("Should I have asked myself this?" in out) == want))
         run(prompt(WHY), folder, False)
         results.append(("a terminal question owes nothing", run(post(BARE, event="PreToolUse"), folder, True) == ""))
+        spec = importlib.util.spec_from_file_location("hook", HOOK)
+        hook = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook)
+        for form in (hook.NO_FORM, hook.YES_FORM):
+            name = f"the form settles, and the sentence hook passes it: {form.splitlines()[1]!r}"
+            results.append((name, not denies([WHY], form) and not run(
+                post(form, event="PreToolUse"), folder, True, hook=SENTENCES)))
+        results.append(("the sentence hook denies a form on one line", bool(run(
+            post(hook.YES_FORM.replace("\n", " "), event="PreToolUse"), folder, True, hook=SENTENCES))))
         blocked = os.path.join(folder, "file")
         open(blocked, "w", encoding="utf-8").close()
         results.append(("a record that cannot be written still reminds",

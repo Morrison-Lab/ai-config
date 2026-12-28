@@ -11,14 +11,16 @@ and the form of the line, and records in a small file for the session that a
 check is owed. Outside a project thread it only prints. A wake with no message
 from the user, another agent's message and a harness notice hold none of the
 user's words, and neither do the earlier messages that a wake repeats as history.
-In a project thread the user's words come inside a <message> tag, so bare text
-there is the harness's. A question that the coordinator passes on is not recorded
-either: the coordinator owes the user that answer. The file is the hook's own: a
-project thread has no transcript, and the record of its calls starts afresh at
-each turn, so a question would drop out of it before the answer.
+In a project thread the user's words come inside the wake's triggering <message>
+tag (principal_wake_bodies reads it), so bare text there is the harness's, and a
+tap on a decision card holds the agent's words. A question that the coordinator
+passes on is not recorded either: the coordinator owes the user that answer. The
+file is the hook's own: a project thread has no transcript, and the record of its
+calls starts afresh at each turn, so a question would drop out of it before the
+answer.
 
-On PreToolUse it DENIES an `mcp__hearthbot__` post_message or reply while a check is owed,
-unless the post
+On PreToolUse it DENIES an `mcp__hearthbot__` post_message or reply while a check
+is owed, unless the post
 - holds a complete check: "Should I have asked myself this?", then Yes or No with
   a reason, and after a Yes, in the same paragraph, a link to the rule, check or
   issue that will raise the question next time (no-empty-promises.md); or
@@ -75,7 +77,10 @@ POLITE = re.compile(r"\b(?:do|would)\s+you\s+mind\b|^\s*how\s+about\s+you\b", re
 # A request for an answer is a question however politely it is put; "ok?" asks for none.
 INFORM = re.compile(r"\btell\s+me\b|\b(?:why|explain)\b(?!\.\w)[^?]*\?", re.I)
 OK_TAG = re.compile(r"(?:^|[,;])\s*ok(?:ay)?\s*\?\W*$", re.I)
-MESSAGE = re.compile(r"<message\b([^>]*)>(.*?)</message>", re.S | re.I)
+REMINDER_BLOCK = re.compile(r"<system-reminder\b[^>]*>.*?</system-reminder>", re.S)
+# A tap on a decision card: the agent wrote the label and the question. The same
+# shape as RX_TAP_BODY in block-merge-without-clean-checker.py.
+TAP = re.compile(r'\A\s*Chose ".*?" on the decision card asking ".*"\s*\Z', re.S)
 HARNESS_TAG = re.compile(r"^\s*<(?:wake|[a-z]+(?:-[a-z]+)+)\b", re.I)
 
 CHECK = re.compile(
@@ -134,7 +139,8 @@ def asked(text, polite_request):
 
 def causeless_failure(prose):
     """The words that report the agent's own failure in a post that gives no cause, or None."""
-    prose = CHECK.sub(" ", prose)  # its "only you know why" gives no cause
+    # A check may hold the cause, but its "only you know why" is none.
+    prose = CHECK.sub(lambda check: re.sub(r"\bwhy\b", " ", check.group(0), flags=re.I), prose)
     for match in OWN_FAILURE.finditer(prose):
         if not (CAUSE.search(prose) or CAUSE_NEXT.match(prose, match.end())
                 or HYPOTHETICAL.search(prose[:match.start()])):
@@ -144,25 +150,27 @@ def causeless_failure(prose):
 
 def users_words(prompt, typed_text):
     """What the user typed in this prompt; "" when it holds only agents' or harness text."""
+    from push_delete_approval import principal_wake_bodies
     from transcript_meta import is_project_session, strip_injected_text
-    messages = MESSAGE.findall(prompt)
-    # A wake repeats earlier messages as history, marked trigger="false".
-    marked = any("trigger=" in attributes for attributes, _ in messages)
-    # Another person's or agent's message carries trust="peer" or trust="relay".
-    bodies = [body for attributes, body in messages if 'from="human"' in attributes
-              and ("trust=" not in attributes or 'trust="principal"' in attributes)
-              and (not marked or 'trigger="true"' in attributes)]
-    if bodies:
-        return typed_text("\n".join(html.unescape(body) for body in bodies))
-    if messages or is_project_session():
-        return ""
+    if is_project_session():
+        bodies = map(html.unescape, principal_wake_bodies(REMINDER_BLOCK.sub("", prompt)))
+        return typed_text("\n".join(body for body in bodies if not TAP.match(body)))
     rest = strip_injected_text(prompt)
     return "" if HARNESS_TAG.match(rest) else typed_text(rest)
 
 
+def find_check(text):
+    """The post's check, or None; one that starts in code or in quotes is an example."""
+    examples = [match.span() for match in CODE.finditer(text)]
+    match = CHECK.search(text)
+    while match and any(start <= match.start() < end for start, end in examples):
+        match = CHECK.search(text, match.start() + 1)
+    return match
+
+
 def check_problem(text):
     """What is missing from a post's check, or None when it is complete."""
-    match = CHECK.search(CODE.sub(" ", text))
+    match = find_check(text)
     if not match:
         return "it does not say whether you should have asked yourself the question"
     rest = match.group("rest")
@@ -222,7 +230,7 @@ def on_post(payload, correction):
     if problem is None or EDIT.match(payload["tool_name"]):
         return None
     kind = given.get("update_type")
-    if kind == "progress" or (kind == "needs_you" and re.search(r"\?(?=[\s*_)]|$)", prose)):
+    if kind == "progress" or (kind == "needs_you" and re.search(r"\?(?=[\s*_)]|$)", CHECK.sub(" ", prose))):
         return None
     with open(path, encoding="utf-8") as fh:
         question = fh.read()

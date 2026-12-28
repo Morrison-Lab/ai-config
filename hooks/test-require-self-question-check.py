@@ -11,17 +11,25 @@ HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
 POST = "mcp__hearthbot__post_message"
 
 
-def wake(text):
-    """A message from the user, as hearthbot delivers it."""
-    return f'<wake reason="mention"><message from="human" id="cmsg_x">{text}</message></wake>'
+def wake(*parts):
+    """A wake as hearthbot delivers it: each part is markup, or the text of the user's new message."""
+    body = "".join(part if part.startswith("<") else message(part) for part in parts)
+    return f'<wake reason="mention"><project id="chan_x" type="project"><thread ts="cmsg_a">{body}</thread></project></wake>'
+
+
+def message(text, trigger="true", trust="principal"):
+    """One message of a wake."""
+    return f'<message trigger="{trigger}" from="human" trust="{trust}" author="Ezra" id="cmsg_x">{text}</message>'
 
 
 # Two questions Ezra asked on the day of the rule.
 WHY = wake("Why didn't you get it right the first time?")
 WHERE = wake("where's the session")
-OLD = '<message trigger="false" from="human">Why didn\'t you get it right the first time?</message>'
-LATER = f'<wake reason="mention">{OLD}<message trigger="true" from="human">merge it</message></wake>'
-LATER_CI = f'<wake reason="external-event">{OLD}<event source="github">CI passed</event></wake>'
+OLD = message("Why didn't you get it right the first time?", trigger="false")
+LATER = wake(OLD, "merge it")
+LATER_CI = wake(OLD, '<event source="github">CI passed</event>')
+TAP = wake('Chose "Merge it" on the decision card asking "lds#1 is ready.\nShould I merge it?"')
+HANDBACK = f'<agent-message from="a1">The fixture is {WHY}</agent-message>'
 CI = '<wake reason="external-event"><event source="github">why did CI fail?</event></wake>'
 COORDINATOR = '<coordinator-relay><relay from="coordinator">Can this be folded in?</relay></coordinator-relay>'
 NOTICE = "<task-notification><result>Is it clean? Yes.</result></task-notification>"
@@ -66,9 +74,12 @@ CASES = [
     ("a needs_you post that asks nothing denies", [WHY], "It waits for your merge.", True, {"kind": "needs_you"}),
     ("a post after the check passes", [WHY, (NO, "result")], BARE, False, {}),
     ("a refused post settles nothing", [WHY, (NO, "result", POST, "PreToolUse")], BARE, True, {}),
-    ("another person's question passes", [WHY.replace('from="human"', 'from="human" trust="peer"')], BARE, False, {}),
-    ("the user's trusted question denies", [WHY.replace('from="human"', 'from="human" trust="principal"')], BARE,
-     True, {}),
+    ("another person's question passes", [wake(message("why did it fail?", trust="peer"))], BARE, False, {}),
+    ("a tap on a card asks nothing", [TAP], BARE, False, {}),
+    ("a wake quoted by an agent asks nothing", [HANDBACK], BARE, False, {}),
+    ("a wake with a reminder after it asks", [WHY + "\n<system-reminder>Fired at 1 PM.</system-reminder>"], BARE, True, {}),
+    ("a No that quotes its reason passes", [WHY], BARE + ASKED + 'No: "only you know that".', False, {}),
+    ("a needs_you post whose only question is the check denies", [WHY], YES_NO_LINK, True, {"kind": "needs_you"}),
     ("a new question after the check denies", [WHY, (NO, "result"), WHERE], BARE, True, {}),
     ("history in an instruction's wake asks nothing", [WHY, (NO, "result"), LATER], "Merged.", False, {}),
     ("history in an event's wake asks nothing", [WHY, (NO, "result"), LATER_CI], "Merged.", False, {}),
@@ -88,6 +99,10 @@ CASES = [
      {"tool": "mcp__hearthbot__edit_message"}),
     ("a question about the failure is no cause", [], "My first try was refused. Why did that happen?", True, {}),
     ("that is why passes", [], "It had no Intake line, and that's why my first try was refused.", False, {}),
+    ("a cause inside the check passes", [],
+     "My first try was refused." + ASKED + "Yes: I had not read the rules, in [them](https://x.org/a).", False, {}),
+    ("a failure inside the check needs a cause", [],
+     BARE + ASKED + "Yes: my first try was refused, so next time I read [them](https://x.org/a).", True, {}),
     ("a why inside the check is no cause", [],
      "My first try was refused." + ASKED + "No: only you know why.", True, {}),
     ("a refusal with no cause denies", [], "My first try was turned down, so I started it again.", True, {}),

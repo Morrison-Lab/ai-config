@@ -8790,6 +8790,9 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         ("three refused commits", _rounds, True),
         ("two refused commits", _rounds[:2], False),
         ("one commit refused three times", [_refused("a" * 40, f"2026-12-2{i}T00:00:00Z") for i in range(3)], False),
+        # A clean verdict beside a listed finding still refuses its round.
+        ("three rounds with a finding beside a clean verdict",
+         [(k, w, b.replace('"NOT_CLEAN"', '"CLEAN"'), *rest) for k, w, b, *rest in _rounds], True),
         ("three refused, then a clean one", _rounds + [_refused("d" * 40, "2026-12-27T00:00:00Z", "CLEAN")], False),
     ):
         _notes = checker.check_latest_verdict(_items)[1]

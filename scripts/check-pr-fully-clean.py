@@ -5651,7 +5651,7 @@ def check_latest_verdict(
             named = str(payload.get("commit_sha") or "") if isinstance(payload, dict) else ""
         else:
             named = ""
-        if verdict == "not-clean" and (_oid or named):
+        if (verdict == "not-clean" or finding_pat) and (_oid or named):
             refused_commits.add((_oid or named)[:7])
         # An outage notice carries no verdict, so it has to be recorded before
         # the verdict branches below rather than inside any of them.

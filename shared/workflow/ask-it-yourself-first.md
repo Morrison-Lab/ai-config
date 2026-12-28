@@ -1,5 +1,8 @@
 # Say whether you should have asked the question yourself
 
+Every answer to a user's question says whether you should have asked it yourself and, if so, what will make you ask that kind from now on.
+A message that reports a failure gives its cause before the user has to ask.
+
 Ezra, 2026-12-28 ([#7723](https://github.com/Morrison-Lab/ai-config/issues/7723)):
 
 > Anytime I ask you a question, your response should include whether you should have thought of that question yourself, and if so, how you will ask yourself those kinds of questions in the future.
@@ -78,8 +81,8 @@ A message with the three answers would have needed none of them.
 ## What enforces it
 
 `hooks/require-self-question-check.py` reminds the agent when the user's message asks a question.
-It denies a project-thread post that reports a result, or asks the user for something, while the check is still owed, and a Yes with no link.
-A post marked `update_type: progress` passes, so the check can wait for the reply that holds the answer.
+It then denies each project-thread post until one holds a complete check, and a Yes needs its link in the same paragraph.
+Two kinds of post pass meanwhile, and the check stays owed: one marked `update_type: progress`, and one marked `needs_you` that asks the user something back.
 A terminal reply is not a tool call, so there only the reminder and the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#an-answer-without-the-self-question-check) apply.
 The same hook denies a post that says the agent's own attempt was refused or failed and has no word that introduces a cause ("because", "I had not", "the cause").
 It reads only that narrow wording, since a failure can be reported in many ways, and most sentences with "failed" in them describe a check or someone else's work.

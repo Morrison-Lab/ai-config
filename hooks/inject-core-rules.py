@@ -105,15 +105,17 @@ To resolve a project thread in one try: post the report with its
 `UMS executed:` line, call `read_thread` on it and `list_prs`, then call
 `set_thread_resolved`, with `thread_id` when the tool takes one.
 
-To start a thread in one try, set `model` and put these lines in the
-instructions, with reasons about this task:
+To start a thread in one try, set `model` and put these in the instructions,
+each on one line, every reason 4 or more words about this task, none reused:
 `Intake: accurate -- <evidence>; Filed: <issue links>; Priority: P1` (for P2
 or P3 add `; Starts-now: nothing open outranks or ties it -- <the query>`), or
 `Intake: not an issue -- <what the ask is>`; and
 `Model-fit: <model> -- <why>; Alternative: <model> -- <why not>; Default-fit:
-<only for the default model>; Fable: <why, or not the best fit because ...>`.
+<why; leave the field out unless you picked the default model>; Fable:
+<why, or not the best fit because ...>`.
 A message that gives a thread new work needs an `Intake:` line and
 `Why-not-new-thread: <reason>`; one that gives none needs `No-new-work: <what it is>`.
+New work that links a PR preview also needs `Preview-scope: <which content>`.
 Other forms: shared/workflow/triage-new-asks.md, skills/select-model/SKILL.md.
 
 In every shell command: never feed an interpreter (`python3 - <<EOF`) a

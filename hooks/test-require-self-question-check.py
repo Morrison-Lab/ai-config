@@ -9,49 +9,108 @@ import tempfile
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "require-self-question-check.py")
 POST = "mcp__hearthbot__post_message"
-# The two questions Ezra asked on the day of the rule, as hearthbot delivers them.
-WHY = ('<wake reason="mention"><message from="human" id="cmsg_x">'
-       "Why didn't you get it right the first time?</message></wake>")
-WHERE = '<wake reason="mention"><message from="human" id="cmsg_y">where\'s the session</message></wake>'
+
+
+def wake(text):
+    """A message from the user, as hearthbot delivers it."""
+    return f'<wake reason="mention"><message from="human" id="cmsg_x">{text}</message></wake>'
+
+
+# Two questions Ezra asked on the day of the rule.
+WHY = wake("Why didn't you get it right the first time?")
+WHERE = wake("where's the session")
+CI = '<wake reason="external-event"><event source="github">why did CI fail?</event></wake>'
+COORDINATOR = '<coordinator-relay><relay from="coordinator">Can this be folded in?</relay></coordinator-relay>'
+NOTICE = "<task-notification><result>Is it clean? Yes.</result></task-notification>"
 BARE = "I started the thread before reading the rules."
-NO = BARE + "\nShould I have asked myself this? No: only you know which one you meant."
+ASKED = "\nShould I have asked myself this? "
+NO = BARE + ASKED + "No: only you know which one you meant."
 YES = (BARE + "\n**Should I have asked myself this?** Yes: the refusal was a sign. Next time a call is "
        "refused, I ask what should have told me, in [the rule](https://github.com/o/r/pull/1).")
-YES_NO_LINK = BARE + "\nShould I have asked myself this? Yes: I will be more careful from now on."
+YES_NO_LINK = BARE + ASKED + "Yes: I will be more careful from now on."
+
+# (name, prompts and posts in order, the post judged, denied?, options); a post in
+# the list is a (text, update_type) pair.
+CASES = [
+    ("an answer with no check denies", [WHY], BARE, True, {}),
+    ("a question with no question mark denies", [WHERE], BARE, True, {}),
+    ("a CI wake keeps it owed", [WHY, CI], BARE, True, {}),
+    ("a coordinator's message keeps it owed", [WHY, COORDINATOR], BARE, True, {}),
+    ("an instruction before the reply keeps it owed", [WHY, wake("merge it")], BARE, True, {}),
+    ("a progress post, then a wake, keeps it owed", [WHY, ("Looking.", "progress"), CI], BARE, True, {}),
+    ("a No with a reason passes", [WHY], NO, False, {}),
+    ("a No with no reason denies", [WHY], BARE + ASKED + "No.", True, {}),
+    ("a No whose next paragraph is something else denies", [WHY],
+     BARE + ASKED + "No.\n\nThe pull request is ready for you now.", True, {}),
+    ("a Yes with a link passes", [WHY], YES, False, {}),
+    ("a Yes with no link denies", [WHY], YES_NO_LINK, True, {}),
+    ("a Yes with a link only in the next paragraph denies", [WHY],
+     YES_NO_LINK + "\n\nPR: https://github.com/o/r/pull/2", True, {}),
+    ("a Partly with no link denies", [WHY], YES_NO_LINK.replace("Yes", "Partly"), True, {}),
+    ("a check in a code span denies", [WHY], BARE + "\n`Should I have asked myself this? No: only you know it.`",
+     True, {}),
+    ("the other word order passes", [WHY], NO.replace("asked myself this", "thought of that question myself"),
+     False, {}),
+    ("a progress post passes", [WHY], BARE, False, {"kind": "progress"}),
+    ("a question back to the user passes", [WHY], "Which repo do you mean?", False, {"kind": "needs_you"}),
+    ("a needs_you post that asks nothing denies", [WHY], "It waits for your merge.", True, {"kind": "needs_you"}),
+    ("a post after the check passes", [WHY, (NO, "result")], BARE, False, {}),
+    ("a new question after the check denies", [WHY, (NO, "result"), WHERE], BARE, True, {}),
+    ("a wake with no words of the user's passes", [CI], BARE, False, {}),
+    ("a coordinator's question passes", [COORDINATOR], BARE, False, {}),
+    ("another tool passes", [WHY], BARE, False, {"tool": "mcp__hearthbot__react"}),
+    ("a refusal with no cause denies", [], "My first try was turned down, so I started it again.", True, {}),
+    ("a causeless failure in a progress post denies", [], "My second push failed. Trying again.", True,
+     {"kind": "progress"}),
+    ("a causeless thread start denies", [], "My first attempt to start the thread was refused.", True, {}),
+    ("a refusal of the agent denies", [], "I was refused on the first try.", True, {}),
+    ("a refusal with its cause passes", [], "My first start was refused because it had no Intake line.", False, {}),
+    ("a cause in the next sentence passes", [], "My first start was refused.\nI hadn't read what it needs.", False, {}),
+    ("an unknown cause passes when said", [], "My push failed. I do not know why yet.", False, {}),
+    ("someone else's failure passes", [], "The lint check failed on main.", False, {}),
+    ("a post about a failure passes", [], "My post about the failed build is up.", False, {}),
+    ("a post that reports another failure passes", [], "My post says the CI job failed.", False, {}),
+    ("a quoted refusal passes", [], "> my first try was refused\n\nMerged.", False, {}),
+    ("the override passes", [WHY], BARE, False, {"env": {"ALLOW_NO_SELF_QUESTION_CHECK": "1"}}),
+]
+QUESTIONS = ["did you push it", "when will this be done", "which PR was that", "is the PR merged",
+             "did the check pass", "how did that get through review", "ok so what's next",
+             "should we merge it", "It failed. Why?"]
+NOT_QUESTIONS = ["merge 2196", "Do the P2s next.", "When it is clean, merge it.", "What I want is a shorter page.",
+                 "what a mess. fix it.", "Where possible, reuse the helper.", "How it works now is fine; merge it.",
+                 "how about you just merge it", "can you push that?", "do you mind merging it?",
+                 "> why did it fail?\n\nmerge it", "run `why?` then merge", COORDINATOR, NOTICE,
+                 "<system-reminder>Is it clean?</system-reminder>\nmerge it"]
 
 
-def user(text):
-    """A user record."""
-    return {"type": "user", "message": {"content": text}}
-
-
-def posted(text, error=False):
-    """The records of one post and its result."""
-    return [{"type": "assistant", "message": {"content": [
-                {"type": "tool_use", "id": "t1", "name": POST, "input": {"text": text}}]}},
-            {"type": "user", "message": {"content": [
-                {"type": "tool_result", "tool_use_id": "t1", "is_error": error, "content": "x"}]}}]
-
-
-def run(payload, env=None):
+def run(payload, folder, project, env=None):
     """The hook's stdout for one payload."""
+    environ = {k: v for k, v in os.environ.items()
+               if k not in ("CLAUDE_CODE_PROJECTS_SESSION", "CLAUDE_CODE_ENTRYPOINT")}
+    environ.update({"AI_CONFIG_LEDGER_DIR": folder, **({"CLAUDE_CODE_PROJECTS_SESSION": "1"} if project else {})})
     done = subprocess.run([sys.executable, HOOK], input=payload if isinstance(payload, str) else json.dumps(payload),
-                          capture_output=True, text=True, encoding="utf-8", timeout=20,
-                          env={**os.environ, **(env or {})})
+                          capture_output=True, text=True, encoding="utf-8", timeout=20, env={**environ, **(env or {})})
     assert done.returncode == 0, done.stderr
     return done.stdout.strip()
 
 
-def denies(records, text, tool=POST, env=None, update_type="result", ledger=False):
-    """True when the hook denies this post after these records."""
+def prompt(text):
+    """A UserPromptSubmit payload."""
+    return {"hook_event_name": "UserPromptSubmit", "session_id": "s-1", "prompt": text}
+
+
+def post(text, kind="result", tool=POST):
+    """A PreToolUse payload."""
+    return {"hook_event_name": "PreToolUse", "session_id": "s-1", "tool_name": tool,
+            "tool_input": {"text": text, "update_type": kind}}
+
+
+def denies(events, text, kind="result", tool=POST, env=None):
+    """True when the hook denies this post after these events."""
     with tempfile.TemporaryDirectory() as folder:
-        path = os.path.join(folder, "s-1.jsonl")
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write("".join(json.dumps(r) + "\n" for r in records))
-        out = run({"hook_event_name": "PreToolUse", "tool_name": tool, "session_id": "s-1",
-                   "tool_input": {"text": text, "update_type": update_type},
-                   "transcript_path": os.path.join(folder, "gone.jsonl") if ledger else path},
-                  {"AI_CONFIG_LEDGER_DIR": folder, **(env or {})})
+        for event in events:
+            run(prompt(event) if isinstance(event, str) else post(*event), folder, True)
+        out = run(post(text, kind, tool), folder, True, env)
     if not out:
         return False
     answer = json.loads(out)["hookSpecificOutput"]
@@ -59,59 +118,17 @@ def denies(records, text, tool=POST, env=None, update_type="result", ledger=Fals
     return answer["permissionDecision"] == "deny"
 
 
-DENY_CASES = [
-    ("an answer with no check denies", [user(WHY)], BARE, True, {}),
-    ("a question with no question mark denies", [user(WHERE)], BARE, True, {}),
-    ("a plain prompt denies", [user("did you push it")], BARE, True, {}),
-    ("the thread's own record is read without a transcript", [user(WHY)], BARE, True, {"ledger": True}),
-    ("a No with a reason passes", [user(WHY)], NO, False, {}),
-    ("a No with no reason denies", [user(WHY)], BARE + "\nShould I have asked myself this? No.", True, {}),
-    ("a Yes with a link passes", [user(WHY)], YES, False, {}),
-    ("a Yes with no link denies", [user(WHY)], YES_NO_LINK, True, {}),
-    ("a Partly with no link denies", [user(WHY)], YES_NO_LINK.replace("Yes", "Partly"), True, {}),
-    ("the other word order passes", [user(WHY)], NO.replace("asked myself this", "thought of that question myself"),
-     False, {}),
-    ("a progress post passes", [user(WHY)], BARE, False, {"update_type": "progress"}),
-    ("a progress post leaves the check owed", [user(WHY), *posted("Looking.")], BARE, True, {}),
-    ("a later post after a check passes", [user(WHY), *posted(NO)], BARE, False, {}),
-    ("a refused post with a check does not count", [user(WHY), *posted(NO, error=True)], BARE, True, {}),
-    ("an instruction before any reply keeps it owed", [user(WHY), user("merge it")], BARE, True, {}),
-    ("an instruction after a reply clears it", [user(WHY), *posted(BARE), user("merge it")], BARE, False, {}),
-    ("an instruction passes", [user("merge 2196")], BARE, False, {}),
-    ("an instruction opening with do passes", [user("Do the P2s next.")], BARE, False, {}),
-    ("an instruction opening with when passes", [user("When it is clean, merge it.")], BARE, False, {}),
-    ("a statement opening with what passes", [user("What I want is a shorter page.")], BARE, False, {}),
-    ("a polite request passes", [user("can you push that?")], BARE, False, {}),
-    ("a quoted question passes", [user("> why did it fail?\n\nmerge it")], BARE, False, {}),
-    ("a coordinator's question passes",
-     [user('<wake reason="x"><message from="coordinator">why did CI fail?</message></wake>')], BARE, False, {}),
-    ("another tool passes", [user(WHY)], BARE, False, {"tool": "mcp__hearthbot__react"}),
-    ("a refusal with no cause denies", [user("merge it")], "My first try was turned down, so I started it again.",
-     True, {}),
-    ("a progress post with a causeless failure denies", [user("merge it")], "My second push failed. Trying again.",
-     True, {"update_type": "progress"}),
-    ("a refusal with its cause passes", [user("merge it")],
-     "My first start was refused because it had no Intake line.", False, {}),
-    ("a cause in the next sentence passes", [user("merge it")],
-     "My first start was refused.\nI hadn't read what a start needs.", False, {}),
-    ("someone else's failure passes", [user("merge it")], "The lint check failed on main.", False, {}),
-    ("a quoted refusal passes", [user("merge it")], "> my first try was refused\n\nMerged.", False, {}),
-    ("the override passes", [user(WHY)], BARE, False, {"env": {"ALLOW_NO_SELF_QUESTION_CHECK": "1"}}),
-]
-
-
 def main():
     """Run every case and report the count."""
-    results = [(name, denies(records, text, **kw) == want) for name, records, text, want, kw in DENY_CASES]
-    for name, prompt, want in [("a question gets the reminder", WHY, True),
-                               ("an instruction gets none", "merge 2196", False)]:
-        out = run({"hook_event_name": "UserPromptSubmit", "prompt": prompt})
-        results.append((name, ("Should I have asked myself this?" in out) == want))
-    results.append(("bad input fails open", run("not json") == ""))
-    results.append(("no transcript and no record fails open", run(
-        {"hook_event_name": "PreToolUse", "tool_name": POST, "tool_input": {"text": BARE},
-         "transcript_path": "/nonexistent/t.jsonl", "session_id": "none"},
-        {"AI_CONFIG_LEDGER_DIR": "/nonexistent"}) == ""))
+    results = [(name, denies(events, text, **kw) == want) for name, events, text, want, kw in CASES]
+    with tempfile.TemporaryDirectory() as folder:
+        for want, texts in ((True, QUESTIONS), (False, NOT_QUESTIONS)):
+            for text in texts:
+                out = run(prompt(text), folder, False)
+                results.append((f"question={want}: {text[:50]!r}", ("Should I have asked myself this?" in out) == want))
+        results.append(("bad input fails open", run("not json", folder, False) == ""))
+        nameless = {**post(BARE), "session_id": ""}
+        results.append(("no session id fails open", run(nameless, folder, True) == ""))
     failed = [name for name, ok in results if not ok]
     for name in failed:
         print(f"FAIL: {name}")

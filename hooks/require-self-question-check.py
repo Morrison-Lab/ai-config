@@ -6,18 +6,22 @@ should include whether you should have thought of that question yourself, and if
 so, how you will ask yourself those kinds of questions in the future." The rule
 is shared/workflow/ask-it-yourself-first.md.
 
-On UserPromptSubmit, when the user's message asks a question, it prints the rule
-and the form of the line, so the first reply can hold it.
+On UserPromptSubmit, when the user's own words ask a question, it prints the rule
+and the form of the line, and records in a small file for the session that a
+check is owed. A wake with no message from the user, another agent's message and
+a harness notice hold none of the user's words. The file is the hook's own: a
+project thread has no transcript, and the record of its calls starts afresh at
+each turn, so a question would drop out of it before the answer.
 
-On PreToolUse it DENIES an `mcp__hearthbot__post_message` when all of these hold:
-- the user's latest message asks a question (a sentence ends with "?", or a line
-  opens as one: "why ...", "where's ...", "did you ..."), and is not only a
-  polite request ("can you push that?");
-- no post since then carried a complete check;
-- this post is not marked `update_type: progress`;
-- this post carries no complete check: the words "Should I have asked myself
-  this?", then Yes or No with a reason, and after a Yes a link to the rule,
-  check or issue that will raise the question next time (no-empty-promises.md).
+On PreToolUse it DENIES an `mcp__hearthbot__post_message` while a check is owed,
+unless the post
+- holds a complete check: "Should I have asked myself this?", then Yes or No with
+  a reason, and after a Yes, in the same paragraph, a link to the rule, check or
+  issue that will raise the question next time (no-empty-promises.md); or
+- is marked `update_type: progress`; or
+- is marked `update_type: needs_you` and asks the user something back.
+Only the complete check settles what is owed. It counts when this hook passes
+the post, so one that another hook then refuses is settled too.
 
 It also DENIES a post_message, progress posts included, that says the agent's own
 attempt was refused or failed ("my first try was turned down") when no word in
@@ -25,13 +29,12 @@ the post introduces a cause. Ezra had to ask why three times that day. Only the
 cause is checked: why it was not prevented, and what prevents it now, are prose
 the reviewer reads.
 
-A post that another hook refused, or that failed, does not count as sent.
-A project thread has no transcript, so there it reads the thread's own record of
-its calls (scripts/lib/call_ledger.py). A terminal reply is not a tool call, so
-there only the reminder and the reviewer apply. Whether the Yes or No is honest
-is the reviewer's to judge. ALLOW_NO_SELF_QUESTION_CHECK=1 overrides. Fails open
-on parse trouble or a missing helper.
+A terminal reply is not a tool call, so there only the reminder and the reviewer
+apply. Whether the Yes or No is honest is the reviewer's to judge.
+ALLOW_NO_SELF_QUESTION_CHECK=1 overrides. Fails open on a missing helper or an
+unreadable record, and says so on stderr.
 """
+import html
 import json
 import os
 import re
@@ -44,26 +47,38 @@ OVERRIDE = "ALLOW_NO_SELF_QUESTION_CHECK"
 POST = "mcp__hearthbot__post_message"
 MIN_WORDS = 4
 
+# A question with no question mark: its first words must have a question's order.
+_SUBJECT = r"(?:you|we|i|it|this|that|these|those|they|there|the|my|your|our)\b"
 ASKS = re.compile(
-    r"^\s*(?:(?:so|and|but|ok|okay|wait|also)\b[\s,]*)?(?:"
-    r"(?:why|where|who|how)(?:'?s|'?re|'?d)?\b"
-    r"|what(?:'?s|'?re|'?d)?\b(?!\s+(?:i|we)\s+(?:want|need|mean|meant)\b)"
-    r"|(?:did|didn't|do|does|doesn't|have|haven't|has|hasn't|is|isn't|are|aren't|was|wasn't"
-    r"|were|weren't|should|shouldn't)\s+(?:you|we|i|it|this|that|they|there)\b)",
+    r"^\s*(?:(?:so|and|but|ok|okay|wait|also)\b[\s,]*){0,2}(?:"
+    r"why\b"
+    r"|(?:what|where|when|who|how|which)(?:'s|'re|'d)\b"
+    r"|(?:what|where|when|who|how|which)(?:\s+\w+){0,2}?\s+(?:is|are|was|were|do|does|did|should|will"
+    r"|would|can|could|has|have|am)(?:n't)?\s+" + _SUBJECT +
+    r"|(?:is|are|was|were|did|does|has|should)(?:n't)?\s+" + _SUBJECT +
+    r"|(?:do|have)(?:n't)?\s+(?:you|we|they|i)\b)",
     re.I)
+POLITE = re.compile(r"\b(?:do|would)\s+you\s+mind\b|^\s*how\s+about\s+you\b", re.I)
+HARNESS_TAG = re.compile(r"^\s*<[a-z]+(?:-[a-z]+)+\b", re.I)
+
 CHECK = re.compile(
     r"\bshould\s+I\s+have\s+(?:asked|thought\s+of)\s+(?:myself\s+)?(?:this|that|it|these|those)"
-    r"(?:\s+questions?)?(?:\s+myself)?\s*\?[\s*_]*(?P<verdict>yes|no|partly)\b(?P<rest>.*)",
+    r"(?:\s+questions?)?(?:\s+myself)?\s*\?[\s*_]*(?P<verdict>yes|no|partly)\b"
+    r"(?P<rest>.*?)(?=\n[ \t]*\n|\Z)",
     re.I | re.S)
+CODE = re.compile(r"^ {0,3}(```|~~~).*?^ {0,3}\1[^\n]*$|`[^`\n]*`", re.M | re.S)
 LINK = re.compile(r"https?://\S+")
+
 OWN_FAILURE = re.compile(
-    r"\b(?:my|our)\s+(?:own\s+)?(?:(?:first|second|last|earlier|previous|initial)\s+)?"
-    r"(?:try|attempt|start|call|push|post|launch|request|message|command)\b[^.!?\n]{0,60}?"
-    r"\b(?:(?:was|were|got|been)\s+(?:\w+\s+)?(?:refused|rejected|denied|turned\s+down|blocked)|failed)\b",
+    r"\b(?:my|our|the\s+first)\s+(?:own\s+)?(?:(?:first|second|last|earlier|previous|initial)\s+)?"
+    r"(?:thread\s+)?(?:try|attempt|start|call|push|post|launch|request|command)"
+    r"(?:\s+(?:to|at)\b[^.!?\n]{0,40}?)?\s+"
+    r"(?:(?:was|were|got|has\s+been)\s+(?:\w+\s+)?(?:refused|rejected|denied|turned\s+down|blocked)|failed)\b"
+    r"|\bI\s+(?:was|got)\s+(?:refused|denied|turned\s+down)\b",
     re.I)
 CAUSE = re.compile(
-    r"\b(?:because|since|due\s+to|caused?|causes|reason|why|missing|lacked|without|needed|needs"
-    r"|(?:had|did|was|were)(?:\s+not|n'?t)|forgot|skipped|left\s+out)\b", re.I)
+    r"\b(?:because|due\s+to|caused?|causes|reason|why|unknown|missing|lacked|without"
+    r"|(?:had|did|was|were)(?:\s+not|n't)|forgot|skipped|left\s+out)\b", re.I)
 
 FORM = (
     "`Should I have asked myself this? No: <reason>.` or "
@@ -79,74 +94,47 @@ REMINDER = (
 )
 
 
-def siblings():
-    """The two sibling hooks whose readers of the user's words this hook shares."""
-    from sibling import load_sibling
-    return (load_sibling(__file__, "no-status-line-answer-to-question.py", required=True),
-            load_sibling(__file__, "remind-encode-user-correction.py", required=True))
+def asked(text, polite_request):
+    """The first sentence of the user's words that asks something, or None."""
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", text.replace(chr(0x2019), "'")):
+        if polite_request.search(sentence) or POLITE.search(sentence):
+            continue
+        if re.search(r"\?[\s\"')*_]*$", sentence) or ASKS.match(sentence):
+            return sentence.strip()
+    return None
 
 
-def asks_question(text, polite_request):
-    """True when a sentence of the user's words asks something, not a polite request."""
-    sentences = [s for s in re.split(r"(?<=[.!?])\s+|\n+", text) if s.strip()]
-    return any((re.search(r"\?[\s\"')*_]*$", s) or ASKS.match(s)) and not polite_request.search(s)
-               for s in sentences)
+def users_words(prompt, human_message, typed_text):
+    """What the user typed in this prompt; "" when it holds only agents' or harness text."""
+    from transcript_meta import is_project_session, strip_injected_text
+    bodies = human_message.findall(prompt)
+    if bodies:
+        return typed_text("\n".join(html.unescape(body) for body in bodies))
+    if is_project_session():
+        return ""
+    rest = strip_injected_text(prompt)
+    return "" if HARNESS_TAG.match(rest) else typed_text(rest)
 
 
 def check_problem(text):
     """What is missing from a post's check, or None when it is complete."""
-    match = CHECK.search(text)
+    match = CHECK.search(CODE.sub(" ", text))
     if not match:
         return "it does not say whether you should have asked yourself the question"
     rest = match.group("rest")
     if len(re.findall(r"[A-Za-z0-9']+", LINK.sub(" ", rest))) < MIN_WORDS:
         return "its check gives no reason after the Yes or No"
     if match.group("verdict").lower() != "no" and not LINK.search(rest):
-        return ("its check says Yes but links nothing that will raise the question next time; "
-                "change the rule or check, or file the issue, and link it")
+        return ("its check says Yes but, in that paragraph, links nothing that will raise the question next "
+                "time; change the rule or check, or file the issue, and link it")
     return None
 
 
-def user_text(record):
-    """The text of a user record, or "" for a tool result."""
-    content = (record.get("message") or {}).get("content")
-    if isinstance(content, str):
-        return content
-    return "\n".join(b.get("text") or "" for b in content or []
-                     if isinstance(b, dict) and b.get("type") == "text")
-
-
-def check_owed(lines, words_of, is_question):
-    """True when the latest question from the user has had no post with a complete check."""
-    owed = posted = False
-    sent = {}
-    for line in lines:
-        try:
-            record = json.loads(line)
-        except ValueError:
-            continue
-        if not isinstance(record, dict) or record.get("isSidechain"):
-            continue
-        role = record.get("type") or record.get("role")
-        content = (record.get("message") or {}).get("content")
-        for block in content if isinstance(content, list) else []:
-            if not isinstance(block, dict):
-                continue
-            if role == "assistant" and block.get("type") == "tool_use" and block.get("name") == POST:
-                sent[block.get("id")] = str((block.get("input") or {}).get("text") or "")
-            elif block.get("type") == "tool_result" and block.get("tool_use_id") in sent:
-                text = sent.pop(block["tool_use_id"])
-                if not block.get("is_error"):
-                    posted = True
-                    owed = owed and check_problem(text) is not None
-        if role == "user":
-            words = words_of(user_text(record))
-            if words.strip():
-                if is_question(words):
-                    owed, posted = True, False
-                elif posted:
-                    owed = False
-    return owed
+def owed_path(payload):
+    """The file that says which question still needs its check, or "" with no session id."""
+    from call_ledger import ledger_path
+    path = ledger_path(payload)
+    return path[:-len(".jsonl")] + ".question" if path else ""
 
 
 def deny(reason):
@@ -156,48 +144,50 @@ def deny(reason):
         "permissionDecisionReason": "[hook: require-self-question-check] " + reason}})
 
 
-def decide(payload):
-    """The text to print for this event, or None."""
-    status, correction = siblings()
-
-    def words_of(raw):
-        return status.human_words(raw, correction.typed_text)
-
-    def is_question(words):
-        return asks_question(words, status.REQUEST)
-
-    if payload.get("hook_event_name") == "UserPromptSubmit":
-        return REMINDER if is_question(words_of(str(payload.get("prompt") or ""))) else None
-    given = payload.get("tool_input") or {}
-    if payload.get("tool_name") != POST:
+def on_prompt(payload, status, correction):
+    """Record a question and return the reminder, or None."""
+    words = users_words(str(payload.get("prompt") or ""), status.HUMAN_MSG, correction.typed_text)
+    question = asked(words, status.REQUEST)
+    if not question:
         return None
+    path = owed_path(payload)
+    if path:
+        from call_ledger import private_opener
+        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        with open(path, "w", encoding="utf-8", opener=private_opener) as fh:
+            fh.write(question[:200])
+    return REMINDER
+
+
+def on_post(payload, correction):
+    """The denial of this post, or None; a complete check settles what is owed."""
+    given = payload.get("tool_input") or {}
     text = str(given.get("text") or "")
     prose = correction.typed_text(text)
     failure = OWN_FAILURE.search(prose)
     if failure and not CAUSE.search(prose):
         return deny(
             f"This post says \"{failure.group(0)}\" and gives no cause, so the user has to ask why. Say what caused "
-            "it, why it was not prevented, and what prevents it now; if you do not know the cause yet, say that. See "
+            "it, why it was not prevented, and what prevents it now; if you do not know why yet, say that. See "
             f"shared/workflow/ask-it-yourself-first.md. {OVERRIDE}=1 overrides.")
-    if given.get("update_type") == "progress":
+    path = owed_path(payload)
+    if not path or not os.path.exists(path):
         return None
     problem = check_problem(text)
     if problem is None:
+        os.remove(path)
         return None
-    from call_ledger import evidence_path
-    from tool_names import standard_lines
-    path = evidence_path(payload)
-    if not path:
+    kind = given.get("update_type")
+    if kind == "progress" or (kind == "needs_you" and re.search(r"\?(?=[\s*_)]|$)", prose)):
         return None
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        if not check_owed(standard_lines(fh), words_of, is_question):
-            return None
+    with open(path, encoding="utf-8") as fh:
+        question = fh.read()
     return deny(
-        f"The user asked a question, and {problem}. Ezra, 2026-12-28: \"Anytime I ask you a question, your "
-        "response should include whether you should have thought of that question yourself, and if so, how you "
-        "will ask yourself those kinds of questions in the future.\" After the answer, add " + FORM +
-        " See shared/workflow/ask-it-yourself-first.md. A post that only reports work under way passes as "
-        f"`update_type: progress`. {OVERRIDE}=1 overrides.")
+        f"The user asked \"{question}\", and no reply has settled the check on it: {problem}. Ezra, 2026-12-28: "
+        "\"Anytime I ask you a question, your response should include whether you should have thought of that "
+        "question yourself, and if so, how you will ask yourself those kinds of questions in the future.\" After "
+        "the answer, add " + FORM + " See shared/workflow/ask-it-yourself-first.md. A post that only reports work "
+        f"under way passes as `update_type: progress`. {OVERRIDE}=1 overrides.")
 
 
 def main():
@@ -205,7 +195,15 @@ def main():
     if os.environ.get(OVERRIDE):
         return 0
     try:
-        out = decide(json.load(sys.stdin))
+        payload = json.load(sys.stdin)
+        from sibling import load_sibling
+        correction = load_sibling(__file__, "remind-encode-user-correction.py", required=True)
+        out = None
+        if payload.get("hook_event_name") == "UserPromptSubmit":
+            status = load_sibling(__file__, "no-status-line-answer-to-question.py", required=True)
+            out = on_prompt(payload, status, correction)
+        elif payload.get("tool_name") == POST:
+            out = on_post(payload, correction)
     except Exception as exc:
         print(f"require-self-question-check: {type(exc).__name__}: {exc}; not checked", file=sys.stderr)
         return 0

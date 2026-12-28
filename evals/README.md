@@ -18,7 +18,7 @@ claude plugin eval . --ablation with-without --model sonnet --trust-plugin --no-
 - `--ablation with-without` also runs every case with no plugin loaded and reports the difference.
   A rule that scores the same with and without the plugin is not changing behaviour, whatever its text says.
 - `--runs 1` is enough for a smoke check.
-  Leave the default of 3 when comparing before and after an edit.
+  Leave the default of 3 when comparing before and after an edit, and write the prediction first (next section).
 - `--tag injection` (or `trigger`, `negative`, `rule`, `skill-output`) runs one group, and `--tag skill` runs the trigger and negative cases together.
 - `--case <glob>` takes one glob;
   repeating the flag keeps only the last one, so use a tag or a wider glob to run several cases.
@@ -26,6 +26,22 @@ claude plugin eval . --ablation with-without --model sonnet --trust-plugin --no-
   Do not wire this into CI with a pay-per-use API key ([`manage-quota`](../shared/workflow/manage-quota.md#delegation-rules-for-every-agent)).
 
 Output lands in `evals/results/<timestamp>/`, which is git-ignored.
+
+### Predict before you compare
+
+A comparison of a few runs is noisy enough to support almost any story told afterwards.
+So before you run one, with and without the plugin or before and after an edit, post these in the pull request or issue:
+
+- the cases and the number of runs in each arm
+- the direction you expect each score to move, and by about how much
+- what result would show that the edit does not work
+
+Then report the result beside the prediction, including when nothing changed.
+If you change the cases, the graders or the run count partway, say so and why.
+The idea comes from the dated predictions, results and deviations in the `DECISIONS.md` of [svetdev/cleat](https://github.com/svetdev/cleat) (MIT license).
+
+**Writer instruction:** post the prediction before the first run, so its timestamp shows the order.
+**Reviewer instruction:** flag a claimed improvement with no prediction dated before the runs, or with a changed procedure that the report does not mention.
 
 ### When the CLI is not signed in
 

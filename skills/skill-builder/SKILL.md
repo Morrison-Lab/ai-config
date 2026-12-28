@@ -214,6 +214,18 @@ allowed-tools:               # real skill: list its tools. alias: mirror the can
   The alias's `allowed-tools` is the one exception: copy the canonical's list
   verbatim so invoking the alias permits exactly what the canonical needs (an
   alias redirects, so it must not be more restrictive than its target).
+- **When you rename a skill, leave an alias at its old name.**
+  Old pull requests, notes, scheduled prompts and people's habits still use the old name,
+  and a missing skill gives them only an "unknown skill" error.
+  An alias costs nothing in the skill listing, so there is no reason to drop the name.
+  In the same commit:
+  - `git mv skills/<old> skills/<new>`, and change `name:` to match.
+  - Write `skills/<old>/SKILL.md` from the alias template above, and add `<old>` to the canonical's `Aliases:` clause.
+  - Point any alias of the old name at the new one, since an alias must redirect to a real skill.
+  - Update the links that name the old path (`git grep -n "skills/<old>"`), and regenerate the Codex wrappers.
+
+  Leave no alias only when the old name now belongs to another skill, or misled people into the wrong one.
+  Say which in the pull request.
 - **Cross-link** related skills under `## Relationship to other skills`.
 - **Cite another skill's steps by a number its procedure defines, and recheck
   citers when you renumber.**

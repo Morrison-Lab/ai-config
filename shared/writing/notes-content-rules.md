@@ -103,7 +103,8 @@ The rule covers a table's "Definition" column too.
 A row of sds's table of error terms gave the prediction error only as `\fitted_\iobs - \outvar_\iobs`,
 and no check read it, because the check read only definition divs
 (Ezra, 2026-12-28: "should we have caught those notation issues automatically").
-[gha#3117](https://github.com/Morrison-Lab/gha/pull/3117) extends the check to those columns.
+[gha#3117](https://github.com/Morrison-Lab/gha/pull/3117) extends the check to those columns,
+and [psw#1089](https://github.com/Morrison-Lab/psw/pull/1089) extends the canonical rule.
 
 - **Do:** fill the cell with `\prederri{\iobs} = \fitted_\iobs - \outvar_\iobs`.
 - **Don't:** leave the cell a bare expression when no other column shows the symbol.
@@ -118,3 +119,4 @@ Ezra, 2026-12-28, on the same table in [sds#802](https://github.com/Morrison-Lab
 The macro library's own table had recommended the second form.
 [macros#629](https://github.com/Morrison-Lab/macros/pull/629) marks `\esterr` deprecated,
 so gha's `check-literal-math-letters` fails a new use of it wherever the macros pin holds that change.
+Canonical rule: psw's [Give each quantity its own symbol](https://morrison-lab.github.io/psw/chapters/functions-variables.html#give-each-quantity-its-own-symbol), extended by [psw#1089](https://github.com/Morrison-Lab/psw/pull/1089).

@@ -1569,7 +1569,7 @@ On a notes-repo diff, these gha checks match a pattern and miss the cases beside
   ([psw](https://morrison-lab.github.io/psw/chapters/defining-terms.html#put-only-the-defining-equation-in-a-definition)).
 - **Formula in a table with no symbol.**
   `check-definition-equations` reads a table column headed "Definition" or "Formula", and only a cell that is one formula.
-  Under any other heading, flag a formula that defines a named quantity while no cell of its row shows the quantity's symbol
+  Under any other heading, and in a cell that mixes words with a formula, flag a formula that defines a named quantity while no cell of its row shows the quantity's symbol
   ([`notes-content-rules`](../../shared/writing/notes-content-rules.md#give-every-equation-in-a-definition-a-left-hand-side)).
 - **One error in two notations.**
   `check-literal-math-letters` flags the deprecated `\esterr`, not a second notation spelled another way.

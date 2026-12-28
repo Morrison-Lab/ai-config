@@ -19,6 +19,7 @@ BASE = {key: value for key, value in os.environ.items()
         if key not in ("CLAUDE_CODE_PROJECTS_SESSION", "CLAUDE_CODE_ENTRYPOINT")}
 GONE = os.path.join(tempfile.gettempdir(), "no-such-transcript-6772.jsonl")
 READY = "lds#3251 is ready for your merge."
+PENDING = "PR lds#3251 is still open."
 LIST = "### MERGE ORDER\n\n1. ai-config#6342 is ready for merge.\n2. ai-config#6344 is ready for merge.\n"
 READ = "gh api repos/Morrison-Lab/lds/pulls/3251"
 OVERLAP = "python3 scripts/pr-overlap.py -R Morrison-Lab/ai-config"
@@ -102,6 +103,12 @@ def main():
         with tempfile.TemporaryDirectory() as folder:
             record(folder, *events)
             check(name, verdict(text, folder), want)
+    with tempfile.TemporaryDirectory() as folder:
+        got = []
+        for prompt in ("status?", "and now?", "and now?"):
+            record(folder, prompt)
+            got += [verdict(PENDING, folder), verdict(PENDING, folder)]
+        check("the once-per-turn cap starts again with each prompt", got, ["deny", "pass"] * 3)
     with tempfile.TemporaryDirectory() as folder:
         record(folder, "status?", bash(READ), project=False)
         check("outside a project thread nothing is written", os.listdir(folder), [])

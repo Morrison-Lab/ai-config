@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import uuid
 
 from transcript_meta import is_project_session, is_real_user_turn, transcript_readable
 
@@ -61,7 +62,8 @@ def records_for(payload: dict) -> list:
         return []
     if event == "UserPromptSubmit":
         prompt = clipped(str(payload.get("prompt") or ""), MAX_INPUT)
-        return [{"type": "user", "message": {"role": "user", "content": prompt}}]
+        # The file starts afresh each turn, so a line number cannot tell two turns apart.
+        return [{"type": "user", "uuid": str(uuid.uuid4()), "message": {"role": "user", "content": prompt}}]
     if event not in ("PostToolUse", "PostToolUseFailure"):
         return []
     use_id = str(payload.get("tool_use_id") or "")

@@ -445,7 +445,8 @@ def turn_reads(path):
                 if not isinstance(m, dict):
                     continue
                 if _is_user_turn(m):
-                    calls, errored, replies, turn = {}, set(), set(), idx
+                    calls, errored, replies = {}, set(), set()
+                    turn = m.get("uuid") or idx
                     conflicted = set()
                 for b in _blocks(m):
                     if not isinstance(b, dict):

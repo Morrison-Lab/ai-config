@@ -2683,6 +2683,14 @@ def main() -> int:
           checker._unresolved_finding_pattern(
               "## Nits\n\nNone.\n\n#### Details\n\nSome text\n"
               "- But the cache is never cleared.\n") is not None)
+    check("a defect under a subheading that ends in 'that' keeps the finding (#5389)",
+          checker._unresolved_finding_pattern(
+              "### Findings\n\nNone.\n\n#### Steps that\nThe parser crashes.\n")
+          is not None)
+    check("'fixed' after a closing parenthesis does not settle a defect (#5389)",
+          checker._unresolved_finding_pattern(
+              "### Findings\n\nNone. (The parser crashes) the test is fixed.\n")
+          is not None)
     check("a defect 'before this guard' keeps the finding (#5389)",
           checker._unresolved_finding_pattern(
               "### Findings\n\nNone. The parser crashes before this guard runs.\n")
@@ -2742,7 +2750,9 @@ def main() -> int:
     _t0 = time.monotonic()
     for _run in ("a, ", "a b c d e f g h i ", ". ", "- ", "there is "):
         checker._DEFECT_CLAUSE.search(_run * (20000 // len(_run)))
-    check("the defect scan reads 100,000 characters in under 2 s (#5389)",
+    for _run in ("it crashes) ", "it crashes, ", "it crashes "):
+        checker._DEFECT_CLAUSE.search(". " + _run * (20000 // len(_run)) + "is fixed.")
+    check("the defect scan reads 160,000 characters in under 2 s (#5389)",
           time.monotonic() - _t0 < 2.0)
     # Many negated headings in one long paragraph must stay linear: an
     # unbounded suffix took 4.5 s on a 62 KB body, the capped one 0.5 s.

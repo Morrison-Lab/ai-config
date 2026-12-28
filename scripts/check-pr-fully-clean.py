@@ -4005,7 +4005,7 @@ _DEFECT_SETTLED = (
     r"(?:(?!\b(?:and|but|while|though|although|whereas|unless|not|never|cannot"
     r"|until|once|before|after|because|since|when|whenever|if|than|that|which|who"
     r"|\w+n't)\b"
-    r"|\s-{1,3}\s)[^.!?;:,\u2013\u2014])*\b(?:(?:fixed|resolved)"
+    r"|\s-{1,3}\s)[^.!?;:,)\u2013\u2014])*\b(?:(?:fixed|resolved)"
     r"(?=\W*(?:$|[.!?;:,)\u2013\u2014]|\s(?:by|in|with|at|here|now|since|via|as|on|for)\b))"
     r"|(?:(?:before|without)\s+(?:this|the)\s+(?:fix|change|commit|pr)"
     r"|before\s+this(?=\W*(?:$|[.!?;:,)\u2013\u2014])))\b(?!-))"
@@ -4116,7 +4116,8 @@ def _objects_later(text: str, start: int, end: int) -> bool:
     Both readers of a section's rest use this, so that they see the same cases.
     """
     # The period ends a negation written without one: "None", then a new line.
-    return (_states_defect(". " + text[start:end])
+    # The line break after it keeps a heading at *start* at the start of a line.
+    return (_states_defect(".\n" + text[start:end])
             or bool(_BLOCK_LINE_CONTRAST.search(text, start, end))
             or bool(_LATER_PARAGRAPH_CONTRAST.search(text, start, end)))
 

@@ -80,6 +80,8 @@ REMINDER_BLOCK = re.compile(r"<system-reminder\b[^>]*>.*?</system-reminder>", re
 # A tap on a decision card: the agent wrote the label and the question. The same
 # shape as RX_TAP_BODY in block-merge-without-clean-checker.py.
 TAP = re.compile(r'\A\s*Chose ".*?" on the decision card asking ".*"\s*\Z', re.S)
+# A line the harness puts before a queued wake, as card_answer.py's QUEUED_TAP allows.
+LEAD_IN = re.compile(r"\A\s*A message arrived in the bound thread[^\n]*\n")
 HARNESS_TAG = re.compile(r"^\s*<(?:wake|[a-z]+(?:-[a-z]+)+)\b", re.I)
 
 CHECK = re.compile(
@@ -109,20 +111,30 @@ CAUSE = re.compile(
 
 # "failed: <error>", "failed with a 403", "failed (HTTP 403)", "refused as main moved".
 CAUSE_NEXT = re.compile(r"\s*(?::|\((?:HTTP\s+)?\d{3}\b|\(?(?:with|by|as|after)\b)", re.I)
+NEXT_TIME = re.compile(r"\bnext\s+time\b", re.I)
 HYPOTHETICAL = re.compile(r"\b(?:if|whether|unless)\b[^.!?\n]*\Z", re.I)
 
 # One sentence to a line, as no-packed-sentences-in-chat.py requires of a post.
 NO_FORM = "Should I have asked myself this?\nNo: <reason>."
 YES_FORM = ("Should I have asked myself this?\nYes: <the sign I missed>.\nNext time <when>, I ask "
             "<the general question>, in [<the rule, check or issue>](<link>).")
-FORM = f"\n\n{NO_FORM}\n\nor, with Partly in place of Yes where it fits,\n\n{YES_FORM}\n\n"
-REMINDER = (
-    "Self-question reminder: the user asked a question. In the reply that answers it, after the "
-    "answer, say whether you should have thought of the question yourself, and if so how you will "
-    "ask yourself that kind of question from now on (Ezra, 2026-12-28). Write it on its own lines, as" + FORM +
-    "A Yes needs the rule or check changed, or an issue filed, in this turn "
-    "(shared/workflow/ask-it-yourself-first.md)."
-)
+FORM = f"{NO_FORM}\n\nor, with Partly in place of Yes where it fits,\n\n{YES_FORM}"
+# The texts live in hooks/messages/ (shared/coding/prose-in-files.md).
+MESSAGES = os.path.join(HERE, "messages", "require-self-question-check-{name}.md")
+FALLBACK = "In the reply that answers the user's question, say:\n\n{form}\n\nWhen you report a failure, say what caused it."
+
+
+def message(name, **fields):
+    """The text of one message file, or the fallback when it cannot be read, with its fields filled in."""
+    try:
+        with open(MESSAGES.replace("{name}", name), encoding="utf-8") as fh:
+            text = fh.read().strip()
+    except OSError as exc:
+        print(f"require-self-question-check: {exc}; using the short text", file=sys.stderr)
+        text = FALLBACK
+    for field, value in {"form": FORM, "override": OVERRIDE, **fields}.items():
+        text = text.replace("{" + field + "}", value)
+    return text
 
 
 def asked(text, polite_request):
@@ -138,13 +150,32 @@ def asked(text, polite_request):
     return None
 
 
-def causeless_failure(prose):
-    """The words that report the agent's own failure in a post that gives no cause, or None."""
-    # A check may hold the cause, but its "only you know why" is none.
-    prose = CHECK.sub(lambda check: re.sub(r"\bwhy\b", " ", check.group(0), flags=re.I), prose)
+def cause_words(check):
+    """The words of a check that can hold a failure's cause.
+
+    One that reports a failure keeps its words. Otherwise a No says why the user
+    had to ask, and "Next time" says what the agent will ask, so neither is a cause.
+    """
+    words = check.group(0)
+    if not OWN_FAILURE.search(words):
+        if check.group("verdict").lower() == "no":
+            return " "
+        words = NEXT_TIME.split(words)[0]
+    return re.sub(r"\bwhy\b", " ", words, flags=re.I)
+
+
+def causeless_failure(text, prose):
+    """The words that report the agent's own failure in a post that gives no cause, or None.
+
+    A failure counts only in the agent's own prose, while a cause may also stand
+    in quotes or code, as in "failed (`HTTP 403`)".
+    """
+    said = CHECK.sub(cause_words, re.sub(r"[`\"\u201c\u201d]", "", text))
+    if CAUSE.search(said):
+        return None
+    explained = {match.group(0) for match in OWN_FAILURE.finditer(said) if CAUSE_NEXT.match(said, match.end())}
     for match in OWN_FAILURE.finditer(prose):
-        if not (CAUSE.search(prose) or CAUSE_NEXT.match(prose, match.end())
-                or HYPOTHETICAL.search(prose[:match.start()])):
+        if match.group(0) not in explained and not HYPOTHETICAL.search(prose[:match.start()]):
             return match.group(0)
     return None
 
@@ -154,7 +185,7 @@ def users_words(prompt, typed_text):
     from push_delete_approval import principal_wake_bodies
     from transcript_meta import is_project_session, strip_injected_text
     if is_project_session():
-        bodies = map(html.unescape, principal_wake_bodies(REMINDER_BLOCK.sub("", prompt)))
+        bodies = map(html.unescape, principal_wake_bodies(LEAD_IN.sub("", REMINDER_BLOCK.sub("", prompt))))
         return typed_text("\n".join(body for body in bodies if not TAP.match(body)))
     rest = strip_injected_text(prompt)
     return "" if HARNESS_TAG.match(rest) else typed_text(rest)
@@ -213,7 +244,7 @@ def on_prompt(payload, status, correction):
                 fh.write(question[:200])
         except OSError as exc:
             print(f"require-self-question-check: {exc}; only reminding", file=sys.stderr)
-    return REMINDER
+    return message("remind")
 
 
 def on_post(payload, correction):
@@ -221,12 +252,9 @@ def on_post(payload, correction):
     given = payload.get("tool_input") or {}
     text = str(given.get("text") or "")
     prose = correction.typed_text(text)
-    failure = causeless_failure(prose)
+    failure = causeless_failure(text, prose)
     if failure:
-        return deny(
-            f"This post says \"{failure}\" and gives no cause, so the user has to ask why. Say what caused "
-            "it, why it was not prevented, and what prevents it now; if you do not know why yet, say that. See "
-            f"shared/workflow/ask-it-yourself-first.md. {OVERRIDE}=1 overrides.")
+        return deny(message("no-cause", failure=failure))
     path = owed_path(payload)
     if not path or not os.path.exists(path):
         return None
@@ -238,12 +266,7 @@ def on_post(payload, correction):
         return None
     with open(path, encoding="utf-8") as fh:
         question = fh.read()
-    return deny(
-        f"The user asked \"{question}\", and no reply has settled the check on it: {problem}. Ezra, 2026-12-28: "
-        "\"Anytime I ask you a question, your response should include whether you should have thought of that "
-        "question yourself, and if so, how you will ask yourself those kinds of questions in the future.\" After "
-        "the answer, add" + FORM + "See shared/workflow/ask-it-yourself-first.md. A post that only reports work "
-        f"under way passes as `update_type: progress`. {OVERRIDE}=1 overrides.")
+    return deny(message("deny", question=question, problem=problem))
 
 
 def after_post(payload):

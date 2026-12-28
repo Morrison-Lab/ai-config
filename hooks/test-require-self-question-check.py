@@ -27,6 +27,7 @@ def message(text, trigger="true", trust="principal"):
 # Two questions Ezra asked on the day of the rule.
 WHY = wake("Why didn't you get it right the first time?")
 WHERE = wake("where's the session")
+QUEUED = "A message arrived in the bound thread while you were working:\n" + WHY
 OLD = message("Why didn't you get it right the first time?", trigger="false")
 LATER = wake(OLD, "merge it")
 LATER_CI = wake(OLD, '<event source="github">CI passed</event>')
@@ -111,6 +112,16 @@ CASES = [
      BARE + ASKED + "Yes: my first try was refused, so next time I read [them](https://x.org/a).", True, {}),
     ("a why inside the check is no cause", [],
      "My first try was refused." + ASKED + "No: only you know why.", True, {}),
+    ("a reason inside a No check is no cause", [],
+     "My first try was refused." + ASKED + "No: only you know the reason.", True, {}),
+    ("what a Yes check will ask is no cause", [], "My first try was refused." + ASKED
+     + "Yes: the refusal. Next time a call is refused, I ask what caused it, in [it](https://x.org/a).", True, {}),
+    ("a failure and its cause inside a No check pass", [],
+     BARE + ASKED + "No: my first try was refused because of an outage.", False, {}),
+    ("an error in a code span passes", [], "My push failed (`HTTP 403`).", False, {}),
+    ("an error in quotes passes", [], 'My push failed ("HTTP 403").', False, {}),
+    ("a cause in quotes passes", [], 'My push failed. The log says "missing token".', False, {}),
+    ("a question in a queued wake is recorded", [QUEUED], BARE, True, {}),
     ("a refusal with no cause denies", [], "My first try was turned down, so I started it again.", True, {}),
     ("a causeless failure in a progress post denies", [], "My second push failed. Trying again.", True,
      {"kind": "progress"}),
@@ -202,6 +213,7 @@ def main():
         spec = importlib.util.spec_from_file_location("hook", HOOK)
         hook = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(hook)
+        results.append(("a missing message file still gives the form", hook.FORM in hook.message("no-such-file")))
         for blank_form in (hook.NO_FORM, hook.YES_FORM):
             results.append((f"the form with its blanks unfilled settles nothing: {blank_form.splitlines()[1]!r}",
                             denies([WHY], blank_form)))

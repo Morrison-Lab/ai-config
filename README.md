@@ -1202,11 +1202,6 @@ Register a Python hook as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_live.py
 `scripts/check-hook-catalog.py` fails on a Python command in any other form, since Windows would otherwise decode the payload in its ANSI code page ([#5468](https://github.com/Morrison-Lab/ai-config/issues/5468)),
 and a cloud thread would otherwise keep a fixed hook's old behaviour until a restart ([#6401](https://github.com/Morrison-Lab/ai-config/issues/6401)).
 
-Worth stating here rather than leaving to the check, because the check is the only thing that says so and it speaks after a push.
-The paragraphs above describe `hooks/hooks.json` as *the* plugin activation path, which reads as complete;
-a first-time hook author follows it exactly, registers correctly, and still burns a red CI cycle on a file the instructions never mentioned.
-Measured 2026-09-23 while adding `flag-unsourced-term-attribution.py` (ai-config#3915): the hook, its tests and its `hooks.json` entry were all correct, and `validate` failed on the mirror alone.
-
 On the plugin path a hook now behaves like a skill --- both go live on merge.
 [`record-learnings`](skills/record-learnings/SKILL.md) lists "the skill becomes available locally immediately" as a feature.
 That described a symlinked non-plugin skill install, which `bootstrap.sh` no longer performs (see *Use these skills* above), so it no longer applies to a fresh machine.

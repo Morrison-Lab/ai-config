@@ -2505,8 +2505,8 @@ def main() -> int:
         checker.classify_verdict("### Verdict\nNeeds more work: " + _late + "\n")
         == "not-clean",
     )
-    # Pin the cap residual (ai-config#5389): a contrast inside the cap is
-    # seen, one beyond it is not. Moving the cap must move this test.
+    # A contrast inside the cap is seen, and a paragraph that runs past the
+    # cap never clears, since its end was not read (ai-config#5389).
     _pad = "x " * ((checker.NEGATION_SUFFIX_CAP - 200) // 2)
     check(
         "a contrast inside NEGATION_SUFFIX_CAP is seen (#5401)",
@@ -2514,13 +2514,260 @@ def main() -> int:
             "## Nits\n\nNone in " + _pad + "but the login flow is broken.\n"
         ) is not None,
     )
-    _pad = "x " * (checker.NEGATION_SUFFIX_CAP // 2 + 100)
     check(
-        "a contrast beyond NEGATION_SUFFIX_CAP is a known residual (#5389)",
+        "a paragraph inside NEGATION_SUFFIX_CAP with no contrast is clean (#5389)",
         checker._unresolved_finding_pattern(
-            "## Nits\n\nNone in " + _pad + "but the login flow is broken.\n"
+            "## Nits\n\nNone in " + _pad + "at all.\n"
         ) is None,
     )
+    _pad = "x " * (checker.NEGATION_SUFFIX_CAP // 2 + 100)
+    for _heading in ("## Nits", "### Findings"):
+        check(
+            f"{_heading} + a contrast beyond NEGATION_SUFFIX_CAP is a finding (#5389)",
+            checker._unresolved_finding_pattern(
+                _heading + "\n\nNone in " + _pad + "but the login flow is broken.\n"
+            ) is not None,
+        )
+    check(
+        "a long next section does not count toward NEGATION_SUFFIX_CAP (#5389)",
+        checker._unresolved_finding_pattern(
+            "## Nits\nNone.\n## Verdict\nReady for merge. " + _pad + "\n"
+        ) is None,
+    )
+    # A defect stated with no contrast word, and a contrast that opens the
+    # next paragraph (ai-config#5389).
+    for _tail in (
+        "None. Next item: the login flow is broken.",
+        "No issues found. The retry loop leaks a file handle.",
+        "Nothing wrong with the parser; the lexer is broken.",
+        "0 regressions, a crash exists",
+        "None. I ran it and the lexer is still broken.",
+        "None. `parse()` crashes on an empty file.",
+        "None. There is a race condition in the cache.",
+        "None. There's a memory leak in the pool.",
+        "None.\nThe v1.2 parser hangs on CRLF input.",
+        "None. The sign in the update is wrong.",
+        "None. (The lexer is broken.)",
+        "**None.** The lexer is broken.",
+        "None.\n\nBut the cache leaks.",
+        "None.\r\n\r\nHowever, the cache leaks.",
+        "None.\n\n**That said**, the cache is never cleared.",
+        "None.\n- The lexer is broken.",
+        "None.\n- The docs read well.\n- The lexer is broken.",
+        "None.\n\n- The lexer is broken.",
+        "None.\n\nThe lexer is broken.",
+        "None.\n\nThe docs read well.\n\nThe lexer is broken.",
+        "None.\n- The docs read well.\n\nBut the cache is never cleared.",
+        "None. The parser crashes and is not fixed.",
+        "None. The parser crashes and the test is fixed.",
+        "None. The parser crashes, but the test is fixed.",
+        "None. The parser crashes and has not been resolved.",
+        "None.\n\n#### Details\nThe lexer is broken.",
+        "None.\n\n#### Notes without a period\n\nThe lexer is broken.",
+        "None.\n\n#### Details\n\nBut the cache is never cleared.",
+        "None\n\nNo tests changed\n\nThe lexer is broken.",
+        # "still" opens a contrast, so this harmless line costs a second look.
+        "None.\n\nStill, CI is green.",
+    ):
+        for _heading in ("## Nits", "### Findings"):
+            check(
+                f"{_heading} + {_tail!r} is a finding (#5389)",
+                checker._unresolved_finding_pattern(
+                    _heading + "\n\n" + _tail + "\n"
+                ) is not None,
+            )
+        check(
+            f"classify_verdict: 'Needs more work: {_tail!r}' stays not-clean (#5389)",
+            checker.classify_verdict(
+                "### Verdict\nNeeds more work: " + _tail + "\n"
+            ) == "not-clean",
+        )
+    # A denial, a condition, a search, the past, and what a check does are not defects.
+    for _tail in (
+        "None. The loop no longer leaks a handle.",
+        "None. The check warns when a link is broken.",
+        "None. I confirmed that the old parser crashes and the new one does not.",
+        "None. The earlier crash is fixed.",
+        "None. The parser crashes without this change, and the test pins it.",
+        "None. There is no race condition in the cache.",
+        "None. The lint fails on a warning, as the page says.",
+        "None. The message names the link that is broken.",
+        "None. I looked for a leak or a crash, and found neither.",
+        "None. I checked the pool for memory leaks.",
+        "None. The test was wrong before this commit.",
+        "None.\n\nI checked the thread, but it is fine.",
+        "None.\n\nThe diff only renames a file.",
+        "None.\n\nI ran the tests.\n\nThe parser no longer crashes.",
+        "None.\n\n## Verdict\nReady for merge. The old lexer is broken on main.",
+        "None.\n\n#### Details\nThe parser no longer crashes.",
+        "None. The parser crashes without the fix.",
+        "None.\n\n## Verdict\nHowever small, the change is ready.",
+    ):
+        for _heading in ("## Nits", "### Findings"):
+            check(
+                f"{_heading} + {_tail!r} stays clean (#5389)",
+                checker._unresolved_finding_pattern(
+                    _heading + "\n\n" + _tail + "\n"
+                ) is None,
+            )
+    check(
+        "classify_verdict: a defect under a heading right after 'Needs more work: None.' stays not-clean (#5389)",
+        checker.classify_verdict(
+            "### Verdict\nNeeds more work: None.\n#### Details\nThe lexer is broken.\n"
+        ) == "not-clean",
+    )
+    for _next in ("The parser crashes on empty input.", "However small, it is ready."):
+        for _heading in ("## Summary", "### Summary"):
+            check(
+                f"classify_verdict: {_heading} right after 'Needs more work: None.' "
+                f"starts another section: {_next!r} (#5389)",
+                checker.classify_verdict(
+                    f"### Verdict\nNeeds more work: None.\n{_heading}\n{_next}\n"
+                ) != "not-clean",
+            )
+    for _text in (
+        "The code that handles retries is broken.",
+        "The parser for config files is still wrong.",
+        "The code that checks for errors is broken.",
+        "The parser crashes on fixed-width input.",
+        "The pool leaks a handle in the fixed-size allocator.",
+        "The parser crashes on fixed input.",
+        "The parser still crashes after the leak is fixed.",
+        "The parser crashes when the flag is fixed.",
+        "The parser crashes although the leak is fixed.",
+        "The parser crashes unless the leak is fixed.",
+        "The parser crashes before the leak is fixed.",
+        "The parser crashes whereas the leak is fixed.",
+        "\n\nI ran the tests.\n\nBut the cache is never cleared.",
+        "\n\nI ran the tests.\n\nThey pass.\n\n- However, the cache is never cleared.",
+        "The code that was added is broken.",
+        "The parser that used to work is broken.",
+        "\n\n#### The lexer crashes",
+        "\n\n#### The lexer crashes\nSee the log.",
+        "\n\n- But the cache is never cleared.",
+        "\n\n> However, the cache is never cleared.",
+        "The parser crashes \u2014 the unit test is fixed.",
+        "The parser crashes - the unit test is fixed.",
+        "The parser crashes: the unit test is fixed.",
+        "\n\n#### Details\nThe lexer is broken.",
+        "\n\n  #### Details\nThe lexer is broken.",
+    ):
+        check(
+            f"a defect after 'None.' keeps the finding: {_text!r} (#5389)",
+            checker.classify_verdict(f"**Needs more work**: None. {_text}\n")
+            == "not-clean"
+            and checker._unresolved_finding_pattern(
+                f"### Findings\n\nNone. {_text}\n") is not None,
+        )
+    for _body in (
+        "## Nits\nNone\nThe lexer is broken.\n",
+        "## Nits\n\nNo issues found and the parser crashes.\n",
+        "**Nits**\n\nNone\nThe lexer is broken.\n",
+    ):
+        check(f"a negation with no period does not hide a defect: {_body!r} (#5389)",
+              checker._unresolved_finding_pattern(_body) is not None)
+    _long = ("The lexer reads well. " * 40 + "\n\n") * 4
+    check("a long bold section after a negated bold label does not flag it (#5389)",
+          checker._unresolved_finding_pattern(
+              f"**Nits**\n\n**None.**\n\n**Summary**\n\n{_long}The old lexer is broken.\n")
+          is None)
+    check("a bold label's section ends when 'None.' is on the label's line (#5389)",
+          checker.classify_verdict(
+              "### Verdict\n**Needs more work**: None.\n\n"
+              "**Summary**\nThe old lexer is broken on main.\n") != "not-clean")
+    check("a list item 'But' right after a negation keeps the finding (#5389)",
+          checker.classify_verdict(
+              "### Verdict\nNeeds more work: None.\n- But the cache is never cleared.\n")
+          == "not-clean")
+    check("a list item 'But' after a subheading's text keeps the finding (#5389)",
+          checker._unresolved_finding_pattern(
+              "## Nits\n\nNone.\n\n#### Details\n\nSome text\n"
+              "- But the cache is never cleared.\n") is not None)
+    check("a defect under a subheading that ends in 'that' keeps the finding (#5389)",
+          checker._unresolved_finding_pattern(
+              "### Findings\n\nNone.\n\n#### Steps that\nThe parser crashes.\n")
+          is not None)
+    check("'fixed' after a closing parenthesis does not settle a defect (#5389)",
+          checker._unresolved_finding_pattern(
+              "### Findings\n\nNone. (The parser crashes) the test is fixed.\n")
+          is not None)
+    for _text in (
+        "The fix is broken.",
+        "The fixes are wrong.",
+        "This fix crashes on empty input.",
+        "The parser crashes without the leak fixed.",
+        "The parser crashes with the leak fixed.",
+        "The parser crashes despite the leak being fixed.",
+    ):
+        check(f"a defect about a fix keeps the finding: {_text!r} (#5389)",
+              checker._unresolved_finding_pattern(
+                  f"### Findings\n\nNone. {_text}\n") is not None)
+    check("a defect 'before this guard' keeps the finding (#5389)",
+          checker._unresolved_finding_pattern(
+              "### Findings\n\nNone. The parser crashes before this guard runs.\n")
+          is not None)
+    check("a defect 'before this change' clears the finding (#5389)",
+          checker._unresolved_finding_pattern(
+              "### Findings\n\nNone. The parser crashes before this change.\n")
+          is None)
+    check("a subheading's text past the text read keeps the finding (#5389)",
+          checker._unresolved_finding_pattern(
+              f"### Findings\n\nNone.\n\n#### Details\n\n{_long}The lexer is broken.\n")
+          is not None)
+    check("a section whose end is past the text read keeps the finding (#5389)",
+          checker._unresolved_finding_pattern(
+              f"## Nits\n\nNone.\n\n{_long}The lexer is broken.\n") is not None)
+    check("a verdict's negation with no period does not hide a defect (#5389)",
+          checker.classify_verdict(
+              "### Verdict\nNeeds more work: None\nThe lexer is broken.\n") == "not-clean")
+    check("a negation with no period and a harmless next line clears (#5389)",
+          checker._unresolved_finding_pattern("## Nits\nNone\nThe lexer reads well.\n") is None)
+    for _text in (
+        "The check warns that the link is broken.",
+        "This fixes crashes in the parser.",
+        "The change is meant to fix leaks.",
+        "The parser crashes without this change.",
+        "The test that finds memory leaks passes.",
+        "The review looked for memory leaks.",
+        "It reports a link that is broken.",
+        "The parser crashes on fixed-width input before this change.",
+        "The old crash remains fixed in this diff.",
+        "The leak that was reported is fixed.",
+        "The lexer crashes on main (fixed by this pull request).",
+        "\n\n#### The lexer no longer crashes",
+        "\n\n- Still reads well.\n- Docs match the code.",
+        "\n\n## Summary\nThe lexer is broken.",
+    ):
+        check(
+            f"text after 'None.' that states no defect clears: {_text!r} (#5389)",
+            checker.classify_verdict(f"**Needs more work**: None. {_text}\n")
+            != "not-clean",
+        )
+    for _text, _stays in (
+        ("#### Details\nThe lexer is broken.", True),
+        ("#### Details\nIt reads well.\n#### More\nThe lexer is broken.", True),
+        ("#### Details\nThe lexer reads well.", False),
+        ("## Summary\nThe lexer is broken on main.", False),
+    ):
+        check(
+            f"a bold Nits label and {_text!r}: finding stays is {_stays} (#5389)",
+            (checker._unresolved_finding_pattern(
+                f"**Nits**\n\nNone.\n\n{_text}\n") is not None) == _stays,
+        )
+    check(
+        "classify_verdict: a harmless list after 'Needs more work: None.' is not a rejection (#5389)",
+        checker.classify_verdict(
+            "### Verdict\nNeeds more work: None.\n- The lexer reads well.\n"
+        ) != "not-clean",
+    )
+    # The defect scan is linear in a paragraph of clause separators.
+    _t0 = time.monotonic()
+    for _run in ("a, ", "a b c d e f g h i ", ". ", "- ", "there is "):
+        checker._DEFECT_CLAUSE.search(_run * (20000 // len(_run)))
+    for _run in ("it crashes) ", "it crashes, ", "it crashes "):
+        checker._DEFECT_CLAUSE.search(". " + _run * (20000 // len(_run)) + "is fixed.")
+    check("the defect scan reads 160,000 characters in under 2 s (#5389)",
+          time.monotonic() - _t0 < 2.0)
     # Many negated headings in one long paragraph must stay linear: an
     # unbounded suffix took 4.5 s on a 62 KB body, the capped one 0.5 s.
     _t0 = time.monotonic()
@@ -2528,6 +2775,13 @@ def main() -> int:
     check(
         "a 124 KB paragraph of negated headings is scanned in under 6 s (#5401)",
         time.monotonic() - _t0 < 6.0,
+    )
+    # With no heading above them, each label once walked back to the start.
+    _t0 = time.monotonic()
+    _pattern = checker._unresolved_finding_pattern("**Nits**\n\nNone.\n\n" * 4000)
+    check(
+        "4,000 negated bold labels with no heading all clear in under 6 s (#5389)",
+        _pattern is None and time.monotonic() - _t0 < 6.0,
     )
     unbolded_nwn = "### Verdict\nNeeds more work\n\nNone are blocked.\n"
     check(

@@ -268,6 +268,22 @@ above.)
   "it has since moved X -> Y" is a second claim, derivable by one `git log`,
   and asserting it unverified is how a correction adds an error.
 
+## A claim measured in one environment names that environment
+
+Some claims do not go stale with time, because they were never general.
+A tool that is missing, a command that is refused or a construct that fails is a fact about one platform, harness or permission setup.
+Written without that condition, it tells every later session to work around something that works for them.
+It is hard to catch, because the author did measure it.
+
+- **Do:** name the platform or harness and the date in the same sentence: "in a claude.ai cloud session on 2026-09-10, `SendMessage` was unavailable".
+- **Do:** search the corpus for the opposite measurement before you write a "Don't" that rests on a missing capability.
+- **Don't:** turn "it was unavailable to me" into "do not use it".
+
+(2026-09-10, [#3549](https://github.com/Morrison-Lab/ai-config/pull/3549): a draft entry told readers never to message a stopped worker, because that one session had no `SendMessage`.
+`memories/preferences.md` recorded that it worked.
+A reviewer caught it before it merged.
+[#3553](https://github.com/Morrison-Lab/ai-config/issues/3553).)
+
 ## Relationship to other rules
 
 - [`fact-check-prose.md`](fact-check-prose.md) checks that a claim is *true*

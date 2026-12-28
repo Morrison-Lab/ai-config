@@ -2667,6 +2667,18 @@ def main() -> int:
         check(f"a negation with no period does not hide a defect: {_body!r} (#5389)",
               checker._unresolved_finding_pattern(_body) is not None)
     _long = ("The lexer reads well. " * 40 + "\n\n") * 4
+    check("a long bold section after a negated bold label does not flag it (#5389)",
+          checker._unresolved_finding_pattern(
+              f"**Nits**\n\n**None.**\n\n**Summary**\n\n{_long}The old lexer is broken.\n")
+          is None)
+    check("a defect 'before this guard' keeps the finding (#5389)",
+          checker._unresolved_finding_pattern(
+              "### Findings\n\nNone. The parser crashes before this guard runs.\n")
+          is not None)
+    check("a defect 'before this change' clears the finding (#5389)",
+          checker._unresolved_finding_pattern(
+              "### Findings\n\nNone. The parser crashes before this change.\n")
+          is None)
     check("a subheading's text past the text read keeps the finding (#5389)",
           checker._unresolved_finding_pattern(
               f"### Findings\n\nNone.\n\n#### Details\n\n{_long}The lexer is broken.\n")
@@ -2730,10 +2742,10 @@ def main() -> int:
     )
     # With no heading above them, each label once walked back to the start.
     _t0 = time.monotonic()
-    checker._unresolved_finding_pattern("**Nits**\n\nNone.\n\n" * 4000)
+    _pattern = checker._unresolved_finding_pattern("**Nits**\n\nNone.\n\n" * 4000)
     check(
-        "4,000 negated bold labels with no heading are scanned in under 6 s (#5389)",
-        time.monotonic() - _t0 < 6.0,
+        "4,000 negated bold labels with no heading all clear in under 6 s (#5389)",
+        _pattern is None and time.monotonic() - _t0 < 6.0,
     )
     unbolded_nwn = "### Verdict\nNeeds more work\n\nNone are blocked.\n"
     check(

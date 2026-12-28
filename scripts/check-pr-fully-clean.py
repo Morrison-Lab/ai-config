@@ -4007,7 +4007,8 @@ _DEFECT_SETTLED = (
     r"|\w+n't)\b"
     r"|\s-{1,3}\s)[^.!?;:,\u2013\u2014])*\b(?:(?:fixed|resolved)"
     r"(?=\W*(?:$|[.!?;:,)\u2013\u2014]|\s(?:by|in|with|at|here|now|since|via|as|on|for)\b))"
-    r"|(?:before\s+this|without\s+(?:this|the)\s+(?:fix|change|commit|pr))\b(?!-))"
+    r"|(?:(?:before|without)\s+(?:this|the)\s+(?:fix|change|commit|pr)"
+    r"|before\s+this(?=\W*(?:$|[.!?;:,)\u2013\u2014])))\b(?!-))"
 )
 # "The code that handles retries is broken": the words after the noun say which
 # one is meant. Only a stated condition counts after them, since "leaks" there
@@ -4041,6 +4042,9 @@ _NEXT_PARAGRAPH_CONTRAST = re.compile(
 _LATER_PARAGRAPH_CONTRAST = re.compile(
     r"\n[ \t]*\r?\n" + _NEXT_PARAGRAPH_CONTRAST.pattern, re.IGNORECASE)
 _ATX_HEADING = re.compile(r"^ {0,3}(#{1,6})(?=[ \t])[^\r\n]*", re.MULTILINE)
+
+_BOLD_LABEL_LINE = re.compile(r"[ \t]*\*\*")
+_LABEL_AND_FIRST_LINE = re.compile(r"[^\n]*\s*[^\n]*")
 
 
 @functools.lru_cache(maxsize=4)
@@ -4078,6 +4082,19 @@ def _section_end(text: str, start: int, limit: int, level: int) -> int:
     return limit
 
 
+def _bold_section_end(text: str, start: int, limit: int) -> int:
+    """Return where the next bold label ends a bold label's section.
+
+    The section's own first line may be bold (`**None.**`), so the look
+    starts after it. Headings are left to _section_end().
+    """
+    opening = _LABEL_AND_FIRST_LINE.match(text, start, limit)
+    for line in _BOLD_SECTION_END.finditer(text, opening.end(), limit):
+        if not line.group().lstrip().startswith("#"):
+            return line.start()
+    return limit
+
+
 def _states_defect(text: str) -> bool:
     """Return whether a clause of *text* states a defect.
 
@@ -4103,6 +4120,8 @@ def _negation_clears(pattern: "re.Pattern[str]", text: str, start: int) -> bool:
     limit = min(len(text), paragraph_end + NEGATION_SUFFIX_CAP)
     section_end = _section_end(
         text, start, limit, _enclosing_heading_level(text, start))
+    if _BOLD_LABEL_LINE.match(text, text.rfind("\n", 0, start) + 1):
+        section_end = _bold_section_end(text, start, section_end)
     negation = pattern.search(suffix[:section_end - start])
     if not negation:
         return False

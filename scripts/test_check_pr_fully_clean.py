@@ -8778,6 +8778,28 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     # check_latest_verdict adds a NOTE line when the payload -- not the prose
     # scan -- decided an item's verdict, so a reader can see the phrase scan
     # never ran rather than inferring it from a clean scan line.
+    # ai-config#3285: three refused commits ask whether the loop can end.
+    def _refused(sha, when, verdict="NOT_CLEAN"):
+        return ("COMMENT", when, "## OpenCode review\n\n<!-- review-data:\n" + json.dumps(
+            {"schema_version": "1.1", "reviewer": "opencode", "commit_sha": sha, "verdict": verdict,
+             "findings": [] if verdict == "CLEAN" else [{"file": "a.py", "line": 1, "message": "m"}]})
+            + "\n-->", "", "", "github-actions[bot]")
+
+    _rounds = [_refused(c * 40, f"2026-12-2{i}T00:00:00Z") for i, c in enumerate("abc")]
+    for _label, _items, _want in (
+        ("three refused commits", _rounds, True),
+        ("two refused commits", _rounds[:2], False),
+        ("one commit refused three times", [_refused("a" * 40, f"2026-12-2{i}T00:00:00Z") for i in range(3)], False),
+        # No verdict line, so only the listed finding refuses the round.
+        ("three reviews with findings and no verdict",
+         [("REVIEW", w, "**Claude finished review**\n\n### Findings\n\n- **[a.py:3](x)** drops the last row.",
+           c * 40, "COMMENTED", "claude[bot]") for c, (_, w, *_rest) in zip("abc", _rounds)], True),
+        ("three refused, then a clean one", _rounds + [_refused("d" * 40, "2026-12-27T00:00:00Z", "CLEAN")], False),
+    ):
+        _notes = checker.check_latest_verdict(_items)[1]
+        check(f"rounds note (#3285): {_label}: {_want}",
+              any("NOTE: reviews refused 3 commits" in n and "aaaaaaa, bbbbbbb, ccccccc" in n for n in _notes) == _want
+              and (_want or not any("reviews refused" in n for n in _notes)))
     payload_decided_items = [
         ("comment", "2026-09-08T23:13:27Z", sparta_1553_shaped, "", "COMMENT", "claude[bot]"),
     ]

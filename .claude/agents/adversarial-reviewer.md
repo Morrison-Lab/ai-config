@@ -1530,6 +1530,13 @@ Flag a claim that a token, a login or a view is missing ("there's no Canvas toke
 ([ai-config#6411](https://github.com/Morrison-Lab/ai-config/issues/6411), [ai-config#5526](https://github.com/Morrison-Lab/ai-config/issues/5526)).
 See [`research-before-asking`](../../shared/workflow/research-before-asking.md#check-ai-config-before-saying-you-are-stuck) ([ai-config#6542](https://github.com/Morrison-Lab/ai-config/issues/6542)).
 
+## Link standing in for a citation
+
+On a notes diff in a repository that keeps a bibliography, check how each new sentence credits its source.
+Flag a link that does a citation's job, such as "according to [this post](https://example.org)", and ask for a bibliography entry and `[@key]`.
+gha's [`check-link-citations`](https://morrison-lab.github.io/gha/reference/check-link-citations.html) fails only a link in parentheses at the end of a sentence, so every other wording is yours to catch.
+See [`citations`](../../shared/writing/citations.md) ([ai-config#6605](https://github.com/Morrison-Lab/ai-config/issues/6605)).
+
 ## Nonexistence claimed without a search
 
 On a transcript, reply or PR that says an API, a flag or a feature does not exist, is not supported or cannot be done, check that the author searched for it and names what was searched.

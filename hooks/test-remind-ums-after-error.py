@@ -127,6 +127,11 @@ REMIND = [
      "should have + verb"),
     ([txt("I should" + chr(0x2019) + "ve verified that first.")],
      "should've, curly apostrophe"),
+    # New evidence against one's own claim (ai-config#3051).
+    ([txt("Found a formal Copilot review with four inline comments that my earlier scan missed, which also contradicts my prior claim that no Copilot review had landed.")],
+     "issue #3051 exact quote"),
+    ([txt("The job log contradicts my earlier statement about the runner.")],
+     "contradicts my earlier statement"),
     # Omission admissions & flawed query/scan explanations (ai-config#2775).
     ([txt("You are right. Note 14169 is an unresolved, resolvable diff comment on _fig-strobe-flow.qmd, asking that hard-coded numbers be computed. My prior query missed it because it filtered discussion-level timestamps rather than every nested note. I" + chr(0x2019) + "ll inspect the anchored diff and the data already available to replace those values at their source.")],
      "issue #2775 exact quote: prior query missed it because ... filtered rather than"),
@@ -374,6 +379,10 @@ SILENT = [
      "reviewer missed (someone else's gap)"),
     ([txt("The reviewer missed it because of the rebase.")],
      "reviewer missed it because (third person)"),
+    ([txt("The log contradicts the reviewer's earlier claim.")],
+     "contradicts someone else's claim (ai-config#3051)"),
+    ([txt("Nothing in the log contradicts my reading of the diff.")],
+     "a reading that nothing contradicts (ai-config#3051)"),
     ([txt("The author missed it because it was unanchored.")],
      "author missed it because (third person)"),
     ([txt("The user's search missed the target.")],

@@ -201,7 +201,7 @@ def run(events):
 
 
 def main():
-    passes = failures = 0
+    passes = failures = skipped = 0
     for events, expected, label in CASES:
         got = run(events)
         if got == expected:
@@ -232,6 +232,11 @@ def main():
         else:
             print("FAIL: no-offer-to-file now covers this; merge the two hooks")
             failures += 1
+    else:
+        # A copy of the two files outside a checkout has no sibling. Say so,
+        # so its smaller total is not read as a different suite (ai-config#2030).
+        print(f"SKIP: no-offer-to-file does not cover the declarative form ({sibling} not found)")
+        skipped += 1
 
     out = subprocess.run(
         [sys.executable, HOOK], input='{"transcript_path": "/nonexistent"}',
@@ -244,7 +249,7 @@ def main():
         print("FAIL: should fail open on an unreadable transcript")
         failures += 1
 
-    print(f"\n{passes} passed, {failures} failed")
+    print(f"\n{passes} passed, {failures} failed, {skipped} skipped")
     return 1 if failures else 0
 
 

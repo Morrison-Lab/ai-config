@@ -899,6 +899,29 @@ for command in KNOWN_LIMITS:
         failures.append(
             f"KNOWN_LIMITS entry is never run by the oracle: {command!r}")
 
+# The second shape: a gate piped into a trimmer, then `&&` (ai-config#3184).
+for command, want in [
+    ("npx --yes markdownlint-cli2@0.23.0 a.md | tail -2 && NLB_BASE_REF=origin/main python3 x.py", True),
+    ("NLB_BASE_REF=origin/main python3 scripts/vendor/gha-check-new-line-breaks.py | tail -2 && git push", True),
+    ("env -C /tmp/w timeout 60 python3 scripts/check-links.py 2>&1 | head -5 && echo ok", True),
+    ("git status; bash hooks/test-x.sh | tail -1 && git push", True),
+    ("python3 -u scripts/check-links.py | tail -2 && git push", True),
+    ("env -u FOO python3 -X utf8 scripts/check-links.py | tail -2 && git push", True),
+    ("python3 scripts/check-links.py |& tail -2 && git push", True),
+    ("set -o pipefail; python3 scripts/check-links.py | tail -2 && git push", False),
+    ("python3 scripts/check-links.py && git push", False),
+    ("python3 scripts/check-links.py | tail -2; git push", False),
+    ("python3 scripts/check-links.py | tail -2 || echo bad", False),
+    ("git log --oneline | head -3 && git status", False),
+    ("grep -n x scripts/check-links.py | head -3 && git status", False),
+    ("python3 scripts/check-links.py | grep -q ok && git push", False),
+    ("echo 'check-links.py | tail -2 && git push'", False),
+]:
+    check(f"masked gate {command!r}", hook.find_masked_gate(command) is not None, want)
+_gate = run_hook("python3 scripts/check-links.py | tail -2 && git push").stdout
+check("masked gate warns", "Runs next: `git push`" in json.loads(_gate)["hookSpecificOutput"]["additionalContext"], True)
+check("masked gate never decides", "permissionDecision" in _gate, False)
+
 if failures:
     print("FAILED:")
     for line in failures:

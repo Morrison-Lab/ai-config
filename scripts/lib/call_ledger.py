@@ -22,6 +22,10 @@ from transcript_meta import is_project_session, is_real_user_turn, transcript_re
 # A read's result is only searched for PR numbers, exit codes and conflicts.
 MAX_TEXT = 8_000
 MAX_INPUT = 20_000
+# Kept from the middle of a clipped result, each different one once.
+MERGE_STATE_RX = re.compile(
+    r"[\"']?merge(?:able|_?state)\w*[\"']?\s*[:=]\s*[\"']?\w+|Maintainer feedback no agent reply has answered", re.I)
+MAX_KEPT = 20
 # One prompt can start a night of work: past this, the older half is dropped.
 MAX_BYTES = 4_000_000
 
@@ -34,9 +38,18 @@ def ledger_path(payload: dict) -> str:
 
 
 def clipped(text: str, limit: int) -> str:
-    """`text`, or its two ends when it is longer than `limit`."""
+    """`text`, or its two ends when it is longer than `limit`.
+
+    What it says about whether a pull request can merge is kept wherever it
+    stands, cut in two by an end included: a reader that missed it would take
+    a conflicted one for clean.
+    """
+    if len(text) <= limit:
+        return text
     half = limit // 2
-    return text if len(text) <= limit else text[:half] + "\n[...]\n" + text[-half:]
+    lost = [match.group(0) for match in MERGE_STATE_RX.finditer(text)
+            if match.end() > half and match.start() < len(text) - half]
+    return "\n".join([text[:half], "[...]", *list(dict.fromkeys(lost))[:MAX_KEPT], text[-half:]])
 
 
 def response_text(response) -> str:
@@ -113,6 +126,18 @@ def record(payload: dict) -> None:
         fh.write("".join(json.dumps(entry) + "\n" for entry in records))
     if os.path.getsize(path) > MAX_BYTES:
         drop_older_half(path)
+
+
+def forget_turn(payload: dict) -> None:
+    """After an unrecorded prompt from the person, remove the file, which holds an older turn.
+
+    A harness notice does not end the turn, so losing one leaves the file good.
+    """
+    path = ledger_path(payload)
+    if payload.get("hook_event_name") != "UserPromptSubmit" or not is_real_user_turn(records_for(payload)[0]):
+        return
+    if path and os.path.exists(path):
+        os.remove(path)
 
 
 def evidence_path(payload: dict) -> str | None:

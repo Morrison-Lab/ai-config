@@ -5246,12 +5246,15 @@ def _findings_section_resolves_empty(
         # "#### Details" and "The lexer is broken." (ai-config#5389). A bare
         # list item there is no finding, since the verdict often sits there.
         cut = section_start + next_heading.start()
+        limit = min(len(scan_body), cut + NEGATION_SUFFIX_CAP)
         end = _section_end(
-            scan_body, match_end, min(len(scan_body), cut + NEGATION_SUFFIX_CAP),
+            scan_body, match_end, limit,
             _enclosing_heading_level(scan_body, match_end))
         # A bold label's caller has read its subheadings in _negation_clears().
+        # A section that runs past *limit* was not read to its end.
         if not bold_heading and end > cut and (
-                _states_defect(scan_body[cut:end])
+                end == limit < len(scan_body)
+                or _states_defect(scan_body[cut:end])
                 or _NEXT_PARAGRAPH_CONTRAST.match(scan_body, cut, end)
                 or _LATER_PARAGRAPH_CONTRAST.search(scan_body, cut, end)):
             return False

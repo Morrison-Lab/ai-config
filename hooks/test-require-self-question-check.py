@@ -116,6 +116,10 @@ CASES = [
      "My first try was refused." + ASKED + "No: only you know the reason.", True, {}),
     ("what a Yes check will ask is no cause", [], "My first try was refused." + ASKED
      + "Yes: the refusal. Next time a call is refused, I ask what caused it, in [it](https://x.org/a).", True, {}),
+    ("what a Yes check that repeats the failure will ask is no cause", [], "My first try was refused." + ASKED
+     + "Yes: my first try was refused. Next time, I ask what caused it, in [it](https://x.org/a).", True, {}),
+    ("a No check that repeats the failure gives no cause", [],
+     "My first try was refused." + ASKED + "No: my first try was refused; only you know the reason.", True, {}),
     ("a failure and its cause inside a No check pass", [],
      BARE + ASKED + "No: my first try was refused because of an outage.", False, {}),
     ("an error in a code span passes", [], "My push failed (`HTTP 403`).", False, {}),

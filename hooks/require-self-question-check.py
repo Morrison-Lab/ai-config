@@ -150,18 +150,15 @@ def asked(text, polite_request):
     return None
 
 
-def cause_words(check):
-    """The words of a check that can hold a failure's cause.
+def told_in_check(check):
+    """The words of a check that tell what happened: the sign that a Yes or Partly names.
 
-    One that reports a failure keeps its words. Otherwise a No says why the user
-    had to ask, and "Next time" says what the agent will ask, so neither is a cause.
+    A No says why the user had to ask, and "Next time" says what the agent will
+    ask, so neither reports a failure or gives its cause.
     """
-    words = check.group(0)
-    if not OWN_FAILURE.search(words):
-        if check.group("verdict").lower() == "no":
-            return " "
-        words = NEXT_TIME.split(words)[0]
-    return re.sub(r"\bwhy\b", " ", words, flags=re.I)
+    if check.group("verdict").lower() == "no":
+        return " "
+    return re.sub(r"\bwhy\b", " ", NEXT_TIME.split(check.group(0))[0], flags=re.I)
 
 
 def causeless_failure(text, prose):
@@ -170,9 +167,10 @@ def causeless_failure(text, prose):
     A failure counts only in the agent's own prose, while a cause may also stand
     in quotes or code, as in "failed (`HTTP 403`)".
     """
-    said = CHECK.sub(cause_words, re.sub(r"[`\"\u201c\u201d]", "", text))
+    said = CHECK.sub(told_in_check, re.sub(r"[`\"\u201c\u201d]", "", text))
     if CAUSE.search(said):
         return None
+    prose = CHECK.sub(told_in_check, prose)
     explained = {match.group(0) for match in OWN_FAILURE.finditer(said) if CAUSE_NEXT.match(said, match.end())}
     for match in OWN_FAILURE.finditer(prose):
         if match.group(0) not in explained and not HYPOTHETICAL.search(prose[:match.start()]):

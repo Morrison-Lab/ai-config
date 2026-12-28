@@ -3833,10 +3833,12 @@ def _is_negated_mention(scan: str, match: re.Match) -> bool:
 # at a paragraph break (CRLF too) or a line opening a heading, list item or
 # blockquote, which is often the next section.
 #
-# Known residuals: a finding stated with no contrast ("None. The lexer is
-# broken.") and a contrast in the next paragraph ("None.\n\nBut X leaks."),
-# tracked in ai-config#5389; and a contrast more than NEGATION_SUFFIX_CAP
-# characters after the negation, which _negation_suffix() cuts off.
+# _negation_clears() adds what a lookahead on contrast words cannot see
+# (ai-config#5389): a defect stated with no contrast ("None. The lexer is
+# broken."), a contrast that opens the next paragraph ("None.\n\nBut X
+# leaks."), and a block too long to read to its end. Known residual: a
+# defect worded with none of the _DEFECT_CLAUSE predicates ("None. The
+# lexer returns the wrong token.").
 _BLOCK_START = r"[ \t]*(?:#|>|[-*+][ \t]|\d+[.)][ \t])"
 _SENTENCE_CHAR = (
     r"(?:(?!(?<!\b[A-Za-z])(?<!\b(?:vs|cf|al))(?<!\b[Ff]ig)[.!?](?:\s|$))"
@@ -3961,6 +3963,76 @@ def _negation_suffix(text: str, start: int) -> str:
     brk = _PARAGRAPH_BREAK.search(text, body_start, limit)
     end = brk.start() if brk else min(len(text), limit)
     return text[start:end]
+
+
+# A word that turns the clause into a denial, a condition, a search or a report
+# of the past: "The loop no longer leaks", "It warns when a link is broken",
+# "I checked for memory leaks", "The earlier crash is fixed".
+_NOT_A_DEFECT_WORD = (
+    r"(?:no|not|never|nothing|none|neither|nor|without|longer|\w+n't"
+    r"|for|any|if|when|whenever|whether|unless|until|once|where|how|that|which|who"
+    r"|would|could|might|may|can|should|was|were|had|used"
+    r"|fix(?:ed|es)?|resolved|earlier|old|previous|previously|prior|former)\b"
+)
+_CLAUSE_WORD = r"(?!" + _NOT_A_DEFECT_WORD + r")[^\s.!?;:,]+(?:\.[^\s.!?;:,]+)*"
+# A clause that states a defect in the present tense, for _negation_clears().
+# "fails", "drops" and "is missing" are left out, because they also describe
+# what a check does ("The lint fails on a warning"). With this list no result
+# changed on 4,000 comments from ten lab repositories (measured 2026-12-28).
+_DEFECT_NOUN = (
+    r"(?:crash|leak|race(?:\s+condition)?|deadlock|regression|bug"
+    r"|vulnerability|overflow)(?:e?s)?"
+)
+_DEFECT_PREDICATE = (
+    r"(?:(?:is|are|looks|remains?|stays?)\s+(?:(?:still|now|also|badly)\s+)?"
+    r"(?:broken|wrong|incorrect|buggy|racy|insecure|vulnerable|inverted)"
+    r"|leaks|crashes|hangs|deadlocks|segfaults|overflows|regresses"
+    r"|" + _DEFECT_NOUN + r"\s+(?:exists?|remains?|persists?)"
+    r"|there(?:\s+(?:is|are)|'s)\s+(?:" + _CLAUSE_WORD + r"\s+){0,4}?"
+    + _DEFECT_NOUN + r")"
+)
+_DEFECT_CLAUSE = re.compile(
+    r"(?:[.!?;:,)\u2013\u2014]|\s-{1,3})[*_)\]\"']{0,4}\s+"
+    r"(?:" + _CLAUSE_WORD + r"\s+){0,10}?"
+    r"(?!" + _NOT_A_DEFECT_WORD + r")" + _DEFECT_PREDICATE + _WORD_END
+    + r"(?![^.!?]*\b(?:fixed|resolved|before\s+this|without\s+(?:this|the)"
+    r"\s+(?:fix|change|commit|pr))\b)",
+    re.IGNORECASE,
+)
+_NEXT_PARAGRAPH_CONTRAST = re.compile(
+    r"\s*(?!" + _BLOCK_START + r")" + _MARKER_OPENERS
+    + r"(?:" + _CONTRAST_MARKERS + r")" + _WORD_END,
+    re.IGNORECASE,
+)
+_NEXT_BLOCK = re.compile(r"\r?\n" + _BLOCK_START)
+
+
+def _negation_clears(pattern: "re.Pattern[str]", text: str, start: int) -> bool:
+    """Return whether the text at *start* denies the phrase before it.
+
+    *pattern* is one of the anchored suffix patterns, which reads the negation
+    and a contrast after it. A match still does not clear the phrase when the
+    rest of the negation's block states a defect, when the next paragraph
+    opens with a contrast, or when the block is longer than
+    NEGATION_SUFFIX_CAP, so that its end was not read (ai-config#5389).
+    """
+    suffix = _negation_suffix(text, start)
+    negation = pattern.search(suffix)
+    if not negation:
+        return False
+    rest = suffix[negation.end():]
+    next_block = _NEXT_BLOCK.search(rest)
+    if next_block:
+        return not _DEFECT_CLAUSE.search(rest, 0, next_block.start())
+    if _DEFECT_CLAUSE.search(rest):
+        return False
+    after = start + len(suffix)
+    if after >= len(text):
+        return True
+    if not _PARAGRAPH_BREAK.match(text, after):
+        return False
+    return not _NEXT_PARAGRAPH_CONTRAST.match(text, after)
+
 
 # Deliberately narrow. An over-broad CLEAN pattern is the dangerous direction:
 # it would let an incidental "looks ready" in a later chatty comment discharge a
@@ -4886,8 +4958,7 @@ def _stated_verdict(body: str, state: str = "", author: str = "") -> str:
                 if _is_exempt_findings_heading(scan, match.start(), match.end()):
                     continue
             if pat == r"\bNeeds\s+(?:(?!no\b|nothing\b|none\b)\w+\s+){0,3}work\b":
-                suffix = _negation_suffix(scan, match.end())
-                if NOT_CLEAN_NEGATION_SUFFIX.search(suffix):
+                if _negation_clears(NOT_CLEAN_NEGATION_SUFFIX, scan, match.end()):
                     continue
             return "not-clean"
 
@@ -5032,7 +5103,7 @@ def _findings_section_resolves_empty(
     _FINDINGS_TRAILER_SUFFIX allowlist -- the same trigger the old 60-char
     suffix shortcut keyed on, made line-anchored -- and everything after it
     must clear the item veto. The allowlist match is tried on that line
-    joined to the rest of its paragraph (cut by _negation_suffix()), so the
+    joined to the rest of its paragraph (cut by _negation_clears()), so the
     #2359 contrast guard sees a hard-wrapped contrast in the line's own
     sentence or opening the next one.
 
@@ -5045,7 +5116,8 @@ def _findings_section_resolves_empty(
     resolving first line is also indistinguishable and is not vetoed --
     including finding prose packed onto the SAME physical line as the
     resolving word, whether in the body or in a heading trailer, unless
-    it carries a #2359 contrast (ai-config#5389 tracks the rest).
+    it carries a #2359 contrast or one of the _DEFECT_CLAUSE predicates
+    (ai-config#5389).
 
     No wider than the shortcut except one vetted way, still gated by the
     item veto: no 60-char cap on where the resolving line starts. The
@@ -5114,8 +5186,8 @@ def _findings_section_resolves_empty(
         raw_lines = section.splitlines(keepends=True)
         first = next(i for i, ln in enumerate(raw_lines) if ln.strip())
         after_first = "".join(raw_lines[first + 1:])
-    probe = _negation_suffix(lines[0] + "\n" + after_first, 0)
-    if not _FINDINGS_TRAILER_SUFFIX.search(probe):
+    if not _negation_clears(
+            _FINDINGS_TRAILER_SUFFIX, lines[0] + "\n" + after_first, 0):
         return False
     return not _SECTION_FINDING_ITEM.search("\n".join(lines[1:]))
 
@@ -5256,11 +5328,12 @@ def _unresolved_finding_pattern(body: str) -> Optional[str]:
                     continue
                 if _is_relay_no_action_section(body, scan_body, match):
                     continue
-                suffix = _negation_suffix(scan_body, match.end())
                 if pat == r"\bNeeds\s+(?:(?!no\b|nothing\b|none\b)\w+\s+){0,3}work\b":
-                    if NOT_CLEAN_NEGATION_SUFFIX.search(suffix):
+                    if _negation_clears(
+                            NOT_CLEAN_NEGATION_SUFFIX, scan_body, match.end()):
                         continue
-                elif (FINDING_HEADING_NEGATION_SUFFIX.search(suffix)
+                elif (_negation_clears(
+                          FINDING_HEADING_NEGATION_SUFFIX, scan_body, match.end())
                       and _findings_section_resolves_empty(
                           scan_body, match.end(), cited,
                           bold_heading="*" in match.group(0))):

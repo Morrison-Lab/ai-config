@@ -4,10 +4,13 @@ The user wants the session to stop starting new work for now: no new agents, pus
 
 ## What the pause switches off
 
-While the user’s most recent prompt is a pause command, the Stop hooks below stop asking the agent to act ([ai-config#3911](https://github.com/Morrison-Lab/ai-config/issues/3911)). Eighteen other Stop hooks still block on their own while paused; [ai-config#5901](https://github.com/Morrison-Lab/ai-config/issues/5901) tracks them. `scripts/lib/session_pause.py` decides this from the transcript, so there is no marker to write and nothing to clean up.
+While the user’s most recent prompt is a pause command, the Stop hooks below stop asking the agent to act ([ai-config#3911](https://github.com/Morrison-Lab/ai-config/issues/3911)). `scripts/lib/session_pause.py` decides this from the transcript, so there is no marker to write and nothing to clean up.
 
 - Stop hooks that go through `stop_notice` in `scripts/lib/agent_notice.py` (`require-stopping-point`, the UMS reminders and most others) still show their note to the user, but no longer block the stop.
 - `no-unshipped-commit` and `no-mistake-without-a-hook`, which block on their own, stay silent.
+- The hooks that `scripts/lib/session_pause.py` lists as quiet while paused, which block on their own to ask for more work, do not run ([ai-config#5901](https://github.com/Morrison-Lab/ai-config/issues/5901)). They include `no-offer-to-file`, `no-empty-promise` and `no-unreviewed-pr`.
+
+Stop hooks that check whether the reply is true or readable stay on, such as `no-stale-pr-status` and `no-misattributed-quote`: a paused session still owes the user a correct reply.
 
 Hooks that only **refuse** an action stay on, such as `no-unauthorized-merge` and `no-clobbering-push`. A refusal never forces work, so a pause has no reason to turn one off.
 

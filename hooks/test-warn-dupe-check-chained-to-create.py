@@ -285,9 +285,61 @@ check("unterminated quote leaves the text alone",
 
 # --------------------------------------------------------------- end-to-end
 
+for label, command in (
+    ("a chained pair", 'gh issue list -R o/r --search "x"; gh issue create -R o/r --title t'),
+    ("a pair whose search drops its stderr", "gh issue list -R o/r 2>/dev/null; gh issue create -R o/r"),
+    ("a pair whose search is trimmed", "gh issue list -R o/r | head -5 && gh issue create -R o/r"),
+    ("a pair that saves only the body", "gh pr list -R o/r; echo b > /tmp/b.md; gh pr create -F /tmp/b.md"),
+):
+    decision = json.loads(run_hook(command) or "{}").get("hookSpecificOutput", {})
+    check(f"end-to-end denies {label} (ai-config#4250)", decision.get("permissionDecision"), "deny")
+    check(f"the refusal of {label} names both commands and the fix",
+          all(words in decision.get("permissionDecisionReason", "")
+              for words in (" list", " create", "OWN call")), True)
+def decision_of(command):
+    """The hook's output for `command`, or {} when it says nothing."""
+    return json.loads(run_hook(command) or "{}").get("hookSpecificOutput", {})
+
+
+check("a refusal does not say that both commands run",
+      "will run" in decision_of("gh issue list; gh issue create")["permissionDecisionReason"], False)
+
+# The list part of the call decides: saved to a file (a note) or not (a refusal).
+for saved, listing in (
+    (True, "gh issue list | tee /tmp/r.md"),
+    (True, "gh issue list |& tee /tmp/r.md"),
+    (True, "gh issue list | sudo tee -a /tmp/r.md"),
+    (True, "gh issue list 1> /tmp/r.md"),
+    (True, "gh issue list >> /tmp/r.md"),
+    (True, "gh issue list &> /tmp/r.md"),
+    (True, "gh issue list 2>&1 > /tmp/r.md"),
+    (True, "gh issue list > /tmp/r.md 2>&1"),
+    (True, 'gh issue list > "$OUT"'),
+    (True, "gh issue list --json title | jq . > /tmp/r.md"),
+    (True, "gh issue list \\\n  --state all > /tmp/r.md"),
+    (True, "gh pr list; gh issue list > /tmp/r.md"),
+    (False, "gh issue list > /dev/null"),
+    (False, "gh issue list >&2"),
+    (False, "gh issue list 1>&2"),
+    (False, "gh issue list 2>> /dev/null"),
+    (False, "gh issue list 2> /tmp/err.txt"),
+    (False, "gh issue list | tee /dev/stderr"),
+    (False, "gh issue list && echo x > /tmp/x"),
+    (False, "gh issue list & echo x > /tmp/x"),
+    (False, "gh issue list || echo x > /tmp/x"),
+    (False, "gh pr list > /tmp/p.md; gh issue list"),
+    (False, "gh issue list > /tmp/r.md; gh issue list --search x"),
+):
+    decision = decision_of(listing + "; gh issue create -R o/r -t t")
+    check(f"saved={saved}: {listing!r}",
+          (decision.get("permissionDecision"), "additionalContext" in decision),
+          (None, True) if saved else ("deny", False))
+check("a list saved only after the create does not excuse the first one",
+      decision_of("gh issue list; gh issue create; gh issue list > /tmp/r.md").get("permissionDecision"), "deny")
+
 out = run_hook(
-    "gh issue list -R o/r --search \"x\"; gh issue create -R o/r --title t")
-check("end-to-end fires on a chained pair", bool(out), True)
+    "gh issue list -R o/r > /tmp/r.md; gh issue create -R o/r --title t --body-file /tmp/r.md")
+check("end-to-end notes a list that is saved to a file", bool(out), True)
 if out:
     try:
         payload = json.loads(out)
@@ -302,7 +354,7 @@ if out:
               bool(payload.get("systemMessage")), True)
         check("systemMessage names the defect",
               "gates nothing" in payload["systemMessage"], True)
-        # Warn-only: no decision key of any kind may appear.
+        # A note only: no decision key of any kind may appear.
         check("no permissionDecision emitted",
               "permissionDecision" in json.dumps(payload), False)
         check("no decision emitted", "decision" in json.dumps(payload), False)

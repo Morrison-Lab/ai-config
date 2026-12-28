@@ -74,7 +74,7 @@ _COPULA_CLEFT_RE = re.compile(
     r"\b(is|are|was|were)\s+(what|where|when|how)\b", re.IGNORECASE
 )
 _CLICHE_RE = re.compile(
-    r"\b(the whole of it|own-goal|rather than|not the same as|load-bearing|"
+    r"\b(the whole of it|own-goal|dropp?(?:ed|ing)? the ball|rather than|not the same as|load-bearing|"
     r"carr(y|ies)|\btells\b|does(n't| not) tell|about what|things?)\b|,\s*however,",
     re.IGNORECASE,
 )
@@ -439,7 +439,7 @@ _TEST_OPENER_SUBORDINATOR = (
 )
 
 _TEST_COPULA_CLEFT = "The lease is what stops background fetch collisions."
-_TEST_CLICHE = "The whole of it was an own-goal rather than a success."
+_TEST_CLICHE = "The whole of it was an own-goal rather than a success, and we dropped the ball."
 
 
 def run_self_test() -> int:
@@ -513,8 +513,8 @@ def run_self_test() -> int:
 
     cliches = find_cliches(_TEST_CLICHE)
     check(
-        "cliches 'the whole of it', 'own-goal', 'rather than' flagged",
-        len(cliches) >= 3,
+        "cliches 'the whole of it', 'own-goal', 'rather than', 'dropped the ball' flagged",
+        len(cliches) == 4,
     )
 
     # Fenced code block stripping

@@ -103,7 +103,7 @@ the diagnostic signal lies in clustering and mechanical repetition.
   unnecessary copula clefts ("is what", "is where", "is when", "is how");
   "carries"/"carry" and "tells"/"doesn't tell" standing in for a plain verb;
   "load-bearing" standing in for "essential";
-  sports cliches ("own-goal");
+  sports cliches ("own-goal", "dropped the ball");
   metaphors ("the whole of it");
   mid-phrase conjunctives (", however, ");
   indirect pseudo-questions ("about what");

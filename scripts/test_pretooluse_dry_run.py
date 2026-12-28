@@ -139,7 +139,7 @@ class TestPreToolUseDryRun(unittest.TestCase):
         code, out, _ = run_hook("warn-dupe-check-chained-to-create.py", ["--dry-run", "gh issue list && gh issue create --title 'x'"])
         self.assertEqual(code, 0)
         hso = out.get("hookSpecificOutput", {})
-        self.assertIn("additionalContext", hso)
+        self.assertEqual(hso.get("permissionDecision"), "deny")
 
     def test_warn_status_read_after_pipe(self):
         code, out, _ = run_hook("warn-status-read-after-pipe.py", ["--dry-run", "echo test | grep foo; echo $?"])

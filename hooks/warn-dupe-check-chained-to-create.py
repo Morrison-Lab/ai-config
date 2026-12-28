@@ -294,11 +294,12 @@ RX_PIPELINE_END = re.compile(r"[;\n]|&&|\|\||(?<!>)&")
 
 # The one form that counts as saved: the pipeline ends in `> FILE` or `>> FILE`,
 # with FILE typed out unquoted, and at most `2>&1` or `2>/dev/null` after it.
+# FILE may not hold `..` nor lie under /dev or /proc, where nothing is kept.
 # Every other way to save a list (`tee`, `&>`, a quoted or `$VAR` path) is
 # refused, because a list of accepted shell spellings has no end (two review
 # rounds of ai-config#7681), and the refusal costs one more call.
 RX_SAVED = re.compile(
-    r"[^>#]*(?<=\s)>>?\s*(?!\S*(?:dev|proc)/)[\w./~-]+"
+    r"[^>#]*(?<=\s)>>?\s*(?!/[/.]*(?:dev|proc)/|\S*\.\.)[\w./~-]+"
     r"(?:\s+2>(?:&1|/dev/null))?\s*")
 
 NOTE = """\

@@ -315,7 +315,11 @@ for saved, listing in (
     (True, "gh issue list --json title | jq . > /tmp/r.md"),
     (True, "gh issue list \\\n  --state all > /tmp/r.md"),
     (True, "gh pr list; gh issue list > /tmp/r.md"),
+    (True, "gh issue list > /home/dev/report.md"),
+    (True, "gh issue list > dev/report.md"),
     # Not saved.
+    (False, "gh issue list > //dev/null"),
+    (False, "gh issue list > /tmp/../dev/null"),
     (False, "gh issue list > /dev/null"),
     (False, "gh issue list > '/dev/null'"),
     (False, "gh issue list > /dev/stderr"),

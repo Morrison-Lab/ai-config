@@ -850,3 +850,17 @@ Prefer a recent run, since an older one may predate the definition you just read
 - **Don't:** treat a pull request having merged as evidence its check names still describe the branch --- they described it at one instant, and a later merge can retire them without touching that pull request at all.
 
 See [`verify-the-right-artifact.cases.md`](verify-the-right-artifact.cases.md), "A merged pull request's check names written into a live ruleset".
+
+## An exit code says nothing about a flag the command never reached
+
+A command that stops at a missing remote, a missing login, a missing file or a network failure exits non-zero, and that looks the same as "this flag is rejected".
+Compare the probe with a run that should succeed.
+When the two cannot be told apart, the probe never reached the flag, and it supports neither answer.
+
+- **Do:** run the command once with a value you know is valid, and compare the exit code and the message.
+- **Do:** read the error text, which usually names what stopped the command.
+- **Don't:** write "the wrong flag exits non-zero" from one failing run.
+
+(Measured 2026-09-09 on [#3481](https://github.com/Morrison-Lab/ai-config/pull/3481): `glab issue list -F` exited 1 for a valid value, for the invalid one under test and for nonsense, each time because no GitLab remote was configured.
+A reviewer with a live remote reported that the invalid value was silently ignored, so the written claim was backwards.
+[#3486](https://github.com/Morrison-Lab/ai-config/issues/3486).)

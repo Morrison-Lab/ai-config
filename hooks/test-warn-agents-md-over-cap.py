@@ -5,6 +5,7 @@ Run:  python3 hooks/test-warn-agents-md-over-cap.py [hook path]
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -67,6 +68,18 @@ for label, payload in (
     said = run_raw(json.dumps(payload))
     check(f"{label} is quiet", said == "", said)
 check("input that is not JSON is quiet", run_raw("{") == "")
+
+with tempfile.TemporaryDirectory() as tmp:
+    os.mkdir(os.path.join(tmp, "hooks"))
+    lone = os.path.join(tmp, "hooks", "hook.py")
+    page = os.path.join(tmp, "AGENTS.md")
+    shutil.copyfile(HOOK, lone)
+    with open(page, "wb") as handle:
+        handle.write(b"x" * (CAP + 1))
+    out = subprocess.run([sys.executable, lone], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", input=json.dumps({"tool_name": "Edit", "tool_input": {"file_path": page}}))
+check("with no script to read the cap from, it exits 0 and says why",
+      out.returncode == 0 and not out.stdout and "cannot read the cap" in out.stderr, out.stderr[-300:])
 
 print(f"\n{failures} failure(s)")
 sys.exit(1 if failures else 0)

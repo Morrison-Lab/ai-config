@@ -79,6 +79,12 @@ That evening `gpt-5.3-codex` was available on that account, and ten other GPT an
 - **Do:** pass `--model` with a non-Claude id on every `copilot` review run, after probing that id.
 - **Don't:** count a bare `copilot -p` run as the cross-model review.
 
+A review sent to the background counts only once its result is read, since a standing not-clean blocks the merge whatever a later review says.
+`hooks/warn-merge-without-cross-harness-review.py` refuses the merge until then ([ai-config#5621](https://github.com/Morrison-Lab/ai-config/issues/5621)).
+
+- **Do:** read each background review's output file after its completion notice, before any merge.
+- **Don't:** run a second review in the foreground and merge on it while the first one is unread.
+
 If no qualifying entry can run, the gate is waived under [the waiver below](#waiver-when-no-cross-model-reviewer-can-run) --- it never falls through to a same-model or same-harness reviewer standing in as the cross-model verdict.
 A quota outage reroutes the dispatch --- it does not license skipping it.
 Waiting does not overrule a human:

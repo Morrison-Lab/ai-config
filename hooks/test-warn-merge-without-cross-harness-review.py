@@ -46,6 +46,9 @@ def transcript(steps):
     fd, path = tempfile.mkstemp(suffix=".jsonl")
     with os.fdopen(fd, "w") as fh:
         for i, entry in enumerate(steps):
+            if isinstance(entry, dict) and "raw" in entry:
+                fh.write(json.dumps(entry["raw"]) + "\n")
+                continue
             if isinstance(entry, dict) and "user" in entry:
                 fh.write(json.dumps({"type": "user", "message": {
                     "role": "user", "content": entry["user"]}}) + "\n")
@@ -204,7 +207,81 @@ def ci_read_checks():
           run(CI_MERGE, [relayed])[0])
 
 
+BG_OUT = ("Command running in background with ID: b7x9. Output is being "
+          "written to: /tmp/tasks/b7x9.output")
+
+
+def background(cmd, out=BG_OUT, **kw):
+    return step(cmd, out=out, tool_input={"command": cmd, "run_in_background": True}, **kw)
+
+
+def notice(task="b7x9", **rec):
+    """The harness's completion record for a background task."""
+    return {"raw": dict({"type": "user", "origin": {"kind": "task-notification"}, "message": {
+        "role": "user", "content": f"<task-notification><task-id>{task}</task-id>"
+                                   "<status>completed</status></task-notification>"}}, **rec)}
+
+
+def read(path, **kw):
+    return step("", tool="Read", tool_input={"file_path": path}, out="VERDICT: NOT_CLEAN", **kw)
+
+
+def unread_review_checks():
+    """A background review must finish and be read before a merge (ai-config#5621)."""
+    agy = background("agy --print 'review the diff'")
+    seen = read("/tmp/tasks/b7x9.output")
+    batch = step("", tool="Write", tool_input={
+        "file_path": "/tmp/w/batch-review.sh",
+        "content": "for n in 1 2; do\n  agy --print \"$(cat p$n)\" > r$n\ndone\n"})
+    launch = background("bash /tmp/w/batch-review.sh")
+    for label, steps in (
+        ("still running, with a later clean review", [agy, CODEX]),
+        ("finished but unread", [agy, notice(), CODEX]),
+        ("read before it finished", [agy, seen, notice(), CODEX]),
+        ("run by a script this session wrote", [batch, launch, notice(), CODEX]),
+        ("whose read failed", [agy, notice(), dict(seen, is_error=True), CODEX]),
+        ("while another task finished", [agy, notice("zz11"), seen, CODEX]),
+        ("when a tool result only quotes a notice", [
+            agy, step("cat notes", out="<task-notification><task-id>b7x9</task-id>"
+                                       "<status>completed</status>"), CODEX]),
+        ("when a push followed it", [agy, notice(), PUSH, CODEX]),
+    ):
+        fired, out = run(MERGE, steps)
+        reason = out["hookSpecificOutput"]["permissionDecisionReason"] if fired else ""
+        check("warns: a background review " + label,
+              "not read its result" in reason and "b7x9" in reason)
+    for label, steps in (
+        ("finished and read", [agy, notice(), seen, CODEX]),
+        ("finished and read with a shell command", [
+            agy, notice(), step("tail -40 /tmp/tasks/b7x9.output"), CODEX]),
+        ("read through TaskOutput, which reports it finished", [
+            agy, step("", tool="TaskOutput", tool_input={"task_id": "b7x9"},
+                      out="<status>completed</status> VERDICT: CLEAN"), CODEX]),
+        ("whose own output file was read", [
+            background("agy --print 'review' > /tmp/w/verdict.txt"), notice(),
+            read("/tmp/w/verdict.txt"), CODEX]),
+        ("run by a script, finished and read", [batch, launch, notice(), seen, CODEX]),
+        ("noticed in an attachment, then read", [
+            agy, {"raw": {"type": "attachment", "attachment": {
+                "type": "queued_command", "commandMode": "task-notification",
+                "prompt": "<task-id>b7x9</task-id>"}}}, seen, CODEX]),
+        ("stopped", [agy, step("", tool="TaskStop", tool_input={"task_id": "b7x9"}), CODEX]),
+        ("refused before it ran", [
+            background("agy --print 'x'", out="denied", is_error=True), CODEX]),
+        ("sent by a subagent", [
+            background("agy --print 'x'", sidechain=True), CODEX]),
+        ("that is a test run, not a review", [background("pytest -q"), CODEX]),
+        ("script that runs no reviewer", [
+            step("", tool="Write", tool_input={"file_path": "/tmp/w/t.sh", "content": "make"}),
+            background("bash /tmp/w/t.sh"), CODEX]),
+    ):
+        check("silent: a background task " + label, not run(MERGE, steps)[0])
+    check("silent: an mwr grant skips the unread review too",
+          not run(MWR_MERGE, [user("mwr Morrison-Lab/ai-config#12"), agy, mwr_ready()])[0])
+
+
 def main():
+    unread_review_checks()
     mwr_checks()
     ci_read_checks()
     # --- warns ------------------------------------------------------------

@@ -130,6 +130,10 @@ On a restart where the head is unchanged, items 3 and 5 stand when their posts a
   - **Don't:** tell Ezra the review was "waived" or "unavailable" without live agy and OpenCode probes since the latest human turn, whether local, over SSH or through Remote Control: `no-waiver-without-live-probe` refuses the post, so state what each route returned.
   Try Ollama Cloud's `/api/chat` first, per [`delegate-to-opencode`](../delegate-to-opencode/SKILL.md), since a reply from it is a review and not a probe.
   Post the waiver on the PR before merging.
+- Read the result of every review this session sent to the background before merging any PR.
+  `warn-merge-without-cross-harness-review.py` refuses the merge until each one has finished and its output was read, or the task was stopped ([ai-config#5621](https://github.com/Morrison-Lab/ai-config/issues/5621)).
+  - **Do:** wait for the completion notice, read the task's output file, and act on each verdict that covers this repository.
+  - **Don't:** merge on a second, visible CLEAN review while a background one is still running: on 2026-11-12 the background review of the same head had already answered NOT_CLEAN.
   On ai-config#6498 (2026-12-04) the PR note listed each route's result (five `command -v` exits of 1, the OpenCode `curl` at HTTP 429) without the word "waived", the hook let it post, and the merge then passed.
   Copilot out of quota after an earlier not-clean review shows in `check-pr-fully-clean.py` as "UNAVAILABLE rather than pending" and does not block it: answer its comments in the PR and move on.
   When the repo's own OpenCode Code Review check failed because it produced no review (a timeout or lost backend, the job failing at "Fail the check unless the review completed"), pass `--reviewer-out-of-quota opencode` under the waiver, and the checker counts that failure and its `require-review` gate as NOTEs ([ai-config#6976](https://github.com/Morrison-Lab/ai-config/issues/6976)).

@@ -50,6 +50,26 @@ before the gap was noticed.
              A failed or timed-out run posts no clean verdict and is never
              credited.
 
+## A review nobody has read (ai-config#5621)
+
+Before all of the above, the hook refuses a merge while a reviewer call this
+session sent to the background is still running or finished unread. On
+2026-11-12 a background `agy` batch had already written NOT_CLEAN for a PR
+when a second, visible review said CLEAN and the PR was merged. A background
+call's result is only "running in background", which `scan` credits as a run.
+
+    a non-sidechain Bash call with `run_in_background` runs a reviewer CLI,
+        directly or through a script whose text the transcript holds
+    AND NOT  a later call read its output (a call that names the task id, the
+             task's output file, or a file the command redirects to), after
+             the task's completion notice or with a finished status in the
+             result
+    AND NOT  a later TaskStop or KillShell named the task
+
+The refusal names no repository, since a batch command rarely says which PRs
+it covers. Only an `mwr` grant, which skips the review, lets the merge through.
+Whether the output says NOT_CLEAN is for the session to read, not the hook.
+
 A skill (`dtc`, `dto`, `adv`) is not credited by being loaded: loading one
 runs nothing. Its reviewer CLI call, which is a Bash call, is what counts.
 On a cloud session where `opencode` CLI is unavailable, a `curl` invocation
@@ -257,6 +277,27 @@ NOTE = (
     "a clean Claude review plus green CI, and a PR note that the review was "
     "waived. A reviewer that ran and was not clean is not unavailable."
 )
+
+UNREAD_NOTE = (
+    "[warn-merge-without-cross-harness-review] Refused. {target}: this "
+    "session sent a cross-model review to the background and has not read its "
+    "result: {tasks}. A standing not-clean review blocks a merge even when a "
+    "later one is clean (" + GATE + "). Wait for the task to finish, read its "
+    "output file, act on every verdict for this repository, then merge. If the "
+    "task hung or no longer exists, stop it with TaskStop and run the review "
+    "again (ai-config#5621)."
+)
+# What a reviewer call looks like inside a script, where variables and loops
+# defeat the argv parser `_shell_events` uses on a direct call.
+RX_SCRIPT_REVIEW = re.compile(
+    r"\b(?:codex\s+(?:exec|e|review)|opencode\s+run"
+    r"|(?:agy|cursor-agent|gemini|copilot)\b[^\n|;]*?\s(?:-p|--print|--prompt))\b")
+RX_TASK_ID = re.compile(r"running in (?:the )?background with ID:\s*([\w-]+)", re.I)
+RX_TASK_OUTPUT = re.compile(r"written to:\s*(\S+)", re.I)
+RX_REDIRECT = re.compile(r"(?:>>?|\btee(?:\s+-a)?)\s*[\"']?([\w./~-]*[\w-]\.?[\w-]*)")
+RX_TASK_DONE = re.compile(r"<status>\s*(?:completed|failed|killed|stopped)", re.I)
+STOP_TOOLS = frozenset({"TaskStop", "KillShell", "KillBash"})
+WRITE_TOOLS = frozenset({"Write", "Edit"})
 
 
 _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
@@ -680,6 +721,93 @@ def scan(sib, path, clis, recs=None):
     return last_push, reviews, cleared
 
 
+def _is_completion_notice(rec):
+    """True for the harness's own task-notification record, never quoted text."""
+    kinds = (rec.get("origin"), rec.get("attachment"))
+    return any(isinstance(k, dict) and (
+        k.get("kind") in ("task-notification", "task_notification")
+        or k.get("commandMode") == "task-notification") for k in kinds)
+
+
+def _runs_review(sib, command, scripts, clis):
+    """True when *command* runs a reviewer, directly or through a script in *scripts*."""
+    if any(kind == "review" for kind, _p in _shell_events(sib, command, clis)):
+        return True
+    return any(os.path.basename(path) in command and RX_SCRIPT_REVIEW.search(text)
+               for path, text in scripts.items())
+
+
+class _Task:
+    """A review sent to the background: the names it goes by, and its state."""
+
+    def __init__(self, command):
+        self.label = command.strip().splitlines()[0][:80]
+        self.names = [n for n in RX_REDIRECT.findall(command) if len(n) > 3
+                      and not n.startswith("/dev/")]
+        self.id = None
+        self.done = False
+
+    def started(self, text):
+        """Read the launch result; False when the call did not go to the background."""
+        found = RX_TASK_ID.search(text)
+        if not found:
+            return False
+        self.id = found.group(1)
+        self.names.append(self.id)
+        output = RX_TASK_OUTPUT.search(text)
+        if output:
+            self.names.append(output.group(1).rstrip("."))
+        return True
+
+    def named_in(self, text):
+        """True when *text*, a call's input as JSON, names this task or its output."""
+        text = text.replace("\\\\", "/")
+        return any(name.replace("\\", "/") in text for name in self.names)
+
+
+def unread_reviews(sib, recs, clis):
+    """Labels of the background reviews that are unfinished or unread."""
+    scripts, launching, reading, tasks = {}, {}, {}, []
+    for rec in recs:
+        if rec.get("isSidechain"):
+            continue
+        if _is_completion_notice(rec):
+            text = json.dumps(rec)
+            for task in tasks:
+                task.done = task.done or task.id in text
+            continue
+        for b in sib._blocks(rec):
+            if b.get("type") == "tool_use":
+                name, given = b.get("name"), b.get("input") or {}
+                text = json.dumps(given, ensure_ascii=False)
+                if name in STOP_TOOLS:
+                    tasks = [t for t in tasks if t.id not in text]
+                    continue
+                if name in WRITE_TOOLS:
+                    path = str(given.get("file_path") or "")
+                    body = str(given.get("content") or given.get("new_string") or "")
+                    kept = scripts.get(path, "") if name == "Edit" else ""
+                    if len(os.path.basename(path)) > 2:
+                        scripts[path] = kept + body
+                    continue
+                command = _shell_command(given)
+                if (name in sib.SHELL_TOOLS and isinstance(command, str)
+                        and given.get("run_in_background")
+                        and _runs_review(sib, command, scripts, clis)):
+                    launching[b.get("id")] = _Task(command)
+                else:
+                    reading[b.get("id")] = [t for t in tasks if t.named_in(text)]
+            elif b.get("type") == "tool_result" and not b.get("is_error"):
+                text = sib._result_text(b)
+                task = launching.pop(b.get("tool_use_id"), None)
+                if task and task.started(text):
+                    tasks.append(task)
+                read = [t for t in reading.pop(b.get("tool_use_id"), [])
+                        if t.done or RX_TASK_DONE.search(text)]
+                tasks = [t for t in tasks if t not in read]
+    return [f"`{t.label}` (task {t.id})" for t in tasks]
+
+
 def _shell_command(tool_input):
     """The command text under whichever key the harness uses."""
     return (tool_input.get("command") or tool_input.get("CommandLine")
@@ -742,6 +870,17 @@ def ci_read_cleared(payload, tool, tool_input):
     return _every_target_cleared(payload, tool, tool_input, "ci_read_clears", "CI read line")
 
 
+def _deny(note, message):
+    """Print the refusal, with the one-line note Claude Code shows the user."""
+    out = {"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                  "permissionDecision": "deny",
+                                  "permissionDecisionReason": note}}
+    if not os.environ.get("ANTIGRAVITY_AGENT"):
+        out["systemMessage"] = message
+    print(json.dumps(out))
+    return 0
+
+
 def main() -> int:
     try:
         sib = _sibling()
@@ -773,8 +912,16 @@ def main() -> int:
                 _shell_command(tool_input) or ""):
             reviews, cleared = [], {}
         probed = all_routes_probed(clis, cleared, last_push)
+        unread = unread_reviews(sib, recs, clis)
     except Exception:
         return 0
+    nums = list(dict.fromkeys(
+        f"#{num}" for num, _repo in targets if num is not None))
+    target = "PR " + ", ".join(nums) if nums else "This merge"
+    if unread and not mwr_cleared(payload, tool, tool_input):
+        return _deny(
+            UNREAD_NOTE.format(target=target, tasks="; ".join(unread)),
+            f"Refused merging {target}: a background review has not been read.")
     if probed or any(seq > last_push for seq in reviews):
         return 0
     if mwr_cleared(payload, tool, tool_input):
@@ -782,20 +929,10 @@ def main() -> int:
     if ci_read_cleared(payload, tool, tool_input):
         return 0
 
-    nums = list(dict.fromkeys(
-        f"#{num}" for num, _repo in targets if num is not None))
-    target = "PR " + ", ".join(nums) if nums else "This merge"
     note = NOTE.format(target=target, clis=", ".join(sorted(clis)))
-    out = {"hookSpecificOutput": {"hookEventName": "PreToolUse",
-                                  "permissionDecision": "deny",
-                                  "permissionDecisionReason": note}}
-    if not os.environ.get("ANTIGRAVITY_AGENT"):
-        out["systemMessage"] = (
-            f"Refused merging (or arming auto-merge for) {target} with no "
-            f"cross-model, cross-harness review "
-            f"since the last push ({GATE}).")
-    print(json.dumps(out))
-    return 0
+    return _deny(note, f"Refused merging (or arming auto-merge for) {target} with no "
+                       f"cross-model, cross-harness review "
+                       f"since the last push ({GATE}).")
 
 
 if __name__ == "__main__":

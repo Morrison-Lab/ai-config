@@ -536,6 +536,7 @@ Write `\eoutvar` for a predicted outcome.
 Write `\resid`/`\vresid` for a residual (observed minus predicted) and `\prederr` for a prediction error (predicted minus observed), not a bare `e` or `\ve`;
 for an observation used in the fit, the residual is the negative of the prediction error ([sds `#thm-prediction-error-residual`](https://morrison-lab.github.io/sds/estimation.html#thm-prediction-error-residual)).
 For a parameter estimate, write `\erf{\eparam}` (estimate minus truth, [sds `#def-estimation-error`](https://morrison-lab.github.io/sds/estimation.html#def-estimation-error)).
+When the estimate has another symbol, such as a fitted value, state `\fitted_\iobs = \emean_\iobs` once and use `\erf{\emean_\iobs}`, not the deprecated `\esterr` ([`notes-content-rules`](../../shared/writing/notes-content-rules.md#label-an-estimation-error-with-the-hatted-symbol-of-its-estimand)).
 No literal Latin or Greek letter appears in a math expression, outside a passage that discusses the notation itself, except a one-off symbol that corresponds to no semantic category.
 Almost every symbol has a category: the library already names outcome variables (`\outvar`), covariates and predictors (`\predvar`), generic parameters (`\param`, `\vparam`), prediction functions (`\predfn`), and more, so a one-off should almost never be needed.
 A function argument or integration variable is a generic variable of some kind, so look for its category first;

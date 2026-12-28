@@ -1558,7 +1558,7 @@ See [`citations`](../../shared/writing/citations.md#put-a-citation-right-after-t
 
 ## What the notes checks leave to a reader
 
-On a notes-repo diff, five gha checks match a pattern and miss the cases beside it, so read for those yourself ([ai-config#5181](https://github.com/Morrison-Lab/ai-config/issues/5181)).
+On a notes-repo diff, these gha checks match a pattern and miss the cases beside it, so read for those yourself ([ai-config#5181](https://github.com/Morrison-Lab/ai-config/issues/5181)).
 
 - **Definition written as a weighted sum.**
   [`check-definition-expectation`](https://morrison-lab.github.io/gha/reference/check-definition-expectation.html) only warns.
@@ -1567,6 +1567,14 @@ On a notes-repo diff, five gha checks match a pattern and miss the cases beside 
   [`check-definition-equations`](https://morrison-lab.github.io/gha/reference/check-definition-equations.html) reads display equations and a few fixed phrases.
   Flag any other sentence or inline equation that states a second expression for the defined term: it is a result of its own
   ([psw](https://morrison-lab.github.io/psw/chapters/defining-terms.html#put-only-the-defining-equation-in-a-definition)).
+- **Formula in a table with no symbol.**
+  `check-definition-equations` reads a table column headed "Definition" or "Formula", and only a cell that is one formula.
+  Under any other heading, and in a cell that mixes words with a formula, flag a formula that defines a named quantity while no cell of its row shows the quantity's symbol
+  ([`notes-content-rules`](../../shared/writing/notes-content-rules.md#give-every-equation-in-a-definition-a-left-hand-side)).
+- **One error in two notations.**
+  `check-literal-math-letters` flags the deprecated `\esterr`, not a second notation spelled another way.
+  Flag an estimation error labeled by anything but the hatted symbol of its estimand
+  ([`notes-content-rules`](../../shared/writing/notes-content-rules.md#label-an-estimation-error-with-the-hatted-symbol-of-its-estimand)).
 - **Reasoning in a theorem statement.**
   [`check-proof-statements`](https://morrison-lab.github.io/gha/reference/check-proof-statements.html) looks for words such as "because" and "hence".
   Flag reasons given in other words too: the statement gives the result and its hypotheses

@@ -4002,7 +4002,8 @@ _DEFECT_PREDICATE = (
 # "fixed" counts at the end of the clause or before a word that says how or
 # where, so "crashes on fixed input" stays a defect too.
 _DEFECT_SETTLED = (
-    r"(?:(?!\b(?:and|but|while|though|not|never|cannot|until|once|after|because|since|when|if"
+    r"(?:(?!\b(?:and|but|while|though|although|whereas|unless|not|never|cannot"
+    r"|until|once|before|after|because|since|when|whenever|if|than|that|which|who"
     r"|\w+n't)\b"
     r"|\s-{1,3}\s)[^.!?;:,\u2013\u2014])*\b(?:(?:fixed|resolved)"
     r"(?=\W*(?:$|[.!?;:,)\u2013\u2014]|\s(?:by|in|with|at|here|now|since|via|as|on|for)\b))"
@@ -4035,6 +4036,9 @@ _NEXT_PARAGRAPH_CONTRAST = re.compile(
     + r"(?:but|however|though|although|except))" + _WORD_END,
     re.IGNORECASE,
 )
+# The same at the start of any paragraph after the position searched from.
+_LATER_PARAGRAPH_CONTRAST = re.compile(
+    r"\n[ \t]*\r?\n" + _NEXT_PARAGRAPH_CONTRAST.pattern, re.IGNORECASE)
 _ATX_HEADING = re.compile(r"^ {0,3}(#{1,6})(?=[ \t])[^\r\n]*", re.MULTILINE)
 
 
@@ -4088,11 +4092,11 @@ def _negation_clears(pattern: "re.Pattern[str]", text: str, start: int) -> bool:
 
     *pattern* is one of the anchored suffix patterns, which reads the negation
     and a contrast after it. A match still does not clear the phrase when the
-    rest of the section, its subheadings included, states a defect, when the
-    paragraph after the negation's own opens with a contrast, or when the negation's paragraph is
-    longer than NEGATION_SUFFIX_CAP, so that its end was not read
-    (ai-config#5389). The defect scan reads NEGATION_SUFFIX_CAP characters past
-    that paragraph.
+    rest of the section, its subheadings included, states a defect, when a
+    later paragraph of the section opens with a contrast, or when the
+    negation's paragraph is longer than NEGATION_SUFFIX_CAP, so that its end
+    was not read (ai-config#5389). Both scans read NEGATION_SUFFIX_CAP
+    characters past that paragraph.
     """
     suffix = _negation_suffix(text, start)
     paragraph_end = start + len(suffix)
@@ -4108,7 +4112,7 @@ def _negation_clears(pattern: "re.Pattern[str]", text: str, start: int) -> bool:
         return True
     if not _PARAGRAPH_BREAK.match(text, paragraph_end):
         return False
-    return not _NEXT_PARAGRAPH_CONTRAST.match(text, paragraph_end, section_end)
+    return not _LATER_PARAGRAPH_CONTRAST.search(text, paragraph_end, section_end)
 
 
 # Deliberately narrow. An over-broad CLEAN pattern is the dangerous direction:
@@ -5244,7 +5248,8 @@ def _findings_section_resolves_empty(
         # A bold label's caller has read its subheadings in _negation_clears().
         if not bold_heading and end > cut and (
                 _states_defect(scan_body[cut:end])
-                or _NEXT_PARAGRAPH_CONTRAST.match(scan_body, cut, end)):
+                or _NEXT_PARAGRAPH_CONTRAST.match(scan_body, cut, end)
+                or _LATER_PARAGRAPH_CONTRAST.search(scan_body, cut, end)):
             return False
         section = section[:next_heading.start()]
     # A code span or quote is blanked in the scan text, so "- Clean `x leaks`"

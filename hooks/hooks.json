@@ -117,6 +117,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" record-project-calls.py",
+            "timeout": 10,
+            "script": "record-project-calls.py",
+            "why": "ai-config#6772: a project thread keeps no transcript, so the hooks that ask whether a pull request was read this turn could not tell. Starts the session's record afresh at each message from the person. Project threads only; prints nothing."
+          },
+          {
+            "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/warn-python3-cannot-read-hooks.sh\"",
             "timeout": 20,
             "script": "warn-python3-cannot-read-hooks.sh",
@@ -2355,6 +2362,18 @@
     ],
     "PostToolUse": [
       {
+        "matcher": "Bash|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" record-project-calls.py",
+            "timeout": 10,
+            "script": "record-project-calls.py",
+            "why": "ai-config#6772: adds the finished call to that record, which no-unfetched-pr-state-claim.py and no-merge-list-without-conflict-check.py read where there is no transcript. Never blocks."
+          }
+        ]
+      },
+      {
         "matcher": "Edit|Write|MultiEdit",
         "hooks": [
           {
@@ -2480,6 +2499,18 @@
       }
     ],
     "PostToolUseFailure": [
+      {
+        "matcher": "Bash|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" record-project-calls.py",
+            "timeout": 10,
+            "script": "record-project-calls.py",
+            "why": "The failed-call half of the PostToolUse entry: a read that failed shows nothing (ai-config#6772)."
+          }
+        ]
+      },
       {
         "matcher": "Bash",
         "hooks": [

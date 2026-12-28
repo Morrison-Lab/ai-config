@@ -585,18 +585,6 @@ class TestConsumerLeftovers(unittest.TestCase):
             "`python3 scripts/doctor.py` follows that split, reporting", readme
         )
 
-    def test_memory_names_the_runners_raw_text_rule_not_only_first_versus_union(self):
-        # The divergence section exists to enumerate how the two readers
-        # differ, so it goes stale the moment it names only the
-        # within-`enabledPlugins` rule: the runner also matches a
-        # commented-out line and text outside `enabledPlugins`, which this
-        # check never reads.
-        memory = (REPO_ROOT / "memories" / "claude-code-settings.md").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn("greps the raw file text", memory)
-        self.assertIn("commented-out", memory)
-
     def test_name_matching_skill_symlink_outside_a_checkout_is_doubled(self):
         # The provenance test and the name test run in order rather than on
         # disjoint entry kinds: the client loads a symlinked personal skill

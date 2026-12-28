@@ -69,6 +69,14 @@ CASES = [
     ("broad verb from here", "I can't run the build from here.", NO_SEARCH, True),
     ("code span", "The hook matches `I couldn't create`.", NO_SEARCH, False),
     ("empty", "", NO_SEARCH, False),
+    ("no token on this machine (#6411)", "There's no Canvas token on this machine.", NO_SEARCH, True),
+    ("the same after a search (#6411)", "There's no Canvas token on this machine.", SEARCHED, False),
+    ("no access (#5526)", "I don't have access to each thread's model.", NO_SEARCH, True),
+    ("not visible, curly apostrophe (#5526)", "A thread's live model isn\u2019t visible to me.", NO_SEARCH, True),
+    ("can't see from here (#5526)", "I can't see each thread's live model from here.", NO_SEARCH, True),
+    ("tokens in ordinary prose", "There is no token budget left in this plan.", NO_SEARCH, False),
+    ("can't see, no cue", "I can't see a reason to change it.", NO_SEARCH, False),
+    ("someone else's access", "Students don't have access to the grading repository.", NO_SEARCH, False),
 ]
 
 

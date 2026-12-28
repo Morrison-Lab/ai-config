@@ -14,7 +14,9 @@ Denies a user-visible hearthbot message (post_message, reply, update_message,
 edit_message, request_decision, message_coordinator, message_thread) that says
 the session is stuck or hands a step back to the user ("I couldn't", "from
 here", "every route I tried", "please run", "do it yourself", "I'm stuck",
-"blocked"), unless the transcript shows a search of ai-config since the user's
+"blocked"), or that says the session lacks an access it may have ("there's no
+Canvas token on this machine", "I don't have access to", "isn't visible to me";
+ai-config#6411, #5526), unless the transcript shows a search of ai-config since the user's
 last message: a Grep or Glob whose path names ai-config or the plugin cache, a
 Bash command that searches file contents there (grep, rg, git grep), or a gh
 api search over Morrison-Lab/ai-config. Listing a folder or reading one file,
@@ -55,6 +57,14 @@ STUCK_PATTERNS = [
     r"(?:do|create|tag|run)\s+it\s+yourself",
     r"needs?\s+(?:you|your\s+hands?)\s+to\s+(?:run|create|push|tag)",
     r"(?:is|am|was)\s+blocked\s+(?:on|by)\s+(?:the\s+)?(?:proxy|classifier|permissions?)",
+    # A missing access, stated as a fact about the machine or the session. Both
+    # measured claims were false: the Canvas token was in the keyring that the
+    # repo's CANVAS.md names, and get_session did return each thread's model.
+    r"there(?:['\u2019]s|\s+is)\s+no\s+(?:\w+\s+){0,2}(?:tokens?|credentials?|passwords?|api\s+keys?|logins?)"
+    r"\s+(?:on|in|for)\s+(?:this|the|my)\b",
+    r"I\s+(?:don['\u2019]t|do\s+not)\s+have\s+(?:any\s+)?(?:access\s+to|(?:a|the)\s+(?:\w+\s+)?(?:token|credential|password|login))\b",
+    r"(?:isn['\u2019]t|is\s+not|aren['\u2019]t|are\s+not)\s+visible\s+to\s+me",
+    r"I\s+(?:can['\u2019]t|cannot|can\s+not)\s+see\b[^.\n]*\bfrom\s+here",
 ]
 STUCK = re.compile(r"\b(?:" + "|".join(STUCK_PATTERNS) + ")", re.I)
 CODE = re.compile(r"```.*?```|~~~.*?~~~|`[^`\n]*`", re.S)

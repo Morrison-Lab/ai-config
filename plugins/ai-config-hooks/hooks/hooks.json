@@ -2337,6 +2337,18 @@
     ],
     "PostToolUse": [
       {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-agents-md-over-cap.py'",
+            "timeout": 10,
+            "script": "warn-agents-md-over-cap.py",
+            "why": "ai-config#4684. On 2026-10-22 AGENTS.md had one byte left under the 32,768 that Codex reads, and a paragraph an agent added put it 619 bytes over; only a reviewer noticed. After an Edit, Write or MultiEdit of a file named AGENTS.md, says how many bytes it is over. Warns, never blocks."
+          }
+        ]
+      },
+      {
         "matcher": "Edit",
         "hooks": [
           {

@@ -4106,7 +4106,8 @@ def _negation_clears(pattern: "re.Pattern[str]", text: str, start: int) -> bool:
     negation = pattern.search(suffix[:section_end - start])
     if not negation:
         return False
-    if _states_defect(text[start + negation.end():section_end]):
+    # The period ends a negation written without one: "None", then a new line.
+    if _states_defect(". " + text[start + negation.end():section_end]):
         return False
     if section_end <= paragraph_end or paragraph_end >= len(text):
         return True

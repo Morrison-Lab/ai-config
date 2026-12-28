@@ -2659,6 +2659,18 @@ def main() -> int:
             and checker._unresolved_finding_pattern(
                 f"### Findings\n\nNone. {_text}\n") is not None,
         )
+    for _body in (
+        "## Nits\nNone\nThe lexer is broken.\n",
+        "## Nits\n\nNo issues found and the parser crashes.\n",
+        "**Nits**\n\nNone\nThe lexer is broken.\n",
+    ):
+        check(f"a negation with no period does not hide a defect: {_body!r} (#5389)",
+              checker._unresolved_finding_pattern(_body) is not None)
+    check("a verdict's negation with no period does not hide a defect (#5389)",
+          checker.classify_verdict(
+              "### Verdict\nNeeds more work: None\nThe lexer is broken.\n") == "not-clean")
+    check("a negation with no period and a harmless next line clears (#5389)",
+          checker._unresolved_finding_pattern("## Nits\nNone\nThe lexer reads well.\n") is None)
     for _text in (
         "The check warns that the link is broken.",
         "The test that finds memory leaks passes.",

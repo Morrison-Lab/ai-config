@@ -296,8 +296,46 @@ for label, command in (
     check(f"the refusal of {label} names both commands and the fix",
           all(words in decision.get("permissionDecisionReason", "")
               for words in (" list", " create", "OWN call")), True)
-check("a list saved with tee gets the note, not the refusal",
-      "additionalContext" in run_hook("gh issue list | tee /tmp/r.md; gh issue create -F /tmp/r.md"), True)
+def decision_of(command):
+    """The hook's output for `command`, or {} when it says nothing."""
+    return json.loads(run_hook(command) or "{}").get("hookSpecificOutput", {})
+
+
+check("a refusal does not say that both commands run",
+      "will run" in decision_of("gh issue list; gh issue create")["permissionDecisionReason"], False)
+
+# The list part of the call decides: saved to a file (a note) or not (a refusal).
+for saved, listing in (
+    (True, "gh issue list | tee /tmp/r.md"),
+    (True, "gh issue list |& tee /tmp/r.md"),
+    (True, "gh issue list | sudo tee -a /tmp/r.md"),
+    (True, "gh issue list 1> /tmp/r.md"),
+    (True, "gh issue list >> /tmp/r.md"),
+    (True, "gh issue list &> /tmp/r.md"),
+    (True, "gh issue list 2>&1 > /tmp/r.md"),
+    (True, "gh issue list > /tmp/r.md 2>&1"),
+    (True, 'gh issue list > "$OUT"'),
+    (True, "gh issue list --json title | jq . > /tmp/r.md"),
+    (True, "gh issue list \\\n  --state all > /tmp/r.md"),
+    (True, "gh pr list; gh issue list > /tmp/r.md"),
+    (False, "gh issue list > /dev/null"),
+    (False, "gh issue list >&2"),
+    (False, "gh issue list 1>&2"),
+    (False, "gh issue list 2>> /dev/null"),
+    (False, "gh issue list 2> /tmp/err.txt"),
+    (False, "gh issue list | tee /dev/stderr"),
+    (False, "gh issue list && echo x > /tmp/x"),
+    (False, "gh issue list & echo x > /tmp/x"),
+    (False, "gh issue list || echo x > /tmp/x"),
+    (False, "gh pr list > /tmp/p.md; gh issue list"),
+    (False, "gh issue list > /tmp/r.md; gh issue list --search x"),
+):
+    decision = decision_of(listing + "; gh issue create -R o/r -t t")
+    check(f"saved={saved}: {listing!r}",
+          (decision.get("permissionDecision"), "additionalContext" in decision),
+          (None, True) if saved else ("deny", False))
+check("a list saved only after the create does not excuse the first one",
+      decision_of("gh issue list; gh issue create; gh issue list > /tmp/r.md").get("permissionDecision"), "deny")
 
 out = run_hook(
     "gh issue list -R o/r > /tmp/r.md; gh issue create -R o/r --title t --body-file /tmp/r.md")

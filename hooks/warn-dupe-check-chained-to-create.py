@@ -8,8 +8,8 @@ adds the section stating it in that fragment, and this hook is #1956.
 
 Citations here name the fragment's PATH and the ISSUE rather than that section's
 title, deliberately: #1955 is open at the time of writing, so a title citation
-would dangle if this merges first. The same applies to the reminder text below,
-which a user reads at the moment it fires.
+would dangle if this merges first. The same applies to the message text below,
+which an agent reads at the moment it fires.
 
 WHAT IT DETECTS
 ---------------
@@ -59,8 +59,10 @@ Three things separate this case from that one, and none of them is that the
 mistake feels bad.
 
   1. That rejection was of a BLOCK. Its cost is a refused action plus the
-     adversarial hardening `no-unauthorized-merge.py` needed. This is a warn,
-     whose cost on a false positive is one line of context.
+     adversarial hardening `no-unauthorized-merge.py` needed. This was built
+     as a warning, whose cost on a false positive is one line of context. It
+     denies now because the warning was measured failing (next section), and a
+     false denial costs one more call.
   2. The bar's own subject is a tool that replaces RECURRING JUDGMENT --- doing
      the same mechanical task repeatedly and never noticing the total. Nobody
      is checking call boundaries by hand today, and nobody can, for the reason
@@ -79,7 +81,8 @@ It warned until ai-config#4250: the same shape came back three times in two
 days on Lacaedemon/sparta, each time with the warning printed on the call. The
 remedy is one more call, so a refusal costs little. A list saved to a file
 (`gh issue list ... > report.md`) usually feeds the create instead of gating
-it, so that shape still gets only the note.
+it, so that shape still gets only the note. Every search of the created kind
+that runs before the create has to be saved: one that is not is still a gate.
 
 WHAT THIS CANNOT DETECT --- READ THIS BEFORE TRUSTING ITS SILENCE
 ------------------------------------------------------------------
@@ -204,8 +207,8 @@ fire, which reads to a later maintainer as coverage.
 FAILS OPEN
 ----------
 Malformed stdin, a non-dict payload, a non-string command, or any exception all
-return 0 with nothing on stdout. A reminder that cannot establish its own
-precondition must not fire --- see `fail-fast.md` on bounding a fallback.
+return 0 with nothing on stdout. A guard that cannot establish its own
+precondition must not deny --- see `fail-fast.md` on bounding a fallback.
 """
 import json
 import os
@@ -285,15 +288,26 @@ RX_HEREDOC = re.compile(
 # stays linear rather than backtracking.
 RX_QUOTED = re.compile(r"'[^']*'|\"(?:\\[\s\S]|[^\"\\])*\"")
 
+# Where a pipeline ends. The `&` of `2>&1`, `&>` and `|&` does not end one.
+RX_PIPELINE_END = re.compile(r"[;\n]|&&|\|\||(?<![>|])&(?!>)")
+
+# One output redirect: the descriptor (`2>`, `&>`, or none for stdout), then the
+# target. A digit is a descriptor only as a word of its own.
+RX_REDIRECT = re.compile(
+    r"(?:(?<!\S)(?P<fd>\d+|&))?>>?\|?\s*(?P<target>&?[^\s;&|]*)")
+
+# `| tee f`, `|& tee -a f`, `| sudo tee f`.
+RX_TEE = re.compile(
+    r"\|&?\s*(?:sudo\s+)?tee\b(?:\s+-\S+)*\s*(?P<target>[^\s;&|]*)")
+
 NOTE = """\
 A gating check and the action it gates are in the same Bash call.
 
     check:  {check}
     create: {create}
 
-Both will run. The search's result arrives at the same instant as the create, so
-nothing can branch on it --- the check is present, it executes, and it gates
-nothing. The rule is `shared/workflow/report-mistakes-proactively.md`'s tracker
+In one call, the search's result arrives at the same instant as the create, so
+nothing can branch on it --- the check is present, and it gates nothing. The rule is `shared/workflow/report-mistakes-proactively.md`'s tracker
 dupe-check, recorded as ai-config#1954.
 
 Run the query in its OWN call, read what it returns, and only then compose the
@@ -347,15 +361,38 @@ def find_chained_pair(command):
     return None
 
 
-def list_is_saved(command):
-    """True when some tracker search in *command* writes its output to a file."""
-    text = normalize(command)
-    for match in RX_COMMAND.finditer(text):
-        role, _ = ROLES.get((match.group("tool"), match.group("obj"), match.group("verb")), ("", ""))
-        segment = re.split(r"[;&\n]", text[match.end():], maxsplit=1)[0]
-        if role == "check" and re.search(r"(?<!\d)>|\|\s*tee\b", segment):
+def is_real_file(target):
+    """False for a file descriptor (`&2`, `&-`) or a device (`/dev/null`).
+
+    An empty target is a quoted path, which `normalize` blanked.
+    """
+    return not re.match(r"&(?:\d|-)|/dev/", target)
+
+
+def output_is_saved(pipeline):
+    """True when *pipeline* sends stdout to a file, by a redirect or by `tee`."""
+    for redirect in RX_REDIRECT.finditer(pipeline):
+        if redirect.group("fd") in (None, "1", "&") and is_real_file(redirect.group("target")):
             return True
-    return False
+    return any(
+        is_real_file(tee.group("target")) for tee in RX_TEE.finditer(pipeline)
+    )
+
+
+def list_is_saved(command, kind):
+    """True when every *kind* search before the first *kind* create is saved."""
+    text = normalize(command).replace("\\\n", "  ")
+    saved = []
+    for match in RX_COMMAND.finditer(text):
+        role, found = ROLES.get(
+            (match.group("tool"), match.group("obj"), match.group("verb")), ("", ""))
+        if found != kind:
+            continue
+        if role == "create" and saved:
+            break
+        if role == "check":
+            saved.append(output_is_saved(RX_PIPELINE_END.split(text[match.end():], maxsplit=1)[0]))
+    return bool(saved) and all(saved)
 
 
 def _read_payload() -> tuple[dict, bool]:
@@ -423,7 +460,7 @@ def main():
     check_text, create_text, kind = pair
 
     note = NOTE.format(check=check_text, create=create_text, kind=kind)
-    if not list_is_saved(command):
+    if not list_is_saved(command, kind):
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",

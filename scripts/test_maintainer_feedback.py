@@ -510,6 +510,74 @@ class TestReviewSuggestions(unittest.TestCase):
         self.assertEqual(code, 0)
 
 
+PREVIEW_ANSWER = "Preview reports answered: the slide holds one proof, so it stays long.\n\n" + REPLY
+PREVIEW_REPORTS = {
+    "too tall": "<!-- check-slide-overflow -->\n**Slide overflow:** 20 slide(s) run past the bottom",
+    "too wide": "<!-- check-slide-overflow -->\n**Slide overflow:** 1 slide(s) newly run past the right edge",
+    "margins": "<!-- check-pdf-margins -->\n**PDF margins:** 3 line(s) of the PDF handouts are cut off",
+}
+PREVIEW_CLEAR = {
+    "slides": "<!-- check-slide-overflow -->\n**Slide overflow:** no slide newly runs past its bottom",
+    "margins": "<!-- check-pdf-margins -->\n**PDF margins:** no handout cuts off text",
+    "not compared": "<!-- check-slide-overflow -->\n\n**Not compared:** 2 deck(s) could not be measured",
+    "accessibility": "<!-- check-accessibility -->\n**Accessibility:** axe-core found 34 violation(s)",
+    "a quotation": "The report:\n\n" + PREVIEW_REPORTS["too tall"],
+}
+
+
+class TestPreviewReports(unittest.TestCase):
+    """A preview check's report blocks until it clears or is answered (ai-config#7716)."""
+
+    @staticmethod
+    def report(text, login="github-actions[bot]", **times):
+        return {**comment(text, login=login, when=EARLIER), **times}
+
+    def run_check(self, comments):
+        with contextlib.redirect_stdout(io.StringIO()):
+            ok, issues = checker.check_preview_reports(FakePR(pr_data(comments), []))
+        self.assertEqual(ok, not issues)
+        return issues
+
+    def test_each_report_blocks(self):
+        for name, text in PREVIEW_REPORTS.items():
+            for login in ("github-actions[bot]", "github-actions"):
+                with self.subTest(name, login=login):
+                    self.assertEqual(len(self.run_check([self.report(text, login)])), 1)
+
+    def test_no_report_passes(self):
+        for name, text in PREVIEW_CLEAR.items():
+            with self.subTest(name):
+                self.assertEqual(self.run_check([self.report(text)]), [])
+        self.assertEqual(self.run_check([self.report(PREVIEW_REPORTS["margins"], "someone")]), [])
+
+    def test_an_answer_counts_only_after_the_last_edit(self):
+        text, answer = PREVIEW_REPORTS["too tall"], comment(PREVIEW_ANSWER)
+        self.assertEqual(self.run_check([self.report(text), answer]), [])
+        edited = self.report(text, updatedAt="2026-10-17T07:00:00Z")
+        self.assertEqual(len(self.run_check([edited, answer])), 1)
+        self.assertEqual(len(self.run_check([self.report(text), comment(REPLY)])), 1)
+
+    def test_a_live_run_reads_the_edit_time(self):
+        report = self.report(PREVIEW_REPORTS["too tall"],
+                             url="https://github.com/o/r/pull/1#issuecomment-77")
+        for edited, blocked in ((EARLIER, 0), ("2026-10-17T07:00:00Z", 1)):
+            pr = FakePR(pr_data([report, comment(PREVIEW_ANSWER)]), [])
+            pr.repo = "o/r"
+            with self.subTest(edited), patch.object(
+                    checker, "_gh_api_json", return_value={"updated_at": edited}) as read, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(len(checker.check_preview_reports(pr)[1]), blocked)
+                read.assert_called_once_with("repos/o/r/issues/comments/77")
+
+    def test_main_reports_it(self):
+        report = self.report(PREVIEW_REPORTS["too tall"])
+        code, text = TestCheckerGate.run_main(self, pr_data([report]))
+        self.assertEqual(code, 1)
+        self.assertIn("The check-slide-overflow comment", text)
+        code, _ = TestCheckerGate.run_main(self, pr_data([report, comment(PREVIEW_ANSWER)]))
+        self.assertEqual(code, 0)
+
+
 class TestConfiguredMaintainers(unittest.TestCase):
     """The three standalone copies resolve maintainers the same way."""
 

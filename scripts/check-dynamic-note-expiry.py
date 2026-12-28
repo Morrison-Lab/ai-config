@@ -49,15 +49,21 @@ STATE = re.compile(
     r"\b(?:exhausted|offline|down|unavailable|rate[- ]limited|unreachable|blocked)\b", re.I)
 # A conditional or instructional sentence describes a mechanism, not the present.
 MECHANISM = re.compile(
-    r"\b(?:if|when|whenever|once|unless|how\s+to|diagnos\w*|detect\w*|check\w*|probe\w*|"
-    r"means|looks?\s+like|returns?|before|after|so\s+that|in\s+case)\b", re.I)
+    r"\b(?:if|when|whenever|unless|how\s+to|"
+    r"means|looks?\s+like|returns?|so\s+that|in\s+case)\b", re.I)
+# These describe a mechanism only when they come before the state ("after the
+# quota is exhausted, ...", "check whether the runner is down"). After it they
+# only date or follow a claim ("the quota is exhausted after the batch run").
+LEADING_MECHANISM = re.compile(
+    r"\b(?:once|before|after|diagnos\w*|detect\w*|check\w*|probe\w*)\b", re.I)
 # until/while are NOT mechanism words ("down until Monday", "While X holds, Y is
 # down" claim the present); see the docstring's known limitation.
 EXPIRES = re.compile(r"\bexpires?\b\s*:?\s*20\d\d-\d\d-\d\d", re.I)
 ALLOW = "<!-- dynamic-note: allow -->"
 BULLET = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 TABLE_ROW = re.compile(r"^\s*\|")
-SENTENCE = re.compile(r"(?<=[.!?])\s+")
+# The second form is a missing space: "Check the logs.The runner is down."
+SENTENCE = re.compile(r"(?<=[.!?])\s+|(?<=[a-z][.!?])(?=[A-Z])")
 
 
 def is_state_claim(unit):
@@ -65,7 +71,9 @@ def is_state_claim(unit):
     # A quoted phrase is an example of wording, not an assertion by the note.
     unit = re.sub(r'"[^"]*"|\u201c[^\u201d]*\u201d', " ", unit)
     for s in SENTENCE.split(" ".join(unit.split())):
-        if STATE.search(s) and RESOURCE.search(s) and not MECHANISM.search(s):
+        state = STATE.search(s)
+        if (state and RESOURCE.search(s) and not MECHANISM.search(s)
+                and not LEADING_MECHANISM.search(s, 0, state.start())):
             return True
     return False
 
@@ -115,14 +123,23 @@ def memory_files(root):
     return [f for f in files if ".git" not in f.parts]
 
 
-def added_lines(root, base, path):
+def starts_unit(line):
+    """True when *line* begins a new unit, or is the blank line between two."""
+    return bool(not line.strip() or BULLET.match(line) or TABLE_ROW.match(line))
+
+
+def changed_lines(root, base, path):
+    """Line numbers now in *path* that the diff added, and the line above each
+    deletion that took the end of a unit, such as its expiry date."""
     out = subprocess.run(
         ["git", "diff", "--unified=0", f"{base}...HEAD", "--", str(path)],
         cwd=root, capture_output=True, text=True, check=True).stdout
     nums = set()
-    for m in re.finditer(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", out, re.M):
+    for m in re.finditer(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@.*\n(.*)", out, re.M):
         start, count = int(m.group(1)), int(m.group(2) or 1)
         nums.update(range(start, start + count))
+        if count == 0 and not starts_unit(m.group(3)[1:]):
+            nums.add(start)
     return nums
 
 
@@ -142,7 +159,7 @@ def main(argv=None):
             changed = None
         else:
             try:
-                changed = added_lines(REPO, args.base, f.relative_to(REPO))
+                changed = changed_lines(REPO, args.base, f.relative_to(REPO))
             except subprocess.CalledProcessError as e:
                 print(f"error: git diff against {args.base} failed: {e.stderr}", file=sys.stderr)
                 return 2

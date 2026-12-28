@@ -162,7 +162,7 @@ def main(argv=None):
             changed = None
         else:
             try:
-                changed = cdne.added_lines(REPO, args.base, f.relative_to(REPO))
+                changed = cdne.changed_lines(REPO, args.base, f.relative_to(REPO))
             except subprocess.CalledProcessError as e:
                 print(f"error: git diff against {args.base} failed: {e.stderr}", file=sys.stderr)
                 return 2

@@ -10,8 +10,9 @@ there.
   shell in the **original** checkout.
   Subsequent bare git commands (`git checkout`,
   `git merge`, etc.) run against the original checkout, not the new worktree.
-- Always follow `git worktree add <path> …` with `cd <path>` before any further
-  git work inside that worktree.
+- Run further git work there as `git -C <path>`, with absolute paths for files.
+  A `cd` into the worktree moves the session into a folder you will later remove
+  ([`shared-git-state`](../shared/workflow/shared-git-state.md#the-sessions-own-working-folder)).
 - When creating a worktree to fix a **conflict caused by a squash-merge on main**,
   `git fetch origin main <branch>` (both refs) **before** `git worktree add` so
   the squash commit is present when you merge.
@@ -46,7 +47,8 @@ there.
   Measured 2026-11-30 on a Linux desktop whose home is on NFS.
   It happened again on 2026-12-27, after a lone `cd` into a temporary worktree had made it the working folder,
   and two unpushed branches were lost ([#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)).
-  [`no-remove-working-folder.py`](../hooks/no-remove-working-folder.py) now denies the removal in the forms its header lists.
+  [`no-remove-working-folder.py`](../hooks/no-remove-working-folder.py) now denies the removal in the forms its header lists,
+  and denies removing the folder the session started in.
   - **Do:** use `git -C <worktree>` and absolute paths, so the session's working folder stays the main checkout.
   - **Do:** before removing the worktree the session stands in, `cd` to another existing folder in a call of its own.
   - **Do:** for a bulk delete outside the working tree, give the user the one-line command to run.

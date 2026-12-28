@@ -788,7 +788,8 @@ occurrence, not the flagged one.)
   often disabled on private repos).
 - First check: total site size against Pages' hard **1 GB** limit.
   The Pages build API (`/repos/<o>/<r>/pages*`) is blocked by the CCR agent
-  proxy even for in-scope repos (HTTP 403 on 2026-12-27; expires 2027-06-27), so measure from git instead:
+  proxy even for in-scope repos (HTTP 403 on 2026-12-27; expires 2027-06-27),
+  so measure from git instead:
   `git fetch origin gh-pages --depth 1`, then
   `git ls-tree -r -l origin/gh-pages | awk '{s+=$4} END {printf "%.2f GB\n", s/1e9}'`
   (and the same `awk` keyed on path prefix for a per-directory breakdown).

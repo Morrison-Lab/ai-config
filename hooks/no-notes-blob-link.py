@@ -24,8 +24,10 @@ import re
 import shlex
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from notes_repos import NOTES_REPOS  # noqa: E402
+
 OVERRIDE = "ALLOW_NOTES_BLOB_LINK"
-NOTES_REPOS = {"lds", "mds", "pds", "sds", "mcs", "psw", "psc", "rme", "win", "cie", "ids", "cds", "ccds", "acc"}
 TOOL = re.compile(
     r"^mcp__hearthbot__(?:reply|post_message|update_message|edit_message|request_decision"
     r"|message_coordinator|message_thread)$"

@@ -123,6 +123,15 @@ A relayed card tap was not enough on 2026-12-17: auto mode refused the create un
    outside the managed block:
    how to build and test, what the directories hold, and any rule that applies only here.
    Leave cross-project rules to ai-config, which the block already points at.
+   In a repository made from a template,
+   rewrite the "Project context" section of `CLAUDE.md` in this first pull request:
+   the copy still describes the template.
+   lads and vcods each said they were `qwt`, a website template, for weeks,
+   so agents did not treat them as notes repositories
+   ([ai-config#7706](https://github.com/Morrison-Lab/ai-config/issues/7706)).
+   Add a new notes repository to `scripts/lib/notes_repos.py` in ai-config
+   and to the registry in [`send-notes`](../send-notes/SKILL.md) too,
+   since the hooks and checkers for notes read that list.
 8. **Open one PR** with all of it except a review-prompt edit, and drive it to clean
    ([`ardi`](../ardi/SKILL.md)).
    The PR's own CI is the first run of the new workflows,

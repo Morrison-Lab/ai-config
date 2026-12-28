@@ -48,6 +48,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 import card_answer  # noqa: E402
+from notes_repos import NOTES_REPOS  # noqa: E402
 
 BRIEF_TOOLS = re.compile(
     r"^(?:Agent|Task|SendMessage|mcp__hearthbot__start_thread|mcp__hearthbot__message_thread"
@@ -62,7 +63,7 @@ SCOPE = re.compile(
     # ("every bare", "each instance") is not breadth: a one-file brief says it too.
     r"|\bacross\s+(?:the\s+|all\s+)?(?:notes|repos?|repositories|sites)\b"
     r"|\bthroughout\s+the\s+(?:notes|repos?|sites)\b|\brepo-?wide\b", re.I)
-NOTES_REPO = re.compile(r"\b(?:lds|mds|pds|sds|rme|mcs|psw|psc|win|cie|ids|cds|ccds|acc|wai)\b", re.I)
+NOTES_REPO = re.compile(rf"\b(?:{'|'.join(sorted(NOTES_REPOS))})\b", re.I)
 EDIT_VERB = re.compile(
     r"\b(?:label|relabel|fix|convert|update|rewrite|apply|backfill|migrate|rename|replace"
     r"|roll|bring|edit|change|add|enable|install|wire|clean|sweep)\w*\b", re.I)

@@ -736,6 +736,15 @@ jobs:
         run: python3 scripts/test_pre_push_review.py
       - name: Run review-payload library tests
         run: python3 scripts/test_review_payload.py
+      - name: Run Cursor install-script tests
+        # Runs .cursor/install.sh with stub tools in a scratch HOME, so nothing
+        # is downloaded or installed (ai-config#6481). Takes under 1 second.
+        run: python3 scripts/test_cursor_install.py
+      - name: Run notes-repository list tests
+        # Fails when the send-notes registry or the course sequence names a
+        # repository scripts/lib/notes_repos.py lacks, or when a hook holds its
+        # own copy of the list (ai-config#7706). Takes under 1 second.
+        run: python3 scripts/test_notes_repos.py
       - name: Run agy-dispatch tests
         run: python3 scripts/test_agy_dispatch.py
       - name: Run adversarial-reviewer read-only hedge tests

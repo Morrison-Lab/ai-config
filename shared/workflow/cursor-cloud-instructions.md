@@ -31,7 +31,10 @@ Non-obvious caveats worth knowing:
 - **Submodule:** `shared/sembr-skills` must be initialized
   (`git submodule update --init`) or `validate-skills.py` warns and the plugin
   source check only ever reports its empty-directory branch.
-- **pre-commit:** installed to `~/.local/bin`, which is not on `PATH` by
-  default; run it as `~/.local/bin/pre-commit run --all-files`.
+- **Python and Node tools:** [`.cursor/install.sh`](../../.cursor/install.sh) installs `pyyaml`, `pytest`, `markdown-it-py` and `markdownlint-cli2` at the versions CI pins, and `pre-commit`.
+  Where the system Python is externally managed they go into the virtual environment `~/.local/venv`.
+  The first line of `~/.bashrc` puts `~/.local/venv/bin` and `~/.local/bin` on `PATH`;
+  a shell that does not read `~/.bashrc` needs the full path, such as `~/.local/venv/bin/python3`.
+- **pre-commit:** run it as `pre-commit run --all-files`.
   Its first run builds the gitleaks (Go) and markdownlint (Node) hook
   environments, which is slow but cached thereafter.

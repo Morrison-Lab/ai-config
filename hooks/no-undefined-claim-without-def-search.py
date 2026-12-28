@@ -21,12 +21,15 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "scripts", "lib"))
 try:
+    from notes_repos import COURSE_NAMES
     from sibling import load_sibling
     from tool_names import reply_text
 except ImportError as exc:
     print(f"no-undefined-claim-without-def-search: cannot load scripts/lib ({exc}); "
           "reading only direct comments", file=sys.stderr)
     load_sibling = reply_text = None
+    # scripts/test_notes_repos.py keeps this equal to the shared list.
+    COURSE_NAMES = set("acc ccds cds cie dds dsc ids ifp itds lads lds mcs mds pds rme sds vcods win".split())
 
 TOOL = re.compile(
     r"^mcp__github__(?:add_issue_comment|update_issue_comment"
@@ -39,7 +42,7 @@ MAY_POST = re.compile(r"\b(?:gh|glab)\s+(?:api|pr|issue|mr)\b")
 REPLIES = ("mcp__hearthbot__post_message", "mcp__hearthbot__edit_message")
 
 # The prereq sites a claim may name (course-sequence.md).
-SITE = r"(?:lds|mds|pds|sds|rme|dds|win|cie|ids|cds|mcs|acc|lads|vcods)"
+SITE = rf"(?:{'|'.join(sorted(COURSE_NAMES))})"
 CLAIMS = (
     # "no lds, mds, pds or sds page defines them"
     re.compile(

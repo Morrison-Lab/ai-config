@@ -607,6 +607,21 @@ def merge_result_tree(base: Path, ref: str) -> tuple[str | None, str]:
     return tree, ""
 
 
+def tree_entries(base: Path, tree: str) -> list[tuple[str, str, str, str]]:
+    """Every `(mode, kind, sha, path)` in `tree`, submodule pins included."""
+    listing = subprocess.run(
+        ["git", "-C", str(base), "ls-tree", "-r", "-z", tree],
+        capture_output=True,
+    )
+    rows = []
+    # git names are bytes: a name that is not UTF-8 must not stop the read.
+    for line in filter(None, listing.stdout.decode("utf-8", "surrogateescape").split("\0")):
+        meta, _, path = line.partition("\t")
+        mode, kind, sha = meta.split()
+        rows.append((mode, kind, sha, path))
+    return rows
+
+
 def merge_tree_reader(base: Path, tree: str):
     """Read paths from merge `tree`, descending into any gitlink in it.
 
@@ -614,21 +629,16 @@ def merge_tree_reader(base: Path, tree: str):
     gitlink (a consumer's `@.ai-config/...`) is read from that submodule's
     checkout at the commit the merge pins, as `submodule_reader` does.
     Absolute and `~` imports, and `../` paths, come from disk.
+    A symlink is followed wherever it sits in the path: the file, a folder
+    above it, or a file inside a pinned submodule (ai-config#5380).
 
     Returns `(read, missing_pins)`. `missing_pins` gains an entry when a
     read lands under a gitlink whose pinned commit the submodule checkout
     lacks; the caller fails on it rather than report those imports as
     dangling. A gitlink nothing imports cannot fail the run.
     """
-    listing = subprocess.run(
-        ["git", "-C", str(base), "ls-tree", "-r", "-z", tree],
-        capture_output=True,
-        text=True,
-    )
     sub_readers, links = {}, set()
-    for line in filter(None, listing.stdout.split("\0")):
-        meta, _, path = line.partition("\t")
-        mode, kind, sha = meta.split()
+    for mode, kind, sha, path in tree_entries(base, tree):
         links.update([path] if mode == "120000" else [])
         if mode != "160000" or kind != "commit":
             continue
@@ -638,12 +648,13 @@ def merge_tree_reader(base: Path, tree: str):
         )
         absent = None if have.returncode == 0 else f"{path} at {sha[:12]}"
         sub_readers[path + "/"] = (git_reader(base / path, sha), absent)
+        if not absent:
+            links.update(f"{path}/{inner}" for m, _, _, inner in tree_entries(base / path, sha) if m == "120000")
     outer = baseline_reader(base, tree)
     missing_pins = []
 
-    def read(path: str, hops: int = 40) -> bytes | None:
-        if path.startswith("../"):  # outside the tree, so from disk
-            path = str((base / path).resolve())
+    def blob(path: str) -> bytes | None:
+        """What git holds at `path`, which for a symlink is its target's name."""
         for prefix, (sub, absent) in sub_readers.items():
             if path.startswith(prefix):
                 if absent:
@@ -651,10 +662,22 @@ def merge_tree_reader(base: Path, tree: str):
                         missing_pins.append(absent)
                     return None
                 return sub(path[len(prefix) :])
-        if path in links:  # `git show` prints a symlink's target; a cycle reads as missing
-            target = posixpath.normpath(posixpath.join(posixpath.dirname(path), outer(path).decode()))
-            return read(target, hops - 1) if hops else None
         return outer(path)
+
+    def read(path: str, hops: int = 40) -> bytes | None:
+        if path.startswith("../"):  # outside the tree, so from disk
+            try:
+                path = str((base / path).resolve())
+            except (OSError, RuntimeError):  # a symlink loop, on some Python versions
+                return None
+        parts = path.split("/")
+        for i in range(1, len(parts) + 1):
+            link = "/".join(parts[:i])
+            if link in links:  # a cycle runs out of hops and reads as missing
+                name = blob(link).decode("utf-8", "surrogateescape")
+                target = posixpath.normpath(posixpath.join(posixpath.dirname(link), name, *parts[i:]))
+                return read(target, hops - 1) if hops else None
+        return blob(path)
 
     return read, missing_pins
 

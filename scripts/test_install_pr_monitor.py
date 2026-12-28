@@ -233,6 +233,50 @@ try:
 finally:
     subject.IS_NT = real_nt
 
+# --- Where the service's script comes from (ai-config#3857) ---
+names = ("ROOT", "HOOK", "INSTALLED_ROOT", "INSTALLED_HOOK", "IS_NT")
+saved = {name: getattr(subject, name) for name in names}
+STARTS = [sys.executable, "-c", "import runpy, sys; runpy.run_path(sys.argv[1], run_name='probe')"]
+with tempfile.TemporaryDirectory() as tmp:
+    source, home = Path(tmp) / "clone", Path(tmp) / "home"
+    shutil.copytree(saved["ROOT"] / "hooks", source / "hooks", ignore=shutil.ignore_patterns("test-*", "__pycache__"))
+    shutil.copytree(saved["ROOT"] / "scripts" / "lib", source / "scripts" / "lib")
+    subject.ROOT, subject.HOOK = source, source / "hooks" / saved["HOOK"].name
+    subject.INSTALLED_ROOT = home
+    subject.INSTALLED_HOOK = home / "hooks" / saved["HOOK"].name
+    try:
+        subject.IS_NT = False
+        (source / ".git").write_text("gitdir: elsewhere\n", encoding="utf-8")
+        placed = subject.place_hook()
+        check("from a linked worktree the script is copied",
+              placed == subject.INSTALLED_HOOK and not placed.is_symlink())
+        check("the copy finds the modules it imports",
+              subprocess.run([*STARTS, str(placed)], capture_output=True).returncode == 0)
+        (source / ".git").unlink()
+        (source / ".git").mkdir()
+        if saved["IS_NT"]:
+            print("SKIP: symlinks need a Unix host")
+        else:
+            placed = subject.place_hook()
+            check("from a clone the installed script is a link to the clone's",
+                  placed.is_symlink() and placed.resolve() == subject.HOOK.resolve())
+            check("the link finds the modules it imports",
+                  subprocess.run([*STARTS, str(placed)], capture_output=True).returncode == 0)
+            (source / ".git").rmdir()
+            before = subject.HOOK.read_bytes()
+            subject.place_hook()
+            check("copying over an earlier link leaves the clone's script alone",
+                  not subject.INSTALLED_HOOK.is_symlink() and subject.HOOK.read_bytes() == before
+                  and not subject.HOOK.is_symlink())
+            (source / ".git").mkdir()
+        subject.IS_NT = True
+        placed = subject.place_hook()
+        check("on Windows the task runs the clone's own script",
+              placed == subject.HOOK and f'"{subject.HOOK}"' in subject.windows_task_command("python", placed))
+    finally:
+        for name, value in saved.items():
+            setattr(subject, name, value)
+
 saved_nt = subject.IS_NT
 try:
     subject.IS_NT = False

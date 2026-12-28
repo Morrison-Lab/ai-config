@@ -519,8 +519,24 @@ def poll_once(state):
     return state
 
 
+def own_source():
+    """This script's bytes, or None while the file cannot be read."""
+    try:
+        with open(os.path.realpath(__file__), "rb") as stream:
+            return stream.read()
+    except OSError:
+        return None
+
+
 def monitor():
-    while True:
+    """Poll until this script's own file changes, then stop.
+
+    Whatever started the process starts it again with the new code: systemd,
+    the Windows scheduled task, or the next prompt's `ensure()`. Without this
+    a fix to the script reached no daemon already running (ai-config#3857).
+    """
+    started_as = own_source()
+    while own_source() in (started_as, None):
         poll_once(read_state())
         sweep_orphans()
         time.sleep(POLL_SECONDS)

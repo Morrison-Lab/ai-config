@@ -1,8 +1,11 @@
 import json
 import subprocess
+import sys
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Any, Callable
 
-import copied_check_runs
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import copied_check_runs  # noqa: E402
 
 def default_fetcher(cmd: List[str]) -> str:
     result = subprocess.run(cmd, capture_output=True, encoding="utf-8", check=True)

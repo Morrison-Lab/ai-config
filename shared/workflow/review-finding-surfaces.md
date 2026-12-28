@@ -155,6 +155,9 @@ and the verdict's own conclusion every round.**
 
   A new preview build edits the comment again, so an answer covers only the report it follows.
 
+  After a re-run of only the failed jobs, GitHub shows the other jobs without their annotations.
+  The scripts read those from the earlier attempt ([gha#3126](https://github.com/Morrison-Lab/gha/issues/3126)), so use them rather than the check-runs page.
+
   One surface stays outside it.
   A body carrying findings under no parsable verdict *is* fetched, and
   simply not counted, because the verdict scan has nothing to key on.

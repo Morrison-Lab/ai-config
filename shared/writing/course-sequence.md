@@ -61,36 +61,27 @@ It does not license a sweep ([`no-sweeps-by-default`](../workflow/no-sweeps-by-d
 
 ## Where content goes
 
-- Put each topic in the earliest site whose readers need it.
-  Material that both lds and rme need belongs in sds or earlier,
+psw holds the rules: [Put each topic where its readers first need it](https://morrison-lab.github.io/psw/chapters/teaching.html#put-each-topic-where-its-readers-first-need-it).
+Read that section for placing a topic on the earliest page whose readers need it, defining it once, never relying on a later page, and linking back after a move.
+Apply it to the sequence above:
+
+- Material that both lds and rme need belongs in sds or earlier,
   not duplicated in either branch.
-- Define a concept once, in that earliest site,
-  and link to that definition from the sites after it.
-- A site must not rely on a later site or a sibling branch for content.
-  Linking forward or sideways is fine only as further reading on advanced topics,
-  never to define or explain something the page itself needs.
-  For example, sds does not send readers to rme for the definition of a residual,
+- sds does not send readers to rme for the definition of a residual,
   but it may point to rme's multilevel-model chapter as further reading.
-- When content moves from a later site into an earlier one,
-  as rme's statistics appendices are moving into sds,
-  the later site then links back to the earlier site for it.
+- rme's statistics appendices are moving into sds,
+  and rme then links back to sds for them.
 
 ## Organize by topic, never by course syllabus
 
 Ezra, 2026-11-05, on whether to split functional programming and discrete structures out of mcs ([ai-config#5012](https://github.com/Morrison-Lab/ai-config/issues/5012)): "I don't like organizing materials around course syllabi;
 they should be organized by topic."
 Course sites compose topic repos, so a topic's home does not depend on which course uses it.
-
-When deciding where content lives, or whether to split a repo, argue from two things:
-
-- the topic's coherence: does the material hang together as one subject?
-- its place in the dependency order above: which site's readers need it first?
-
-Which course uses the material is a consequence of those two answers, not a reason for either.
+psw holds the rule, with its examples: [Put each topic where its readers first need it](https://morrison-lab.github.io/psw/chapters/teaching.html#put-each-topic-where-its-readers-first-need-it).
+When deciding where content lives, or whether to split a repo, argue from the topic's coherence and its place in the dependency order above, never from which course uses it.
 
 - **Do:** write "this is one coherent topic, and mds is the earliest site whose readers need it".
 - **Don't:** write "the rest is CSCI 201 course content" or "no other course links to it" as a reason to leave content where it is or to split it out.
-  Both start from the course, which is the wrong starting point.
 
 This rule is prose, not a hook or a check, because no tool can tell what reasoning a placement argument used.
 It asks for a judgment each time content is placed or a repo is split.

@@ -3983,26 +3983,39 @@ _DEFECT_NOUN = (
     r"(?:crash|leak|race(?:\s+condition)?|deadlock|regression|bug"
     r"|vulnerability|overflow)(?:e?s)?"
 )
-_DEFECT_PREDICATE = (
-    r"(?:(?:is|are|looks|remains?|stays?)\s+(?:(?:still|now|also|badly)\s+)?"
+_DEFECT_STATE = (
+    r"(?:is|are|looks|remains?|stays?)\s+(?:(?:still|now|also|badly)\s+)?"
     r"(?:broken|wrong|incorrect|buggy|racy|insecure|vulnerable|inverted)"
-    r"|leaks|crashes|hangs|deadlocks|segfaults|overflows|regresses"
+)
+_DEFECT_PREDICATE = (
+    r"(?:" + _DEFECT_STATE
+    + r"|leaks|crashes|hangs|deadlocks|segfaults|overflows|regresses"
     r"|" + _DEFECT_NOUN + r"\s+(?:exists?|remains?|persists?)"
     r"|there(?:\s+(?:is|are)|'s)\s+(?:" + _CLAUSE_WORD + r"\s+){0,4}?"
     + _DEFECT_NOUN + r")"
 )
 # What says the defect is gone, in the defect's own clause: "crashes without
-# this change". A comma, a conjunction or a denial ends the look, so "crashes
-# and is not fixed" and "crashes, but the test is fixed" stay defects.
+# this change". A comma, colon, dash, conjunction or denial ends the look, so
+# "crashes and is not fixed" and "crashes - the test is fixed" stay defects.
 _DEFECT_SETTLED = (
-    r"(?:(?!\b(?:and|but|while|though|not|never|cannot|until|once|\w+n't)\b)"
-    r"[^.!?;,])*\b(?:fixed|resolved|before\s+this"
+    r"(?:(?!\b(?:and|but|while|though|not|never|cannot|until|once|\w+n't)\b"
+    r"|\s-{1,3}\s)[^.!?;:,\u2013\u2014])*\b(?:fixed|resolved|before\s+this"
     r"|without\s+(?:this|the)\s+(?:fix|change|commit|pr))\b"
+)
+# "The code that handles retries is broken": the words after the noun say which
+# one is meant. Only a stated condition counts after them, since "leaks" there
+# is often a noun ("The test that finds memory leaks passes"), and "that the"
+# opens a report ("It warns that the link is broken").
+_NARROWED_SUBJECT = (
+    r"(?:" + _CLAUSE_WORD + r"\s+){1,4}"
+    r"(?:for|(?:that|which|who)(?!\s+(?:the|an?|it|its|this|these|those|some)\b))\s+"
+    r"(?:" + _CLAUSE_WORD + r"\s+){1,8}?"
 )
 _DEFECT_CLAUSE = re.compile(
     r"(?:[.!?;:,)\u2013\u2014]|\s-{1,3})[*_)\]\"']{0,4}\s+"
-    r"(?:" + _CLAUSE_WORD + r"\s+){0,10}?"
-    r"(?!" + _NOT_A_DEFECT_WORD + r")" + _DEFECT_PREDICATE + _WORD_END
+    r"(?:(?:" + _CLAUSE_WORD + r"\s+){0,10}?"
+    r"(?!" + _NOT_A_DEFECT_WORD + r")" + _DEFECT_PREDICATE
+    + r"|" + _NARROWED_SUBJECT + _DEFECT_STATE + r")" + _WORD_END
     + r"(?!" + _DEFECT_SETTLED + r")",
     re.IGNORECASE,
 )
@@ -4011,19 +4024,25 @@ _NEXT_PARAGRAPH_CONTRAST = re.compile(
     + r"(?:" + _CONTRAST_MARKERS + r")" + _WORD_END,
     re.IGNORECASE,
 )
-_ATX_HEADING = re.compile(r"^[ \t]*(#{1,6})(?=[ \t])[^\r\n]*", re.MULTILINE)
+_ATX_HEADING = re.compile(r"^ {0,3}(#{1,6})(?=[ \t])[^\r\n]*", re.MULTILINE)
 
 
 def _enclosing_heading_level(text: str, start: int) -> int:
-    """Return the level of the last heading at or before *start*, else 6."""
-    line = text.rfind("\n", 0, start) + 1
+    """Return the level of the last heading at or before *start*.
+
+    With no heading above, the text opened with a bold label. Then return 3,
+    so that a level 4 to 6 heading below it reads as part of that label's text
+    and a higher one as a new section.
+    """
+    end = start
     while True:
+        line = text.rfind("\n", 0, end) + 1
         heading = _ATX_HEADING.match(text, line)
         if heading:
             return len(heading.group(1))
         if line == 0:
-            return 6
-        line = max(text.rfind("\n#", 0, line) + 1, 0)
+            return 3
+        end = line - 1
 
 
 def _section_end(text: str, start: int, limit: int, level: int) -> int:
@@ -5123,10 +5142,10 @@ _REVIEW_LABEL_LINE = re.compile(
     r"|[-*][ \t]+[*_]{0,2}" + _BARE_OUTCOME +
     r")[ \t.*_`]*\r?$"
 )
-_SECTION_END = re.compile(r"(?m)^#{1,6}\s")
+_SECTION_END = re.compile(r"(?m)^ {0,3}#{1,6}\s")
 _FINDING_PART_LABEL = r"(?:location|files?|lines?|severity|problem|impact|(?:suggested\s+)?fix)"
 _BOLD_SECTION_END = re.compile(
-    r"(?im)^(?:#{1,6}\s|[ \t]*\*\*(?!" + _FINDING_PART_LABEL
+    r"(?im)^(?: {0,3}#{1,6}\s|[ \t]*\*\*(?!" + _FINDING_PART_LABEL
     + r"[ \t]*:?\*\*)[^*\n]+\*\*:?[ \t]*\r?$)")
 
 

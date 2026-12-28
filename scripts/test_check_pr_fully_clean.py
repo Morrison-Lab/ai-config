@@ -2625,6 +2625,34 @@ def main() -> int:
                     f"### Verdict\nNeeds more work: None.\n{_heading}\n{_next}\n"
                 ) != "not-clean",
             )
+    for _text in (
+        "The code that handles retries is broken.",
+        "The parser for config files is still wrong.",
+        "The parser crashes \u2014 the unit test is fixed.",
+        "The parser crashes - the unit test is fixed.",
+        "The parser crashes: the unit test is fixed.",
+        "\n\n#### Details\nThe lexer is broken.",
+        "\n\n  #### Details\nThe lexer is broken.",
+    ):
+        check(
+            f"a defect after 'None.' keeps the finding: {_text!r} (#5389)",
+            checker.classify_verdict(f"**Needs more work**: None. {_text}\n")
+            == "not-clean"
+            and checker._unresolved_finding_pattern(
+                f"### Findings\n\nNone. {_text}\n") is not None,
+        )
+    for _text in (
+        "The check warns that the link is broken.",
+        "The test that finds memory leaks passes.",
+        "The review looked for memory leaks.",
+        "It reports a link that is broken.",
+        "\n\n## Summary\nThe lexer is broken.",
+    ):
+        check(
+            f"text after 'None.' that states no defect clears: {_text!r} (#5389)",
+            checker.classify_verdict(f"**Needs more work**: None. {_text}\n")
+            != "not-clean",
+        )
     check(
         "classify_verdict: a harmless list after 'Needs more work: None.' is not a rejection (#5389)",
         checker.classify_verdict(

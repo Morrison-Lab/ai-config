@@ -1960,6 +1960,12 @@ On a diff that adds a script, filter, engine or stylesheet, search the lab's oth
 Flag an edit to a path listed in `.github/site-scaffolding.json` or under `_extensions/Morrison-Lab/` when the PR is not that path's sync PR.
 See [`deterministic-tools`](../../shared/principles/deterministic-tools.md#hand-copying-a-file-into-a-second-repository).
 
+## `AGENTS.md` over the Codex cap
+
+On a diff that adds to an `AGENTS.md`, measure the file at the head commit, and flag one over 32,768 bytes, because Codex drops the rest without a message.
+`hooks/warn-agents-md-over-cap.py` misses a change made by a shell command or a merge.
+See [`context-budget`](../../shared/workflow/context-budget.md) and [ai-config#4684](https://github.com/Morrison-Lab/ai-config/issues/4684).
+
 ## Corrected value that stays elsewhere
 
 On a diff that changes a figure, a tag, a version or a repository name, search the whole tree for the old value, and flag each place that is now wrong.

@@ -110,8 +110,8 @@ def text_of(record):
     return None
 
 
-def ums_since_last_user_message(path, ums_word):
-    """True when a UMS tool call follows the last text-bearing user record."""
+def last_user_and_ums(path, ums_word):
+    """Line numbers of the last text-bearing user record and the last UMS tool call, -1 for none."""
     last_user, evidence = -1, -1
     with open(path, encoding="utf-8", errors="ignore") as fh:
         for i, line in enumerate(fh):
@@ -170,7 +170,18 @@ def ums_since_last_user_message(path, ums_word):
                     blob = str(inp.get("skill") or "") + " " + str(inp.get("args") or "")
                 if blob and ums_word.search(blob):
                     evidence = i
+    return last_user, evidence
+
+
+def ums_since_last_user_message(path, ums_word):
+    """True when a UMS tool call follows the last text-bearing user record."""
+    last_user, evidence = last_user_and_ums(path, ums_word)
     return evidence > last_user
+
+
+def ums_anywhere(path):
+    """True when the transcript holds a UMS tool call (no-ums-deferral-in-stopping-point.py)."""
+    return last_user_and_ums(path, load_ums_word())[1] >= 0
 
 
 def result_text(block):

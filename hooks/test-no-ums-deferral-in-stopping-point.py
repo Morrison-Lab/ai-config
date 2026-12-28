@@ -26,6 +26,15 @@ def user(text):
     return {"type": "user", "message": {"content": [{"type": "text", "text": text}]}}
 
 
+def tool(name, **given):
+    return {"type": "assistant", "message": {"content": [{
+        "type": "tool_use", "name": name, "input": given}]}}
+
+
+CLEAN = "**Stopping Point**: Clean stopping point reached --- session done; UMS executed; no follow-up items pending"
+UMS = tool("Skill", skill="ai-config:ums")
+
+
 def run(entries):
     with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as fh:
         for e in entries:
@@ -51,7 +60,18 @@ CASES = [
     ("haven't run", [say("**Stopping Point**: Not clean; we haven't run UMS this turn.")], True),
     ("isn't done", [say("**Stopping Point**: Not clean; UMS isn't done.")], True),
     ("won't run", [say("**Stopping Point**: Clean; won't run UMS.")], True),
-    ("executed passes", [say("**Stopping Point**: Clean stopping point reached --- session done; UMS executed; no follow-up items pending")], False),
+    ("executed after a pass passes", [UMS, say(CLEAN)], False),
+    ("executed with no pass (#4670)", [user("do it"), tool("Bash", command="ls"), say(CLEAN)], True),
+    ("executed with no pass, posted", [reply(CLEAN)], True),
+    ("a pass from an earlier turn counts", [user("do it"), UMS, say("done"), user("thanks"), say(CLEAN)], False),
+    ("post-merge alone does not count: its last step runs ums", [tool("Skill", skill="post-merge"), say(CLEAN)], True),
+    ("a write to the shared rules counts",
+     [tool("Edit", file_path="/r/ai-config/shared/workflow/x.md"), say(CLEAN)], False),
+    ("a subagent told to run it counts",
+     [tool("Agent", prompt="Run the ums skill on this", description="x"), say(CLEAN)], False),
+    ("a write to other files does not count", [tool("Write", file_path="/r/app/x.py"), say(CLEAN)], True),
+    ("a sentence that says it ran does not count", [say("I ran the ums skill."), say(CLEAN)], True),
+    ("another wording is not checked", [say("**Stopping Point**: Clean; ran UMS")], False),
     ("pending CI before a comma", [say("**Stopping Point**: Not clean. CI and review are still pending, UMS has run, and nothing new needs filing.")], False),
     ("UMS ran, CI pending after a comma", [say("**Stopping Point**: Not clean; UMS ran, CI pending")], False),
     ("ran UMS passes", [say("**Stopping Point**: Not clean; ran UMS, gha#1 awaits CI")], False),
@@ -60,7 +80,7 @@ CASES = [
     ("earlier turn ignored", [say("**Stopping Point**: UMS not yet run"), user("ok"), say("done")], False),
     ("a later line supersedes it (#6957)",
      [reply("**Stopping Point**: Clean; there's no UMS pass to run."), say("More work."),
-      reply("**Stopping Point**: Clean stopping point reached --- session done; UMS executed")], False),
+      UMS, reply("**Stopping Point**: Clean stopping point reached --- session done; UMS executed")], False),
     ("the last line defers", [say("**Stopping Point**: Clean; UMS executed"),
                               say("**Stopping Point**: Not clean; UMS pending")], True),
     ("a later line that omits UMS supersedes nothing",

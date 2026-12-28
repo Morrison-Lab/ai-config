@@ -366,6 +366,8 @@ Each is recorded in its global home, and also in project memory where the sessio
 
 **A hook enforces the stopping-point case.**
 [`hooks/no-ums-deferral-in-stopping-point.py`](../../hooks/no-ums-deferral-in-stopping-point.py) blocks a stop, once per turn, when a `Stopping Point` line says UMS was not run, is pending, or was skipped ([ai-config#5133](https://github.com/Morrison-Lab/ai-config/issues/5133)).
+It also blocks a line that says "UMS executed" when the session has run no pass ([ai-config#4670](https://github.com/Morrison-Lab/ai-config/issues/4670)).
+It cannot see that an earlier pass is out of date, so run another when something was learned since.
 Run the pass, then write the line in the past tense.
 
 **Persist the lesson on every "ums", correction and self-correction.**

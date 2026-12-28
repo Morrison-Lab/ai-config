@@ -2552,6 +2552,10 @@ def main() -> int:
         "None.\n\nBut the cache leaks.",
         "None.\r\n\r\nHowever, the cache leaks.",
         "None.\n\n**That said**, the cache is never cleared.",
+        "None.\n- The lexer is broken.",
+        "None.\n- The docs read well.\n- The lexer is broken.",
+        # "still" opens a contrast, so this harmless line costs a second look.
+        "None.\n\nStill, CI is green.",
     ):
         for _heading in ("## Nits", "### Findings"):
             check(
@@ -2589,6 +2593,18 @@ def main() -> int:
                     _heading + "\n\n" + _tail + "\n"
                 ) is None,
             )
+    check(
+        "classify_verdict: a defect under a heading right after 'Needs more work: None.' stays not-clean (#5389)",
+        checker.classify_verdict(
+            "### Verdict\nNeeds more work: None.\n#### Details\nThe lexer is broken.\n"
+        ) == "not-clean",
+    )
+    check(
+        "classify_verdict: a harmless list after 'Needs more work: None.' is not a rejection (#5389)",
+        checker.classify_verdict(
+            "### Verdict\nNeeds more work: None.\n- The lexer reads well.\n"
+        ) != "not-clean",
+    )
     # The defect scan is linear in a paragraph of clause separators.
     _t0 = time.monotonic()
     for _run in ("a, ", "a b c d e f g h i ", ". ", "- ", "there is "):

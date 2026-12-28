@@ -4012,20 +4012,20 @@ def _negation_clears(pattern: "re.Pattern[str]", text: str, start: int) -> bool:
 
     *pattern* is one of the anchored suffix patterns, which reads the negation
     and a contrast after it. A match still does not clear the phrase when the
-    rest of the negation's block states a defect, when the next paragraph
-    opens with a contrast, or when the block is longer than
-    NEGATION_SUFFIX_CAP, so that its end was not read (ai-config#5389).
+    lines up to the next blank one state a defect, list items included, when
+    the next paragraph opens with a contrast, or when the negation's block is
+    longer than NEGATION_SUFFIX_CAP, so that its end was not read
+    (ai-config#5389).
     """
     suffix = _negation_suffix(text, start)
     negation = pattern.search(suffix)
     if not negation:
         return False
     rest = suffix[negation.end():]
-    next_block = _NEXT_BLOCK.search(rest)
-    if next_block:
-        return not _DEFECT_CLAUSE.search(rest, 0, next_block.start())
     if _DEFECT_CLAUSE.search(rest):
         return False
+    if _NEXT_BLOCK.search(rest):
+        return True
     after = start + len(suffix)
     if after >= len(text):
         return True

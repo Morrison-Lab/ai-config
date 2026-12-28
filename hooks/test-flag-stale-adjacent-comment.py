@@ -37,6 +37,7 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from git_config_env import isolate_test_process  # noqa: E402
+from shell_fixtures import sh_path  # noqa: E402
 
 isolate_test_process()
 
@@ -216,7 +217,7 @@ def _run_hook(repo, command, extra_env=None, payload_cwd=None):
 
 
 def _scratch_repo(cap_before, cap_after):
-    repo = tempfile.mkdtemp(prefix="stale-comment-")
+    repo = sh_path(tempfile.mkdtemp(prefix="stale-comment-"))
     env = {k: v for k, v in os.environ.items() if k != "ANTIGRAVITY_AGENT"}
     env.update({"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@x",
                 "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@x"})

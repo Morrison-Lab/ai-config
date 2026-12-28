@@ -544,6 +544,8 @@ def run_step(step: Step, root: Path, timeout: Optional[float], tmpdir: Optional[
     # fetches the superproject only; a step can still override this.
     if in_snapshot:
         add_git_config(env, "fetch.recurseSubmodules", "false")
+        # `git diff <base>` looks inside a submodule the same way (ai-config#7730).
+        add_git_config(env, "diff.ignoreSubmodules", "dirty")
     # The run's own empty temp directory, as a CI runner starts with one
     # (#4806); a step that sets TMPDIR, TEMP or TMP itself still wins.
     if tmpdir:

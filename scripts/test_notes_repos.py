@@ -86,7 +86,7 @@ def main():
 
     scanned = [p for d in ("hooks", "scripts", "scripts/lib") for p in sorted((ROOT / d).glob("*.py"))
                if not p.name.startswith(("test-", "test_")) and p.name != "notes_repos.py"]
-    copies = {str(p.relative_to(ROOT)) for p in scanned if copy_lines(p.read_text(encoding="utf-8"))}
+    copies = {p.relative_to(ROOT).as_posix() for p in scanned if copy_lines(p.read_text(encoding="utf-8"))}
     check(len(scanned) > 300, f"hooks and scripts are scanned ({len(scanned)} files)")
     check(not copies - set(NOT_COPIES),
           f"no hook or script holds its own copy; found in: {sorted(copies - set(NOT_COPIES))}")

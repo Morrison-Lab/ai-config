@@ -12,6 +12,7 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from git_config_env import isolate_test_process  # noqa: E402
+from shell_fixtures import sh_path  # noqa: E402
 
 isolate_test_process()
 
@@ -23,7 +24,7 @@ NAME = "cf463-" + "07"  # built in two parts so this file holds no identifier
 
 def make_repo(rule_text, with_script=True, baseline="{}"):
     """A repo whose one shared rule holds `rule_text`, with a copy of the real script."""
-    d = tempfile.mkdtemp()
+    d = sh_path(tempfile.mkdtemp())
     os.makedirs(os.path.join(d, "scripts"))
     os.makedirs(os.path.join(d, "shared"))
     os.makedirs(os.path.join(d, "sub"))

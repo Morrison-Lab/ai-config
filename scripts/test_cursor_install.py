@@ -102,6 +102,9 @@ def scenario(tmp: Path, managed: bool, drop_pin: str = "", times: int = 1, npm: 
 
 
 def main() -> int:
+    if os.name == "nt":
+        print("skipped: Cursor's cloud machines, which run this script, are Linux")
+        return 0
     failures: list[str] = []
 
     def check(label: str, ok: bool, detail: object = "") -> None:

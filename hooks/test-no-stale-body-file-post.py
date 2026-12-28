@@ -12,7 +12,10 @@ import uuid
 
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-stale-body-file-post.py")
-TMP = tempfile.mkdtemp(prefix="test-no-stale-body-file-post-")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import sh_path  # noqa: E402
+
+TMP = sh_path(tempfile.mkdtemp(prefix="test-no-stale-body-file-post-"))
 FAILS = []
 
 

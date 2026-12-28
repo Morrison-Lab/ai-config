@@ -11,6 +11,7 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from git_config_env import isolate_test_process  # noqa: E402
+from shell_fixtures import sh_path  # noqa: E402
 
 isolate_test_process()
 
@@ -55,7 +56,7 @@ def hook(cwd):
 
 
 with tempfile.TemporaryDirectory() as root:
-    root = os.path.realpath(root)
+    root = sh_path(os.path.realpath(root))
     origin, repo = os.path.join(root, "origin.git"), os.path.join(root, "repo")
     git(root, "init", "-q", "--bare", "-b", "main", origin)
     git(root, "init", "-q", "-b", "main", repo)

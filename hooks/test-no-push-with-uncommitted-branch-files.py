@@ -11,6 +11,7 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from git_config_env import isolate_test_process  # noqa: E402
+from shell_fixtures import sh_path  # noqa: E402
 
 isolate_test_process()
 
@@ -34,7 +35,7 @@ def write(repo, path, text):
 
 def make_repo(default="main"):
     """A clone-like repo: a page that includes a part, on `feat`, with `origin/<default>` set."""
-    repo = os.path.realpath(tempfile.mkdtemp(prefix="partial-"))
+    repo = sh_path(os.path.realpath(tempfile.mkdtemp(prefix="partial-")))
     git(repo, "init", "-q", "-b", default)
     git(repo, "config", "user.name", "t")
     git(repo, "config", "user.email", "t@example.invalid")  # phi-allow

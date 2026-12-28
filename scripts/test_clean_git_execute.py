@@ -12,6 +12,9 @@ import time
 import types
 from datetime import datetime, timezone
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
+from shell_fixtures import sh_path, write_fake_exe  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLAN = os.path.join(HERE, "clean-git-plan.py")
 EXECUTE = os.path.join(HERE, "clean-git-execute.py")
@@ -127,6 +130,7 @@ with tempfile.TemporaryDirectory() as root:
     check("the changed row says what it is now", kept.get(("local", "unmerged")), "now flag")
 
 with tempfile.TemporaryDirectory() as root:
+    root = sh_path(os.path.realpath(root))  # as `git worktree list` names a path
     # Worktrees holding a real submodule, which git removes only with --force.
     library, origin, repo = (os.path.join(root, d) for d in ("library", "origin.git", "repo"))
     git(root, "init", "-q", "-b", "main", library)
@@ -185,10 +189,8 @@ with tempfile.TemporaryDirectory() as root:
     shim = os.path.join(root, "bin")
     os.mkdir(shim)
     real_git = shutil.which("git")
-    with open(os.path.join(shim, "git"), "w", encoding="utf-8") as fh:
-        fh.write(f'#!/bin/sh\ncase "$*" in *"worktree remove"*/stuck) echo busy >&2; exit 1;; esac\n'
-                 f'exec "{real_git}" "$@"\n')
-    os.chmod(os.path.join(shim, "git"), 0o755)
+    write_fake_exe(shim, "git", f'#!/bin/sh\ncase "$*" in *"worktree remove"*stuck) echo busy >&2; exit 1;; esac\n'
+                   f'exec "{sh_path(real_git)}" "$@"\n')
     r = subprocess.run([sys.executable, EXECUTE, "--plan", plan_file, "--prs-json", prs_file,
                         "--user", "t", "--execute"],
                        env={**os.environ, "PATH": shim + os.pathsep + os.environ["PATH"]},

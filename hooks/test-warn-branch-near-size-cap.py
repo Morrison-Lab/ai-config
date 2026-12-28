@@ -11,6 +11,7 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from git_config_env import isolate_test_process  # noqa: E402
+from shell_fixtures import sh_path  # noqa: E402
 
 isolate_test_process()
 
@@ -27,7 +28,7 @@ def git(repo, *args):
 
 def make_repo():
     """A clone-like repo on branch `feat`, with `origin/main` set."""
-    repo = os.path.realpath(tempfile.mkdtemp(prefix="nearcap-"))
+    repo = sh_path(os.path.realpath(tempfile.mkdtemp(prefix="nearcap-")))
     git(repo, "init", "-q", "-b", "main")
     git(repo, "config", "user.name", "t")
     git(repo, "config", "user.email", "t@example.invalid")  # phi-allow

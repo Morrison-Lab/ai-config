@@ -30,6 +30,7 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from git_config_env import isolate_test_process  # noqa: E402
+from shell_fixtures import sh_path  # noqa: E402
 
 isolate_test_process()
 
@@ -58,7 +59,7 @@ def bash(command):
 # is built alongside the repo rather than declared as a static string.
 
 def _new_repo():
-    path = tempfile.mkdtemp()
+    path = sh_path(tempfile.mkdtemp())
     _run(path, "init", "-q")
     _run(path, "config", "user.email", "t@t.com")
     _run(path, "config", "user.name", "t")

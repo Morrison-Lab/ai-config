@@ -25,6 +25,7 @@ if hits:
     print("::error title=content-checks::1 check(s) failed: check-bad")
 sys.exit(bool(hits))
 '''
+LONG_AGO = 10_000  # days; git on macOS reads a date before 1970 as no limit
 NOW = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 CALLER = "on:\n  pull_request:\njobs:\n  c:\n    uses: Morrison-Lab/gha/.github/workflows/content-checks.yml@v3\n"
 REVIEW = CALLER.replace("content-checks.yml", "claude-code-review.yml")
@@ -117,7 +118,7 @@ class AuditTest(unittest.TestCase):
         only = 'import sys\nif "check-gone" in sys.argv:\n    sys.exit(2)\n'
         self.runner.write_text(only + RUNNER, encoding="utf-8")
         found, unread, _, _, _ = audit.last_week(
-            self.gha, "site", ["check-gone", "check-bad"], 100_000, self.root / "young", str(self.root / "source")
+            self.gha, "site", ["check-gone", "check-bad"], LONG_AGO, self.root / "young", str(self.root / "source")
         )
         self.assertEqual((len(found), len(unread)), (1, 1))
 
@@ -139,7 +140,7 @@ class AuditTest(unittest.TestCase):
 
     def test_a_young_repository_is_read_from_its_first_commit(self):
         where = audit.clone("site", self.root / "young", str(self.root / "source"))
-        found, _, _, _, _ = audit.last_week(self.gha, "site", ["check-bad"], 100_000, self.root / "young", "")
+        found, _, _, _, _ = audit.last_week(self.gha, "site", ["check-bad"], LONG_AGO, self.root / "young", "")
         self.assertTrue(where.exists() and found)
 
     def test_a_repository_with_a_single_commit_is_listed(self):

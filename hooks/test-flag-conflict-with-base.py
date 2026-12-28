@@ -30,6 +30,7 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from git_config_env import isolate_test_process  # noqa: E402
+from shell_fixtures import sh_path, write_fake_exe  # noqa: E402
 
 isolate_test_process()
 
@@ -397,13 +398,10 @@ def test_never_prompts():
     shim = tempfile.mkdtemp(prefix="base-conflict-shim-")
     TEMP_DIRS.append(shim)
     log = os.path.join(shim, "log")
-    path = os.path.join(shim, "git")
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write("#!/bin/sh\n"
-                     'case "$1" in ls-remote|fetch|merge-tree) echo "$1|$GIT_TERMINAL_PROMPT|'
-                     f'$GIT_SSH_COMMAND" >> "{log}";; esac\n'
-                     f'exec "{shutil.which("git")}" "$@"\n')
-    os.chmod(path, 0o755)
+    write_fake_exe(shim, "git", "#!/bin/sh\n"
+                   'case "$1" in ls-remote|fetch|merge-tree) echo "$1|$GIT_TERMINAL_PROMPT|'
+                   f'$GIT_SSH_COMMAND" >> "{sh_path(log)}";; esac\n'
+                   f'exec "{sh_path(shutil.which("git"))}" "$@"\n')
     env = {k: v for k, v in ENV.items() if k not in ("GIT_SSH", "GIT_SSH_COMMAND")}
     wrong = 0
     print("\nremote read:")

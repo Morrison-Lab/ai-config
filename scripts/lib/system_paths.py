@@ -51,6 +51,9 @@ def protected_path_reason(path, home, weak=False):
     """
     if path == "/":
         return "the filesystem root"
+    # macOS keeps the user's files on a volume it mounts below `/System`, and
+    # resolving `/home/me` or `/Users/me` can name them there (ai-config#7730).
+    path = re.sub(r"\A/System/Volumes/Data(?=/.)", "", path)
     # On macOS `/etc`, `/tmp` and `/var` are links into `/private`.
     path = re.sub(r"\A/private(?=/(?:etc|tmp|var)(?:/|\Z))", "", path)
     parts = path.split("/")

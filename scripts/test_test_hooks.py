@@ -41,6 +41,9 @@ from unittest.mock import patch
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from findbash import native_bash  # noqa: E402
+
 SCRIPT = Path(__file__).resolve().parent / "test_hooks.py"
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -689,7 +692,7 @@ for steps_result, hooks_result in (("success", "success"), ("failure", "success"
                                    ("success", "cancelled"), ("skipped", "success"), ("", "")):
     text = (script.replace("${{ needs.validate-steps.result }}", steps_result)
             .replace("${{ needs.hook-tests.result }}", hooks_result))
-    code = subprocess.run(["bash", "-e", "-c", text], capture_output=True).returncode
+    code = subprocess.run([native_bash(), "-e", "-c", text], capture_output=True).returncode
     check(f"the required check on results {steps_result!r} and {hooks_result!r}",
           "${{" not in text and (code == 0) == (steps_result == hooks_result == "success"), str(code))
 

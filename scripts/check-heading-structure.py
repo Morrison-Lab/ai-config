@@ -40,7 +40,7 @@ def unpaired_backticks(heading: str) -> bool:
 
 def problems(text: str) -> tuple[int, list[tuple[int, str]]]:
     """How many headings the text has, and each broken one with its line."""
-    blank = COMMENT.sub(lambda hit: "\n" * hit.group().count("\n"), strip_fences(text))
+    blank = COMMENT.sub(lambda hit: "\n" * hit.group().count("\n"), strip_fences(text, swallow_unclosed=True))
     lines = blank.split("\n")
     headings, found = 0, []
     for number, line in enumerate(lines, 1):

@@ -38,6 +38,7 @@ for name, text, want in (
     ("an indented line after a blank", "## A\n\n    code\n", []),
     ("a tab-indented line", "## A\n\ttail\n", [(1, INDENT)]),
     ("a comment line in a fence", "```sh\n# it`s\n  x\n```\n", []),
+    ("a comment line in a fence that never closes", "```sh\n# it`s\n  x\n", []),
     ("a heading in a comment", "<!--\n# it`s\n  x\n-->\n## B`\n", [(5, TICKS)]),
     ("a hashtag", "#tag`\n  x\n", []),
 ):

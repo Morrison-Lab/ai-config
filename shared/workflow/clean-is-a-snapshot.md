@@ -107,7 +107,7 @@ The GitLab direct-merge form is now part of `merge-it`, `mwc`, and `chores`.
 A merge train remains a separate mode because its speculative pipeline must be
 verified by the server.
 It binds every direct-merge path, including the dependency-bump merges in [`chores`](../../skills/chores/SKILL.md), not only `mwc` and `merge-it`.
-For a bot bump, the gate to rerun after an update is CI plus conflict state, which is what those PRs are gated on, since `@claude` review is skipped on them by design.
+For a bot bump, the gate to rerun after an update is CI, conflict state, and the review that `chores` dispatches by hand, since the review workflow starts none on a bot's PR.
 `chores` states that form.
 A deferred merge (`gh pr merge --auto`, or a `@dependabot` merge command) stays out of every direct-merge path.
 Auto-merge stays enabled across a later push by anyone with write access (GitHub disables it only for a push from someone without write permission, or a base switch) and fires on required checks alone, so a pin on the enabling request protects nothing after it, and the sync-only-push rule in this fragment already forbids arming it after a new head.

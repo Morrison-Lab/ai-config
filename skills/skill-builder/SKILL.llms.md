@@ -120,6 +120,15 @@ allowed-tools:               # real skill: list its tools. alias: mirror the can
 
   Keep the real content in **one** canonical file; aliases never duplicate it. The alias’s `allowed-tools` is the one exception: copy the canonical’s list verbatim so invoking the alias permits exactly what the canonical needs (an alias redirects, so it must not be more restrictive than its target).
 
+- **When you rename a skill, leave an alias at its old name.** Old pull requests, notes, scheduled prompts and people’s habits still use the old name, and a missing skill gives them only an “unknown skill” error. An alias costs nothing in the skill listing, so there is no reason to drop the name. In the same commit:
+
+  - `git mv skills/<old> skills/<new>`, and change `name:` to match.
+  - Write `skills/<old>/SKILL.md` from the alias template above, and add `<old>` to the canonical’s `Aliases:` clause.
+  - Point any alias of the old name at the new one, since an alias must redirect to a real skill.
+  - Update the links that name the old path (`git grep -n "skills/<old>"`), and regenerate the Codex wrappers.
+
+  Leave no alias only when the old name now belongs to another skill, or misled people into the wrong one. Say which in the pull request.
+
 - **Cross-link** related skills under `## Relationship to other skills`.
 
 - **Cite another skill’s steps by a number its procedure defines, and recheck citers when you renumber.** A reference names its target before the number (`` `ardi`'s step 2 ``, `` [`ums`](../ums/SKILL.md) steps 2 through 3 ``) or after it (`` step 3 of `ums` ``), and the number matches a `### N.` heading or a column-0 `N.` item in that skill. A backticked name means a skill, so cite a shared fragment by its link. When you add, remove or renumber a step, search for `` `<this-skill>` step `` and fix every citer in the same PR, since the citing file is the one that goes wrong and your diff never shows it. `python3 scripts/check-step-references.py` reports a number that names no step, a backwards range, and a citation of a skill or file that no longer exists (ai-config#1865); it cannot tell that a number now names a different step, so read each citer.

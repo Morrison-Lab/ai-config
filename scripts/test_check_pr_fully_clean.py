@@ -13659,6 +13659,18 @@ def _test_gate_list_note():
         note = checker._gate_list_note("o/r", sha)
     check("ai-config#7693: the note names the check run and the ids",
           note is not None and "https://x/9" in note and "--annotations-read 11,22" in note)
+    with patch.object(checker, "fetch", return_value=payload):
+        note = checker._gate_list_note("o/r", sha, [11, 22])
+    check("ai-config#7693: unread runs all in the list keep the plain note",
+          note is not None and "finished after the gate" not in note)
+    with patch.object(checker, "fetch", return_value=payload):
+        note = checker._gate_list_note("o/r", sha, [11, 33])
+    check("ai-config#7693: an unread run the list lacks is named, with every id to pass",
+          note is not None and "run(s) 33" in note and "--annotations-read 11,22,33" in note)
+    issue = "Check run 'x' passed but carries 1 annotation(s) not yet read: ... `--annotations-read 33` (or pass"
+    m = checker.UNREAD_ID_RE.search(issue)
+    check("ai-config#7693: the run id is read back from the unread issue line",
+          m is not None and m.group(1) == "33")
     with patch.object(checker, "fetch", return_value=json.dumps({"check_runs": []})):
         check("ai-config#7693: no gate check run, no note",
               checker._gate_list_note("o/r", sha) is None)

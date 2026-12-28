@@ -33,6 +33,7 @@ Poll one PR's checker at a time, and read a head's annotations with `scripts/bat
 To list only the annotations that are not on the base, use `scripts/summarize-pr-annotations.sh` with `BASE_SHA`.
 Where the repository runs gha's `annotation-gate` in its commit mode, its `annotation-gate` check run already lists every annotation on the head, with the ids that `--annotations-read` takes.
 The checker then names that check run in a NOTE, so read its details first and run the batch reader only if the list says rows were omitted ([ai-config#7693](https://github.com/Morrison-Lab/ai-config/issues/7693)).
+A run that finished after the gate is not in its list, and the NOTE names each such run, so read those runs' annotations too.
 Read a head's annotations once, and reuse that result until the head changes:
 a completed run's annotations never change.
 The budget ran out twice more on 2026-11-19, from CI watchers polling every few seconds in parallel threads and from annotations re-read for the same head ([ai-config#5970](https://github.com/Morrison-Lab/ai-config/issues/5970)).

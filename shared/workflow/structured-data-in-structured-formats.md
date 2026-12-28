@@ -82,7 +82,7 @@ a value one program hands to another is read by code, so it should arrive in a f
   Codex `--output-schema`,
   or forced tool use where none of those exists.
   Validate the parsed reply against the same schema before acting on it.
-  [gha#2495](https://github.com/Morrison-Lab/gha/pull/2495) proposes a `structured-verdict` input to gha's `claude-code-review.yml` as a worked example.
+  The `structured-verdict` input of gha's `claude-code-review.yml` ([gha#2495](https://github.com/Morrison-Lab/gha/pull/2495)) is a worked example, and this repository's own Claude review uses it.
 - **JSON mode is not a schema.**
   `response_format: {type: json_object}` only promises valid JSON, and `tool_choice: auto` lets the model skip the tool,
   so neither counts.

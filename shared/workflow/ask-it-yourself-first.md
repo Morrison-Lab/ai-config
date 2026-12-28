@@ -31,7 +31,7 @@ Keep it to one or two sentences.
 
 Answer Yes when something you had already seen, or could have looked up, raised the question before the user did: a refused call, a claim with no source, a state that had changed, a step with no owner, or a result the user would have to go and find.
 Answer No when only the user could raise it: a preference, a new idea, a fact only they hold, or a lookup they asked for out of interest.
-Say Partly when one half of the question was yours to ask.
+Say Partly when one half of the question was yours to ask, and write the rest as for a Yes, with its link.
 
 ## How to ask it yourself from now on
 
@@ -82,6 +82,8 @@ A message with the three answers would have needed none of them.
 ## What enforces it
 
 `hooks/require-self-question-check.py` reminds the agent when the user's message asks a question.
+It reads wording, and no list of wordings is complete, so it misses some questions ("can you confirm whether CI passed?") and takes some instructions for questions ("can you fix why it fails?").
+The rule still covers the ones it misses, and an instruction it catches costs one unneeded No.
 In a project thread it then denies each post until one holds a complete check, and a Yes needs its link in the same paragraph.
 Two kinds of post pass meanwhile, and the check stays owed: one marked `update_type: progress`, and one marked `needs_you` that asks the user something back.
 A terminal reply is not a tool call, so there only the reminder and the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#an-answer-without-the-self-question-check) apply.

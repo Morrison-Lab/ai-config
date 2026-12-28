@@ -76,14 +76,15 @@ POLITE = re.compile(r"\b(?:do|would)\s+you\s+mind\b|^\s*how\s+about\s+you\b", re
 INFORM = re.compile(r"\btell\s+me\b|\b(?:why|explain)\b(?!\.\w)[^?]*\?", re.I)
 OK_TAG = re.compile(r"(?:^|[,;])\s*ok(?:ay)?\s*\?\W*$", re.I)
 MESSAGE = re.compile(r"<message\b([^>]*)>(.*?)</message>", re.S | re.I)
-HARNESS_TAG = re.compile(r"^\s*<[a-z]+(?:-[a-z]+)+\b", re.I)
+HARNESS_TAG = re.compile(r"^\s*<(?:wake|[a-z]+(?:-[a-z]+)+)\b", re.I)
 
 CHECK = re.compile(
     r"\bshould\s+I\s+have\s+(?:asked|thought\s+of)\s+(?:myself\s+)?(?:this|that|it|these|those)"
     r"(?:\s+questions?)?(?:\s+myself)?\s*\?[\s*_]*(?P<verdict>yes|no|partly)\b"
     r"(?P<rest>.*?)(?=\n[ \t]*\n|\Z)",
     re.I | re.S)
-CODE = re.compile(r"^ {0,3}(```|~~~).*?^ {0,3}\1[^\n]*$|`[^`\n]*`|^ {0,3}>[^\n]*$", re.M | re.S)
+CODE = re.compile(r"^ {0,3}(```|~~~).*?^ {0,3}\1[^\n]*$|`[^`\n]*`|^ {0,3}>[^\n]*$"
+                  r"|^(?: {4}|\t)[^\n]*$|\"[^\"\n]*\"", re.M | re.S)
 LINK = re.compile(r"https?://\S+|\]\([^)\s]+\)")
 
 OWN_FAILURE = re.compile(
@@ -107,7 +108,7 @@ HYPOTHETICAL = re.compile(r"\b(?:if|whether|unless)\b[^.!?\n]*\Z", re.I)
 FORM = (
     "`Should I have asked myself this? No: <reason>.` or "
     "`Should I have asked myself this? Yes: <the sign I missed>. Next time <when>, I ask "
-    "<the general question>, in [<the rule, check or issue>](<link>).`"
+    "<the general question>, in [<the rule, check or issue>](<link>).` (`Partly` takes the same form as `Yes`.)"
 )
 REMINDER = (
     "Self-question reminder: the user asked a question. In the reply that answers it, after the "
@@ -121,7 +122,7 @@ REMINDER = (
 def asked(text, polite_request):
     """The first sentence of the user's words that asks something, or None."""
     for sentence in re.split(r"(?<=[.!?])\s+|\n+", text.replace(chr(0x2019), "'")):
-        polite = polite_request.search(sentence) or POLITE.search(sentence)
+        polite = POLITE.search(sentence) or (polite_request.search(sentence) and not ASKS.match(sentence))
         if (polite and not INFORM.search(sentence)) or OK_TAG.search(sentence):
             continue
         if polite:

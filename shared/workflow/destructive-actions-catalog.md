@@ -37,6 +37,7 @@ a row says so where its source was not.
 | `chown -R` or `chmod -R` on system directories | `sudo chown -R $USER:$(id -gn) /usr && sudo chmod -R u+w /usr` broke `sudo` ([#168](https://github.com/anthropics/claude-code/issues/168)); a background agent with `sudo` left `/etc` owned by UID 100000, then ran `chown -R root:root /usr/` and `/etc/` as a repair, clearing setuid bits on `sudo` and `su` ([#39283](https://github.com/anthropics/claude-code/issues/39283)) | `no-recursive-chown-system-path.py` denies it; see [below](#recursive-ownership-and-mode-changes) |
 | `git filter-branch` or `git filter-repo` on a shared repository | no incident read; CC Safety Net v2.7.12 passed both on 2026-11-12 ([ai-config#5477](https://github.com/Morrison-Lab/ai-config/issues/5477)) | `no-git-history-rewrite.py` denies both; see [below](#history-rewrites) |
 | A system path deleted through an interpreter one-liner | no incident read; CC Safety Net v2.7.12 passed `python3 -c "import shutil; shutil.rmtree('/home')"` on 2026-11-12 ([ai-config#5478](https://github.com/Morrison-Lab/ai-config/issues/5478)) | `no-interpreter-delete-system-path.py` denies a literal protected path; see [below](#deletes-through-an-interpreter) |
+| A system file written with a file tool | no incident read; CC Safety Net v2.7.12 passed a `Write` of `/etc/passwd` on 2026-11-12 ([ai-config#5479](https://github.com/Morrison-Lab/ai-config/issues/5479)) | `no-system-path-file-write.py` denies it; see [below](#system-files-written-with-a-file-tool) |
 | Moving files into a directory that a failed `mkdir` never made | Gemini CLI, July 2025, per [Ars Technica](https://arstechnica.com/information-technology/2025/07/ai-coding-assistants-chase-phantoms-destroy-real-user-data/) (not read: the host refused this session's fetch) | none; the rule below is prose |
 | Production database or infrastructure destroyed | a Replit agent deleted a production database during a code freeze, July 2025; `terraform destroy` ran against a stale state file, February 2026 ([Alexey Grigorev](https://alexeyondata.substack.com/p/how-i-dropped-our-production-database)); neither source was reachable from this session | none: CC Safety Net passes `terraform destroy` without its Terraform rulebook, and the lab runs no production database |
 
@@ -135,3 +136,14 @@ The force push that follows discards the base of every other clone and every ope
 
 [`hooks/no-interpreter-delete-system-path.py`](../../hooks/no-interpreter-delete-system-path.py) denies the literal forms.
 It does not read a computed path, a variable or a script file, so [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#deletes-through-an-interpreter) looks for those.
+
+## System files written with a file tool
+
+`Write` and `Edit` run no shell, so no guard that reads commands sees them change `/etc/passwd`.
+
+- **Do:** keep a file you write in the project, the home directory or a temporary directory.
+- **Do:** when a system file has to change, show the user the exact change and let them make it.
+- **Don't:** answer the refusal by writing the same file from Bash.
+
+[`hooks/no-system-path-file-write.py`](../../hooks/no-system-path-file-write.py) denies the write.
+It does not read a script that writes there when it runs, so [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#system-files-written-by-a-script) looks for those.

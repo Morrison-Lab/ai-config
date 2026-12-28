@@ -1053,6 +1053,13 @@
         "hooks": [
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-system-path-file-write.py'",
+            "timeout": 10,
+            "script": "no-system-path-file-write.py",
+            "why": "ai-config#5479, part of #5317: CC Safety Net v2.7.12 denies a file tool that reads a secret and passes a Write of /etc/passwd, and no Bash guard sees a Write or an Edit. DENIES a file tool's write whose target, or the file it links to, is inside a system tree that scripts/lib/system_paths.py protects, or /proc or /sys. /usr/local and /usr/src pass. Only a person lifts it, with ALLOW_SYSTEM_FILE_WRITE=1 in the session's environment. Fails open on input it cannot parse."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-edit-main-checkout-from-worktree.py'",
             "timeout": 10,
             "script": "no-edit-main-checkout-from-worktree.py",

@@ -13,7 +13,8 @@ allowed-tools:
 Sweep a repo's open **dependency-bump PRs** — the `chore(...)`-titled,
 bot-authored PRs from Dependabot/Renovate (pinned GitHub Actions, git
 submodules, package deps) — and clear them: merge the safe ones, flag the risky
-ones. Nothing reviews them automatically and one dispatched review settles them,
+ones.
+Nothing reviews them automatically and one dispatched review settles them,
 so they need a different loop than a human PR.
 
 **Default policy:** merge patch/minor bumps once CI is green; for **major**
@@ -241,12 +242,13 @@ Don't use GitHub's `update-branch` call: `hooks/no-routine-main-merge.py` refuse
 With the pin current and the checks green, dispatch one review of the bump, because the workflow starts none on a bot's PR:
 
 ```bash
-gh workflow run claude-code-review.yml --repo "$REPO" -f pr_number="$N"
+# The review workflow is claude-code-review.yml in some repositories and claude-review.yml in others.
+WF=$(gh api "repos/$REPO/contents/.github/workflows" --jq '[.[].name | select(test("^claude-(code-)?review\\.ya?ml$"))][0]')
+gh workflow run "$WF" --repo "$REPO" -f pr_number="$N"
 # in a cloud session, where a hook denies `gh workflow run`:
-gh api -X POST "repos/$REPO/actions/workflows/claude-code-review.yml/dispatches" -f ref=main -f "inputs[pr_number]=$N"
+gh api -X POST "repos/$REPO/actions/workflows/$WF/dispatches" -f ref=main -f "inputs[pr_number]=$N"
 ```
 
-Some repositories name the file `claude-review.yml`; list `.github/workflows/` when the dispatch answers 404.
 When the review is in, read the annotations on the head, post their dispositions, and run the checker, as for any other PR ([`fully-clean`](../../shared/workflow/fully-clean.md)).
 A clean review and a `FULLY CLEAN` line let the merge through the hook
 ([psc#218](https://github.com/Morrison-Lab/psc/pull/218), [psc#225](https://github.com/Morrison-Lab/psc/pull/225) and [acc#78](https://github.com/Morrison-Lab/acc/pull/78) merged this way in December 2026).

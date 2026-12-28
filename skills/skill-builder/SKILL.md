@@ -214,6 +214,7 @@ allowed-tools:               # real skill: list its tools. alias: mirror the can
   The alias's `allowed-tools` is the one exception: copy the canonical's list
   verbatim so invoking the alias permits exactly what the canonical needs (an
   alias redirects, so it must not be more restrictive than its target).
+
 - **When you rename a skill, leave an alias at its old name.**
   Old pull requests, notes, scheduled prompts and people's habits still use the old name,
   and a missing skill gives them only an "unknown skill" error.

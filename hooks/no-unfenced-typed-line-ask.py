@@ -36,14 +36,19 @@ VERB_SUBJECT = (
     r"\s+(?:`" + _NOT_A_LINE + r"[^`\n]*`|\"" + _NOT_A_LINE + r"[^\"\n]*\"|\u201c" + _NOT_A_LINE
     + r"[^\u201d\n]*\u201d|(?![`\"\u201c]|mwc\b|approve\b|retry\b|merge\b)\S+)"
     r"\s+(?:(?!this\b|thus\b|plus\b)[a-z]{3,}s|is|has|does|are|was|were|have|will|can|must|should)\b")
+# "Type `int` in Python is ..." names a data type. The place has to be a proper
+# noun with a verb after it: "Type `yes` in the terminal is enough" asks (ai-config#5671).
+TYPE_NOUN = (r"(?!type\s+`" + _NOT_A_LINE + r"[^`\n]*`\s+(?:in|from)\s+(?-i:[A-Z])[\w+#.]*\s+"
+             r"(?:is|are|has|was|does|can|will|must|[a-z]{3,}s)\b)")
 ASK = re.compile(
     # ", say `Org/repo`" gives an example (ai-config#5786).
-    r"(?:(?!,\s*say\s+`[\w.-]+/[\w.-]+`)[:;,]\s*|\b(?:please|just|then|(?:can|could|would)\s+you|you\s+(?:can|should|need\s+to|must)"
+    r"(?:(?!,\s*say\s+`[\w.-]+/[\w.-]+`)[:;,]\s*|\b(?:please|just|then|or|(?:can|could|would)\s+you|you\s+(?:can|should|need\s+to|must)"
     r"|(?:need|want|like|asking|ask)\s+you\s+to)\s+)" + VERB + r"\b"
     # A sentence-initial verb is an imperative unless its object is a verb's subject ("Type `int` encodes").
     # "Ready for your merge word:", "approve with": asks that use none of the verbs (ai-config#5685).
     r"|\b(?:merge|approval)\s+(?:word|line)s?\b|\bapprove\s+(?:\w+\s+)?with\b"
-    r"|^\s*" + VERB + r"\b(?!" + VERB_SUBJECT + ")",
+    r"|\btell\s+me\b|\bawaiting\s+your\s+word\b"
+    r"|^\s*" + TYPE_NOUN + VERB + r"\b(?!" + VERB_SUBJECT + ")",
     re.I)
 # An inline line counts only as the verb's own object: "type `X`",
 # "reply with `X`", "type this line: `X`". "paste the log from `debug.log`" does not.
@@ -75,7 +80,8 @@ BARE_LINE = re.compile(r"\b" + VERB + r"\s+[`\"]?(?P<w>mwc|retry\s+#\d+)\b", re.
 # if you want me to merge 95" and "treating your `merge 95` as approval" pass.
 MERGE_LINE = (r"merge\s+(?:(?:them\s+)?all\b|(?:[a-z][\w.-]*(?:\s+|#))?#?\d+"
               r"(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*)#?\d+)*)")
-MERGE_CUE = r"(?:type|paste|say|reply|respond|tell\s+me|(?:merge|approval)\s+(?:word|line)s?|approve(?:\s+\w+)?\s+with)"
+MERGE_CUE = (r"(?:type|paste|say|reply|respond|tell\s+me|please\s+send"
+             r"|(?:merge|approval)\s+(?:word|line)s?(?:\s+(?:needed|wanted|required))?|approve(?:\s+\w+)?\s+with)")
 QUOTED_MERGE = re.compile(r"[`\"'\u201c](?P<m>" + MERGE_LINE + r")[.,]?[`\"'\u201d]", re.I)
 PLAIN_MERGE = re.compile(r"\b" + MERGE_CUE + r"(?:\s+with)?(?:\s*:\s*|\s+)(?:with\s+)?(?P<m>" + MERGE_LINE + r")\b", re.I)
 COLON_BEFORE = re.compile(r":\s*$")

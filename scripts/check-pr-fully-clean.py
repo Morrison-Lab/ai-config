@@ -5488,6 +5488,22 @@ def _relay_model_key(identity: str) -> str:
     return _FREE_MODEL_SUFFIX_RE.sub("", identity[len(RELAY_IDENTITY_PREFIX):].lower())
 
 
+# A review loop that finds one more member of an open-ended family each round
+# never ends, and every round of it looks like progress (ai-config#3285). The
+# rule asks for a decision card before the third round.
+NOT_CLEAN_ROUNDS = 3
+
+
+def rounds_note(commits: Set[str]) -> List[str]:
+    """The note for a PR whose reviews refused NOT_CLEAN_ROUNDS commits or more."""
+    if len(commits) < NOT_CLEAN_ROUNDS:
+        return []
+    return [f"NOTE: reviews refused {len(commits)} commits of this PR ({', '.join(sorted(commits))}). "
+            "Before another fix, compare their findings. If each round found a new member of one open-ended "
+            "family, stop patching: accept one exact form, move the check, or file what is left, and post the "
+            "user a decision card (shared/workflow/avoid-rabbit-holes.md, ai-config#3285)"]
+
+
 def check_latest_verdict(
     all_items: List[Tuple[Any, ...]],
     approved_authors: Optional[Set[str]] = None,
@@ -5601,6 +5617,7 @@ def check_latest_verdict(
     expired_ledgers = []
     payload_decided = []
     review_comment_notes = []
+    refused_commits: Set[str] = set()
     for item in dated:
         _kind, when, body, _oid, state = item[:5]
         author = item[5] if len(item) > 5 else ""
@@ -5631,6 +5648,11 @@ def check_latest_verdict(
                     payload_decided.append((when, identity, "not-clean"))
                 elif payload_is_clean(payload) and verdict == "clean":
                     payload_decided.append((when, identity, "clean"))
+            named = str(payload.get("commit_sha") or "") if isinstance(payload, dict) else ""
+        else:
+            named = ""
+        if verdict == "not-clean" and (_oid or named):
+            refused_commits.add((_oid or named)[:7])
         # An outage notice carries no verdict, so it has to be recorded before
         # the verdict branches below rather than inside any of them.
         if is_reviewer_unavailable_notice(body):
@@ -5698,6 +5720,8 @@ def check_latest_verdict(
                                 latest_when = ""
                                 latest_author = ""
 
+    if latest_verdict == "not-clean":
+        review_comment_notes.extend(rounds_note(refused_commits))
     per_bits = ", ".join(
         f"{identity}={verdict}"
         for identity, (verdict, _when, _author) in sorted(per_reviewer.items())

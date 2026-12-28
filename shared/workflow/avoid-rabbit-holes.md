@@ -50,6 +50,9 @@ Once the tell fires, post a decision card before starting another round.
 Say how many rounds have run, that the family is open-ended, the reframe you recommend, and what stopping would leave uncovered.
 Keep working on the recommended reframe while the card waits, as with any recommendation.
 
+`scripts/check-pr-fully-clean.py` counts the rounds for you: it prints a note once reviews have refused three commits of a pull request and the latest review is still not clean ([ai-config#3285](https://github.com/Morrison-Lab/ai-config/issues/3285)).
+Whether those findings are one family stays your judgment, since the checker cannot read that.
+
 ## Do and Don't
 
 - **Do:** after the second round that finds a new member of the same family, ask whether a finite list of fixes can end it, and if not, switch to a fixed form, move the check, or stop.

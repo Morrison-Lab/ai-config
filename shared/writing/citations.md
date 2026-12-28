@@ -36,6 +36,9 @@ The group's published papers and released software still get an ordinary citatio
 ([Morrison-Lab/psc#58](https://github.com/Morrison-Lab/psc/pull/58#discussion_r4394745717), 2026-10-27: a section summarizing an essay only linked it, in a chapter that already cited through `references.bib`;
 the maintainer's review asked "why not a formal citation?".)
 
+gha's [`check-link-citations`](https://morrison-lab.github.io/gha/reference/check-link-citations.html) fails a pull request that ends a sentence with a link in parentheses in such a project;
+any other wording is yours to catch ([ai-config#6605](https://github.com/Morrison-Lab/ai-config/issues/6605)).
+
 - **Do:** check for a bibliography before adding a source, and add a bib entry plus a citation for anything you summarize or rely on.
 - **Don't:** treat an inline link as the citation for a summarized source in a project that keeps a bibliography, outside the cases just listed.
 - **Don't:** add a bibliography entry for the group's own notes, build tooling or templates;

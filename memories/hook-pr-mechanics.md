@@ -2,14 +2,14 @@
 
 Measured 2026-11-07 while shipping ai-config#5089, #5091, #5092 and #5094 from one project thread (all merged).
 
-## Two hook PRs conflict additively in three files
+## Two hook PRs conflict additively in two files
 
-Two hook PRs open at once conflict in `README.md`, `hooks/hooks.json` and `plugins/ai-config-hooks/hooks/hooks.json`.
+Two hook PRs open at once conflict in `README.md` and `hooks/hooks.json`.
 Each side added a README row and a matcher block, so nothing is in dispute.
-Keep both rows and both blocks, then regenerate the mirror with `python3 scripts/gen-hooks-plugin.py` and confirm with `--check` and `scripts/check-hook-catalog.py`.
+Keep both rows and both blocks, then confirm with `python3 scripts/check-hook-catalog.py`.
 
-- **Do:** resolve hunk by hunk, keep both additions, regenerate the plugin mirror, and run the catalog check.
-- **Don't:** take one side of `hooks/hooks.json` whole, or hand-edit the mirror.
+- **Do:** resolve hunk by hunk, keep both additions, and run the catalog check.
+- **Don't:** take one side of `hooks/hooks.json` whole.
 
 ## The review's `commit_sha` is not the PR head
 
@@ -180,7 +180,7 @@ Each item below failed once, in this order:
    Put the deny text in `hooks/messages/<hook>.md` and read it with `Path(__file__)`.
 3. The Claude review denied an over-broad verb matcher twice: bare `see|read|open the`, then a bare `to` in the request frame.
    Anchor a prose matcher to a request frame ("please", "can you", "you can", "for you to") or a sentence-initial imperative, and write first-person past-tense negatives ("I read the file and merged.", "failed to read the file") before the first push.
-4. Register the hook in both `hooks/hooks.json` and `plugins/ai-config-hooks/hooks/hooks.json`, and add a README row.
+4. Register the hook in `hooks/hooks.json`, and add a README row.
 
 - **Do:** run `python3 scripts/check-hook-prose-literals.py` and the hook's own test with negative cases before the first push.
 - **Don't:** let a deny hook match a bare verb plus a noun: a hard deny costs a resend on every false positive.
@@ -207,7 +207,7 @@ Measured 2026-12-03 on ai-config#6456.
   For example: "no non-Claude review ran; the PR comment lists what I tried".
 - A new warn-only hook needs a one-line `Why not deny: <reason with an issue or PR URL>` in its docstring, because [`scripts/check-hook-deny-default.py`](https://github.com/Morrison-Lab/ai-config/blob/main/scripts/check-hook-deny-default.py) anchors on the line and a wrapped line fails.
   It finds its own path with `os.path.realpath(__file__)`, never `abspath`, for `scripts/check-hook-file-resolution.py`.
-  A README catalog matcher cell takes `a\|b`, not a parenthesised group, and `python3 scripts/gen-hooks-plugin.py` regenerates the plugin copy.
+  A README catalog matcher cell takes `a\|b`, not a parenthesised group.
   A new hook also needs a writer-layer `.md` edit and a reviewer-layer `.claude/agents/*.md` edit.
 - A warning annotation on `review / review` that begins "OpenCode attempt 1/3 reached a usage limit" appears on most runs.
   It is benign when the retry's review is clean.

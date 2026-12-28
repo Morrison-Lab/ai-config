@@ -23,7 +23,7 @@ rather than in anyone's periodic reading. The drift grew by one entry in the ten
 days between #1206 being filed and being fixed, which is the argument for
 gating it rather than only reconciling it once.
 
-This checks five things:
+This checks six things:
 
   1. Every hook registered in `hooks.json` has a README row.
   2. Every hook with a README row is registered in `hooks.json`, unless it is in
@@ -46,6 +46,13 @@ This checks five things:
      run still exits 0. Two regex matchers ARE settled whenever some name in
      that vocabulary fires both, so the overlap is computed first and the NOTE
      is only the fallback when it finds nothing.
+  6. Every command runs a script under `${CLAUDE_PLUGIN_ROOT}/hooks/`, and a
+     Python one has exactly the form
+     `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_live.py" <name>.py`.
+     Without the flag, Windows Python decodes the UTF-8 payload in its ANSI
+     code page, the hook's JSON parse raises, and the hook fails open
+     (ai-config#5468). Without the launcher, a cloud thread keeps running the
+     hook it started with for days after a fix (ai-config#6401).
 
 Check 3 is what stops the table drifting in a way the set comparison cannot see:
 a row can name every hook correctly and still tell a reader the wrong event.
@@ -87,6 +94,16 @@ from hook_matcher import (  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOOKS_JSON = os.path.join(ROOT, "hooks", "hooks.json")
 README = os.path.join(ROOT, "README.md")
+
+PLUGIN_HOOKS = "${CLAUDE_PLUGIN_ROOT}/hooks/"
+UTF8_FLAG = "python3 -X utf8 "
+# The one accepted form of a Python hook command: environment settings, the
+# flagged interpreter, the launcher, the hook's file name, then plain arguments.
+RX_PYTHON_HOOK = re.compile(
+    r'(?:\w+=\S+ )*' + re.escape(UTF8_FLAG + '"' + PLUGIN_HOOKS) +
+    r'_live\.py" [\w.-]+\.py(?: [^;&|\r\n]*)?')
+# A shell hook may take a `.py` argument; it needs no flag of its own.
+RX_SHELL_HOOK = re.compile(r'(?:ba)?sh "[^"]+\.sh"(?: [^;&|$`\r\n]*)?')
 
 # Hooks documented in README but deliberately NOT registered, each mapped to
 # the issue tracking its activation. An explicit, reviewable list -- not a
@@ -518,6 +535,32 @@ def check(reg, doc):
     return failures
 
 
+def command_problem(command):
+    """Return what is wrong with one hook command, or None."""
+    if not isinstance(command, str) or PLUGIN_HOOKS not in command:
+        return f"command does not reference {PLUGIN_HOOKS}"
+    if ".py" in command and not (RX_PYTHON_HOOK.fullmatch(command)
+                                 or RX_SHELL_HOOK.fullmatch(command)):
+        return ("Python hook command is not "
+                f'`{UTF8_FLAG}"{PLUGIN_HOOKS}_live.py" <script>.py`')
+    return None
+
+
+def check_commands():
+    """Check every command's form. Returns (failures, examined)."""
+    with open(HOOKS_JSON, encoding="utf-8") as fh:
+        events = json.load(fh)["hooks"]
+    failures = examined = 0
+    for event, groups in events.items():
+        for hook in (h for group in groups for h in group["hooks"]):
+            examined += 1
+            problem = command_problem(hook.get("command"))
+            if problem:
+                print(f"FAIL: {event}: {problem}: {hook.get('command')!r}")
+                failures += 1
+    return failures, examined
+
+
 def check_executable_bits(reg):
     """Every registered `.sh` hook must be executable in the index.
 
@@ -601,6 +644,8 @@ def main() -> int:
     double_failures, examined, undecidable = check_double_bindings(binds)
     failures += double_failures
     failures += check_tracker_states()
+    command_failures, commands_examined = check_commands()
+    failures += command_failures
     mode_failures, modes_examined = check_executable_bits(reg)
     failures += mode_failures
 
@@ -609,7 +654,8 @@ def main() -> int:
           f"{len(set(reg) & set(doc))} compared for event and matcher; "
           f"{examined} matcher pair(s) compared for a double binding, "
           f"{undecidable} undecidable (both matchers are regexes); "
-          f"{modes_examined} shell hook(s) checked for the exec bit")
+          f"{modes_examined} shell hook(s) checked for the exec bit; "
+          f"{commands_examined} command(s) checked for their form")
     return 1 if failures else 0
 
 

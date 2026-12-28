@@ -438,15 +438,12 @@ elsewhere: deliver the artifact rather than the intention.
 `hooks/hooks.json` grows by one object per new guard, always at the end of the
 same array, so any two open hook pull requests conflict the moment either
 merges.
-`skills/ai-config-hooks/hooks/hooks.json` is generated from it, so it conflicts
-in lockstep and must be regenerated with `python3 scripts/gen-hooks-plugin.py`
-rather than resolved by hand;
-`--check` then exits 0 and names the file it compared.
+Keep both sides' objects, then run `python3 scripts/check-hook-catalog.py`.
 
 - **Do:** post the validated resolution as a recipe on the pull request when a
   commit is refused, naming the refusal.
 - **Do:** expect a `hooks/hooks.json` collision after merging any hook pull
-  request, and regenerate the plugin copy rather than editing it.
+  request, and keep both additions.
 - **Don't:** read a `[CI Bypass]` refusal on a plain `git commit -F` as a
   statement about the diff --- split the command and see what the second
   refusal names.

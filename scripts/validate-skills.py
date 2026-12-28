@@ -136,8 +136,8 @@ def is_skills_dir_plugin(child: Path) -> bool:
     plugin, and #2967's `ai-config-hooks` was the first commit after the
     last good sync (2026-09-02). Since then the sync reports "No plugins in
     this marketplace", which drops ai-config from every cloud session. So
-    it is an error here rather than an exemption; the hooks-only plugin now
-    lives in `plugins/ai-config-hooks/`, where it no longer loads in place.
+    it is an error here rather than an exemption. That plugin is gone: cloud
+    sessions get the hooks from the synced ai-config plugin (ai-config#3950).
     """
     return ((child / ".claude-plugin" / "plugin.json").is_file()
             and not (child / "SKILL.md").exists())
@@ -281,8 +281,7 @@ def check_skills() -> None:
             errors.append(
                 f"{child.relative_to(ROOT)}: a plugin manifest under skills/ "
                 "is the suspected cause of the claude.ai marketplace sync "
-                "failure; put it outside "
-                "skills/ (see plugins/ai-config-hooks/)")
+                "failure; put it outside skills/ (ai-config#3948)")
             continue
         count += 1
         check_skill(child)
@@ -708,7 +707,7 @@ def check_nested_plugin_manifests() -> None:
             errors.append(
                 f"{path}: a plugin manifest below the repo root breaks the "
                 "claude.ai marketplace sync; park it outside a "
-                ".claude-plugin/ directory (see plugins/ai-config-hooks/)")
+                ".claude-plugin/ directory (ai-config#3948)")
 
 
 def check_plugin_agents() -> None:

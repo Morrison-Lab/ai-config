@@ -180,31 +180,14 @@ network policy allowlists the Julia download hosts. See
 [`docs/julia-setup.md`](docs/julia-setup.md) for the allowlist and a
 build-time alternative.
 
-### Hooks in this repo's own web sessions (`plugins/ai-config-hooks/`)
+### Hooks in this repo's own web sessions
 
 The paragraph above covers skills and commands.
-Hooks are different: `hooks/hooks.json` reaches Claude Code only through the
-ai-config **plugin**.
-On 2026-09-01, a session that opened this checkout itself did not get that
-plugin, so every enforcement hook was inert in ai-config's own web sessions
-([#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)).
-Those sessions now get the hooks from the synced plugin (measured 2026-10-08).
-
-[`plugins/ai-config-hooks/`](plugins/ai-config-hooks/README.md) holds a
-hooks-only plugin that was written to close that gap.
-It used to live in `skills/`, where it loaded in place as
-`ai-config-hooks@skills-dir` through the `.claude/skills` symlink.
-It is parked outside `skills/` because a plugin manifest there is the
-suspected cause of the claude.ai marketplace sync failing since 2026-09-02,
-which dropped ai-config from every cloud session;
-`scripts/validate-skills.py` now refuses one.
-While the synced plugin reaches these sessions, they do not need the parked one.
-Its `hooks/hooks.json` is still generated from the canonical catalog by
-`scripts/gen-hooks-plugin.py` (CI fails when the two drift), and each
-command runs through `run-hook.sh`, which stands down when an `ai-config@*`
-plugin is enabled under Claude Code's scope precedence (local, project, then
-user settings) so no hook fires twice on a machine that has the marketplace
-install.
+Hooks are different: `hooks/hooks.json` reaches Claude Code only through the ai-config **plugin**.
+Web sessions that open this checkout itself get it from the synced plugin (measured 2026-10-08, and again on 2026-12-22).
+A second, hooks-only plugin covered them before that
+([#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)), and has been removed
+([#3950](https://github.com/Morrison-Lab/ai-config/issues/3950)).
 
 ## Use these skills in another repo's web sessions (plugin marketplace)
 
@@ -741,7 +724,7 @@ The payload gaps that remain and the per-guard status are in
 | `no-unnamed-repo-pr.py` | `PreToolUse` (mcp__github__create_pull_request\|mcp__github__create_pull_request_with_copilot\|Bash) | denies a PR creation in a repository no message the user wrote this session names, other than the session's home checkout and any Morrison-Lab GitHub repository ([ai-config#5780](https://github.com/Morrison-Lab/ai-config/issues/5780), [ai-config#6072](https://github.com/Morrison-Lab/ai-config/issues/6072)) |
 | `no-push-with-failing-notes-checks.py` | `PreToolUse` (Bash) | denies a `git push` when the repo's own `check-term-links`, `check-new-line-breaks`, `check-title-references`, `check-typos`, `check-self-credits` or `check-result-definition-links` calls, or its diff-scoped `.gha/run-check/run-check.sh` lines (read from its `.github/workflows/`, inputs included), or gha's bundle of content checks when it calls `content-checks.yml` ([#4760](https://github.com/Morrison-Lab/ai-config/issues/4760)), or gha's R lint of changed lines when it calls `lint-changed-lines.yml` ([#7603](https://github.com/Morrison-Lab/ai-config/issues/7603)), fail locally against `origin/main` (only notes findings that are all on uncommitted text), running gha's own scripts from a cached checkout so no notes repo needs a list; only notes a bundled check that the pull request's description or a label can clear, and a bundled check's warnings where the repo runs the annotation gate; `AI_CONFIG_SKIP_PUSH_CHECKS='<reason>'` clears it and is logged to `~/.cache/ai-config/push-check-bypass.log`; fails open with a note when gha cannot be fetched, when a bundled line cannot run here (#5955), or when a tracked symlink leads out of the repository (#5948) |
 | `flag-chained-push.py` | `PreToolUse` (Bash) | warns, never blocks, when a `git push` is chained after another command with `&&`, `;`, or `\|\|`, piped onward with `\|`, or suffixed by a redirection (`>`, `>>`, or an fd form like `2>&1`). A push guard such as `no-clobbering-push.py` parses the WHOLE command text for a push rather than the isolated segment, so a trailing `2>&1` hands the parser a bare `2` sitting where a commit-ish token would sit in other shapes, and a chained prefix reads as part of the same invocation; a refused chain runs NOTHING, which the refusal naming only the push invites the author to misread as the prefix having succeeded. Measured on Lacaedemon/sparta, 2026-09-05: three refusals in one session |
-| `warn-generated-file-stale.py` | `PreToolUse` (Bash) | warns, never blocks, when a `git push` changes a generated file's SOURCE while the repo's own generator reports its output stale. Runs `scripts/gen-hooks-plugin.py --check` and consumes its exit status rather than re-deriving the comparison, per `algorithmatize-checks`. The gap it closes is timing rather than detection: `validate.yml` runs the same check, so the mismatch is already caught -- minutes later, in CI, having spent a review round. Silent unless the push's own diff touches the source, so drift the push did not cause does not fire it. Added after ai-config#3524 pushed a hand-edited `hooks/hooks.json` and went red on both `validate` runs |
+| `warn-generated-file-stale.py` | `PreToolUse` (Bash) | warns, never blocks, when a `git push` changes a generated file's SOURCE while the repo's own generator reports its output stale. Watches `skills/` and `shared/`, the sources of `docs/topic-map.md`: runs `scripts/gen-topic-map.py --check` and consumes its exit status rather than re-deriving the comparison, per `algorithmatize-checks`. The gap it closes is timing rather than detection: `validate.yml` runs the same check, so the mismatch is already caught -- minutes later, in CI, having spent a review round. Silent unless the push's own diff touches the source, so drift the push did not cause does not fire it. Added after ai-config#3524 pushed an edited source without its generated copy (since removed, ai-config#3950) and went red on both `validate` runs |
 | `no-underived-required-check.py` | `PreToolUse` (Bash) | warns, never blocks, when a `gh api` command sets required status checks on a repository or organization ruleset, or on classic branch protection. A context string is matched against a check-run name exactly, so one no workflow emits sits as `Expected` forever and blocks every merge, silently. Detects lexical shapes only, so its silence is never evidence that contexts were derived. Carries no discharge condition: every candidate (a run-jobs read, a branch-scoped `gh run list`, any transcript scan) was satisfiable by a pull request's own run or by typing the string |
 | `flag-aborted-patch-script.py` | `PreToolUse` (Bash) | warns, never blocks, before a `git commit` when a file-writing command earlier in the same commit window ended in a Python traceback and no later writing command has run clean. A traceback means the script STOPPED, so every edit after the raise silently did not happen and leaves no trace -- no error, no empty diff, no failing check -- while the edits that did land look correct. Cleared only by a later clean command whose WRITING segments name every path the failed one did, so repairing one of three files does not discharge the warning for the other two, and an announcing segment (an `echo` summary listing the files it believes were fixed) never contributes a path of its own, so a command that only announces clears nothing. Its presence also disables the whole-command fallback that recovers a heredoc's targets, so re-running a heredoc'd patch script AND echoing a summary clears nothing either, even though it genuinely rewrote every target. What still clears is a command whose writer segments name the paths themselves (a `sed` per file), summary line or not. Paths are recognized by file extension, so a failed command naming only extensionless targets records none and clears on the next write -- erring toward clearing, which for a warn-only guard beats warning forever. Decides `git commit` from argv via `scripts/lib/shellcmd.py`, so `git commit-tree` and a quoted mention in an `echo` cannot trip it; excludes commands composed only of read-only programs, so a `grep` for these very patterns is not read as a write; and a REJECTED commit does not close the window |
 | `flag-dispatch-over-uncommitted.py` | `PreToolUse` (Agent\|Task\|Workflow) | warns, never blocks, when a write-capable `Agent` launch targets a worktree that already holds uncommitted work, or a `Workflow` starts over a dirty cwd with no `isolation` in its script. The agent cannot distinguish your changes from its own scratch edits: a review agent permitted to mutate files "provided it restores them" resolved that with `git checkout -- .` and destroyed a round of verified fixes. Candidate paths are every absolute path named in the prompt (a cross-repo dispatch identifies its target there, and the incident's target was in a different repo from the cwd) plus the session cwd. Untracked-only dirt does NOT trigger it: `git checkout -- .` cannot destroy untracked files, so warning about a stray log would cite a mechanism inapplicable to what triggered it. Silent on any `isolation` value (`worktree` gets a fresh tree, `remote` runs elsewhere) and on a brief declaring the agent read-only in unscopeable terms -- a bare "do not edit" is not enough, since "do not edit the tests, only the source" narrows rather than forbids. Also warns, read-only briefs included, when the brief names `git diff origin/<base>` and that diff is empty, since a review of nothing comes back clean (#3118) |
@@ -1215,20 +1198,9 @@ Neither reaches anyone else before merge --- a branch's `hooks/hooks.json`
 never reaches a consumer, and `--fix` only edits the running machine --- so the
 *script* existing is harmless while merging its entry is activation.
 
-**`hooks/hooks.json` has a generated mirror, and registering in one without the other fails CI.**
-`plugins/ai-config-hooks/hooks/hooks.json` is generated from it by `scripts/gen-hooks-plugin.py`, and `validate` runs that script with `--check`.
-So the registration step is two files, not one:
-
-```bash
-python3 scripts/gen-hooks-plugin.py          # regenerate the mirror
-python3 scripts/gen-hooks-plugin.py --check  # confirm; exits 1 when out of sync
-```
-
 Register a Python hook as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_live.py" <name>.py`.
-`scripts/gen-hooks-plugin.py` stops on a Python command in any other form, since Windows would otherwise decode the payload in its ANSI code page ([#5468](https://github.com/Morrison-Lab/ai-config/issues/5468)),
+`scripts/check-hook-catalog.py` fails on a Python command in any other form, since Windows would otherwise decode the payload in its ANSI code page ([#5468](https://github.com/Morrison-Lab/ai-config/issues/5468)),
 and a cloud thread would otherwise keep a fixed hook's old behaviour until a restart ([#6401](https://github.com/Morrison-Lab/ai-config/issues/6401)).
-
-Never hand-edit the generated copy --- run the script, which is also the fix when `--check` fails.
 
 Worth stating here rather than leaving to the check, because the check is the only thing that says so and it speaks after a push.
 The paragraphs above describe `hooks/hooks.json` as *the* plugin activation path, which reads as complete;

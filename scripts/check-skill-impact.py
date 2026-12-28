@@ -113,7 +113,7 @@ def self_test():
     check("hook helper alone passes", code([("A", "hooks/_lib.py")]), 0)
     check("check script alone fails", code([("A", "scripts/check-x.py")]), 1)
     check("gha-check script alone fails", code([("M", "scripts/gha-check-x.py")]), 1)
-    check("other script passes", code([("M", "scripts/gen-hooks-plugin.py")]), 0)
+    check("other script passes", code([("M", "scripts/gen-topic-map.py")]), 0)
     check("deleted fragment alone passes", code([("D", "shared/workflow/old.md")]), 0)
     check("rename into a fragment counts", code([("R090", "shared/workflow/new.md")]), 1)
     check("deleted skill is not an update", code([frag, ("D", "skills/old/SKILL.md")]), 1)

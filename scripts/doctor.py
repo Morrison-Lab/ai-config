@@ -441,9 +441,7 @@ def read_settings(path: Path) -> tuple[Dict[str, Any], Optional[str]]:
 def settings_scope_paths(home: Path) -> List[Path]:
     """Return the `enabledPlugins` settings files to read, highest scope first.
 
-    Local, then project, then user, matching the *scope walk* in
-    `plugins/ai-config-hooks/run-hook.sh`. The walk is the only part the two
-    share; each reads a file differently -- see `resolve_plugin_enabled`.
+    Local, then project, then user.
     The project root is `CLAUDE_PROJECT_DIR` when the harness exports it,
     and this checkout otherwise.
     """
@@ -469,18 +467,6 @@ def resolve_plugin_enabled(home: Path) -> tuple[Optional[bool], Optional[Path], 
     first file that names an entry decides and an explicit `false` there is
     final. Within one file any truthy `ai-config@*` entry counts, since a
     second marketplace's copy loads the same plugin.
-
-    Only the scope walk is shared with `plugins/ai-config-hooks/run-hook.sh`,
-    which parses nothing: it greps the raw file text and takes the *first*
-    match of `"ai-config@...": true|false` wherever it lands. That diverges
-    from this function twice. Within `enabledPlugins` the two disagree on
-    `{"ai-config@Morrison-Lab": false, "ai-config@other": true}`: this reads
-    the plugin as enabled, the runner as disabled. And the runner's match
-    need not be an entry at all -- a commented-out
-    `// "ai-config@Morrison-Lab": true`, or one inside any other object,
-    reads as enabled there while this function, which strips comments and
-    reads `enabledPlugins` only, does not see it.
-    See `memories/claude-code-settings.md`.
 
     Two scopes above these three stay unread, so the answer can still be
     wrong in both directions: a managed-settings `false` over a walked

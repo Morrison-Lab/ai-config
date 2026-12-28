@@ -7,6 +7,7 @@ diff paths rather than a mocked stand-in.
 
 Run: python3 hooks/test-warn-generated-file-stale.py hooks/warn-generated-file-stale.py
 """
+import importlib.util
 import json
 import os
 import subprocess
@@ -22,7 +23,7 @@ HOOK = os.path.realpath(sys.argv[1])
 
 GENERATOR = '''#!/usr/bin/env python3
 import sys
-src = open("src.json").read()
+src = open("src/in.json").read()
 out = open("out.json").read() if __import__("os").path.exists("out.json") else ""
 if "--check" in sys.argv:
     sys.exit(0 if src == out else 1)
@@ -37,10 +38,11 @@ def build_repo(source_edited, regenerated, only_output_edited=False, no_generato
     run("git", "config", "user.email", "t@example.com")
     run("git", "config", "user.name", "t")
     os.makedirs(os.path.join(d, "scripts"), exist_ok=True)
+    os.makedirs(os.path.join(d, "src"), exist_ok=True)
     if not no_generator:
         with open(os.path.join(d, "scripts", "gen.py"), "w", encoding="utf-8") as fh:
             fh.write(GENERATOR)
-    for name in ("src.json", "out.json"):
+    for name in (os.path.join("src", "in.json"), "out.json"):
         with open(os.path.join(d, name), "w", encoding="utf-8") as fh:
             fh.write('{"a": 1}')
     run("git", "add", "-A")
@@ -56,7 +58,7 @@ def build_repo(source_edited, regenerated, only_output_edited=False, no_generato
         run("git", "commit", "-qm", "drift")
         return d
     if source_edited:
-        with open(os.path.join(d, "src.json"), "w", encoding="utf-8") as fh:
+        with open(os.path.join(d, "src", "in.json"), "w", encoding="utf-8") as fh:
             fh.write('{"a": 2}')
         if regenerated:
             with open(os.path.join(d, "out.json"), "w", encoding="utf-8") as fh:
@@ -72,8 +74,8 @@ def warned(d, command):
     env = dict(os.environ, PYTHONPATH=os.path.join(
         os.path.dirname(os.path.dirname(os.path.realpath(HOOK))), "scripts", "lib"))
     patched = open(HOOK, encoding="utf-8").read().replace(
-        '("hooks/hooks.json", [sys.executable, "scripts/gen-hooks-plugin.py", "--check"]),',
-        '("src.json", [sys.executable, "scripts/gen.py", "--check"]),',
+        '(("skills/", "shared/"), [sys.executable, "scripts/gen-topic-map.py", "--check"]),',
+        '(("src/",), [sys.executable, "scripts/gen.py", "--check"]),',
     ).replace('"origin/HEAD", "origin/main"', '"main", "main"'
     ).replace('"@{upstream}", ', '')
     hook_copy = os.path.join(d, "hook.py")
@@ -123,6 +125,16 @@ def main():
         else:
             print(f"FAIL: {label} (expected warn={expected}, got {got})")
             failures += 1
+    # The live entry must name files that exist, or the hook is silent forever.
+    root = os.path.dirname(os.path.dirname(HOOK))
+    spec = importlib.util.spec_from_file_location("stale_hook", HOOK)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    for sources, argv in module.GENERATED:
+        missing = [p for p in (*sources, argv[1]) if not os.path.exists(os.path.join(root, p))]
+        print(f"{'FAIL' if missing else 'PASS'}: {argv[1]} and its sources exist {missing or ''}")
+        failures += bool(missing)
+        passes += not missing
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0
 

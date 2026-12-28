@@ -4,16 +4,16 @@ running its generator.
 
 ## The incident
 
-Morrison-Lab/ai-config, 2026-09-10 (#3524): `hooks/hooks.json` was hand-edited
-and pushed. That file has a generated companion,
-`plugins/ai-config-hooks/hooks/hooks.json`, produced by
-`scripts/gen-hooks-plugin.py`. Both `validate` runs went red on the mismatch,
-and the review round was spent on a defect the repo's own generator would have
-prevented in one command.
+Morrison-Lab/ai-config, 2026-09-10 (#3524): a source file was hand-edited and
+pushed without running its generator. Both `validate` runs went red on the
+mismatch, and the review round was spent on a defect the repo's own generator
+would have prevented in one command. That generated file is gone (#3950);
+`docs/topic-map.md`, written by `scripts/gen-topic-map.py` from `skills/` and
+`shared/`, has the same shape.
 
 ## Why a guard rather than a rule
 
-The repo already owns the instrument -- `gen-hooks-plugin.py --check` exits
+The repo already owns the instrument -- `gen-topic-map.py --check` exits
 non-zero on exactly this mismatch, and `validate.yml` runs it. The gap is
 purely one of *timing*: the verdict arrives from CI minutes after the push,
 having spent a review round, when the same verdict was available locally
@@ -43,10 +43,11 @@ if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import context_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
 
-# (source path, generator argv) -- the generator must support a --check mode
-# that exits non-zero when its output is stale.
+# (source paths, generator argv) -- a path ending in `/` covers every file under
+# it. The generator must support a --check mode that exits non-zero when its
+# output is stale.
 GENERATED = [
-    ("hooks/hooks.json", [sys.executable, "scripts/gen-hooks-plugin.py", "--check"]),
+    (("skills/", "shared/"), [sys.executable, "scripts/gen-topic-map.py", "--check"]),
 ]
 
 _ENV = r"""(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S*)\s+)*"""
@@ -79,6 +80,11 @@ def pushed_paths(root):
     return set()
 
 
+def covers(sources, path):
+    """True when `path` is one of `sources`, or lies under one ending in `/`."""
+    return any(path == s or (s.endswith("/") and path.startswith(s)) for s in sources)
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -100,8 +106,9 @@ def main() -> int:
         return 0
 
     stale = []
-    for source, argv in GENERATED:
-        if source not in changed:
+    for sources, argv in GENERATED:
+        source = next((p for p in sorted(changed) if covers(sources, p)), None)
+        if source is None:
             continue
         # This plugin's hooks fire in EVERY repo the session touches, and
         # GENERATED names ai-config's own generator. Without this check a

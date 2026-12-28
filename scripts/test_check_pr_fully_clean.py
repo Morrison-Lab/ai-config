@@ -2628,6 +2628,11 @@ def main() -> int:
     for _text in (
         "The code that handles retries is broken.",
         "The parser for config files is still wrong.",
+        "The code that checks for errors is broken.",
+        "The parser crashes on fixed-width input.",
+        "The pool leaks a handle in the fixed-size allocator.",
+        "\n\n- But the cache is never cleared.",
+        "\n\n> However, the cache is never cleared.",
         "The parser crashes \u2014 the unit test is fixed.",
         "The parser crashes - the unit test is fixed.",
         "The parser crashes: the unit test is fixed.",
@@ -2646,6 +2651,8 @@ def main() -> int:
         "The test that finds memory leaks passes.",
         "The review looked for memory leaks.",
         "It reports a link that is broken.",
+        "The parser crashes on fixed-width input before this change.",
+        "\n\n- Still reads well.\n- Docs match the code.",
         "\n\n## Summary\nThe lexer is broken.",
     ):
         check(
@@ -2671,6 +2678,13 @@ def main() -> int:
     checker._unresolved_finding_pattern("### Issues: None\nall good here\n" * 4000)
     check(
         "a 124 KB paragraph of negated headings is scanned in under 6 s (#5401)",
+        time.monotonic() - _t0 < 6.0,
+    )
+    # With no heading above them, each label once walked back to the start.
+    _t0 = time.monotonic()
+    checker._unresolved_finding_pattern("**Nits**\n\nNone.\n\n" * 4000)
+    check(
+        "4,000 negated bold labels with no heading are scanned in under 6 s (#5389)",
         time.monotonic() - _t0 < 6.0,
     )
     unbolded_nwn = "### Verdict\nNeeds more work\n\nNone are blocked.\n"

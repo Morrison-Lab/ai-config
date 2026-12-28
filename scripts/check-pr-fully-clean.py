@@ -72,6 +72,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import functools
 import hashlib
 import json
 import os
@@ -4000,7 +4001,7 @@ _DEFECT_PREDICATE = (
 _DEFECT_SETTLED = (
     r"(?:(?!\b(?:and|but|while|though|not|never|cannot|until|once|\w+n't)\b"
     r"|\s-{1,3}\s)[^.!?;:,\u2013\u2014])*\b(?:fixed|resolved|before\s+this"
-    r"|without\s+(?:this|the)\s+(?:fix|change|commit|pr))\b"
+    r"|without\s+(?:this|the)\s+(?:fix|change|commit|pr))\b(?!-)"
 )
 # "The code that handles retries is broken": the words after the noun say which
 # one is meant. Only a stated condition counts after them, since "leaks" there
@@ -4009,7 +4010,7 @@ _DEFECT_SETTLED = (
 _NARROWED_SUBJECT = (
     r"(?:" + _CLAUSE_WORD + r"\s+){1,4}"
     r"(?:for|(?:that|which|who)(?!\s+(?:the|an?|it|its|this|these|those|some)\b))\s+"
-    r"(?:" + _CLAUSE_WORD + r"\s+){1,8}?"
+    r"(?:(?:for|" + _CLAUSE_WORD + r")\s+){1,8}?"
 )
 _DEFECT_CLAUSE = re.compile(
     r"(?:[.!?;:,)\u2013\u2014]|\s-{1,3})[*_)\]\"']{0,4}\s+"
@@ -4019,12 +4020,27 @@ _DEFECT_CLAUSE = re.compile(
     + r"(?!" + _DEFECT_SETTLED + r")",
     re.IGNORECASE,
 )
+# A list item or a quote needs one of the plain contrast words, because one
+# that opens with "Still" or "Otherwise" is often harmless.
 _NEXT_PARAGRAPH_CONTRAST = re.compile(
-    r"\s*(?:#+[^\n]*\n\s*)?(?!" + _BLOCK_START + r")" + _MARKER_OPENERS
-    + r"(?:" + _CONTRAST_MARKERS + r")" + _WORD_END,
+    r"\s*(?:#+[^\n]*\n\s*)?(?:(?!" + _BLOCK_START + r")" + _MARKER_OPENERS
+    + r"(?:" + _CONTRAST_MARKERS + r")"
+    r"|" + _BLOCK_START + _MARKER_OPENERS
+    + r"(?:but|however|though|although|except))" + _WORD_END,
     re.IGNORECASE,
 )
 _ATX_HEADING = re.compile(r"^ {0,3}(#{1,6})(?=[ \t])[^\r\n]*", re.MULTILINE)
+
+
+@functools.lru_cache(maxsize=4)
+def _heading_levels(text: str) -> Tuple[List[int], List[int]]:
+    """Return the start and the level of each heading in *text*.
+
+    Cached, so that a body with many negated labels is read for headings once.
+    """
+    headings = list(_ATX_HEADING.finditer(text))
+    return ([heading.start() for heading in headings],
+            [len(heading.group(1)) for heading in headings])
 
 
 def _enclosing_heading_level(text: str, start: int) -> int:
@@ -4034,15 +4050,9 @@ def _enclosing_heading_level(text: str, start: int) -> int:
     so that a level 4 to 6 heading below it reads as part of that label's text
     and a higher one as a new section.
     """
-    end = start
-    while True:
-        line = text.rfind("\n", 0, end) + 1
-        heading = _ATX_HEADING.match(text, line)
-        if heading:
-            return len(heading.group(1))
-        if line == 0:
-            return 3
-        end = line - 1
+    starts, levels = _heading_levels(text)
+    above = bisect.bisect_right(starts, start)
+    return levels[above - 1] if above else 3
 
 
 def _section_end(text: str, start: int, limit: int, level: int) -> int:

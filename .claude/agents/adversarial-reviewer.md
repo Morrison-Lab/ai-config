@@ -941,6 +941,13 @@ Read the transcript and the PR's check runs yourself;
 do not report the output of `hooks/no-idle-stop-with-open-pr.py` as your finding.
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#never-end-a-turn-on-an-idle-pr-with-nothing-to-wake-you) (ai-config#6506).
 
+## Parked pull request left out of the monitoring pass
+
+On a project-thread transcript, list the open PRs that the thread owned with `python3 scripts/open-prs-by-thread.py --thread <id> --mergeable`,
+and flag each one that a monitoring pass did not read, and each one with a merge conflict (`dirty`) that the thread neither fixed nor reported.
+A PR parked for a person or a plugin update counts.
+See [`monitor-scoped-open-prs`](../../shared/workflow/monitor-scoped-open-prs.md#re-query-at-every-wake).
+
 ## Turns ended with an open checklist step
 
 On a project-thread transcript, find each turn that ended while the thread's latest checklist still had an unstarted or in-progress step.

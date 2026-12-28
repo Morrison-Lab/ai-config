@@ -129,6 +129,9 @@ A relayed card tap was not enough on 2026-12-17: auto mode refused the create un
    lads and vcods each said they were `qwt`, a website template, for weeks,
    so agents did not treat them as notes repositories
    ([ai-config#7706](https://github.com/Morrison-Lab/ai-config/issues/7706)).
+   Add `CLAUDE.md` to the `files:` list of its `check-template-identity.yml` when it is missing there,
+   so the check catches a section left behind
+   ([qwt#280](https://github.com/Morrison-Lab/qwt/issues/280)).
    Add a new notes repository to `scripts/lib/notes_repos.py` in ai-config
    and to the registry in [`send-notes`](../send-notes/SKILL.md) too,
    since the hooks and checkers for notes read that list.

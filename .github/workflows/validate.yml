@@ -139,6 +139,9 @@ jobs:
       - name: Run check-pr-section-links tests
         # ai-config#6291: a notes-repo PR description links each changed preview section.
         run: python3 scripts/test_check_pr_section_links.py
+      - name: Run open-prs-by-thread tests
+        # ai-config#7706: a parked PR's merge conflict shows in the list of a thread's open PRs.
+        run: python3 scripts/test_open_prs_by_thread.py
       - name: Run cancel-superseded tests
         # ai-config#6693, #4889: cancel superseded GitHub runs and GitLab pipelines.
         run: python3 scripts/test_cancel_superseded.py

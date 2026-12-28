@@ -14,6 +14,7 @@ Standard library only, since hooks load it on every matching tool call.
 COURSE_NOTES = frozenset({
     "mcs", "mds", "lads", "vcods", "pds", "sds", "lds", "rme",
     "ids", "itds", "acc", "win", "cie", "dds", "dsc", "ifp",
+    "afl", "dsa",
 })
 
 # Rule and practice guides, which are rendered sites too.

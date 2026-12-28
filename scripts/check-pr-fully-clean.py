@@ -1689,6 +1689,10 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
                 f"'{conclusion}'")
 
     unread = sum("annotation(s) not yet read" in i for i in issues)
+    if unread:
+        gate_note = _gate_list_note(repo, sha)
+        if gate_note:
+            issues.append(gate_note)
     if unread > UNREAD_RUNS_BUDGET_THRESHOLD:
         issues.append(_core_budget_note(unread, repo, sha))
     marked_read = [
@@ -1760,6 +1764,44 @@ def _missing_disposition_issue(count: int, sha: str) -> str:
         f"`{DISPOSITION_MARKER} {sha[:7]}:` that names each warning or "
         "failure annotation as fixed or as a false positive, with the reason, "
         "and may group routine notices, then rerun (ai-config#4893)")
+
+
+# The marker gha's annotation-gate puts on the first line of its check run's
+# output.text, and the line that lists the check-run ids (gha#2295, gha#3080).
+GATE_LIST_MARKER = "<!-- annotation-gate-list -->"
+GATE_IDS_RE = re.compile(r"^Check-run ids: ([\d,]+)\s*$", re.MULTILINE)
+
+
+def gate_list_ids(text: str, sha: str) -> Optional[str]:
+    """The ids line of an annotation-gate list written for `sha`, or None.
+
+    None when the text is not such a list, names another head, or says rows
+    were omitted, since a cut list does not name every annotation.
+    """
+    first = (text or "").split("\n", 1)[0]
+    if not first.startswith(f"{GATE_LIST_MARKER} head={sha}") or "more row(s) omitted" in text:
+        return None
+    m = GATE_IDS_RE.search(text)
+    return m.group(1) if m else None
+
+
+def _gate_list_note(repo: str, sha: str) -> Optional[str]:
+    """A NOTE pointing at the annotation-gate check run's list for this head, if one exists (ai-config#7693)."""
+    try:
+        data = json.loads(fetch(["gh", "api",
+                                 f"repos/{repo}/commits/{sha}/check-runs?check_name=annotation-gate&per_page=100"]))
+    except (RuntimeError, PayloadError, ValueError) as exc:
+        return f"NOTE: the annotation-gate check run could not be read ({type(exc).__name__}: {exc})"
+    # A cloud payload answers every check-runs read with all of the head's runs,
+    # so filter by name here too.
+    gates = [c for c in data.get("check_runs") or [] if c.get("name") == "annotation-gate"]
+    for cr in sorted(gates, key=lambda c: c.get("id") or 0, reverse=True):
+        ids = gate_list_ids((cr.get("output") or {}).get("text") or "", sha)
+        if ids:
+            return (f"NOTE: the annotation-gate check run on this head lists every annotation in its details "
+                    f"({cr.get('html_url')}): read that table instead of running the batch reader, "
+                    f"then pass `--annotations-read {ids}` (ai-config#7693)")
+    return None
 
 
 # Above this many unread annotation runs, name the shared core budget (ai-config#5045).

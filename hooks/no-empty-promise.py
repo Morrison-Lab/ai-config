@@ -182,6 +182,17 @@ _SUBJ_OBJ = r"(?:me|us)"
 _MODAL = (r"(?:" + _APOS + r"ll|\s+will|\s+shall|\s+am\s+going\s+to|"
           + _APOS + r"m\s+going\s+to)")
 _NEG = r"(?:\s+won" + _APOS + r"?t|\s+will\s+not)"
+# A promise with no "I" in it: the subject is something only the agent writes
+# ("From here on, every reply links evidence", ai-config#5597). A PR counts only
+# as "my PRs", since "every PR runs the check" describes CI. "will be" and the
+# words in _NOT_OURS mark a statement about a hook or a filter, not a promise.
+_WHEN = (r"(?:going\s+forward|from\s+now\s+on|from\s+here\s+on(?:\s+out)?"
+         r"|henceforth)")
+_OUTPUT = r"(?:repl(?:y|ies)|posts?|messages?|reports?|recaps?|comments?|answers?)"
+_OURS = (r"(?:(?:every|each)\s+(?:one\s+)?(?:of\s+my\s+)?" + _OUTPUT
+         + r"|(?:all\s+(?:of\s+)?)?my\s+(?:" + _OUTPUT + r"|prs?|pull\s+requests?))")
+_NOT_OURS = (r"(?:that|which|who|the|from|in|on|to|by|with|without|is|are|was|were"
+             r"|gets?|goes|go|triggers?|starts?|needs?|has|have|will\s+(?:be|get|need|trigger|start))")
 
 # Three kinds of forward commitment, split because they owe DIFFERENT
 # mechanisms.
@@ -210,6 +221,12 @@ _RULE_SRC = r"""(
       [^.!?\n]{0,80}?
       (?:going\s+forward|from\s+now\s+on|from\s+here\s+on(?:\s+out)?
        |henceforth|in\s+(?:the\s+)?future|next\s+time)
+
+    # The same generalizer with the agent's own output as the subject.
+    | \b""" + _WHEN + r""",?\s+(?:""" + _OURS + r"""\s+(?!""" + _NOT_OURS + r"""\b)[a-z]
+         |""" + _OUTPUT + r"""\s+will\s+(?!(?:be|get|need|trigger|start)\b))
+    | \b""" + _OURS + r"""\s+will\s+(?!(?:be|get|need|trigger|start)\b)
+      [^.!?\n]{0,80}?\b""" + _WHEN + r"""\b
 
     # "always"/"never" bound directly to the modal. The lookahead drops
     # capability statements -- "I'll never be able to know" is a limitation,

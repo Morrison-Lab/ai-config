@@ -122,6 +122,20 @@ asked only to "give the landing page ... a dark mode", a session made the Pages 
 The user replied `daytb`, handing the decision back.
 Calling that follow-up the same feature is the session's inference from that reply, not the user's words.)
 
+## A follow-up found during the task
+
+A task often shows the next piece of work, such as the same defect in other files.
+File its issue and open its pull request in the same stride, then report both in the past tense.
+Don't list it as optional, and don't wait for a go-ahead ([ai-config#4625](https://github.com/Morrison-Lab/ai-config/issues/4625)).
+The work stays in its own issue and pull request, so the current one keeps its scope.
+Two kinds of follow-up stop at the issue: work the user has not authorized, such as a change to what readers see, and a pass over many files, which waits for the user to ask for it.
+
+Measure the scope with a command before you write the issue.
+[macros#243](https://github.com/Morrison-Lab/macros/issues/243) said "about 70 forms", and the true count was 248.
+
+- **Do:** write "the same bug was in the second script, so I filed it and opened its pull request", with both links.
+- **Don't:** end a recap with "optional follow-up: fix the second script".
+
 ## Relationship to `report-mistakes-proactively`
 
 [`report-mistakes-proactively`](report-mistakes-proactively.md)'s "Offering to

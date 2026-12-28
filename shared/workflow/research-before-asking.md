@@ -58,6 +58,18 @@ On 2026-11-12 a coordinator said that it could not see each thread's live model,
 - **Don't:** name one computer's route in a brief.
   Cite the access page, which covers each computer.
 
+## Search before saying that a feature does not exist
+
+Before telling the user that an API, a flag or a feature does not exist, or that you know of none, search online for it, and say what you searched.
+On 2026-11-03 a session told Ezra "I know of no REST call for it" about GitHub's "relates to" link between issues.
+Ezra asked "did you search online?", and one search found the GraphQL `addRelatesTo` mutation in GitHub's docs ([ai-config#4917](https://github.com/Morrison-Lab/ai-config/issues/4917)).
+`hooks/no-stuck-without-ai-config-search.py` denies such a message with no web search, docs fetch or `--help` since the user's last message.
+It leaves "not supported" and "cannot be done" to you and the reviewer, since ordinary reports use both.
+
+- **Do:** write "GitHub's REST docs list no call for this, and its GraphQL docs have `addRelatesTo`".
+- **Do:** when a route is blocked here, such as GraphQL in a cloud session, say that it is blocked, and find a session that has it.
+- **Don't:** read a blocked route, or your own memory, as proof that the feature is missing.
+
 ## Count Claude among the models you can run
 
 When a task needs a model to answer, compare against or grade with, the session's own model is already available: an `Agent` call with `model` set runs Claude with no key, credit or network change.

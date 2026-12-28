@@ -10216,6 +10216,20 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
             "<details>\n- **Comments generated:** 0５\n</details>"
         ) != "clean",
     )
+    # ai-config#3912: a numeral outside Unicode's `Nd` category (a superscript
+    # two or five, a Roman numeral) beside the count makes it unreadable, so it
+    # must not be read as the zero next to it. The plain "0" is the control.
+    for _count, _want in [("0", True)] + [
+            (shape.replace("N", numeral), False)
+            for numeral in ("\u00b2", "\u2075", "\u2160")
+            for shape in ("0N", "0 N", "N0")]:
+        check(
+            f"copilot_verdict: legacy count {_count!a} is clean: {_want} (#3912)",
+            (checker.copilot_verdict(
+                "### \U0001f7e2 Approval recommended\n\n"
+                f"<details>\n- **Comments generated:** {_count}\n</details>"
+            ) == "clean") == _want,
+        )
     check(
         "copilot_verdict: a v2 'Findings:' count immediately followed by "
         "a full-width digit is not read as a complete zero count",

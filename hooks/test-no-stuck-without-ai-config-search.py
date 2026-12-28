@@ -48,6 +48,13 @@ NOTICE = [user("tag it"), tool("Grep", pattern="tag", path="/home/user/ai-config
           user("[SYSTEM NOTIFICATION - NOT USER INPUT]\n<task-notification>done</task-notification>")]
 STALE = [tool("Grep", pattern="tag", path="/home/user/ai-config"), user("now tag it")]
 
+WEB = [user("add it"), tool("WebSearch", query="github relates to issue API")]
+FETCHED = [user("add it"), tool("WebFetch", url="https://docs.github.com/en/graphql")]
+HELPED = [user("add it"), tool("Bash", command="gh issue edit --help")]
+GH_ONLY = [user("add it"), tool("Bash", command="gh api repos/o/r/issues/1")]
+OLD_WEB = [tool("WebSearch", query="x"), user("add it")]
+NO_CALL = "I know of no REST call for it, so the link stays as text."
+
 STUCK_TEXT = ("I couldn't create the v1.1.0 tag. Please create it yourself.\n\n"
               "Here is every route I tried from here:")
 
@@ -87,6 +94,21 @@ CASES = [
     ("no Canvas credentials", "I do not have any Canvas credentials here.", NO_SEARCH, True),
     ("tokens to spend", "I don't have enough tokens for a second pass.", NO_SEARCH, False),
     ("can't see, no cue", "I can't see a reason to change it.", NO_SEARCH, False),
+    ("the 2026-11-03 message, no search (#4917)", NO_CALL, NO_SEARCH, True),
+    ("an ai-config search is no web search (#4917)", NO_CALL, SEARCHED, True),
+    ("a gh api call is no web search (#4917)", NO_CALL, GH_ONLY, True),
+    ("a web search before the last message (#4917)", NO_CALL, OLD_WEB, True),
+    ("after a web search (#4917)", NO_CALL, WEB, False),
+    ("after a docs fetch (#4917)", NO_CALL, FETCHED, False),
+    ("after --help (#4917)", NO_CALL, HELPED, False),
+    ("don't know of any (#4917)", "I don\u2019t know of any way to set it.", NO_SEARCH, True),
+    ("there is no API for (#4917)", "There is no public API for that setting.", NO_SEARCH, True),
+    ("there's no such flag (#4917)", "There's no such flag to skip it.", NO_SEARCH, True),
+    ("doesn't have an endpoint (#4917)", "GitHub doesn't have an endpoint for this.", NO_SEARCH, True),
+    ("a web search does not back a stuck claim", STUCK_TEXT, WEB, True),
+    ("no API call was made (#4917)", "There is no API call to repeat.", NO_SEARCH, False),
+    ("no open pull request (#4917)", "There is no open pull request for that issue.", NO_SEARCH, False),
+    ("no flag raised (#4917)", "There is no flag on the head.", NO_SEARCH, False),
     ("someone else's access", "Students don't have access to the grading repository.", NO_SEARCH, False),
 ]
 

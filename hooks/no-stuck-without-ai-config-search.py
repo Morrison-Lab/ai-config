@@ -23,10 +23,19 @@ api search over Morrison-Lab/ai-config. Listing a folder or reading one file,
 with any tool, is no search (ai-config#6548). Text that the harness injects does
 not count as the user's message.
 
+Denies in the same way a message that says an API or a feature does not exist
+("I know of no REST call for it", "there is no API for that"; ai-config#4917),
+unless the transcript shows a look outside since the user's last message: a
+WebSearch, a WebFetch, a curl, or a command's --help. A gh api call does not
+count, since nearly every session makes one for another reason.
+"Not supported" and "cannot be done" are left to the reviewer: they are too
+common in ordinary reports to deny.
+
 Writer instruction: before saying you are stuck, or that a token, a login or a
 view is missing, search ai-config's skills, shared/ and memories/ for it and try
-what they document.
-Reviewer instruction: flag a hand-off, a "blocked" report or a missing-access
+what they document. Before saying that an API or a feature does not exist, search
+online for it and say what you searched.
+Reviewer instruction: flag a nonexistence claim with no search behind it, and a hand-off, a "blocked" report or a missing-access
 claim with no ai-config search behind it.
 
 ALLOW_STUCK_WITHOUT_AICONFIG_SEARCH=1 overrides, but only from the environment the
@@ -74,6 +83,20 @@ STUCK_PATTERNS = [
     r"I\s+(?:can['\u2019]t|cannot|can\s+not)\s+see\b[^.\n]*\bfrom\s+here",
 ]
 STUCK = re.compile(r"\b(?:" + "|".join(STUCK_PATTERNS) + ")", re.I)
+# A claim that an API or a feature does not exist, or that none is known. On
+# 2026-11-03 "I know of no REST call for it" was wrong, and one search showed it.
+FEATURE = (r"(?:APIs?(?!\s+(?:keys?|tokens?|calls?|errors?)\b)|endpoints?|REST\s+(?:calls?|routes?)"
+           r"|(?:GraphQL\s+)?mutations?|webhooks?|(?:CLI\s+)?flags?)")
+ABSENT_PATTERNS = [
+    r"I\s+know\s+of\s+no",
+    r"I\s+(?:don['\u2019]t|do\s+not)\s+know\s+of\s+(?:an?|any)",
+    r"there(?:['\u2019]s|\s+is|\s+are)\s+no\s+(?:such\s+)?(?:[\w-]+\s+){0,2}?" + FEATURE +
+    r"\s+(?:for|to|that|which)",
+    r"(?:doesn['\u2019]t|does\s+not)\s+(?:have|offer|provide|expose)\s+(?:an?|any)\s+"
+    r"(?:[\w-]+\s+){0,2}?" + FEATURE + r"\s+(?:for|to|that|which)",
+]
+ABSENT = re.compile(r"\b(?:" + "|".join(ABSENT_PATTERNS) + r")\b", re.I)
+OUTSIDE_CMD = re.compile(r"\bcurl\s|\s--help\b")
 CODE = re.compile(r"```.*?```|~~~.*?~~~|`[^`\n]*`", re.S)
 AICONFIG = re.compile(r"ai-config|plugins/cache|plugins/marketplaces", re.I)
 SEARCH_CMD = re.compile(r"\b(?:grep|rg|search/code)\b")
@@ -87,8 +110,8 @@ def user_text(tool_input: dict) -> str:
     return "\n".join(p for p in parts if isinstance(p, str))
 
 
-def stuck_phrase(text: str):
-    match = STUCK.search(CODE.sub(" ", text))
+def phrase(pattern: re.Pattern, text: str):
+    match = pattern.search(CODE.sub(" ", text))
     return match.group(0) if match else None
 
 
@@ -107,7 +130,18 @@ def is_aiconfig_search(block: dict) -> bool:
     return False
 
 
-def searched_since_last_user(transcript_path: str) -> bool:
+def is_outside_search(block: dict) -> bool:
+    if block.get("type") != "tool_use":
+        return False
+    name = str(block.get("name") or "")
+    args = block.get("input") or {}
+    if name in ("WebSearch", "WebFetch"):
+        return True
+    return (name == "Bash" and isinstance(args, dict)
+            and bool(OUTSIDE_CMD.search(str(args.get("command") or ""))))
+
+
+def searched_since_last_user(transcript_path: str, is_search) -> bool:
     from transcript_meta import is_real_user_turn
 
     entries = []
@@ -124,18 +158,22 @@ def searched_since_last_user(transcript_path: str) -> bool:
     for entry in entries[last_user + 1:]:
         content = (entry.get("message") or {}).get("content")
         if isinstance(content, list) and any(
-                isinstance(b, dict) and is_aiconfig_search(b) for b in content):
+                isinstance(b, dict) and is_search(b) for b in content):
             return True
     return False
 
 
 # The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
-MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
-                       "messages", "no-stuck-without-ai-config-search.md")
+MESSAGES = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages")
+# (what the message says, the search that backs it, the deny text without it)
+CLAIMS = [
+    (STUCK, is_aiconfig_search, "no-stuck-without-ai-config-search.md"),
+    (ABSENT, is_outside_search, "no-absent-feature-without-search.md"),
+]
 
 
-def reason(quote: str) -> str:
-    with open(MESSAGE, encoding="utf-8") as handle:
+def reason(quote: str, message: str) -> str:
+    with open(os.path.join(MESSAGES, message), encoding="utf-8") as handle:
         text = " ".join(handle.read().split())
     return text.replace("{quote!r}", repr(quote))
 
@@ -148,15 +186,15 @@ def denial(payload: dict):
     tool_input = payload.get("tool_input")
     if not isinstance(tool_input, dict):
         return None
-    quote = stuck_phrase(user_text(tool_input))
-    if quote is None:
-        return None
     transcript = payload.get("transcript_path")
     if not transcript or not os.path.isfile(transcript):
         return None
-    if searched_since_last_user(transcript):
-        return None
-    return reason(quote)
+    text = user_text(tool_input)
+    for pattern, is_search, message in CLAIMS:
+        quote = phrase(pattern, text)
+        if quote is not None and not searched_since_last_user(transcript, is_search):
+            return reason(quote, message)
+    return None
 
 
 def main() -> int:

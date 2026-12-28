@@ -95,6 +95,7 @@ CASES = [
     ("a coordinator's question passes", [COORDINATOR], BARE, False, {}),
     ("another tool passes", [WHY], BARE, False, {"tool": "mcp__hearthbot__react"}),
     ("a reply with no check denies", [WHY], BARE, True, {"tool": "mcp__hearthbot__reply"}),
+    ("an update_message with no check denies", [WHY], BARE, True, {"tool": "mcp__hearthbot__update_message"}),
     ("an edit owes no check", [WHY], BARE, False, {"tool": "mcp__hearthbot__edit_message"}),
     ("a check edited in settles it", [WHY, (NO, None, "mcp__hearthbot__edit_message")], BARE, False, {}),
     ("bare text in a project thread asks nothing", ["Is it clean?"], BARE, False, {}),

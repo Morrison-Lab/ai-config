@@ -19,8 +19,8 @@ file is the hook's own: a project thread has no transcript, and the record of it
 calls starts afresh at each turn, so a question would drop out of it before the
 answer.
 
-On PreToolUse it DENIES an `mcp__hearthbot__` post_message or reply while a check
-is owed, unless the post
+On PreToolUse it DENIES an `mcp__hearthbot__` post_message, reply or update_message
+while a check is owed, unless the post
 - holds a complete check: "Should I have asked myself this?", then Yes or No with
   a reason, and after a Yes, in the same paragraph, a link to the rule, check or
   issue that will raise the question next time (no-empty-promises.md); or
@@ -51,9 +51,9 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
 
 OVERRIDE = "ALLOW_NO_SELF_QUESTION_CHECK"
-POST = re.compile(r"^mcp__hearthbot__(?:post_message|reply)$")
+POST = re.compile(r"^mcp__hearthbot__(?:post_message|reply|update_message)$")
 # An edit corrects an earlier message, so it owes no check of its own, though one in it settles what is owed.
-EDIT = re.compile(r"^mcp__hearthbot__(?:edit_message|update_message)$")
+EDIT = re.compile(r"^mcp__hearthbot__edit_message$")
 
 # A question with no question mark: its first words must have a question's order.
 _SUBJECT = r"(?:you|we|i|it|this|that|these|those|they|there|the|my|your|our)\b"

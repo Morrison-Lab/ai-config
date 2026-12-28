@@ -37,6 +37,7 @@ import types
 # deleted. The second starts each of its hooks through this file.
 LOADED_ONLY = {"inject-core-rules.py", "forward-renamed-github-mcp.py"}
 A_POST = re.compile(rb'"tool_name"\s*:\s*"mcp__hearthbot__')
+A_STOP = re.compile(rb'"hook_event_name"\s*:\s*"Stop"')
 HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(HERE)
 
@@ -97,6 +98,8 @@ def capture():
 def main():
     started = time.monotonic()
     payload, env, stdout = sys.stdin.buffer.read(), dict(os.environ), sys.stdout
+    if A_STOP.search(payload) and quiet_while_paused(payload):
+        return
     # As a direct start under `-X utf8` decodes it.
     sys.stdin = io.TextIOWrapper(io.BytesIO(payload), encoding="utf-8", errors="surrogateescape")
     if "AI_CONFIG_JOINING_REFUSALS" in env or not A_POST.search(payload):
@@ -109,6 +112,19 @@ def main():
         stdout.buffer.write(with_other_refusals(payload, held.getvalue(), env, started))
         stdout.flush()
         sys.stdout = stdout  # last: the buffer closes with the stream it belongs to
+
+
+def quiet_while_paused(payload):
+    """True when the user paused the session and this Stop hook only asks for more work."""
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
+        from session_pause import skips
+        return skips(os.path.basename(sys.argv[1]), payload)
+    except Exception as exc:  # the hook runs as in an unpaused session
+        print(f"_live: pause not read ({type(exc).__name__}: {exc})", file=sys.stderr)
+        return False
+    finally:
+        sys.path.pop(0)
 
 
 def with_other_refusals(payload, answer, env, started):

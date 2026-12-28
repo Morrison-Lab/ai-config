@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
 
 from agent_notice import stop_notice  # noqa: E402
-from session_pause import is_pause_command, is_paused  # noqa: E402
+from session_pause import QUIET_WHILE_PAUSED, is_pause_command, is_paused  # noqa: E402
 
 FAILURES = []
 
@@ -104,6 +106,27 @@ try:
                                  "push it", "test-hook"))
     check("stop_notice does not block a paused session", "decision" not in out)
     check("the paused note still reaches the user", out.get("systemMessage") == "push it")
+
+    # A Stop hook that blocks on its own is skipped by hooks/_live.py while paused (ai-config#5901).
+    def blocks(hook, *entries, event="Stop"):
+        path = transcript(*entries)
+        done = subprocess.run(
+            [sys.executable, "-X", "utf8", os.path.join(ROOT, "hooks", "_live.py"), hook],
+            input=json.dumps({"hook_event_name": event, "transcript_path": path, "session_id": "s3"}),
+            capture_output=True, encoding="utf-8", cwd=ROOT)
+        os.unlink(path)
+        return '"block"' in done.stdout
+
+    offer = say("I found a bug in the parser. Want me to file an issue for it?")
+    check("an offer to file blocks an unpaused session",
+          blocks("no-offer-to-file.py", user("fix it"), offer))
+    check("the same offer does not block a paused session",
+          not blocks("no-offer-to-file.py", user("fix it"), user("pause"), offer))
+    check("a hook on the reply's own quality still blocks a paused session",
+          blocks("no-placeholder-reply.py", user("pause"), say("No response requested.")))
+    registered = open(os.path.join(ROOT, "hooks", "hooks.json"), encoding="utf-8").read()
+    for hook in sorted(QUIET_WHILE_PAUSED):
+        check(f"{hook} is a registered hook", f'"script": "{hook}"' in registered)
 finally:
     os.unlink(paused)
     os.unlink(running)

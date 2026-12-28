@@ -7,12 +7,16 @@ A session is paused while the user's most recent prompt is a pause command:
 Any later prompt from the user ends the pause, so there is no marker file to
 create or clean up, and a session in the cloud needs no Bash call to pause.
 
-Stop hooks read this through `agent_notice.stop_notice`, and the Stop hooks
-that block directly call `is_paused` themselves. While paused they stop
+Stop hooks read this through `agent_notice.stop_notice`. The ones that block
+directly are named in QUIET_WHILE_PAUSED, and `hooks/_live.py` skips them, or
+they call `is_paused` themselves. While paused they stop
 demanding work (push this commit, file that issue, write a stopping point),
 since doing it would start the new work the pause was there to prevent.
 Hooks that only refuse an action (the merge and push guards) do not read it:
 a refusal never forces work, so a pause has no reason to switch it off.
+Neither do the Stop hooks that check whether the reply is true or readable,
+such as `no-misattributed-quote` and `no-stale-pr-status`: a paused session
+still owes the user a correct reply.
 """
 from __future__ import annotations
 
@@ -27,6 +31,21 @@ _BARE = re.compile(
 _SLASH = re.compile(r"<command-name>\s*/?(?:ai-config:)?pause\s*</command-name>", re.I)
 _ARGS = re.compile(r"<command-args>(?P<args>.*?)</command-args>", re.I | re.S)
 MAX_NOTE = 80
+
+# Stop hooks that block on their own and ask for more work: file it, push it,
+# build a hook, start a watcher (ai-config#5901).
+QUIET_WHILE_PAUSED = frozenset({
+    "no-announced-start-without-starting.py",
+    "no-empty-promise.py",
+    "no-memory-only-learning.py",
+    "no-offer-to-file.py",
+    "no-redundant-push-pr-authorization.py",
+    "no-report-unfixed-hook-test.py",
+    "no-unfiled-finding.py",
+    "no-unmonitored-pr.py",
+    "no-unreviewed-pr.py",
+    "no-user-correction-without-mechanism.py",
+})
 
 
 def is_pause_command(prompt: str) -> bool:
@@ -74,6 +93,8 @@ def latest_prompt(transcript_path: str) -> str | None:
     latest = None
     with open(transcript_path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
+            if '"user"' not in line:
+                continue  # most lines, and long ones: only a user entry is a prompt
             try:
                 entry = json.loads(line)
             except (ValueError, RecursionError):
@@ -83,6 +104,15 @@ def latest_prompt(transcript_path: str) -> str | None:
                 if text is not None:
                     latest = text
     return latest
+
+
+def skips(hook: str, raw_payload: bytes) -> bool:
+    """True when HOOK is a work-demanding Stop hook and the session is paused."""
+    if hook not in QUIET_WHILE_PAUSED:
+        return False
+    payload = json.loads(raw_payload)
+    return (isinstance(payload, dict) and payload.get("hook_event_name") == "Stop"
+            and is_paused(payload))
 
 
 def is_paused(payload: dict | None) -> bool:

@@ -44,13 +44,12 @@ When it is only your own first draft, reorder the passage.
 
 ## Put a prerequisite before the steps it gates
 
-Ezra, 2026-12-07, on a reply that listed PRs to merge and then said to merge another PR first, in a paragraph below the list:
-"why didn't you put this paragraph before the previous one?"
-A reader works down a list in the order it is written,
-so a step that has to come first is read after the steps it gates have been done.
 This is the same defect as a rug-pull: the order of the text follows the order the author learned the facts in, not the order the reader uses them.
-Relaying a thread's or an agent's report is no exception;
-the report's order is its author's, so reorder it.
+psw holds the rule: [Put a list of three or more phrases in bullet points](https://morrison-lab.github.io/psw/chapters/conciseness.html#put-lists-in-bullet-points), which says to write a step that must come first above the list, and to reorder a relayed report's steps.
+Read that section for the rule and its example.
+
+The case that prompted it: Ezra, 2026-12-07, on a reply that listed PRs to merge and then said to merge another PR first, in a paragraph below the list:
+"why didn't you put this paragraph before the previous one?"
 
 - **Do:** write the prerequisite above the list, as in "Merge the macros PR first, then:" followed by the list.
 - **Don't:** add "merge X first" or "before any of these" as a note under a list, or copy a relayed report's order unchanged.

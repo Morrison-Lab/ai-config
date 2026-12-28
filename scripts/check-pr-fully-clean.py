@@ -4004,7 +4004,7 @@ _NEXT_PARAGRAPH_CONTRAST = re.compile(
     + r"(?:" + _CONTRAST_MARKERS + r")" + _WORD_END,
     re.IGNORECASE,
 )
-_NEXT_BLOCK = re.compile(r"\r?\n" + _BLOCK_START)
+_NEXT_HEADING = re.compile(r"\r?\n[ \t]*#")
 
 
 def _negation_clears(pattern: "re.Pattern[str]", text: str, start: int) -> bool:
@@ -4012,26 +4012,32 @@ def _negation_clears(pattern: "re.Pattern[str]", text: str, start: int) -> bool:
 
     *pattern* is one of the anchored suffix patterns, which reads the negation
     and a contrast after it. A match still does not clear the phrase when the
-    lines up to the next blank one state a defect, list items included, when
-    the next paragraph opens with a contrast, or when the negation's block is
+    text up to the next heading states a defect, when the paragraph after the
+    negation's own opens with a contrast, or when the negation's paragraph is
     longer than NEGATION_SUFFIX_CAP, so that its end was not read
-    (ai-config#5389).
+    (ai-config#5389). The defect scan reads NEGATION_SUFFIX_CAP characters.
     """
     suffix = _negation_suffix(text, start)
     negation = pattern.search(suffix)
     if not negation:
         return False
-    rest = suffix[negation.end():]
-    if _DEFECT_CLAUSE.search(rest):
+    scan_from = start + negation.end()
+    limit = min(len(text), scan_from + NEGATION_SUFFIX_CAP)
+    heading = _NEXT_HEADING.search(text, scan_from, limit)
+    paragraph_end = start + len(suffix)
+    # The paragraph itself is read to its end, a heading right after the
+    # negation included ("None.\n#### Details\nThe lexer is broken.").
+    if _DEFECT_CLAUSE.search(suffix, negation.end()):
         return False
-    if _NEXT_BLOCK.search(rest):
-        return True
-    after = start + len(suffix)
-    if after >= len(text):
-        return True
-    if not _PARAGRAPH_BREAK.match(text, after):
+    later = text[paragraph_end:heading.start() if heading else limit]
+    # The added period makes the first later paragraph the start of a clause.
+    if _DEFECT_CLAUSE.search("." + later):
         return False
-    return not _NEXT_PARAGRAPH_CONTRAST.match(text, after)
+    if (heading and heading.start() <= paragraph_end) or paragraph_end >= len(text):
+        return True
+    if not _PARAGRAPH_BREAK.match(text, paragraph_end):
+        return False
+    return not _NEXT_PARAGRAPH_CONTRAST.match(text, paragraph_end)
 
 
 # Deliberately narrow. An over-broad CLEAN pattern is the dangerous direction:

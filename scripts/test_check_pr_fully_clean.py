@@ -2554,6 +2554,10 @@ def main() -> int:
         "None.\n\n**That said**, the cache is never cleared.",
         "None.\n- The lexer is broken.",
         "None.\n- The docs read well.\n- The lexer is broken.",
+        "None.\n\n- The lexer is broken.",
+        "None.\n\nThe lexer is broken.",
+        "None.\n\nThe docs read well.\n\nThe lexer is broken.",
+        "None.\n- The docs read well.\n\nBut the cache is never cleared.",
         # "still" opens a contrast, so this harmless line costs a second look.
         "None.\n\nStill, CI is green.",
     ):
@@ -2585,6 +2589,8 @@ def main() -> int:
         "None. The test was wrong before this commit.",
         "None.\n\nI checked the thread, but it is fine.",
         "None.\n\nThe diff only renames a file.",
+        "None.\n\nI ran the tests.\n\nThe parser no longer crashes.",
+        "None.\n\n## Verdict\nReady for merge. The old lexer is broken on main.",
     ):
         for _heading in ("## Nits", "### Findings"):
             check(

@@ -42,6 +42,12 @@ CASES = [
     ("right now form", "- Right now the cluster is unreachable.", True),
     ("conditional is a mechanism", "- When the quota is exhausted, switch routes.", False),
     ("instruction is a mechanism", "- Diagnose a runner that is down by reading logs.", False),
+    ("a time after the state dates a claim", "- OpenCode quota is exhausted after the batch run.", True),
+    ("an instruction after the state follows a claim",
+     "- The cf463-02 runner is down, so check the other one.", True),
+    ("a time before the state is a mechanism", "- After the quota is exhausted, switch routes.", False),
+    ("an instruction before the state is a mechanism", "- Check whether the runner is down.", False),
+    ("a missing space still ends a sentence", "- Check the logs.The runner is offline.", True),
     ("reviewer is a resource", "- The cross-harness reviewer is currently unavailable.", True),
     ("past tense is history, not a claim", "- GitHub Pages was unavailable on a private fork.", False),
     ("no resource is no claim", "- The cafeteria is unavailable.", False),
@@ -116,6 +122,21 @@ def main():
         git(root, "commit", "-qam", "date it")
         check("dated claim passes in diff mode", run("--base", "main"), 0)
 
+        # A deletion adds no line, so the unit it was cut from is checked.
+        note.write_text("- The cf463-02 runner is down.\n  expires 2026-11-13\n- Next.\n"
+                        "- Whole bullet.\n- agy is currently exhausted. expires 2026-11-13\n",
+                        encoding="utf-8")
+        git(root, "commit", "-qam", "a date on its own line")
+        git(root, "checkout", "-qb", "cut")
+        cut = note.read_text(encoding="utf-8")
+        note.write_text(cut.replace("- Whole bullet.\n", ""), encoding="utf-8")
+        git(root, "commit", "-qam", "cut a whole bullet")
+        check("deleting a neighbouring bullet checks nothing", run("--base", "work"), 0)
+        note.write_text(cut.replace("  expires 2026-11-13\n", ""), encoding="utf-8")
+        git(root, "commit", "-qam", "cut the date")
+        check("deleting the expiry date is flagged", run("--base", "work"), 1)
+        git(root, "checkout", "-q", "work")
+
         check("bad base ref is an error", run("--base", "nonexistent-ref"), 2)
 
         note.unlink()
@@ -123,7 +144,7 @@ def main():
         mem.rmdir() if not any(mem.iterdir()) else None
         check("empty search space exits 2", run("--all"), 2)
 
-    total = len(CASES) + 2 + 6
+    total = len(CASES) + 2 + 8
     print(f"\n{total - len(FAILS)}/{total} correct")
     return 1 if FAILS else 0
 

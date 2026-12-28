@@ -545,7 +545,7 @@ State read-only in the brief.
 Tracked as [#2281](https://github.com/Morrison-Lab/ai-config/issues/2281).
 GitHub `claude-review` skipping for a missing
 `CLAUDE_CODE_OAUTH_TOKEN` or quota does not mean Claude is
-unreachable on that conductor's `Task` tool.
+unreachable on that conductor's `Task` tool. <!-- dynamic-note: allow -->
 
 [#2270](https://github.com/Morrison-Lab/ai-config/issues/2270)
 is the instruction to use this route.

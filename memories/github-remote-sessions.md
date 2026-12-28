@@ -179,6 +179,7 @@ Split out of [`github.md`](github.md) (ai-config#694 pattern) at the 1200-line g
     - **Do:** splice in a measured value, and name what corroborated a suspicious zero (here, a second independent field reading zero too).
     - **Don't:** report a spliced-in `[]` as "verified clean" when no positive control existed to confirm the route itself returns non-empty data --- that conflation is exactly what the checker's own fail-fast behavior exists to refuse.
   - **GitHub GraphQL is blocked entirely in CCR sessions, and this 403 body is a routing table for the REST substitutes, not just an error for this one field.**
+    It still answered 403 on 2026-12-27 (expires 2027-06-27).
     It names CCR routes on `api.github.com` for review threads, comment resolve/unresolve, auto-merge (PUT/DELETE), ready-for-review, and convert-to-draft.
     As of 2026-09-17, `ccr/review_threads` appears nowhere else in this repo's markdown (`grep -rn "ccr/review_threads" . --include="*.md"` returns only this entry), and ai-config#3653 is cited nowhere else in the corpus either.
     - **Do:** read a GraphQL-backed call's 403 body in a CCR session before assuming there is no substitute --- it names the specific REST route to use.

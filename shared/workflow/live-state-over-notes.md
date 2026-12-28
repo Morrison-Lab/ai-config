@@ -34,4 +34,5 @@ Enforced by `hooks/no-waiver-without-live-probe.py`, which denies a reply or rel
 Everything else rests on this rule.
 `scripts/check-dynamic-note-expiry.py` (a `validate.yml` step) fails a PR that adds or edits a memory note stating a changing condition without `expires YYYY-MM-DD` or `<!-- dynamic-note: allow -->`.
 It reads wording, not meaning: a sentence that opens with "While" or "Until" is flagged even when it is a conditional, and the allow marker clears it (ai-config#5035).
+Deleting the line that holds the expiry date counts as editing the note.
 When a wording heuristic keeps reopening its mirror case, document the limitation with a named test and an escape marker instead of adding another rule.

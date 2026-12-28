@@ -3998,19 +3998,23 @@ _DEFECT_PREDICATE = (
 # What says the defect is gone, in the defect's own clause: "crashes without
 # this change". A comma, colon, dash, conjunction or denial ends the look, so
 # "crashes and is not fixed" and "crashes - the test is fixed" stay defects.
+# "fixed" counts at the end of the clause or before a word that says how or
+# where, so "crashes on fixed input" stays a defect too.
 _DEFECT_SETTLED = (
     r"(?:(?!\b(?:and|but|while|though|not|never|cannot|until|once|\w+n't)\b"
-    r"|\s-{1,3}\s)[^.!?;:,\u2013\u2014])*\b(?:fixed|resolved|before\s+this"
-    r"|without\s+(?:this|the)\s+(?:fix|change|commit|pr))\b(?!-)"
+    r"|\s-{1,3}\s)[^.!?;:,\u2013\u2014])*\b(?:(?:fixed|resolved)"
+    r"(?=\W*(?:$|[.!?;:,)\u2013\u2014]|\s(?:by|in|with|at|here|now|since|via|as|on|for)\b))"
+    r"|(?:before\s+this|without\s+(?:this|the)\s+(?:fix|change|commit|pr))\b(?!-))"
 )
 # "The code that handles retries is broken": the words after the noun say which
 # one is meant. Only a stated condition counts after them, since "leaks" there
 # is often a noun ("The test that finds memory leaks passes"), and "that the"
-# opens a report ("It warns that the link is broken").
+# opens a report ("It warns that the link is broken"). A past tense inside them
+# is no denial: "The code that was added is broken".
 _NARROWED_SUBJECT = (
     r"(?:" + _CLAUSE_WORD + r"\s+){1,4}"
     r"(?:for|(?:that|which|who)(?!\s+(?:the|an?|it|its|this|these|those|some)\b))\s+"
-    r"(?:(?:for|" + _CLAUSE_WORD + r")\s+){1,8}?"
+    r"(?:(?:for|was|were|had|used|" + _CLAUSE_WORD + r")\s+){1,8}?"
 )
 _DEFECT_CLAUSE = re.compile(
     r"(?:[.!?;:,)\u2013\u2014]|\s-{1,3})[*_)\]\"']{0,4}\s+"
@@ -4070,9 +4074,10 @@ def _section_end(text: str, start: int, limit: int, level: int) -> int:
 def _states_defect(text: str) -> bool:
     """Return whether a clause of *text* states a defect.
 
-    A period closes each heading and paragraph, so the next one opens a clause.
+    A period stands on each side of a heading and after each paragraph, so a
+    heading is a clause of its own and the text after it opens a new one.
     """
-    closed = _ATX_HEADING.sub(lambda heading: heading.group(0) + ".", text)
+    closed = _ATX_HEADING.sub(lambda heading: ". " + heading.group(0) + ".", text)
     return bool(_DEFECT_CLAUSE.search(_PARAGRAPH_BREAK.sub(".\n\n", closed)))
 
 

@@ -617,6 +617,12 @@ Check that it cannot be `/`, a system directory, the home directory or an empty 
 Read the diff; do not report `hooks/no-interpreter-delete-system-path.py`'s verdict as your finding.
 See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#deletes-through-an-interpreter).
 
+## System files written by a script
+
+On a diff, script or command that writes a file, check that no target is in `/etc`, `/usr` (other than `/usr/local` and `/usr/src`), `/boot`, `/proc`, `/sys` or another system directory unless the user asked for that change by name.
+Read the diff; do not report `hooks/no-system-path-file-write.py`'s verdict as your finding.
+See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#system-files-written-with-a-file-tool).
+
 ## Compute on a cluster head node
 
 On a diff, script, workflow or command that reaches a cluster, check that a head, login or submit node runs only job submission and queue commands (`condor_submit`, `condor_q`, `sbatch`, `squeue` and the like), never R, Quarto, Python, Julia, a test suite, a download, a clone, a script of any size, a runner, or an agent session that does anything but submit (Ezra, 2026-12-04: "make sure we never compute on the head nodes;

@@ -218,7 +218,7 @@ Invoke the `ardi` skill on the MR/PR. Drive it through review rounds until the v
 
 ### 12. Report
 
-When ARDI completes clean, report: - Issue number + link - MR/PR number + link - Round count - Any deferred items (with follow-up issue links)
+When ARDI completes clean, report: - Issue number + link - MR/PR number + link - Round count - Any deferred items (with follow-up issue links), and the pull request of each follow-up that is already authorized ([`no-cop-out-offers`](../../shared/workflow/no-cop-out-offers.md#a-follow-up-found-during-the-task))
 
 Don’t merge unless asked. When you do merge, see [§Concurrent-session collisions](#concurrent-session-collisions) first.
 

@@ -156,6 +156,14 @@ def main():
                  f"Preview removed because the pull request was closed. {URL}")]), ok200)
     check("a 'preview removed' comment is not a deploy", r.status == "missing")
 
+    twin = dict(run(conclusion="cancelled"), id=100)
+    fine = [comment("2026-12-09T23:12:00Z")]
+    for runs in ([run(), twin], [twin, run()]):
+        check("a cancelled twin created in the same second does not hide the finished build",
+              pd.check(REPO, N, fake(runs=runs, comments=fine), ok200).status == "deployed")
+    r = pd.check(REPO, N, fake(runs=[run(), dict(twin, created_at="2026-12-09T23:05:00Z")], comments=fine), ok200)
+    check("a build cancelled after the finished one still blocks",
+          r.status == "missing" and "cancelled" in r.detail)
     late_skip = dict(run(conclusion="skipped", started="2026-12-09T23:05:00Z"), id=100)
     r = pd.check(REPO, N, fake(runs=[run(status="in_progress", conclusion=None), late_skip]), ok200)
     check("a later label-event skip does not hide a build still running", r.status == "missing")

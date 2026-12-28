@@ -41,6 +41,9 @@ committed pass.
   if it was wrong, run UMS --- answering with the corrected fact is not
   the pass.
   Questioning alone does not owe a pass when the claim holds.
+  A question you should have asked yourself does owe one, whatever its answer:
+  record what will raise it next time
+  ([`ask-it-yourself-first`](../../shared/workflow/ask-it-yourself-first.md)).
   See
   [`run-ums-proactively`](../../shared/workflow/run-ums-proactively.md).
 - **When a PR reaches a clean review verdict** -- the checkpoint the

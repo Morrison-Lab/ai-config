@@ -539,6 +539,15 @@ Flag a reply whose first sentence is only a plan or status line ("Running X now,
 Read the message; do not report `hooks/no-status-line-answer-to-question.py`'s verdict as your finding.
 See [`answer-questions-directly`](../../shared/workflow/answer-questions-directly.md).
 
+## An answer without the self-question check
+
+On a transcript or reply draft that answers a user's question, terminal replies included, check that it says whether the agent should have asked the question itself.
+Flag a No when the transcript shows an earlier sign that raised the question, such as a refused call or an unsourced claim.
+Flag a Yes whose link does not add or strengthen something that raises the general question at the right moment, and an answer posted as `update_type: progress` that no later reply completes with the check.
+Flag also a message that reports a refusal, failure, delay or mistake, in any wording, without its cause, why it was not prevented and what prevents it now.
+Judge the reason yourself; do not report `hooks/require-self-question-check.py`'s verdict as your finding.
+See [`ask-it-yourself-first`](../../shared/workflow/ask-it-yourself-first.md) ([ai-config#7723](https://github.com/Morrison-Lab/ai-config/issues/7723)).
+
 ## Replies that pack sentences onto a line
 
 On a transcript or reply draft a person reads in a chat (a project thread or project chat post, a Claude Code reply, an edit of an earlier post), check that each sentence starts on a new line.

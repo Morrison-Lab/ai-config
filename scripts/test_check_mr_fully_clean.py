@@ -330,6 +330,10 @@ class CheckMrFullyCleanTests(unittest.TestCase):
             own_pipeline={"pipeline_id": "9", "job_id": "91", "jobs": [self.OWN_JOB]}))
         self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
 
+    def test_a_project_token_review_is_still_claudes(self):
+        body = "**Claude finished** review\n\n### Verdict\n\nReady for merge"
+        self.assertEqual(MODULE._identity(body, "project_2058_bot"), "Claude")
+
     def test_mr_author_helper(self):
         self.assertEqual(MODULE._mr_author({"author": {"username": "demorrison"}}), "demorrison")
         self.assertEqual(MODULE._mr_author({"author": {"name": "Douglas Morrison"}}), "Douglas Morrison")

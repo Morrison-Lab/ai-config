@@ -1300,10 +1300,11 @@ def main() -> int:
     )
 
     # Regression: check_latest_verdict sorts by createdAt timestamp (field index 1),
-    # not by author login or other fields.
+    # not by author login or other fields. Both logins are bots, so both items
+    # are Claude's and only the order decides which verdict is the latest.
     items_diff_login = [
-        ("comment", "2026-08-05T00:00:00Z", "**Claude finished** review\n\n### Verdict\n\n**Ready for merge**", "", "", "zzz-bot"),
-        ("comment", "2026-08-06T00:00:00Z", "**Claude finished** review\n\n### Verdict\n\n**Not approved**, blocking.", "", "", "aaa-bot"),
+        ("comment", "2026-08-05T00:00:00Z", "**Claude finished** review\n\n### Verdict\n\n**Ready for merge**", "", "", "zzz[bot]"),
+        ("comment", "2026-08-06T00:00:00Z", "**Claude finished** review\n\n### Verdict\n\n**Not approved**, blocking.", "", "", "aaa[bot]"),
     ]
     dl_ok, dl_issues = checker.check_latest_verdict(items_diff_login)
     check(

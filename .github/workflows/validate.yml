@@ -275,6 +275,9 @@ jobs:
         # ai-config#1766: `scripts/check-section-refs.py` reports a quoted
         # section title that a link's target no longer carries.
         run: python3 scripts/test_check_section_refs.py
+      - name: Check that each quoted title said to be above or below is there
+        # ai-config#5736: this mode reads no history, so a shallow checkout is enough.
+        run: python3 scripts/check-section-refs.py --directions
       - name: Run cardinality-vocabulary measurement tests
         # ai-config#3904: `scripts/measure-cardinality-vocabulary.py`'s failure
         # mode is a VACUOUS PASS -- a comparison reporting perfect stability

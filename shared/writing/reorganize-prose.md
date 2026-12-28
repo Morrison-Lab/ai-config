@@ -760,5 +760,11 @@ After renaming or moving a heading, run `python3 scripts/check-section-refs.py` 
 It reports a quote only when the quote once matched a heading of its target, so a paraphrase passes.
 It needs history, so unshallow a shallow clone first.
 
+Moving a section can also turn "above" into "below" in the text that names it.
+`python3 scripts/check-section-refs.py --directions` runs in CI and reports a quoted title that is on the other side of the pointer, or that names the section the pointer is in ([ai-config#5736](https://github.com/Morrison-Lab/ai-config/issues/5736)).
+
+- **Do:** point at a section with a link to its heading, which a move does not make false.
+- **Don't:** write only "see above" or "the note below", which no check can follow.
+
 - **Do:** run it after a heading rename and update each citing quote.
 - **Don't:** read a clean `check-links.py` run as proof that a quoted title still exists.

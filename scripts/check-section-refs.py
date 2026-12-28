@@ -17,8 +17,15 @@ skipped the history test flagged 31 references of which 2 were stale.
 In a shallow clone the history is cut short, so the script prints how many
 phrases it could not judge instead of reporting them as fine.
 
-Usage: check-section-refs.py [--max-revisions N] [FILE.md ...]
-Exit 0 with nothing stale, 1 with a stale quote, 2 on a usage error.
+With `--directions` it checks something else, and reads no history: a quoted
+title followed by "above" or "below" in the same file, such as
+`the "Filing" section above` (ai-config#5736). It reports the pointer when
+that title is only on the other side, or when "above" names the section the
+pointer is in. A phrase that matches no title of the file is left alone,
+since it is as often a plain quotation.
+
+Usage: check-section-refs.py [--max-revisions N | --directions] [FILE.md ...]
+Exit 0 with nothing to report, 1 with a finding, 2 on a usage error.
 """
 from __future__ import annotations
 
@@ -37,6 +44,7 @@ SCAN_GLOBS = [
     "memories/**/*.md",
     "references/**/*.md",
     "shared/**/*.md",
+    ".claude/agents/*.md",
     "*.md",
 ]
 CHAIN = 90  # characters after a link searched for a quoted title
@@ -45,6 +53,11 @@ QUOTE = re.compile(r'["\u201c](?P<q>[^"\u201c\u201d]{3,80})["\u201d]')
 HEADING = re.compile(r"^#{1,6}[ \t]+(?P<t>.+?)[ \t#]*$")
 BOLD_LEAD = re.compile(r"^\s*(?:[-*+][ \t]+)?\*\*(?P<t>[^*]+?)\*\*")
 FENCE = re.compile(r"^[ \t]{0,3}(```|~~~)")
+BOLD_LEVEL = 7  # below every heading level: a bold lead ends no section
+POINTER = re.compile(
+    QUOTE.pattern
+    + r"(?:\s+(?:section|bullet|rule|paragraph|heading|entry|note|step|case))?"
+    r",?\s+(?:just\s+)?(?P<way>above|below)\b")
 
 
 def norm(text: str) -> str:
@@ -53,21 +66,53 @@ def norm(text: str) -> str:
     return " ".join(text.strip(" .:;,\u2014-").split())
 
 
-def titles(markdown: str) -> set[str]:
-    """Normalized headings and bold leads of `markdown`, outside code fences."""
-    found: set[str] = set()
+def title_lines(markdown: str) -> list[tuple[int, int, str]]:
+    """(line number, level, normalized title) of each heading and bold lead."""
+    found: list[tuple[int, int, str]] = []
     fence = None
-    for line in markdown.splitlines():
+    for number, line in enumerate(markdown.splitlines(), 1):
         m = FENCE.match(line)
         if m:
             fence = None if fence == m.group(1) else (fence or m.group(1))
             continue
         if fence:
             continue
-        m = HEADING.match(line) or BOLD_LEAD.match(line)
+        m = HEADING.match(line)
         if m:
-            found.add(norm(m.group("t")))
+            level = len(line) - len(line.lstrip("#"))
+            found.append((number, level, norm(m.group("t"))))
+            continue
+        m = BOLD_LEAD.match(line)
+        if m:
+            found.append((number, BOLD_LEVEL, norm(m.group("t"))))
     return found
+
+
+def titles(markdown: str) -> set[str]:
+    """Normalized headings and bold leads of `markdown`, outside code fences."""
+    return {title for _, _, title in title_lines(markdown)}
+
+
+def section_end(at: tuple[int, int, str], known: list[tuple[int, int, str]]) -> float:
+    """The line of the next heading that closes the section `at` opens."""
+    return next((n for n, level, _ in known if n > at[0] and level <= at[1]),
+                float("inf"))
+
+
+def wrong_directions(markdown: str):
+    """Yield (line number, quote, problem) for each pointer that misses."""
+    known = title_lines(markdown)
+    for m in POINTER.finditer(markdown):
+        line = markdown.count("\n", 0, m.start()) + 1
+        quote, way = m.group("q"), m.group("way")
+        # A bold sentence that holds the pointer is not what it points at.
+        hits = [t for t in known if t[0] != line and matches(quote, {t[2]})]
+        there = [t for t in hits if (t[0] < line) == (way == "above")]
+        if hits and not there:
+            yield line, quote, f"says {way}, but the title is at line {hits[0][0]}"
+        elif way == "above" and there and all(
+                t[1] < BOLD_LEVEL and section_end(t, known) > line for t in there):
+            yield line, quote, "says above, but the pointer is inside that section"
 
 
 def matches(quote: str, known: set[str]) -> bool:
@@ -132,10 +177,21 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("files", nargs="*", type=Path)
     ap.add_argument("--max-revisions", type=int, default=200)
+    ap.add_argument("--directions", action="store_true",
+                    help='check quoted titles said to be "above" or "below"')
     args = ap.parse_args(argv)
     files = [f.resolve() for f in args.files] or sorted(
         {p for g in SCAN_GLOBS for p in ROOT.glob(g) if p.is_file()}
     )
+    if args.directions:
+        wrong = [f'{f.relative_to(ROOT).as_posix() if ROOT in f.parents else f}:{n}: '
+                 f'"{quote}" {problem}'
+                 for f in files
+                 for n, quote, problem in wrong_directions(f.read_text(encoding="utf-8"))]
+        for msg in wrong:
+            print(f"::error::{msg}")
+        print(f"checked {len(files)} file(s): {len(wrong)} pointer(s) in the wrong direction")
+        return 1 if wrong else 0
     stale: list[str] = []
     unjudged = 0
     for f in files:

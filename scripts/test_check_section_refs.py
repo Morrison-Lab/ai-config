@@ -35,9 +35,9 @@ def make_repo(root: Path) -> Path:
     return repo
 
 
-def run(repo: Path) -> tuple[int, str]:
+def run(repo: Path, *flags: str) -> tuple[int, str]:
     out = subprocess.run(
-        [sys.executable, str(repo / "scripts" / "check-section-refs.py")],
+        [sys.executable, str(repo / "scripts" / "check-section-refs.py"), *flags],
         cwd=repo, capture_output=True, text=True, encoding="utf-8",
     )
     return out.returncode, out.stdout
@@ -60,9 +60,35 @@ def stale_repo(root: Path, ref: str) -> Path:
     return repo
 
 
+DIRECTIONS = [
+    ("a title that is below", '# T\n\nThe "Filing" section above.\n\n## Filing\n', "line 5"),
+    ("a title that is above", '# T\n\n## Filing\n\n## Next\n\nSee "Filing" below.\n', "line 3"),
+    ("a pointer inside the section", '# T\n\n## Filing\n\nx\n\n### Sub\n\nThe "Filing" rule above.\n',
+     "inside that section"),
+    ("a pointer split over two lines", '# T\n\nThe "Filing"\nsection above.\n\n## Filing\n', "line 6"),
+    ("a correct above", '# T\n\n## Filing\n\n## Next\n\nThe "Filing" section above.\n', ""),
+    ("a correct below", '# T\n\nSee "Filing", below.\n\n## Filing now\n', ""),
+    ("a title on both sides", '# T\n\n## Filing\n\n## Next\n\nSee "Filing" below.\n\n## Filing\n', ""),
+    ("a bold lead above, in the same section", '# T\n\n**Filing.** x\n\nThe "Filing" rule above.\n', ""),
+    ("a phrase that is no title", '# T\n\nThe "no sweeps" rule above.\n', ""),
+    ("the bold sentence that holds the pointer", '# T\n\n**The question in "Filing" above.** x\n', ""),
+    ("a title inside a code fence", '# T\n\nThe "Filing" rule above.\n\n```\n## Filing\n```\n', ""),
+]
+
+
+def test_directions(root: Path) -> None:
+    repo = make_repo(root)
+    page = repo / "page.md"
+    for name, text, want in DIRECTIONS:
+        page.write_text(text, encoding="utf-8")
+        rc, out = run(repo, "--directions")
+        expect(f"directions: {name}", (rc, want in out) == (1 if want else 0, True), out)
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
+        test_directions(root / "directions")
 
         repo = stale_repo(root / "a", '[TARGET.md](TARGET.md) "Old title" rule\n')
         rc, out = run(repo)

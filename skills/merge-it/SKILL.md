@@ -117,6 +117,8 @@ On a restart where the head is unchanged, items 3 and 5 stand when their posts a
     Runs whose warnings and failures all appear on the base need no `--annotations-read` and no disposition (ai-config#6972).
   - **Do:** where the checker's NOTE names an `annotation-gate` check run, read the table in that check run's details and take the ids from its `Check-run ids:` line, rather than running `batch-read-annotations.py` ([ai-config#7693](https://github.com/Morrison-Lab/ai-config/issues/7693)).
     **Don't:** skip the batch reader when the table says rows were omitted, since the checker then gives no NOTE.
+    **Don't:** pass only the table's ids when the NOTE names runs that finished after the gate.
+    Read those runs too, and pass their ids as well.
   - **Do:** on a stacked PR whose base has merged, check a leftover "PR edits workflow files" notice against the new base:
     when `git diff --name-only origin/main...<head>` lists no `.github/workflows/` file, record the notice in that comment as a false positive from the old base.
     It needs no new review run (lds#3699, 2026-12-04, [ai-config#6494](https://github.com/Morrison-Lab/ai-config/issues/6494)).

@@ -2632,6 +2632,8 @@ def main() -> int:
         "The parser crashes on fixed-width input.",
         "The pool leaks a handle in the fixed-size allocator.",
         "The parser crashes on fixed input.",
+        "The parser still crashes after the leak is fixed.",
+        "The parser crashes when the flag is fixed.",
         "The code that was added is broken.",
         "The parser that used to work is broken.",
         "\n\n#### The lexer crashes",
@@ -2668,6 +2670,17 @@ def main() -> int:
             f"text after 'None.' that states no defect clears: {_text!r} (#5389)",
             checker.classify_verdict(f"**Needs more work**: None. {_text}\n")
             != "not-clean",
+        )
+    for _text, _stays in (
+        ("#### Details\nThe lexer is broken.", True),
+        ("#### Details\nIt reads well.\n#### More\nThe lexer is broken.", True),
+        ("#### Details\nThe lexer reads well.", False),
+        ("## Summary\nThe lexer is broken on main.", False),
+    ):
+        check(
+            f"a bold Nits label and {_text!r}: finding stays is {_stays} (#5389)",
+            (checker._unresolved_finding_pattern(
+                f"**Nits**\n\nNone.\n\n{_text}\n") is not None) == _stays,
         )
     check(
         "classify_verdict: a harmless list after 'Needs more work: None.' is not a rejection (#5389)",

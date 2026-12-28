@@ -3997,11 +3997,13 @@ _DEFECT_PREDICATE = (
 )
 # What says the defect is gone, in the defect's own clause: "crashes without
 # this change". A comma, colon, dash, conjunction or denial ends the look, so
-# "crashes and is not fixed" and "crashes - the test is fixed" stay defects.
+# "crashes after the leak is fixed", "crashes and is not fixed" and "crashes -
+# the test is fixed" stay defects.
 # "fixed" counts at the end of the clause or before a word that says how or
 # where, so "crashes on fixed input" stays a defect too.
 _DEFECT_SETTLED = (
-    r"(?:(?!\b(?:and|but|while|though|not|never|cannot|until|once|\w+n't)\b"
+    r"(?:(?!\b(?:and|but|while|though|not|never|cannot|until|once|after|because|since|when|if"
+    r"|\w+n't)\b"
     r"|\s-{1,3}\s)[^.!?;:,\u2013\u2014])*\b(?:(?:fixed|resolved)"
     r"(?=\W*(?:$|[.!?;:,)\u2013\u2014]|\s(?:by|in|with|at|here|now|since|via|as|on|for)\b))"
     r"|(?:before\s+this|without\s+(?:this|the)\s+(?:fix|change|commit|pr))\b(?!-))"
@@ -5239,6 +5241,7 @@ def _findings_section_resolves_empty(
         end = _section_end(
             scan_body, match_end, min(len(scan_body), cut + NEGATION_SUFFIX_CAP),
             _enclosing_heading_level(scan_body, match_end))
+        # A bold label's caller has read its subheadings in _negation_clears().
         if not bold_heading and end > cut and (
                 _states_defect(scan_body[cut:end])
                 or _NEXT_PARAGRAPH_CONTRAST.match(scan_body, cut, end)):

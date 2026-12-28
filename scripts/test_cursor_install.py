@@ -33,8 +33,25 @@ esac
 """
 
 
-def scenario(tmp: Path, managed: bool, drop_pin: str = "", times: int = 1):
-    """Run the script `times` times; return (result, log lines, home)."""
+def system_path(tmp: Path, npm: str) -> str:
+    """The system's command folders, without their npm when a case wants none."""
+    folders = [Path("/usr/bin"), Path("/bin")]
+    if npm != "missing":
+        return os.pathsep.join(map(str, folders))
+    linked = tmp / "sysbin"
+    linked.mkdir()
+    for tool in (t for folder in folders for t in folder.iterdir()):
+        if tool.name != "npm" and not (linked / tool.name).is_symlink():
+            (linked / tool.name).symlink_to(tool)
+    return str(linked)
+
+
+def scenario(tmp: Path, managed: bool, drop_pin: str = "", times: int = 1, npm: str = "empty"):
+    """Run the script `times` times; return (result, log lines, home).
+
+    `npm` is "empty" (no package installed yet), "installed" (`npm ls` finds
+    the pinned markdownlint-cli2) or "missing" (no npm command).
+    """
     repo, home, stubs, stdlib = (tmp / n for n in ("repo", "home", "stubs", "stdlib"))
     for d in (repo / ".cursor", repo / ".github/workflows", home, stubs, stdlib):
         d.mkdir(parents=True)
@@ -59,8 +76,10 @@ def scenario(tmp: Path, managed: bool, drop_pin: str = "", times: int = 1):
     extras = {
         "git": "", "sudo": "", "apt-get": "", "python": "", "pip3": "",
         "quarto": f"echo {version}",
-        "npm": '[ "$1" = ls ] && exit 1; exit 0',
+        "npm": '[ "$1" = ls ] && exit 1; exit 0' if npm == "empty" else "",
     }
+    if npm == "missing":
+        del extras["npm"]
     for name, extra in extras.items():
         (stubs / name).write_text(LOG_STUB.format(extra=extra), encoding="utf-8")
         (stubs / name).chmod(0o755)
@@ -69,7 +88,7 @@ def scenario(tmp: Path, managed: bool, drop_pin: str = "", times: int = 1):
 
     env = {
         "HOME": str(home),
-        "PATH": f"{stubs}{os.pathsep}/usr/bin{os.pathsep}/bin",
+        "PATH": f"{stubs}{os.pathsep}{system_path(tmp, npm)}",
         "STUB_LOG": str(log),
         "STUB_STDLIB": str(stdlib),
     }
@@ -117,6 +136,18 @@ def main() -> int:
         check("ordinary Python: pip installs with --user and no virtual environment",
               result.returncode == 0 and len(pips) == 1 and "--user" in pips[0]
               and not (home / ".local/venv").exists(), (result.stderr, log))
+
+    with tempfile.TemporaryDirectory() as d:
+        result, log, _ = scenario(Path(d), managed=True, npm="installed")
+        check("markdownlint-cli2 already at its pin is not installed again",
+              result.returncode == 0 and any(line.startswith("npm ls") for line in log)
+              and not any(line.startswith("npm install") for line in log), (result.stderr, log))
+
+    with tempfile.TemporaryDirectory() as d:
+        result, log, _ = scenario(Path(d), managed=True, npm="missing")
+        check("without npm the script warns and still finishes",
+              result.returncode == 0 and "npm is not installed" in result.stderr
+              and "bootstrap" in log, (result.stderr, log))
 
     for pin in ("pyyaml==", "pytest==", "markdown-it-py==", "markdownlint-cli2@"):
         with tempfile.TemporaryDirectory() as d:

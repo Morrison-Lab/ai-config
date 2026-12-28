@@ -28,7 +28,8 @@ except ImportError as exc:
     print(f"no-undefined-claim-without-def-search: cannot load scripts/lib ({exc}); "
           "reading only direct comments", file=sys.stderr)
     load_sibling = reply_text = None
-    COURSE_NAMES = {"lds", "mds", "pds", "sds"}
+    # scripts/test_notes_repos.py keeps this equal to the shared list.
+    COURSE_NAMES = set("acc ccds cds cie dds dsc ids ifp itds lads lds mcs mds pds rme sds vcods win".split())
 
 TOOL = re.compile(
     r"^mcp__github__(?:add_issue_comment|update_issue_comment"

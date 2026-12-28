@@ -30,6 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import annotation_cache  # noqa: E402
+import copied_check_runs  # noqa: E402
 import annotation_log  # noqa: E402
 
 PER_PAGE = 100
@@ -77,7 +78,7 @@ def check_runs(api, repo, sha):
     if pending:
         raise ReadError(f"{sha}: {len(pending)} run(s) not completed, "
                         f"e.g. {pending[0]}; their annotations may not exist yet")
-    return runs
+    return copied_check_runs.restore(runs, annotation_cache.every_attempt(api, repo, sha))
 
 
 def annotations(api, repo, run, cache_dir=None):

@@ -48,6 +48,8 @@ and requiring consensus clean verdicts at the current HEAD.
   It sets aside each run whose name carries at least one warning or failure, all of which appear on the base.
   Those runs need no `--annotations-read` and no disposition, and a NOTE line gives their count.
   A notice-only run is not compared and still needs reading.
+  After a re-run of only the failed jobs, GitHub shows the other jobs without their annotations.
+  The scripts read those from the earlier attempt ([gha#3126](https://github.com/Morrison-Lab/gha/issues/3126)), so use them rather than the check-runs page.
   Any disposition comment you still owe names only the runs that were not set aside.
   The comparison needs every other run on both commits finished;
   until then it says so and counts every run.

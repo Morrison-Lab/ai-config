@@ -16,6 +16,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import copied_check_runs
+
 PER_PAGE = 100
 
 
@@ -94,15 +96,26 @@ def gh_api(path):
     return json.loads(proc.stdout)
 
 
-def annotated_runs(api, repo, sha, per_page=PER_PAGE):
-    """Every check run on `sha` that carries annotations."""
+def every_attempt(api, repo, sha, per_page=PER_PAGE):
+    """The check runs on `sha` with those of older attempts, for `copied_check_runs.restore`."""
+    return _listing(api, f"repos/{repo}/commits/{sha}/check-runs?filter=all&per_page={per_page}", per_page)
+
+
+def _listing(api, path, per_page):
     runs, page = [], 1
     while True:
-        batch = api(f"repos/{repo}/commits/{sha}/check-runs?per_page={per_page}&page={page}")["check_runs"]
-        runs += [r for r in batch if expected_count(r)]
+        batch = api(f"{path}&page={page}")["check_runs"]
+        runs += batch
         if len(batch) < per_page:
             return runs
         page += 1
+
+
+def annotated_runs(api, repo, sha, per_page=PER_PAGE):
+    """Every check run on `sha` that carries annotations."""
+    latest = _listing(api, f"repos/{repo}/commits/{sha}/check-runs?per_page={per_page}", per_page)
+    runs = copied_check_runs.restore(latest, every_attempt(api, repo, sha, per_page))
+    return [r for r in runs if expected_count(r)]
 
 
 def rows(api, repo, sha, cache_dir=None):

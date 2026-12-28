@@ -106,5 +106,32 @@ with tempfile.TemporaryDirectory() as cache:
     path = ac.cache_path(cache, "o/r", 7)
     check("the cache file holds the full list", len(json.loads(path.read_text(encoding="utf-8"))) == 150)
 
+# A re-run of the failed jobs of run 5 copies the job that passed, without its
+# annotations (gha#3126).
+def job(rid, name, start, n, workflow=5):
+    return {**run(rid, n), "name": name, "started_at": start,
+            "details_url": f"https://github.com/o/r/actions/runs/{workflow}/job/{rid}"}
+
+
+first = [job(1, "passed", "T1", 2), job(2, "failed", "T1", 1), job(3, "passed", "T1", 4, workflow=6)]
+second = [job(11, "passed", "T1", 0), job(12, "failed", "T9", 0), first[2]]
+other = {**run(30, 0), "name": "passed", "started_at": "T1"}
+restored = ac.copied_check_runs.restore([*second, other], [*first, *second, other])
+check("a copied job gets the original's id and count; one that ran again, and one of no workflow, do not",
+      [(r["id"], ac.expected_count(r)) for r in restored] == [(1, 2), (12, 0), (3, 4), (30, 0)])
+third = [job(21, "passed", "T1", 0)]
+check("a copy of a copy is traced to the original",
+      ac.copied_check_runs.restore(third, [*first, *second, *third])[0]["id"] == 1)
+
+
+def rerun_api(path):
+    if "/commits/" in path:
+        return {"check_runs": [*first, *second] if "filter=all" in path else second}
+    return [ann("old")] * {1: 2, 3: 4}[int(path.split("/check-runs/")[1].split("/")[0])]
+
+
+check("rows reads a copied job's annotations by the original's id",
+      [r[0] for r in ac.rows(rerun_api, "o/r", "a" * 40)] == ["1", "1", "3", "3", "3", "3"])
+
 print(f"\n{passes} passed, {failures} failed")
 sys.exit(1 if failures else 0)

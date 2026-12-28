@@ -61,6 +61,7 @@ import re
 import shlex
 import sys
 import tempfile
+from itertools import dropwhile
 
 RELAY = re.compile(r"<relay\b([^>]*)>(.*?)</relay>", re.DOTALL)
 NOTE = re.compile(r"<note>(.*?)</note>", re.DOTALL)
@@ -86,7 +87,7 @@ REVERT = re.compile(r"\bgit\s+(?:revert|reset\s+--hard|restore\s+--source)\b")
 # which expected non-zero results to exempt (2026-11-13, ai-config#5630); edit
 # this list to change the answer.
 #
-# Each command regex is matched against the LAST non-empty stage of the
+# The command word is read from the LAST non-empty stage of the
 # command (after the final unquoted &&, ||, ;, |, & or newline), because that
 # stage sets the exit code: "cd r && grep x f" fails exactly when its grep
 # finds nothing. last_stage() splits with shlex, so a quoted operator, as in
@@ -96,14 +97,18 @@ REVERT = re.compile(r"\bgit\s+(?:revert|reset\s+--hard|restore\s+--source)\b")
 # start or its end, so the words inside a commit message do not count.
 # grep -c prints a count of 0 (per file, "f:0") before exiting 1.
 _EXIT_1_NO_MATCH = r"\A\s*Exit code 1(?:\s*\n\s*(?:\S+:)?0)*\s*\Z"
-EXPECTED_ERRORS = (
-    # A search that finds nothing: grep, rg or git grep, exit 1, no output.
-    (r"\A\s*(?:git(?:\s+-C\s+\S+)?\s+grep|grep|egrep|fgrep|rg)\b", _EXIT_1_NO_MATCH),
-    # A test whose answer is "no": test, [ or [[, exit 1.
-    (r"\A\s*(?:test|\[\[?)\s", r"\A\s*Exit code 1\b"),
-    # diff, cmp or git diff --exit-code reporting a difference: exit 1.
-    (r"\A\s*(?:diff|cmp)\b|\A\s*git(?:\s+-C\s+\S+)?\s+diff\b.*--(?:exit-code|quiet)\b", r"\A\s*Exit code 1\b"),
-)
+_EXIT_1 = r"\A\s*Exit code 1\b"
+# Program, or git subcommand, to the error text that is an answer and not a
+# mistake. Keyed on the parsed command word, not a regex over the text
+# (ai-config#5633). `git diff` also needs --exit-code or --quiet.
+EXPECTED_ERRORS = {
+    # A search that finds nothing: exit 1, no output.
+    **dict.fromkeys(("grep", "egrep", "fgrep", "rg", "git grep"), _EXIT_1_NO_MATCH),
+    # A test whose answer is "no", or a comparison that finds a difference.
+    **dict.fromkeys(("test", "[", "[[", "diff", "cmp", "git diff"), _EXIT_1),
+}
+# git's global options that take the next word as their value.
+GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 # A command the agent marked as expected to fail: an EXPECT_FAIL=1 prefix or
 # a trailing "# expect-fail" comment.
 EXPECT_FAIL = re.compile(r"\A\s*EXPECT_FAIL=1\s|#\s*expect(?:ed)?[- ]fail\s*\Z")
@@ -319,7 +324,8 @@ def failed_checks(text):
 def last_stage(command):
     """The last non-empty stage of a shell command, split on unquoted operators (2>&1 lexes as ">&", no break).
 
-    On unbalanced quotes shlex raises, and the whole command is the stage.
+    Returned as a list of words. On unbalanced quotes shlex raises, and the
+    whole command is the stage, split on whitespace.
     """
     lexer = shlex.shlex(command, posix=True, punctuation_chars=OPERATOR_CHARS + "<>")
     lexer.whitespace = " \t\r"
@@ -327,7 +333,7 @@ def last_stage(command):
     try:
         tokens = list(lexer)
     except ValueError:
-        return command.strip()
+        return command.split()
     stages = [[]]
     for tok in tokens:
         if set(tok) <= set(OPERATOR_CHARS):
@@ -335,7 +341,24 @@ def last_stage(command):
         else:
             stages[-1].append(tok)
     nonempty = [stage for stage in stages if stage]
-    return " ".join(nonempty[-1]) if nonempty else ""
+    return nonempty[-1] if nonempty else []
+
+
+def command_word(argv):
+    """The program an argv runs, with git's subcommand: "grep", "git diff", or "".
+
+    Leading `NAME=value` words are skipped.
+    """
+    argv = list(dropwhile(re.compile(r"[A-Za-z_]\w*=").match, argv))
+    if not argv or argv[0] != "git":
+        return argv[0] if argv else ""
+    rest = iter(argv[1:])
+    for word in rest:
+        if word in GIT_VALUE_OPTIONS:
+            next(rest, None)
+        elif not word.startswith("-"):
+            return f"git {word}"
+    return "git"
 
 
 def is_expected(inp, error):
@@ -345,8 +368,11 @@ def is_expected(inp, error):
     command = str(inp.get("command") or "") if isinstance(inp, dict) else json.dumps(inp or "")
     if EXPECT_FAIL.search(command):
         return True
-    stage = last_stage(command)
-    return any(re.search(cmd_re, stage) and re.search(err_re, error) for cmd_re, err_re in EXPECTED_ERRORS)
+    argv = last_stage(command)
+    word = command_word(argv)
+    if word == "git diff" and not {"--exit-code", "--quiet"} & set(argv):
+        return False
+    return word in EXPECTED_ERRORS and bool(re.search(EXPECTED_ERRORS[word], error))
 
 
 def ci_failure_reminder(path, batch):

@@ -125,7 +125,9 @@ check("grep exit 1 with stderr still reminds",
       "unmatched" in pre(transcript("grep '(' f", "Exit code 1\ngrep: unmatched (")))
 for cmd, res in (("cd r && grep foo f", "Exit code 1"), ("ls; grep foo f", "Exit code 1"),
                  ("git -C r grep foo", "Exit code 1"), ("grep -c foo f", "Exit code 1\n0"),
-                 ("cat f | rg foo", "Exit code 1"), ("git -C repo diff --exit-code", "Exit code 1")):
+                 ("cat f | rg foo", "Exit code 1"), ("git -C repo diff --exit-code", "Exit code 1"),
+                 ("git -c core.pager=cat diff --quiet a", "Exit code 1"),
+                 ("LC_ALL=C grep foo f", "Exit code 1")):
     check(f"expected error in a compound {cmd!r} is silent", pre(transcript(cmd, res)) == "")
 # shlex keeps a quoted operator inside its stage, and skips an empty last stage.
 for cmd in ('rg "foo|bar" file', 'grep -E "a|b" f', "grep foo f;", "grep 'x && y' f", "cd r && grep foo f ;", "grep foo f 2>&1"):
@@ -137,6 +139,9 @@ for cmd in ('echo "x" | grep "a;b" f && make', "python3 - <<EOF\ngrep x\nEOF", "
           "UMS" in pre(transcript(cmd, "Exit code 1")))
 check("an expect-fail phrase inside a commit message still reminds",
       "boom" in pre(transcript("git commit -m 'no # expected fail here' && false", "Exit code 1\nboom")))
+# Words that only look like an exempt command (ai-config#5633).
+for cmd in ("git diff a b", "git commit -m grep", "python3 grep.py", "grepx foo", "git --no-pager log --quiet"):
+    check(f"{cmd!r} is not an expected error", "boom" in pre(transcript(cmd, "Exit code 1\nboom")))
 check("grep followed by a failing stage still reminds",
       "nope" in pre(transcript("grep foo f && make", "Exit code 2\nnope")))
 check("a call the user declined is silent",

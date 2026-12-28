@@ -23,6 +23,7 @@ Run:  python3 hooks/test-flag-reset-hard-uncommitted-work.py \\
 """
 import json
 import os
+import posixpath
 import shutil
 import subprocess
 import sys
@@ -703,7 +704,7 @@ def _session_and_other(path, session, other):
     with one tracked file whose content is left as given ("x\\n" is clean).
     The files have different names, so a report shows which tree was read
     (ai-config#2026)."""
-    nested = os.path.join(path, "other")
+    nested = posixpath.join(path, "other")
     for repo, name, content in ((path, "session.txt", session),
                                 (nested, "other.txt", other)):
         os.makedirs(repo, exist_ok=True)
@@ -738,7 +739,7 @@ def cd_then_dash_c_case(path):
 def absolute_dash_c_after_unknown_cd_case(path):
     """An absolute `-C` names the repository wherever the `cd` went."""
     _session_and_other(path, session="x\n", other="dirty\n")
-    return f'cd "$repo" && git -C {os.path.join(path, "other")} reset --hard'
+    return f'cd "$repo" && git -C {posixpath.join(path, "other")} reset --hard'
 
 
 def cd_to_unknown_dir_case(path):
@@ -762,7 +763,7 @@ def checkout_ref_in_other_repo_case(path):
     """`topic` is a branch of the other repo and a dirty tracked file there
     too, so git switches branches. The session's repo has no such ref."""
     _session_and_other(path, session="x\n", other="x\n")
-    other = os.path.join(path, "other")
+    other = posixpath.join(path, "other")
     _write(other, "topic")
     _run(other, "add", "topic")
     _run(other, "commit", "-qm", "topic file")
@@ -997,7 +998,7 @@ def dash_c_clean_directory_case(path):
     _run(path, "add", "tracked.txt")
     _run(path, "commit", "-qm", "init")
     _write(path, "tracked.txt", content="dirty\n")
-    other = os.path.join(path, "other")
+    other = posixpath.join(path, "other")
     _run(path, "init", "-q", "-b", "main", other)
     return f"git -C {other} reset --hard"
 

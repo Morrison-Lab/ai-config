@@ -4,6 +4,7 @@ its finder, check-unpushed-worktrees.py (ai-config#5902), on a throwaway reposit
 Run: python3 hooks/test-warn-unpushed-worktrees.py hooks/warn-unpushed-worktrees.py"""
 import json
 import os
+import posixpath
 import shutil
 import subprocess
 import sys
@@ -57,7 +58,7 @@ def hook(cwd):
 
 with tempfile.TemporaryDirectory() as root:
     root = sh_path(os.path.realpath(root))
-    origin, repo = os.path.join(root, "origin.git"), os.path.join(root, "repo")
+    origin, repo = posixpath.join(root, "origin.git"), posixpath.join(root, "repo")
     git(root, "init", "-q", "--bare", "-b", "main", origin)
     git(root, "init", "-q", "-b", "main", repo)
     git(repo, "remote", "add", "origin", origin)
@@ -68,7 +69,7 @@ with tempfile.TemporaryDirectory() as root:
     git(repo, "push", "-q", "origin", "main")
 
     def tree(name):
-        path = os.path.join(root, name)
+        path = posixpath.join(root, name)
         git(repo, "worktree", "add", "-q", "-b", name, path, "origin/main")
         return path
 

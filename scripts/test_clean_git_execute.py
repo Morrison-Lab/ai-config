@@ -4,6 +4,7 @@ Run: python3 scripts/test_clean_git_execute.py"""
 import importlib.util
 import json
 import os
+import posixpath
 import shutil
 import subprocess
 import sys
@@ -205,7 +206,7 @@ with tempfile.TemporaryDirectory() as root:
     check("the branch of the worktree that failed stays", "stuck" in local, True)
     why = {(k["kind"], k["name"]): k["why"] for k in json.loads(r.stdout)["repos"][0]["kept"]}
     check("work added after the plan was confirmed keeps its worktree",
-          why.get(("worktree", os.path.join(root, "late"))), "now flag, was remove-force")
+          why.get(("worktree", posixpath.join(root, "late"))), "now flag, was remove-force")
 
 with tempfile.TemporaryDirectory() as root:
     # A teammate pushes after the last fetch, and a stale record holds the only

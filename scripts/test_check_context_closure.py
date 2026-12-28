@@ -1560,5 +1560,38 @@ with tempfile.TemporaryDirectory() as tmp:
             ccc.main(loose + ["--merge-result", ref]) == 2,
         )
 
+    # ai-config#5380: links in a folder's name, inside the pinned submodule,
+    # and in a loop on disk, beside a file whose name is not UTF-8.
+    (sub / "real.md").write_text("s" * 200, encoding="utf-8")
+    (sub / "alias.md").symlink_to("real.md")
+    git("add", "-A", cwd=sub)
+    git("commit", "-qm", "a link in the submodule", cwd=sub)
+    git("checkout", "-qb", "links", "main", cwd=repo)
+    git("fetch", "-q", "origin", cwd=repo / ".ai-config")
+    git("update-index", "--cacheinfo", f"160000,{git('rev-parse', 'HEAD', cwd=sub)},.ai-config", cwd=repo)
+    (repo / "docs").mkdir()
+    (repo / "docs" / "deep.md").write_text("d" * 200, encoding="utf-8")
+    (repo / "short").symlink_to("docs")
+    (repo / "lost.md").symlink_to("a-target-no-other-object-names.md")
+    (repo / os.fsdecode(b"caf\xe9.txt")).write_text("latin-1 name\n", encoding="utf-8")
+    (base / "spin").symlink_to("spin")  # outside the repo
+    git("add", "docs", "short", ".", ":!.ai-config", cwd=repo)
+    git("commit", "-qm", "links", cwd=repo)
+    lost = git("rev-parse", "links:lost.md", cwd=repo)
+    (repo / ".git" / "objects" / lost[:2] / lost[2:]).unlink()
+    linked, no_pins = ccc.merge_tree_reader(repo, "links")
+    check("--merge-result: a link inside the pinned submodule is read as its target (#5380)",
+          linked(".ai-config/alias.md") == b"s" * 200)
+    check("--merge-result: a path through a linked folder is read (#5380)",
+          linked("short/deep.md") == b"d" * 200)
+    check("--merge-result: a missing file under a linked folder is still missing",
+          linked("short/none.md") is None and linked("docs/deep.md") == b"d" * 200 and no_pins == [])
+    check("--merge-result: a link whose object cannot be read is missing, not a crash",
+          linked("lost.md") is None)
+    check("--merge-result: an import into a loop on disk reads as missing (#5380)",
+          linked("../spin/x.md") is None)
+    check("--merge-result: a file name that is not UTF-8 is listed, not a crash (#5380)",
+          any(row[3] == os.fsdecode(b"caf\xe9.txt") for row in ccc.tree_entries(repo, "links")))
+
 print(f"\n{passes} passed, {failures} failed")
 sys.exit(0 if failures == 0 else 1)

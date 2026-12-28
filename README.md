@@ -583,7 +583,7 @@ The payload gaps that remain and the per-guard status are in
 | `no-bare-repo-ref.py` | `PreToolUse` (mcp__hearthbot__.*) | denies a user-visible reply that holds a `repo#N`, `PR #N`, `issue #N` or `MR !N` mention outside a markdown link, code span or URL; every mention must be a hyperlink (#5164, #6568) |
 | `no-missing-capability-workaround.py` | `PreToolUse` (mcp__hearthbot__.*) | denies a user-visible message that says a repo has no reviewer, review bot, review workflow or CI unless the same paragraph links a PR that adds it; a missing gha caller is a defect to fix, not a reason to self-review or hand a merge to Ezra (#6537) |
 | `no-model-route-ask-before-subagent.py` | `PreToolUse` (mcp__hearthbot__.*) | denies a message or decision card that asks the user for a model-provider key, credit or route when the session ran no `Agent` call with `model` set and the message does not speak of a subagent; `ALLOW_MODEL_ROUTE_ASK=1` overrides (#6938) |
-| `no-stuck-without-ai-config-search.py` | `PreToolUse` (mcp__hearthbot__.*) | denies a user-visible message that says the session is stuck, lacks an access it may have (a token, a login, a view), or hands a step back to the user unless the transcript shows a search of ai-config since the user's last message; ai-config often documents the route (#6542). Also denies a claim that an API or a feature does not exist with no web search, docs fetch or `--help` behind it (#4917) |
+| `no-stuck-without-ai-config-search.py` | `PreToolUse` (mcp__hearthbot__.*) | denies a user-visible message that says the session is stuck, lacks an access it may have (a token, a login, a view), or hands a step back to the user unless the transcript shows a search of ai-config since the user's last message; ai-config often documents the route (#6542). Also denies a claim that an API or a feature does not exist with no web search, docs fetch, `curl` or `--help` behind it (#4917) |
 | `no-plain-text-choice.py` | `PreToolUse` (mcp__hearthbot__.*) | denies a user-visible reply that asks a multiple-choice question as a plain-text option list instead of a decision card (#5826) |
 | `no-start-or-file-question.py` | `PreToolUse` (mcp__hearthbot__.*) | denies a reply, relay or decision card that asks the user whether to start now or file for later; the agent chooses, says which, and acts (Ezra, 2026-12-09); `ALLOW_START_OR_FILE_ASK=1` overrides |
 | `no-bare-for-now-limit.py` | `PreToolUse` (mcp__hearthbot__.*) | denies a user-visible reply that reports a limit or outage "for now" with no duration or reset time in the sentence (#5160) |
@@ -818,12 +818,16 @@ installed.
 It does not depend on Claude, Codex, Gemini, or a project session
 remaining open. If a user systemd bus is unavailable, the installer starts the
 monitor immediately and installs an equivalent per-user cron `@reboot` entry.
-It copies the monitor to `~/.local/share/ai-config/hooks/`, so neither path
-depends on a temporary worktree or an individual agent's hook directory.
+The service runs the script at `~/.local/share/ai-config/hooks/`.
+From a clone, the installer makes that a link to the clone's own script, so a `git pull` updates it.
+From a linked worktree or a plugin cache, which can disappear, it is a copy, with the modules that the script imports beside it.
+A running monitor stops when its script changes, and the service starts it again with the new code ([#3857](https://github.com/Morrison-Lab/ai-config/issues/3857)).
+Under the cron entry, which runs only at a restart of the computer, the next prompt of an agent session starts it.
 
 On Windows the same command registers a Task Scheduler job
 (`ai-config-pr-monitor`, every five minutes) instead of systemd/cron, and
 `python3 scripts/install-pr-monitor.py --status` / `--uninstall` manage it.
+On Windows the task runs the clone's script by its path, with no link.
 The task inherits your user environment and runs only while you are logged
 on, so sleep and logout pause polling --- acceptable for a secondary backstop
 host ([#2082](https://github.com/Morrison-Lab/ai-config/issues/2082)), not

@@ -816,9 +816,28 @@ for _node in _ast.walk(_tree):
 assert _seen >= 2, f"matched only {_seen} subprocess calls; expected the 2 in the file"
 assert not _bare, f"subprocess calls without NO_WINDOW at lines {_bare}"
 
+# A running daemon stops once its own file changes, so that whatever started it
+# starts the new code (ai-config#3857). An unreadable file is no change.
+_versions = iter([b"old", b"old", None, b"new"])
+_polls = []
+_saved = subject.own_source, subject.poll_once, subject.read_state, subject.sweep_orphans, subject.time.sleep
+try:
+    subject.own_source = lambda: next(_versions)
+    subject.poll_once = _polls.append
+    subject.read_state = lambda: "state"
+    subject.sweep_orphans = lambda: None
+    subject.time.sleep = lambda seconds: None
+    subject.monitor()
+finally:
+    (subject.own_source, subject.poll_once, subject.read_state, subject.sweep_orphans,
+     subject.time.sleep) = _saved
+assert _polls == ["state", "state"], _polls
+assert subject.own_source() == open(sys.argv[1], "rb").read()
+
 print("PASS: GitHub and GitLab CLIs are resolved or refused at startup; "
       "the GitHub search covers the opened, assigned, and workflow-bot arms; "
       "failures accumulate an error streak that success resets; "
       "a gh that Windows fails to start is retried, then named; "
       "a poll deletes orphaned temporary state files; "
+      "a daemon stops when its own script changes; "
       "every child process starts without a console window")

@@ -13,6 +13,11 @@ resolution sees the interactive PATH. The task runs while you are logged
 on: sleep and logout pause it, which is acceptable for a secondary
 backstop host (#2082).
 
+From a clone, the service runs the clone's own script, so a `git pull` updates
+it (ai-config#3857): through a symlink on Unix, and by its path on Windows.
+A linked worktree or a plugin cache can disappear, so from there the installer
+copies the script and `scripts/lib`, which the script imports.
+
 Installing also STOPS a daemon already running under the old code: systemd's
 `enable --now` no-ops on an active unit and `ensure()` returns early on a
 live pid, so without an explicit stop the installer would report success
@@ -36,7 +41,8 @@ UNIT = "ai-config-pr-monitor.service"
 SOURCE = ROOT / "systemd" / UNIT
 TARGET = Path.home() / ".config" / "systemd" / "user" / UNIT
 HOOK = ROOT / "hooks" / "monitor-open-prs.py"
-INSTALLED_HOOK = Path.home() / ".local" / "share" / "ai-config" / "hooks" / HOOK.name
+INSTALLED_ROOT = Path.home() / ".local" / "share" / "ai-config"
+INSTALLED_HOOK = INSTALLED_ROOT / "hooks" / HOOK.name
 CRON_MARKER = "# ai-config-pr-monitor"
 IS_NT = os.name == "nt"
 TASK_NAME = "ai-config-pr-monitor"
@@ -180,15 +186,31 @@ def resolve_windows_interpreter(python3):
     return python3
 
 
-def windows_task_command(python3):
+def place_hook():
+    """Put the monitor where the service finds it; returns the path to run."""
+    lasting = (ROOT / ".git").is_dir()  # a file in a linked worktree, absent in a plugin cache
+    if lasting and IS_NT:
+        return HOOK
+    INSTALLED_HOOK.parent.mkdir(parents=True, exist_ok=True)
+    INSTALLED_HOOK.unlink(missing_ok=True)  # copying onto a symlink would write through it
+    if lasting:
+        INSTALLED_HOOK.symlink_to(HOOK)
+        return INSTALLED_HOOK
+    shutil.copytree(ROOT / "scripts" / "lib", INSTALLED_ROOT / "scripts" / "lib", dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy2(HOOK, INSTALLED_HOOK)
+    return INSTALLED_HOOK
+
+
+def windows_task_command(python3, hook=INSTALLED_HOOK):
     interp = resolve_windows_interpreter(python3)
-    return f'"{interp}" "{INSTALLED_HOOK}" --monitor'
+    return f'"{interp}" "{hook}" --monitor'
 
 
-def install_windows(python3):
+def install_windows(python3, hook=INSTALLED_HOOK):
     subprocess.run(
         ["schtasks", "/Create", "/F", "/SC", "MINUTE", "/MO", str(POLL_MINUTES),
-         "/TN", TASK_NAME, "/TR", windows_task_command(python3)],
+         "/TN", TASK_NAME, "/TR", windows_task_command(python3, hook)],
         check=True)
     print(f"scheduled task {TASK_NAME} every {POLL_MINUTES} minutes; it runs "
           "while you are logged on, so sleep and logout pause polling")
@@ -222,11 +244,10 @@ def main(argv=None):
     python3 = resolve_dependencies()
     if not HOOK.is_file():
         sys.exit(f"FATAL: monitor source is missing at {HOOK}")
-    INSTALLED_HOOK.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(HOOK, INSTALLED_HOOK)
+    placed = place_hook()
     if IS_NT:
         stop_stale_daemon()
-        install_windows(python3)
+        install_windows(python3, placed)
         return 0
     path = interactive_path()
     TARGET.parent.mkdir(parents=True, exist_ok=True)

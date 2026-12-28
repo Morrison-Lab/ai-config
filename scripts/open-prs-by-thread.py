@@ -12,7 +12,8 @@ Output is JSON: {"threads": {"cmsg_...": ["https://github.com/.../pull/N", ...]}
 With --mergeable each URL maps to GitHub's merge state, so a parked PR that
 gained a merge conflict shows as "dirty" (ai-config#7706: qwx#45 sat in conflict
 because the thread that owned it polled a hand-kept list that left it out).
-Exit 0 on a complete read, 2 when the read failed or was incomplete.
+Exit 0 on a complete read, 2 when the read failed or was incomplete,
+which includes a merge state GitHub still answers as "unknown".
 
 Usage: python3 scripts/open-prs-by-thread.py [--thread cmsg_... [--mergeable]]
 """
@@ -45,6 +46,11 @@ def main() -> int:
         print(f"open-prs-by-thread: unknown: {exc}", file=sys.stderr)
         return 2
     print(json.dumps({"threads": owned}, indent=2, sort_keys=True))
+    if args.mergeable:
+        unread = [url for url, state in owned[args.thread].items() if state == "unknown"]
+        if unread:
+            print(f"open-prs-by-thread: merge state unknown, ask again: {', '.join(unread)}", file=sys.stderr)
+            return 2
     return 0
 
 

@@ -35,6 +35,8 @@ DEFAULT_OWNERS = ("org:Morrison-Lab", "user:d-morrison", "org:UCD-SERG")
 def owner_qualifiers() -> str:
     raw = os.environ.get("THREAD_PRS_OWNERS", "").split()
     return " ".join(raw or DEFAULT_OWNERS)
+
+
 PR_URL = re.compile(r"github\.com/([^/]+)/([^/]+)/pull/(\d+)")
 THREAD_IN_BODY = re.compile(r"[?&]thread=(cmsg_[A-Za-z0-9]+)")
 PER_PAGE = 100
@@ -127,16 +129,18 @@ def open_prs_by_thread(fetch) -> Dict[str, List[str]]:
     return owned
 
 
-def merge_state(fetch, url: str) -> str:
+def merge_state(fetch, url: str, wait: float = 3) -> str:
     """GitHub's `mergeable_state` for one open PR: 'dirty' means a merge conflict.
 
-    GitHub answers 'unknown' while it computes the merge, so ask twice.
+    GitHub answers 'unknown' while it computes the merge, so ask again after `wait` seconds.
     """
     match = PR_URL.search(url)
     if not match:
         raise ThreadPrsUnknown(f"not a pull request URL: {url}")
     state = "unknown"
-    for _attempt in range(2):
+    for attempt in range(2):
+        if attempt:
+            time.sleep(wait)
         out = fetch(["api", "repos/{}/{}/pulls/{}".format(*match.groups())])
         try:
             state = str(json.loads(out).get("mergeable_state") or "unknown")

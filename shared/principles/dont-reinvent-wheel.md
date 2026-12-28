@@ -570,6 +570,17 @@ specific to it, plus the link.
 depend on content from each other, do so, rather than duplicating similar
 content in multiple repos".)
 
+## Prefer the higher-level interface
+
+Ezra, [ai-config#2830](https://github.com/Morrison-Lab/ai-config/issues/2830): "only move to lower-level interfaces/languages when you can do substantially better that way than with a higher-level approach".
+His examples are an MCP tool over a shell command, and the `gh` or `glab` command line tool over raw `git`.
+The higher-level interface already handles the details that a hand-written version gets wrong, and it leaves less code to write.
+A harness that refuses a high-level route, such as a cloud session with no `gh pr`, is a reason to use the next one down, not to start at the bottom.
+
+- **Do:** start from the highest-level tool that does the job: a packaged function before a loop, a tool call before a shell pipeline.
+- **Do:** say what the lower-level version gains when you choose it, such as a measured speedup or an option the tool lacks.
+- **Don't:** write the low-level version because you know it better.
+
 ## Do / Don't
 
 - **Do:** search our own repos and trustworthy upstream ecosystems for an existing solution before writing custom code.

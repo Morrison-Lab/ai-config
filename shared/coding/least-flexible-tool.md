@@ -391,3 +391,17 @@ a row that is looser is this one.
   paths; those tests pass on exactly the command the hatch is not being used on.
 - **Don't:** leave the looser arm standing because the escape hatch is meant to
   be usable --- usable in one spelling only is a lesson in how to wrap.
+
+## A regular expression cannot track what came before
+
+The ladder has a lower limit: the construct still has to do the job.
+Whether a `#` starts a comment depends on every quote to its left, and no single pattern over the line can count those.
+The same holds for nesting, balanced brackets and escapes.
+
+On a guard for `gh` commands, two patterns for "is this `#` inside quotes?" and two scanners written by hand after them each passed the tests of the day.
+Each then failed on the next command a reviewer tried ([ai-config#3816](https://github.com/Morrison-Lab/ai-config/issues/3816)).
+Splitting the command into words the way the shell does was what fixed it.
+
+- **Do:** when the answer depends on unbounded text to the left, read the text from left to right with the state you need, or use a parser that exists (`shlex`, `ast`, a YAML loader, `scripts/lib/shellcmd.py` here).
+- **Do:** change the approach after the second pattern that fails this way.
+- **Don't:** take a longer pattern and a green suite as progress, since the suite holds only the shapes someone thought of.

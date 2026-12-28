@@ -33,6 +33,17 @@ Reframe the problem so the open family no longer matters:
 Before sinking rounds into a gap, also check whether it has ever been hit.
 A gap that only a reviewer has exercised is a different priority from one that real work has fallen through.
 
+## Several findings in one place are about its design
+
+The findings can share a place instead of a family.
+On [ai-config#3469](https://github.com/Morrison-Lab/ai-config/pull/3469), the last six findings of twelve review rounds were all in one function ([ai-config#3565](https://github.com/Morrison-Lab/ai-config/issues/3565)).
+It read the same text twice, once to record the quoted parts and once to use that record, and each fix left the two readings out of step in a new way.
+Every fix was correct, and the suite grew from 120 to 182 cases without a failure.
+
+At the third finding in one function, stop fixing the cases and ask what in the design produces them.
+Put the question to the reviewer too: is this sound, or does it need another structure?
+There, the reviewer named the replacement as soon as the brief asked.
+
 ## Tell the user before the third round
 
 Once the tell fires, post a decision card before starting another round.

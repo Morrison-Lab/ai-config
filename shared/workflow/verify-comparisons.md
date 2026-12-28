@@ -864,3 +864,12 @@ When the two cannot be told apart, the probe never reached the flag, and it supp
 (Measured 2026-09-09 on [#3481](https://github.com/Morrison-Lab/ai-config/pull/3481): `glab issue list -F` exited 1 for a valid value, for the invalid one under test and for nonsense, each time because no GitLab remote was configured.
 A reviewer with a live remote reported that the invalid value was silently ignored, so the written claim was backwards.
 [#3486](https://github.com/Morrison-Lab/ai-config/issues/3486).)
+
+## A check that reads commits cannot see an uncommitted fix
+
+A checker was run on the committed head while the fix for its finding sat uncommitted in the working tree.
+It reported the finding again, and the session's first conclusion was that the checker was broken ([ai-config#3130](https://github.com/Morrison-Lab/ai-config/issues/3130)).
+This is the reverse of trusting a stale checkout: the commit stood in for the change just made.
+
+- **Do:** when a check still reports what you just fixed, ask whether it reads the commit or the files on disk, and commit before you run it again.
+- **Don't:** debug the checker, or doubt the fix, before you know which of the two it read.

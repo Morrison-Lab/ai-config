@@ -37,7 +37,7 @@ def run(hook, payload, folder, project=True):
     env = dict(BASE, AI_CONFIG_LEDGER_DIR=folder, TMPDIR=folder)
     if project:
         env["CLAUDE_CODE_PROJECTS_SESSION"] = "1"
-    done = subprocess.run([sys.executable, os.path.join(HERE, hook)], text=True, capture_output=True,
+    done = subprocess.run([sys.executable, os.path.join(HERE, hook)], text=True, encoding="utf-8", capture_output=True,
                           input=json.dumps({"session_id": "s-1", "transcript_path": GONE, **payload}),
                           env=env, timeout=30)
     assert done.returncode == 0, done.stderr
@@ -126,7 +126,7 @@ def main():
     check("a Bash answer gives both streams",
           call_ledger.response_text({"stdout": "out", "stderr": "err"}), "out\nerr")
     bad = subprocess.run([sys.executable, os.path.join(HERE, "record-project-calls.py")], input="not json",
-                         capture_output=True, text=True, timeout=30)
+                         capture_output=True, text=True, encoding="utf-8", timeout=30)
     check("unreadable input records nothing and says so",
           (bad.returncode, bad.stdout, "not recorded" in bad.stderr), (0, "", True))
     print(f"{len(failures)} failed")

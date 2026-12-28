@@ -13440,6 +13440,8 @@ def _test_opencode_ci_read():
             "mod = importlib.util.module_from_spec(spec)\n"
             "spec.loader.exec_module(mod)\n"
             "mod._auto_build_payload = lambda repo, num, mwr=False: payload\n"
+            # 53 lines, and only for the arguments the gate should pass.
+            f"mod._line_count = lambda *args: 53 if args[:2] == ({TEST_REPO!r}, {head_sha!r}) else None\n"
             "sys.argv = ['check-pr-fully-clean.py'] + sys.argv[3:]\n"
             "mod.main()\n")
         script = str(Path(__file__).resolve().parent / "check-pr-fully-clean.py")
@@ -13552,6 +13554,17 @@ def _test_opencode_ci_read():
     with patch.object(checker.shutil, "which", lambda name: None):
         check("ai-config#5254: with no gh, the check is skipped",
               checker._line_count(TEST_REPO, head_sha, "x.md") is None)
+
+    past = dict(bot_clean, body=(
+        f"**Claude finished review**\n\nReviewed commit: {head_sha}\n\n"
+        "### Verdict\n**Needs more work**\n\n<!-- review-data: " + json.dumps({
+            "schema_version": "1.1", "commit_sha": head_sha, "verdict": "NOT_CLEAN",
+            "findings": [{"file": "x.md", "line": 150, "message": "wrong word"}],
+            "detailed_assessment": "Read it.", "holistic_assessment": "One defect."}) + " -->"))
+    code, lines = run_cloud([past])
+    check("ai-config#5254: the gate prints the note, and the finding still blocks",
+          code == 1 and sum("cites x.md:150, but that file has 53 line(s)" in ln for ln in lines) == 1
+          and any("structured finding in x.md" in ln for ln in lines))
 
     # ai-config#4426: a payload that does not say clean withholds the prose's.
     ready = "### Verdict\n\n**Ready for merge.**\n\n"

@@ -81,6 +81,17 @@ skips producing an artifact.
 - **Don't:** let "broken tool" become the reason a verification gets skipped
   and its unverified claim ships regardless.
 
+## Search the machine before calling a tool missing
+
+"It is not in the checkout" says where you looked, not that the tool is missing.
+For a week, a cloud thread told Ezra that it could not run `check-pr-fully-clean.py`, because the script "is not in the checkout", and asked him to merge by hand.
+The script was in the ai-config plugin's own directory the whole time, one `find` away, and [`fully-clean`](fully-clean.md) describes how to run it from a remote session ([ai-config#4573](https://github.com/Morrison-Lab/ai-config/issues/4573)).
+Ezra's rule, 2026-10-16: "never claim helplessness unnecessarily".
+
+- **Do:** search the whole file system for the name, the plugin directories included, and read the skill or rule that names the tool, before you say that a tool is missing.
+- **Do:** when it really is missing, say what you searched and what each search returned.
+- **Don't:** report a tool as missing because one directory does not hold it, or repeat an earlier "missing" without searching again.
+
 ## A broken or missing tool is fixed, not routed around
 
 The bias above applies at its most concrete to a tool that errors or is absent.

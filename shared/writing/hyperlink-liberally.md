@@ -73,6 +73,18 @@ So it is a writer and reviewer instruction.
 - **Do:** link every hyperlinkable phrase, picking an external reference or a new notes page when no notes repo covers it.
 - **Don't:** leave a phrase without a link because the lab's notes have nowhere to send it.
 
+## A course gets a link to its catalog page
+
+Ezra, [ai-config#4652](https://github.com/Morrison-Lab/ai-config/issues/4652): "when discussing courses, link directly to their course descriptions in the institution's catalog", and "also search for, and include direct links to, all publically available syllabi and materials for the course in question".
+
+The catalog page says what the course covers and what it requires, which a course number alone does not.
+Link the page of the one course, such as [this one in WWU's catalog](https://catalog.wwu.edu/preview_course_nopop.php?catoid=23&coid=166998), and not the catalog's front page.
+A catalog's address often names the year it is for, so open the link and check that it is the current year.
+
+- **Do:** link a course's own catalog page where you first name the course, then search for its public syllabi and materials and link each one you open.
+- **Do:** say that you found no public syllabus when the search finds none.
+- **Don't:** link a syllabus or a course page that only opens after a sign-in, and never one that holds graded work or its answers.
+
 ## No links in div titles
 
 psw's [rule on div titles](https://morrison-lab.github.io/psw/chapters/paper-organization.html#no-links-in-div-titles) is an exception to linking every hyperlinkable phrase

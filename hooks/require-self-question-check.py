@@ -54,7 +54,6 @@ OVERRIDE = "ALLOW_NO_SELF_QUESTION_CHECK"
 POST = re.compile(r"^mcp__hearthbot__(?:post_message|reply)$")
 # An edit corrects an earlier message, so it owes no check of its own, though one in it settles what is owed.
 EDIT = re.compile(r"^mcp__hearthbot__(?:edit_message|update_message)$")
-MIN_WORDS = 4
 
 # A question with no question mark: its first words must have a question's order.
 _SUBJECT = r"(?:you|we|i|it|this|that|these|those|they|there|the|my|your|our)\b"
@@ -97,7 +96,7 @@ OWN_FAILURE = re.compile(
     r"(?:thread\s+)?(?:try|attempt|start|call|push|post|launch|request|command)"
     r"|the\s+first\s+(?:thread\s+)?(?:try|attempt|start))"
     r"(?:\s+(?:to|at)\b[^.!?\n]{0,40}?)?\s+"
-    r"(?:(?:was|were|got|has\s+been)\s+(?:\w+\s+)?(?:refused|rejected|denied|turned\s+down|blocked)|failed)\b"
+    r"(?:(?:was|were|got|ha[sd]\s+been)\s+(?:\w+\s+)?(?:refused|rejected|denied|turned\s+down|blocked)|(?:ha[sd]\s+)?failed)\b"
     r"|\bI\s+(?:was|got)\s+(?:refused|denied|turned\s+down)\b",
     re.I)
 CAUSE = re.compile(
@@ -174,9 +173,9 @@ def check_problem(text):
     if not match:
         return "it does not say whether you should have asked yourself the question"
     rest = match.group("rest")
-    if len(re.findall(r"[A-Za-z0-9']+", LINK.sub(" ", rest))) < MIN_WORDS:
+    if not re.search(r"\w", LINK.sub(" ", rest)):
         return "its check gives no reason after the Yes or No"
-    if match.group("verdict").lower() != "no" and not LINK.search(rest):
+    if match.group("verdict").lower() != "no" and not LINK.search(CODE.sub(" ", rest)):
         return ("its check says Yes or Partly but, in that paragraph, links nothing that will raise the question next "
                 "time; change the rule or check, or file the issue, and link it")
     return None
@@ -206,9 +205,12 @@ def on_prompt(payload, status, correction):
     path = owed_path(payload) if is_project_session() else ""
     if path:
         from call_ledger import private_opener
-        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        with open(path, "w", encoding="utf-8", opener=private_opener) as fh:
-            fh.write(question[:200])
+        try:
+            os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+            with open(path, "w", encoding="utf-8", opener=private_opener) as fh:
+                fh.write(question[:200])
+        except OSError as exc:
+            print(f"require-self-question-check: {exc}; only reminding", file=sys.stderr)
     return REMINDER
 
 

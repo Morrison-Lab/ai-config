@@ -51,6 +51,9 @@ CASES = [
     ("an instruction before the reply keeps it owed", [WHY, wake("merge it")], BARE, True, {}),
     ("a progress post, then a wake, keeps it owed", [WHY, ("Looking.", "progress"), CI], BARE, True, {}),
     ("a No with a reason passes", [WHY], NO, False, {}),
+    ("a No with a short reason passes", [WHY], BARE + ASKED + "No: only you know.", False, {}),
+    ("a Yes whose only link is in a code span denies", [WHY],
+     YES_NO_LINK + " See `https://x.org/a`.", True, {}),
     ("a No with no reason denies", [WHY], BARE + ASKED + "No.", True, {}),
     ("a No whose next paragraph is something else denies", [WHY],
      BARE + ASKED + "No.\n\nThe pull request is ready for you now.", True, {}),
@@ -109,6 +112,8 @@ CASES = [
     ("a causeless failure in a progress post denies", [], "My second push failed. Trying again.", True,
      {"kind": "progress"}),
     ("a causeless thread start denies", [], "My first attempt to start the thread was refused.", True, {}),
+    ("a refusal told in the past perfect denies", [], "My first try had been refused.", True, {}),
+    ("a failure told in the past perfect denies", [], "My first try had failed.", True, {}),
     ("a refusal of the agent denies", [], "I was refused on the first try.", True, {}),
     ("a refusal with its cause passes", [], "My first start was refused because it had no Intake line.", False, {}),
     ("a cause in the next sentence passes", [], "My first start was refused.\nI hadn't read what it needs.", False, {}),
@@ -191,6 +196,10 @@ def main():
                 results.append((f"question={want}: {text[:50]!r}", ("Should I have asked myself this?" in out) == want))
         run(prompt(WHY), folder, False)
         results.append(("a terminal question owes nothing", run(post(BARE, event="PreToolUse"), folder, True) == ""))
+        blocked = os.path.join(folder, "file")
+        open(blocked, "w", encoding="utf-8").close()
+        results.append(("a record that cannot be written still reminds",
+                        "Should I have asked myself this?" in run(prompt(WHY), blocked, True)))
         results.append(("bad input fails open", run("not json", folder, False) == ""))
         nameless = {**post(BARE, event="PreToolUse"), "session_id": ""}
         results.append(("no session id fails open", run(nameless, folder, True) == ""))

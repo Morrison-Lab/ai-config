@@ -104,7 +104,7 @@ An unfiled "later" or "should wait" is an empty promise ([`no-empty-promises`](n
 A `⚠️ **FLAG**` or a `💡 **OFFER**` (per `CLAUDE.md`'s chat-output-tagging
 convention) is a heads-up in chat, not a filing.
 Ending either one with the idea still unfiled repeats the exact failure
-"Filing is not gated on approval" above already names for a noticed
+"Filing is not gated on approval" below already names for a noticed
 mistake --- a proposal floated in conversation dies with the conversation,
 and "worth doing, say the word" just moves the filing decision onto the
 user.

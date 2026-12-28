@@ -119,6 +119,10 @@ committed pass.
    - Debugging insights
    - Codebase conventions discovered
 
+   Then ask "how could we have done better this session?" and add each answer to the list
+   ([ai-config#1943](https://github.com/Morrison-Lab/ai-config/issues/1943)).
+   A session with no mistake can still have taken a slow route, asked a needless question or redone work.
+
    *(When delegating UMS to a subagent, prefer **conversation-inheriting dispatch**
    (Agent `subagent_type: "fork"` or `/subtask` in Claude Code, or providing the transcript log path in clean-slate harnesses)
    so the subagent surveys conversation history directly without manual serialization;
@@ -627,6 +631,12 @@ committed pass.
 - [ ] Did this pass add or edit a Stop hook that reads the final message? → give its test a case whose text arrives in a `mcp__hearthbot__post_message` tool call, the only way a project thread replies.
   `python3 scripts/check-stop-hook-shapes.py --blind --base origin/main` fails a test that would not notice the hook missing such a reply.
 - [ ] Did the user correct my behavior? → Encode as preference + skill update
+- [ ] Was the rule for a mistake already written, and broken anyway? → never report "already covered, nothing to add".
+  The text did not work, so extend a hook or a check that catches the mistake, or file an issue for one
+  ([ai-config#2507](https://github.com/Morrison-Lab/ai-config/issues/2507)).
+- [ ] Did I start this pass myself, with no hook reminder and no request? → ask whether a hook could notice the same moment next time.
+  When one could, extend `hooks/remind-ums-on-trigger-events.py` or `hooks/remind-ums-after-error.py`, or file an issue naming the event
+  ([ai-config#3052](https://github.com/Morrison-Lab/ai-config/issues/3052)).
 - [ ] Did I discover a tool quirk? → the matching topical file under
   `/memories/` (`memories/MEMORY.md` lists the current set; `tools.md` when
   it fits none of them)

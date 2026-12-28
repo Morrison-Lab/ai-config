@@ -28,3 +28,15 @@ Confirm that only intentional standing daemons remain, and terminate every trans
 - **Don't:** run `pkill python3` or `killall node` to stop one process of yours.
 - **Don't:** leave broad searches running in the background after moving on to fixing the code or writing documentation.
 - **Don't:** answer "session done" or conclude a session while transient background tasks are still running.
+
+## Cancel stale CI runs and cluster jobs too
+
+A run for a commit that a newer push replaced holds a runner slot that another pull request is waiting for.
+Ezra, 2026-11-02: "always cancel stale runs" ([ai-config#4889](https://github.com/Morrison-Lab/ai-config/issues/4889)).
+On that day 9 of 10 lab runners were busy, and preview builds waited up to 40 minutes.
+
+- **Do:** after a push over a head whose runs have not finished, run the [`cancel-superseded`](../../skills/cancel-superseded/SKILL.md) skill.
+  Its script lists what it would cancel first, and keeps the newest commit's runs.
+- **Do:** `condor_rm` a cluster job of yours once a newer job replaces it, by the job id you saved at launch.
+- **Do:** look for leftover runs and jobs of yours before the turn ends.
+- **Don't:** cancel a run that the workflow's own `concurrency` group already cancelled, or one that another session's branch started.

@@ -1504,6 +1504,28 @@ def end_to_end_checks():
     check("guard: discharged by an in-body counting command -> silent",
           bool(out), False)
 
+    # What a corpus file says (ai-config#1982, #3150).
+    claim = "The rule is there already: `shared/workflow/ardi.md` already covers this case."
+    path = body_file_with(claim)
+    transcript = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8")
+    with transcript as fh:
+        fh.write(json.dumps({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "id": "r1", "name": "Read",
+             "input": {"file_path": "/r/shared/workflow/ardi.md"}}]}}) + "\n")
+        fh.write(json.dumps({"type": "user", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": "r1", "content": "text of the file"}]}}) + "\n")
+    for label, command, tpath, want in [
+        ("gh issue create with a body file", f"gh issue create --title x --body-file {path}", "", True),
+        ("a REST issue create", f"gh api repos/o/r/issues -f title=x -F body=@{path}", "", True),
+        ("a comment", f"gh issue comment 5 --body-file {path}", "", True),
+        ("a new pull request", f"gh pr create --title x --body-file {path}", "", False),
+        ("a REST read of issues", "gh api repos/o/r/issues --jq '.[].title'", "", False),
+        ("the file was read this session", f"gh issue create --title x --body-file {path}",
+         transcript.name, False),
+        ("a body with no claim about a file", 'gh issue create --title x --body "Please add a flag."', "", False),
+    ]:
+        check(f"corpus claim: {label}", bool(run_hook(command, tpath=tpath)), want)
+
     # Guard: non-Bash tool -> silent.
     payload = {"tool_name": "Read", "tool_input": {"file_path": "x"}}
     proc = subprocess.run([sys.executable, SUBJECT], input=json.dumps(payload),

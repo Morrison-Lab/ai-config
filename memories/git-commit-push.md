@@ -274,3 +274,13 @@ echo "rc=$?"
 - **Do:** print `rc=$?` on the commit's own line, and confirm with `git log --oneline -1` plus `git status --short` before reporting a commit as made.
 - **Don't:** feed `git commit -F -` from a heredoc inside a compound command.
 - **Don't:** report a commit landed on the strength of having issued the command.
+
+## A commit message reused across repositories must be true of each diff
+
+One message was used for the same fix in four repositories.
+It said that the commit also added a note to the file's header, and one repository got no such note.
+The review there caught it ([ai-config#4307](https://github.com/Morrison-Lab/ai-config/issues/4307)).
+
+- **Do:** write each repository's message from its own `git diff --cached`.
+- **Do:** or keep a shared message to sentences that are true of every diff.
+- **Don't:** copy the first repository's message into the others unread.

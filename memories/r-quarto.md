@@ -498,6 +498,22 @@ staying in sync is on the author.
 verified this way and merged; the reviewer independently confirmed the two
 files stayed consistent.)
 
+## Regenerate `README.md` with smart punctuation off
+
+`rmarkdown::render("README.Rmd")` turns straight quotes into curly ones, through Pandoc's `smart` extension, and gha's non-standard-characters check rejects curly quotes ([ai-config#4307](https://github.com/Morrison-Lab/ai-config/issues/4307)).
+Editing the quotes back by hand is wrong too, since the file is generated.
+This call writes straight quotes:
+
+```r
+rmarkdown::render(
+  "README.Rmd",
+  output_format = rmarkdown::github_document(
+    md_extensions = "-smart",
+    html_preview = FALSE
+  )
+)
+```
+
 ## `--wrap=preserve` when a line-break gate reads the generated `README.md`
 
 The section above reproduces pandoc's default reflow (`--wrap=auto

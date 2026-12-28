@@ -75,6 +75,10 @@ CASES = [
     ("not visible, curly apostrophe (#5526)", "A thread's live model isn\u2019t visible to me.", NO_SEARCH, True),
     ("can't see from here (#5526)", "I can't see each thread's live model from here.", NO_SEARCH, True),
     ("tokens in ordinary prose", "There is no token budget left in this plan.", NO_SEARCH, False),
+    ("a token count (#7705 review)", "I don't have a token count for that run.", NO_SEARCH, False),
+    ("a token budget (#7705 review)", "I don't have the token budget left.", NO_SEARCH, False),
+    ("no Canvas token", "I don't have a Canvas token for this.", NO_SEARCH, True),
+    ("no login, end of sentence", "I don't have a login.", NO_SEARCH, True),
     ("can't see, no cue", "I can't see a reason to change it.", NO_SEARCH, False),
     ("someone else's access", "Students don't have access to the grading repository.", NO_SEARCH, False),
 ]

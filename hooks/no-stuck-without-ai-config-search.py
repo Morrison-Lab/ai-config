@@ -23,10 +23,11 @@ api search over Morrison-Lab/ai-config. Listing a folder or reading one file,
 with any tool, is no search (ai-config#6548). Text that the harness injects does
 not count as the user's message.
 
-Writer instruction: before saying you are stuck, search ai-config's skills,
-shared/ and memories/ for the blocked action and try what it documents.
-Reviewer instruction: flag a hand-off or "blocked" report with no ai-config
-search behind it.
+Writer instruction: before saying you are stuck, or that a token, a login or a
+view is missing, search ai-config's skills, shared/ and memories/ for it and try
+what they document.
+Reviewer instruction: flag a hand-off, a "blocked" report or a missing-access
+claim with no ai-config search behind it.
 
 ALLOW_STUCK_WITHOUT_AICONFIG_SEARCH=1 overrides, but only from the environment the
 session starts with, since a message tool's call takes no variable. A session
@@ -62,7 +63,9 @@ STUCK_PATTERNS = [
     # repo's CANVAS.md names, and get_session did return each thread's model.
     r"there(?:['\u2019]s|\s+is)\s+no\s+(?:\w+\s+){0,2}(?:tokens?|credentials?|passwords?|api\s+keys?|logins?)"
     r"\s+(?:on|in|for)\s+(?:this|the|my)\b",
-    r"I\s+(?:don['\u2019]t|do\s+not)\s+have\s+(?:any\s+)?(?:access\s+to|(?:a|the)\s+(?:\w+\s+)?(?:token|credential|password|login))\b",
+    r"I\s+(?:don['\u2019]t|do\s+not)\s+have\s+(?:any\s+)?(?:access\s+to|(?:a|the)\s+(?:\w+\s+)?(?:token|credential|password|login)"
+    # "a token count" is no access; "a Canvas token for this" and "a login." are.
+    r"(?=\s*(?:[.,;:!?]|$)|\s+(?:for|on|in|to|here|that|from)\b))\b",
     r"(?:isn['\u2019]t|is\s+not|aren['\u2019]t|are\s+not)\s+visible\s+to\s+me",
     r"I\s+(?:can['\u2019]t|cannot|can\s+not)\s+see\b[^.\n]*\bfrom\s+here",
 ]

@@ -42,7 +42,7 @@ guidance on `AskUserQuestion`. Research first; ask when research runs out.
 
 Before telling the user a step is blocked, or handing it back for them to do, search ai-config's `skills/`, `shared/` and `memories/` for the blocked action and try the route it documents (Ezra, 2026-12-07: "always check ai-config before saying you're stuck").
 A route found by trial in the session is not the whole list: ai-config records routes earlier sessions worked out, such as the [routes for a tag](../../memories/git-tags.md#create-or-move-a-tag-from-a-cloud-session) where a cloud proxy refuses tag pushes.
-`hooks/no-stuck-without-ai-config-search.py` denies a stuck or hand-off message with no ai-config search since the user's last message ([ai-config#6542](https://github.com/Morrison-Lab/ai-config/issues/6542)).
+`hooks/no-stuck-without-ai-config-search.py` denies a stuck, hand-off or missing-access message with no ai-config search since the user's last message ([ai-config#6542](https://github.com/Morrison-Lab/ai-config/issues/6542)).
 
 - **Do:** grep ai-config for the blocked action (a tag, a merge, a push) and try what it documents, then report what you tried, the documented routes included.
 - **Don't:** list "every route I tried" from session trial and error alone.

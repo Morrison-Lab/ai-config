@@ -548,3 +548,16 @@ Specifically verify and state each of these four dimensions:
 - **Don't:** assume a control fails closed everywhere without confirming its behavior across platforms.
 
 (Case record: [`fact-check-prose.cases.md`](fact-check-prose.cases.md).)
+
+## Correct wrong data instead of putting a warning beside it
+
+A document's table gave `apiMode: openai` for all 37 models, and the same commit found that six of them need `openai-responses`.
+The commit added a warning to a checklist further down and left the table wrong ([ai-config#2399](https://github.com/Morrison-Lab/ai-config/issues/2399)).
+Readers copy the table and never see the warning, and the warning makes the error look handled.
+
+The test is whether a reader who followed the data and skipped the text around it would be wrong.
+If so, change the data.
+
+- **Do:** correct the value, the row or the command itself, in the commit that finds it wrong.
+- **Do:** keep a warning for data that is right but incomplete, or right only under a condition you name.
+- **Don't:** leave a value you know is wrong because a sentence nearby says so.

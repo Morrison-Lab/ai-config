@@ -1690,7 +1690,9 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
 
     unread = sum("annotation(s) not yet read" in i for i in issues)
     if unread:
-        gate_note = _gate_list_note(repo, sha)
+        unread_ids = [int(m.group(1)) for i in issues if "annotation(s) not yet read" in i
+                      for m in [UNREAD_ID_RE.search(i)] if m]
+        gate_note = _gate_list_note(repo, sha, unread_ids)
         if gate_note:
             issues.append(gate_note)
     if unread > UNREAD_RUNS_BUDGET_THRESHOLD:
@@ -1770,6 +1772,8 @@ def _missing_disposition_issue(count: int, sha: str) -> str:
 # output.text, and the line that lists the check-run ids (gha#2295, gha#3080).
 GATE_LIST_MARKER = "<!-- annotation-gate-list -->"
 GATE_IDS_RE = re.compile(r"^Check-run ids: ([\d,]+)\s*$", re.MULTILINE)
+# The run id in an unread-annotations issue line, from its `--annotations-read <id>` hint.
+UNREAD_ID_RE = re.compile(r"--annotations-read (\d+)`")
 
 
 def gate_list_ids(text: str, sha: str) -> Optional[str]:
@@ -1785,8 +1789,13 @@ def gate_list_ids(text: str, sha: str) -> Optional[str]:
     return m.group(1) if m else None
 
 
-def _gate_list_note(repo: str, sha: str) -> Optional[str]:
-    """A NOTE pointing at the annotation-gate check run's list for this head, if one exists (ai-config#7693)."""
+def _gate_list_note(repo: str, sha: str, unread_ids: Optional[list] = None) -> Optional[str]:
+    """A NOTE pointing at the annotation-gate check run's list for this head, if one exists (ai-config#7693).
+
+    A run that finished after the gate is missing from its list, so the note
+    names each unread run the list lacks (measured on Morrison-Lab/ifp#136,
+    where the Claude review finished after the gate).
+    """
     try:
         data = json.loads(fetch(["gh", "api",
                                  f"repos/{repo}/commits/{sha}/check-runs?check_name=annotation-gate&per_page=100"]))
@@ -1798,9 +1807,19 @@ def _gate_list_note(repo: str, sha: str) -> Optional[str]:
     for cr in sorted(gates, key=lambda c: c.get("id") or 0, reverse=True):
         ids = gate_list_ids((cr.get("output") or {}).get("text") or "", sha)
         if ids:
-            return (f"NOTE: the annotation-gate check run on this head lists every annotation in its details "
-                    f"({cr.get('html_url')}): read that table instead of running the batch reader, "
-                    f"then pass `--annotations-read {ids}` (ai-config#7693)")
+            listed = {int(i) for i in ids.split(",") if i}
+            ids = ",".join(i for i in ids.split(",") if i)
+            missing = [i for i in (unread_ids or []) if i not in listed]
+            if not missing:
+                return (f"NOTE: the annotation-gate check run on this head lists every annotation in its details "
+                        f"({cr.get('html_url')}): read that table instead of running the batch reader, "
+                        f"then pass `--annotations-read {ids}` (ai-config#7693)")
+            later = ",".join(str(i) for i in missing)
+            return (f"NOTE: the annotation-gate check run on this head lists the annotations of the runs that "
+                    f"had finished when it ran ({cr.get('html_url')}): read that table, read the annotations of "
+                    f"run(s) {later} too, which finished after the gate "
+                    f"(`gh api repos/{repo}/check-runs/<id>/annotations`), "
+                    f"then pass `--annotations-read {ids},{later}` (ai-config#7693)")
     return None
 
 

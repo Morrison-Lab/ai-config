@@ -8,7 +8,7 @@ psw holds the rules:
 - [Link a flagged term; never delete it](https://morrison-lab.github.io/psw/chapters/referring-to-terms.html#link-a-flagged-term-never-delete-it);
 - [Link an earlier site's definition instead of defining a concept again](https://morrison-lab.github.io/psw/chapters/naming-terms.html#link-an-earlier-sites-definition);
 - [Put a definition restated in local notation in a recall div](https://morrison-lab.github.io/psw/chapters/naming-terms.html#restate-a-definition-in-a-recall-div);
-- [Avoid forward references](https://morrison-lab.github.io/psw/chapters/paper-organization.html#avoid-forward-references).
+- [Avoid forward references](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#avoid-forward-references).
 
 Read those sections before adding or reviewing a definition, a result, or a link to one.
 This file holds only what an agent needs in addition: Quarto details, the checks and what they miss, and what to report.

@@ -3,9 +3,9 @@
 Name each axis in plain words, put ticks at round values in the variable's original scale, and print them as plain numbers.
 Ezra set the three rules on 2026-10-26 (titles), 2026-10-15 (ticks), and 2026-10-13 (plain numbers).
 
-psw holds the rules: [Scientific figures](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-scientific-figures), in its list "Before you share a figure".
+psw holds the rules: [Scientific figures](https://morrison-lab.github.io/psw/chapters/figures-and-tables.html#sec-scientific-figures), in its list "Before you share a figure".
 Read that section for the wording of an axis title, the scale of the ticks, the number format, and units such as "dollars (millions)".
-For names that come from data columns, read [Label variables in plain words](https://morrison-lab.github.io/psw/chapters/paper-organization.html#label-variables-in-plain-words).
+For names that come from data columns, read [Label variables in plain words](https://morrison-lab.github.io/psw/chapters/figures-and-tables.html#label-variables-in-plain-words).
 
 This file holds only what an agent needs in addition.
 

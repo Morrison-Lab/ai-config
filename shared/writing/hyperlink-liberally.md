@@ -8,7 +8,7 @@ psw holds the rules:
 - [Link a phrase that no notes site covers](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-out-of-scope-phrases) for the choice between an outside page and a new page.
 - [Link the words, not a trailing citation](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-the-words) for where the link goes and how long its text is.
 - [Link the term where the sentence uses it](https://morrison-lab.github.io/psw/chapters/referring-to-terms.html#link-the-term-where-the-sentence-uses-it-not-in-a-parenthetical-list) for definition links.
-- [No links in div titles](https://morrison-lab.github.io/psw/chapters/paper-organization.html#no-links-in-div-titles) for why a div title holds no link.
+- [No links in div titles](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#no-links-in-div-titles) for why a div title holds no link.
 
 Read those sections for the tests and examples.
 This file holds only what an agent needs in addition.
@@ -87,7 +87,7 @@ A catalog's address often names the year it is for, so open the link and check t
 
 ## No links in div titles
 
-psw's [rule on div titles](https://morrison-lab.github.io/psw/chapters/paper-organization.html#no-links-in-div-titles) is an exception to linking every hyperlinkable phrase
+psw's [rule on div titles](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#no-links-in-div-titles) is an exception to linking every hyperlinkable phrase
 (Ezra, 2026-12-23: "let's stop hyperlinking in div titles").
 Leave the title's words plain, and link them where the body uses them.
 The rule covers every div type, proofs and solutions included.
@@ -146,7 +146,7 @@ If so, link it there, rewriting the sentence in prose when the term sat only in 
 If the term occurs only as a math label (for example an underbrace in a displayed equation), name it in words in the sentence and link those words, as psw says.
 
 Observed on a private `Morrison-Lab/mlg` exercise and practice exam question (issue 203, fixed in pull request 204 in `exercises/generalization/_exr-kfold-cv-feature-count.qmd`, which the Midterm 1 practice exam includes as question 3(c), with duplicate pull request 205 closed unmerged, 2026-10-26;
-no link is given because the repository is private, per psw's [Links to videos and other media](https://morrison-lab.github.io/psw/chapters/paper-organization.html#links-to-videos-and-other-media)).
+no link is given because the repository is private, per psw's [Links to videos and other media](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#links-to-videos-and-other-media)).
 Midterm 1 practice exam question 3(c) wrote the decomposition as a formula and listed the three terms in a parenthetical after it, and Ezra asked for the links in the sentence itself:
 
 - **Before:** `Each model's expected squared error on a new point decomposes into $\text{bias}^2 + \text{variance} + \text{irreducible error}$ (definitions: [bias](https://morrison-lab.github.io/lds/chapters/big-ideas.html#def-bias), [variance](https://morrison-lab.github.io/lds/chapters/big-ideas.html#def-variance), [irreducible error](https://morrison-lab.github.io/lds/chapters/big-ideas.html#def-irreducible-error)).`

@@ -1,7 +1,7 @@
 # Name the model and the fitting method separately
 
 Keep a model's structure and the method that fits it separate, in wording and in the exposition itself: a model is never "Bayesian", only how it is fitted is (Ezra, 2026-09-28).
-psw holds the rule: [Name the model and the fitting method separately](https://morrison-lab.github.io/psw/chapters/word-choice.html#name-the-model-and-the-fitting-method-separately).
+psw holds the rule: [Name the model and the fitting method separately](https://morrison-lab.github.io/psw/chapters/statistical-terms.html#name-the-model-and-the-fitting-method-separately).
 Read that section for what counts as structure, where a prior belongs, how to name a hierarchical model, and which phrases are fine.
 This file holds only what an agent needs in addition.
 

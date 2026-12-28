@@ -113,7 +113,7 @@ cited individually below.
    write "without a further assumption", "without changes", or the condition itself
    (Ezra, 2026-12-14, [`plain-prose`](../../shared/writing/plain-prose.md)).
 
-10. **Make a caption stand alone** (PSW, "Slides, posters, and figures").
+10. **Make a caption stand alone** (PSW, "Figures and tables").
     A caption states what its own figure shows.
     It does not rely on another figure's caption: never write "the same paths
     as `@fig-x`" or "the surface of `@fig-x`" in place of the content.
@@ -224,7 +224,10 @@ Pull the latest rules from it, not from this summary:
 - [Naming terms](https://morrison-lab.github.io/psw/chapters/naming-terms.html) --- synonyms, misnomers, one definition for each concept.
 - [Naming statistical quantities](https://morrison-lab.github.io/psw/chapters/statistical-terms.html) --- estimands and estimators, fitted models, which error or mean.
 - [Linking terms and making assumptions explicit](https://morrison-lab.github.io/psw/chapters/referring-to-terms.html) --- links at first use, presuppositions, "the".
-- [Paper organization](https://morrison-lab.github.io/psw/chapters/paper-organization.html)
+- [Organizing a document](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html) --- headings, pages and menus, reading order.
+- [Paper organization](https://morrison-lab.github.io/psw/chapters/paper-organization.html) --- the sections of a paper.
+- [Figures and tables](https://morrison-lab.github.io/psw/chapters/figures-and-tables.html) --- figures, captions, axes, tables.
+- [Reporting statistics](https://morrison-lab.github.io/psw/chapters/reporting-statistics.html) --- number formats, intervals, significance.
 
 PSW is a work in progress. When it and this skill disagree, PSW wins — and flag
 the drift so this skill gets updated.

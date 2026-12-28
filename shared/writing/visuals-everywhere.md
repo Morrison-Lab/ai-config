@@ -4,10 +4,10 @@ Include a visual (graph, diagram, figure) wherever one helps a reader, in new wo
 
 psw holds the rules:
 
-- [Scientific figures](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-scientific-figures) for plotly graphs and their static versions, captions, axes, tick labels, colors, and confidence intervals.
+- [Scientific figures](https://morrison-lab.github.io/psw/chapters/figures-and-tables.html#sec-scientific-figures) for plotly graphs and their static versions, captions, axes, tick labels, colors, and confidence intervals.
 - [Show each idea applied and in a figure](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#show-each-idea-applied-and-in-a-figure) for a figure in nearly every example, and for which structures to draw.
 - [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) for the example with a figure that follows every definition.
-- [Match sizes on the page to the numbers](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-misleading-scales) for zero on the axis of every ratio variable.
+- [Match sizes on the page to the numbers](https://morrison-lab.github.io/psw/chapters/figures-and-tables.html#sec-misleading-scales) for zero on the axis of every ratio variable.
 
 Read those sections for the rules, the exceptions, and the examples.
 This file holds only what an agent needs in addition.

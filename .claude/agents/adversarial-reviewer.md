@@ -214,7 +214,7 @@ See [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md#rea
 
 ## Narrative flow: read the page as a student
 
-On a diff that edits a notes `.qmd` page, read each page the diff changes from top to bottom, on the rendered preview where one is deployed, as a student meeting it for the first time (psw's [Make each paragraph follow from the one before](https://morrison-lab.github.io/psw/chapters/paper-organization.html#make-each-paragraph-follow-from-the-one-before), Ezra, 2026-12-14).
+On a diff that edits a notes `.qmd` page, read each page the diff changes from top to bottom, on the rendered preview where one is deployed, as a student meeting it for the first time (psw's [Make each paragraph follow from the one before](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#make-each-paragraph-follow-from-the-one-before), Ezra, 2026-12-14).
 Flag, quoting the passage:
 
 - a paragraph that does not follow from the one before it, such as a dataset introduced with no question that needs its data;
@@ -1645,7 +1645,7 @@ See [`no-rug-pulls`](../../shared/writing/no-rug-pulls.md#put-a-prerequisite-bef
 On a diff that adds or edits a figure drawing a level set of a function of two variables (a line where a fitted plane takes one value, a decision boundary among the inputs), check that the same figure pairs it with a 3D plot that shows the plane at that level slicing the surface.
 Flag such a figure with no 3D view.
 gha's `check-contour-3d` sees only contour calls, so this review is the gate.
-See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md) and psw's [3D graphs](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-3d-graphs) section.
+See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md) and psw's [3D graphs](https://morrison-lab.github.io/psw/chapters/figures-and-tables.html#sec-3d-graphs) section.
 
 ## Discrete CDF or quantile plot without its jumps
 
@@ -1695,7 +1695,7 @@ See [`cite-style-rules-in-review`](../../shared/workflow/cite-style-rules-in-rev
 
 On a diff to a Quarto site's `_quarto*.yml`, check each sidebar `section:` and navbar `menu:` it adds or edits.
 Flag one whose list holds a single entry, and an edit that deletes entries until one is left: link that page directly at the group's level, keeping the group's label.
-See [`grouping-levels`](../../shared/writing/grouping-levels.md#grouping) and psw's [rule on navigation groups](https://morrison-lab.github.io/psw/chapters/paper-organization.html#navigation-groups) ([gha#2387](https://github.com/Morrison-Lab/gha/pull/2387)).
+See [`grouping-levels`](../../shared/writing/grouping-levels.md#grouping) and psw's [rule on navigation groups](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#navigation-groups) ([gha#2387](https://github.com/Morrison-Lab/gha/pull/2387)).
 
 ## New example placed after a later div
 

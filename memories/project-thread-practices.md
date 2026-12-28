@@ -33,7 +33,7 @@ The AdamW, Adam and He et al. statements in lds#599 to #602 were first written f
 
 ## Read the latest instruction again just before a student-facing upload
 
-On 2026-11-06 Ezra called a rushed Canvas upload pointless while a run on another computer was making it, and the file changed in the minute the stop was sent ([#5080](https://github.com/Morrison-Lab/ai-config/issues/5080)).
+A stop does not reach a command that is already running, as the Canvas upload in [the VPN section](#paywalled-or-institution-only-content-goes-through-a-vpn-session) showed ([#5080](https://github.com/Morrison-Lab/ai-config/issues/5080)).
 
 - **Do:** build first, then read the newest message about the job, and only then upload.
   Give a run on another computer the same order: build, report back, and upload on a second instruction.

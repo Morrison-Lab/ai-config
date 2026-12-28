@@ -82,7 +82,7 @@ On 2026-11-09 several sessions rendered and checked there at once, and Ezra wrot
 
 - **Do:** run `uptime` and `free -m` before a render or a checker there, and wait when another one is running.
 - **Do:** submit heavy work to the cluster queue instead.
-- **Do:** poll no more often than every 10 minutes.
+- **Do:** check on a running job, a render or CI on that machine no more often than every 10 minutes.
 - **Don't:** start a second render or checker while one runs.
 
 ## Route notes (how jobs reach the cluster; not IT instructions)

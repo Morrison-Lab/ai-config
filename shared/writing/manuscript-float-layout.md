@@ -6,11 +6,11 @@ Start the supplement on a new page, keep each caption on its float's page, and n
 
 psw holds the rules:
 
-- [Manuscript layout for journal submission](https://morrison-lab.github.io/psw/chapters/paper-organization.html#sec-submission-layout):
+- [Manuscript layout for journal submission](https://morrison-lab.github.io/psw/chapters/manuscript-submission.html#sec-submission-layout):
   where floats go, the page breaks, and the Quarto syntax for both.
-- [Captions are captions, not headings](https://morrison-lab.github.io/psw/chapters/paper-organization.html#captions-are-captions-not-headings):
+- [Captions are captions, not headings](https://morrison-lab.github.io/psw/chapters/figures-and-tables.html#captions-are-captions-not-headings):
   a numbered caption on every float, supplementary ones included.
-- [Check the rendered layout](https://morrison-lab.github.io/psw/chapters/paper-organization.html#check-the-rendered-layout):
+- [Check the rendered layout](https://morrison-lab.github.io/psw/chapters/manuscript-submission.html#check-the-rendered-layout):
   the questions to answer from the rendered pages.
 
 A journal's own instructions win over these rules.

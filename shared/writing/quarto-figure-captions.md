@@ -4,11 +4,11 @@ Label and caption figures and tables with Quarto's div syntax, and open each cap
 
 psw holds the rules for a caption and for a figure's contents:
 
-- [Captions are captions, not headings](https://morrison-lab.github.io/psw/chapters/paper-organization.html#captions-are-captions-not-headings):
+- [Captions are captions, not headings](https://morrison-lab.github.io/psw/chapters/figures-and-tables.html#captions-are-captions-not-headings):
   a numbered caption on every figure and table, made with the tool's caption feature.
-- [Scientific figures](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-scientific-figures):
+- [Scientific figures](https://morrison-lab.github.io/psw/chapters/figures-and-tables.html#sec-scientific-figures):
   self-contained captions, alt text, axis labels and ticks, a legend at the bottom, ggplot2 with a plotly version, and confidence intervals.
-- [Describe what the reader sees in a caption](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-describe-what-is-visible):
+- [Describe what the reader sees in a caption](https://morrison-lab.github.io/psw/chapters/figures-and-tables.html#sec-describe-what-is-visible):
   the wording of a caption's first sentence, and of the descriptions of several panels.
 
 This file holds only what an agent needs in addition.

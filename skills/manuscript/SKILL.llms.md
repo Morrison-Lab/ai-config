@@ -171,6 +171,7 @@ Before you report a direction, draw a log axis, show retention over time or comp
 - Match causal language to the design. “Was associated with” for associations; causal verbs only when the design and assumptions earn them, and state the assumptions.
 - No clichés or AI tells: no “novel”, “groundbreaking”, “delve”, “crucial”, “landscape”, “underscore”, “it is worth noting”, and no “not just X but Y” antitheses. Run [`find-ai-tells`](../../skills/find-ai-tells/SKILL.llms.md).
 - **No pipeline, audit, or process notes in the main text.** No mentions of scripts, file names, variable names, merge requests, code versions, reviewer conversations, “as noted in the earlier draft”, TODOs, or changelog-style asides. Those go in the supplement or nowhere.
+- **No mention of a repository’s security problems**, such as a leaked token or an exposed file, in the paper, its supplement or any other research report, unless the document is about security ([ai-config#2363](https://github.com/Morrison-Lab/ai-config/issues/2363)). Report the problem privately to the person who runs the repository.
 - One term per concept throughout; do not vary terms for elegance.
 - Define every group, period, and outcome before using it.
 - Run [`fact-check-prose`](../../skills/fact-check-prose/SKILL.llms.md) on claims and numbers against the rendered output.

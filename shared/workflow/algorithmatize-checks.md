@@ -326,6 +326,17 @@ the three spliced items.
 `check_list_item_splices.mjs` exists because markdownlint carries no such rule,
 per its own header comment citing gha#324.)
 
+## Read a new gate's first real run before calling it finished
+
+[ai-config#3548](https://github.com/Morrison-Lab/ai-config/pull/3548) added a gate to `validate.yml` that passed its tests and three reviews.
+The log of its first CI run said `baseline: tip of origin/main (no merge base within 50 commits)`, which is the path that turns the gate off ([ai-config#3569](https://github.com/Morrison-Lab/ai-config/issues/3569)).
+`actions/checkout` had cloned one commit, so the gate would have reported on every run and never failed one.
+Every reviewer had read the code, and the code was correct.
+
+- **Do:** read the new step's own output in its first real run, and quote the line that shows it took the enforcing path.
+- **Do:** make a gate that falls back, skips or examines nothing say so in a `::warning::`, not only in the log.
+- **Don't:** count passing tests, a clean review or a green step as proof that the gate can fail in CI.
+
 ## A reference frame chosen from the initial condition expires as the system moves
 
 The section above is about an instrument that **changed**, leaving every figure

@@ -388,6 +388,12 @@ def build_payload(
         }
         for c in check_runs_raw
     ]
+    # gha's annotation-gate lists every annotation on the head in its
+    # output.text; keep that one text so the checker can point at it in a
+    # cloud session too (ai-config#7693).
+    for kept, c in zip(check_runs, check_runs_raw):
+        if kept["name"] == "annotation-gate" and (c.get("output") or {}).get("text"):
+            kept["output"]["text"] = c["output"]["text"]
     payload = {
         "repo": owner_repo,
         "pr": pr,

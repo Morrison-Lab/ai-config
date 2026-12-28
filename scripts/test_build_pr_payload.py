@@ -75,6 +75,22 @@ CHECK_RUNS_RAW = [
 ]
 
 
+def test_keeps_only_the_annotation_gate_text():
+    """ai-config#7693: the gate's list survives into the payload; other runs' text does not."""
+    raw = [
+        dict(CHECK_RUNS_RAW[0], output={"annotations_count": 3, "text": "build log"}),
+        dict(CHECK_RUNS_RAW[0], name="annotation-gate", id=2,
+             output={"annotations_count": 0, "text": "<!-- annotation-gate-list --> head=x"}),
+    ]
+    payload = build_pr_payload.build_payload(
+        "example-org/example-repo", PR_RAW, [], [], COMMITS_RAW, raw
+    )
+    runs = payload["check_runs"]
+    check("another run's output.text is dropped", "text" not in runs[0]["output"])
+    check("the annotation-gate output.text is kept",
+          runs[1]["output"].get("text") == "<!-- annotation-gate-list --> head=x")
+
+
 def test_maps_pr_fields():
     raw_pr = dict(
         PR_RAW,

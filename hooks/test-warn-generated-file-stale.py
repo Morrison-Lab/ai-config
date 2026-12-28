@@ -10,6 +10,7 @@ Run: python3 hooks/test-warn-generated-file-stale.py hooks/warn-generated-file-s
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -74,8 +75,8 @@ def warned(d, command):
     env = dict(os.environ, PYTHONPATH=os.path.join(
         os.path.dirname(os.path.dirname(os.path.realpath(HOOK))), "scripts", "lib"))
     patched = open(HOOK, encoding="utf-8").read().replace(
-        '(("skills/", "shared/"), [sys.executable, "scripts/gen-topic-map.py", "--check"]),',
-        '(("src/",), [sys.executable, "scripts/gen.py", "--check"]),',
+        "GENERATED = [\n",
+        'GENERATED = [\n    (r"src/.*", [sys.executable, "scripts/gen.py", "--check"]),\n',
     ).replace('"origin/HEAD", "origin/main"', '"main", "main"'
     ).replace('"@{upstream}", ', '')
     hook_copy = os.path.join(d, "hook.py")
@@ -125,16 +126,22 @@ def main():
         else:
             print(f"FAIL: {label} (expected warn={expected}, got {got})")
             failures += 1
-    # The live entry must name files that exist, or the hook is silent forever.
+    # The live entry must name a generator that exists and the files it reads.
     root = os.path.dirname(os.path.dirname(HOOK))
     spec = importlib.util.spec_from_file_location("stale_hook", HOOK)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    for sources, argv in module.GENERATED:
-        missing = [p for p in (*sources, argv[1]) if not os.path.exists(os.path.join(root, p))]
-        print(f"{'FAIL' if missing else 'PASS'}: {argv[1]} and its sources exist {missing or ''}")
-        failures += bool(missing)
-        passes += not missing
+    sources, argv = module.GENERATED[0]
+    live = [(argv[1], os.path.isfile(os.path.join(root, argv[1])), True)] + [
+        (path, bool(re.fullmatch(sources, path)), want) for path, want in (
+            ("skills/ums/SKILL.md", True), ("shared/workflow/ardi.md", True),
+            (".gitmodules", True), ("skills/ums/references/x.md", False),
+            ("shared/workflow/ardi.cases.md", False), ("shared/x.rationale.md", False),
+            ("docs/topic-map.md", False))]
+    for path, got, want in live:
+        print(f"{'PASS' if got == want else 'FAIL'}: live entry, {path}: {want}")
+        failures += got != want
+        passes += got == want
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0
 

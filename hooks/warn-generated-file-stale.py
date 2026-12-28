@@ -43,11 +43,12 @@ if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import context_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
 
-# (source paths, generator argv) -- a path ending in `/` covers every file under
-# it. The generator must support a --check mode that exits non-zero when its
-# output is stale.
+# (pattern of the source paths, generator argv) -- the pattern names the files the
+# generator reads. The generator must support a --check mode that exits non-zero
+# when its output is stale.
 GENERATED = [
-    (("skills/", "shared/"), [sys.executable, "scripts/gen-topic-map.py", "--check"]),
+    (r"\.gitmodules|skills/[^/]+/SKILL\.md|shared/(?!.*\.(?:rationale|cases)\.md$).*\.md",
+     [sys.executable, "scripts/gen-topic-map.py", "--check"]),
 ]
 
 _ENV = r"""(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S*)\s+)*"""
@@ -80,11 +81,6 @@ def pushed_paths(root):
     return set()
 
 
-def covers(sources, path):
-    """True when `path` is one of `sources`, or lies under one ending in `/`."""
-    return any(path == s or (s.endswith("/") and path.startswith(s)) for s in sources)
-
-
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -107,7 +103,7 @@ def main() -> int:
 
     stale = []
     for sources, argv in GENERATED:
-        source = next((p for p in sorted(changed) if covers(sources, p)), None)
+        source = next((p for p in sorted(changed) if re.fullmatch(sources, p)), None)
         if source is None:
             continue
         # This plugin's hooks fire in EVERY repo the session touches, and

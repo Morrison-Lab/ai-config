@@ -52,8 +52,11 @@ MIN_WORDS = 4
 
 # A question with no question mark: its first words must have a question's order.
 _SUBJECT = r"(?:you|we|i|it|this|that|these|those|they|there|the|my|your|our)\b"
+# "What changed is the config" and "What I want is this file" state something.
+_STATEMENT = (r"(?!what\s+(?:" + _SUBJECT + r"|(?:happened|broke|failed|changed|matters|happens|follows)"
+              r"\s+(?:is|are|was|were)\b))")
 ASKS = re.compile(
-    r"^\s*(?:(?:so|and|but|ok|okay|wait|also)\b[\s,]*){0,2}(?:"
+    r"^\s*(?:(?:so|and|but|ok|okay|wait|also)\b[\s,]*){0,2}" + _STATEMENT + r"(?:"
     r"why\b(?!\s+not\W*$)|how\s+come\b"
     r"|what\s+(?:happened|broke|failed|changed|else|about)\b"
     r"|who\s+\w+\s+" + _SUBJECT +
@@ -93,7 +96,7 @@ CAUSE = re.compile(
     r"|(?:do\s+not|don't)\s+(?:yet\s+)?know|not\s+(?:yet\s+)?(?:known|sure))\b", re.I)
 
 # "failed: <error>", "failed with a 403", "refused as main moved".
-CAUSE_NEXT = re.compile(r"\s*(?:[:;(]|(?:with|by|as|after)\b)", re.I)
+CAUSE_NEXT = re.compile(r"\s*(?::|\(?(?:with|by|as|after)\b)", re.I)
 HYPOTHETICAL = re.compile(r"\b(?:if|whether|unless)\b[^.!?\n]*\Z", re.I)
 
 FORM = (
@@ -157,7 +160,7 @@ def check_problem(text):
     if len(re.findall(r"[A-Za-z0-9']+", LINK.sub(" ", rest))) < MIN_WORDS:
         return "its check gives no reason after the Yes or No"
     if match.group("verdict").lower() != "no" and not LINK.search(rest):
-        return ("its check says Yes but, in that paragraph, links nothing that will raise the question next "
+        return ("its check says Yes or Partly but, in that paragraph, links nothing that will raise the question next "
                 "time; change the rule or check, or file the issue, and link it")
     return None
 

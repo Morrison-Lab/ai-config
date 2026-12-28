@@ -50,7 +50,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
 
 OVERRIDE = "ALLOW_NO_SELF_QUESTION_CHECK"
 POST = re.compile(r"^mcp__hearthbot__(?:post_message|reply)$")
-# An edit corrects an earlier message, so it owes no check of its own.
+# An edit corrects an earlier message, so it owes no check of its own, though one in it settles what is owed.
 EDIT = re.compile(r"^mcp__hearthbot__(?:edit_message|update_message)$")
 MIN_WORDS = 4
 
@@ -96,12 +96,12 @@ OWN_FAILURE = re.compile(
     re.I)
 CAUSE = re.compile(
     r"\b(?:because|since|due\s+to|caused?|causes|reason|unknown|missing|lacked|without"
-    r"|(?:that|this|which|here)(?:'s|\s+is|\s+was)\s+why"
+    r"|why\b(?![^.!?\n]*\?)"  # "that is why", "no idea why yet"; not "Why did it fail?"
     r"|(?:had|did|was|were)(?:\s+not|n't)|forgot|skipped|left\s+out"
     r"|(?:do\s+not|don't)\s+(?:yet\s+)?know|not\s+(?:yet\s+)?(?:known|sure))\b", re.I)
 
-# "failed: <error>", "failed with a 403", "refused as main moved".
-CAUSE_NEXT = re.compile(r"\s*(?::|\(?(?:with|by|as|after)\b)", re.I)
+# "failed: <error>", "failed with a 403", "failed (HTTP 403)", "refused as main moved".
+CAUSE_NEXT = re.compile(r"\s*(?::|\((?:HTTP\s+)?\d{3}\b|\(?(?:with|by|as|after)\b)", re.I)
 HYPOTHETICAL = re.compile(r"\b(?:if|whether|unless)\b[^.!?\n]*\Z", re.I)
 
 FORM = (
@@ -211,7 +211,7 @@ def on_post(payload, correction):
             f"This post says \"{failure}\" and gives no cause, so the user has to ask why. Say what caused "
             "it, why it was not prevented, and what prevents it now; if you do not know why yet, say that. See "
             f"shared/workflow/ask-it-yourself-first.md. {OVERRIDE}=1 overrides.")
-    path = owed_path(payload) if POST.match(payload["tool_name"]) else ""
+    path = owed_path(payload)
     if not path or not os.path.exists(path):
         return None
     problem = check_problem(text)
@@ -219,6 +219,8 @@ def on_post(payload, correction):
         os.remove(path)
         return None
     kind = given.get("update_type")
+    if EDIT.match(payload["tool_name"]):
+        return None
     if kind == "progress" or (kind == "needs_you" and re.search(r"\?(?=[\s*_)]|$)", prose)):
         return None
     with open(path, encoding="utf-8") as fh:

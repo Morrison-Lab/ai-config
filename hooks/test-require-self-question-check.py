@@ -33,7 +33,7 @@ YES = (BARE + "\n**Should I have asked myself this?** Yes: the refusal was a sig
 YES_NO_LINK = BARE + ASKED + "Yes: I will be more careful from now on."
 
 # (name, prompts and posts in order, the post judged, denied?, options); a post in
-# the list is a (text, update_type) pair.
+# the list is a (text, update_type) pair, with a tool third when it is not post_message.
 CASES = [
     ("an answer with no check denies", [WHY], BARE, True, {}),
     ("a question with no question mark denies", [WHERE], BARE, True, {}),
@@ -69,6 +69,10 @@ CASES = [
     ("another tool passes", [WHY], BARE, False, {"tool": "mcp__hearthbot__react"}),
     ("a reply with no check denies", [WHY], BARE, True, {"tool": "mcp__hearthbot__reply"}),
     ("an edit owes no check", [WHY], BARE, False, {"tool": "mcp__hearthbot__edit_message"}),
+    ("a check edited in settles it", [WHY, (NO, None, "mcp__hearthbot__edit_message")], BARE, False, {}),
+    ("bare text in a project thread asks nothing", ["Is it clean?"], BARE, False, {}),
+    ("no idea why passes", [], "My push failed. No idea why yet.", False, {}),
+    ("an error code in parentheses passes", [], "My push failed (HTTP 403).", False, {}),
     ("a causeless failure in an edit denies", [], "My second push failed.", True,
      {"tool": "mcp__hearthbot__edit_message"}),
     ("a question about the failure is no cause", [], "My first try was refused. Why did that happen?", True, {}),

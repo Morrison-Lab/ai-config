@@ -82,6 +82,10 @@ CASES = [
     ("access to a view (#5526)", "I don't have access to the usage page.", NO_SEARCH, True),
     ("no Canvas token", "I don't have a Canvas token for this.", NO_SEARCH, True),
     ("no login, end of sentence", "I don't have a login.", NO_SEARCH, True),
+    ("no API key (#7705 review)", "I don't have an API key for this.", NO_SEARCH, True),
+    ("no credentials (#7705 review)", "I don't have credentials for this.", NO_SEARCH, True),
+    ("no Canvas credentials", "I do not have any Canvas credentials here.", NO_SEARCH, True),
+    ("tokens to spend", "I don't have enough tokens for a second pass.", NO_SEARCH, False),
     ("can't see, no cue", "I can't see a reason to change it.", NO_SEARCH, False),
     ("someone else's access", "Students don't have access to the grading repository.", NO_SEARCH, False),
 ]

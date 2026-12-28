@@ -47,6 +47,8 @@ TOOL = re.compile(
     r"^mcp__(?:hearthbot__(?:reply|post_message|update_message|edit_message|request_decision"
     r"|message_coordinator|message_thread))$")
 
+# One noun list for both "there's no ..." and "I don't have ...", so they agree.
+SECRET = r"(?:tokens?|credentials?|passwords?|api\s+keys?|logins?)"
 STUCK_PATTERNS = [
     r"I(?:'m| am)\s+stuck",
     r"I\s+(?:couldn't|could\s+not|can't|cannot)\s+(?:create|push|merge|tag)\b",
@@ -61,11 +63,11 @@ STUCK_PATTERNS = [
     # A missing access, stated as a fact about the machine or the session. Both
     # measured claims were false: the Canvas token was in the keyring that the
     # repo's CANVAS.md names, and get_session did return each thread's model.
-    r"there(?:['\u2019]s|\s+is)\s+no\s+(?:\w+\s+){0,2}(?:tokens?|credentials?|passwords?|api\s+keys?|logins?)"
+    r"there(?:['\u2019]s|\s+is)\s+no\s+(?:\w+\s+){0,2}" + SECRET +
     r"\s+(?:on|in|for)\s+(?:this|the|my)\b",
     r"I\s+(?:don['\u2019]t|do\s+not)\s+have\s+(?:any\s+)?"
     r"(?:access\s+to(?!\s+(?:(?:a|the|any)\s+)?tokens?\s+(?:counts?|budgets?|limits?|usage)\b)"
-    r"|(?:a|the)\s+(?:\w+\s+)?(?:token|credential|password|login)"
+    r"|(?:(?:an?|the|any)\s+(?:\w+\s+)?)?" + SECRET +
     # "a token count" is no access; "a Canvas token for this" and "a login." are.
     r"(?=\s*(?:[.,;:!?]|$)|\s+(?:for|on|in|to|here|that|from)\b))\b",
     r"(?:isn['\u2019]t|is\s+not|aren['\u2019]t|are\s+not)\s+visible\s+to\s+me",

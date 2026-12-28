@@ -1,26 +1,36 @@
-"""The lab's Quarto notes repositories, named once for every hook and script.
+"""The one list of the lab's notes repositories (ai-config#7706).
 
-Four hand-written copies of this list drifted, and none held lads, vcods, dsc,
-ifp or itds, so the notes rules did not run there (ai-config#7706; Ezra,
-2026-12-27: "vcods is a notes repo; correct your understanding").
+Hooks and checkers import it from here. Each used to hold its own copy, and
+the copies missed lads and vcods, so their rules did not run there.
 
-Add a new notes repository here, and to the registry in
-`skills/send-notes/SKILL.md`. `scripts/test_notes_repos.py` fails when that
-registry or `shared/writing/course-sequence.md` names one this list lacks.
+To add a notes repository, add it to COURSE_NOTES or GUIDES here and to the
+registry in skills/send-notes/SKILL.md. scripts/test_notes_repos.py fails when
+the registry or shared/writing/course-sequence.md names one this file lacks.
+
+Standard library only, since hooks load it on every matching tool call.
 """
 
-# Sites that teach course content.
-COURSE_NOTES_REPOS = frozenset({
-    "acc", "afl", "cie", "dds", "dsa", "dsc", "ifp", "itds", "lads", "lds",
-    "mcs", "mds", "pds", "rme", "sds", "vcods", "wai", "win",
-    "ccds", "cds",  # old names of acc
-    "ids",  # old name of itds
+# Course and topic notes: pages that teach, with definitions and examples.
+COURSE_NOTES = frozenset({
+    "mcs", "mds", "lads", "vcods", "pds", "sds", "lds", "rme",
+    "ids", "itds", "acc", "win", "cie", "dds", "dsc", "ifp",
+    "afl", "dsa",
 })
 
-# Sites whose rules every repository follows.
-GUIDE_REPOS = frozenset({
-    "pdv", "psc", "psw",
-    "vds",  # old name of pdv
-})
+# Rule and practice guides, which are rendered sites too.
+GUIDES = frozenset({"psw", "psc", "pdv", "wai"})
 
-NOTES_REPOS = COURSE_NOTES_REPOS | GUIDE_REPOS
+# Names a repository had before, which old checkouts and links still use.
+OLD_NAMES = {"ccds": "acc", "cds": "acc", "vds": "pdv"}
+
+# Every name of a course site, old names included.
+COURSE_NAMES = COURSE_NOTES | {old for old, new in OLD_NAMES.items() if new in COURSE_NOTES}
+
+# Every name of a rendered notes site, old names included.
+NOTES_REPOS = COURSE_NOTES | GUIDES | frozenset(OLD_NAMES)
+
+# Registered places to send notes that are left out on purpose, with the reason.
+NOT_PUBLIC_SITES = {
+    "araomm": "private repository whose pages are not public",
+    "mlg": "private Pages site that carries answer keys",
+}

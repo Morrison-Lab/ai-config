@@ -52,14 +52,16 @@ YES_NO_LINK = BARE + ASKED + "Yes: I will be more careful from now on."
 # A stub `gh` on PATH answers for these pull requests of o/r and refuses the rest, so no case reaches GitHub.
 PULL_FILES = {"1": ["chapters/a.qmd", "AUTHORING.md"], "2": ["chapters/a.qmd", "latex-macros"],
               "3": ["tools/check_pages.py"], "4": [".github/workflows/lint.yml"], "5": ["chapters/checklist.qmd"],
-              "6": [".claude/agents/reviewer.md"]}
+              "6": [".claude/agents/reviewer.md"], "7": ["chapters/check-list.qmd", "data/test-results.csv"],
+              "8": [f"chapters/{i}.qmd" for i in range(100)] + ["AGENTS.md"],
+              "9": [f"chapters/{i}.qmd" for i in range(100)]}
 STUB = f"""#!/usr/bin/env python3
 import json, sys
 files = {PULL_FILES!r}
-number = sys.argv[2].split("/")[4]
+number, page = sys.argv[2].split("/")[4], int(sys.argv[2].split("&page=")[1])
 if not sys.argv[2].startswith("repos/o/r/pulls/") or number not in files:
     sys.exit("HTTP 404")
-print(json.dumps([dict(filename=name) for name in files[number]]))
+print(json.dumps([dict(filename=name) for name in files[number][100 * (page - 1):100 * page]]))
 """
 
 
@@ -91,6 +93,12 @@ CASES = [
     ("a Yes with no link denies", [WHY], YES_NO_LINK, True, {}),
     ("a Yes that links a content pull request denies", [WHY], yes_to(PR + "2"), True, {}),
     ("a page whose name starts like a check denies", [WHY], yes_to(PR + "5"), True, {}),
+    ("a page and a data file named like a check deny", [WHY], yes_to(PR + "7"), True, {}),
+    ("a rule file on the second page of files passes", [WHY], yes_to(PR + "8"), False, {}),
+    ("a full page of content files denies", [WHY], yes_to(PR + "9"), True, {}),
+    ("an unreadable pull request beside a useful one passes", [WHY], yes_to(PR + "3", PR + "404"), False, {}),
+    ("an unreadable one that sorts first passes too", [WHY],
+     yes_to("https://github.com/a/a/pull/1", PR + "3"), False, {}),
     ("its files address denies too", [WHY], yes_to(PR + "2/files"), True, {}),
     ("a Partly that links a content pull request denies", [WHY], yes_to(PR + "2").replace("Yes:", "Partly:"), True, {}),
     ("a progress post does not get a content pull request past", [WHY], yes_to(PR + "2"), True, {"kind": "progress"}),

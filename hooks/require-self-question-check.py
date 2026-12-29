@@ -125,8 +125,10 @@ RULE_REPO = re.compile(r"^morrison-lab/(?:ai-config|gha|psw|psc)$", re.I)
 RAISES = re.compile(
     r"(?:^|/)(?:AGENTS|CLAUDE|GEMINI|AUTHORING|CONTRIBUTING|SKILL)\.md$"
     r"|^(?:shared|skills|memories|hooks|commands|agents|\.github|\.claude|\.cursor)/"
-    r"|(?:^|/)(?:check|lint|test)[-_][^/]*$", re.I)
-GH_SECONDS = 6  # hooks.json gives the whole hook 10
+    r"|(?:^|/)(?:check|lint|test)[-_][^/]*\.(?:py|r|sh|js|mjs|ts|lua|jl|ya?ml)$", re.I)
+GH_SECONDS = 4  # for each page; hooks.json gives the whole hook 10
+PAGE = 100  # GitHub's largest page
+MAX_PAGES = 5
 
 OWN_FAILURE = re.compile(
     r"\b(?:(?:my|our)\s+(?:own\s+)?(?:(?:first|second|last|earlier|previous|initial)\s+)?"
@@ -259,11 +261,17 @@ def raises_question(pull):
     repo, number = pull
     if RULE_REPO.match(repo):
         return True
-    done = subprocess.run(["gh", "api", f"repos/{repo}/pulls/{number}/files?per_page=100"],
-                          capture_output=True, encoding="utf-8", errors="replace", timeout=GH_SECONDS)
-    if done.returncode != 0:
-        raise RuntimeError(done.stderr.strip()[:200])
-    return any(RAISES.search(changed["filename"]) for changed in json.loads(done.stdout))
+    for page in range(1, MAX_PAGES + 1):
+        done = subprocess.run(["gh", "api", f"repos/{repo}/pulls/{number}/files?per_page={PAGE}&page={page}"],
+                              capture_output=True, encoding="utf-8", errors="replace", timeout=GH_SECONDS)
+        if done.returncode != 0:
+            raise RuntimeError(done.stderr.strip()[:200])
+        files = json.loads(done.stdout)
+        if any(RAISES.search(changed["filename"]) for changed in files):
+            return True
+        if len(files) < PAGE:
+            return False
+    raise RuntimeError(f"{repo}#{number} changes more than {MAX_PAGES * PAGE} files")
 
 
 def pull_problem(text):
@@ -277,12 +285,16 @@ def pull_problem(text):
         return None
     pulls = sorted({(pull.group(1).lower(), pull.group(2)) for pull in pulls})
     link_instead = "link the rule, skill, hook or check that will ask the question, or an issue that asks for one"
-    try:
-        with concurrent.futures.ThreadPoolExecutor() as pool:
-            if any(pool.map(raises_question, pulls)):
-                return None
-    except Exception as exc:
-        print(f"require-self-question-check: {type(exc).__name__}: {exc}", file=sys.stderr)
+    unread = False
+    with concurrent.futures.ThreadPoolExecutor() as pool:
+        for answer in [pool.submit(raises_question, pull) for pull in pulls]:
+            try:
+                if answer.result():
+                    return None
+            except Exception as exc:
+                print(f"require-self-question-check: {type(exc).__name__}: {exc}", file=sys.stderr)
+                unread = True
+    if unread:
         return f"its check links only a pull request whose changed files could not be read; {link_instead}"
     return ("its check links only a pull request that changes no rule, skill, hook, check or agent definition, "
             f"so nothing there will ask the question; {link_instead}")

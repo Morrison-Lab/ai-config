@@ -166,7 +166,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "  - Do\n" not in ctx and "  - Don't\n" not in ctx, ctx
     # The writer rules hooks catch most often ride in the header (ai-config#6555).
     for rule in ("never \"PR 226\"", "[title](#cmsg_...)", "python3 - <<EOF",
-                 "Start each sentence on a new line", "Follow psw: lead with the subject",
+                 "Start each sentence on a new line", "follow psw: lead with the subject",
                  "call `read_thread` on it and `list_prs`",
                  "`Intake: accurate -- <evidence>", "`Model-fit: <model> -- <why>", "`Why-not-new-thread: <reason>`"):
         assert rule in ctx, (rule, ctx)

@@ -1,6 +1,6 @@
 # Write plain, direct prose
 
-Write user-facing prose in a plain, direct style.
+Write all prose in a plain, direct style.
 This applies to everything that a person or another agent reads:
 
 - published text, such as docs, READMEs, release notes, and emails;
@@ -37,7 +37,7 @@ Read these sections before you write or review prose:
   [Settle each question you raise](https://morrison-lab.github.io/psw/chapters/software-text.html#settle-each-question-you-raise),
   and [Writing for every reader](https://morrison-lab.github.io/psw/chapters/inclusive-writing.html).
 
-Four limits apply outside published text:
+These limits apply:
 
 - Quoted words stay as they were written.
 - A line that a tool reads, such as an `Intake:` line, keeps the format that the tool needs.

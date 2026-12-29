@@ -29,6 +29,8 @@ When in doubt, defer to PSW.
   voice", "tighten this", "plain-language this", or invokes `/style`.
 - You are drafting or revising any prose the user will read: PR/issue/commit
   bodies, docs, READMEs, code comments, release notes, emails, chat replies.
+- You are writing to another agent: a thread message, a subagent prompt, or a rule file
+  ([`plain-prose`](../../shared/writing/plain-prose.md), ai-config#7750).
 - Apply it by default to your own drafts, even when not asked. This is a
   standing preference, not just an on-demand command.
 

@@ -560,10 +560,10 @@ See [`semantic-line-breaks`](../../shared/writing/semantic-line-breaks.md#chat-r
 
 ## Chat and internal text that breaks psw's sentence rules
 
-On a transcript, reply draft, issue, PR body, commit message, thread message or subagent prompt, check the author's own sentences against the sections that [`plain-prose`](../../shared/writing/plain-prose.md) lists under "Sentences".
-Quote each sentence that opens with a clause or fronted phrase before its subject, hides who acts in the passive voice, or holds more than one idea, and give a rewrite.
+Check the author's own sentences in a transcript, reply draft, issue, PR body, commit message, thread message or subagent prompt against the sections that [`plain-prose`](../../shared/writing/plain-prose.md) lists under "Sentences".
+Quote each sentence that opens with a clause or fronted phrase before its subject, hides who acts in the passive voice, or holds more than one idea, and give a rewrite as a **[Convention]** finding.
+Skip the exceptions that psw states, such as an opening phrase that sets the scope of the whole paragraph.
 Skip quoted words and lines whose format a tool reads.
-Report these as suggestions, except where a reader could take the sentence two ways.
 Ezra, 2026-12-29 ([ai-config#7750](https://github.com/Morrison-Lab/ai-config/issues/7750)): "should we make it a rule to always follow psw guidance even in internal communications".
 
 ## Choices copied from neighbouring code

@@ -8,7 +8,6 @@ Run:  python3 scripts/test_changed_r_lint.py
 """
 import json
 import os
-import stat
 import subprocess
 import sys
 import tempfile
@@ -19,6 +18,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
 import changed_r_lint as lint  # noqa: E402
 from git_config_env import isolate_test_process  # noqa: E402
+from shell_fixtures import write_fake_exe  # noqa: E402
 
 isolate_test_process()
 
@@ -82,10 +82,8 @@ class Case(unittest.TestCase):
             os.remove(log)
         bin_dir = os.path.join(self.tmp, "bin")
         os.makedirs(bin_dir, exist_ok=True)
-        path = os.path.join(bin_dir, "Rscript")
-        with open(path, "w", encoding="utf-8") as handle:
-            handle.write(FAKE_RSCRIPT.format(python=sys.executable, log=log, out=out, err=err, code=code, sleep=sleep))
-        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+        path = write_fake_exe(bin_dir, "Rscript", FAKE_RSCRIPT.format(
+            python=sys.executable, log=log, out=out, err=err, code=code, sleep=sleep))
         env = {"PATH": bin_dir + os.pathsep + os.environ["PATH"], "PR_NUMBER": "9", "LINT_LMS": "true"}
         found = path if rscript else None
         with mock.patch.dict(os.environ, env), mock.patch.object(lint.shutil, "which", lambda _: found):

@@ -11,6 +11,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import write_fake_exe  # noqa: E402
+
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-stale-head-rerun.py")
 
@@ -131,10 +134,7 @@ def run(payload, path):
 def main():
     failures = []
     with tempfile.TemporaryDirectory() as tmp:
-        gh = os.path.join(tmp, "gh")
-        with open(gh, "w", encoding="utf-8") as handle:
-            handle.write(FAKE_GH)
-        os.chmod(gh, 0o755)
+        write_fake_exe(tmp, "gh", FAKE_GH)
         path = tmp + os.pathsep + os.environ["PATH"]
         for name, payload, phrase in CASES:
             out, err = run(payload, path)
@@ -147,8 +147,7 @@ def main():
         if "permissionDecision" in out or "run 99 was not checked" not in out.get("additionalContext", ""):
             failures.append(f"a failed read must pass with a note: {out}")
         # With no repository named, gh reads it from the session's directory.
-        with open(gh, "w", encoding="utf-8") as handle:
-            handle.write(f"#!{sys.executable}\nimport os, sys\nsys.exit('ran in ' + os.getcwd())\n")
+        write_fake_exe(tmp, "gh", f"#!{sys.executable}\nimport os, sys\nsys.exit('ran in ' + os.getcwd())\n")
         where = os.path.realpath(tmp)
         out, _ = run({**bash("gh run rerun 1"), "cwd": where}, path)
         if f"ran in {where}" not in out.get("additionalContext", ""):

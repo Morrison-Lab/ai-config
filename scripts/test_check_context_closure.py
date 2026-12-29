@@ -8,6 +8,8 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).parent / "lib"))
+from shell_fixtures import remove_readonly  # noqa: E402
 
 spec = importlib.util.spec_from_file_location(
     "ccc", Path(__file__).parent / "check-context-closure.py"
@@ -1573,12 +1575,14 @@ with tempfile.TemporaryDirectory() as tmp:
     (repo / "docs" / "deep.md").write_text("d" * 200, encoding="utf-8")
     (repo / "short").symlink_to("docs")
     (repo / "lost.md").symlink_to("a-target-no-other-object-names.md")
-    (repo / os.fsdecode(b"caf\xe9.txt")).write_text("latin-1 name\n", encoding="utf-8")
     (base / "spin").symlink_to("spin")  # outside the repo
     git("add", "docs", "short", ".", ":!.ai-config", cwd=repo)
+    # Straight into the index: macOS and Windows make no file with such a name.
+    entry = b"100644 " + git("rev-parse", ":docs/deep.md", cwd=repo).encode() + b"\tcaf\xe9.txt\n"
+    subprocess.run(["git", "-C", str(repo), "update-index", "--index-info"], input=entry, check=True)
     git("commit", "-qm", "links", cwd=repo)
     lost = git("rev-parse", "links:lost.md", cwd=repo)
-    (repo / ".git" / "objects" / lost[:2] / lost[2:]).unlink()
+    remove_readonly(repo / ".git" / "objects" / lost[:2] / lost[2:])
     linked, no_pins = ccc.merge_tree_reader(repo, "links")
     check("--merge-result: a link inside the pinned submodule is read as its target (#5380)",
           linked(".ai-config/alias.md") == b"s" * 200)
@@ -1591,7 +1595,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("--merge-result: an import into a loop on disk reads as missing (#5380)",
           linked("../spin/x.md") is None)
     check("--merge-result: a file name that is not UTF-8 is listed, not a crash (#5380)",
-          any(row[3] == os.fsdecode(b"caf\xe9.txt") for row in ccc.tree_entries(repo, "links")))
+          any(row[3] == "caf\udce9.txt" for row in ccc.tree_entries(repo, "links")))
 
 print(f"\n{passes} passed, {failures} failed")
 sys.exit(0 if failures == 0 else 1)

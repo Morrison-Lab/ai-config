@@ -24,6 +24,7 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from git_config_env import isolate_test_process  # noqa: E402
+from shell_fixtures import sh_path  # noqa: E402
 
 isolate_test_process()
 
@@ -32,7 +33,7 @@ HOOK = sys.argv[1]
 
 def make_repo(dirty, untracked=False):
     """A real git repo, optionally dirty (tracked edit) and/or untracked."""
-    d = tempfile.mkdtemp()
+    d = sh_path(tempfile.mkdtemp())
     run = lambda *a: subprocess.run(["git", "-C", d, *a], capture_output=True)
     run("init", "-q")
     run("config", "user.email", "t@t")

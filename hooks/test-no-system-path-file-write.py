@@ -37,7 +37,8 @@ class Denies(unittest.TestCase):
         for path in ("/etc/passwd", "/etc/sudoers.d/me", "/usr/bin/python3", "/usr/lib/x.so",
                      "/bin/sh", "/sbin/init", "/lib/x", "/lib64/x", "/boot/grub/grub.cfg",
                      "/var/lib/dpkg/status", "/proc/sys/kernel/panic", "/sys/power/state",
-                     "/System/x", "/Library/LaunchDaemons/x.plist", "/private/etc/hosts"):
+                     "/System/x", "/Library/LaunchDaemons/x.plist", "/private/etc/hosts",
+                     "/System/Volumes/Data/private/etc/hosts", "/System/Volumes/Data"):
             with self.subTest(path=path):
                 self.assertIn("Refused", run(path))
 
@@ -81,7 +82,8 @@ class Allows(unittest.TestCase):
                      "/usr/src/app/main.py",
                      "/opt/tool/x", "/home/tester/.bashrc", "~/usr/x", "/app/main.py",
                      "/var/lib/postgresql/x", "/usr/share/nginx/html/index.html",
-                     "/syslog/x", "/process/x"):
+                     "/syslog/x", "/process/x",
+                     "/System/Volumes/Data/Users/me/x.py"):
             with self.subTest(path=path):
                 self.assertEqual("", run(path))
 

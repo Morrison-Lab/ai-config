@@ -247,13 +247,15 @@ def main() -> int:
             bad += not got
             print(("ok   " if got else "FAIL ") + "a cloud proxy origin resolves to its repo")
         os.unlink(f.name)
-    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", encoding="utf-8") as f:
-        f.write(CLEAN47)
-        f.flush()
-        for name, pin, want in PIN_CASES:
-            ok = run(TOOL, "Morrison-Lab", "ids", 47, f.name, pin=pin) == want
-            bad += not ok
-            print(("ok   " if ok else "FAIL ") + name)
+    # Closed before the hook reads it: Windows does not open a file twice.
+    f = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8")
+    f.write(CLEAN47)
+    f.close()
+    for name, pin, want in PIN_CASES:
+        ok = run(TOOL, "Morrison-Lab", "ids", 47, f.name, pin=pin) == want
+        bad += not ok
+        print(("ok   " if ok else "FAIL ") + name)
+    os.unlink(f.name)
     with open(CHECKER, encoding="utf-8") as f:
         checker = f.read()
     for phrase in CHECKER_WORDING:

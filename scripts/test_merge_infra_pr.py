@@ -19,6 +19,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from findbash import native_bash  # noqa: E402
+from shell_fixtures import write_fake_exe  # noqa: E402
+
 WRAPPER = Path(__file__).resolve().parent / "merge-infra-pr"
 
 STUB_HOOK = '''
@@ -123,14 +127,13 @@ def run_wrapper(tmp_path, *pulls, extra=(), checker_exit=0, files=("README.md",)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for name, body in (("gh", STUB_GH), ("git", STUB_GIT)):
-        (bin_dir / name).write_text(body, encoding="utf-8")
-        (bin_dir / name).chmod(0o755)
+        write_fake_exe(bin_dir, name, body)
     (tmp_path / "pulls.json").write_text(json.dumps(pulls or (pull(),)), encoding="utf-8")
     (tmp_path / "files.json").write_text(
         json.dumps([{"filename": f} for f in files]), encoding="utf-8")
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
            "STUB_ROOT": str(tmp_path), "STUB_CHECKER_EXIT": str(checker_exit)}
-    out = subprocess.run(["bash", str(WRAPPER), "gha", "7", *extra],
+    out = subprocess.run([native_bash(), WRAPPER.as_posix(), "gha", "7", *extra],
                          capture_output=True, text=True, encoding="utf-8", env=env, check=False)
     return out.returncode, out.stdout, out.stderr, (tmp_path / "calls").read_text(encoding="utf-8").splitlines()
 

@@ -20,6 +20,7 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from git_config_env import isolate_test_process  # noqa: E402
+from shell_fixtures import sh_path  # noqa: E402
 
 isolate_test_process()
 
@@ -37,7 +38,7 @@ def git(root, *args):
 
 def make_repo(root=None, runner=True):
     """A repository with one commit, and the runner's file when `runner`."""
-    root = root or tempfile.mkdtemp()
+    root = sh_path(root or tempfile.mkdtemp())
     os.makedirs(os.path.join(root, "scripts", "deep"), exist_ok=True)
     name = "run-local-validation.py" if runner else "other.py"
     with open(os.path.join(root, "scripts", name), "w", encoding="utf-8") as fh:
@@ -376,7 +377,7 @@ def main():
 
     # --- the stamp decides, for the worktree pushed from (#3698) ----------
     stamped = make_repo()
-    linked = tempfile.mkdtemp()
+    linked = sh_path(tempfile.mkdtemp())
     git(stamped, "worktree", "add", "-q", "--detach", linked)
     with open(os.path.join(linked, "new.txt"), "w", encoding="utf-8") as fh:
         fh.write("x\n")

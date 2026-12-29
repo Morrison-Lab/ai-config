@@ -7638,54 +7638,29 @@ def main() -> int:
             and checker.match_is_cited(mask, start, start + len(phrase)),
         )
 
-    # (b) By comparison with the function as it stood before this change, over
-    #     probes chosen to hit every downstream consumer a blanking design
-    #     broke. An earlier version of this block compared
-    #     `strip_cited_finding_vocab(probe)` against itself -- it is defined as
-    #     `strip_cited_finding_vocab_with_mask(probe)[0]` -- so it asserted
-    #     nothing, and a reintroduced rejected design passed the whole suite.
-    import subprocess as _sp
-    import tempfile as _tf
-
-    _repo = Path(__file__).resolve().parent.parent
-    _base_src = None
-    for _rev in ("origin/main", "HEAD~40", "HEAD~20", "HEAD~10"):
-        _got = _sp.run(
-            ["git", "show", f"{_rev}:scripts/check-pr-fully-clean.py"],
-            cwd=_repo, capture_output=True, text=True,
-        )
-        if _got.returncode == 0:
-            _base_src = _got.stdout
-            break
-    if _base_src is not None:
-        _tmp = Path(_tf.mkdtemp()) / "base_checker.py"
-        _tmp.write_text(_base_src, encoding="utf-8")
-        _bspec = importlib.util.spec_from_file_location("base_checker", _tmp)
-        _base = importlib.util.module_from_spec(_bspec)
-        _bspec.loader.exec_module(_base)
-        identical = True
-        for probe in (
-            "Cited as @@a @x@ (Needs more work) @y@ @@ above.",
-            "A stray @@@ opener in @a.md; Needs more work in @b.md@.",
-            "@@-@@ Rejected",
-            "The previously-blocking bug in @@a.py@@ is still there; nothing fixed.",
-            "Needs @@more@@ work on the guard.",
-            'Says "the @@**Location:**@@ marker" but Needs more work.',
-            '"@@"@@ Needs more work "',
-            "Needs more work in a.py.",
-            "A stray @@ opener here.\n@@Needs more work@@ is my verdict.",
-            "```\n@@Needs more work@@\n```\nAll good.",
-        ):
-            probe = probe.replace("@", B)
-            if (checker.strip_cited_finding_vocab(probe)
-                    != _base.strip_cited_finding_vocab(probe)):
-                identical = False
-        check(
-            "scan text is byte-identical to the pre-change function (#2449)",
-            identical,
-        )
-    # No else-branch failure: a checkout too shallow to reach any prior
-    # revision cannot run (b), and (a) already asserts the invariant there.
+    # (b) By its exact output on probes chosen to hit every downstream consumer a
+    #     blanking design broke. The outputs are written out rather than taken
+    #     from main's copy of the checker: that copy's imports need not exist on
+    #     a branch behind main (ai-config#7731).
+    for probe, expected in (
+        ("Cited as @@a @x@ (Needs more work) @y@ @@ above.",
+         "Cited as  a   (Needs more work)     above."),
+        ("A stray @@@ opener in @a.md; Needs more work in @b.md@.",
+         "A stray   a.md; Needs more work in  ."),
+        ("@@-@@ Rejected", " -  Rejected"),
+        ("The previously-blocking bug in @@a.py@@ is still there; nothing fixed.",
+         "The previously-blocking bug in  a.py  is still there; nothing fixed."),
+        ("Needs @@more@@ work on the guard.", "Needs  more  work on the guard."),
+        ('Says "the @@**Location:**@@ marker" but Needs more work.',
+         'Says "the  **Location:**  marker" but Needs more work.'),
+        ('"@@"@@ Needs more work "', '   Needs more work "'),
+        ("Needs more work in a.py.", "Needs more work in a.py."),
+        ("A stray @@ opener here.\n@@Needs more work@@ is my verdict.",
+         "A stray   opener here.\n Needs more work  is my verdict."),
+        ("```\n@@Needs more work@@\n```\nAll good.", " \n \n \nAll good."),
+    ):
+        got = checker.strip_cited_finding_vocab(probe.replace("@", B))
+        check(f"the scan text of a probe is unchanged (#2449): {probe!r}", got == expected)
 
     for label, probe in (
         ("a 2+ span", "Cited as @@a @x@ (Needs more work) @y@ @@ above."),

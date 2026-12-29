@@ -82,7 +82,7 @@ RX_ABS_PATH = re.compile(
 # A diff against the remote, as a brief writes it. A `<default-branch>`
 # placeholder does not match, so a template quoted in a brief is not run.
 RX_REMOTE_DIFF = re.compile(
-    r"\bgit(?:[ \t]+-C[ \t]+(?P<repo>/[^\s`'\"]+))?[ \t]+diff[ \t]+"
+    r"\bgit(?:[ \t]+-C[ \t]+(?P<repo>(?:[A-Za-z]:)?[/\\][^\s`'\"]+))?[ \t]+diff[ \t]+"
     r"(?:--[\w=-]+[ \t]+)*(?P<spec>origin/[\w./-]*\w)")
 
 # Phrases by which a brief declares the agent must not write AT ALL. Matched

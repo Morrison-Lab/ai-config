@@ -3,9 +3,13 @@
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from findbash import native_bash  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE / "fetch-ci-base.sh"
@@ -38,7 +42,7 @@ class FetchCiBase(unittest.TestCase):
         git(self.clone, "remote", "add", "origin", str(self.origin))
 
     def fetch(self, base, actions="true"):
-        done = subprocess.run(["bash", str(SCRIPT), base], cwd=self.clone,
+        done = subprocess.run([native_bash(), SCRIPT.as_posix(), base], cwd=self.clone,
                               env={**ENV, "GITHUB_ACTIONS": actions},
                               capture_output=True, text=True, encoding="utf-8")
         refs = [git(self.clone, "rev-parse", r) for r in ("FETCH_HEAD", f"origin/{base}")] if not done.returncode else []

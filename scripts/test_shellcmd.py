@@ -944,12 +944,19 @@ for payload, want in (
 ):
     check(f"payload_dir({payload})", shellcmd.payload_dir(payload), want)
 
+
+def posix(path):
+    """A directory as the cases write it, whichever separator the platform uses."""
+    return path.replace(os.sep, "/") if path else path
+
+
+# `/other`, not a single letter, which is a drive to Git Bash.
 for argv, cur, want in (
     (["git", "commit", "-m", "x"], "/a", (["git", "commit", "-m", "x"], "/a")),
     (["git", "-C", "b", "commit"], "/a", (["git", "commit"], "/a/b")),
     (["git", "-C", "b", "-C", "c", "commit"], "/a",
      (["git", "commit"], "/a/b/c")),
-    (["git", "-C", "/b", "commit"], None, (["git", "commit"], "/b")),
+    (["git", "-C", "/other", "commit"], None, (["git", "commit"], "/other")),
     (["git", "-C", "b", "commit"], None, (["git", "commit"], None)),
     (["git", "-C", "$d", "commit"], "/a", (["git", "commit"], None)),
     (["git", "-c", "k=v", "commit"], "/a", (["git", "commit"], "/a")),
@@ -957,7 +964,8 @@ for argv, cur, want in (
     (["git", "--work-tree", "/b", "commit"], "/a", (["git", "commit"], None)),
     (["git"], "/a", (["git"], "/a")),
 ):
-    check(f"git_target({argv}, {cur})", shellcmd.git_target(argv, cur), want)
+    rest, where = shellcmd.git_target(argv, cur)
+    check(f"git_target({argv}, {cur})", (rest, posix(where)), want)
 
 for command, want in (
     ("cd b && ls", ["/a", "/a/b"]),
@@ -966,7 +974,7 @@ for command, want in (
     ("cd b | cat; ls", ["/a", None, None]),
 ):
     check(f"commands_with_dir({command!r})",
-          [d for _argv, d in shellcmd.commands_with_dir(command, "/a")], want)
+          [posix(d) for _argv, d in shellcmd.commands_with_dir(command, "/a")], want)
 check("commands_with_dir: an unparseable command is None",
       shellcmd.commands_with_dir("echo 'open", "/a"), None)
 

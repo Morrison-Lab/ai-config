@@ -5,6 +5,7 @@ Run: python3 hooks/test-no-stale-body-file-post.py [hooks/no-stale-body-file-pos
 """
 import json
 import os
+import posixpath
 import subprocess
 import sys
 import tempfile
@@ -12,7 +13,10 @@ import uuid
 
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-stale-body-file-post.py")
-TMP = tempfile.mkdtemp(prefix="test-no-stale-body-file-post-")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import sh_path  # noqa: E402
+
+TMP = sh_path(tempfile.mkdtemp(prefix="test-no-stale-body-file-post-"))
 FAILS = []
 
 
@@ -33,7 +37,7 @@ def run(command, session, cwd=TMP, env=None, tool="Bash"):
 
 
 def write(name, text):
-    path = os.path.join(TMP, name)
+    path = posixpath.join(TMP, name)
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(text)
     return path
@@ -72,7 +76,7 @@ def main():
     }
     for name, template in forms.items():
         write(name, f"text of {name}")
-        command = template.format(p=os.path.join(TMP, name))
+        command = template.format(p=posixpath.join(TMP, name))
         check(f"{name} first", run(command, s), False)
         check(f"{name} repeat", run(command, s), True)
 
@@ -107,18 +111,18 @@ def main():
     os.utime(path, (1_000_000_000, 1_000_000_000))
     check("a finished write with a rounded-down time passes",
           run(f"git commit -F {path}", s), False)
-    run(os.path.join(TMP, "made.md"), s, tool="Write")
+    run(posixpath.join(TMP, "made.md"), s, tool="Write")
     path = write("made.md", "a new file")
     check("a file the write created passes", run(f"git commit -F {path}", s), False)
     path = write("override.md", "kept on purpose")
     run(path, s, tool="Write")
     check("the write override passes",
           run(f"ALLOW_POST_BEFORE_WRITE=1 git commit -F {path}", s), False)
-    link = os.path.join(TMP, "link.md")
+    link = posixpath.join(TMP, "link.md")
     os.symlink(path, link)
     run(link, s, tool="Write")
     check("a post through the file's other name is denied", run(f"git commit -F {path}", s), True)
-    run(os.path.join(TMP, "new.md"), s, tool="Write")
+    run(posixpath.join(TMP, "new.md"), s, tool="Write")
     check("a file that does not exist is left to gh",
           run("gh issue create -t x -F new.md", s), False)
 

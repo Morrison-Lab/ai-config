@@ -17,6 +17,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from git_config_env import isolate_test_process  # noqa: E402
+from shell_fixtures import write_fake_exe  # noqa: E402
 
 isolate_test_process()
 
@@ -829,15 +830,13 @@ jobs:
       install-package: false
 """
 r_bin = tempfile.mkdtemp(prefix="npc-r-")
-with open(os.path.join(r_bin, "Rscript"), "w", encoding="utf-8") as handle:
-    handle.write("""#!/bin/sh
+write_fake_exe(r_bin, "Rscript", """#!/bin/sh
 case "$1 $2" in
-  "--no-init-file "*/lint-changed-lines.R) ;;
+  "--no-init-file "*lint-changed-lines.R) ;;
   *) echo "unexpected call: $*" >&2; exit 9 ;;
 esac
 if [ -n "$STUB_LINT" ]; then echo "$STUB_LINT"; exit 1; fi
 """)
-os.chmod(os.path.join(r_bin, "Rscript"), 0o755)
 r_path = {"PATH": r_bin + os.pathsep + os.environ["PATH"]}
 r_repo = make_repo({"lint-changed-lines.yaml": R_LINT})
 verdict, _ = run("git push origin feat", r_repo, extra=r_path)

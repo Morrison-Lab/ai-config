@@ -308,6 +308,31 @@ def main() -> int:
         ]:
             check(f"diff mode allows {label}", diff_of(head + call + "\n")[0] == 0)
 
+        # Calls in a test file that Windows cannot run (ai-config#7730)
+        for label, call, want in [
+            ("bash by name", 'subprocess.run(["bash", "x.sh"])', "native_bash"),
+            ("sh by name", 'check_output(["sh", "-c", "true"])', "native_bash"),
+            ("bash in a tuple", 'subprocess.run(("bash", "x.sh"))', "native_bash"),
+            ("bash in args=", 'subprocess.run(args=["bash", "x.sh"])', "native_bash"),
+            ("bash in a shell string", 'subprocess.run("bash x.sh", shell=True)', "native_bash"),
+            ("chmod with mode=", 'os.chmod("gh", mode=0o755)', "write_fake_exe"),
+            ("os.chmod with an octal mode", 'os.chmod("gh", 0o755)', "write_fake_exe"),
+            ("Path.chmod with a stat flag", 'p.chmod(p.stat().st_mode | stat.S_IXUSR)', "write_fake_exe"),
+            ("a marker with no reason", 'os.chmod("gh", 0o755)  # posix-only:', "write_fake_exe"),
+        ]:
+            code, err = diff_of(head + call + "\n", name="test_sub.py")
+            check(f"diff mode flags {label} in a test", code == 1 and want in err)
+        for label, call, name in [
+            ("bash by name outside a test", 'subprocess.run(["bash", "x.sh"])', "sub.py"),
+            ("another program whose name starts with sh", 'subprocess.run(["shellcheck", "x.sh"])', "test_sub.py"),
+            ("native_bash()", 'subprocess.run([native_bash(), "x.sh"])', "test_sub.py"),
+            ("a mode with no execute bit", 'os.chmod("f", 0o644)', "test_sub.py"),
+            ("a marker with a reason", 'os.chmod("gh", 0o755)  # posix-only: a git hook file', "test_sub.py"),
+        ]:
+            check(f"diff mode allows {label}", diff_of(head + call + "\n", name=name)[0] == 0)
+        old = write_file(d, "test_old.py", 'import subprocess\nsubprocess.run(["bash", "x.sh"])\n')
+        check("whole-tree mode does not report older calls in tests", run_script(str(old))[0] == 0)
+
         bad = 'import subprocess\nsubprocess.run(["git"], text=True)\n'
         old = write_file(d, "old_sub.py", bad)
         check("whole-tree mode does not report older subprocess calls", run_script(str(old))[0] == 0)

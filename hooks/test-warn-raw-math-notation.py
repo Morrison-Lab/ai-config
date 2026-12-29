@@ -427,26 +427,26 @@ with tempfile.TemporaryDirectory() as d:
 
 # --- definition masking is linear, not quadratic ---------------------------
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
-import time  # noqa: E402
+import time  # noqa: E402  (process_time: other suites share the runner)
 
 from raw_math import find_raw  # noqa: E402
 
 big = "\\def\\a{1}\n" * 100_000 + "$\\mathbb{E}[X]$\n"
-t0 = time.monotonic()
+t0 = time.process_time()
 hits = list(find_raw(big))
-check(len(hits) == 1 and time.monotonic() - t0 < 5,
+check(len(hits) == 1 and time.process_time() - t0 < 5,
       "100,000 definitions scan in under 5 s and the trailing hit is found")
 
 big = "\\newcommand{\\a}{ x\n" * 20_000 + "$\\mathbb{E}[X]$\n"
-t0 = time.monotonic()
+t0 = time.process_time()
 hits = list(find_raw(big))
-check(len(hits) == 1 and time.monotonic() - t0 < 5,
+check(len(hits) == 1 and time.process_time() - t0 < 5,
       "20,000 unclosed definitions scan in under 5 s and the trailing hit is found")
 
 big = "a " + "`" * 40_000 + " $\\mathbb{E}[X]$"
-t0 = time.monotonic()
+t0 = time.process_time()
 hits = list(find_raw(big, markdown=True))
-check(len(hits) == 1 and time.monotonic() - t0 < 5,
+check(len(hits) == 1 and time.process_time() - t0 < 5,
       "a line with 40,000 unmatched backticks scans in under 5 s")
 
 for shape, big in (
@@ -454,9 +454,9 @@ for shape, big in (
     ("nested quote markers", ">" * 40_000 + "x\n\n$\\mathbb{E}[X]$"),
     ("over-indented fence lines", "    ```a\n" * 5_000 + "\n$\\mathbb{E}[X]$"),
 ):
-    t0 = time.monotonic()
+    t0 = time.process_time()
     hits = list(find_raw(big, markdown=True))
-    check(len(hits) == 1 and time.monotonic() - t0 < 5, f"many {shape} scan in under 5 s")
+    check(len(hits) == 1 and time.process_time() - t0 < 5, f"many {shape} scan in under 5 s")
 
 # --- a fence ends with the blockquote or list item that holds it (ai-config#4231)
 MATH = "$\\mathbb{E}[X]$"

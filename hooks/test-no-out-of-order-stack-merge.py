@@ -11,6 +11,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import write_fake_exe  # noqa: E402
+
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-out-of-order-stack-merge.py")
 
@@ -126,10 +129,7 @@ def main():
         print(("ok   " if ok else "FAIL ") + name + ("" if ok else f": {detail}"))
 
     with tempfile.TemporaryDirectory() as tmp:
-        gh = os.path.join(tmp, "gh")
-        with open(gh, "w", encoding="utf-8") as handle:
-            handle.write(FAKE_GH)
-        os.chmod(gh, 0o755)
+        write_fake_exe(tmp, "gh", FAKE_GH)
         path = tmp + os.pathsep + os.environ["PATH"]
         for name, payload, phrase in CASES:
             out, err = run(payload, path)

@@ -24,7 +24,7 @@ for _folder in FOLDERS:
 
 def run(command, cwd=WT, tool="Bash", raw=None, start=""):
     """The hook's deny reason for COMMAND, or '' when it allows."""
-    command = command.replace("ROOT", str(ROOT))
+    command = command.replace("ROOT", ROOT.as_posix())
     payload = raw if raw is not None else json.dumps(
         {"tool_name": tool, "tool_input": {"command": command}, "cwd": str(cwd)})
     done = subprocess.run([sys.executable, str(HOOK)], input=payload,
@@ -95,7 +95,7 @@ class Denies(unittest.TestCase):
 
     def test_the_message_names_the_folder_and_the_way_out(self):
         reason = run("rm -rf ROOT/trees/wt")
-        self.assertIn(str(WT), reason)
+        self.assertIn(WT.as_posix(), reason.replace("\\", "/"))
         self.assertIn("in a call of its own", reason)
         self.assertIn("ALLOW_REMOVE_WORKING_FOLDER=1", reason)
 

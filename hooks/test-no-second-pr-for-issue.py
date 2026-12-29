@@ -13,6 +13,7 @@ import tempfile
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
 from git_config_env import isolate_test_process  # noqa: E402
+from shell_fixtures import sh_path, write_fake_exe  # noqa: E402
 
 isolate_test_process()
 HOOK = (os.path.realpath(sys.argv[1]) if len(sys.argv) > 1
@@ -97,10 +98,7 @@ def run(tmp, answers, tool, tool_input):
 def main():
     failed = 0
     with tempfile.TemporaryDirectory() as tmp:
-        stub = os.path.join(tmp, "gh")
-        with open(stub, "w", encoding="utf-8") as fh:
-            fh.write(STUB)
-        os.chmod(stub, 0o755)
+        write_fake_exe(tmp, "gh", STUB)
         repo = os.path.join(tmp, "repo")
         subprocess.run(["git", "init", "-q", "-b", "mine", repo], check=True)
         subprocess.run(["git", "-C", repo, "remote", "add", "origin",
@@ -109,7 +107,7 @@ def main():
         with open(body, "w", encoding="utf-8") as fh:
             fh.write("Closes #13\n")
         cases = CASES + [("a body file", f"gh api repos/o/r/pulls -f title=T -f head=mine "
-                          f"-f base=main -F body=@{body}", OPEN, True)]
+                          f"-f base=main -F body=@{sh_path(body)}", OPEN, True)]
         results = [(name, run(tmp, answers, "Bash", {"command": command})[0]
                     .get("permissionDecision") == "deny", want)
                    for name, command, answers, want in cases]

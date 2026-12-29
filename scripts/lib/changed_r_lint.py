@@ -23,6 +23,7 @@ reason.
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -109,13 +110,23 @@ def why_not(git_root: str, start: str, wanted: list[str], changed: set[str], clo
     return None
 
 
+def remove_tree(folder: str) -> None:
+    """Delete `folder`. Git's object files are read-only, and Windows deletes no read-only file."""
+    if os.name == "nt":
+        for root, _, names in os.walk(folder):
+            for name in names:
+                with contextlib.suppress(OSError):  # another push removed it
+                    os.chmod(os.path.join(root, name), 0o600)
+    shutil.rmtree(folder, ignore_errors=True)
+
+
 def open_clone(cache: str, url: str, clock: Clock) -> str | None:
     """A bare clone of psc's main without its file contents, made whole or not at all."""
     clone = os.path.join(cache, "psc.git")
     if os.path.isdir(clone):
         if git_bare(clone, "rev-parse", "--verify", "--quiet", "main", clock=clock):
             return clone
-        shutil.rmtree(clone, ignore_errors=True)
+        remove_tree(clone)
     part = tempfile.mkdtemp(dir=cache)
     made = os.path.join(part, "psc.git")
     if git(cache, "clone", "-q", "--bare", "--filter=blob:none", "--single-branch", "--branch", "main",
@@ -124,7 +135,7 @@ def open_clone(cache: str, url: str, clock: Clock) -> str | None:
             os.rename(made, clone)
         except OSError:
             pass  # another push made it first
-    shutil.rmtree(part, ignore_errors=True)
+    remove_tree(part)
     return clone if os.path.isdir(clone) else None
 
 
@@ -164,7 +175,7 @@ def lms_folder(ref: str, cache: str, clock: Clock, url: str = PSC_URL) -> str | 
         return None
     finally:
         if part:
-            shutil.rmtree(part, ignore_errors=True)
+            remove_tree(part)
 
 
 def readable(output: str, git_root: str) -> str:

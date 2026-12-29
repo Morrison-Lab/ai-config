@@ -9,6 +9,7 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from git_config_env import isolate_test_process  # noqa: E402
+from shell_fixtures import sh_path  # noqa: E402
 
 isolate_test_process()
 
@@ -49,7 +50,7 @@ def check(label, got, want):
 
 
 with tempfile.TemporaryDirectory() as tmp:
-    tmp = os.path.realpath(tmp)
+    tmp = sh_path(os.path.realpath(tmp))
     for repo in ("rules", "other"):
         subprocess.run(["git", "init", "-q", "-b", "main", os.path.join(tmp, repo)], check=True)
     # A checkout under another folder name is known by its remote.

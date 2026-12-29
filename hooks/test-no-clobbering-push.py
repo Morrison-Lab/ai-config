@@ -25,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from git_config_env import isolate_test_process  # noqa: E402
@@ -2245,7 +2246,9 @@ MUTATIONS = {
 
 print("\nmutation tests (revert one clause, see which cases flip):")
 mutation_wrong = 0
-with tempfile.TemporaryDirectory() as tmp:
+# Half the processors: other suites, some with time limits, run beside this one.
+WORKERS = max(2, (os.cpu_count() or 2) // 2)
+with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(WORKERS) as POOL:
     for clause, (statement, edits, expected_flips) in MUTATIONS.items():
         mutated = SOURCE
         for find, replace in edits:
@@ -2269,9 +2272,11 @@ with tempfile.TemporaryDirectory() as tmp:
         # whose flags are provably identical under that mutant, and a clean
         # re-run showed 14/14. A genuine flip is deterministic and survives
         # the retry, so this removes the flake without masking a regression.
-        flipped = {cid for cid in CASES
-                   if build_and_verdict(path, cid) != EXPECTED[cid]
-                   and build_and_verdict(path, cid) != EXPECTED[cid]}
+        # The first runs share the processors: one at a time, this harness
+        # took 8 minutes on Linux and over 30 on Windows (ai-config#7730).
+        verdicts = POOL.map(lambda cid: build_and_verdict(path, cid), CASES)
+        suspects = [cid for cid, got in zip(CASES, list(verdicts)) if got != EXPECTED[cid]]
+        flipped = {cid for cid in suspects if build_and_verdict(path, cid) != EXPECTED[cid]}
 
         ok = flipped == expected_flips
         mutation_wrong += not ok

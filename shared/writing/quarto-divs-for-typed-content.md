@@ -42,6 +42,7 @@ So is a recurring kind of block that has no type yet, and its fix is a new custo
 
 - **Do:** put "A common mistake is to condition on a collider" in a `.callout-warning`.
 - **Do:** put a three-line proof in a `::: proof` div, however short it is.
+- **Do:** close a theorem, lemma, corollary, or proposition div before the proof div opens (Ezra, 2026-12-29, [gha#3181](https://github.com/Morrison-Lab/gha/issues/3181)), since a nested proof prints as part of the statement.
 - **Don't:** convert a definition to a div and leave the result, the example, and the warning beside it in plain prose.
 - **Don't:** wrap connective narrative in a div just to have one.
 

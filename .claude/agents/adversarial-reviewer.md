@@ -558,6 +558,15 @@ Read the reply yourself, above all a terminal reply or a relayed message, which 
 do not report that hook's output as your finding.
 See [`semantic-line-breaks`](../../shared/writing/semantic-line-breaks.md#chat-replies) ([ai-config#6332](https://github.com/Morrison-Lab/ai-config/issues/6332)).
 
+## A proof nested in the result it proves
+
+Check that each theorem, lemma, corollary and proposition div in a changed notes page closes before its proof div opens.
+A nested proof prints as part of the statement, in the same box.
+Check moved text too, because moving or restoring an old block carries its nesting along.
+gha's `check-proof-statements` finds a proof div, or an include of a `_prf-` or `_proof-` file, once [gha#3181](https://github.com/Morrison-Lab/gha/issues/3181) is merged.
+Read the included subfiles yourself: the check reads one file at a time, so it misses a proof in a subfile with another name.
+Ezra, 2026-12-29, on [rme#2080](https://github.com/Morrison-Lab/rme/pull/2080): "Why did you nest a proof in a lemma div? And why did nothing catch that?"
+
 ## Choices copied from neighbouring code
 
 On a diff or transcript, flag a design choice (warn or deny, a default, a threshold, a file layout) whose only stated reason is that nearby code does it that way.

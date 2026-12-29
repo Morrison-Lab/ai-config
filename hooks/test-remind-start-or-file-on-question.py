@@ -92,6 +92,7 @@ FILE_ONLY = [
     "just file issues for both",
     "file it, but don't start it",
     "file it. do not start it yet",
+    "file it, not start it",
     "File a follow-up issue.",
     "you should file one issue per page",
     "file it. Start the lds page next.",
@@ -130,5 +131,9 @@ for prompts, want in ((FILE_ONLY, True), (NOT_FILE_ONLY, False)):
         ok = ("file-only" in output(prompt)) == want
         wrong += not ok
         print(f"  {'ok' if ok else 'WRONG':<7} file-only {'reminds' if want else 'silent'}: {prompt[-60:]!r}")
+answered = output(RELAY.format("yes, file it", "Should we move the files?"))
+ok = "File-only reminder" in answered and "Start-or-file reminder" not in answered
+wrong += not ok
+print(f"  {'ok' if ok else 'WRONG':<7} an answered question gets the file-only reminder alone")
 print("FAIL" if wrong else "ok")
 sys.exit(1 if wrong else 0)

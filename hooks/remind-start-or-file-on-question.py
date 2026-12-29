@@ -75,7 +75,7 @@ START_TOO = re.compile(
     r"(?:on )?(?:it|that|this|them|these|those|both|now|right away|today)\b"
     r"|\b(?:start|begin|get started|go ahead|do both)(?= ?(?:[.!,;\n]|$))|\bgo ahead and (?!file)"
     r"|\b(?:open|send|write|make|start|and) (?:an? |the )?PRs?\b", re.I)
-DONT_START = re.compile(r"\b(?:don'?t|do\s+not|never|without)\s+\w+", re.I)
+DONT_START = re.compile(r"\b(?:don'?t|not|never|without)\s+\w+", re.I)
 
 
 def file_only(prompt):
@@ -120,6 +120,8 @@ def main() -> int:
             "same message also asks for the work, ignore this "
             "(shared/workflow/start-or-file.md, ai-config#7767)."
         )
+        # The question that this answers was put to the user, so "choose start or file" would contradict it.
+        return 0
     if found and re.match(r"(can|could)\s+we$", found, re.I):
         print(
             f'Can-we reminder: the prompt asks "{found}". Read it as "can and '

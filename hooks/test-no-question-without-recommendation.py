@@ -79,7 +79,10 @@ def main():
     for name, tool, tool_input, deny in CASES:
         rc, out = run(tool, tool_input)
         denied = '"permissionDecision": "deny"' in out
-        ok = rc == 0 and denied == deny
+        warned = '"additionalContext"' in out
+        # A card is denied; a text post is only warned, never denied.
+        flagged = denied if tool == DEC else warned and not denied
+        ok = rc == 0 and flagged == deny and not (tool != DEC and denied)
         print(("  ok      " if ok else "  FAIL    ") + name)
         fails += 0 if ok else 1
     env = dict(os.environ, ALLOW_UNRECOMMENDED_ASK="1")

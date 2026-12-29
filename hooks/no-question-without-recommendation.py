@@ -8,12 +8,13 @@ should flag a decision with no recommendation, and none existed:
 remind-start-or-file-on-question.py only reminds, and no-plain-text-choice.py
 checks the card format, not the recommendation.
 
-Denies a user-visible hearthbot call (post_message, reply, update_message,
-edit_message or request_decision) when
+Acts on a user-visible hearthbot call (post_message, reply, update_message,
+edit_message or request_decision):
 
-  * request_decision has a question and options but no `recommended` index
-    that names one of the options; or
-  * the text asks a decision question ("should I/we", "shall I/we", "do you
+  * DENIES a request_decision with a question and options but no
+    `recommended` index that names one of the options. That test is exact.
+  * WARNS (adds context for the agent, blocks nothing) when a text post asks
+    a decision question ("should I/we", "shall I/we", "do you
     want/prefer", "would you like/prefer", "want me to", "which option") and
     holds no recommendation wording ("I recommend", "I suggest", "I'd go
     with", "my pick", "default to").
@@ -21,8 +22,11 @@ edit_message or request_decision) when
 Not matched: quoted text, fenced code and blockquote lines; a question that
 asks only for a fact ("what is", "where is"); a message to another session
 (message_thread, message_coordinator); a request_decision call with no
-question, which only returns the drawing guidance. A wording check: a
-paraphrase it does not recognise gets through. ALLOW_UNRECOMMENDED_ASK=1
+question, which only returns the drawing guidance. The text path warns
+rather than denies because a wording check cannot tell a decision from an
+offer or a question answered in place, and a wrong deny blocks a legitimate
+post (two adversarial reviews of ai-config#7764 kept finding such cases).
+A paraphrase it does not recognise gets through. ALLOW_UNRECOMMENDED_ASK=1
 overrides. Fails open on any parse trouble.
 """
 import json
@@ -93,7 +97,8 @@ def text_problem(tool_input: dict):
             "Add the option you would pick and why, in the same message.")
 
 
-def denial(payload: dict):
+def verdict(payload: dict):
+    """("deny", reason) for a card, ("warn", reason) for text, or None."""
     if os.environ.get(OVERRIDE) or not isinstance(payload, dict):
         return None
     tool = str(payload.get("tool_name") or "")
@@ -101,25 +106,30 @@ def denial(payload: dict):
     if not isinstance(tool_input, dict):
         return None
     if CARD_TOOL.search(tool):
-        found = card_problem(tool_input)
+        kind, found = "deny", card_problem(tool_input)
     elif TEXT_TOOL.search(tool):
-        found = text_problem(tool_input)
+        kind, found = "warn", text_problem(tool_input)
     else:
         return None
-    return reason_template().format(what=found[0], fix=found[1]) if found else None
+    if not found:
+        return None
+    return kind, reason_template().format(what=found[0], fix=found[1])
 
 
 def main() -> int:
     try:
-        payload = json.load(sys.stdin)
-        reason = denial(payload)
+        result = verdict(json.load(sys.stdin))
     except Exception:
         return 0
-    if reason:
-        print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
-            "permissionDecisionReason": reason}}))
+    if not result:
+        return 0
+    kind, reason = result
+    if kind == "deny":
+        output = {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                  "permissionDecisionReason": reason}
+    else:
+        output = {"hookEventName": "PreToolUse", "additionalContext": reason}
+    print(json.dumps({"hookSpecificOutput": output}))
     return 0
 
 

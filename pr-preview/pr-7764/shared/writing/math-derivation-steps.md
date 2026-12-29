@@ -671,6 +671,36 @@ psw's [Pair each exercise with its solution](https://morrison-lab.github.io/psw/
   or write a proof that cites the exercises or strings several solutions together.
 - **Don't:** state two results in one block because they share a setting.
 
+## Keep a proof's main idea when you repair it, and keep the proof short
+
+A proof rests on one idea, and the reader takes that idea away.
+A repair that replaces the argument can drop the idea even when every new step is right.
+
+- **Do:** before you restore or repair a proof, write down its main idea in one sentence.
+  Then change only the step that fails.
+- **Do:** tell the person why before you replace an idea that cannot be kept.
+- **Do:** before you write any proof, state its idea in one sentence.
+  Ask whether that sentence, with one displayed line, is already the proof.
+  Add a step only when you can name the question of a reader that it answers
+  ([`thorough-not-convoluted`](../principles/thorough-not-convoluted.md)).
+  The steps that remain still follow [Writing: don't skip steps](#writing-dont-skip-steps).
+- **Do:** when one lost piece of an old version turns up, compare the whole old section with the new one,
+  and report what to bring back and what to leave out.
+- **Don't:** restore a statement and write a different argument for it without saying so.
+- **Don't:** wait for the next question to look for the next lost piece.
+
+The case is the proof of the hazard formula in [rme#2080](https://github.com/Morrison-Lab/rme/pull/2080) (2026-12-29).
+Its whole idea is a substitution: the event "$T = t$ and $T \ge t$" is the event "$T = t$".
+One step applied that identity to a density, and the agent replaced the argument with a limit of probabilities, which was longer and never stated the idea.
+Ezra asked "why aren't we using our old argument '(T=t &T>=t) equiv (T=t)'".
+The next version wrapped the idea in a sum over two joint densities, and Ezra asked "why not just substitute the joint event for the equivalent single one".
+Then came "what else should we rescue from the old version":
+a full comparison found that the named theorem behind the subset step was missing too.
+
+**Reviewer:** on a diff that replaces a proof or a section, follow the
+[checklist section in `adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#a-replaced-proof-that-lost-its-idea).
+No check enforces this rule, since no pattern can tell what a proof's idea is.
+
 ## Start from the side that simplifies
 
 This section is the reviewer instruction for psw's [Start from the side that simplifies](https://morrison-lab.github.io/psw/chapters/defining-terms.html#start-from-the-side-that-simplifies) rule

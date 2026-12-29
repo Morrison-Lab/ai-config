@@ -9,7 +9,7 @@ psw holds the rules:
 - [The order of a menu](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#menu-order) for the order of a site's pages and groups.
 - [Give each page one topic](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#one-topic-per-page) for a page that holds two topics.
 - [Name each menu group for the topic its pages share](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#page-groups) for a group's name and its pages.
-- [Split a page before it grows too long](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#split-a-page-before-it-grows-too-long) for a page that loads slowly.
+- [Split a page before it grows too long](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#split-a-page-before-it-grows-too-long) for a page that holds too much, even when it holds one topic.
 
 Read those sections for the tests, the fixes, and the examples.
 This file holds only what an agent needs in addition.
@@ -234,7 +234,7 @@ call for a shorter title, not a split.
 
 A page that is too long to load well is a separate reason, and enough by itself, even when the page holds one topic.
 psw gives the limits:
-[Split a page before it grows too long](https://morrison-lab.github.io/psw/chapters/teaching-layout.html#split-a-page-before-it-grows-too-long).
+[Split a page before it grows too long](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#split-a-page-before-it-grows-too-long).
 gha's [`check-page-length`](https://morrison-lab.github.io/gha/reference/check-page-length.html) estimates from the source whether a page passes those limits.
 
 Splitting a page adds a navbar entry, so re-apply the navigation test above

@@ -23,7 +23,9 @@ On PreToolUse it DENIES an `mcp__hearthbot__` post_message, reply or update_mess
 while a check is owed, unless the post
 - holds a complete check: "Should I have asked myself this?", then Yes or No with
   a reason, and after a Yes, in the same paragraph, a link to the rule, check or
-  issue that will raise the question next time (no-empty-promises.md); or
+  issue that will raise the question next time (no-empty-promises.md), in a
+  sentence that says what was changed, not at the end of "I ask ..., in [link]"
+  (ai-config#7749); or
 - is marked `update_type: progress`; or
 - is marked `update_type: needs_you` and asks the user something back.
 Only the complete check settles what is owed, and it does so on PostToolUse, once
@@ -94,8 +96,11 @@ CODE = re.compile(r"^ {0,3}(```|~~~).*?^ {0,3}\1[^\n]*$|`[^`\n]*`|^ {0,3}>[^\n]*
 # A blank of the form left as it was, such as "<reason>"; "<https://...>" is a link.
 BLANK = re.compile(r"<(?!https?:)[^<>\n]*>")
 LINK = re.compile(r"https?://\S+|\]\([^)\s]+\)")
-# The old ending "..., I ask X, in [#1](link)", which says neither what the link is nor what it does (#7749).
-BARE_IN_LINK = re.compile(r"\bI(?:\s+will|'ll)?\s+ask\b[^\n]*,\s+in\s+(?:\[[^\]\n]*\]\(|<?https?://)", re.I)
+# A question sentence that ends in its link, as in "I ask X, in [#1](link)", which says neither what the link
+# is nor what it does (#7749).
+BARE_IN_LINK = re.compile(
+    r"\bI(?:\s+will|'ll|\s+should|\s+am\s+going\s+to)?\s+ask\b(?:(?![.?!]\s)[^\n])*?"
+    r"[\s(](?:in|via)\s+(?:\w+\s+){0,2}(?:\[[^\n]*?\]\([^)\s]+\)|<?https?://\S+)[.)>\s]*$", re.I | re.M)
 
 OWN_FAILURE = re.compile(
     r"\b(?:(?:my|our)\s+(?:own\s+)?(?:(?:first|second|last|earlier|previous|initial)\s+)?"
@@ -120,7 +125,7 @@ HYPOTHETICAL = re.compile(r"\b(?:if|whether|unless)\b[^.!?\n]*\Z", re.I)
 NO_FORM = "Should I have asked myself this?\nNo: <reason>."
 YES_FORM = ("Should I have asked myself this?\nYes: <the sign I missed>.\nI will ask <the general question> <when>.\n"
             "I <added, changed or requested> <what> in [<the name of the rule, check or issue>](<link>).\n"
-            "<That rule, hook or check> will <raise the question: how>.\n<It works now, or what it still waits for>.")
+            "<That rule, hook, check or issue> will <do what: how it raises the question>.\n<It works now, or what it still waits for>.")
 FORM = f"{NO_FORM}\n\nor, with Partly in place of Yes where it fits,\n\n{YES_FORM}"
 # The texts live in hooks/messages/ (shared/coding/prose-in-files.md).
 MESSAGES = os.path.join(HERE, "messages", "require-self-question-check-{name}.md")
@@ -214,7 +219,7 @@ def check_problem(text):
         return ("its check says Yes or Partly but, in that paragraph, links nothing that will raise the question next "
                 "time; change the rule or check, or file the issue, and link it")
     if BARE_IN_LINK.search(CODE.sub(" ", rest).replace(chr(0x2019), "'")):
-        return ("its check ends in \"I ask ..., in [link]\", which does not say what you changed; say in full sentences "
+        return ("its check has a sentence that ends in \"I ask ..., in [link]\", which does not say what you changed; say in full sentences "
                 "what you changed, how it will act, and whether it works yet")
     return None
 

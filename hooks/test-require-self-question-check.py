@@ -69,6 +69,14 @@ CASES = [
     ("a Yes that ends in a bare link, with will, denies", [WHY], OLD_YES.replace("I ask", "I\u2019ll ask"), True, {}),
     ("a Yes that ends in a bare address denies", [WHY],
      OLD_YES.replace("[#1](https://github.com/o/r/pull/1)", "https://github.com/o/r/pull/1"), True, {}),
+    ("the old ending with no comma denies", [WHY], OLD_YES.replace(", in [", " in ["), True, {}),
+    ("the old ending in parentheses denies", [WHY],
+     OLD_YES.replace(", in [#1](https://github.com/o/r/pull/1).", " (in [#1](https://github.com/o/r/pull/1))."), True, {}),
+    ("the old ending with a word before the link denies", [WHY], OLD_YES.replace("in [", "in PR ["), True, {}),
+    ("a link in the middle of the question passes", [WHY],
+     BARE + ASKED + "Yes: the refusal.\nI will ask which pages, in [the rule](https://x.org/a), still use it.", False, {}),
+    ("a link in the next sentence of the line passes", [WHY], BARE + ASKED
+     + "Yes: the refusal.\nI will ask what it needs. I added that, in [the rule](https://x.org/a).", False, {}),
     ("a Yes that quotes the old ending passes", [WHY],
      YES + "\nI no longer write `I ask it, in [#1](https://x.org/a)`.", False, {}),
     ("a Yes with a link only in the next paragraph denies", [WHY],
@@ -237,7 +245,7 @@ def main():
             form = blank_form.replace("<link>", "<https://github.com/o/r/issues/1>").replace(
                 "<the name of the rule, check or issue>", "the rule").replace("<reason>", "only you knew").replace(
                 "<added, changed or requested> <what>", "added that question").replace(
-                "<That rule, hook or check> will <raise the question: how>", "That rule will ask it").replace(
+                "<That rule, hook, check or issue> will <do what: how it raises the question>", "That rule will ask it").replace(
                 "<It works now, or what it still waits for>", "It works now").replace(
                 "<the sign I missed>", "the refusal was the sign").replace("<when>", "a call is refused").replace(
                 "<the general question>", "what it requires")

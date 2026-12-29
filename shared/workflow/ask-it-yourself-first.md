@@ -30,12 +30,13 @@ Should I have asked myself this?
 Yes: <the sign I missed>.
 I will ask <the general question> <when>.
 I <added, changed or requested> <what> in [<the name of the rule, check or issue>](<link>).
-<That rule, hook or check> will <raise the question: how>.
+<That rule, hook, check or issue> will <do what: how it raises the question>.
 <It works now, or what it still waits for>.
 ```
 
-Keep a No to one sentence, and give a Yes only the lines in this form.
-Say how the change will act, not only where it is written down: sessions read a rule, a hook reminds or refuses, and a check fails a pull request.
+Keep a No to one sentence.
+Give a Yes the lines in this form, and one more when a rule already asked the question: why you did not follow it.
+Say how the change will act, not only where it is written down: sessions read a rule, a hook reminds or refuses, a check fails a pull request, and an issue asks for one of these.
 Ezra, 2026-12-29, about lines that ended "I ask ..., in [#N]" ([#7749](https://github.com/Morrison-Lab/ai-config/issues/7749)): "can you word the 'in [pr id]' phrases better", "and more completely", "say how you're implementing the behavior change", and "apply our psw rules for sentence structure".
 The name of a rule or issue tells the reader what it is, and a number alone does not.
 
@@ -73,9 +74,9 @@ A new session does not remember a promise, so a Yes needs something that will ra
   Should I have asked myself this?
   Yes: the refusal was the sign.
   I will ask what a call requires before I first make that kind of call in a session.
-  I requested a list of what a thread start needs in [Name the thread-start fields in the session-start writer rules](https://github.com/Morrison-Lab/ai-config/issues/7724).
-  That list will reach every session when it starts.
-  It waits for the pull request that adds it.
+  I filed [Name the thread-start fields in the session-start writer rules](https://github.com/Morrison-Lab/ai-config/issues/7724).
+  The change for that issue puts the fields in the text that every session reads first.
+  The text holds them now.
   ```
 
 - **Do:** when the user asks what one of your phrases means, explain it, and stop using the phrase if it was unclear.
@@ -112,7 +113,8 @@ A message with the three answers would have needed none of them.
 It reads wording, and no list of wordings is complete, so it misses some questions ("can you confirm whether CI passed?") and takes some instructions for questions ("can you fix why it fails?").
 The rule still covers the ones it misses, and an instruction it catches costs one unneeded No.
 In a project thread it then denies each post until one holds a complete check, and a Yes needs its link in the same paragraph.
-It also denies a Yes that still ends in "I ask ..., in [link]".
+It also denies a Yes whose question sentence ends in its link, as in "I ask ..., in [link]".
+It misses other short forms, so the reviewer reads for those.
 It cannot tell whether the link leads to something that raises the question, so the reviewer opens it ([#7749](https://github.com/Morrison-Lab/ai-config/issues/7749)).
 Two kinds of post pass meanwhile, and the check stays owed: one marked `update_type: progress`, and one marked `needs_you` that asks the user something back.
 A terminal reply is not a tool call, so there only the reminder and the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#an-answer-without-the-self-question-check) apply.

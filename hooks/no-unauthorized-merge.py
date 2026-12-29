@@ -4037,9 +4037,7 @@ def figure_theme_removals_only(text: str, paths: set, head_text) -> bool:
         lines = head.split("\n")
         chunk = _r_chunk_lines(lines)
         for start, count, old, new in hunks:
-            lead = next((n for n, (_, changed) in enumerate(old) if changed), len(old))
-            at = start - 1 + lead
-            if count == 0 or [t for t, _ in new] != lines[start - 1:start - 1 + len(new)] or at not in chunk:
+            if count == 0 or [t for t, _ in new] != lines[start - 1:start - 1 + len(new)]:
                 return False
             old_text = "\n".join(t for t, _ in old)
             new_text = "\n".join(t for t, _ in new)
@@ -4047,6 +4045,12 @@ def figure_theme_removals_only(text: str, paths: set, head_text) -> bool:
                 return False
             if _THEME_LAYER.sub("", old_text) != new_text:
                 return False
+            # Each layer's line above it, in the head file, must sit in the
+            # chunk: the old line n lines down is the head line n less one per
+            # layer dropped above it.
+            for k, layer in enumerate(_THEME_LAYER.finditer(old_text)):
+                if start - 1 + old_text.count("\n", 0, layer.start()) - k not in chunk:
+                    return False
         found = True
     return found
 

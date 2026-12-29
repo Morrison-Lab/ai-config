@@ -23,7 +23,10 @@ On PreToolUse it DENIES an `mcp__hearthbot__` post_message, reply or update_mess
 while a check is owed, unless the post
 - holds a complete check: "Should I have asked myself this?", then Yes or No with
   a reason, and after a Yes, in the same paragraph, a link to the rule, check or
-  issue that will raise the question next time (no-empty-promises.md); or
+  issue that will raise the question next time (no-empty-promises.md). It does
+  not count a link at the end of a line such as "Next time ..., I ask ..., in
+  [link]" (ai-config#7749), and it can't tell whether another link's sentence says
+  what was changed; or
 - is marked `update_type: progress`; or
 - is marked `update_type: needs_you` and asks the user something back.
 Only the complete check settles what is owed, and it does so on PostToolUse, once
@@ -94,6 +97,17 @@ CODE = re.compile(r"^ {0,3}(```|~~~).*?^ {0,3}\1[^\n]*$|`[^`\n]*`|^ {0,3}>[^\n]*
 # A blank of the form left as it was, such as "<reason>"; "<https://...>" is a link.
 BLANK = re.compile(r"<(?!https?:)[^<>\n]*>")
 LINK = re.compile(r"https?://\S+|\]\([^)\s]+\)")
+# A sentence that opens with "I ask", or with a lead such as "Next time a call is
+# refused, I ask", and whose link follows "in" or "via" and ends the line: "I ask X,
+# in [#1](link)" says neither what the link is nor what it does (#7749).
+# "I changed what applies when I ask for X in [it](link)" is no such sentence.
+# It counts only when the check holds no other link. The hook cannot tell what
+# another link names, so "I will ask the reviewer in [the PR](link)" may stand beside
+# a full answer.
+BARE_IN_LINK = re.compile(
+    r"(?P<sentence>(?:^|(?<=[.?!:])(?=[ \t*_]))[ \t*_-]*(?:(?!I\b)\w[^.?!:\n]*,\s+|(?:next\s+time|from\s+now\s+on|so|now)\s+)?"
+    r"\bI(?:\s+will|'ll|\s+should|\s+am\s+going\s+to)?\s+ask\b(?:(?![.?!]\s)[^\n])*?"
+    r"[\s(*_](?:in|via)\s+(?:\w+\s+){0,2}[*_]*)(?:\[[^\[\]\n]*\]\([^)\s]+\)|<?https?://\S+)[.;)>*_\s]*$", re.I | re.M)
 
 OWN_FAILURE = re.compile(
     r"\b(?:(?:my|our)\s+(?:own\s+)?(?:(?:first|second|last|earlier|previous|initial)\s+)?"
@@ -111,13 +125,16 @@ CAUSE = re.compile(
 
 # "failed: <error>", "failed with a 403", "failed (HTTP 403)", "refused as main moved".
 CAUSE_NEXT = re.compile(r"\s*(?::|\((?:HTTP\s+)?\d{3}\b|\(?(?:with|by|as|after)\b)", re.I)
-NEXT_TIME = re.compile(r"\bnext\s+time\b", re.I)
+# The question that a Yes says the agent will ask, "I will ask what caused it", up to the end of its
+# sentence or the start of a reason ("because", "due to", "since", ", as"). Only this fixed opening counts: other words about what is to come may hold the cause.
+TO_ASK = re.compile(r"(?:\bnext\s+time\b|\bI(?:\s+will|'ll|\s+should|\s+am\s+going\s+to)?\s+ask\b)(?:(?![.?!]\s|\b(?:because|due\s+to|since)\b|,\s+as\b)[^\n])*", re.I)
 HYPOTHETICAL = re.compile(r"\b(?:if|whether|unless)\b[^.!?\n]*\Z", re.I)
 
 # One sentence to a line, as no-packed-sentences-in-chat.py requires of a post.
 NO_FORM = "Should I have asked myself this?\nNo: <reason>."
-YES_FORM = ("Should I have asked myself this?\nYes: <the sign I missed>.\nNext time <when>, I ask "
-            "<the general question>, in [<the rule, check or issue>](<link>).")
+YES_FORM = ("Should I have asked myself this?\nYes: <the sign I missed>.\nI will ask <the general question> <when>.\n"
+            "I <added, changed or requested> <what> in [<the name of the rule, check or issue>](<link>).\n"
+            "<That rule, hook, check or issue> will <do what: how it raises the question>.\n<It works now, or what it still waits for>.")
 FORM = f"{NO_FORM}\n\nor, with Partly in place of Yes where it fits,\n\n{YES_FORM}"
 # The texts live in hooks/messages/ (shared/coding/prose-in-files.md).
 MESSAGES = os.path.join(HERE, "messages", "require-self-question-check-{name}.md")
@@ -153,12 +170,13 @@ def asked(text, polite_request):
 def told_in_check(check):
     """The words of a check that tell what happened: the sign that a Yes or Partly names.
 
-    A No says why the user had to ask, and "Next time" says what the agent will
-    ask, so neither reports a failure or gives its cause.
+    A No says why the user had to ask, and "next time" or "I will ask" opens a
+    question for later, so neither reports a failure or gives its cause.
+    A reason after them, as in "because ...", does give one.
     """
     if check.group("verdict").lower() == "no":
         return " "
-    return re.sub(r"\bwhy\b", " ", NEXT_TIME.split(check.group(0))[0], flags=re.I)
+    return re.sub(r"\bwhy\b", " ", TO_ASK.sub(" ", check.group(0)), flags=re.I)
 
 
 def causeless_failure(text, prose):
@@ -171,7 +189,7 @@ def causeless_failure(text, prose):
     said = CHECK.sub(told_in_check, said)
     if CAUSE.search(said):
         return None
-    prose = CHECK.sub(told_in_check, prose)
+    prose = CHECK.sub(told_in_check, prose.replace(chr(0x2019), "'"))
     explained = {match.group(0) for match in OWN_FAILURE.finditer(said) if CAUSE_NEXT.match(said, match.end())}
     for match in OWN_FAILURE.finditer(prose):
         if match.group(0) not in explained and not HYPOTHETICAL.search(prose[:match.start()]):
@@ -210,6 +228,10 @@ def check_problem(text):
     if match.group("verdict").lower() != "no" and not LINK.search(CODE.sub(" ", rest)):
         return ("its check says Yes or Partly but, in that paragraph, links nothing that will raise the question next "
                 "time; change the rule or check, or file the issue, and link it")
+    if match.group("verdict").lower() != "no" and not LINK.search(
+            BARE_IN_LINK.sub(r"\g<sentence>", CODE.sub(" ", rest).replace(chr(0x2019), "'"))):
+        return ("its check links something only at the end of \"I ask ..., in [link]\" or \"via [link]\", which does not say what you changed; say in full sentences "
+                "what you changed, how it will act, and whether it works yet")
     return None
 
 

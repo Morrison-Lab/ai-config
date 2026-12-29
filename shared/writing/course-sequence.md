@@ -8,7 +8,7 @@ Place content, and direct links, according to it.
 ```
 mcs -> mds -> lads -> vcods -> pds -> sds -+-> lds   (prediction-focused statistics)
         |                       |          |    ^
-        |                       +-> ids ---|----+    (information theory)
+        |                       +-> itds --|----+    (information theory)
         |                                  |    |
         +----> acc ------------------------|----+    (computability and complexity)
                                            |
@@ -38,11 +38,11 @@ mcs -> mds -> lads -> vcods -> pds -> sds -+-> lds   (prediction-focused statist
 - win and cie are complementary views of causal inference.
   They sit outside the statistics chain,
   and rme also depends on them.
-- ids ([*Information Theory for Data Science*](https://morrison-lab.github.io/ids/))
+- itds ([*Information Theory for Data Science*](https://morrison-lab.github.io/itds/))
   and acc ([*Algorithmic Computability and Complexity*](https://morrison-lab.github.io/acc/),
   earlier named cds and then ccds)
   are side branches that lds builds on.
-  ids assumes pds, whose entropy, cross-entropy and Kullback--Leibler divergence it extends;
+  itds assumes pds, whose entropy, cross-entropy and Kullback--Leibler divergence it extends;
   acc assumes mds.
   sds and rme do not rely on either, but may cite them as further reading.
 

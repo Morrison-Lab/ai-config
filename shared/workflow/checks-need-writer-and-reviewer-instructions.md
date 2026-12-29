@@ -34,8 +34,9 @@ The PR description names the three layers.
 ## Compare the check with its rule
 
 A check can pass its tests and still skip content that its rule covers.
-Until 2026-12-29, gha's `check-informal-definitions` skipped every example, exercise, solution, and remark,
-because its list of formal blocks put them together with definitions and theorems.
+As of 2026-12-29, gha's `check-informal-definitions` skipped every example, exercise, solution, and remark,
+because its list of formal blocks put them together with definitions and theorems
+([gha#3162](https://github.com/Morrison-Lab/gha/pull/3162) makes it read them).
 On that date the [written rule](../writing/informal-definitions.md) excused only definitions, theorems, lemmas, and corollaries.
 So examples and remarks were a gap in the check, and propositions, which the check rightly skipped too, were a gap in the rule.
 The check's documentation gave no reason for the wider skip, and Ezra found two misplaced sentences by reading

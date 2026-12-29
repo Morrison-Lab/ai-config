@@ -120,8 +120,9 @@ CAUSE = re.compile(
 
 # "failed: <error>", "failed with a 403", "failed (HTTP 403)", "refused as main moved".
 CAUSE_NEXT = re.compile(r"\s*(?::|\((?:HTTP\s+)?\d{3}\b|\(?(?:with|by|as|after)\b)", re.I)
-# What is to come, up to the end of its sentence: "I will ask what caused it", "The hook will refuse a start without it".
-FORECAST = re.compile(r"(?:\bnext\s+time\b|\bwill\b|'ll\b)(?:(?![.?!]\s)[^\n])*", re.I)
+# What is to come, up to the end of its sentence or its "because", which gives a cause:
+# "I will ask what caused it", "The hook will refuse a start without it".
+FORECAST = re.compile(r"(?:\bnext\s+time\b|\bwill\b|'ll\b)(?:(?![.?!]\s|\bbecause\b|\bdue\s+to\b)[^\n])*", re.I)
 HYPOTHETICAL = re.compile(r"\b(?:if|whether|unless)\b[^.!?\n]*\Z", re.I)
 
 # One sentence to a line, as no-packed-sentences-in-chat.py requires of a post.
@@ -166,6 +167,7 @@ def told_in_check(check):
 
     A No says why the user had to ask, and the words from "next time" or "will" on
     say what is to come, so neither reports a failure or gives its cause.
+    A "because" or "due to" after them does give one.
     """
     if check.group("verdict").lower() == "no":
         return " "

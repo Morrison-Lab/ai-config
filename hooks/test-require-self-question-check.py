@@ -149,6 +149,8 @@ CASES = [
     ("what the changed hook will do is no cause", [], "My first try was refused." + ASKED
      + "Yes: the refusal.\nI changed [the hook](https://x.org/a).\nThe hook will refuse a start without those lines.",
      True, {}),
+    ("a cause after a will in the same sentence passes", [], "My first try was refused." + ASKED
+     + "Yes: the refusal.\nI will retry because the token expired.\nI added that to [it](https://x.org/a).", False, {}),
     ("a cause before a will in the same sentence passes", [], "My first try was refused." + ASKED
      + "Yes: the start was refused because the tool will not take a short name.\nI added that to [it](https://x.org/a).",
      False, {}),

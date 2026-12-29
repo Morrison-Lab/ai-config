@@ -17,6 +17,10 @@ the command carries `# decompose: allow <reason>` as a shell comment. Passes: a
 remote operand (`host:path`), an existing destination, `install -d`, a directory
 source, a path behind `$VAR` or a backtick, and a relative path inside `sh -c`
 (its working directory after an outer `cd` is not tracked), which this scan cannot name.
+Extensions the weekly file sync carries (SYNCED, gha#3009): a `quarto update` of one, and a Write,
+Edit, MultiEdit or copier of one file into a site's copy of it, new or not, are denied, with the same marker as the way out.
+So is a `quarto add` where the site has a copy, since that updates it; a first install passes.
+A wrapper with options of its own (`sudo -u me`, `timeout 60`) hides the program from this scan.
 Fails OPEN and SILENT on any parse trouble, and stops after TIME_BUDGET.
 """
 import json
@@ -50,6 +54,11 @@ EXEMPT_PATH = re.compile(  # shared/vendored/: where consumer repos of gha's syn
     r"|(?:^|/)(?:LICEN[CS]E|COPYING)(?:\.[A-Za-z]+)?$",
     re.I,
 )
+# The Morrison-Lab rows of gha's vendor-shared-files/bundles/quarto-extensions.csv. A home repository
+# keeps its extension at _extensions/<name>/, so the owner in the path marks a site's copy.
+SYNCED = r"Morrison-Lab/(?:qwx|rainbow-parens|racket-doc-links)"
+SYNCED_PATH = re.compile(r"(?:^|/)_extensions/" + SYNCED + "/")
+SYNCED_NAME = re.compile(SYNCED + r"(?:@\S+)?$", re.I)
 ALLOW_SH = re.compile(r"#\s*decompose:\s*allow\s+\S", re.I)
 # On Windows `C:/x` is a drive, not a host named C.
 REMOTE = re.compile((r"^(?![A-Za-z]:[\\/])" if os.name == "nt" else "^") + r"[^/]*:")
@@ -73,6 +82,17 @@ REASON = (
     "a package function, or one canonical file), with what differs as inputs. A move (port) "
     "or a copy that truly cannot be shared passes with a line comment `decompose: allow <reason>` in the file's own syntax "
     "(for a shell copy, a `# decompose: allow <reason>` comment on the command)."
+)
+
+
+SYNCED_REASON = (
+    "[hook: no-cross-repo-copy] {what}\n\nThe weekly file sync carries this extension to every site that has it "
+    "(Ezra, 2026-12-28: \"can we stop manually syncing changes from quarto extensions like qwx\"; "
+    "shared/principles/deterministic-tools.md#hand-copying-a-file-into-a-second-repository). "
+    "Merge the change in the extension's own repository, then dispatch the site's `sync-site-scaffolding.yml` "
+    "to get it before Monday. A site with no such workflow needs that caller first. "
+    "For a copy the sync cannot make, add `# decompose: allow <reason>` to the command, "
+    "or a line comment `decompose: allow <reason>` to the file."
 )
 
 
@@ -229,16 +249,16 @@ def copy_pairs(argv, cwd):
     return [(s, os.path.join(dst, os.path.basename(s)) if into else dst) for s in srcs if os.path.isfile(s)]
 
 
-def copier_argv(argv):
-    """`argv` from its copier program on, or None when it runs no cp, rsync or install."""
+def program_argv(argv, programs):
+    """`argv` from the first of `programs` on, past a wrapper such as sudo, or None when it runs none."""
     _env, rest = strip_env(argv)
     window = rest[:WRAPPER_ARG_WINDOW] if rest and rest[0] in COMMAND_WRAPPERS | {"sudo"} else rest[:1]
-    hit = next((k for k, tok in enumerate(window) if os.path.basename(tok) in COPIERS), None)
+    hit = next((k for k, tok in enumerate(window) if os.path.basename(tok) in programs), None)
     return None if hit is None else rest[hit:]
 
 
-def piece_copies(piece, cwd):
-    """Every (source, destination) one command line copies, following its `cd`s per subshell."""
+def commands_with_cwd(piece, cwd):
+    """Every (argv, working directory) of one command line, following its `cd`s per subshell."""
     dirs = {(0,): cwd}
     for scope, argv in simple_commands_with_scope(piece) or []:
         here = next((dirs[scope[:n]] for n in range(len(scope), 0, -1) if scope[:n] in dirs), None)
@@ -247,7 +267,13 @@ def piece_copies(piece, cwd):
             moved = resolve_cd_target(rest, here)
             dirs[scope] = moved if moved and (here or os.path.isabs(moved)) else None
             continue
-        cmd = copier_argv(argv)
+        yield argv, here
+
+
+def piece_copies(piece, cwd):
+    """Every (source, destination) one command line copies."""
+    for argv, here in commands_with_cwd(piece, cwd):
+        cmd = program_argv(argv, COPIERS)
         yield from copy_pairs(cmd, here) if cmd else []
 
 
@@ -273,6 +299,49 @@ def shell_copy(command, cwd):
     return None
 
 
+def updated_extension(argv, here):
+    """The synced extension that one quarto command updates in a site, or None."""
+    quarto = program_argv(argv, {"quarto"}) or []
+    name = next((arg for arg in quarto[2:] if SYNCED_NAME.match(arg)), None)
+    if not name or quarto[1] not in ("update", "add"):
+        return None
+    installed = here and os.path.isdir(os.path.join(here, "_extensions", name.partition("@")[0]))
+    return name if quarto[1] == "update" or installed else None
+
+
+def synced_by_hand(command, cwd):
+    """What a command does by hand to a site's copy of a synced extension, or None."""
+    if shell_c_expansions is None or (ALLOW_SH.search(command) and not ALLOW_SH.search(_comment_free(command))):
+        return None
+    for depth, piece in enumerate(shell_c_expansions(command)):
+        start = cwd if depth == 0 else None
+        name = next(filter(None, (updated_extension(*cmd) for cmd in commands_with_cwd(piece, start))), None)
+        if name:
+            return f"The command updates the extension `{name}` by hand."
+        for src, dst in piece_copies(piece, start):
+            if SYNCED_PATH.search(dst.replace(os.sep, "/")):
+                return f"The command copies `{src}` into a site's copy of a synced extension, `{dst}`."
+    return None
+
+
+def synced_verdict(payload):
+    inp = payload.get("tool_input")
+    inp = inp if isinstance(inp, dict) else {}
+    if payload.get("tool_name") in ("Write", "Edit", "MultiEdit"):
+        path = str(inp.get("file_path") or "")
+        texts = [inp.get("content"), inp.get("new_string"), *(e.get("new_string") for e in inp.get("edits") or [])]
+        if not SYNCED_PATH.search(path.replace(os.sep, "/")):
+            return None
+        if payload["tool_name"] != "Write" and os.path.isfile(path):  # an Edit keeps a marker the file has
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                texts.append(fh.read())
+        if not any(allowed(path, t) for t in texts if t):
+            return f"This changes `{path}`, a site's copy of a synced extension."
+    if payload.get("tool_name") == "Bash" and isinstance(inp.get("command"), str):
+        return synced_by_hand(inp["command"], str(payload.get("cwd") or "") or None)
+    return None
+
+
 def verdict(payload):
     inp = payload.get("tool_input")
     inp = inp if isinstance(inp, dict) else {}
@@ -288,12 +357,14 @@ def verdict(payload):
 
 def main() -> int:
     try:
-        what = verdict(json.load(sys.stdin))
+        payload = json.load(sys.stdin)
+        synced = synced_verdict(payload)
+        what = synced or verdict(payload)
     except Exception:
         return 0
     if not what:
         return 0
-    reason = REASON.format(what=what)
+    reason = (SYNCED_REASON if synced else REASON).format(what=what)
     print(json.dumps({
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",

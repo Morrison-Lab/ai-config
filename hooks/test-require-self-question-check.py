@@ -7,6 +7,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import write_fake_exe  # noqa: E402
+
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "require-self-question-check.py")
 SENTENCES = os.path.join(os.path.dirname(os.path.realpath(__file__)), "no-packed-sentences-in-chat.py")
@@ -46,6 +49,31 @@ OLD_YES = (BARE + ASKED + "Yes: the refusal was a sign.\nNext time a call is ref
            "in [#1](https://github.com/o/r/pull/1).")
 YES_NO_LINK = BARE + ASKED + "Yes: I will be more careful from now on."
 
+# A stub `gh` on PATH answers for these pull requests of o/r and refuses the rest, so no case reaches GitHub.
+PULL_FILES = {"1": ["chapters/a.qmd", "AUTHORING.md"], "2": ["chapters/a.qmd", "latex-macros"],
+              "3": ["tools/check_pages.py"], "4": [".github/workflows/lint.yml"], "5": ["chapters/checklist.qmd"],
+              "6": [".claude/agents/reviewer.md"], "7": ["chapters/check-list.qmd", "data/test-results.csv"],
+              "8": [f"chapters/{i}.qmd" for i in range(100)] + ["AGENTS.md"],
+              "9": [f"chapters/{i}.qmd" for i in range(100)], "10": [f"chapters/{i}.qmd" for i in range(501)]}
+STUB = f"""#!/usr/bin/env python3
+import json, sys, time
+files = {PULL_FILES!r}
+number, page = sys.argv[2].split("/")[4], int(sys.argv[2].split("&page=")[1])
+if not sys.argv[2].startswith("repos/o/r/pulls/") or number not in files:
+    if number == "408":
+        time.sleep(15)
+    sys.exit("HTTP 404")
+print(json.dumps([dict(filename=name) for name in files[number][100 * (page - 1):100 * page]]))
+"""
+
+
+def yes_to(*links):
+    """The full Yes with these links in place of its own."""
+    return YES.replace("[the rule](https://github.com/o/r/pull/1)", " and ".join(f"[it]({link})" for link in links))
+
+
+PR = "https://github.com/o/r/pull/"
+
 # (name, prompts and posts in order, the post judged, denied?, options); a post in
 # the list is a (text, update_type) pair of a post that went out; a third item names another
 # tool, and a fourth another event.
@@ -65,6 +93,37 @@ CASES = [
      BARE + ASKED + "No.\n\nThe pull request is ready for you now.", True, {}),
     ("a Yes with a link passes", [WHY], YES, False, {}),
     ("a Yes with no link denies", [WHY], YES_NO_LINK, True, {}),
+    ("a Yes that links a content pull request denies", [WHY], yes_to(PR + "2"), True, {}),
+    ("a page whose name starts like a check denies", [WHY], yes_to(PR + "5"), True, {}),
+    ("a page and a data file named like a check deny", [WHY], yes_to(PR + "7"), True, {}),
+    ("a rule file on the second page of files passes", [WHY], yes_to(PR + "8"), False, {}),
+    ("a full page of content files denies", [WHY], yes_to(PR + "9"), True, {}),
+    ("a pull request with too many files to read denies", [WHY], yes_to(PR + "10"), True, {}),
+    ("a read that hangs denies within the hook's 10 seconds", [WHY], yes_to(PR + "408"), True, {"seconds": 10}),
+    ("a question back does not get a content pull request past", [WHY], yes_to(PR + "2") + "\nWhich repo do you mean?",
+     True, {"kind": "needs_you"}),
+    ("an unreadable pull request beside a useful one passes", [WHY], yes_to(PR + "3", PR + "404"), False, {}),
+    ("an unreadable one that sorts first passes too", [WHY],
+     yes_to("https://github.com/a/a/pull/1", PR + "3"), False, {}),
+    ("its files address denies too", [WHY], yes_to(PR + "2/files"), True, {}),
+    ("a Partly that links a content pull request denies", [WHY], yes_to(PR + "2").replace("Yes:", "Partly:"), True, {}),
+    ("a progress post does not get a content pull request past", [WHY], yes_to(PR + "2"), True, {"kind": "progress"}),
+    ("an edit does not get a content pull request past", [WHY], yes_to(PR + "2"), True,
+     {"tool": "mcp__hearthbot__edit_message"}),
+    ("a pull request that adds a check passes", [WHY], yes_to(PR + "3"), False, {}),
+    ("a pull request that changes a workflow passes", [WHY], yes_to(PR + "4"), False, {}),
+    ("a pull request that changes an agent definition passes", [WHY], yes_to(PR + "6"), False, {}),
+    ("one useful pull request of two passes", [WHY], yes_to(PR + "2", PR + "3"), False, {}),
+    ("a content pull request beside an issue passes", [WHY], yes_to(PR + "2", "https://github.com/o/r/issues/9"), False, {}),
+    ("a pull request that cannot be read denies", [WHY], yes_to(PR + "404"), True, {}),
+    ("a pull request of the rules repository is not read", [WHY],
+     yes_to("https://github.com/Morrison-Lab/ai-config/pull/404"), False, {}),
+    ("a pull request of a guide, whose pages are rules, is not read", [WHY],
+     yes_to("https://github.com/Morrison-Lab/pdv/pull/404"), False, {}),
+    ("nor is one under the guide's old name", [WHY], yes_to("https://github.com/Morrison-Lab/vds/pull/404"), False, {}),
+    ("a pull request of a course site is read", [WHY], yes_to("https://github.com/Morrison-Lab/lds/pull/404"), True, {}),
+    ("a No that links a content pull request passes", [WHY], NO + f" See [it]({PR}2).", False, {}),
+    ("a content pull request after the check is settled passes", [WHY, (NO, "result")], yes_to(PR + "2"), False, {}),
     ("a Yes that ends in a bare link denies", [WHY], OLD_YES, True, {}),
     ("a Yes that ends in a bare link, with will, denies", [WHY], OLD_YES.replace("I ask", "I\u2019ll ask"), True, {}),
     ("a Yes that ends in a bare address denies", [WHY],
@@ -239,13 +298,13 @@ NOT_QUESTIONS = ["What I want is the shorter page.", "What you need is this file
                  "<system-reminder>Is it clean?</system-reminder>\nmerge it"]
 
 
-def run(payload, folder, project, env=None, hook=HOOK):
+def run(payload, folder, project, env=None, hook=HOOK, seconds=20):
     """The hook's stdout for one payload."""
     environ = {k: v for k, v in os.environ.items()
                if k not in ("CLAUDE_CODE_PROJECTS_SESSION", "CLAUDE_CODE_ENTRYPOINT")}
     environ.update({"AI_CONFIG_LEDGER_DIR": folder, **({"CLAUDE_CODE_PROJECTS_SESSION": "1"} if project else {})})
     done = subprocess.run([sys.executable, hook], input=payload if isinstance(payload, str) else json.dumps(payload),
-                          capture_output=True, text=True, encoding="utf-8", timeout=20, env={**environ, **(env or {})})
+                          capture_output=True, text=True, encoding="utf-8", timeout=seconds, env={**environ, **(env or {})})
     assert done.returncode == 0, done.stderr
     return done.stdout.strip()
 
@@ -261,12 +320,12 @@ def post(text, kind="result", tool=POST, event="PostToolUse"):
             "tool_input": {"text": text, "update_type": kind}}
 
 
-def denies(events, text, kind="result", tool=POST, env=None):
+def denies(events, text, kind="result", tool=POST, env=None, seconds=20):
     """True when the hook denies this post after these events."""
     with tempfile.TemporaryDirectory() as folder:
         for event in events:
             run(prompt(event) if isinstance(event, str) else post(*event), folder, True)
-        out = run(post(text, kind, tool, "PreToolUse"), folder, True, env)
+        out = run(post(text, kind, tool, "PreToolUse"), folder, True, env, seconds=seconds)
     if not out:
         return False
     answer = json.loads(out)["hookSpecificOutput"]
@@ -275,6 +334,14 @@ def denies(events, text, kind="result", tool=POST, env=None):
 
 
 def main():
+    """Put the stub `gh` first on PATH and run every case."""
+    with tempfile.TemporaryDirectory() as stubs:
+        write_fake_exe(stubs, "gh", STUB)
+        os.environ["PATH"] = stubs + os.pathsep + os.environ["PATH"]
+        return run_cases()
+
+
+def run_cases():
     """Run every case and report the count."""
     results = [(name, denies(events, text, **kw) == want) for name, events, text, want, kw in CASES]
     with tempfile.TemporaryDirectory() as folder:

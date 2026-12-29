@@ -162,6 +162,12 @@ CASES = [
      "I changed the step that applies when I ask for a merge word in [the merge rule](https://x.org/a).", False, {}),
     ("a next time with no comma before a bare link denies", [WHY], BARE + ASKED
      + "Yes: the refusal. Next time I ask what it needs, in [the rule](https://x.org/a).", True, {}),
+    ("a from now on with no comma before a bare link denies", [WHY], BARE + ASKED
+     + "Yes: the refusal. From now on I ask what it needs, in [the rule](https://x.org/a).", True, {}),
+    ("a so before a bare link denies", [WHY], BARE + ASKED
+     + "Yes: the refusal. So I will ask what it needs, in [the rule](https://x.org/a).", True, {}),
+    ("a now before a bare link denies", [WHY], BARE + ASKED
+     + "Yes: the refusal. Now I ask what it needs, in [the rule](https://x.org/a).", True, {}),
     ("a Yes that ends via a bare link denies", [WHY], BARE + ASKED
      + "Yes: the refusal.\nI will ask what it needs, via [the rule](https://x.org/a).", True, {}),
     ("a cause before a will in the same sentence passes", [], "My first try was refused." + ASKED

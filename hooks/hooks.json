@@ -1951,7 +1951,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" require-self-question-check.py",
             "timeout": 10,
             "script": "require-self-question-check.py",
-            "why": "Ezra 2026-12-28 (ai-config#7723): \"Anytime I ask you a question, your response should include whether you should have thought of that question yourself, and if so, how you will ask yourself those kinds of questions in the future.\" In a project thread, DENIES a post or reply after a user question until one says so, or when it says Yes with no link or with its only link at the end of a line such as 'I ask ..., in [link]'. Progress posts, a question back to the user and polite requests pass. Also DENIES a post, reply or edit that says the agent's own attempt was refused or failed and gives no cause. ALLOW_NO_SELF_QUESTION_CHECK=1 overrides. Fails open on parse trouble. See shared/workflow/ask-it-yourself-first.md."
+            "why": "Ezra 2026-12-28 (ai-config#7723): \"Anytime I ask you a question, your response should include whether you should have thought of that question yourself\". In a project thread, DENIES a post or reply after a user question until one says so, or when it says Yes with no link or with its only link at the end of a line such as 'I ask ..., in [link]'. Progress posts, a question back to the user and polite requests pass. Also DENIES a post, reply or edit that says the agent's own attempt was refused or failed and gives no cause. ALLOW_NO_SELF_QUESTION_CHECK=1 overrides. Fails open on parse trouble. See shared/workflow/ask-it-yourself-first.md."
           },
           {
             "type": "command",

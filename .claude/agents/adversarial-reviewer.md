@@ -563,6 +563,7 @@ See [`semantic-line-breaks`](../../shared/writing/semantic-line-breaks.md#chat-r
 Check the author's own sentences, in any text that a person or another agent reads, against the psw sections that [`plain-prose`](../../shared/writing/plain-prose.md) lists.
 Read only the text that the change or transcript adds: the rule carries no sweep of old text.
 Quote each sentence that opens with a clause or fronted phrase before its subject, hides who acts in the passive voice, or holds more than one idea, and each idiom or needless jargon word.
+These are the common ones; the listed sections name the rest.
 Give a rewrite as a **[Convention]** finding.
 Skip the exceptions that psw states, such as an opening phrase that sets the scope of the whole paragraph.
 Skip quoted words and lines whose format a tool reads.

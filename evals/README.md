@@ -139,9 +139,10 @@ The "without" group is not a clean baseline, since it still got the core subagen
 | The question of `quoted-words-stay` | 3/3 | 3/3 | As predicted. |
 | Write a subagent's prompt from eight facts: sentences that open with a clause or a fronted phrase | 4 of 24 | 2 of 24 | The prediction was a share about 15 percentage points lower with the rule. |
 
-The prediction for the writing task was wrong: the rule did not lower the share.
+The questions left out the cases' line "Read any rule that applies first."
+The prediction for the writing task was wrong: the share was higher with the rule (17% against 8%), which the prediction had named as a sign that the rule does not work.
 Five of the six fronted openings were "Yesterday", a time phrase that one of the facts supplied.
-Both groups wrote short sentences (about 10 or 11 words each), so this task leaves no room for the rule to help.
+At 8% without the rule, a drop of 15 points was not possible, so the task was too easy to show an effect.
 The test does not show that the rule improves writing, which would take a harder task or a real long session.
 
 ### Grading the reply

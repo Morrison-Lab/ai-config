@@ -24,9 +24,9 @@ while a check is owed, unless the post
 - holds a complete check: "Should I have asked myself this?", then Yes or No with
   a reason, and after a Yes, in the same paragraph, a link to the rule, check or
   issue that will raise the question next time (no-empty-promises.md). It does
-  not count a link that follows "in" or "via" and ends both an "I ask ..., in
-  [link]" sentence and its line (ai-config#7749), and
-  it can't tell whether another link's sentence says what was changed; or
+  not count a link at the end of a line such as "Next time ..., I ask ..., in
+  [link]" (ai-config#7749), and it can't tell whether another link's sentence says
+  what was changed; or
 - is marked `update_type: progress`; or
 - is marked `update_type: needs_you` and asks the user something back.
 Only the complete check settles what is owed, and it does so on PostToolUse, once
@@ -97,12 +97,15 @@ CODE = re.compile(r"^ {0,3}(```|~~~).*?^ {0,3}\1[^\n]*$|`[^`\n]*`|^ {0,3}>[^\n]*
 # A blank of the form left as it was, such as "<reason>"; "<https://...>" is a link.
 BLANK = re.compile(r"<(?!https?:)[^<>\n]*>")
 LINK = re.compile(r"https?://\S+|\]\([^)\s]+\)")
-# A sentence that opens with "I ask", or with a lead such as "Next time a call is refused, I ask", and whose link
-# follows "in" or "via" and ends the line: "I ask X, in [#1](link)" says neither what the link is nor what it
-# does (#7749). "I changed what applies when I ask for X in [it](link)" is no such sentence. It counts only when no other link in the check names what was changed, so
-# "I will ask the reviewer in [the PR](link)" may stand beside a full answer.
+# A sentence that opens with "I ask", or with a lead such as "Next time a call is
+# refused, I ask", and whose link follows "in" or "via" and ends the line: "I ask X,
+# in [#1](link)" says neither what the link is nor what it does (#7749).
+# "I changed what applies when I ask for X in [it](link)" is no such sentence.
+# It counts only when the check holds no other link. The hook cannot tell what
+# another link names, so "I will ask the reviewer in [the PR](link)" may stand beside
+# a full answer.
 BARE_IN_LINK = re.compile(
-    r"(?:^|(?<=[.?!:])(?=[ \t*_]))[ \t*_-]*(?:(?!I\b)\w[^.?!:\n]*,\s+)?"
+    r"(?:^|(?<=[.?!:])(?=[ \t*_]))[ \t*_-]*(?:(?!I\b)\w[^.?!:\n]*,\s+|(?:next\s+time|from\s+now\s+on|so|now)\s+)?"
     r"\bI(?:\s+will|'ll|\s+should|\s+am\s+going\s+to)?\s+ask\b(?:(?![.?!]\s)[^\n])*?"
     r"[\s(*_](?:in|via)\s+(?:\w+\s+){0,2}[*_]*(?:\[[^\[\]\n]*\]\([^)\s]+\)|<?https?://\S+)[.;)>*_\s]*$", re.I | re.M)
 

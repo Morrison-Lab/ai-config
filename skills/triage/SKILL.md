@@ -104,7 +104,23 @@ that went stale with them.
 Remove a worktree or branch only when the user confirms that plan, through
 `clean-git`'s own confirmation step.
 
-### 5. Report
+### 5. List the shared files that no sync maintains
+
+When this pass covers more than one lab repository, run:
+
+```sh
+python3 scripts/audit-unsynced-copies.py
+```
+
+Each row is a file that two or more repositories hold and no sync brings them
+([`deterministic-tools`](../../shared/principles/deterministic-tools.md#hand-copying-a-file-into-a-second-repository)).
+A row that names a home needs only the file added to those repositories' sync.
+Compare the rows with the open issues first, and file one issue for the rows that no issue covers, not one for each file.
+
+- **Do:** open two of the copies before you file a row whose copies all differ, since files with the same name can be unrelated.
+- **Don't:** copy the newest version over the others by hand.
+
+### 6. Report
 
 Post nothing to the tracker beyond the closes' own comments.
 In chat, give the bucket counts, the examined count, every issue closed with

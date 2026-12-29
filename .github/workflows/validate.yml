@@ -175,6 +175,9 @@ jobs:
       - name: Run audit-repeated-mistakes tests
         # ai-config#7498: the weekly replay of past mistakes against the shared checks.
         run: python3 scripts/test_audit_repeated_mistakes.py
+      - name: Run audit-unsynced-copies tests
+        # ai-config#6964: the list of files that repositories share with no sync.
+        run: python3 scripts/test_audit_unsynced_copies.py
       - name: Run cluster LLM pilot tests
         # ai-config#6988: smoke tests for the HTCondor pilot scripts.
         run: python3 scripts/test_cluster_llm_pilot.py

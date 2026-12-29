@@ -28,10 +28,24 @@ No: <the reason>.
 ```text
 Should I have asked myself this?
 Yes: <the sign I missed>.
-Next time <when>, I ask <the general question>, in [<the rule, check or issue>](<link>).
+I will ask <the general question> <when>.
+I <added, changed or requested> <what> in [<the name of the rule, check or issue>](<link>).
+<That rule, hook, check or issue> will <do what: how it raises the question>.
+<It works now, or what it still waits for>.
 ```
 
-Keep it to one or two sentences.
+Keep a No to one sentence.
+Give a Yes the lines in this form, and one more when a rule already asked the question: why you did not follow it.
+Say how the change will act, not only where it is written down: sessions read a rule, a hook reminds or refuses, a check fails a pull request, and an issue asks for one of these.
+Ezra, 2026-12-29, about lines that ended "I ask ..., in [#N]" ([#7749](https://github.com/Morrison-Lab/ai-config/issues/7749)): "can you word the 'in [pr id]' phrases better", "and more completely", "say how you're implementing the behavior change", and "apply our psw rules for sentence structure".
+The name of a rule or issue tells the reader what it is, and a number alone does not.
+
+These psw rules shape the form, so keep to them when you fill it in:
+
+- [Lead with the subject](https://morrison-lab.github.io/psw/chapters/conciseness.html#lead-with-the-subject): write "I will ask what it requires before I make a call", not "Next time I make a call, I ask what it requires".
+- [Put one idea in each sentence](https://morrison-lab.github.io/psw/chapters/inclusive-writing.html#put-one-idea-in-each-sentence): the question, the change, how the change acts and its state get one sentence each.
+- [Write in the active voice](https://morrison-lab.github.io/psw/chapters/conciseness.html#write-in-the-active-voice): name who or what acts, as in "a hook refuses the post".
+- [Start a sentence from what the reader already knows](https://morrison-lab.github.io/psw/chapters/conciseness.html#start-a-sentence-from-what-the-reader-already-knows): open with the rule or check that the sentence before it named.
 
 ## How to decide
 
@@ -48,7 +62,9 @@ A new session does not remember a promise, so a Yes needs something that will ra
 2. Name the moment to ask it: before a call, before a post, or after a merge.
 3. Put it where the agent will meet it at that moment, which is a rule, a skill step, a reviewer item or a hook, or file an issue for it, in the same turn.
    When the question was about a mistake, [`layer-every-correction`](layer-every-correction.md#when-a-mistake-is-caught) gives the rest of the work.
-4. Link that change in the reply.
+4. Link that change in the reply, and say how it will act and whether it works yet.
+   Link the rule, check or issue itself.
+   A pull request that changes none of those, such as one that edits a page of lecture notes, will never ask anyone the question.
    When a rule already asks the question, link it, and say why you did not follow it and what you changed so that the next session will.
 
 - **Do:** answer, then write the check, as in this reply:
@@ -57,10 +73,15 @@ A new session does not remember a promise, so a Yes needs something that will ra
   I started the thread before reading what a start needs.
   Should I have asked myself this?
   Yes: the refusal was the sign.
-  Next time I make a kind of call for the first time in a session, I ask what it requires, in [the session-start rules](https://github.com/Morrison-Lab/ai-config/issues/7724).
+  I will ask what a call requires before I first make that kind of call in a session.
+  I filed [Name the thread-start fields in the session-start writer rules](https://github.com/Morrison-Lab/ai-config/issues/7724).
+  The change for that issue puts the fields in the text that every session reads first.
+  The text holds them now.
   ```
 
+- **Do:** when the user asks what one of your phrases means, explain it, and stop using the phrase if it was unclear.
 - **Don't:** answer Yes with "I will be more careful", which changes nothing.
+- **Don't:** end with "I ask which step uses it, in [#2080](https://github.com/Morrison-Lab/rme/pull/2080)", which says neither what the link is nor what it will do.
 - **Don't:** answer No to avoid the work, or Yes to sound humble.
 - **Don't:** put the check before the answer.
 
@@ -92,6 +113,9 @@ A message with the three answers would have needed none of them.
 It reads wording, and no list of wordings is complete, so it misses some questions ("can you confirm whether CI passed?") and takes some instructions for questions ("can you fix why it fails?").
 The rule still covers the ones it misses, and an instruction it catches costs one unneeded No.
 In a project thread it then denies each post until one holds a complete check, and a Yes needs its link in the same paragraph.
+It also denies a Yes whose only link ends a line such as "Next time ..., I ask ..., in [link]" or "I will ask ... via [link]".
+It misses other short forms, so the reviewer reads for those.
+It cannot tell whether the link leads to something that raises the question, so the reviewer opens it ([#7749](https://github.com/Morrison-Lab/ai-config/issues/7749)).
 Two kinds of post pass meanwhile, and the check stays owed: one marked `update_type: progress`, and one marked `needs_you` that asks the user something back.
 A terminal reply is not a tool call, so there only the reminder and the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#an-answer-without-the-self-question-check) apply.
 The same hook denies a post, or an edit of one, that says the agent's own attempt was refused or failed and gives no sign of a cause, such as "because", "I had not", or a colon after the failure.

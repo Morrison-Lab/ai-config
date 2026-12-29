@@ -2246,7 +2246,9 @@ MUTATIONS = {
 
 print("\nmutation tests (revert one clause, see which cases flip):")
 mutation_wrong = 0
-with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(os.cpu_count()) as POOL:
+# Half the processors: other suites, some with time limits, run beside this one.
+WORKERS = max(2, (os.cpu_count() or 2) // 2)
+with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(WORKERS) as POOL:
     for clause, (statement, edits, expected_flips) in MUTATIONS.items():
         mutated = SOURCE
         for find, replace in edits:

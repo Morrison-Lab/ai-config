@@ -105,9 +105,9 @@ LINK = re.compile(r"https?://\S+|\]\([^)\s]+\)")
 # another link names, so "I will ask the reviewer in [the PR](link)" may stand beside
 # a full answer.
 BARE_IN_LINK = re.compile(
-    r"(?:^|(?<=[.?!:])(?=[ \t*_]))[ \t*_-]*(?:(?!I\b)\w[^.?!:\n]*,\s+|(?:next\s+time|from\s+now\s+on|so|now)\s+)?"
+    r"(?P<sentence>(?:^|(?<=[.?!:])(?=[ \t*_]))[ \t*_-]*(?:(?!I\b)\w[^.?!:\n]*,\s+|(?:next\s+time|from\s+now\s+on|so|now)\s+)?"
     r"\bI(?:\s+will|'ll|\s+should|\s+am\s+going\s+to)?\s+ask\b(?:(?![.?!]\s)[^\n])*?"
-    r"[\s(*_](?:in|via)\s+(?:\w+\s+){0,2}[*_]*(?:\[[^\[\]\n]*\]\([^)\s]+\)|<?https?://\S+)[.;)>*_\s]*$", re.I | re.M)
+    r"[\s(*_](?:in|via)\s+(?:\w+\s+){0,2}[*_]*)(?:\[[^\[\]\n]*\]\([^)\s]+\)|<?https?://\S+)[.;)>*_\s]*$", re.I | re.M)
 
 OWN_FAILURE = re.compile(
     r"\b(?:(?:my|our)\s+(?:own\s+)?(?:(?:first|second|last|earlier|previous|initial)\s+)?"
@@ -229,7 +229,7 @@ def check_problem(text):
         return ("its check says Yes or Partly but, in that paragraph, links nothing that will raise the question next "
                 "time; change the rule or check, or file the issue, and link it")
     if match.group("verdict").lower() != "no" and not LINK.search(
-            BARE_IN_LINK.sub(" ", CODE.sub(" ", rest).replace(chr(0x2019), "'"))):
+            BARE_IN_LINK.sub(r"\g<sentence>", CODE.sub(" ", rest).replace(chr(0x2019), "'"))):
         return ("its check links something only at the end of \"I ask ..., in [link]\" or \"via [link]\", which does not say what you changed; say in full sentences "
                 "what you changed, how it will act, and whether it works yet")
     return None

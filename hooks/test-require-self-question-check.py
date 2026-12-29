@@ -168,6 +168,12 @@ CASES = [
      + "Yes: the refusal. So I will ask what it needs, in [the rule](https://x.org/a).", True, {}),
     ("a now before a bare link denies", [WHY], BARE + ASKED
      + "Yes: the refusal. Now I ask what it needs, in [the rule](https://x.org/a).", True, {}),
+    ("a link inside the question counts beside the last one", [WHY], BARE + ASKED
+     + "Yes: the refusal. I will ask what [the step I added](https://x.org/b) says, in [the rule](https://x.org/a).",
+     False, {}),
+    ("a change linked before the question counts beside the last one", [WHY], BARE + ASKED
+     + "Yes: the refusal. When I fixed it, I changed [the step](https://x.org/b), and I will ask what it needs "
+     + "in [the rule](https://x.org/a).", False, {}),
     ("a Yes that ends via a bare link denies", [WHY], BARE + ASKED
      + "Yes: the refusal.\nI will ask what it needs, via [the rule](https://x.org/a).", True, {}),
     ("a cause before a will in the same sentence passes", [], "My first try was refused." + ASKED

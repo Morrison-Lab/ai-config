@@ -385,6 +385,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/grep-is-not-coverage.md` | A grep matches strings. Coverage is a claim about concepts. So a grep that returns nothing never entails that the corpus does not cover something, and the st... |  |
 | `shared/workflow/growth-mindset.md` | Treat limitations as a starting point to work past, not a fixed constraint to accept. When something can't currently be done --- a missing tool, an awkward m... |  |
 | `shared/workflow/guard-discharge-conditions.md` | A reminder or deny guard has a trigger and a discharge. These rules cover anchoring the discharge as carefully as the trigger, and the ways your own command'... |  |
+| `shared/workflow/guide-issue-rule-and-fix.md` | The lab's style guides are psw for writing, psc for computing, and pdv for figures. An issue on one of them that states a principle can ask for two changes:... |  |
 | `shared/workflow/hook-deny-default.md` | A new enforcement hook denies by default. Give it an override such as `ALLOW_<NAME>=1` for the cases its pattern gets wrong. The check below does not require... |  |
 | `shared/workflow/hook-first-push.md` | A pull request that adds a hook changes all of these files (#5834): |  |
 | `shared/workflow/idle-thread-sweep.md` | Ezra, 2026-11-17: "all 37 are in this project". The coordinator had resolved "Add psw rule for choosing result div types" in a sweep while its PR (lds#2623)... |  |

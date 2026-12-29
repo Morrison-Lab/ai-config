@@ -222,7 +222,7 @@ Links that are content stay, such as a link to the prerequisite course's notes s
 
 The lab's notes sites differ by visibility, so the right sibling to copy depends on what is being copied.
 As of 2026-11-02, lds is private, and its single "Report an issue" link (`repo-actions: [issue]`) reflects that,
-while every public notes site (mds, pds, sds, rme, psw, win, ids, acc) shows `[edit, issue, source]`.
+while every public notes site (mds, pds, sds, rme, psw, win, itds, acc) shows `[edit, issue, source]`.
 A setting that follows from visibility (page action links, license, footer) comes from a public sibling, with rme as the closest course site;
 institution-specific content, such as a WWU syllabus section, can still come from lds.
 

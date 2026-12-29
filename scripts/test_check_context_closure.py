@@ -8,6 +8,8 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).parent / "lib"))
+from shell_fixtures import remove_readonly  # noqa: E402
 
 spec = importlib.util.spec_from_file_location(
     "ccc", Path(__file__).parent / "check-context-closure.py"
@@ -1580,7 +1582,7 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(["git", "-C", str(repo), "update-index", "--index-info"], input=entry, check=True)
     git("commit", "-qm", "links", cwd=repo)
     lost = git("rev-parse", "links:lost.md", cwd=repo)
-    (repo / ".git" / "objects" / lost[:2] / lost[2:]).unlink()
+    remove_readonly(repo / ".git" / "objects" / lost[:2] / lost[2:])
     linked, no_pins = ccc.merge_tree_reader(repo, "links")
     check("--merge-result: a link inside the pinned submodule is read as its target (#5380)",
           linked(".ai-config/alias.md") == b"s" * 200)

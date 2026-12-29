@@ -54,14 +54,15 @@ The work waits until Ezra says to start it.
 On 2026-12-29 an agent asked whether figure files with their own theme should move to a shared one, and Ezra answered "yes, file it".
 The coordinator relayed that as "filing now, with the work itself taken in priority order later", and later told the thread to count the 231 files "as open work".
 Eight pull requests followed, each citing "yes, file it" as the decision.
-Ezra: "let's stop sweeping after the current batch; not sure how we got started", then "prevent this from happening again" ([ai-config#7767](https://github.com/Morrison-Lab/ai-config/issues/7767)).
+Ezra: "let's stop sweeping after the current batch;
+not sure how we got started", then "prevent this from happening again" ([ai-config#7767](https://github.com/Morrison-Lab/ai-config/issues/7767)).
 
 - **Do:** put the label `file-only` on the issue in the call that creates it, and say in its body that it waits for Ezra to say start.
 - **Do:** relay "file it" to a thread as "file it, and do not start it".
 - **Do:** when Ezra says to start, remove the label and link those words in a comment on the issue.
-- **Don't:** read "always be working", an empty queue, a coordinator's note or the "yes" in "yes, file it" as leave to start.
 - **Do:** label a sweep issue and each of its sub-issues too, whoever filed them, since a sweep waits for Ezra's word "sweep" ([`no-sweeps-by-default`](no-sweeps-by-default.md#file-every-sweep-you-identify-and-its-instances-as-sub-issues)).
 - **Do:** create the label first in a repository that lacks it.
+- **Don't:** read "always be working", an empty queue, a coordinator's note or the "yes" in "yes, file it" as leave to start.
 - **Don't:** label any other issue that an agent filed on its own: that one joins the queue as before.
 
 An answer that names the work too, such as "file it and start it", starts at once.

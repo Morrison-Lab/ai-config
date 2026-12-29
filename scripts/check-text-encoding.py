@@ -28,7 +28,8 @@ Operations checked:
 
 Exemptions:
 - Calls on a line carrying `# noqa: text-encoding` or `# pragma: no-encoding`.
-- For the two test-file calls, `# posix-only: <reason>`, on a line of the call.
+- For the two test-file calls, only `# posix-only: <reason>`, on a line of the call:
+  the marker must say why, so the two above do not lift them.
 
 Modes:
 1. Whole-tree / file mode (default): Scans whole files matching `.py`.
@@ -95,7 +96,7 @@ def posix_only_problem(node: ast.Call, imported: Set[str]) -> Optional[str]:
     if is_subprocess_call(node, imported):
         argv = next(iter(node.args), None) or next((kw.value for kw in node.keywords if kw.arg == "args"), None)
         first = argv.elts[0] if isinstance(argv, (ast.List, ast.Tuple)) and argv.elts else argv
-        program = str(first.value).split(" ")[0] if isinstance(first, ast.Constant) else ""
+        program = next(iter(str(first.value).split()), "") if isinstance(first, ast.Constant) else ""
         if program in ("bash", "sh"):
             return (f'subprocess starts "{program}" by name, which is the WSL launcher on '
                     "Windows; use findbash.native_bash()")

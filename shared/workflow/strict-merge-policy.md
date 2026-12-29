@@ -132,18 +132,19 @@ Adding or removing a dependency in a manifest is still not infra.
 The guard cannot see a manifest version bump yet, so read the diff to classify one.
 Dependabot's submodule, Actions and lockfile PRs therefore merge under the grant once fully clean.
 So does a Quarto project's own Lua filter at the root, such as mcs's `cross-page-refs.lua`, beside the `filters/*.lua` ones (Ezra, 2026-12-10, of [mcs#298](https://github.com/Morrison-Lab/mcs/pull/298), the filter fix the mds bump needed: "mcs 298 counts as infra, right?").
-So does a change to a filter list in a root `_quarto.yml` or `_quarto-<profile>.yml`, comments beside its entries included
+So are Quarto extensions: a vendored `_extensions/` directory at any depth, the `tools/install-extensions.py` step that fetches unvendored ones, and every PR in the lab's extension repositories, such as `answer-space`, `rainbow-parens` and `quarto-callouty-theorem` (Ezra, 2026-12-10: "quarto extensions count as infra";
+[ai-config#6623](https://github.com/Morrison-Lab/ai-config/issues/6623)).
+So is a change to a filter list in a root `_quarto.yml` or `_quarto-<profile>.yml`
 (Ezra, 2026-12-01, of [lds#3517](https://github.com/Morrison-Lab/lds/pull/3517): "yes";
 [ai-config#6309](https://github.com/Morrison-Lab/ai-config/issues/6309)).
-The guard reads this case from the diff (`quarto_filters_applies`), and any other changed line in that file makes the PR content.
+The guard reads this case from the diff (`quarto_filters_applies`).
+It also passes a comment beside a filter entry, and it leaves every other line of the file to the other grants in this section.
 
-- **Do:** when a `_quarto*.yml` file is on the list of changed paths, read its changed lines before you classify the PR,
-  and merge the PR under this grant when each one is a filter entry or a comment beside one.
+- **Do:** when a root `_quarto*.yml` file is on the list of changed paths, read its changed lines before you classify the PR.
+  Merge the PR under this grant when each of those lines is a filter entry or a comment beside one, and every other changed path is infra.
 - **Don't:** ask for a merge word because `_quarto.yml` is not in `INFRA_PATH_PATTERNS`.
   An agent did that for [psw#1107](https://github.com/Morrison-Lab/psw/pull/1107), and Ezra had to ask "is psw 1107 infra" (2026-12-29).
 
-So are Quarto extensions: a vendored `_extensions/` directory at any depth, the `tools/install-extensions.py` step that fetches unvendored ones, and every PR in the lab's extension repositories, such as `answer-space`, `rainbow-parens` and `quarto-callouty-theorem` (Ezra, 2026-12-10: "quarto extensions count as infra";
-[ai-config#6623](https://github.com/Morrison-Lab/ai-config/issues/6623)).
 Of the rest of `tools/`, only preview and CI helpers named in the list count: each one changes only what a PR preview or a CI run does, never what the published site shows, such as `tools/skip-pdf-in-previews.py` (Ezra, 2026-11-11, of lds#2319: "the infra grant should cover this").
 Figure, data and content generators stay out, and so do build steps that shape the published site, such as `build_math_macros.py`.
 A shared site script that changes no page is infrastructure, together with the `post-render` entry that runs it
@@ -390,7 +391,7 @@ apart from a page split's renamed headings and reworded overview, a changed word
   An image or a comment holding a shortcode is not unwrapped, so changing one is content too.
   So a hyperlink-only, crossref-fix or rewrap-only PR merges through the merge tool with its head SHA pinned and no override.
   The guard cannot yet see a new id or a render-identical LaTeX change, so read the diff to classify those.
-  A PR whose only other changed lines are in the filter lists of a root `_quarto*.yml` is infra too.
+  A PR whose only changes outside infra paths are filter-list lines of a root `_quarto*.yml` is infra too.
   `hooks/no-mwc-ask-for-infra-pr.py` denies a reply that asks otherwise (ai-config#5097), including a reply that asks the user to type a merge line such as `merge gha 2152 <sha>` for one (ai-config#6021).
   A report of an infra PR that has already merged passes, and so does the "Waive the check" card (ai-config#6110, ai-config#7033).
   It also denies a decision card or a coordinator relay that asks to merge infra PRs, such as "Merge the six caller PRs?",

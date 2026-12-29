@@ -334,7 +334,7 @@ Ezra, 2026-12-27: "if there's two different concepts, they need two different di
 
 ## Examples, exercises, and remarks introduce no term and no general rule
 
-psw holds the rule: [Introduce each term in a definition and each rule in a result](https://morrison-lab.github.io/psw/chapters/note-units.html#introduce-each-term-in-a-definition-and-each-rule-in-a-result) ([psw#1103](https://github.com/Morrison-Lab/psw/issues/1103)).
+The rule for writers is the section that [psw#1105](https://github.com/Morrison-Lab/psw/pull/1105) adds to psw's chapter on the units of the notes.
 In short, an example, exercise, solution, or remark introduces no new term and no general rule, because no other block could link it there.
 One exception: an exercise may ask for a rule, and its solution may derive it, when the next definition or result states that rule.
 A theorem, lemma, corollary, or proposition states a rule, but introduces no new term except its own name.

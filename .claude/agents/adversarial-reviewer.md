@@ -563,9 +563,12 @@ See [`semantic-line-breaks`](../../shared/writing/semantic-line-breaks.md#chat-r
 Check that each theorem, lemma, corollary and proposition div in a changed notes page closes before its proof div opens.
 A nested proof prints as part of the statement, in the same box.
 Check moved text too, because moving or restoring an old block carries its nesting along.
-gha's `check-proof-statements` finds a proof div, or an include of a `_prf-` or `_proof-` file, once [gha#3181](https://github.com/Morrison-Lab/gha/issues/3181) is merged.
+gha's `check-proof-statements` finds a proof div, or an include of a `_prf-` or `_proof-` file, in a file that the diff touches ([gha#3189](https://github.com/Morrison-Lab/gha/pull/3189)).
 Read the included subfiles yourself: the check reads one file at a time, so it misses a proof in a subfile with another name.
-Ezra, 2026-12-29, on [rme#2080](https://github.com/Morrison-Lab/rme/pull/2080): "Why did you nest a proof in a lemma div? And why did nothing catch that?"
+Ezra asked about the first draft of [rme#2080](https://github.com/Morrison-Lab/rme/pull/2080) on 2026-12-29:
+"Why did you nest a proof in a lemma div?
+And why did nothing catch that?"
+See [`quarto-divs-for-typed-content`](../../shared/writing/quarto-divs-for-typed-content.md#checking-a-page).
 
 ## Choices copied from neighbouring code
 

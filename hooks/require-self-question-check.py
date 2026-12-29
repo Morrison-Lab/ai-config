@@ -23,9 +23,9 @@ On PreToolUse it DENIES an `mcp__hearthbot__` post_message, reply or update_mess
 while a check is owed, unless the post
 - holds a complete check: "Should I have asked myself this?", then Yes or No with
   a reason, and after a Yes, in the same paragraph, a link to the rule, check or
-  issue that will raise the question next time (no-empty-promises.md), in a
-  sentence that says what was changed, not only at the end of "I ask ..., in [link]"
-  (ai-config#7749); or
+  issue that will raise the question next time (no-empty-promises.md). It does
+  not count a link that ends an "I ask ..., in [link]" line (ai-config#7749), and
+  it can't tell whether another link's sentence says what was changed; or
 - is marked `update_type: progress`; or
 - is marked `update_type: needs_you` and asks the user something back.
 Only the complete check settles what is owed, and it does so on PostToolUse, once
@@ -101,7 +101,7 @@ LINK = re.compile(r"https?://\S+|\]\([^)\s]+\)")
 # "I will ask the reviewer in [the PR](link)" may stand beside a full answer.
 BARE_IN_LINK = re.compile(
     r"\bI(?:\s+will|'ll|\s+should|\s+am\s+going\s+to)?\s+ask\b(?:(?![.?!]\s)[^\n])*?"
-    r"[\s(](?:in|via)\s+(?:\w+\s+){0,2}(?:\[[^\n]*?\]\([^)\s]+\)|<?https?://\S+)[.)>\s]*$", re.I | re.M)
+    r"[\s(*_](?:in|via)\s+(?:\w+\s+){0,2}[*_]*(?:\[[^\]\n]*\]\([^)\s]+\)|<?https?://\S+)[.;)>*_\s]*$", re.I | re.M)
 
 OWN_FAILURE = re.compile(
     r"\b(?:(?:my|our)\s+(?:own\s+)?(?:(?:first|second|last|earlier|previous|initial)\s+)?"
@@ -119,7 +119,9 @@ CAUSE = re.compile(
 
 # "failed: <error>", "failed with a 403", "failed (HTTP 403)", "refused as main moved".
 CAUSE_NEXT = re.compile(r"\s*(?::|\((?:HTTP\s+)?\d{3}\b|\(?(?:with|by|as|after)\b)", re.I)
-WILL_ASK = re.compile(r"\b(?:next\s+time|I(?:\s+will|'ll)\s+ask)\b(?:(?![.?!]\s)[^\n])*", re.I)
+# A sentence about what will happen: "I will ask what caused it", "The hook will refuse a start without those lines".
+FORECAST = re.compile(r"\bnext\s+time\b(?:(?![.?!]\s)[^\n])*"
+                      r"|(?:(?![.?!]\s)[^\n])*(?:\bwill|'ll)\b(?:(?![.?!]\s)[^\n])*", re.I)
 HYPOTHETICAL = re.compile(r"\b(?:if|whether|unless)\b[^.!?\n]*\Z", re.I)
 
 # One sentence to a line, as no-packed-sentences-in-chat.py requires of a post.
@@ -162,12 +164,12 @@ def asked(text, polite_request):
 def told_in_check(check):
     """The words of a check that tell what happened: the sign that a Yes or Partly names.
 
-    A No says why the user had to ask, and "Next time" or "I will ask" says what
-    the agent will ask, so neither reports a failure or gives its cause.
+    A No says why the user had to ask, and a sentence with "next time" or "will"
+    says what is to come, so neither reports a failure or gives its cause.
     """
     if check.group("verdict").lower() == "no":
         return " "
-    return re.sub(r"\bwhy\b", " ", WILL_ASK.sub(" ", check.group(0)), flags=re.I)
+    return re.sub(r"\bwhy\b", " ", FORECAST.sub(" ", check.group(0)), flags=re.I)
 
 
 def causeless_failure(text, prose):

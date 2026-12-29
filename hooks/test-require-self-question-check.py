@@ -81,6 +81,11 @@ CASES = [
      BARE + ASKED + "Yes: the refusal.\nI will ask which pages, in [the rule](https://x.org/a), still use it.", False, {}),
     ("a link in the next sentence of the line passes", [WHY], BARE + ASKED
      + "Yes: the refusal.\nI will ask what it needs. I added that, in [the rule](https://x.org/a).", False, {}),
+    ("a person asked in a link before the change on one line passes", [WHY], BARE + ASKED
+     + "Yes: the refusal.\nI will ask what it needs in [the rule](https://x.org/a) first, and I changed "
+     "[the rule](https://x.org/b).", False, {}),
+    ("the old ending in bold denies", [WHY],
+     OLD_YES.replace("in [#1](https://github.com/o/r/pull/1).", "**in [#1](https://github.com/o/r/pull/1)**."), True, {}),
     ("a Yes that quotes the old ending passes", [WHY],
      YES + "\nI no longer write `I ask it, in [#1](https://x.org/a)`.", False, {}),
     ("a Yes with a link only in the next paragraph denies", [WHY],
@@ -141,6 +146,9 @@ CASES = [
      + "Yes: my first try was refused. Next time, I ask what caused it, in [it](https://x.org/a).", True, {}),
     ("what a Yes check in the new form will ask is no cause", [], "My first try was refused." + ASKED
      + "Yes: the refusal.\nI will ask what caused it after each refusal.\nI added it to [it](https://x.org/a).", True, {}),
+    ("what the changed hook will do is no cause", [], "My first try was refused." + ASKED
+     + "Yes: the refusal.\nI changed [the hook](https://x.org/a).\nThe hook will refuse a start without those lines.",
+     True, {}),
     ("a cause on a later line of a Yes check passes", [], "My first try was refused." + ASKED
      + "Yes: the refusal.\nI will ask what it needs before a start.\nI did not follow [the rule](https://x.org/a), "
      "because I had skipped it.", False, {}),

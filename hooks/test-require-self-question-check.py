@@ -149,6 +149,11 @@ CASES = [
     ("what the changed hook will do is no cause", [], "My first try was refused." + ASKED
      + "Yes: the refusal.\nI changed [the hook](https://x.org/a).\nThe hook will refuse a start without those lines.",
      True, {}),
+    ("a cause before a will in the same sentence passes", [], "My first try was refused." + ASKED
+     + "Yes: the start was refused because the tool will not take a short name.\nI added that to [it](https://x.org/a).",
+     False, {}),
+    ("a failure in a question with a curly apostrophe is no report", [], BARE + ASKED
+     + "Yes: the refusal.\nI\u2019ll ask why my first try was refused.\nI added that to [it](https://x.org/a).", False, {}),
     ("a cause on a later line of a Yes check passes", [], "My first try was refused." + ASKED
      + "Yes: the refusal.\nI will ask what it needs before a start.\nI did not follow [the rule](https://x.org/a), "
      "because I had skipped it.", False, {}),

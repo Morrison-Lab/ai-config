@@ -119,9 +119,8 @@ CAUSE = re.compile(
 
 # "failed: <error>", "failed with a 403", "failed (HTTP 403)", "refused as main moved".
 CAUSE_NEXT = re.compile(r"\s*(?::|\((?:HTTP\s+)?\d{3}\b|\(?(?:with|by|as|after)\b)", re.I)
-# A sentence about what will happen: "I will ask what caused it", "The hook will refuse a start without those lines".
-FORECAST = re.compile(r"\bnext\s+time\b(?:(?![.?!]\s)[^\n])*"
-                      r"|(?:(?![.?!]\s)[^\n])*(?:\bwill|'ll)\b(?:(?![.?!]\s)[^\n])*", re.I)
+# What is to come, up to the end of its sentence: "I will ask what caused it", "The hook will refuse a start without it".
+FORECAST = re.compile(r"(?:\bnext\s+time\b|\bwill\b|'ll\b)(?:(?![.?!]\s)[^\n])*", re.I)
 HYPOTHETICAL = re.compile(r"\b(?:if|whether|unless)\b[^.!?\n]*\Z", re.I)
 
 # One sentence to a line, as no-packed-sentences-in-chat.py requires of a post.
@@ -164,8 +163,8 @@ def asked(text, polite_request):
 def told_in_check(check):
     """The words of a check that tell what happened: the sign that a Yes or Partly names.
 
-    A No says why the user had to ask, and a sentence with "next time" or "will"
-    says what is to come, so neither reports a failure or gives its cause.
+    A No says why the user had to ask, and the words from "next time" or "will" on
+    say what is to come, so neither reports a failure or gives its cause.
     """
     if check.group("verdict").lower() == "no":
         return " "
@@ -182,7 +181,7 @@ def causeless_failure(text, prose):
     said = CHECK.sub(told_in_check, said)
     if CAUSE.search(said):
         return None
-    prose = CHECK.sub(told_in_check, prose)
+    prose = CHECK.sub(told_in_check, prose.replace(chr(0x2019), "'"))
     explained = {match.group(0) for match in OWN_FAILURE.finditer(said) if CAUSE_NEXT.match(said, match.end())}
     for match in OWN_FAILURE.finditer(prose):
         if match.group(0) not in explained and not HYPOTHETICAL.search(prose[:match.start()]):

@@ -115,6 +115,7 @@ NOT_FILE_ONLY = [
     "file it and address it",
     "file it and take care of it",
     "file it and get started",
+    "file it and start moving the figures",
     "file issues and send PRs",
     "file an issue and a PR for it",
     "should we file it?",

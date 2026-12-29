@@ -74,7 +74,7 @@ FILE_IT = re.compile(
 START_TOO = re.compile(
     r"\b(?:start|begin|do|fix|implement|build|address|tackle|handle|work on|take care of) "
     r"(?:on )?(?:it|that|this|them|these|those|both|now|right away|today)\b"
-    r"|\b(?:start|begin|get started|go ahead|do both)(?= ?(?:[.!,;\n]|$))|\bgo ahead and (?!file)"
+    r"|\b(?:start|begin|get started|go ahead|do both)(?= ?(?:[.!,;\n]|$))|\bgo ahead and (?!file)|\b(?:and|then) (?:start|begin)\b"
     r"|\b(?:open|send|write|make|start|and) (?:an? |the )?PRs?\b", re.I)
 DONT_START = re.compile(r"\b(?:don'?t|not|never|without)\b[^.!?,;\n]*", re.I)
 

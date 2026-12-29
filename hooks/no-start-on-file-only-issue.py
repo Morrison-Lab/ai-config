@@ -22,6 +22,11 @@ form to write.
 To start the issue after Ezra says so, remove the label, with a comment that
 links Ezra's words.
 
+It checks those two calls and no other route, because the routes to a start have
+no end. "Opens a PR" means the calls that scripts/lib/pr_create.py reads: `gh pr
+create`, `gh api`, and the GitHub tools, not `curl` or another client. The rule
+and the adversarial reviewer cover every other route.
+
 Deliberate limits:
   - A PR that never names the issue passes, as does one that names it only in a
     commit message. The adversarial reviewer reads the user's words instead.

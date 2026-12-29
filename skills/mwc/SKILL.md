@@ -638,6 +638,11 @@ A file that names its own docstrings denies too, unless it only passes `__doc__`
 its imports must all be on the guard's short safe list (most of the standard library, plus `yaml`, `numpy` and `pandas`).
 The guard cannot see an indirect read, such as `np.info(f)`, so check for one when you review a docstring PR.
 
+`figure_theme_applies` counts a PR whose other changes only drop a local `+ theme_bw()` layer from figure code in `.qmd` files as infra
+(Ezra, 2026-12-29, of [rme#2079](https://github.com/Morrison-Lab/rme/pull/2079): "let's make figure formatting changes count as infra").
+Each hunk must read the same once that layer is dropped from its old text, so a reworded label, a dropped geom, an added or swapped theme, a `theme_bw()` with arguments, or any prose change denies.
+It reads the diff and not the path, since `_subfiles/*.qmd` also holds the book's text, data and analysis.
+
 `submodule_removal_applies` counts removing a submodule as infra
 (Ezra, 2026-12-22, of [ifp#75](https://github.com/Morrison-Lab/ifp/pull/75): "make it infra";
 [ai-config#7071](https://github.com/Morrison-Lab/ai-config/issues/7071)):

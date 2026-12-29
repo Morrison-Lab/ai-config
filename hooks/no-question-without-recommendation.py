@@ -40,7 +40,7 @@ CARD_TOOL = re.compile(r"^mcp__hearthbot__request_decision$")
 
 QUOTED = re.compile(
     r"```.*?```|`[^`\n]*`|^[ \t]*>[^\n]*|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d", re.S | re.M)
-SENT = re.compile(r"(?<=[?.!])\s+|\n+")
+SENT = re.compile(r"(?<!\b[A-Z][a-z]\.)(?<=[?.!])\s+|\n+")
 
 DECISION = re.compile(
     r"\b(?:should|shall)\s+(?:I|we)\b(?!\s+have\b)"
@@ -51,7 +51,7 @@ DECISION = re.compile(
     r"(?:should|shall|would\s+you|do\s+you\s+(?:prefer|want)|is\s+better)\b", re.I)
 RECOMMEND_VERBS = re.compile(
     r"\brecommend\w*"
-    r"|\bI(?:'d|\u2019d|\s+would)\s+(?!like\b|not\b|need\b|love\b|want\b)\w+"
+    r"|\bI(?:'d|\u2019d|\s+would)\s+(?:go|pick|choose|wait|hold|use|merge|start|keep|drop|ship|skip|take|run|say|do|file|open)\b"
     r"|\bI\s+(?:suggest|propose|lean|prefer|favou?r|vote)\b", re.I)
 RECOMMEND_PHRASES = re.compile(
     r"\b(?:hold\s+off|better\s+to|best\s+to|go\s+with|going\s+with)\b"

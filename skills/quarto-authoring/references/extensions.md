@@ -109,6 +109,10 @@ ls _extensions/
 quarto add username/repository  # Re-run to update
 ```
 
+In a Morrison-Lab site, never do this for a lab extension such as `Morrison-Lab/qwx`:
+the weekly file sync brings its updates
+([Hand-copying a file into a second repository](../../../shared/principles/deterministic-tools.md#hand-copying-a-file-into-a-second-repository)).
+
 ### Remove Extensions
 
 Delete the folder from `_extensions/`:

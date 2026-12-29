@@ -44,23 +44,28 @@ DECISION = re.compile(
     r"|\bwould\s+you\s+(?:like|prefer|rather)\b"
     r"|\bwant\s+me\s+to\b"
     r"|\bwhich\s+(?:option|one|approach|of\s+(?:these|the\s+\w+))\s+(?:should|shall|do|would|is\s+better)\b", re.I)
-RECOMMEND = re.compile(
+RECOMMEND_VERBS = re.compile(
     r"\brecommend\w*"
     r"|\bI(?:'d|\u2019d|\s+would)\s+\w+"
-    r"|\b(?:hold\s+off|better\s+to|best\s+to)\b"
-    r"|\bI\s+(?:suggest|propose|lean|prefer|favou?r|vote)\b"
+    r"|\bI\s+(?:suggest|propose|lean|prefer|favou?r|vote)\b", re.I)
+RECOMMEND_PHRASES = re.compile(
+    r"\b(?:hold\s+off|better\s+to|best\s+to|go\s+with|going\s+with)\b"
     r"|\bmy\s+(?:pick|choice|lean|vote|default|suggestion)\b"
     r"|\bbest\s+(?:option|choice)\b"
-    r"|\b(?:go|going)\s+with\b"
     r"|\bdefault(?:s|ing)?\s+to\b", re.I)
 
-REASON = (
-    "[hook: no-question-without-recommendation] {what} (ai-config#7762). AGENTS.md, "
-    "\"Always give recommendations with questions\": every question or set of options put to "
-    "the user for a genuine decision carries a specific recommendation. {fix} "
-    "A question that only asks for a fact needs no recommendation: word it so it does not "
-    "ask the user to choose. ALLOW_UNRECOMMENDED_ASK=1 overrides. skills/rec/SKILL.md."
-)
+MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages",
+                       "no-question-without-recommendation.md")
+FALLBACK = ("[hook: no-question-without-recommendation] {what}. {fix} "
+            "AGENTS.md: always give recommendations with questions. ALLOW_UNRECOMMENDED_ASK=1 overrides.")
+
+
+def reason_template() -> str:
+    try:
+        with open(MESSAGE, encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError:
+        return FALLBACK
 
 
 def card_problem(tool_input: dict):
@@ -82,7 +87,7 @@ def text_problem(tool_input: dict):
         return None
     bare = QUOTED.sub(" ", text)
     asks = [s for s in SENT.split(bare) if s.strip().endswith("?") and DECISION.search(s)]
-    if not asks or RECOMMEND.search(bare):
+    if not asks or RECOMMEND_VERBS.search(bare) or RECOMMEND_PHRASES.search(bare):
         return None
     return ("This message asks the user to decide and states no recommendation",
             "Add the option you would pick and why, in the same message.")
@@ -101,7 +106,7 @@ def denial(payload: dict):
         found = text_problem(tool_input)
     else:
         return None
-    return REASON.format(what=found[0], fix=found[1]) if found else None
+    return reason_template().format(what=found[0], fix=found[1]) if found else None
 
 
 def main() -> int:

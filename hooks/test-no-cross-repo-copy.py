@@ -136,12 +136,19 @@ def main():
             (f"cd {mcsg_sh} && quarto update extension Morrison-Lab/qwx --no-prompt", True, "quarto update after a cd"),
             ("quarto update Morrison-Lab/rainbow-parens@v1", True, "another synced extension, at a version"),
             ("bash -c 'quarto update Morrison-Lab/racket-doc-links'", True, "quarto update inside bash -c"),
+            ("sudo quarto update Morrison-Lab/qwx", True, "quarto update behind sudo"),
             ("quarto update Morrison-Lab/qwx  # decompose: allow the sync is down", False, "the marker on quarto update"),
             ("quarto update Morrison-Lab/callouty-theorem", False, "quarto update of another extension"),
             ("quarto add Morrison-Lab/qwx", False, "a first install"),
             ("echo quarto update Morrison-Lab/qwx", False, "the command as text"),
         ]]
+        lua = f"{qwx}/a11y.lua"
         cases += [
+            ({"tool_name": "Edit", "tool_input": {"file_path": lua, "new_string": "x"}}, True, "an Edit of a site's qwx"),
+            ({"tool_name": "MultiEdit", "tool_input": {"file_path": lua, "edits": [{"new_string": "x"}]}}, True,
+             "a MultiEdit of a site's qwx"),
+            ({"tool_name": "Edit", "tool_input": {"file_path": lua, "new_string": "-- decompose: allow a test\nx"}},
+             False, "the marker in an Edit"),
             (write(f"{qwx}/a11y.lua", "short\n"), True, "a Write over a file of a site's qwx"),
             (write(f"{qwx}/a11y.lua", "-- decompose: allow a test copy\n"), False, "the marker in the written file"),
         ]

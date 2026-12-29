@@ -17,8 +17,8 @@ the command carries `# decompose: allow <reason>` as a shell comment. Passes: a
 remote operand (`host:path`), an existing destination, `install -d`, a directory
 source, a path behind `$VAR` or a backtick, and a relative path inside `sh -c`
 (its working directory after an outer `cd` is not tracked), which this scan cannot name.
-Extensions the weekly file sync carries (SYNCED, gha#3009): a `quarto update` of one, and a Write
-or copier of one file into a site's copy of it, new or not, are denied, with the same marker as the way out.
+Extensions the weekly file sync carries (SYNCED, gha#3009): a `quarto update` of one, and a Write,
+Edit, MultiEdit or copier of one file into a site's copy of it, new or not, are denied, with the same marker as the way out.
 A first `quarto add` passes, since the sync updates only a copy a site already has.
 Fails OPEN and SILENT on any parse trouble, and stops after TIME_BUDGET.
 """
@@ -248,11 +248,11 @@ def copy_pairs(argv, cwd):
     return [(s, os.path.join(dst, os.path.basename(s)) if into else dst) for s in srcs if os.path.isfile(s)]
 
 
-def copier_argv(argv):
-    """`argv` from its copier program on, or None when it runs no cp, rsync or install."""
+def program_argv(argv, programs):
+    """`argv` from the first of `programs` on, past a wrapper such as sudo, or None when it runs none."""
     _env, rest = strip_env(argv)
     window = rest[:WRAPPER_ARG_WINDOW] if rest and rest[0] in COMMAND_WRAPPERS | {"sudo"} else rest[:1]
-    hit = next((k for k, tok in enumerate(window) if os.path.basename(tok) in COPIERS), None)
+    hit = next((k for k, tok in enumerate(window) if os.path.basename(tok) in programs), None)
     return None if hit is None else rest[hit:]
 
 
@@ -266,7 +266,7 @@ def piece_copies(piece, cwd):
             moved = resolve_cd_target(rest, here)
             dirs[scope] = moved if moved and (here or os.path.isabs(moved)) else None
             continue
-        cmd = copier_argv(argv)
+        cmd = program_argv(argv, COPIERS)
         yield from copy_pairs(cmd, here) if cmd else []
 
 
@@ -298,9 +298,9 @@ def synced_by_hand(command, cwd):
         return None
     for depth, piece in enumerate(shell_c_expansions(command)):
         for _scope, argv in simple_commands_with_scope(piece) or []:
-            rest = strip_env(argv)[1]
-            if len(rest) > 2 and os.path.basename(rest[0]) == "quarto" and rest[1] == "update":
-                name = next((arg for arg in rest[2:] if SYNCED_NAME.match(arg)), None)
+            quarto = program_argv(argv, {"quarto"}) or []
+            if quarto[1:2] == ["update"]:
+                name = next((arg for arg in quarto[2:] if SYNCED_NAME.match(arg)), None)
                 if name:
                     return f"The command updates the extension `{name}` by hand."
         for src, dst in piece_copies(piece, cwd if depth == 0 else None):
@@ -312,10 +312,11 @@ def synced_by_hand(command, cwd):
 def synced_verdict(payload):
     inp = payload.get("tool_input")
     inp = inp if isinstance(inp, dict) else {}
-    if payload.get("tool_name") == "Write" and isinstance(inp.get("content"), str):
+    if payload.get("tool_name") in ("Write", "Edit", "MultiEdit"):
         path = str(inp.get("file_path") or "")
-        if SYNCED_PATH.search(path.replace(os.sep, "/")) and not allowed(path, inp["content"]):
-            return f"This writes `{path}`, a site's copy of a synced extension."
+        texts = [inp.get("content"), inp.get("new_string"), *(e.get("new_string") for e in inp.get("edits") or [])]
+        if SYNCED_PATH.search(path.replace(os.sep, "/")) and not any(allowed(path, t) for t in texts if t):
+            return f"This changes `{path}`, a site's copy of a synced extension."
     if payload.get("tool_name") == "Bash" and isinstance(inp.get("command"), str):
         return synced_by_hand(inp["command"], str(payload.get("cwd") or "") or None)
     return None

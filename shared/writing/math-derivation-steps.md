@@ -692,7 +692,7 @@ A repair that replaces the argument can drop the idea even when every new step i
 The case is the proof of the hazard formula in [rme#2080](https://github.com/Morrison-Lab/rme/pull/2080) (2026-12-29).
 Its whole idea is a substitution: the event "$T = t$ and $T \ge t$" is the event "$T = t$".
 One step applied that identity to a density, and the agent replaced the argument with a limit of probabilities, which was longer and never stated the idea.
-Ezra asked "why aren't we using our old argument "(T=t &T>=t) equiv (T=t)"".
+Ezra asked "why aren't we using our old argument '(T=t &T>=t) equiv (T=t)'".
 The next version wrapped the idea in a sum over two joint densities, and Ezra asked "why not just substitute the joint event for the equivalent single one".
 Then came "what else should we rescue from the old version":
 a full comparison found that the named theorem behind the subset step was missing too.

@@ -51,6 +51,9 @@ REVIEW_RX = re.compile(
 # Repositories that need no caller, each with the reason.
 NO_CALLER = {"gha": "its self-tests run every check on its own pull requests"}
 MAX_REPORT = 60_000  # GitHub refuses an issue body over 65,536 characters
+# Checks that read the shared math macros, which each site holds as a submodule.
+NEEDS_MACROS = {"check-macro-expansions"}
+MACROS_URL_RX = re.compile(r"^submodule\.(.+)\.url \S*/macros(?:\.git)?/?$", re.M)
 N_WORKERS = 4
 N_PLACES = 3  # how many findings a report line names
 
@@ -96,17 +99,33 @@ def clone(name, folder, source):
     return where
 
 
+def checkout_macros(where):
+    """Checks out the shared macros submodule, and returns whether the site has one."""
+    if not (Path(where) / ".gitmodules").exists():
+        return False
+    urls = git(where, "config", "-f", ".gitmodules", "--get-regexp", r"^submodule\..*\.url$")
+    found = MACROS_URL_RX.search(urls)
+    if not found:
+        return False
+    path = git(where, "config", "-f", ".gitmodules", f"submodule.{found[1]}.path").strip()
+    git(where, "submodule", "--quiet", "update", "--init", "--force", "--", path)
+    return True
+
+
 def findings(gha, where, commit, base, check, own_settings):
     """The finding lines that one of gha's checks prints for `base`..`commit`.
 
     A finding names a file. A check that could not look prints an annotation
     without one, and a check that crashed fails with no finding at all.
     Settings that turn the check off are ignored: it runs at its defaults.
+    A check of the shared macros finds nothing in a site that has no macros.
 
     Raises:
       AuditError: the runner or the check did not do its work.
     """
     git(where, "checkout", "-q", "--force", commit)
+    if check in NEEDS_MACROS and not checkout_macros(where):
+        return []
     command = [
         sys.executable, str(Path(gha) / "content-checks" / "run-content-checks.py"),
         "--base-ref", base, "--only", check,

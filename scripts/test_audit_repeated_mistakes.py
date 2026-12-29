@@ -250,6 +250,39 @@ class AuditTest(unittest.TestCase):
             ["site: 5 from `check-bad`, at `p0.qmd:2`, `p1.qmd:2`, `p2.qmd:2`, ..."],
         )
 
+    def test_a_check_of_the_shared_macros_gets_them(self):
+        macros = self.root / "source" / "macros"
+        macros.mkdir()
+        git(macros, "init", "-q", "-b", "main")
+        (macros / "macros.qmd").write_text("macros", encoding="utf-8")
+        git(macros, "add", "-A")
+        git(macros, "commit", "-q", "-m", "macros")
+        head = git(macros, "rev-parse", "HEAD")
+        (self.site / ".gitmodules").write_text(
+            f'[submodule "shared"]\npath = shared\nurl = {macros}\n', encoding="utf-8"
+        )
+        git(self.site, "update-index", "--add", "--cacheinfo", f"160000,{head},shared")
+        git(self.site, "add", ".gitmodules")
+        git(self.site, "commit", "-q", "-m", "submodule")
+        work = self.root / "work"
+        git(self.root, "clone", "-q", str(self.site), str(work))
+        # git refuses a submodule from a local folder unless told otherwise
+        allowed = {
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "protocol.file.allow",
+            "GIT_CONFIG_VALUE_0": "always",
+        }
+        with unittest.mock.patch.dict("os.environ", allowed):
+            self.assertTrue(audit.checkout_macros(work))
+        self.assertTrue((work / "shared" / "macros.qmd").exists())
+
+    def test_a_check_of_the_shared_macros_skips_a_site_without_them(self):
+        with unittest.mock.patch.object(audit, "NEEDS_MACROS", {"check-bad"}):
+            report, status, unread = self.audit()
+        self.assertEqual(unread, [])
+        self.assertEqual(status, 3)
+        self.assertIn("no longer reports", report)
+
     def test_the_registry_is_well_formed(self):
         for row in audit.read_mistakes(audit.MISTAKES):
             self.assertRegex(row["base"], r"^[0-9a-f]{40}$")

@@ -1,7 +1,7 @@
 # Find definitions that never became definition divs
 
 Find each concept that the prose defines without a formal definition block, and give it one.
-psw holds the rules for definitions: [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) and [Naming terms](https://morrison-lab.github.io/psw/chapters/naming-terms.html).
+psw holds the rules for definitions: [Defining terms clearly](https://morrison-lab.github.io/psw/chapters/defining-terms.html) and [Naming terms](https://morrison-lab.github.io/psw/chapters/naming-terms.html).
 Read both before writing or reviewing a definition div, rather than trusting a search of this repository to find a rule.
 This file holds only what an agent needs in addition: how to find the misses, how to confirm them, and how to fix them.
 
@@ -163,7 +163,7 @@ Fix step 5 below says which box each one moves to.
 
 ## A definition stated in words also gets a symbolic form
 
-psw holds the rule in its [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms), under "State technical definitions and results in both prose and a display equation".
+psw holds the rule: [State technical definitions and results in both prose and a display equation](https://morrison-lab.github.io/psw/chapters/defining-terms.html#state-definitions-in-prose-and-an-equation).
 The [Give a defined quantity its expression and its prose reading](https://morrison-lab.github.io/psw/chapters/defining-terms.html#give-a-defined-quantity-its-expression-and-its-prose-reading) section shows the pair.
 A term with no mathematical form, such as "active voice", keeps its prose definition alone.
 Ezra asked for the missing half on 2026-12-07 (mcs#242, the definition of "operation"): "why didn't you add an equivalent symbolic expression?"
@@ -391,7 +391,7 @@ Which form a name means is a judgment about language, not a pattern that a scrip
 
 ## Worked before-and-after example: tightening definitions and extracting formal theorems
 
-psw's guidelines say to make a definition as concise as possible, and to [put only the defining equation in a definition](https://morrison-lab.github.io/psw/chapters/defining-terms.html#put-only-the-defining-equation-in-a-definition), with each equivalence stated as a result.
+psw says to [make a definition as concise as possible](https://morrison-lab.github.io/psw/chapters/defining-terms.html#make-a-definition-concise), and to [put only the defining equation in a definition](https://morrison-lab.github.io/psw/chapters/defining-terms.html#put-only-the-defining-equation-in-a-definition), with each equivalence stated as a result.
 The refactor in
 [`Morrison-Lab/pds#22`](https://github.com/Morrison-Lab/pds/pull/22)
 demonstrates both techniques:

@@ -39,14 +39,14 @@ QUOTED = re.compile(
 SENT = re.compile(r"(?<=[?.!])\s+|\n+")
 
 DECISION = re.compile(
-    r"\b(?:should|shall)\s+(?:I|we)\b"
+    r"\b(?:should|shall)\s+(?:I|we)\b(?!\s+have\b)"
     r"|\bdo\s+you\s+(?:want|prefer|think\s+(?:I|we)\s+should)\b"
     r"|\bwould\s+you\s+(?:like|prefer|rather)\b"
     r"|\bwant\s+me\s+to\b"
     r"|\bwhich\s+(?:option|one|approach|of\s+(?:these|the\s+\w+))\s+(?:should|shall|do|would|is\s+better)\b", re.I)
 RECOMMEND_VERBS = re.compile(
     r"\brecommend\w*"
-    r"|\bI(?:'d|\u2019d|\s+would)\s+\w+"
+    r"|\bI(?:'d|\u2019d|\s+would)\s+(?!like\b|not\b|need\b|love\b|want\b)\w+"
     r"|\bI\s+(?:suggest|propose|lean|prefer|favou?r|vote)\b", re.I)
 RECOMMEND_PHRASES = re.compile(
     r"\b(?:hold\s+off|better\s+to|best\s+to|go\s+with|going\s+with)\b"

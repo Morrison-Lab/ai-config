@@ -610,7 +610,7 @@ Two instruments cover what that hook does not see:
 
 - gha's [`check-synced-files`](https://github.com/Morrison-Lab/gha/pull/3176) fails a pull request that edits a copy a sync maintains.
   It compares the copy with the hash in `.github/site-scaffolding.json`.
-- `scripts/audit-unsynced-copies.py` lists the files that two or more repositories hold with no sync.
+- `scripts/audit-unsynced-copies.py` lists the files that two or more repositories hold and at least one of them keeps without a sync.
   The weekly [`triage`](../../skills/triage/SKILL.md) pass runs it.
 
 ## In review

@@ -6,7 +6,8 @@ by default, just fix incrementally when you are editing a passage anyway."
 ## The rule
 
 - When a rule lands (a writing rule, a notation rule, a convention), apply it to the content you write or edit from then on.
-- Do not open a PR, issue or batch series whose purpose is to bring existing content into line with the new rule, unless Ezra explicitly says to sweep.
+- Do not open a PR or a batch series whose purpose is to bring existing content into line with the new rule, unless Ezra explicitly says to sweep.
+  Do file the issue: [every sweep you identify](#file-every-sweep-you-identify-and-its-instances-as-sub-issues) gets one, in the same turn.
 - When you edit a passage for any reason, fix its violations of current rules in the same edit, as part of the passage's own diff.
   That is the incremental fix, and it needs no ask.
 - Checks look at changed lines only.

@@ -614,7 +614,10 @@ An infra PR is one where every changed path is tooling or agent configuration
 - Quarto extensions: `_extensions/**` at any depth, and `tools/install-extensions.py`, which fetches the ones not vendored (Ezra, 2026-12-10: "quarto extensions count as infra";
   [ai-config#6623](https://github.com/Morrison-Lab/ai-config/issues/6623))
 
-Beyond the path list, `gha_copy_applies` counts a changed file as infra when its new content is byte-identical to its `Morrison-Lab/gha` main counterpart:
+Beyond the path list, `quarto_filters_applies` counts a changed root `_quarto*.yml` as infra when each changed line is a filter-list entry or a comment beside one
+([ai-config#6309](https://github.com/Morrison-Lab/ai-config/issues/6309)).
+
+In the same way, `gha_copy_applies` counts a changed file as infra when its new content is byte-identical to its `Morrison-Lab/gha` main counterpart:
 the same path there, or a known vendored source such as `build-dependency-graph/dependency-graph.js` for a root or `chapters/` `dependency-graph.js`
 (Ezra, 2026-12-15, "daytb" on classifying vendored re-syncs by content;
 [ai-config#6749](https://github.com/Morrison-Lab/ai-config/pull/6749)).

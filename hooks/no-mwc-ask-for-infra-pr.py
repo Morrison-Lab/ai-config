@@ -15,7 +15,9 @@ infrastructure: every PR in a repository of no-unauthorized-merge.py's
 STANDING_MERGE_GRANT_REPOS (gha, macros, ai-config, the templates, the Quarto
 extensions and the rest), or any Morrison-Lab PR
 whose changed paths all match no-unauthorized-merge.py's INFRA_PATH_PATTERNS
-(the single source of truth for "infra path"). A message that says the PR merges
+(the single source of truth for "infra path"), or that besides those changes only
+filter lists in a root `_quarto*.yml` (its `quarto_filters_applies`) or only Python
+docstrings (its `docstring_only_applies`). A message that says the PR merges
 under the infra grant is allowed. Fails open on any parse or lookup trouble.
 
 After the auto-mode classifier refuses a merge, one ask about that PR passes, as a
@@ -443,10 +445,15 @@ def classify(owner, repo, number, deadline):
     paths = res[0] if isinstance(res, tuple) else res
     if paths and all(mod.is_infra_path(p) for p in paths):
         return f"all {len(paths)} changed paths are CI, tooling or agent configuration"
-    # The grant covers a docstring-only PR too (ai-config#6630).
+    # The grant covers a filter-list PR (psw#1107) and a docstring-only PR
+    # (ai-config#6630) too. Each check returns before any fetch when the paths
+    # cannot match it.
     head_sha = res[1] if isinstance(res, tuple) else ""
-    mod.DOCSTRING_FETCH_BUDGET_S = deadline - time.monotonic()
     try:
+        mod.QUARTO_FILTERS_FETCH_BUDGET_S = deadline - time.monotonic()
+        if mod.quarto_filters_applies(f"{owner}/{repo}", number, set(paths), head_sha):
+            return "besides infra files, it changes only filter lists in `_quarto*.yml`"
+        mod.DOCSTRING_FETCH_BUDGET_S = deadline - time.monotonic()
         if mod.docstring_only_applies(f"{owner}/{repo}", number, set(paths), head_sha):
             return "it changes only Python docstrings"
     except Exception:

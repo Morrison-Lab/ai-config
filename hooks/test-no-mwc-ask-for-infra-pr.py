@@ -520,6 +520,38 @@ def docstring_cases():
     return fails
 
 
+def filter_list_cases():
+    """psw#1107: a vendored filter plus its line in `_quarto.yml` needs no word."""
+    spec = importlib.util.spec_from_file_location("mwc_ask_hook", HOOK)
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    merge_hook = hook.load_merge_hook()
+    old = "project:\n  type: website\nformat:\n  pdf:\n    filters:\n      - a/x.lua\n"
+    entry = "      # Number the examples.\n      - _extensions/Morrison-Lab/qwx/y.lua\n"
+    fails = 0
+    for name, new, infra in (
+            ("a filter-list entry", old + entry, True),
+            ("a filter-list entry and the site type",
+             old.replace("website", "book") + entry, False)):
+        diff = "".join(difflib.unified_diff(old.splitlines(True), new.splitlines(True),
+                                            "a/_quarto.yml", "b/_quarto.yml"))
+        diff = "diff --git a/_quarto.yml b/_quarto.yml\nindex 1..2 100644\n" + diff
+        diff += ("diff --git a/CLAUDE.md b/CLAUDE.md\nindex 1..2 100644\n"
+                 "--- a/CLAUDE.md\n+++ b/CLAUDE.md\n@@ -1 +1,2 @@\n a\n+b\n")
+        with mock.patch.dict(os.environ), mock.patch.multiple(
+                hook, load_merge_hook=lambda: merge_hook), mock.patch.multiple(
+                merge_hook,
+                fetch_pr_changed_paths=lambda *a: (["_quarto.yml", "CLAUDE.md"], "a" * 40),
+                fetch_pr_text=lambda *a, diff=diff: diff,
+                fetch_file_text=lambda *a, new=new: new):
+            os.environ.pop("NO_MWC_INFRA_HOOK_DISABLE_FETCH", None)
+            why = hook.classify("morrison-lab", "psw", 1107, time.monotonic() + 10)
+        ok = bool(why) == infra
+        print(("  ok      " if ok else "  FAIL    ") + f"a PR that changes {name}: {why}")
+        fails += 0 if ok else 1
+    return fails
+
+
 def main():
     fails = 0
     for name, tool, text, deny in CASES:
@@ -536,10 +568,11 @@ def main():
     fails += refusal_cases()
     fails += state_cases()
     fails += docstring_cases()
+    fails += filter_list_cases()
     rc, out = run(POST, "a-mwc-" * 30000 + "~", timeout=5)
     print(("  ok      " if rc == 0 else "  FAIL    ") + "a long hyphenated token stays fast")
     fails += 0 if rc == 0 else 1
-    total = len(CASES) + 4 + blind_ran + 3 * len(REFUSAL_CASES) + len(STATE_CASES)
+    total = len(CASES) + 6 + blind_ran + 3 * len(REFUSAL_CASES) + len(STATE_CASES)
     print(f"\n{total - fails}/{total} correct")
     return 1 if fails else 0
 

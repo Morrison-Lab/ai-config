@@ -202,6 +202,16 @@ The test is what a reader sees, so these markup changes are content even though 
 
 ([ai-config#6566](https://github.com/Morrison-Lab/ai-config/issues/6566).)
 
+Figure formatting is formatting too (Ezra, 2026-12-29: "let's make figure formatting changes count as infra", of [rme#2079](https://github.com/Morrison-Lab/rme/pull/2079), which removed a local `theme_bw()` from 35 figures so each follows the page's global `theme_set()`).
+A figure-formatting change alters how a plot looks and no data, model, label or word on the page: a theme, a legend position, a palette, a font size.
+`hooks/no-unauthorized-merge.py` decides only the dropped `+ theme_bw()` layer itself (`figure_theme_applies`), one hunk at a time:
+the hunk's old text, less that layer, must read the same as its new text, in a `.qmd` file changed in place.
+For any other figure-formatting change, read the diff to classify it, and the fully-clean review judges that no data, label, word or analysis changed.
+
+- **Do:** merge a fully clean PR that only drops local theme calls, and say in the same reply that it qualified.
+- **Don't:** treat a path such as `_subfiles/*.qmd` as the test, since that folder also holds text, data and analysis.
+  A PR that mixes a figure-formatting change with one of those is content.
+
 Turning headings into typed divs is formatting too (Ezra, 2026-12-20: "formatting is infra", of the mcsg lab conversions [mcsg#339](https://github.com/Morrison-Lab/mcsg/pull/339) and [mcsg#341](https://github.com/Morrison-Lab/mcsg/pull/341), which turned each `#### Task N` heading into an exercise div).
 This is the one exception to keeping every word:
 such a change may also rename the label word that the div type replaces ("Task" to "Exercise") and repoint cross-references to the new ids.

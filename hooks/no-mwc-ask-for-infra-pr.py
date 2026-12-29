@@ -456,6 +456,9 @@ def classify(owner, repo, number, deadline):
         mod.DOCSTRING_FETCH_BUDGET_S = deadline - time.monotonic()
         if mod.docstring_only_applies(f"{owner}/{repo}", number, set(paths), head_sha):
             return "it changes only Python docstrings"
+        mod.FIGURE_THEME_FETCH_BUDGET_S = deadline - time.monotonic()
+        if mod.figure_theme_applies(f"{owner}/{repo}", number, set(paths), head_sha):
+            return "it only drops local `theme_bw()` layers from figure code"
     except Exception:
         return None
     return None

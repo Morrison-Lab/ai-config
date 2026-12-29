@@ -104,13 +104,36 @@ that went stale with them.
 Remove a worktree or branch only when the user confirms that plan, through
 `clean-git`'s own confirmation step.
 
-### 5. Report
+### 5. List the shared files that no sync maintains
 
-Post nothing to the tracker beyond the closes' own comments.
+When this pass covers more than one lab repository, run:
+
+```sh
+python3 scripts/audit-unsynced-copies.py
+```
+
+Each row is a file that the repositories named on it hold with no sync to maintain it
+([`deterministic-tools`](../../shared/principles/deterministic-tools.md#hand-copying-a-file-into-a-second-repository)).
+A row that names a home needs only the file added to those repositories' sync.
+
+Search the open issues of `Morrison-Lab/ai-config` and `Morrison-Lab/gha` for the rows, by file name.
+File one issue in `Morrison-Lab/ai-config` for the rows that no issue covers, not one for each file.
+An exit status of 2 means that some repositories were not read:
+the rows printed still hold, so file them, and name the unread repositories in the issue and the report.
+When it says "Read no repository", there is nothing to file: report that the audit did not run, with the reason it printed.
+
+- **Do:** open two of the copies before you file a row whose copies all differ, since files with the same name can be unrelated.
+- **Don't:** copy the newest version over the others by hand.
+- **Don't:** report that no unsynced copy is left after a run that exited 2.
+
+### 6. Report
+
+Post nothing to the tracker beyond the closes' own comments and step 5's one issue.
 In chat, give the bucket counts, the examined count, every issue closed with
 its one-line reason, and the P1 list, each number linked.
 Add the sweep plan's counts of dead worktrees and dead branches, the path of
 each pre-prune snapshot, and the repositories skipped.
+When step 5 ran, add its number of rows, the issue that covers them, and the repositories it could not read.
 
 ## Checklist
 

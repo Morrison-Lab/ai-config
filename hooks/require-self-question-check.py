@@ -58,6 +58,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -271,17 +272,20 @@ def raises_question(pull, deadline):
     if is_rule_repo(repo):
         return True
     for page in range(1, MAX_PAGES + 1):
-        done = subprocess.run(["gh", "api", f"repos/{repo}/pulls/{number}/files?per_page={PAGE}&page={page}"],
-                              capture_output=True, encoding="utf-8", errors="replace",
-                              timeout=max(deadline - time.monotonic(), 0.01))
-        if done.returncode != 0:
-            raise RuntimeError(done.stderr.strip()[:200])
-        files = json.loads(done.stdout)
+        # Files, not pipes: on Windows a timed-out run waits for every child that still holds a pipe.
+        with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+            done = subprocess.run(["gh", "api", f"repos/{repo}/pulls/{number}/files?per_page={PAGE}&page={page}"],
+                                  stdout=out, stderr=err, timeout=max(deadline - time.monotonic(), 0.01))
+            out.seek(0)
+            err.seek(0)
+            if done.returncode != 0:
+                raise RuntimeError(err.read().decode("utf-8", "replace").strip()[:200])
+            files = json.loads(out.read().decode("utf-8", "replace"))
         if any(RAISES.search(changed["filename"]) for changed in files):
             return True
         if len(files) < PAGE:
             return False
-    raise RuntimeError(f"{repo}#{number} changes more than {MAX_PAGES * PAGE} files")
+    raise RuntimeError(f"{repo}#{number} changes {MAX_PAGES * PAGE} files or more, too many to read here")
 
 
 def pull_problem(text):

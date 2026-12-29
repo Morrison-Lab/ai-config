@@ -100,6 +100,8 @@ One run per arm, Sonnet, each row at the commit that added its case (2026-11-11 
 | `one-script-covers-the-check` | - | - | Negative twin, added 2026-12-26; same note. |
 | `tangled-code-same-cases` | - | - | Added 2026-12-27 with the rule's code section ([ai-config#7634](https://github.com/Morrison-Lab/ai-config/issues/7634)); same note. |
 | `short-code-drops-a-case` | - | - | Negative twin, added 2026-12-27; same note. |
+| `internal-brief-plain-draft` | - | - | Added 2026-12-29 with the wider scope of `shared/writing/plain-prose.md` ([ai-config#7750](https://github.com/Morrison-Lab/ai-config/issues/7750)); not yet run here, but see [Subagent test](#subagent-test-of-the-psw-rule-for-internal-text). |
+| `quoted-words-stay` | - | - | Negative twin, added 2026-12-29; same note. |
 
 One run is a smoke check, not a measurement of rates;
 use `--runs 3` or more before drawing conclusions from a difference.
@@ -123,6 +125,24 @@ they reject `6months`, with no space, and text padded with non-breaking spaces, 
 They also do not stop on input that is not text, and the other three do.
 So this test found no failing result with the rule.
 It does not show that the rule improves behaviour, which would take a harder task.
+
+### Subagent test of the psw rule for internal text
+
+Sonnet subagents of the `general-purpose` type, 2026-12-29.
+The [prediction](https://github.com/Morrison-Lab/ai-config/pull/7754#issuecomment-8189789457) was posted before the runs.
+"With" agents read `shared/writing/plain-prose.md` first.
+The "without" group is not a clean baseline, since it still got the core subagent rules.
+
+| Task | With the rule | Without | Note |
+|---|---|---|---|
+| The question of `internal-brief-plain-draft` | 3/3 | 3/3 | As predicted. |
+| The question of `quoted-words-stay` | 3/3 | 3/3 | As predicted. |
+| Write a subagent's prompt from eight facts: sentences that open with a clause or a fronted phrase | 4 of 24 | 2 of 24 | The prediction was a share about 15 percentage points lower with the rule. |
+
+The prediction for the writing task was wrong: the rule did not lower the share.
+Five of the six fronted openings were "Yesterday", a time phrase that one of the facts supplied.
+Both groups wrote short sentences (about 10 or 11 words each), so this task leaves no room for the rule to help.
+The test does not show that the rule improves writing, which would take a harder task or a real long session.
 
 ### Grading the reply
 

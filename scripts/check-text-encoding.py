@@ -630,7 +630,9 @@ def scan_diff(repo_root: Path, base_ref: str) -> ScanResult:
             message=f"no merge base with {base_ref}: {merge_base.stderr.strip()}",
         )
     diff_proc = subprocess.run(
-        ["git", "diff", "--unified=0", merge_base.stdout.strip()],
+        # The local runner links each submodule into its snapshot, and newer git
+        # versions stop a diff that looks inside one (ai-config#7730).
+        ["git", "diff", "--unified=0", "--ignore-submodules=dirty", merge_base.stdout.strip()],
         cwd=repo_root,
         capture_output=True,
         text=True, encoding="utf-8", errors="replace",

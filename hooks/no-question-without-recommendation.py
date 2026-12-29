@@ -47,7 +47,8 @@ DECISION = re.compile(
     r"|\bdo\s+you\s+(?:want|prefer|think\s+(?:I|we)\s+should)\b"
     r"|\bwould\s+you\s+(?:like|prefer|rather)\b"
     r"|\bwant\s+me\s+to\b"
-    r"|\bwhich\s+(?:option|one|approach|of\s+(?:these|the\s+\w+))\s+(?:should|shall|do|would|is\s+better)\b", re.I)
+    r"|\bwhich\s+(?:option|one|approach|of\s+(?:these|the)(?:\s+\w+){0,2})\s+"
+    r"(?:should|shall|would\s+you|do\s+you\s+(?:prefer|want)|is\s+better)\b", re.I)
 RECOMMEND_VERBS = re.compile(
     r"\brecommend\w*"
     r"|\bI(?:'d|\u2019d|\s+would)\s+(?!like\b|not\b|need\b|love\b|want\b)\w+"
@@ -90,8 +91,11 @@ def text_problem(tool_input: dict):
     if not isinstance(text, str):
         return None
     bare = QUOTED.sub(" ", text)
-    asks = [s for s in SENT.split(bare) if s.strip().endswith("?") and DECISION.search(s)]
-    if not asks or RECOMMEND_VERBS.search(bare) or RECOMMEND_PHRASES.search(bare):
+    sentences = SENT.split(bare)
+    asks = [s for s in sentences if s.strip().endswith("?") and DECISION.search(s)]
+    # A recommendation is a statement: "Do you recommend X?" states none.
+    statements = " ".join(s for s in sentences if not s.strip().endswith("?"))
+    if not asks or RECOMMEND_VERBS.search(statements) or RECOMMEND_PHRASES.search(statements):
         return None
     return ("This message asks the user to decide and states no recommendation",
             "Add the option you would pick and why, in the same message.")

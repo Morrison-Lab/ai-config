@@ -437,7 +437,7 @@ cookieconsent.run({
 <h3 class="anchored" data-anchor-id="always-include-a-concrete-recommendation">1. Always include a concrete recommendation</h3>
 <p>Never leave a decision or question open-ended without a recommended option. State the specific recommendation clearly (e.g., “Recommendation: Proceed with Option A because …, at the cost of …”).</p>
 <p>When the user named the options, first look for a better one outside their set, per the list in <a href="../../shared/workflow/challenge-the-assignment.md#the-check"><code>challenge-the-assignment</code></a>.</p>
-<p><code>hooks/no-question-without-recommendation.py</code> denies a decision card with no recommended option and a reply that asks a decision question with no recommendation wording (<a href="https://github.com/Morrison-Lab/ai-config/issues/7762">ai-config#7762</a>). A fact only the user knows is not a decision, so word that question so it asks for the fact.</p>
+<p><code>hooks/no-question-without-recommendation.py</code> denies a decision card with no recommended option and warns on a reply that asks a decision question with no recommendation wording (<a href="https://github.com/Morrison-Lab/ai-config/issues/7762">ai-config#7762</a>). A fact only the user knows is not a decision, so word that question so it asks for the fact.</p>
 <ul>
 <li><strong>Do:</strong> write “Should we use <code>\E</code>? I recommend <code>\E</code>, because the macros already define it.”</li>
 <li><strong>Don’t:</strong> ask “Should we use <code>\E</code> or <code>\ev</code>?” and stop there.</li>

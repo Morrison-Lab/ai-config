@@ -909,13 +909,12 @@ class TestModelRouterAndSweeper(unittest.TestCase):
         for task in dag_default:
             self.assertIsNone(task.payload["pr_number"])
 
-    def test_ingest_backlog_skips_file_only_issues(self):
-        def issue(number, *labels):
-            return {"number": number, "title": "T", "body": "B", "labels": [{"name": n} for n in labels]}
-
-        self.sweeper.fetch_open_issues = lambda limit: [issue(9101, "P2", "file-only"), issue(9102, "P2")]
-        self.assertEqual(self.sweeper.ingest_backlog(dry_run=True), 1)
-        self.assertEqual(self.store.find_tasks_by_payload_field("issue_number", 9101, limit=1), [])
+    def test_fetch_open_issues_leaves_out_file_only_issues(self):
+        done = subprocess.CompletedProcess([], 0, stdout="[]", stderr="")
+        with patch("shutil.which", return_value="/usr/bin/gh"), \
+             patch("subprocess.run", return_value=done) as run:
+            self.assertEqual(self.sweeper.fetch_open_issues(limit=5), [])
+        self.assertIn("--search=-label:file-only", run.call_args.args[0])
 
     def test_retry_task_status_guard(self):
         task = Task(title="Failed Task", role="coder")

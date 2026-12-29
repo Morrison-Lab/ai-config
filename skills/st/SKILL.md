@@ -65,8 +65,9 @@ glab issue list --search "<keywords>" --per-page=20 2>&1 | cat
   history → cut a worktree and branch → open draft PR → implement →
   mark ready → ARDI).
   Skip the rest of `st` --- you don't need to file anything.
-  When that issue has the label `file-only`, the user's `st` is the word it waited for:
-  remove the label and link that message in a comment on the issue first.
+  When that issue has the label `file-only`, start it only if the user's own message asks for this work.
+  Then remove the label and link that message in a comment on the issue first.
+  When an agent or a brief invoked `st`, leave the issue filed.
 - **Closed match** → surface it ("looks like #N already covered this and was
   closed") and confirm with the user before re-doing the work.
 

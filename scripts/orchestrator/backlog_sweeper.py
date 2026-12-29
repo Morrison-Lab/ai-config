@@ -42,7 +42,9 @@ class BacklogSweeper:
             logger.warning("gh CLI not found on PATH. Using mock backlog.")
             return []
 
-        cmd = ["gh", "issue", "list", "--limit", str(limit), "--json", "number,title,body,labels,createdAt,url"]
+        # A file-only issue waits for the user to say start (shared/workflow/start-or-file.md).
+        cmd = ["gh", "issue", "list", "--limit", str(limit), "--search=-label:file-only",
+               "--json", "number,title,body,labels,createdAt,url"]
         if self.repo:
             cmd.extend(["-R", self.repo])
 
@@ -193,9 +195,6 @@ class BacklogSweeper:
         issues = self.fetch_open_issues(limit=limit)
         total_ingested = 0
         for issue in issues:
-            # Filed only: it waits for the user to say start (shared/workflow/start-or-file.md).
-            if any(label["name"] == "file-only" for label in issue.get("labels", [])):
-                continue
             created = self.ingest_issue(issue, auto_claim_pr=auto_claim_pr, dry_run=dry_run)
             if created:
                 total_ingested += 1

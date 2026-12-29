@@ -81,7 +81,7 @@ Check if progress is blocked on unanswered questions:
 Check whether the current session is executing a multi-task mandate (such as `/gia`, `/gii`, `/gip`, or a prioritized backlog sweep):
 
 ```bash
-gh issue list -R <owner>/<repo> --state open --limit 10
+gh issue list -R <owner>/<repo> --state open --search="-label:file-only" --limit 10
 ```
 
 - If an overarching batch command is active, recommend claiming and implementing the next highest-priority issue from the queue under that mandate.
@@ -101,11 +101,11 @@ Inspect context usage and session depth:
 If the local checkout is clean, 0 open PRs remain, and no active batch mandate is in flight, query open issues:
 
 ```bash
-gh issue list -R <owner>/<repo> --state open --label "P1" --limit 5
-gh issue list -R <owner>/<repo> --state open --label "P2" --limit 5
+gh issue list -R <owner>/<repo> --state open --search="label:P1 -label:file-only" --limit 5
+gh issue list -R <owner>/<repo> --state open --search="label:P2 -label:file-only" --limit 5
 ```
 
-- Leave out each issue labeled `file-only`, which waits for the user to say start ([`start-or-file`](../../shared/workflow/start-or-file.md#file-it-means-file-only)).
+- These searches leave out each issue labeled `file-only`, which waits for the user to say start ([`start-or-file`](../../shared/workflow/start-or-file.md#file-it-means-file-only)).
 - Select the top P1 or P2 issue, summarize its scope, and recommend claiming and implementing it (`gi <number>`).
 - If no high-priority issues exist, check the plan, the trackers and project memory for other open items.
   Recommend wrapping up cleanly (`wrap-up`) only when none is open.

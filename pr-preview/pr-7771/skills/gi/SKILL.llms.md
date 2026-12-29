@@ -18,7 +18,7 @@ An issue the user raises mid-session is not a grab: it goes through the intake p
 
 ``` bash
 # GitHub
-gh issue list --state open --limit 20 --json number,title,labels,assignees,createdAt | cat   # LIST_ISSUES
+gh issue list --state open --search="-label:file-only" --limit 20 --json number,title,labels,assignees,createdAt | cat   # LIST_ISSUES
 
 # GitLab
 glab issue list --per-page=20 2>&1 | cat

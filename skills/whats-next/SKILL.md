@@ -105,6 +105,7 @@ gh issue list -R <owner>/<repo> --state open --label "P1" --limit 5
 gh issue list -R <owner>/<repo> --state open --label "P2" --limit 5
 ```
 
+- Leave out each issue labeled `file-only`, which waits for the user to say start ([`start-or-file`](../../shared/workflow/start-or-file.md#file-it-means-file-only)).
 - Select the top P1 or P2 issue, summarize its scope, and recommend claiming and implementing it (`gi <number>`).
 - If no high-priority issues exist, check the plan, the trackers and project memory for other open items.
   Recommend wrapping up cleanly (`wrap-up`) only when none is open.

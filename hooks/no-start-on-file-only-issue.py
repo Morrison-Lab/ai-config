@@ -23,6 +23,8 @@ To start the issue after Ezra says so, remove the label, with a comment that
 links Ezra's words.
 
 Deliberate limits:
+  - A PR that never names the issue passes, as does one that names it only in a
+    commit message. The adversarial reviewer reads the user's words instead.
   - An issue that never got the label is not seen. The writer rule and
     remind-start-or-file-on-question.py cover that step.
   - A PR that says "Related to #N" and does the issue's work anyway passes.
@@ -31,11 +33,14 @@ Deliberate limits:
     body in a shell variable, a body file that the same command writes), an
     issue named only in the title of a shell command, `gh pr new`, a later edit
     of the PR's body, and a `#5` in an Intake line, which names no repository.
+  - Not bound: an Agent launch, a new session, and an `Intake: pr` or
+    `Intake: not an issue` line that hands the work over.
   - A Bash command that also posts a comment is read with the comment's text.
   - Any trouble passes the call and prints the reason to stderr.
 
 Writer rule: shared/workflow/start-or-file.md.
 """
+import concurrent.futures
 import json
 import os
 import re
@@ -100,6 +105,19 @@ def started(payload, overlap):
     return cwd, named(f"{body}\n{copilot}", repo)
 
 
+def held_row(overlap, cwd, ref):
+    """The message's row for an issue that has the label, or None."""
+    repo, number = ref
+    try:
+        issue = overlap.get(cwd, f"repos/{repo}/issues/{number}")
+    except Exception as exc:  # the other issues still get read
+        print(f"no-start-on-file-only-issue: {repo}#{number} unchecked ({exc!r})", file=sys.stderr)
+        return None
+    if LABEL not in {label["name"] for label in issue["labels"]}:
+        return None
+    return f"- https://github.com/{repo}/issues/{number}: {issue['title']}"
+
+
 def main() -> int:
     try:
         from sibling import load_sibling
@@ -108,15 +126,9 @@ def main() -> int:
             return 0
         overlap = load_sibling(__file__, "warn-overlapping-open-pr.py", required=True)
         cwd, issues = started(payload, overlap)
-        held = []
-        for repo, number in dict.fromkeys(issues):
-            try:
-                issue = overlap.get(cwd, f"repos/{repo}/issues/{number}")
-            except Exception as exc:  # the other issues still get read
-                print(f"no-start-on-file-only-issue: {repo}#{number} unchecked ({exc!r})", file=sys.stderr)
-                continue
-            if LABEL in {label["name"] for label in issue["labels"]}:
-                held.append(f"- https://github.com/{repo}/issues/{number}: {issue['title']}")
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            rows = pool.map(lambda ref: held_row(overlap, cwd, ref), dict.fromkeys(issues))
+            held = [row for row in rows if row]
         if not held:
             return 0
         with open(MESSAGE, encoding="utf-8") as fh:

@@ -94,6 +94,7 @@ FILE_ONLY = [
     "file it. do not start it yet",
     "File a follow-up issue.",
     "you should file one issue per page",
+    "file it. Start the lds page next.",
     "yes, file it. Make it P3.",
     "file it. Do the lds PR next.",
     "yes, file it. Get back to the lds deck.",
@@ -121,6 +122,7 @@ NOT_FILE_ONLY = [
     "Fix the CSS file that breaks the deck.",
     "There's a config file that sets the theme; change it to teal.",
     "never file it",
+    "```\nfile it\n```\nwhat did that mean",
     RELAY.format("carry on", "Please file it."),
 ]
 for prompts, want in ((FILE_ONLY, True), (NOT_FILE_ONLY, False)):

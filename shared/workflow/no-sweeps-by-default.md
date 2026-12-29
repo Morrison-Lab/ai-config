@@ -50,7 +50,7 @@ A sweep named only in chat is an empty promise: no later session can find it.
 
 - When a rule, a correction or an edit shows that existing content elsewhere has the same defect, file a sweep issue in the same turn, in the repository that owns the content (or its parent rule issue), and link it in the reply.
 - File each known instance (a page, a repository) as a GitHub sub-issue of the sweep issue (`POST /repos/{owner}/{repo}/issues/{n}/sub_issues` with the child's `id`, not its number), so the parent shows progress.
-- Say in the issue that nothing has changed and that it starts only when Ezra writes "sweep", and give it the label `file-only`, which [keeps it out of the queue](start-or-file.md#file-it-means-file-only).
+- Say in the issue that nothing has changed and that it starts only when Ezra writes "sweep", and give it and each sub-issue the label `file-only`, which [keeps them out of the queue](start-or-file.md#file-it-means-file-only).
 - Filing is not executing: do not edit the existing content, open a PR for it, or brief a sweep until he does.
 - Search all issue states first and extend an existing sweep issue rather than filing a second.
 

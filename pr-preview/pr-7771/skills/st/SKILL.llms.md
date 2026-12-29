@@ -29,9 +29,9 @@ One or two sentences: what’s the change, why, and what “done” looks like. 
 
 ``` bash
 # GitHub — open first, then all states (it may already be filed or closed)
-gh issue list --state open --search "<keywords>" --json number,title,url | cat   # SEARCH_ISSUES
+gh issue list --state open --search "<keywords>" --json number,title,url,labels | cat   # SEARCH_ISSUES
 gh issue list --state all  --search "<keywords>" --limit 10 \
-  --json number,title,state,url | cat   # SEARCH_ISSUES
+  --json number,title,state,url,labels | cat   # SEARCH_ISSUES
 
 # GitLab
 glab issue list --search "<keywords>" --per-page=20 2>&1 | cat

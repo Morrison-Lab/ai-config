@@ -904,6 +904,34 @@ Flag two sentences in one div that give the same alias, and ask which concept ea
 `check-informal-definitions` accepts any name after "also called", so its pass is not evidence here.
 See [`informal-definitions`](../../shared/writing/informal-definitions.md#each-alias-names-the-same-concept-as-the-title) ([mcs#532](https://github.com/Morrison-Lab/mcs/pull/532)).
 
+## A term or general rule that an example or remark introduces
+
+Run this on a diff that touches an example, exercise, solution, or remark, or a `#thm-`, `#lem-`, `#cor-`, or `#prp-` div.
+A remark can be a `#rem-` div or a `.remark` div with no id.
+For an example, exercise, solution, or remark, name the definition or result that the div applies or comments on.
+Flag each sentence in the div that names a new term, or that would hold for every case rather than for the case at hand, unless a definition or result says it and the sentence links that div.
+Do not flag a rule that an exercise asks for or its solution derives when the next definition or result states that rule.
+In a theorem, lemma, corollary, or proposition, flag a new term, but not the rule the result states.
+`check-informal-definitions` knows only wordings such as "called *term*" and "A ... is ... when ..., and ... otherwise", so its pass is not evidence here.
+Checking that the sentence is true, linked, and cited does not answer whether it belongs in that div.
+See [`informal-definitions`](../../shared/writing/informal-definitions.md#examples-exercises-and-remarks-introduce-no-term-and-no-general-rule) ([mcs#562](https://github.com/Morrison-Lab/mcs/pull/562)).
+
+## A whole-site run whose findings nobody filed
+
+On a transcript, find each run of a check over existing content, such as `whole-tree`, `--path`, or a count of findings in several repositories.
+For each real finding that the session did not fix, look for the issue that it created or extended, linked in the same reply or PR body.
+Flag a count with no such issue, and a finding called a false alarm with no reason.
+See [`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md#file-what-a-whole-site-run-finds) ([gha#3163](https://github.com/Morrison-Lab/gha/issues/3163)).
+
+## A check that covers less or more than its rule
+
+On a diff that adds or edits a check (a hook, a `scripts/check-*.py`, a `gha` check), open the written rule that the check enforces.
+List the kinds of content the rule covers and the ones it exempts.
+Then read the check's code, not its description, and list what it reads and what it skips.
+Flag each difference that the check's documentation does not state with a reason, a skip as well as a false alarm.
+Flag a check that names no written rule.
+See [`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md#compare-the-check-with-its-rule) ([gha#3161](https://github.com/Morrison-Lab/gha/issues/3161)).
+
 ## Independent edits sharing a thread or PR
 
 On a transcript, check each new ask the session relays to a thread or pushes to a PR.

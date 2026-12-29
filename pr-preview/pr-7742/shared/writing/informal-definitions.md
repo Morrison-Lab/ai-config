@@ -52,7 +52,7 @@ For each hit from any pattern, find its enclosing div (search backward for the n
 Treat it as a **candidate** if:
 
 - it is **not** inside any `{#def-...}`/`{#thm-...}`/`{#lem-...}`/
-  `{#cor-...}` div at all (plain prose), **or**
+  `{#cor-...}`/`{#prp-...}` div at all (plain prose), **or**
 - it **is** inside such a div, but that div's id and heading name a *different* concept than the one this sentence defines (a second concept riding along inside another's definition).
 
 ## Confirming a candidate

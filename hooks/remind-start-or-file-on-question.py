@@ -66,7 +66,7 @@ RECURRENCE_RE = re.compile(
 
 # "file" must open its clause: "the config file that sets it" names a file.
 FILE_IT = re.compile(
-    r"(?:^|[.!;:,\n(]|\b(?:yes|yep|yeah|ok|okay|no|sure|please|just|and|then|so|also|instead|you should|let's|to)\b)"
+    r"(?:^|[.!;:,\n(]|\b(?:yes|yep|yeah|ok|okay|no|sure|please|just|and|then|so|also|instead|you should|let's)\b)"
     r" ?(?P<ask>file (?:it|that|this|them|these|those|both|all"
     r"|(?:an?|the|one) (?:[\w-]+ ){0,2}issues?|issues?)\b[^.!?\n]*(?P<end>[.!?\n]|$))", re.I)
 # The work itself, named after the ask: "file it and fix it", "file an issue, then open a PR".
@@ -75,7 +75,7 @@ START_TOO = re.compile(
     r"(?:on )?(?:it|that|this|them|these|those|both|now|right away|today)\b"
     r"|\b(?:start|begin|get started|go ahead|do both)(?= ?(?:[.!,;\n]|$))|\bgo ahead and (?!file)"
     r"|\b(?:open|send|write|make|start|and) (?:an? |the )?PRs?\b", re.I)
-DONT_START = re.compile(r"\b(?:don'?t|not|never|without)\s+\w+", re.I)
+DONT_START = re.compile(r"\b(?:don'?t|not|never|without)\b[^.!?,;\n]*", re.I)
 
 
 def file_only(prompt):

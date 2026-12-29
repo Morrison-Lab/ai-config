@@ -93,6 +93,7 @@ FILE_ONLY = [
     "file it, but don't start it",
     "file it. do not start it yet",
     "file it, not start it",
+    "file it and do not ever start it",
     "File a follow-up issue.",
     "you should file one issue per page",
     "file it. Start the lds page next.",
@@ -123,6 +124,8 @@ NOT_FILE_ONLY = [
     "Fix the CSS file that breaks the deck.",
     "There's a config file that sets the theme; change it to teal.",
     "never file it",
+    "No need to file it.",
+    "I don't want to file it.",
     "```\nfile it\n```\nwhat did that mean",
     RELAY.format("carry on", "Please file it."),
 ]

@@ -121,8 +121,8 @@ CAUSE = re.compile(
 # "failed: <error>", "failed with a 403", "failed (HTTP 403)", "refused as main moved".
 CAUSE_NEXT = re.compile(r"\s*(?::|\((?:HTTP\s+)?\d{3}\b|\(?(?:with|by|as|after)\b)", re.I)
 # The question that a Yes says the agent will ask, "I will ask what caused it", up to the end of its
-# sentence or its "because". Only this fixed opening counts: other words about what is to come may hold the cause.
-TO_ASK = re.compile(r"(?:\bnext\s+time\b|\bI(?:\s+will|'ll|\s+should|\s+am\s+going\s+to)?\s+ask\b)(?:(?![.?!]\s|\bbecause\b|\bdue\s+to\b)[^\n])*", re.I)
+# sentence or the start of a reason ("because", "due to", "since", ", as"). Only this fixed opening counts: other words about what is to come may hold the cause.
+TO_ASK = re.compile(r"(?:\bnext\s+time\b|\bI(?:\s+will|'ll|\s+should|\s+am\s+going\s+to)?\s+ask\b)(?:(?![.?!]\s|\b(?:because|due\s+to|since)\b|,\s+as\b)[^\n])*", re.I)
 HYPOTHETICAL = re.compile(r"\b(?:if|whether|unless)\b[^.!?\n]*\Z", re.I)
 
 # One sentence to a line, as no-packed-sentences-in-chat.py requires of a post.
@@ -167,7 +167,7 @@ def told_in_check(check):
 
     A No says why the user had to ask, and "next time" or "I will ask" opens a
     question for later, so neither reports a failure or gives its cause.
-    A "because" or "due to" after them does give one.
+    A reason after them, as in "because ...", does give one.
     """
     if check.group("verdict").lower() == "no":
         return " "

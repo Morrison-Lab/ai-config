@@ -640,7 +640,7 @@ The guard cannot see an indirect read, such as `np.info(f)`, so check for one wh
 
 `figure_theme_applies` counts a PR whose other changes only drop a local `+ theme_bw()` layer from figure code in `.qmd` files as infra
 (Ezra, 2026-12-29, of [rme#2079](https://github.com/Morrison-Lab/rme/pull/2079): "let's make figure formatting changes count as infra").
-Each hunk must equal its old text exactly once that layer is dropped, so a reindented line, a reworded label, a dropped geom, an added or swapped theme, a `theme_bw()` with arguments, or any prose change denies.
+Each hunk's new text must equal its old text exactly once that layer is dropped from the old text, so a reindented line, a reworded label, a dropped geom, an added or swapped theme, a `theme_bw()` with arguments, or any prose change denies.
 It reads the diff and not the path, since `_subfiles/*.qmd` also holds the book's text, data and analysis.
 
 `submodule_removal_applies` counts removing a submodule as infra

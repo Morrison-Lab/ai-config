@@ -173,6 +173,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" require-self-question-check.py",
+            "timeout": 10,
+            "script": "require-self-question-check.py",
+            "why": "Ezra 2026-12-28 (ai-config#7723): an answer to his question says whether the agent should have asked it itself, and how it will from now on. Prints the rule and the line's form when the prompt asks a question; the PreToolUse entry denies the reply that leaves it out (shared/workflow/ask-it-yourself-first.md)."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-extend-open-list.py",
             "timeout": 10,
             "script": "remind-extend-open-list.py",
@@ -1941,6 +1948,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" require-self-question-check.py",
+            "timeout": 10,
+            "script": "require-self-question-check.py",
+            "why": "Ezra 2026-12-28 (ai-config#7723): \"Anytime I ask you a question, your response should include whether you should have thought of that question yourself, and if so, how you will ask yourself those kinds of questions in the future.\" In a project thread, DENIES a post or reply after a user question until one says so, or when it says Yes with no link. Progress posts, a question back to the user and polite requests pass. Also DENIES a post, reply or edit that says the agent's own attempt was refused or failed and gives no cause. ALLOW_NO_SELF_QUESTION_CHECK=1 overrides. Fails open on parse trouble. See shared/workflow/ask-it-yourself-first.md."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-plaintext-secret-storage.py",
             "timeout": 10,
             "script": "no-plaintext-secret-storage.py",
@@ -2494,6 +2508,18 @@
             "timeout": 10,
             "script": "flag-rc-device-mismatch.py",
             "why": "Ezra, 2026-12-09: a brief named his Mac, and Remote Control folder picks kept landing on cf463-02 because the Mac served no folder. PreToolUse denies start_remote_control when the brief names one computer and the folder path belongs to another (/Users/ is the Mac, /home/ a cf463 box); PostToolUse adds context when the answer names only computers the brief did not. See shared/workflow/lab-operating-rules.md#remote-control. Fails open on any parse trouble."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__hearthbot__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" require-self-question-check.py",
+            "timeout": 10,
+            "script": "require-self-question-check.py",
+            "why": "ai-config#7723: a complete self-question check settles the question only once its post has gone out, since another hook may refuse the post after the PreToolUse entry passes it. Never blocks."
           }
         ]
       }

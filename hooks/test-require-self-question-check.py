@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""Tests for hooks/require-self-question-check.py; optional arg: hook path."""
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "require-self-question-check.py")
+SENTENCES = os.path.join(os.path.dirname(os.path.realpath(__file__)), "no-packed-sentences-in-chat.py")
+POST = "mcp__hearthbot__post_message"
+
+
+def wake(*parts):
+    """A wake as hearthbot delivers it: each part is markup, or the text of the user's new message."""
+    body = "".join(part if part.startswith("<") else message(part) for part in parts)
+    return f'<wake reason="mention"><project id="chan_x" type="project"><thread ts="cmsg_a">{body}</thread></project></wake>'
+
+
+def message(text, trigger="true", trust="principal"):
+    """One message of a wake."""
+    return f'<message trigger="{trigger}" from="human" trust="{trust}" author="Ezra" id="cmsg_x">{text}</message>'
+
+
+# Two questions Ezra asked on the day of the rule.
+WHY = wake("Why didn't you get it right the first time?")
+WHERE = wake("where's the session")
+QUEUED = "A message arrived in the bound thread while you were working:\n" + WHY
+OLD = message("Why didn't you get it right the first time?", trigger="false")
+LATER = wake(OLD, "merge it")
+LATER_CI = wake(OLD, '<event source="github">CI passed</event>')
+TAP = wake('Chose "Merge it" on the decision card asking "lds#1 is ready.\nShould I merge it?"')
+HANDBACK = f'<agent-message from="a1">The fixture is {WHY}</agent-message>'
+CI = '<wake reason="external-event"><event source="github">why did CI fail?</event></wake>'
+COORDINATOR = '<coordinator-relay><relay from="coordinator">Can this be folded in?</relay></coordinator-relay>'
+NOTICE = "<task-notification><result>Is it clean? Yes.</result></task-notification>"
+BARE = "I started the thread before reading the rules."
+ASKED = "\nShould I have asked myself this? "
+NO = BARE + ASKED + "No: only you know which one you meant."
+YES = (BARE + "\n**Should I have asked myself this?** Yes: the refusal was a sign. Next time a call is "
+       "refused, I ask what should have told me, in [the rule](https://github.com/o/r/pull/1).")
+YES_NO_LINK = BARE + ASKED + "Yes: I will be more careful from now on."
+
+# (name, prompts and posts in order, the post judged, denied?, options); a post in
+# the list is a (text, update_type) pair of a post that went out; a third item names another
+# tool, and a fourth another event.
+CASES = [
+    ("an answer with no check denies", [WHY], BARE, True, {}),
+    ("a question with no question mark denies", [WHERE], BARE, True, {}),
+    ("a CI wake keeps it owed", [WHY, CI], BARE, True, {}),
+    ("a coordinator's message keeps it owed", [WHY, COORDINATOR], BARE, True, {}),
+    ("an instruction before the reply keeps it owed", [WHY, wake("merge it")], BARE, True, {}),
+    ("a progress post, then a wake, keeps it owed", [WHY, ("Looking.", "progress"), CI], BARE, True, {}),
+    ("a No with a reason passes", [WHY], NO, False, {}),
+    ("a No with a short reason passes", [WHY], BARE + ASKED + "No: only you know.", False, {}),
+    ("a Yes whose only link is in a code span denies", [WHY],
+     YES_NO_LINK + " See `https://x.org/a`.", True, {}),
+    ("a No with no reason denies", [WHY], BARE + ASKED + "No.", True, {}),
+    ("a No whose next paragraph is something else denies", [WHY],
+     BARE + ASKED + "No.\n\nThe pull request is ready for you now.", True, {}),
+    ("a Yes with a link passes", [WHY], YES, False, {}),
+    ("a Yes with no link denies", [WHY], YES_NO_LINK, True, {}),
+    ("a Yes with a link only in the next paragraph denies", [WHY],
+     YES_NO_LINK + "\n\nPR: https://github.com/o/r/pull/2", True, {}),
+    ("a Partly with no link denies", [WHY], YES_NO_LINK.replace("Yes", "Partly"), True, {}),
+    ("a check in a code span denies", [WHY], BARE + "\n`Should I have asked myself this? No: only you know it.`",
+     True, {}),
+    ("a check in double quotes denies", [WHY],
+     BARE + ' Write "Should I have asked myself this? No: only you know it."', True, {}),
+    ("a check in curly quotes denies", [WHY],
+     BARE + " Write \u201cShould I have asked myself this? No: only you know it.\u201d", True, {}),
+    ("a check in an indented block denies", [WHY],
+     BARE + "\n\n    Should I have asked myself this? No: only you know it.", True, {}),
+    ("the other word order passes", [WHY], NO.replace("asked myself this", "thought of that question myself"),
+     False, {}),
+    ("a progress post passes", [WHY], BARE, False, {"kind": "progress"}),
+    ("a question back to the user passes", [WHY], "Which repo do you mean?", False, {"kind": "needs_you"}),
+    ("a needs_you post that asks nothing denies", [WHY], "It waits for your merge.", True, {"kind": "needs_you"}),
+    ("a post after the check passes", [WHY, (NO, "result")], BARE, False, {}),
+    ("a refused post settles nothing", [WHY, (NO, "result", POST, "PreToolUse")], BARE, True, {}),
+    ("another person's question passes", [wake(message("why did it fail?", trust="peer"))], BARE, False, {}),
+    ("a tap on a card asks nothing", [TAP], BARE, False, {}),
+    ("a wake quoted by an agent asks nothing", [HANDBACK], BARE, False, {}),
+    ("a wake with a reminder after it asks", [WHY + "\n<system-reminder>Fired at 1 PM.</system-reminder>"], BARE, True, {}),
+    ("a No that quotes its reason passes", [WHY], BARE + ASKED + 'No: "only you know that".', False, {}),
+    ("a needs_you post whose only question is the check denies", [WHY], YES_NO_LINK, True, {"kind": "needs_you"}),
+    ("a new question after the check denies", [WHY, (NO, "result"), WHERE], BARE, True, {}),
+    ("history in an instruction's wake asks nothing", [WHY, (NO, "result"), LATER], "Merged.", False, {}),
+    ("history in an event's wake asks nothing", [WHY, (NO, "result"), LATER_CI], "Merged.", False, {}),
+    ("a Yes with a relative link passes", [WHY], YES.replace("https://github.com/o/r/pull/1", "shared/x.md"), False, {}),
+    ("a quoted earlier check denies", [WHY], BARE + "\n> Should I have asked myself this? No: only you know that.",
+     True, {}),
+    ("a wake with no words of the user's passes", [CI], BARE, False, {}),
+    ("a coordinator's question passes", [COORDINATOR], BARE, False, {}),
+    ("another tool passes", [WHY], BARE, False, {"tool": "mcp__hearthbot__react"}),
+    ("a reply with no check denies", [WHY], BARE, True, {"tool": "mcp__hearthbot__reply"}),
+    ("an update_message with no check denies", [WHY], BARE, True, {"tool": "mcp__hearthbot__update_message"}),
+    ("an edit owes no check", [WHY], BARE, False, {"tool": "mcp__hearthbot__edit_message"}),
+    ("a check edited in settles it", [WHY, (NO, None, "mcp__hearthbot__edit_message")], BARE, False, {}),
+    ("bare text in a project thread asks nothing", ["Is it clean?"], BARE, False, {}),
+    ("no idea why passes", [], "My push failed. No idea why yet.", False, {}),
+    ("an error code in parentheses passes", [], "My push failed (HTTP 403).", False, {}),
+    ("a causeless failure in an edit denies", [], "My second push failed.", True,
+     {"tool": "mcp__hearthbot__edit_message"}),
+    ("a question about the failure is no cause", [], "My first try was refused. Why did that happen?", True, {}),
+    ("that is why passes", [], "It had no Intake line, and that's why my first try was refused.", False, {}),
+    ("a cause inside the check passes", [],
+     "My first try was refused." + ASKED + "Yes: I had not read the rules, in [them](https://x.org/a).", False, {}),
+    ("a failure inside the check needs a cause", [],
+     BARE + ASKED + "Yes: my first try was refused, so next time I read [them](https://x.org/a).", True, {}),
+    ("a why inside the check is no cause", [],
+     "My first try was refused." + ASKED + "No: only you know why.", True, {}),
+    ("a reason inside a No check is no cause", [],
+     "My first try was refused." + ASKED + "No: only you know the reason.", True, {}),
+    ("what a Yes check will ask is no cause", [], "My first try was refused." + ASKED
+     + "Yes: the refusal. Next time a call is refused, I ask what caused it, in [it](https://x.org/a).", True, {}),
+    ("what a Yes check that repeats the failure will ask is no cause", [], "My first try was refused." + ASKED
+     + "Yes: my first try was refused. Next time, I ask what caused it, in [it](https://x.org/a).", True, {}),
+    ("a No check that repeats the failure gives no cause", [],
+     "My first try was refused." + ASKED + "No: my first try was refused; only you know the reason.", True, {}),
+    ("a failure and its cause inside a No check pass", [],
+     BARE + ASKED + "No: my first try was refused because of an outage.", False, {}),
+    ("a cause with a curly apostrophe passes", [], "My push failed. I didn\u2019t read the log.", False, {}),
+    ("an unknown cause with a curly apostrophe passes", [], "My push failed. I don\u2019t know yet.", False, {}),
+    ("an error in a code span passes", [], "My push failed (`HTTP 403`).", False, {}),
+    ("an error in quotes passes", [], 'My push failed ("HTTP 403").', False, {}),
+    ("a cause in quotes passes", [], 'My push failed. The log says "missing token".', False, {}),
+    ("a question in a queued wake is recorded", [QUEUED], BARE, True, {}),
+    ("a refusal with no cause denies", [], "My first try was turned down, so I started it again.", True, {}),
+    ("a causeless failure in a progress post denies", [], "My second push failed. Trying again.", True,
+     {"kind": "progress"}),
+    ("a causeless thread start denies", [], "My first attempt to start the thread was refused.", True, {}),
+    ("a refusal told in the past perfect denies", [], "My first try had been refused.", True, {}),
+    ("a failure told in the past perfect denies", [], "My first try had failed.", True, {}),
+    ("a refusal of the agent denies", [], "I was refused on the first try.", True, {}),
+    ("a refusal with its cause passes", [], "My first start was refused because it had no Intake line.", False, {}),
+    ("a cause in the next sentence passes", [], "My first start was refused.\nI hadn't read what it needs.", False, {}),
+    ("an unknown cause passes when said", [], "My push failed. I do not know why yet.", False, {}),
+    ("a cause after since passes", [], "My push was rejected since main had moved.", False, {}),
+    ("a cause after a colon passes", [], "My push was rejected: non-fast-forward.", False, {}),
+    ("a cause after with passes", [], "My first call failed with a 403.", False, {}),
+    ("an unknown cause passes in other words", [], "My push failed. I don't know yet; reading the log.", False, {}),
+    ("a semicolon is no cause", [], "My first try was refused; I tried again.", True, {}),
+    ("a parenthesis is no cause", [], "My push failed (again).", True, {}),
+    ("a colon and the error passes", [], "My push failed: HTTP 403.", False, {}),
+    ("a failure told with when denies", [], "When I ran it, my push failed.", True, {}),
+    ("a hypothetical failure passes", [], "If my push failed, rerun it.", False, {}),
+    ("another first call passes", [], "In the test, the first call failed.", False, {}),
+    ("someone else's failure passes", [], "The lint check failed on main.", False, {}),
+    ("a post about a failure passes", [], "My post about the failed build is up.", False, {}),
+    ("a post that reports another failure passes", [], "My post says the CI job failed.", False, {}),
+    ("a quoted refusal passes", [], "> my first try was refused\n\nMerged.", False, {}),
+    ("the override passes", [WHY], BARE, False, {"env": {"ALLOW_NO_SELF_QUESTION_CHECK": "1"}}),
+]
+QUESTIONS = ["did you push it", "when will this be done", "which PR was that", "is the PR merged",
+             "did the check pass", "how did that get through review", "ok so what's next",
+             "should we merge it", "It failed. Why?", "can you tell me why it failed?", "could you explain that?",
+             "what happened", "did ci pass", "has Ezra replied", "is CI green", "who owns this", "how come it failed",
+             "what about the other repos", "what time is the meeting", "what branch is this on",
+             "what does this do", "Did you push it, please?", "What changed is the config?", "is that ok?", "did the deploy go ok?"]
+NOT_QUESTIONS = ["What I want is the shorter page.", "What you need is this file.",
+                 "What changed is the configuration.", "What matters is the wording.",
+                 "What the page needs is our macro.",
+                 "merge 2196", CI, "Do the P2s next.", "When it is clean, merge it.", "What I want is a shorter page.",
+                 "what a mess. fix it.", "Where possible, reuse the helper.", "How it works now is fine; merge it.",
+                 "how about you just merge it", "can you push that?", "do you mind merging it?", "Merge it, ok?", "please document why we chose this",
+                 "can you rename why.md to reason.md?", "Why not.", "is fine by me",
+                 "> why did it fail?\n\nmerge it", "run `why?` then merge", COORDINATOR, NOTICE,
+                 "<system-reminder>Is it clean?</system-reminder>\nmerge it"]
+
+
+def run(payload, folder, project, env=None, hook=HOOK):
+    """The hook's stdout for one payload."""
+    environ = {k: v for k, v in os.environ.items()
+               if k not in ("CLAUDE_CODE_PROJECTS_SESSION", "CLAUDE_CODE_ENTRYPOINT")}
+    environ.update({"AI_CONFIG_LEDGER_DIR": folder, **({"CLAUDE_CODE_PROJECTS_SESSION": "1"} if project else {})})
+    done = subprocess.run([sys.executable, hook], input=payload if isinstance(payload, str) else json.dumps(payload),
+                          capture_output=True, text=True, encoding="utf-8", timeout=20, env={**environ, **(env or {})})
+    assert done.returncode == 0, done.stderr
+    return done.stdout.strip()
+
+
+def prompt(text):
+    """A UserPromptSubmit payload."""
+    return {"hook_event_name": "UserPromptSubmit", "session_id": "s-1", "prompt": text}
+
+
+def post(text, kind="result", tool=POST, event="PostToolUse"):
+    """A payload for a post."""
+    return {"hook_event_name": event, "session_id": "s-1", "tool_name": tool,
+            "tool_input": {"text": text, "update_type": kind}}
+
+
+def denies(events, text, kind="result", tool=POST, env=None):
+    """True when the hook denies this post after these events."""
+    with tempfile.TemporaryDirectory() as folder:
+        for event in events:
+            run(prompt(event) if isinstance(event, str) else post(*event), folder, True)
+        out = run(post(text, kind, tool, "PreToolUse"), folder, True, env)
+    if not out:
+        return False
+    answer = json.loads(out)["hookSpecificOutput"]
+    assert answer["permissionDecisionReason"], "a deny needs a reason"
+    return answer["permissionDecision"] == "deny"
+
+
+def main():
+    """Run every case and report the count."""
+    results = [(name, denies(events, text, **kw) == want) for name, events, text, want, kw in CASES]
+    with tempfile.TemporaryDirectory() as folder:
+        for want, texts in ((True, QUESTIONS), (False, NOT_QUESTIONS)):
+            for text in texts:
+                out = run(prompt(text), folder, False)
+                results.append((f"question={want}: {text[:50]!r}", ("Should I have asked myself this?" in out) == want))
+        run(prompt(WHY), folder, False)
+        results.append(("a terminal question owes nothing", run(post(BARE, event="PreToolUse"), folder, True) == ""))
+        spec = importlib.util.spec_from_file_location("hook", HOOK)
+        hook = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook)
+        results.append(("a missing message file still gives the form", hook.FORM in hook.message("no-such-file")))
+        for blank_form in (hook.NO_FORM, hook.YES_FORM):
+            results.append((f"the form with its blanks unfilled settles nothing: {blank_form.splitlines()[1]!r}",
+                            denies([WHY], blank_form)))
+            form = blank_form.replace("<link>", "<https://github.com/o/r/issues/1>").replace(
+                "<the rule, check or issue>", "the rule").replace("<reason>", "only you knew").replace(
+                "<the sign I missed>", "the refusal was the sign").replace("<when>", "a call is refused").replace(
+                "<the general question>", "what it requires")
+            name = f"the filled form settles, and the sentence hook passes it: {form.splitlines()[1]!r}"
+            results.append((name, not denies([WHY], form) and not run(
+                post(form, event="PreToolUse"), folder, True, hook=SENTENCES)))
+        results.append(("the sentence hook denies a form on one line", bool(run(
+            post(hook.YES_FORM.replace("\n", " "), event="PreToolUse"), folder, True, hook=SENTENCES))))
+        blocked = os.path.join(folder, "file")
+        open(blocked, "w", encoding="utf-8").close()
+        results.append(("a record that cannot be written still reminds",
+                        "Should I have asked myself this?" in run(prompt(WHY), blocked, True)))
+        results.append(("bad input fails open", run("not json", folder, False) == ""))
+        nameless = {**post(BARE, event="PreToolUse"), "session_id": ""}
+        results.append(("no session id fails open", run(nameless, folder, True) == ""))
+    failed = [name for name, ok in results if not ok]
+    for name in failed:
+        print(f"FAIL: {name}")
+    print(f"{len(results) - len(failed)}/{len(results)} passed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

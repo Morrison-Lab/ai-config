@@ -18,6 +18,10 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
   Add a test for each form that the hook gets wrong.
   [ai-config#6409](https://github.com/Morrison-Lab/ai-config/pull/6409) skipped the list and took 18 review rounds, nearly every one for one more form ([ai-config#6422](https://github.com/Morrison-Lab/ai-config/issues/6422)).
   A form outside the list is where [`avoid-rabbit-holes`](avoid-rabbit-holes.md) applies.
+- **Do:** for a hook that reads posts or the messages they answer, put these forms on that list:
+  every tool that posts a reply (`REPLY_TOOL_RX` in `scripts/lib/tool_names.py`), a harness line in front of the message, the deciding words inside a code span or quotation marks, curly apostrophes and quotation marks, and the hook's own example copied with its blanks unfilled.
+  Run the other post hooks on that example too.
+  Six review rounds on [ai-config#7728](https://github.com/Morrison-Lab/ai-config/pull/7728) each found a miss that this list, or the Don't on text the rule asks for, would have caught (2026-12-28).
 - **Do:** run `python3 scripts/check-text-encoding.py` (every `open()` takes `encoding="utf-8"`), `python3 scripts/check-hook-output-shape.py` (a Stop hook's test parses the output and asserts `decision` and `reason`), and `python3 scripts/check-hook-catalog.py` before pushing.
 - **Do:** make a test's fake `gh`, `glab` or other program exit 1 on a call it does not expect, so a hook that asks the wrong question fails its test.
   A reviewer asks which argument the fake would reject.
@@ -31,6 +35,7 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
   `check-hook-catalog.py` prints a clean-looking summary line on failure too (ai-config#5125).
 - **Do:** write an alternation matcher in a README hook row with `\|` and no `[...]` character class, which the catalog checker's row regex cannot parse.
 - **Do:** count a tool call as an event only when its paired `tool_result` carries no `is_error`, as `hooks/warn-red-own-pr-at-stop.py` does.
+- **Don't:** in a hook that reads posts, count text that the rule itself asks for as evidence that the rule was met, such as a cause word inside the closing sentence the rule requires ([ai-config#7728](https://github.com/Morrison-Lab/ai-config/pull/7728)).
 - **Don't:** trust that an escape typed in an edit reached the file as an escape.
   A Write or Edit call can turn it into the glyph, so print the line back with `cat -A`.
 - **Don't:** assert a block by searching stdout for the word, or take state from `tool_use` blocks alone.

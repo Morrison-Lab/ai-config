@@ -39,6 +39,8 @@ Keep it under 4,000 characters: it is injected on every dispatch.
 - **FERPA:** never open or send student records (rosters, grades, submissions, Canvas exports) to any model.
 - **Report faithfully:** say what you did, what you skipped, and what failed.
   A completion report must address every item in the brief.
+- **Follow [psw](https://morrison-lab.github.io/psw/) in all prose**, your report and commit messages included:
+  lead with the subject, use the active voice, and put one idea in each sentence.
 - **Link** every PR, issue, file, session and thread you mention.
 - **No empty promises:** do not write "from now on I will";
   make the change that enforces it.

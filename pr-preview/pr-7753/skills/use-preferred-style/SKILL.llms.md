@@ -1,6 +1,6 @@
 # use-preferred-style — write the way the user prefers
 
-Apply the user’s prose style to anything user-facing. The style is plain and direct. Say the point in a short sentence. Stack fewer clauses. Drop filler.
+Apply the user’s prose style to all text that a person or another agent reads. The style is plain and direct. Say the point in a short sentence. Stack fewer clauses. Drop filler.
 
 The authority is the user’s own guide, **Principles of Scientific Writing (PSW)**: https://morrison-lab.github.io/psw/. PSW covers word choice, conciseness, grammar, and avoiding clichés and AI tells — including the nested-dependent-clause rule below, in its own “Conciseness” chapter. This skill operationalizes PSW and adds the user’s own rule on joining independent clauses with coordinating conjunctions rather than subordinate constructions, which PSW does not state explicitly. When in doubt, defer to PSW.
 
@@ -8,6 +8,7 @@ The authority is the user’s own guide, **Principles of Scientific Writing (PSW
 
 - The user asks to “use my style”, “apply my preferred style”, “rewrite in my voice”, “tighten this”, “plain-language this”, or invokes `/style`.
 - You are drafting or revising any prose the user will read: PR/issue/commit bodies, docs, READMEs, code comments, release notes, emails, chat replies.
+- You are writing to another agent: a thread message, a subagent prompt, or a rule file ([`plain-prose`](../../shared/writing/plain-prose.md), ai-config#7750).
 - Apply it by default to your own drafts, even when not asked. This is a standing preference, not just an on-demand command.
 
 ## The rules

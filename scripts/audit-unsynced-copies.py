@@ -52,12 +52,17 @@ CONSUMERS = f"repos/{OWNER}/macros/contents/data/consumers.csv"
 SUFFIXES = (".R", ".css", ".html", ".jl", ".js", ".lua", ".mjs", ".py", ".rkt", ".scss", ".sh")
 SKIP = re.compile(r"^\.github/workflows/|(?:^|/)(?:_extensions|vendor|node_modules|shared/vendored)/")
 MIN_BYTES = 400
+TIMEOUT_SECONDS = 60
 
 
 def fetch(path):
     """The body of a GitHub API path, raw for a file, or None when it cannot be read."""
-    done = subprocess.run(["gh", "api", "-H", "Accept: application/vnd.github.raw+json", path],
-                          capture_output=True, encoding="utf-8")
+    try:
+        done = subprocess.run(["gh", "api", "-H", "Accept: application/vnd.github.raw+json", path],
+                              capture_output=True, encoding="utf-8", timeout=TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired:
+        print(f"could not read {path}: no answer in {TIMEOUT_SECONDS} seconds", file=sys.stderr)
+        return None
     if done.returncode == 0:
         return done.stdout
     if "HTTP 404" not in done.stderr:
@@ -121,7 +126,7 @@ def default_repos():
     try:
         rows = csv.DictReader((fetch(CONSUMERS) or "").splitlines())
         return [row["repository"].rpartition("/")[2] for row in rows if row["repository"]]
-    except (OSError, LookupError) as err:
+    except (OSError, ValueError, LookupError, csv.Error) as err:
         print(f"could not read {CONSUMERS}: {type(err).__name__}: {err}", file=sys.stderr)
         return []
 

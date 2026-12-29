@@ -120,6 +120,7 @@ Search the open issues of `Morrison-Lab/ai-config` and `Morrison-Lab/gha` for th
 File one issue in `Morrison-Lab/ai-config` for the rows that no issue covers, not one for each file.
 An exit status of 2 means that some repositories were not read:
 the rows printed still hold, so file them, and name the unread repositories in the issue and the report.
+When it says "Read no repository", there is nothing to file: report that the audit did not run, with the reason it printed.
 
 - **Do:** open two of the copies before you file a row whose copies all differ, since files with the same name can be unrelated.
 - **Don't:** copy the newest version over the others by hand.

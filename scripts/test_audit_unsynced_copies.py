@@ -4,6 +4,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import subprocess
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -109,6 +110,17 @@ class UnsyncedCopies(unittest.TestCase):
                 contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(audit.main(["mds"]), 2)
             self.assertEqual(audit.main([]), 2)
+
+    def test_a_request_that_never_answers_counts_as_unread(self):
+        hung = subprocess.TimeoutExpired("gh", 60)
+        with mock.patch.object(audit.subprocess, "run", side_effect=hung):
+            self.assertIsNone(audit.fetch("repos/x"))
+            self.assertIsNone(audit.read_repo("a"))
+
+    def test_a_consumer_list_that_is_not_text_reads_no_repository(self):
+        bad = UnicodeDecodeError("utf-8", b"x", 0, 1, "bad byte")
+        with mock.patch.object(audit, "fetch", side_effect=bad):
+            self.assertEqual(audit.default_repos(), [])
 
     def test_a_manifest_with_no_source_repository_comes_from_qwt(self):
         self.assertEqual(audit.home_of({"path": "x.lua", "source_repo": None}), "qwt")

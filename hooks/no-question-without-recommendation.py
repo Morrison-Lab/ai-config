@@ -40,7 +40,7 @@ CARD_TOOL = re.compile(r"^mcp__hearthbot__request_decision$")
 
 QUOTED = re.compile(
     r"```.*?```|`[^`\n]*`|^[ \t]*>[^\n]*|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d", re.S | re.M)
-SENT = re.compile(r"(?<!\b[A-Z][a-z]\.)(?<=[?.!])\s+|\n+")
+SENT = re.compile(r"(?<!\b[A-Z][a-z]\.)(?<=[?.!])[*_)\]]*\s+|\n+")
 
 DECISION = re.compile(
     r"\b(?:should|shall)\s+(?:I|we)\b(?!\s+have\b)"
@@ -92,7 +92,7 @@ def text_problem(tool_input: dict):
         return None
     bare = QUOTED.sub(" ", text)
     sentences = SENT.split(bare)
-    questions = [s for s in sentences if s.strip().rstrip("!").endswith("?")]
+    questions = [s for s in sentences if s.strip().rstrip("!*_)] ").endswith("?")]
     asks = [s for s in questions if DECISION.search(s)]
     # A recommendation is a statement: "Do you recommend X?" states none.
     statements = " ".join(s for s in sentences if s not in questions)

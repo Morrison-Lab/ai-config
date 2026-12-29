@@ -66,6 +66,9 @@ when you add a row here, add the name there too ([ai-config#7706](https://github
 
 ### 0. Intake a reported concern
 
+A request that states a principle on psw, psc, or pdv asks for a rule in the guide and a fix to its passages:
+make both, per [`guide-issue-rule-and-fix`](../../shared/workflow/guide-issue-rule-and-fix.md).
+
 When the request reports a problem in a notes repo (a wrong claim, a confusing passage, a broken figure) rather than sending new content, run the intake pass in [`triage-new-asks`](../../shared/workflow/triage-new-asks.md) before editing: check the concern against the rendered page and its source, file each real concern as an issue in that repo, triage it against the repo's open issues and PRs, and let it preempt work in progress only if it is `P1`.
 
 ### 1. Identify Target Repository and Topic

@@ -932,6 +932,15 @@ Flag each difference that the check's documentation does not state with a reason
 Flag a check that names no written rule.
 See [`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md#compare-the-check-with-its-rule) ([gha#3161](https://github.com/Morrison-Lab/gha/issues/3161)).
 
+## A style-guide issue closed with only a rule or only a fix
+
+On a PR in psw, psc, or pdv that closes an issue, read the issue.
+When it states a principle that would help someone who works on another project, look for both changes:
+a rule in the guide, and a fix to the passages that the issue names.
+Each may be in this PR, in an earlier one, or already in the guide.
+Flag a closed issue that lacks one of them with no words of Ezra's that leave it out.
+See [`guide-issue-rule-and-fix`](../../shared/workflow/guide-issue-rule-and-fix.md) ([#7720](https://github.com/Morrison-Lab/ai-config/issues/7720)).
+
 ## Independent edits sharing a thread or PR
 
 On a transcript, check each new ask the session relays to a thread or pushes to a PR.

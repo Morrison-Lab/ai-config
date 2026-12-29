@@ -100,6 +100,9 @@ started until steps 4, 6, 6b/7, and 8 have completed: the live claim, isolated
 worktree and branch, and draft PR are the observable start of work.
 Investigation or triage alone is preparatory work, not an active implementation.
 
+An issue on a style guide (psw, psc, or pdv) that states a principle asks for a rule in the guide and a fix to its passages:
+make both, per [`guide-issue-rule-and-fix`](../../shared/workflow/guide-issue-rule-and-fix.md).
+
 ### 4. Check the issue isn't already in-flight
 
 Before claiming or branching, confirm no other session is already on this issue or holding it.

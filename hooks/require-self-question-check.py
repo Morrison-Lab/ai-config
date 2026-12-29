@@ -97,10 +97,12 @@ CODE = re.compile(r"^ {0,3}(```|~~~).*?^ {0,3}\1[^\n]*$|`[^`\n]*`|^ {0,3}>[^\n]*
 # A blank of the form left as it was, such as "<reason>"; "<https://...>" is a link.
 BLANK = re.compile(r"<(?!https?:)[^<>\n]*>")
 LINK = re.compile(r"https?://\S+|\]\([^)\s]+\)")
-# A question sentence that ends in its link, as in "I ask X, in [#1](link)", which says neither what the link
-# is nor what it does (#7749). It counts only when no other link in the check names what was changed, so
+# A sentence that opens with "I ask", or with a lead such as "Next time a call is refused, I ask", and whose link
+# follows "in" or "via" and ends the line: "I ask X, in [#1](link)" says neither what the link is nor what it
+# does (#7749). "I changed what applies when I ask for X in [it](link)" is no such sentence. It counts only when no other link in the check names what was changed, so
 # "I will ask the reviewer in [the PR](link)" may stand beside a full answer.
 BARE_IN_LINK = re.compile(
+    r"(?:^|(?<=[.?!:])(?=[ \t*_]))[ \t*_-]*(?:(?!I\b)\w[^.?!:\n]*,\s+)?"
     r"\bI(?:\s+will|'ll|\s+should|\s+am\s+going\s+to)?\s+ask\b(?:(?![.?!]\s)[^\n])*?"
     r"[\s(*_](?:in|via)\s+(?:\w+\s+){0,2}[*_]*(?:\[[^\[\]\n]*\]\([^)\s]+\)|<?https?://\S+)[.;)>*_\s]*$", re.I | re.M)
 
@@ -225,7 +227,7 @@ def check_problem(text):
                 "time; change the rule or check, or file the issue, and link it")
     if match.group("verdict").lower() != "no" and not LINK.search(
             BARE_IN_LINK.sub(" ", CODE.sub(" ", rest).replace(chr(0x2019), "'"))):
-        return ("its check links something only at the end of \"I ask ..., in [link]\", which does not say what you changed; say in full sentences "
+        return ("its check links something only at the end of \"I ask ..., in [link]\" or \"via [link]\", which does not say what you changed; say in full sentences "
                 "what you changed, how it will act, and whether it works yet")
     return None
 

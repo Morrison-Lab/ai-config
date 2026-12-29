@@ -157,6 +157,9 @@ CASES = [
     ("an as after what a Yes check will ask passes", [], "My first try was refused." + ASKED
      + "Yes: the refusal.\nI will ask for a new token, as the old one was missing.\nI added that to [it](https://x.org/a).",
      False, {}),
+    ("a change line that mentions asking passes", [WHY], BARE + ASKED
+     + "Yes: the refusal.\nI will ask what a merge needs before I post.\n"
+     "I changed the step that applies when I ask for a merge word in [the merge rule](https://x.org/a).", False, {}),
     ("a Yes that ends via a bare link denies", [WHY], BARE + ASKED
      + "Yes: the refusal.\nI will ask what it needs, via [the rule](https://x.org/a).", True, {}),
     ("a cause before a will in the same sentence passes", [], "My first try was refused." + ASKED

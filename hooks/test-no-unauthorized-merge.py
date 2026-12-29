@@ -2595,6 +2595,31 @@ _ft_case("a theme_bw drop that also drops a geom is content", "BLOCK", _FT_BASE,
          _FT_HEAD.replace(' +\n  geom_point()', ""))
 _ft_case("a theme_bw drop that adds another theme is content", "BLOCK", _FT_BASE,
          _FT_HEAD.replace('"x")', '"x") +\n  theme_minimal()'))
+_ft_case("a theme_bw drop that also reindents another line is content", "BLOCK", _FT_BASE,
+         _FT_HEAD.replace("  geom_point()", "    geom_point()"))
+_ft_case("theme_bw text cut from a label string is content", "BLOCK",
+         '```{r}\np +\n  labs(title = "p + theme_bw()")\n```\n', '```{r}\np +\n  labs(title = "p")\n```\n')
+_ft_case("theme_bw text cut from a sentence is content", "BLOCK",
+         "Add + theme_bw() to the plot.\n", "Add to the plot.\n")
+_ft_case("a one-line theme_bw layer is content", "BLOCK",
+         "```{r}\nggplot(d) + theme_bw()\n```\n", "```{r}\nggplot(d)\n```\n")
+_ft_case("a wrapped sentence ending in a plus is content", "BLOCK",
+         "Set the theme with a trailing plus +\ntheme_bw()\n", "Set the theme with a trailing plus\n")
+_ft_case("a layer in a Python chunk is content", "BLOCK",
+         "```{python}\np +\n  theme_bw()\n```\n", "```{python}\np\n```\n")
+_ft_case("a layer in a plain code fence is content", "BLOCK",
+         "```\np +\n  theme_bw()\n```\n", "```\np\n```\n")
+_move_case("a figure-theme diff cut short is content", "BLOCK", [_FT_P], {
+    (_L, 15, "diff"): f"diff --git a/{_FT_P} b/{_FT_P}\nindex 1..2 100644\n--- a/{_FT_P}\n+++ b/{_FT_P}\n"
+                      "@@ -1,5 +1,4 @@\n ```{r}\n-p +\n-  theme_bw()\n+p\n ```\n",
+    (_L, _FT_P, TEST_HEAD_SHA): "```{r}\np\n```\n"})
+_ft_case("a layer-shaped line after a chunk ends is content", "BLOCK",
+         "```{r}\np\n```\nSet the theme with a trailing plus +\ntheme_bw()\n",
+         "```{r}\np\n```\nSet the theme with a trailing plus\n")
+_ft_case("two layers in one chunk are infra", "allow",
+         "```{r}\np +\n  theme_bw()\nq +\n  theme_bw()\n```\n", "```{r}\np\nq\n```\n")
+_ft_case("a layer in a chunk and one after it is content", "BLOCK",
+         "```{r}\np +\n  theme_bw()\n```\nSee plus +\ntheme_bw()\n", "```{r}\np\n```\nSee plus\n")
 _ft_case("a theme_bw swapped for another theme is content", "BLOCK", _FT_BASE,
          _FT_BASE.replace("theme_bw", "theme_minimal"))
 _ft_case("a theme_bw added is content", "BLOCK", _FT_HEAD, _FT_BASE)

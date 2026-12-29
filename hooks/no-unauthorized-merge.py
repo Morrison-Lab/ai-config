@@ -22,7 +22,9 @@ changes only Quarto filter lists besides (quarto_filters_applies,
 ai-config#6309), or that adds a shared site script copied from
 Morrison-Lab/qwt with its post-render entry (site_script_applies,
 ai-config#7068), or that otherwise changes only Python docstrings
-(docstring_only_applies, ai-config#6630).
+(docstring_only_applies, ai-config#6630), or that only drops local
+`theme_bw()` layers from R chunks in .qmd files (figure_theme_applies,
+ai-config#7751).
 """
 from __future__ import annotations
 
@@ -3980,25 +3982,50 @@ def docstring_only_applies(target: str, number: int, paths: set, head_sha: str) 
 # formatting changes count as infra". The grant stays narrow, since a path
 # match on `_subfiles/*.qmd` would also pass a change to the book's text, data
 # or analysis. The guard reads the diff: each hunk of a changed `.qmd` file
-# must read the same once a `+ theme_bw()` layer is dropped from its old text
-# and whitespace is collapsed, and its new text must hold no `theme_bw()`.
+# must equal its new text exactly once a `+ theme_bw()` layer (with the
+# whitespace before it) is dropped from its old text, and its new text must
+# hold no `theme_bw()`, so an unrelated reindent denies too. The changed lines
+# must also sit in an R chunk of the head file, which closes the family of
+# prose, comment and string look-alikes in one test, and every hunk of the
+# diff must be whole.
 # Any other changed word, argument or line in the hunk makes the PR content.
 # A hunk that adds a theme call, or removes anything but this one layer,
 # denies. Other figure-formatting changes (a legend position, a palette) are
 # read from the diff by the agent, as the policy says; add one here only with
 # a test that pins what it may and may not change.
 FIGURE_THEME_FETCH_BUDGET_S = 4.0
-_THEME_LAYER = re.compile(r"\s*\+\s*theme_bw\(\)")
+# The layer is a line of its own, after a line that ends in `+`, so the same
+# text inside a label, a string, a comment or a sentence is not a layer.
+_THEME_LAYER = re.compile(r"[ \t]*\+[ \t]*\n[ \t]*theme_bw\(\)(?=[ \t]*(?:\+[ \t]*)?(?:\n|$))")
 
 
-def _collapse_ws(s: str) -> str:
-    return re.sub(r"\s+", " ", s).strip()
+_R_CHUNK_OPEN = re.compile(r"`{3,}\{r[ ,}]")
+_FENCE_CLOSE = re.compile(r"`{3,}[ \t]*")
 
 
-def figure_theme_removals_only(text: str, paths: set) -> bool:
+def _r_chunk_lines(lines: list) -> set:
+    """Indexes of the lines of `lines` from an R chunk's opening fence to its
+    closing fence, both included."""
+    inside, in_r = set(), False
+    for i, line in enumerate(lines):
+        if not in_r and _R_CHUNK_OPEN.match(line):
+            in_r = True
+        if in_r:
+            inside.add(i)
+            if i and _FENCE_CLOSE.fullmatch(line):
+                in_r = False
+    return inside
+
+
+def figure_theme_removals_only(text: str, paths: set, head_text) -> bool:
     """True when every non-infra file of diff `text` is a `.qmd` file changed
-    in place whose every hunk only drops `+ theme_bw()` layers."""
+    in place whose every hunk only drops `+ theme_bw()` layers, inside an R
+    chunk of the head file that `head_text(path)` reads (None when unreadable).
+    A diff cut short, or one that does not match the head file, is not read as
+    a smaller change."""
     if not _in_place_text_diff(text):
+        return False
+    if not all(_hunks_whole(part) for part in re.split(r"(?m)^(?=diff --git )", text) if part):
         return False
     found = False
     for path, (status, hunks) in _file_hunks(text).items():
@@ -4006,13 +4033,26 @@ def figure_theme_removals_only(text: str, paths: set) -> bool:
             continue
         if not path.endswith(".qmd") or status != "changed" or not hunks:
             return False
-        for _, _, old, new in hunks:
+        head = head_text(path)
+        if head is None:
+            return False
+        lines = head.split("\n")
+        chunk = _r_chunk_lines(lines)
+        for start, count, old, new in hunks:
+            if count == 0 or [t for t, _ in new] != lines[start - 1:start - 1 + len(new)]:
+                return False
             old_text = "\n".join(t for t, _ in old)
             new_text = "\n".join(t for t, _ in new)
             if "theme_bw()" not in old_text or "theme_bw()" in new_text:
                 return False
-            if _collapse_ws(_THEME_LAYER.sub("", old_text)) != _collapse_ws(new_text):
+            if _THEME_LAYER.sub("", old_text) != new_text:
                 return False
+            # Each layer's line above it, in the head file, must sit in the
+            # chunk: the old line n lines down is the head line n less one per
+            # layer dropped above it.
+            for k, layer in enumerate(_THEME_LAYER.finditer(old_text)):
+                if start - 1 + old_text.count("\n", 0, layer.start()) - k not in chunk:
+                    return False
         found = True
     return found
 
@@ -4027,7 +4067,13 @@ def figure_theme_applies(target: str, number: int, paths: set, head_sha: str) ->
     text = fetch_pr_text(target, number, "diff", deadline)
     if not text or not _diff_names_all(text, paths):
         return False
-    return figure_theme_removals_only(text, rest)
+    # Read every head at once: a 35-figure batch would overrun the budget
+    # if each file were fetched in turn.
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=min(PREFETCH_WORKERS, len(rest))) as pool:
+        names = sorted(rest)
+        heads = dict(zip(names, pool.map(lambda p: fetch_file_text(target, p, head_sha, deadline), names)))
+    return figure_theme_removals_only(text, rest, heads.get)
 
 
 # --- Pure-move PRs count as infra (ai-config#6189) ------------------------

@@ -7,12 +7,17 @@ followed, each headed "Part of rme#2116" (ai-config#7767). Neither message held
 a word that a brief guard looks for, so this reads the issue instead: one that
 waits for Ezra's word to start has the label `file-only`.
 
-It denies two calls when an issue they work on has that label:
+It denies two calls when an issue they name has that label:
 
-  - one that opens a PR whose body closes the issue, or says it is part of it
-    (WORK below);
+  - one that opens a PR whose text names the issue outside code, HTML comments
+    and quoted lines, unless the text says "Related to #N" of it;
   - a thread start, or a message that gives a thread new work, whose line reads
-    `Intake: backlog -- <issue>`.
+    `Intake: backlog -- <issue>` or `Intake: accurate -- ...; Filed: <issue>`.
+
+The PR half accepts one form rather than listing the phrases that claim work,
+because that list has no end ("part of", "step 2 of", "completes", ...). A PR
+that only cites the issue is therefore denied once, and the message gives the
+form to write.
 
 To start the issue after Ezra says so, remove the label, with a comment that
 links Ezra's words.
@@ -20,9 +25,13 @@ links Ezra's words.
 Deliberate limits:
   - An issue that never got the label is not seen. The writer rule and
     remind-start-or-file-on-question.py cover that step.
-  - A body that names the issue in other words ("see #5", "from #5") passes.
-  - Not seen: a PR opened with no body in the call (`gh pr create --fill`), and
-    a `#5` in an Intake line, which names no repository.
+  - A PR that says "Related to #N" and does the issue's work anyway passes.
+    The adversarial reviewer reads for that.
+  - Not seen: a PR opened with no body in the call (`gh pr create --fill`, a
+    body in a shell variable, a body file that the same command writes), an
+    issue named only in the title of a shell command, `gh pr new`, a later edit
+    of the PR's body, and a `#5` in an Intake line, which names no repository.
+  - A Bash command that also posts a comment is read with the comment's text.
   - Any trouble passes the call and prints the reason to stderr.
 
 Writer rule: shared/workflow/start-or-file.md.
@@ -39,14 +48,10 @@ sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
 LABEL = "file-only"
 ORG = "Morrison-Lab"
 THREAD_TOOLS = re.compile(r"mcp__hearthbot__(?:start_thread|message_thread)$")
-LINK = re.compile(r"\[[^\]\n]*\]\((https://github\.com/[^)\s]+)\)")
 REF = r"(?:https://github\.com/[\w.-]+/[\w.-]+/issues/\d+|(?:[\w.-]+/)?[\w.-]*#\d+)"
-WORK = re.compile(
-    r"(?<!not )(?<!n't )\b(?:clos(?:e[sd]?|ing)|fix(?:e[sd]|ing)?|resolv(?:e[sd]?|ing)|part\s+of|towards?"
-    r"|address(?:es|ed|ing)?|implement(?:s|ed|ing)?|work(?:s|ing)?\s+on|progress\s+on"
-    r"|continu(?:es|ed|ing)|(?:batch|step|slice|piece)\s+(?:\d+\s+)?(?:of|for|in))"
-    r"\b:?\s+(?:the\s+)?(?:issues?\s+)?"
-    rf"({REF}(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+){REF})*)", re.I)
+LINK = re.compile(r"\[[^\]\n]*\]\((https://github\.com/[^)\s]+)\)")
+HIDDEN = re.compile(r"<!--.*?-->|^[ \t]*>[^\n]*", re.S | re.M)
+RELATED = re.compile(rf"\brelated\s+to:?\s+({REF}(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+){REF})*)", re.I)
 SHORT_REF = re.compile(r"(?<![\w/.-])([A-Za-z][\w.-]*)#(\d+)")
 
 
@@ -57,15 +62,17 @@ def refs(text, repo):
     return [ref for ref in found if ref[0]]
 
 
-def worked_on(body, repo):
-    """The issues that a PR's BODY says it closes or does part of, outside code."""
+def named(body, repo):
+    """The issues that a PR's BODY names in any form but "Related to #N"."""
     from fences import strip_code
-    text = LINK.sub(r"\1", strip_code(body))
-    return [ref for match in WORK.finditer(text) for ref in refs(match.group(1), repo)]
+    shown = HIDDEN.sub(" ", strip_code(body))
+    text = re.sub(r"[*<>]", "", LINK.sub(r"\1", shown))
+    related = {ref for match in RELATED.finditer(text) for ref in refs(match.group(1), repo)}
+    return [ref for ref in refs(text, repo) if ref not in related]
 
 
-def taken_from_backlog(tool_input):
-    """The issues that an `Intake: backlog` line hands to a thread."""
+def handed_over(tool_input):
+    """The issues that an `Intake:` line gives a thread to work on."""
     from sibling import load_sibling
     intake = load_sibling(__file__, "require-intake-line.py", required=True)
     text = "\n".join(intake._strings(tool_input))
@@ -73,18 +80,24 @@ def taken_from_backlog(tool_input):
     if not line or intake.NO_NEW_WORK.search(text):
         return []
     body = line.group(1).lstrip("*_ \t")
-    return refs(intake.parse(body)["why"], None) if intake.BACKLOG.match(body) else []
+    fields = intake.parse(body)
+    if not intake.BACKLOG.match(body):
+        return refs(fields.get("filed", ""), None)
+    # What follows the priority is a note, as in "rme#20, P3 (split from rme#2116)".
+    why = fields["why"]
+    return refs(re.split(r"\bP[123]\b", why)[0], None) or refs(why, None)
 
 
 def started(payload, overlap):
     """(cwd, issues) that the call starts work on."""
     if THREAD_TOOLS.search(str(payload.get("tool_name") or "")):
-        return str(payload.get("cwd") or os.getcwd()), taken_from_backlog(payload["tool_input"])
+        return str(payload.get("cwd") or os.getcwd()), handed_over(payload["tool_input"])
     call = overlap.opened(payload)
     if not call:
         return None, []
     repo, _, _, body, cwd = call
-    return cwd, worked_on(body, repo)
+    copilot = payload["tool_input"].get("problem_statement") or ""
+    return cwd, named(f"{body}\n{copilot}", repo)
 
 
 def main() -> int:

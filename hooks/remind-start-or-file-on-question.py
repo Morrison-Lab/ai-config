@@ -64,14 +64,17 @@ RECURRENCE_RE = re.compile(
 )
 
 
+# "file" must open its clause: "the config file that sets it" names a file.
 FILE_IT = re.compile(
-    r"(?<!not )(?<!n't )(?<!never )"
-    r"(?<!the )(?<!a )(?<!this )(?<!that )(?<!each )(?<!every )(?<!which )\bfile\s+(?:it|that|this|them|these|those|both|all"
-    r"|(?:an?|the|one)\s+(?:\w+\s+)?issues?|issues?)\b[^.!?\n]*(?P<end>[.!?\n]|$)", re.I)
-# "file it and fix it", "file it, then start". "File an issue to fix it" only describes the issue.
+    r"(?:^|[.!;:,\n(]|\b(?:yes|yep|yeah|ok|okay|no|sure|please|just|and|then|so|also|instead|you should|let's|to)\b)"
+    r" ?(?P<ask>file (?:it|that|this|them|these|those|both|all"
+    r"|(?:an?|the|one) (?:[\w-]+ ){0,2}issues?|issues?)\b[^.!?\n]*(?P<end>[.!?\n]|$))", re.I)
+# The work itself, named after the ask: "file it and fix it", "file an issue, then open a PR".
 START_TOO = re.compile(
-    r"(?:\b(?:and|then)|[,;.!\n])\s?(?:(?:and|then|also|please|just|go ahead and)\s){0,4}"
-    r"(?:start|begin|do|fix|implement|build|work|open|make|get)\b", re.I)
+    r"\b(?:start|begin|do|fix|implement|build|address|tackle|handle|work on|take care of) "
+    r"(?:on )?(?:it|that|this|them|these|those|both|now|right away|today)\b"
+    r"|\b(?:start|begin|get started|go ahead|do both)(?= ?(?:[.!,;\n]|$))|\bgo ahead and (?!file)"
+    r"|\b(?:open|send|write|make|start|and) (?:an? |the )?PRs?\b", re.I)
 DONT_START = re.compile(r"\b(?:don'?t|do\s+not|never|without)\s+\w+", re.I)
 
 
@@ -83,7 +86,7 @@ def file_only(prompt):
         text = re.sub(r"[ \t]+", " ", words.typed(body))
         for ask in FILE_IT.finditer(text):
             if ask["end"] != "?" and not START_TOO.search(DONT_START.sub(" ", text[ask.start():])):
-                return " ".join(ask.group(0).split())[:80]
+                return ask["ask"].strip()[:80]
     return None
 
 

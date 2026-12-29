@@ -60,7 +60,9 @@ Ezra: "let's stop sweeping after the current batch; not sure how we got started"
 - **Do:** relay "file it" to a thread as "file it, and do not start it".
 - **Do:** when Ezra says to start, remove the label and link those words in a comment on the issue.
 - **Don't:** read "always be working", an empty queue, a coordinator's note or the "yes" in "yes, file it" as leave to start.
-- **Don't:** label an issue that an agent filed on its own: that one joins the queue as before.
+- **Do:** label a sweep issue too, whoever filed it, since a sweep waits for Ezra's word "sweep" ([`no-sweeps-by-default`](no-sweeps-by-default.md#file-every-sweep-you-identify-and-its-instances-as-sub-issues)).
+- **Do:** create the label first in a repository that lacks it.
+- **Don't:** label any other issue that an agent filed on its own: that one joins the queue as before.
 
 An answer that names the work too, such as "file it and start it", starts at once.
 
@@ -74,7 +76,7 @@ Implementation then follows in the same turn; nothing waits for an answer.
 `hooks/no-start-or-file-question.py` denies a post, relay or decision card that asks "now or file for later?" in any wording, because the failing shape is lexical (ai-config#4741).
 `hooks/remind-start-or-file-on-question.py` reminds on a question-form prompt to recommend, choose and act, never to ask.
 The same hook reminds when Ezra's words say "file it", and names the label.
-`hooks/no-start-on-file-only-issue.py` denies a pull request that closes a `file-only` issue or is part of it, and a thread start or message whose line reads `Intake: backlog -- <that issue>`.
+`hooks/no-start-on-file-only-issue.py` denies a pull request that names a `file-only` issue in any form but "Related to <issue>", and a thread start or message whose `Intake:` line hands that issue over (`backlog -- <issue>`, or `Filed: <issue>`).
 It reads the label from GitHub, so it sees nothing when the label was never added.
 The [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#work-started-on-a-question) checklist looks for a question that stalled on an ask, and for [work started on "file it"](../../.claude/agents/adversarial-reviewer.md#work-started-on-file-it).
 

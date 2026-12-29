@@ -174,6 +174,9 @@ The task's prompt can be changed only from the session it posts into, or by a th
 "No browser use" in that prompt means the Claude in Chrome plugin (Ezra, 2026-11-19: "i meant the claude in browser plugin");
 the next edit of the live task should say "no Claude in Chrome" instead.
 
+That prompt predates the label `file-only`, so the next edit of the live task should add "and that is not labeled `file-only`" to step 2.
+Until then `hooks/no-start-on-file-only-issue.py` denies such a start.
+
 No hook starts a thread on an unowned issue, so the scheduled task is the only enforcement, in cloud sessions and on a device.
 Update or delete that task rather than adding a second one.
 

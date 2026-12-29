@@ -7,6 +7,6 @@ The `file-only` label means that the issue waits for Ezra to say start (ai-confi
 
 - If Ezra has not said to start it, leave it filed, and take another issue.
 - If Ezra has said so in their own words, remove the label, link those words in a comment on the issue, and try again.
-- If this work does not do any of that issue, write "Related to" in place of "Closes" or "Part of".
+- If this work does not do any of that issue, write "Related to <issue>" in the PR body. That form is the only one that passes.
 
 Rule: shared/workflow/start-or-file.md.

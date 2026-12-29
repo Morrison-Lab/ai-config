@@ -805,10 +805,15 @@
 - "dew it" means "do it".
 - After implementing a feature or fix, ALWAYS commit and push immediately --- don't wait for the user to ask "why haven't you pushed?"
   The implementation isn't done until the code is committed, pushed, and (if applicable) an MR is opened.
-- Write user-facing prose in my preferred style, per my Principles of Scientific Writing guide (https://morrison-lab.github.io/psw/ --- the authority): limit dependent (subordinate) clauses; cut low-content filler and jargon ("in order to" → "to", "due to the fact that" → "because", drop "it's worth noting"); prefer plain Anglish words over Latin-derived ones ("before" not "prior to", "needed" not "necessary", "use" not "utilize"); prefer short simple declarative sentences and active voice; and join ideas with coordinating conjunctions (and/but/so/or) over subordinate constructions.
+- Write all prose, text for other agents included, in my preferred style, per my Principles of Scientific Writing guide (https://morrison-lab.github.io/psw/ --- the authority): limit dependent (subordinate) clauses;
+  cut low-content filler and jargon ("in order to" → "to", "due to the fact that" → "because", drop "it's worth noting");
+  prefer plain Anglish words over Latin-derived ones ("before" not "prior to", "needed" not "necessary", "use" not "utilize");
+  prefer short simple declarative sentences and active voice;
+  and join ideas with coordinating conjunctions (and/but/so/or) over subordinate constructions.
   Apply this by default to my OWN drafts, not just on request.
   Keep meaning, scope, and load-bearing hedges exact.
-  When PSW and the skill disagree, PSW wins. (see the `use-preferred-style` skill, alias `style`; the `find-ai-tells` detector, alias `ai-tells`, is the scan-after counterpart.)
+  When PSW and the skill disagree, PSW wins.
+  (see the `use-preferred-style` skill, alias `style`; the `find-ai-tells` detector, alias `ai-tells`, is the scan-after counterpart.)
 - Before presenting non-trivial prose I authored (PR/issue descriptions, commit bodies, README/doc/vignette text, long answers meant as deliverable prose), self-check the draft for AI tells and cut them --- overused vocabulary (delve, tapestry, testament, robust, seamless…), the "it's not just X, it's Y" antithesis, mechanical rule-of-three lists, hedging stacks, signposting filler ("it's worth noting"), em-dash overuse, bold-leading bullets, emoji headers, promotional register.
   De-slop, don't ban words or flatten voice; any single tell is innocent --- clustering is the signal.
   Code, terse status lines, and short conversational replies are exempt.

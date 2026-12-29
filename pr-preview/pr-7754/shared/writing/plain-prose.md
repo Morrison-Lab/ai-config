@@ -37,7 +37,7 @@ Read these sections before you write or review prose:
   [Settle each question you raise](https://morrison-lab.github.io/psw/chapters/software-text.html#settle-each-question-you-raise),
   and [Writing for every reader](https://morrison-lab.github.io/psw/chapters/inclusive-writing.html).
 
-These limits apply:
+Proposed limits (the agent's, not Ezra's words):
 
 - Quoted words stay as they were written.
 - A line that a tool reads, such as an `Intake:` line, keeps the format that the tool needs.
@@ -127,6 +127,7 @@ A simile or an as-though construction is a hedge too.
 Swapping one for its "precise equivalent" can assert a mechanism that the original only likened, with no hedge word deleted
 (see [`find-ai-tells`](../../skills/find-ai-tells/SKILL.md)'s anti-patterns).
 
-A writing agent does not need to enforce every style rule on the first draft.
+In a document, a writing agent does not need to enforce every style rule on the first draft.
 Write a first draft that is correct in substance, then hand it to the [`prose-editor`](../../.claude/agents/prose-editor.md) agent for revision.
+Check a message yourself before you send it, such as a chat reply, a comment, or a subagent prompt.
 See [`iterative-editing`](../workflow/iterative-editing.md).

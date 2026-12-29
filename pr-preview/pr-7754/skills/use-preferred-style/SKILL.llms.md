@@ -1,6 +1,6 @@
 # use-preferred-style — write the way the user prefers
 
-Apply the user’s prose style to anything user-facing. The style is plain and direct. Say the point in a short sentence. Stack fewer clauses. Drop filler.
+Apply the user’s prose style to all text that a person or another agent reads. The style is plain and direct. Say the point in a short sentence. Stack fewer clauses. Drop filler.
 
 The authority is the user’s own guide, **Principles of Scientific Writing (PSW)**: https://morrison-lab.github.io/psw/. PSW covers word choice, conciseness, grammar, and avoiding clichés and AI tells — including the nested-dependent-clause rule below, in its own “Conciseness” chapter. This skill operationalizes PSW and adds the user’s own rule on joining independent clauses with coordinating conjunctions rather than subordinate constructions, which PSW does not state explicitly. When in doubt, defer to PSW.
 

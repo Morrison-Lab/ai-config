@@ -1859,6 +1859,18 @@
         ]
       },
       {
+        "matcher": "mcp__github__create_pull_request|mcp__github__create_pull_request_with_copilot|mcp__hearthbot__start_thread|mcp__hearthbot__message_thread|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-start-on-file-only-issue.py",
+            "timeout": 20,
+            "script": "no-start-on-file-only-issue.py",
+            "why": "ai-config#7767 (Ezra, 2026-12-29: \"prevent this from happening again\"): \"yes, file it\" became eight PRs. DENIES a PR that closes or is part of an issue labeled `file-only`, and a thread start or message whose `Intake: backlog` line names one. Reads the label from GitHub. Fails open. Rule: shared/workflow/start-or-file.md."
+          }
+        ]
+      },
+      {
         "matcher": "mcp__hearthbot__start_thread|mcp__hearthbot__message_thread",
         "hooks": [
           {

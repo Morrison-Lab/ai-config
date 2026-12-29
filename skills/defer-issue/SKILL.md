@@ -17,7 +17,8 @@ enough for them (or a future Claude) to pick it up cold.
 `/defer-issue` (alias `/di`) means **file the issue and stop**.
 Do not branch, edit, or start the work after filing, even when the work looks small.
 Its counterpart is [`st`](../st/SKILL.md): `/st` files the issue (or finds the existing one) and **starts the work**.
-When the user names neither shorthand, the default is to start the work, per [`issue-first`](../../shared/workflow/issue-first.md#defer-issue-files-and-stops-st-files-and-starts).
+When the user typed `/di` or said "file it", add the label `file-only`, which keeps every agent from starting the issue until the user says so ([`start-or-file`](../../shared/workflow/start-or-file.md#file-it-means-file-only)).
+When the user's words name neither the filing nor a shorthand, the default is to start the work, per [`issue-first`](../../shared/workflow/issue-first.md#defer-issue-files-and-stops-st-files-and-starts).
 
 ## When this fires
 

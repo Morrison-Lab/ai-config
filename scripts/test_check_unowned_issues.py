@@ -42,6 +42,9 @@ check("P1 inside the grace period is reported, not overdue",
 check("linked open PR owns the issue", cui.find_unowned([issue(3, ["P1"], prs=1)], NOW) == [])
 check("claim comment owns the issue",
       cui.find_unowned([issue(4, ["P1"], comments=["Claimed by thread X"])], NOW) == [])
+check("an issue that Ezra asked only to have filed is left out, whatever its priority",
+      cui.find_unowned([issue(14, ["P1", "file-only"]), issue(15, ["owed-followup", "file-only"])],
+                       NOW, include_p3=True) == [])
 check("unlabeled issue is ignored", cui.find_unowned([issue(5, ["bug"])], NOW) == [])
 
 # A held branch, in the shape GitHub returned for Morrison-Lab/lds#2342.

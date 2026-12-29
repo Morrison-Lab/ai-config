@@ -7,6 +7,11 @@ Ezra (2026-11-10, ai-config#5287) first wanted a start-or-file ask; on
 which one you choose, start doing it, and I'll tell you if I disagree."  The
 rule is shared/workflow/start-or-file.md.
 
+It also reminds when Ezra's own words say "file it" and not to start: the
+issue gets the label `file-only`, and nobody starts it until he says so
+(ai-config#7767: "yes, file it" became eight PRs on 2026-12-29). There it reads
+only what the user wrote, a message cited in a coordinator's relay included.
+
 Injects, never blocks, on the prompt: whether a prompt is a question or an
 instruction ("can you push that?") is a reading of intent, so no deny can
 decide it. The deny half lives where it is lexical: hooks/
@@ -14,8 +19,11 @@ no-start-or-file-question.py blocks the ask itself. Fails OPEN and SILENT on
 any parse trouble.
 """
 import json
+import os
 import re
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 
 QUESTION_RE = re.compile(
     r"""(
@@ -56,6 +64,29 @@ RECURRENCE_RE = re.compile(
 )
 
 
+FILE_IT = re.compile(
+    r"(?<!not )(?<!n't )(?<!never )"
+    r"(?<!the )(?<!a )(?<!this )(?<!that )(?<!each )(?<!every )(?<!which )\bfile\s+(?:it|that|this|them|these|those|both|all"
+    r"|(?:an?|the|one)\s+(?:\w+\s+)?issues?|issues?)\b[^.!?\n]*(?P<end>[.!?\n]|$)", re.I)
+# "file it and fix it", "file it, then start". "File an issue to fix it" only describes the issue.
+START_TOO = re.compile(
+    r"(?:\b(?:and|then)|[,;.!\n])\s?(?:(?:and|then|also|please|just|go ahead and)\s){0,4}"
+    r"(?:start|begin|do|fix|implement|build|work|open|make|get)\b", re.I)
+DONT_START = re.compile(r"\b(?:don'?t|do\s+not|never|without)\s+\w+", re.I)
+
+
+def file_only(prompt):
+    """The user's words that ask for an issue to be filed and not started, or None."""
+    from sibling import load_sibling
+    words = load_sibling(__file__, "remind-plain-english-merge-word.py", required=True)
+    for body in words.user_bodies(prompt):
+        text = re.sub(r"[ \t]+", " ", words.typed(body))
+        for ask in FILE_IT.finditer(text):
+            if ask["end"] != "?" and not START_TOO.search(DONT_START.sub(" ", text[ask.start():])):
+                return " ".join(ask.group(0).split())[:80]
+    return None
+
+
 def question(text):
     prose = TICKED.sub(" ", QUOTED.sub(" ", FENCE.sub(" ", REMINDER_BLOCK.sub(" ", text))))
     if RECURRENCE_RE.search(prose):
@@ -71,6 +102,21 @@ def main() -> int:
         found = question(prompt) if isinstance(prompt, str) else None
     except Exception:
         return 0
+    try:
+        ask = file_only(prompt) if isinstance(prompt, str) else None
+    except Exception as exc:
+        print(f"remind-start-or-file-on-question: file-only check skipped ({exc!r})", file=sys.stderr)
+        ask = None
+    if ask:
+        print(
+            f'File-only reminder: the user wrote "{ask}". That authorizes filing '
+            "the issue and nothing after it. Put the label `file-only` on the "
+            "issue in the call that creates it, and say in its body that it "
+            "waits for Ezra to say start. Do not start it, count it as open "
+            "work, or tell a thread to; a relay says only to file it. If the "
+            "same message also asks for the work, ignore this "
+            "(shared/workflow/start-or-file.md, ai-config#7767)."
+        )
     if found and re.match(r"(can|could)\s+we$", found, re.I):
         print(
             f'Can-we reminder: the prompt asks "{found}". Read it as "can and '

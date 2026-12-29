@@ -99,6 +99,8 @@ Three things were read as a sweep ask, and none of them is one:
 - "go hard", which sets effort on the asked step, not its breadth;
 - a project instruction such as "fix the instance and record it as a standing rule, then sweep existing content", which predates the ask and is not Ezra's words about it.
 
+A fourth came on 2026-12-29: "yes, file it", which authorizes [the issue and nothing after it](start-or-file.md#file-it-means-file-only).
+
 So a brief or PR that sweeps needs Ezra's own words for that sweep:
 
 - **Do:** quote Ezra's own words for this ask in a brief or PR that sweeps, on a `Sweep authorized:` line.

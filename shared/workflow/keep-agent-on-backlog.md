@@ -5,6 +5,7 @@ Ezra, 2026-11-05 ([ai-config#4967](https://github.com/Morrison-Lab/ai-config/iss
 ## The rule
 
 When any project repo has an open issue that no thread, open PR or claim comment owns, the coordinator starts a thread on the top such issue.
+An issue labeled `file-only` is not backlog: Ezra asked only to have it filed, so it waits for him to say start ([`start-or-file`](start-or-file.md#file-it-means-file-only)).
 A busy thread does not satisfy the rule.
 With any thread busy, an issue filed as owed follow-up would never be picked up (gha#1563, 2026-11-07: filed, no owner, nothing moved;
 [ai-config#5056](https://github.com/Morrison-Lab/ai-config/issues/5056)).
@@ -29,7 +30,7 @@ When a piece of work finishes, or can go no further without Ezra, the coordinato
 In a session with no coordinator, the session starts it itself.
 A question waiting on Ezra stops only the work that depends on the answer.
 Look in the plan, the trackers and project memory before concluding that nothing is open.
-The rule gives no merge authority, and it licenses no unrequested [sweep](no-sweeps-by-default.md).
+The rule gives no merge authority, and it licenses no unrequested [sweep](no-sweeps-by-default.md) and no start on a `file-only` issue.
 
 - **Do:** report what finished, and name the next item as already started.
 - **Don't:** ask Ezra to say "next", ask whether to start the next item, or sit idle while one item waits on his answer.
@@ -75,7 +76,7 @@ so the hourly check is the enforcement.
 ## Finding the unowned issues
 
 Run `python3 scripts/check-unowned-issues.py` for the list.
-It reads open P1 and P2 issues, and any issue labeled `owed-followup`, in lds, mds, pds, sds, mcs, psw, ai-config, gha, macros, mlg and data571, and drops each one with a linked open PR or a claim comment.
+It reads open P1 and P2 issues, and any issue labeled `owed-followup`, in lds, mds, pds, sds, mcs, psw, ai-config, gha, macros, mlg and data571, and drops each one with a linked open PR, a claim comment or the label `file-only`.
 It prints a `held` line, not an unowned one, for an issue named by the last commit of a pushed branch that has no PR, for 14 days after that commit.
 Read that branch before doing the work again: open its PR, or finish it.
 Pass `--repo` to read a project's own repos, and `--any` to add P3 issues and exit 1 on any unowned one.

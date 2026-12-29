@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Tests for hooks/no-start-on-file-only-issue.py (ai-config#7767).
+
+Run: python3 hooks/test-no-start-on-file-only-issue.py [hook path]
+A stub `gh` on PATH answers from a table, so no case reaches GitHub.
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
+from git_config_env import isolate_test_process  # noqa: E402
+from shell_fixtures import sh_path, write_fake_exe  # noqa: E402
+
+isolate_test_process()
+HOOK = (os.path.realpath(sys.argv[1]) if len(sys.argv) > 1
+        else os.path.join(HERE, "no-start-on-file-only-issue.py"))
+STUB = """#!/usr/bin/env python3
+import json, os, sys
+table = json.load(open(os.environ["GH_TABLE"], encoding="utf-8"))
+if sys.argv[1] != "api" or sys.argv[2] not in table:
+    sys.exit("no route for " + " ".join(sys.argv[1:]))
+print(json.dumps(table[sys.argv[2]]))
+"""
+
+
+def issue(title, *labels):
+    return {"title": title, "labels": [{"name": name} for name in labels]}
+
+
+TABLE = {"repos/Morrison-Lab/rme/issues/2116": issue("Move figures to the shared theme", "P3", "file-only"),
+         "repos/Morrison-Lab/rme/issues/20": issue("Set a global theme", "P3")}
+API = "gh api repos/Morrison-Lab/rme/pulls -f title=T -f head=mine -f base=main -f body='{}'"
+URL = "https://github.com/Morrison-Lab/rme/issues/2116"
+# The line that all eight PRs of 2026-12-29 carried.
+REAL = ("Part of [Morrison-Lab/rme#2116](https://github.com/Morrison-Lab/rme/issues/2116) and "
+        "[Morrison-Lab/rme#20](https://github.com/Morrison-Lab/rme/issues/20).")
+
+# name, PR body, whether the hook denies
+BODIES = [
+    ("the line of the eight PRs", REAL, True),
+    ("the held issue named second", "Part of #20 and #2116.", True),
+    ("the held issue after a comma", "Part of #20, #2116", True),
+    ("a closing keyword", "Closes #2116", True),
+    ("a closing keyword with a colon", "Fixes: #2116", True),
+    ("a batch", "Batch 3 of #2116", True),
+    ("the first step", "This is the first step for #2116.", True),
+    ("toward the issue", "Works toward issue #2116.", True),
+    ("the short name", "Part of rme#2116", True),
+    ("the full name", "Part of Morrison-Lab/rme#2116", True),
+    ("the address", f"Addresses {URL}", True),
+    ("an issue with no such label", "Closes #20", False),
+    ("a related issue", "Related to #2116", False),
+    ("a case that is only cited", "The case was rme#2116.", False),
+    ("a denial", "This is not part of #2116.", False),
+    ("the words in code", "It read `Part of #2116`.", False),
+    ("a second sentence", "Closes #20. See #2116.", False),
+    ("a number that only starts the same", "Closes #20, unlike #21160", False),
+    ("no issue", "Fix a typo.", False),
+    ("an issue that cannot be read", "Closes #7", False),
+    ("a held issue after one that cannot be read", "Closes #7. Part of #2116.", True),
+]
+START, SEND = "mcp__hearthbot__start_thread", "mcp__hearthbot__message_thread"
+QUEUE = "; Starts-now: nothing open outranks or ties it -- I listed every open issue"
+# name, tool, text, whether the hook denies
+THREADS = [
+    ("a start from the backlog", START, f"Intake: backlog -- {URL}, P3{QUEUE}", True),
+    ("a start by short name", START, f"Intake: backlog -- rme#2116, P3{QUEUE}", True),
+    ("a bold label", START, f"**Intake:** backlog -- {URL}, P3{QUEUE}", True),
+    ("new work by message", SEND, f"Intake: backlog -- {URL}, P3{QUEUE}\nWhy-not-new-thread: x", True),
+    ("another issue", START, f"Intake: backlog -- rme#20, P3{QUEUE}", False),
+    ("a note that gives no work", SEND, f"Intake: backlog -- {URL}, P3\nNo-new-work: a status note", False),
+    ("a new concern that cites it", START,
+     f"Intake: accurate -- the sweep started from it; Filed: {URL}; Priority: P1", False),
+    ("no intake line", START, f"Read {URL}", False),
+]
+
+
+def run(tmp, tool, tool_input):
+    env = dict(os.environ, GH_TABLE=os.path.join(tmp, "table.json"),
+               PATH=tmp + os.pathsep + os.environ["PATH"])
+    done = subprocess.run([sys.executable, HOOK], env=env, capture_output=True, encoding="utf-8",
+                          input=json.dumps({"tool_name": tool, "tool_input": tool_input,
+                                            "cwd": os.path.join(tmp, "repo")}))
+    assert done.returncode == 0, done.stderr
+    return (json.loads(done.stdout)["hookSpecificOutput"] if done.stdout else {}), done.stderr
+
+
+def main():
+    failed = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        write_fake_exe(tmp, "gh", STUB)
+        with open(os.path.join(tmp, "table.json"), "w", encoding="utf-8") as fh:
+            json.dump(TABLE, fh)
+        repo = os.path.join(tmp, "repo")
+        subprocess.run(["git", "init", "-q", "-b", "mine", repo], check=True)
+        subprocess.run(["git", "-C", repo, "remote", "add", "origin",
+                        "https://github.com/Morrison-Lab/rme.git"], check=True)
+        body = os.path.join(tmp, "body.md")
+        with open(body, "w", encoding="utf-8") as fh:
+            fh.write(REAL + "\n")
+
+        def denies(tool, tool_input):
+            return run(tmp, tool, tool_input)[0].get("permissionDecision") == "deny"
+
+        def bash(command):
+            return denies("Bash", {"command": command})
+
+        mcp = {"owner": "Morrison-Lab", "repo": "rme", "title": "T", "head": "mine", "base": "main"}
+        create = "mcp__github__create_pull_request"
+        results = [(name, bash(API.format(text)), want) for name, text, want in BODIES]
+        results += [(name, denies(tool, {"instructions": text}), want)
+                    for name, tool, text, want in THREADS]
+        text = run(tmp, create, dict(mcp, body=REAL))[0].get("permissionDecisionReason", "")
+        _, unread = run(tmp, create, dict(mcp, body="Closes #7"))
+        results += [
+            ("a body file", bash("gh api repos/Morrison-Lab/rme/pulls -f title=T -f head=mine "
+                                 f"-f base=main -F body=@{sh_path(body)}"), True),
+            ("gh pr create in a checkout", bash("gh pr create -t T -b 'Closes #2116'"), True),
+            ("a comment opens no PR",
+             bash("gh api repos/Morrison-Lab/rme/issues/20/comments -f body='Part of #2116'"), False),
+            ("the message names the issue and its title",
+             f"- {URL}: Move figures to the shared theme" in text, True),
+            ("the message names no other issue", "issues/20:" in text, False),
+            ("a failed read says so on stderr", "rme#7 unchecked" in unread, True)]
+    for name, got, want in results:
+        if got != want:
+            failed += 1
+            print(f"FAIL {name}: got {got}, want {want}")
+    print(f"{len(results) - failed} passed, {failed} failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

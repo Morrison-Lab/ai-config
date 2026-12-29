@@ -45,6 +45,25 @@ Name it in the reply, in the past or present tense: "I recommend the hook, so I'
 An irreversible step (a merge, a production change, a message sent outside the project) still waits for the user's go-ahead under the merge and outward-action rules;
 this rule covers only the start-or-file choice.
 
+## "File it" means file only
+
+An answer to a question authorizes the action that the question or the answer named, and nothing after it.
+"File it", "yes, file it" and "file an issue" authorize the filing.
+The work waits until Ezra says to start it.
+
+On 2026-12-29 an agent asked whether figure files with their own theme should move to a shared one, and Ezra answered "yes, file it".
+The coordinator relayed that as "filing now, with the work itself taken in priority order later", and later told the thread to count the 231 files "as open work".
+Eight pull requests followed, each citing "yes, file it" as the decision.
+Ezra: "let's stop sweeping after the current batch; not sure how we got started", then "prevent this from happening again" ([ai-config#7767](https://github.com/Morrison-Lab/ai-config/issues/7767)).
+
+- **Do:** put the label `file-only` on the issue in the call that creates it, and say in its body that it waits for Ezra to say start.
+- **Do:** relay "file it" to a thread as "file it, and do not start it".
+- **Do:** when Ezra says to start, remove the label and link those words in a comment on the issue.
+- **Don't:** read "always be working", an empty queue, a coordinator's note or the "yes" in "yes, file it" as leave to start.
+- **Don't:** label an issue that an agent filed on its own: that one joins the queue as before.
+
+An answer that names the work too, such as "file it and start it", starts at once.
+
 ## What may run before the choice
 
 Research that forms the recommendation runs at once.
@@ -54,7 +73,10 @@ Implementation then follows in the same turn; nothing waits for an answer.
 
 `hooks/no-start-or-file-question.py` denies a post, relay or decision card that asks "now or file for later?" in any wording, because the failing shape is lexical (ai-config#4741).
 `hooks/remind-start-or-file-on-question.py` reminds on a question-form prompt to recommend, choose and act, never to ask.
-The [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#work-started-on-a-question) checklist looks for a question that stalled on an ask.
+The same hook reminds when Ezra's words say "file it", and names the label.
+`hooks/no-start-on-file-only-issue.py` denies a pull request that closes a `file-only` issue or is part of it, and a thread start or message whose line reads `Intake: backlog -- <that issue>`.
+It reads the label from GitHub, so it sees nothing when the label was never added.
+The [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#work-started-on-a-question) checklist looks for a question that stalled on an ask, and for [work started on "file it"](../../.claude/agents/adversarial-reviewer.md#work-started-on-file-it).
 
 - **Do:** answer "should we X?" with a recommendation and its reason, then "I'm starting it now" or "I'm filing it because ...", and act.
 - **Do:** act at once on a declarative reply: "no, file it instead" is the user's objection, so switch to it.

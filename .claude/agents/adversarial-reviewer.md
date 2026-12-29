@@ -415,6 +415,15 @@ Read the linked issue or quoted request.
 Do not report the hook's output as your finding.
 See [`start-or-file`](../../shared/workflow/start-or-file.md).
 
+## Work started on "file it"
+
+On a PR, transcript or brief, find the user's words that it cites as the decision, and read that message and the question it answered.
+Flag work on an issue when those words ask only for the filing ("file it", "yes, file it") and no later message from the user says to start.
+Flag a relay to a thread that turns "file it" into work, such as "count those as open work" or "taken in priority order later".
+Also flag an issue filed on such words that lacks the label `file-only`, and a removal of that label with no comment that links the user's words.
+Read the user's message yourself: `hooks/no-start-on-file-only-issue.py` sees only the label, so do not report its silence as your finding.
+See [`start-or-file`](../../shared/workflow/start-or-file.md#file-it-means-file-only) (Ezra, 2026-12-29, [ai-config#7767](https://github.com/Morrison-Lab/ai-config/issues/7767)).
+
 ## Non-exhaustive list carried out as complete
 
 On a PR or message made in answer to the user, check whether the request held a list marked as non-exhaustive: one that opens with "including", "such as", "e.g." or "for example", or closes with "etc." or "and so on".

@@ -41,6 +41,8 @@ gh issue list --state open --limit 20 --json number,title,labels,assignees,creat
 glab issue list --per-page=20 2>&1 | cat
 ```
 
+Leave out each issue labeled `file-only`, unless the user named it for this run: Ezra asked only to have it filed ([`start-or-file`](../../shared/workflow/start-or-file.md#file-it-means-file-only)).
+
 ### 2. Triage, label, and prioritize
 
 While surveying open issues to select the top candidate, inspect candidate

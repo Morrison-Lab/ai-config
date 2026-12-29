@@ -171,7 +171,7 @@ CASES = [
     ("a link inside the question counts beside the last one", [WHY], BARE + ASKED
      + "Yes: the refusal. I will ask what [the step I added](https://x.org/b) says, in [the rule](https://x.org/a).",
      False, {}),
-    ("a change linked before the question counts beside the last one", [WHY], BARE + ASKED
+    ("an I will ask that does not open its sentence passes", [WHY], BARE + ASKED
      + "Yes: the refusal. When I fixed it, I changed [the step](https://x.org/b), and I will ask what it needs "
      + "in [the rule](https://x.org/a).", False, {}),
     ("a Yes that ends via a bare link denies", [WHY], BARE + ASKED

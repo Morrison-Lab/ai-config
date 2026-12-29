@@ -27,6 +27,9 @@ Deliberate limits:
     commit message. The adversarial reviewer reads the user's words instead.
   - An issue that never got the label is not seen. The writer rule and
     remind-start-or-file-on-question.py cover that step.
+  - An agent that removes the label without Ezra's word, and a GitLab issue or
+    merge request, are not seen (ai-config#7772). The adversarial reviewer
+    reads for the removal.
   - A PR that says "Related to #N" and does the issue's work anyway passes.
     The adversarial reviewer reads for that.
   - Not seen: a PR opened with no body in the call (`gh pr create --fill`, a

@@ -120,8 +120,6 @@ BARE_IN_LINK = re.compile(
     r"[\s(*_](?:in|via)\s+(?:\w+\s+){0,2}[*_]*)(?:\[[^\[\]\n]*\]\([^)\s]+\)|<?https?://\S+)[.;)>*_\s]*$", re.I | re.M)
 
 PULL = re.compile(r"https?://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)", re.I)
-# Nearly every file of these repositories is a rule or a check, so their pull requests are not read.
-RULE_REPO = re.compile(r"^morrison-lab/(?:ai-config|gha|psw|psc)$", re.I)
 # A file that a session, a hook or a CI job acts on; a page of notes or its figure is none.
 RAISES = re.compile(
     r"(?:^|/)(?:AGENTS|CLAUDE|GEMINI|AUTHORING|CONTRIBUTING|SKILL)\.md$"
@@ -257,13 +255,20 @@ def check_problem(text):
     return None
 
 
+def is_rule_repo(repo):
+    """Whether nearly every file of this repository is a rule or a check, so its pull requests need no reading."""
+    from notes_repos import GUIDES, OLD_NAMES
+    owner, name = repo.split("/")
+    return owner == "morrison-lab" and (name in ("ai-config", "gha") or OLD_NAMES.get(name, name) in GUIDES)
+
+
 def raises_question(pull, deadline):
     """Whether pull request (repo, number) changes a file that can raise a question later.
 
     Raises when the files can't be read by `deadline`, a time.monotonic() value.
     """
     repo, number = pull
-    if RULE_REPO.match(repo):
+    if is_rule_repo(repo):
         return True
     for page in range(1, MAX_PAGES + 1):
         done = subprocess.run(["gh", "api", f"repos/{repo}/pulls/{number}/files?per_page={PAGE}&page={page}"],

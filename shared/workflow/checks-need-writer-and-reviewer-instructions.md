@@ -31,6 +31,20 @@ The PR description names the three layers.
   It reads the diff, because a reviewer that repeats the check's verdict is the same layer twice.
 - The writer instruction states the rule's reason, so an author can apply it to a case the check's pattern does not match.
 
+## Compare the check with its rule
+
+A check can pass its tests and still skip content that its rule covers.
+gha's `check-informal-definitions` skipped every example, exercise, solution, and remark,
+because its list of formal blocks put them together with definitions and theorems.
+The [written rule](../writing/informal-definitions.md) excused only definitions, theorems, lemmas, and corollaries.
+Its documentation gave no reason for the wider skip, and Ezra found two misplaced sentences by reading
+([mcs#562](https://github.com/Morrison-Lab/mcs/pull/562), 2026-12-29).
+
+- **Do:** when you add or edit a check, list what its rule covers and exempts, and what the code reads and skips.
+  Remove each difference, or state it with its reason in the check's documentation.
+- **Do:** test one case of each kind of content that the check skips.
+- **Don't:** take a green run as evidence about content that the check never reads.
+
 ## When a check catches you
 
 A check that denies, fails or warns on your own work has shown that its writer instruction did not stop you.

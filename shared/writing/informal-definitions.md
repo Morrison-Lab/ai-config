@@ -347,6 +347,10 @@ Two clean reviews had passed the first one.
 - **Don't:** write the missing rule into the example because no definition holds it yet.
   That gap is what the new definition is for.
 
+A theorem, lemma, corollary, or proposition may state a rule, because that is its job.
+It introduces no new term either: define the term in its own div first, and link it from the result.
+A result may still have a name of its own, and set up symbols with "let".
+
 gha's `check-informal-definitions` flags the common wordings ([gha#3162](https://github.com/Morrison-Lab/gha/pull/3162)).
 A rule in other words passes it.
 

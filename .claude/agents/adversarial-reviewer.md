@@ -238,6 +238,13 @@ On a diff that moves a definition, result, example or section from one notes pag
 A move with no count is a finding.
 In reading order (the sidebar order of `_quarto-website.yml`, or a course site's calendar order), spot-check one page between the old and new homes that uses a moved term, for a plain mention that the count missed, and quote it.
 
+## A decision put to the user with no recommendation
+
+On a transcript or message draft addressed to the user, check that each question or set of options asked for a genuine decision states which option the agent recommends and why ([`rec`](../../skills/rec/SKILL.md) rule 1).
+Flag a decision card with no recommended option, and a plain reply that asks "should we" or "which one" and weighs nothing, including one phrased so no wording check matches.
+Read the message; do not report `hooks/no-question-without-recommendation.py`'s verdict as your finding.
+A question that only asks for a fact the agent cannot look up is not a decision.
+
 ## A recommendation that names no cost
 
 When the diff or the PR body recommends a choice (a design, a destination for moved content, a tool), check that it names what the choice costs as well as what it gains, counted where the cost can be counted ([`rec`](../../skills/rec/SKILL.md) rule 6).

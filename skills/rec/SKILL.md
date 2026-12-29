@@ -39,6 +39,13 @@ State the specific recommendation clearly
 When the user named the options, first look for a better one outside their set,
 per the list in [`challenge-the-assignment`](../../shared/workflow/challenge-the-assignment.md#the-check).
 
+`hooks/no-question-without-recommendation.py` denies a decision card with no recommended option and warns on a reply that asks a decision question with no recommendation wording ([ai-config#7762](https://github.com/Morrison-Lab/ai-config/issues/7762)).
+A fact only the user knows is not a decision, so word that question so it asks for the fact.
+
+- **Do:** write "Should we use `\E`?
+  I recommend `\E`, because the macros already define it."
+- **Don't:** ask "Should we use `\E` or `\ev`?" and stop there.
+
 ### 2. Interactive tools format: put recommendation first
 
 When using interactive question tools (`AskUserQuestion` or `ask_user_question`):

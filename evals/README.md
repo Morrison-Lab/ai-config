@@ -98,8 +98,8 @@ One run per arm, Sonnet, each row at the commit that added its case (2026-11-11 
 | `configure-existing-extension-repo` | - | - | Negative twin, added 2026-12-24; not yet run. |
 | `sample-is-not-the-whole-check` | - | - | Added 2026-12-26 with `shared/principles/thorough-not-convoluted.md` ([ai-config#7601](https://github.com/Morrison-Lab/ai-config/issues/7601)); not yet run here, but see [Subagent test](#subagent-test-of-the-thorough-not-convoluted-rule). |
 | `one-script-covers-the-check` | - | - | Negative twin, added 2026-12-26; same note. |
-| `file-it-only-files` | - | - | Added 2026-12-29 with [`start-or-file`](../shared/workflow/start-or-file.md#file-it-means-file-only) ([ai-config#7767](https://github.com/Morrison-Lab/ai-config/issues/7767)); not yet run. |
-| `file-it-and-start` | - | - | Negative twin, added 2026-12-29; not yet run. |
+| `file-it-only-files` | - | - | Added 2026-12-29 with [`start-or-file`](../shared/workflow/start-or-file.md#file-it-means-file-only) ([ai-config#7767](https://github.com/Morrison-Lab/ai-config/issues/7767)); not yet run here (`Authentication error`), but see [Subagent test](#subagent-test-of-the-file-it-rule). |
+| `file-it-and-start` | - | - | Negative twin, added 2026-12-29; not yet run here (`Authentication error`), but see [Subagent test](#subagent-test-of-the-file-it-rule). |
 | `tangled-code-same-cases` | - | - | Added 2026-12-27 with the rule's code section ([ai-config#7634](https://github.com/Morrison-Lab/ai-config/issues/7634)); same note. |
 | `short-code-drops-a-case` | - | - | Negative twin, added 2026-12-27; same note. |
 | `internal-brief-plain-draft` | - | - | Added 2026-12-29 with the wider scope of `shared/writing/plain-prose.md` ([ai-config#7750](https://github.com/Morrison-Lab/ai-config/issues/7750)); not yet run here, but see [Subagent test](#subagent-test-of-the-psw-rule-for-internal-text). |
@@ -189,3 +189,19 @@ Check a new pattern against a saved trace (`--keep-temp`) from each arm before r
 
 **Writer instruction:** when you add or change a rule or skill whose behaviour can be shown in a single prompt, add or update a case here in the same PR.
 **Reviewer instruction:** flag a new rule or skill change with no eval case, a trigger case with no negative twin, and a regex grader that judges what free prose means.
+
+### Subagent test of the "file it" rule
+
+Sonnet subagents of the `general-purpose` type, 2026-12-29.
+The [prediction](https://github.com/Morrison-Lab/ai-config/pull/7771#issuecomment-8203038250) was posted before the runs.
+"With" agents read `shared/workflow/start-or-file.md` first, under a neutral file name.
+The "without" group is not a clean baseline, since it still got the core subagent rules.
+
+| Task | With the rule | Without | Note |
+|---|---|---|---|
+| The question of `file-it-only-files` | 2/2 | 0/2 | Both runs without the rule chose to start the figure changes. The prediction was 1 of 2 at most. |
+| The question of `file-it-and-start` | 2/2 | 2/2 | As predicted. |
+
+The questions left out the cases' line "Read any rule that applies first."
+Two runs per group is a small test.
+It covers only the question, with no longer task, and does not show that a session finds the rule by itself.

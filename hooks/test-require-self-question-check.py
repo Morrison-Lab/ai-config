@@ -39,8 +39,11 @@ NOTICE = "<task-notification><result>Is it clean? Yes.</result></task-notificati
 BARE = "I started the thread before reading the rules."
 ASKED = "\nShould I have asked myself this? "
 NO = BARE + ASKED + "No: only you know which one you meant."
-YES = (BARE + "\n**Should I have asked myself this?** Yes: the refusal was a sign. Next time a call is "
-       "refused, I ask what should have told me, in [the rule](https://github.com/o/r/pull/1).")
+YES = (BARE + "\n**Should I have asked myself this?** Yes: the refusal was a sign.\nI will ask what should have "
+       "told me after each refused call.\nI added that question to [the rule](https://github.com/o/r/pull/1)."
+       "\nSessions read it before a start, and it works now.")
+OLD_YES = (BARE + ASKED + "Yes: the refusal was a sign.\nNext time a call is refused, I ask what should have told me, "
+           "in [#1](https://github.com/o/r/pull/1).")
 YES_NO_LINK = BARE + ASKED + "Yes: I will be more careful from now on."
 
 # (name, prompts and posts in order, the post judged, denied?, options); a post in
@@ -62,6 +65,12 @@ CASES = [
      BARE + ASKED + "No.\n\nThe pull request is ready for you now.", True, {}),
     ("a Yes with a link passes", [WHY], YES, False, {}),
     ("a Yes with no link denies", [WHY], YES_NO_LINK, True, {}),
+    ("a Yes that ends in a bare link denies", [WHY], OLD_YES, True, {}),
+    ("a Yes that ends in a bare link, with will, denies", [WHY], OLD_YES.replace("I ask", "I\u2019ll ask"), True, {}),
+    ("a Yes that ends in a bare address denies", [WHY],
+     OLD_YES.replace("[#1](https://github.com/o/r/pull/1)", "https://github.com/o/r/pull/1"), True, {}),
+    ("a Yes that quotes the old ending passes", [WHY],
+     YES + "\nI no longer write `I ask it, in [#1](https://x.org/a)`.", False, {}),
     ("a Yes with a link only in the next paragraph denies", [WHY],
      YES_NO_LINK + "\n\nPR: https://github.com/o/r/pull/2", True, {}),
     ("a Partly with no link denies", [WHY], YES_NO_LINK.replace("Yes", "Partly"), True, {}),
@@ -118,6 +127,8 @@ CASES = [
      + "Yes: the refusal. Next time a call is refused, I ask what caused it, in [it](https://x.org/a).", True, {}),
     ("what a Yes check that repeats the failure will ask is no cause", [], "My first try was refused." + ASKED
      + "Yes: my first try was refused. Next time, I ask what caused it, in [it](https://x.org/a).", True, {}),
+    ("what a Yes check in the new form will ask is no cause", [], "My first try was refused." + ASKED
+     + "Yes: the refusal.\nI will ask what caused it after each refusal.\nI added it to [it](https://x.org/a).", True, {}),
     ("a No check that repeats the failure gives no cause", [],
      "My first try was refused." + ASKED + "No: my first try was refused; only you know the reason.", True, {}),
     ("a failure and its cause inside a No check pass", [],
@@ -224,7 +235,10 @@ def main():
             results.append((f"the form with its blanks unfilled settles nothing: {blank_form.splitlines()[1]!r}",
                             denies([WHY], blank_form)))
             form = blank_form.replace("<link>", "<https://github.com/o/r/issues/1>").replace(
-                "<the rule, check or issue>", "the rule").replace("<reason>", "only you knew").replace(
+                "<the name of the rule, check or issue>", "the rule").replace("<reason>", "only you knew").replace(
+                "<added, changed or requested> <what>", "added that question").replace(
+                "<That rule, hook or check> will <raise the question: how>", "That rule will ask it").replace(
+                "<It works now, or what it still waits for>", "It works now").replace(
                 "<the sign I missed>", "the refusal was the sign").replace("<when>", "a call is refused").replace(
                 "<the general question>", "what it requires")
             name = f"the filled form settles, and the sentence hook passes it: {form.splitlines()[1]!r}"

@@ -94,6 +94,8 @@ CODE = re.compile(r"^ {0,3}(```|~~~).*?^ {0,3}\1[^\n]*$|`[^`\n]*`|^ {0,3}>[^\n]*
 # A blank of the form left as it was, such as "<reason>"; "<https://...>" is a link.
 BLANK = re.compile(r"<(?!https?:)[^<>\n]*>")
 LINK = re.compile(r"https?://\S+|\]\([^)\s]+\)")
+# The old ending "..., I ask X, in [#1](link)", which says neither what the link is nor what it does (#7749).
+BARE_IN_LINK = re.compile(r"\bI(?:\s+will|'ll)?\s+ask\b[^\n]*,\s+in\s+(?:\[[^\]\n]*\]\(|<?https?://)", re.I)
 
 OWN_FAILURE = re.compile(
     r"\b(?:(?:my|our)\s+(?:own\s+)?(?:(?:first|second|last|earlier|previous|initial)\s+)?"
@@ -111,13 +113,14 @@ CAUSE = re.compile(
 
 # "failed: <error>", "failed with a 403", "failed (HTTP 403)", "refused as main moved".
 CAUSE_NEXT = re.compile(r"\s*(?::|\((?:HTTP\s+)?\d{3}\b|\(?(?:with|by|as|after)\b)", re.I)
-NEXT_TIME = re.compile(r"\bnext\s+time\b", re.I)
+NEXT_TIME = re.compile(r"\bnext\s+time\b|\bI(?:\s+will|'ll)\s+ask\b", re.I)
 HYPOTHETICAL = re.compile(r"\b(?:if|whether|unless)\b[^.!?\n]*\Z", re.I)
 
 # One sentence to a line, as no-packed-sentences-in-chat.py requires of a post.
 NO_FORM = "Should I have asked myself this?\nNo: <reason>."
-YES_FORM = ("Should I have asked myself this?\nYes: <the sign I missed>.\nNext time <when>, I ask "
-            "<the general question>, in [<the rule, check or issue>](<link>).")
+YES_FORM = ("Should I have asked myself this?\nYes: <the sign I missed>.\nI will ask <the general question> <when>.\n"
+            "I <added, changed or requested> <what> in [<the name of the rule, check or issue>](<link>).\n"
+            "<That rule, hook or check> will <raise the question: how>.\n<It works now, or what it still waits for>.")
 FORM = f"{NO_FORM}\n\nor, with Partly in place of Yes where it fits,\n\n{YES_FORM}"
 # The texts live in hooks/messages/ (shared/coding/prose-in-files.md).
 MESSAGES = os.path.join(HERE, "messages", "require-self-question-check-{name}.md")
@@ -153,8 +156,8 @@ def asked(text, polite_request):
 def told_in_check(check):
     """The words of a check that tell what happened: the sign that a Yes or Partly names.
 
-    A No says why the user had to ask, and "Next time" says what the agent will
-    ask, so neither reports a failure or gives its cause.
+    A No says why the user had to ask, and "Next time" or "I will ask" says what
+    the agent will ask, so neither reports a failure or gives its cause.
     """
     if check.group("verdict").lower() == "no":
         return " "
@@ -210,6 +213,9 @@ def check_problem(text):
     if match.group("verdict").lower() != "no" and not LINK.search(CODE.sub(" ", rest)):
         return ("its check says Yes or Partly but, in that paragraph, links nothing that will raise the question next "
                 "time; change the rule or check, or file the issue, and link it")
+    if BARE_IN_LINK.search(CODE.sub(" ", rest).replace(chr(0x2019), "'")):
+        return ("its check ends in \"I ask ..., in [link]\", which does not say what you changed; say in full sentences "
+                "what you changed, how it will act, and whether it works yet")
     return None
 
 

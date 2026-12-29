@@ -570,6 +570,19 @@ Skip quoted words and lines whose format a tool reads.
 Report a pushed commit message as a note, not a finding, since only a force-push could reword it.
 Ezra, 2026-12-29 ([ai-config#7750](https://github.com/Morrison-Lab/ai-config/issues/7750)): "should we make it a rule to always follow psw guidance even in internal communications".
 
+## A proof nested in the result it proves
+
+Check that each theorem, lemma, corollary and proposition div in a changed notes page closes before its proof div opens.
+A nested proof prints as part of the statement, in the same box.
+Check moved text too, because moving or restoring an old block carries its nesting along.
+gha's `check-proof-statements` finds a proof div, or an include of a `_prf-` or `_proof-` file, inside a result div, in a file that the diff adds a line to ([gha#3189](https://github.com/Morrison-Lab/gha/pull/3189)).
+A line that only moved does not count as added, so read for yourself a diff that only deletes, renames, or moves lines, such as a closing `:::`.
+Read the included subfiles yourself: the check reads one file at a time, so it misses a proof in a subfile with another name.
+Ezra asked on 2026-12-29 about the old version of a survival lemma, which held its proof from 2023 until [rme#2050](https://github.com/Morrison-Lab/rme/pull/2050):
+"Why did you nest a proof in a lemma div?
+And why did nothing catch that?"
+See [`quarto-divs-for-typed-content`](../../shared/writing/quarto-divs-for-typed-content.md#checking-a-page).
+
 ## Choices copied from neighbouring code
 
 On a diff or transcript, flag a design choice (warn or deny, a default, a threshold, a file layout) whose only stated reason is that nearby code does it that way.

@@ -24,7 +24,7 @@ while a check is owed, unless the post
 - holds a complete check: "Should I have asked myself this?", then Yes or No with
   a reason, and after a Yes, in the same paragraph, a link to the rule, check or
   issue that will raise the question next time (no-empty-promises.md), in a
-  sentence that says what was changed, not at the end of "I ask ..., in [link]"
+  sentence that says what was changed, not only at the end of "I ask ..., in [link]"
   (ai-config#7749); or
 - is marked `update_type: progress`; or
 - is marked `update_type: needs_you` and asks the user something back.

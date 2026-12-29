@@ -46,6 +46,7 @@ So is a recurring kind of block that has no type yet, and its fix is a new custo
   psw says to put the `proof` div [right after the result it proves](https://morrison-lab.github.io/psw/chapters/note-units.html#choose-unboxed-prose-or-a-div).
 - **Don't:** put a proof div inside its result's div, even in text that you only moved or restored.
   The nested proof prints as part of the statement, whoever wrote it first.
+  The reviewer reads for this under [A proof nested in the result it proves](../../.claude/agents/adversarial-reviewer.md#a-proof-nested-in-the-result-it-proves).
 - **Don't:** convert a definition to a div and leave the result, the example, and the warning beside it in plain prose.
 - **Don't:** wrap connective narrative in a div just to have one.
 

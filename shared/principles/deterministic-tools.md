@@ -603,7 +603,8 @@ Ezra had to ask: "can we stop manually syncing changes from quarto extensions li
 gha's shared-file sync now carries the lab's extensions
 ([gha#3147](https://github.com/Morrison-Lab/gha/pull/3147)).
 A new lab extension gets a row in its [`quarto-extensions.csv`](https://github.com/Morrison-Lab/gha/blob/main/vendor-shared-files/bundles/quarto-extensions.csv).
-`hooks/no-cross-repo-copy.py` denies a hand update of an extension listed there.
+`hooks/no-cross-repo-copy.py` denies a hand update of `Morrison-Lab/qwx`, `Morrison-Lab/rainbow-parens`, and `Morrison-Lab/racket-doc-links`.
+Add the name of a new one to its `SYNCED` pattern too.
 
 ## In review
 

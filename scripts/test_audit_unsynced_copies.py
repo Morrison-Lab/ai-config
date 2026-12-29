@@ -53,8 +53,13 @@ class UnsyncedCopies(unittest.TestCase):
         self.assertIn("2 repos, 2 version(s): x.lua", out)
 
     def test_a_synced_copy_is_not_listed(self):
-        _, out = run({"mds": ({"x.lua": A}, ["x.lua"]), "pds": ({"x.lua": A}, [])}, "mds", "pds")
+        _, out = run({"qwt": ({"x.lua": A}, []), "mds": ({"x.lua": A}, ["x.lua"])}, "qwt", "mds")
         self.assertIn("0 path(s)", out)
+
+    def test_one_copy_without_a_route_is_listed_beside_a_synced_one(self):
+        # The home itself is not among the repositories read.
+        _, out = run({"mds": ({"x.lua": A}, ["x.lua"]), "pds": ({"x.lua": B}, [])}, "mds", "pds")
+        self.assertIn("1 repos, 1 version(s): x.lua (home: qwt): pds", out)
 
     def test_the_home_is_named_and_not_counted(self):
         sites = {"qwt": ({"x.lua": A}, []), "mds": ({"x.lua": A}, ["x.lua"]),
@@ -63,10 +68,16 @@ class UnsyncedCopies(unittest.TestCase):
         self.assertIn("2 repos, 2 version(s): x.lua (home: qwt): pds sds", out)
         del sites["sds"]
         _, out = run(sites, *sites)
-        self.assertIn("0 path(s)", out)
+        self.assertIn("1 repos, 1 version(s): x.lua (home: qwt): pds", out)
+
+    def test_every_home_that_manifests_name_is_left_out(self):
+        homes = {"mds": ({"x.lua": "a"}, {"x.lua": "qwt"}), "pds": ({"x.lua": "a"}, {"x.lua": "rme"}),
+                 "qwt": ({"x.lua": "a"}, {}), "rme": ({"x.lua": "b"}, {}), "sds": ({"x.lua": "c"}, {})}
+        self.assertEqual(audit.unsynced(homes), [("x.lua", ["qwt", "rme"], {"sds": "c"})])
 
     def test_skipped_files_are_not_listed(self):
-        files = {"x.lua": ("a", 100), "x.qmd": A, "_extensions/e/x.lua": A, ".github/workflows/x.sh": A}
+        files = {"x.lua": ("a", 100), "x.qmd": A, "_extensions/e/x.lua": A, ".github/workflows/x.sh": A,
+                 "web/vendor/x.js": A, "node_modules/x.js": A, "shared/vendored/x.R": A}
         _, out = run({"mds": (files, []), "pds": (files, [])}, "mds", "pds")
         self.assertIn("0 path(s)", out)
 
@@ -79,6 +90,33 @@ class UnsyncedCopies(unittest.TestCase):
         answers = api({"mds": ({"x.lua": A}, ["x.lua"])})
         with mock.patch.object(audit, "fetch", lambda path: None if "contents" in path else answers(path)):
             self.assertIsNone(audit.read_repo("mds"))
+
+    def test_a_malformed_answer_counts_as_an_unread_repository(self):
+        answers = api({"mds": ({"x.lua": A}, ["x.lua"])})
+        for manifest in ("{}", '{"files": null}', "not JSON", '{"files": [1]}'):
+            with self.subTest(manifest), contextlib.redirect_stderr(io.StringIO()), mock.patch.object(
+                    audit, "fetch", lambda path: manifest if "contents" in path else answers(path)):
+                self.assertIsNone(audit.read_repo("mds"))
+
+    def test_a_missing_gh_counts_as_unread(self):
+        with mock.patch.object(audit.subprocess, "run", side_effect=FileNotFoundError("gh")), \
+                contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(audit.main(["mds"]), 2)
+            self.assertEqual(audit.main([]), 2)
+
+    def test_a_manifest_with_no_source_repository_comes_from_qwt(self):
+        self.assertEqual(audit.home_of({"path": "x.lua", "source_repo": None}), "qwt")
+        self.assertEqual(audit.home_of({"path": "x.lua", "source_repo": "Morrison-Lab/rme"}), "rme")
+
+    def test_no_repository_to_read_exits_2(self):
+        for answer in (None, "repository,note\n", "name\nmds\n"):
+            with self.subTest(answer), mock.patch.object(audit, "fetch", lambda path: answer), \
+                    contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(audit.main([]), 2)
+
+    def test_a_repository_named_twice_counts_once(self):
+        _, out = run({"mds": ({"x.lua": A}, [])}, "mds", "mds")
+        self.assertIn("in 1 repositories read", out)
 
     def test_the_default_list_is_the_macros_consumers(self):
         sites = {"mds": ({"x.lua": A}, []), "pds": ({"x.lua": A}, [])}

@@ -9,11 +9,14 @@ maintains, which is how the Racket engine and `watch-callouts.lua` drifted.
 It reads each repository's file list and its sync manifest
 (`.github/site-scaffolding.json`), and groups the files by path. A path is
 listed when at least two repositories hold a copy that their manifest does not
-name, not counting the file's home when some manifest names one.
+name. When some repository's manifest names the path, the file has a home and a
+sync already, so one other repository that holds it unsynced is enough.
 
 It reads only code and style files (`SUFFIXES`), and skips:
 
   - `_extensions/`, which `quarto add` and the weekly sync maintain;
+  - `vendor/`, `node_modules/` and `shared/vendored/`, which other tools and
+    gha's fragment sync write, as in `hooks/no-cross-repo-copy.py`;
   - `.github/workflows/`, whose files are thin callers of gha's workflows, the
     form that `shared/principles/dont-copy-decompose.md` asks for;
   - files under `MIN_BYTES`, which are stubs.
@@ -25,17 +28,19 @@ Usage:
   python3 scripts/audit-unsynced-copies.py [REPO ...]
 
 With no arguments it reads the repositories in macros' `data/consumers.csv`.
-Each line gives the number of repositories, the number of distinct versions,
-the path, the home when a manifest names one, and the repositories.
+Each line gives the number of repositories with an unsynced copy, the number of
+distinct versions among them, the path, the home when a manifest names one, and
+the repositories.
 
-It exits 0 when it read every repository, and 2 when it could not, since a
-short list from a partial read is not a clean one. The rows themselves are a
-reading list, not a failure.
+It exits 0 when it read every repository, and 2 when it could not or had none
+to read, since a short list from a partial read is not a clean one. The rows
+themselves are a reading list, not a failure.
 """
 import argparse
 import csv
 import json
 import os
+import re
 import subprocess
 import sys
 from collections import defaultdict
@@ -45,7 +50,7 @@ OWNER = "Morrison-Lab"
 MANIFEST = ".github/site-scaffolding.json"
 CONSUMERS = f"repos/{OWNER}/macros/contents/data/consumers.csv"
 SUFFIXES = (".R", ".css", ".html", ".jl", ".js", ".lua", ".mjs", ".py", ".rkt", ".scss", ".sh")
-SKIP = ("_extensions/", ".github/workflows/")
+SKIP = re.compile(r"^(?:_extensions|\.github/workflows)/|(?:^|/)(?:vendor|node_modules|shared/vendored)/")
 MIN_BYTES = 400
 
 
@@ -60,62 +65,83 @@ def fetch(path):
     return None
 
 
+def home_of(record):
+    """The repository that a manifest record's file comes from."""
+    # An older manifest names no source repository: its one source is qwt.
+    return (record.get("source_repo") or f"{OWNER}/qwt").rpartition("/")[2]
+
+
 def read_repo(repo):
-    """A repository's `{path: blob sha}` and its manifest's records, or None when unread."""
+    """A repository's `{path: blob sha}` and its manifest's `{path: home}`, or None when unread."""
+    try:
+        return parse_repo(repo)
+    except (OSError, ValueError, LookupError, TypeError, AttributeError) as err:
+        print(f"could not read {repo}: {type(err).__name__}: {err}", file=sys.stderr)
+        return None
+
+
+def parse_repo(repo):
+    """What `read_repo` returns, or an error when GitHub's answer or the manifest is malformed."""
     raw = fetch(f"repos/{OWNER}/{repo}/git/trees/HEAD?recursive=1")
     tree = json.loads(raw) if raw else {"truncated": True}
     if tree["truncated"]:
         return None
     blobs = {e["path"]: e["sha"] for e in tree["tree"]
              if e["type"] == "blob" and e["size"] >= MIN_BYTES
-             and e["path"].endswith(SUFFIXES) and not e["path"].startswith(SKIP)}
+             and e["path"].endswith(SUFFIXES) and not SKIP.search(e["path"])}
     if MANIFEST not in {e["path"] for e in tree["tree"]}:
-        return blobs, []
+        return blobs, {}
     manifest = fetch(f"repos/{OWNER}/{repo}/contents/{MANIFEST}")
-    return None if manifest is None else (blobs, json.loads(manifest)["files"])
+    if manifest is None:
+        return None
+    return blobs, {r["path"]: home_of(r) for r in json.loads(manifest)["files"]}
 
 
 def unsynced(repos):
-    """`(path, home, {repository: blob sha})` for each path held twice with no route."""
-    homes = {}
+    """`(path, homes, {repository: blob sha})` for each path with a copy that has no route."""
+    homes = defaultdict(set)
     held = defaultdict(dict)
-    for repo, (blobs, records) in repos.items():
-        # An older manifest names no source repository: its one source is qwt.
-        homes.update({r["path"]: r.get("source_repo", f"{OWNER}/qwt").split("/")[1] for r in records})
-        received = {r["path"] for r in records}
+    for repo, (blobs, received) in repos.items():
+        for path, home in received.items():
+            homes[path].add(home)
         for path, sha in blobs.items():
             if path not in received:
                 held[path][repo] = sha
     rows = []
-    for path, copies in held.items():
-        home = homes.get(path)
-        copies.pop(home, None)
-        if len(copies) >= 2:
-            rows.append((path, home, copies))
+    for path, found in held.items():
+        known = homes.get(path, set())
+        copies = {repo: sha for repo, sha in found.items() if repo not in known}
+        if len(copies) >= (1 if known else 2):
+            rows.append((path, sorted(known), copies))
     return sorted(rows, key=lambda row: (-len(row[2]), row[0]))
 
 
 def default_repos():
-    """The repositories that macros' list of consumers names."""
-    raw = fetch(CONSUMERS)
-    if raw is None:
-        sys.exit(2)
-    return [row["repository"].split("/")[1] for row in csv.DictReader(raw.splitlines())]
+    """The repositories that macros' list of consumers names, none when it cannot be read."""
+    try:
+        rows = csv.DictReader((fetch(CONSUMERS) or "").splitlines())
+        return [row["repository"].rpartition("/")[2] for row in rows if row["repository"]]
+    except (OSError, LookupError) as err:
+        print(f"could not read {CONSUMERS}: {type(err).__name__}: {err}", file=sys.stderr)
+        return []
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("repos", nargs="*", metavar="REPO")
-    names = parser.parse_args(argv).repos or default_repos()
+    names = list(dict.fromkeys(parser.parse_args(argv).repos or default_repos()))
+    if not names:
+        print("Read no repository: the list of consumers is empty or unreadable.")
+        return 2
     with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
         read = dict(zip(names, pool.map(read_repo, names)))
     unread = [name for name, found in read.items() if found is None]
     rows = unsynced({name: found for name, found in read.items() if found is not None})
-    for path, home, copies in rows:
+    for path, homes, copies in rows:
         versions = len(set(copies.values()))
-        source = f" (home: {home})" if home else ""
+        source = f" (home: {', '.join(homes)})" if homes else ""
         print(f"{len(copies)} repos, {versions} version(s): {path}{source}: {' '.join(sorted(copies))}")
-    print(f"{len(rows)} path(s) held by two or more of {len(names) - len(unread)} repositories with no sync route.")
+    print(f"{len(rows)} path(s) with copies that no sync maintains, in {len(names) - len(unread)} repositories read.")
     if unread:
         print(f"Not read: {' '.join(unread)}")
         return 2

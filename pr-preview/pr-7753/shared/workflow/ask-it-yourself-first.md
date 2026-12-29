@@ -113,7 +113,7 @@ A message with the three answers would have needed none of them.
 It reads wording, and no list of wordings is complete, so it misses some questions ("can you confirm whether CI passed?") and takes some instructions for questions ("can you fix why it fails?").
 The rule still covers the ones it misses, and an instruction it catches costs one unneeded No.
 In a project thread it then denies each post until one holds a complete check, and a Yes needs its link in the same paragraph.
-It also denies a Yes whose only link ends its question sentence, as in "I ask ..., in [link]".
+It also denies a Yes whose only link ends the line that holds its question, as in "I ask ..., in [link]".
 It misses other short forms, so the reviewer reads for those.
 It cannot tell whether the link leads to something that raises the question, so the reviewer opens it ([#7749](https://github.com/Morrison-Lab/ai-config/issues/7749)).
 Two kinds of post pass meanwhile, and the check stays owed: one marked `update_type: progress`, and one marked `needs_you` that asks the user something back.

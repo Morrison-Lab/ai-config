@@ -1232,7 +1232,7 @@ A model is never "Bayesian"; only how it is fitted is.
 The lab's course sites run mcs -> mds -> lads -> vcods -> pds -> sds
 (lads holds linear algebra, and vcods holds vector calculus and optimization),
 which branches into lds (prediction) and rme (model inference);
-win and cie (causal inference) feed rme; ids and acc feed lds.
+win and cie (causal inference) feed rme; itds and acc feed lds.
 Define content in the earliest site that needs it, and link to later or sibling sites only as further reading on advanced topics.
 
 ## Hyperlink liberally: make it easy for readers to find more information

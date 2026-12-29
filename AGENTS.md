@@ -235,14 +235,13 @@ Use no robot emoji anywhere in the footer, since review parsers can misinterpret
 ## File formatting & links
 
 When mentioning PRs or issues, format them as clickable hyperlinks to forge URLs, never bare `#NNN` (except `Closes #123`).
-Follow [`file-formatting-and-links`](shared/writing/file-formatting-and-links.md) for the rest: markdown flavour, liberal hyperlinking of tools, forge items and policies, links to files and symbols, the displayed-`#NNN` exception, and line breaks.
+Follow [`file-formatting-and-links`](shared/writing/file-formatting-and-links.md) for the rest, such as linking tools and files, and line breaks.
 
 ## Consider Fable for every model choice, and use it judiciously with a stated reason
 
 Name the model on every dispatch, cheaper tiers for mechanical work.
 Always consider Fable, and launch on it without asking when the task needs it, never for bounded or mechanical work.
 Explain the choice in the launch and to Ezra.
-This rule dates from 2026-12-24.
 Choose each thread's model with reasons for its task (Ezra, 2026-12-02: "what can ensure you actually choose explicitly and consciously each time?").
 See [`fable-subagents`](shared/workflow/fable-subagents.md) and [`select-model`](skills/select-model/SKILL.md).
 
@@ -260,7 +259,6 @@ See [`GEMINI.md`](GEMINI.md) and [`memories/antigravity.md`](memories/antigravit
 Before opening a browser, look for a CLI, MCP, or API that can do the task, and say what you found.
 Use a browser only if none can (or could be set up), or the task is visual.
 Never use the Claude in Chrome plugin (`mcp__claude-in-chrome__*`), or drive the user's own Chrome by any other route (Ezra, 2026-10-22: "no chrome ever").
-Ezra narrowed that rule to the user's own Chrome on 2026-11-19.
 A headless browser in your own environment (Playwright, Chromium) is fine for checking renders (Ezra, 2026-11-19: "i meant the claude in browser plugin").
 See [`browser-last-resort`](shared/workflow/browser-last-resort.md) and [`gh-pages`](shared/workflow/read-published-html-from-gh-pages.md).
 
@@ -299,6 +297,7 @@ Read a request for everything it plainly asks, do every safe step it covers, and
   Keep working on the instruction while you wait unless the step is irreversible ([`ask-when-instruction-contradicts-rule`](shared/workflow/ask-when-instruction-contradicts-rule.md)).
 - **Proactively suggest better alternatives to proposed approaches:** when another path reaches the requested goal more simply, cleanly, or reliably, recommend it ([`proactively-suggest-alternatives`](shared/principles/proactively-suggest-alternatives.md), [`AGENTS.cases.md`](AGENTS.cases.md)).
 - **Always give recommendations with questions:** every question or set of options you put to the user for a genuine decision carries a specific recommendation, and authorized work is done, not offered ([`rec`](skills/rec/SKILL.md), [`no-cop-out-offers`](shared/workflow/no-cop-out-offers.md), [`AGENTS.cases.md`](AGENTS.cases.md)).
+- **Say whether you should have asked it yourself:** do so in every answer to a user's question, and if so, how you will ask yourself that kind from now on ([`ask-it-yourself-first`](shared/workflow/ask-it-yourself-first.md)).
 
 ## Strict Merge Control Policy
 

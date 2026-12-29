@@ -2603,6 +2603,16 @@ _ft_case("theme_bw text cut from a sentence is content", "BLOCK",
          "Add + theme_bw() to the plot.\n", "Add to the plot.\n")
 _ft_case("a one-line theme_bw layer is content", "BLOCK",
          "```{r}\nggplot(d) + theme_bw()\n```\n", "```{r}\nggplot(d)\n```\n")
+_ft_case("a wrapped sentence ending in a plus is content", "BLOCK",
+         "Set the theme with a trailing plus +\ntheme_bw()\n", "Set the theme with a trailing plus\n")
+_ft_case("a layer in a Python chunk is content", "BLOCK",
+         "```{python}\np +\n  theme_bw()\n```\n", "```{python}\np\n```\n")
+_ft_case("a layer in a plain code fence is content", "BLOCK",
+         "```\np +\n  theme_bw()\n```\n", "```\np\n```\n")
+_move_case("a figure-theme diff cut short is content", "BLOCK", [_FT_P], {
+    (_L, 15, "diff"): f"diff --git a/{_FT_P} b/{_FT_P}\nindex 1..2 100644\n--- a/{_FT_P}\n+++ b/{_FT_P}\n"
+                      "@@ -1,4 +1,4 @@\n ```{r}\n-p +\n-  theme_bw()\n+p\n+evil()\n ```\n",
+    (_L, _FT_P, TEST_HEAD_SHA): "```{r}\np\nevil()\n```\n"})
 _ft_case("a theme_bw swapped for another theme is content", "BLOCK", _FT_BASE,
          _FT_BASE.replace("theme_bw", "theme_minimal"))
 _ft_case("a theme_bw added is content", "BLOCK", _FT_HEAD, _FT_BASE)

@@ -3982,7 +3982,10 @@ def docstring_only_applies(target: str, number: int, paths: set, head_sha: str) 
 # or analysis. The guard reads the diff: each hunk of a changed `.qmd` file
 # must equal its new text exactly once a `+ theme_bw()` layer (with the
 # whitespace before it) is dropped from its old text, and its new text must
-# hold no `theme_bw()`, so an unrelated reindent denies too.
+# hold no `theme_bw()`, so an unrelated reindent denies too. The changed lines
+# must also sit in an R chunk of the head file, which closes the family of
+# prose, comment and string look-alikes in one test, and every hunk of the
+# diff must be whole.
 # Any other changed word, argument or line in the hunk makes the PR content.
 # A hunk that adds a theme call, or removes anything but this one layer,
 # denies. Other figure-formatting changes (a legend position, a palette) are
@@ -3994,10 +3997,33 @@ FIGURE_THEME_FETCH_BUDGET_S = 4.0
 _THEME_LAYER = re.compile(r"[ \t]*\+[ \t]*\n[ \t]*theme_bw\(\)(?=[ \t]*(?:\+[ \t]*)?(?:\n|$))")
 
 
-def figure_theme_removals_only(text: str, paths: set) -> bool:
+_R_CHUNK_OPEN = re.compile(r"`{3,}\{r[ ,}]")
+_FENCE_CLOSE = re.compile(r"`{3,}[ \t]*")
+
+
+def _r_chunk_lines(lines: list) -> set:
+    """Indexes of the lines of `lines` from an R chunk's opening fence to its
+    closing fence, both included."""
+    inside, in_r = set(), False
+    for i, line in enumerate(lines):
+        if not in_r and _R_CHUNK_OPEN.match(line):
+            in_r = True
+        if in_r:
+            inside.add(i)
+            if i and _FENCE_CLOSE.fullmatch(line):
+                in_r = False
+    return inside
+
+
+def figure_theme_removals_only(text: str, paths: set, head_text) -> bool:
     """True when every non-infra file of diff `text` is a `.qmd` file changed
-    in place whose every hunk only drops `+ theme_bw()` layers."""
+    in place whose every hunk only drops `+ theme_bw()` layers, inside an R
+    chunk of the head file that `head_text(path)` reads (None when unreadable).
+    A diff cut short, or one that does not match the head file, is not read as
+    a smaller change."""
     if not _in_place_text_diff(text):
+        return False
+    if not all(_hunks_whole(part) for part in re.split(r"(?m)^(?=diff --git )", text) if part):
         return False
     found = False
     for path, (status, hunks) in _file_hunks(text).items():
@@ -4005,7 +4031,16 @@ def figure_theme_removals_only(text: str, paths: set) -> bool:
             continue
         if not path.endswith(".qmd") or status != "changed" or not hunks:
             return False
-        for _, _, old, new in hunks:
+        head = head_text(path)
+        if head is None:
+            return False
+        lines = head.split("\n")
+        chunk = _r_chunk_lines(lines)
+        for start, count, old, new in hunks:
+            lead = next((n for n, (_, changed) in enumerate(old) if changed), len(old))
+            at = start - 1 + lead
+            if count == 0 or [t for t, _ in new] != lines[start - 1:start - 1 + len(new)] or at not in chunk:
+                return False
             old_text = "\n".join(t for t, _ in old)
             new_text = "\n".join(t for t, _ in new)
             if "theme_bw()" not in old_text or "theme_bw()" in new_text:
@@ -4026,7 +4061,7 @@ def figure_theme_applies(target: str, number: int, paths: set, head_sha: str) ->
     text = fetch_pr_text(target, number, "diff", deadline)
     if not text or not _diff_names_all(text, paths):
         return False
-    return figure_theme_removals_only(text, rest)
+    return figure_theme_removals_only(text, rest, lambda p: fetch_file_text(target, p, head_sha, deadline))
 
 
 # --- Pure-move PRs count as infra (ai-config#6189) ------------------------

@@ -100,6 +100,7 @@ Include a Pacific-time timestamp (`TZ=America/Los_Angeles date "+%Y-%m-%d %H:%M 
 
 ## Anti-patterns
 
+- ❌ Naming a mechanism with only a link, as in “next time I ask X, in `[#2080]`”. Say what you changed, how it will act and whether it works yet, and link something that stores the rule ([`ask-it-yourself-first`](../../shared/workflow/ask-it-yourself-first.md#what-to-write), ai-config#7749).
 - ❌ Promising a future fix or hook (“*I’ll add a hook for this*”) instead of shipping it in the current turn.
 - ❌ Treating an apology, an explanation, or a restatement of the rule as a mechanism.
 - ❌ Writing a memory entry for an owed action instead of running or arming it (documenting an ARDI loop is not running one).

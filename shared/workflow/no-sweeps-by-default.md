@@ -145,4 +145,5 @@ The no-sweep default above still holds for it: the gate or check reads changed l
   the visuals message also said "backfilling the existing content".
 
 - **Do:** fix a violation in the passage you are already editing.
-- **Don't:** open a sweep PR or issue because a rule just landed, or add a whole-repo mode to a new check by default.
+- **Do:** file an issue for the old violations you find, as the next sections say.
+- **Don't:** edit existing content or open a sweep PR because a rule just landed, or add a whole-repo mode to a new check by default.

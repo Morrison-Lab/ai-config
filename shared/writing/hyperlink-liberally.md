@@ -121,7 +121,7 @@ psw's [Link the words](https://morrison-lab.github.io/psw/chapters/citations-evi
 The maximal phrase is the longest clause or sentence that the target actually explains.
 Links cannot nest, so the one link on the claim replaces any term links inside it.
 
-- **Do:** link `[it measures the average number of bits per symbol needed to encode a source with a code designed for another distribution](https://morrison-lab.github.io/ids/source-coding.html#thm-wrong-code)`, the whole claim the page explains.
+- **Do:** link `[it measures the average number of bits per symbol needed to encode a source with a code designed for another distribution](https://morrison-lab.github.io/itds/source-coding.html#thm-wrong-code)`, the whole claim the page explains.
 - **Don't:** link one word of that clause, or leave the claim unlinked and add "The coding theorems behind these statements are in Source Coding" two paragraphs later.
 
 Observed on a private `Morrison-Lab/lds` chapter, `_cross-entropy-origin.qmd`, 2026-11-10 ([Morrison-Lab/lds#2271](https://github.com/Morrison-Lab/lds/issues/2271)).

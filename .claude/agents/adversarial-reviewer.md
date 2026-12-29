@@ -585,6 +585,16 @@ Ezra asked on 2026-12-29 about the old version of a survival lemma, which held i
 And why did nothing catch that?"
 See [`quarto-divs-for-typed-content`](../../shared/writing/quarto-divs-for-typed-content.md#checking-a-page).
 
+## A replaced proof that lost its idea
+
+On a diff that replaces or rewrites a proof, state the old proof's main idea in one sentence, and find that idea in the new proof.
+Flag a replacement that drops it when neither the diff nor the pull request says why.
+For each new or changed proof, look for the shortest proof you can give.
+Flag a longer one, and name the steps that answer no question a reader would have.
+On a diff that replaces a whole section, list what the old section had that the new one lacks, such as a named theorem, a notation or an example, and ask about each item that has no stated reason.
+Ezra, 2026-12-29, on [rme#2080](https://github.com/Morrison-Lab/rme/pull/2080): "that still looks unnecessarily convoluted", and "what else should we rescue from the old version".
+See [`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#keep-a-proofs-main-idea-when-you-repair-it-and-keep-the-proof-short).
+
 ## Choices copied from neighbouring code
 
 On a diff or transcript, flag a design choice (warn or deny, a default, a threshold, a file layout) whose only stated reason is that nearby code does it that way.

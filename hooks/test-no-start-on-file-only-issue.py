@@ -32,7 +32,8 @@ def issue(title, *labels):
 
 
 TABLE = {"repos/Morrison-Lab/rme/issues/2116": issue("Move figures to the shared theme", "P3", "file-only"),
-         "repos/Morrison-Lab/rme/issues/20": issue("Set a global theme", "P3")}
+         "repos/Morrison-Lab/rme/issues/20": issue("Set a global theme", "P3"),
+         "repos/Morrison-Lab/rme/issues/9": dict(issue("A pull request", "file-only"), pull_request={})}
 API = "gh api repos/Morrison-Lab/rme/pulls -f title=T -f head=mine -f base=main -f body='{}'"
 URL = "https://github.com/Morrison-Lab/rme/issues/2116"
 # The line that all eight PRs of 2026-12-29 carried.
@@ -67,6 +68,7 @@ BODIES = [
     ("the claim after a quoted line", "> a note\n\nPart of #2116", True),
     ("a number that only starts the same", "Closes #20, unlike #21160", False),
     ("no issue", "Fix a typo.", False),
+    ("a pull request that has the label", "Follows #9", False),
     ("an issue that cannot be read", "Closes #7", False),
     ("a held issue after one that cannot be read", "Closes #7. Part of #2116.", True),
 ]

@@ -39,7 +39,7 @@ Deliberate limits:
     The adversarial reviewer reads for that.
   - Not seen: a PR opened with no body in the call (`gh pr create --fill`, a
     body in a shell variable, a body file that the same command writes), an
-    issue named only in the title of a shell command, `gh pr new`, a later edit
+    issue named only in the title of a shell command, the body of `gh pr new`, a later edit
     of the PR's body, and a `#5` in an Intake line, which names no repository.
   - Not bound: edits and pushes before a PR opens, an Agent launch,
     a new session, and an `Intake: pr` or `Intake: not an issue` line that
@@ -123,7 +123,7 @@ def held_row(overlap, cwd, ref):
     except Exception as exc:  # the other issues still get read
         print(f"no-start-on-file-only-issue: {repo}#{number} unchecked ({exc!r})", file=sys.stderr)
         return None
-    if LABEL not in {label["name"] for label in issue["labels"]}:
+    if "pull_request" in issue or LABEL not in {label["name"] for label in issue["labels"]}:
         return None
     return f"- https://github.com/{repo}/issues/{number}: {issue['title']}"
 

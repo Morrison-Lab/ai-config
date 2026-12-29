@@ -101,7 +101,7 @@ LINK = re.compile(r"https?://\S+|\]\([^)\s]+\)")
 # "I will ask the reviewer in [the PR](link)" may stand beside a full answer.
 BARE_IN_LINK = re.compile(
     r"\bI(?:\s+will|'ll|\s+should|\s+am\s+going\s+to)?\s+ask\b(?:(?![.?!]\s)[^\n])*?"
-    r"[\s(*_](?:in|via)\s+(?:\w+\s+){0,2}[*_]*(?:\[[^\]\n]*\]\([^)\s]+\)|<?https?://\S+)[.;)>*_\s]*$", re.I | re.M)
+    r"[\s(*_](?:in|via)\s+(?:\w+\s+){0,2}[*_]*(?:\[[^\[\]\n]*\]\([^)\s]+\)|<?https?://\S+)[.;)>*_\s]*$", re.I | re.M)
 
 OWN_FAILURE = re.compile(
     r"\b(?:(?:my|our)\s+(?:own\s+)?(?:(?:first|second|last|earlier|previous|initial)\s+)?"

@@ -38,21 +38,30 @@ IGNORED = re.compile(
     r"|\u201c[^\u201d]*\u201d"      # curly quotation
     r"|\"[^\"\n]*\"",               # straight quotation
     re.S | re.M)
-SENTENCE = re.compile(r"[^.?!\n]+[.?!]*")
+WRAPPED = re.compile(r"\n(?=[a-z])")   # a line break inside a sentence
+CLOSERS = "*_)]'\"\u201d\u2019 \t"     # Markdown and brackets that can follow a full stop
+SENTENCE_END = re.compile(
+    r"(?<=[?!])[*_)\]'\"]*\s+"                                        # ? or !
+    r"|(?<=\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bvs\.)[*_)\]'\"]*\s+(?![a-z])"  # a full stop
+    r"|\n|;\s+", re.I)
 DECISION = re.compile(
     r"\b(?:should|shall)\s+(?:I|we)\b"
     r"|\b(?:do|would)\s+you\s+(?:want|prefer|like|rather)\b"
     r"|\bwant\s+(?:me|us)\s+to\b"
     r"|\bwhich\s+(?:option|approach|route)\b"
     r"|\b(?:is\s+it\s+|are\s+you\s+)?(?:ok|okay|fine)\s+(?:if|to|with)\b", re.I)
-PREFERENCE = re.compile(
-    r"\brecommend"
-    r"|\bI(?:'d|\u2019d| would)\s+(?!like\b)\w+"
-    r"|\bI\s+(?:suggest|prefer|favor|lean|propose|advise)\b"
-    r"|\bmy\s+(?:pick|choice|preference|suggestion|advice|vote)\b"
-    r"|\bdefault(?:s|ing)?\b"
-    r"|\bunless\s+you\b", re.I)
-SELF_ANSWER = re.compile(r"^\W*(?:yes|no|not\s+yet|both|neither)\b", re.I)
+# A first-person preference: enough even inside the question's own sentence.
+OWN_PREFERENCE = (
+    r"\bI\s+(?:\w+\s+)?(?:recommend|suggest|prefer|favor|lean|propose|advise)\b"
+    r"|\bI(?:'d|\u2019d| would)\s+(?!(?:like|need)\b)\w+"
+    r"|\bmy\s+(?:recommendation|pick|choice|preference|suggestion|advice|vote|default)\b"
+    r"|\bI(?:'ll|\u2019ll| will)\b.*\b(?:default\s+to|unless\s+you)\b"
+    r"|\bI(?:'m|\u2019m| am)\s+defaulting\s+to\b")
+IN_QUESTION = re.compile(OWN_PREFERENCE, re.I)
+IN_STATEMENT = re.compile(OWN_PREFERENCE + r"|\brecommend", re.I)
+# The answer word stands alone: "No, ..." answers, and "No tests cover it" does not.
+SELF_ANSWER = re.compile(
+    r"^\W*(?:yes|no|not\s+yet|both|neither)[*_]*(?:\s*[,.;:!\u2014]|\s+-|\s*$)", re.I)
 
 RULE = "AGENTS.md, \"Always give recommendations with questions\" (ai-config#7762)"
 NO_INDEX = (
@@ -67,13 +76,31 @@ NO_PREFERENCE = (
     "question of fact.")
 
 
+def split_sentences(text: str):
+    """The sentences of a post, without its code and quotations."""
+    prose = WRAPPED.sub(" ", IGNORED.sub(" ", text))
+    pieces = (p.strip() for p in SENTENCE_END.split(prose))
+    return [p for p in pieces if p.strip(CLOSERS)]
+
+
+def states_preference(sentence: str) -> bool:
+    """Whether the sentence says what the agent would choose.
+
+    A question names a recommendation without giving one ("what do you recommend?"),
+    so there only a first-person preference outside the question phrase counts.
+    """
+    if not sentence.rstrip(CLOSERS).endswith("?"):
+        return bool(IN_STATEMENT.search(sentence))
+    return any(IN_QUESTION.search(part) for part in DECISION.split(sentence))
+
+
 def open_question(text: str):
     """The first decision question the post leaves unanswered, or None."""
-    sentences = [s.strip() for s in SENTENCE.findall(IGNORED.sub(" ", text)) if s.strip()]
-    if any(PREFERENCE.search(s) and not s.endswith("?") for s in sentences):
+    sentences = split_sentences(text)
+    if any(states_preference(s) for s in sentences):
         return None
     for sentence, following in zip(sentences, sentences[1:] + [""]):
-        if (sentence.endswith("?") and DECISION.search(sentence)
+        if (sentence.rstrip(CLOSERS).endswith("?") and DECISION.search(sentence)
                 and not SELF_ANSWER.search(following)):
             return sentence
     return None

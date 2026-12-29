@@ -53,6 +53,23 @@ CASES = [
     ("inline code", "The hook reads `Should we split it?` as a question.", False),
     ("fenced code", "```\nShould we split it?\n```\nThat is the test.", False),
     ("empty", "", False),
+    # From the review of ai-config#7765.
+    ("recommends and asks in one sentence",
+     "I recommend splitting the page; should we split it?", False),
+    ("preference before the question, comma", "I'd split the page, should we?", False),
+    ("preference in brackets", "Should we split it (I recommend yes)?", False),
+    ("should I recommend", "Should I recommend a split?", True),
+    ("abbreviation and decimal", "Should we require R 4.5, e.g. in CI?", True),
+    ("abbreviation before a capital", "Should we support other shells, e.g. Fish?", True),
+    ("wrapped question", "Should we split\nthe page in two?", True),
+    ("bold question, answered", "**Should we split it?** Yes, it has two topics.", False),
+    ("bold question, answer in bold", "**Should we split it?**\n\n**Yes**, in two.", False),
+    ("answer with a dash", "Should we split it? No --- it has one topic.", False),
+    ("Both as a determiner", "Should we split it?\nBoth pages are long.", True),
+    ("No as a determiner", "Should we split it?\nNo tests cover it.", True),
+    ("default branch", "Should we split the page?\nThe default branch is large.", True),
+    ("unless you, not a plan", "Should we split it?\nIt stays long unless you cut it.", True),
+    ("states a default", "Should we split it?\nI'll default to one page.", False),
 ]
 
 

@@ -42,7 +42,8 @@ per the list in [`challenge-the-assignment`](../../shared/workflow/challenge-the
 `hooks/no-question-without-recommendation.py` denies a decision card with no recommended option and a reply that asks a decision question with no recommendation wording ([ai-config#7762](https://github.com/Morrison-Lab/ai-config/issues/7762)).
 A fact only the user knows is not a decision, so word that question so it asks for the fact.
 
-- **Do:** write "Should we use `\E`? I recommend `\E`, because the macros already define it."
+- **Do:** write "Should we use `\E`?
+  I recommend `\E`, because the macros already define it."
 - **Don't:** ask "Should we use `\E` or `\ev`?" and stop there.
 
 ### 2. Interactive tools format: put recommendation first

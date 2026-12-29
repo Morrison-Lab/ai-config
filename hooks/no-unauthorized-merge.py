@@ -22,7 +22,9 @@ changes only Quarto filter lists besides (quarto_filters_applies,
 ai-config#6309), or that adds a shared site script copied from
 Morrison-Lab/qwt with its post-render entry (site_script_applies,
 ai-config#7068), or that otherwise changes only Python docstrings
-(docstring_only_applies, ai-config#6630).
+(docstring_only_applies, ai-config#6630), or that only drops local
+`theme_bw()` layers from R chunks in .qmd files (figure_theme_applies,
+ai-config#7751).
 """
 from __future__ import annotations
 
@@ -4065,7 +4067,13 @@ def figure_theme_applies(target: str, number: int, paths: set, head_sha: str) ->
     text = fetch_pr_text(target, number, "diff", deadline)
     if not text or not _diff_names_all(text, paths):
         return False
-    return figure_theme_removals_only(text, rest, lambda p: fetch_file_text(target, p, head_sha, deadline))
+    # Read every head at once: a 35-figure batch would overrun the budget
+    # if each file were fetched in turn.
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=min(PREFETCH_WORKERS, len(rest))) as pool:
+        names = sorted(rest)
+        heads = dict(zip(names, pool.map(lambda p: fetch_file_text(target, p, head_sha, deadline), names)))
+    return figure_theme_removals_only(text, rest, heads.get)
 
 
 # --- Pure-move PRs count as infra (ai-config#6189) ------------------------

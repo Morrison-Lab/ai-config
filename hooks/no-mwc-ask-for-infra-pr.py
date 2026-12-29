@@ -17,7 +17,8 @@ extensions and the rest), or any Morrison-Lab PR
 whose changed paths all match no-unauthorized-merge.py's INFRA_PATH_PATTERNS
 (the single source of truth for "infra path"), or that besides those changes only
 filter lists in a root `_quarto*.yml` (its `quarto_filters_applies`) or only Python
-docstrings (its `docstring_only_applies`). A message that says the PR merges
+docstrings (its `docstring_only_applies`) or only drops local `theme_bw()`
+layers from R chunks (its `figure_theme_applies`). A message that says the PR merges
 under the infra grant is allowed. Fails open on any parse or lookup trouble.
 
 After the auto-mode classifier refuses a merge, one ask about that PR passes, as a

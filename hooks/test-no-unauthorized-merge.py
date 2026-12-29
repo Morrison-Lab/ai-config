@@ -2611,8 +2611,8 @@ _ft_case("a layer in a plain code fence is content", "BLOCK",
          "```\np +\n  theme_bw()\n```\n", "```\np\n```\n")
 _move_case("a figure-theme diff cut short is content", "BLOCK", [_FT_P], {
     (_L, 15, "diff"): f"diff --git a/{_FT_P} b/{_FT_P}\nindex 1..2 100644\n--- a/{_FT_P}\n+++ b/{_FT_P}\n"
-                      "@@ -1,4 +1,4 @@\n ```{r}\n-p +\n-  theme_bw()\n+p\n+evil()\n ```\n",
-    (_L, _FT_P, TEST_HEAD_SHA): "```{r}\np\nevil()\n```\n"})
+                      "@@ -1,5 +1,4 @@\n ```{r}\n-p +\n-  theme_bw()\n+p\n ```\n",
+    (_L, _FT_P, TEST_HEAD_SHA): "```{r}\np\n```\n"})
 _ft_case("a layer-shaped line after a chunk ends is content", "BLOCK",
          "```{r}\np\n```\nSet the theme with a trailing plus +\ntheme_bw()\n",
          "```{r}\np\n```\nSet the theme with a trailing plus\n")

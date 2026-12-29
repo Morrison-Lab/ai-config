@@ -275,6 +275,11 @@ class AuditTest(unittest.TestCase):
         with unittest.mock.patch.dict("os.environ", allowed):
             self.assertTrue(audit.checkout_macros(work))
         self.assertTrue((work / "shared" / "macros.qmd").exists())
+        self.assertTrue((work / "latex-macros" / "macros.qmd").exists())
+
+    def test_a_settings_file_with_no_submodule_names_no_macros(self):
+        (self.site / ".gitmodules").write_text("", encoding="utf-8")
+        self.assertFalse(audit.checkout_macros(self.site))
 
     def test_a_check_of_the_shared_macros_skips_a_site_without_them(self):
         with unittest.mock.patch.object(audit, "NEEDS_MACROS", {"check-bad"}):

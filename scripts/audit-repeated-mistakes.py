@@ -53,7 +53,7 @@ NO_CALLER = {"gha": "its self-tests run every check on its own pull requests"}
 MAX_REPORT = 60_000  # GitHub refuses an issue body over 65,536 characters
 # Checks that read the shared math macros, which each site holds as a submodule.
 NEEDS_MACROS = {"check-macro-expansions"}
-MACROS_URL_RX = re.compile(r"^submodule\.(.+)\.url \S*/macros(?:\.git)?/?$", re.M)
+MACROS_URL_RX = re.compile(r"^submodule\.(.+)\.url=\S*/macros(?:\.git)?/?$", re.M)
 N_WORKERS = 4
 N_PLACES = 3  # how many findings a report line names
 
@@ -103,12 +103,16 @@ def checkout_macros(where):
     """Checks out the shared macros submodule, and returns whether the site has one."""
     if not (Path(where) / ".gitmodules").exists():
         return False
-    urls = git(where, "config", "-f", ".gitmodules", "--get-regexp", r"^submodule\..*\.url$")
-    found = MACROS_URL_RX.search(urls)
+    found = MACROS_URL_RX.search(git(where, "config", "-f", ".gitmodules", "--list"))
     if not found:
         return False
     path = git(where, "config", "-f", ".gitmodules", f"submodule.{found[1]}.path").strip()
     git(where, "submodule", "--quiet", "update", "--init", "--force", "--", path)
+    # The check looks in latex-macros unless a site's settings say otherwise, and
+    # a site that turned the check off has no such setting.
+    usual = Path(where) / "latex-macros"
+    if not usual.exists():
+        usual.symlink_to(path)
     return True
 
 

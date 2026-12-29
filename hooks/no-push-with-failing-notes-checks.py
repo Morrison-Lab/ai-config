@@ -18,7 +18,7 @@ What it does, for each `git push` in the command:
      paths-ignore, terms-file, allow-file, clause settings, config). The repo's CI
      configuration stays the single source; nothing is hard-coded per repo, so
      every repo that calls those workflows is covered (as of 2026-10-26: lds,
-     sds, pds, mds and rme; psw and ids once they adopt the two checks).
+     sds, pds, mds and rme; psw and itds once they adopt the two checks).
      It also runs each diff-scoped `.gha/run-check/run-check.sh` line of a
      bundled-checks workflow such as lds's `cluster-checks.yml` (ai-config#4986).
      Such a line runs only when the named check's own `action.yml` sets the line's

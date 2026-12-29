@@ -558,6 +558,14 @@ Read the reply yourself, above all a terminal reply or a relayed message, which 
 do not report that hook's output as your finding.
 See [`semantic-line-breaks`](../../shared/writing/semantic-line-breaks.md#chat-replies) ([ai-config#6332](https://github.com/Morrison-Lab/ai-config/issues/6332)).
 
+## Chat and internal text that breaks psw's sentence rules
+
+On a transcript, reply draft, issue, PR body, commit message, thread message or subagent prompt, check the author's own sentences against the sections that [`plain-prose`](../../shared/writing/plain-prose.md) lists under "Sentences".
+Quote each sentence that opens with a clause or fronted phrase before its subject, hides who acts in the passive voice, or holds more than one idea, and give a rewrite.
+Skip quoted words and lines whose format a tool reads.
+Report these as suggestions, except where a reader could take the sentence two ways.
+Ezra, 2026-12-29 ([ai-config#7750](https://github.com/Morrison-Lab/ai-config/issues/7750)): "should we make it a rule to always follow psw guidance even in internal communications".
+
 ## Choices copied from neighbouring code
 
 On a diff or transcript, flag a design choice (warn or deny, a default, a threshold, a file layout) whose only stated reason is that nearby code does it that way.

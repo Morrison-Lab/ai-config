@@ -1,8 +1,15 @@
 # Write plain, direct prose
 
 Write user-facing prose in a plain, direct style.
-This applies to everything a reader sees: PR, issue, and commit text, docs, READMEs, code comments, release notes, emails, and chat replies.
+This applies to everything that a person or another agent reads:
+
+- published text, such as docs, READMEs, release notes, and emails;
+- PR, issue, and commit text, reviews, and code comments;
+- chat replies, progress posts, checklists, and decision cards;
+- messages between threads, prompts for subagents, and rule files such as this one.
+
 Apply it to your own drafts by default, not only when asked.
+Ezra, 2026-12-29 ([#7750](https://github.com/Morrison-Lab/ai-config/issues/7750)): "should we make it a rule to always follow psw guidance even in internal communications".
 
 psw, the lab's [Principles of Scientific Writing](https://morrison-lab.github.io/psw/), holds the rules, and it wins where this file disagrees with it.
 Read these sections before you write or review prose:
@@ -19,6 +26,8 @@ Read these sections before you write or review prose:
   [Write in the active voice](https://morrison-lab.github.io/psw/chapters/conciseness.html#write-in-the-active-voice),
   [Lead with the subject](https://morrison-lab.github.io/psw/chapters/conciseness.html#lead-with-the-subject),
   [Make the actor the subject, not a clause](https://morrison-lab.github.io/psw/chapters/conciseness.html#make-the-actor-the-subject-not-a-clause),
+  [Put one idea in each sentence](https://morrison-lab.github.io/psw/chapters/inclusive-writing.html#put-one-idea-in-each-sentence),
+  [Start a sentence from what the reader already knows](https://morrison-lab.github.io/psw/chapters/conciseness.html#start-a-sentence-from-what-the-reader-already-knows),
   [Demonstrative pronouns](https://morrison-lab.github.io/psw/chapters/grammar.html#demonstrative-pronouns),
   [Do not omit relative pronouns](https://morrison-lab.github.io/psw/chapters/grammar.html#do-not-omit-relative-pronouns),
   and [Avoid garden-path sentences](https://morrison-lab.github.io/psw/chapters/grammar.html#avoid-garden-path-sentences).
@@ -27,6 +36,13 @@ Read these sections before you write or review prose:
   [Put lists in bullet points](https://morrison-lab.github.io/psw/chapters/conciseness.html#put-lists-in-bullet-points),
   [Settle each question you raise](https://morrison-lab.github.io/psw/chapters/software-text.html#settle-each-question-you-raise),
   and [Writing for every reader](https://morrison-lab.github.io/psw/chapters/inclusive-writing.html).
+
+Four limits apply outside published text:
+
+- Quoted words stay as they were written.
+- A line that a tool reads, such as an `Intake:` line, keeps the format that the tool needs.
+- psw's sections about papers, figures, and theorems apply only to those.
+- A more specific chat rule wins, such as [one sentence to a line](semantic-line-breaks.md#chat-replies).
 
 This file holds only what an agent needs in addition.
 See also [`no-rug-pulls`](no-rug-pulls.md): lead with what is actually the case, and do not build a model only to retract it.

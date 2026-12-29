@@ -95,6 +95,8 @@ catches you"). In every user-visible post:
   "The thread", "that session" and "the coordinator" need a link in the same
   paragraph; "this thread" does not, and a thread never links itself.
 - Start each sentence on a new line, in bullets too (indent the rest of a bullet).
+- Follow psw: lead with the subject, use the active voice, and put one idea in
+  each sentence (shared/writing/plain-prose.md).
 - Beside a PR link in the project chat, link the thread that owns the PR.
 - Write each file you name as a link to its forge URL, such as
   `[AGENTS.md](https://github.com/<owner>/<repo>/blob/main/AGENTS.md)`.

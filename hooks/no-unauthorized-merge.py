@@ -3132,6 +3132,8 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
             return True
         if docstring_only_applies(target.lower(), number, set(paths), head_sha):
             return True
+        if figure_theme_applies(target.lower(), number, set(paths), head_sha):
+            return True
         return pure_move_applies(target.lower(), number, set(paths), head_sha)
     except Exception:
         return False
@@ -3969,6 +3971,63 @@ def docstring_only_applies(target: str, number: int, paths: set, head_sha: str) 
     if not text or not _diff_names_all(text, paths):
         return False
     return docstrings_only(text, rest, lambda p: fetch_file_text(target, p, head_sha, deadline))
+
+
+# --- A figure-theme removal counts as infra (Ezra, 2026-12-29) --------------
+#
+# Ezra, 2026-12-29, of rme#2079 (35 figures that drop a local `theme_bw()`
+# so the plot follows the page's global `theme_set()`): "let's make figure
+# formatting changes count as infra". The grant stays narrow, since a path
+# match on `_subfiles/*.qmd` would also pass a change to the book's text, data
+# or analysis. The guard reads the diff: each hunk of a changed `.qmd` file
+# must read the same once a `+ theme_bw()` layer is dropped from its old text
+# and whitespace is collapsed, and its new text must hold no `theme_bw()`.
+# Any other changed word, argument or line in the hunk makes the PR content.
+# A hunk that adds a theme call, or removes anything but this one layer,
+# denies. Other figure-formatting changes (a legend position, a palette) are
+# read from the diff by the agent, as the policy says; add one here only with
+# a test that pins what it may and may not change.
+FIGURE_THEME_FETCH_BUDGET_S = 4.0
+_THEME_LAYER = re.compile(r"\s*\+\s*theme_bw\(\)")
+
+
+def _collapse_ws(s: str) -> str:
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def figure_theme_removals_only(text: str, paths: set) -> bool:
+    """True when every non-infra file of diff `text` is a `.qmd` file changed
+    in place whose every hunk only drops `+ theme_bw()` layers."""
+    if not _in_place_text_diff(text):
+        return False
+    found = False
+    for path, (status, hunks) in _file_hunks(text).items():
+        if is_infra_path(path):
+            continue
+        if not path.endswith(".qmd") or status != "changed" or not hunks:
+            return False
+        for _, _, old, new in hunks:
+            old_text = "\n".join(t for t, _ in old)
+            new_text = "\n".join(t for t, _ in new)
+            if "theme_bw()" not in old_text or "theme_bw()" in new_text:
+                return False
+            if _collapse_ws(_THEME_LAYER.sub("", old_text)) != _collapse_ws(new_text):
+                return False
+        found = True
+    return found
+
+
+def figure_theme_applies(target: str, number: int, paths: set, head_sha: str) -> bool:
+    """True when PR `number` in `target` changes nothing outside infra paths
+    but `.qmd` figure code that drops `+ theme_bw()` layers."""
+    rest = {p for p in paths if not is_infra_path(p)}
+    if not head_sha or not rest or any(not p.endswith(".qmd") for p in rest):
+        return False
+    deadline = _fetch_deadline(FIGURE_THEME_FETCH_BUDGET_S)
+    text = fetch_pr_text(target, number, "diff", deadline)
+    if not text or not _diff_names_all(text, paths):
+        return False
+    return figure_theme_removals_only(text, rest)
 
 
 # --- Pure-move PRs count as infra (ai-config#6189) ------------------------

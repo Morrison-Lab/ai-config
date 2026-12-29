@@ -271,7 +271,7 @@ Do not flag a line the diff does not touch: the rule carries no sweep.
 ## Prose quantities without their symbols
 
 On a diff that adds or edits notes prose with math, find each quantity the prose names in words (the prediction, the fitted model, the variance, the error).
-Flag one with no symbol beside it in the same div or passage, quoting the line, per psw's [pair each technical term with its mathematical symbol](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) rule (Ezra, 2026-12-02).
+Flag one with no symbol beside it in the same div or passage, quoting the line, per psw's [pair each technical term with its mathematical symbol](https://morrison-lab.github.io/psw/chapters/defining-terms.html#pair-each-term-with-its-symbol) rule (Ezra, 2026-12-02).
 In a chain of "of" phrases, pair each quantity: math after a preposition ("at $x$") names the argument, not the quantity.
 gha's `check-prose-symbols` flags the definition and result divs only, so check examples, remarks, lists and plain passages yourself.
 Do not flag a line the diff does not touch: the rule carries no sweep.
@@ -557,6 +557,18 @@ Ezra, 2026-12-02: in chat replies, start each sentence on a new line.
 Read the reply yourself, above all a terminal reply or a relayed message, which `hooks/no-packed-sentences-in-chat.py` does not see;
 do not report that hook's output as your finding.
 See [`semantic-line-breaks`](../../shared/writing/semantic-line-breaks.md#chat-replies) ([ai-config#6332](https://github.com/Morrison-Lab/ai-config/issues/6332)).
+
+## Chat and internal text that breaks psw's rules
+
+Check the author's own sentences, in any text that a person or another agent reads, against the psw sections that [`plain-prose`](../../shared/writing/plain-prose.md) lists.
+Read only the text that the change or transcript adds: the rule carries no sweep of old text.
+Quote each sentence that opens with a clause or fronted phrase before its subject, hides who acts in the passive voice, or holds more than one idea, and each idiom or needless jargon word.
+These are the common ones; the listed sections name the rest.
+Give a rewrite as a **[Convention]** finding.
+Skip the exceptions that psw states, such as an opening phrase that sets the scope of the whole paragraph.
+Skip quoted words and lines whose format a tool reads.
+Report a pushed commit message as a note, not a finding, since only a force-push could reword it.
+Ezra, 2026-12-29 ([ai-config#7750](https://github.com/Morrison-Lab/ai-config/issues/7750)): "should we make it a rule to always follow psw guidance even in internal communications".
 
 ## A proof nested in the result it proves
 
@@ -1684,7 +1696,7 @@ See [`informal-definitions`](../../shared/writing/informal-definitions.md#a-defi
 
 On a notes-repo diff that adds or edits a definition div for a term with a mathematical form, check that the div states the definition in a labeled display equation as well as in prose.
 Flag a quantitative definition given only in words, or whose symbolic form appears only in a later example or remark.
-See [`informal-definitions`](../../shared/writing/informal-definitions.md#a-definition-stated-in-words-also-gets-a-symbolic-form) and psw's [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) ([gha#2346](https://github.com/Morrison-Lab/gha/issues/2346)).
+See [`informal-definitions`](../../shared/writing/informal-definitions.md#a-definition-stated-in-words-also-gets-a-symbolic-form) and psw's [State technical definitions and results in both prose and a display equation](https://morrison-lab.github.io/psw/chapters/defining-terms.html#state-definitions-in-prose-and-an-equation) ([gha#2346](https://github.com/Morrison-Lab/gha/issues/2346)).
 
 ## Rules saved only to project memory
 

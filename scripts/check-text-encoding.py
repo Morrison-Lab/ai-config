@@ -93,13 +93,14 @@ POSIX_ONLY = re.compile(r"# posix-only: *\S")
 def posix_only_problem(node: ast.Call, imported: Set[str]) -> Optional[str]:
     """What to use instead of a call in a test that Windows cannot run, or None."""
     if is_subprocess_call(node, imported):
-        argv = node.args[0] if node.args else None
-        program = argv.elts[0] if isinstance(argv, ast.List) and argv.elts else None
-        if isinstance(program, ast.Constant) and program.value in ("bash", "sh"):
-            return (f'subprocess starts "{program.value}" by name, which is the WSL launcher on '
+        argv = next(iter(node.args), None) or next((kw.value for kw in node.keywords if kw.arg == "args"), None)
+        first = argv.elts[0] if isinstance(argv, (ast.List, ast.Tuple)) and argv.elts else argv
+        program = str(first.value).split(" ")[0] if isinstance(first, ast.Constant) else ""
+        if program in ("bash", "sh"):
+            return (f'subprocess starts "{program}" by name, which is the WSL launcher on '
                     "Windows; use findbash.native_bash()")
     if isinstance(node.func, ast.Attribute) and node.func.attr == "chmod":
-        for part in (inner for arg in node.args for inner in ast.walk(arg)):
+        for part in (inner for arg in [*node.args, *node.keywords] for inner in ast.walk(arg)):
             executable = isinstance(part, ast.Constant) and isinstance(part.value, int) and part.value & 0o111
             if executable or isinstance(part, ast.Attribute) and part.attr in ("S_IXUSR", "S_IEXEC", "S_IRWXU"):
                 return ("chmod makes a fake command that Windows cannot start; "

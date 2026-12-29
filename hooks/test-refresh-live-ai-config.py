@@ -87,9 +87,12 @@ class Fixture(unittest.TestCase):
         return subprocess.run([sys.executable, "-X", "utf8", str(script), *args], input=stdin,
                               encoding="utf-8", capture_output=True, env=dict(self.env, **env), timeout=60)
 
-    def refresh(self, *args, **env):
+    def need_a_live_copy(self):
         if os.name == "nt":
             self.skipTest("only cloud containers, which run Linux, keep a newer copy")
+
+    def refresh(self, *args, **env):
+        self.need_a_live_copy()
         return self.python(self.loaded / LIB, *args, **env)
 
     def held(self):
@@ -98,6 +101,7 @@ class Fixture(unittest.TestCase):
 
 class LiveCopy(Fixture):
     def hook(self, session="s1", **env):
+        self.need_a_live_copy()
         payload = {"session_id": session, "hook_event_name": "UserPromptSubmit"}
         done = self.python(self.loaded / HOOK, stdin=json.dumps(payload), **env)
         self.assertEqual(done.returncode, 0, done.stderr)

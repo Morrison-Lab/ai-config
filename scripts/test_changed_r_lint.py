@@ -294,10 +294,7 @@ class TestLmsFolder(Case):
         with ThreadPoolExecutor(4) as pool:
             found = list(pool.map(self.folder, [self.pin] * 4))
         self.assertNotIn(None, found)
-        left = os.listdir(os.path.join(self.cache, "lms"))
-        if os.name == "nt":  # the slower push's copy holds read-only git files, which stay
-            left = [name for name in left if not name.startswith("tmp")]
-        self.assertEqual(sorted(left), sorted(["psc.git", self.pin]))
+        self.assertEqual(sorted(os.listdir(os.path.join(self.cache, "lms"))), sorted(["psc.git", self.pin]))
 
     def test_a_link_out_of_the_package_is_refused(self):
         os.symlink("/etc/passwd", os.path.join(self.psc, "lms", "R", "out.R"))

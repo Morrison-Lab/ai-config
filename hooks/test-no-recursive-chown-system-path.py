@@ -80,6 +80,13 @@ class Denies(unittest.TestCase):
             self.assert_denied(cmd, cwd="C:\\Users\\me", env=env)
         self.assertIsNone(run("chmod -R u+w build", cwd="C:\\Users\\me\\repo", env=env))
 
+    def test_a_macos_home_named_on_the_data_volume(self):
+        # ai-config#7730. macOS mounts the user's files there.
+        volume = "/System/Volumes/Data"
+        for home, target in ((volume + HOME, HOME), (HOME, volume + HOME), (volume + HOME, volume + HOME)):
+            self.assert_denied(f"chmod -R go-rwx {target}", env={"HOME": home})
+        self.assertIsNone(run(f"chmod -R u+w {volume}{HOME}/build"))
+
     def test_flag_spellings(self):
         self.assert_denied("chmod --recursive 755 /etc")
         self.assert_denied("chown -hR me /etc")

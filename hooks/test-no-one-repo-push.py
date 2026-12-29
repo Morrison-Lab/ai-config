@@ -29,10 +29,10 @@ EXT = "_extensions/Morrison-Lab/qwx"
 SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib", "one_repo.py")
 
 
-def manifest(text):
-    """A sync manifest that lists synced.lua with this text as its source."""
+def manifest(text, path="synced.lua"):
+    """A sync manifest that lists `path` with this text as its source."""
     return json.dumps({"files": [
-        {"path": "synced.lua", "sha256": hashlib.sha256(text.encode()).hexdigest()}]})
+        {"path": path, "sha256": hashlib.sha256(text.encode()).hexdigest()}]})
 
 
 def git(cwd, *args):
@@ -146,6 +146,10 @@ CASES = [
     ("an edit to a synced copy is denied", {"synced.lua": "return {1}\n"}, {}, True),
     ("a synced copy that matches its source passes",
      {"synced.lua": "return {1}\n", MANIFEST: manifest("return {1}\n")}, {}, False),
+    ("a synced extension file that matches its source passes",
+     {EXT + "/f.lua": "return {1}\n", MANIFEST: manifest("return {1}\n", EXT + "/f.lua")}, {}, False),
+    ("a synced extension file edited here is denied",
+     {EXT + "/f.lua": "return {2}\n", MANIFEST: manifest("return {1}\n", EXT + "/f.lua")}, {}, True),
 ]
 
 

@@ -17,7 +17,7 @@ Shared is the default. `one_repo_findings` reports, in the diff from `base` to H
   repository that holds the shared copies (HOMES).
 * `copy`: an edit to one site's copy of a shared file. That is a file
   `.github/site-scaffolding.json` lists, whose content no longer matches the
-  manifest's sha256, or a file of an installed Morrison-Lab extension changed
+  manifest's sha256, or an unlisted file of an installed Morrison-Lab extension changed
   without its `_extension.yml`, which every `quarto update` to a new version changes.
 
 `repo-only: <reason>` in the item, or in the first lines of the file, is the
@@ -200,12 +200,12 @@ def edited_copies(where, base, synced):
     changed = (git(where, "diff", "--name-only", "--diff-filter=AM", base, "HEAD") or "").splitlines()
     for path in changed:
         vendored = VENDORED_RX.fullmatch(path)
-        if vendored and vendored.group(1) + "/_extension.yml" not in changed:
-            yield path
-        elif path in synced:
+        if path in synced:
             done = subprocess.run(["git", "show", f"HEAD:{path}"], cwd=where, capture_output=True, timeout=15)
             if done.returncode == 0 and hashlib.sha256(done.stdout).hexdigest() != synced[path]:
                 yield path
+        elif vendored and vendored.group(1) + "/_extension.yml" not in changed:
+            yield path
 
 
 def one_repo_findings(where, base):

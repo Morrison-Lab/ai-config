@@ -2575,6 +2575,36 @@ _ds_case("a docstring in a file of another language is content", "BLOCK", "src/a
          '"""Old."""\nf(x) = x\n', '"""New."""\nf(x) = x\n')
 
 
+# A PR that only drops a local `theme_bw()` from figure code is infra (Ezra,
+# 2026-12-29, "let's make figure formatting changes count as infra", of rme#2079).
+_FT_P = "_subfiles/a/_fig-a.qmd"
+_FT_BASE = ('```{r}\nggplot(d, aes(x, y)) +\n  geom_point() +\n  labs(x = "x") +\n  theme_bw()\n```\n')
+_FT_HEAD = _FT_BASE.replace(' +\n  theme_bw()', "")
+
+
+def _ft_case(desc, want, base, head, path=_FT_P):
+    _ds_case(desc, want, path, base, head)
+
+
+_ft_case("dropping a trailing theme_bw layer is infra", "allow", _FT_BASE, _FT_HEAD)
+_ft_case("dropping a middle theme_bw layer is infra", "allow",
+         "```{r}\np +\n  theme_bw() +\n  labs(x = 1)\n```\n", "```{r}\np +\n  labs(x = 1)\n```\n")
+_ft_case("a theme_bw drop that also edits a label is content", "BLOCK", _FT_BASE,
+         _FT_HEAD.replace('"x"', '"y"'))
+_ft_case("a theme_bw drop that also drops a geom is content", "BLOCK", _FT_BASE,
+         _FT_HEAD.replace(' +\n  geom_point()', ""))
+_ft_case("a theme_bw drop that adds another theme is content", "BLOCK", _FT_BASE,
+         _FT_HEAD.replace('"x")', '"x") +\n  theme_minimal()'))
+_ft_case("a theme_bw swapped for another theme is content", "BLOCK", _FT_BASE,
+         _FT_BASE.replace("theme_bw", "theme_minimal"))
+_ft_case("a theme_bw added is content", "BLOCK", _FT_HEAD, _FT_BASE)
+_ft_case("a theme_bw with arguments is content", "BLOCK",
+         _FT_BASE.replace("theme_bw()", "theme_bw(base_size = 14)"), _FT_HEAD)
+_ft_case("a theme_bw drop in an R file is content", "BLOCK", _FT_BASE, _FT_HEAD, path="R/plot.R")
+_ft_case("a prose sentence edit beside a theme_bw drop is content", "BLOCK",
+         "Old prose.\n\n" + _FT_BASE, "New prose.\n\n" + _FT_HEAD)
+
+
 # A file reorganization counts as infra (ai-config#6274): subfiles move into
 # a topic folder, and the include lines naming them follow, written through
 # mds's link to its own root.

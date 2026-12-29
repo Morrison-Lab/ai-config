@@ -516,7 +516,7 @@ its description does not use (ai-config#949).
 | `shared/writing/grouping-levels.md` | A heading level, a menu, or a page that groups content has to separate that content from something else. |  |
 | `shared/writing/hyperlink-liberally.md` | Link named concepts, tools, artifacts, and references so that a reader can check a claim or learn more in one click. |  |
 | `shared/writing/hypothetical-examples.md` | Use a real dataset, not invented round numbers, in a worked example that needs data. |  |
-| `shared/writing/informal-definitions.md` | Find each concept that the prose defines without a formal definition block, and give it one. psw holds the rules for definitions: Guidelines for defining ter... |  |
+| `shared/writing/informal-definitions.md` | Find each concept that the prose defines without a formal definition block, and give it one. psw holds the rules for definitions: Defining terms clearly and... |  |
 | `shared/writing/lecture-conventions.md` | Rules for writing lecture notes, slides, and teaching pages in any Morrison-Lab course repository. They come from Ezra's directions for DATA 571, recorded in... |  |
 | `shared/writing/link-forge-artifacts.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/writing/manuscript-float-layout.md` | In a manuscript for journal submission, put the figures and tables (the "floats") after the references and before the supplement. Start the supplement on a n... |  |
@@ -527,7 +527,7 @@ its description does not use (ai-config#949).
 | `shared/writing/no-rug-pulls.md` | Lead with what is true, and do not present a model or claim that a later sentence retracts or replaces. This repository calls such a passage a "rug-pull". |  |
 | `shared/writing/no-vague-attribution.md` | Name the real source of a claim, and when the draft has none, go and find one (Ezra, 2026-11-06). psw holds the rule: Name the source of every attribution. R... |  |
 | `shared/writing/notes-content-rules.md` | Rules from Ezra, starting 2026-10-16. Each has a canonical prose rule in `psw`, possibly still in review. This fragment only points agents to it. |  |
-| `shared/writing/plain-prose.md` | Write user-facing prose in a plain, direct style. This applies to everything a reader sees: PR, issue, and commit text, docs, READMEs, code comments, release... |  |
+| `shared/writing/plain-prose.md` | Write all prose in a plain, direct style. This applies to everything that a person or another agent reads: |  |
 | `shared/writing/quarto-divs-for-typed-content.md` | In every repository with Quarto content, put each block that has a type into the div or callout of that type. Ezra asked for this on 2026-10-02, for "everyth... |  |
 | `shared/writing/quarto-figure-captions.md` | Label and caption figures and tables with Quarto's div syntax, and open each caption with a sentence that says what the float shows. |  |
 | `shared/writing/quarto-remarks-vs-callouts.md` | Choose between a remark and a callout by what the block says: a remark comments on the math, and a callout speaks to the reader. psw holds the rule: Choose a... |  |

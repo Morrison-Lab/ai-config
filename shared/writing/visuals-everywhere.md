@@ -6,7 +6,7 @@ psw holds the rules:
 
 - [Scientific figures](https://morrison-lab.github.io/psw/chapters/figures-and-tables.html#sec-scientific-figures) for plotly graphs and their static versions, captions, axes, tick labels, colors, and confidence intervals.
 - [Show each idea applied and in a figure](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#show-each-idea-applied-and-in-a-figure) for a figure in nearly every example, and for which structures to draw.
-- [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) for the example with a figure that follows every definition.
+- [Follow every definition with an example that has a figure](https://morrison-lab.github.io/psw/chapters/defining-terms.html#follow-a-definition-with-a-figured-example).
 - [Match sizes on the page to the numbers](https://morrison-lab.github.io/psw/chapters/figures-and-tables.html#sec-misleading-scales) for zero on the axis of every ratio variable.
 
 Read those sections for the rules, the exceptions, and the examples.

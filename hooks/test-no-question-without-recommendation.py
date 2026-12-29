@@ -40,6 +40,8 @@ CASES = [
      {"text": "Dr. Lee asked for the draft. Should I send it?"}, True),
     ("question ending in ?! still counts", POST,
      {"text": "Should we merge?! Please reply."}, True),
+    ("recommend inside a ?! question is not a recommendation", POST,
+     {"text": "Should we merge, do you recommend that?!"}, True),
     ("I'd with a non-verb is not a recommendation", POST,
      {"text": "Should I merge? I'd appreciate a reply."}, True),
     ("recommendation as hold off", POST,

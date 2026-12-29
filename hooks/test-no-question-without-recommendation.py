@@ -60,7 +60,7 @@ CASES = [
 def run(tool, tool_input, env=None):
     payload = {"tool_name": tool, "tool_input": tool_input}
     p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
-                       capture_output=True, text=True, env=env)
+                       capture_output=True, encoding="utf-8", errors="replace", env=env)
     return p.returncode, p.stdout
 
 
@@ -77,7 +77,8 @@ def main():
     ok = rc == 0 and not out
     print(("  ok      " if ok else "  FAIL    ") + "override lets a bare question through")
     fails += 0 if ok else 1
-    p = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, text=True)
+    p = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True,
+                       encoding="utf-8", errors="replace")
     ok = p.returncode == 0 and not p.stdout
     print(("  ok      " if ok else "  FAIL    ") + "fails open on garbage stdin")
     fails += 0 if ok else 1

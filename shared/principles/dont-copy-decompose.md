@@ -46,7 +46,7 @@ A move, or a copy that must stay a copy, passes with a line comment `decompose: 
 A shell copy passes with the same marker as a `#` comment on the command.
 
 For an extension that the weekly file sync carries, such as qwx, it is stricter:
-it denies a `quarto update`, and any `Write`, `Edit` or shell copy into a site's `_extensions/Morrison-Lab/` copy, an existing file included
+it denies a `quarto update` or a repeated `quarto add`, and any `Write`, `Edit`, `MultiEdit` or shell copy into a site's `_extensions/Morrison-Lab/` copy, an existing file included
 ([Hand-copying a file into a second repository](deterministic-tools.md#hand-copying-a-file-into-a-second-repository)).
 
 Elsewhere, the hook does not judge a `Write` or a shell copy over an existing file, since that changes a file rather than creating a copy, or a shell copy to a remote `host:path`, which is a deploy.

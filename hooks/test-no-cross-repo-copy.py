@@ -126,6 +126,7 @@ def main():
         qwx = f"{mcsg_sh}/_extensions/Morrison-Lab/qwx"
         os.makedirs(qwx, exist_ok=True)
         put(os.path.join(mcsg, "_extensions", "Morrison-Lab", "qwx", "a11y.lua"), "old\n")
+        put(os.path.join(mcsg, "_extensions", "Morrison-Lab", "qwx", "ours.lua"), "-- decompose: allow a test\nold\n")
         cases += [(bash(cmd, tmp), block, label) for cmd, block, label in [
             (f"cp {src} {qwx}/new.lua", True, "cp of a new file into a site's qwx"),
             (f"cp {src} {qwx}/a11y.lua", True, "cp over a file of a site's qwx"),
@@ -140,6 +141,8 @@ def main():
             ("quarto update Morrison-Lab/qwx  # decompose: allow the sync is down", False, "the marker on quarto update"),
             ("quarto update Morrison-Lab/callouty-theorem", False, "quarto update of another extension"),
             ("quarto add Morrison-Lab/qwx", False, "a first install"),
+            (f"cd {mcsg_sh} && quarto add Morrison-Lab/qwx", True, "quarto add where the site has a copy"),
+            (f"cd {lds_sh} && quarto add Morrison-Lab/qwx", False, "a first install after a cd"),
             ("echo quarto update Morrison-Lab/qwx", False, "the command as text"),
         ]]
         lua = f"{qwx}/a11y.lua"
@@ -149,6 +152,8 @@ def main():
              "a MultiEdit of a site's qwx"),
             ({"tool_name": "Edit", "tool_input": {"file_path": lua, "new_string": "-- decompose: allow a test\nx"}},
              False, "the marker in an Edit"),
+            ({"tool_name": "Edit", "tool_input": {"file_path": f"{qwx}/ours.lua", "new_string": "x"}}, False,
+             "an Edit of a copy that carries the marker"),
             (write(f"{qwx}/a11y.lua", "short\n"), True, "a Write over a file of a site's qwx"),
             (write(f"{qwx}/a11y.lua", "-- decompose: allow a test copy\n"), False, "the marker in the written file"),
         ]

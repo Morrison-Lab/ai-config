@@ -61,9 +61,25 @@ A run that nobody reviews first, such as a scheduled one, adds `--labels-only`: 
 
 For each repository this pass triaged that has a local checkout, first take [`clean-git`](../../skills/clean-git/SKILL.llms.md)’s pre-prune snapshot of the remote-tracking refs, as that skill requires. Then run `clean-git` up to its confirmation gate and stop there (ai-config#3517). The snapshot comes first because that run is not mutation-free: its classify steps run `git fetch --prune` and `git worktree prune`. Skip a repository with no local checkout, and every repository in a run that nobody reviews first, and say which were skipped. [`post-merge`](../../skills/post-merge/SKILL.llms.md) removes a merged PR’s own worktree; this weekly plan catches the ones a session left behind, and the branches that went stale with them. Remove a worktree or branch only when the user confirms that plan, through `clean-git`’s own confirmation step.
 
-### 5. Report
+### 5. List the shared files that no sync maintains
 
-Post nothing to the tracker beyond the closes’ own comments. In chat, give the bucket counts, the examined count, every issue closed with its one-line reason, and the P1 list, each number linked. Add the sweep plan’s counts of dead worktrees and dead branches, the path of each pre-prune snapshot, and the repositories skipped.
+When this pass covers more than one lab repository, run:
+
+``` sh
+python3 scripts/audit-unsynced-copies.py
+```
+
+Each row is a file that the repositories named on it hold with no sync to maintain it ([`deterministic-tools`](../../shared/principles/deterministic-tools.md#hand-copying-a-file-into-a-second-repository)). A row that names a home needs only the file added to those repositories’ sync.
+
+Search the open issues of `Morrison-Lab/ai-config` and `Morrison-Lab/gha` for the rows, by file name. File one issue in `Morrison-Lab/ai-config` for the rows that no issue covers, not one for each file. An exit status of 2 means that some repositories were not read: the rows printed still hold, so file them, and name the unread repositories in the issue and the report. When it says “Read no repository”, there is nothing to file: report that the audit did not run, with the reason it printed.
+
+- **Do:** open two of the copies before you file a row whose copies all differ, since files with the same name can be unrelated.
+- **Don’t:** copy the newest version over the others by hand.
+- **Don’t:** report that no unsynced copy is left after a run that exited 2.
+
+### 6. Report
+
+Post nothing to the tracker beyond the closes’ own comments and step 5’s one issue. In chat, give the bucket counts, the examined count, every issue closed with its one-line reason, and the P1 list, each number linked. Add the sweep plan’s counts of dead worktrees and dead branches, the path of each pre-prune snapshot, and the repositories skipped. When step 5 ran, add its number of rows, the issue that covers them, and the repositories it could not read.
 
 ## Checklist
 

@@ -332,6 +332,24 @@ Ezra, 2026-12-27: "if there's two different concepts, they need two different di
 - **Do:** split the div when the reason for keeping two similar sentences is that they name different things.
 - **Don't:** put a name in the title because another source, or a remark, lists it beside the term.
 
+## Examples, exercises, and remarks introduce no term and no general rule
+
+An example, exercise, solution, or remark applies or comments on what a definition or result says.
+When one of them names a new term or states a general rule, no other block can link that term or rule.
+Ezra caught two on [mcs#562](https://github.com/Morrison-Lab/mcs/pull/562) on 2026-12-29:
+an example that opened with "An implication about x is false when ..., and true otherwise",
+and a remark that said an implication "is sometimes called *vacuously true*".
+Two clean reviews had passed the first one.
+
+- **Do:** before pushing a page, reread every example, exercise, solution, and remark in the blocks around the change, the old ones too.
+  Move each new term into its own `#def-` div, and each general rule into a `#def-` or result div.
+  Then link that div from the block.
+- **Don't:** write the missing rule into the example because no definition holds it yet.
+  That gap is what the new definition is for.
+
+gha's `check-informal-definitions` flags the common wordings ([gha#3162](https://github.com/Morrison-Lab/gha/pull/3162)).
+A rule in other words passes it.
+
 ## Cite a dictionary entry only when the whole defined name has one
 
 psw holds the rule: [Cite the Wiktionary or Wikipedia entry for a defined name](https://morrison-lab.github.io/psw/chapters/naming-terms.html#cite-defined-name-entries).

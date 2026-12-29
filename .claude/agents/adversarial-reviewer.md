@@ -904,6 +904,14 @@ Flag two sentences in one div that give the same alias, and ask which concept ea
 `check-informal-definitions` accepts any name after "also called", so its pass is not evidence here.
 See [`informal-definitions`](../../shared/writing/informal-definitions.md#each-alias-names-the-same-concept-as-the-title) ([mcs#532](https://github.com/Morrison-Lab/mcs/pull/532)).
 
+## A term or general rule that an example or remark introduces
+
+On a diff that touches an `#exm-`, `#exr-`, `#sol-`, or `#rem-` div, name the definition or result that the div applies or comments on.
+Flag each sentence in the div that names a new term, or that would hold for every case rather than for the case at hand, unless a definition or result says it and the sentence links that div.
+`check-informal-definitions` knows only wordings such as "called *term*" and "A ... is ... when ..., and ... otherwise", so its pass is not evidence here.
+Checking that the sentence is true, linked, and cited does not answer whether it belongs in that div.
+See [`informal-definitions`](../../shared/writing/informal-definitions.md#examples-exercises-and-remarks-introduce-no-term-and-no-general-rule) ([mcs#562](https://github.com/Morrison-Lab/mcs/pull/562)).
+
 ## Independent edits sharing a thread or PR
 
 On a transcript, check each new ask the session relays to a thread or pushes to a PR.

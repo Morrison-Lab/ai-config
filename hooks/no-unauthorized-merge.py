@@ -3980,8 +3980,9 @@ def docstring_only_applies(target: str, number: int, paths: set, head_sha: str) 
 # formatting changes count as infra". The grant stays narrow, since a path
 # match on `_subfiles/*.qmd` would also pass a change to the book's text, data
 # or analysis. The guard reads the diff: each hunk of a changed `.qmd` file
-# must read the same once a `+ theme_bw()` layer is dropped from its old text
-# and whitespace is collapsed, and its new text must hold no `theme_bw()`.
+# must equal its new text exactly once a `+ theme_bw()` layer (with the
+# whitespace before it) is dropped from its old text, and its new text must
+# hold no `theme_bw()`, so an unrelated reindent denies too.
 # Any other changed word, argument or line in the hunk makes the PR content.
 # A hunk that adds a theme call, or removes anything but this one layer,
 # denies. Other figure-formatting changes (a legend position, a palette) are
@@ -3989,10 +3990,6 @@ def docstring_only_applies(target: str, number: int, paths: set, head_sha: str) 
 # a test that pins what it may and may not change.
 FIGURE_THEME_FETCH_BUDGET_S = 4.0
 _THEME_LAYER = re.compile(r"\s*\+\s*theme_bw\(\)")
-
-
-def _collapse_ws(s: str) -> str:
-    return re.sub(r"\s+", " ", s).strip()
 
 
 def figure_theme_removals_only(text: str, paths: set) -> bool:
@@ -4011,7 +4008,7 @@ def figure_theme_removals_only(text: str, paths: set) -> bool:
             new_text = "\n".join(t for t, _ in new)
             if "theme_bw()" not in old_text or "theme_bw()" in new_text:
                 return False
-            if _collapse_ws(_THEME_LAYER.sub("", old_text)) != _collapse_ws(new_text):
+            if _THEME_LAYER.sub("", old_text) != new_text:
                 return False
         found = True
     return found

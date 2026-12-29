@@ -2595,6 +2595,8 @@ _ft_case("a theme_bw drop that also drops a geom is content", "BLOCK", _FT_BASE,
          _FT_HEAD.replace(' +\n  geom_point()', ""))
 _ft_case("a theme_bw drop that adds another theme is content", "BLOCK", _FT_BASE,
          _FT_HEAD.replace('"x")', '"x") +\n  theme_minimal()'))
+_ft_case("a theme_bw drop that also reindents another line is content", "BLOCK", _FT_BASE,
+         _FT_HEAD.replace("  geom_point()", "    geom_point()"))
 _ft_case("a theme_bw swapped for another theme is content", "BLOCK", _FT_BASE,
          _FT_BASE.replace("theme_bw", "theme_minimal"))
 _ft_case("a theme_bw added is content", "BLOCK", _FT_HEAD, _FT_BASE)

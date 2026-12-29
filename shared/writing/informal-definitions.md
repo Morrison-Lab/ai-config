@@ -6,7 +6,7 @@ Read both before writing or reviewing a definition div, rather than trusting a s
 This file holds only what an agent needs in addition: how to find the misses, how to confirm them, and how to fix them.
 
 An **informal definition** is prose that names a concept and gives it a precise meaning, often with an equation or an `\eqdef`, outside the project's formal definition construct.
-In a Quarto book or site, that construct is the theorem-like crossref div (`{#def-...}`, and its siblings `{#thm-...}`, `{#lem-...}`, `{#cor-...}`).
+In a Quarto book or site, that construct is the theorem-like crossref div (`{#def-...}`, and its siblings `{#thm-...}`, `{#lem-...}`, `{#cor-...}`, `{#prp-...}`).
 In other repo types it might be a docstring, a glossary entry, or a spec's defined-terms list.
 A concept defined only in running prose has no stable id, so nothing downstream can cite it,
 and the hyperlink-on-first-mention check in [`definition-crossrefs.md`](definition-crossrefs.md) has nothing to link to.
@@ -52,7 +52,7 @@ For each hit from any pattern, find its enclosing div (search backward for the n
 Treat it as a **candidate** if:
 
 - it is **not** inside any `{#def-...}`/`{#thm-...}`/`{#lem-...}`/
-  `{#cor-...}` div at all (plain prose), **or**
+  `{#cor-...}`/`{#prp-...}` div at all (plain prose), **or**
 - it **is** inside such a div, but that div's id and heading name a *different* concept than the one this sentence defines (a second concept riding along inside another's definition).
 
 ## Confirming a candidate
@@ -331,6 +331,28 @@ Ezra, 2026-12-27: "if there's two different concepts, they need two different di
 - **Do:** define "implies" in one div and "implication, conditional" in another.
 - **Do:** split the div when the reason for keeping two similar sentences is that they name different things.
 - **Don't:** put a name in the title because another source, or a remark, lists it beside the term.
+
+## Examples, exercises, and remarks introduce no term and no general rule
+
+The rule for writers is the section that [psw#1105](https://github.com/Morrison-Lab/psw/pull/1105) adds to psw's chapter on the units of the notes.
+In short, an example, exercise, solution, or remark introduces no new term and no general rule, because no other block could link it there.
+One exception: an exercise may ask for a rule, and its solution may derive it, when the next definition or result states that rule.
+A theorem, lemma, corollary, or proposition states a rule, but introduces no new term except its own name.
+Ezra caught two on [mcs#562](https://github.com/Morrison-Lab/mcs/pull/562) on 2026-12-29:
+an example that opened with "An implication about x is false when ..., and true otherwise",
+and a remark that said an implication "is sometimes called *vacuously true*".
+Two clean reviews had passed the first one.
+
+- **Do:** before pushing a page, reread every example, exercise, solution, and remark in the blocks around the change, the old ones too.
+  Move each new term into its own `#def-` div, and each general rule into a `#def-` or result div.
+  Then link that div from the block.
+  Leave a rule in an exercise and its solution when the next definition or result states it.
+- **Don't:** write the missing rule into the example because no definition holds it yet.
+  That gap is what the new definition is for.
+
+gha's `check-informal-definitions` flags the common wordings ([gha#3162](https://github.com/Morrison-Lab/gha/pull/3162)).
+It leaves a rule in an exercise or solution to you ([gha#3164](https://github.com/Morrison-Lab/gha/issues/3164)).
+A rule in other words passes it.
 
 ## Cite a dictionary entry only when the whole defined name has one
 

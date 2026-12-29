@@ -49,6 +49,8 @@ Prose: [`use-preferred-style`](../../skills/use-preferred-style/SKILL.llms.md), 
 
 A misnomer is explained in or right after its definition: [`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined).
 
+Reread every example, exercise, solution, and remark on the page, old ones too, and move each new term or general rule into its own definition or result, except a rule in an exercise and its solution that the next definition or result states: [`informal-definitions`](../../shared/writing/informal-definitions.md#examples-exercises-and-remarks-introduce-no-term-and-no-general-rule).
+
 Lecture structure (exercise and solution pairs, definitions, one term or result per div, headings): [`lecture-conventions`](../../shared/writing/lecture-conventions.md), the psw sections that it links, and [`quarto-divs-for-typed-content`](../../shared/writing/quarto-divs-for-typed-content.md).
 
 List the section headings of every page the change touches, and give a page with none its sections ([`grouping-levels`](../../shared/writing/grouping-levels.md#check-the-headings-of-every-page-you-change)).

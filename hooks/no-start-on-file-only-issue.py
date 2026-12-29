@@ -36,8 +36,9 @@ Deliberate limits:
     body in a shell variable, a body file that the same command writes), an
     issue named only in the title of a shell command, `gh pr new`, a later edit
     of the PR's body, and a `#5` in an Intake line, which names no repository.
-  - Not bound: an Agent launch, a new session, and an `Intake: pr` or
-    `Intake: not an issue` line that hands the work over.
+  - Not bound: edits and pushes before a PR opens, an Agent launch,
+    a new session, and an `Intake: pr` or `Intake: not an issue` line that
+    hands the work over.
   - A Bash command that also posts a comment is read with the comment's text.
   - Any trouble passes the call and prints the reason to stderr.
 

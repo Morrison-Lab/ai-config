@@ -66,7 +66,8 @@ RECURRENCE_RE = re.compile(
 
 # "file" must open its clause: "the config file that sets it" names a file.
 FILE_IT = re.compile(
-    r"(?:^|[.!;:,\n(]|\b(?:yes|yep|yeah|ok|okay|no|sure|please|just|and|then|so|also|instead|you should|let's)\b)"
+    r"(?:(?P<asked>\b(?:(?:can|could|will|would) you(?: please| just)?|please))"
+    r"|^|[.!;:,\n(]|\b(?:yes|yep|yeah|ok|okay|no|sure|just|and|then|so|also|instead|you should|let's)\b)"
     r" ?(?P<ask>file (?:it|that|this|them|these|those|both|all"
     r"|(?:an?|the|one) (?:[\w-]+ ){0,2}issues?|issues?)\b[^.!?\n]*(?P<end>[.!?\n]|$))", re.I)
 # The work itself, named after the ask: "file it and fix it", "file an issue, then open a PR".
@@ -85,7 +86,8 @@ def file_only(prompt):
     for body in words.user_bodies(prompt):
         text = re.sub(r"[ \t]+", " ", words.typed(body))
         for ask in FILE_IT.finditer(text):
-            if ask["end"] != "?" and not START_TOO.search(DONT_START.sub(" ", text[ask.start():])):
+            told = ask["asked"] or ask["end"] != "?"  # "could you file it?" is an instruction
+            if told and not START_TOO.search(DONT_START.sub(" ", text[ask.start():])):
                 return ask["ask"].strip()[:80]
     return None
 

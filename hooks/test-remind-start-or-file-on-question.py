@@ -87,6 +87,9 @@ WAKE = ('<wake reason="mention"><message trigger="true" from="human" trust="prin
 FILE_ONLY = [
     "yes, file it",
     "no, file it instead",
+    "Could you file it?",
+    "can you please file an issue?",
+    "Please file it?",
     "File an issue for that.",
     "file an issue to fix the typo",
     "just file issues for both",
@@ -116,6 +119,7 @@ NOT_FILE_ONLY = [
     "file an issue and a PR for it",
     "should we file it?",
     "so, file it?",
+    "Could you file it and fix it?",
     "file it and go ahead and write the page",
     "don't file it",
     "> file it\nwhat did that mean",

@@ -92,7 +92,7 @@ def text_problem(tool_input: dict):
         return None
     bare = QUOTED.sub(" ", text)
     sentences = SENT.split(bare)
-    asks = [s for s in sentences if s.strip().endswith("?") and DECISION.search(s)]
+    asks = [s for s in sentences if s.strip().rstrip("!").endswith("?") and DECISION.search(s)]
     # A recommendation is a statement: "Do you recommend X?" states none.
     statements = " ".join(s for s in sentences if not s.strip().endswith("?"))
     if not asks or RECOMMEND_VERBS.search(statements) or RECOMMEND_PHRASES.search(statements):

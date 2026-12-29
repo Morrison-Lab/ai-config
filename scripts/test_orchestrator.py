@@ -911,8 +911,8 @@ class TestModelRouterAndSweeper(unittest.TestCase):
 
     def test_fetch_open_issues_leaves_out_file_only_issues(self):
         done = subprocess.CompletedProcess([], 0, stdout="[]", stderr="")
-        with patch("shutil.which", return_value="/usr/bin/gh"), \
-             patch("subprocess.run", return_value=done) as run:
+        with unittest.mock.patch("shutil.which", return_value="/usr/bin/gh"), \
+             unittest.mock.patch("subprocess.run", return_value=done) as run:
             self.assertEqual(self.sweeper.fetch_open_issues(limit=5), [])
         self.assertIn("--search=-label:file-only", run.call_args.args[0])
 

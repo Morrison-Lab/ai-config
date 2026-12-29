@@ -2019,6 +2019,7 @@ See [`fact-check-prose`](../../shared/writing/fact-check-prose.md) and [ai-confi
 
 On a diff that adds a script, filter, engine or stylesheet, search the lab's other repositories for its name, and flag a match that no sync workflow, Quarto extension, package or submodule carries.
 Flag an edit to a path listed in `.github/site-scaffolding.json` or under `_extensions/Morrison-Lab/` when the PR is not that path's sync PR.
+On a PR that changes an extension in its own repository, flag a plan to update sites one at a time, and a new extension with no row in gha's `quarto-extensions.csv`.
 See [`deterministic-tools`](../../shared/principles/deterministic-tools.md#hand-copying-a-file-into-a-second-repository).
 
 ## `AGENTS.md` over the Codex cap

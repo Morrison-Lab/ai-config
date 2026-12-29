@@ -17,6 +17,9 @@ the command carries `# decompose: allow <reason>` as a shell comment. Passes: a
 remote operand (`host:path`), an existing destination, `install -d`, a directory
 source, a path behind `$VAR` or a backtick, and a relative path inside `sh -c`
 (its working directory after an outer `cd` is not tracked), which this scan cannot name.
+Extensions the weekly file sync carries (SYNCED, gha#3009): a `quarto update` of one, and a Write
+or copier of one file into a site's copy of it, new or not, are denied, with the same marker as the way out.
+A first `quarto add` passes, since the sync updates only a copy a site already has.
 Fails OPEN and SILENT on any parse trouble, and stops after TIME_BUDGET.
 """
 import json
@@ -50,6 +53,11 @@ EXEMPT_PATH = re.compile(  # shared/vendored/: where consumer repos of gha's syn
     r"|(?:^|/)(?:LICEN[CS]E|COPYING)(?:\.[A-Za-z]+)?$",
     re.I,
 )
+# The Morrison-Lab rows of gha's vendor-shared-files/bundles/quarto-extensions.csv. A home repository
+# keeps its extension at _extensions/<name>/, so the owner in the path marks a site's copy.
+SYNCED = r"Morrison-Lab/(?:qwx|rainbow-parens|racket-doc-links)"
+SYNCED_PATH = re.compile(r"(?:^|/)_extensions/" + SYNCED + "/")
+SYNCED_NAME = re.compile(SYNCED + r"(?:@\S+)?$", re.I)
 ALLOW_SH = re.compile(r"#\s*decompose:\s*allow\s+\S", re.I)
 # On Windows `C:/x` is a drive, not a host named C.
 REMOTE = re.compile((r"^(?![A-Za-z]:[\\/])" if os.name == "nt" else "^") + r"[^/]*:")
@@ -73,6 +81,17 @@ REASON = (
     "a package function, or one canonical file), with what differs as inputs. A move (port) "
     "or a copy that truly cannot be shared passes with a line comment `decompose: allow <reason>` in the file's own syntax "
     "(for a shell copy, a `# decompose: allow <reason>` comment on the command)."
+)
+
+
+SYNCED_REASON = (
+    "[hook: no-cross-repo-copy] {what}\n\nThe weekly file sync carries this extension to every site that has it "
+    "(Ezra, 2026-12-28: \"can we stop manually syncing changes from quarto extensions like qwx\"; "
+    "shared/principles/deterministic-tools.md#hand-copying-a-file-into-a-second-repository). "
+    "Merge the change in the extension's own repository, then dispatch the site's `sync-site-scaffolding.yml` "
+    "to get it before Monday. A site with no such workflow needs that caller first. "
+    "For a copy the sync cannot make, add `# decompose: allow <reason>` to the command, "
+    "or a line comment `decompose: allow <reason>` to the file."
 )
 
 
@@ -273,6 +292,35 @@ def shell_copy(command, cwd):
     return None
 
 
+def synced_by_hand(command, cwd):
+    """What a command does by hand to a site's copy of a synced extension, or None."""
+    if shell_c_expansions is None or (ALLOW_SH.search(command) and not ALLOW_SH.search(_comment_free(command))):
+        return None
+    for depth, piece in enumerate(shell_c_expansions(command)):
+        for _scope, argv in simple_commands_with_scope(piece) or []:
+            rest = strip_env(argv)[1]
+            if len(rest) > 2 and os.path.basename(rest[0]) == "quarto" and rest[1] == "update":
+                name = next((arg for arg in rest[2:] if SYNCED_NAME.match(arg)), None)
+                if name:
+                    return f"The command updates the extension `{name}` by hand."
+        for src, dst in piece_copies(piece, cwd if depth == 0 else None):
+            if SYNCED_PATH.search(dst.replace(os.sep, "/")):
+                return f"The command copies `{src}` into a site's copy of a synced extension, `{dst}`."
+    return None
+
+
+def synced_verdict(payload):
+    inp = payload.get("tool_input")
+    inp = inp if isinstance(inp, dict) else {}
+    if payload.get("tool_name") == "Write" and isinstance(inp.get("content"), str):
+        path = str(inp.get("file_path") or "")
+        if SYNCED_PATH.search(path.replace(os.sep, "/")) and not allowed(path, inp["content"]):
+            return f"This writes `{path}`, a site's copy of a synced extension."
+    if payload.get("tool_name") == "Bash" and isinstance(inp.get("command"), str):
+        return synced_by_hand(inp["command"], str(payload.get("cwd") or "") or None)
+    return None
+
+
 def verdict(payload):
     inp = payload.get("tool_input")
     inp = inp if isinstance(inp, dict) else {}
@@ -288,12 +336,14 @@ def verdict(payload):
 
 def main() -> int:
     try:
-        what = verdict(json.load(sys.stdin))
+        payload = json.load(sys.stdin)
+        synced = synced_verdict(payload)
+        what = synced or verdict(payload)
     except Exception:
         return 0
     if not what:
         return 0
-    reason = REASON.format(what=what)
+    reason = (SYNCED_REASON if synced else REASON).format(what=what)
     print(json.dumps({
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",

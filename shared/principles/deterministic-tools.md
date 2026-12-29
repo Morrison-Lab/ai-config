@@ -586,12 +586,24 @@ A file that two or more repositories use has one canonical repository.
 Every other repository receives it by one of three routes:
 
 - a sync workflow with a manifest, such as qwt's `sync-site-scaffolding.yml`
-- a Quarto extension, updated with `quarto add` or `quarto update`
+- a Quarto extension, installed once with `quarto add`, and from then on updated by the weekly file sync
 - a package or a submodule
 
 - **Do:** choose the canonical home and set up a route before the file reaches a second repository, and fix the file only in its canonical home.
 - **Do:** file an issue to move a hand-made copy onto a route when you notice one.
+- **Do:** stop at the second site that needs the same update by hand, and add the missing route before the third.
 - **Don't:** paste a file across repositories "for now", or edit a received copy.
+- **Don't:** run `quarto update` or copy an extension's files into each site as the last step of a fix.
+
+`quarto update` is a route with a person in it: someone has to run it in every site.
+On 2026-12-28 an agent put one qwx filter into three sites by hand
+([lads#55](https://github.com/Morrison-Lab/lads/pull/55), [vcods#68](https://github.com/Morrison-Lab/vcods/pull/68), and [pds#734](https://github.com/Morrison-Lab/pds/pull/734)),
+while copies of qwx in the sites stood at versions from 0.4.0 to 0.16.0.
+Ezra had to ask: "can we stop manually syncing changes from quarto extensions like qwx", and then "why didn't you think of that yourself".
+gha's shared-file sync now carries the lab's extensions
+([gha#3147](https://github.com/Morrison-Lab/gha/pull/3147)).
+A new lab extension gets a row in its [`quarto-extensions.csv`](https://github.com/Morrison-Lab/gha/blob/main/vendor-shared-files/bundles/quarto-extensions.csv).
+`hooks/no-cross-repo-copy.py` denies a hand update of an extension listed there.
 
 ## In review
 

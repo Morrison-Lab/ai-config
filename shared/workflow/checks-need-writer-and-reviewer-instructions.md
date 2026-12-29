@@ -47,6 +47,18 @@ The check's documentation gave no reason for the wider skip, and Ezra found two 
 - **Do:** test one case of each kind of content that the check skips.
 - **Don't:** take a green run as evidence about content that the check never reads.
 
+## File what a whole-site run finds
+
+Before a check ships, its author often runs it over whole repositories to look for false alarms.
+The real findings of that run are known defects,
+so [file them in the same turn](no-sweeps-by-default.md#file-every-sweep-you-identify-and-its-instances-as-sub-issues), one issue per repository.
+On 2026-12-28 an agent put the counts for mcs, dsc, and acc in the body of [gha#3162](https://github.com/Morrison-Lab/gha/pull/3162) and filed nothing until Ezra asked "did you file the issues you detected".
+
+- **Do:** read each finding, list the real ones by file and line in an issue in the repository that holds them, and link those issues in the check's PR body.
+- **Do:** say in the issue which findings need no change, and why.
+- **Don't:** report only counts, or read the no-sweep rule as a reason not to file.
+- **Reviewers:** when a PR body gives counts from a whole-site run, ask for the issue links.
+
 ## When a check catches you
 
 A check that denies, fails or warns on your own work has shown that its writer instruction did not stop you.

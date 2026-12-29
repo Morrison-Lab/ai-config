@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List the files that two or more lab repositories hold with no sync route.
+"""List the files that several lab repositories hold and at least one keeps without a sync.
 
 The audit half of ai-config#6964 (Ezra, 2026-12-20: "should we make it a rule
 to never hand-sync files?"). gha's `check-synced-files` stops an edit to a copy
@@ -50,7 +50,7 @@ OWNER = "Morrison-Lab"
 MANIFEST = ".github/site-scaffolding.json"
 CONSUMERS = f"repos/{OWNER}/macros/contents/data/consumers.csv"
 SUFFIXES = (".R", ".css", ".html", ".jl", ".js", ".lua", ".mjs", ".py", ".rkt", ".scss", ".sh")
-SKIP = re.compile(r"^(?:_extensions|\.github/workflows)/|(?:^|/)(?:vendor|node_modules|shared/vendored)/")
+SKIP = re.compile(r"^\.github/workflows/|(?:^|/)(?:_extensions|vendor|node_modules|shared/vendored)/")
 MIN_BYTES = 400
 
 

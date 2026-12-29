@@ -76,7 +76,7 @@ class UnsyncedCopies(unittest.TestCase):
         self.assertEqual(audit.unsynced(homes), [("x.lua", ["qwt", "rme"], {"sds": "c"})])
 
     def test_skipped_files_are_not_listed(self):
-        files = {"x.lua": ("a", 100), "x.qmd": A, "_extensions/e/x.lua": A, ".github/workflows/x.sh": A,
+        files = {"x.lua": ("a", 100), "x.qmd": A, "_extensions/e/x.lua": A, "altdoc/_extensions/e/x.lua": A, ".github/workflows/x.sh": A,
                  "web/vendor/x.js": A, "node_modules/x.js": A, "shared/vendored/x.R": A}
         _, out = run({"mds": (files, []), "pds": (files, [])}, "mds", "pds")
         self.assertIn("0 path(s)", out)
@@ -96,6 +96,12 @@ class UnsyncedCopies(unittest.TestCase):
         for manifest in ("{}", '{"files": null}', "not JSON", '{"files": [1]}'):
             with self.subTest(manifest), contextlib.redirect_stderr(io.StringIO()), mock.patch.object(
                     audit, "fetch", lambda path: manifest if "contents" in path else answers(path)):
+                self.assertIsNone(audit.read_repo("mds"))
+
+    def test_a_malformed_or_truncated_tree_counts_as_an_unread_repository(self):
+        for tree in ("not JSON", "[]", "{}", '{"truncated": false}', '{"truncated": true, "tree": []}'):
+            with self.subTest(tree), contextlib.redirect_stderr(io.StringIO()), \
+                    mock.patch.object(audit, "fetch", lambda path: tree):
                 self.assertIsNone(audit.read_repo("mds"))
 
     def test_a_missing_gh_counts_as_unread(self):

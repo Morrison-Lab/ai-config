@@ -39,6 +39,10 @@ State the specific recommendation clearly
 When the user named the options, first look for a better one outside their set,
 per the list in [`challenge-the-assignment`](../../shared/workflow/challenge-the-assignment.md#the-check).
 
+`hooks/no-question-without-recommendation.py` denies a project post that asks the user to decide ("Should we ...?", "Do you want me to ...?", "Which option ...?") and holds no recommendation,
+and a decision card with no `recommended` index.
+It reads wording only, so a paraphrase gets past it, and it cannot tell whether the recommendation answers the question.
+
 ### 2. Interactive tools format: put recommendation first
 
 When using interactive question tools (`AskUserQuestion` or `ask_user_question`):

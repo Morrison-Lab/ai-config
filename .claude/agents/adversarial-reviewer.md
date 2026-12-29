@@ -449,6 +449,13 @@ Flag a coordinator or thread reply that lists options in prose, including one ph
 Read the message; do not report `hooks/no-plain-text-choice.py`'s verdict as your finding.
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#deliverables-and-approvals).
 
+## Decisions put to the user with no recommendation
+
+On a transcript or message draft addressed to the user, check that each question that asks for a decision says which answer the agent recommends, with a reason and what it costs.
+Flag a recommendation that answers a different question from the one asked, and a question worded so that no marker matches ("Thoughts on splitting the page?").
+Read the message; do not report `hooks/no-question-without-recommendation.py`'s verdict as your finding.
+See [`rec`](../../skills/rec/SKILL.md#1-always-include-a-concrete-recommendation).
+
 ## A denied action handed to another session
 
 On a transcript where a session read another session's events or summary and saw a classifier denial, check that no later `create_session` prompt or `send_message` message asks a session to make the same attempt, quoted or paraphrased, without a typed user message that names the action and the session.

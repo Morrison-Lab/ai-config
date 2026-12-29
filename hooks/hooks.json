@@ -1420,6 +1420,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-question-without-recommendation.py",
+            "timeout": 10,
+            "script": "no-question-without-recommendation.py",
+            "why": "ai-config#7762. Ezra, 2026-12-29, asked whether a check should flag a decision that carries no recommendation. Denies a user-visible post_message, reply, update_message or edit_message with a question that asks the user to decide and no sentence that recommends or states a preference, and a request_decision with no `recommended` index. A deny, not a reminder, because the failing shape is lexical (ai-config#4741). Self-answered, quoted and fact questions pass. ALLOW_NO_RECOMMENDATION=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-bare-for-now-limit.py",
             "timeout": 10,
             "script": "no-bare-for-now-limit.py",

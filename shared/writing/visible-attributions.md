@@ -4,8 +4,8 @@ Credit a source where the document's readers can see it, not only in an HTML com
 
 psw holds the rules:
 
-- [Adapting another course's material](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#adapting-another-courses-material) for the collapsed "Source" callout, and for saying what you adapted.
-- [Material from your own work](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#material-from-your-own-work) for the lab's own work, which gets a link and no credit.
+- [Adapting another course's material](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#adapting-another-courses-material) for the collapsed "Source" callout, and for saying what you adapted.
+- [Material from your own work](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#material-from-your-own-work) for the lab's own work, which gets a link and no credit.
 - [Cite at the end of the sentence](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-at-sentence-end) for a credit that is only a citation.
 
 Read those sections for the forms and examples.
@@ -53,7 +53,7 @@ That check cannot see adaptation nobody named, so the reviewer still reads added
 
 ## Never formally acknowledge the group's own work
 
-psw's [Material from your own work](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#material-from-your-own-work) section holds the rule:
+psw's [Material from your own work](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#material-from-your-own-work) section holds the rule:
 what "the group" covers, which credits and citations stay, and what to carry over from the group's own source.
 For this lab, "the group" is the maintainer (Ezra Morrison) and the members of the lab that maintains these repositories and manuals.
 The group's notes are in Morrison-Lab and d-morrison repositories, such as rme, lds, mds, pds, and sds.
@@ -151,7 +151,7 @@ is not a source line, and stays.
 
 ## Where the credit goes
 
-psw's [Adapting another course's material](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#adapting-another-courses-material) section gives the form for a credit that holds more than a citation, such as a link, a licence, or a note of changes: a collapsed `.callout-note` titled "Source".
+psw's [Adapting another course's material](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#adapting-another-courses-material) section gives the form for a credit that holds more than a citation, such as a link, a licence, or a note of changes: a collapsed `.callout-note` titled "Source".
 Do not invent a separate attribution class or style it ad hoc (`.small .text-muted`), since the callout is the lab's one pattern for such credits.
 
 A credit that is only a citation goes at the end of the sentence it supports, as `[@key]`, never on a separate "Source: @key." line

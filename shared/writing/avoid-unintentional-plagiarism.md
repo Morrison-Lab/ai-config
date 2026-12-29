@@ -2,12 +2,12 @@
 
 The text you write must be your own, or be a marked quotation, and a citation alone does not cure a copied passage.
 A language model can reproduce a textbook's sentences from memory without knowing it, so this applies to every passage you draft.
-psw holds the rule, in [Copy-paste with caution](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#copy-paste-with-caution) and its subsections:
+psw holds the rule, in [Copy-paste with caution](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#copy-paste-with-caution) and its subsections:
 
-- [Paraphrase in your own sentence structure](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#paraphrase-in-your-own-structure)
-- [Trace every passage to its origin](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#trace-every-passage)
-- [Compare a draft with its sources before sharing it](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#compare-with-sources)
-- [Check bulk-drafted text before the rest of a draft](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#check-bulk-drafted-text)
+- [Paraphrase in your own sentence structure](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#paraphrase-in-your-own-structure)
+- [Trace every passage to its origin](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#trace-every-passage)
+- [Compare a draft with its sources before sharing it](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#compare-with-sources)
+- [Check bulk-drafted text before the rest of a draft](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#check-bulk-drafted-text)
 
 Read them before you write from a source.
 This file holds only what an agent needs in addition: the lab's overlap checker and how to report what it finds.

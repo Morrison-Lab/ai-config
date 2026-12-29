@@ -254,7 +254,7 @@ The same session then built and merged a narrower grant (ai-config#4085) without
 a custom `.attribution` class for source credits, caught for contradicting PSW's Source callout.
 The lesson here is the search that never ran.
 Neither sds#72's `.attribution` class nor the `.small .text-muted` markup in the first commit of ai-config#4300 came from a search for an existing convention.
-PSW's ["Adapting another course's material"](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#adapting-another-courses-material) already covered the case.
+PSW's ["Adapting another course's material"](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#adapting-another-courses-material) already covered the case.
 `shared/writing/citations.md` had linked that PSW section since ai-config#3995,
 but summarized it as a `::: notes` div, so a reader who stopped at the summary got the wrong format.
 

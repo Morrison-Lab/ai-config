@@ -24,7 +24,8 @@ while a check is owed, unless the post
 - holds a complete check: "Should I have asked myself this?", then Yes or No with
   a reason, and after a Yes, in the same paragraph, a link to the rule, check or
   issue that will raise the question next time (no-empty-promises.md). It does
-  not count a link that ends an "I ask ..., in [link]" line (ai-config#7749), and
+  not count a link that ends both an "I ask ..., in [link]" sentence and its line
+  (ai-config#7749), and
   it can't tell whether another link's sentence says what was changed; or
 - is marked `update_type: progress`; or
 - is marked `update_type: needs_you` and asks the user something back.

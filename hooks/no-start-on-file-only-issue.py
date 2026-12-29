@@ -10,7 +10,7 @@ waits for Ezra's word to start has the label `file-only`.
 It denies two calls when an issue they name has that label:
 
   - one that opens a PR whose text names the issue outside code, HTML comments
-    and quoted lines, unless the text says "Related to #N" of it;
+    and quoted lines, except where it reads "Related to #N";
   - a thread start, or a message that gives a thread new work, whose line reads
     `Intake: backlog -- <issue>` or `Intake: accurate -- ...; Filed: <issue>`.
 
@@ -56,7 +56,7 @@ THREAD_TOOLS = re.compile(r"mcp__hearthbot__(?:start_thread|message_thread)$")
 REF = r"(?:https://github\.com/[\w.-]+/[\w.-]+/issues/\d+|(?:[\w.-]+/)?[\w.-]*#\d+)"
 LINK = re.compile(r"\[[^\]\n]*\]\((https://github\.com/[^)\s]+)\)")
 HIDDEN = re.compile(r"<!--.*?-->|^[ \t]*>[^\n]*", re.S | re.M)
-RELATED = re.compile(rf"\brelated\s+to:?\s+({REF}(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+){REF})*)", re.I)
+RELATED = re.compile(rf"\brelated\s+to:?\s+{REF}(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+){REF})*", re.I)
 SHORT_REF = re.compile(r"(?<![\w/.-])([A-Za-z][\w.-]*)#(\d+)")
 
 
@@ -72,8 +72,7 @@ def named(body, repo):
     from fences import strip_code
     shown = HIDDEN.sub(" ", strip_code(body))
     text = re.sub(r"[*<>]", "", LINK.sub(r"\1", shown))
-    related = {ref for match in RELATED.finditer(text) for ref in refs(match.group(1), repo)}
-    return [ref for ref in refs(text, repo) if ref not in related]
+    return refs(RELATED.sub(" ", text), repo)
 
 
 def handed_over(tool_input):

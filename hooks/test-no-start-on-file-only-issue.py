@@ -57,7 +57,7 @@ BODIES = [
     ("a related issue in bold", "**Related to:** #2116", False),
     ("a related issue as a link", f"Related to [rme#2116]({URL}).", False),
     ("two related issues", "Related to #20 and #2116.", False),
-    ("a related issue named again", "Related to #2116. This undoes a step of #2116.", False),
+    ("a related issue that the PR also does", "Related to #2116. Implements #2116.", True),
     ("another issue is the related one", "Related to #20. Part of #2116.", True),
     ("the words in code", "It read `Part of #2116`.", False),
     ("an HTML comment", "<!-- Closes #2116 --> Fix a typo.", False),

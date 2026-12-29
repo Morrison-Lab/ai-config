@@ -45,11 +45,13 @@ Never send email for the user; draft it ([`never-send-email`](shared/workflow/ne
 Follow [`graph-and-equation-defaults`](shared/writing/graph-and-equation-defaults.md) for figures, visuals and display math.
 It sets the plotting library, axis titles and ticks, where to add a visual, equation layout and labels, and the macros all LaTeX math uses.
 
+## Follow psw in internal messages too
+
+Follow [psw](https://morrison-lab.github.io/psw/) in all text that a person or agent reads ([`plain-prose`](shared/writing/plain-prose.md)).
+
 ## Define technical terms; never dodge them
 
 Never replace a technical term with a plain word to avoid defining it: use the term and define it, or link its definition ([`plain-prose`](shared/writing/plain-prose.md)).
-[`hooks/no-delete-flagged-term.py`](hooks/no-delete-flagged-term.py) blocks the case a check can see.
-A term no notes define yet is in no term list, so that case rests on this rule.
 
 ## Check external repository guidelines and PR template before filing
 

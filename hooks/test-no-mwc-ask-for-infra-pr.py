@@ -600,7 +600,7 @@ def main():
     rc, out = run(POST, "a-mwc-" * 30000 + "~", timeout=5)
     print(("  ok      " if rc == 0 else "  FAIL    ") + "a long hyphenated token stays fast")
     fails += 0 if rc == 0 else 1
-    total = len(CASES) + 6 + blind_ran + 3 * len(REFUSAL_CASES) + len(STATE_CASES)
+    total = len(CASES) + 8 + blind_ran + 3 * len(REFUSAL_CASES) + len(STATE_CASES)
     print(f"\n{total - fails}/{total} correct")
     return 1 if fails else 0
 

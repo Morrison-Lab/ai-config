@@ -3989,7 +3989,9 @@ def docstring_only_applies(target: str, number: int, paths: set, head_sha: str) 
 # read from the diff by the agent, as the policy says; add one here only with
 # a test that pins what it may and may not change.
 FIGURE_THEME_FETCH_BUDGET_S = 4.0
-_THEME_LAYER = re.compile(r"\s*\+\s*theme_bw\(\)")
+# The layer is a line of its own, after a line that ends in `+`, so the same
+# text inside a label, a string, a comment or a sentence is not a layer.
+_THEME_LAYER = re.compile(r"[ \t]*\+[ \t]*\n[ \t]*theme_bw\(\)(?=[ \t]*(?:\+[ \t]*)?(?:\n|$))")
 
 
 def figure_theme_removals_only(text: str, paths: set) -> bool:

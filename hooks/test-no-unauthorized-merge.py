@@ -2597,6 +2597,12 @@ _ft_case("a theme_bw drop that adds another theme is content", "BLOCK", _FT_BASE
          _FT_HEAD.replace('"x")', '"x") +\n  theme_minimal()'))
 _ft_case("a theme_bw drop that also reindents another line is content", "BLOCK", _FT_BASE,
          _FT_HEAD.replace("  geom_point()", "    geom_point()"))
+_ft_case("theme_bw text cut from a label string is content", "BLOCK",
+         '```{r}\np +\n  labs(title = "p + theme_bw()")\n```\n', '```{r}\np +\n  labs(title = "p")\n```\n')
+_ft_case("theme_bw text cut from a sentence is content", "BLOCK",
+         "Add + theme_bw() to the plot.\n", "Add to the plot.\n")
+_ft_case("a one-line theme_bw layer is content", "BLOCK",
+         "```{r}\nggplot(d) + theme_bw()\n```\n", "```{r}\nggplot(d)\n```\n")
 _ft_case("a theme_bw swapped for another theme is content", "BLOCK", _FT_BASE,
          _FT_BASE.replace("theme_bw", "theme_minimal"))
 _ft_case("a theme_bw added is content", "BLOCK", _FT_HEAD, _FT_BASE)

@@ -92,9 +92,10 @@ Deferred from <source: e.g., PR #42, commit abc1234, review on path/to/file.R:12
 **GitHub:**
 
 ``` sh
+# Add --label file-only when the user asked to file or defer it.
 gh issue create \
   --title "..." \
-  --label ai-authored --label "model:<model-id>" --label P2 --label file-only \
+  --label ai-authored --label "model:<model-id>" --label P2 \
   --body "$(cat <<'EOF'
 ...
 EOF
@@ -111,7 +112,8 @@ EOF
 **GitLab:**
 
 ``` sh
-glab issue create --title "..." --label "ai-authored,model:<model-id>,P2,file-only" \
+# Add ,file-only to the labels when the user asked to file or defer it.
+glab issue create --title "..." --label "ai-authored,model:<model-id>,P2" \
   --description "$(cat <<'EOF'
 ...
 EOF

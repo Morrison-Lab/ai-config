@@ -131,6 +131,7 @@ def main():
             ("a body file", bash("gh api repos/Morrison-Lab/rme/pulls -f title=T -f head=mine "
                                  f"-f base=main -F body=@{sh_path(body)}"), True),
             ("gh pr create in a checkout", bash("gh pr create -t T -b 'Closes #2116'"), True),
+            ("the title of the GitHub tool", denies(create, dict(mcp, title="Fix #2116", body="A typo.")), True),
             ("the Copilot tool", denies(create + "_with_copilot", {
                 "owner": "Morrison-Lab", "repo": "rme", "title": "T",
                 "problem_statement": "Do #2116"}), True),

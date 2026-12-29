@@ -101,8 +101,8 @@ def started(payload, overlap):
     if not call:
         return None, []
     repo, _, _, body, cwd = call
-    copilot = payload["tool_input"].get("problem_statement") or ""
-    return cwd, named(f"{body}\n{copilot}", repo)
+    fields = [payload["tool_input"].get(key) or "" for key in ("title", "problem_statement")]
+    return cwd, named("\n".join([body, *fields]), repo)
 
 
 def held_row(overlap, cwd, ref):

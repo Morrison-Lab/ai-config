@@ -84,6 +84,7 @@ THREADS = [
     ("another issue", START, f"Intake: backlog -- rme#20, P3{QUEUE}", False),
     ("a note that gives no work", SEND, f"Intake: backlog -- {URL}, P3\nNo-new-work: a status note", False),
     ("a start that also says no new work", START, f"Intake: backlog -- {URL}, P3{QUEUE}\nNo-new-work: x", True),
+    ("a bare number", START, f"Intake: backlog -- #2116, P3{QUEUE}", True),
     ("the issue just filed", START,
      f"Intake: accurate -- 85 files set a local theme; Filed: {URL}; Priority: P3{QUEUE}", True),
     ("a new concern whose evidence cites it", START,
@@ -95,12 +96,12 @@ THREADS = [
 ]
 
 
-def run(tmp, tool, tool_input):
+def run(tmp, tool, tool_input, cwd="repo"):
     env = dict(os.environ, GH_TABLE=os.path.join(tmp, "table.json"),
                PATH=tmp + os.pathsep + os.environ["PATH"])
     done = subprocess.run([sys.executable, HOOK], env=env, capture_output=True, encoding="utf-8",
                           input=json.dumps({"tool_name": tool, "tool_input": tool_input,
-                                            "cwd": os.path.join(tmp, "repo")}))
+                                            "cwd": os.path.join(tmp, cwd)}))
     assert done.returncode == 0, done.stderr
     return (json.loads(done.stdout)["hookSpecificOutput"] if done.stdout else {}), done.stderr
 
@@ -140,6 +141,8 @@ def main():
             ("the Copilot tool", denies(create + "_with_copilot", {
                 "owner": "Morrison-Lab", "repo": "rme", "title": "T",
                 "problem_statement": "Do #2116"}), True),
+            ("a start outside a checkout", bool(run(tmp, START, {
+                "instructions": f"Intake: backlog -- {URL}, P3"}, cwd="")[0]), True),
             ("a comment opens no PR",
              bash("gh api repos/Morrison-Lab/rme/issues/20/comments -f body='Part of #2116'"), False),
             ("the message names the issue and its title",

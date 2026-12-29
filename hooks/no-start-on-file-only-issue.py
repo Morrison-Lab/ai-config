@@ -39,8 +39,10 @@ Deliberate limits:
     The adversarial reviewer reads for that.
   - Not seen: a PR opened with no body in the call (`gh pr create --fill`, a
     body in a shell variable, a body file that the same command writes), an
-    issue named only in the title of a shell command, the body of `gh pr new`, a later edit
-    of the PR's body, and a `#5` in an Intake line, which names no repository.
+    issue named only in the title of a shell command, the body of `gh pr new`,
+    and a later edit of the PR's body.
+  - A `#5` in an Intake line is read as an issue of the checkout's repository,
+    and is not seen outside a checkout.
   - Not bound: edits and pushes before a PR opens, an Agent launch,
     a new session, and an `Intake: pr` or `Intake: not an issue` line that
     hands the work over.
@@ -84,7 +86,7 @@ def named(body, repo):
     return refs(RELATED.sub(" ", text), repo)
 
 
-def handed_over(tool, tool_input):
+def handed_over(tool, tool_input, repo):
     """The issues that an `Intake:` line gives a thread to work on."""
     from sibling import load_sibling
     intake = load_sibling(__file__, "require-intake-line.py", required=True)
@@ -96,17 +98,28 @@ def handed_over(tool, tool_input):
     body = line.group(1).lstrip("*_ \t")
     fields = intake.parse(body)
     if not intake.BACKLOG.match(body):
-        return refs(fields.get("filed", ""), None)
+        return refs(fields.get("filed", ""), repo)
     # What follows the priority is a note, as in "rme#20, P3 (split from rme#2116)".
     why = fields["why"]
-    return refs(re.split(r"\bP[123]\b", why)[0], None) or refs(why, None)
+    return refs(re.split(r"\bP[123]\b", why)[0], repo) or refs(why, repo)
+
+
+def checkout_repo(overlap, cwd):
+    """The "owner/name" of the checkout at CWD, or None outside one."""
+    try:
+        url = overlap.run(cwd, "git", "remote", "get-url", "origin")
+    except RuntimeError:  # a session can start above its checkouts
+        return None
+    found = overlap.ORIGIN.search(url.strip())
+    return found.group(1) if found else None
 
 
 def started(payload, overlap):
     """(cwd, issues) that the call starts work on."""
     tool = str(payload.get("tool_name") or "")
     if THREAD_TOOLS.search(tool):
-        return str(payload.get("cwd") or os.getcwd()), handed_over(tool, payload["tool_input"])
+        cwd = str(payload.get("cwd") or os.getcwd())
+        return cwd, handed_over(tool, payload["tool_input"], checkout_repo(overlap, cwd))
     call = overlap.opened(payload)
     if not call:
         return None, []

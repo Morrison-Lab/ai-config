@@ -91,6 +91,7 @@ FILE_ONLY = [
     "can you please file an issue?",
     "Please file it?",
     "file it and label it P3",
+    "file it and also label it P3",
     "file an issue about fonts and colors",
     "File an issue for that.",
     "file an issue to fix the typo",

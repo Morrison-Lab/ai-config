@@ -101,7 +101,7 @@ def posix_only_problem(node: ast.Call, imported: Set[str]) -> Optional[str]:
     if isinstance(node.func, ast.Attribute) and node.func.attr == "chmod":
         for part in (inner for arg in node.args for inner in ast.walk(arg)):
             executable = isinstance(part, ast.Constant) and isinstance(part.value, int) and part.value & 0o111
-            if executable or isinstance(part, ast.Attribute) and part.attr in ("S_IXUSR", "S_IEXEC"):
+            if executable or isinstance(part, ast.Attribute) and part.attr in ("S_IXUSR", "S_IEXEC", "S_IRWXU"):
                 return ("chmod makes a fake command that Windows cannot start; "
                         "use shell_fixtures.write_fake_exe()")
     return None

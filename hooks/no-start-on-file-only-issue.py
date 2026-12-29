@@ -23,7 +23,7 @@ To start the issue after Ezra says so, remove the label, with a comment that
 links Ezra's words.
 
 It checks those two calls and no other route, because the routes to a start have
-no end. "Opens a PR" means the calls that scripts/lib/pr_create.py reads: `gh pr
+no end. "Opens a PR" means the calls that warn-overlapping-open-pr.py reads: `gh pr
 create`, `gh api`, and the GitHub tools, not `curl` or another client. The rule
 and the adversarial reviewer cover every other route.
 
@@ -65,7 +65,7 @@ THREAD_TOOLS = re.compile(r"mcp__hearthbot__(?:start_thread|message_thread)$")
 REF = r"(?:https://github\.com/[\w.-]+/[\w.-]+/issues/\d+|(?:[\w.-]+/)?[\w.-]*#\d+)"
 LINK = re.compile(r"\[[^\]\n]*\]\((https://github\.com/[^)\s]+)\)")
 HIDDEN = re.compile(r"<!--.*?-->|^[ \t]*>[^\n]*", re.S | re.M)
-RELATED = re.compile(rf"\brelated\s+to:?\s+{REF}(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+){REF})*", re.I)
+RELATED = re.compile(rf"(?<!\bnot )\brelated\s+to:?\s+{REF}(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+){REF})*", re.I)
 SHORT_REF = re.compile(r"(?<![\w/.-])([A-Za-z][\w.-]*)#(\d+)")
 
 
@@ -84,13 +84,14 @@ def named(body, repo):
     return refs(RELATED.sub(" ", text), repo)
 
 
-def handed_over(tool_input):
+def handed_over(tool, tool_input):
     """The issues that an `Intake:` line gives a thread to work on."""
     from sibling import load_sibling
     intake = load_sibling(__file__, "require-intake-line.py", required=True)
     text = "\n".join(intake._strings(tool_input))
     line = intake.INTAKE_LINE.search(text)
-    if not line or intake.NO_NEW_WORK.search(text):
+    no_work = tool.endswith("message_thread") and intake.NO_NEW_WORK.search(text)
+    if not line or no_work:
         return []
     body = line.group(1).lstrip("*_ \t")
     fields = intake.parse(body)
@@ -103,8 +104,9 @@ def handed_over(tool_input):
 
 def started(payload, overlap):
     """(cwd, issues) that the call starts work on."""
-    if THREAD_TOOLS.search(str(payload.get("tool_name") or "")):
-        return str(payload.get("cwd") or os.getcwd()), handed_over(payload["tool_input"])
+    tool = str(payload.get("tool_name") or "")
+    if THREAD_TOOLS.search(tool):
+        return str(payload.get("cwd") or os.getcwd()), handed_over(tool, payload["tool_input"])
     call = overlap.opened(payload)
     if not call:
         return None, []

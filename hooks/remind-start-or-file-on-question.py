@@ -114,12 +114,12 @@ def main() -> int:
         ask = None
     if ask:
         print(
-            f'File-only reminder: the user wrote "{ask}". That authorizes filing '
-            "the issue and nothing after it. Put the label `file-only` on the "
-            "issue in the call that creates it, and say in its body that it "
-            "waits for Ezra to say start. Do not start it, count it as open "
-            "work, or tell a thread to; a relay says only to file it. If the "
-            "same message also asks for the work, ignore this "
+            f'File-only reminder: the user wrote "{ask}". Unless the same '
+            "message also asks for the work, that authorizes filing the issue "
+            "and nothing after it. Put the label `file-only` on the issue in "
+            "the call that creates it, and say in its body that it waits for "
+            "Ezra to say start. Do not start it, count it as open work, or "
+            "tell a thread to; a relay says only to file it "
             "(shared/workflow/start-or-file.md, ai-config#7767)."
         )
         # The question that this answers was put to the user, so "choose start or file" would contradict it.

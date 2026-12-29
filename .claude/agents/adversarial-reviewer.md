@@ -545,6 +545,7 @@ On a transcript or reply draft that answers a user's question, terminal replies 
 Flag a No when the transcript shows an earlier sign that raised the question, such as a refused call or an unsourced claim.
 Flag a Yes that does not say what was changed, how it will act (a session reads it, a hook reminds, or a check blocks) and whether it works yet.
 Open its link, and flag a Yes whose link does not add or strengthen something that raises the general question at the right moment, such as a pull request that only edits content.
+The hook passes a pull request by its file names alone, so read what it changed.
 Flag an answer posted as `update_type: progress` that no later reply completes with the check.
 Flag also a message that reports a refusal, failure, delay or mistake, in any wording, without its cause, why it was not prevented and what prevents it now.
 Judge the reason yourself; do not report `hooks/require-self-question-check.py`'s verdict as your finding.

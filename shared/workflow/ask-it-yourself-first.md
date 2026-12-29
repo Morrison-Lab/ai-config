@@ -115,7 +115,8 @@ The rule still covers the ones it misses, and an instruction it catches costs on
 In a project thread it then denies each post until one holds a complete check, and a Yes needs its link in the same paragraph.
 It also denies a Yes whose only link ends a line such as "Next time ..., I ask ..., in [link]" or "I will ask ... via [link]".
 It misses other short forms, so the reviewer reads for those.
-It cannot tell whether the link leads to something that raises the question, so the reviewer opens it ([#7749](https://github.com/Morrison-Lab/ai-config/issues/7749)).
+It denies a Yes whose only links are pull requests that change no rule, skill, hook, check or agent definition, or whose files it cannot read ([#7749](https://github.com/Morrison-Lab/ai-config/issues/7749)).
+It reads file names, not the change, so the reviewer still opens the link and looks for the question there.
 Two kinds of post pass meanwhile, and the check stays owed: one marked `update_type: progress`, and one marked `needs_you` that asks the user something back.
 A terminal reply is not a tool call, so there only the reminder and the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#an-answer-without-the-self-question-check) apply.
 The same hook denies a post, or an edit of one, that says the agent's own attempt was refused or failed and gives no sign of a cause, such as "because", "I had not", or a colon after the failure.

@@ -7,6 +7,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import write_fake_exe  # noqa: E402
+
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "require-self-question-check.py")
 SENTENCES = os.path.join(os.path.dirname(os.path.realpath(__file__)), "no-packed-sentences-in-chat.py")
@@ -46,6 +49,27 @@ OLD_YES = (BARE + ASKED + "Yes: the refusal was a sign.\nNext time a call is ref
            "in [#1](https://github.com/o/r/pull/1).")
 YES_NO_LINK = BARE + ASKED + "Yes: I will be more careful from now on."
 
+# A stub `gh` on PATH answers for these pull requests of o/r and refuses the rest, so no case reaches GitHub.
+PULL_FILES = {"1": ["chapters/a.qmd", "AUTHORING.md"], "2": ["chapters/a.qmd", "latex-macros"],
+              "3": ["tools/check_pages.py"], "4": [".github/workflows/lint.yml"], "5": ["chapters/checklist.qmd"],
+              "6": [".claude/agents/reviewer.md"]}
+STUB = f"""#!/usr/bin/env python3
+import json, sys
+files = {PULL_FILES!r}
+number = sys.argv[2].split("/")[4]
+if not sys.argv[2].startswith("repos/o/r/pulls/") or number not in files:
+    sys.exit("HTTP 404")
+print(json.dumps([dict(filename=name) for name in files[number]]))
+"""
+
+
+def yes_to(*links):
+    """The full Yes with these links in place of its own."""
+    return YES.replace("[the rule](https://github.com/o/r/pull/1)", " and ".join(f"[it]({link})" for link in links))
+
+
+PR = "https://github.com/o/r/pull/"
+
 # (name, prompts and posts in order, the post judged, denied?, options); a post in
 # the list is a (text, update_type) pair of a post that went out; a third item names another
 # tool, and a fourth another event.
@@ -65,6 +89,23 @@ CASES = [
      BARE + ASKED + "No.\n\nThe pull request is ready for you now.", True, {}),
     ("a Yes with a link passes", [WHY], YES, False, {}),
     ("a Yes with no link denies", [WHY], YES_NO_LINK, True, {}),
+    ("a Yes that links a content pull request denies", [WHY], yes_to(PR + "2"), True, {}),
+    ("a page whose name starts like a check denies", [WHY], yes_to(PR + "5"), True, {}),
+    ("its files address denies too", [WHY], yes_to(PR + "2/files"), True, {}),
+    ("a Partly that links a content pull request denies", [WHY], yes_to(PR + "2").replace("Yes:", "Partly:"), True, {}),
+    ("a progress post does not get a content pull request past", [WHY], yes_to(PR + "2"), True, {"kind": "progress"}),
+    ("an edit does not get a content pull request past", [WHY], yes_to(PR + "2"), True,
+     {"tool": "mcp__hearthbot__edit_message"}),
+    ("a pull request that adds a check passes", [WHY], yes_to(PR + "3"), False, {}),
+    ("a pull request that changes a workflow passes", [WHY], yes_to(PR + "4"), False, {}),
+    ("a pull request that changes an agent definition passes", [WHY], yes_to(PR + "6"), False, {}),
+    ("one useful pull request of two passes", [WHY], yes_to(PR + "2", PR + "3"), False, {}),
+    ("a content pull request beside an issue passes", [WHY], yes_to(PR + "2", "https://github.com/o/r/issues/9"), False, {}),
+    ("a pull request that cannot be read denies", [WHY], yes_to(PR + "404"), True, {}),
+    ("a pull request of the rules repository is not read", [WHY],
+     yes_to("https://github.com/Morrison-Lab/ai-config/pull/404"), False, {}),
+    ("a No that links a content pull request passes", [WHY], NO + f" See [it]({PR}2).", False, {}),
+    ("a content pull request after the check is settled passes", [WHY, (NO, "result")], yes_to(PR + "2"), False, {}),
     ("a Yes that ends in a bare link denies", [WHY], OLD_YES, True, {}),
     ("a Yes that ends in a bare link, with will, denies", [WHY], OLD_YES.replace("I ask", "I\u2019ll ask"), True, {}),
     ("a Yes that ends in a bare address denies", [WHY],
@@ -275,6 +316,14 @@ def denies(events, text, kind="result", tool=POST, env=None):
 
 
 def main():
+    """Put the stub `gh` first on PATH and run every case."""
+    with tempfile.TemporaryDirectory() as stubs:
+        write_fake_exe(stubs, "gh", STUB)
+        os.environ["PATH"] = stubs + os.pathsep + os.environ["PATH"]
+        return run_cases()
+
+
+def run_cases():
     """Run every case and report the count."""
     results = [(name, denies(events, text, **kw) == want) for name, events, text, want, kw in CASES]
     with tempfile.TemporaryDirectory() as folder:

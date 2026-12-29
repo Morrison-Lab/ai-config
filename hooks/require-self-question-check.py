@@ -31,6 +31,13 @@ while a check is owed, unless the post
 - is marked `update_type: needs_you` and asks the user something back.
 Only the complete check settles what is owed, and it does so on PostToolUse, once
 the post has gone out, so a post that another hook refuses settles nothing.
+It DENIES a complete Yes or Partly, whatever the post's update_type, when its only
+links are pull requests that change no rule, skill, hook, check or agent
+definition, since such a pull request never asks anyone the question (#7749). It
+reads their changed files with `gh api`. When it can't, it asks for a link to the
+file or an issue instead, which the agent can always give. Not seen: a link beside
+the pull request's that leads nowhere useful, and an /issues/N address that
+GitHub forwards to a pull request.
 
 It also DENIES a post, progress posts and edits of a message included, that says
 the agent's own attempt was refused or failed ("my first try was turned down")
@@ -44,10 +51,12 @@ apply. Whether the Yes or No is honest is the reviewer's to judge.
 ALLOW_NO_SELF_QUESTION_CHECK=1 overrides. Fails open on a missing helper or an
 unreadable record, and says so on stderr.
 """
+import concurrent.futures
 import html
 import json
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -108,6 +117,16 @@ BARE_IN_LINK = re.compile(
     r"(?P<sentence>(?:^|(?<=[.?!:])(?=[ \t*_]))[ \t*_-]*(?:(?!I\b)\w[^.?!:\n]*,\s+|(?:next\s+time|from\s+now\s+on|so|now)\s+)?"
     r"\bI(?:\s+will|'ll|\s+should|\s+am\s+going\s+to)?\s+ask\b(?:(?![.?!]\s)[^\n])*?"
     r"[\s(*_](?:in|via)\s+(?:\w+\s+){0,2}[*_]*)(?:\[[^\[\]\n]*\]\([^)\s]+\)|<?https?://\S+)[.;)>*_\s]*$", re.I | re.M)
+
+PULL = re.compile(r"https?://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)", re.I)
+# Nearly every file of these repositories is a rule or a check, so their pull requests are not read.
+RULE_REPO = re.compile(r"^morrison-lab/(?:ai-config|gha|psw|psc)$", re.I)
+# A file that a session, a hook or a CI job acts on; a page of notes or its figure is none.
+RAISES = re.compile(
+    r"(?:^|/)(?:AGENTS|CLAUDE|GEMINI|AUTHORING|CONTRIBUTING|SKILL)\.md$"
+    r"|^(?:shared|skills|memories|hooks|commands|agents|\.github|\.claude|\.cursor)/"
+    r"|(?:^|/)(?:check|lint|test)[-_][^/]*$", re.I)
+GH_SECONDS = 6  # hooks.json gives the whole hook 10
 
 OWN_FAILURE = re.compile(
     r"\b(?:(?:my|our)\s+(?:own\s+)?(?:(?:first|second|last|earlier|previous|initial)\s+)?"
@@ -235,6 +254,40 @@ def check_problem(text):
     return None
 
 
+def raises_question(pull):
+    """Whether pull request (repo, number) changes a file that can raise a question later."""
+    repo, number = pull
+    if RULE_REPO.match(repo):
+        return True
+    done = subprocess.run(["gh", "api", f"repos/{repo}/pulls/{number}/files?per_page=100"],
+                          capture_output=True, encoding="utf-8", errors="replace", timeout=GH_SECONDS)
+    if done.returncode != 0:
+        raise RuntimeError(done.stderr.strip()[:200])
+    return any(RAISES.search(changed["filename"]) for changed in json.loads(done.stdout))
+
+
+def pull_problem(text):
+    """What is wrong with a complete Yes whose links are all pull requests, or None."""
+    match = find_check(text)
+    if match.group("verdict").lower() == "no":
+        return None
+    links = LINK.findall(CODE.sub(" ", match.group("rest")))
+    pulls = [PULL.search(link) for link in links]
+    if not all(pulls):
+        return None
+    pulls = sorted({(pull.group(1).lower(), pull.group(2)) for pull in pulls})
+    link_instead = "link the rule, skill, hook or check that will ask the question, or an issue that asks for one"
+    try:
+        with concurrent.futures.ThreadPoolExecutor() as pool:
+            if any(pool.map(raises_question, pulls)):
+                return None
+    except Exception as exc:
+        print(f"require-self-question-check: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return f"its check links only a pull request whose changed files could not be read; {link_instead}"
+    return ("its check links only a pull request that changes no rule, skill, hook, check or agent definition, "
+            f"so nothing there will ask the question; {link_instead}")
+
+
 def owed_path(payload):
     """The file that says which question still needs its check, or "" with no session id."""
     from call_ledger import ledger_path
@@ -280,10 +333,14 @@ def on_post(payload, correction):
     if not path or not os.path.exists(path):
         return None
     problem = check_problem(text)
-    if problem is None or EDIT.match(payload["tool_name"]):
-        return None
     kind = given.get("update_type")
-    if kind == "progress" or (kind == "needs_you" and re.search(r"\?(?=[\s*_)]|$)", CHECK.sub(" ", prose))):
+    if problem is None:
+        problem = pull_problem(text)
+        if problem is None:
+            return None
+    elif EDIT.match(payload["tool_name"]):
+        return None
+    elif kind == "progress" or (kind == "needs_you" and re.search(r"\?(?=[\s*_)]|$)", CHECK.sub(" ", prose))):
         return None
     with open(path, encoding="utf-8") as fh:
         question = fh.read()

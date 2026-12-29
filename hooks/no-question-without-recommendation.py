@@ -43,10 +43,11 @@ DECISION = re.compile(
     r"|\bdo\s+you\s+(?:want|prefer|think\s+(?:I|we)\s+should)\b"
     r"|\bwould\s+you\s+(?:like|prefer|rather)\b"
     r"|\bwant\s+me\s+to\b"
-    r"|\bwhich\s+(?:option|one|approach|of\s+(?:these|the)\b)", re.I)
+    r"|\bwhich\s+(?:option|one|approach|of\s+(?:these|the\s+\w+))\s+(?:should|shall|do|would|is\s+better)\b", re.I)
 RECOMMEND = re.compile(
     r"\brecommend\w*"
-    r"|\bI(?:'d|\u2019d|\s+would)\s+(?:go\s+with|pick|choose|suggest|prefer|lean|do|use)\b"
+    r"|\bI(?:'d|\u2019d|\s+would)\s+\w+"
+    r"|\b(?:hold\s+off|better\s+to|best\s+to)\b"
     r"|\bI\s+(?:suggest|propose|lean|prefer|favou?r|vote)\b"
     r"|\bmy\s+(?:pick|choice|lean|vote|default|suggestion)\b"
     r"|\bbest\s+(?:option|choice)\b"

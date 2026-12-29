@@ -118,7 +118,7 @@ CAUSE = re.compile(
 
 # "failed: <error>", "failed with a 403", "failed (HTTP 403)", "refused as main moved".
 CAUSE_NEXT = re.compile(r"\s*(?::|\((?:HTTP\s+)?\d{3}\b|\(?(?:with|by|as|after)\b)", re.I)
-NEXT_TIME = re.compile(r"\bnext\s+time\b|\bI(?:\s+will|'ll)\s+ask\b", re.I)
+WILL_ASK = re.compile(r"\b(?:next\s+time|I(?:\s+will|'ll)\s+ask)\b(?:(?![.?!]\s)[^\n])*", re.I)
 HYPOTHETICAL = re.compile(r"\b(?:if|whether|unless)\b[^.!?\n]*\Z", re.I)
 
 # One sentence to a line, as no-packed-sentences-in-chat.py requires of a post.
@@ -166,7 +166,7 @@ def told_in_check(check):
     """
     if check.group("verdict").lower() == "no":
         return " "
-    return re.sub(r"\bwhy\b", " ", NEXT_TIME.split(check.group(0))[0], flags=re.I)
+    return re.sub(r"\bwhy\b", " ", WILL_ASK.sub(" ", check.group(0)), flags=re.I)
 
 
 def causeless_failure(text, prose):
@@ -218,7 +218,7 @@ def check_problem(text):
     if match.group("verdict").lower() != "no" and not LINK.search(CODE.sub(" ", rest)):
         return ("its check says Yes or Partly but, in that paragraph, links nothing that will raise the question next "
                 "time; change the rule or check, or file the issue, and link it")
-    if BARE_IN_LINK.search(CODE.sub(" ", rest).replace(chr(0x2019), "'")):
+    if match.group("verdict").lower() != "no" and BARE_IN_LINK.search(CODE.sub(" ", rest).replace(chr(0x2019), "'")):
         return ("its check has a sentence that ends in \"I ask ..., in [link]\", which does not say what you changed; say in full sentences "
                 "what you changed, how it will act, and whether it works yet")
     return None

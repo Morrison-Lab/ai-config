@@ -137,6 +137,11 @@ CASES = [
      + "Yes: my first try was refused. Next time, I ask what caused it, in [it](https://x.org/a).", True, {}),
     ("what a Yes check in the new form will ask is no cause", [], "My first try was refused." + ASKED
      + "Yes: the refusal.\nI will ask what caused it after each refusal.\nI added it to [it](https://x.org/a).", True, {}),
+    ("a cause on a later line of a Yes check passes", [], "My first try was refused." + ASKED
+     + "Yes: the refusal.\nI will ask what it needs before a start.\nI did not follow [the rule](https://x.org/a), "
+     "because I had skipped it.", False, {}),
+    ("a No that ends in a link passes", [WHY],
+     BARE + ASKED + "No: only you knew.\nI will ask about the rest in [the thread](#cmsg_1).", False, {}),
     ("a No check that repeats the failure gives no cause", [],
      "My first try was refused." + ASKED + "No: my first try was refused; only you know the reason.", True, {}),
     ("a failure and its cause inside a No check pass", [],

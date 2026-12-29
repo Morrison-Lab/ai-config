@@ -122,6 +122,8 @@ CASES = [
      "My first try was refused." + ASKED + "No: my first try was refused; only you know the reason.", True, {}),
     ("a failure and its cause inside a No check pass", [],
      BARE + ASKED + "No: my first try was refused because of an outage.", False, {}),
+    ("a cause with a curly apostrophe passes", [], "My push failed. I didn\u2019t read the log.", False, {}),
+    ("an unknown cause with a curly apostrophe passes", [], "My push failed. I don\u2019t know yet.", False, {}),
     ("an error in a code span passes", [], "My push failed (`HTTP 403`).", False, {}),
     ("an error in quotes passes", [], 'My push failed ("HTTP 403").', False, {}),
     ("a cause in quotes passes", [], 'My push failed. The log says "missing token".', False, {}),

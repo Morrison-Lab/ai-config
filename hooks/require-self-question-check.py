@@ -167,7 +167,8 @@ def causeless_failure(text, prose):
     A failure counts only in the agent's own prose, while a cause may also stand
     in quotes or code, as in "failed (`HTTP 403`)".
     """
-    said = CHECK.sub(told_in_check, re.sub(r"[`\"\u201c\u201d]", "", text))
+    said = re.sub(r"[`\"\u201c\u201d]", "", text.replace(chr(0x2019), "'"))
+    said = CHECK.sub(told_in_check, said)
     if CAUSE.search(said):
         return None
     prose = CHECK.sub(told_in_check, prose)

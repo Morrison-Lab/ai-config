@@ -120,9 +120,9 @@ CAUSE = re.compile(
 
 # "failed: <error>", "failed with a 403", "failed (HTTP 403)", "refused as main moved".
 CAUSE_NEXT = re.compile(r"\s*(?::|\((?:HTTP\s+)?\d{3}\b|\(?(?:with|by|as|after)\b)", re.I)
-# What is to come, up to the end of its sentence or its "because", which gives a cause:
-# "I will ask what caused it", "The hook will refuse a start without it".
-FORECAST = re.compile(r"(?:\bnext\s+time\b|\bwill\b|'ll\b)(?:(?![.?!]\s|\bbecause\b|\bdue\s+to\b)[^\n])*", re.I)
+# The question that a Yes says the agent will ask, "I will ask what caused it", up to the end of its
+# sentence or its "because". Only this fixed opening counts: other words about what is to come may hold the cause.
+TO_ASK = re.compile(r"(?:\bnext\s+time\b|\bI(?:\s+will|'ll|\s+should|\s+am\s+going\s+to)?\s+ask\b)(?:(?![.?!]\s|\bbecause\b|\bdue\s+to\b)[^\n])*", re.I)
 HYPOTHETICAL = re.compile(r"\b(?:if|whether|unless)\b[^.!?\n]*\Z", re.I)
 
 # One sentence to a line, as no-packed-sentences-in-chat.py requires of a post.
@@ -165,13 +165,13 @@ def asked(text, polite_request):
 def told_in_check(check):
     """The words of a check that tell what happened: the sign that a Yes or Partly names.
 
-    A No says why the user had to ask, and the words from "next time" or "will" on
-    say what is to come, so neither reports a failure or gives its cause.
+    A No says why the user had to ask, and "next time" or "I will ask" opens a
+    question for later, so neither reports a failure or gives its cause.
     A "because" or "due to" after them does give one.
     """
     if check.group("verdict").lower() == "no":
         return " "
-    return re.sub(r"\bwhy\b", " ", FORECAST.sub(" ", check.group(0)), flags=re.I)
+    return re.sub(r"\bwhy\b", " ", TO_ASK.sub(" ", check.group(0)), flags=re.I)
 
 
 def causeless_failure(text, prose):

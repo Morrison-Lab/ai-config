@@ -146,11 +146,11 @@ CASES = [
      + "Yes: my first try was refused. Next time, I ask what caused it, in [it](https://x.org/a).", True, {}),
     ("what a Yes check in the new form will ask is no cause", [], "My first try was refused." + ASKED
      + "Yes: the refusal.\nI will ask what caused it after each refusal.\nI added it to [it](https://x.org/a).", True, {}),
-    ("what the changed hook will do is no cause", [], "My first try was refused." + ASKED
-     + "Yes: the refusal.\nI changed [the hook](https://x.org/a).\nThe hook will refuse a start without those lines.",
-     True, {}),
-    ("a cause after a will in the same sentence passes", [], "My first try was refused." + ASKED
-     + "Yes: the refusal.\nI will retry because the token expired.\nI added that to [it](https://x.org/a).", False, {}),
+    ("a cause after a will passes", [], "My first try was refused." + ASKED
+     + "Yes: the refusal.\nI will retry, since the token expired.\nI added that to [it](https://x.org/a).", False, {}),
+    ("a because after what a Yes check will ask passes", [], "My first try was refused." + ASKED
+     + "Yes: the refusal.\nI will ask it early because the token expired.\nI added that to [it](https://x.org/a).",
+     False, {}),
     ("a cause before a will in the same sentence passes", [], "My first try was refused." + ASKED
      + "Yes: the start was refused because the tool will not take a short name.\nI added that to [it](https://x.org/a).",
      False, {}),

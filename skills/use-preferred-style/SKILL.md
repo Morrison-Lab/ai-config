@@ -11,8 +11,11 @@ allowed-tools:
 
 # use-preferred-style — write the way the user prefers
 
-Apply the user's prose style to all text that a person or another agent reads. The style is plain and
-direct. Say the point in a short sentence. Stack fewer clauses. Drop filler.
+Apply the user's prose style to all text that a person or another agent reads.
+The style is plain and direct.
+Say the point in a short sentence.
+Stack fewer clauses.
+Drop filler.
 
 The authority is the user's own guide, **Principles of Scientific Writing
 (PSW)**: https://morrison-lab.github.io/psw/.

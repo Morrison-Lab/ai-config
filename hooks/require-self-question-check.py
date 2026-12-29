@@ -58,6 +58,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
@@ -126,7 +127,7 @@ RAISES = re.compile(
     r"(?:^|/)(?:AGENTS|CLAUDE|GEMINI|AUTHORING|CONTRIBUTING|SKILL)\.md$"
     r"|^(?:shared|skills|memories|hooks|commands|agents|\.github|\.claude|\.cursor)/"
     r"|(?:^|/)(?:check|lint|test)[-_][^/]*\.(?:py|r|sh|js|mjs|ts|lua|jl|ya?ml)$", re.I)
-GH_SECONDS = 4  # for each page; hooks.json gives the whole hook 10
+GH_SECONDS = 7  # for all the reads of one post together; hooks.json gives the whole hook 10
 PAGE = 100  # GitHub's largest page
 MAX_PAGES = 5
 
@@ -256,14 +257,18 @@ def check_problem(text):
     return None
 
 
-def raises_question(pull):
-    """Whether pull request (repo, number) changes a file that can raise a question later."""
+def raises_question(pull, deadline):
+    """Whether pull request (repo, number) changes a file that can raise a question later.
+
+    Raises when the files can't be read by `deadline`, a time.monotonic() value.
+    """
     repo, number = pull
     if RULE_REPO.match(repo):
         return True
     for page in range(1, MAX_PAGES + 1):
         done = subprocess.run(["gh", "api", f"repos/{repo}/pulls/{number}/files?per_page={PAGE}&page={page}"],
-                              capture_output=True, encoding="utf-8", errors="replace", timeout=GH_SECONDS)
+                              capture_output=True, encoding="utf-8", errors="replace",
+                              timeout=max(deadline - time.monotonic(), 0.01))
         if done.returncode != 0:
             raise RuntimeError(done.stderr.strip()[:200])
         files = json.loads(done.stdout)
@@ -286,8 +291,9 @@ def pull_problem(text):
     pulls = sorted({(pull.group(1).lower(), pull.group(2)) for pull in pulls})
     link_instead = "link the rule, skill, hook or check that will ask the question, or an issue that asks for one"
     unread = False
+    deadline = time.monotonic() + GH_SECONDS
     with concurrent.futures.ThreadPoolExecutor() as pool:
-        for answer in [pool.submit(raises_question, pull) for pull in pulls]:
+        for answer in [pool.submit(raises_question, pull, deadline) for pull in pulls]:
             try:
                 if answer.result():
                     return None

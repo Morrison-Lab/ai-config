@@ -54,12 +54,14 @@ PULL_FILES = {"1": ["chapters/a.qmd", "AUTHORING.md"], "2": ["chapters/a.qmd", "
               "3": ["tools/check_pages.py"], "4": [".github/workflows/lint.yml"], "5": ["chapters/checklist.qmd"],
               "6": [".claude/agents/reviewer.md"], "7": ["chapters/check-list.qmd", "data/test-results.csv"],
               "8": [f"chapters/{i}.qmd" for i in range(100)] + ["AGENTS.md"],
-              "9": [f"chapters/{i}.qmd" for i in range(100)]}
+              "9": [f"chapters/{i}.qmd" for i in range(100)], "10": [f"chapters/{i}.qmd" for i in range(501)]}
 STUB = f"""#!/usr/bin/env python3
-import json, sys
+import json, sys, time
 files = {PULL_FILES!r}
 number, page = sys.argv[2].split("/")[4], int(sys.argv[2].split("&page=")[1])
 if not sys.argv[2].startswith("repos/o/r/pulls/") or number not in files:
+    if number == "408":
+        time.sleep(15)
     sys.exit("HTTP 404")
 print(json.dumps([dict(filename=name) for name in files[number][100 * (page - 1):100 * page]]))
 """
@@ -96,6 +98,10 @@ CASES = [
     ("a page and a data file named like a check deny", [WHY], yes_to(PR + "7"), True, {}),
     ("a rule file on the second page of files passes", [WHY], yes_to(PR + "8"), False, {}),
     ("a full page of content files denies", [WHY], yes_to(PR + "9"), True, {}),
+    ("a pull request with too many files to read denies", [WHY], yes_to(PR + "10"), True, {}),
+    ("a read that hangs denies within the hook's 10 seconds", [WHY], yes_to(PR + "408"), True, {"seconds": 10}),
+    ("a question back does not get a content pull request past", [WHY], yes_to(PR + "2") + "\nWhich repo do you mean?",
+     True, {"kind": "needs_you"}),
     ("an unreadable pull request beside a useful one passes", [WHY], yes_to(PR + "3", PR + "404"), False, {}),
     ("an unreadable one that sorts first passes too", [WHY],
      yes_to("https://github.com/a/a/pull/1", PR + "3"), False, {}),
@@ -288,13 +294,13 @@ NOT_QUESTIONS = ["What I want is the shorter page.", "What you need is this file
                  "<system-reminder>Is it clean?</system-reminder>\nmerge it"]
 
 
-def run(payload, folder, project, env=None, hook=HOOK):
+def run(payload, folder, project, env=None, hook=HOOK, seconds=20):
     """The hook's stdout for one payload."""
     environ = {k: v for k, v in os.environ.items()
                if k not in ("CLAUDE_CODE_PROJECTS_SESSION", "CLAUDE_CODE_ENTRYPOINT")}
     environ.update({"AI_CONFIG_LEDGER_DIR": folder, **({"CLAUDE_CODE_PROJECTS_SESSION": "1"} if project else {})})
     done = subprocess.run([sys.executable, hook], input=payload if isinstance(payload, str) else json.dumps(payload),
-                          capture_output=True, text=True, encoding="utf-8", timeout=20, env={**environ, **(env or {})})
+                          capture_output=True, text=True, encoding="utf-8", timeout=seconds, env={**environ, **(env or {})})
     assert done.returncode == 0, done.stderr
     return done.stdout.strip()
 
@@ -310,12 +316,12 @@ def post(text, kind="result", tool=POST, event="PostToolUse"):
             "tool_input": {"text": text, "update_type": kind}}
 
 
-def denies(events, text, kind="result", tool=POST, env=None):
+def denies(events, text, kind="result", tool=POST, env=None, seconds=20):
     """True when the hook denies this post after these events."""
     with tempfile.TemporaryDirectory() as folder:
         for event in events:
             run(prompt(event) if isinstance(event, str) else post(*event), folder, True)
-        out = run(post(text, kind, tool, "PreToolUse"), folder, True, env)
+        out = run(post(text, kind, tool, "PreToolUse"), folder, True, env, seconds=seconds)
     if not out:
         return False
     answer = json.loads(out)["hookSpecificOutput"]

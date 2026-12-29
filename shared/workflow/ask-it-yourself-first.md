@@ -118,6 +118,7 @@ It misses other short forms, so the reviewer reads for those.
 It denies a Yes whose only links are pull requests that change no rule, skill, hook, check or agent definition, or whose files it cannot read ([#7749](https://github.com/Morrison-Lab/ai-config/issues/7749)).
 It reads file names, not the change, so the reviewer still opens the link and looks for the question there.
 Two kinds of post pass meanwhile, and the check stays owed: one marked `update_type: progress`, and one marked `needs_you` that asks the user something back.
+Neither passes when it holds a Yes whose only links are such pull requests.
 A terminal reply is not a tool call, so there only the reminder and the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#an-answer-without-the-self-question-check) apply.
 The same hook denies a post, or an edit of one, that says the agent's own attempt was refused or failed and gives no sign of a cause, such as "because", "I had not", or a colon after the failure.
 It reads only that narrow wording, since a failure can be reported in many ways, and most sentences with "failed" in them describe a check or someone else's work.

@@ -60,6 +60,7 @@ BODIES = [
     ("a related issue that the PR also does", "Related to #2116. Implements #2116.", True),
     ("another issue is the related one", "Related to #20. Part of #2116.", True),
     ("the words in code", "It read `Part of #2116`.", False),
+    ("a code block that never closes", "Output:\n\n```\nPart of #2116\n", False),
     ("an HTML comment", "<!-- Closes #2116 --> Fix a typo.", False),
     ("a quoted line", "> Part of #2116\n\nFix a typo.", False),
     ("the claim after a quoted line", "> a note\n\nPart of #2116", True),

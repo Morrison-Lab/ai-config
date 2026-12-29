@@ -70,7 +70,7 @@ def refs(text, repo):
 def named(body, repo):
     """The issues that a PR's BODY names in any form but "Related to #N"."""
     from fences import strip_code
-    shown = HIDDEN.sub(" ", strip_code(body))
+    shown = HIDDEN.sub(" ", strip_code(body, swallow_unclosed=True))
     text = re.sub(r"[*<>]", "", LINK.sub(r"\1", shown))
     return refs(RELATED.sub(" ", text), repo)
 

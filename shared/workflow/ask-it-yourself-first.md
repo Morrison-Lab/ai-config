@@ -142,6 +142,26 @@ A message with the three answers would have needed none of them.
 
 [`layer-every-correction`](layer-every-correction.md#never-make-ezra-ask-the-next-question) and [`report-mistakes-proactively`](report-mistakes-proactively.md) say what else a mistake owes.
 
+### Name the choices you made, and judge the costs you report
+
+Ask two more questions before you report finished work or a plan.
+
+**What did I decide that the request did not say?**
+Name each such choice that the user will see, with its reason in one sentence.
+On 2026-12-29 Ezra asked for sets before logic in the mcs notes.
+The agent also moved the Divisibility page before sets, and reported only "Sets now come before logic."
+Ezra had to ask why Divisibility came first ([#7770](https://github.com/Morrison-Lab/ai-config/issues/7770)).
+
+- **Do:** "Divisibility comes first, because the sets and logic pages use even numbers and integers in their examples."
+- **Don't:** report only the part that was asked for, and leave the rest to be found in the preview.
+
+**Is this cost acceptable, and by what standard?**
+When a message states a cost, a delay or a shortfall, give the standard, say whether the plan meets it, and propose a fix when it does not.
+The same day a report said "Quantifiers are now taught two days before Homework 1 is due", and Ezra had to ask how long the gap should be ([#7769](https://github.com/Morrison-Lab/ai-config/issues/7769)).
+
+- **Do:** "Quantifiers are taught two days before Homework 1 is due, which is too short, so I propose moving the due date to Wednesday."
+- **Don't:** give the number alone, and leave the reader to judge it.
+
 ## What enforces it
 
 `hooks/require-self-question-check.py` reminds the agent when the user's message asks a question.
@@ -160,6 +180,7 @@ It reads only that narrow wording, since a failure can be reported in many ways,
 It cannot tell whether the cause is right, or whether the message says why nothing prevented the failure and what does now, so the reviewer checks those.
 A question that a project's coordinator passes on to a thread is not recorded for that thread, since the coordinator owes the user that answer.
 No hook can tell an honest No from a convenient one, so the reviewer judges that too.
+Nor can one see an unreported choice or an unjudged cost, so for those the only check is the reviewer's [section](../../.claude/agents/adversarial-reviewer.md#a-report-that-leaves-out-a-choice-or-a-judgment).
 
 For an idea or a correction, `hooks/require-self-question-check.py` reminds the agent when the user's message holds no question but matches the correction matcher of `hooks/remind-encode-user-correction.py` ([#7775](https://github.com/Morrison-Lab/ai-config/issues/7775)).
 Some of that matcher's patterns also match ordinary instructions, such as "for the second time".

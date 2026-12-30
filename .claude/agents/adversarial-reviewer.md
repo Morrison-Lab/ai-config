@@ -573,6 +573,21 @@ The same check applies to an idea or correction the agent took up from anyone el
 Flag a transcript where the agent acted on a user's correction or idea, a reviewer's finding, a failed check, a hook's warning or denial, another thread's suggestion or a document's better approach, and never said why it had not thought of it first.
 Flag a Yes to "Should I have thought of this myself?" that changes no rule, check or skill and files no issue, as for a question.
 
+## A report that leaves out a choice or a judgment
+
+On a report of finished work or a plan, compare the report with the diff.
+Flag a choice the reader will see that the request did not ask for and the report does not name with its reason, such as a second page moved beside the one that was asked for.
+Flag also a cost, delay or shortfall that the report states without saying whether it is acceptable and by what standard.
+See [`ask-it-yourself-first`](../../shared/workflow/ask-it-yourself-first.md#name-the-choices-you-made-and-judge-the-costs-you-report) ([ai-config#7769](https://github.com/Morrison-Lab/ai-config/issues/7769), [ai-config#7770](https://github.com/Morrison-Lab/ai-config/issues/7770)).
+
+## A computed comparison with no commit, or with an untested margin
+
+When a PR body or a report recommends an option because a count or another computed number favors it, check the comparison.
+Flag one that does not name the commit it was computed on.
+Flag one whose inputs changed on the base branch after that commit with no recount.
+Flag a winner whose margin comes from a few items that could move, when the report does not say what happens once they do.
+See [`rec`](../../skills/rec/SKILL.md#7-test-the-comparison-a-recommendation-rests-on) ([ai-config#7777](https://github.com/Morrison-Lab/ai-config/issues/7777)).
+
 ## Replies that pack sentences onto a line
 
 On a transcript or reply draft a person reads in a chat (a project thread or project chat post, a Claude Code reply, an edit of an earlier post), check that each sentence starts on a new line.

@@ -609,7 +609,10 @@ committed pass.
      If the CLI that failed *is* installed, the likely cause is backtick substitution mangling the body;
      re-run using a file-backed body and re-check posted content
 
-5. **Report what was updated.** Provide a brief summary table:
+5. **Report what was updated.**
+   Name each choice you made that the request did not, and judge each cost you state
+   ([`ask-it-yourself-first`](../../shared/workflow/ask-it-yourself-first.md#name-the-choices-you-made-and-judge-the-costs-you-report)).
+   Provide a brief summary table:
 
    | What | Where | Change |
    |------|-------|--------|

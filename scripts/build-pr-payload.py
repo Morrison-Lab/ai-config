@@ -60,6 +60,7 @@ from typing import Any, Dict, List, Optional
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
 import copied_check_runs  # noqa: E402
+import crossref_drift  # noqa: E402
 import preview_deploy  # noqa: E402
 from ci_scripts import workflow_entries  # noqa: E402
 
@@ -682,8 +683,10 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str, mwr: bool = False
     else:
         payload["pr_files"] = [
             {"filename": f.get("filename") or "",
+             "changes": f.get("changes"),
              **({"previous_filename": f["previous_filename"]}
-                if f.get("previous_filename") else {})}
+                if f.get("previous_filename") else {}),
+             **({"patch": f.get("patch")} if crossref_drift.is_source(f.get("filename")) else {})}
             for f in (files_raw if isinstance(files_raw, list) else [])
             if isinstance(f, dict)]
     if mwr:  # one read per workflow file, which only `--mwr` needs
@@ -754,7 +757,8 @@ def fetch_merge_blockers(owner_repo: str, pr_number: int, token: str) -> Any:
 
 def compact_compare(compare: Any) -> Dict[str, Any]:
     """Keep only what check_base_drift reads (ai-config#2982): the full
-    comparison carries every commit object and patch."""
+    comparison carries every commit object and patch. It reads the patches of
+    workflows, and of sources with cross-references (gha#3230)."""
     if not isinstance(compare, dict):
         return {"error": f"the comparison was a {type(compare).__name__}, not an object"}
     files = compare.get("files")
@@ -763,8 +767,10 @@ def compact_compare(compare: Any) -> Dict[str, Any]:
     return {
         "ahead_by": compare.get("ahead_by"),
         "files": [{"filename": f.get("filename") or "",
-                   **({"status": f.get("status"), "patch": f.get("patch")}
+                   **({"status": f.get("status"), "changes": f.get("changes"),
+                       "patch": f.get("patch")}
                       if (f.get("filename") or "").startswith(".github/workflows/")
+                      or crossref_drift.is_source(f.get("filename"))
                       else {})}
                   for f in (files or []) if isinstance(f, dict)],
     }

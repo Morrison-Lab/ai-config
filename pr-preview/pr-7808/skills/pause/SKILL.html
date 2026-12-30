@@ -384,7 +384,7 @@ cookieconsent.run({
 <ol type="1">
 <li>Stop starting work: launch no agent, push nothing, post nothing new. Leave running background work alone unless the user asked to stop it too.</li>
 <li>Write where things stand in the session notebook (<a href="../../shared/workflow/session-lab-notebook.md"><code>session-lab-notebook</code></a>), so the next prompt can pick up from it.</li>
-<li>Reply in two or three lines: say the session is paused, name what is unfinished (an unpushed commit, an open PR, a running agent), and say that the next message from the user ends the pause. Name the Stop hooks that are quiet, so the pause is visible.</li>
+<li>Reply in two or three lines, plus the table when there are open PRs: say the session is paused, name what is unfinished (an unpushed commit, a running agent), list each open PR this session drives with its live state (<a href="../../skills/pr-status-all/SKILL.html"><code>pr-status-all</code></a>’s table, limited to those PRs, gathered in series, and starting no missing review, since step 1 launches no agent and posts nothing; <a href="https://github.com/Morrison-Lab/ai-config/issues/2246">ai-config#2246</a>), and say that the next message from the user ends the pause. Name the Stop hooks that are quiet, so the pause is visible.</li>
 </ol>
 </section>
 <section id="ending-the-pause" class="level2">

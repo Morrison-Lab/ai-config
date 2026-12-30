@@ -27,6 +27,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 </style>
 
 
@@ -362,6 +397,7 @@ cookieconsent.run({
   </ul></li>
   <li><a href="#step-by-step-decision-procedure" id="toc-step-by-step-decision-procedure" class="nav-link" data-scroll-target="#step-by-step-decision-procedure">Step-by-Step Decision Procedure</a>
   <ul class="collapse">
+  <li><a href="#step-0-list-the-providers-this-session-can-reach" id="toc-step-0-list-the-providers-this-session-can-reach" class="nav-link" data-scroll-target="#step-0-list-the-providers-this-session-can-reach">Step 0: List the Providers This Session Can Reach</a></li>
   <li><a href="#step-1-check-data-sensitivity-repository-boundaries" id="toc-step-1-check-data-sensitivity-repository-boundaries" class="nav-link" data-scroll-target="#step-1-check-data-sensitivity-repository-boundaries">Step 1: Check Data Sensitivity &amp; Repository Boundaries</a></li>
   <li><a href="#step-2-check-deterministic-testability-task-shape" id="toc-step-2-check-deterministic-testability-task-shape" class="nav-link" data-scroll-target="#step-2-check-deterministic-testability-task-shape">Step 2: Check Deterministic Testability &amp; Task Shape</a></li>
   <li><a href="#step-3-check-quota-metered-windows" id="toc-step-3-check-quota-metered-windows" class="nav-link" data-scroll-target="#step-3-check-quota-metered-windows">Step 3: Check Quota &amp; Metered Windows</a></li>
@@ -584,6 +620,18 @@ cookieconsent.run({
 <section id="step-by-step-decision-procedure" class="level2">
 <h2 class="anchored" data-anchor-id="step-by-step-decision-procedure">Step-by-Step Decision Procedure</h2>
 <p>When evaluating a repository, issue, or task, follow these steps:</p>
+<section id="step-0-list-the-providers-this-session-can-reach" class="level3">
+<h3 class="anchored" data-anchor-id="step-0-list-the-providers-this-session-can-reach">Step 0: List the Providers This Session Can Reach</h3>
+<p>Do this once per session, before the first recommendation or dispatch, and keep the answer (<a href="https://github.com/Morrison-Lab/ai-config/issues/2253">ai-config#2253</a>). Most sessions dispatch nothing to another provider, so it waits for the first need rather than running at every start.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> c <span class="kw">in</span> claude codex opencode agy gemini cursor-agent copilot<span class="kw">;</span> <span class="cf">do</span> <span class="bu">command</span> <span class="at">-v</span> <span class="st">"</span><span class="va">$c</span><span class="st">"</span><span class="kw">;</span> <span class="cf">done</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<ul>
+<li>An installed CLI can still be signed out or out of quota, so probe it with one short request before relying on it.</li>
+<li><code>opencode models</code> lists the models behind OpenCode.</li>
+<li>A cloud session’s own instructions name the model hosts connected to it, such as Ollama Cloud, which have no CLI.</li>
+<li>The Claude tiers for a subagent are the values that the <code>Agent</code> tool’s <code>model</code> parameter lists.</li>
+</ul>
+<p>Step 1 and Dimension 5 decide which of these the project may use.</p>
+</section>
 <section id="step-1-check-data-sensitivity-repository-boundaries" class="level3">
 <h3 class="anchored" data-anchor-id="step-1-check-data-sensitivity-repository-boundaries">Step 1: Check Data Sensitivity &amp; Repository Boundaries</h3>
 <ul>

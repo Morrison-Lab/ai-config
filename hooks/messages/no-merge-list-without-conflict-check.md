@@ -1,4 +1,4 @@
-[hook: no-merge-list-without-conflict-check] This message lists {prs} for merge, and nothing this turn compared them with each other.
+[hook: no-merge-list-without-conflict-check] This message lists {prs} for merge, or says their order is free, and nothing this turn compared them with each other.
 
 Ezra, 2026-12-02: before listing a PR as ready for merge, check its conflicts with the PRs merging ahead of it.
 Each PR's own `mergeable` read compares it with main only, and two PRs can each be clean against main and still conflict with each other.

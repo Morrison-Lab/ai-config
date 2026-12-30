@@ -14,7 +14,8 @@ The miss is decidable from the transcript:
 
     the message calls two or more distinct PRs ready or waiting on a merge,
         lists them under a "Merge order" line or a ready/mwc lead ending in a
-        colon, or ties them together ("in that order", "both ready")
+        colon, or ties them together ("in that order", "both ready"), or says
+        their order is free ("disjoint", "in any order", "do not conflict")
     AND no tool call since the last user turn compared PRs with each other:
         a `scripts/pr-overlap.py` run, through python or by path, whose -R
         flags name each repo the message names (the script requires -R; a
@@ -80,7 +81,16 @@ LIST_ITEM_RX = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+\S|\|)")
 # Wording that ties several PRs named anywhere in the message to merging.
 GROUP_RX = re.compile(
     r"\bin (?:that|this) order\b|\bboth (?:are )?(?:ready|clean|mergeable)\b"
-    r"|\bawait(?:s|ing)? (?:your|his|ezra's) merge word\b|\bcan (?:both )?merge now\b",
+    r"|\bawait(?:s|ing)? (?:your|his|ezra's) merge word\b|\bcan (?:both )?merge now\b"
+    # A claim that the order is free, or that the PRs share nothing (ai-config#1533).
+    # "Do not conflict with `main`" compares each PR with main, not with the
+    # other, so a "with" counts only before "each other", "one another" or a ref.
+    r"|\bin (?:any|either) order\b|\b(?:any|either) order (?:is|works|will)\b"
+    r"|\bno (?:merge[- ]order|ordering) constraints?\b"
+    r"|\border (?:does not|doesn't) matter\b"
+    r"|\bdisjoint\b|\btouch (?:different|separate) files\b"
+    r"|\b(?:do not|don't|does not|doesn't|cannot|can't) conflict\b"
+    r"(?!\s+with\b(?!\s+(?:each other|one another|\S*#\d|https://)))",
     re.I,
 )
 # A ref after one of these words is mentioned, not listed: "closes #3490".

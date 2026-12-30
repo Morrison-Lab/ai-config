@@ -160,7 +160,7 @@ subject is `"<title> (#N)"`, though a repo can configure a different template
 positive is cheap to spot once you know to look). Use the PR's own merge
 state as the authoritative signal instead:
 ```bash
-gh pr list --head <branch> --state all --json number,state,mergedAt --jq '.[0]'
+gh pr list --head <branch> --state all --json number,state,mergedAt --jq '.[0]'   # LIST_PRS
 ```
 A `"state": "MERGED"` entry means landed regardless of what the ahead/merged
 checks above say. (Hit on `Lacaedemon/sparta`, 2026-07-02: ~40 of 48 worktrees

@@ -126,7 +126,7 @@ Follow the shared Morrison-Lab writing and technical standards:
   Then read the source page's render (the PR preview or a local render) from the heading above the first cut to the heading below the last.
   Green checks are not that read.
 - **Removal after a move**: Before you delete content from a page because another repository now holds it, compare it with the files on that repository's `main`, not with the description of the PR that moved it.
-  List the destination chapter's files (`gh api repos/<owner>/<repo>/contents/_subfiles/<chapter>`), name the counterpart of each item you delete, and check the labeled divs beside it (`#exm-`, `#rem-`, `#exr-`, `#sol-` and the rest) for copies that should go too.
+  List the destination chapter's files (`gh api repos/<owner>/<repo>/contents/_subfiles/<chapter>`, `READ_FILE`), name the counterpart of each item you delete, and check the labeled divs beside it (`#exm-`, `#rem-`, `#exr-`, `#sol-` and the rest) for copies that should go too.
   Keep any item that has no counterpart there.
   [lds#1493](https://github.com/Morrison-Lab/lds/pull/1493) trusted "first three questions" in the move's description, which used an older numbering, and kept two exercises and an example that mds already had ([ai-config#4779](https://github.com/Morrison-Lab/ai-config/issues/4779)).
 - **New example placement**: Insert a new example directly after the div it illustrates, before any later div, never after the block's existing examples ([`lecture-conventions`](../../shared/writing/lecture-conventions.md)).
@@ -150,7 +150,7 @@ git -C "$repo_path" worktree add "$wt" -b notes/<slug> origin/main
 # Make edits in $wt/...
 git -C "$wt" add <files>
 git -C "$wt" commit -m "docs(<topic>): <concise description of additions>"
-# Push and open PR
+# Push and open PR: PUSH, CREATE_PR
 git -C "$wt" push -u origin notes/<slug>
 gh pr create --repo Morrison-Lab/<repo> --base main --head notes/<slug> \
   --title "docs(<topic>): <concise description>" \
@@ -169,7 +169,8 @@ git checkout -b notes/<slug>
 # Apply edits to the relevant .qmd file(s)
 git add <files>
 git commit -m "docs(<topic>): <concise description of additions>"
-git push -u origin notes/<slug>
+git push -u origin notes/<slug>   # PUSH
+# CREATE_PR
 gh pr create --repo Morrison-Lab/<repo> --base main --head notes/<slug> \
   --title "docs(<topic>): <concise description>" \
   --body "<summary of content added>"

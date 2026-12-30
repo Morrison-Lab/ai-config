@@ -58,7 +58,7 @@ TMP=$(mktemp -d); REPO=/path/to/the/checkout
 git -C "$REPO" for-each-ref --format='%(objectname) %(refname)' refs/remotes/origin > "$TMP/pre-prune-refs.txt"
 git -C "$REPO" fetch --prune origin
 python3 scripts/clean-git-plan.py --repo "$REPO" | jq 'map(.worktrees = [])' > "$TMP/plan.json"
-python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)"   # dry run; add --execute once confirmed
+python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)"   # WHO_AM_I -- dry run; add --execute once confirmed
 ```
 
 Run them from an ai-config checkout.

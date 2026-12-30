@@ -122,6 +122,7 @@ skip the note, route the handoff to the issue instead, and report the PR to
 the user.
 
 ```bash
+# COMMENT_PR
 gh pr comment <N> --body "⏸️ **Local session paused** (<local timestamp>) — still claimed.
 
 <the Step 2 handoff content: where things stand, in-flight jobs + IDs, unpushed
@@ -175,6 +176,7 @@ Take every PR, issue, branch, and job id the handoff names, and check each:
 
 ```bash
 grep -oE '#[0-9]+' <handoff> | sort -u | while read -r n; do
+  # VIEW_PR, VIEW_ISSUE
   printf "  %s %s\n" "$n" "$(gh pr view "${n#\#}" --json state -q .state 2>/dev/null \
     || gh issue view "${n#\#}" --json state -q .state 2>/dev/null || echo '?')"
 done

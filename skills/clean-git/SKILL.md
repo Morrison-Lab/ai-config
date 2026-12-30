@@ -291,8 +291,8 @@ Do not proceed on silence.
 Save step 1's JSON, with the person's confirmation, as `$TMP/plan.json`, and run it first without `--execute` to see what it would do:
 
 ```bash
-python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)"
-python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)" --execute
+python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)"   # WHO_AM_I
+python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)" --execute   # WHO_AM_I
 ```
 
 It classifies again before each pass and acts only on rows whose action is still the confirmed one.

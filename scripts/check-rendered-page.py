@@ -20,6 +20,10 @@ Exit 0 when every target is clean, 1 when any check fires, 2 on a fetch error.
 """
 import re, sys, html, subprocess
 from html.parser import HTMLParser
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from xref_prefixes import XREF_PREFIXES  # noqa: E402
 
 def fetch(t):
     """Fetch a URL with curl, or read a local file.
@@ -370,13 +374,10 @@ def _katex_error(s):
 # rather than on prose, because the same `word?` shape in ordinary English is
 # indistinguishable once tags are stripped -- an earlier text-level version
 # reported eleven hits on a page with no citation problem at all.
-# Quarto's crossref key prefixes. One source of truth: `_bad_crossref` matches
-# them, and `_bad_citation` subtracts them so a single unresolved crossref is
-# not also reported as an unresolved CITATION. Two copies of this list would
-# drift, and the drift is silent -- a prefix present in one and missing from
-# the other resurfaces the double-report for exactly that type.
-XREF_PREFIXES = ("fig", "tbl", "sec", "eq", "thm", "def", "exm", "exr",
-                 "lem", "cor", "prp", "rem", "sol", "cnj")
+# `_bad_crossref` matches Quarto's crossref key prefixes, and `_bad_citation`
+# subtracts them so a single unresolved crossref is not also reported as an
+# unresolved CITATION. A prefix that only one of them had would resurface the
+# double-report for exactly that type.
 _XREF_ALT = "|".join(XREF_PREFIXES)
 RX_UNRESOLVED_XREF = re.compile(r'\?@(?:' + _XREF_ALT + r')-[\w-]+')
 # Matches the PREFIX only, so it also subtracts a key whose tail carries a

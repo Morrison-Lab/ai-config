@@ -86,6 +86,8 @@ Git runs it only after `core.hooksPath` is set, and a fresh clone never sets it.
 
 - **Do:** read `.githooks/pre-push` when you start in a clone that has one,
   then run `git config core.hooksPath .githooks` once.
+- **Do:** run `git remote set-head origin --auto` too when `git symbolic-ref refs/remotes/origin/HEAD` fails.
+  gha's hook diffs against that pointer, and it refused a push from a cloud clone that lacked it (2026-12-30).
 - **Don't:** push from a fresh clone and take a red check in CI for news.
   Three pushes to [gha#2065](https://github.com/Morrison-Lab/gha/pull/2065) did that on 2026-11-16
   ([ai-config#5715](https://github.com/Morrison-Lab/ai-config/issues/5715)).

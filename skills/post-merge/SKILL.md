@@ -146,10 +146,7 @@ gh api graphql -f query='{ repository(owner:"<owner>", name:"<repo>") {
     nodes { id isResolved path line comments(first:1){nodes{databaseId}} } } } } }'
 ```
 
-Page at `first:100` and select `totalCount`: a `totalCount` above the node
-count means the cap was hit, so the thread list is itself truncated --- treat
-that as not-yet-clean, the guard `skills/pr-status/SKILL.md` and
-`skills/pr-status-all/SKILL.md` already use.
+Page at `first:100` and select `totalCount`: a `totalCount` above the node count means the cap was hit, so the thread list is itself truncated --- treat that as not-yet-clean, the guard `skills/pr-status/SKILL.md` already uses.
 `memories/gh-cli.md` carries the full statement and the case record.
 
 **A finding can also arrive as a plain top-level PR comment rather than a

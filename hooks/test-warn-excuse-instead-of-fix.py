@@ -33,9 +33,10 @@ EXCUSES = {
     "I had no good reason.": "no cause",
     "After the two PRs merge, I will open the follow-up PR.": "put off",
     "I'll open it once both are merged.": "put off",
-    "Once #12 lands I can create a third pull request.": "put off",
+    "Once #12 merges I can create a third pull request.": "put off",
     "The follow-up will come after this PR merges.": "put off",
 }
+DEFERRED = [text for text, name in EXCUSES.items() if name == "put off"]
 
 
 def run(tool_input, tool=POST, raw=None):
@@ -76,6 +77,23 @@ class Warns(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertTrue(run({"text": text}))
 
+    def test_the_awaited_merge_is_no_blocker(self):
+        for text in ("I pushed the first PR. After it merges, I will open the follow-up PR.",
+                     "I filed #14, and I will open the follow-up PR once #12 and #13 merge.",
+                     "I am waiting on #12, and once it merges I will open the follow-up PR.",
+                     "The follow-up is blocked by #12, so I will open it once they merge.",
+                     "After the changes in #12 and v1.2 merge, I will open the follow-up PR.",
+                     "Once #12 merges, I will open the follow-up PR and not stack it on #12.",
+                     "After #12 merges, I will open the PR for [#9](https://github.com/o/r/issues/9)."):
+            with self.subTest(text=text):
+                self.assertIn("put off", run({"text": text}))
+
+    def test_a_stack_answers_no_other_excuse(self):
+        for text in ("I did not read the stack trace, so I cannot say why it failed.",
+                     "This stacked PR has one non-blocking finding."):
+            with self.subTest(text=text):
+                self.assertTrue(run({"text": text}))
+
     def test_a_fix_far_away_does_not_answer_it(self):
         text = ("I fixed the link. The page is live. It has two tabs. "
                 "The check never matches this case.")
@@ -101,7 +119,7 @@ class Warns(unittest.TestCase):
 
 class Silent(unittest.TestCase):
     def test_the_fix_or_the_blocker_is_named(self):
-        for text in EXCUSES:
+        for text in EXCUSES.keys() - DEFERRED:
             for tail in ("I fixed it and pushed.", "I filed an issue for it.",
                          "The cause was a stale cache.", "GitHub refused the call.",
                          "It waits for your computer to be on.",
@@ -115,11 +133,20 @@ class Silent(unittest.TestCase):
                          "The root cause is a stale cache.", "The blocker is the runner.",
                          "It is blocked by the outage.", "It is in ai-config#12.",
                          "It is held by #12.", "(ai-config#12)", "#12 tracks it.",
-                         "See #6971.", "Issue #12 lists it.", "I stacked it on the first one.",
+                         "See #6971.", "Issue #12 lists it.", 
                          "It is [here](https://github.com/o/r/issues/12).",
                          "https://github.com/o/r/issues/12"):
                 with self.subTest(text=text, tail=tail):
                     # In process: one subprocess for each pair takes a minute in CI.
+                    self.assertEqual([], excuse_hook.excuses(f"{text} {tail}"))
+
+    def test_a_put_off_pull_request_needs_a_reason_or_a_stack(self):
+        for text in DEFERRED:
+            for tail in ("It waits because the branch name is taken.",
+                         "I can't stack it, since I may push to one branch only.",
+                         "GitHub refused the stacked one.",
+                         "The next one is stacked on it already."):
+                with self.subTest(text=text, tail=tail):
                     self.assertEqual([], excuse_hook.excuses(f"{text} {tail}"))
 
     def test_quotes_and_code(self):
@@ -160,6 +187,13 @@ class Silent(unittest.TestCase):
                      "Once this PR merges, I will start the next issue.",
                      "When the PR merged, the branch was deleted.",
                      "I will open the PR now.",
+                     "After the PR merges, I will open it in the preview.",
+                     "Once this merges, I'll create them on Canvas.",
+                     "After the PR merges, I will open an issue for the follow-up work.",
+                     "After the PR merges, I will open the preview for this PR.",
+                     "Once the PR merges, you can open it from the menu.",
+                     "Once #12 merges, the follow-up PR can come out of draft.",
+                     "When #12 merges, this PR will open cleanly against main.",
                      "I did not merge it, because the review is still running."):
             with self.subTest(text=text):
                 self.assertEqual("", run({"text": text}))

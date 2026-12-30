@@ -6,7 +6,8 @@ also holds #6968 and #6970), and later of a follow-up pull request put off until
 others merge (#6969). `EXCUSES` lists one pattern for each. A pattern
 warns when neither its sentence nor the sentence on either side says what was
 done about it (`settled`), or that the gap is "by design". A count of none,
-such as "no new non-blocking issues", is no excuse (`NONE_FOUND`).
+such as "no new non-blocking issues", is no excuse (`NONE_FOUND`). The put-off pull
+request passes only with a reason to wait or a stack (`answered`).
 
 Why not deny: ai-config#6971 asks for a warning first, and a deny for each
 phrase once its false-positive rate is measured. Whether a fix was possible,
@@ -47,6 +48,8 @@ CHECK = r"(?:check|checker|hook|linter|guard|test|rule|gate)"
 MINOR = r"(?:non-?blocking|pre-?existing)"
 PR = r"(?:PRs?|pull\s+requests?|follow-?ups?)"
 
+DEFERRED_PR = "a pull request put off until another one merges"
+
 # (name, patterns one sentence must all match, what the post should say instead)
 EXCUSES = (
     ("a fix held back to keep the checks from restarting", (
@@ -84,16 +87,17 @@ EXCUSES = (
         r"\b(?:no|without\s+(?:a|any))\s+good\s+reason\b(?!\s+(?:to|for|why)\b)"
         r"|\b(?:had|was)\s+no\s+good\s+reason\b", re.I),),
      "Name the cause: what you did, and what let it happen."),
-    ("a pull request put off until another one merges", (
+    (DEFERRED_PR, (
+        re.compile(r"\b(?:after|once|when|until)\b[^;]{0,80}?\bmerge(?:s|d)?\b", re.I),
         re.compile(
-            r"\b(?:after|once|when|until)\b[^.;]{0,80}?\b(?:merges?|merged|lands?|landed)\b", re.I),
-        re.compile(
-            r"\b(?:will|'ll|can|going\s+to|plan\s+to)\s+(?:then\s+)?(?:open|create|put\s+up)\s+"
-            r"(?:(?:[\w-]+\s+){0,4}?" + PR + r"\b|it\b|them\b)"
-            r"|\b" + PR + r"\s+(?:will|can)\s+(?:then\s+)?"
-            r"(?:be\s+(?:opened|created)|open|come|follow)\b", re.I)),
-     "Open it now, stacked on the open one (skills/stack-prs/SKILL.md), "
-     "or name what stops you."),
+            r"\b(?:I|we)(?:'ll|\s+(?:will|can|plan\s+to|am\s+going\s+to))\s+(?:then\s+)?"
+            r"(?:open|create|put\s+up)\s+"
+            r"(?:(?:(?!issue|preview|page)[\w-]+\s+){0,4}?" + PR + r"\b(?!\s+work)"
+            r"|(?:it|them)\b(?=\s*(?:[.,!]|$)|\s+(?:after|once|when)\b))"
+            r"|\b" + PR + r"\s+will\s+(?:then\s+)?"
+            r"(?:be\s+(?:opened|created)|follow|come\s+(?:after|once|when|later|next))\b", re.I)),
+     "Open it now, from main or stacked on the one it depends on "
+     "(skills/stack-prs/SKILL.md), or give the reason it must wait."),
 )
 
 # A review that found none: only these exact words, so an excuse that merely
@@ -113,7 +117,7 @@ CLAUSE_END = re.compile(r"[.!?;:,]|\b(?:and|but|so)\b", re.I)
 NAMED = re.compile(
     re.escape(ISSUE_LINK.strip()) + r"|\b(?:issue|see|in|by)\s+[\w./-]*#\d+"
     r"|\([\w./-]*#\d+\)|#\d+\s+tracks\b"
-    r"|\b(?:by\s+design|which\s+is\s+correct)\b|\bstack(?:s|ed|ing)?\b"
+    r"|\b(?:by\s+design|which\s+is\s+correct)\b"
     r"|\b(?:the|root)\s+(?:root\s+)?(?:cause|blocker)\s+(?:is|was)\b"
     r"|\b(?:refused|denied|returned\s+(?:an?\s+)?(?:error|[45]\d\d)|blocked\s+by)\b"
     r"|\b(?:waits?|waiting)\s+(?:on|for)\b(?!\s+your\s+(?:reply|answer|word))", re.I)
@@ -128,6 +132,21 @@ def settled(text: str) -> bool:
         if not NEGATED.search(clause):
             return True
     return False
+
+
+# What answers DEFERRED_PR. The awaited merge is its excuse, and a fix or an issue
+# beside it is about something else, so `settled` does not apply.
+REASON_TO_WAIT = re.compile(r"\b(?:because|since)\b|\b(?:refused|denied)\b", re.I)
+STACKED = re.compile(r"\bstack(?:ed|ing)?\s+(?:it\s+|them\s+)?on\b", re.I)
+
+
+def answered(name: str, near: str) -> bool:
+    """Whether the sentences near an excuse say what was done about it."""
+    if name != DEFERRED_PR:
+        return settled(near)
+    return bool(REASON_TO_WAIT.search(near)) or any(
+        not NEGATED.search(CLAUSE_END.split(near[max(0, m.start() - 80):m.start()])[-1])
+        for m in STACKED.finditer(near))
 
 
 def message_text(tool_input: dict) -> str:
@@ -157,7 +176,7 @@ def excuses(text: str) -> list[tuple[str, str, str]]:
     for name, patterns, remedy in EXCUSES:
         for i, line in enumerate(lines):
             near = " ".join(lines[max(0, i - 1):i + 2])
-            if all(p.search(line) for p in patterns) and not settled(near):
+            if all(p.search(line) for p in patterns) and not answered(name, near):
                 found.append((name, " ".join(line.split())[:160], remedy))
                 break
     return found

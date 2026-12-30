@@ -854,10 +854,11 @@ Before you post one, do the work it excuses, then report the work.
 | "The check never matches this case" | Widen the check, or link the issue that tracks the gap. |
 | "I did not read the log, so I cannot say" | Read it, or say why it is out of reach and who will read it. |
 | "I had no good reason" | Name the cause: what you did, and what let it happen. |
-| "I will open the follow-up once the other PRs merge" | Open it now, [stacked](../../skills/stack-prs/SKILL.md) on the open one, or name what stops you. |
+| "I will open the follow-up once the other PRs merge" | Open it now, from `main` or [stacked](../../skills/stack-prs/SKILL.md) on the one it depends on, or give the reason it must wait. |
 
 `hooks/warn-excuse-instead-of-fix.py` warns on these wordings
 when neither the sentence nor its neighbours name a fix, an issue, a cause or a blocker.
+For the put-off PR, only a reason ("because", "since", a refusal) or a stack counts, since the awaited merge is the excuse itself.
 A gap called "by design" passes, and so does a review that found no such findings.
 It cannot tell whether a fix was possible, so its silence proves nothing.
 

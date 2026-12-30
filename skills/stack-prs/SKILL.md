@@ -26,7 +26,8 @@ does it directly when you already know you want to branch off another PR.
 - The decision question itself — "should I stack this?", "does this need to
   stack on #N?" — routes here too: the gate below is the answer.
 - A follow-up depends on open PRs: open it now, stacked on them, instead of promising to open it after they merge.
-  To put it off, name what stops you
+  A PR has one base, so for two open parents, chain them when one can stack on the other.
+  To put the follow-up off, give the reason it must wait
   ([ai-config#6969](https://github.com/Morrison-Lab/ai-config/issues/6969)).
 - New work may need another open PR's code, or might conflict with it
   if branched from `main` in parallel — the gate below determines which.

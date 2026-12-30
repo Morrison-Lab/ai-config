@@ -1,6 +1,6 @@
 # OpenCode hook mapping
 
-Claude Code loads enforcement guards from [`hooks/hooks.json`](../hooks/hooks.json).
+Claude Code loads enforcement guards from [`hooks/hooks.json`](../hooks/hooks.json), and through it those in [`hooks/run-all.json`](../hooks/run-all.json).
 Cursor Cloud loads that catalog through a schema adapter (see
 [Cursor hook mapping](cursor-hook-mapping.md)).
 OpenCode reads neither.
@@ -146,7 +146,7 @@ by that observation; an instrument for it is a follow-up.
 ## What this file is not
 
 It is not a second catalog.
-New guards still land in `hooks/` with a `hooks/hooks.json` row,
+New guards still land in `hooks/` with a `hooks/hooks.json` or `hooks/run-all.json` row,
 a README row, and a `test-<name>.py`.
 The bridge reads whatever Claude settings carry;
 this doc describes how the existing catalog behaves there.

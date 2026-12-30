@@ -445,6 +445,8 @@ the rule is consulted when it is *read* and broken when a message is
 *composed*.
 `hooks/` ships the harness hooks that close those gaps.
 Claude Code loads them from [`hooks/hooks.json`](hooks/hooks.json).
+One entry there, [`hooks/_run_all.py`](hooks/_run_all.py), starts the `PreToolUse` hooks listed in [`hooks/run-all.json`](hooks/run-all.json) from a single process,
+since starting Python once per hook made each Bash call wait ([#2406](https://github.com/Morrison-Lab/ai-config/issues/2406)).
 Cursor Cloud loads that catalog through [`.cursor/hooks.json`](.cursor/hooks.json)
 and [`.cursor/hooks/adapt-claude-hooks.py`](.cursor/hooks/adapt-claude-hooks.py),
 which translates Cursor events, tool names, and transcript JSONL.
@@ -948,7 +950,7 @@ returns those two stderr lines for a `PreToolUse` payload and the single
 `{"systemMessage": ...}` object for a `Stop` payload (measured 2026-09-04).
 Nothing enforces the gate, and several registered `PreToolUse` hooks do not
 yet carry it.
-That census is derived over `hooks/hooks.json` rather than recalled ---
+That census is derived over the hook list rather than recalled ---
 registered scripts whose source names both channels and never *gates* on
 `ANTIGRAVITY_AGENT`.
 It keys on the channels rather than on the event, so a `Stop` hook can appear
@@ -962,8 +964,10 @@ unrelated hook addition, and this one went stale twice in two days
 (output pasted below the snippet, measured 2026-09-04):
 
 ```python
-import json, pathlib
-d = json.load(open("hooks/hooks.json"))
+import pathlib, sys
+sys.path.insert(0, "scripts/lib")
+from hook_list import read_hook_list
+d = read_hook_list("hooks/hooks.json")
 s = {h["script"] for e in d["hooks"].values() for g in e for h in g["hooks"]}
 print(sorted(x for x in s if (pathlib.Path("hooks") / x).is_file()
              and all(k in (pathlib.Path("hooks") / x).read_text()
@@ -1118,7 +1122,8 @@ fails the runner rather than being noted.
 That runner compares hooks against their *tests*.
 `scripts/check-hook-catalog.py` compares them against their *bindings*:
 it asserts that the table above and
-[`hooks/hooks.json`](hooks/hooks.json) name the same hooks, and that each row's
+[`hooks/hooks.json`](hooks/hooks.json) with [`hooks/run-all.json`](hooks/run-all.json)
+name the same hooks, and that each row's
 stated event and matcher match what the manifest actually binds.
 It gates `validate` and pre-commit too.
 The two sets had drifted apart in both directions
@@ -1186,7 +1191,8 @@ Bindings live in [`hooks/hooks.json`](hooks/hooks.json), in the native Claude
 Code plugin-hooks schema (`hooks` keyed by event) --- a script cannot declare
 its own event, so the file names the event, matcher, and, as tolerated extra
 keys, the `script` and the rule each one enforces.
-The file is dual-purpose: the plugin loader reads it directly when the ai-config plugin is enabled, and `install-hooks.py` reads the same file to register the hooks into `~/.claude/settings.json` for a non-plugin install.
+The bindings of `PreToolUse` hooks live in [`hooks/run-all.json`](hooks/run-all.json), in the same schema.
+The file is dual-purpose: the plugin loader reads it directly when the ai-config plugin is enabled, and `install-hooks.py` reads both files to register the hooks into `~/.claude/settings.json` for a non-plugin install.
 
 **A hook that misfires is worse than a missing one**, since it trains everyone
 to work around the guard.
@@ -1200,7 +1206,7 @@ including a heredoc documenting one.
 Writing the script into `hooks/` and testing it is *authoring*, and needs no
 permission.
 There are two activation paths, and merge gates both.
-For a plugin install, the hook's entry in `hooks/hooks.json` activates it: the
+For a plugin install, the hook's entry in either file activates it: the
 plugin loader reads that entry wherever the ai-config plugin is enabled, so the
 hook reaches consumers as soon as the entry lands on `main`.
 For a non-plugin install, `install-hooks.py --fix` registers it in
@@ -1258,7 +1264,7 @@ same session.
 On the non-plugin path it runs `install-hooks.py --fix`, which is the call that
 registers what the gate had been holding back --- the bare invocation only
 reports.
-`--fix` binds only what is already in `hooks/hooks.json`.
+`--fix` binds only what is already in `hooks/hooks.json` and `hooks/run-all.json`.
 A hook still on the catalog allowlist of documented-but-inert hooks
 needs its registration PR first.
 That merge is when 3.75 can bind it.

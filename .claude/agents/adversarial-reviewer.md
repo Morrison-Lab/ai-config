@@ -73,6 +73,9 @@ Otherwise:
      When the body names another PR for the same issue, check that it says how the two fit together.
    - A new algorithmic check (hook, `scripts/check-*.py`, gha workflow) added without a writer instruction and a reviewer instruction for the defect it catches, or one whose instruction only restates the check's name;
      `scripts/check-check-has-instructions.py` sees added files only, so read the diff for the rest ([`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md)).
+   - A change to `hooks/_run_all.py`, `scripts/lib/hook_answers.py` or `scripts/lib/hook_list.py`, which start every `PreToolUse` guard, that opens a path where the call goes through with the guards not run:
+     an exception, a missing file or an exit code other than 2 before the list has run, a time limit past the runner's own entry, or a hook dropped without its name in the answer.
+     A new `PreToolUse` hook in `hooks/hooks.json` instead of `hooks/run-all.json` needs a reason ([`hook-first-push`](../../shared/workflow/hook-first-push.md), [#2406](https://github.com/Morrison-Lab/ai-config/issues/2406)).
    - A diff that grows `hooks/hooks.json`, or raises the hook-list budget in `scripts/check-hook-budget.py`, without making room or citing evidence that the larger list loads after a worker restart, or that binds one hook under several tool-name matchers instead of one `|` list (a separate `Bash` entry is intended).
      Text that only readers need goes in `hooks/hook-notes.json`: when a `why` is shortened, check that the notes file keeps what was cut, and that a changed hook's note is still true.
      An oversized hook list refuses every tool call in a cloud session ([`hook-first-push`](../../shared/workflow/hook-first-push.md), [#6752](https://github.com/Morrison-Lab/ai-config/issues/6752)).

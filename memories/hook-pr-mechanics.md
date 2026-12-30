@@ -4,12 +4,12 @@ Measured 2026-11-07 while shipping ai-config#5089, #5091, #5092 and #5094 from o
 
 ## Two hook PRs conflict additively in two files
 
-Two hook PRs open at once conflict in `README.md` and `hooks/hooks.json`.
+Two hook PRs open at once conflict in `README.md` and in `hooks/run-all.json` or `hooks/hooks.json`.
 Each side added a README row and a matcher block, so nothing is in dispute.
 Keep both rows and both blocks, then confirm with `python3 scripts/check-hook-catalog.py`.
 
 - **Do:** resolve hunk by hunk, keep both additions, and run the catalog check.
-- **Don't:** take one side of `hooks/hooks.json` whole.
+- **Don't:** take one side of a JSON file whole.
 
 ## The review's `commit_sha` is not the PR head
 
@@ -180,7 +180,7 @@ Each item below failed once, in this order:
    Put the deny text in `hooks/messages/<hook>.md` and read it with `Path(__file__)`.
 3. The Claude review denied an over-broad verb matcher twice: bare `see|read|open the`, then a bare `to` in the request frame.
    Anchor a prose matcher to a request frame ("please", "can you", "you can", "for you to") or a sentence-initial imperative, and write first-person past-tense negatives ("I read the file and merged.", "failed to read the file") before the first push.
-4. Register the hook in `hooks/hooks.json`, and add a README row.
+4. Register the hook in `hooks/run-all.json` for `PreToolUse`, or `hooks/hooks.json` for any other event, and add a README row.
 
 - **Do:** run `python3 scripts/check-hook-prose-literals.py` and the hook's own test with negative cases before the first push.
 - **Don't:** let a deny hook match a bare verb plus a noun: a hard deny costs a resend on every false positive.

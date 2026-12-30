@@ -2,6 +2,7 @@
 """Tests for hooks/_run_all.py, which runs the PreToolUse hooks (ai-config#2406)."""
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -14,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 from hook_answers import FIELD_CAP, SEVERAL, UNDECIDED  # noqa: E402
+from hook_list import RUNNER  # noqa: E402
 
 LINUX = sys.platform == "linux"
 COPIED = ("hooks/_run_all.py", "hooks/_live.py", "scripts/lib/hook_answers.py",
@@ -378,6 +380,48 @@ class Runner(unittest.TestCase):
         self.assertGreater(len(text), FIELD_CAP - 500)
         self.assertIn("\n\nshort\n\n", text)
         self.assertEqual(text.count("[cut here]"), 2)
+
+
+class ThisRepository(unittest.TestCase):
+    """The two files that say what starts here."""
+
+    def setUp(self):
+        self.loaded, self.together = (
+            json.loads((ROOT / "hooks" / name).read_text(encoding="utf-8"))["hooks"]
+            for name in ("hooks.json", "run-all.json"))
+
+    def hooks(self, groups):
+        return [hook for group in groups for hook in group["hooks"]]
+
+    def test_the_runner_has_one_entry_that_outlasts_the_hooks_it_starts(self):
+        self.assertEqual(list(self.together), ["PreToolUse"])
+        entry = {"hooks": [hook for hook in self.hooks(self.loaded["PreToolUse"]) if hook["script"] == RUNNER]}
+        self.assertIn(entry, self.loaded["PreToolUse"])  # with no matcher
+        self.assertEqual(len(entry["hooks"]), 1)
+        self.assertEqual(entry["hooks"][0]["command"],
+                         f'python3 -X utf8 "${{CLAUDE_PLUGIN_ROOT}}/hooks/{RUNNER}" PreToolUse')
+        margin = re.search(r"^OWN_MARGIN_S, ENTRY_MARGIN_S = 10, (\d+)$",
+                           (ROOT / "hooks" / RUNNER).read_text(encoding="utf-8"), re.MULTILINE)
+        longest = max(hook["timeout"] for hook in self.hooks(self.together["PreToolUse"]))
+        self.assertGreaterEqual(entry["hooks"][0]["timeout"], longest + int(margin[1]))
+
+    def test_the_runner_can_start_every_hook_it_lists(self):
+        """It starts a script by name, so it would drop anything else an entry asks for."""
+        for hook in self.hooks(self.together["PreToolUse"]):
+            self.assertEqual(hook["command"], PLAIN + hook["script"])
+            self.assertEqual({"if", "async", "once"} & set(hook), set(), hook["script"])
+            self.assertTrue((ROOT / "hooks" / hook["script"]).is_file(), hook["script"])
+
+    def test_a_pretooluse_hook_with_a_process_of_its_own_needs_it(self):
+        for hook in self.hooks(self.loaded["PreToolUse"]):
+            self.assertTrue(hook["script"] == RUNNER or "if" in hook,
+                            f"{hook['script']}: list it in hooks/run-all.json (ai-config#2406)")
+
+    def test_a_matcher_for_one_name_of_the_agent_tool_has_the_other(self):
+        """Claude Code takes `Task` and `Agent` for one tool; hook_matcher does not."""
+        for group in self.together["PreToolUse"]:
+            names = set((group.get("matcher") or "").split("|"))
+            self.assertIn(len(names & {"Agent", "Task"}), (0, 2), group.get("matcher"))
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PreToolUse, PostToolUse: run the GitHub guards when the GitHub MCP server has another name.
 
-ai-config#6986. The GitHub guards are bound in hooks/hooks.json to
+ai-config#6986. The GitHub guards are bound in hooks/run-all.json to
 `mcp__github__...`, the names a server registered as `github` gives its tools.
 On Ezra's Windows PC the same server is registered as `github-local`, so its
 merge tool is `mcp__github-local__merge_pull_request`, which 24 of the 27 hooks

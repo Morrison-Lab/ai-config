@@ -158,7 +158,7 @@ done
 A local watcher does nothing while the machine sleeps, and one that the session's own background tool started ends when the session ends.
 A watcher with a clock deadline that sleeps past its end time checks once more after the machine wakes, then stops.
 
-- **Do:** end a watcher at a clock time, and say in the report that gives that time that the watcher pauses while the machine sleeps and ends with its session.
+- **Do:** end a watcher at a clock time, and say in the report that gives that time that the watcher pauses while the machine sleeps, and that it ends with the session if the session's own background tool started it.
 - **Don't:** use a number of checks as a time limit on a machine that can sleep.
 
 (Measured 2026-12-27 on a MacBook: a watcher of 720 one-minute checks, reported as lasting about 12 hours, was still running about 18 hours later.

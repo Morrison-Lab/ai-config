@@ -248,6 +248,11 @@ CASES = [
      "lds#3501 and lds#3502 do not conflict with main.", (), False, {}),
     ("no conflict with something else passes",
      "The rules in lds#3501 and lds#3502 do not conflict with the style guide.", (), False, {}),
+    ("'disjoint from main' passes",
+     "lds#3501 and lds#3502 are disjoint from main.", (), False, {}),
+    ("a list is not excused by 'unverified' said of another PR",
+     "Merge order:\n1. lds#3501\n2. lds#3502\n\n"
+     "Separately, the conflicts for mlg#90 are unverified.", (), True, {}),
     ("'disjoint from each other' denies",
      "lds#3501 and lds#3502 are disjoint from each other.", (), True, {}),
     ("'disjoint (checked)' denies",

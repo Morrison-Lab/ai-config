@@ -90,14 +90,14 @@ GROUP_RX = re.compile(
 )
 # A claim that the order is free, or that the PRs share nothing (ai-config#1533).
 # "Disjoint" counts unless it describes a noun other than files or PRs, since
-# course text also has disjoint events, and "in any order" counts after a word
+# course text also has disjoint events, or is said of `main`, and "in any order" counts after a word
 # for merging in the same sentence.
 FREE_ORDER_RX = re.compile(
     r"\b(?:merge[ds]?|land(?:s|ed)?|go(?:es)?)\b(?:(?![.!?]\s)[^\n]){0,400}?\bin (?:any|either) order\b"
     r"|\b(?:any|either) order (?:is|works|will)\b"
     r"|\bno (?:merge[- ]order|ordering) constraints?\b"
     r"|\border (?:does not|doesn't) matter\b"
-    r"|\bdisjoint\b(?!\s+(?!(?:files?|PRs?|pull|changes|from|so|and|in|at)\b)\w)"
+    r"|\bdisjoint\b(?!\s+(?!(?:files?|PRs?|pull|changes|so|and|in|at|from (?:each |one an)other)\b)\w)"
     r"|\btouch (?:different|separate) files\b",
     re.I | re.M,
 )
@@ -265,7 +265,7 @@ def _says_unverified(prose, match, head, items):
     start = prose.find(items[-1], match.start()) if items else match.end()
     end = prose.find("\n", start) if "\n" in prose[start:] else len(prose)
     after = prose[end:].lstrip("\n").split("\n\n", 1)[0]
-    if not items and re.search(r"#\d|/pull/\d", after):
+    if re.search(r"#\d|/pull/\d", after):
         after = ""  # a paragraph that names PRs speaks of those PRs
     return bool(CONFLICTS_UNVERIFIED_RX.search("\n".join([head, *items, after])))
 

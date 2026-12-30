@@ -325,7 +325,7 @@ Before calling a manuscript ready:
 14. [ ] Required statements present (section 13).
 15. [ ] Word, table, figure, and reference counts within the journal's limits.
 16. [ ] AI-tell and fact-check passes done.
-17. [ ] Cover letter drafted: the question, the main finding, why this journal, confirmation that the work is not under consideration elsewhere, and any suggested or excluded reviewers.
+17. [ ] Cover letter drafted, following PSW's [Write the cover letter for the editor](https://morrison-lab.github.io/psw/chapters/manuscript-submission.html#cover-letter) section.
 18. [ ] Every equation uses the shared semantic macros wherever one applies, and any concept without one got a new macro ([`use-math-macros`](../use-math-macros/SKILL.md)).
 
 Report the manuscript as ready only after this checklist passes, and say which items were checked on the rendered PDF.

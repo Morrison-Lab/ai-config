@@ -576,8 +576,10 @@ def main():
         return
 
     try:
-        with open(claude_hooks_json_path, "r", encoding="utf-8") as f:
-            hooks_def = json.load(f)
+        # This file also runs from a copy outside the repository it reads.
+        sys.path.insert(0, os.path.join(repo_root, "scripts", "lib"))
+        from hook_list import read_hook_list
+        hooks_def = read_hook_list(claude_hooks_json_path)
     except Exception as exc:
         print(f"claude-hook-adapter: failed to load {claude_hooks_json_path}: {exc}", file=sys.stderr)
         traceback.print_exc(file=sys.stderr)

@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from hook_list import read_hook_list  # noqa: E402
 from git_config_env import isolate_test_process  # noqa: E402
 
 isolate_test_process()
@@ -4420,7 +4421,7 @@ _infra_case("MCP merge with a non-numeric PR number", "BLOCK", INFRA_FILES,
 # The fetch budget must end before the hook's own timeout: a hook killed by
 # its timeout does not deny, so a longer budget fails OPEN on a slow network.
 # Read the registered timeout rather than restating it, so the two cannot drift.
-_hooks_json = json.loads((Path(HOOK).parent / "hooks.json").read_text(encoding="utf-8"))
+_hooks_json = read_hook_list(Path(HOOK).parent / "hooks.json")
 _timeouts = [h.get("timeout") for entries in _hooks_json.get("hooks", {}).values()
              for e in entries for h in e.get("hooks", [])
              if h.get("script") == "no-unauthorized-merge.py"]

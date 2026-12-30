@@ -23,6 +23,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from hook_list import read_hook_list  # noqa: E402
 from git_config_env import isolate_test_process  # noqa: E402
 from shell_fixtures import sh_path  # noqa: E402
 
@@ -180,7 +181,7 @@ def main():
 
     # The manifest must bind BOTH names, or the code accepting them is
     # unreachable for the one it is not registered under.
-    man = json.load(open(os.path.join(os.path.dirname(HOOK), "hooks.json"), encoding="utf-8"))
+    man = read_hook_list(os.path.join(os.path.dirname(HOOK), "hooks.json"))
     bound = {tool for group in man["hooks"].values() for e in group
              for h in e["hooks"] for tool in e.get("matcher", "").split("|")
              if h.get("script") == os.path.basename(HOOK)}
@@ -232,7 +233,7 @@ def main():
     # it: the budget is a relation between two files, and asserting a number
     # typed here would pass while the manifest said something else. An
     # earlier version asserted <= 20 under a name claiming 10.
-    manifest = json.load(open(os.path.join(os.path.dirname(HOOK), "hooks.json"), encoding="utf-8"))
+    manifest = read_hook_list(os.path.join(os.path.dirname(HOOK), "hooks.json"))
     registered = [h["timeout"]
                   for group in manifest["hooks"].values()
                   for entry in group

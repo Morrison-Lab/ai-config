@@ -20,9 +20,12 @@ from pathlib import Path
 
 
 def registered(tree: Path) -> list[Path]:
-    """The Python hooks hooks.json starts, and the launcher when the tree has it."""
-    spec = json.loads((tree / "hooks" / "hooks.json").read_text(encoding="utf-8"))
-    names = {hook.get("script", "") for groups in spec.get("hooks", {}).values()
+    """The Python hooks TREE lists, and the launcher when the tree has it."""
+    # Not through hook_list: importing it here would hide the tree's own copy
+    # from the import test below.
+    files = [tree / "hooks" / "hooks.json", tree / "hooks" / "run-all.json"]
+    specs = [json.loads(f.read_text(encoding="utf-8")) for f in files[:1 + files[1].is_file()]]
+    names = {hook.get("script", "") for spec in specs for groups in spec.get("hooks", {}).values()
              for group in groups for hook in group["hooks"]}
     paths = [tree / "hooks" / name for name in sorted(names) if name.endswith(".py")]
     launcher = tree / "hooks" / "_live.py"

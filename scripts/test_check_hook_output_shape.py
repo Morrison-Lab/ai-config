@@ -64,6 +64,10 @@ def make_repo(
     (scripts_dir / "check-hook-output-shape.py").write_text(
         SCRIPT.read_text(encoding="utf-8"), encoding="utf-8"
     )
+    (scripts_dir / "lib").mkdir(exist_ok=True)
+    (scripts_dir / "lib" / "hook_list.py").write_text(
+        (SCRIPT.parent / "lib" / "hook_list.py").read_text(encoding="utf-8"), encoding="utf-8"
+    )
 
     # Write hooks.json if provided
     if hooks_json_data is not None:
@@ -551,6 +555,14 @@ case(
     "missing hooks.json fails with exit code 2",
     None,
     CLEAN_FILES,
+    want_exit=2,
+    needle="no hooks parsed",
+)
+
+case(
+    "a run-all.json that is no hook list fails with exit code 2",
+    CLEAN_HOOKS_JSON,
+    {**CLEAN_FILES, "hooks/run-all.json": "{}"},
     want_exit=2,
     needle="no hooks parsed",
 )

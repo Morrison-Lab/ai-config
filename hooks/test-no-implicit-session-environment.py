@@ -96,9 +96,10 @@ check("--dry-run on a compliant call prints an empty decision",
 # bound to nothing. The harness reports the claude-code-remote server under two spellings
 # (hooks.json's add_repo matcher lists both; memories/subagent-worktrees.md records the second).
 SPELLINGS = {TOOL, "mcp__Claude_Code_Remote__create_session"}
-hooks_json = os.path.join(os.path.dirname(os.path.realpath(HOOK)), "hooks.json")
-with open(hooks_json, encoding="utf-8") as fh:
-    registered = json.load(fh)
+HOOKS_DIR = os.path.dirname(os.path.realpath(HOOK))
+sys.path.insert(0, os.path.join(os.path.dirname(HOOKS_DIR), "scripts", "lib"))
+from hook_list import read_hook_list  # noqa: E402
+registered = read_hook_list(os.path.join(HOOKS_DIR, "hooks.json"))
 matchers = [group.get("matcher") for group in registered["hooks"].get("PreToolUse", [])
             for h in group.get("hooks", [])
             if h.get("script") == os.path.basename(HOOK)]

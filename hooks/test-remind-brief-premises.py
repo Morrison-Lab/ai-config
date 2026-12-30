@@ -808,8 +808,10 @@ SM_EXTRA += 1
 # Resolved from THIS FILE, not from HOOK: a mutation run passes a temp copy as
 # HOOK, and pathing off it crashed the suite for a reason unrelated to the
 # mutant -- which reads as the mutant being caught when it is not.
-_hj = json.load(open(os.path.join(os.path.dirname(os.path.realpath(__file__)),
-                                  "hooks.json"), encoding="utf-8"))
+_here = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(_here), "scripts", "lib"))
+from hook_list import read_hook_list  # noqa: E402
+_hj = read_hook_list(os.path.join(_here, "hooks.json"))
 _matchers = [e.get("matcher", "") for e in _hj["hooks"].get("PreToolUse", [])
              if any("remind-brief-premises" in json.dumps(h)
                     for h in e.get("hooks", []))]

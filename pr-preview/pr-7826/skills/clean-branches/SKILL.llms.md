@@ -37,7 +37,7 @@ TMP=$(mktemp -d); REPO=/path/to/the/checkout
 git -C "$REPO" for-each-ref --format='%(objectname) %(refname)' refs/remotes/origin > "$TMP/pre-prune-refs.txt"
 git -C "$REPO" fetch --prune origin
 python3 scripts/clean-git-plan.py --repo "$REPO" | jq 'map(.worktrees = [])' > "$TMP/plan.json"
-python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)"   # dry run; add --execute once confirmed
+python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)"   # WHO_AM_I -- dry run; add --execute once confirmed
 ```
 
 Run them from an ai-config checkout. The `jq` step drops the plan’s worktree rows; [`clean-git`](../../skills/clean-git/SKILL.llms.md) cleans both. What stays with you: test d on each row marked `delete` (keep a branch whose name points to an open issue), the confirmation in step 4, reading the diff of each `flag` row (test f), and steps 6 and 7 (rebasing stale branches, opening pull requests for orphaned work). The numbered steps below say why each test exists, and are the whole procedure on GitLab.

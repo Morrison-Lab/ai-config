@@ -860,12 +860,12 @@ def _run_plan(plan, root: Path, changed: Optional[List[str]], args: argparse.Nam
             if changed:
                 listing = str(Path(aside) / "changed-files.txt")
                 Path(listing).write_text("\n".join(changed) + "\n", encoding="utf-8")
-            failed = _execute(plan, run_root, tmpdir, listing, args)
-            rc = 1 if failed else 0
-            if failed and not args.in_place and _has_commit(run_root):
+            outcomes = _execute(plan, run_root, tmpdir, listing, args)
+            rc = 0 if all(outcomes.values()) else 1
+            if not args.in_place and _has_commit(run_root):
                 # What failed, for the same hook (ai-config#7783).
                 try:
-                    validation_stamp.write_failure(root, validation_stamp.tree(run_root), failed)
+                    validation_stamp.write_outcomes(root, validation_stamp.tree(run_root), outcomes)
                 except (OSError, subprocess.CalledProcessError) as exc:
                     print(f"warning: the failure record for the push hook could not be "
                           f"written: {exc}", file=sys.stderr)
@@ -886,8 +886,8 @@ def _run_plan(plan, root: Path, changed: Optional[List[str]], args: argparse.Nam
 
 
 def _execute(plan, root: Path, tmpdir: str, listing: Optional[str],
-             args: argparse.Namespace) -> List[str]:
-    """Run the plan, print its summary, and return the names of the steps that failed."""
+             args: argparse.Namespace) -> Dict[str, bool]:
+    """Run the plan, print its summary, and map each step run to whether it passed."""
     print(f"info: running in {root}", file=sys.stderr)
     results = []
     for s, skipped, reason in plan:
@@ -938,7 +938,11 @@ def _execute(plan, root: Path, tmpdir: str, listing: Optional[str],
     for s, rc, _, _ in results:
         if rc == 0 and s.partial:
             print(f"  partial: {s.name} (misses {s.partial})")
-    return [s.name for s, _, _, _ in failed]
+    outcomes: Dict[str, bool] = {}
+    for s, rc, _, _ in results:
+        if rc not in ("skip", "not run"):
+            outcomes[s.name] = rc == 0 and outcomes.get(s.name, True)
+    return outcomes
 
 
 if __name__ == "__main__":

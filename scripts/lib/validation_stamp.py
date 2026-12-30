@@ -8,8 +8,8 @@ The stamp names a tree, not a commit, so a reworded commit message keeps it and
 any changed byte drops it. It lives in the worktree's own Git directory, which
 nothing pushes and no other worktree reads.
 
-A second file beside it records the latest failed run: the tree it checked and
-the steps that failed (ai-config#7783). A clean full run removes that file.
+A second file beside it records the steps that failed on the latest tree with a
+failure, and that have not passed on it since (ai-config#7783).
 """
 import subprocess
 from pathlib import Path
@@ -37,20 +37,30 @@ def write(root, validated_tree):
     path(root, FAILURE_NAME).unlink(missing_ok=True)
 
 
-def write_failure(root, checked_tree, steps):
-    """Record that `steps` failed on `checked_tree`, one name on each line."""
-    names = [" ".join(s.split()) for s in steps]
-    path(root, FAILURE_NAME).write_text("\n".join([checked_tree, *names]) + "\n", encoding="utf-8")
-
-
-def failed_steps_at_head(root):
-    """The steps that failed in the latest failed run, when it checked what HEAD holds."""
+def failed_steps(root, checked_tree):
+    """The steps that failed on `checked_tree` and have not passed on it since."""
     try:
         record = path(root, FAILURE_NAME).read_text(encoding="utf-8", errors="replace")
     except FileNotFoundError:
         return []
-    checked, *steps = record.splitlines() or [""]
-    return steps if checked == tree(root) else []
+    recorded, *steps = record.splitlines() or [""]
+    return steps if recorded == checked_tree else []
+
+
+def write_outcomes(root, checked_tree, outcomes):
+    """Update the failure record from `outcomes`, which maps each step run to whether it passed."""
+    outcomes = {" ".join(name.split()): passed for name, passed in outcomes.items()}
+    failed = [s for s in failed_steps(root, checked_tree) if s not in outcomes]
+    failed += [s for s, passed in outcomes.items() if not passed]
+    if failed:
+        path(root, FAILURE_NAME).write_text("\n".join([checked_tree, *failed]) + "\n", encoding="utf-8")
+    elif outcomes and failed_steps(root, checked_tree):
+        path(root, FAILURE_NAME).unlink()
+
+
+def failed_steps_at_head(root):
+    """The steps still failing on exactly what HEAD holds."""
+    return failed_steps(root, tree(root))
 
 
 def covers_head(root):

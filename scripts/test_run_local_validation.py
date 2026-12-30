@@ -1091,9 +1091,11 @@ def test_a_clean_full_run_leaves_a_stamp():
         git("rm", "-q", "bad")
         git("commit", "-q", "-m", "fix")
         check("the failure is not held against later content", failed(repo) == [])
-        rlv.validation_stamp.write_failure(repo, rlv.validation_stamp.tree(repo), ["Has no bad file"])
-        run()
-        check("a clean full run clears the failure", failed(repo) == [] and covers(repo))
+        for how in ([], ["--only", "Has no bad file"]):
+            rlv.validation_stamp.write_outcomes(
+                repo, rlv.validation_stamp.tree(repo), {"Has no bad file": False})
+            run(*how)
+            check(f"a run {how} that passes the step clears its failure", failed(repo) == [])
         (repo / "bad").write_text("x", encoding="utf-8")
         run("--in-place")
         check("a failing run on uncommitted content is not held against HEAD", failed(repo) == [])

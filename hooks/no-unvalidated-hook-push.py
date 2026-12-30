@@ -9,8 +9,8 @@ three times (ai-config#5686, #5707, #5807, #6319).
 pushes and was passed over, since it only warns.
 
 Denies a `git push` in a repository that has `scripts/run-local-validation.py`
-when the latest failed run in this worktree checked HEAD's exact content, and no
-clean full run came after it (ai-config#7783). A thread once read the exit code
+when a step of that script failed on HEAD's exact content in this worktree and
+has not passed on it since (ai-config#7783). A thread once read the exit code
 of a trailing `echo` as the run's, and pushed a commit the run had failed. A
 commit made after the failure is new content, so it is left to the warning hook.
 

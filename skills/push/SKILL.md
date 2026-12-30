@@ -111,7 +111,8 @@ Never pass `--skip` for the test suites to save time:
 a changed hook or script can break a test file the branch does not touch (ai-config#6413).
 `hooks/warn-partial-validation-before-push.py` notes a push whose commit no clean run of `run-local-validation.py` covers (ai-config#3533).
 It reads the stamp that script leaves in the worktree's Git directory, so a slice, a failed run, a run in another worktree and a run from before the last commit do not count (ai-config#3698, ai-config#5428).
-`hooks/no-unvalidated-hook-push.py` denies a push whose exact content the latest failed run checked (ai-config#7783).
+`hooks/no-unvalidated-hook-push.py` denies a push of content on which a step failed and has not passed since (ai-config#7783).
+When the cause was outside the commit, such as a missing package, a passing `--only REGEX` run of that step clears it.
 Any non-zero row is a red CI job waiting to happen: fix it before pushing,
 per [`fully-clean`](../../shared/workflow/fully-clean.md).
 (ai-config#1940, #1262.)

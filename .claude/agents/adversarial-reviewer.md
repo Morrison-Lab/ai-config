@@ -2037,7 +2037,7 @@ A reply that adds a result, a blocker or a new decision is not a repeat.
 ## Local validation waived
 
 A pull request that adds a hook needs a clean `scripts/run-local-validation.py` run before its first push, and `hooks/no-unvalidated-hook-push.py` denies the push without one ([ai-config#6320](https://github.com/Morrison-Lab/ai-config/issues/6320)).
-The same hook denies any push whose exact content the latest failed run checked ([ai-config#7783](https://github.com/Morrison-Lab/ai-config/issues/7783)).
+The same hook denies any push of content on which a step of that script failed and has not passed since ([ai-config#7783](https://github.com/Morrison-Lab/ai-config/issues/7783)).
 
 - **Check:** when the session or the pull request shows `ALLOW_UNVALIDATED_HOOK_PUSH=1`, look for the step that could not pass and the reason it has nothing to do with the branch.
 - **Flag:** an override with no step named, or one whose step fails because of the branch's own files.

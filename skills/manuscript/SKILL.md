@@ -283,7 +283,8 @@ Most journals require each of these, in the text or in submission forms:
 - Ethics approval and consent.
 - Data availability and code availability.
 - Trial or protocol registration.
-- Use of AI tools in writing or analysis, if the journal's policy asks.
+- Use of AI tools in writing or analysis, as the journal's policy asks,
+  or, when the journal has no policy, as PSW's [Say when an AI tool drafted the text](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#say-when-ai-drafted) section asks.
 - Prior presentation or preprint.
 
 ## 14. Rendering and layout (Quarto)
@@ -325,7 +326,7 @@ Before calling a manuscript ready:
 14. [ ] Required statements present (section 13).
 15. [ ] Word, table, figure, and reference counts within the journal's limits.
 16. [ ] AI-tell and fact-check passes done.
-17. [ ] Cover letter drafted: the question, the main finding, why this journal, confirmation that the work is not under consideration elsewhere, and any suggested or excluded reviewers.
+17. [ ] Cover letter drafted, following PSW's [Write the cover letter for the editor](https://morrison-lab.github.io/psw/chapters/manuscript-submission.html#cover-letter) section.
 18. [ ] Every equation uses the shared semantic macros wherever one applies, and any concept without one got a new macro ([`use-math-macros`](../use-math-macros/SKILL.md)).
 
 Report the manuscript as ready only after this checklist passes, and say which items were checked on the rendered PDF.

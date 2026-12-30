@@ -140,6 +140,19 @@ check("comment_reviewer: the payload can name the separate reviewer",
       == "separate reviewer, via ann")
 check("comment_reviewer: a report that names no reviewer says so",
       reviewer_of("ann", report("## Review")) == "posted by ann, reviewer not named")
+check("comment_reviewer: a cross-harness heading names its harness and model",
+      reviewer_of("ann", report(f"## Cross-harness review (OpenCode opencode-go/kimi-k3) of {HEAD}"))
+      == "OpenCode opencode-go/kimi-k3, via ann")
+check("comment_reviewer: a payload can name any reviewer, with table characters removed",
+      reviewer_of("ann", report('## Review\n\n<!-- review-data:\n{"schema_version": "1.0", '
+                                '"reviewer": "open|code [x](y)", "verdict": "CLEAN", "findings": []}\n-->'))
+      == "open code x y, via ann")
+two = pr_status.comment_reviews(
+    [comment("ann", report(f"## Cross-harness review (OpenCode kimi-k3) of {HEAD}"), "2026-01-02T00:00:00Z"),
+     comment("ann", report(f"## Cross-harness review (Antigravity agy CLI) of {HEAD}"), "2026-01-03T00:00:00Z")],
+    HEAD, "2026-01-01T00:00:00Z")
+check("comment_reviews: two named reviewers under one login keep a row each",
+      [r["reviewer"] for r in two] == ["Antigravity agy CLI, via ann", "OpenCode kimi-k3, via ann"])
 check("comment_reviewer: a relayed cross-model review keeps its model",
       reviewer_of("ann", report("Cross-model review by OpenCode Go, model `kimi-k3`, of head abc1234:"))
       == "relay:kimi-k3")

@@ -64,9 +64,11 @@ SLASH_REVIEW_BOTS = {"claude[bot]", "cursor[bot]"}
 # only asks for a manual check; the run id misread as `current` would not.
 SHA_RE = re.compile(r"\b(?=[0-9]*[a-f])[0-9a-f]{7,40}\b")
 
-# How a review posted under a person's own login names its reviewer: the opening
-# line, or the payload, says it was a separate adversarial reviewer. This is the
+# How a review posted under a person's own login names its reviewer: the
+# cross-harness heading (skills/delegate-to-opencode/SKILL.md), or an opening
+# line or payload that says it was a separate adversarial reviewer. This is the
 # comment's own claim. It labels a row and decides nothing.
+CROSS_HARNESS_RE = re.compile(r"^#+[ \t]*Cross-harness review \(([^()\n]+)\)", re.IGNORECASE)
 SEPARATE_REVIEWER_RE = re.compile(r"\badversarial\b|\bsubagent\b", re.IGNORECASE)
 CURRENCY_LABELS = {"current": "Current (SHA matches head)", "stale": "In-flight / Stale",
                    "unverified": "Unverified (no head SHA named)", "none": "None"}
@@ -126,6 +128,11 @@ def first_line(body: Optional[str]) -> str:
         if line.strip():
             return line.strip()[:160]
     return "(empty body)"
+
+
+def table_text(text: str) -> str:
+    """Text from a comment, kept to characters that cannot break a table row."""
+    return " ".join(re.sub(r"[^\w .:/+-]", " ", text).split())[:60]
 
 
 def _load_script(filename: str):
@@ -198,8 +205,14 @@ def comment_reviewer(comment: dict) -> str:
         return ""
     payload = CHECKER.extract_structured_review(body)
     named = str(payload.get("reviewer") or "") if isinstance(payload, dict) else ""
-    if SEPARATE_REVIEWER_RE.search(f"{first_line(body)} {named}"):
-        return f"separate reviewer, via {login}"
+    harness = CROSS_HARNESS_RE.match(first_line(body))
+    if harness:
+        named = harness.group(1)
+    elif SEPARATE_REVIEWER_RE.search(f"{first_line(body)} {named}"):
+        named = "separate reviewer"
+    named = table_text(named)
+    if named:
+        return f"{named}, via {login}"
     return f"posted by {login}, reviewer not named"
 
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Regression test for monitor-open-prs.py."""
+import functools
 import importlib.util
 import json
 import subprocess
@@ -817,21 +818,26 @@ assert _seen >= 2, f"matched only {_seen} subprocess calls; expected the 2 in th
 assert not _bare, f"subprocess calls without NO_WINDOW at lines {_bare}"
 
 # A running daemon stops once its own file changes, so that whatever started it
-# starts the new code (ai-config#3857). An unreadable file is no change.
-_versions = iter([b"old", b"old", None, b"new"])
-_polls = []
+# starts the new code (ai-config#3857). One failed read is no change, and two in
+# a row mean that the file is gone (ai-config#7829).
 _saved = subject.own_source, subject.poll_once, subject.read_state, subject.sweep_orphans, subject.time.sleep
 try:
-    subject.own_source = lambda: next(_versions)
-    subject.poll_once = _polls.append
     subject.read_state = lambda: "state"
     subject.sweep_orphans = lambda: None
     subject.time.sleep = lambda seconds: None
-    subject.monitor()
+    for _reads, _expected in (
+        ([b"old", b"old", None, b"new"], 2),
+        ([b"old", b"old", None, b"old", None, b"new"], 4),
+        ([b"old", b"old", None, None], 2),
+    ):
+        _polls = []
+        subject.own_source = functools.partial(next, iter(_reads))
+        subject.poll_once = _polls.append
+        subject.monitor()
+        assert _polls == ["state"] * _expected, (_reads, _polls)
 finally:
     (subject.own_source, subject.poll_once, subject.read_state, subject.sweep_orphans,
      subject.time.sleep) = _saved
-assert _polls == ["state", "state"], _polls
 assert subject.own_source() == open(sys.argv[1], "rb").read()
 
 print("PASS: GitHub and GitLab CLIs are resolved or refused at startup; "

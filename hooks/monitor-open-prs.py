@@ -529,14 +529,21 @@ def own_source():
 
 
 def monitor():
-    """Poll until this script's own file changes, then stop.
+    """Poll until this script's own file changes or is gone, then stop.
 
     Whatever started the process starts it again with the new code: systemd,
     the Windows scheduled task, or the next prompt's `ensure()`. Without this
     a fix to the script reached no daemon already running (ai-config#3857).
+    One failed read can be an update in progress, so only a second in a row
+    counts as gone (ai-config#7829).
     """
     started_as = own_source()
-    while own_source() in (started_as, None):
+    failed_reads = 0
+    while True:
+        source = own_source()
+        failed_reads = failed_reads + 1 if source is None else 0
+        if failed_reads > 1 or source not in (started_as, None):
+            return
         poll_once(read_state())
         sweep_orphans()
         time.sleep(POLL_SECONDS)

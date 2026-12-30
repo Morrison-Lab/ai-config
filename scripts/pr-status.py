@@ -40,6 +40,7 @@ import sys
 from typing import Any, Callable, Dict, List, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from fences import strip_code  # noqa: E402
 from pr_view import repo_from_remote_url  # noqa: E402
 
 Api = Callable[[str], Any]
@@ -55,8 +56,12 @@ REVIEW_RUN_RE = re.compile(r"\breview", re.IGNORECASE)
 # A comment that asks an automated reviewer to run: `/review`, `@claude review`.
 # The two comments that start a review: claude-review.yml reads `/review` only at
 # the very start, alone or before whitespace, and claude-bot.yml reads `@claude`
-# anywhere.
-REVIEW_REQUEST_RE = re.compile(r"\A/review(?:\s|\Z)|(?<![\w`])@claude\s+review\b")
+# anywhere. Each answers only the authors named here.
+SLASH_REVIEW_RE = re.compile(r"\A/review(?:\s|\Z)")
+MENTION_REVIEW_RE = re.compile(r"(?<!\w)@claude\s+review\b")
+QUOTED_LINE_RE = re.compile(r"^[ \t]*>.*$", re.MULTILINE)
+REVIEW_ASKERS = {"OWNER", "MEMBER", "COLLABORATOR"}
+SLASH_REVIEW_BOTS = {"claude[bot]", "cursor[bot]"}
 # A hex letter is required, so an all-digit Actions run id is not read as a SHA.
 # The cost is that an all-digit SHA prefix (rare) reads as `unverified`, which
 # only asks for a manual check; the run id misread as `current` would not.
@@ -208,6 +213,19 @@ def bot_reviews_at_head(reviews: List[dict], head_sha: str) -> List[str]:
     })
 
 
+def asks_for_review(comment: dict) -> bool:
+    """Whether the comment starts a review: an author the workflows answer, in live text.
+
+    A quoted or code-formatted `@claude review` is read as an example.
+    """
+    body = comment.get("body") or ""
+    trusted = (comment.get("author_association") or "").upper() in REVIEW_ASKERS
+    if SLASH_REVIEW_RE.search(body):
+        return trusted or (comment.get("user") or {}).get("login") in SLASH_REVIEW_BOTS
+    live = strip_code(QUOTED_LINE_RE.sub("", body), swallow_unclosed=True)
+    return trusted and bool(MENTION_REVIEW_RE.search(live))
+
+
 def review_requested_at(comments: List[dict], head_date: str, review: Optional[dict]) -> str:
     """When a comment last asked for a review that has not come yet, or "".
 
@@ -217,7 +235,7 @@ def review_requested_at(comments: List[dict], head_date: str, review: Optional[d
     """
     since = max(head_date, (review or {}).get("created_at") or "")
     return max((c.get("created_at") or "" for c in comments
-                if REVIEW_REQUEST_RE.search(c.get("body") or "")
+                if asks_for_review(c)
                 and (c.get("created_at") or "") > since), default="")
 
 
@@ -366,7 +384,8 @@ def next_step(s: Dict[str, Any]) -> str:
     if s["ci"]["reviewing"]:
         return f"In-flight AI review ({', '.join(s['ci']['reviewing'])})"
     # Before pending CI: a missing review does not need to wait for the tests.
-    if not has_automated_review(s) and not s["human_reviews"]:
+    # A person's review is no substitute (automated-review-before-human.md).
+    if not has_automated_review(s):
         return missing_review_step(s)
     if s["ci"]["pending"]:
         return f"Wait for CI ({', '.join(s['ci']['pending'])})"
@@ -378,9 +397,6 @@ def if_clean(s: Dict[str, Any], maintainers: List[str]) -> str:
     """What follows once check-pr-fully-clean.py prints FULLY CLEAN."""
     if s["author"] in maintainers:
         return "Ready for self-merge"
-    if not has_automated_review(s):
-        # A person's own review is no substitute (automated-review-before-human.md).
-        return "Get an automated review before asking a person"
     if s["requested_reviewers"]:
         return "Ready for human review"
     return "Request human review"

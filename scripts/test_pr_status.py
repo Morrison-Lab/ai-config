@@ -198,9 +198,6 @@ check("pending CI waits",
       pr_status.next_step(base_status(ci={"failing": [], "pending": ["a"], "reviewing": []})) == "Wait for CI (a)")
 check("no verified verdict at head asks to confirm the review",
       pr_status.next_step(base_status(ai_review={"currency": "unverified"})).startswith("Confirm review"))
-check("a human review at head counts as a verdict to read",
-      "check-pr-fully-clean.py 7 -R o/r" in pr_status.next_step(
-          base_status(ai_review={"currency": "none"}, human_reviews=[{"login": "ann"}])))
 check("nothing mechanical left hands off to the checker, never to ready",
       "check-pr-fully-clean.py" in pr_status.next_step(base_status())
       and "Ready" not in pr_status.next_step(base_status()))
@@ -218,6 +215,8 @@ for name, blocker in [
     check(f"{name} comes before starting a review",
           pr_status.next_step(base_status(ai_review=NONE, **blocker)) != START)
 check("no review at head: start one", pr_status.next_step(base_status(ai_review=NONE)) == START)
+check("a person's review does not stand in for the automated one",
+      pr_status.next_step(base_status(ai_review=NONE, human_reviews=[{"login": "ann"}])) == START)
 check("a stale review is no review of the head",
       pr_status.next_step(base_status(ai_review={"currency": "stale"})) == START)
 check("a missing review does not wait for CI",
@@ -252,8 +251,8 @@ check("bot_reviews_at_head: only a bot's live review of the head", pr_status.bot
 ], HEAD) == ["copilot[bot]"])
 
 
-def asked(at, body="/review"):
-    return {"created_at": at, "body": body}
+def asked(at, body="/review", association="MEMBER", login="ann"):
+    return {"created_at": at, "body": body, "author_association": association, "user": {"login": login}}
 
 
 check("review_requested_at: the newest request after the head",
@@ -272,8 +271,19 @@ check("review_requested_at: /review with text after it asks",
       pr_status.review_requested_at([asked("T2", "/review the new hook")], "T1", None) == "T2")
 check("review_requested_at: @claude review inside a sentence asks",
       pr_status.review_requested_at([asked("T2", "Please @claude review this")], "T1", None) == "T2")
-check("review_requested_at: a quoted `@claude review` asks for nothing",
-      pr_status.review_requested_at([asked("T2", "Post `@claude review`")], "T1", None) == "")
+for shape, body in [("a code span", "Post `@claude review`"),
+                    ("a code fence", "Post this:\n```\n@claude review\n```"),
+                    ("a quoted line", "> @claude review\n\nWhy twice?")]:
+    check(f"review_requested_at: `@claude review` in {shape} asks for nothing",
+          pr_status.review_requested_at([asked("T2", body)], "T1", None) == "")
+for body in ("/review", "@claude review"):
+    check(f"review_requested_at: {body} from a passer-by starts nothing",
+          pr_status.review_requested_at([asked("T2", body, association="NONE")], "T1", None) == "")
+check("review_requested_at: /review from claude[bot] asks",
+      pr_status.review_requested_at([asked("T2", association="NONE", login="claude[bot]")], "T1", None) == "T2")
+check("review_requested_at: @claude review from claude[bot] starts nothing",
+      pr_status.review_requested_at(
+          [asked("T2", "@claude review", association="NONE", login="claude[bot]")], "T1", None) == "")
 check("in_scope: logins compare without case",
       pr_status.in_scope("Ann", [], ["ann"]) is True)
 check("in_scope: any of several --me logins counts",
@@ -284,9 +294,6 @@ check("self-authored PR is self-merged once clean",
       pr_status.if_clean(dict(clean, author="ann"), ["ann"]) == "Ready for self-merge")
 check("external PR with no reviewer requested asks for one",
       pr_status.if_clean(dict(clean, author="bob"), ["ann"]) == "Request human review")
-check("a person is not asked before an automated review",
-      pr_status.if_clean(dict(clean, author="bob", ai_review=NONE, requested_reviewers=["ann"]), ["ann"])
-      == "Get an automated review before asking a person")
 
 # --- gather, end to end over canned REST answers ----------------------------------
 

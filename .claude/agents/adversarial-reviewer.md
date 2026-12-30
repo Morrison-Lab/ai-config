@@ -2208,7 +2208,12 @@ Name what is missing: a small diff or a short report is not a finding by itself.
 
 ## Regex a person cannot read
 
-On a diff that adds or edits a regex with several parts, flag one that has neither a comment for each part nor a `rex` form,
-and one that a plain string call would replace ([how to write one](../../shared/coding/regex-backtracking-pitfalls.md#write-a-regex-that-a-person-can-read)).
+On a diff that adds or edits a regex with several parts, flag one in none of the forms that [the writer rule](../../shared/coding/regex-backtracking-pitfalls.md#write-a-regex-that-a-person-can-read) gives for its language:
+
+- Python: a comment for each part.
+- R: `rex`, or `paste0()` of named pieces where the package cannot take `rex`.
+- Shell and other places: a comment above it with one string that matches and one that does not.
+
+Flag a regex that a plain string call would replace too.
 Give the readable version.
 A pattern the diff does not touch is not a finding.

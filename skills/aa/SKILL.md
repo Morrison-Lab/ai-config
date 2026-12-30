@@ -13,6 +13,7 @@ allowed-tools:
 
 # aa (alias for `automate-everything`)
 
-This is a short alias. Read and follow the canonical skill:
+This is a short alias.
+Read and follow the canonical skill:
 
 → **[automate-everything](../automate-everything/SKILL.md)**

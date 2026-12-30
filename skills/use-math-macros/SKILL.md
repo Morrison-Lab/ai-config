@@ -257,6 +257,22 @@ Unlike the rule above, this excuse names the pin, so it has a lexical shape a ho
 `hooks/no-stale-pin-macro-excuse.py` is that backstop, not a proof: it denies a reply, a forge post, a PR body or a commit message where one sentence or two adjacent ones name a macro and the pin, say the pin lacks it, and say the macro was kept out;
 a sentence that moves the pin with no "not", "later" or "will", or one that quotes the rule, passes.
 
+**A pin bump changes pages the PR does not edit, so list what prints differently.**
+Before merging a PR that bumps a `latex-macros` pin, or posting a merge line for it,
+expand every macro the repo uses at the old pin and at the new one, and compare the results.
+This applies to a pin-only PR that merges under a standing grant, which gets no merge line.
+In the PR description,
+list each macro whose printed output changed, with a link to one rendered example of it.
+Beside the merge line, or in the report of the merge when there is none,
+say plainly whether any notation changes outside the lines the PR edits.
+
+- **Do:** run the comparison yourself, and open each example link in the preview.
+- **Don't:** ask the reader to check the preview for notation changes.
+- On [Morrison-Lab/lds#4415](https://github.com/Morrison-Lab/lds/pull/4415) (2026-12-30),
+  the bump changed what 6 of 510 used macros print, none of them in the edited lines.
+- No hook enforces this: finding the changed output needs both pins' macro files and the repo's sources,
+  which a hook on the reply does not have.
+
 **Read a macro's definition before saying what it prints or whether it renders the same.**
 A macro defined as the raw symbol (`\covmat` is `\Sigma`) prints exactly what the surrounding text prints, so using it in the lines you edit mixes nothing a reader can see.
 A macro's name does not say what it prints either.

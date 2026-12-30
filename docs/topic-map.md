@@ -10,6 +10,7 @@ its description does not use (ai-config#949).
 
 | File | Covers | Keywords |
 | --- | --- | --- |
+| `skills/aa/SKILL.md` | -> automate-everything. |  |
 | `skills/adr/SKILL.md` | -> ard. |  |
 | `skills/adri/SKILL.md` | -> ardi. |  |
 | `skills/adria/SKILL.md` | -> ardia. |  |
@@ -27,6 +28,7 @@ its description does not use (ai-config#949).
 | `skills/ardia/SKILL.md` | Drive every in-scope open PR to clean. Aliases: adria, iterate-all. |  |
 | `skills/ardiaei/SKILL.md` | Drive PRs clean and run UMS. |  |
 | `skills/assess-model-fit/SKILL.md` | Assess model fit for task. Aliases: model-fit. |  |
+| `skills/automate-everything/SKILL.md` | Turn work you keep doing by hand into a script, check, workflow or skill. Aliases: aa. |  |
 | `skills/away/SKILL.md` | Unattended best-judgment mode. |  |
 | `skills/back/SKILL.md` | Resume after away mode. |  |
 | `skills/before/SKILL.md` | Insert before a queued task. |  |
@@ -282,7 +284,7 @@ its description does not use (ai-config#949).
 | `shared/coding/powershell-cli-safety.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/coding/prefer-packaged-functions.md` | Before writing a function, **perform a research step to look for an existing packaged one that already does the job** --- and prefer it over rolling your own: |  |
 | `shared/coding/prose-in-files.md` | A message of more than a few lines that a program prints, such as a hook's reminder or deny text, lives in a Markdown or text file that the program reads, no... |  |
-| `shared/coding/regex-backtracking-pitfalls.md` | When authoring regular expressions that handle variable user or reviewer text, ensure that repeated groups and quantifiers cannot backtrack catastrophically... |  |
+| `shared/coding/regex-backtracking-pitfalls.md` | Write regular expressions that a person can read (how), and whose repeated groups and quantifiers cannot backtrack catastrophically on non-matching or pathol... |  |
 | `shared/coding/restore-global-state.md` | When a function has to change global state, restore it on the way out --- on every exit path, including the ones that throw. State a function changes and doe... |  |
 | `shared/coding/reuse-docs-and-args.md` | When writing or reviewing a function that wraps or closely relates to another function, prefer **reusing** that other function's documentation and argument l... |  |
 | `shared/coding/tidy-code.md` | Write clean, tidy code, and hold code under review to the same bar. A change should read as if it always belonged in the file: no leftover debug prints, no d... |  |

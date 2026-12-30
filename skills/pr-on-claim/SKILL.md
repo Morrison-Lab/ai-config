@@ -79,8 +79,8 @@ Send that request in a Bash call of its own, since the hooks do not credit a req
 Then check it in a later call:
 
 ```bash
-gh pr view <N> --json reviewRequests,reviews
-gh pr checks <N>
+gh pr view <N> --json reviewRequests,reviews   # READ_PR_REVIEWS
+gh pr checks <N>   # PR_CHECKS
 ```
 
 Ask for Balanced effort, since a PR gets one Copilot review and a Lite one can decline to approve a large diff ([ai-config#3967](https://github.com/Morrison-Lab/ai-config/issues/3967)).

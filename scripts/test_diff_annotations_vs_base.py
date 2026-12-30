@@ -4,6 +4,8 @@ import contextlib
 import importlib.util
 import io
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location(
@@ -201,6 +203,39 @@ with tempfile.TemporaryDirectory() as cache:
     check("a second comparison of the same commits reads no annotations",
           first[0] == 0 and second == first and n_first == 2
           and sum("/annotations" in c for c in calls) == n_first)
+
+# Check runs are read READERS at a time, in a fixed order (ai-config#7759).
+shared = {sha * 40: [(f"job {i}", [ann(f"e{i}")]) for i in range(dav.READERS)] for sha in "ab"}
+plain_api = fake_api(shared)
+meeting = threading.Barrier(dav.READERS)
+
+
+def meeting_api(path):
+    if "/annotations" in path:
+        meeting.wait(timeout=20)  # raises unless READERS reads are in flight together
+    return plain_api(path)
+
+
+check("annotation reads run at the same time, with the same answer",
+      run(ARGS, meeting_api) == run(ARGS, plain_api))
+
+many_calls = []
+many_api = fake_api({"b" * 40: [(f"job {i}", [ann("e")]) for i in range(90)], "a" * 40: []},
+                    calls=many_calls)
+
+
+def refusing_api(path):
+    data = many_api(path)
+    if "/annotations" in path:
+        time.sleep(0.02)  # as a real read takes time, the first failure is seen before the rest start
+        raise dav.ReadError("HTTP 403")
+    return data
+
+
+code, out = run(ARGS, refusing_api)
+check("a failed annotation read exits 2 and drops the reads still waiting",
+      code == 2 and "HTTP 403" in out
+      and sum("/annotations" in c for c in many_calls) < 90)
 
 print(f"\n{passes} passed, {failures} failed")
 raise SystemExit(1 if failures else 0)

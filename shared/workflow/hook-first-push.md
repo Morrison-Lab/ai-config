@@ -118,14 +118,16 @@ The forwarder does not run for a hook on another tool or event, such as `Bash` o
 
 A cloud session refuses every tool call when its hook list is over the host's unpublished cap, and two copies of ai-config's hooks are over it ([#6752](https://github.com/Morrison-Lab/ai-config/issues/6752)).
 One copy has loaded at up to 342,216 bytes, and a thread with one copy of 361,869 bytes refused every call ([#7648](https://github.com/Morrison-Lab/ai-config/issues/7648)).
+The number of entries is the best explanation: 335 entries loaded on 2026-12-16, and 359 entries in only 294,211 bytes were refused on 2026-12-30.
 `scripts/check-hook-budget.py` fails `validate` when `hooks/hooks.json` outgrows its budget, and the reviewer checks for the same growth ([`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md)).
 
 - **Do:** bind a hook that covers several named tools with one `|` matcher (`"Write|Edit|NotebookEdit"`, `"mcp__github__.*|Bash"`), which is one entry.
-- **Do:** make room for a new hook by retiring a superseded one or moving text to `hooks/hook-notes.json`, and run `python3 scripts/check-hook-budget.py` before pushing.
+- **Do:** make room for a new hook by registering fewer entries (retire a superseded hook, or merge matchers), and run `python3 scripts/check-hook-budget.py` before pushing.
 - **Do:** keep a `why` in `hooks/hooks.json` to 1,000 characters, which the check enforces, and put a longer account, or a note on how the hook behaves, in `hooks/hook-notes.json` under the script's name.
   Nothing loads that file, so its text does not count toward the list.
 - **Don't:** repeat the same entry under `Write`, `Edit` and `NotebookEdit`, which is three.
   The check fails that too, for `Bash` and pattern matchers as well ([#7232](https://github.com/Morrison-Lab/ai-config/issues/7232)).
+- **Don't:** count on moving text to `hooks/hook-notes.json` to make room, since it cuts bytes and no entries.
 - **Don't:** raise `MAX_ENTRIES` or `MAX_BYTES` without evidence that the larger list loads in a cloud session resumed after a worker restart.
 
 - **Do:** split a shell command into stages with `shlex` (`punctuation_chars=";&|\n"`), as [`least-flexible-tool`](../coding/least-flexible-tool.md) says, and test a quoted operator, a trailing operator and an unbalanced quote.

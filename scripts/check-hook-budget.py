@@ -13,19 +13,22 @@ What is measured:
   (84aa9de, 2026-12-15), and 335 entries, 342,216 bytes (2b43e87, 2026-12-16);
 - two copies (the account-synced copy plus a marketplace install) do not;
 - on 2026-12-27 a thread with one copy of a 361,869-byte list, installed by hand
-  while the thread ran, refused every call too (ai-config#7648). Whether the size
-  or the install during the session caused that is not known.
+  while the thread ran, refused every call too (ai-config#7648);
+- on 2026-12-30 a new thread with one copy, 359 entries and 294,211 bytes,
+  refused every call from its start (ai-config#7648). That is fewer bytes than
+  the list that loaded, so the number of entries is the best explanation, with a
+  cap above 335 and below 359 unless the host lowered its cap in between.
 
 So MAX_BYTES is the largest list measured to load, with nothing added: a
-cautious limit, not a measured cap.
+cautious limit, not a measured cap. MAX_ENTRIES is too high to protect a
+session: a list that passes this check can still be refused.
 The cap applies to the combined list of every hook source a session loads; this
-check guards only ai-config's own list, hooks/hooks.json, keeping it near the
-size known to load: it
-fails above MAX_ENTRIES hook entries or MAX_BYTES bytes. Raise a budget only
-with evidence that a larger list loads in a cloud session after a worker
-restart, and record that evidence in memories/claude-app-projects.md.
-Shrinking the list (retiring a superseded hook, merging matchers, moving
-text to hooks/hook-notes.json) is the way to make room.
+check guards only ai-config's own list, hooks/hooks.json: it fails above
+MAX_ENTRIES hook entries or MAX_BYTES bytes. Raise a budget only with evidence
+that a larger list loads in a cloud session after a worker restart, and record
+that evidence in memories/claude-app-projects.md.
+Make room by registering fewer entries: retire a superseded hook or merge
+matchers. Moving text to hooks/hook-notes.json cuts only bytes.
 
 It also fails on text that belongs in hooks/hook-notes.json, which nothing loads:
 a `why` over MAX_WHY characters, or any `_note` key.
@@ -55,7 +58,9 @@ LISTED = ROOT / "hooks" / "run-all.json"
 
 # The largest list measured to load: 335 entries, 342,216 bytes (2026-12-16).
 # MAX_ENTRIES is about 8% above it, because main already held 347 entries when
-# the byte budget came down to the measured size (ai-config#7648).
+# the byte budget came down to the measured size (ai-config#7648). It is known to
+# be too high: 359 entries were refused on 2026-12-30. Lower it to 335 once the
+# PreToolUse entries move behind one entry (ai-config#2406).
 MAX_ENTRIES = 360
 MAX_BYTES = 342_216
 MAX_WHY = 1000

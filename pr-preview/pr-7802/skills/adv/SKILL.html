@@ -388,6 +388,7 @@ cookieconsent.run({
   <ul class="collapse">
   <li><a href="#when-this-fires" id="toc-when-this-fires" class="nav-link" data-scroll-target="#when-this-fires">When this fires</a></li>
   <li><a href="#usage" id="toc-usage" class="nav-link" data-scroll-target="#usage">Usage</a></li>
+  <li><a href="#on-an-open-pr-claim-the-review-first" id="toc-on-an-open-pr-claim-the-review-first" class="nav-link" data-scroll-target="#on-an-open-pr-claim-the-review-first">On an open PR, claim the review first</a></li>
   <li><a href="#how-it-works" id="toc-how-it-works" class="nav-link" data-scroll-target="#how-it-works">How it works</a></li>
   <li><a href="#posting-review-output-to-a-pr" id="toc-posting-review-output-to-a-pr" class="nav-link" data-scroll-target="#posting-review-output-to-a-pr">Posting review output to a PR</a></li>
   <li><a href="#verify-cross-model-findings-before-presenting-them" id="toc-verify-cross-model-findings-before-presenting-them" class="nav-link" data-scroll-target="#verify-cross-model-findings-before-presenting-them">Verify cross-model findings before presenting them</a></li>
@@ -441,6 +442,12 @@ cookieconsent.run({
 <p>Or explicitly choose an alternate engine (e.g., if you are currently using Claude, you might use OpenCode or Antigravity):</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> <span class="st">"</span><span class="va">$REVIEW_SCRIPT</span><span class="st">"</span> <span class="at">--engine</span> opencode</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
+<section id="on-an-open-pr-claim-the-review-first" class="level2">
+<h2 class="anchored" data-anchor-id="on-an-open-pr-claim-the-review-first">On an open PR, claim the review first</h2>
+<p>A review of an open PR can finish after another session has merged it (<a href="https://github.com/Morrison-Lab/ai-config/issues/4850">ai-config#4850</a>). Claim the head before you start, so that <code>check-pr-fully-clean.py</code> waits for the result:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/review-claim.py start <span class="op">&lt;</span>N<span class="op">&gt;</span> -R <span class="op">&lt;</span>owner<span class="op">&gt;</span>/<span class="op">&lt;</span>repo<span class="op">&gt;</span> --by <span class="st">"&lt;model&gt; via &lt;harness&gt;"</span>   <span class="co"># prints the done marker</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Put the done marker on a line of its own in the review comment. If the review ends with no comment, run <code>review-claim.py done &lt;N&gt; -R &lt;owner&gt;/&lt;repo&gt; --id &lt;id&gt;</code>.</p>
+</section>
 <section id="how-it-works" class="level2">
 <h2 class="anchored" data-anchor-id="how-it-works">How it works</h2>
 <ol type="1">
@@ -453,17 +460,17 @@ cookieconsent.run({
 <section id="posting-review-output-to-a-pr" class="level2">
 <h2 class="anchored" data-anchor-id="posting-review-output-to-a-pr">Posting review output to a PR</h2>
 <p>When posting the review result to a PR comment under a user login (e.g.&nbsp;from local or Remote Control sessions), wrap the output in a header and verdict structure:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">## Cross-harness review (&lt;engine&gt;) of &lt;HEAD_SHA&gt;</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>Reviewed-Commit: <span class="dt">&lt;</span><span class="kw">HEAD_SHA</span><span class="dt">&gt;</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">verbatim</span><span class="ot"> review output</span><span class="dt">&gt;</span></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="fu">### Verdict</span></span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>Verdict: <span class="dt">&lt;</span><span class="kw">Clean</span><span class="ot"> or Needs more work</span><span class="dt">&gt;</span></span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>_Posted by &lt;Agent Name&gt; (AI agent) --- not written by a human._</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">## Cross-harness review (&lt;engine&gt;) of &lt;HEAD_SHA&gt;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>Reviewed-Commit: <span class="dt">&lt;</span><span class="kw">HEAD_SHA</span><span class="dt">&gt;</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">verbatim</span><span class="ot"> review output</span><span class="dt">&gt;</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="fu">### Verdict</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>Verdict: <span class="dt">&lt;</span><span class="kw">Clean</span><span class="ot"> or Needs more work</span><span class="dt">&gt;</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>_Posted by &lt;Agent Name&gt; (AI agent) --- not written by a human._</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>This ensures <code>check-pr-fully-clean.py</code> admits the review by construction and allows a clean verdict to supersede any earlier standing not-clean comments (#4425).</p>
 </section>
 <section id="verify-cross-model-findings-before-presenting-them" class="level2">

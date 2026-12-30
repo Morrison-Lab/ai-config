@@ -43,6 +43,16 @@ Or explicitly choose an alternate engine (e.g., if you are currently using Claud
 python3 "$REVIEW_SCRIPT" --engine opencode
 ```
 
+## On an open PR, claim the review first
+
+A review of an open PR can finish after another session has merged it ([ai-config#4850](https://github.com/Morrison-Lab/ai-config/issues/4850)). Claim the head before you start, so that `check-pr-fully-clean.py` waits for the result:
+
+``` bash
+python3 scripts/review-claim.py start <N> -R <owner>/<repo> --by "<model> via <harness>"   # prints the done marker
+```
+
+Put the done marker on a line of its own in the review comment. If the review ends with no comment, run `review-claim.py done <N> -R <owner>/<repo> --id <id>`.
+
 ## How it works
 
 1.  Computes the local outgoing diff against `origin/main` (or PR base).

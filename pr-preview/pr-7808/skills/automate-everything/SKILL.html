@@ -389,7 +389,7 @@ cookieconsent.run({
 <li>It needs judgment at some step: a skill, with a script for every step that does not. When the user typed the keyword, build it with <a href="../../skills/skill-builder/SKILL.html"><code>skill-builder</code></a>. When you noticed the repetition yourself, propose a new skill first, as <a href="../../skills/spot-skill-opportunities/SKILL.html"><code>spot-skill-opportunities</code></a> says. Write the scripts, and add to a skill that exists, without waiting.</li>
 <li>None of these can reach it: add a line to that same log, naming what blocks it.</li>
 </ul></li>
-<li><strong>Build it and replay it.</strong> Run the tool on the occurrences from step 2 and compare its output with what was done by hand. A difference is a bug in one of the two, so find out which.</li>
+<li><strong>Build it and replay it.</strong> Run the tool on the occurrences from step 2 and compare its output with what was done by hand. A difference is a bug in one of the two, so find out which. A tool that posts, pushes, deletes or changes anything else gets a dry-run mode first, and the replay uses only that mode or a scratch copy.</li>
 <li><strong>Replace the manual step.</strong> Edit the instruction that told agents to do it by hand so that it names the tool. Open a pull request in the repository that owns the tool, and use the tool for the work in front of you.</li>
 <li><strong>Report.</strong> Give the tool, the occurrences it replayed, and what still needs a person.</li>
 </ol>

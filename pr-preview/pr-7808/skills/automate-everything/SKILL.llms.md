@@ -18,7 +18,7 @@ Ezra asked for this skill, with the short name `aa`, for an agent that keeps doi
     - It runs on a schedule or on a repository event: a workflow, in gha when more than one repository needs it.
     - It needs judgment at some step: a skill, with a script for every step that does not. When the user typed the keyword, build it with [`skill-builder`](../../skills/skill-builder/SKILL.llms.md). When you noticed the repetition yourself, propose a new skill first, as [`spot-skill-opportunities`](../../skills/spot-skill-opportunities/SKILL.llms.md) says. Write the scripts, and add to a skill that exists, without waiting.
     - None of these can reach it: add a line to that same log, naming what blocks it.
-5.  **Build it and replay it.** Run the tool on the occurrences from step 2 and compare its output with what was done by hand. A difference is a bug in one of the two, so find out which.
+5.  **Build it and replay it.** Run the tool on the occurrences from step 2 and compare its output with what was done by hand. A difference is a bug in one of the two, so find out which. A tool that posts, pushes, deletes or changes anything else gets a dry-run mode first, and the replay uses only that mode or a scratch copy.
 6.  **Replace the manual step.** Edit the instruction that told agents to do it by hand so that it names the tool. Open a pull request in the repository that owns the tool, and use the tool for the work in front of you.
 7.  **Report.** Give the tool, the occurrences it replayed, and what still needs a person.
 

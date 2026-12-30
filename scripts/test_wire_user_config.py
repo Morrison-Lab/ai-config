@@ -411,58 +411,84 @@ class WireUserConfig(unittest.TestCase):
             self.assertFalse(wire.leftover_hook(
                 {"command": f"python3 /x/claude/hooks/no-placeholder-reply.py{suffix}"}, {"no-placeholder-reply.py"}))
 
-    def fake_codex(self, installed=(), fail=None):
-        """Stand in for the codex CLI; return the list of calls it gets.
+    def fake_codex(self, config="", fail=None):
+        """Stand in for the codex CLI and its config.toml; return the calls it gets.
 
-        The rows copy the fields `codex plugin list --json` printed from
-        codex-cli 0.180.0 on 2026-12-30.
+        CONFIG is spelled as codex-cli 0.180.0 wrote it on 2026-12-30.
         """
         calls = []
 
-        def run(*args):
-            calls.append(args)
-            out = json.dumps({"installed": [
-                {"pluginId": f"{name}@{market}", "name": name, "enabled": on}
-                for name, market, on in installed], "available": []})
-            return wire.subprocess.CompletedProcess(
-                args, int(args[0] == fail), out, "boom" if args[0] == fail else "")
+        def run(command, **options):
+            calls.append(tuple(command[2:]))
+            bad = fail in command
+            return wire.subprocess.CompletedProcess(command, int(bad), "", "boom" if bad else "")
 
+        path = self.home / ".codex/config.toml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(config, encoding="utf-8")
         for target, attr, value in (
                 (wire.shutil, "which", lambda name: name if name == "codex" else None),
-                (wire, "run_codex", run)):
+                (wire.subprocess, "run", run)):
             patcher = mock.patch.object(target, attr, value)
             patcher.start()
             self.addCleanup(patcher.stop)
         return calls
 
-    INSTALL = [("marketplace", "add", "Morrison-Lab/ai-config"),
-               ("add", "ai-config@Morrison-Lab")]
+    MARKET = ('[marketplaces.Morrison-Lab]\nsource_type = "git"\n'
+              'source = "https://github.com/Morrison-Lab/ai-config.git"\n')
+    ADD_MARKET = ("marketplace", "add", "Morrison-Lab/ai-config")
+    ADD_PLUGIN = ("add", "ai-config@Morrison-Lab")
+    UPGRADE = ("marketplace", "upgrade", "Morrison-Lab")
+
+    @staticmethod
+    def codex_plugin(enabled, market="Morrison-Lab"):
+        return f'\n[plugins."ai-config@{market}"]\nenabled = {enabled}\n'
 
     def test_codex_plugin_needs_codex(self):
         _, out = self.run_main()
         self.assertIn("not installed", line(out, "Codex plugin"))
 
     def test_codex_plugin_is_installed_and_check_only_reports(self):
-        calls = self.fake_codex(installed=[("other", "Morrison-Lab", True)])
+        calls = self.fake_codex('[plugins."other@Morrison-Lab"]\nenabled = true\n')
         _, out = self.run_main("--check")
         self.assertIn("todo", line(out, "Codex plugin"))
-        self.assertEqual(calls, [("list", "--json")])
+        self.assertEqual(calls, [])
         _, out = self.run_main()
         self.assertIn("write", line(out, "Codex plugin"))
-        self.assertEqual(calls[2:], self.INSTALL)
+        self.assertEqual(calls, [self.ADD_MARKET, self.ADD_PLUGIN])
 
-    def test_existing_codex_plugin_is_left_alone(self):
-        for enabled, word in ((True, "ok"), (False, "disabled")):
-            with self.subTest(enabled=enabled):
-                calls = self.fake_codex(installed=[("ai-config", "mine", enabled)])
+    def test_configured_codex_marketplace_is_not_added_again(self):
+        # Adding it again would drop a pinned ref or replace a local checkout.
+        calls = self.fake_codex(self.MARKET + 'ref = "v-pinned"\n')
+        self.run_main()
+        self.assertEqual(calls, [self.ADD_PLUGIN])
+
+    def test_enabled_codex_plugin_is_updated(self):
+        calls = self.fake_codex(self.MARKET + self.codex_plugin("true"))
+        _, out = self.run_main("--check")
+        self.assertIn("ok", line(out, "Codex plugin"))
+        self.assertEqual(calls, [])
+        _, out = self.run_main()
+        self.assertIn("updated", line(out, "Codex plugin"))
+        self.assertEqual(calls, [self.UPGRADE])
+
+    def test_other_codex_choices_are_left_alone(self):
+        local = self.MARKET.replace('"git"', '"local"')
+        for name, config, word in (
+                ("disabled", self.MARKET + self.codex_plugin("false"), "disabled"),
+                ("own marketplace", self.codex_plugin("true", "mine"), "ok"),
+                ("local checkout", local + self.codex_plugin("true"), "ok")):
+            with self.subTest(name):
+                calls = self.fake_codex(config)
                 _, out = self.run_main()
                 self.assertIn(word, line(out, "Codex plugin"))
-                self.assertEqual(calls, [("list", "--json")])
+                self.assertEqual(calls, [])
 
     def test_codex_failures_are_reported(self):
-        for step in ("list", "marketplace", "add"):
+        installed = self.MARKET + self.codex_plugin("true")
+        for config, step in (("", "marketplace"), (self.MARKET, "add"), (installed, "upgrade")):
             with self.subTest(step=step):
-                self.fake_codex(fail=step)
+                self.fake_codex(config, fail=step)
                 _, out = self.run_main()
                 self.assertIn("skip", line(out, "Codex plugin"))
                 self.assertIn("boom", line(out, "Codex plugin"))

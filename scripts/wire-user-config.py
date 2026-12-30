@@ -72,7 +72,9 @@ Every step is idempotent and conservative:
     container with no synced copy is reported as `skip`: the account sync is
     missing or failed (ai-config#3948), and enabling a second copy there
     would double every hook once the sync delivers one.
-  - A Codex plugin entry for ai-config, enabled or disabled, is left as it is.
+  - A Codex plugin entry for ai-config, enabled or disabled, is left as it is,
+    and so is a configured marketplace. An enabled plugin from the
+    Morrison-Lab Git marketplace is updated.
   - A Codex file or link that is not ours is left alone; a dangling link, or
     one into another ai-config checkout, is repointed here.
   - Each step reports `ok`, `write`/`link`, `todo` (with --check) or `skip`
@@ -559,40 +561,66 @@ def ensure_link(path: Path, target: Path, check: bool) -> tuple[str, bool]:
     return f"link  {path} -> {target}", True
 
 
+def codex_home() -> Path:
+    return Path(os.environ.get("CODEX_HOME", home() / ".codex"))
+
+
 def wire_codex(check: bool) -> tuple[str, bool]:
-    codex_home = Path(os.environ.get("CODEX_HOME", home() / ".codex"))
-    return ensure_link(codex_home / "AGENTS.md", ROOT / "AGENTS.md", check)
+    return ensure_link(codex_home() / "AGENTS.md", ROOT / "AGENTS.md", check)
 
 
-def run_codex(*args: str) -> subprocess.CompletedProcess:
+def codex_tables() -> dict[str, str]:
+    """Each `[table]` of Codex's config.toml, spelled as codex writes it, and its body."""
+    path = codex_home() / "config.toml"
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    parts = re.split(r"^\[([^\[\]\n]+)\][^\n]*$", text, flags=re.MULTILINE)
+    return {name.replace('"', ""): body for name, body in zip(parts[1::2], parts[2::2])}
+
+
+def run_codex(*args: str) -> str | None:
+    """Run `codex plugin ARGS`; None on success, else what went wrong."""
     # The first marketplace add clones the repository, which can take a while.
-    return subprocess.run([shutil.which("codex"), "plugin", *args], text=True,
-                          capture_output=True, encoding="utf-8", timeout=600)
+    done = subprocess.run([shutil.which("codex"), "plugin", *args], text=True,
+                          capture_output=True, encoding="utf-8", timeout=600,
+                          stdin=subprocess.DEVNULL)
+    if done.returncode == 0:
+        return None
+    return f"`codex plugin {' '.join(args)}` failed: {done.stderr.strip()[-200:]}"
 
 
 def wire_codex_plugin(check: bool) -> tuple[str, bool]:
-    """Install the Codex plugin, which carries the skill wrappers and hooks."""
+    """Install or update the Codex plugin, which carries the skill wrappers and hooks.
+
+    Codex's config.toml decides: a plugin or marketplace that it names already is
+    left as the user set it, because `codex plugin add` turns a disabled plugin
+    back on, and `codex plugin marketplace add` drops a pinned `ref`.
+    """
     if shutil.which("codex") is None:
         return "ok    codex is not installed; nothing to install", True
-    listed = run_codex("list", "--json")
-    if listed.returncode:
-        return ("skip  `codex plugin list --json` failed; update codex, then "
-                f"rerun: {listed.stderr.strip()[-200:]}"), False
-    entries = {row["pluginId"]: row["enabled"]
-               for row in json.loads(listed.stdout)["installed"]
-               if row["name"] == PLUGIN.partition("@")[0]}
-    if any(entries.values()):
-        return f"ok    codex has {', '.join(sorted(entries))}", True
-    if entries:
-        return (f"skip  codex has {', '.join(sorted(entries))} disabled; "
+    tables = codex_tables()
+    marketplace = tables.get(f"marketplaces.{MARKETPLACE}")
+    prefix = f"plugins.{PLUGIN.partition('@')[0]}@"
+    chosen = {name.partition(".")[2]: body for name, body in tables.items()
+              if name.startswith(prefix)}
+    enabled = [name for name, body in chosen.items()
+               if not re.search(r"^\s*enabled\s*=\s*false", body, re.MULTILINE)]
+    if chosen and not enabled:
+        return (f"skip  codex has {', '.join(sorted(chosen))} disabled; "
                 "left as an explicit choice"), False
+    if enabled:
+        if check or PLUGIN not in enabled or 'source_type = "git"' not in (marketplace or ""):
+            return f"ok    codex has {', '.join(sorted(enabled))}", True
+        problem = run_codex("marketplace", "upgrade", MARKETPLACE)
+        return (f"skip  {problem}", False) if problem else (f"ok    codex: updated {PLUGIN}", True)
     if check:
-        return f"todo  codex: add {MARKETPLACE} and install {PLUGIN}", False
-    for args in (("marketplace", "add", MARKETPLACE_SOURCE["repo"]), ("add", PLUGIN)):
-        done = run_codex(*args)
-        if done.returncode:
-            return (f"skip  `codex plugin {' '.join(args)}` failed: "
-                    f"{done.stderr.strip()[-200:]}"), False
+        return f"todo  codex: install {PLUGIN}", False
+    if marketplace is None:
+        problem = run_codex("marketplace", "add", MARKETPLACE_SOURCE["repo"])
+        if problem:
+            return f"skip  {problem}", False
+    problem = run_codex("add", PLUGIN)
+    if problem:
+        return f"skip  {problem}", False
     return (f"write codex: installed {PLUGIN}; trust its hooks when codex "
             "next asks"), True
 

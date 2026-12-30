@@ -64,6 +64,10 @@ def make_repo(
     (scripts_dir / "check-hook-output-shape.py").write_text(
         SCRIPT.read_text(encoding="utf-8"), encoding="utf-8"
     )
+    (scripts_dir / "lib").mkdir(exist_ok=True)
+    (scripts_dir / "lib" / "hook_list.py").write_text(
+        (SCRIPT.parent / "lib" / "hook_list.py").read_text(encoding="utf-8"), encoding="utf-8"
+    )
 
     # Write hooks.json if provided
     if hooks_json_data is not None:

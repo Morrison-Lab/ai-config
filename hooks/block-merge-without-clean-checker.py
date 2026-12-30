@@ -797,11 +797,11 @@ def live_seconds():
         return LIVE_SECONDS
     given = 20
     try:
-        with open(os.path.join(root, "hooks", "hooks.json"), encoding="utf-8") as fh:
-            events = json.load(fh)["hooks"]
+        from hook_list import read_hook_list
+        events = read_hook_list(os.path.join(root, "hooks", "hooks.json"))["hooks"]
         given = min(h["timeout"] for groups in events.values() for g in groups
                     for h in g["hooks"] if h.get("script") == os.path.basename(__file__))
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except (ImportError, OSError, ValueError, KeyError, TypeError, AttributeError):
         pass  # the shortest timeout a loaded copy has had
     return min(LIVE_SECONDS, given - 5)
 

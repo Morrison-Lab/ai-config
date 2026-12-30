@@ -85,6 +85,7 @@ import urllib.error
 import urllib.request
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
+from hook_list import read_hook_list  # noqa: E402
 from hook_matcher import (  # noqa: E402
     CATCH_ALL,
     fast_path_names,
@@ -196,8 +197,7 @@ def bindings():
     what makes a double binding invisible there. This keeps the groups apart so
     `check_double_bindings` can see them.
     """
-    with open(HOOKS_JSON, encoding="utf-8") as fh:
-        data = json.load(fh)
+    data = read_hook_list(HOOKS_JSON)
     out = []
     for event, groups in data["hooks"].items():
         for group in groups:
@@ -548,8 +548,7 @@ def command_problem(command):
 
 def check_commands():
     """Check every command's form. Returns (failures, examined)."""
-    with open(HOOKS_JSON, encoding="utf-8") as fh:
-        events = json.load(fh)["hooks"]
+    events = read_hook_list(HOOKS_JSON)["hooks"]
     failures = examined = 0
     for event, groups in events.items():
         for hook in (h for group in groups for h in group["hooks"]):

@@ -10,6 +10,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from hook_list import read_hook_list  # noqa: E402
+
 SCRIPT = Path(__file__).resolve().parent / "check-hook-budget.py"
 spec = importlib.util.spec_from_file_location("check_hook_budget", SCRIPT)
 mod = importlib.util.module_from_spec(spec)
@@ -102,7 +105,7 @@ class HookBudget(unittest.TestCase):
 
     def test_every_note_names_a_registered_hook(self):
         hooks_dir = SCRIPT.parent.parent / "hooks"
-        events = json.loads((hooks_dir / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+        events = read_hook_list(hooks_dir / "hooks.json")["hooks"]
         registered = {(hook["script"], event, group.get("matcher", ""))
                       for event, groups in events.items()
                       for group in groups for hook in group["hooks"]}

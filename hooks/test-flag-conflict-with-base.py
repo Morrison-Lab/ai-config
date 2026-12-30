@@ -29,6 +29,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from hook_list import read_hook_list  # noqa: E402
 from git_config_env import isolate_test_process  # noqa: E402
 from shell_fixtures import write_fake_exe  # noqa: E402
 
@@ -442,10 +443,9 @@ def test_budget():
     ok = ok and module._git(["--version"])[0] == 0
     module.evaluate(f"git -C {REPO_CONFLICT} push origin feat/estimand")
     ok = ok and module._deadline is not None
-    with open(os.path.join(ROOT, "hooks", "hooks.json"), encoding="utf-8") as handle:
-        entries = [h for groups in json.load(handle)["hooks"].values()
-                   for group in groups for h in group["hooks"]
-                   if h.get("script") == os.path.basename(HOOK)]
+    listed = read_hook_list(os.path.join(ROOT, "hooks", "hooks.json"))["hooks"]
+    entries = [h for groups in listed.values() for group in groups for h in group["hooks"]
+               if h.get("script") == os.path.basename(HOOK)]
     ok = ok and all(h["timeout"] > module.BUDGET_SECONDS for h in entries)
     print(f"\n{'ok   ' if ok else 'WRONG'} the time budget stops git calls, below the hook's timeout")
     return not ok

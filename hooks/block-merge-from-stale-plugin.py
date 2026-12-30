@@ -189,7 +189,8 @@ def unlisted(live: Path, mine: Path, tool: str) -> set[str]:
 
 def matching_hooks(root: Path, tool: str) -> list[dict]:
     """The installed snapshot's PreToolUse command hooks whose matcher matches *tool*."""
-    spec = json.loads((root / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+    from hook_list import read_hook_list  # a missing module counts as an unreadable list
+    spec = read_hook_list(root / "hooks" / "hooks.json")
     out = []
     for group in spec.get("hooks", {}).get("PreToolUse", []):
         matcher = group.get("matcher") or ""
@@ -302,7 +303,7 @@ def main() -> int:
     if live and os.environ.get("AI_CONFIG_SESSION_ROOT"):  # started by _live.py
         try:
             only = unlisted(live, mine, tool)
-        except (OSError, ValueError) as exc:
+        except (ImportError, OSError, ValueError) as exc:
             print(f"block-merge-from-stale-plugin: hook lists not compared ({exc})", file=sys.stderr)
     if only is not None and not only:
         others = [p for p in others if p != live]

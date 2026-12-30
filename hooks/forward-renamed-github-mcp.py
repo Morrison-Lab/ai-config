@@ -33,8 +33,8 @@ A new guard needs nothing for this: bind it to `mcp__github__...` alone
 
 ## When it cannot do its job
 
-If hooks.json, scripts/lib/hook_matcher.py or scripts/lib/tool_names.py cannot be read, or the transcript
-cannot be copied, a PreToolUse call is denied, since the guards would not run,
+If the hook list, or a module in scripts/lib that this hook imports, cannot be
+read, or the transcript cannot be copied, a PreToolUse call is denied, since the guards would not run,
 or would miss what the transcript says about this server's calls. One forwarded hook
 that crashes or runs out of time is reported on stderr and does not decide the
 call, which is what the harness does with it under the standard name. Input
@@ -65,6 +65,7 @@ _HERE = os.path.dirname(os.path.realpath(__file__))
 _ROOT = os.path.dirname(_HERE)
 sys.path.insert(0, os.path.join(_ROOT, "scripts", "lib"))
 try:
+    from hook_list import read_hook_list
     from hook_matcher import matcher_matches
     from tool_names import standard_github_name, standard_line
     _IMPORT_ERROR = None
@@ -297,10 +298,10 @@ def answer_for(payload, start):
     if standard is None:
         return {}
     try:
-        with open(os.path.join(_HERE, "hooks.json"), encoding="utf-8") as fh:
-            hooks = hooks_to_run(json.load(fh), event, tool, standard)
+        listed = read_hook_list(os.path.join(_HERE, "hooks.json"))
+        hooks = hooks_to_run(listed, event, tool, standard)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
-        return cannot_check(event, tool, f"hooks.json is unreadable ({exc!r})")
+        return cannot_check(event, tool, f"the hook list is unreadable ({exc!r})")
     if not hooks:
         return {}
     cwd = payload.get("cwd")

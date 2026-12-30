@@ -167,6 +167,13 @@ MOCK_FLAT_HOOKS_DEF = {
     }
 }
 
+def copy_hook_list_module(repo):
+    """Give the fake REPO the module that the adapter reads the hook list with."""
+    lib = os.path.join(repo, "scripts", "lib")
+    os.makedirs(lib)
+    shutil.copy2(os.path.join(ROOT, "scripts", "lib", "hook_list.py"), lib)
+
+
 class TestAgyHookAdapter(unittest.TestCase):
     def setUp(self):
         self.assertTrue(os.path.isfile(ADAPTER_SCRIPT), f"Adapter script missing at {ADAPTER_SCRIPT}")
@@ -2075,6 +2082,7 @@ class TestAgyHookAdapter(unittest.TestCase):
             repo_hooks_dir = os.path.join(fake_repo, "hooks")
             os.makedirs(repo_plugins_dir, exist_ok=True)
             os.makedirs(repo_hooks_dir, exist_ok=True)
+            copy_hook_list_module(fake_repo)
 
             config_plugins_dir = os.path.join(fake_config, "plugins")
             os.makedirs(config_plugins_dir, exist_ok=True)
@@ -2303,6 +2311,7 @@ class TestAgyHookAdapter(unittest.TestCase):
             repo_scripts_dir = os.path.join(fake_repo, "scripts")
             os.makedirs(repo_plugins_dir, exist_ok=True)
             os.makedirs(repo_hooks_dir, exist_ok=True)
+            copy_hook_list_module(fake_repo)
             os.makedirs(repo_scripts_dir, exist_ok=True)
             os.makedirs(fake_staging, exist_ok=True)
 

@@ -316,6 +316,7 @@ def check_jsonc_configs() -> Dict[str, Any]:
     candidate_paths: List[Path] = [
         REPO_ROOT / "opencode.json",
         REPO_ROOT / "hooks" / "hooks.json",
+        REPO_ROOT / "hooks" / "run-all.json",
         REPO_ROOT / "plugins" / "ai-config" / "plugin.json",
         REPO_ROOT / "plugins" / "ai-config" / "hooks.json",
         REPO_ROOT / "skills" / "register-oaicopilot-models" / "models-template.jsonc",

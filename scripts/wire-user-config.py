@@ -109,6 +109,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 from ai_config_wiring import (  # noqa: E402
     MARKETPLACE, MARKETPLACE_SOURCE, PLUGIN, ensure_auto_update, is_ai_config,
     splice_block)
+from hook_list import read_hook_list  # noqa: E402
 from plugin_overlap import ai_config_entries  # noqa: E402
 
 GEMINI_LINK = "ai-config-AGENTS.md"
@@ -156,7 +157,7 @@ def write_json(path: Path, data: dict) -> None:
 
 
 def catalog_scripts() -> set[str]:
-    catalog = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+    catalog = read_hook_list(ROOT / "hooks" / "hooks.json")
     return {
         hook["script"]
         for groups in catalog["hooks"].values()

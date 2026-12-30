@@ -37,6 +37,9 @@ import os
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from hook_list import read_hook_list  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 HOOKS_DIR = ROOT / "hooks"
 HOOKS_JSON = HOOKS_DIR / "hooks.json"
@@ -198,8 +201,7 @@ def load_registered_hooks(hooks_json_path: Path) -> dict[str, list[tuple[str, st
     if not hooks_json_path.is_file():
         return {}
     try:
-        with open(hooks_json_path, encoding="utf-8") as fh:
-            data = json.load(fh)
+        data = read_hook_list(hooks_json_path)
     except (json.JSONDecodeError, OSError):
         return {}
     out: dict[str, list[tuple[str, str]]] = {}

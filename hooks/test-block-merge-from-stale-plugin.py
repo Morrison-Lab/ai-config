@@ -33,6 +33,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "lib"))
+from hook_list import read_hook_list  # noqa: E402
+
 HOOK = Path(sys.argv[1] if len(sys.argv) > 1 else
             os.path.join(os.path.dirname(__file__), "block-merge-from-stale-plugin.py"))
 
@@ -173,9 +176,11 @@ try:
 
     # 12. The hook copied alone, so its sibling cannot be imported: the
     # coarse merge test still runs the installed gates (fail closed).
-    lone = tmp / "lone"
-    lone.mkdir()
+    lone, lib = tmp / "lone" / "hooks", tmp / "lone" / "scripts" / "lib"
+    lone.mkdir(parents=True)
+    lib.mkdir(parents=True)
     shutil.copy(HOOK, lone / HOOK.name)
+    shutil.copy(HOOK.parent.parent / "scripts" / "lib" / "hook_list.py", lib)
     base, root = case("c12", [("mcp__github__.*", [("gate-b.py", DENY)])], MCP_MERGE)
     env = dict(os.environ, AI_CONFIG_PLUGINS_DIR=str(base), AI_CONFIG_SELF_ROOT=str(stale))
     proc = subprocess.run([sys.executable, str(lone / HOOK.name)],
@@ -185,6 +190,15 @@ try:
     d, reason, _ = decision(out)
     check("12 sibling unavailable: merge still gated", d == "deny" and "gate-b.py" in reason,
           f"{proc.returncode} {out} {proc.stderr[-300:]}")
+    (lib / "hook_list.py").unlink()
+    proc = subprocess.run([sys.executable, str(lone / HOOK.name)],
+                          input=json.dumps(dict(MCP_MERGE, cwd=str(tmp))),
+                          capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", env=env, timeout=120)
+    out = json.loads(proc.stdout) if proc.stdout.strip() else None
+    d, reason, _ = decision(out)
+    check("12b no way to read the hook list: the merge is refused",
+          d == "deny" and "could not be run" in reason, f"{proc.returncode} {out}")
 
     # 13. A slow first gate uses the whole budget: the second is reported as
     # not reached, and the merge is refused.
@@ -234,7 +248,7 @@ try:
 
     # 14. The repo's own hooks.json registers this hook for both merge
     # surfaces, with the script field matching_hooks uses to skip itself.
-    spec = json.loads((HOOK.parent / "hooks.json").read_text(encoding="utf-8"))
+    spec = read_hook_list(HOOK.parent / "hooks.json")
     groups = [part for g in spec["hooks"]["PreToolUse"]
               for part in str(g.get("matcher")).split("|")
               if any(h.get("script") == HOOK.name for h in g.get("hooks", []))]

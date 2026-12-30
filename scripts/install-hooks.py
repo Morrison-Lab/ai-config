@@ -91,6 +91,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from plugin_overlap import enabled_ai_config_plugins  # noqa: E402
+from hook_list import read_hook_list  # noqa: E402
 from hook_matcher import fast_path_names  # noqa: E402
 import hook_paths as hp  # noqa: E402
 from hook_paths import check_settings  # noqa: E402
@@ -116,7 +117,7 @@ def load_manifest() -> list[dict]:
     if not MANIFEST.is_file():
         sys.exit(f"FATAL: manifest not found at {MANIFEST}")
     try:
-        data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        data = read_hook_list(MANIFEST)
     except json.JSONDecodeError as exc:
         sys.exit(f"FATAL: {MANIFEST} is not valid JSON: {exc}")
     hooks = data.get("hooks")

@@ -55,7 +55,6 @@ Usage:
 Exit codes: 0 clean, 1 violations or stale baseline entries, 2 error.
 """
 import argparse
-import json
 import re
 import shutil
 import subprocess
@@ -63,6 +62,9 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from hook_list import read_hook_list  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 BASELINE = REPO / "scripts" / "stop-hook-shapes-baseline.txt"
@@ -76,7 +78,7 @@ SKIP = re.compile(r"transcript-shapes-skip:\s*(post_message|antigravity)\s*--\s*
 
 def stop_hooks(repo):
     """Hook script names registered under Stop in hooks/hooks.json."""
-    data = json.loads((repo / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+    data = read_hook_list(repo / "hooks" / "hooks.json")
     names = set()
     for group in data.get("hooks", {}).get("Stop", []):
         for entry in group.get("hooks", []):

@@ -13,8 +13,9 @@
 # WARNING: do not use "no" yet. On 2026-12-30 a new thread whose only copy was
 # the marketplace one, with 359 hooks, refused every tool call (ai-config#7648).
 # Once the list is shorter, try "no" in a separate environment first: start a
-# thread there, and check that it still runs tools after a worker restart. A Setup script cannot read the environment's saved
-# variables, so the choice is a line in this file.
+# thread there, and check that it still runs tools after a worker restart.
+# A Setup script cannot read the environment's saved variables, so the choice
+# is a line in this file.
 # If the sync delivers ai-config later, refresh-stale-plugin-pin-cloud.py removes
 # the marketplace copy at the next session start.
 account_syncs_ai_config=yes

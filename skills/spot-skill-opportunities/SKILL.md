@@ -75,6 +75,7 @@ a **dedicated, read-only fan-out worker** a heavy skill's per-item step needs
 - **`skill-builder`** — the construction step this hands off to. This skill
   never scaffolds a `SKILL.md` itself; it only recognizes the need and routes
   there.
+- **[`automate-everything`](../automate-everything/SKILL.md)** --- builds the script, check or workflow when the repeated work needs no judgment.
 - **`agent-builder`** — the construction step for the fan-out-worker case:
   when the recurring pattern is a dedicated read-only subagent for a heavy
   skill's per-item step, rather than a new user-invocable workflow.

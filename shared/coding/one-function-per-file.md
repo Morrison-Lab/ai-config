@@ -19,6 +19,9 @@ for the mapping between a function and its file:
   test module that does one job may keep the helpers only it calls.
   Move a helper to `scripts/lib/` as soon as a second file needs it.
   R code gets no such exemption.
+  gha's `check-one-function-per-file` cannot recognize such a file,
+  so where a repository runs it, put its marker near the top of the file:
+  `# check-one-function-per-file: allow-multiple`.
   (Ezra, 2026-12-30,
   [ai-config#2990](https://github.com/Morrison-Lab/ai-config/issues/2990).)
 

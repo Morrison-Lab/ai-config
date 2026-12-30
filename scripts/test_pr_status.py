@@ -255,6 +255,13 @@ check("bot_reviews_at_head: only a bot's live review of the head", pr_status.bot
 ], HEAD) == ["copilot[bot]"])
 
 
+out_of_quota = dict(review("copilot[bot]", "COMMENTED", "T", kind="Bot"),
+                    body="Copilot was unable to review this pull request because the user who "
+                         "requested the review has reached their quota limit.")
+check("bot_reviews_at_head: an out-of-quota notice is no review",
+      pr_status.bot_reviews_at_head([out_of_quota], HEAD) == [])
+
+
 def asked(at, body="/review", association="MEMBER", login="ann"):
     return {"created_at": at, "body": body, "author_association": association, "user": {"login": login}}
 

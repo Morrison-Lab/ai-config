@@ -166,6 +166,10 @@ but it does not stop anyone from merging it into the base branch after that bran
 and then its commits never reach `main` (the case is at the end of step 4).
 A draft does not start the review bot, so request each review yourself.
 
+If the base PR also points forward to the stacked one, write "Merge this before #<N>", never "Merge #<N> right after this one":
+the clean check reads the second form as a prerequisite and blocks the base PR
+([`surface-merge-order`](../../shared/workflow/surface-merge-order.md)).
+
 If the dependent work is being opened up front per
 [`pr-on-claim`](../../shared/workflow/pr-on-claim.md), open it from an empty
 commit exactly as that fragment describes, just with `--base <base-branch>`

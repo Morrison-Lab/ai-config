@@ -43,6 +43,24 @@ CASES = [
     # Only a github.com run or checks page counts.
     ("See https://example.com/runs/3: the job failed.", True),
     ("See https://example.com/actions/runs/3: the `build` job failed.", True),
+    # A cluster batch job is not a CI job (ai-config#7782), unless a CI word is near.
+    ("I raised the setup job's time limit to an hour, because setup on shiva took 24 minutes.", False),
+    ("Slurm started the `fit` job.", False),
+    ("I ran `sbatch fit.sh`, and the job is waiting.", False),
+    ("The setup job failed in CI.", True),
+    ("The setup job failed in CI on shiva.", True),
+    ("The Slurm workflow's `setup` job failed.", True),
+    ("I ran it on shiva.\n\nThe `validate` job failed.", True),
+    ("I raised the setup job's time limit to an hour.", True),
+    ("The setup job on Condor took 24 minutes.", False),
+    # A link's address is not a CI word.
+    ("The setup job on shiva took 24 minutes ([script](https://github.com/O/R/blob/main/s.sh)).", False),
+    ("The checks ran on shiva and the setup job failed.", True),
+    ("The setup job from Actions ran on shiva.", True),
+    ("GitHub shows the setup job on shiva as red.", True),
+    ("GitLab shows the setup job on shiva as red.", True),
+    ("The setup job for my PR ran on shiva.", True),
+    ("The setup job for my pull request ran on shiva.", True),
     # A PR link alone does not say which job.
     ("The `build` job on [#12](https://github.com/O/R/pull/12) is red.", True),
     # A link in another paragraph does not cover this one.

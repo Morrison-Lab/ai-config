@@ -27,10 +27,14 @@ What counts, per paragraph or list item:
     require-model-choice check", or its file name in backticks) or its
     `Model-fit:` line is about a hook, which has no run to link
     (ai-config#6913), so it is removed first.
+  - A paragraph that names a cluster scheduler, one of its commands or a lab
+    cluster (Slurm, `sbatch`, HTCondor, shiva) and holds no CI word is about a
+    batch job, which has no run to link (ai-config#7782), so it passes.
   - Fenced code is removed first. Inline code is kept as a placeholder, so a
     backticked check name still counts.
   Known misses, left to the adversarial-reviewer audit: a job named with no
-  noun ("validate is still running", "the lint step"), and "CI is red".
+  noun ("validate is still running", "the lint step"), "CI is red", and a CI job
+  that shares a paragraph with a cluster name and no CI word.
 ALLOW_UNLINKED_CI_MENTION=1 overrides. Fails open on any parse trouble.
 """
 import json
@@ -74,6 +78,13 @@ JOB_LINK = re.compile(
 # A page listing all of a PR's or commit's checks: enough for a general mention.
 CHECKS_PAGE = re.compile(rf"{GH}/(?:pull/\d+/checks|commit/[0-9a-f]+/checks)", re.I)
 
+# Words that make a paragraph about a cluster batch job, unless it holds a CI word too.
+CLUSTER = re.compile(
+    r"\b(?:slurm|sbatch|srun|squeue|sacct|scancel|(?:ht)?condor|condor_\w+|shiva|mercury)\b", re.I)
+CI_WORD = re.compile(r"\b(?:CI|workflows?|checks?|actions|github|gitlab|pull requests?|PRs?)\b", re.I)
+
+URL = re.compile(r"https?://[^\s)>\]]+")
+
 HOOK_DIR = Path(__file__).resolve().parent
 # A code span or a hyphenated word followed by "check": the text a hook's name
 # can sit in. is_hook() decides whether it does.
@@ -93,6 +104,8 @@ def unlinked_mention(text: str):
     text = FENCE.sub(" ", text.replace("\r\n", "\n"))
     text = HOOK_CHECK.sub(lambda m: "hook" if is_hook(m.group(2)) else m.group(0), text)
     for unit in UNIT_BREAK.split(text):
+        if CLUSTER.search(unit) and not CI_WORD.search(URL.sub("", unit)):
+            continue
         masked = INLINE_CODE.sub(CODE, unit)
         named = NAMED.search(masked)
         if named and not JOB_LINK.search(unit):

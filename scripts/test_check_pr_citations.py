@@ -6,6 +6,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parent / "check-pr-citations.py"
 spec = importlib.util.spec_from_file_location("check_pr_citations", SCRIPT)
@@ -145,29 +146,6 @@ def test_self_hedge_expires_on_merge(tmp_path):
     assert "expires-on-merge" not in run(root, {}, "--self", "51")
 
 
-if __name__ == "__main__":
-    import tempfile
-    import traceback
-
-    failed = 0
-    names = [n for n in sorted(globals()) if n.startswith("test_")]
-    for name in names:
-        fn = globals()[name]
-        try:
-            if fn.__code__.co_argcount:
-                with tempfile.TemporaryDirectory() as d:
-                    fn(Path(d))
-            else:
-                fn()
-            print(f"ok   {name}")
-        except Exception:
-            failed += 1
-            print(f"FAIL {name}")
-            traceback.print_exc()
-    print(f"\n{len(names) - failed} passed, {failed} failed")
-    sys.exit(1 if failed else 0)
-
-
 def test_missing_number_fails(tmp_path):
     root = make_repo(tmp_path, "See ai-config#3439 and [#8](https://github.com/o/r/issues/8).\n")
     sf = tmp_path / "states.json"
@@ -193,13 +171,36 @@ def test_cited_numbers_forms():
     assert got("`#226`, \"#227\", [a section](page.html#12) and &#39;") == set()
 
 
-def test_live_state(monkeypatch):
+def test_live_state():
     def answer(table):
-        monkeypatch.setattr(mod, "gh_read", lambda path, jq: table[path])
-        return mod.live_state("o/r", 1)
+        with mock.patch.object(mod, "gh_read", lambda path, jq: table[path]):
+            return mod.live_state("o/r", 1)
     gone = ("", "gh: Not Found (HTTP 404)")
     assert answer({"repos/o/r/issues/1": ("merged", "")}) == "merged"
     assert answer({"repos/o/r/issues/1": gone, "repos/o/r": ("o/r", "")}) == "missing"
     assert answer({"repos/o/r/issues/1": gone, "repos/o/r": gone}) == "issue"
     assert answer({"repos/o/r/issues/1": ("", "gh: gone (HTTP 410)")}) == "missing"
     assert answer({"repos/o/r/issues/1": ("", "secondary rate limit (HTTP 403)")}) == "error"
+
+
+if __name__ == "__main__":
+    import tempfile
+    import traceback
+
+    failed = 0
+    names = [n for n in sorted(globals()) if n.startswith("test_")]
+    for name in names:
+        fn = globals()[name]
+        try:
+            if fn.__code__.co_argcount:
+                with tempfile.TemporaryDirectory() as d:
+                    fn(Path(d))
+            else:
+                fn()
+            print(f"ok   {name}")
+        except Exception:
+            failed += 1
+            print(f"FAIL {name}")
+            traceback.print_exc()
+    print(f"\n{len(names) - failed} passed, {failed} failed")
+    sys.exit(1 if failed else 0)

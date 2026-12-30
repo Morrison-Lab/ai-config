@@ -126,6 +126,10 @@ Commit before you run them, since a check that compares two commits, such as `ch
 
 Then render the page to every format the site builds, and read the rendered output against the prose. A renamed heading changes its anchor: grep the repository for the old `#slug` before pushing. Checks are diff-scoped. Do not sweep other pages (AGENTS.md, “No sweeps for new rules by default”).
 
+Before the PR opens, confirm:
+
+For each definition I added or edited: does each quantity have a symbol, do later definitions use it, and is its kind named exactly and linked? Report any exemption: [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition).
+
 ### 7. Ship
 
 - Small PRs: at most 40 files and 1200 lines. A pure movement PR is exempt. Content and infrastructure never share one. Split a large page into stacked PRs (`stack-prs`).

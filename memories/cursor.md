@@ -198,8 +198,15 @@ The heading check still passes.
 (`REVIEWED_COMMIT` requires 7-40 hex characters,
 so a literal placeholder yields no fingerprint and gate 3 refuses).
 A restatement that already carries a real HEAD-matching sha
-is not closed by that regex
+passes that regex.
+`scripts/cursor-self-review-check.py verdict` refuses it:
+a clean verdict also needs the line
+`No actionable findings identified.`
+and a clean `review-data` payload whose full `commit_sha`
+matches the fingerprint
 ([#2343](https://github.com/Morrison-Lab/ai-config/issues/2343)).
+Run that script rather than calling `parse_report()` by hand,
+which skips both checks.
 The recovered transcript file is the instrument.
 A decoder reads `transcript.json` whose path contains
 the `cloudAgentBcId`, writes that last non-empty assistant `text`
@@ -490,7 +497,8 @@ Say in the reply that the carve-out was used.
    A last assistant message that restates the brief's
    required shape is not a report; refuse it.
    The heading check and `parse_report` do not refuse a
-   restatement that already carries a real HEAD-matching sha
+   restatement that already carries a real HEAD-matching sha;
+   `scripts/cursor-self-review-check.py verdict` does
    ([#2343](https://github.com/Morrison-Lab/ai-config/issues/2343)).
    Carve-out: skip (no report to parse;
    do not refuse for lack of a verdict).

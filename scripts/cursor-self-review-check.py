@@ -17,6 +17,10 @@ Two subcommands:
       fingerprint. --transcript takes a Cursor Cloud `batch-fetch-details`
       transcript JSON and extracts the last assistant text (already a
       markdown string; it is NOT double-decoded -- memories/cursor.md).
+      A clean verdict passes only as a finished report, which carries the
+      reviewer's no-findings sentence and a clean `review-data` payload for
+      the same commit. A plan that restates the brief's headings above a real
+      HEAD sha has neither (ai-config#2343).
 
   gates    --recorded-head SHA --recorded-branch NAME
            [--remote origin] [--refspec HEAD] [-C DIR] [--skip-dry-run]
@@ -44,6 +48,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from review_payload import extract_structured_review, payload_is_clean  # noqa: E402
 
 USAGE_EXIT = 2
 
@@ -119,6 +126,36 @@ def _missing_report_headings(body: str) -> list[str]:
     return missing
 
 
+NO_FINDINGS = re.compile(
+    r"(?m)^[ \t]*(?:[-*+][ \t]+)?[*_`]{0,3}No actionable findings identified\.?"
+    r"[*_`]{0,3}[ \t]*$"
+)
+
+
+def _unfinished_clean_report(body: str) -> str | None:
+    """Why a body that reads as clean is not a finished review, or None.
+
+    The headings, the verdict line and the fingerprint are all in the brief or
+    one `git rev-parse HEAD` away, so a plan can carry them before any review
+    ran (ai-config#2343). The reviewer contract
+    (`.claude/agents/adversarial-reviewer.md`) also makes a finished clean
+    review state its result twice: as an exact sentence on a line of its own
+    and as a `review-data` payload. This reads text only, so it cannot tell a
+    review from a false claim to have done one.
+    """
+    if not NO_FINDINGS.search(body):
+        return "no line says `No actionable findings identified.`"
+    payload = extract_structured_review(body)
+    if payload is None:
+        return "no readable review-data payload"
+    if not payload_is_clean(payload):
+        return "the review-data payload is not clean"
+    sha = str(payload.get("commit_sha") or "").lower()
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        return "the payload's commit_sha is not a full 40-character sha"
+    return None  # parse_report already read its fingerprint from this payload
+
+
 def cmd_verdict(args) -> int:
     if bool(args.report) == bool(args.transcript):
         die("pass exactly one of --report or --transcript")
@@ -188,6 +225,12 @@ def cmd_verdict(args) -> int:
 
     if verdict != "clean":
         print("REFUSE: verdict is not clean")
+        return 1
+
+    unfinished = _unfinished_clean_report(body)
+    if unfinished:
+        print(f"REFUSE: not a finished report -- {unfinished} "
+              "(a plan that quotes HEAD's sha lands here)")
         return 1
 
     print("PASS: clean verdict at the expected head"

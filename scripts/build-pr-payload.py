@@ -683,7 +683,7 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str, mwr: bool = False
     else:
         payload["pr_files"] = [
             {"filename": f.get("filename") or "",
-             "status": f.get("status"),
+             "changes": f.get("changes"),
              **({"previous_filename": f["previous_filename"]}
                 if f.get("previous_filename") else {}),
              **({"patch": f.get("patch")} if crossref_drift.is_source(f.get("filename")) else {})}
@@ -767,7 +767,8 @@ def compact_compare(compare: Any) -> Dict[str, Any]:
     return {
         "ahead_by": compare.get("ahead_by"),
         "files": [{"filename": f.get("filename") or "",
-                   **({"status": f.get("status"), "patch": f.get("patch")}
+                   **({"status": f.get("status"), "changes": f.get("changes"),
+                       "patch": f.get("patch")}
                       if (f.get("filename") or "").startswith(".github/workflows/")
                       or crossref_drift.is_source(f.get("filename"))
                       else {})}

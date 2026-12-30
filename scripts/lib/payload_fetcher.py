@@ -381,7 +381,7 @@ class PayloadFetcher:
             if any("patch" in part for part in options):
                 # The checker's read of the patches (gha#3230): one JSON object
                 # per line. Bare paths carry no patch to read.
-                if not all(isinstance(f, dict) and "status" in f for f in files):
+                if not all(isinstance(f, dict) and "changes" in f for f in files):
                     raise PayloadError("payload 'pr_files' holds no patches. "
                                        "Rebuild it with build-pr-payload.py.")
                 return "\n".join(json.dumps(f) for f in files)

@@ -1902,12 +1902,12 @@ def pr_file_entries(pr) -> List[List[str]]:
 
 
 def pr_file_patches(pr) -> List[dict]:
-    """Each file the PR changes, with its `filename`, `status` and `patch`.
+    """Each file the PR changes, with its `filename`, `changes` and `patch`.
 
     Raises RuntimeError or PayloadError when the list cannot be read.
     """
     raw = fetch(["gh", "api", f"repos/{pr.repo}/pulls/{pr.pr_num}/files",
-                 "--paginate", "--jq", ".[] | {filename, status, patch}"])
+                 "--paginate", "--jq", ".[] | {filename, changes, patch}"])
     return [json.loads(line) for line in str(raw or "").splitlines() if line.strip()]
 
 

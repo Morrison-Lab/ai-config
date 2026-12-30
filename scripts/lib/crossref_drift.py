@@ -6,12 +6,13 @@ both pull requests were green, but the site build failed once both had merged.
 
 `base_clashes` compares two diffs that start at the same merge base:
 what the base branch gained since then, and what the pull request changes.
-Each diff is a list of GitHub file entries (`filename` and `patch`).
+Each diff is a list of GitHub file entries (`filename`, `changes` and `patch`).
 A diff removes an id when it deletes its definition and adds no other one,
 so a moved div, or an old id kept in `aliases="..."`, counts as neither.
 
 Only Quarto and R Markdown sources are read. A `.md` file is often
 documentation, where `{#def-x}` is an example rather than a definition.
+Only ids with one of Quarto's own prefixes, listed in `_ID`, are read.
 """
 
 import re
@@ -63,8 +64,9 @@ def id_changes(entries: List[dict]) -> IdChanges:
             continue
         patch = entry.get("patch")
         if not patch:
-            # GitHub gives no patch for a very large diff, or for a pure rename.
-            if entry.get("status") != "renamed":
+            # GitHub gives no patch when no line changed, as in a pure rename,
+            # or when the diff is very large. Only `changes: 0` tells them apart.
+            if entry.get("changes") != 0:
                 unread.append(name)
             continue
         for line in patch.splitlines():

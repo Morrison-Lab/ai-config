@@ -660,7 +660,8 @@ def test_fetch_payload_integration():
             if compare_fail:
                 raise RuntimeError("HTTP 502")
             return {"ahead_by": 2, "commits": [{"sha": "x"}],
-                    "files": [{"filename": ".github/workflows/v.yml", "status": "modified", "patch": "+x"}]}
+                    "files": [{"filename": ".github/workflows/v.yml", "status": "modified",
+                               "changes": 1, "patch": "+x"}]}
         if endpoint.endswith("/status"):
             status_calls.append((endpoint, envelope))
             if compare_fail:
@@ -690,7 +691,8 @@ def test_fetch_payload_integration():
                 check("fetch_payload carries a compact base_compare (ai-config#2982)",
                       payload.get("base_compare") == {
                           "ahead_by": 2,
-                          "files": [{"filename": ".github/workflows/v.yml", "status": "modified", "patch": "+x"}]})
+                          "files": [{"filename": ".github/workflows/v.yml", "status": "modified",
+                                     "changes": 1, "patch": "+x"}]})
                 head, base = PR_RAW["head"]["sha"], PR_RAW["base"]["ref"]
                 check("fetch_payload compares head...base, in that order",
                       compare_calls and compare_calls[-1].endswith(f"/compare/{head}...{base}"))

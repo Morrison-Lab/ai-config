@@ -40,8 +40,8 @@ def check(name, cond):
         print(f"FAIL: {name}")
 
 
-def entry(*lines, name="a.qmd", status="modified"):
-    return {"filename": name, "status": status,
+def entry(*lines, name="a.qmd"):
+    return {"filename": name, "changes": len(lines),
             "patch": "\n".join(["@@ -1,2 +1,2 @@", *lines])}
 
 
@@ -66,11 +66,13 @@ check("code, other sites, email, context and deleted lines are not citations",
       not got.cited and not got.added and not got.removed)
 got = cd.id_changes([entry("+::: {#def-x} @def-y", name="NOTES.md")])
 check("a .md file is not read", not got.added and not got.cited)
-got = cd.id_changes([{"filename": "big.qmd", "status": "modified"},
-                     {"filename": "moved.qmd", "status": "renamed"},
-                     {"filename": "x.png", "status": "added"}])
+got = cd.id_changes([{"filename": "big.qmd", "status": "modified", "changes": 9000},
+                     {"filename": "moved.qmd", "status": "renamed", "changes": 0},
+                     {"filename": "moved-and-edited.qmd", "status": "renamed", "changes": 9000},
+                     {"filename": "unknown.qmd"},
+                     {"filename": "x.png", "status": "added", "changes": 0}])
 check("a source with no patch is listed, a pure rename or a picture is not",
-      got.unread == ["big.qmd"])
+      got.unread == ["big.qmd", "moved-and-edited.qmd", "unknown.qmd"])
 
 
 def drift(base_files, pr_files):
@@ -109,7 +111,7 @@ check("the PR defines the id it cites: clean", ok and not issues)
 ok, issues, _ = drift([RENAME], None)
 check("an unreadable PR diff says so and does not block",
       ok and len(issues) == 1 and issues[0].startswith("NOTE") and "not checked" in issues[0])
-ok, issues, _ = drift([{"filename": "big.qmd", "status": "modified"}], [CITE])
+ok, issues, _ = drift([{"filename": "big.qmd", "changes": 9000}], [CITE])
 check("a source with no patch is a NOTE", ok and issues[0].startswith("NOTE") and "big.qmd" in issues[0])
 ok, issues, calls = drift([{"filename": "x.py", "status": "modified", "patch": "+x"}], [CITE])
 check("a base diff with no ids costs no second read",
@@ -121,7 +123,7 @@ compact = builder.compact_compare({"ahead_by": 1, "files": [
 check("compact_compare keeps the patch of a source and drops a script's",
       compact["files"][0].get("patch") == RENAME["patch"] and "patch" not in compact["files"][1])
 COMMAND = ["gh", "api", f"repos/{REPO}/pulls/7/files", "--paginate", "--jq",
-           ".[] | {filename, status, patch}"]
+           ".[] | {filename, changes, patch}"]
 answer = PayloadFetcher({"pr_files": [CITE]})(COMMAND)
 check("the payload answers the read of the patches", json.loads(answer) == CITE)
 with patch.object(checker, "fetch", side_effect=PayloadFetcher(

@@ -36,6 +36,9 @@ Step 2's reuse check is the part that gets skipped when the skill is not invoked
 `hooks/no-ai-config-edit-before-cai-skill.py` denies a write or a commit in an ai-config checkout until it is.
 
 - **Do:** say in the first reply to a `cai:` message which mechanism the rule is going into and that its PR comes this turn, alongside any immediate fix.
+- **Do:** ask of the `cai:` itself "why didn't I think of that already?", and put the answer in the reply as the check that [`ask-it-yourself-first`](../../shared/workflow/ask-it-yourself-first.md#ask-it-of-every-idea-or-correction-whoever-it-comes-from) gives, opening "Should I have thought of this myself?".
+  A Yes means a rule or check should have raised the idea first, and the PR fixes that rule or check too.
+  `hooks/require-self-question-check.py` denies a project-thread post that lacks the check ([ai-config#7775](https://github.com/Morrison-Lab/ai-config/issues/7775)).
 - **Don't:** answer only the immediate fix and route the rule silently.
   Ezra, 2026-11-24, after a reply that only said TeX was being installed: "then why didn't you say you were going to do it in your original response to my original `cai: ` comment?"
   The user cannot tell a rule was heard from a reply that never names it.

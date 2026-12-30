@@ -46,6 +46,17 @@ colon, "with" or "as" right after the failure) and the failure is not under an
 "if". Ezra had to ask why three times that day. Only the cause is checked: why it
 was not prevented, and what prevents it now, are prose the reviewer reads.
 
+It treats a correction or a `cai:` the same way (ai-config#7775: "anytime you get
+an idea or correction from any other source, ask yourself 'why didn't I think of
+that already?'"). When the user's words hold no question but match the correction
+matcher of remind-encode-user-correction.py, it reminds. When the matched
+sentence is also a `cai:` or a complaint an instruction does not make (STRONG),
+it records that sentence, and the post owes "Should I have thought of this
+myself?" in the same form. The other patterns of that matcher also match
+ordinary instructions ("for the second time"), so they only remind. An idea given
+as a plain instruction carries no such wording, so the reviewer covers it, as it
+covers ideas and corrections from reviewers, CI, hooks, other threads and documents.
+
 A terminal reply is not a tool call, so there only the reminder and the reviewer
 apply. Whether the Yes or No is honest is the reviewer's to judge.
 ALLOW_NO_SELF_QUESTION_CHECK=1 overrides. Fails open on a missing helper or an
@@ -157,6 +168,8 @@ YES_FORM = ("Should I have asked myself this?\nYes: <the sign I missed>.\nI will
             "I <added, changed or requested> <what> in [<the name of the rule, check or issue>](<link>).\n"
             "<That rule, hook, check or issue> will <do what: how it raises the question>.\n<It works now, or what it still waits for>.")
 FORM = f"{NO_FORM}\n\nor, with Partly in place of Yes where it fits,\n\n{YES_FORM}"
+# A correction or an idea is not a question, so its check names thinking of it.
+THOUGHT_FORM = FORM.replace("Should I have asked myself this?", "Should I have thought of this myself?")
 # The texts live in hooks/messages/ (shared/coding/prose-in-files.md).
 MESSAGES = os.path.join(HERE, "messages", "require-self-question-check-{name}.md")
 FALLBACK = "In the reply that answers the user's question, say:\n\n{form}\n\nWhen you report a failure, say what caused it."
@@ -329,23 +342,84 @@ def deny(reason):
         "permissionDecisionReason": "[hook: require-self-question-check] " + reason}})
 
 
+# The correction matcher was built for a reminder, and some of its patterns match
+# ordinary instructions ("for the second time", "you did that ... again"). Only
+# these, which an instruction does not use, make the post owe a check; the rest
+# only remind.
+STRONG = re.compile(
+    r"^\s*cai\s*:|\btold\s+you\b|\brepeat(?:ing|ed)?\s+myself\b|\bremind(?:ing)?\s+you\b"
+    r"|\byou\s+keep\s+(?:forgetting|ignoring|missing)\b|\byou\b[^.?!\n]{0,40}\bsame\s+mistakes?\b"
+    r"|\bnot\s+what\s+I\s+(?:asked|meant|said)\b|\byou\s+(?:misread|misunderstood|misinterpreted)\b",
+    re.I | re.M)
+# A sentence ends at a mark followed by space, so a URL does not cut it (asked() splits
+# the same way), and not after "e.g." or "i.e." (asked() still splits there).
+SENTENCE_END = re.compile(r"(?<!\be\.g\.)(?<!\bi\.e\.)(?<=[.!?])\s+|\n", re.I)
+
+
+def correction_said(words, found):
+    """The whole sentence or line of the user's words that holds this match."""
+    start = max((end.end() for end in SENTENCE_END.finditer(words, 0, found.start())), default=0)
+    after = SENTENCE_END.search(words, found.end())
+    return " ".join(words[start:after.start() if after else len(words)].split())
+
+
+def correction_in(words, matcher):
+    """The sentence of a correction in the user's words, and whether the post owes its check, or None.
+
+    The strong patterns are searched over the whole text first, so a weak match on
+    an earlier line does not hide a later `cai:`. A strong match other than `cai:`
+    counts only when the reminder's matcher fires in the same sentence, so a bare
+    "told you" in an ordinary sentence ("I was told you need it") is no correction,
+    even beside a weak match elsewhere.
+    """
+    if not matcher.search(words):
+        return None
+    for strong in STRONG.finditer(words):
+        said = correction_said(words, strong)
+        if strong.group(0).lower().lstrip().startswith("cai") or matcher.search(said):
+            return said, True
+    return correction_said(words, matcher.search(words)), False
+
+
 def on_prompt(payload, status, correction):
     """Record a question and return the reminder, or None."""
     words = users_words(str(payload.get("prompt") or ""), correction.typed_text)
     question = asked(words, status.REQUEST)
+    kind, owes = "question", True
     if not question:
-        return None
+        found = correction_in(words, correction.MATCHER)
+        if not found:
+            return None
+        (question, owes), kind = found, "correction"
     from transcript_meta import is_project_session
-    path = owed_path(payload) if is_project_session() else ""
+    path = owed_path(payload) if is_project_session() and owes else ""
     if path:
         from call_ledger import private_opener
         try:
             os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
             with open(path, "w", encoding="utf-8", opener=private_opener) as fh:
-                fh.write(question[:200])
+                json.dump({"kind": kind, "text": question[:200]}, fh)
         except OSError as exc:
             print(f"require-self-question-check: {exc}; only reminding", file=sys.stderr)
+    if kind == "correction":
+        return message("remind-correction", form=THOUGHT_FORM, said=question[:200])
     return message("remind")
+
+
+def read_owed(path):
+    """What the user said that is owed a check, and whether it was a question or a correction.
+
+    A record written before ai-config#7775 holds the question's text alone.
+    """
+    with open(path, encoding="utf-8") as fh:
+        raw = fh.read()
+    try:
+        owed = json.loads(raw)
+    except ValueError:
+        return raw, "question"
+    if not isinstance(owed, dict):
+        return raw, "question"
+    return str(owed.get("text") or ""), str(owed.get("kind") or "question")
 
 
 def on_post(payload, correction):
@@ -369,9 +443,10 @@ def on_post(payload, correction):
         return None
     elif kind == "progress" or (kind == "needs_you" and re.search(r"\?(?=[\s*_)]|$)", CHECK.sub(" ", prose))):
         return None
-    with open(path, encoding="utf-8") as fh:
-        question = fh.read()
-    return deny(message("deny", question=question, problem=problem))
+    said, owed = read_owed(path)
+    if owed == "correction":
+        return deny(message("deny-correction", said=said, problem=problem, form=THOUGHT_FORM))
+    return deny(message("deny", question=said, problem=problem))
 
 
 def after_post(payload):

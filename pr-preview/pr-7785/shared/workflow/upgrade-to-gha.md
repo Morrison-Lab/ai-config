@@ -82,7 +82,7 @@ Filing is not gated on approval, per [`report-mistakes-proactively`](report-mist
 
 `@v1` was frozen at the pre-`2.0.0` snapshot, so the recommended major tag varies by workflow rather than defaulting to one answer.
 Measured 2026-08-24: most capabilities want `@v2`, and three --- `summary`, `bump-submodule`, and `sync-shared-fragments` --- remain current at `@v1`.
-That split moves as capabilities are added, so read gha's README "Versioning" section for the current one rather than copying a tag from a neighbouring caller, and never reference `@main` from a consumer.
+That split moves as capabilities are added, so read gha's [Versioning page](https://morrison-lab.github.io/gha/versioning.html) for the current one rather than copying a tag from a neighbouring caller, and never reference `@main` from a consumer.
 
 ## Read the migration hazards before writing the stub
 
@@ -171,7 +171,7 @@ it is a repo whose CI has not been written yet.
 Every new repo gets these gha-backed callers, whatever the repo's purpose, because none of them depends on the repo having any particular language or build system:
 
 - `claude-review.yml` + `claude-bot.yml` --- the AI review and agent-dispatch pair, pinned per `claude-code-review.yml`'s and `claude.yml`'s own reference pages (`@v3` as of this writing;
-  read gha's README Versioning section rather than copying that number).
+  read gha's [Versioning page](https://morrison-lab.github.io/gha/versioning.html) rather than copying that number).
 - `check-secrets.yml` --- the gitleaks history scan.
 - `check-junk-files.yml` --- tracked OS/editor detritus.
 - `check-typos.yml` --- misspellings on the lines a PR adds.

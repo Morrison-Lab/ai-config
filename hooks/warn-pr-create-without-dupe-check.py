@@ -146,7 +146,8 @@ Any parse trouble, an unreadable transcript, or a missing transcript path all
 return 0 silently. A reminder that cannot establish its own precondition must
 not fire --- see `fail-fast.md` on making a fallback explicit and bounded.
 """
-import argparse
+import contextlib
+import io
 import json
 import os
 import re
@@ -171,14 +172,15 @@ except ImportError as _exc:  # broken install: miss the `gh api` forms only
 
     command_lists_prs = command_creates_pr
 try:
+    from issue_lookup_args import parse_args
     from shellcmd import simple_commands, strip_env, without_redirections
 except ImportError as _exc:  # broken install: a run of find-filed-issue.py is not seen
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/shellcmd.py ({_exc})", file=sys.stderr)
+    print(f"{os.path.basename(__file__)}: cannot load shellcmd.py or issue_lookup_args.py from scripts/lib ({_exc})", file=sys.stderr)
 
     def simple_commands(_command):
         return None
 
-    strip_env = without_redirections = None  # never reached without commands
+    parse_args = strip_env = without_redirections = None  # never reached without commands
 
 # `gh pr create` / `glab mr create` at a command position.
 RX_CREATE = re.compile(
@@ -579,14 +581,15 @@ def _glab_all_is_true(rest):
     return value.strip("'\"").lower() != "false"
 
 
+RX_LONE_VARIABLE = re.compile(r"(?:(?<=\A--repo=)|(?<=\A-R)|\A)\$(?:\w+|\{\w+\})\Z")
 RX_TIMEOUT = re.compile(r"[0-9.]+[smhd]?\Z")
 RX_PYTHON = re.compile(r"python[0-9.]*(?:\.exe)?\Z")
 
 
 def _looks_up_issues(argv):
-    """True when ARGV runs `find-filed-issue.py` with a repository and a keyword.
+    """True when ARGV runs `find-filed-issue.py` with arguments the script accepts.
 
-    Without both, or with `--help`, the script exits before it asks GitHub."""
+    With others, or with `--help`, it exits before it asks GitHub."""
     words = without_redirections(strip_env(argv)[1])
     if words and RX_TIMEOUT.match(words[0]):  # `timeout 60 python3 ...`
         words = words[1:]
@@ -596,17 +599,14 @@ def _looks_up_issues(argv):
             words = words[2 if words[0] in ("-X", "-W") else 1:]
     if not words or os.path.basename(words[0]) != "find-filed-issue.py":
         return False
-    parser = argparse.ArgumentParser(add_help=False, exit_on_error=False)
-    parser.add_argument("-R", "--repo")
-    parser.add_argument("--newest")
-    parser.add_argument("--titles")
-    parser.add_argument("-h", "--help", action="store_true")
+    # The shell fills in `-R "$REPO"`, so read a lone variable as a repository.
+    given = [RX_LONE_VARIABLE.sub("owner/repo", word) for word in words[1:]]
     try:
-        args, rest = parser.parse_known_args(words[1:])
-    except argparse.ArgumentError:  # an option with no value: the script exits 2
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            parse_args(given)
+    except SystemExit:
         return False
-    keywords = [w for w in rest if w.strip() and not w.startswith("-")]
-    return bool(args.repo and keywords and not args.help)
+    return True
 
 
 def command_has_issue_dupe_check(command):

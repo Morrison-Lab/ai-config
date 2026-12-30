@@ -108,7 +108,7 @@ check("a failed search still lists the newest issues", numbers(out.split("\n\n")
 check("a failed search is reported", (code, "the search did not run" in err), (2, True))
 code, _, err = run(github(broken="listing"), "math_comments")
 check("a failed listing is reported", (code, "newest issues were not read" in err), (2, True))
-for args in (["-R", "nope", "x"], ["--newest", "0", "x"], [" "], []):
+for args in (["-R", "nope", "x"], ["--newest", "0", "x"], ["--titles", "-1", "x"], [" "], []):
     check(f"bad arguments {args}", run(github(), *args)[0], 2)
 
 if failures:

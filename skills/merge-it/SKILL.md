@@ -108,6 +108,7 @@ On a restart where the head is unchanged, items 3 and 5 stand when their posts a
   An optional leading `cd <path> &&` or `timeout <secs>` is also credited.
   On psw#766 (2026-12-03), a run piped through `| tail -3; echo exit=${PIPESTATUS[0]}` printed the line, and the merge was still refused until the same run was repeated without the pipe.
   With no transcript to read, the gate runs the checker itself and refuses anything but a pass on the pinned head ([#7492](https://github.com/Morrison-Lab/ai-config/issues/7492)).
+  A refusal that begins "the merge gate did not judge" means its time ran out before there was a verdict, and is no finding against the PR: run the command it prints, and send the same merge again once that passes ([#7759](https://github.com/Morrison-Lab/ai-config/issues/7759)).
   - **Do:** read the checker's answer, and send the merge in a later step.
   - **Don't:** send the checker and the merge in one batch of tool calls, since the merge does not wait for the answer.
   - **Do:** redirect long output to a scratch file in a separate run when you need to read it, then make the credited run unpiped.

@@ -99,7 +99,7 @@ In every session --- at session start, and again periodically during long sessio
      It says when the pin was last written, and nothing about how many commits `origin/main` has gained since the pinned SHA.
    - **Don't:** re-run an expensive dispatch against a guard, or reach for its override, without first checking whether the installed plugin is current for the specific behaviour the guard is enforcing.
 
-   `shared/`, `hooks/`, and `memories/` have no plugin-equivalent replacement yet ([#2352](https://github.com/Morrison-Lab/ai-config/issues/2352)), so anyone relying on `~/.claude/shared`, `~/.claude/hooks`, or `~/.claude/memories` today is on a symlink or copy placed by an install predating that change, or by a manual step --- `bootstrap.sh` no longer places any of them.
+   The plugin serves `shared/`, `hooks/`, and `memories/` from its own directory, not from `~/.claude` ([#2352](https://github.com/Morrison-Lab/ai-config/issues/2352)), so anyone relying on `~/.claude/shared`, `~/.claude/hooks`, or `~/.claude/memories` today is on a symlink or copy placed by an install predating that change, or by a manual step --- `bootstrap.sh` no longer places any of them.
    **`skills/` belongs in that sweep too, and the plugin serving them is not a reason to skip it.**
    A leftover `~/.claude/skills` from a pre-plugin install loads alongside the plugin, listing every skill twice --- bare `ums` beside `ai-config:ums` --- which crowds the skill listing and can cost entries their descriptions, the text routing selects on.
    Measured 2026-08-27 ([#2405](https://github.com/Morrison-Lab/ai-config/issues/2405)), found by Claude Code's built-in `/doctor` rather than by this check.
@@ -121,7 +121,7 @@ In every session --- at session start, and again periodically during long sessio
    A managed-settings or command-line `true` with no walked entry makes the sweep skip.
 
    **A `~/.claude/shared` symlink resolving into a checkout is the documented configuration rather than a leftover, so the check reports it separately and stays green.**
-   README.md tells a reader with a global `~/.claude/CLAUDE.md` to symlink `shared/` there by hand until [#2352](https://github.com/Morrison-Lab/ai-config/issues/2352) lands, so calling it a leftover would leave `python3 scripts/doctor.py --strict` red by construction on a machine that follows the documentation.
+   README.md tells a reader with a global `~/.claude/CLAUDE.md` to symlink `shared/` there by hand ([#2352](https://github.com/Morrison-Lab/ai-config/issues/2352)), so calling it a leftover would leave `python3 scripts/doctor.py --strict` red by construction on a machine that follows the documentation.
    A check that is red on the recommended configuration teaches its reader to ignore it, which is the opposite of what an instrument buys.
    **An exemption is only sound while the documentation recommends exactly the form it exempts, so the two are pinned to each other.**
    README.md used to offer a copy as an equal alternative, which left a conformant reader red anyway and moved the failure rather than removing it;

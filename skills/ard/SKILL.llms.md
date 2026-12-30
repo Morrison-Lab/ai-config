@@ -75,7 +75,7 @@ Apply the decision order above. For Address items, make the edits now.
 
 #### 2a. Ask which check should have caught it
 
-A reviewer’s finding means something got past every check before the review. This is step 2 of [`learn-from-review-findings`](../../shared/workflow/learn-from-review-findings.md) (“ask whether it is algorithmatizable”), made a step of the round, so it does not depend on remembering that fragment. For each Addressed or Deferred finding, and for each check that failed in CI, name the check that should have caught it, and say why it did not:
+A reviewer’s finding means something got past every check before the review. This is step 2 of [`learn-from-review-findings`](../../shared/workflow/learn-from-review-findings.md) (“ask whether it is algorithmatizable”), made a step of the round, so it does not depend on remembering that fragment. It is also the review round’s form of “why didn’t I think of that already?”, which [`ask-it-yourself-first`](../../shared/workflow/ask-it-yourself-first.md#ask-it-of-every-idea-or-correction-whoever-it-comes-from) asks of every outside idea or correction. A suggestion that is not a defect, such as a better design the reviewer names, gets that question too: say why you did not reach it first. For each Addressed or Deferred finding, and for each check that failed in CI, name the check that should have caught it, and say why it did not:
 
 - **A check exists but did not run before the push.** For example, the local runner skipped it. Fix the runner, or file the gap.
 - **A check ran and missed it.** Fix the check so it would have fired, with a test case built from this finding, or file the gap.

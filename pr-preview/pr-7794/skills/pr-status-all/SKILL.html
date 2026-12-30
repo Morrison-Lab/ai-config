@@ -442,7 +442,8 @@ cookieconsent.run({
 <h3 class="anchored" data-anchor-id="run-the-status-script-on-each-pr-orchestrator-in-series">2. Run the status script on each PR (orchestrator, in series)</h3>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/pr-status.py <span class="op">&lt;</span>N<span class="op">&gt;</span> -R <span class="op">&lt;</span>owner<span class="op">&gt;</span>/<span class="op">&lt;</span>repo<span class="op">&gt;</span>   <span class="co"># one call per PR; --json for the raw facts</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Each run prints that PR’s table row, its Next Step, and every review to read in full. Add <code>--me &lt;login&gt;</code> for each of the user’s accounts when there is more than one, as <a href="../../skills/pr-status/SKILL.html"><code>pr-status</code></a> says. It reads about ten REST routes, so run the PRs one after another, which keeps clear of GitHub’s secondary rate limit.</p>
-<p><strong>Safety cap:</strong> when step 1 returns more than 10 open PRs, build a <strong>condensed</strong> table instead, from step 1’s own fields plus one <code>gh pr checks</code> pass per PR for CI state. Head it “Condensed — queue too large for full per-PR review (N open PRs)”, and say that a full audit is available on a smaller subset or through <code>ardia</code>. A condensed table has not looked for a missing review, so it says nothing about one and starts none.</p>
+<p>Add <code>--requested</code> for a PR that the user named, and <code>--excluded</code> for one they said to leave alone.</p>
+<p><strong>Safety cap:</strong> when step 1 returns more than 10 open PRs, still run the script on every one and start the missing reviews (step 4), but skip step 3. Head the table “Condensed — review bodies not read (N open PRs)”, and say that a full audit is available on a smaller subset or through <code>ardia</code>.</p>
 </section>
 <section id="read-the-review-bodies" class="level3">
 <h3 class="anchored" data-anchor-id="read-the-review-bodies">3. Read the review bodies</h3>
@@ -536,13 +537,12 @@ cookieconsent.run({
 <li>If unaddressed review threads remain: <code>Resolve inline threads (&lt;N&gt; open)</code>.</li>
 <li>If AI review or External review has open findings: <code>Drive to clean (ARDI)</code>.</li>
 <li>If AI review is running: <code>In-flight AI review</code>.</li>
-<li>If no review of the head exists: <code>Start the automated review (none at head)</code>, or <code>No automated review at head (...)</code> when the PR is out of scope or the scope is unknown.</li>
-<li>If the latest AI review names no commit that matches the head, and no other review of the head exists: <code>Confirm review (no verified verdict at head)</code>.</li>
+<li>If no automated review of the head exists: <code>Start the automated review (none at head)</code>, or <code>No automated review at head (...)</code> when the PR is out of scope or the scope is unknown.</li>
+<li>If the latest AI review names no commit that matches the head, and no other automated review of the head exists: <code>Confirm review (no verified verdict at head)</code>.</li>
 <li>If CI is pending: <code>Wait for CI (&lt;pending-check&gt;)</code>.</li>
 <li>If fully clean (no human blocks, at least one verified clean review at head with 0 open findings across all reviews, CI green, 0 open threads, up to date with main):
 <ul>
 <li>If <code>Author</code> is <code>the repository owner</code> (self-authored): <code>Ready for self-merge</code>.</li>
-<li>If the only review of the head is a person’s: <code>Get an automated review before asking a person</code>.</li>
 <li>If <code>Author</code> is external and human review is requested (<code>the repository owner</code>): <code>Ready for human review</code>.</li>
 <li>If <code>Author</code> is external and human review is not yet requested: <code>Request human review</code>.</li>
 </ul></li>
@@ -605,7 +605,7 @@ cookieconsent.run({
 <h2 class="anchored" data-anchor-id="relationship-to-other-skills">Relationship to other skills</h2>
 <ul>
 <li><strong><code>pr-status</code></strong> — the single-PR version; this applies its latest-review-only / <code>null</code>-not-clean discipline across the whole open-PR queue. (pr-status : pr-status-all :: <code>ardi</code> : <code>ardia</code>.)</li>
-<li><strong><code>ardia</code> / <code>iterate-all</code></strong> — the <em>write</em> counterpart: actually drive every open PR to clean. This skill only reports; see <em>Why fan-out is safe here</em> for why those loops stay series.</li>
+<li><strong><code>ardia</code> / <code>iterate-all</code></strong> — the <em>write</em> counterpart: actually drive every open PR to clean. This skill reports and starts a missing review; see <em>Why fan-out is safe here</em> for why those loops stay series.</li>
 <li><strong><code>sync-pr-branch</code></strong> — offered for any PR the table flags as behind main.</li>
 <li><strong><code>scripts/pr-sweep.py</code></strong> – the cheap deterministic sweep that says <em>which</em> PRs this dashboard should be pointed at. It answers one narrower question (“which open PRs are stalled right now”) across several repos in one GraphQL call, with a wall-clock staleness threshold this skill has no equivalent of. This skill then supplies the per-PR depth it deliberately omits. See <a href="../../shared/workflow/derive-dont-enumerate.md"><code>derive-dont-enumerate</code></a>.</li>
 <li><strong><code>scripts/pr-overlap.py</code></strong> – the same sweep over <em>pairs</em> rather than over PRs: which open PRs share a file, and which share none. Reach for it whenever this dashboard’s rows are about to be merged, since “collides” is a property of the pair and no per-PR column can carry it. It separates an identical file set (a duplicate to close) from a partial overlap (an order to pick), and reports pairs examined alongside pairs colliding. See <a href="../../shared/workflow/batch-merge-and-resolve.md"><code>batch-merge-and-resolve</code></a>.</li>

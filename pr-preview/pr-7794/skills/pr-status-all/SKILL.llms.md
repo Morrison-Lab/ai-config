@@ -32,7 +32,9 @@ python3 scripts/pr-status.py <N> -R <owner>/<repo>   # one call per PR; --json f
 
 Each run prints that PR’s table row, its Next Step, and every review to read in full. Add `--me <login>` for each of the user’s accounts when there is more than one, as [`pr-status`](../../skills/pr-status/SKILL.llms.md) says. It reads about ten REST routes, so run the PRs one after another, which keeps clear of GitHub’s secondary rate limit.
 
-**Safety cap:** when step 1 returns more than 10 open PRs, build a **condensed** table instead, from step 1’s own fields plus one `gh pr checks` pass per PR for CI state. Head it “Condensed — queue too large for full per-PR review (N open PRs)”, and say that a full audit is available on a smaller subset or through `ardia`. A condensed table has not looked for a missing review, so it says nothing about one and starts none.
+Add `--requested` for a PR that the user named, and `--excluded` for one they said to leave alone.
+
+**Safety cap:** when step 1 returns more than 10 open PRs, still run the script on every one and start the missing reviews (step 4), but skip step 3. Head the table “Condensed — review bodies not read (N open PRs)”, and say that a full audit is available on a smaller subset or through `ardia`.
 
 ### 3. Read the review bodies
 
@@ -79,12 +81,11 @@ A Markdown table, one row per open PR, with these columns:
   - If unaddressed review threads remain: `Resolve inline threads (<N> open)`.
   - If AI review or External review has open findings: `Drive to clean (ARDI)`.
   - If AI review is running: `In-flight AI review`.
-  - If no review of the head exists: `Start the automated review (none at head)`, or `No automated review at head (...)` when the PR is out of scope or the scope is unknown.
-  - If the latest AI review names no commit that matches the head, and no other review of the head exists: `Confirm review (no verified verdict at head)`.
+  - If no automated review of the head exists: `Start the automated review (none at head)`, or `No automated review at head (...)` when the PR is out of scope or the scope is unknown.
+  - If the latest AI review names no commit that matches the head, and no other automated review of the head exists: `Confirm review (no verified verdict at head)`.
   - If CI is pending: `Wait for CI (<pending-check>)`.
   - If fully clean (no human blocks, at least one verified clean review at head with 0 open findings across all reviews, CI green, 0 open threads, up to date with main):
     - If `Author` is `the repository owner` (self-authored): `Ready for self-merge`.
-    - If the only review of the head is a person’s: `Get an automated review before asking a person`.
     - If `Author` is external and human review is requested (`the repository owner`): `Ready for human review`.
     - If `Author` is external and human review is not yet requested: `Request human review`.
 
@@ -114,7 +115,7 @@ Rule of thumb: fan out a whole-queue loop only when its units are provably indep
 ## Relationship to other skills
 
 - **`pr-status`** — the single-PR version; this applies its latest-review-only / `null`-not-clean discipline across the whole open-PR queue. (pr-status : pr-status-all :: `ardi` : `ardia`.)
-- **`ardia` / `iterate-all`** — the *write* counterpart: actually drive every open PR to clean. This skill only reports; see *Why fan-out is safe here* for why those loops stay series.
+- **`ardia` / `iterate-all`** — the *write* counterpart: actually drive every open PR to clean. This skill reports and starts a missing review; see *Why fan-out is safe here* for why those loops stay series.
 - **`sync-pr-branch`** — offered for any PR the table flags as behind main.
 - **`scripts/pr-sweep.py`** – the cheap deterministic sweep that says *which* PRs this dashboard should be pointed at. It answers one narrower question (“which open PRs are stalled right now”) across several repos in one GraphQL call, with a wall-clock staleness threshold this skill has no equivalent of. This skill then supplies the per-PR depth it deliberately omits. See [`derive-dont-enumerate`](../../shared/workflow/derive-dont-enumerate.md).
 - **`scripts/pr-overlap.py`** – the same sweep over *pairs* rather than over PRs: which open PRs share a file, and which share none. Reach for it whenever this dashboard’s rows are about to be merged, since “collides” is a property of the pair and no per-PR column can carry it. It separates an identical file set (a duplicate to close) from a partial overlap (an order to pick), and reports pairs examined alongside pairs colliding. See [`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md).

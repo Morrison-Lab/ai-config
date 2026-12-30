@@ -163,7 +163,7 @@ No hook can tell an honest No from a convenient one, so the reviewer judges that
 
 For an idea or a correction, `hooks/require-self-question-check.py` reminds the agent when the user's message holds no question but matches the correction matcher of `hooks/remind-encode-user-correction.py` ([#7775](https://github.com/Morrison-Lab/ai-config/issues/7775)).
 Some of that matcher's patterns also match ordinary instructions, such as "for the second time".
-So the hook records the check as owed only when the sentence is a `cai:` or a complaint that an instruction does not make, such as "I told you".
+So the hook records the check as owed only when the sentence is a `cai:` or a complaint that an instruction does not make, such as "I told you already".
 A post in a project thread then needs a self-question check.
 The deny asks for the form whose first line is "Should I have thought of this myself?", and the hook also accepts the "Should I have asked myself this?" form.
 An idea given as a plain instruction has no such wording, so the reviewer covers it.

@@ -176,7 +176,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" require-self-question-check.py",
             "timeout": 10,
             "script": "require-self-question-check.py",
-            "why": "Ezra 2026-12-28 (ai-config#7723): an answer to his question says whether the agent should have asked it itself, and how it will from now on. Prints the rule and the line's form when the prompt asks a question; the PreToolUse entry denies the reply that leaves it out (shared/workflow/ask-it-yourself-first.md)."
+            "why": "Ezra 2026-12-28 (ai-config#7723): an answer to his question says whether the agent should have asked it itself, and how it will from now on. Prints the rule and the line's form when the prompt asks a question, and the thought-of form after a correction the remind-encode-user-correction matcher catches (ai-config#7775); the PreToolUse entry denies the reply that leaves it out (shared/workflow/ask-it-yourself-first.md)."
           },
           {
             "type": "command",
@@ -1970,7 +1970,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" require-self-question-check.py",
             "timeout": 10,
             "script": "require-self-question-check.py",
-            "why": "Ezra 2026-12-28 (ai-config#7723): \"Anytime I ask you a question, your response should include whether you should have thought of that question yourself\". In a project thread, DENIES a post or reply after a user question until one says so, or when it says Yes with no link, with its only link at the end of a line such as 'I ask ..., in [link]', or with links only to pull requests that change no rule, skill, hook, check or agent definition (#7749). Polite requests pass, and so do progress posts and a question back to the user, unless they hold such a Yes. Also DENIES a post, reply or edit that says the agent's own attempt was refused or failed and gives no cause. ALLOW_NO_SELF_QUESTION_CHECK=1 overrides. Since ai-config#7775 a `cai:` or a strong correction (\"I told you\") the user typed with no question owes the same check, in the 'Should I have thought of this myself?' form; a weak correction match only reminds. Fails open on parse trouble. See shared/workflow/ask-it-yourself-first.md."
+            "why": "Ezra 2026-12-28 (ai-config#7723): \"Anytime I ask you a question, your response should include whether you should have thought of that question yourself\". In a project thread, DENIES a post or reply after a user question until one says so, or when it says Yes with no link, with its only link at the end of a line such as 'I ask ..., in [link]', or with links only to pull requests that change no rule, skill, hook, check or agent definition (#7749). Polite requests pass, and so do progress posts and a question back to the user, unless they hold such a Yes. Also DENIES a post, reply or edit that says the agent's own attempt was refused or failed and gives no cause. ALLOW_NO_SELF_QUESTION_CHECK=1 overrides. Since ai-config#7775 a `cai:` or a strong correction (\"I told you already\") the user typed with no question owes the same check, in the 'Should I have thought of this myself?' form; a weak correction match only reminds. Fails open on parse trouble. See shared/workflow/ask-it-yourself-first.md."
           },
           {
             "type": "command",

@@ -35,7 +35,8 @@ In every session --- at session start, and again periodically during long sessio
    On 2026-12-27 a cloud project thread ran that way and nothing said so ([ai-config#7611](https://github.com/Morrison-Lab/ai-config/issues/7611)).
 
    - **Do:** in a local session, run `claude plugin marketplace add Morrison-Lab/ai-config` and `claude plugin install ai-config@Morrison-Lab`, then tell the user that the plugin was missing.
-   - **Do:** in a cloud session, tell the user that the plugin is missing and that the fix is ai-config in the account's claude.ai plugin settings, once `hooks/hooks.json` registers at most 335 hooks.
+   - **Do:** in a cloud session, always tell the user that the plugin is missing.
+     The fix is ai-config in the account's claude.ai plugin settings, but the user should add it only once `hooks/hooks.json` registers at most 335 hooks.
      A new thread refused every tool call with 359 on 2026-12-30 ([#7648](https://github.com/Morrison-Lab/ai-config/issues/7648)).
      Read `AGENTS.md` from the repository, and follow by hand the rules that the hooks would enforce.
    - **Don't:** install the plugin by hand in a running cloud thread.

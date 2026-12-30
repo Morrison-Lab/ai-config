@@ -63,6 +63,9 @@ which counts plain mentions of a term before its definition as well as crossrefs
 gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454)) warns, in a repository that calls it, on a citation of a label on a later page, on a citation inside an exercise, example, solution, definition or result div of a label later on its own page, and on a plain mention of a term of two or more words defined later.
 It cannot see a same-page citation in prose outside those divs, and by default it matches only terms of two or more words, once per page, so its findings are leads for a hand count rather than the count.
 Where such a reference has to stay, [keep the crossref](forward-references.md#keep-the-crossref) and signpost it.
+Before adding a `check-forward-crossrefs: allow` comment for one, search the earlier sites (such as pds, for sds) for a definition of the term, and link that instead.
+On 2026-12-30 a `run-caller-checks.py` run did not show warnings from this check that the sds annotation gate then failed on,
+so run `check-forward-crossrefs` on its own too (cause not determined).
 
 ## A label on another lab site
 
@@ -125,6 +128,10 @@ one of:
 
 - **Missing crossref** --- the mention is bare text; add a link to the
   defining div.
+- **Wrong target** --- the mention links a definition of the same words in another sense,
+  such as "coverage probability", defined for a fixed parameter, linked from a sentence about prediction intervals,
+  or "F statistic", defined for one-way ANOVA, linked from a sentence about two crossed factors.
+  Open the definition behind every link you add, one you chose yourself included.
 - **Forward reference** --- the div is at `<location>`, after the mention
   at `<location>`; move the div earlier, or restructure so the definition
   precedes its use.

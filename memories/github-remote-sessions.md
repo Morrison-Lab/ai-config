@@ -641,3 +641,10 @@ Measured in claude.ai cloud sessions on the dates each entry gives (2026-11-19 u
   The short qualifier `is:pr` satisfies the cloud session's type check: that query returned the PR on 2026-11-24.
   On 2026-11-24 the call timed out but had opened [ai-config#6098](https://github.com/Morrison-Lab/ai-config/pull/6098).
 - **Don't:** resend the create call after a timeout, which can open a duplicate PR.
+
+## Attach a repository before subscribing to its PR
+
+On 2026-12-30 `subscribe_pr_activity` was denied for a repository the session had not attached.
+
+- **Do:** attach the repository with `add_repo` first.
+- **Don't:** read that denial as the PR being unwatchable.

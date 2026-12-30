@@ -18,6 +18,10 @@ Polling `output_file` for `Reviewed-Commit:` never matches while the subagent is
 The verdict arrives only via a subagent hand-back message after the turn ends.
 `hooks/no-unshipped-commit.py` stays quiet while a pre-push review of HEAD is in flight (ai-config#4109), allowing the turn to conclude cleanly so the background subagent can finish and deliver its report.
 
+**One repository per dispatch.**
+One report carries one verdict and one reviewed commit,
+so a report covering several repositories cannot clear each push ([`self-review-verdict-mechanics`](self-review-verdict-mechanics.md)).
+
 **Read-only.**
 The reviewer reports; the author disposes.
 A reviewer that can edit turns a finding into a silent fix, which loses the finding and the disposition together.

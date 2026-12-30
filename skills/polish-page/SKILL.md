@@ -59,6 +59,8 @@ done
   Never define a page's own terms by pointing forward.
 - **Copied from a source**: run gha's `check-source-overlap` and read [`avoid-unintentional-plagiarism`](../../shared/writing/avoid-unintentional-plagiarism.md).
 - Track a useful outside resource in every notes repo whose topic it covers (AGENTS.md, "Track each useful resource in each notes repo whose topic it covers").
+- Before adding a Further reading item or a `.reading` callout, read [`media-links-beside-content`](../../shared/writing/media-links-beside-content.md),
+  and check that the site runs the callout class ([`quarto-sites`](../../memories/quarto-sites.md)).
 - Order the page's Further reading and other resource lists from introductory to advanced ([`track-useful-resources`](../../shared/workflow/track-useful-resources.md#order-each-list-from-introductory-to-advanced)).
 - Never lose content: moved or removed text goes to the repository's outtakes location, not the bin ([`prefer-optionality-over-removal`](../../shared/principles/prefer-optionality-over-removal.md#what-counts-as-kept)).
 - Text copied back from the outtakes is deleted from the outtakes file in the same PR, with the file and its disabled include when the file is empty, and text sent to the outtakes is deleted from the page ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#restored-content-is-deleted-from-the-outtakes)).

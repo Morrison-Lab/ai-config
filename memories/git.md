@@ -709,6 +709,14 @@ session, 2026-07-06: this exact ordering, done on two sibling PR branches
 right after merging `main` in, produced a `validate` failure on one of them
 that had to be fixed with a follow-up commit.)
 
+## Compare the diffstat with the edit before committing
+
+An `Edit` that added one CSV row also dropped a space in the neighbouring row (2026-12-30).
+`git diff --stat` showed one deletion where the change should only have inserted.
+
+- **Do:** before committing, check that the insertion and deletion counts are what the edit should produce, and read the diff when they are not.
+- **Don't:** commit on the file list alone.
+
 ## Citing evidence that lives in a PR's own superseded commits
 
 When durable guidance (a `CLAUDE.md` rule, a memory entry, a doc) cites a real

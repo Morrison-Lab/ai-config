@@ -165,7 +165,8 @@ def base_status(**over):
         "state": "OPEN", "draft": False, "blocking": [], "behind_by": 0, "number": 7, "repo": "o/r",
         "ci": {"failing": [], "pending": [], "reviewing": []},
         "threads": {"open": 0, "outdated": 0, "capped": False, "error": None},
-        "ai_review": {"currency": "current"}, "human_reviews": [],
+        "ai_review": {"currency": "current"}, "human_reviews": [], "bot_reviews": [],
+        "review_requested_at": "", "in_scope": True,
     }
     s.update(over)
     return s
@@ -195,19 +196,126 @@ check("an in-flight review outranks plain pending CI",
       .startswith("In-flight AI review"))
 check("pending CI waits",
       pr_status.next_step(base_status(ci={"failing": [], "pending": ["a"], "reviewing": []})) == "Wait for CI (a)")
+check("a review asked for after an unverified one reads as in flight",
+      pr_status.next_step(base_status(
+          ai_review={"currency": "unverified", "login": "x", "url": "u"},
+          review_requested_at="T9")).startswith("In-flight AI review"))
 check("no verified verdict at head asks to confirm the review",
       pr_status.next_step(base_status(ai_review={"currency": "unverified"})).startswith("Confirm review"))
-check("a human review at head counts as a verdict to read",
-      "check-pr-fully-clean.py 7 -R o/r" in pr_status.next_step(
-          base_status(ai_review={"currency": "none"}, human_reviews=[{"login": "ann"}])))
 check("nothing mechanical left hands off to the checker, never to ready",
       "check-pr-fully-clean.py" in pr_status.next_step(base_status())
       and "Ready" not in pr_status.next_step(base_status()))
 
+NONE = {"currency": "none"}
+PENDING = {"failing": [], "pending": ["validate"], "reviewing": []}
+START = "Start the automated review (none at head)"
+check("an unverified review is confirmed before waiting for CI",
+      pr_status.next_step(base_status(ai_review={"currency": "unverified"}, ci=PENDING))
+      .startswith("Confirm review"))
+for name, blocker in [
+        ("a person's block", {"blocking": ["ann"]}),
+        ("a branch behind main", {"behind_by": 3}),
+        ("an open thread", {"threads": {"open": 1, "outdated": 0, "capped": False, "error": None}})]:
+    check(f"{name} comes before starting a review",
+          pr_status.next_step(base_status(ai_review=NONE, **blocker)) != START)
+check("no review at head: start one", pr_status.next_step(base_status(ai_review=NONE)) == START)
+check("a person's review does not stand in for the automated one",
+      pr_status.next_step(base_status(ai_review=NONE, human_reviews=[{"login": "ann"}])) == START)
+check("a stale review is no review of the head",
+      pr_status.next_step(base_status(ai_review={"currency": "stale"})) == START)
+check("a missing review does not wait for CI",
+      pr_status.next_step(base_status(ai_review=NONE, ci=PENDING)) == START)
+check("a draft starts no review",
+      pr_status.next_step(base_status(ai_review=NONE, draft=True)).startswith("Draft"))
+check("a review run on the head is in flight, so none is started",
+      pr_status.next_step(base_status(ai_review=NONE, ci={
+          "failing": [], "pending": ["review / review"], "reviewing": ["review / review"]}))
+      .startswith("In-flight AI review"))
+check("a review asked for by comment is in flight too",
+      pr_status.next_step(base_status(ai_review=NONE, review_requested_at="T1"))
+      == "In-flight AI review (asked for by comment at T1)")
+check("a newer request outranks a review already at the head",
+      pr_status.next_step(base_status(review_requested_at="T1"))
+      == "In-flight AI review (asked for by comment at T1)")
+check("out of scope: report, start nothing",
+      "out of scope" in pr_status.next_step(base_status(ai_review=NONE, in_scope=False)))
+check("scope unknown: start nothing",
+      "scope unknown" in pr_status.next_step(base_status(ai_review=NONE, in_scope=None)))
+check("a bot's formal review at head is an automated review",
+      "check-pr-fully-clean.py" in pr_status.next_step(base_status(ai_review=NONE, bot_reviews=["copilot"])))
+
+check("in_scope: the author", pr_status.in_scope("ann", [], ["ann"]) is True)
+check("in_scope: an assignee", pr_status.in_scope("bob", ["cat", "ann"], ["ann"]) is True)
+check("in_scope: the Actions app, whoever asks", pr_status.in_scope("github-actions[bot]", [], []) is True)
+check("in_scope: someone else's PR", pr_status.in_scope("bob", ["cat"], ["ann"]) is False)
+check("in_scope: unknown user is unknown, not in scope", pr_status.in_scope("bob", [], []) is None)
+
+check("bot_reviews_at_head: only a bot's live review of the head", pr_status.bot_reviews_at_head([
+    review("copilot[bot]", "COMMENTED", "T", kind="Bot"),
+    review("old[bot]", "COMMENTED", "T", kind="Bot", commit=OLD),
+    review("gone[bot]", "DISMISSED", "T", kind="Bot"),
+    review("ann", "COMMENTED", "T"),
+], HEAD) == ["copilot[bot]"])
+
+
+out_of_quota = dict(review("copilot[bot]", "COMMENTED", "T", kind="Bot"),
+                    body="Copilot was unable to review this pull request because the user who "
+                         "requested the review has reached their quota limit.")
+check("bot_reviews_at_head: an out-of-quota notice is no review",
+      pr_status.bot_reviews_at_head([out_of_quota], HEAD) == [])
+
+
+def asked(at, body="/review", association="MEMBER", login="ann"):
+    return {"created_at": at, "body": body, "author_association": association, "user": {"login": login}}
+
+
+check("review_requested_at: the newest request after the head",
+      pr_status.review_requested_at([asked("T2"), asked("T3", "@claude review again")], "T1", None) == "T3")
+check("review_requested_at: a request before the head is spent",
+      pr_status.review_requested_at([asked("T1")], "T2", None) == "")
+check("review_requested_at: a request the review answered is spent",
+      pr_status.review_requested_at([asked("T2")], "T1", {"created_at": "T3"}) == "")
+check("review_requested_at: prose that mentions /review asks for nothing",
+      pr_status.review_requested_at([asked("T2", "I posted /review"), asked("T2", "/reviewers")], "T1", None) == "")
+check("review_requested_at: forms the /review workflow ignores ask for nothing",
+      pr_status.review_requested_at(
+          [asked("T2", "/review, please"), asked("T2", "/review-again"), asked("T2", " /review")],
+          "T1", None) == "")
+check("review_requested_at: /review with text after it asks",
+      pr_status.review_requested_at([asked("T2", "/review the new hook")], "T1", None) == "T2")
+for body in ("@Claude, please re-review.", "@claude re-review", "Fixed both.\n\n@claude review this again, thanks"):
+    check(f"review_requested_at: {body!r} asks",
+          pr_status.review_requested_at([asked("T2", body)], "T1", None) == "T2")
+for body in ("@claude review the parser and fix the test", "Please @claude review this", "Done.\n/review"):
+    check(f"review_requested_at: {body!r} is no review request",
+          pr_status.review_requested_at([asked("T2", body)], "T1", None) == "")
+for shape, body in [("a code span", "Post `@claude review`"),
+                    ("a code fence", "Post this:\n```\n@claude review\n```"),
+                    ("a quoted line", "> @claude review\n\nWhy twice?")]:
+    check(f"review_requested_at: `@claude review` in {shape} asks for nothing",
+          pr_status.review_requested_at([asked("T2", body)], "T1", None) == "")
+for body in ("/review", "@claude review"):
+    check(f"review_requested_at: {body} from a passer-by starts nothing",
+          pr_status.review_requested_at([asked("T2", body, association="NONE")], "T1", None) == "")
+check("review_requested_at: /review from claude[bot] asks",
+      pr_status.review_requested_at([asked("T2", association="NONE", login="claude[bot]")], "T1", None) == "T2")
+check("review_requested_at: @claude review from claude[bot] starts nothing",
+      pr_status.review_requested_at(
+          [asked("T2", "@claude review", association="NONE", login="claude[bot]")], "T1", None) == "")
+check("in_scope: a PR the user named, whoever wrote it",
+      pr_status.in_scope("bob", [], ["ann"], asked=True) is True)
+check("in_scope: a PR the user excluded, even their own",
+      pr_status.in_scope("ann", [], ["ann"], asked=False) is False)
+check("in_scope: logins compare without case",
+      pr_status.in_scope("Ann", [], ["ann"]) is True)
+check("in_scope: any of several --me logins counts",
+      pr_status.in_scope("bob", ["ann2"], ["ann", "ann2"]) is True)
+
+clean = {"requested_reviewers": [], "ai_review": {"currency": "current"}, "bot_reviews": []}
 check("self-authored PR is self-merged once clean",
-      pr_status.if_clean({"author": "ann", "requested_reviewers": []}, ["ann"]) == "Ready for self-merge")
+      pr_status.if_clean(dict(clean, author="ann"), ["ann"]) == "Ready for self-merge")
 check("external PR with no reviewer requested asks for one",
-      pr_status.if_clean({"author": "bob", "requested_reviewers": []}, ["ann"]) == "Request human review")
+      pr_status.if_clean(dict(clean, author="bob"), ["ann"]) == "Request human review")
 
 # --- gather, end to end over canned REST answers ----------------------------------
 
@@ -215,6 +323,7 @@ answers = {
     "repos/o/r/pulls/7": {"html_url": "u", "title": "t", "state": "open", "merged_at": None,
                           "draft": False, "user": {"login": "bob"},
                           "head": {"sha": HEAD, "ref": "feat"}, "base": {"ref": "main"},
+                          "assignees": [{"login": "cat"}],
                           "requested_reviewers": [{"login": "ann"}], "requested_teams": []},
     f"repos/o/r/commits/{HEAD}": {"commit": {"committer": {"date": "2026-01-01T00:00:00Z"}}},
     "repos/o/r/issues/7/comments?per_page=100&page=1": [
@@ -242,6 +351,9 @@ status["next_step"] = pr_status.next_step(status)
 check("gather: current bot review, green CI, no threads -> hand off to the checker",
       status["ai_review"]["currency"] == "current"
       and status["next_step"].startswith("Read every listed review body"))
+check("gather: scope read from the assignees",
+      pr_status.gather(fake_api, raising, "o/r", 7, ["cat"])["in_scope"] is True
+      and pr_status.gather(fake_api, raising, "o/r", 7, ["zed"])["in_scope"] is False)
 check("gather: requested reviewers carried through", status["requested_reviewers"] == ["ann"])
 check("gather: every read is a REST route, none is graphql",
       all(not c.startswith("graphql") for c in calls))

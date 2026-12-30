@@ -212,7 +212,7 @@ If upstream is not accessible in-session, push and explicitly hand off that upst
 
 **Recovery signature:** if shell logs `command not found` during a comment/create command, check whichever CLI the failing command actually invoked (`which gh` or `which glab` — not always `gh`). If `gh` is unavailable in this session (expected in remote/web sessions), fall back to the MCP tool mapping in `tool-mappings.md` instead of retrying the CLI — `tool-mappings.yml` has no `glab` operations, so a missing `glab` has no MCP fallback; hand off or block instead of retrying. If the CLI that failed *is* installed, the likely cause is backtick substitution mangling the body; re-run using a file-backed body and re-check posted content
 
-**Report what was updated.** Provide a brief summary table:
+**Report what was updated.** Name each choice you made that the request did not, and judge each cost you state ([`ask-it-yourself-first`](../../shared/workflow/ask-it-yourself-first.md#name-the-choices-you-made-and-judge-the-costs-you-report)). Provide a brief summary table:
 
 | What | Where | Change |
 |----|----|----|

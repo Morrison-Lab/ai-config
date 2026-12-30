@@ -56,6 +56,18 @@ Every recommendation names what it costs as well as what it gains, measured wher
 - **Do:** write “I recommend Y: it gains A, and costs B (counted: N forward references added, M removed)”.
 - **Don’t:** recommend a destination or design by its fit alone, with no cost named or a cost waved off as “minor” without a count.
 
+### 7. Test the comparison a recommendation rests on
+
+When a recommendation rests on a computed comparison, such as a count for each option, do two things before you report the winner:
+
+- Find what produces the margin, and test the smallest edit that would remove it.
+- Name the commit the comparison was computed on, and rerun it when its inputs change on the base branch, at the latest before you ask for the merge.
+
+On [mcs#577](https://github.com/Morrison-Lab/mcs/pull/577) an agent compared page orders by their forward references and picked the lowest count. That order opened with the Divisibility page, which Ezra did not want first. The count favored that page only because it held the definitions of integer and even number, and moving them to the next page removes the advantage. Two later pull requests also changed the links that were counted, and the agent did not recount until Ezra asked ([\#7777](https://github.com/Morrison-Lab/ai-config/issues/7777)).
+
+- **Do:** write “Order A has the fewest forward references (3, counted at `1a2b3c4`), and still does when the two definitions move to the next page.”
+- **Don’t:** report the lowest count as the best choice when a few definitions that could move produce the difference.
+
 ## Procedure
 
 ### Step 1 — Identify the choice or question

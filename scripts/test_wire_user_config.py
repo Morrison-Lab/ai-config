@@ -411,6 +411,131 @@ class WireUserConfig(unittest.TestCase):
             self.assertFalse(wire.leftover_hook(
                 {"command": f"python3 /x/claude/hooks/no-placeholder-reply.py{suffix}"}, {"no-placeholder-reply.py"}))
 
+    def fake_codex(self, config="", fail=None):
+        """Stand in for the codex CLI and its config.toml; return the calls it gets.
+
+        CONFIG is spelled as codex-cli 0.180.0 wrote it on 2026-12-30.
+        """
+        calls = []
+
+        def run(command, **options):
+            calls.append(tuple(command[2:]))
+            if fail == "timeout":
+                raise wire.subprocess.TimeoutExpired(command, 600)
+            bad = fail in command
+            return wire.subprocess.CompletedProcess(command, int(bad), "", "boom" if bad else "")
+
+        path = self.home / ".codex/config.toml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(config, encoding="utf-8")
+        for target, attr, value in (
+                (wire.shutil, "which", lambda name: name if name == "codex" else None),
+                (wire.subprocess, "run", run)):
+            patcher = mock.patch.object(target, attr, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        return calls
+
+    MARKET = ('[marketplaces.Morrison-Lab]\nsource_type = "git"\n'
+              'source = "https://github.com/Morrison-Lab/ai-config.git"\n')
+    ADD_MARKET = ("marketplace", "add", "Morrison-Lab/ai-config")
+    ADD_PLUGIN = ("add", "ai-config@Morrison-Lab")
+    UPGRADE = ("marketplace", "upgrade", "Morrison-Lab")
+
+    @staticmethod
+    def codex_plugin(enabled, market="Morrison-Lab"):
+        return f'\n[plugins."ai-config@{market}"]\nenabled = {enabled}\n'
+
+    def test_codex_plugin_needs_codex(self):
+        _, out = self.run_main()
+        self.assertIn("not installed", line(out, "Codex plugin"))
+
+    def test_codex_plugin_is_installed_and_check_only_reports(self):
+        calls = self.fake_codex('[plugins."other@Morrison-Lab"]\nenabled = true\n')
+        _, out = self.run_main("--check")
+        self.assertIn("todo", line(out, "Codex plugin"))
+        self.assertEqual(calls, [])
+        _, out = self.run_main()
+        self.assertIn("write", line(out, "Codex plugin"))
+        self.assertEqual(calls, [self.ADD_MARKET, self.ADD_PLUGIN])
+
+    def test_configured_codex_marketplace_is_not_added_again(self):
+        # Adding it again would drop a pinned ref or replace a local checkout.
+        calls = self.fake_codex(self.MARKET + 'ref = "v-pinned"\n')
+        self.run_main()
+        self.assertEqual(calls, [self.ADD_PLUGIN])
+
+    def test_enabled_codex_plugin_without_its_marketplace_is_installed(self):
+        calls = self.fake_codex(self.codex_plugin("true"))
+        _, out = self.run_main("--check")
+        self.assertIn("todo", line(out, "Codex plugin"))
+        self.run_main()
+        self.assertEqual(calls, [self.ADD_MARKET, self.ADD_PLUGIN])
+
+    def test_codex_config_of_the_wrong_shape_does_not_stop_the_later_steps(self):
+        for config in ("plugins = 1\n", "marketplaces = []\n", "[plugins]\nai-config = true\n"):
+            with self.subTest(config):
+                calls = self.fake_codex(config)
+                _, out = self.run_main()
+                self.assertIn("skip", line(out, "Codex plugin"))
+                self.assertTrue(line(out, "Gemini"))
+                self.assertEqual(calls, [])
+
+    def test_enabled_codex_plugin_is_updated(self):
+        calls = self.fake_codex(self.MARKET + self.codex_plugin("true"))
+        _, out = self.run_main("--check")
+        self.assertIn("ok", line(out, "Codex plugin"))
+        self.assertEqual(calls, [])
+        _, out = self.run_main()
+        self.assertIn("updated", line(out, "Codex plugin"))
+        self.assertEqual(calls, [self.UPGRADE])
+
+    def test_a_disabled_skill_is_not_a_disabled_plugin(self):
+        # codex appends this block when the user turns off one skill.
+        skill = '\n[[skills.config]]\npath = "/x/SKILL.md"\nenabled = false\n'
+        calls = self.fake_codex(self.MARKET + self.codex_plugin("true") + skill)
+        self.run_main()
+        self.assertEqual(calls, [self.UPGRADE])
+
+    def test_codex_plugin_needs_a_toml_parser(self):
+        calls = self.fake_codex()
+        with mock.patch.object(wire, "tomllib", None):
+            _, out = self.run_main()
+        self.assertIn("Python 3.11", line(out, "Codex plugin"))
+        self.assertEqual(calls, [])
+
+    def test_codex_timeout_does_not_stop_the_later_steps(self):
+        self.fake_codex(fail="timeout")
+        _, out = self.run_main()
+        self.assertIn("skip", line(out, "Codex plugin"))
+        self.assertTrue(line(out, "Gemini"))
+
+    def test_other_codex_choices_are_left_alone(self):
+        local = self.MARKET.replace('"git"', '"local"')
+        for name, config, word in (
+                ("disabled", self.MARKET + self.codex_plugin("false"), "disabled"),
+                ("disabled, with a table under it", self.MARKET + self.codex_plugin("false")
+                 + '[plugins."ai-config@Morrison-Lab".x]\na = 1\n', "disabled"),
+                ("single quotes", "[ plugins.'ai-config@Morrison-Lab' ]\nenabled = false\n", "disabled"),
+                ("inline table", '[plugins]\n"ai-config@Morrison-Lab" = { enabled = false }\n', "disabled"),
+                ("not TOML", "[plugins\n", "skip"),
+                ("own marketplace", self.MARKET + self.codex_plugin("true", "mine"), "ok"),
+                ("local checkout", local + self.codex_plugin("true"), "ok")):
+            with self.subTest(name):
+                calls = self.fake_codex(config)
+                _, out = self.run_main()
+                self.assertIn(word, line(out, "Codex plugin"))
+                self.assertEqual(calls, [])
+
+    def test_codex_failures_are_reported(self):
+        installed = self.MARKET + self.codex_plugin("true")
+        for config, step in (("", "marketplace"), (self.MARKET, "add"), (installed, "upgrade")):
+            with self.subTest(step=step):
+                self.fake_codex(config, fail=step)
+                _, out = self.run_main()
+                self.assertIn("skip", line(out, "Codex plugin"))
+                self.assertIn("boom", line(out, "Codex plugin"))
+
     def test_foreign_codex_file_is_left_alone(self):
         codex = self.home / ".codex/AGENTS.md"
         codex.parent.mkdir(parents=True)

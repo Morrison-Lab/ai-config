@@ -2477,7 +2477,11 @@ class TestAgyHookAdapter(unittest.TestCase):
             config_dir = os.path.join(tmpdir, "config")
             os.makedirs(config_dir, exist_ok=True)
             env = dict(os.environ, GEMINI_HOME=tmpdir, GEMINI_CONFIG_HOME=config_dir,
-                       HOME=tmpdir, USERPROFILE=tmpdir)
+                       HOME=tmpdir, USERPROFILE=tmpdir, CODEX_HOME=os.path.join(tmpdir, ".codex"))
+            # A plugin table keeps bootstrap from installing the Codex plugin over the network.
+            os.makedirs(env["CODEX_HOME"])
+            Path(env["CODEX_HOME"], "config.toml").write_text(
+                '[plugins."ai-config@Morrison-Lab"]\nenabled = false\n', encoding="utf-8")
 
             # 1. Fresh bootstrap execution
             proc = subprocess.run([native_bash(), Path(bootstrap_script).as_posix()], env=env, capture_output=True, text=True, check=False)

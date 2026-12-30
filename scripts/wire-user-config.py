@@ -47,6 +47,12 @@ own wiring:
   Codex        $CODEX_HOME/AGENTS.md (default ~/.codex) -- Codex's
                 user-global instruction file, linked to this checkout's
                 AGENTS.md.
+  Codex plugin  `codex plugin` -- adds the Morrison-Lab marketplace and
+                installs `ai-config@Morrison-Lab`, which carries the skill
+                wrappers and the hooks (ai-config#2352; only when the codex
+                CLI is installed, and Python can read TOML: 3.11 or later,
+                or tomli). Codex asks the user to trust the hooks before it
+                runs them.
   Gemini CLI    ~/.gemini/GEMINI.md -- a marked block importing
                 `@./ai-config-AGENTS.md`, a link beside it to this
                 checkout's AGENTS.md (an import stays inside ~/.gemini).
@@ -67,6 +73,9 @@ Every step is idempotent and conservative:
     container with no synced copy is reported as `skip`: the account sync is
     missing or failed (ai-config#3948), and enabling a second copy there
     would double every hook once the sync delivers one.
+  - A Codex plugin entry for ai-config, enabled or disabled, is left as it is,
+    and so is a configured marketplace. An enabled plugin from the
+    Morrison-Lab Git marketplace is updated.
   - A Codex file or link that is not ours is left alone; a dangling link, or
     one into another ai-config checkout, is repointed here.
   - Each step reports `ok`, `write`/`link`, `todo` (with --check) or `skip`
@@ -82,9 +91,18 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    try:
+        import tomli as tomllib
+    except ModuleNotFoundError:
+        tomllib = None
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
@@ -552,9 +570,68 @@ def ensure_link(path: Path, target: Path, check: bool) -> tuple[str, bool]:
     return f"link  {path} -> {target}", True
 
 
+def codex_home() -> Path:
+    return Path(os.environ.get("CODEX_HOME", home() / ".codex"))
+
+
 def wire_codex(check: bool) -> tuple[str, bool]:
-    codex_home = Path(os.environ.get("CODEX_HOME", home() / ".codex"))
-    return ensure_link(codex_home / "AGENTS.md", ROOT / "AGENTS.md", check)
+    return ensure_link(codex_home() / "AGENTS.md", ROOT / "AGENTS.md", check)
+
+
+def codex_config() -> dict:
+    """Codex's config.toml, parsed."""
+    path = codex_home() / "config.toml"
+    return tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def run_codex(*args: str) -> str | None:
+    """Run `codex plugin ARGS`; None on success, else what went wrong."""
+    # The first marketplace add clones the repository, which can take a while.
+    done = subprocess.run([shutil.which("codex"), "plugin", *args], text=True,
+                          capture_output=True, encoding="utf-8", timeout=600,
+                          stdin=subprocess.DEVNULL)
+    if done.returncode == 0:
+        return None
+    return f"`codex plugin {' '.join(args)}` failed: {done.stderr.strip()[-200:]}"
+
+
+def wire_codex_plugin(check: bool) -> tuple[str, bool]:
+    """Install or update the Codex plugin, which carries the skill wrappers and hooks.
+
+    Codex's config.toml decides: a plugin or marketplace that it names already is
+    left as the user set it, because `codex plugin add` turns a disabled plugin
+    back on, and `codex plugin marketplace add` drops a pinned `ref`.
+    """
+    if shutil.which("codex") is None:
+        return "ok    codex is not installed; nothing to install", True
+    if tomllib is None:
+        return ("skip  reading codex's config.toml needs Python 3.11 or later, or tomli; "
+                "README.md's Codex section has the commands to run by hand"), False
+    config = codex_config()
+    marketplace = config.get("marketplaces", {}).get(MARKETPLACE)
+    chosen = {name: entry.get("enabled", True) for name, entry in config.get("plugins", {}).items()
+              if name.partition("@")[0] == PLUGIN.partition("@")[0]}
+    enabled = sorted(name for name, on in chosen.items() if on)
+    if chosen and not enabled:
+        return (f"skip  codex has {', '.join(sorted(chosen))} disabled; "
+                "left as an explicit choice"), False
+    # An enabled entry whose marketplace is gone loads nothing, so install it again.
+    if enabled and (PLUGIN not in enabled or marketplace is not None):
+        if check or PLUGIN not in enabled or marketplace.get("source_type") != "git":
+            return f"ok    codex has {', '.join(enabled)}", True
+        problem = run_codex("marketplace", "upgrade", MARKETPLACE)
+        return (f"skip  {problem}", False) if problem else (f"ok    codex: updated {PLUGIN}", True)
+    if check:
+        return f"todo  codex: install {PLUGIN}", False
+    if marketplace is None:
+        problem = run_codex("marketplace", "add", MARKETPLACE_SOURCE["repo"])
+        if problem:
+            return f"skip  {problem}", False
+    problem = run_codex("add", PLUGIN)
+    if problem:
+        return f"skip  {problem}", False
+    return (f"write codex: installed {PLUGIN}; trust its hooks when codex "
+            "next asks"), True
 
 
 def gemini_block() -> str:
@@ -626,6 +703,7 @@ STEPS = (
     ("Approvals", wire_claude_approval_scope),
     ("TeX Live", wire_claude_texlive),
     ("Codex", wire_codex),
+    ("Codex plugin", wire_codex_plugin),
     ("Gemini CLI", wire_gemini),
     ("opencode", wire_opencode),
 )
@@ -640,7 +718,9 @@ def main(argv: list[str] | None = None) -> int:
     for label, step in STEPS:
         try:
             message, ok = step(args.check)
-        except (OSError, UnicodeError, ValueError) as err:
+        except (OSError, UnicodeError, ValueError, KeyError,
+                subprocess.SubprocessError,
+                AttributeError, TypeError) as err:
             message, ok = f"skip  {type(err).__name__}: {err}", False
         print(f"{label:<12} {message}")
         all_ok = all_ok and ok

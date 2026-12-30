@@ -42,7 +42,7 @@ Three mechanisms close that gap, one per place an agent can be configured:
 | where | mechanism | reaches |
 |---|---|---|
 | the plugin | [`hooks/inject-core-rules.py`](hooks/inject-core-rules.py), a `SessionStart` hook that names `AGENTS.md` and `CLAUDE.md` by path, orders `AGENTS.md` read in full, and lists its section headings, all inside Claude Code's 10,000-character hook-output cap | every Claude Code session with the plugin enabled: CLI, desktop, claude.ai cloud and project sessions, Remote Control, and gha's `@claude` bots (which install the plugin by default) |
-| each machine | [`scripts/wire-user-config.py`](scripts/wire-user-config.py), run by `bootstrap.sh` | Claude Code user settings (marketplace plus `enabledPlugins`), `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, and opencode's `instructions` |
+| each machine | [`scripts/wire-user-config.py`](scripts/wire-user-config.py), run by `bootstrap.sh` | Claude Code user settings (marketplace plus `enabledPlugins`), `~/.codex/AGENTS.md`, the Codex plugin, `~/.gemini/GEMINI.md`, and opencode's `instructions` |
 | each repository | [`scripts/wire-repo-config.py`](scripts/wire-repo-config.py) `<repo-dir>...` | an `AGENTS.md` block (and the same block in a `CLAUDE.md` that does not import `AGENTS.md`) pointing Codex cloud, Copilot, Jules, Cursor background agents and Claude Code at ai-config, plus the marketplace in `.claude/settings.json`, and, in an R package, anchored `.Rbuildignore` entries for those files so `R CMD check` raises no NOTE about them; `--enable-plugin` also enables the plugin there, only for repos whose sessions get it no other way, since a second copy fires every hook twice |
 
 Both scripts merge rather than replace, leave an explicit `ai-config@*` choice alone, and take `--check` to report without writing.
@@ -99,7 +99,13 @@ Codex can load this repository as a plugin through [`.codex-plugin/plugin.json`]
 The plugin manifest explicitly routes hooks to `plugins/ai-config/codex-hooks.json`, avoiding Codex's default discovery of the Claude catalog at `hooks/hooks.json`.
 That Codex hook manifest routes the canonical catalog through `plugins/ai-config/codex-hook-adapter.py`.
 The first session opening a new or changed hook must review and trust it in Codex's hook browser before it runs.
-For a user-global install, register the plugin with Codex for skills and hooks.
+For a user-global install, run `bootstrap.sh`, or these two commands:
+
+```sh
+codex plugin marketplace add Morrison-Lab/ai-config
+codex plugin add ai-config@Morrison-Lab
+```
+
 After adding or editing a canonical skill, regenerate the wrappers:
 
 ```sh
@@ -1326,7 +1332,8 @@ Conventions for fragments:
   non-standard-character check of a site that copies them passes.
 
 A session working in this repo's own checkout resolves relative links against the repo root directly.
-A **global** `~/.claude/CLAUDE.md` that references or imports these fragments needs `~/.claude/shared/` to exist, which `bootstrap.sh` no longer places there (see its header comment) --- until a replacement lands ([#2352](https://github.com/Morrison-Lab/ai-config/issues/2352)), symlink `shared/` there by hand.
+A **global** `~/.claude/CLAUDE.md` that references or imports these fragments needs `~/.claude/shared/` to exist, which `bootstrap.sh` no longer places there (see its header comment), so symlink `shared/` there by hand ([#2352](https://github.com/Morrison-Lab/ai-config/issues/2352)).
+A session with the plugin needs no such link, since the plugin names its own copy of the rules when the session starts.
 Symlink rather than copy: a symlink tracks the checkout, while a copy goes stale with nothing to say so.
 When an ai-config plugin is enabled, `python3 scripts/doctor.py` follows that split: it reports a `~/.claude/shared` copy as a leftover and exempts a symlink that resolves into an ai-config checkout.
 It skips the sweep entirely otherwise, since a `~/.claude` copy may then be the machine's only install.

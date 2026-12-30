@@ -944,7 +944,7 @@ Otherwise (`install-hooks.py --fix`'s non-plugin path), check `enabledPlugins`
 first since the plugin path already loads every hook and a second
 registration makes each one fire twice, confirm `~/.claude/hooks` actually
 holds the merged script first --- `bootstrap.sh` no longer places it there
-(see its header comment; tracked as
+(see its header comment and
 [#2352](https://github.com/Morrison-Lab/ai-config/issues/2352)) --- compare
 the printed `examined N` against the current `hooks/hooks.json` before
 believing a clean report, and say that hooks connect at session start so a

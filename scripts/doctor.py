@@ -7,9 +7,8 @@ single fast pass.
 
 Consumer symlink *freshness* is no longer part of this check: `bootstrap.sh`
 no longer symlinks skills/commands into a consumer's home directory (Claude
-Code and Cursor now install this repo as a native plugin instead, and Codex
-has no replacement install path yet -- see ai-config#2352), so there is
-nothing left for a `check-install.py`-style comparison to audit.
+Code, Codex and Cursor install this repo as a native plugin instead), so there
+is nothing left for a `check-install.py`-style comparison to audit.
 
 Consumer *leftovers* are a separate question, and this check still sweeps for
 them: a replacement install does not remove what earlier installs placed. A
@@ -391,14 +390,14 @@ def check_ai_clis() -> Dict[str, Any]:
 
 
 # `bootstrap.sh` placed these three under `~/.claude` before the plugin
-# install replaced it, and no plugin equivalent has landed (ai-config#2352),
-# so a copy or symlink found there today was placed by an earlier install,
-# or by the one manual step README.md still documents while that issue is
-# open -- which `DOCUMENTED_MANUAL_LINKS` exempts and reports separately.
+# install replaced it, and the plugin serves them from its own directory
+# (ai-config#2352), so a copy or symlink found there today was placed by an
+# earlier install, or by the one manual step README.md documents -- which
+# `DOCUMENTED_MANUAL_LINKS` exempts and reports separately.
 LEFTOVER_NAMES = ("shared", "hooks", "memories")
 
 # README.md tells a reader with a global `~/.claude/CLAUDE.md` to *symlink*
-# `shared/` there by hand until ai-config#2352 lands, so a `~/.claude/shared`
+# `shared/` there by hand (ai-config#2352), so a `~/.claude/shared`
 # symlink resolving into a checkout is the documented configuration rather
 # than a leftover, and reporting it red would leave `--strict` red by
 # construction on a README-conformant machine. A *copy* is not that step:
@@ -620,13 +619,13 @@ def check_consumer_leftovers() -> Dict[str, Any]:
 
     documented_note = (
         f" {len(documented)} documented manual link(s), not leftovers: {'; '.join(documented)}"
-        " -- README.md documents symlinking ~/.claude/shared by hand while ai-config#2352 is open."
+        " -- README.md documents symlinking ~/.claude/shared by hand (ai-config#2352)."
         if documented
         else ""
     )
     copy_note = (
         f" {'; '.join(manual_copies)} is a copy: README.md documents symlinking that path by hand"
-        " while ai-config#2352 is open, and a copy does not track the checkout, so replace it with"
+        " (ai-config#2352), and a copy does not track the checkout, so replace it with"
         " a symlink into one rather than deleting it."
         if manual_copies
         else ""

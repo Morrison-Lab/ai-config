@@ -142,10 +142,10 @@ If that status is not empty, do not dispatch: commit or stash first.
 After the child returns, recover the report from
 cursor-cloud `batch-fetch-details`
 with `bcIds: [<cloudAgentBcId>]` and `includeTranscripts: true`.
-That transcript is the admissible source for `parse_report()`
+That transcript is the admissible source for the verdict
 and the HEAD fingerprint check.
 `scripts/cursor-self-review-check.py` is the interim instrument for
-both halves --- `verdict --transcript <file> --expect-head <sha>` runs
+both --- `verdict --transcript <file> --expect-head <sha>` runs
 the messages-list decode, the role filter, the heading check, and
 `parse_report()` with the fingerprint comparison, and
 `gates --recorded-head <sha> --recorded-branch <name> -C <checkout>`
@@ -231,7 +231,7 @@ A doubled backslash can collapse even inside a quoted heredoc.
 Write the recovered file plus the marker to a comment file
 under `/tmp`, and post that file
 with `--body-file` / `-F body=@<file>`.
-The recovered file is both the `parse_report()` input
+The recovered file is both the `verdict --report` input
 and the posted comment body (then the disclosure marker).
 The tuple is only the push gate.
 Run the **worktree's**

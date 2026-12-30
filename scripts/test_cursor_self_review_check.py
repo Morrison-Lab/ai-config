@@ -169,6 +169,20 @@ for name, body, reason in [
           and reason in r.stdout, r.stdout + r.stderr)
     os.unlink(path)
 
+# The payload's sha is the fingerprint, whatever the prose line above it says.
+OTHER_SHA = "9" * 40
+for name, body, code in [
+    ("a stale payload sha under a current prose sha refuses",
+     CLEAN_REPORT.replace(f'"{SHA}"', f'"{OTHER_SHA}"'), 1),
+    ("a current payload sha under a stale prose sha passes",
+     CLEAN_REPORT.replace(f"Reviewed-Commit: {SHA}",
+                          f"Reviewed-Commit: {OTHER_SHA}"), 0),
+]:
+    path = with_report(body)
+    r = run_cli("verdict", "--report", path, "--expect-head", SHA)
+    check(f"{name} (exit {code})", r.returncode == code, r.stdout + r.stderr)
+    os.unlink(path)
+
 path = with_report(CLEAN_REPORT.replace(SENTENCE, f"- **{SENTENCE}**"))
 r = run_cli("verdict", "--report", path, "--expect-head", SHA)
 check("an emphasised, bulleted no-findings line still passes",

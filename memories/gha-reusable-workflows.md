@@ -54,7 +54,7 @@ Generic Actions-authoring material stays there.
   serocalculator#564 is the first consumer.
 - **Convention:** consumer repos call `Morrison-Lab/gha` reusable workflows with a moving major tag, not a SHA-pinned ref.
   SHA-pinning is the pattern for third-party actions only.
-  **Which** major tag is per-capability, not a repo-wide default --- read the README's Versioning section.
+  **Which** major tag is per-capability, not a repo-wide default --- read gha's [Versioning page](https://morrison-lab.github.io/gha/versioning.html).
   Corrected 2026-08-24 (ai-config#2126): this bullet previously read `@v1` repo-wide, which the `@v1` freeze made stale.
   Counted 2026-12-24: 202 of the refs in gha's `examples/` pin `@v3`, 14 pin `@v2` and one pins `@v1`, so copy the tag from the capability's own stub.
 - **gha's active major tag slides by itself, and only onto a green `main`**.

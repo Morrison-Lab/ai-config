@@ -343,6 +343,10 @@ jobs:
         # ai-config#6398: the gate fails while a prerequisite named by a
         # blocked-by relationship or a merge-order alert has not landed.
         run: python3 scripts/test_merge_blockers.py
+      - name: Run review-claims tests
+        # ai-config#4850: the gate holds while another session's claimed
+        # review of the same head has not posted its result.
+        run: python3 scripts/test_review_claims.py
       - name: Run crossref-drift tests
         # gha#3230: the gate fails when one side of a merge renames a
         # cross-reference id that the other side newly cites.

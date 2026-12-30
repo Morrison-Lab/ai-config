@@ -1080,6 +1080,21 @@ and GitHub can leave a job record at `in_progress` after its workflow run comple
 - **Don't:** merge over the checker, push an empty commit, or re-run the job a second time.
   Report the run id as a blocker instead.
 
+## A running review of the head blocks
+
+Two sessions acted on one merge grant on 2026-10-30.
+One merged [canvas#8](https://github.com/Morrison-Lab/canvas/pull/8) on its own clean review, and two minutes later the other session posted a review of the same head with two valid blockers ([ai-config#4850](https://github.com/Morrison-Lab/ai-config/issues/4850)).
+
+`scripts/check-pr-fully-clean.py` now fails while a claimed review of the current head has no result.
+A session claims a review with `scripts/review-claim.py`, and the claim ends when the review is posted with the claim's done marker, when the head moves, or after two hours.
+
+- **Do:** claim the head before a review of an open PR that runs outside its CI, and put the done marker in the review comment:
+  `python3 scripts/review-claim.py start <N> -R <owner>/<repo> --by "<reviewer>"`.
+- **Do:** run `review-claim.py done` when a claimed review ends with no comment, such as a reviewer that failed.
+- **Don't:** merge on your own clean review while the checker names another review as running.
+- **Don't:** end a claim that another session made;
+  wait for its result or for the time that the checker prints.
+
 ## An open prerequisite blocks
 
 `scripts/check-pr-fully-clean.py` fails while a prerequisite of the PR has not landed ([ai-config#6398](https://github.com/Morrison-Lab/ai-config/issues/6398)).

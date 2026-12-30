@@ -1610,7 +1610,8 @@ MAINTAINER_FEEDBACK_EXEMPT_RE = re.compile(
 # maintainer's login is a review, not feedback.
 REVIEW_COMMENT_RE = re.compile(
     r"\A\s*Independent review of head\s+`?[0-9a-f]{7,40}`?(?![0-9a-z])"
-    r"|<!--\s*review-data:",
+    r"|<!--\s*review-data:"
+    r"|\A\s*<!-- review-claim(?:-done)?: ",
     re.IGNORECASE,
 )
 

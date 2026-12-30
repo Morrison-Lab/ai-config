@@ -12,8 +12,9 @@ Where feasible, also avoid nested function definitions:
   simplicity reason, and say which in a comment beside it
   (Ezra Morrison, 2026-09-25: "I don't like function definitions inside
   other functions unless there's a specific efficiency or simplicity reason").
-  - **Do:** define helpers at top level, one per file, and pass them what
-    they need as arguments.
+  - **Do:** define helpers at top level, in the file that
+    [`one-function-per-file`](one-function-per-file.md) gives them,
+    and pass them what they need as arguments.
   - **Don't:** define a helper inside its caller merely because only that
     caller uses it today.
 
@@ -130,7 +131,7 @@ When a wrapper genuinely is necessary --- the mapped element isn't the
 callee's leading argument, is used more than once in the body, or the body is
 a real expression rather than a single call --- define a **named wrapper
 function in its own file** (see
-[`one-function-per-file`](one-function-per-file.md)) rather than a lambda.
+[`one-function-per-file`](one-function-per-file.md), which also has the exemptions) rather than a lambda.
 The one exception is a demonstrated performance reason to define the wrapper
 nested inside the calling function (e.g. it must close over a large
 enclosing-scope object that would otherwise be passed repeatedly); that is

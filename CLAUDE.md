@@ -106,6 +106,11 @@ See [`dmmhyh`](skills/dmmhyh/SKILL.md).
 It licenses no sweep of other content.
 See [`generalize`](skills/generalize/SKILL.md).
 
+### Automate
+
+`aa` ("automate everything") is a bare keyword too: turn the work you keep doing by hand into a script, check, workflow or skill, now.
+See [`automate-everything`](skills/automate-everything/SKILL.md).
+
 ### Orchestration commands
 
 `fw` ("finish the current wave but don't start a new one", longhand `finish-wave`) caps an orchestration run at the wave already in flight.

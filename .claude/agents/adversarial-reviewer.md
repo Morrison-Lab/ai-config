@@ -212,6 +212,24 @@ Read the text around each changed passage too, not only the changed lines: an in
 Read the diff; do not report a script's output as your finding.
 See [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md#read-the-psw-chapters-before-editing-a-page).
 
+## Preview pages: look at the figures, tables, math and prose
+
+On a pull request that publishes a preview, open each page that the diff changes, at the pull request's current commit, and look at the page itself, not only its text (Ezra, [#3509](https://github.com/Morrison-Lab/ai-config/issues/3509)).
+Take a screenshot when the machine has a browser, since text extraction hides most of these faults:
+`chromium --headless --screenshot=<file> <url>` from Bash, with the file in a new temporary directory outside the repository, then read the image.
+That file is the one thing this section lets you write.
+Check all four:
+
+- **Figures:** the figure is there, its labels, legend and marks do not overlap or run off the edge, and it shows what the text and caption say it shows.
+- **Tables:** every column is readable at the page's width, the header matches the cells, and numbers in the text match the cells they come from.
+- **Math:** every formula is typeset, with no raw macro, red error text or clipped line, and it says what the source meant.
+- **Prose:** citations and cross-references resolve, lists and callouts render as such, and no source markup shows.
+
+Say in the review which pages you looked at and how.
+When you cannot open the preview, say so in the review, so that nobody reads a source-only review as a check of the page.
+`scripts/check-rendered-page.py` finds only the faults that match a pattern, so do not report its output as your finding.
+See [`check-the-renders`](../../shared/workflow/check-the-renders.md).
+
 ## Narrative flow: read the page as a student
 
 On a diff that edits a notes `.qmd` page, read each page the diff changes from top to bottom, on the rendered preview where one is deployed, as a student meeting it for the first time (psw's [Make each paragraph follow from the one before](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#make-each-paragraph-follow-from-the-one-before), Ezra, 2026-12-14).

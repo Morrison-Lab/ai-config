@@ -40,7 +40,6 @@ import sys
 from typing import Any, Callable, Dict, List, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from fences import strip_code  # noqa: E402
 from pr_view import repo_from_remote_url  # noqa: E402
 
 Api = Callable[[str], Any]
@@ -53,13 +52,11 @@ DECISIVE_STATES = {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}
 # heuristic; it only moves the next step to "wait", never to "ready".
 # The word boundary keeps a "preview" deploy out.
 REVIEW_RUN_RE = re.compile(r"\breview", re.IGNORECASE)
-# A comment that asks an automated reviewer to run: `/review`, `@claude review`.
-# The two comments that start a review: claude-review.yml reads `/review` only at
-# the very start, alone or before whitespace, and claude-bot.yml reads `@claude`
-# anywhere. Each answers only the authors named here.
+# claude-review.yml reads `/review` only at the very start of a comment, alone or
+# before whitespace; claude-bot.yml reads an `@claude` request anywhere. Each
+# answers only the authors named here.
 SLASH_REVIEW_RE = re.compile(r"\A/review(?:\s|\Z)")
-MENTION_REVIEW_RE = re.compile(r"(?<!\w)@claude\s+review\b")
-QUOTED_LINE_RE = re.compile(r"^[ \t]*>.*$", re.MULTILINE)
+LATER_SLASH_LINE_RE = re.compile(r"^[ \t]*/review\b.*$", re.MULTILINE)
 REVIEW_ASKERS = {"OWNER", "MEMBER", "COLLABORATOR"}
 SLASH_REVIEW_BOTS = {"claude[bot]", "cursor[bot]"}
 # A hex letter is required, so an all-digit Actions run id is not read as a SHA.
@@ -216,14 +213,14 @@ def bot_reviews_at_head(reviews: List[dict], head_sha: str) -> List[str]:
 def asks_for_review(comment: dict) -> bool:
     """Whether the comment starts a review: an author the workflows answer, in live text.
 
-    A quoted or code-formatted `@claude review` is read as an example.
+    check-pr-fully-clean.py decides which `@claude` wordings are requests, so the
+    two scripts agree on when a review is still owed.
     """
     body = comment.get("body") or ""
     trusted = (comment.get("author_association") or "").upper() in REVIEW_ASKERS
     if SLASH_REVIEW_RE.search(body):
         return trusted or (comment.get("user") or {}).get("login") in SLASH_REVIEW_BOTS
-    live = strip_code(QUOTED_LINE_RE.sub("", body), swallow_unclosed=True)
-    return trusted and bool(MENTION_REVIEW_RE.search(live))
+    return trusted and CHECKER._asks_for_review(LATER_SLASH_LINE_RE.sub("", body))
 
 
 def review_requested_at(comments: List[dict], head_date: str, review: Optional[dict]) -> str:
@@ -239,14 +236,18 @@ def review_requested_at(comments: List[dict], head_date: str, review: Optional[d
                 and (c.get("created_at") or "") > since), default="")
 
 
-def in_scope(author: str, assignees: List[str], me: List[str]) -> Optional[bool]:
+def in_scope(author: str, assignees: List[str], me: List[str],
+             asked: Optional[bool] = None) -> Optional[bool]:
     """Whether this session may start a review on the PR; None when it cannot tell.
 
-    scripts/pr-scope.py holds the test, from shared/workflow/pr-scope.md.
+    `asked` is True when the user named this PR, and False when they said to
+    leave it alone. scripts/pr-scope.py holds the test, from
+    shared/workflow/pr-scope.md.
     """
     pr = {"number": 0, "author": author, "assignees": assignees}
+    requested, excluded = {0} if asked else set(), {0} if asked is False else set()
     identities = {SCOPE.normalize_login(login) for login in me}
-    scoped, reason = SCOPE.classify(pr, identities, set(), set(), bool(me))
+    scoped, reason = SCOPE.classify(pr, identities, requested, excluded, bool(me))
     return None if reason == SCOPE.REASON_NO_IDENTITY else scoped
 
 
@@ -350,10 +351,10 @@ def has_automated_review(s: Dict[str, Any]) -> bool:
 
 def missing_review_step(s: Dict[str, Any]) -> str:
     """The step when no review of the head exists and no check run is making one."""
-    if s["ai_review"]["currency"] == "unverified":
-        return "Confirm review (no verified verdict at head)"
     if s["review_requested_at"]:
         return f"In-flight AI review (asked for by comment at {s['review_requested_at']})"
+    if s["ai_review"]["currency"] == "unverified":
+        return "Confirm review (no verified verdict at head)"
     if s["in_scope"] is None:
         return "No automated review at head (scope unknown: pass --me, start nothing)"
     if not s["in_scope"]:
@@ -403,7 +404,7 @@ def if_clean(s: Dict[str, Any], maintainers: List[str]) -> str:
 
 
 def gather(api: Api, graphql: Callable[[str, int], Any], repo: str, number: int,
-           me: Optional[List[str]] = None) -> Dict[str, Any]:
+           me: Optional[List[str]] = None, asked: Optional[bool] = None) -> Dict[str, Any]:
     """Every fact the status row needs, read over REST."""
     pr = api(f"repos/{repo}/pulls/{number}")
     head_sha = (pr.get("head") or {}).get("sha") or ""
@@ -441,7 +442,7 @@ def gather(api: Api, graphql: Callable[[str, int], Any], repo: str, number: int,
     }
     status["head_committed_at"] = head_date
     status["review_requested_at"] = review_requested_at(comments, head_date, bot)
-    status["in_scope"] = in_scope(status["author"], status["assignees"], me or [])
+    status["in_scope"] = in_scope(status["author"], status["assignees"], me or [], asked)
     status["bot_reviews"] = bot_reviews_at_head(reviews, head_sha)
     status["human_reviews"] = human_reviews_at_head(reviews, head_sha)
     status["blocking"] = blocking_reviewers(reviews)
@@ -544,11 +545,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--me", action="append", default=None,
                         help="login of the invoking user, for the scope test; repeatable "
                              "(default: the account gh acts as)")
+    asked = parser.add_mutually_exclusive_group()
+    asked.add_argument("--requested", dest="asked", action="store_true", default=None,
+                       help="the user named this pull request, so it is in scope whoever wrote it")
+    asked.add_argument("--excluded", dest="asked", action="store_false", default=None,
+                       help="the user said to leave this pull request alone")
     args = parser.parse_args(argv)
     try:
         repo = resolve_repo(args.repo)
         me = args.me if args.me is not None else invoking_user()
-        status = gather(gh_api, gh_graphql_threads, repo, args.number, me)
+        status = gather(gh_api, gh_graphql_threads, repo, args.number, me, args.asked)
         maintainers = args.maintainer
         if maintainers is None and status["state"] == "OPEN":
             # The repo route, not users/<owner>: a cloud session may read only

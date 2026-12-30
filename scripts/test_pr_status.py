@@ -196,6 +196,10 @@ check("an in-flight review outranks plain pending CI",
       .startswith("In-flight AI review"))
 check("pending CI waits",
       pr_status.next_step(base_status(ci={"failing": [], "pending": ["a"], "reviewing": []})) == "Wait for CI (a)")
+check("a review asked for after an unverified one reads as in flight",
+      pr_status.next_step(base_status(
+          ai_review={"currency": "unverified", "login": "x", "url": "u"},
+          review_requested_at="T9")).startswith("In-flight AI review"))
 check("no verified verdict at head asks to confirm the review",
       pr_status.next_step(base_status(ai_review={"currency": "unverified"})).startswith("Confirm review"))
 check("nothing mechanical left hands off to the checker, never to ready",
@@ -269,8 +273,12 @@ check("review_requested_at: forms the /review workflow ignores ask for nothing",
           "T1", None) == "")
 check("review_requested_at: /review with text after it asks",
       pr_status.review_requested_at([asked("T2", "/review the new hook")], "T1", None) == "T2")
-check("review_requested_at: @claude review inside a sentence asks",
-      pr_status.review_requested_at([asked("T2", "Please @claude review this")], "T1", None) == "T2")
+for body in ("@Claude, please re-review.", "@claude re-review", "Fixed both.\n\n@claude review this again, thanks"):
+    check(f"review_requested_at: {body!r} asks",
+          pr_status.review_requested_at([asked("T2", body)], "T1", None) == "T2")
+for body in ("@claude review the parser and fix the test", "Please @claude review this", "Done.\n/review"):
+    check(f"review_requested_at: {body!r} is no review request",
+          pr_status.review_requested_at([asked("T2", body)], "T1", None) == "")
 for shape, body in [("a code span", "Post `@claude review`"),
                     ("a code fence", "Post this:\n```\n@claude review\n```"),
                     ("a quoted line", "> @claude review\n\nWhy twice?")]:
@@ -284,6 +292,10 @@ check("review_requested_at: /review from claude[bot] asks",
 check("review_requested_at: @claude review from claude[bot] starts nothing",
       pr_status.review_requested_at(
           [asked("T2", "@claude review", association="NONE", login="claude[bot]")], "T1", None) == "")
+check("in_scope: a PR the user named, whoever wrote it",
+      pr_status.in_scope("bob", [], ["ann"], asked=True) is True)
+check("in_scope: a PR the user excluded, even their own",
+      pr_status.in_scope("ann", [], ["ann"], asked=False) is False)
 check("in_scope: logins compare without case",
       pr_status.in_scope("Ann", [], ["ann"]) is True)
 check("in_scope: any of several --me logins counts",

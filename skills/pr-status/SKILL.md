@@ -75,6 +75,7 @@ The script decides whether to:
 The script takes "in scope" from the account that `gh` acts as.
 When the user has more than one account, pass `--me <login>` once for each, or a PR opened from the other one reads as out of scope.
 This user's two are in [`memories/reviewing-prs.md`](../../memories/reviewing-prs.md).
+Pass `--requested` when the user named this PR, which puts it in scope whoever wrote it, and `--excluded` when they said to leave it alone.
 
 - **Do:** start only what the script's Next Step names, and only from the main session, never from a subagent.
 - **Don't:** ask Copilot for a review here, or start a second run beside one that is in flight.

@@ -1344,6 +1344,8 @@ See [`stack-prs`](../../skills/stack-prs/SKILL.md) ([ai-config#5605](https://git
 
 On a transcript, reply or project-chat post that lists two or more PRs of one repository as ready for merge, take each listed PR's head as of the post and run `git merge-tree --write-tree` on each pair in the listed order, and on each head against the base.
 Report a PR listed as ready whose head conflicts with a PR listed ahead of it, or with the base, and a PR that shares a file with an earlier one when the list does not name the shared file.
+Do the same for a post that calls two or more PRs disjoint, or free to merge in any order
+([ai-config#1533](https://github.com/Morrison-Lab/ai-config/issues/1533)).
 Run a negative control first: a pair you know conflicts must show a conflict, so a zero is not a detector that never ran (`batch-merge-and-resolve`).
 Ezra, 2026-12-02: before listing a PR as ready for merge, check its conflicts with the PRs merging ahead of it.
 Run the merges yourself;

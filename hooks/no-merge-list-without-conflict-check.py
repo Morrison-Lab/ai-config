@@ -71,27 +71,45 @@ TOOL_RX = re.compile(
     r"|message_coordinator|message_thread)$"
 )
 # A line that opens a merge list: a "Merge order" heading or lead-in, or a
-# line about merging or readiness that ends in a colon before its list.
+# line about merging or readiness that ends in a colon before its list, or one
+# that says the PRs listed after it merge in any order.
 LIST_LEAD_RX = re.compile(
     r"^[ \t]*(?:#{1,6}[ \t]*)?\W*[ \t]*merge[ -](?:order|list|sequence)\b"
-    r"|\b(?:ready|mwc|merge word|to merge|for merge|mergeable)\b[^\n]*:[ \t]*$",
+    r"|\b(?:ready|mwc|merge word|to merge|for merge|mergeable)\b[^\n]*:[ \t]*$"
+    r"|\bmerge\b[^\n]*\bin (?:any|either) order\b[^\n]*$",
     re.I | re.M,
 )
 LIST_ITEM_RX = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+\S|\|)")
 # Wording that ties several PRs named anywhere in the message to merging.
 GROUP_RX = re.compile(
     r"\bin (?:that|this) order\b|\bboth (?:are )?(?:ready|clean|mergeable)\b"
-    r"|\bawait(?:s|ing)? (?:your|his|ezra's) merge word\b|\bcan (?:both )?merge now\b"
-    # A claim that the order is free, or that the PRs share nothing (ai-config#1533).
-    # "Do not conflict with `main`" compares each PR with main, not with the
-    # other, so a "with" counts only before "each other", "one another" or a ref.
-    r"|\bin (?:any|either) order\b|\b(?:any|either) order (?:is|works|will)\b"
+    r"|\bawait(?:s|ing)? (?:your|his|ezra's) merge word\b|\bcan (?:both )?merge now\b",
+    re.I,
+)
+# A claim that the order is free, or that the PRs share nothing (ai-config#1533).
+# "Disjoint" counts as a predicate or before a word for files, since course
+# text also has disjoint events.
+FREE_ORDER_RX = re.compile(
+    r"\bin (?:any|either) order\b"
+    r"|\b(?:any|either) order (?:is|works|will)\b"
     r"|\bno (?:merge[- ]order|ordering) constraints?\b"
     r"|\border (?:does not|doesn't) matter\b"
-    r"|\bdisjoint\b|\btouch (?:different|separate) files\b"
-    r"|\b(?:do not|don't|does not|doesn't|cannot|can't) conflict\b"
-    r"(?!\s+with\b(?!\s+(?:each other|one another|\S*#\d|https://)))",
+    r"|\bare (?:(?!not\b)\w+ )?disjoint(?=\s*(?:[.,;:!)]|$|so\b|and\b))"
+    r"|\bdisjoint (?:files?|file sets|PRs|pull requests|changes)\b"
+    r"|\btouch (?:different|separate) files\b",
+    re.I | re.M,
+)
+# The same claim as "do not conflict". "Do not conflict with `main`" compares
+# each PR with main, so a "with" counts only before the other PR or "each other".
+NO_CONFLICT_RX = re.compile(
+    r"\b(?:do not|don't|does not|doesn't|cannot|can't) conflict\b"
+    r"(?!\s+with\b(?!\s+(?:(?:\S+ or )?each other|one another|the other"
+    r"|(?:PR |pull request )?\S*#\d|https://)))",
     re.I,
+)
+# Words earlier in the same clause that deny the claim or ask about it.
+NOT_CLAIMED_RX = re.compile(
+    r"\b(?:not|never|cannot|hardly|whether|if|until|check|checking|verify)\b|n't\b", re.I
 )
 # A ref after one of these words is mentioned, not listed: "closes #3490".
 SIDE_REF_RX = re.compile(
@@ -177,8 +195,9 @@ def _list_block(prose, start):
 def _window(prose, start, end):
     """The sentence around a match plus the two sentences before it, so that
     "Both await your merge word" reaches the PRs named just before it, while
-    a PR named after it ("Earlier today #12 merged") stays out."""
-    sentences = [m.span() for m in re.finditer(r"[^.!?\n]+(?:[.!?]+|\n|$)", prose)]
+    a PR named after it ("Earlier today #12 merged") stays out. A dot inside a
+    URL ends no sentence."""
+    sentences = [m.span() for m in re.finditer(r"[^\n]+?(?:[.!?]+(?=\s|$)|\n|$)", prose)]
     idx = next((i for i, (a, b) in enumerate(sentences) if a <= start < b), None)
     if idx is None:
         return prose[start:end]
@@ -189,7 +208,7 @@ def _window(prose, start, end):
 def listed_prs(text, sib):
     """{(repo or None, number)} the message lists for merge."""
     prose = sib.QUOTED_RX.sub(" ", sib.strip_code(text))
-    prose = SIDE_REF_RX.sub(" ", prose)
+    prose = SIDE_REF_RX.sub(" ", prose).replace("\u2019", "'")
     # A link's URL names its PR; the label would add a second ref to the same one.
     prose = re.sub(r"\[[^\]]*\]\((https://[^)\s]*)\)", r" \1 ", prose)
     refs = set()
@@ -215,13 +234,21 @@ def listed_prs(text, sib):
             first = sib.REF_RX.search(item)
             if first:
                 refs |= sib.claim_refs(item[first.start():first.end()])
-    for m in GROUP_RX.finditer(prose):
+    free = [m for rx in (FREE_ORDER_RX, NO_CONFLICT_RX) for m in rx.finditer(prose)
+            if _claims_free_order(prose, m.start())]
+    for m in [*GROUP_RX.finditer(prose), *free]:
         if sib._negated(prose, m.start()):
             continue
         window = _window(prose, m.start(), m.end())
         if not CONFLICTS_UNVERIFIED_RX.search(window):
             refs |= sib.claim_refs(window)
     return refs
+
+
+def _claims_free_order(prose, start):
+    """Whether the clause up to `start` neither denies the claim nor asks about it."""
+    clause = re.split(r"[.!?,;:\n]", prose[:start])[-1]
+    return not NOT_CLAIMED_RX.search(clause)
 
 
 def _distinct(refs):

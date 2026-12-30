@@ -58,12 +58,17 @@ class Runner(unittest.TestCase):
         return [sys.executable, "-X", "utf8", str(source or self.root / "hooks" / "_run_all.py"),
                 "PreToolUse"]
 
-    def run_all(self, tool="Bash", source=None, **call):
-        """(answer, exit code, stderr) of one call."""
+    def run_all(self, tool="Bash", source=None, open_files=None, **call):
+        """(answer, exit code, stderr) of one call, with at most OPEN_FILES open per process."""
+        def limit():
+            import resource
+            resource.setrlimit(resource.RLIMIT_NOFILE, (open_files, open_files))
+
         payload = json.dumps({"hook_event_name": "PreToolUse", "tool_name": tool,
                               "tool_input": {"command": "caf\u00e9"}, **call}, ensure_ascii=False)
         done = subprocess.run(self.command(source), input=payload, capture_output=True,
-                              text=True, encoding="utf-8", env=self.env, timeout=90, cwd=self.root)
+                              text=True, encoding="utf-8", env=self.env, timeout=90, cwd=self.root,
+                              preexec_fn=limit if open_files else None)
         return json.loads(done.stdout or "{}"), done.returncode, done.stderr
 
     def inner(self, **call):
@@ -249,23 +254,15 @@ class Runner(unittest.TestCase):
         self.list("import time; time.sleep(1); " + says(additionalContext="a note"))
         entry = {"command": PLAIN + "a.py", "script": "a.py", "timeout": 60}
         self.write([{"hooks": [entry] * 70}])
-        done = subprocess.run(["bash", "-c", 'ulimit -n 160 && exec "$@"', "-",
-                               *self.command(self.without_fork())],
-                              input='{"tool_name": "Bash"}', capture_output=True, text=True,
-                              encoding="utf-8", env=self.env, timeout=90, cwd=self.root)
-        self.assertEqual(json.loads(done.stdout), {"hookSpecificOutput": {
-            "hookEventName": "PreToolUse", "additionalContext": "a note"}}, done.stderr)
+        self.assertEqual(self.inner(source=self.without_fork(), open_files=160),
+                         {"hookEventName": "PreToolUse", "additionalContext": "a note"})
 
     @unittest.skipUnless(LINUX, "sets a limit that Windows does not have")
     def test_without_fork_a_hook_that_cannot_start_refuses_the_call(self):
         self.list("import time; time.sleep(1); ")
         entry = {"command": PLAIN + "a.py", "script": "a.py", "timeout": 60}
         self.write([{"hooks": [entry] * 70}])
-        source = self.without_fork(at_once=70)
-        done = subprocess.run(["bash", "-c", 'ulimit -n 100 && exec "$@"', "-", *self.command(source)],
-                              input='{"tool_name": "Bash"}', capture_output=True, text=True,
-                              encoding="utf-8", env=self.env, timeout=90, cwd=self.root)
-        inner = json.loads(done.stdout)["hookSpecificOutput"]
+        inner = self.inner(source=self.without_fork(at_once=70), open_files=100)
         self.assertEqual(inner["permissionDecision"], "deny")
         self.assertIn("a.py could not be started", inner["permissionDecisionReason"])
 

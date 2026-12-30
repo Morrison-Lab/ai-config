@@ -83,7 +83,7 @@ From the current conversation, identify:
 If any of these are unclear from context, ask the user briefly before
 filing. A vague follow-up issue is worse than no issue.
 
-### 2b. Search for an existing issue first — including CLOSED and brand-new ones
+### 2b. Search for an existing issue first --- including CLOSED and brand-new ones
 
 Before filing, check the tracker so you don't create a duplicate. Search
 **both open and closed** issues by keyword — deferred review findings are

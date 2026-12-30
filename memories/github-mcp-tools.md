@@ -507,7 +507,7 @@ See ai-config#694 for the precedent.
   **When no local checkout exists for a large content-API write, verify against the file's CURRENT live size, not just what you intended to send.**
   A multi-chunk reconstruction can silently ship truncated content if a compaction summary or output-size limit cuts `content` mid-generation.
   Compare the new content's size against the file's live size before writing, refuse a large shrink, then re-fetch after the push to confirm.
-  `hooks/warn-write-shrink.py` does both: it warns before a write that shrinks the file, and after the write it reports the old and new sizes of up to 6 files where the harness runs `PostToolUse` hooks ([#4169](https://github.com/Morrison-Lab/ai-config/issues/4169), [#4197](https://github.com/Morrison-Lab/ai-config/issues/4197)).
+  `hooks/warn-write-shrink.py` does both: it warns before a write that shrinks the file, and after the write it reports the old and new sizes of up to 6 files (or the new size alone, when the parent commit cannot be read) where the harness runs `PostToolUse` hooks ([#4169](https://github.com/Morrison-Lab/ai-config/issues/4169), [#4197](https://github.com/Morrison-Lab/ai-config/issues/4197)).
   Read that report, and stop to repair the file when it says MISMATCH or shows a drop you did not intend.
   Still prefer a session with a real local checkout when one exists, since `git diff` verifies byte-for-byte.
   Report self-inflicted breakage in one line the moment it is noticed, even mid-repair, rather than trusting a compaction summary's account of it.

@@ -40,6 +40,7 @@ and reports `old -> new bytes`. Reading at the commit, not the branch, keeps a
 later push out of the numbers. It says MISMATCH when the committed size differs
 from the size of the `content` sent. When the answer names no commit, it says
 that it could not check, and reports no size.
+When only the parent's size is unknown, it still reports the size at the commit.
 """
 
 import json
@@ -49,6 +50,14 @@ import subprocess
 import sys
 import time
 import urllib.parse
+
+_LIB = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"
+)
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+
+from json_objects import json_objects  # noqa: E402
 
 TOOLS = ("mcp__github__create_or_update_file", "mcp__github__push_files")
 MAX_LOOKUPS = 12
@@ -130,19 +139,6 @@ def shrunk(live, new, t):
     return live > t["large_bytes"] and drop > t["large_ratio"]
 
 
-def json_objects(text):
-    """Each JSON object in `text`, whatever prose stands around it."""
-    decoder, at = json.JSONDecoder(), text.find("{")
-    while at != -1:
-        try:
-            found, end = decoder.raw_decode(text, at)
-        except ValueError:
-            end = at + 1
-        else:
-            yield found
-        at = text.find("{", end)
-
-
 def commit_sha(answer):
     """The new commit's sha in either tool's answer, or None.
 
@@ -167,9 +163,14 @@ def commit_sha(answer):
     return commit_sha(answer.get("text")) or commit_sha(answer.get("content"))
 
 
-def size_line(path, old, new, sent):
-    """One file's report: its size before and after the commit."""
-    if old is None:
+def size_line(path, old, new, sent, note):
+    """One file's report: its size before and after the commit.
+
+    A `note` says why the size before is unknown, so None does not mean a new file.
+    """
+    if note:
+        line = f"- {path}: {new} bytes, size before unknown"
+    elif old is None:
         line = f"- {path}: new file, {new} bytes"
     else:
         line = f"- {path}: {old} -> {new} bytes ({new - old:+d})"
@@ -179,18 +180,22 @@ def size_line(path, old, new, sent):
 
 
 def sizes_around(owner, repo, path, sha, deadline):
-    """(size at the commit, size at its parent, note); a note means no sizes."""
-    sizes = []
-    for ref in (sha, sha + "^"):
+    """(size at the commit, size at its parent, note).
+
+    A note says why a size could not be read, and that size is None. A failed
+    parent read keeps the size at the commit, which is what shows a mismatch.
+    """
+    sizes = [None, None]
+    for i, ref in enumerate((sha, sha + "^")):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            return None, None, f"{path}: time budget exhausted"
+            return sizes[0], None, f"{path}: time budget exhausted"
         size, note = live_size(owner, repo, path, ref, min(LOOKUP_TIMEOUT, remaining))
         if note:
-            return None, None, note
-        sizes.append(size)
-    if sizes[0] is None:
-        return None, None, f"{path}: not found at the new commit"
+            return sizes[0], None, note
+        if i == 0 and size is None:
+            return None, None, f"{path}: not found at the new commit"
+        sizes[i] = size
     return sizes[0], sizes[1], None
 
 
@@ -211,8 +216,8 @@ def report_after(tool, inp, answer):
         new, old, note = sizes_around(inp["owner"], inp["repo"], path, sha, deadline)
         if note:
             notes.append(note)
-        else:
-            lines.append(size_line(path, old, new, len(content.encode("utf-8"))))
+        if new is not None:
+            lines.append(size_line(path, old, new, len(content.encode("utf-8")), note))
     if len(items) > most:
         notes.append(f"only the first {most} of {len(items)} files were checked")
     parts = []

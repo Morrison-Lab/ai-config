@@ -194,6 +194,26 @@ This is not a separate lookup, only an earlier one.
 That subsection's SHA-pinning guidance applies to a third-party action exactly as it would if you were adding it to gha itself;
 it does not relax because the action lives in a consumer repo instead.
 
+### Let the repository look for its own improvements
+
+A repository should keep improving without a person to ask for it (Ezra, [ai-config#3573](https://github.com/Morrison-Lab/ai-config/issues/3573)).
+gha has four weekly workflows that look for work, each with a stub in [`examples/`](https://github.com/Morrison-Lab/gha/tree/v3/examples):
+
+- `triage-backlog.yml` gives a priority label to each open issue that has none.
+  It calls no model, so every repository with a backlog can run it once the labels `P1`, `P2` and `P3` exist.
+- `update-quarto-extensions.yml` opens a pull request when a vendored Quarto extension has a new version.
+  It calls no model either.
+- `check-dependency-updates.yml` files issues for upgrades worth making, at most 5 in a run by default.
+  It uses the Claude token.
+- `opposition-research.yml` files issues for features that a named competitor's users ask for, at most 3 in a run by default.
+  It uses the Claude token.
+
+Which to add:
+
+- **Do:** add the two that call no model when you set a repository up, where they apply.
+- **Do:** add the other two only to a repository under active work, set `competitor` to a real one, and run each once with `dry-run` first.
+- **Don't:** turn on a workflow that files issues where no one works through the backlog.
+
 ### The fastest route is copying a sibling repo's callers
 
 A sibling repo of the same shape almost certainly already has this worked out.

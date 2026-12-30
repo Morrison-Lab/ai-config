@@ -81,7 +81,7 @@ unreachable.
   (prose and math too, not just code). Run this skill when code just
   became unreachable; the fragment's check applies continuously, to code
   that is fully reachable but more complex than it needs to be.
-- **`tidy`** — the broader on-demand code audit (5 axes, one of which is
+- **`tidy`** --- the broader on-demand code audit (6 axes, one of which is
   "Simplify"); this skill is narrower and specifically about dead-code
   removal after a context change.
 - **`prune-dead-code`** (`pdc`) — the whole-repo audit counterpart for finding

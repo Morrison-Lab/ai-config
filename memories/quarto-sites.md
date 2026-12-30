@@ -119,6 +119,14 @@ Put the path under front-matter or
   UCD-SERG/serocalculator, 2026-07-22: switching the same Lua path from
   `filters:` to `shortcodes:` made the shortcode render and removed the
   warning in a standalone `quarto render` smoke test.)
+- **A Lua file under `_extensions/` does not show that the site runs it.**
+  A site runs a filter only when a `filters:` list names it, by path or through an extension that contributes it.
+  An unstyled div renders as plain text, with no error.
+  rme vendors qwx's `watch-callouts.lua`, but qwx's `_extension.yml` does not contribute it,
+  and rme listed it in none of its `_quarto*.yml` files on 2026-12-30, so a `::: {.reading}` note there gets no box.
+  sds lists it in `_quarto-website.yml`.
+  - **Do:** before using a filter's div class, grep every `_quarto*.yml` and the page's front matter for the filter.
+  - **Don't:** infer support from the file's presence in `_extensions/`.
 - **Large site renders crash Deno's default 8 GB V8 heap — deterministically,
   not flakily.**
 Quarto's launcher script hardcodes

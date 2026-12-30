@@ -163,6 +163,12 @@ one of:
     `check-term-links` learns its targets from links that already exist, so one wrong target spreads to every later link it suggests.
     In lds, "inputs" had been linked to sds's definition of a data set, and the check went on to suggest that target until 131 links in 121 files pointed there ([lds#3026](https://github.com/Morrison-Lab/lds/issues/3026), found in review of lds#2989).
   - **Don't:** copy a link target from a neighbouring file, or from the check's suggestion, without reading the definition it points at.
+  - **Do:** open the definition for every target, one you chose yourself included, and match its sense to the sentence.
+    A definition of the same words in another setting is not a target.
+    A word inside a longer name, such as "prediction" in "conformal prediction", belongs to that name:
+    link the whole name to its own definition.
+  - **Don't:** link "coverage probability", defined for a fixed parameter, in a sentence about prediction intervals,
+    or "F statistic", defined for one-way ANOVA, in a sentence about two crossed factors.
 - **Undefined term** --- the term is mentioned but no div defines it
   anywhere in the document; add the missing definition.
   Before saying that a term has no definition, in a reply, a review or an issue,

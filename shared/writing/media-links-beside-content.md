@@ -6,6 +6,9 @@ psw holds the rule: [Links to videos and other media](https://morrison-lab.githu
 Read that section for where the note goes, what it says, what to do with an old end-of-page list of links, and which sites it may link.
 This file holds only what an agent needs in addition.
 
+gha's [`check-wikipedia-further-reading`](https://github.com/Morrison-Lab/gha/tree/main/check-wikipedia-further-reading) fails a Wikipedia item in a Further reading list or a `.reading` div:
+cite Wikipedia in the prose instead.
+
 ## Format of the note
 
 - Write the note as in `*Video:* Weinberger derives the descent direction in [Lecture 3, from 3:09](https://example.org/video?t=189s) [@weinberger-lecture].`

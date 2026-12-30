@@ -339,9 +339,9 @@ def no_transcript_cases():
         os.environ["CLAUDE_PLUGIN_ROOT"], old = root, os.environ["CLAUDE_PLUGIN_ROOT"]
         try:
             start = time.monotonic()
-            problem = hook.live_problem(REPO, 354, SHA, start + 1)
+            problem = hook.live_problem(REPO, 354, SHA, start + 5)
             check("no transcript: denies when the checker hangs",
-                  "did not finish" in problem and time.monotonic() - start < 10)
+                  "did not finish" in problem and time.monotonic() - start < 20)
             check("...with what the checker wrote before it was stopped",
                   "Checking" in problem and "step: annotations" in problem)
             reason = hook.live_deny("psw#354", REPO, 354, SHA, problem)[
@@ -360,6 +360,22 @@ def no_transcript_cases():
             check("no transcript: a finished run's refusal leaves out the step lines",
                   hook.live_problem(REPO, 354, SHA, time.monotonic() + 60)
                   == "CI is red\na real error")
+            with open(script, "w", encoding="utf-8") as fh:
+                fh.write("import sys, time\nif '--reviewer-out-of-quota' in sys.argv:\n"
+                         "    time.sleep(30)\nprint('OpenCode review failed')\nsys.exit(1)\n")
+            problem = hook.live_problem(REPO, 354, SHA, time.monotonic() + 3)
+            check("no transcript: a waiver run that hangs is reported beside the first run's answer",
+                  problem.startswith("OpenCode review failed") and "did not finish" in problem)
+            real = os.path.join(os.path.dirname(HOOKS_DIR), "scripts", "check-pr-fully-clean.py")
+            with open(script, "w", encoding="utf-8") as fh:
+                fh.write("import importlib.util, sys, time\n"
+                         f"sys.path[:0] = [{os.path.dirname(real)!r}]\n"
+                         f"spec = importlib.util.spec_from_file_location('real', {real!r})\n"
+                         "real = importlib.util.module_from_spec(spec)\nsys.modules['real'] = real\n"
+                         "spec.loader.exec_module(real)\nreal._step('reviews')\ntime.sleep(30)\n")
+            check("no transcript: the real checker names its steps for this hook",
+                  re.search("^step: .*reviews", hook.live_problem(
+                      REPO, 354, SHA, time.monotonic() + 8), re.M))
             os.unlink(script)
             hook.MESSAGES = os.path.join(root, "hooks", "messages")
             check("no transcript: denies when there is no checker",

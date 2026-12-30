@@ -106,12 +106,13 @@ def read_run(api, repo, run, cache_dir, log):
 
 
 def read_runs(api, repo, runs, cache_dir, log):
-    """read_run() of each of RUNS, in their order. The first failed read stops the rest."""
-    pool = ThreadPoolExecutor(max_workers=READERS)
-    try:
+    """read_run() of each of RUNS, in their order.
+
+    A failed read raises once the earlier ones are back, and `map` then drops
+    the reads that have not started.
+    """
+    with ThreadPoolExecutor(max_workers=READERS) as pool:
         return list(pool.map(lambda run: read_run(api, repo, run, cache_dir, log), runs))
-    finally:
-        pool.shutdown(cancel_futures=True)
 
 
 def normalize(text, patterns):

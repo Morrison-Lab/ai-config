@@ -881,6 +881,8 @@ def live_problem(repo, num, sha, deadline):
             if fully_clean_on(_fully_clean_last_line(out, command), repo, num, sha):
                 return ""
             out = f"Its last line is not a pass for head {sha}.\n{out}"
+        if first and code is None:
+            first += f"\n\nA second run, which waives an unavailable OpenCode review, gave no verdict: {out}"
         first = first or out.strip()[-2500:] or f"exit {code} with no output"
         if code is None or "opencode" not in out.lower():
             break

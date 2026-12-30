@@ -3,9 +3,9 @@ name: pause
 description: "Pause the session; hooks stop demanding work."
 user-invocable: true
 allowed-tools:
-  - Bash
   - Read
   - Write
+  - Bash
 ---
 
 # pause: stop new work until the user writes again

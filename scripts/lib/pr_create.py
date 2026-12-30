@@ -21,6 +21,7 @@ missed creation lets a resolve through.
 import os
 import re
 import sys
+from urllib.parse import parse_qs
 
 from shellcmd import (
     COMMAND_WRAPPERS,
@@ -82,7 +83,12 @@ CREATE_ENDPOINTS = {"pr": PULLS_ENDPOINT, "issue": ISSUES_ENDPOINT}
 API_HOST = "https://api.github.com/"
 SEARCH_ISSUES_ENDPOINT = re.compile(r"^/?(?:https://api\.github\.com/)?search/issues/?$")
 ISSUES_ONLY = re.compile(r"\b(?:is|type)(?::|%3A)issue\b", re.IGNORECASE)
+PRS_ONLY = re.compile(r"\b(?:is|type):pr\b", re.IGNORECASE)
+ONE_STATE = re.compile(r"\b(?:is|state):(?:open|closed)\b", re.IGNORECASE)
+LISTS_ISSUES_HINT = re.compile(r"/issues\b(?!/\d)")
 LISTS_PRS_HINT = re.compile(r"/pulls\b(?!/\d)|search/issues")
+# A search word that narrows the results and names no topic, such as `repo:o/r`.
+SEARCH_QUALIFIER = re.compile(r"-?[a-z-]+:\S")
 SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
 # xargs options that take a separate value (`-i`, `-e`, `-l` take only an attached one).
 XARGS_VALUE_OPTS = frozenset({"-I", "-n", "-L", "-P", "-d", "-E", "-s", "-a", "-J", "-R", "-S",
@@ -289,6 +295,31 @@ def command_lists_prs(command):
         return False  # a transcript holds thousands of commands; parse only these
     argvs = _argvs(command, lambda _t: False) or []
     return any(_gh_api_lists_prs(gh[2:]) for argv in argvs
+               if (gh := _program(argv, "gh")) and gh[1:2] == ["api"])
+
+
+def _gh_api_finds_issues(args):
+    """True when `gh api <args>` searches a repository's issues, or lists them, in every state."""
+    endpoint, method, fields = _gh_api_endpoint(args)
+    if endpoint is None or (method or ("POST" if fields else "GET")).upper() != "GET":
+        return False
+    path, _, query = endpoint.partition("?")
+    asked = {key: values[-1] for key, values in parse_qs(query).items()}
+    asked.update((key, value) for key, _, value in (field.partition("=") for field in fields))
+    if ISSUES_ENDPOINT.match(path):
+        return asked.get("state") == "all"
+    words = asked.get("q", "")
+    return bool(SEARCH_ISSUES_ENDPOINT.match(path)
+                and not PRS_ONLY.search(words) and not ONE_STATE.search(words)
+                and any(not SEARCH_QUALIFIER.match(word) for word in words.split()))
+
+
+def command_finds_issues(command):
+    """True when a shell command looks through issues of every state with `gh api`."""
+    if not LISTS_ISSUES_HINT.search(str(command or "")):
+        return False
+    argvs = _argvs(command, lambda _t: False) or []
+    return any(_gh_api_finds_issues(gh[2:]) for argv in argvs
                if (gh := _program(argv, "gh")) and gh[1:2] == ["api"])
 
 

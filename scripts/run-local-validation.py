@@ -850,6 +850,21 @@ def unnarrowed(args: argparse.Namespace) -> bool:
             and args.job == "validate")
 
 
+def _record_outcomes(root: Path, run_root: Path, outcomes: Dict[str, bool]) -> None:
+    """Record the outcomes under the tree that was checked, and failures under HEAD's too.
+
+    An untracked scratch file makes the checked tree differ from HEAD's, though
+    a push sends HEAD. A pass is not carried over, since the file may have
+    caused it. HEAD is left alone when a tracked file has uncommitted edits.
+    """
+    checked = validation_stamp.tree(run_root)
+    validation_stamp.write_outcomes(root, checked, outcomes)
+    head = validation_stamp.tree(root)
+    if head != checked and _git(root, "status", "--porcelain", "--untracked-files=no") == "":
+        failures = {name: passed for name, passed in outcomes.items() if not passed}
+        validation_stamp.write_outcomes(root, head, failures)
+
+
 def _run_plan(plan, root: Path, changed: Optional[List[str]], args: argparse.Namespace) -> int:
     place = contextlib.nullcontext(root) if args.in_place else snapshot(root)
     try:
@@ -865,7 +880,7 @@ def _run_plan(plan, root: Path, changed: Optional[List[str]], args: argparse.Nam
             if not args.in_place and _has_commit(run_root):
                 # What failed, for the same hook (ai-config#7783).
                 try:
-                    validation_stamp.write_outcomes(root, validation_stamp.tree(run_root), outcomes)
+                    _record_outcomes(root, run_root, outcomes)
                 except (OSError, subprocess.CalledProcessError) as exc:
                     print(f"warning: the failure record for the push hook could not be "
                           f"written: {exc}", file=sys.stderr)

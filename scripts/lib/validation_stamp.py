@@ -8,14 +8,17 @@ The stamp names a tree, not a commit, so a reworded commit message keeps it and
 any changed byte drops it. It lives in the worktree's own Git directory, which
 nothing pushes and no other worktree reads.
 
-A second file beside it records the steps that failed on the latest tree with a
-failure, and that have not passed on it since (ai-config#7783).
+A second file beside it, in JSON, maps each tree to the steps that failed on it
+and have not passed on it since (ai-config#7783). One entry per tree keeps a run
+on uncommitted edits from erasing what is known about HEAD.
 """
+import json
 import subprocess
 from pathlib import Path
 
 NAME = "run-local-validation.tree"
-FAILURE_NAME = "run-local-validation.failed"
+FAILURE_NAME = "run-local-validation.failed.json"
+MAX_TREES = 50  # the oldest entries are dropped, so the record stays small
 
 
 def _git(root, *args):
@@ -34,33 +37,40 @@ def path(root, name=NAME):
 
 def write(root, validated_tree):
     path(root).write_text(validated_tree + "\n", encoding="utf-8")
-    path(root, FAILURE_NAME).unlink(missing_ok=True)
+    record = _failures(root)
+    if record.pop(validated_tree, None):
+        _save_failures(root, record)
 
 
-def failed_steps(root, checked_tree):
-    """The steps that failed on `checked_tree` and have not passed on it since."""
+def _failures(root):
+    """The failure record: for each tree, the steps that failed on it and have not passed since."""
     try:
-        record = path(root, FAILURE_NAME).read_text(encoding="utf-8", errors="replace")
-    except FileNotFoundError:
-        return []
-    recorded, *steps = record.splitlines() or [""]
-    return steps if recorded == checked_tree else []
+        record = json.loads(path(root, FAILURE_NAME).read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):  # none yet, or a file cut short
+        return {}
+    return record if isinstance(record, dict) else {}
+
+
+def _save_failures(root, record):
+    kept = dict(list(record.items())[-MAX_TREES:])
+    path(root, FAILURE_NAME).write_text(json.dumps(kept, indent=1) + "\n", encoding="utf-8")
 
 
 def write_outcomes(root, checked_tree, outcomes):
     """Update the failure record from `outcomes`, which maps each step run to whether it passed."""
-    outcomes = {" ".join(name.split()): passed for name, passed in outcomes.items()}
-    failed = [s for s in failed_steps(root, checked_tree) if s not in outcomes]
+    record = _failures(root)
+    before = record.pop(checked_tree, [])
+    failed = [s for s in before if s not in outcomes]
     failed += [s for s, passed in outcomes.items() if not passed]
     if failed:
-        path(root, FAILURE_NAME).write_text("\n".join([checked_tree, *failed]) + "\n", encoding="utf-8")
-    elif outcomes and failed_steps(root, checked_tree):
-        path(root, FAILURE_NAME).unlink()
+        record[checked_tree] = failed
+    if failed or before:
+        _save_failures(root, record)
 
 
 def failed_steps_at_head(root):
     """The steps still failing on exactly what HEAD holds."""
-    return failed_steps(root, tree(root))
+    return _failures(root).get(tree(root), [])
 
 
 def covers_head(root):

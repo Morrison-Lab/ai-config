@@ -115,6 +115,10 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
           "- Hook budget\n- Check {links}\n\n" in reason and "#7783" in reason)
     check("the override passes a failed run",
           not denied("ALLOW_UNVALIDATED_HOOK_PUSH=1 " + PUSH, plain))
+    validation_stamp.write_outcomes(plain, "0" * 40, {"Lint": False})
+    check("a failed run on other content keeps the denial", bool(denied(PUSH, plain)))
+    validation_stamp.write(plain, "1" * 40)
+    check("a clean run on other content keeps the denial", bool(denied(PUSH, plain)))
     git(plain, "push", "-q", "origin", "feature")
     check("a later push of failed content is denied too", bool(denied(PUSH, plain)))
     validation_stamp.write_outcomes(plain, head, {"Hook budget": True})
@@ -128,6 +132,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
     validation_stamp.write_outcomes(plain, validation_stamp.tree(plain), {"Hook budget": False})
     validation_stamp.write(plain, validation_stamp.tree(plain))
     check("a clean run after the failed one passes", not denied(PUSH, plain))
+    validation_stamp.path(plain, validation_stamp.FAILURE_NAME).write_text("{", encoding="utf-8")
+    check("a record cut short fails open", not denied(PUSH, plain))
 
     other = make_repo(root, "other", runner=False)
     commit(other, "hooks/new.py")

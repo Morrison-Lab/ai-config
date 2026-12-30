@@ -1086,6 +1086,11 @@ def test_a_clean_full_run_leaves_a_stamp():
         failed = rlv.validation_stamp.failed_steps_at_head
         check("a failing run records the step that failed (ai-config#7783)",
               failed(repo) == ["Has no bad file"])
+        rlv.validation_stamp.path(repo, rlv.validation_stamp.FAILURE_NAME).unlink()
+        (repo / "scratch").write_text("x", encoding="utf-8")
+        run()
+        check("an untracked file does not hide a failure of HEAD", failed(repo) == ["Has no bad file"])
+        (repo / "scratch").unlink()
         run("--skip", "Has no bad file")
         check("a passing run that skipped the step keeps the failure", bool(failed(repo)))
         git("rm", "-q", "bad")
@@ -1098,7 +1103,13 @@ def test_a_clean_full_run_leaves_a_stamp():
             check(f"a run {how} that passes the step clears its failure", failed(repo) == [])
         (repo / "bad").write_text("x", encoding="utf-8")
         run("--in-place")
-        check("a failing run on uncommitted content is not held against HEAD", failed(repo) == [])
+        check("a failing --in-place run is not held against HEAD", failed(repo) == [])
+        (repo / "bad").unlink()
+        (repo / "new").unlink()
+        (repo / "bad").mkdir()
+        (repo / "bad" / "file").write_text("x", encoding="utf-8")
+        check("the edited checkout fails", run() == 1)
+        check("a failing run with a tracked file edited is not held against HEAD", failed(repo) == [])
 
 
 def main():

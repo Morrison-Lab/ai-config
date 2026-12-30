@@ -29,9 +29,10 @@ file rather than a reading of the transcript, because a project thread has no
 transcript to read and a command's text does not say which content it checked.
 
 LIMITS: it reads HEAD, so a push of another branch by name is judged by HEAD.
-A push that only deletes a branch is judged by HEAD too. A run earlier in the
-push's own command has not finished when this hook reads the record.
-A later push of the branch is left to CI and to the warning hook.
+A push that only deletes a branch is judged by HEAD too. A run or a commit
+earlier in the push's own command has not happened when this hook reads the
+record. A run killed before its summary records no failure.
+A later push with no failure on record is left to CI and to the warning hook.
 
 ALLOW_UNVALIDATED_HOOK_PUSH=1 on the push overrides. Fails open on any parse or
 git trouble.

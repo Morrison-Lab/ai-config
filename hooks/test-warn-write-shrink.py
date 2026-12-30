@@ -38,6 +38,9 @@ for key, val in sizes.items():
         if val == "ERR":
             sys.stderr.write("HTTP 500 boom")
             sys.exit(1)
+        if val == "NOREF":
+            sys.stderr.write("gh: No commit found for the ref x (HTTP 404)")
+            sys.exit(1)
         print(val)
         sys.exit(0)
 sys.stderr.write("gh: Not Found (HTTP 404)")
@@ -291,6 +294,11 @@ out = after(CREATE, one, CREATED, {f"a.md?ref={SHA}": 40000, f"a.md?ref={PARENT}
 check(
     "after: a failed parent lookup is not a new file",
     "lookup failed" in text(out) and "new file" not in text(out),
+)
+out = after(CREATE, one, CREATED, {f"a.md?ref={SHA}": 40000, f"a.md?ref={PARENT}": "NOREF"})
+check(
+    "after: an unresolved parent is not a new file",
+    "found no commit" in text(out) and "new file" not in text(out),
 )
 out = after(CREATE, one, CREATED, {})
 check("after: file absent at the commit is noted", "not found at the new commit" in text(out))

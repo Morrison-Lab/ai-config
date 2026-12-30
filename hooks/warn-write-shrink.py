@@ -108,6 +108,9 @@ def live_size(owner, repo, path, branch, timeout=LOOKUP_TIMEOUT):
     except (OSError, subprocess.SubprocessError) as exc:
         return None, f"{path}: lookup failed ({type(exc).__name__})"
     if proc.returncode != 0:
+        # Also a 404, but about the branch or commit: it says nothing about the file.
+        if "No commit found for the ref" in proc.stderr:
+            return None, f"{path}: GitHub found no commit for {branch}"
         if "404" in proc.stderr or "Not Found" in proc.stderr:
             return None, None
         return None, f"{path}: lookup failed (gh exit {proc.returncode})"

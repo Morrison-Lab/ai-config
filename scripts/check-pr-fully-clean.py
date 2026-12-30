@@ -133,6 +133,7 @@ from pull_request import extract_request_names  # noqa: E402
 import section_links  # noqa: E402
 import preview_deploy  # noqa: E402
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
+from review_claims import Comment, open_claims  # noqa: E402
 from crossref_drift import base_clashes, id_changes  # noqa: E402
 from review_payload import (  # noqa: E402
     extract_structured_review,
@@ -2556,6 +2557,24 @@ def check_merge_blockers(pr) -> Tuple[bool, List[str]]:
         print("✓ No open prerequisite (blocked-by relationship or merge-first alert).")
         return True, []
     return False, list(issues)
+
+
+def check_review_claims(pr) -> List[str]:
+    """Hold while another review of this head is still being written (ai-config#4850).
+
+    A reviewing session claims the head with scripts/review-claim.py, and its
+    review ends the claim (scripts/lib/review_claims.py has the rules).
+    """
+    comments = [Comment(c.created_at or "", c.body or "", c.author_login or "",
+                        c.author_association or "") for c in pr.get_comments()]
+    try:
+        claims = open_claims(comments, (pr.head_sha or "").lower())
+    except ValueError as exc:
+        return [f"A review claim has a time this check cannot read ({exc}), "
+                "so a running review may be hidden (ai-config#4850)"]
+    return [f"A review of this head is still running: claim {c.claim_id} by {c.login}, "
+            f"posted {c.created_at}. Wait for its result, or until it expires at "
+            f"{c.expires_at:%Y-%m-%dT%H:%M:%SZ} (ai-config#4850)" for c in claims]
 
 
 def check_review_threads(pr) -> Tuple[bool, List[str]]:
@@ -7933,11 +7952,13 @@ def main():
     _, preview_issues = check_preview_deployed(pr)
     # Kept under --mwr too: merge order is not a review verdict.
     _, blocker_issues = check_merge_blockers(pr)
+    # Not read under --mwr, whose grant merges with no review at all.
+    claim_issues = [] if mwr else check_review_claims(pr)
 
     all_issues = (ci_issues + thread_issues + feedback_issues + suppressed_issues + suggestion_issues
                   + preview_report_issues + review_issues
                   + mwr_issues + drift_issues + required_issues + section_issues
-                  + preview_issues + blocker_issues)
+                  + preview_issues + blocker_issues + claim_issues)
 
     # Inside a CI job whose own check run is on this head, some review items
     # describe the PR BEFORE that job posts anything: no review on this head

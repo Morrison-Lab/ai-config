@@ -105,6 +105,24 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
     git(repo, "remote", "set-url", "origin", os.path.join(root, "gone"))
     check("an unreachable server fails open", not denied("git push origin second", repo))
 
+    plain = make_repo(root, "plain")
+    commit(plain, "notes.md")
+    check("a push with no recorded run passes", not denied(PUSH, plain))
+    head = validation_stamp.tree(plain)
+    validation_stamp.write_failure(plain, head, ["Hook budget", "Check {links}"])
+    reason = denied(PUSH, plain)
+    check("a push of content that failed validation is denied",
+          "- Hook budget\n- Check {links}" in reason and "#7783" in reason)
+    check("the override passes a failed run",
+          not denied("ALLOW_UNVALIDATED_HOOK_PUSH=1 " + PUSH, plain))
+    git(plain, "push", "-q", "origin", "feature")
+    check("a later push of failed content is denied too", bool(denied(PUSH, plain)))
+    commit(plain, "notes.md", "fixed\n")
+    check("a commit after the failed run passes", not denied(PUSH, plain))
+    validation_stamp.write_failure(plain, validation_stamp.tree(plain), ["Hook budget"])
+    validation_stamp.write(plain, validation_stamp.tree(plain))
+    check("a clean run after the failed one passes", not denied(PUSH, plain))
+
     other = make_repo(root, "other", runner=False)
     commit(other, "hooks/new.py")
     check("a repository without the runner passes", not denied(PUSH, other))

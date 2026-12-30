@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse guard: refuse the first push of a new hook before local validation passed.
+"""PreToolUse guard: refuse a push that local validation failed, or a new hook it never passed.
 
 ai-config#6320. `shared/workflow/hook-first-push.md` lists the checks a new hook
 fails most often, and sessions still pushed first and learned of the miss from
@@ -8,7 +8,13 @@ three times (ai-config#5686, #5707, #5807, #6319).
 `warn-partial-validation-before-push.py` spoke up before the last of those
 pushes and was passed over, since it only warns.
 
-Denies a `git push` when all of these hold:
+Denies a `git push` in a repository that has `scripts/run-local-validation.py`
+when the latest failed run in this worktree checked HEAD's exact content, and no
+clean full run came after it (ai-config#7783). A thread once read the exit code
+of a trailing `echo` as the run's, and pushed a commit the run had failed. A
+commit made after the failure is new content, so it is left to the warning hook.
+
+Also denies a `git push` when all of these hold:
 
 * the repository has `scripts/run-local-validation.py`;
 * HEAD adds a `hooks/<name>.py` (not a `test-*` or `_*` file) that the remote
@@ -23,6 +29,8 @@ file rather than a reading of the transcript, because a project thread has no
 transcript to read and a command's text does not say which content it checked.
 
 LIMITS: it reads HEAD, so a push of another branch by name is judged by HEAD.
+A push that only deletes a branch is judged by HEAD too. A run earlier in the
+push's own command has not finished when this hook reads the record.
 A later push of the branch is left to CI and to the warning hook.
 
 ALLOW_UNVALIDATED_HOOK_PUSH=1 on the push overrides. Fails open on any parse or
@@ -50,7 +58,13 @@ except Exception as _exc:  # broken install: fail open and say so
 ALLOW = re.compile(r"(?:^|[;&|\s])ALLOW_UNVALIDATED_HOOK_PUSH=1\b")
 NEW_HOOK = re.compile(r"hooks/(?!test-|_)[^/]+\.py")
 # The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
-MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages", "no-unvalidated-hook-push.md")
+MESSAGES = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages")
+
+
+def message(name, **fields):
+    """The deny text in hooks/messages/<name>, filled in."""
+    with open(os.path.join(MESSAGES, name), encoding="utf-8") as fh:
+        return fh.read().rstrip("\n").format(**fields)
 
 
 def new_hooks(root, base):
@@ -73,6 +87,9 @@ def decide(command, cwd):
     root = push.git(where, "rev-parse", "--show-toplevel")
     if not root or not os.path.isfile(os.path.join(root, "scripts", "run-local-validation.py")):
         return None
+    failed = validation_stamp.failed_steps_at_head(root)
+    if failed:
+        return message("no-unvalidated-hook-push-failed.md", steps="\n".join(f"- {s}" for s in failed))
     base = push.default_base(root)
     hooks = new_hooks(root, base) if base else []
     if not hooks or validation_stamp.covers_head(root):
@@ -80,9 +97,7 @@ def decide(command, cwd):
     branch = push.git(root, "symbolic-ref", "--short", "-q", "HEAD")
     if not branch or on_server(root, branch):
         return None
-    with open(MESSAGE, encoding="utf-8") as fh:
-        reason = fh.read().rstrip("\n")
-    return reason.format(hooks=", ".join(f"`{h}`" for h in hooks), base=base)
+    return message("no-unvalidated-hook-push.md", hooks=", ".join(f"`{h}`" for h in hooks), base=base)
 
 
 def main():

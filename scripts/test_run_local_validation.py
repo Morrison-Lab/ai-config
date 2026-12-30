@@ -1083,6 +1083,20 @@ def test_a_clean_full_run_leaves_a_stamp():
         git("commit", "-q", "-m", "bad")
         run()
         check("a failing run does not cover HEAD", not covers(repo))
+        failed = rlv.validation_stamp.failed_steps_at_head
+        check("a failing run records the step that failed (ai-config#7783)",
+              failed(repo) == ["Has no bad file"])
+        run("--skip", "Has no bad file")
+        check("a passing run that skipped the step keeps the failure", bool(failed(repo)))
+        git("rm", "-q", "bad")
+        git("commit", "-q", "-m", "fix")
+        check("the failure is not held against later content", failed(repo) == [])
+        rlv.validation_stamp.write_failure(repo, rlv.validation_stamp.tree(repo), ["Has no bad file"])
+        run()
+        check("a clean full run clears the failure", failed(repo) == [] and covers(repo))
+        (repo / "bad").write_text("x", encoding="utf-8")
+        run("--in-place")
+        check("a failing run on uncommitted content is not held against HEAD", failed(repo) == [])
 
 
 def main():

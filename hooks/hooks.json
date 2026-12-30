@@ -587,7 +587,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unvalidated-hook-push.py",
             "timeout": 40,
             "script": "no-unvalidated-hook-push.py",
-            "why": "ai-config#6320. DENIES the first git push of a branch that adds a hook until scripts/run-local-validation.py passed on that exact content; three new hooks went red in CI on checks it runs. Clear with ALLOW_UNVALIDATED_HOOK_PUSH=1. Fails open otherwise."
+            "why": "ai-config#6320. DENIES the first git push of a branch that adds a hook until scripts/run-local-validation.py passed on that exact content; three new hooks went red in CI on checks it runs. ai-config#7783: also DENIES a push whose exact content the latest failed run checked. Clear with ALLOW_UNVALIDATED_HOOK_PUSH=1. Fails open otherwise."
           },
           {
             "type": "command",

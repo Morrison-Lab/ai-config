@@ -860,7 +860,15 @@ def _run_plan(plan, root: Path, changed: Optional[List[str]], args: argparse.Nam
             if changed:
                 listing = str(Path(aside) / "changed-files.txt")
                 Path(listing).write_text("\n".join(changed) + "\n", encoding="utf-8")
-            rc = _execute(plan, run_root, tmpdir, listing, args)
+            failed = _execute(plan, run_root, tmpdir, listing, args)
+            rc = 1 if failed else 0
+            if failed and not args.in_place and _has_commit(run_root):
+                # What failed, for the same hook (ai-config#7783).
+                try:
+                    validation_stamp.write_failure(root, validation_stamp.tree(run_root), failed)
+                except (OSError, subprocess.CalledProcessError) as exc:
+                    print(f"warning: the failure record for the push hook could not be "
+                          f"written: {exc}", file=sys.stderr)
             if any(s.note == PYTEST_MISSING for s, _, _ in plan):
                 print("warning: the pytest steps did not run, so this run leaves no stamp "
                       "for the push hook", file=sys.stderr)
@@ -877,7 +885,9 @@ def _run_plan(plan, root: Path, changed: Optional[List[str]], args: argparse.Nam
         return 2
 
 
-def _execute(plan, root: Path, tmpdir: str, listing: Optional[str], args: argparse.Namespace) -> int:
+def _execute(plan, root: Path, tmpdir: str, listing: Optional[str],
+             args: argparse.Namespace) -> List[str]:
+    """Run the plan, print its summary, and return the names of the steps that failed."""
     print(f"info: running in {root}", file=sys.stderr)
     results = []
     for s, skipped, reason in plan:
@@ -928,7 +938,7 @@ def _execute(plan, root: Path, tmpdir: str, listing: Optional[str], args: argpar
     for s, rc, _, _ in results:
         if rc == 0 and s.partial:
             print(f"  partial: {s.name} (misses {s.partial})")
-    return 1 if failed else 0
+    return [s.name for s, _, _, _ in failed]
 
 
 if __name__ == "__main__":

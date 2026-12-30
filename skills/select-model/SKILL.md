@@ -88,6 +88,7 @@ Starting is the only moment the choice can be made: a message to a running threa
 Choose explicitly and consciously each time (Ezra, 2026-12-02: "what can ensure you actually choose explicitly and consciously each time?").
 
 1. Name the task's category in the mapping table above.
+   When another provider could do it, first list the ones this session can reach ([`recm`](../recm/SKILL.md), Step 0).
 2. Take the lowest tier that does the job: Haiku for lookups and scans, Sonnet for bounded edits and implementation from a clear spec, Opus for large content passes, hard reasoning and adversarial review.
 3. Name the strongest alternative and why it loses for this task.
 4. When the pick is the project default, say what about this task makes the default right;

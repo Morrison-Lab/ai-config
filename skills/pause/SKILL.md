@@ -5,6 +5,7 @@ user-invocable: true
 allowed-tools:
   - Read
   - Write
+  - Bash
 ---
 
 # pause: stop new work until the user writes again
@@ -48,9 +49,13 @@ A refusal never forces work, so a pause has no reason to turn one off.
 2. Write where things stand in the session notebook
    ([`session-lab-notebook`](../../shared/workflow/session-lab-notebook.md)),
    so the next prompt can pick up from it.
-3. Reply in two or three lines:
+3. Reply in two or three lines, plus the table when there are open PRs:
    say the session is paused,
-   name what is unfinished (an unpushed commit, an open PR, a running agent),
+   name what is unfinished (an unpushed commit, a running agent),
+   list each open PR this session drives with its live state
+   ([`pr-status-all`](../pr-status-all/SKILL.md)'s table, limited to those PRs,
+   gathered in series, and starting no missing review, since step 1 launches no agent and posts nothing;
+   [ai-config#2246](https://github.com/Morrison-Lab/ai-config/issues/2246)),
    and say that the next message from the user ends the pause.
    Name the Stop hooks that are quiet, so the pause is visible.
 

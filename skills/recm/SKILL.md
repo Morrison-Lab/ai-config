@@ -140,6 +140,22 @@ Always enforce these strict repository principles:
 
 When evaluating a repository, issue, or task, follow these steps:
 
+### Step 0: List the Providers This Session Can Reach
+Do this once per session, before the first recommendation or dispatch, and keep the answer
+([ai-config#2253](https://github.com/Morrison-Lab/ai-config/issues/2253)).
+Most sessions dispatch nothing to another provider, so it waits for the first need rather than running at every start.
+
+```bash
+for c in claude codex opencode agy gemini cursor-agent copilot; do command -v "$c"; done
+```
+
+- An installed CLI can still be signed out or out of quota, so probe it with one short request before relying on it.
+- `opencode models` lists the models behind OpenCode.
+- A cloud session's own instructions name the model hosts connected to it, such as Ollama Cloud, which have no CLI.
+- The Claude tiers for a subagent are the values that the `Agent` tool's `model` parameter lists.
+
+Step 1 and Dimension 5 decide which of these the project may use.
+
 ### Step 1: Check Data Sensitivity & Repository Boundaries
 - Does the repository or task touch restricted, private, or sensitive data?
   - **YES** → Keep work in the local orchestrator session;

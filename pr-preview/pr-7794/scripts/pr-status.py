@@ -202,11 +202,17 @@ def human_reviews_at_head(reviews: List[dict], head_sha: str) -> List[dict]:
 
 
 def bot_reviews_at_head(reviews: List[dict], head_sha: str) -> List[str]:
-    """Bots (Copilot, say) with a formal, non-dismissed review on the head commit."""
+    """Bots (Copilot, say) with a formal, non-dismissed review on the head commit.
+
+    A bot that is out of quota says so in the same kind of review object, so
+    those notices are left out: they reviewed nothing.
+    """
     return sorted({
         (r.get("user") or {}).get("login") or "" for r in reviews
         if (r.get("user") or {}).get("type") == "Bot" and r.get("commit_id") == head_sha
         and r.get("state") != "DISMISSED"
+        and not CHECKER.is_reviewer_unavailable_notice(r.get("body") or "")
+        and not CHECKER.is_non_review_notice(r.get("body") or "")
     })
 
 

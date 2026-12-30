@@ -679,6 +679,25 @@ classifier anyway.
 (UCD-SERG/serocalculator#618, 2026-07-27: fired on every turn for the rest of
 the session once the PR merged.)
 
+## stop-hook-git-check lists squash merges on `main`, and pushes that are held
+Two more false positives from the same hook, both from [#3083](https://github.com/Morrison-Lab/ai-config/issues/3083).
+
+On local `main` it can list every commit, because GitHub is the committer of each squash merge.
+Such a commit has one parent, so the two-parent tell above does not find it.
+In the case reported there, local `main` was also an old, diverged line of history.
+The hook's advice, a rebase that re-authors each commit, would have rewritten shared history.
+
+It also says "Please push" while another guard holds the push for a review.
+
+- **Do:** run `git fetch origin main`, then `git log origin/main..main`.
+  No output means that nothing on `main` is yours to fix.
+  When it lists commits, follow [`keep-checkouts-fresh`](../shared/workflow/keep-checkouts-fresh.md) for a diverged `main`.
+- **Do:** finish the review that holds a push, and push after its verdict.
+- **Don't:** amend, rebase or force-push `main`, or push unreviewed commits, because this hook asks.
+
+The script comes with the cloud container, so a change here cannot fix it.
+A cloud container checked on 2026-12-30 had no `~/.claude/stop-hook-git-check.sh`, so look for the file before you assume that it runs.
+
 ## stop-hook-git-check's "no remote branch" can mean no remote-tracking ref
 A third false positive from the same hook.
 It reads `origin/<branch>` with `git rev-parse`, and when that ref is missing

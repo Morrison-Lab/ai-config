@@ -615,8 +615,9 @@ def wire_codex_plugin(check: bool) -> tuple[str, bool]:
     if chosen and not enabled:
         return (f"skip  codex has {', '.join(sorted(chosen))} disabled; "
                 "left as an explicit choice"), False
-    if enabled:
-        if check or PLUGIN not in enabled or (marketplace or {}).get("source_type") != "git":
+    # An enabled entry whose marketplace is gone loads nothing, so install it again.
+    if enabled and (PLUGIN not in enabled or marketplace is not None):
+        if check or PLUGIN not in enabled or marketplace.get("source_type") != "git":
             return f"ok    codex has {', '.join(enabled)}", True
         problem = run_codex("marketplace", "upgrade", MARKETPLACE)
         return (f"skip  {problem}", False) if problem else (f"ok    codex: updated {PLUGIN}", True)
@@ -718,7 +719,8 @@ def main(argv: list[str] | None = None) -> int:
         try:
             message, ok = step(args.check)
         except (OSError, UnicodeError, ValueError, KeyError,
-                subprocess.SubprocessError) as err:
+                subprocess.SubprocessError,
+                AttributeError, TypeError) as err:
             message, ok = f"skip  {type(err).__name__}: {err}", False
         print(f"{label:<12} {message}")
         all_ok = all_ok and ok

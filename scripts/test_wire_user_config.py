@@ -465,6 +465,22 @@ class WireUserConfig(unittest.TestCase):
         self.run_main()
         self.assertEqual(calls, [self.ADD_PLUGIN])
 
+    def test_enabled_codex_plugin_without_its_marketplace_is_installed(self):
+        calls = self.fake_codex(self.codex_plugin("true"))
+        _, out = self.run_main("--check")
+        self.assertIn("todo", line(out, "Codex plugin"))
+        self.run_main()
+        self.assertEqual(calls, [self.ADD_MARKET, self.ADD_PLUGIN])
+
+    def test_codex_config_of_the_wrong_shape_does_not_stop_the_later_steps(self):
+        for config in ("plugins = 1\n", "marketplaces = []\n", "[plugins]\nai-config = true\n"):
+            with self.subTest(config):
+                calls = self.fake_codex(config)
+                _, out = self.run_main()
+                self.assertIn("skip", line(out, "Codex plugin"))
+                self.assertTrue(line(out, "Gemini"))
+                self.assertEqual(calls, [])
+
     def test_enabled_codex_plugin_is_updated(self):
         calls = self.fake_codex(self.MARKET + self.codex_plugin("true"))
         _, out = self.run_main("--check")

@@ -8,7 +8,7 @@ What to do:
    `python3 {checker} {num} -R {repo} --annotations-base auto --annotations-read all`
 2. If it passes on this head, send the same merge again, in a later step.
    If the reason above says to merge from a new session, do that instead.
-   The annotations read so far are kept on disk, so the gate's next run is shorter.
+   Any annotations it read are kept on disk, which can shorten the gate's next run.
 3. If it lists a problem, fix that first.
 4. If the gate runs out of time again, tell the user and report it on ai-config#7759.
 

@@ -694,6 +694,14 @@ def _test_own_actions_job():
     code, text = run_main(_actions_env(**in_actions), [])
     check("inside its own CI job with nothing else open, main() exits 0 (#4521)",
           code == 0 and "FULLY CLEAN" in text and note not in text)
+    steps = {}
+    for on in ("", "1"):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            run_main(dict(_actions_env(**in_actions), AI_CONFIG_CHECKER_STEPS=on), [])
+        steps[on] = [ln for ln in err.getvalue().splitlines() if ln.startswith("step: ")]
+    check("main() names its steps on stderr only when the merge gate asks (#7759)",
+          steps[""] == [] and len(steps["1"]) >= 5 and "annotations" in steps["1"][0])
     code, text = run_main(_actions_env(**in_actions), [standing])
     check("inside its own CI job a standing NOT_CLEAN still exits 1 (#4521)",
           code == 1 and standing in text)

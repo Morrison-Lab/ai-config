@@ -161,8 +161,10 @@ line, grant, override or tap can be seen. The hook then runs the checker
 itself, from its own plugin root, and allows the merge only when that run
 exits 0 on the pinned head (`live_problem`). When OpenCode is a blocker, one
 more run with the out-of-quota waiver may pass instead. Everything else is
-refused: a missing checker, a crash, a run past LIVE_SECONDS. That last refusal
-says the pull request was not judged, and how far the run came (ai-config#7759).
+refused: a missing checker, a crash, a run past LIVE_SECONDS. When the
+first run is the one cut off, the refusal says that the pull request was not
+judged, and how far the run came; a waiver run cut off is named below the first
+run's answer (ai-config#7759).
 Until 2026-12-26 such a session merged anything, and ai-config#7491 merged past
 a failing checker.
 """

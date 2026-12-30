@@ -47,12 +47,16 @@ CLEAN_REPORT = (
     "### Summary of Changes\nOne commit.\n\n"
     "### Findings\nNo actionable findings identified.\n\n"
     "### Verdict: Ready for merge\n\n"
-    f"Reviewed-Commit: {SHA}\n"
+    f"Reviewed-Commit: {SHA}\n\n"
+    "<!-- review-data:\n"
+    + json.dumps({"schema_version": "1.0", "reviewer": "adversarial-reviewer",
+                  "commit_sha": SHA, "verdict": "CLEAN", "findings": []})
+    + "\n-->\n"
 )
 
 NEEDS_WORK_REPORT = CLEAN_REPORT.replace(
     "### Verdict: Ready for merge", "### Verdict: Needs more work"
-)
+).replace('"CLEAN"', '"NOT_CLEAN"')
 
 
 def with_report(body: str):
@@ -131,6 +135,55 @@ r = run_cli("verdict", "--report", bf.name)
 check("undecodable report file is an environment error (exit 2)",
       r.returncode == 2, r.stderr)
 os.unlink(bf.name)
+
+# --- verdict: a plan that quotes a real sha is not a report (#2343) -----------
+
+SENTENCE = "No actionable findings identified."
+PLAN = CLEAN_REPORT.split("<!--")[0].replace(SENTENCE, "I will list defects here.")
+
+for name, body, reason in [
+    ("a restated brief with HEAD's real sha", PLAN, "no line says"),
+    ("the brief's instruction to say the sentence, quoted inline",
+     CLEAN_REPORT.replace(SENTENCE, f"If nothing survives, say exactly: `{SENTENCE}`"),
+     "no line says"),
+    ("a report with no payload", CLEAN_REPORT.split("<!--")[0], "no readable"),
+    ("a payload still holding the template's placeholder sha",
+     CLEAN_REPORT.replace(f'"{SHA}"', '"<full sha from git rev-parse HEAD>"'),
+     "not a full 40-character"),
+    ("the sentence only inside a fence",
+     CLEAN_REPORT.replace(SENTENCE, f"If clean:\n\n```\n{SENTENCE}\n```"),
+     "no line says"),
+    ("the sentence only inside a comment",
+     CLEAN_REPORT.replace(SENTENCE, f"<!--\n{SENTENCE}\n-->"), "no line says"),
+    ("the sentence only in an indented code block",
+     CLEAN_REPORT.replace(SENTENCE, f"If clean:\n\n    {SENTENCE}"),
+     "no line says"),
+    ("a payload with no findings key",
+     CLEAN_REPORT.replace(', "findings": []', ""),
+     "payload is not clean"),
+]:
+    path = with_report(body)
+    r = run_cli("verdict", "--report", path, "--expect-head", SHA)
+    check(f"{name} refuses (exit 1)",
+          r.returncode == 1 and "REFUSE" in r.stdout
+          and reason in r.stdout, r.stdout + r.stderr)
+    os.unlink(path)
+
+path = with_report(CLEAN_REPORT.replace(SENTENCE, f"- **{SENTENCE}**"))
+r = run_cli("verdict", "--report", path, "--expect-head", SHA)
+check("an emphasised, bulleted no-findings line still passes",
+      r.returncode == 0, r.stdout)
+os.unlink(path)
+
+tf = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False,
+                                 encoding="utf-8")
+json.dump({"messages": [{"role": "assistant",
+                         "text": CLEAN_REPORT.replace("\n", "\r\n")}]}, tf)
+tf.close()
+r = run_cli("verdict", "--transcript", tf.name, "--expect-head", SHA)
+check("a transcript report with CRLF line endings still passes",
+      r.returncode == 0, r.stdout)
+os.unlink(tf.name)
 
 # --- verdict: transcripts ---------------------------------------------------
 

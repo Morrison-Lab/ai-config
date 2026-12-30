@@ -110,7 +110,7 @@ Otherwise:
      Enumerate every defect found across the entire change in this pass --- do not hold back minor or convention issues for later rounds.
      A claim you could not check is not a finding: say "not verified" in the assessment, and name the source that would settle it.
      Failing to find a definition does not show that the text describing it is wrong.
-     If nothing survives rigorous inspection, say exactly: `No actionable findings identified.`
+     If nothing survives rigorous inspection, say exactly, on a line of its own: `No actionable findings identified.`
      State the findings again in the structured payload of the last step: its `findings` list is what the hooks count.
    - `### Verdict`: exactly one of `### Verdict: Ready for merge` (only if no actionable finding remains) or `### Verdict: Needs more work`.
 

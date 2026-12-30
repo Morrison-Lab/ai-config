@@ -385,6 +385,7 @@ See [`fully-clean`](../../shared/workflow/fully-clean.md#read-the-check-runs-bef
 ## PR citations that disagree with the PR's state
 
 On added prose that cites a PR by number, read each cited PR's live state, whether or not `scripts/check-pr-citations.py` ran.
+For each cited issue or PR, also check that its title fits what the sentence says about it: the script fails only on a number that does not exist, not on a real number that belongs to something else (ai-config#3452).
 Flag a sentence that says the PR's change happened ("which is what #1413 then did") when the PR is open or closed unmerged.
 Flag a line labeled 🔍 **GUESS** that one call could check, or that does not say what would settle it (ai-config#6973).
 Flag a hedge ("not yet merged", "once it merges") on a PR that has merged.

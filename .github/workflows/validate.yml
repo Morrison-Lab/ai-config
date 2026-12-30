@@ -1311,10 +1311,10 @@ jobs:
         # since the checks are heuristics over prose.
         run: python3 scripts/check-prose-citations.py --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
         continue-on-error: true
-      - name: Check PR-number citations against live PR state (advisory)
-        # ai-config#1445. Flags an unhedged citation of an open PR and a stale
-        # hedge on a merged one. Non-blocking: main() returns 0 whatever it
-        # finds; --self-test is the negative control and does gate.
+      - name: Check cited issue and PR numbers against the tracker
+        # ai-config#1445, ai-config#3452. A cited number that does not exist
+        # fails. An unhedged citation of an open PR and a stale hedge on a
+        # merged one only warn. --self-test is the negative control.
         env:
           # Named like check-skill-impact's token, so a local run drops it
           # and `gh` uses its own login; main() maps it onto GH_TOKEN.

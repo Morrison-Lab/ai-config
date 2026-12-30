@@ -166,3 +166,40 @@ if __name__ == "__main__":
             traceback.print_exc()
     print(f"\n{len(names) - failed} passed, {failed} failed")
     sys.exit(1 if failed else 0)
+
+
+def test_missing_number_fails(tmp_path):
+    root = make_repo(tmp_path, "See ai-config#3439 and [#8](https://github.com/o/r/issues/8).\n")
+    sf = tmp_path / "states.json"
+    sf.write_text(json.dumps({"Morrison-Lab/ai-config#3439": "missing", "o/r#8": "issue"}),
+                  encoding="utf-8")
+    out = subprocess.run(
+        [sys.executable, str(SCRIPT), "--root", str(root), "--base", "base",
+         "--states-file", str(sf)], capture_output=True, text=True, encoding="utf-8")
+    assert out.returncode == 1
+    assert "missing: Morrison-Lab/ai-config#3439" in out.stdout
+    assert "2 numbers looked up, 1 cited that do not exist" in out.stdout
+
+
+def test_cited_numbers_forms():
+    def got(text):
+        return mod.cited_numbers(text, "Morrison-Lab/ai-config")
+    assert got("ai-config#1, gha#2, UCD-SERG/x.y#3 and #4.") == {
+        ("Morrison-Lab/ai-config", 1), ("Morrison-Lab/gha", 2),
+        ("UCD-SERG/x.y", 3), ("Morrison-Lab/ai-config", 4)}
+    assert got("[gha#5](https://github.com/Morrison-Lab/gha/pull/5#issuecomment-9)") == {
+        ("Morrison-Lab/gha", 5)}
+    assert got("https://github.com/o/r/issues/6.") == {("o/r", 6)}
+    assert got("`#226`, \"#227\", [a section](page.html#12) and &#39;") == set()
+
+
+def test_live_state(monkeypatch):
+    def answer(table):
+        monkeypatch.setattr(mod, "gh_read", lambda path, jq: table[path])
+        return mod.live_state("o/r", 1)
+    gone = ("", "gh: Not Found (HTTP 404)")
+    assert answer({"repos/o/r/issues/1": ("merged", "")}) == "merged"
+    assert answer({"repos/o/r/issues/1": gone, "repos/o/r": ("o/r", "")}) == "missing"
+    assert answer({"repos/o/r/issues/1": gone, "repos/o/r": gone}) == "issue"
+    assert answer({"repos/o/r/issues/1": ("", "gh: gone (HTTP 410)")}) == "missing"
+    assert answer({"repos/o/r/issues/1": ("", "secondary rate limit (HTTP 403)")}) == "error"

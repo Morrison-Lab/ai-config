@@ -193,8 +193,9 @@ class TestHelpers(unittest.TestCase):
 class FakeNotes:
     """Stands in for no-push-with-failing-notes-checks.py around a fake check script."""
 
-    def __init__(self, gha_dir, calls=True):
+    def __init__(self, gha_dir, calls=True, sites=None):
         self.gha_dir = gha_dir
+        self.sites = sites or {}
         self.calls = calls
         self.TERMS_CACHE = os.path.join(gha_dir, "terms-cache")
         self.CHECKS = {"check-term-links": {"prefix": "TERM_LINKS_",
@@ -209,20 +210,21 @@ class FakeNotes:
     def ensure_gha(self, ref):
         return self.gha_dir
 
-    def terms_from(self, git_root, call, gha_dir):
-        return []
+    def sites_from(self, git_root, call, gha_dir):
+        return self.sites
 
 
 class TestFlagged(unittest.TestCase):
     """The real flagged(): parsing, filtering, and each fail-open path."""
 
-    def call(self, script, calls=True):
+    def call(self, script, calls=True, sites=None):
         with tempfile.TemporaryDirectory() as gha:
             Path(gha, "fake-check.py").write_text(script, encoding="utf-8")
+            Path(gha, "terms-cache", "Lab__lads").mkdir(parents=True)
             err = io.StringIO()
             stderr, sys.stderr = sys.stderr, err
             try:
-                out = REAL_FLAGGED(gha, "page.qmd", {3, 4}, FakeNotes(gha, calls))
+                out = REAL_FLAGGED(gha, "page.qmd", {3, 4}, FakeNotes(gha, calls, sites))
             finally:
                 sys.stderr = stderr
             return out, err.getvalue()
@@ -241,6 +243,16 @@ class TestFlagged(unittest.TestCase):
         )
         out, _ = self.call(script)
         self.assertEqual(out, [(3, "Bayes' theorem"), (4, "finite")])
+
+    def test_each_site_list_goes_in_its_own_variable(self):
+        script = (
+            "import os\n"
+            "assert os.environ['TERM_LINKS_PHRASES_DIRS'].endswith('Lab__lads'), os.environ\n"
+            "assert 'TERM_LINKS_TERMS_DIRS' not in os.environ, 'mds has no cached copy'\n"
+        )
+        out, err = self.call(script, sites={"TERM_LINKS_TERMS_DIRS": ["Lab/mds"],
+                                            "TERM_LINKS_PHRASES_DIRS": ["Lab/lads"]})
+        self.assertEqual((out, err), ([], ""))
 
     def test_check_error_fails_open_with_a_reason(self):
         out, err = self.call("import sys\nsys.exit('boom')\n")

@@ -127,13 +127,11 @@ def flagged(git_root: str, rel: str, lines: set, notes) -> list[tuple[int, str]]
         if spec["inputs"].get(k):
             env[spec["prefix"] + spec["inputs"][k]] = v
     env["TERM_LINKS_FAIL"] = "false"
-    dirs = []
-    for slug in notes.terms_from(git_root, call, gha):
-        cached = os.path.join(notes.TERMS_CACHE, slug.replace("/", "__"))
-        if os.path.isdir(cached):
-            dirs.append(cached)
-    if dirs:
-        env["TERM_LINKS_TERMS_DIRS"] = " ".join(dirs)
+    for variable, sites in notes.sites_from(git_root, call, gha).items():
+        cached = [os.path.join(notes.TERMS_CACHE, slug.replace("/", "__")) for slug in sites]
+        dirs = [path for path in cached if os.path.isdir(path)]
+        if dirs:
+            env[variable] = " ".join(dirs)
     hunk = [f"diff --git a/{rel} b/{rel}", f"--- a/{rel}", f"+++ b/{rel}"]
     for n in sorted(lines):
         hunk += [f"@@ -0,0 +{n},1 @@", "+x"]

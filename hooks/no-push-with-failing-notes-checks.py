@@ -51,7 +51,9 @@ It ignores a `version` the repository names, since the repository would supply i
 as CI does through its `terms-dirs` input. The hook reads each repository's sites from gha's
 own `check-term-links.yml`, in the checkout it runs the checks from (ai-config#6175; a literal
 `terms-from` in the caller workflow overrides it), shallow-clones them into
-`~/.cache/ai-config/terms-from/`, and passes them as `TERM_LINKS_TERMS_DIRS`. Without
+`~/.cache/ai-config/terms-from/`, and passes them as `TERM_LINKS_TERMS_DIRS`. The sites
+whose multi-word terms alone count (gha's `phrases-from`, gha#2397) are read the same way
+and passed as `TERM_LINKS_PHRASES_DIRS`. Without
 them the hook knew 823 terms to CI's 1909 and passed pushes CI then failed (ai-config#5022).
 When a site cannot be fetched, the check also calls an opt-out marker stale if the term it
 covers is defined there. Deleting nine such markers made CI fail (ai-config#5921), so those
@@ -155,10 +157,12 @@ ANNOTATION_GATE = re.compile(
 
 # One arm of the `case` in gha's check-term-links.yml that gives each course repository
 # the sites before it: `morrison-lab/sds | morrison-lab/ids) TERMS_FROM="..." ;;`.
-TERMS_FROM_ARM = re.compile(
-    r"""^\s*(?P<repos>[\w.-]+/[\w.-]+(?:\s*\|\s*[\w.-]+/[\w.-]+)*)\)\s*TERMS_FROM="(?P<sites>[^"]*)\"""",
+SITES_ARM = re.compile(
+    r"""^\s*(?P<repos>[\w.-]+/[\w.-]+(?:\s*\|\s*[\w.-]+/[\w.-]+)*)\)\s*(?P<list>[A-Z]+_FROM)="(?P<sites>[^"]*)\"""",
     re.MULTILINE,
 )
+# Each workflow input that names sites, with the variable the check reads their directories from.
+SITE_INPUTS = {"terms-from": "TERM_LINKS_TERMS_DIRS", "phrases-from": "TERM_LINKS_PHRASES_DIRS"}
 TERMS_CACHE = os.path.join(CACHE_ROOT, "terms-from")
 REMOTE_SLUG = re.compile(r"github\.com[:/]+([^/\s]+/[^/\s]+?)(?:\.git)?/?$")
 
@@ -535,26 +539,39 @@ def repo_slug(git_root: str) -> str:
     return m.group(1).lower() if m else ""
 
 
-def terms_from_defaults(gha_dir: str) -> dict[str, list[str]]:
-    """Lower-cased `owner/repo` to its prerequisite sites, as gha's workflow lists them; {} if unreadable."""
+def site_defaults(gha_dir: str, name: str = "terms-from") -> dict[str, list[str]]:
+    """Lower-cased `owner/repo` to the sites gha's workflow gives the input `name` for it; {} if unreadable."""
     if not gha_dir:  # never the calling repository's own file
         return {}
     path = os.path.join(gha_dir, ".github", "workflows", "check-term-links.yml")
     try:
         with open(path, encoding="utf-8") as fh:
-            arms = TERMS_FROM_ARM.finditer(fh.read())
+            arms = [arm for arm in SITES_ARM.finditer(fh.read())
+                    if arm["list"] == name.upper().replace("-", "_")]
             return {repo.strip().lower(): arm["sites"].split() for arm in arms for repo in arm["repos"].split("|")}
     except (OSError, UnicodeDecodeError):
         return {}
 
 
-def terms_from(git_root: str, call: dict, gha_dir: str) -> list[str]:
-    """The prerequisite sites CI would clone for this call: the caller's literal
-    `terms-from` input, else gha's course-sequence default for the repository."""
-    explicit = call["inputs"].get("terms-from", "").strip()
-    if explicit:
-        return [] if explicit == "none" else explicit.split()
-    return terms_from_defaults(gha_dir).get(repo_slug(git_root), [])
+def sites_from(git_root: str, call: dict, gha_dir: str) -> dict[str, list[str]]:
+    """The sites CI would clone for this call, by the variable they go in: the caller's literal
+    input, else gha's course-sequence default for the repository. `terms-from: none` turns
+    both defaults off."""
+    found = {}
+    for name, variable in SITE_INPUTS.items():
+        explicit = call["inputs"].get(name, "").strip()
+        if explicit:
+            found[variable] = [] if explicit == "none" else explicit.split()
+        elif call["inputs"].get("terms-from", "").strip() == "none":
+            found[variable] = []
+        else:
+            found[variable] = site_defaults(gha_dir, name).get(repo_slug(git_root), [])
+    return found
+
+
+def all_sites(git_root: str, call: dict, gha_dir: str) -> set[str]:
+    """Every site CI would clone for this call."""
+    return {site for sites in sites_from(git_root, call, gha_dir).values() for site in sites}
 
 
 def ensure_terms_repo(slug: str) -> str | None:
@@ -646,16 +663,16 @@ def add_typos(env: dict, gha_dir: str) -> str | None:
     return None
 
 
-def run_call(git_root: str, gha_dir: str, call: dict, base: str, terms_dirs: str = "") -> list:
+def run_call(git_root: str, gha_dir: str, call: dict, base: str, site_dirs: dict[str, str]) -> list:
     """Run one call's checks; return a list of (name, status, output), one for each check."""
     if call["name"] == BUNDLE:
         return run_bundle(git_root, gha_dir, base, call["inputs"], call["elsewhere"])
     if call["name"] == R_LINT:
         return [run_lint(git_root, gha_dir, base, call["inputs"], call["dropped"], call["gated"], CACHE_ROOT)]
-    return [run_check(git_root, gha_dir, call, base, terms_dirs)]
+    return [run_check(git_root, gha_dir, call, base, site_dirs)]
 
 
-def run_check(git_root: str, gha_dir: str, call: dict, base: str, terms_dirs: str = ""):
+def run_check(git_root: str, gha_dir: str, call: dict, base: str, site_dirs: dict[str, str] | None = None):
     """Run one check; return (name, status, output) with status ok|fail|error."""
     if call.get("kind") == "bundled":
         return run_bundled(git_root, gha_dir, call, base)
@@ -676,8 +693,8 @@ def run_check(git_root: str, gha_dir: str, call: dict, base: str, terms_dirs: st
     fail = "true" if call.get("gated") else call["inputs"].get("fail", spec.get("fail_default", "true"))
     env[spec["prefix"] + spec["fail"]] = fail
     env.update(spec.get("extra", {}))
-    if terms_dirs and call["name"] == "check-term-links":
-        env["TERM_LINKS_TERMS_DIRS"] = terms_dirs
+    if call["name"] == "check-term-links":
+        env.update({variable: dirs for variable, dirs in (site_dirs or {}).items() if dirs})
     if call["name"] == "check-typos":
         missing = add_typos(env, gha_dir)
         if missing:
@@ -972,8 +989,8 @@ def evaluate(command: str):
                 notes.append(f"{call['name']} skipped, gha@{call['ref']}: {why}.")
         # Only calls with a gha checkout: a refused line has none, and already has its own note.
         term_calls = [(c, g) for c, g in runnable if g and c["name"] == "check-term-links"]
-        wanted = sorted({r for c, g in term_calls for r in terms_from(git_root, c, g)})
-        if any(not c["inputs"].get("terms-from", "").strip() and not terms_from_defaults(g) for c, g in term_calls):
+        wanted = sorted({r for c, g in term_calls for r in all_sites(git_root, c, g)})
+        if any(not c["inputs"].get("terms-from", "").strip() and not site_defaults(g) for c, g in term_calls):
             notes.append("check-term-links: could not read which sites gha gives this repository for its terms, "
                          "so it may know fewer terms than CI.")
         with ThreadPoolExecutor(max_workers=max(1, len(runnable), len(wanted))) as pool:
@@ -986,12 +1003,13 @@ def evaluate(command: str):
             per_call = list(pool.map(
                 lambda cg: run_call(
                     git_root, cg[1], cg[0], base,
-                    " ".join(fetched[r] for r in terms_from(git_root, *cg) if fetched.get(r))),
+                    {variable: " ".join(fetched[r] for r in sites if fetched.get(r))
+                     for variable, sites in sites_from(git_root, *cg).items()}),
                 runnable))
         results = [(call, *result) for (call, _), found in zip(runnable, per_call) for result in found]
         failed = []
         for call, n, status, out in results:
-            if n == "check-term-links" and unfetched.intersection(terms_from(git_root, call, by_ref.get(call["ref"]) or "")):
+            if n == "check-term-links" and unfetched.intersection(all_sites(git_root, call, by_ref.get(call["ref"]) or "")):
                 kept = without_stale_allow(out)
                 if kept != out and all(ROUTINE.match(line) for line in kept.split("\n")):
                     continue  # nothing else was reported, and the note above says why

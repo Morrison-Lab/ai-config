@@ -1,6 +1,6 @@
 ---
 name: "automate-everything"
-description: "Turn work you keep doing by hand into a script, check or workflow. Aliases: aa."
+description: "Turn work you keep doing by hand into a script, check, workflow or skill. Aliases: aa."
 ---
 
 # automate-everything (Codex wrapper)

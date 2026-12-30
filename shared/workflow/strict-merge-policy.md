@@ -32,6 +32,9 @@ Merging a Pull Request or Merge Request is strictly controlled across all agents
   one merged nine hours after its clean check and broke a test another had added meanwhile ([ai-config#7307](https://github.com/Morrison-Lab/ai-config/issues/7307)).
   - **Do:** re-run `check-pr-fully-clean.py`, and when its note names a file the base also changed, run the repository's quick tests on the merged tree.
   - **Don't:** merge on a clean result from hours ago, or merge the base into every branch to avoid the comparison.
+  - **Cross-reference ids:** the checker fails when one side renamed or removed an id that the other now cites, or when both define the same id.
+    [rme#2173](https://github.com/Morrison-Lab/rme/pull/2173) and [rme#2169](https://github.com/Morrison-Lab/rme/pull/2169) broke the rme build that way ([gha#3230](https://github.com/Morrison-Lab/gha/issues/3230)).
+    Merge the base in, then cite the new id, or keep the old one in the div's `aliases`.
 - **Revert premature or defective merges immediately.**
   If a PR is merged incorrectly, prematurely, or without clean external review approval,
   open a revert PR on `main` immediately and continue on the original PR branch per [`revert-premature-merge.md`](revert-premature-merge.md).

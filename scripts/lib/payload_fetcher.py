@@ -41,7 +41,7 @@ is exactly what this module accepts.
 
 import json
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Sequence
 
 # The PR files route the checker reads under --mwr, matched whole so that no
 # other path ending in /files is answered with the PR's file list.
@@ -129,7 +129,7 @@ class PayloadFetcher:
             return str(_require(self.payload, "repo", "repository resolution"))
 
         if cmd[1] == "api":
-            return self._api(cmd[2])
+            return self._api(cmd[2], cmd[3:])
 
         raise PayloadError(
             f"no payload mapping for command: {' '.join(cmd)}.\n"
@@ -186,7 +186,7 @@ class PayloadFetcher:
                     )
         return pr
 
-    def _api(self, path: str) -> str:
+    def _api(self, path: str, options: Sequence[str] = ()) -> str:
         if "/compare/" in path:
             # Optional, unlike the reads above: a payload gathered before
             # ai-config#2982, or transcribed by hand, has no comparison. The
@@ -378,6 +378,13 @@ class PayloadFetcher:
             if not isinstance(files, list):
                 raise PayloadError(
                     f"payload 'pr_files' must be a list, got {type(files).__name__}.")
+            if any("patch" in part for part in options):
+                # The checker's read of the patches (gha#3230): one JSON object
+                # per line. Bare paths carry no patch to read.
+                if not all(isinstance(f, dict) and "status" in f for f in files):
+                    raise PayloadError("payload 'pr_files' holds no patches. "
+                                       "Rebuild it with build-pr-payload.py.")
+                return "\n".join(json.dumps(f) for f in files)
             names = []
             for i, item in enumerate(files):
                 # An empty path names no file, so it cannot be ruled out of

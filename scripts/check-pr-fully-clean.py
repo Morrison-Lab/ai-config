@@ -133,6 +133,7 @@ from pull_request import extract_request_names  # noqa: E402
 import section_links  # noqa: E402
 import preview_deploy  # noqa: E402
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
+from crossref_drift import base_clashes, id_changes  # noqa: E402
 from review_payload import (  # noqa: E402
     extract_structured_review,
     payload_findings,
@@ -1900,6 +1901,16 @@ def pr_file_entries(pr) -> List[List[str]]:
             for line in str(raw or "").splitlines() if line.strip()]
 
 
+def pr_file_patches(pr) -> List[dict]:
+    """Each file the PR changes, with its `filename`, `status` and `patch`.
+
+    Raises RuntimeError or PayloadError when the list cannot be read.
+    """
+    raw = fetch(["gh", "api", f"repos/{pr.repo}/pulls/{pr.pr_num}/files",
+                 "--paginate", "--jq", ".[] | {filename, status, patch}"])
+    return [json.loads(line) for line in str(raw or "").splitlines() if line.strip()]
+
+
 def added_file_text(entry: dict) -> Optional[str]:
     """The whole text of a file the diff adds, or None if the patch lacks any of it."""
     head, _, body = (entry.get("patch") or "").partition("\n")
@@ -1983,6 +1994,29 @@ def shared_file_notes(pr, base_entries: List[dict]) -> List[str]:
             "tests on the merged tree before merging (ai-config#7307)"]
 
 
+def crossref_drift_issues(pr, base_entries: List[dict]) -> List[str]:
+    """Blocking issues for cross-reference ids the PR and the base break together.
+
+    One renames an id while the other cites the old one: no conflict, both
+    green, and the site build fails after the merge (gha#3230). Merging the
+    base in clears it, since the PR's own checks then see both edits.
+    """
+    theirs = id_changes(base_entries)
+    if not (theirs.added or theirs.removed or theirs.cited or theirs.unread):
+        return []
+    try:
+        mine = id_changes(pr_file_patches(pr))
+    except (RuntimeError, PayloadError, ValueError) as exc:
+        return [f"NOTE: cross-reference ids changed on both sides not checked: {exc} (gha#3230)"]
+    issues = [f"{clash}. Merge {pr.base_ref} into the branch, fix the id, and let CI re-run "
+              "(gha#3230)" for clash in base_clashes(theirs, mine, pr.base_ref)]
+    unread = sorted(set(theirs.unread + mine.unread))
+    if unread:
+        issues.append(f"NOTE: GitHub gave no patch for {', '.join(unread[:5])}, so its "
+                      "cross-reference ids were not compared (gha#3230)")
+    return issues
+
+
 def check_base_drift(pr) -> Tuple[bool, List[str]]:
     """Refuse a head the base branch has added a CI gate behind.
 
@@ -2001,6 +2035,9 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
     blocking on it reset every PR on a repository whose workflows change
     faster than one CI run (ai-config#4911). So is a new workflow that could
     not have run on this PR (`new_workflow_skips`, ai-config#7049).
+
+    A cross-reference id that one side renamed and the other cites blocks too
+    (`crossref_drift_issues`, gha#3230).
     """
     if pr.state and pr.state != "OPEN":
         return True, []
@@ -2069,7 +2106,9 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
         if not notes:
             notes.append(f"NOTE: head is {behind} commit(s) behind {base}; none "
                          f"of them changed {WORKFLOW_DIR} (ai-config#2982)")
-        return True, notes + shared_file_notes(pr, entries)
+        id_issues = crossref_drift_issues(pr, entries)
+        return (all(i.startswith("NOTE: ") for i in id_issues),
+                notes + shared_file_notes(pr, entries) + id_issues)
     shown = ", ".join(gates[:5]) + (" ..." if len(gates) > 5 else "")
     return False, [
         f"{base} gained {behind} commit(s) since this head's merge base, "

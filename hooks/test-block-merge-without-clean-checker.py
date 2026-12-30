@@ -334,13 +334,32 @@ def no_transcript_cases():
 
         hook = load_hook()
         with open(script, "w", encoding="utf-8") as fh:
-            fh.write("import time\ntime.sleep(30)\n")
+            fh.write("import sys, time\nprint('Checking')\n"
+                     "print('step: annotations', file=sys.stderr)\ntime.sleep(30)\n")
         os.environ["CLAUDE_PLUGIN_ROOT"], old = root, os.environ["CLAUDE_PLUGIN_ROOT"]
         try:
             start = time.monotonic()
             problem = hook.live_problem(REPO, 354, SHA, start + 1)
             check("no transcript: denies when the checker hangs",
                   "did not finish" in problem and time.monotonic() - start < 10)
+            check("...with what the checker wrote before it was stopped",
+                  "Checking" in problem and "step: annotations" in problem)
+            reason = hook.live_deny("psw#354", REPO, 354, SHA, problem)[
+                "hookSpecificOutput"]["permissionDecisionReason"]
+            check("...in a refusal that says the pull request was not judged",
+                  "did not judge psw#354" in reason and "did not pass" not in reason
+                  and "step: annotations" in reason and SHA in reason and "{" not in reason)
+            late = hook.live_problem(REPO, 354, SHA, time.monotonic() - 1)
+            check("...and the same when no time was left to start it",
+                  "did not judge" in hook.live_deny("psw#354", REPO, 354, SHA, late)[
+                      "hookSpecificOutput"]["permissionDecisionReason"])
+            with open(script, "w", encoding="utf-8") as fh:
+                fh.write("import sys\nprint('CI is red')\n"
+                         "print('step: annotations', file=sys.stderr)\n"
+                         "print('a real error', file=sys.stderr)\nsys.exit(1)\n")
+            check("no transcript: a finished run's refusal leaves out the step lines",
+                  hook.live_problem(REPO, 354, SHA, time.monotonic() + 60)
+                  == "CI is red\na real error")
             os.unlink(script)
             hook.MESSAGES = os.path.join(root, "hooks", "messages")
             check("no transcript: denies when there is no checker",

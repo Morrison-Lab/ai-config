@@ -26,6 +26,7 @@ import json
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
@@ -34,6 +35,9 @@ import copied_check_runs  # noqa: E402
 import annotation_log  # noqa: E402
 
 PER_PAGE = 100
+# Check runs read at once. One at a time, two gha commits with 385 annotated
+# runs took 133 s, over the merge gate's 100 s limit (ai-config#7759).
+READERS = 8
 UPDATER = "Dependabot"
 DEFAULT_NORMALIZERS = [
     r"\btmp\.[A-Za-z0-9]{6,}",  # mktemp directories
@@ -90,6 +94,26 @@ def annotations(api, repo, run, cache_dir=None):
     return out
 
 
+def read_run(api, repo, run, cache_dir, log):
+    """(annotations, what only the log holds) for RUN; the second is None for an unread log."""
+    anns = annotations(api, repo, run, cache_dir)
+    if not annotation_log.capped(run, anns):
+        return anns, {}
+    try:
+        return anns, annotation_log.read_extra(repo, run, anns, log, cache_dir)
+    except annotation_log.LogError:
+        return anns, None
+
+
+def read_runs(api, repo, runs, cache_dir, log):
+    """read_run() of each of RUNS, in their order. The first failed read stops the rest."""
+    pool = ThreadPoolExecutor(max_workers=READERS)
+    try:
+        return list(pool.map(lambda run: read_run(api, repo, run, cache_dir, log), runs))
+    finally:
+        pool.shutdown(cancel_futures=True)
+
+
 def normalize(text, patterns):
     for pattern in patterns:
         text = re.sub(pattern, "#", text)
@@ -101,19 +125,13 @@ def collect(api, repo, sha, levels, patterns, cache_dir=None, log=annotation_log
     by_name = collections.defaultdict(collections.Counter)
     runs = check_runs(api, repo, sha)
     n_ann = 0
-    for run in runs:
-        if not (run.get("output") or {}).get("annotations_count"):
-            continue
-        anns = annotations(api, repo, run, cache_dir)
-        if annotation_log.capped(run, anns):
-            try:
-                extra = annotation_log.read_extra(repo, run, anns, log, cache_dir)
-            except annotation_log.LogError:
-                extra = {}
-                by_name[run["name"]][("log", f"unread log of run {run['id']}")] += 1
-            for (level, message), n in extra.items():
-                if level in levels:
-                    by_name[run["name"]][("log", normalize(message, patterns))] += n
+    annotated = [run for run in runs if annotation_cache.expected_count(run)]
+    for run, (anns, extra) in zip(annotated, read_runs(api, repo, annotated, cache_dir, log)):
+        if extra is None:
+            by_name[run["name"]][("log", f"unread log of run {run['id']}")] += 1
+        for (level, message), n in (extra or {}).items():
+            if level in levels:
+                by_name[run["name"]][("log", normalize(message, patterns))] += n
         for ann in anns:
             n_ann += 1
             if ann["annotation_level"] in levels:

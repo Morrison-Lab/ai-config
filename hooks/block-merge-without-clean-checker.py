@@ -161,8 +161,10 @@ line, grant, override or tap can be seen. The hook then runs the checker
 itself, from its own plugin root, and allows the merge only when that run
 exits 0 on the pinned head (`live_problem`). When OpenCode is a blocker, one
 more run with the out-of-quota waiver may pass instead. Everything else is
-refused: a missing checker, a crash, a run past LIVE_SECONDS. Until 2026-12-26 such a
-session merged anything, and ai-config#7491 merged past a failing checker.
+refused: a missing checker, a crash, a run past LIVE_SECONDS. That last refusal
+says the pull request was not judged, and how far the run came (ai-config#7759).
+Until 2026-12-26 such a session merged anything, and ai-config#7491 merged past
+a failing checker.
 """
 import html
 import json
@@ -236,6 +238,9 @@ MESSAGES = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages")
 # forward-renamed-github-mcp.py, since a hook that runs past either lets the
 # call through. A run took 11 to 21 s on 2026-12-26.
 LIVE_SECONDS = 100
+# How the reason for a run that ran out of time begins. It is no verdict on the
+# pull request, so its refusal has a message of its own (ai-config#7759).
+UNFINISHED = "the checker did not finish within"
 # The only Bash command whose output can supply the `--mwr` MERGE-READY line
 # (ai-config#3946): the checker run alone, with plain arguments (no quotes,
 # braces, expansions, globs, pipes or redirects but `2>&1`). A printer
@@ -810,29 +815,38 @@ def _live_run(checker, args, deadline):
     """(exit code, output) of `checker ARGS`, or (None, why) when it did not finish.
 
     The output goes to files, not pipes: on Windows a run that timed out waits
-    for every process still holding a pipe, a hung `gh` included.
+    for every process still holding a pipe, a hung `gh` included. The checker
+    writes unbuffered and names each step on stderr, so a run that timed out
+    shows how far it came; the step lines are dropped from a finished run.
     """
-    late = f"the checker did not finish within {live_seconds()} s"
+    late = f"{UNFINISHED} {live_seconds()} s"
     if live_seconds() < LIVE_SECONDS:
         late += (", the limit in a session that loaded an older ai-config plugin; "
                  "merge from a new session")
     left = deadline - time.monotonic()
     if left <= 0:
         return None, late
+    env = dict(os.environ, PYTHONUNBUFFERED="1", AI_CONFIG_CHECKER_STEPS="1")
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        def written(*streams):
+            text = ""
+            for stream in streams:
+                stream.seek(0)
+                text += stream.read().decode("utf-8", "replace").replace("\r\n", "\n")
+            return text
+
         try:
             code = subprocess.run(
                 [sys.executable, "-X", "utf8", checker, *args], stdout=out,
-                stderr=err, stdin=subprocess.DEVNULL, timeout=left).returncode
+                stderr=err, stdin=subprocess.DEVNULL, timeout=left, env=env).returncode
         except subprocess.TimeoutExpired:
-            return None, late
+            so_far = written(out, err).strip()[-2000:]
+            return None, f"{late}. What it wrote before it was stopped:\n{so_far}" if so_far else late
         except OSError as exc:
             return None, f"the checker could not run ({exc})"
-        text = ""
-        for stream in (out,) if code == 0 else (out, err):
-            stream.seek(0)
-            text += stream.read().decode("utf-8", "replace").replace("\r\n", "\n")
-    return code, text
+        if code == 0:
+            return code, written(out)
+        return code, re.sub(r"(?m)^step: .*\n?", "", written(out, err))
 
 
 def _live_checker():
@@ -874,11 +888,13 @@ def live_problem(repo, num, sha, deadline):
 
 
 def live_deny(target, repo, num, sha, problem):
-    """The refusal for a merge whose live checker run did not pass."""
-    with open(os.path.join(MESSAGES, "block-merge-no-transcript.md"), encoding="utf-8") as fh:
+    """The refusal for a merge whose live checker run did not pass, or did not finish."""
+    name = ("block-merge-checker-unfinished.md" if problem.startswith(UNFINISHED)
+            else "block-merge-no-transcript.md")
+    with open(os.path.join(MESSAGES, name), encoding="utf-8") as fh:
         text = fh.read()
     for key, value in (("target", target), ("num", num), ("repo", repo),
-                       ("sha", sha), ("problem", problem)):
+                       ("sha", sha), ("checker", _checker_to_type()), ("problem", problem)):
         text = text.replace("{" + key + "}", str(value))
     return deny(text.strip())
 

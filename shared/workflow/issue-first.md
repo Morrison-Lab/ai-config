@@ -10,6 +10,17 @@ Not `--state open`: a closed issue for the same bug is the duplicate an open-onl
 It prompts the search;
 it does not judge the terms ([`grep-is-not-coverage`](grep-is-not-coverage.md)).
 
+**Read the newest issues too, since an empty search does not show that no issue exists.**
+On 2026-12-30 a search for `math_comments` returned nothing,
+and a second issue was filed for a defect that an issue 79 minutes older already named in its title as `math_comments.mjs` ([ai-config#7797](https://github.com/Morrison-Lab/ai-config/issues/7797)).
+Why the search missed it is not known.
+On GitHub, `python3 scripts/find-filed-issue.py -R <owner>/<repo> <keyword>...` runs the search and then lists the newest issues without using the search index.
+Without an ai-config checkout, read the titles from `gh api 'repos/<owner>/<repo>/issues?state=all&sort=created&per_page=50'`, which returns pull requests too;
+on GitLab, read `glab issue list --all`.
+
+- **Do:** read the newest titles before you file, even when the search came back empty.
+- **Don't:** write "no existing issue" on the strength of one search.
+
 Before filing an issue about a page or file, run `git fetch origin` and list that path on `origin/<default-branch>`, and say in the issue what the listing showed.
 A stale checkout filed ids#180 for a page already merged in ids#166, and `warn-stale-issue-edit.py` only fires at the first edit, after the issue exists ([ai-config#5225](https://github.com/Morrison-Lab/ai-config/issues/5225)).
 

@@ -51,13 +51,21 @@ From the current conversation, identify:
 
 If any of these are unclear from context, ask the user briefly before filing. A vague follow-up issue is worse than no issue.
 
-### 2b. Search for an existing issue first — including CLOSED ones
+### 2b. Search for an existing issue first — including CLOSED and brand-new ones
 
 Before filing, check the tracker so you don’t create a duplicate. Search **both open and closed** issues by keyword — deferred review findings are often pre-filed by an earlier session or the review bot and may already be **closed** (e.g. as a duplicate, or decided), which an open-only search misses:
 
 ``` sh
 gh issue list --state all --search "<keywords>" --json number,title,state   # SEARCH_ISSUES
 # GitLab: glab issue list --all --search "<keywords>"   # --all (-A) = open + closed
+```
+
+Then read the newest titles, even when the search found nothing: a search can miss an issue filed an hour ago ([`issue-first`](../../shared/workflow/issue-first.md)). In an ai-config checkout, one command runs the search and lists them:
+
+``` sh
+python3 scripts/find-filed-issue.py -R <owner>/<repo> <keyword> "<two-word phrase>"
+# Elsewhere: gh api 'repos/<owner>/<repo>/issues?state=all&sort=created&per_page=50' --jq '.[] | "#\(.number) \(.title)"'
+# GitLab: glab issue list --all
 ```
 
 - If an **open** issue already covers it, link that one instead of filing — report its URL and stop.

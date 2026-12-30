@@ -3,6 +3,7 @@ name: pause
 description: "Pause the session; hooks stop demanding work."
 user-invocable: true
 allowed-tools:
+  - Bash
   - Read
   - Write
 ---
@@ -52,8 +53,8 @@ A refusal never forces work, so a pause has no reason to turn one off.
    say the session is paused,
    name what is unfinished (an unpushed commit, a running agent),
    list each open PR this session drives with its live state
-   ([`pr-status-all`](../pr-status-all/SKILL.md)'s table, limited to those PRs
-   and gathered in series, since step 1 launches no agent;
+   ([`pr-status-all`](../pr-status-all/SKILL.md)'s table, limited to those PRs,
+   gathered in series, and starting no missing review, since step 1 launches no agent and posts nothing;
    [ai-config#2246](https://github.com/Morrison-Lab/ai-config/issues/2246)),
    and say that the next message from the user ends the pause.
    Name the Stop hooks that are quiet, so the pause is visible.

@@ -7,8 +7,8 @@ It is the audit that [ai-config#2051](https://github.com/Morrison-Lab/ai-config/
 ## What is known about length
 
 Anthropic's docs set a target of "under 200 lines per CLAUDE.md file", because "longer files consume more context and reduce adherence" ([memory docs](https://code.claude.com/docs/en/memory), read 2026-12-30).
-On that day `CLAUDE.md` had 1,413 lines and 94,730 characters, about seven times the target.
-`scripts/check-context-closure.py` gates the characters.
+At commit `5531b004`, from that day, `CLAUDE.md` had 1,412 lines (`wc -l`), about seven times the target.
+`scripts/check-context-closure.py` counted 94,730 characters there, leaving out what the CLI strips, and it gates that number.
 It does not measure whether rules are followed, so a file that passes the gate can still be too long to follow well.
 
 ## What our own records show
@@ -16,10 +16,11 @@ It does not measure whether rules are followed, so a file that passes the gate c
 The audit searched the 3,427 issues filed here up to 2026-12-30 for a rule that was loaded, or already written down, and still broken.
 It found 31.
 
-**Position in the file does not explain them.**
+**They show no clear effect of position in the file.**
 For 19 of the 31, the rule had its own section in `CLAUDE.md` on the day the issue was filed.
 By quarter of the file, top to bottom, those sections fell 4, 4, 4 and 7.
-An even spread would be about 5 in each, so 19 cases show no clear pattern.
+The file's sections are not spread evenly: at `5531b004` the quarters held 42, 32, 50 and 33 of them, so chance alone would give about 5, 4, 6 and 4.
+The last quarter has more than its share, but a chance result of 7 or more there comes up about one time in twelve, so 19 cases cannot settle it.
 
 **None of the 31 names length or position as the cause.**
 A keyword search of the issue bodies found neither.
@@ -40,12 +41,12 @@ In [#3330](https://github.com/Morrison-Lab/ai-config/issues/3330) the rule had j
 - A rule that was ignored without anyone noticing leaves no issue, and that is the failure the length claim is about.
   So these records neither confirm nor refute it, and Anthropic's statement is the better evidence.
 - The causes are the filing session's own account, not a test.
-- The count by month is not a trend, because the hooks and the filing habits changed over the same months.
+- They cannot show a change over time, because the hooks and the filing habits changed too.
 
 ## What was decided
 
 - **Order:** leave it alone.
-  Nothing here says that moving a rule up would help.
+  The records do not show that moving a rule up would help.
 - **Length:** keep moving text out of `CLAUDE.md`, for adherence as well as for tokens.
   [#6821](https://github.com/Morrison-Lab/ai-config/issues/6821) tracks that, including which summaries stay loaded.
 - **A repeated break:** change what happens at the moment of the break, rather than the text.

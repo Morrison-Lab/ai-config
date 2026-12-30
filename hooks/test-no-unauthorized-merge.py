@@ -884,9 +884,31 @@ BLOCK = [
     ("echo https://api.github.com/repos/O/R/merges | xargs curl -X POST localhost:9200",
      "xargs adding a URL after localhost"),
     ('http --auth me:1234/ PUT "$H:x"', "httpie credentials are not the URL"),
+    # ai-config#6924: just outside the literal-text, status-code and lookup forms.
+    ("echo 'a; gh pr merge 1' | bash", "literal text with a merge, piped into bash"),
+    ("echo 'a; gh pr merge 1' > x.sh", "literal text with a merge, written to a script"),
+    ("echo 'a; gh pr merge 1' > x.md; bash x.md", "literal text written to a .md file that is then run"),
+    ("echo 'a; gh pr merge 1' > >(bash)", "literal text sent to a process substitution"),
+    ("echo 'a'; gh pr merge 1", "a real merge after a literal-text statement"),
+    ("echo 'a'\ngh pr merge 1", "a real merge on the line after a literal-text statement"),
+    ('echo "a; $(gh pr merge 1)"', "a merge substituted into double-quoted text"),
+    ('(http 403")"@api.github.com/repos/o/r/merges a=b)', "a status-like word that is a URL's user name"),
+    ('(http 403")"", x@api.github.com/repos/o/r/merges" a=b)', "the same with quoted punctuation between"),
+    ('(http 403")"/..git""hub.com/repos/o/r/merges a=b)', "a status-like word before a split host name"),
+    ('(HTTP 403) curl -X PUT "$U"', "a client call after a status-like word"),
+    ("$(which 'curl') -X PUT https://api.github.com/repos/o/r/pulls/1/merge", "a merge run by a looked-up client"),
+    ("bash -c 'which jq; curl -X PUT \"$U\"'", "a client call after a lookup in a quoted operand"),
 ]
 
 ALLOW = [
+    # ai-config#6924: quoted text that only mentions a client or a merge.
+    ("printf 'a loop; curl \"https://h/$p\" is denied\\n' >> note.md", "a note about curl, appended by printf"),
+    ("echo 'x' >> ~/a/note.md && echo 'then; gh pr merge 1'", "two literal-text statements"),
+    ("grep -n 'x; curl \"$u\"' notes.md", "a grep pattern with a separator before curl"),
+    ("sed -i 's/(HTTP 403)\", \"no access\")/(HTTP 403)\", \"access was refused\")/' t.py; git diff --stat",
+     "a sed expression holding an HTTP status in parentheses"),
+    ("git log | grep '(HTTP 403)'", "a grep for an HTTP status in parentheses"),
+    ("ssh h 'A=$(pwd); echo \"$A\"; which jq curl'", "a lookup of curl at the end of a quoted operand"),
     # ai-config#6803: dequeuePullRequest only removes a PR from the queue.
     ("gh api graphql -f query='mutation{dequeuePullRequest(input:{id:\"PR_x\"}){clientMutationId}}'",
      "gh api GraphQL dequeuePullRequest"),
@@ -1480,8 +1502,10 @@ def chained_substitutions(n):
     return "`x` " * n + "echo hi"
 
 
+# `true`, not `echo`, leads this input and the `gh api` one below: a command of
+# literal `echo` words returns before the scan these measure (ai-config#6924).
 def quoted_spans(n):
-    return " ".join(f'echo "field {i}"' for i in range(n))
+    return "true " + " ".join(f'echo "field {i}"' for i in range(n))
 
 
 check(report_separation("scanner bound", SCAN_GROWTH_BOUND, SCAN_STEP))
@@ -1510,7 +1534,7 @@ check(report_growth("curl JSON body", curl_json_body))
 # is stated rather than hidden, so the bound here sits between quadratic
 # (16x) and cubic (64x) rather than at the linear bound the other cases use.
 def repeated_gh_api(tail):
-    return lambda n: "echo " + "gh api " * n + tail
+    return lambda n: "true " + "gh api " * n + tail
 
 
 _GH_API_BOUND = (SCAN_STEP ** 2 * SCAN_STEP ** 3) ** 0.5   # 32.0

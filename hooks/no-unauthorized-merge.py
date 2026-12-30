@@ -1764,7 +1764,8 @@ BRANCH_MERGE_LABELS = frozenset({
 # which read the target from gh's own flags, never apply to an HTTP client.
 #
 # Not closed here: ai-config#6802 (`\curl`, `eval`), #6805 (files, rc
-# files, redirects, other programs), #6800 (a quoted separator).
+# files, redirects, other programs), #6800 (a quoted
+# separator, except in _LITERAL_TEXT_COMMAND).
 HTTP_CLIENT_NAMES = (
     r"curl|curlie|wget|wget2|http|https|httpie|httpx|xh|xhs|hurl|aria2c|lwp-request"
 )
@@ -1778,6 +1779,14 @@ HTTP_CLIENT_PROG = (
     # ends at whitespace or the end of the text, never at `:` or `/`.
     r"(?![\w.:/-])"
 )
+# `(HTTP 403)` in a message is a status code, not the httpie client
+# (ai-config#6924). As a call it would ask the host `403)...`, which can only
+# become GitHub through an expansion, an escape, an `@` or the name itself, so
+# the text up to the end of the segment may hold none of them.
+_HTTP_STATUS_TAIL = re.compile(r"""[ ][1-5]\d\d\)[\w\s"'.,:;/()-]*""")
+# `which jq curl` as the last words of a quoted operand (`ssh host '...'`): a
+# lookup, which sends nothing. The closing quote is the only text after it.
+_CLIENT_LOOKUP = re.compile(r"""\s*which[ ][\w. -]+['"]\s*""")
 
 
 def _http_client_anchor(lead: str) -> re.Pattern:
@@ -2411,6 +2420,13 @@ def _uncertain_target(tokens: list, family: str) -> tuple[bool, set]:
     return uncertain, hosts
 
 
+def _is_http_status(client: str, tail: str) -> bool:
+    """Whether `client` and the `tail` after it read `HTTP 403)`, a status in a message."""
+    return (re.search(r"(?:^|[\s(])http$", client, re.IGNORECASE) is not None
+            and _HTTP_STATUS_TAIL.fullmatch(tail) is not None
+            and "github" not in re.sub(r"[\"']", "", tail).lower())
+
+
 def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> set:
     """The merge labels of an HTTP client call in this segment, or an empty set.
 
@@ -2423,8 +2439,9 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
     tail keeps this linear in the segment's length.
     """
     matches = [m for seg, anchor in zip((masked_seg, inert_seg), HTTP_CLIENT_ANCHORS)
-               for m in anchor.finditer(seg)]
-    if not matches:
+               for m in anchor.finditer(seg)
+               if not _is_http_status(m.group(0), raw_seg[m.end():])]
+    if not matches or _CLIENT_LOOKUP.fullmatch(raw_seg):
         return set()
     first = min(matches, key=lambda m: m.end())
     prog = re.search(r"[^\s/]*$", first.group(0)).group(0).lower()
@@ -8349,7 +8366,25 @@ def _mwc_diagnosis(payload: dict | None = None) -> str:
             f"`ai-session.sh enable-mwc --id {sanitized}`.")
 
 
+# A whole command that only prints or searches for literal text: `echo`, `printf`
+# or `grep` with plain or fully quoted words, sent nowhere or to a `.md` or
+# `.txt` file, alone or joined by `;` or `&&` (ai-config#6924). The segment
+# split below cuts at a `;` or `(` inside such a quote and reads the rest of
+# the sentence as a command. The form is closed on purpose: a pipe, an
+# expansion, a second kind of command (`bash note.md`) or any other word falls
+# outside it and is read as before.
+_LITERAL_WORD = r"""(?:'[^']*'|"[^"$`\\!]*"|[\w./:=,+%@-]+)"""
+_LITERAL_TEXT_STATEMENT = (
+    r"(?:echo|printf|grep)(?:[ ]+" + _LITERAL_WORD + r")+"
+    r"(?:[ ]*>>?[ ]*(?:~/)?[\w./-]+\.(?:md|txt)(?![\w./-]))?")
+_LITERAL_TEXT_COMMAND = re.compile(
+    r"\s*" + _LITERAL_TEXT_STATEMENT
+    + r"(?:[ ]*(?:;|&&)[ ]*" + _LITERAL_TEXT_STATEMENT + r")*\s*")
+
+
 def offending(command: str, payload: dict | None = None):
+    if _LITERAL_TEXT_COMMAND.fullmatch(command):
+        return None
     # 1. Normalize bash backslash-newline line continuations (matching bash semantics: remove backslash and newline without inserting a space)
     norm_command = re.sub(r"\\\n", "", command)
     # 2. Mask heredoc bodies BEFORE unquote_words, which would otherwise strip

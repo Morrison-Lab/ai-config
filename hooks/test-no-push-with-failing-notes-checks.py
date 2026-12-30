@@ -382,6 +382,10 @@ with tempfile.TemporaryDirectory() as phrases_root:
     no_phrases = make_repo({"check-term-links.yml": WORKFLOW.replace("whole-tree:", "phrases-from: none\n      whole-tree:")})
     git(no_phrases, "remote", "add", "origin", "https://github.com/Morrison-Lab/lds.git")
     expect("T39f phrases-from: none keeps the prerequisite sites", phrase_env(no_phrases), ("mds pds sds", ""))
+    only_phrases = make_repo({"check-term-links.yml": WORKFLOW.replace(
+        "whole-tree:", "terms-from: none\n      phrases-from: Morrison-Lab/lads\n      whole-tree:")})
+    git(only_phrases, "remote", "add", "origin", "https://github.com/Morrison-Lab/lds.git")
+    expect("T39h a literal phrases-from counts beside terms-from: none", phrase_env(only_phrases), ("", "lads"))
     os.rmdir(os.path.join(phrases_root, "vcods"))
     verdict, out = run("git push origin feat", lds, 1,
                        extra={"PUSH_CHECK_TERMS_ROOT": phrases_root, "STUB_FINDINGS": term_output(STALE)})

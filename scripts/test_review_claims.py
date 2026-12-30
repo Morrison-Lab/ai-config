@@ -66,7 +66,12 @@ check("another claim's done marker does not",
 check("a claim on an older head does not hold", held(comment(START), head=OLD) == [])
 check("a claim two hours old has expired", held(comment(START, at="2026-12-30T10:00:00Z")) == [])
 check("a claim one second younger holds", held(comment(START, at="2026-12-30T10:00:01Z")) == [ID])
-check("an app's claim holds", held(comment(START, login="claude[bot]", association="NONE")) == [ID])
+# REST adds "[bot]" to an app's login, and `gh pr view` (GraphQL) does not.
+for app in ("claude[bot]", "claude", "github-actions", "copilot-pull-request-reviewer"):
+    check(f"a claim by the app {app} holds",
+          held(comment(START, login=app, association="NONE")) == [ID])
+    check(f"a done marker by the app {app} ends a claim",
+          held(comment(START), comment(DONE, login=app, association="CONTRIBUTOR")) == [])
 check("a passer-by cannot hold a merge", held(comment(START, association="NONE")) == [])
 check("a passer-by cannot end a claim",
       held(comment(START), comment(DONE, association="CONTRIBUTOR")) == [ID])

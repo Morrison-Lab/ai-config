@@ -23,6 +23,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, NamedTuple, Optional
 
+from bot_authors import is_bot_author
 from fences import strip_fences
 
 # The same two hours that end any claim (shared/workflow/claim-pr.md).
@@ -64,7 +65,7 @@ def done_marker(claim_id: str) -> str:
 
 def _trusted(comment: Comment) -> bool:
     """Whether the author may hold a merge: a maintainer or an app, not a passer-by."""
-    return (comment.association or "").upper() in _MAINTAINERS or comment.login.endswith("[bot]")
+    return (comment.association or "").upper() in _MAINTAINERS or is_bot_author(comment.login)
 
 
 def _text(comment: Comment) -> str:

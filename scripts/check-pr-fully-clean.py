@@ -117,6 +117,7 @@ from copilot_overview import _copilot_v2_line_findings_count  # noqa: E402,F401
 from copilot_marker_first import (  # noqa: E402
     copilot_is_empty_balanced_closer_look_marker_first,
 )
+from bot_authors import is_bot_author as _is_bot_author  # noqa: E402
 from fences import (  # noqa: E402
     CODE_SPAN_RE,
     find_fence_spans,
@@ -375,30 +376,6 @@ def get_pr_info(pr_num: str, repo: str):
     from scripts.lib.pull_request import PullRequest
     pr = PullRequest(pr_num, repo, fetcher=fetch)
     return pr
-
-
-def _is_bot_author(login: Optional[str]) -> bool:
-    """Return True if *login* belongs to an automated review bot."""
-    login_str = str(login or "").lower()
-    if not login_str:
-        return False
-    return (
-        login_str
-        in (
-            "github-actions",
-            "github-actions[bot]",
-            "claude[bot]",
-            "claude",
-            "cursor",
-            # `gh pr view --json reviews` returns Copilot's login WITHOUT the
-            # `[bot]` suffix the REST endpoint carries (memories/gh-cli.md,
-            # measured 2026-09-01), so the suffix test below misses it and a
-            # real Copilot review was never admitted from that surface.
-            "copilot",
-            "copilot-pull-request-reviewer",
-        )
-        or login_str.endswith("[bot]")
-    )
 
 
 # Known review agent opening markers -- used to detect a review whose format the

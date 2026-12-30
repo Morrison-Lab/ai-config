@@ -395,6 +395,7 @@ cookieconsent.run({
   <li><a href="#do-not-offer-authorized-work-as-an-optional-choice" id="toc-do-not-offer-authorized-work-as-an-optional-choice" class="nav-link" data-scroll-target="#do-not-offer-authorized-work-as-an-optional-choice">4. Do not offer authorized work as an optional choice</a></li>
   <li><a href="#open-ended-prompts-status-lines-and-whether-or-how-questions" id="toc-open-ended-prompts-status-lines-and-whether-or-how-questions" class="nav-link" data-scroll-target="#open-ended-prompts-status-lines-and-whether-or-how-questions">5. Open-ended prompts, status lines, and whether-or-how questions</a></li>
   <li><a href="#state-what-the-recommendation-costs-not-only-what-it-gains" id="toc-state-what-the-recommendation-costs-not-only-what-it-gains" class="nav-link" data-scroll-target="#state-what-the-recommendation-costs-not-only-what-it-gains">6. State what the recommendation costs, not only what it gains</a></li>
+  <li><a href="#test-the-comparison-a-recommendation-rests-on" id="toc-test-the-comparison-a-recommendation-rests-on" class="nav-link" data-scroll-target="#test-the-comparison-a-recommendation-rests-on">7. Test the comparison a recommendation rests on</a></li>
   </ul></li>
   <li><a href="#procedure" id="toc-procedure" class="nav-link" data-scroll-target="#procedure">Procedure</a>
   <ul class="collapse">
@@ -470,6 +471,19 @@ cookieconsent.run({
 <ul>
 <li><strong>Do:</strong> write “I recommend Y: it gains A, and costs B (counted: N forward references added, M removed)”.</li>
 <li><strong>Don’t:</strong> recommend a destination or design by its fit alone, with no cost named or a cost waved off as “minor” without a count.</li>
+</ul>
+</section>
+<section id="test-the-comparison-a-recommendation-rests-on" class="level3">
+<h3 class="anchored" data-anchor-id="test-the-comparison-a-recommendation-rests-on">7. Test the comparison a recommendation rests on</h3>
+<p>When a recommendation rests on a computed comparison, such as a count for each option, do two things before you report the winner:</p>
+<ul>
+<li>Find what produces the margin, and test the smallest edit that would remove it.</li>
+<li>Name the commit the comparison was computed on, and rerun it when its inputs change on the base branch, at the latest before you ask for the merge.</li>
+</ul>
+<p>On <a href="https://github.com/Morrison-Lab/mcs/pull/577">mcs#577</a> an agent compared page orders by their forward references and picked the lowest count. That order opened with the Divisibility page, which Ezra did not want first. The count favored that page only because it held the definitions of integer and even number, and moving them to the next page removes the advantage. Two later pull requests also changed the links that were counted, and the agent did not recount until Ezra asked (<a href="https://github.com/Morrison-Lab/ai-config/issues/7777">#7777</a>).</p>
+<ul>
+<li><strong>Do:</strong> write “Order A has the fewest forward references (3, counted at <code>1a2b3c4</code>), and still does when the two definitions move to the next page.”</li>
+<li><strong>Don’t:</strong> report the lowest count as the best choice when a few definitions that could move produce the difference.</li>
 </ul>
 </section>
 </section>

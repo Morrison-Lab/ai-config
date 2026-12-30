@@ -29,13 +29,12 @@ Commands below are annotated with their abstract operation token (e.g. `VIEW_PR`
 A head with no automated review cannot go to a person, so the status pass starts that review ([`automated-review-before-human`](../../shared/workflow/automated-review-before-human.md) has the rule and each repository’s trigger). The script decides whether to:
 
 - `Start the automated review (none at head)`: the PR is in scope, is not a draft, and has no review running or asked for. Start it once, with the repository’s own trigger, and say so in the report.
-
 - `In-flight AI review`: a check run on the head, or a comment that asked for a review after the last push, is already on it. When that comment is old and no run came of it, look at the repository’s Actions runs before you ask again. The script cannot see a run that someone dispatched by hand with no comment, so look for one before you start a review in a repository that works that way.
-
 - `No automated review at head`: the PR is out of scope, or the script could not tell who is asking. Report the gap and start nothing.
 
-- **Do:** start only what the script’s Next Step names, and only from the main session, never from a subagent.
+The script takes “in scope” from the account that `gh` acts as. When the user has more than one account, pass `--me <login>` once for each, or a PR opened from the other one reads as out of scope. This user’s two are in [`memories/reviewing-prs.md`](../../memories/reviewing-prs.md).
 
+- **Do:** start only what the script’s Next Step names, and only from the main session, never from a subagent.
 - **Don’t:** ask Copilot for a review here, or start a second run beside one that is in flight.
 
 ## Check the transcript for stalled turns or dropped balls
@@ -218,12 +217,11 @@ Render a **Review Summary Table** for the PR:
   - If unaddressed review threads remain: `Resolve inline threads (<N> open)`.
   - If AI review or External review has open findings: `Drive to clean (ARDI)`.
   - If AI review is running: `In-flight AI review`.
-  - If no review of the head exists: `Start the automated review (none at head)`, or `No automated review at head (...)` when the PR is out of scope or the scope is unknown.
-  - If the latest AI review names no commit that matches the head, and no other review of the head exists: `Confirm review (no verified verdict at head)`.
+  - If no automated review of the head exists: `Start the automated review (none at head)`, or `No automated review at head (...)` when the PR is out of scope or the scope is unknown.
+  - If the latest AI review names no commit that matches the head, and no other automated review of the head exists: `Confirm review (no verified verdict at head)`.
   - If CI is pending: `Wait for CI (<pending-check>)`.
   - If fully clean (no human blocks, at least one verified clean review at head with 0 open findings across all reviews, CI green, 0 open threads, up to date with main):
     - If `Author` is `the repository owner` (self-authored): `Ready for self-merge`.
-    - If the only review of the head is a person’s: `Get an automated review before asking a person`.
     - If `Author` is external and human review is requested (`the repository owner`): `Ready for human review`.
     - If `Author` is external and human review is not yet requested: `Request human review`.
 

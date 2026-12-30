@@ -30,7 +30,7 @@ This is fast and sequential — a single call to get the work units.
 python3 scripts/pr-status.py <N> -R <owner>/<repo>   # one call per PR; --json for the raw facts
 ```
 
-Each run prints that PR’s table row, its Next Step, and every review to read in full. It reads about ten REST routes, so run the PRs one after another, which keeps clear of GitHub’s secondary rate limit.
+Each run prints that PR’s table row, its Next Step, and every review to read in full. Add `--me <login>` for each of the user’s accounts when there is more than one, as [`pr-status`](../../skills/pr-status/SKILL.llms.md) says. It reads about ten REST routes, so run the PRs one after another, which keeps clear of GitHub’s secondary rate limit.
 
 **Safety cap:** when step 1 returns more than 10 open PRs, build a **condensed** table instead, from step 1’s own fields plus one `gh pr checks` pass per PR for CI state. Head it “Condensed — queue too large for full per-PR review (N open PRs)”, and say that a full audit is available on a smaller subset or through `ardia`. A condensed table has not looked for a missing review, so it says nothing about one and starts none.
 

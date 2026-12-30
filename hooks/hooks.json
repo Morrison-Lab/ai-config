@@ -2395,6 +2395,18 @@
     ],
     "PostToolUse": [
       {
+        "matcher": "mcp__github__create_or_update_file|mcp__github__push_files",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-write-shrink.py",
+            "timeout": 60,
+            "script": "warn-write-shrink.py",
+            "why": "ai-config#4197, the after-write half of ai-config#4169: reads each written file's size at the new commit and at its parent, and reports old -> new bytes, with MISMATCH when the committed size differs from the content sent. Never blocks."
+          }
+        ]
+      },
+      {
         "matcher": "^Bash$|^mcp__.*",
         "hooks": [
           {

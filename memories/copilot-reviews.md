@@ -126,7 +126,7 @@ ai-config#2969 (ai-config#694 pattern) to keep both files well under the
   identical fix pushed fine from this session as `0c72d81`.)
 - **Copilot applied `one-function-per-file` to Python scripts and to test modules on 2026-09-01 (Pacific),
   and the written rule backs it as a standing requirement:
-  rebut only from the rule's own carve-out, or comply.**
+  rebut only from the rule's own carve-outs, or comply.**
   Measured 2026-09-01 (Pacific) on [#2976](https://github.com/Morrison-Lab/ai-config/pull/2976):
   it asked for `_triggers` and a new `test_*` function to move into their
   own modules.
@@ -135,19 +135,20 @@ ai-config#2969 (ai-config#694 pattern) to keep both files well under the
   contradicts: it applies per-language and names a substantial Python
   function, and it says an existing multi-function file is no exemption for
   a new function.
-  What the rule does carve out is a two-liner ("a trivial wrapper or short
+  Since 2026-12-30 the rule exempts the helpers of a single-purpose script,
+  hook or test module that only that file calls
+  ([#2990](https://github.com/Morrison-Lab/ai-config/issues/2990)),
+  which covers the helpers from that PR.
+  The rule also carves out a two-liner ("a trivial wrapper or short
   helper", in its words) grouped with closely related functions in a
   shared file; "short helper" there describes the two-liner, not a second,
   looser exemption.
-  So a rebuttal has to show the helper is about two lines and closely
-  related to the functions beside it; anything larger goes in its own
-  module.
-  The helpers from [#2976](https://github.com/Morrison-Lab/ai-config/pull/2976) landed inline before this was checked and are
-  tracked in
-  [#2990](https://github.com/Morrison-Lab/ai-config/issues/2990).
-  - **Do:** rebut only by the rule's own carve-out (a two-liner grouped
-    with closely related functions), citing the fragment, or move any
-    larger new function into its own module.
+  So a rebuttal has to show one of the two: a helper that only its own
+  single-purpose script, hook or test module calls, or a helper of about two
+  lines closely related to the functions beside it.
+  Anything else goes in its own module.
+  - **Do:** rebut only by one of the rule's own carve-outs, citing the
+    fragment, or move the new function into its own module.
   - **Don't:** call the rule R-only, or cite a file's existing shape as if
     the fragment did not already address that case.
 - **On a repository without a `review_on_push` ruleset, Copilot was not

@@ -1059,7 +1059,7 @@ safer/preferred choice merely because the repo has external consumers.
 (d-morrison/gha#321, closing #319, 2026-07-26/27.)
 
 ## Code organization
-- One function per file, across languages (not just R) --- the exception is a trivial two-line wrapper/helper, not a general "where practical" hedge or a "major function" loophole that lets other private helpers ride along (see `shared/coding/one-function-per-file.md`).
+- One function per file, across languages (not just R) --- the exceptions are a trivial two-line wrapper/helper and, outside R, the helpers that only one single-purpose script, hook or test module calls, not a general "where practical" hedge or a "major function" loophole that lets other private helpers ride along (see `shared/coding/one-function-per-file.md`).
 - Keep source files under ~100 lines of code, splitting large helpers into their own files.
 
 ## Memory and skill storage

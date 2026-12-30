@@ -34,6 +34,9 @@ PWSH_DATE = {"type": "assistant", "message": {"content": [
         "command": "powershell -c \"[System.TimeZoneInfo]::"
                    "ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'Pacific "
                    "Standard Time')\""}}]}}
+# A package whose name starts with `date` reads no clock (ai-config#1967).
+DATE_FNS = {"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "input": {"command": "npm install date-fns"}}]}}
 # A date buried mid-pipeline still reads the clock.
 CHAINED_DATE = {"type": "assistant", "message": {"content": [
     {"type": "tool_use", "input": {
@@ -436,6 +439,8 @@ CASES = [
     # --- measured, so correct ---
     ([say("earlier"), DATE, say("UPDATE -- 18:30 PDT")], False,
      "clock read in THIS turn, after the previous message"),
+    ([say("earlier"), DATE_FNS, say("18:30 PDT")], True,
+     "installing date-fns is not a clock read"),
     ([say("earlier"), BARE_DATE, say("18:30 PDT")], False,
      "a bare `date` is a clock read"),
     ([say("earlier"), PWSH_DATE, say("18:30 PST")], False,

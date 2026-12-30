@@ -92,6 +92,7 @@ BLOCK = [
     ("{ cd /tmp && " + G + "secret set FOO; }", "brace group: { cd && gh secret set; }"),
     ("if true; then " + G + "secret set FOO; fi", "then branch: if true; then gh secret set; fi"),
     (G + 'release create v1.0.0 --notes "Release (v1.0)"', "release create without -R"),
+    (G + "release delete-asset v1.0.0 notes.pdf", "release delete-asset without -R"),
     ('echo "foo && ' + G + 'secret set BAR', "unterminated double-quote with chained command"),
     ("echo 'foo && " + G + "secret set BAR", "unterminated single-quote with chained command"),
 ]
@@ -164,6 +165,8 @@ ALLOW = [
      "heredoc redirect into let consumes body without execution"),
     ("declare -i x=1<<EOF\n" + G + "pr merge 456 --squash\nEOF\necho done",
      "heredoc redirect into declare consumes body without execution"),
+    (G + "release delete-asset v1.0.0 notes.pdf -R a/b", "release delete-asset with -R"),
+    (G + "release verify-asset v1.0.0 notes.pdf", "release verify-asset only reads"),
     (G + 'release create v1.0.0 --notes "Release (v1.0)" -R a/b',
      'parens inside quotes: --notes "Release (v1.0)" -R a/b'),
     (G + "pr merge 25 --squash --body 'Merged (approved)' -R a/b",
@@ -192,6 +195,17 @@ def verdict(cmd):
 
 
 wrong = 0
+# The verdict alone cannot pin this one: `delete\b` matched `delete-asset` too,
+# under a message that named another command (ai-config#1967).
+asset = subprocess.run(
+    [sys.executable, HOOK],
+    input=json.dumps({"tool_name": "Bash", "tool_input": {
+        "command": G + "release delete-asset v1.0.0 notes.pdf"}}),
+    capture_output=True, text=True, encoding="utf-8",
+)
+if "delete-asset/edit" not in asset.stdout:
+    wrong += 1
+    print("FAIL: the release message does not name delete-asset")
 print("should BLOCK:")
 for cmd, desc in BLOCK:
     v = verdict(cmd)

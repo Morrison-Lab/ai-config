@@ -83,12 +83,13 @@ class Runner(unittest.TestCase):
     def inner(self, **call):
         return self.run_all(**call)[0].get("hookSpecificOutput", {})
 
-    def in_process(self, change=("", "")):
-        """A copy of the runner with one edit, whose path to give as SOURCE."""
+    def in_process(self, change=None):
+        """A copy of the runner, with one edit if CHANGE is given, whose path to give as SOURCE."""
         text = (self.root / "hooks" / "_run_all.py").read_text(encoding="utf-8")
         copy = self.root / "hooks" / "_edited.py"
         copy.write_text(text, encoding="utf-8")
-        self.edit(copy, *change)
+        if change:
+            self.edit(copy, *change)
         return copy
 
     def edit(self, path, old, new):
@@ -184,16 +185,16 @@ class Runner(unittest.TestCase):
             time.sleep(max(0, began + 6.5 - time.monotonic()))
             self.assertFalse(mark.exists())
 
+    @unittest.skipUnless(LINUX, "elsewhere the output pipe stays open until the timeout, as with one entry each")
     def test_a_process_left_behind_does_not_hold_up_the_answer(self):
         self.list("import subprocess, sys\nsubprocess.Popen([sys.executable, '-c', 'import time; time.sleep(8)'])\n")
         began = time.monotonic()
-        if LINUX:  # elsewhere the output pipe stays open until the timeout, as with one entry each
-            self.assertEqual(self.run_all()[0], {})
-            self.assertLess(time.monotonic() - began, 6)
+        self.assertEqual(self.run_all()[0], {})
+        self.assertLess(time.monotonic() - began, 6)
 
     def test_the_whole_run_ends_before_its_entry_times_out(self):
         self.list(("import time\ntime.sleep(30)\n", {"timeout": 20}), denies("still"))
-        source = self.in_process(("AT_ONCE = 32", "AT_ONCE = 32"))
+        source = self.in_process()
         self.margin(source, -18)
         began = time.monotonic()
         inner = self.inner(source=source)
@@ -275,6 +276,15 @@ class Runner(unittest.TestCase):
         self.write([{"hooks": [entry] * 70}])
         self.assertEqual(self.inner(source=self.without_fork(), open_files=160),
                          {"hookEventName": "PreToolUse", "additionalContext": "a note"})
+
+    @unittest.skipUnless(LINUX, "sets a limit that Windows does not have")
+    def test_many_timed_out_hooks_without_fork_stay_under_the_open_file_limit(self):
+        self.list("import time; time.sleep(30)")
+        entry = {"command": PLAIN + "a.py", "script": "a.py", "timeout": 1}
+        self.write([{"hooks": [entry] * 110}])
+        inner = self.inner(source=self.without_fork(), open_files=160)
+        self.assertNotIn("permissionDecision", inner)
+        self.assertIn("a.py did not finish in its 1 s", inner["additionalContext"])
 
     @unittest.skipUnless(LINUX, "sets a limit that Windows does not have")
     def test_without_fork_a_hook_that_cannot_start_refuses_the_call(self):

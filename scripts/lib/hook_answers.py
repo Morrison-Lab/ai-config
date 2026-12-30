@@ -73,6 +73,7 @@ def run_hook(hook, root, text, cwd, deadline, started):
         # Its output is not read: a process that the hook left behind can hold the pipes open.
         proc.kill()
         proc.wait()
+        started.remove(proc)  # the last lasting reference, so its pipes close now
         return cut_short(script) if left < limit else {"failed": f"{script} did not finish in its {limit} s"}
     return read_answer(script, proc.returncode, stdout, stderr)
 
@@ -86,7 +87,7 @@ def run_hooks(hooks, root, text, cwd, deadline):
     started = []
 
     def end_all():
-        for proc in started:
+        for proc in list(started):
             proc.kill()  # does nothing to one that has ended
 
     def end(*_):

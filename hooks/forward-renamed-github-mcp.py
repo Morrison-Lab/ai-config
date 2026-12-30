@@ -36,9 +36,10 @@ A new guard needs nothing for this: bind it to `mcp__github__...` alone
 If the hook list, or a module in scripts/lib that this hook imports, cannot be
 read, or the transcript cannot be copied, a PreToolUse call is denied, since the guards would not run,
 or would miss what the transcript says about this server's calls. One forwarded hook
-that crashes or runs out of time is named in the answer and does not decide the
-call, which is what the harness does with it under the standard name. Input
-that is not JSON passes, as it does in the hooks themselves.
+that crashes or runs past its own timeout is named in the answer and does not
+decide the call, which is what the harness does with it under the standard name.
+One that cannot start, or that DEADLINE_S ends before its own timeout, denies
+the call. Input that is not JSON passes, as it does in the hooks themselves.
 
 ## Limits
 

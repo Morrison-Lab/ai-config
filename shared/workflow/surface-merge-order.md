@@ -17,6 +17,11 @@ Three surfaces, escalating in strength; use as many as the situation earns.
    `check-pr-fully-clean.py` reads both, and fails while a prerequisite they name is open or was closed without merging ([ai-config#6398](https://github.com/Morrison-Lab/ai-config/issues/6398)).
    Word the alert so it states an order ("merge #N first", "lands after #N", "requires #N merged"), since an alert that names a PR without one is not read as a prerequisite.
    Only the clause stating the order counts: a PR named after "before", or one the alert supersedes, closes or cites ("see #N"), is not a prerequisite.
+   On the bottom PR of a stack, name the follow-up with that wording:
+   - **Do:** write "Merge this before #N."
+   - **Don't:** write "Merge #N right after this one."
+     The check reads "merge" and "after" as an order, takes #N for a prerequisite, and blocks the bottom PR
+     ([lds#4411](https://github.com/Morrison-Lab/lds/pull/4411), 2026-12-30).
    An issue linked only in the sidebar's Development field is not read, so name a closed issue with a closing keyword in the body.
 3. **Draft-gating** --- hold the dependent PR as a draft until its prerequisite merges,
    then mark it ready.

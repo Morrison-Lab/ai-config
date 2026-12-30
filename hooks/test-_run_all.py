@@ -205,9 +205,7 @@ class Runner(unittest.TestCase):
     def test_without_fork_the_answers_are_the_same(self):
         self.list(denies("first"), says(additionalContext="a note"), denies("second"),
                   "raise ValueError('odd')\n", ("import time\ntime.sleep(9)\n", {"timeout": 1}))
-        source = self.in_process(('FORKS = sys.platform == "linux" and hasattr(os, "memfd_create")',
-                                  "FORKS = False"))
-        inner = self.inner(source=source)
+        inner = self.inner(source=self.without_fork())
         self.assertEqual(inner["permissionDecisionReason"], f"first\n\n{SEVERAL}\n\nsecond")
         for text in ("a note", "d.py exited 1: ValueError: odd", "e.py did not finish"):
             self.assertIn(text, inner["additionalContext"])
@@ -228,6 +226,60 @@ class Runner(unittest.TestCase):
             self.assertEqual(code, 2, name)
             self.assertIn("refused", said)
             (self.root / "away").rename(self.root / name)
+
+    def test_an_entry_with_a_condition_only_the_harness_reads_refuses_the_call(self):
+        for key, value in (("if", "Bash(git commit *)"), ("async", True), ("once", True)):
+            self.list("", ("", {key: value}))
+            _, code, said = self.run_all()
+            self.assertEqual(code, 2, key)
+            self.assertIn("b.py", said)
+
+    def without_fork(self, at_once=None):
+        """The runner as it works on macOS and Windows, starting AT_ONCE processes at a time."""
+        if at_once:
+            library = self.root / "scripts" / "lib" / "hook_answers.py"
+            text = library.read_text(encoding="utf-8")
+            self.assertEqual(text.count("PROCESSES_AT_ONCE = 16"), 1)
+            library.write_text(text.replace("AT_ONCE = 16", f"AT_ONCE = {at_once}"), encoding="utf-8")
+        return self.in_process(('FORKS = sys.platform == "linux" and hasattr(os, "memfd_create")',
+                                "FORKS = False"))
+
+    @unittest.skipUnless(LINUX, "sets a limit that Windows does not have")
+    def test_many_hooks_without_fork_stay_under_the_open_file_limit(self):
+        self.list("import time; time.sleep(1); " + says(additionalContext="a note"))
+        entry = {"command": PLAIN + "a.py", "script": "a.py", "timeout": 60}
+        self.write([{"hooks": [entry] * 70}])
+        done = subprocess.run(["bash", "-c", 'ulimit -n 160 && exec "$@"', "-",
+                               *self.command(self.without_fork())],
+                              input='{"tool_name": "Bash"}', capture_output=True, text=True,
+                              encoding="utf-8", env=self.env, timeout=90, cwd=self.root)
+        self.assertEqual(json.loads(done.stdout), {"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "additionalContext": "a note"}}, done.stderr)
+
+    @unittest.skipUnless(LINUX, "sets a limit that Windows does not have")
+    def test_without_fork_a_hook_that_cannot_start_refuses_the_call(self):
+        self.list("import time; time.sleep(1); ")
+        entry = {"command": PLAIN + "a.py", "script": "a.py", "timeout": 60}
+        self.write([{"hooks": [entry] * 70}])
+        source = self.without_fork(at_once=70)
+        done = subprocess.run(["bash", "-c", 'ulimit -n 100 && exec "$@"', "-", *self.command(source)],
+                              input='{"tool_name": "Bash"}', capture_output=True, text=True,
+                              encoding="utf-8", env=self.env, timeout=90, cwd=self.root)
+        inner = json.loads(done.stdout)["hookSpecificOutput"]
+        self.assertEqual(inner["permissionDecision"], "deny")
+        self.assertIn("a.py could not be started", inner["permissionDecisionReason"])
+
+    def test_without_fork_a_hook_that_got_no_time_refuses_the_call(self):
+        hang = ("import time\ntime.sleep(30)\n", {"timeout": 6})
+        self.list(hang, hang, ("", {"timeout": 6}))
+        source = self.without_fork(at_once=1)
+        text = source.read_text(encoding="utf-8")
+        source.write_text(text.replace("MARGIN_S = 10,", "MARGIN_S = 2,"), encoding="utf-8")
+        inner = self.inner(source=source)
+        self.assertEqual(inner["permissionDecision"], "deny")
+        self.assertIn("b.py did not get its full time", inner["permissionDecisionReason"])
+        self.assertIn("c.py did not get its full time", inner["permissionDecisionReason"])
+        self.assertIn("a.py did not finish", inner["additionalContext"])
 
     @unittest.skipUnless(LINUX, "only Linux forks")
     def test_a_fork_that_fails_refuses_the_call(self):

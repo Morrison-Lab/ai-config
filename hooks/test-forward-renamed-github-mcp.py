@@ -187,9 +187,10 @@ with tempfile.TemporaryDirectory() as tmp:
     catalog_file.write_text(catalog_text.replace('"timeout": 2}', '"timeout": 20}'), encoding="utf-8")
     began = time.monotonic()
     _, out, err = run(quick, pre("mcp__github-local__slow_tool"))
-    check("past the deadline the hooks that answered are heard, without waiting for the rest",
-          time.monotonic() - began < 15 and "slow.py was still running" in out["systemMessage"]
-          and out["hookSpecificOutput"]["additionalContext"].startswith("a note\n\n"), (out, err))
+    check("past the deadline a hook that got too little time refuses, and the others are heard",
+          time.monotonic() - began < 15 and decision(out) == "deny"
+          and "slow.py did not get its full time" in out["hookSpecificOutput"]["permissionDecisionReason"]
+          and out["hookSpecificOutput"]["additionalContext"] == "a note", (out, err))
     catalog_file.write_text(catalog_text, encoding="utf-8")
 
     _, out, _ = run(hook, {"hook_event_name": "PostToolUse", "tool_name": "mcp__github-local__x"})

@@ -17,7 +17,7 @@ given at once.
 
 A hook that crashes, or runs past its own `timeout`, decides nothing, as when
 the harness starts it, and the answer names it. One that this file stops before
-its `timeout`, since others hung, refuses the call. When this file cannot run the
+its `timeout`, since others took too long, refuses the call. When this file cannot run the
 list at all, it refuses the call (exit 2), since no guard would have seen it.
 It ends before the timeout of its own entry in hooks.json (ENTRY_MARGIN_S past
 the longest one in the list), because the harness lets a call through when a
@@ -35,13 +35,15 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(HERE)
 LIB = os.path.join(ROOT, "scripts", "lib")
 FORKS = sys.platform == "linux" and hasattr(os, "memfd_create")
-# Hooks that run at the same time. More than the processors, since some wait for
+# Forked hooks that run at the same time. More than the processors, since some wait for
 # the network.
 AT_ONCE = 32
 # The time past the longest hook's timeout that this process allows itself, and
 # that its hooks.json entry gives it.
 OWN_MARGIN_S, ENTRY_MARGIN_S = 10, 20
 PAUSE_S = 0.002
+# Entry keys that only Claude Code acts on. A hook with one needs its own entry in hooks.json.
+HARNESS_KEYS = {"if", "async", "once"}
 # What many hooks import. Each forked copy already has them, which saved about a
 # fifth of the processor time of a Bash call (2026-12-30).
 COMMON = ("datetime", "hashlib", "importlib.util", "pathlib", "shlex", "subprocess", "tempfile",
@@ -77,11 +79,10 @@ class Running:
             return read_answer(self.script, code, self.text(self.out), self.text(self.err))
         if time.monotonic() < min(self.ends, deadline):
             return None
-        cut_short = time.monotonic() < self.ends
+        early = time.monotonic() < self.ends
         self.stop()
-        if cut_short:
-            return {"decision": "block", "reason": f"{self.script} did not get its full time, since other "
-                                                   "ai-config hooks hung. Try the call again."}
+        if early:
+            return cut_short(self.script)
         return {"failed": f"{self.script} was still running after its {self.hook.get('timeout', 60)} s"}
 
     def stop(self):
@@ -94,6 +95,8 @@ class Running:
                 continue
         os.waitpid(self.pid, 0)
         self.pid = None
+        os.close(self.out)
+        os.close(self.err)
 
     @staticmethod
     def text(fd):
@@ -156,6 +159,9 @@ def answer_for(event, payload):
     with open(os.path.join(HERE, "run-all.json"), encoding="utf-8") as f:
         groups = json.load(f)["hooks"][event]
     listed = [(group.get("matcher") or "", hook) for group in groups for hook in group["hooks"]]
+    for _, hook in listed:
+        if HARNESS_KEYS & set(hook):
+            raise ValueError(f"{hook['script']} is in run-all.json with a key only Claude Code reads")
     deadline = START + max(hook.get("timeout", 60) for _, hook in listed) + OWN_MARGIN_S
     hooks = [hook for matcher, hook in listed if matcher_matches(call["tool_name"], matcher, event)]
     if not hooks:
@@ -224,7 +230,7 @@ if __name__ == "__main__":
         import json
 
         import _live
-        from hook_answers import combine, read_answer, run_hooks
+        from hook_answers import combine, cut_short, read_answer, run_hooks
         from hook_matcher import matcher_matches
     except Exception as problem:
         print(f"ai-config could not load its hook runner, so this call is refused "

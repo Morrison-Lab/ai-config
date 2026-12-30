@@ -25,6 +25,8 @@ Open the PR.
   `ai-config` for a global rule or lesson,
   and a repository's own `CLAUDE.md` or instructions for a repo-specific rule.
   Use several homes only when the memory applies in each.
+- **Do:** when the rule already existed and was broken anyway, read [`rule-length-and-compliance`](../../memories/rule-length-and-compliance.md) first:
+  the fix is usually a hook, a skill step or a clearer scope, not more text.
 - **Do:** leave a project memory store, where one still exists, holding no more than pointers to those files.
 - **Do:** when a rule belongs in a split fragment, put its statement and Do/Don't pair in the fragment, its exposition in the `.rationale.md` companion, and its dated case record in the `.cases.md` file ([ai-config#1474](https://github.com/Morrison-Lab/ai-config/issues/1474)).
 - **Don't:** leave a reusable learning in session-local auto-memory as a substitute for committing it.

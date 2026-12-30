@@ -16,6 +16,10 @@ but doesn't reduce context, since imported files load at launch". Only a
 split *across* the auto-load boundary reduces loaded bytes. So the budget
 has to be closure-level.
 
+It measures cost, not compliance. Anthropic's docs say longer files also
+reduce adherence, which no byte count shows; see
+`memories/rule-length-and-compliance.md` (ai-config#2051).
+
 Two modes, from ai-config#1028:
 
   1. **Budget** -- walk a checkout's closure and compare the total against

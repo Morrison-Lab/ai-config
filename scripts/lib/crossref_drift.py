@@ -9,7 +9,7 @@ what the base branch gained since then, and what the pull request changes.
 Each diff is a list of GitHub file entries (`filename`, `changes` and `patch`).
 A diff removes an id when it deletes its definition and adds no other one,
 so a moved div, or an old id kept in `aliases="..."`, counts as neither.
-When both sides move one div, to different files, the merge holds it twice.
+When each side adds one id or moves it, and to different files, the merge holds it twice.
 
 An id in a code span or a code block is an example, not a definition or a citation.
 A diff shows only part of a file, so a block counts as code only when its opening
@@ -43,7 +43,7 @@ class IdChanges(NamedTuple):
     removed: Set[str]
     cited: Set[str]
     unread: List[str]
-    moved: Dict[str, Set[str]]  # id -> the files it moved to
+    landed: Dict[str, Set[str]]  # each added or moved id -> the files it is new to
 
 
 def is_source(name: Any) -> bool:
@@ -66,7 +66,11 @@ def _defined(text: str) -> Set[str]:
 
 
 def _changed_lines(patch: str, sign: str) -> Iterator[Tuple[str, bool]]:
-    """The lines *patch* adds (`+`) or deletes (`-`), each with whether it is inside a code block."""
+    """The lines *patch* adds (`+`) or deletes (`-`), each with whether it is inside a code block.
+
+    Reads one side of the diff: the context and the lines with *sign*. So a
+    deleted opening fence does not count when the added lines are read.
+    """
     fence = ""
     for line in patch.splitlines():
         if line.startswith("@@"):
@@ -110,20 +114,21 @@ def id_changes(entries: List[dict]) -> IdChanges:
                     files.setdefault(found, set()).add(name)
                 if sign == "+" and not in_code:
                     cited.update(_CITATION_RE.findall(prose))
-    moved = {i: after[i] - before[i] for i in after.keys() & before.keys() if after[i] - before[i]}
-    return IdChanges(after.keys() - before.keys(), before.keys() - after.keys(), cited, unread, moved)
+    landed = {i: files - before.get(i, set()) for i, files in after.items()}
+    landed = {i: files for i, files in landed.items() if files}
+    return IdChanges(after.keys() - before.keys(), before.keys() - after.keys(), cited, unread, landed)
 
 
 def base_clashes(theirs: IdChanges, mine: IdChanges, base: str) -> List[str]:
     """One sentence for each kind of clash between the base's changes and the pull request's."""
-    moved_apart = {i for i in mine.moved.keys() & theirs.moved.keys() if mine.moved[i] != theirs.moved[i]}
+    # Two moves of one div to the same file are the same edit, so they define it once.
+    twice = {i for i in mine.landed.keys() & theirs.landed.keys()
+             if i in mine.added & theirs.added or mine.landed[i] != theirs.landed[i]}
     kinds = (
         ((theirs.removed & mine.cited) - mine.added,
          f"{base} removed or renamed {{}}, which this pull request cites"),
         ((mine.removed & theirs.cited) - theirs.added,
          f"this pull request removes or renames {{}}, which {base} now cites"),
-        (mine.added & theirs.added,
-         f"this pull request and {base} both define {{}}"),
-        (moved_apart, f"this pull request and {base} move {{}} to different files"),
+        (twice, f"this pull request and {base} both define {{}}"),
     )
     return [words.format(", ".join(f"`{i}`" for i in sorted(ids))) for ids, words in kinds if ids]

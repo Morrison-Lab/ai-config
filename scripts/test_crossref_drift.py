@@ -73,6 +73,9 @@ got = cd.id_changes([entry("+```{r}", "+#| label: fig-a", "+x <- c(@fig-b)", "+`
 check("a chunk that runs defines only its label", got.added == {"fig-a"} and not got.cited)
 got = cd.id_changes([entry("+```{#lst-a .python}", "+x = 1", "+```")])
 check("an opening fence line can define an id", got.added == {"lst-a"})
+got = cd.id_changes([entry("-```{.python}", "+```{#lst-a .python}", " x = 1", " ```", "+See @fig-a.")])
+check("an id added to an opening fence is read, and so is the prose after the block",
+      got.added == {"lst-a"} and got.cited == {"fig-a"})
 got = cd.id_changes([entry(" ```", "+See @fig-a.", "+```{r}", "+x", "+```")])
 check("a bare fence at the top of a hunk hides nothing", got.cited == {"fig-a"})
 got = cd.id_changes([entry("-#| label: fig-a", '+#| label: "fig-b"')])
@@ -125,7 +128,13 @@ ok, issues, _ = drift([entry("+::: {#def-a}")], [entry("+::: {#def-a}", name="b.
 check("both sides define one id: blocked", not ok and "both define `def-a`" in issues[0])
 ok, issues, _ = drift(MOVED, MOVED_ELSEWHERE)
 check("both sides move one div, to different files: blocked",
-      not ok and "move `exm-a` to different files" in issues[0])
+      not ok and "both define `exm-a`" in issues[0])
+ok, issues, _ = drift(MOVED, [entry("+::: {#exm-a}", name="c.qmd")])
+check("the base moves a div and the PR adds its id elsewhere: blocked",
+      not ok and "both define `exm-a`" in issues[0])
+ok, issues, _ = drift([entry("+::: {#exm-a}", name="c.qmd")], MOVED)
+check("the PR moves a div and the base adds its id elsewhere: blocked",
+      not ok and "both define `exm-a`" in issues[0])
 ok, issues, _ = drift([RENAME], [entry("+See @exm-exp-survf.", name="b.qmd")])
 check("the PR cites the new id: clean", ok and not issues)
 ok, issues, _ = drift([RENAME], [CITE, entry("+::: {#exm-exp-survfn}", name="c.qmd")])

@@ -142,18 +142,21 @@ Tracked as [ai-config#3427](https://github.com/Morrison-Lab/ai-config/issues/342
 
 A watcher that runs 720 checks, one a minute, lasts 12 hours only while the machine stays awake.
 Sleep pauses the count, and the checks take time themselves, so the watcher outlives the time you reported.
-Compute the end time once and compare the clock to it before each check:
+Compute the end time once, and compare the clock to it after each check that fails:
 
 ```bash
 end=$(( $(date +%s) + 12 * 3600 ))
-while [ "$(date +%s)" -lt "$end" ]; do
-  check_once && break  # check_once succeeds when the awaited state arrives
+until check_once; do  # check_once succeeds when the awaited state arrives
+  if [ "$(date +%s)" -ge "$end" ]; then
+    echo "Stopped at the deadline; the awaited state has not arrived."
+    break
+  fi
   sleep 60
 done
 ```
 
-A local watcher does nothing while the machine sleeps, and it ends when its session ends.
-With a clock deadline, a watcher that sleeps past its end time stops soon after the machine wakes.
+A local watcher does nothing while the machine sleeps, and one that the session's own background tool started ends when the session ends.
+A watcher with a clock deadline that sleeps past its end time checks once more after the machine wakes, then stops.
 
 - **Do:** end a watcher at a clock time, and say in the report that gives that time that the watcher pauses while the machine sleeps and ends with its session.
 - **Don't:** use a number of checks as a time limit on a machine that can sleep.

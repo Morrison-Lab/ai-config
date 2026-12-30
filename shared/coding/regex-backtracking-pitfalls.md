@@ -337,3 +337,28 @@ Each cost a review round on the contrast check of [ai-config#5409](https://githu
 - **Do:** when `_but_` (emphasis) must match and `handle_except_x` (an identifier) must not, start the word with `(?<![^\W_])(?<![^\W_]_)` and end it with `(?![^\W_])(?!_[^\W_])`.
 - **Don't:** use `\b` for that edge.
   It counts `_` as a letter, so it misses `_but_`.
+
+## Write a regex that a person can read
+
+Every regex must be readable by a person ([ai-config#1755](https://github.com/Morrison-Lab/ai-config/issues/1755)).
+This holds for a pattern you add or edit; it asks for no sweep of old ones.
+
+- **No regex, when a plain call does it:** `str.startswith()` or `in` in Python, `startsWith()` or `fixed = TRUE` in R.
+- **Python:** compile a pattern that has more than one part with `re.VERBOSE`, put one part on each line, and end the line with a comment that says what the part matches.
+  Escape a literal space or `#` in that mode, since it ignores both.
+  Give a repeated part a name (`WORD = r"[A-Za-z]+"`) and build the pattern from names.
+- **R:** build the pattern with [`rex::rex()`](https://rex.r-lib.org/) where the package already uses `rex` or can take the dependency.
+  Elsewhere, `paste0()` named pieces.
+  A `rex` pattern can need `perl = TRUE` ([`r-quarto`](../../memories/r-quarto.md#rex--base-regex-engines-in-r)).
+- **Shell and other places with no such mode:** put a comment above the pattern with one string that it matches and one that it does not.
+
+```python
+REPO_REF = re.compile(r"""
+    (?P<repo> [\w.-]+ )     # repository name
+    \#                      # a literal hash
+    (?P<number> \d+ )       # issue or pull request number
+""", re.VERBOSE)
+```
+
+- **Do:** split a pattern into named or commented parts before it needs a second reading.
+- **Don't:** ship a one-line pattern with several groups and lookarounds, and explain it in the pull request instead of beside the code.

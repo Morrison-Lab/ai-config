@@ -116,7 +116,11 @@ ENV_WRAP = r"""(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)\s+)*"""
 # Both masking consumers now share ONE anchor (EXEC_AT_CMD_POS below). The
 # third, EXEC_WRAP, is pattern-side and is measured DEAD against the suite --
 # see its own note.
-EXEC_PROGS = r"env|exec|command|bash|sh|zsh|ksh|dash|eval|trap|watch|su|ssh"
+#
+# A shell can be installed under a versioned name, such as `bash-5.2`, `zsh-5.9`
+# or `ksh93`, and that name runs its input too (ai-config#7799).
+SHELL_NAME = r"(?:bash|sh|zsh|ksh|dash)(?:-?\d[\d.]*)?"
+EXEC_PROGS = r"env|exec|command|" + SHELL_NAME + r"|eval|trap|watch|su|ssh"
 
 # Lets a matching pattern step over an executor between the command position
 # and `gh`, e.g. `bash -c gh pr merge`. The optional non-flag word is `ssh`'s
@@ -8689,11 +8693,11 @@ TRANSCRIPT_WRITE_TEXT = (
     "one may only read it, with a reader such as `cat`, `grep` or `jq`."
 )
 # `... | bash`: a shell reading its script from a pipe.
-_PIPE_INTO_SHELL = re.compile(r"\|\s*(?:\S*/)?(?:bash|sh|zsh|dash|ksh)\b(?:\s+-\S+)*\s*(?:$|[;&|)\n])")
+_PIPE_INTO_SHELL = re.compile(r"\|\s*(?:\S*/)?" + SHELL_NAME + r"\b(?:\s+-\S+)*\s*(?:$|[;&|)\n])")
 _DEST_WRITERS = frozenset({"cp", "mv", "install", "ln", "rsync", "rename"})
 _ALL_ARG_WRITERS = frozenset({"touch", "tee", "truncate", "mkdir", "mkfifo"})
 _IN_PLACE_EDITORS = frozenset({"sed", "perl"})
-_SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh"})
+_SHELL = re.compile(SHELL_NAME)
 _PREFIX_WORDS = frozenset({"sudo", "env", "command", "exec", "nohup", "time", "nice",
                            "timeout", "stdbuf", "!", "builtin"})
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
@@ -8816,7 +8820,7 @@ def _runs_enable_mwc(words: list) -> bool:
     if head in _READ_ONLY_WORDS:
         return False
     return (any(os.path.basename(w) == "ai-session.sh" for w in words)
-            or head in _SHELLS or head in ("xargs", "eval", "source", ".")
+            or _SHELL.fullmatch(head) is not None or head in ("xargs", "eval", "source", ".")
             or any(w.startswith("$") for w in words[:words.index("enable-mwc")]))
 
 
@@ -9155,7 +9159,7 @@ def self_grant_problem(command: str, session=None, depth: int = 0, transcript=No
         if not words:
             continue
         head = os.path.basename(words[0])
-        if head in _SHELLS and depth < 3:
+        if _SHELL.fullmatch(head) and depth < 3:
             for i, w in enumerate(words[1:-1], start=1):
                 if _SHELL_C.match(w):
                     j = i + 1

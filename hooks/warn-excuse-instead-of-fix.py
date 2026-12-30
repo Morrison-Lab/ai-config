@@ -2,7 +2,8 @@
 """PreToolUse warn: a post gives an excuse where a fix or a named blocker belongs.
 
 Ezra asked "what other lame excuses should we block?" (ai-config#6971, which
-also holds #6968 and #6970). `EXCUSES` lists one pattern for each. A pattern
+also holds #6968 and #6970), and later of a follow-up pull request put off until
+others merge (#6969). `EXCUSES` lists one pattern for each. A pattern
 warns when neither its sentence nor the sentence on either side says what was
 done about it (`settled`), or that the gap is "by design". A count of none,
 such as "no new non-blocking issues", is no excuse (`NONE_FOUND`).
@@ -44,6 +45,7 @@ FINDING = (r"(?:finding|issue|bug|defect|failure|error|warning|nit|problem|typo"
            r"|item|comment|point|suggestion|remark)s?")
 CHECK = r"(?:check|checker|hook|linter|guard|test|rule|gate)"
 MINOR = r"(?:non-?blocking|pre-?existing)"
+PR = r"(?:PRs?|pull\s+requests?|follow-?ups?)"
 
 # (name, patterns one sentence must all match, what the post should say instead)
 EXCUSES = (
@@ -82,6 +84,16 @@ EXCUSES = (
         r"\b(?:no|without\s+(?:a|any))\s+good\s+reason\b(?!\s+(?:to|for|why)\b)"
         r"|\b(?:had|was)\s+no\s+good\s+reason\b", re.I),),
      "Name the cause: what you did, and what let it happen."),
+    ("a pull request put off until another one merges", (
+        re.compile(
+            r"\b(?:after|once|when|until)\b[^.;]{0,80}?\b(?:merges?|merged|lands?|landed)\b", re.I),
+        re.compile(
+            r"\b(?:will|'ll|can|going\s+to|plan\s+to)\s+(?:then\s+)?(?:open|create|put\s+up)\s+"
+            r"(?:(?:[\w-]+\s+){0,4}?" + PR + r"\b|it\b|them\b)"
+            r"|\b" + PR + r"\s+(?:will|can)\s+(?:then\s+)?"
+            r"(?:be\s+(?:opened|created)|open|come|follow)\b", re.I)),
+     "Open it now, stacked on the open one (skills/stack-prs/SKILL.md), "
+     "or name what stops you."),
 )
 
 # A review that found none: only these exact words, so an excuse that merely
@@ -101,7 +113,7 @@ CLAUSE_END = re.compile(r"[.!?;:,]|\b(?:and|but|so)\b", re.I)
 NAMED = re.compile(
     re.escape(ISSUE_LINK.strip()) + r"|\b(?:issue|see|in|by)\s+[\w./-]*#\d+"
     r"|\([\w./-]*#\d+\)|#\d+\s+tracks\b"
-    r"|\b(?:by\s+design|which\s+is\s+correct)\b"
+    r"|\b(?:by\s+design|which\s+is\s+correct)\b|\bstack(?:s|ed|ing)?\b"
     r"|\b(?:the|root)\s+(?:root\s+)?(?:cause|blocker)\s+(?:is|was)\b"
     r"|\b(?:refused|denied|returned\s+(?:an?\s+)?(?:error|[45]\d\d)|blocked\s+by)\b"
     r"|\b(?:waits?|waiting)\s+(?:on|for)\b(?!\s+your\s+(?:reply|answer|word))", re.I)

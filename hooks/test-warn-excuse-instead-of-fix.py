@@ -31,6 +31,10 @@ EXCUSES = {
     "I did not read the log, so I cannot say why it failed.": "not read",
     "I haven't checked the page, so I can't tell.": "not read",
     "I had no good reason.": "no cause",
+    "After the two PRs merge, I will open the follow-up PR.": "put off",
+    "I'll open it once both are merged.": "put off",
+    "Once #12 lands I can create a third pull request.": "put off",
+    "The follow-up will come after this PR merges.": "put off",
 }
 
 
@@ -111,7 +115,7 @@ class Silent(unittest.TestCase):
                          "The root cause is a stale cache.", "The blocker is the runner.",
                          "It is blocked by the outage.", "It is in ai-config#12.",
                          "It is held by #12.", "(ai-config#12)", "#12 tracks it.",
-                         "See #6971.", "Issue #12 lists it.",
+                         "See #6971.", "Issue #12 lists it.", "I stacked it on the first one.",
                          "It is [here](https://github.com/o/r/issues/12).",
                          "https://github.com/o/r/issues/12"):
                 with self.subTest(text=text, tail=tail):
@@ -151,6 +155,11 @@ class Silent(unittest.TestCase):
                      "Pushing this will restart the checks; I'll report when they finish.",
                      "There is no good reason to wait.",
                      "I have not read the log yet; I am reading it now.",
+                     "I will report once the PR merges.",
+                     "After the PR merges, I will open the page and check it.",
+                     "Once this PR merges, I will start the next issue.",
+                     "When the PR merged, the branch was deleted.",
+                     "I will open the PR now.",
                      "I did not merge it, because the review is still running."):
             with self.subTest(text=text):
                 self.assertEqual("", run({"text": text}))

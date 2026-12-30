@@ -299,7 +299,7 @@ Read a request for everything it plainly asks, do every safe step it covers, and
   Keep working on the instruction while you wait unless the step is irreversible ([`ask-when-instruction-contradicts-rule`](shared/workflow/ask-when-instruction-contradicts-rule.md)).
 - **Proactively suggest better alternatives to proposed approaches:** when another path reaches the requested goal more simply, cleanly, or reliably, recommend it ([`proactively-suggest-alternatives`](shared/principles/proactively-suggest-alternatives.md), [`AGENTS.cases.md`](AGENTS.cases.md)).
 - **Always give recommendations with questions:** every question or set of options you put to the user for a genuine decision carries a specific recommendation, and authorized work is done, not offered ([`rec`](skills/rec/SKILL.md), [`no-cop-out-offers`](shared/workflow/no-cop-out-offers.md), [`AGENTS.cases.md`](AGENTS.cases.md)).
-- **Say whether you should have asked it yourself:** of each question, idea or correction from anyone ("why didn't I think of it?"), and what raises its kind ([`ask-it-yourself-first`](shared/workflow/ask-it-yourself-first.md)).
+- **Ask "why didn't I think of that?":** for a question, idea or correction from others, say if it should have been yours and, if so, what will raise its kind ([`ask-it-yourself-first`](shared/workflow/ask-it-yourself-first.md)).
 
 ## Strict Merge Control Policy
 

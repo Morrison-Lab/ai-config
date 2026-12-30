@@ -91,6 +91,9 @@ CASES = [
      YES.replace("Should I have asked myself this?", "Should I have thought of this myself?"), False, {}),
     ("a correction answered with a Yes and no link denies", [CAI], BARE + THOUGHT + "Yes: I will be more careful.", True, {}),
     ("a correction, then a progress post, keeps it owed", [CAI, ("Looking.", "progress")], BARE, True, {}),
+    ("an instruction the correction matcher also matches owes nothing",
+     [wake("Render it for the second time with the label.")], BARE, False, {}),
+    ("a cai: in a code span owes nothing", [wake("see `cai: x` in the log, then merge it")], BARE, False, {}),
     ("a correction from a coordinator owes nothing", [COORDINATOR.replace("Can this be folded in?", "cai: link it")],
      BARE, False, {}),
     ("a question with no question mark denies", [WHERE], BARE, True, {}),
@@ -334,17 +337,22 @@ def post(text, kind="result", tool=POST, event="PostToolUse"):
             "tool_input": {"text": text, "update_type": kind}}
 
 
-def denies(events, text, kind="result", tool=POST, env=None, seconds=20):
-    """True when the hook denies this post after these events."""
+def deny_reason(events, text, kind="result", tool=POST, env=None, seconds=20):
+    """The reason the hook denies this post after these events, or "" when it allows it."""
     with tempfile.TemporaryDirectory() as folder:
         for event in events:
             run(prompt(event) if isinstance(event, str) else post(*event), folder, True)
         out = run(post(text, kind, tool, "PreToolUse"), folder, True, env, seconds=seconds)
     if not out:
-        return False
+        return ""
     answer = json.loads(out)["hookSpecificOutput"]
     assert answer["permissionDecisionReason"], "a deny needs a reason"
-    return answer["permissionDecision"] == "deny"
+    return answer["permissionDecisionReason"] if answer["permissionDecision"] == "deny" else ""
+
+
+def denies(events, text, kind="result", tool=POST, env=None, seconds=20):
+    """True when the hook denies this post after these events."""
+    return bool(deny_reason(events, text, kind, tool, env, seconds))
 
 
 def main():
@@ -388,6 +396,13 @@ def run_cases():
         open(blocked, "w", encoding="utf-8").close()
         results.append(("a record that cannot be written still reminds",
                         "Should I have asked myself this?" in run(prompt(WHY), blocked, True)))
+        reason = deny_reason([CAI], BARE)
+        results.append(("a correction's deny quotes its sentence and asks the thought-of form",
+                        "Should I have thought of this myself?" in reason
+                        and "cai: always link the thread beside a PR" in reason))
+        reason = deny_reason([wake("cai: link threads. Why did it fail?")], BARE)
+        results.append(("a question beside a cai: owes the question's check", "Why did it fail?" in reason
+                        and "Should I have asked myself this?" in reason))
         reminded = run(prompt("cai: always link the thread beside a PR"), folder, False)
         results.append(("a terminal cai: gets the thought-of reminder", "Should I have thought of this myself?" in reminded))
         legacy = os.path.join(folder, "legacy.question")

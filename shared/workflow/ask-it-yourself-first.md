@@ -145,11 +145,6 @@ A message with the three answers would have needed none of them.
 ## What enforces it
 
 `hooks/require-self-question-check.py` reminds the agent when the user's message asks a question.
-It does the same when the message holds no question but reads as a correction or a `cai:`, by the matcher of `hooks/remind-encode-user-correction.py`.
-The check it then asks for opens "Should I have thought of this myself?"
-([#7775](https://github.com/Morrison-Lab/ai-config/issues/7775)).
-An idea given as a plain instruction has no such wording, so the reviewer covers it.
-`hooks/remind-learn-from-review.py` asks the question of a review finding you accepted, and the reviewer covers the other sources.
 It reads wording, and no list of wordings is complete, so it misses some questions ("can you confirm whether CI passed?") and takes some instructions for questions ("can you fix why it fails?").
 The rule still covers the ones it misses, and an instruction it catches costs one unneeded No.
 In a project thread it then denies each post until one holds a complete check, and a Yes needs its link in the same paragraph.
@@ -165,3 +160,11 @@ It reads only that narrow wording, since a failure can be reported in many ways,
 It cannot tell whether the cause is right, or whether the message says why nothing prevented the failure and what does now, so the reviewer checks those.
 A question that a project's coordinator passes on to a thread is not recorded for that thread, since the coordinator owes the user that answer.
 No hook can tell an honest No from a convenient one, so the reviewer judges that too.
+
+For an idea or a correction, `hooks/require-self-question-check.py` reminds the agent when the user's message holds no question but matches the correction matcher of `hooks/remind-encode-user-correction.py` ([#7775](https://github.com/Morrison-Lab/ai-config/issues/7775)).
+Some of that matcher's patterns also match ordinary instructions, such as "for the second time".
+So the hook records the check as owed only when the sentence is a `cai:` or a complaint that an instruction does not make, such as "I told you".
+A post in a project thread then needs a check whose first line is "Should I have thought of this myself?".
+An idea given as a plain instruction has no such wording, so the reviewer covers it.
+`hooks/remind-learn-from-review.py` reminds the agent to ask the question of a review finding it accepted.
+The reviewer covers the other sources: CI, hooks, other threads and documents.

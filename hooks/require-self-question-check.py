@@ -49,8 +49,11 @@ was not prevented, and what prevents it now, are prose the reviewer reads.
 It treats a correction or a `cai:` the same way (ai-config#7775: "anytime you get
 an idea or correction from any other source, ask yourself 'why didn't I think of
 that already?'"). When the user's words hold no question but match the correction
-matcher of remind-encode-user-correction.py, it records the correction, and the
-post owes "Should I have thought of this myself?" in the same form. An idea given
+matcher of remind-encode-user-correction.py, it reminds. When the matched
+sentence is also a `cai:` or a complaint an instruction does not make (STRONG),
+it records that sentence, and the post owes "Should I have thought of this
+myself?" in the same form. The other patterns of that matcher also match
+ordinary instructions ("for the second time"), so they only remind. An idea given
 as a plain instruction carries no such wording, so the reviewer covers it, as it
 covers ideas and corrections from reviewers, CI, hooks, other threads and documents.
 
@@ -339,6 +342,25 @@ def deny(reason):
         "permissionDecisionReason": "[hook: require-self-question-check] " + reason}})
 
 
+# The correction matcher was built for a reminder, and some of its patterns match
+# ordinary instructions ("for the second time", "you did that ... again"). Only
+# these, which an instruction does not use, make the post owe a check; the rest
+# only remind.
+STRONG = re.compile(
+    r"^\s*cai\s*:|\btold\s+you\b|\brepeat(?:ing|ed)?\s+myself\b|\bremind(?:ing)?\s+you\b"
+    r"|\byou\s+keep\s+(?:forgetting|ignoring|missing)\b|\bsame\s+mistake\b"
+    r"|\bnot\s+what\s+I\s+(?:asked|meant|said)\b|\byou\s+(?:misread|misunderstood|misinterpreted)\b",
+    re.I | re.M)
+
+
+def correction_said(words, found):
+    """The sentence or line of the user's words that holds the correction, up to 200 characters."""
+    start = max(words.rfind("\n", 0, found.start()), *(words.rfind(mark, 0, found.start()) for mark in ". ! ?".split()))
+    end = min((i for i in (words.find(mark, found.end()) for mark in ("\n", ".", "!", "?")) if i >= 0),
+              default=len(words))
+    return " ".join(words[start + 1:end + 1].split())[:200]
+
+
 def on_prompt(payload, status, correction):
     """Record a question and return the reminder, or None."""
     words = users_words(str(payload.get("prompt") or ""), correction.typed_text)
@@ -348,9 +370,9 @@ def on_prompt(payload, status, correction):
         found = correction.MATCHER.search(words)
         if not found:
             return None
-        question, kind = " ".join(found.group(0).split()), "correction"
+        question, kind = correction_said(words, found), "correction"
     from transcript_meta import is_project_session
-    path = owed_path(payload) if is_project_session() else ""
+    path = owed_path(payload) if is_project_session() and (kind == "question" or STRONG.search(question)) else ""
     if path:
         from call_ledger import private_opener
         try:

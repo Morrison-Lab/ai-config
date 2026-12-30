@@ -19,9 +19,10 @@ Two subcommands:
       markdown string; it is NOT double-decoded -- memories/cursor.md).
       A clean verdict passes only as a finished report, which carries the
       reviewer's no-findings sentence and a clean `review-data` payload with
-      a full commit sha, which is the fingerprint compared. A plan that restates the brief's headings above a real
-      HEAD sha has neither (ai-config#2343). A message that copies both, filled
-      in, still passes: text alone cannot show that a review ran.
+      a full commit sha, which is the fingerprint compared. A plan that
+      restates the brief's headings above a real HEAD sha has neither
+      (ai-config#2343). A message that copies both, filled in, still passes:
+      text alone cannot show that a review ran.
 
   gates    --recorded-head SHA --recorded-branch NAME
            [--remote origin] [--refspec HEAD] [-C DIR] [--skip-dry-run]

@@ -4,8 +4,9 @@ There are two exceptions:
 
 - A two-liner (a trivial wrapper or short helper) may be grouped with closely
   related functions in a shared file.
-- A helper of a single-purpose script, hook or test module may stay in that
-  file, as the "Scripts, hooks and test modules" bullet says.
+- A helper of a single-purpose script, hook or test module, or a test in its
+  test module, may stay in that file, as the "Scripts, hooks and test modules"
+  bullet says.
 
 This applies per-language, following that language's file-naming convention
 for the mapping between a function and its file:
@@ -25,9 +26,10 @@ for the mapping between a function and its file:
   R code gets no such exemption
   (Ezra, 2026-12-30,
   [ai-config#2990](https://github.com/Morrison-Lab/ai-config/issues/2990)).
+  A test module may also hold all of its own `test_*` functions.
   The file's own test module does not count as a second file.
   gha's `check-one-function-per-file` cannot recognize such a file,
-  so where a repository runs it, put its marker in a comment above the first import,
+  so where a repository runs it, put its marker in a comment above the first line of code,
   such as `# check-one-function-per-file: allow-multiple` in Python.
 
 **Why:** a file with one function per unit of functionality is easier to
@@ -42,7 +44,7 @@ pattern in older/vendored code that predates this convention): don't feel
 obligated to split every pre-existing function out --- that's a separate,
 larger refactor with its own cost/benefit call. Do put the **new** function
 in its own file, so at least new code follows the convention going forward,
-unless it is a helper that the scripts, hooks and test modules bullet exempts.
+unless one of the two exceptions above applies.
 
 **When splitting an existing multi-function file**, move each function's
 complete leading documentation block with the function and remove that block

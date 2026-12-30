@@ -91,8 +91,10 @@ class Running:
         return {"failed": f"{self.script} was still running after its {self.hook.get('timeout', 60)} s"}
 
     def stop(self):
-        """End the hook and everything it started."""
+        """End the hook and everything it started, unless it has ended."""
         import signal
+        if self.pid is None:
+            return
         for kill in (os.killpg, os.kill):  # the group exists once the copy has made it
             try:
                 kill(self.pid, signal.SIGKILL)
@@ -134,17 +136,13 @@ def fork_hooks(hooks, payload, deadline):
     import signal
     for name in COMMON:
         importlib.import_module(name)
-    runner = os.getpid()
-
-    def end(*_):
-        if os.getpid() != runner:  # a forked copy that is not a hook yet
-            os._exit(2)
-        sys.exit(2)  # `finally` runs, and the call is refused
-
-    signal.signal(signal.SIGTERM, end)
+    told_to_end = []  # only noted by the handler, so that it interrupts no cleanup halfway
+    signal.signal(signal.SIGTERM, lambda *_: told_to_end.append(True))
     waiting, running, answers = list(enumerate(hooks))[::-1], {}, {}
     try:
         while waiting or running:
+            if told_to_end:
+                sys.exit(2)  # `finally` ends the hooks, and the call is refused
             while waiting and len(running) < AT_ONCE:
                 place, hook = waiting.pop()
                 if time.monotonic() < deadline:

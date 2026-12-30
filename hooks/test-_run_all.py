@@ -318,6 +318,18 @@ class Runner(unittest.TestCase):
         self.assertIn("still", reason)
         self.assertIn("b.py could not be started (OSError('odd'))", reason)
 
+    @unittest.skipUnless(LINUX, "only Linux forks")
+    def test_a_failure_while_reading_an_answer_ends_the_other_hooks(self):
+        note = self.root / "pid"
+        self.list("import time\ntime.sleep(2)\nprint('odd')\n",
+                  f"import os, time\nopen({str(note)!r}, 'w').write(str(os.getpid()))\ntime.sleep(15)\n")
+        self.edit(self.root / "scripts" / "lib" / "hook_answers.py", "    if not stdout.strip():\n",
+                  "    if 'odd' in stdout:\n        raise BrokenPipeError('gone')\n    if not stdout.strip():\n")
+        _, code, said = self.run_all()
+        self.assertEqual(code, 2)
+        self.assertIn("BrokenPipeError: gone", said)
+        self.assertFalse(running(int(note.read_text(encoding="utf-8"))))
+
     def test_without_fork_a_failure_after_the_start_refuses_at_once(self):
         self.list("import time\ntime.sleep(15)\n")
         self.edit(self.root / "scripts" / "lib" / "hook_answers.py", "        done, _ = ",

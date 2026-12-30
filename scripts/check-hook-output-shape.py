@@ -32,7 +32,6 @@ Run: python3 scripts/check-hook-output-shape.py
 from __future__ import annotations
 
 import ast
-import json
 import os
 import sys
 from pathlib import Path
@@ -202,7 +201,7 @@ def load_registered_hooks(hooks_json_path: Path) -> dict[str, list[tuple[str, st
         return {}
     try:
         data = read_hook_list(hooks_json_path)
-    except (json.JSONDecodeError, OSError):
+    except (OSError, ValueError):
         return {}
     out: dict[str, list[tuple[str, str]]] = {}
     for event, groups in data.get("hooks", {}).items():

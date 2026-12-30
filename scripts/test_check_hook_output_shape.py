@@ -559,6 +559,14 @@ case(
     needle="no hooks parsed",
 )
 
+case(
+    "a run-all.json that is no hook list fails with exit code 2",
+    CLEAN_HOOKS_JSON,
+    {**CLEAN_FILES, "hooks/run-all.json": "{}"},
+    want_exit=2,
+    needle="no hooks parsed",
+)
+
 # --- 7. Unparseable Python source in a hook fails loudly ---
 SYNTAX_ERR_FILES = dict(CLEAN_FILES)
 SYNTAX_ERR_FILES["hooks/warn-stop.py"] = (

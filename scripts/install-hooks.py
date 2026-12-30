@@ -118,8 +118,8 @@ def load_manifest() -> list[dict]:
         sys.exit(f"FATAL: manifest not found at {MANIFEST}")
     try:
         data = read_hook_list(MANIFEST)
-    except json.JSONDecodeError as exc:
-        sys.exit(f"FATAL: {MANIFEST} is not valid JSON: {exc}")
+    except (OSError, ValueError) as exc:
+        sys.exit(f"FATAL: the hook list at {MANIFEST} cannot be read: {exc}")
     hooks = data.get("hooks")
     if not isinstance(hooks, dict) or not hooks:
         sys.exit(f"FATAL: {MANIFEST} declares no hooks, or `hooks` is not the "

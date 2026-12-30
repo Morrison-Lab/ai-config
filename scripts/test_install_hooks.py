@@ -705,5 +705,20 @@ with tempfile.TemporaryDirectory() as tmp:
     check("--fix --force proceeds past the plugin check",
           "REFUSING" not in result.stdout and "backed up" in result.stdout)
 
+# --- a hook list that cannot be read is named, with no traceback ---------------
+with tempfile.TemporaryDirectory() as tmp:
+    copy = Path(tmp)
+    shutil.copytree(SCRIPTS / "lib", copy / "scripts" / "lib")
+    shutil.copy(INSTALLER, copy / "scripts")
+    (copy / "hooks").mkdir()
+    (copy / "hooks" / "hooks.json").write_text('{"hooks": {"Stop": []}}', encoding="utf-8")
+    for name, text in (("run-all.json", "[]"), ("hooks.json", "{")):
+        (copy / "hooks" / name).write_text(text, encoding="utf-8")
+        result = subprocess.run([sys.executable, str(copy / "scripts" / INSTALLER.name)],
+                                capture_output=True, text=True, encoding="utf-8",
+                                env=dict(os.environ, CLAUDE_HOME=tmp))
+        check(f"a malformed {name} ends with FATAL and no traceback",
+              result.returncode == 1 and result.stderr.startswith("FATAL: the hook list"))
+
 print(NL + f"{passes} passed, {failures} failed")
 sys.exit(1 if failures else 0)

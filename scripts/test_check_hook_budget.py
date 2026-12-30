@@ -2,7 +2,9 @@
 """Tests for scripts/check-hook-budget.py (ai-config#6752)."""
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import subprocess
 import sys
@@ -114,11 +116,21 @@ class HookBudget(unittest.TestCase):
                  for script, records in notes.items() for note in records}
         self.assertEqual(noted - registered, set())
 
+    def test_the_list_that_nothing_loads_has_no_size_limit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "run-all.json"
+            path.write_text(json.dumps({"hooks": {"Stop": [
+                {"matcher": f"m{n}", "hooks": [{"script": f"{n}.py"}]} for n in range(mod.MAX_ENTRIES + 1)]}}),
+                encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual((mod.check(path), mod.check(path, sized=False)), (1, 0))
+
     def test_repo_list_within_budget(self):
         out = subprocess.run([sys.executable, str(SCRIPT)],
                              capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-        self.assertEqual(out.stdout.count("OK "), 1)
+        self.assertRegex(out.stdout, r"\AOK \S+hooks\.json: \d+/\d+ hook entries, ")
+        self.assertEqual("run-all.json: " in out.stdout, mod.LISTED.is_file())
 
 
 if __name__ == "__main__":

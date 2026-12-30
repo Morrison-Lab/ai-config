@@ -45,10 +45,18 @@ class HookList(unittest.TestCase):
     def test_a_file_that_cannot_be_read_raises(self):
         with self.assertRaises(OSError):
             read_hook_list(self.hooks_json)
+        malformed = ("{", "{}", "[]", '{"hooks": []}', '{"hooks": {"PreToolUse": null}}',
+                     '{"hooks": {"PreToolUse": {}}}', '{"hooks": {"PreToolUse": [{"hooks": {}}]}}',
+                     '{"hooks": {"PreToolUse": ["a.py"]}}',
+                     '{"hooks": {"PreToolUse": [{"hooks": ["a.py"]}]}}')
+        for text in malformed:
+            self.write("hooks.json", text)
+            with self.subTest(hooks_json=text), self.assertRaises(ValueError):
+                read_hook_list(self.hooks_json)
         self.write("hooks.json", {"PreToolUse": [group("_run_all.py")]})
-        for text in ("{", "{}", "[]", '{"hooks": []}', '{"hooks": {}}', '{"hooks": {"PreToolUse": null}}'):
+        for text in (*malformed, '{"hooks": {}}'):
             self.write("run-all.json", text)
-            with self.subTest(text), self.assertRaises(ValueError):
+            with self.subTest(run_all_json=text), self.assertRaises(ValueError):
                 read_hook_list(self.hooks_json)
 
     def test_this_repository_lists_its_hooks(self):

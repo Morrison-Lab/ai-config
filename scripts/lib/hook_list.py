@@ -18,22 +18,40 @@ def read_hook_list(hooks_json):
 
     Raises OSError or ValueError when either file cannot be read or is no hook list.
     """
-    with open(hooks_json, encoding="utf-8") as f:
-        listed = json.load(f)
+    listed = load(hooks_json)
     together = os.path.join(os.path.dirname(os.fspath(hooks_json)), "run-all.json")
     if not os.path.isfile(together):
         return listed
-    with open(together, encoding="utf-8") as f:
-        started = json.load(f)
+    started = load(together)["hooks"]
+    return dict(listed, hooks={event: replace_runner(groups, event, started)
+                               for event, groups in listed["hooks"].items()})
+
+
+def load(path):
+    """The content of the file PATH, once each event in it is known to hold groups of hooks.
+
+    A group with no `hooks` passes: the Antigravity adapter also takes a hook in its place.
+    """
+    with open(path, encoding="utf-8") as f:
+        listed = json.load(f)
     try:
-        return dict(listed, hooks={event: replace_runner(groups, event, started["hooks"])
-                                   for event, groups in listed["hooks"].items()})
-    except (AttributeError, KeyError, TypeError) as exc:
-        raise ValueError(f"{hooks_json} or {together} is no hook list: {exc!r}") from exc
+        per_event = list(listed["hooks"].values())
+        per_group = [group.get("hooks", []) for groups in per_event for group in groups]
+        well_formed = (all(isinstance(value, list) for value in per_event + per_group)
+                       and all(isinstance(hook, dict) for hooks in per_group for hook in hooks))
+    except (AttributeError, KeyError, TypeError):
+        well_formed = False
+    if not well_formed:
+        raise ValueError(f"{path} is no hook list")
+    return listed
 
 
 def replace_runner(groups, event, started):
     """GROUPS of one EVENT, with the hooks STARTED for it in place of the runner's entry."""
     own = [group for group in groups
            if [hook.get("script") for hook in group.get("hooks", [])] != [RUNNER]]
-    return groups if own == groups else started[event] + own
+    if own == groups:
+        return groups
+    if event not in started:
+        raise ValueError(f"run-all.json lists no {event} hooks for {RUNNER} to start")
+    return started[event] + own

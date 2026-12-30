@@ -18,11 +18,13 @@ An issue the user raises mid-session is not a grab: it goes through the intake p
 
 ``` bash
 # GitHub
-gh issue list --state open --limit 20 --json number,title,labels,assignees,createdAt | cat   # LIST_ISSUES
+gh issue list --state open --search="-label:file-only" --limit 20 --json number,title,labels,assignees,createdAt | cat   # LIST_ISSUES
 
 # GitLab
 glab issue list --per-page=20 2>&1 | cat
 ```
+
+Leave out each issue labeled `file-only`, unless the user named it for this run: Ezra asked only to have it filed ([`start-or-file`](../../shared/workflow/start-or-file.md#file-it-means-file-only)). When the user did name it, remove the label and link their words in a comment on the issue before you open the pull request.
 
 ### 2. Triage, label, and prioritize
 

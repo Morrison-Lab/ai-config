@@ -102,6 +102,7 @@ Blocking hooks deny execution (exit code 2), while warning hooks emit actionable
 | `no-unexplained-removal-in-pr.py` | Deny | Opening a PR whose branch lost a file, a cross-reference id or a public top-level function the body does not account for; a `git push` gets a note only (#4717) | Name each item in the PR body and say where it went | `removed-content-ok: <reason>` in the PR body |
 | `warn-overlapping-open-pr.py` | Warn | Opening a PR that changes mostly the same files as an open PR of that repository (#7439, #7248) | List the open PRs before you start, and join the one that makes the same change | Name the other PR in the body, and say which merges first |
 | `no-second-pr-for-issue.py` | Deny | Opening a PR that closes an issue another open PR already closes (#5714) | Read the open PR first, and leave the issue to it when it does the work | Name the other PR in the body, as a stacked PR or a replacement does |
+| `no-start-on-file-only-issue.py` | Deny | Opening a PR that names an issue labeled `file-only` in any form but "Related to <issue>", or handing one to a thread on an `Intake:` line (#7767) | Take another issue, and leave this one until Ezra says to start it | Remove the label once he has said so, and link his words in a comment |
 
 ### 2.2 Agent, Task & SendMessage Interceptors
 

@@ -50,7 +50,7 @@ A sweep named only in chat is an empty promise: no later session can find it.
 
 - When a rule, a correction or an edit shows that existing content elsewhere has the same defect, file a sweep issue in the same turn, in the repository that owns the content (or its parent rule issue), and link it in the reply.
 - File each known instance (a page, a repository) as a GitHub sub-issue of the sweep issue (`POST /repos/{owner}/{repo}/issues/{n}/sub_issues` with the child's `id`, not its number), so the parent shows progress.
-- Say in the issue that nothing has changed and that it starts only when Ezra writes "sweep".
+- Say in the issue that nothing has changed and that it starts only when Ezra writes "sweep", and give it and each sub-issue the label `file-only`, which [keeps them out of the queue](start-or-file.md#file-it-means-file-only).
 - Filing is not executing: do not edit the existing content, open a PR for it, or brief a sweep until he does.
 - Search all issue states first and extend an existing sweep issue rather than filing a second.
 
@@ -98,6 +98,8 @@ Three things were read as a sweep ask, and none of them is one:
 - a review comment, a question included, which gets an answer, a fix to that instance, a standing rule and its enforcement, never a sweep ([`standing-habits-from-ezra`](standing-habits-from-ezra.md#read-a-question-as-the-asker-framed-it));
 - "go hard", which sets effort on the asked step, not its breadth;
 - a project instruction such as "fix the instance and record it as a standing rule, then sweep existing content", which predates the ask and is not Ezra's words about it.
+
+A fourth came on 2026-12-29: "yes, file it", which authorizes [the issue and nothing after it](start-or-file.md#file-it-means-file-only).
 
 So a brief or PR that sweeps needs Ezra's own words for that sweep:
 

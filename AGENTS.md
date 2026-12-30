@@ -66,7 +66,7 @@ What you say about the state you stop in must be true, and any work that remains
 - **Resume every non-clean pause:** whenever work remains, arm a timer or equivalent wake that will resume the next step, and report what fires and its clock time ([`flag-session-boundaries`](shared/workflow/flag-session-boundaries.md)).
 - **Say whether the session is done when reporting stopping point status**, confirming UMS ran (or no new learnings accumulated) and noticed follow-ups are filed;
   never say done with uncommitted, unpushed, or un-PRed changes, or open PRs the session authored.
-- **Never idle:** if your next step is blocked, take the next unowned issue ([how](shared/workflow/keep-agent-on-backlog.md)).
+- **Never idle:** if your next step is blocked, take the next unowned issue, never a `file-only` one ([how](shared/workflow/keep-agent-on-backlog.md)).
 - **Run UMS before every pause**, first, before ending a turn to wait on anything (CI, a review round, a subagent, or an answer from the user), if learnings have accumulated ([`run-ums-proactively`](shared/workflow/run-ums-proactively.md)).
   Every thread runs UMS before it is resolved, whoever resolves it,
   and ends its last report with a `UMS executed:` line (Ezra, 2026-11-20; [`ums`](skills/ums/SKILL.md) has the hook).
@@ -362,4 +362,4 @@ Verify every push first, and carry work worth keeping through to a PR ([#2889](h
 
 ## Cursor Cloud specific instructions
 
-See [`cursor-cloud-instructions`](shared/workflow/cursor-cloud-instructions.md) for environment caveats, preview/render commands, and pre-commit setup when working in Cursor Cloud.
+See [`cursor-cloud-instructions`](shared/workflow/cursor-cloud-instructions.md) for environment caveats, preview/render commands, and pre-commit setup.

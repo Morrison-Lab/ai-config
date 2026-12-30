@@ -4,7 +4,7 @@ When the user decides to push something out of the current scope, file a new iss
 
 ## Files the issue and stops
 
-`/defer-issue` (alias `/di`) means **file the issue and stop**. Do not branch, edit, or start the work after filing, even when the work looks small. Its counterpart is [`st`](../../skills/st/SKILL.llms.md): `/st` files the issue (or finds the existing one) and **starts the work**. When the user names neither shorthand, the default is to start the work, per [`issue-first`](../../shared/workflow/issue-first.md#defer-issue-files-and-stops-st-files-and-starts).
+`/defer-issue` (alias `/di`) means **file the issue and stop**. Do not branch, edit, or start the work after filing, even when the work looks small. Its counterpart is [`st`](../../skills/st/SKILL.llms.md): `/st` files the issue (or finds the existing one) and **starts the work**. When the user typed `/di`, said “file it” or asked to defer the work, add the label `file-only`, which keeps every agent from starting the issue until the user says so ([`start-or-file`](../../shared/workflow/start-or-file.md#file-it-means-file-only)). When the user’s words name neither the filing nor a shorthand, the default is to start the work, per [`issue-first`](../../shared/workflow/issue-first.md#defer-issue-files-and-stops-st-files-and-starts).
 
 ## When this fires
 
@@ -92,6 +92,7 @@ Deferred from <source: e.g., PR #42, commit abc1234, review on path/to/file.R:12
 **GitHub:**
 
 ``` sh
+# Add --label file-only when the user asked to file or defer it.
 gh issue create \
   --title "..." \
   --label ai-authored --label "model:<model-id>" --label P2 \
@@ -104,12 +105,14 @@ EOF
 - Defaults to the current repo (whatever `gh` resolves from remotes / `gh repo set-default`).
 - If filing into a different repo than the current one, pass `--repo <owner>/<repo>` and confirm with the user first.
 - `ai-authored`, `model:<model-id>` and one of `P1`, `P2` or `P3` (`P2` is the default) are mandatory on every issue an agent files into a repo we administrate, per [`issue-first`](../../shared/workflow/issue-first.md); [`label-agent-filed-issues`](../../shared/workflow/label-agent-filed-issues.md) covers normalizing the model id and creating the labels where they are missing.
+- `file-only` goes on an issue that the user asked to file or defer. Leave it off when you deferred the item on your own judgment. Create the label where it is missing.
 - Then check `gh label list` for an existing `followup`, `deferred`, or `tech-debt` label and add it with `--label` too. **Don’t fabricate labels that don’t exist** — `gh` will fail and you’ll have to retry.
 - Don’t add `🤖 Generated with Claude Code` attribution to the issue **body** unless the user asks. Issue attribution isn’t covered by the global `attribution` setting. This is not an exemption from the agent-disclosure rule, which governs **comments** rather than issue bodies and uses a different, deliberately emoji-free marker — see [`disclose-agent-authorship`](../../shared/workflow/disclose-agent-authorship.md). So a comment this skill posts on the deferring PR carries the marker, while the filed issue’s own body stays unattributed.
 
 **GitLab:**
 
 ``` sh
+# Add ,file-only to the labels when the user asked to file or defer it.
 glab issue create --title "..." --label "ai-authored,model:<model-id>,P2" \
   --description "$(cat <<'EOF'
 ...

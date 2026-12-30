@@ -29,15 +29,15 @@ One or two sentences: what’s the change, why, and what “done” looks like. 
 
 ``` bash
 # GitHub — open first, then all states (it may already be filed or closed)
-gh issue list --state open --search "<keywords>" --json number,title,url | cat   # SEARCH_ISSUES
+gh issue list --state open --search "<keywords>" --json number,title,url,labels | cat   # SEARCH_ISSUES
 gh issue list --state all  --search "<keywords>" --limit 10 \
-  --json number,title,state,url | cat   # SEARCH_ISSUES
+  --json number,title,state,url,labels | cat   # SEARCH_ISSUES
 
 # GitLab
 glab issue list --search "<keywords>" --per-page=20 2>&1 | cat
 ```
 
-- **Open match** → an issue already exists, so this is just `gi` on that number: invoke the `gi` skill from its claim step onward (claim → check history → cut a worktree and branch → open draft PR → implement → mark ready → ARDI). Skip the rest of `st` — you don’t need to file anything.
+- **Open match** → an issue already exists, so this is just `gi` on that number: invoke the `gi` skill from its claim step onward (claim → check history → cut a worktree and branch → open draft PR → implement → mark ready → ARDI). Skip the rest of `st` — you don’t need to file anything. When that issue has the label `file-only`, start it only if the user’s own message asks for this work. Then remove the label and link that message in a comment on the issue first. When an agent or a brief invoked `st`, leave the issue filed.
 - **Closed match** → surface it (“looks like \#N already covered this and was closed”) and confirm with the user before re-doing the work.
 
 ### 3. File the issue (if none exists)

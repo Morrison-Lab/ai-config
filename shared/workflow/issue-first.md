@@ -31,7 +31,8 @@ Ezra approved this mapping (2026-10-17):
 
 - [`/defer-issue`](../../skills/defer-issue/SKILL.md) (alias `/di`) files the issue and **stops**.
 - [`/st`](../../skills/st/SKILL.md) files the issue, or finds the existing one, and **starts the work**.
-- With no shorthand, the default is to **start the work**, matching the bias to action.
+- "File it" and "file an issue" in Ezra's own words do what `/defer-issue` does, and the issue gets the label `file-only` ([`start-or-file`](start-or-file.md#file-it-means-file-only), Ezra, 2026-12-29).
+- With neither a shorthand nor those words, the default is to **start the work**, matching the bias to action.
 
 ## A task that builds on existing work
 

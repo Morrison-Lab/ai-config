@@ -12,6 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
 
 from agent_notice import stop_notice  # noqa: E402
+from hook_list import read_hook_list  # noqa: E402
 from session_pause import QUIET_WHILE_PAUSED, is_pause_command, is_paused  # noqa: E402
 
 FAILURES = []
@@ -124,9 +125,10 @@ try:
           not blocks("no-offer-to-file.py", user("fix it"), user("pause"), offer))
     check("a hook on the reply's own quality still blocks a paused session",
           blocks("no-placeholder-reply.py", user("pause"), say("No response requested.")))
-    registered = open(os.path.join(ROOT, "hooks", "hooks.json"), encoding="utf-8").read()
+    listed = read_hook_list(os.path.join(ROOT, "hooks", "hooks.json"))["hooks"]
+    registered = {entry["script"] for groups in listed.values() for group in groups for entry in group["hooks"]}
     for hook in sorted(QUIET_WHILE_PAUSED):
-        check(f"{hook} is a registered hook", f'"script": "{hook}"' in registered)
+        check(f"{hook} is a registered hook", hook in registered)
 finally:
     os.unlink(paused)
     os.unlink(running)

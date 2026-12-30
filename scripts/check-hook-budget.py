@@ -36,7 +36,9 @@ one entry (ai-config#7232). A joined matcher that holds `.*` is an unanchored
 regex, so anchor a short tool name in it: `^Write$|mcp__github__.*`, or
 `TodoWrite` fires the hook too.
 
-Usage: check-hook-budget.py [PATH ...]   (default: hooks/hooks.json)
+Usage: check-hook-budget.py [PATH ...]
+With no PATH it checks hooks/hooks.json, and the text and matchers of
+hooks/run-all.json when that file exists.
 Exit 0 within budget, 1 over budget, long text or a split entry, 2 unreadable or malformed input.
 """
 from __future__ import annotations
@@ -46,7 +48,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULTS = [ROOT / "hooks" / "hooks.json"]
+LOADED = ROOT / "hooks" / "hooks.json"
+# What hooks/_run_all.py starts. Claude Code does not load it, so its text and
+# matchers are checked, and not its size (ai-config#2406).
+LISTED = ROOT / "hooks" / "run-all.json"
 
 # The largest list measured to load: 335 entries, 342,216 bytes (2026-12-16).
 # MAX_ENTRIES is about 8% above it, because main already held 347 entries when
@@ -102,7 +107,7 @@ def long_text(path: Path) -> list[str]:
     return found
 
 
-def check(path: Path) -> int:
+def check(path: Path, sized: bool = True) -> int:
     try:
         entries, size = measure(path)
         split = split_entries(path)
@@ -111,9 +116,9 @@ def check(path: Path) -> int:
         print(f"check-hook-budget: {path}: {err}", file=sys.stderr)
         return 2
     over = []
-    if entries > MAX_ENTRIES:
+    if sized and entries > MAX_ENTRIES:
         over.append(f"{entries} hook entries > budget {MAX_ENTRIES}")
-    if size > MAX_BYTES:
+    if sized and size > MAX_BYTES:
         over.append(f"{size} bytes > budget {MAX_BYTES}")
     if over:
         print(f"FAIL {path}: {'; '.join(over)}. A cloud session whose hook list "
@@ -135,14 +140,16 @@ def check(path: Path) -> int:
         for line in split:
             print(f"  {line}")
         return 1
-    print(f"OK {path}: {entries}/{MAX_ENTRIES} hook entries, "
-          f"{size}/{MAX_BYTES} bytes")
+    print(f"OK {path}: {entries}/{MAX_ENTRIES} hook entries, {size}/{MAX_BYTES} bytes"
+          if sized else f"OK {path}: {entries} hooks listed")
     return 0
 
 
 def main(argv: list[str]) -> int:
-    paths = [Path(a) for a in argv] or DEFAULTS
-    return max(check(p) for p in paths)
+    if argv:
+        return max(check(Path(a)) for a in argv)
+    loaded = check(LOADED)
+    return max(loaded, check(LISTED, sized=False)) if LISTED.is_file() else loaded
 
 
 if __name__ == "__main__":

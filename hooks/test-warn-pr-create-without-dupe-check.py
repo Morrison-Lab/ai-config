@@ -413,6 +413,51 @@ with_issue_all_eq = write_transcript(
     ['gh issue list --search=cp1252 --state=all'])
 with_issue_all_short = write_transcript(
     ["gh issue list -s all -S cp1252"])
+for label, command, want in (
+        ("the lookup script", 'python3 scripts/find-filed-issue.py -R o/r cp1252', True),
+        ("its path in quotes", 'python3 "$ROOT/scripts/find-filed-issue.py" --repo o/r cp1252', True),
+        ("the script run directly", "cd /x && ./scripts/find-filed-issue.py --repo=o/r cp1252", True),
+        ("the script with python options, a wrapper and a pipe",
+         "timeout 60 python3 -X utf8 /x/find-filed-issue.py --titles 5 -R o/r cp1252 2>&1 | head", True),
+        ("a quoted path, then a repo flag on a later command",
+         'python3 "$ROOT/scripts/find-filed-issue.py" --help; gh pr list -R o/r x', False),
+        ("a repo and --help", "python3 scripts/find-filed-issue.py -R o/r cp1252 --help", False),
+        ("a repo and no keyword", "python3 scripts/find-filed-issue.py -R o/r", False),
+        ("a blank keyword", "python3 scripts/find-filed-issue.py -R o/r ' '", False),
+        ("a repo flag only inside a keyword",
+         "python3 scripts/find-filed-issue.py 'about -R o/r'", False),
+        ("a repo flag with no value", "python3 scripts/find-filed-issue.py cp1252 -R", False),
+        ("a repo in a variable", 'python3 scripts/find-filed-issue.py -R "$REPO" cp1252', True),
+        ("a repo in a variable after =", 'python3 scripts/find-filed-issue.py --repo=${REPO} cp1252', True),
+        ("a repo with no owner", "python3 scripts/find-filed-issue.py -R nope cp1252", False),
+        ("a count that is too small", "python3 scripts/find-filed-issue.py -R o/r --newest 0 cp1252", False),
+        ("a count that is no number", "python3 scripts/find-filed-issue.py -R o/r --titles abc cp1252", False),
+        ("an unknown option", "python3 scripts/find-filed-issue.py -R o/r --bogus cp1252", False),
+        ("the script's help", "python3 scripts/find-filed-issue.py --help", False),
+        ("reading the script", "cat scripts/find-filed-issue.py -R o/r x", False),
+        ("a repo flag on a later command",
+         "python3 scripts/find-filed-issue.py --help; gh pr list -R o/r", False)):
+    check(f"issue check: {label}", hook.command_has_issue_dupe_check(command), want)
+for label, command, want in (
+        ("a gh api search", "gh api -X GET search/issues -f q='repo:o/r is:issue cp1252'", True),
+        ("a gh api search in the URL",
+         "gh api 'search/issues?q=repo%3Ao%2Fr+is%3Aissue+cp1252&per_page=5' --jq .items", True),
+        ("a gh api search of issues and PRs", "gh api -X GET search/issues -f q='repo:o/r cp1252'", True),
+        ("a gh api listing in every state",
+         "gh api 'repos/o/r/issues?state=all&sort=created&per_page=50' --jq '.[].title'", True),
+        ("the same listing with fields", "gh api -X GET repos/o/r/issues -f state=all", True),
+        ("a listing of open issues", "gh api 'repos/o/r/issues?per_page=50'", False),
+        ("a search of open issues", "gh api -X GET search/issues -f q='repo:o/r is:open cp1252'", False),
+        ("an encoded search of open issues", "gh api 'search/issues?q=state%3Aopen+cp1252'", False),
+        ("a search of PRs only", "gh api -X GET search/issues -f q='repo:o/r is:pr cp1252'", False),
+        ("a search with no words", "gh api -X GET search/issues -f q='repo:o/r is:issue'", False),
+        ("a search that sends a POST", "gh api search/issues -f q='repo:o/r cp1252'", False),
+        ("a state GitHub rejects with HTTP 422", "gh api 'repos/o/r/issues?state=ALL'", False),
+        ("reading one issue", "gh api 'repos/o/r/issues/5?state=all'", False),
+        ("reading comments", "gh api 'repos/o/r/issues/comments?state=all'", False)):
+    check(f"issue check: {label}", hook.command_has_issue_dupe_check(command), want)
+check("the issue note says to read the newest issues",
+      "sort=created" in hook.ISSUE_NOTE and "find-filed-issue.py" in hook.ISSUE_NOTE, True)
 with_issue_open = write_transcript(
     ['gh issue list --state open --search "cp1252"'])
 with_issue_all_no_search = write_transcript(
@@ -699,6 +744,14 @@ check("end-to-end issue still warns after --state open search",
       bool(run_hook("gh issue create --title x", with_issue_open)), True)
 check("end-to-end issue silent after gh search issues",
       run_hook("gh issue create --title x", with_gh_search_issues), "")
+with_gh_api_listing = write_transcript(
+    ["gh api 'repos/o/r/issues?state=all&sort=created&per_page=50'"])
+for command in ("gh api repos/o/r/issues -f title=x", "gh api -X POST repos/o/r/issues --input b.json"):
+    check(f"{command} warns with no check before it",
+          "No duplicate check ran before this issue" in run_hook(command, with_issue_open), True)
+    check(f"{command} is silent after a listing", run_hook(command, with_gh_api_listing), "")
+check("a comment through gh api is not a new issue",
+      run_hook("gh api repos/o/r/issues/5/comments -f body=x", with_issue_open), "")
 check("end-to-end issue still warns after gh search issues --state open",
       bool(run_hook("gh issue create --title x", with_gh_search_issues_open)),
       True)
@@ -743,7 +796,7 @@ for path in (no_check, with_list, with_view, with_search, with_mcp,
              with_mcp_read, prose_list, prose_commit, prose_heredoc,
              chained_real, unrelated_mcp, with_issue_all, with_issue_all_eq,
              with_issue_all_short, with_issue_open, with_issue_all_no_search,
-             with_issue_search_only, with_gh_search_issues,
+             with_issue_search_only, with_gh_api_listing, with_gh_search_issues,
              with_gh_search_issues_open, with_glab_issue_all,
              with_glab_issue_all_short, with_glab_issue_gh_flags,
              with_mcp_issue_search, with_mcp_issue_list,

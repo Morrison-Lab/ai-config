@@ -104,7 +104,7 @@ def fixture(folder):
     (root / "scripts" / "lib").mkdir(parents=True)
     shutil.copy(HOOK, root / "hooks" / HOOK.name)
     shutil.copy(ROOT / "hooks" / "_live.py", root / "hooks")
-    for name in ("hook_matcher.py", "tool_names.py"):
+    for name in ("hook_list.py", "hook_matcher.py", "tool_names.py"):
         shutil.copy(ROOT / "scripts" / "lib" / name, root / "scripts" / "lib")
     for name, body in STANDINS.items():
         (root / "hooks" / name).write_text(body, encoding="utf-8")
@@ -299,7 +299,7 @@ with tempfile.TemporaryDirectory() as tmp:
     _, out, _ = run(hook, pre("mcp__github__other_tool"))
     check("the standard name never depends on it", out == {}, out)
     lib = hook.parent.parent / "scripts" / "lib"
-    for name in ("hook_matcher.py", "tool_names.py"):
+    for name in ("hook_list.py", "hook_matcher.py", "tool_names.py"):
         lib.joinpath(name).rename(lib / "away")
         _, out, _ = run(hook, pre("mcp__github-local__other_tool"))
         check(f"a missing {name} denies", decision(out) == "deny" and name[:-3] in json.dumps(out), out)
@@ -311,7 +311,7 @@ with tempfile.TemporaryDirectory() as tmp:
 spec = importlib.util.spec_from_file_location("forwarder", HOOK)
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
-catalog = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+catalog = mod.read_hook_list(ROOT / "hooks" / "hooks.json")
 
 with tempfile.TemporaryDirectory() as tmp:
     target, partial = Path(tmp) / "copy", Path(tmp) / "partial"

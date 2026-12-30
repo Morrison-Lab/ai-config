@@ -13,6 +13,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from hook_list import read_hook_list  # noqa: E402
 from findbash import native_bash  # noqa: E402
 
 HOOK = sys.argv[1]
@@ -320,8 +321,7 @@ if not context(pwsh(PS_ALLOW[8][0])):
     print("FAIL: a chained create through bash in PowerShell gets no configure-repo hand-off")
 
 # The hook only runs on the tools hooks.json sends it, so the matcher is tested too.
-with open(os.path.join(os.path.dirname(HOOK), "hooks.json"), encoding="utf-8") as fh:
-    groups = json.load(fh)["hooks"]["PreToolUse"]
+groups = read_hook_list(os.path.join(os.path.dirname(HOOK), "hooks.json"))["hooks"]["PreToolUse"]
 matchers = [g["matcher"] for g in groups
             if any(h.get("script") == "require-ruleset-on-repo-create.py" for h in g["hooks"])]
 MUST_REACH = MCP_BLOCK + ["Bash", "PowerShell"]

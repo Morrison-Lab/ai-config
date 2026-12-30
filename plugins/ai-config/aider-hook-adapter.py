@@ -416,16 +416,16 @@ def generate_jsonl_transcript(turns: list[dict[str, Any]], output_path: str | Pa
 
 
 def load_hooks_manifest(repo_root: Path | None = None) -> dict[str, list[dict[str, Any]]]:
-    """Load hooks configuration from hooks/hooks.json."""
+    """Load the hook list of the repository at REPO_ROOT."""
     root = repo_root or find_repo_root()
     manifest_file = root / "hooks" / "hooks.json"
     if not manifest_file.is_file():
         return {}
 
-    with open(manifest_file, "r", encoding="utf-8") as f:
-        data = json.load(f)
-
-    return data.get("hooks", {})
+    # This file also runs from a copy outside the repository it reads.
+    sys.path.insert(0, str(root / "scripts" / "lib"))
+    from hook_list import read_hook_list
+    return read_hook_list(manifest_file).get("hooks", {})
 
 
 def matches_tool(matcher_pattern: str | None, tool_name: str) -> bool:

@@ -32,10 +32,12 @@ Run: python3 scripts/check-hook-output-shape.py
 from __future__ import annotations
 
 import ast
-import json
 import os
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from hook_list import read_hook_list  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 HOOKS_DIR = ROOT / "hooks"
@@ -198,9 +200,8 @@ def load_registered_hooks(hooks_json_path: Path) -> dict[str, list[tuple[str, st
     if not hooks_json_path.is_file():
         return {}
     try:
-        with open(hooks_json_path, encoding="utf-8") as fh:
-            data = json.load(fh)
-    except (json.JSONDecodeError, OSError):
+        data = read_hook_list(hooks_json_path)
+    except (OSError, ValueError):
         return {}
     out: dict[str, list[tuple[str, str]]] = {}
     for event, groups in data.get("hooks", {}).items():

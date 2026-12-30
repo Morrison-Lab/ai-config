@@ -114,7 +114,7 @@ class JoinedRefusals(shared.Fixture):
         """Register HOOKS, a dict from script name to code, in the loaded copy."""
         for name, code in hooks.items():
             write(self.loaded / "hooks" / name, code)
-        for name in ("join_refusals.py", "hook_matcher.py"):
+        for name in ("join_refusals.py", "hook_list.py", "hook_matcher.py"):
             source = Path(__file__).resolve().parents[1] / "scripts" / "lib" / name
             write(self.loaded / "scripts" / "lib" / name, source.read_text(encoding="utf-8"))
         write(self.loaded / "hooks" / "hooks.json", json.dumps({"hooks": {"PreToolUse": [

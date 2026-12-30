@@ -59,8 +59,8 @@ Both must hold, independently for PRs and for issues:
   1. the command creates a PR/MR or an issue at a COMMAND POSITION ---
      `gh pr create` / `glab mr create`, or `gh issue create` /
      `glab issue create`, at the start of the command or after `;`, `&&`,
-     `||`, `|`, or a newline. A PR opened through `gh api` or curl counts too
-     (`scripts/lib/pr_create.py`).
+     `||`, `|`, or a newline. A PR or an issue opened through `gh api` or
+     curl counts too (`scripts/lib/pr_create.py`).
   2. NO duplicate-surfacing command of the SAME object kind appears earlier
      in the transcript (for PRs, since the last compaction). A `gh pr list` does not discharge an issue create,
      and a `gh issue list` does not discharge a PR create.
@@ -106,6 +106,9 @@ Issue create --- a qualifying tracker search, not a listing of open issues:
     gh issue list ... --state all ... --search ...
     glab issue list ... --all ... --search ...
     gh search issues   (omit --state; --state open|closed does not qualify)
+    gh api -X GET search/issues -f q='... <keywords>'   (no is:open, no is:pr)
+    gh api 'repos/<owner>/<repo>/issues?state=all...'
+    scripts/find-filed-issue.py -R <owner>/<repo> <keyword>
     mcp__github__search_issues
 
 `--state all` / glab `--all`, not `--state open`, per
@@ -146,6 +149,8 @@ Any parse trouble, an unreadable transcript, or a missing transcript path all
 return 0 silently. A reminder that cannot establish its own precondition must
 not fire --- see `fail-fast.md` on making a fallback explicit and bounded.
 """
+import contextlib
+import io
 import json
 import os
 import re
@@ -161,7 +166,12 @@ except ImportError as _exc:  # broken install: miss a renamed server's calls onl
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
     standard_lines = iter
 try:
-    from pr_create import command_creates_pr, command_lists_prs
+    from pr_create import (
+        command_creates_issue,
+        command_creates_pr,
+        command_finds_issues,
+        command_lists_prs,
+    )
 except ImportError as _exc:  # broken install: miss the `gh api` forms only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/pr_create.py ({_exc})", file=sys.stderr)
 
@@ -169,6 +179,17 @@ except ImportError as _exc:  # broken install: miss the `gh api` forms only
         return False
 
     command_lists_prs = command_creates_pr
+    command_creates_issue = command_finds_issues = command_creates_pr
+try:
+    from issue_lookup_args import parse_args
+    from shellcmd import simple_commands, strip_env, without_redirections
+except ImportError as _exc:  # broken install: a run of find-filed-issue.py is not seen
+    print(f"{os.path.basename(__file__)}: cannot load shellcmd.py or issue_lookup_args.py from scripts/lib ({_exc})", file=sys.stderr)
+
+    def simple_commands(_command):
+        return None
+
+    parse_args = strip_env = without_redirections = None  # never reached without commands
 
 # `gh pr create` / `glab mr create` at a command position.
 RX_CREATE = re.compile(
@@ -398,7 +419,19 @@ One query settles it before you spend an issue:
 
     gh issue list --repo <owner>/<repo> --state all --search "<keywords>"
 
-On GitLab the equivalent is `glab issue list --all --search "<keywords>"`.
+    gh api -X GET search/issues -f q='repo:<owner>/<repo> is:issue <keywords>'
+
+The second is a cloud session's form. On GitLab the equivalent is
+`glab issue list --all --search "<keywords>"`.
+
+An empty search does not show that no issue exists: one missed an issue filed
+79 minutes earlier (#7797). So read the newest titles too:
+
+    gh api 'repos/<owner>/<repo>/issues?state=all&sort=created&per_page=50' --jq '.[].title'
+
+In an ai-config checkout one command does both:
+
+    python3 scripts/find-filed-issue.py -R <owner>/<repo> "<keyword>" ...
 
 This prompts the search; it does not judge whether the terms were good.
 If an issue already covers this, comment there instead. If you have already
@@ -560,6 +593,34 @@ def _glab_all_is_true(rest):
     return value.strip("'\"").lower() != "false"
 
 
+RX_LONE_VARIABLE = re.compile(r"(?:(?<=\A--repo=)|(?<=\A-R)|\A)\$(?:\w+|\{\w+\})\Z")
+RX_TIMEOUT = re.compile(r"[0-9.]+[smhd]?\Z")
+RX_PYTHON = re.compile(r"python[0-9.]*(?:\.exe)?\Z")
+
+
+def _looks_up_issues(argv):
+    """True when ARGV runs `find-filed-issue.py` with arguments the script accepts.
+
+    With others, or with `--help`, it exits before it asks GitHub."""
+    words = without_redirections(strip_env(argv)[1])
+    if words and RX_TIMEOUT.match(words[0]):  # `timeout 60 python3 ...`
+        words = words[1:]
+    if words and RX_PYTHON.match(os.path.basename(words[0])):
+        words = words[1:]
+        while words and words[0].startswith("-"):
+            words = words[2 if words[0] in ("-X", "-W") else 1:]
+    if not words or os.path.basename(words[0]) != "find-filed-issue.py":
+        return False
+    # The shell fills in `-R "$REPO"`, so read a lone variable as a repository.
+    given = [RX_LONE_VARIABLE.sub("owner/repo", word) for word in words[1:]]
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            parse_args(given)
+    except SystemExit:
+        return False
+    return True
+
+
 def command_has_issue_dupe_check(command):
     """True when this command string is a qualifying issue search.
 
@@ -572,7 +633,9 @@ def command_has_issue_dupe_check(command):
     `is:`/`state:` qualifier inside it, or command-position `glab issue
     list`/`ls` with the same shape using `--all`/`-A` (again the LAST
     occurrence, since a trailing `=false` overrides an earlier bare flag)
-    and the LAST `--search` occurrence, same as gh's. `--state open
+    and the LAST `--search` occurrence, same as gh's, or a run of
+    `scripts/find-filed-issue.py` that has something to look up, or the
+    `gh api` forms of a search or a `state=all` listing. `--state open
     --search` does not qualify, and neither does `--state all --search "x"
     --state open` or `--state all --search "x" --search "is:open x"` ---
     the trailing `--state open` and the trailing `--search "is:open x"` are
@@ -588,6 +651,11 @@ def command_has_issue_dupe_check(command):
         if not (RX_GH_SEARCH_STATE_FLAG.search(rest)
                 or RX_OPEN_CLOSED_QUALIFIER.search(rest)):
             return True
+    if "find-filed-issue.py" in text and any(
+            _looks_up_issues(argv) for argv in simple_commands(text) or []):
+        return True
+    if command_finds_issues(command):
+        return True
     for match in RX_GH_ISSUE_LIST.finditer(text):
         rest_raw = _command_rest(text, match.end())
         rest = RX_QUOTED_SPAN.sub(" ", rest_raw)
@@ -835,7 +903,7 @@ def main():
         if ((creates_pr(command) or command_creates_pr(command))
                 and not transcript_has_dupe_check(transcript)):
             notes.append(NOTE)
-        if (creates_issue(command)
+        if ((creates_issue(command) or command_creates_issue(command))
                 and not transcript_has_issue_dupe_check(transcript)):
             notes.append(ISSUE_NOTE)
         if notes:

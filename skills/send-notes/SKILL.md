@@ -131,6 +131,7 @@ Follow the shared Morrison-Lab writing and technical standards:
   [lds#1493](https://github.com/Morrison-Lab/lds/pull/1493) trusted "first three questions" in the move's description, which used an older numbering, and kept two exercises and an example that mds already had ([ai-config#4779](https://github.com/Morrison-Lab/ai-config/issues/4779)).
 - **New example placement**: Insert a new example directly after the div it illustrates, before any later div, never after the block's existing examples ([`lecture-conventions`](../../shared/writing/lecture-conventions.md)).
 - **Allow pragmas on edited lines**: When an edit changes a line carrying a `check-term-links: allow` pragma, reread the pragma's reason and link any term it no longer excuses ([`definition-crossrefs`](../../shared/writing/definition-crossrefs.md)).
+- **Definitions**: Before the PR opens, ask [the reader's three questions](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition) of each definition you added or edited: its symbol, the symbol's later use, and the exact kind of thing it is.
 - **Pre-review pass**: Before the PR goes to a person, run the checklist in [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md) with a separate subagent, and answer every review comment by sweeping its whole class, not the commented line.
 
 ### 4. Deliver on a Dedicated Branch and PR

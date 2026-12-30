@@ -24,6 +24,9 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+from hook_list import read_hook_list  # noqa: E402
+
 MANIFEST = ROOT / "hooks" / "hooks.json"
 TOOL_ALIASES = {
     "spawn_agent": "Agent",
@@ -32,7 +35,7 @@ TOOL_ALIASES = {
 
 
 def load_entries(event: str) -> list[dict[str, Any]]:
-    data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    data = read_hook_list(MANIFEST)
     if not isinstance(data, dict):
         raise TypeError("hook catalog root must be a JSON object")
     catalog = data.get("hooks", {})

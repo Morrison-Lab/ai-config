@@ -50,6 +50,7 @@ FILES = {
     "hooks/shellcfg.txt": "\n",
     "scripts/lib/shared.py": "\n",
     "hooks/hooks.json": "{}\n",
+    "hooks/run-all.json": "{}\n",
     "scripts/test_hooks.py": "\n",
     "scripts/run-local-validation.py": "\n",
     ".github/workflows/validate.yml": "\n",
@@ -94,8 +95,8 @@ def test_selector():
         check("a name an imported (non-seed) module mentions is not followed",
               not sel.needed(seeds, ["hooks/other-tool.py"]))
         check("a markdown file naming the subject does not select it", not sel.needed(seeds, ["AGENTS.md"]))
-        for shared in ("scripts/lib/shared.py", "hooks/hooks.json", "scripts/test_hooks.py",
-                       "scripts/run-local-validation.py", ".github/workflows/validate.yml"):
+        for shared in ("scripts/lib/shared.py", "hooks/hooks.json", "hooks/run-all.json",
+                       "scripts/test_hooks.py", "scripts/run-local-validation.py", ".github/workflows/validate.yml"):
             check(f"a change to {shared} selects every suite", sel.needed(seeds, [shared]))
         err = io.StringIO()
         with redirect_stderr(err):

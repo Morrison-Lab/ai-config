@@ -64,6 +64,20 @@ along one or more established engineering dimensions:
    an automated mechanical guard
    (see [`prefer-systemic-solutions-over-one-off-fixes`](prefer-systemic-solutions-over-one-off-fixes.md)).
 
+## Suggest infrastructure nobody proposed
+
+The same duty holds when no mechanism was proposed at all.
+When a repository or a way of working would gain from an action, a workflow, a hook, a linter or a similar tool that it lacks, say so
+([ai-config#2010](https://github.com/Morrison-Lab/ai-config/issues/2010)).
+
+1. Name the cost it removes, with the case in front of you: the check done by hand twice, or the defect that reached `main`.
+2. Search the web and the lab's own repositories for a tool that does it, and hand-roll one only when none fits ([`dont-reinvent-wheel`](dont-reinvent-wheel.md)).
+3. File it as an issue in the repository that would own it, when we administrate that repository, and otherwise in ours.
+   Or build it, when a standing rule already licenses the change, as [`upgrade-to-gha`](../workflow/upgrade-to-gha.md) does for shared workflows.
+
+- **Do:** file "the generated docs went stale in two pull requests, and a check that regenerates and compares them would catch it".
+- **Don't:** propose a tool with no case behind it, or stop the current task to build it.
+
 ## How to suggest an alternative constructively
 
 Do not dismiss the proposed approach or debate vaguely in the abstract.

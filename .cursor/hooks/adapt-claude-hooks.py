@@ -44,6 +44,9 @@ from typing import Any
 
 ADAPTER = Path(__file__).resolve()
 REPO = ADAPTER.parent.parent.parent
+sys.path.insert(0, str(REPO / "scripts" / "lib"))
+from hook_list import read_hook_list  # noqa: E402
+
 TICK_PENDING = "pending\n"
 TICK_REPLAY_WAIT_S = 5.0
 # Must match .cursor/hooks.json. Slack keeps sequential catalog runs
@@ -160,7 +163,7 @@ def fail_open(event: str, extra: dict[str, Any] | None = None) -> int:
 def load_manifest(path: Path | None = None) -> list[dict[str, Any]]:
     """Flatten hooks/hooks.json to `{script, event, matcher?, timeout?}`."""
     path = path or manifest_path()
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = read_hook_list(path)
     hooks = data.get("hooks")
     if not isinstance(hooks, dict) or not hooks:
         raise ValueError("hooks.json has no object-keyed hooks")

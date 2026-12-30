@@ -13,6 +13,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "lib"))
+from hook_list import read_hook_list  # noqa: E402
+
 HOOK = Path(sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].endswith(".py")
             else Path(__file__).resolve().parent / "no-system-path-file-write.py")
 
@@ -106,7 +109,7 @@ class Allows(unittest.TestCase):
 
 class Registration(unittest.TestCase):
     def test_hooks_json_sends_every_file_tool(self):
-        hooks = json.loads((HOOK.parent / "hooks.json").read_text(encoding="utf-8"))
+        hooks = read_hook_list(HOOK.parent / "hooks.json")
         matchers = [group["matcher"] for group in hooks["hooks"]["PreToolUse"]
                     if any(h.get("script") == HOOK.name for h in group["hooks"])]
         self.assertEqual(1, len(matchers))

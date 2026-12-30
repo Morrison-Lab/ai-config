@@ -23,8 +23,9 @@ from typing import Dict, Iterable, List, Set
 
 # A change under one of these selects every suite: shared code reached by
 # path arithmetic, the hook registry, and the runners themselves.
-ALWAYS_RUN = ("scripts/lib/", "hooks/hooks.json", "scripts/test_hooks.py",
-              "scripts/run-local-validation.py", ".github/workflows/validate.yml")
+ALWAYS_RUN = ("scripts/lib/", "hooks/hooks.json", "hooks/run-all.json",
+              "scripts/test_hooks.py", "scripts/run-local-validation.py",
+              ".github/workflows/validate.yml")
 _TOKEN = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_.-]*")
 _MODULE_FILE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\.py")
 _MODULE_PATH = re.compile(r"[A-Za-z0-9_./-]*[A-Za-z0-9_-]\.py")

@@ -21,6 +21,8 @@ ADAPTER = ROOT / ".cursor" / "hooks" / "adapt-claude-hooks.py"
 CURSOR_HOOKS = ROOT / ".cursor" / "hooks.json"
 PLUGIN = ROOT / ".cursor-plugin" / "plugin.json"
 MANIFEST = ROOT / "hooks" / "hooks.json"
+sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+from hook_list import read_hook_list  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("adapt_claude_hooks", ADAPTER)
 mod = importlib.util.module_from_spec(spec)
@@ -63,7 +65,7 @@ def run_adapter(event: str, payload: dict, env: dict[str, str]) -> dict:
 
 
 # --- live catalog: every Claude event is mapped ---
-live = json.loads(MANIFEST.read_text(encoding="utf-8"))["hooks"]
+live = read_hook_list(MANIFEST)["hooks"]
 check(
     "every Claude event in hooks.json is in EVENT_MAPPING",
     set(live) <= set(mod.EVENT_MAPPING),

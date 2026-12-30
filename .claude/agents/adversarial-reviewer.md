@@ -336,6 +336,13 @@ A reply that shows the finding is wrong defers nothing.
 Do not report the output of `hooks/no-untracked-deferral.py` as your finding: it knows a fixed list of wordings and cannot tell what the linked issue covers.
 See [`ard`](../../skills/ard/SKILL.md) ("Deferrals must be tracked", [ai-config#6966](https://github.com/Morrison-Lab/ai-config/issues/6966)).
 
+## Filed issues that repeat an existing one
+
+When the change under review filed issues, list that repo's newest issues in every state and read the titles near each one.
+A second issue for the same defect is a finding: name the earlier one, and say which to close.
+Do not accept "the search found nothing" as the answer, since a search can miss an issue filed shortly before ([`issue-first`](../../shared/workflow/issue-first.md), "Read the newest issues too").
+Read the issues yourself; do not report the output of `scripts/find-filed-issue.py` as your finding.
+
 ## Filed issues with no priority
 
 When the change under review filed issues (its description or commits link them), read each one's labels.
@@ -1757,6 +1764,15 @@ Flag a noun definition whose main verb is an action such as assigns, maps, retur
 what the term does belongs in a remark after the div.
 Definitions of verbs and properties ("computes", "is closed under") are exempt.
 See [`informal-definitions`](../../shared/writing/informal-definitions.md#a-definition-says-what-the-term-is-not-what-it-does) ([mcs#458](https://github.com/Morrison-Lab/mcs/issues/458)).
+
+## Definition that leaves the reader's questions open
+
+On a notes-repo diff that adds or edits a definition div, check three things:
+each quantity it defines has a symbol, later definitions on the page use that symbol, and the definition names exactly what kind of thing the term is and links that kind.
+Flag "distribution" where "probability distribution" is meant.
+Flag an added `def-lhs-ok` comment that the PR description does not name with its reason.
+`check-definition-equations` accepts any `def-lhs-ok` comment, so its pass is not evidence here.
+See [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition) ([ai-config#7773](https://github.com/Morrison-Lab/ai-config/issues/7773)).
 
 ## Definition in words only
 

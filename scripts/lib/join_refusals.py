@@ -19,6 +19,7 @@ import subprocess
 import sys
 import time
 
+from hook_list import read_hook_list
 from hook_matcher import matcher_matches
 
 EVENT = "PreToolUse"
@@ -34,8 +35,8 @@ HEADING = ("Other checks refuse this post too. "
 
 def other_hooks(root, tool, name):
     """The Python hooks bound to TOOL, except NAME, each once and in order."""
-    with open(os.path.join(root, "hooks", "hooks.json"), encoding="utf-8") as f:
-        groups = json.load(f)["hooks"].get(EVENT, [])
+    listed = read_hook_list(os.path.join(root, "hooks", "hooks.json"))
+    groups = listed["hooks"].get(EVENT, [])
     found = [hook["script"] for group in groups
              if matcher_matches(tool, group.get("matcher") or "", EVENT)
              for hook in group["hooks"] if hook["script"].endswith(".py")]

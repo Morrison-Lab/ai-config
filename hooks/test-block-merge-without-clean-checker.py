@@ -17,6 +17,7 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from hook_list import read_hook_list  # noqa: E402
 from git_config_env import isolate_test_process  # noqa: E402
 
 isolate_test_process()
@@ -361,10 +362,9 @@ def no_transcript_cases():
         finally:
             del os.environ["AI_CONFIG_SESSION_ROOT"]
         check("without a session root the full limit holds", hook.live_seconds() == hook.LIVE_SECONDS)
-        with open(os.path.join(HOOKS_DIR, "hooks.json"), encoding="utf-8") as fh:
-            entries = [h for groups in json.load(fh)["hooks"].values() for g in groups
-                       for h in g["hooks"]
-                       if h.get("script") == "block-merge-without-clean-checker.py"]
+        listed = read_hook_list(os.path.join(HOOKS_DIR, "hooks.json"))["hooks"]
+        entries = [h for groups in listed.values() for g in groups for h in g["hooks"]
+                   if h.get("script") == "block-merge-without-clean-checker.py"]
         check("the live run's limit is under the hook's own timeout",
               entries and all(h["timeout"] >= hook.LIVE_SECONDS + 10 for h in entries))
         with open(os.path.join(HOOKS_DIR, "forward-renamed-github-mcp.py"), encoding="utf-8") as fh:

@@ -50,9 +50,12 @@ EXEMPT_RE = re.compile(
 # `<!-- review-data:` payload. Without this exemption the review of the current
 # head was itself "feedback newer than the push" and blocked the PR it cleared
 # (epi202#4, 2026-11-02). Its verdict is read by check_latest_verdict.
+# A comment that opens with a review-claim marker (scripts/review-claim.py) only
+# says that a review runs or has ended, so it answers nothing either (ai-config#4850).
 REVIEW_COMMENT_RE = re.compile(
     r"\A\s*Independent review of head\s+`?[0-9a-f]{7,40}`?(?![0-9a-z])"
-    r"|<!--\s*review-data:",
+    r"|<!--\s*review-data:"
+    r"|\A\s*<!-- review-claim(?:-done)?: ",
     re.IGNORECASE,
 )
 

@@ -73,6 +73,10 @@ check("a passer-by cannot end a claim",
 check("a quoted marker claims nothing", held(comment("> " + rc.claim_marker(ID, HEAD))) == [])
 check("a marker inside a sentence claims nothing",
       held(comment(f"Post `{rc.claim_marker(ID, HEAD)}` first.")) == [])
+check("a marker in a code fence claims nothing",
+      held(comment(f"```\n{rc.claim_marker(ID, HEAD)}\n```\n")) == [])
+check("a done marker in a code fence ends nothing",
+      held(comment(START), comment(f"```\n{rc.done_marker(ID)}\n```\n")) == [ID])
 check("CRLF line ends are read",
       held(comment(START.replace("\n", "\r\n"))) == [ID])
 check("two claims both hold, oldest first",
@@ -87,16 +91,21 @@ except ValueError:
 
 # --- the gate ----------------------------------------------------------------------
 
-def gate(*comments):
+def gate(*comments, reviews=()):
     listed = [SimpleNamespace(created_at=c.created_at, body=c.body, author_login=c.login,
                               author_association=c.association) for c in comments]
-    return checker.check_review_claims(SimpleNamespace(head_sha=HEAD, get_comments=lambda: listed))
+    formal = [SimpleNamespace(submitted_at=c.created_at, body=c.body, author_login=c.login,
+                              author_association=c.association) for c in reviews]
+    return checker.check_review_claims(SimpleNamespace(
+        head_sha=HEAD, get_comments=lambda: listed, get_reviews=lambda: formal))
 
 
 now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 issues = gate(comment(START, at=now))
 check("gate: a live claim blocks and is named",
       len(issues) == 1 and ID in issues[0] and not issues[0].startswith("NOTE: "))
+check("gate: a formal review with the done marker ends the claim",
+      gate(comment(START, at=now), reviews=[comment("Clean.\n\n" + rc.done_marker(ID), at=now)]) == [])
 check("gate: no claim, no issue", gate(comment("Looks good.", at=now)) == [])
 check("gate: an unreadable time blocks", len(gate(comment(START, at="soon"))) == 1)
 for name, body in (("start", START), ("done", DONE)):
@@ -109,6 +118,8 @@ posts = []
 
 
 def fake_api(path, payload=None):
+    if "/comments?" in path:
+        return [{"body": body} for _, body in posts]
     if payload is None:
         return {"head": {"sha": HEAD}}
     posts.append((path, payload["body"]))
@@ -124,6 +135,14 @@ check("start posts a claim on the live head that the gate reads",
 with patch.object(cli, "gh_api", fake_api), contextlib.redirect_stdout(io.StringIO()):
     cli.main(["done", "7", "-R", "o/r", "--id", claim_id])
 check("done ends it", held(comment(posts[0][1]), comment(posts[1][1])) == [])
+with patch.object(cli, "gh_api", fake_api):
+    try:
+        cli.main(["done", "7", "-R", "o/r", "--id", "0" * 8])
+        check("done on an id nobody claimed is refused", False)
+    except SystemExit as exc:
+        check("done on an id nobody claimed is refused", "no claim" in str(exc.code) and len(posts) == 2)
+with patch.dict("os.environ", {"AGENT_NAME": "Codex"}):
+    check("the footer names the agent that posts", "Posted by Codex (AI agent)" in cli.done_body(ID))
 for argv in (["start", "7", "-R", "o/r"], ["done", "7", "-R", "o/r"], ["done", "7", "-R", "o/r", "--id", "x"]):
     with patch.object(cli, "gh_api", fake_api), contextlib.redirect_stderr(io.StringIO()):
         try:

@@ -90,6 +90,8 @@ BODIES = [
     "Independent review of head bdb97ca (separate agent):\n\nVerdict: clean",
     "Verdict: clean\n\n<!-- review-data:\n{\"verdict\": \"CLEAN\"}\n-->",
     "Please add an independent review of head bdb97ca.",
+    "<!-- review-claim: id=1f2e3d4c head=" + "a" * 40 + " -->\nA review is running.",
+    "<!-- review-claim-done: id=1f2e3d4c -->\nThe review has ended.",
 ]
 
 # An agent's reply under the maintainer's login, which answers what came
@@ -101,6 +103,18 @@ class TestLibrary(unittest.TestCase):
     def test_comment_after_push_is_reported(self):
         out = lib.unread_maintainer_feedback(pr_data([comment("Nit.")]))
         self.assertEqual(out, [f"comment by d-morrison at {LATER}"])
+
+    def test_a_review_claim_does_not_answer(self):
+        # ai-config#4850: a claim carries the agent footer, and answers nothing.
+        footer = "\n\n_Posted by Claude Code (AI agent) --- not written by a human._"
+        for marker in ("<!-- review-claim: id=1f2e3d4c head=" + "a" * 40 + " -->",
+                       "<!-- review-claim-done: id=1f2e3d4c -->"):
+            for copy in (lib, hook):
+                with self.subTest(marker=marker, copy=copy.__name__):
+                    self.assertEqual(
+                        copy.unread_maintainer_feedback(pr_data(
+                            [comment("Why?", when=EARLIER), comment(marker + footer)])),
+                        [f"comment by d-morrison at {EARLIER}"])
 
     def test_a_push_alone_does_not_answer(self):
         # ai-config#5577: a merge of main is a push too, and answers nothing.
@@ -291,6 +305,7 @@ class TestCheckerGate(unittest.TestCase):
                 patch.object(checker, "check_required_checks", return_value=(True, [])), \
                 patch.object(checker, "check_merge_blockers", return_value=(True, [])), \
                 patch.object(checker, "check_preview_deployed", return_value=(True, [])), \
+                patch.object(checker, "check_review_claims", return_value=[]), \
                 contextlib.redirect_stdout(out):
             with self.assertRaises(SystemExit) as raised:
                 checker.main()

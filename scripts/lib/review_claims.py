@@ -23,10 +23,13 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, NamedTuple, Optional
 
+from fences import strip_fences
+
 # The same two hours that end any claim (shared/workflow/claim-pr.md).
 CLAIM_TTL = timedelta(hours=2)
 _ID = r"[0-9a-f]{8}"
-# At the start of a line, so a quoted or inline copy of a marker does nothing.
+# At the start of a line and outside code fences (`_text`), so a quoted or example
+# copy of a marker does nothing.
 _CLAIM_RE = re.compile(
     rf"^<!-- review-claim: id=({_ID}) head=([0-9a-f]{{40}}) -->[ \t\r]*$", re.MULTILINE)
 _DONE_RE = re.compile(rf"^<!-- review-claim-done: id=({_ID}) -->[ \t\r]*$", re.MULTILINE)
@@ -34,7 +37,7 @@ _MAINTAINERS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
 
 
 class Comment(NamedTuple):
-    """The fields of one issue comment that decide a claim."""
+    """The fields of one issue comment or formal review that decide a claim."""
     created_at: str
     body: str
     login: str
@@ -64,10 +67,20 @@ def _trusted(comment: Comment) -> bool:
     return (comment.association or "").upper() in _MAINTAINERS or comment.login.endswith("[bot]")
 
 
+def _text(comment: Comment) -> str:
+    """The body without its fenced code blocks."""
+    return strip_fences(comment.body or "")
+
+
 def _utc(stamp: str) -> datetime:
     """An API timestamp as an aware datetime; raises ValueError on any other text."""
     at = datetime.fromisoformat((stamp or "").replace("Z", "+00:00"))
     return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+
+
+def claim_ids(comments: List[Comment]) -> List[str]:
+    """The id of every claim, on any head, finished or not."""
+    return [claim_id for c in comments for claim_id, _ in _CLAIM_RE.findall(_text(c))]
 
 
 def open_claims(comments: List[Comment], head: str, now: Optional[datetime] = None) -> List[Claim]:
@@ -78,10 +91,10 @@ def open_claims(comments: List[Comment], head: str, now: Optional[datetime] = No
     """
     now = now or datetime.now(timezone.utc)
     trusted = [c for c in comments if _trusted(c)]
-    done = {claim_id for c in trusted for claim_id in _DONE_RE.findall(c.body or "")}
+    done = {claim_id for c in trusted for claim_id in _DONE_RE.findall(_text(c))}
     claims: Dict[str, Claim] = {}
     for comment in trusted:
-        for claim_id, sha in _CLAIM_RE.findall(comment.body or ""):
+        for claim_id, sha in _CLAIM_RE.findall(_text(comment)):
             if sha != head or claim_id in done:
                 continue
             expires = _utc(comment.created_at) + CLAIM_TTL

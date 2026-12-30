@@ -2567,6 +2567,8 @@ def check_review_claims(pr) -> List[str]:
     """
     comments = [Comment(c.created_at or "", c.body or "", c.author_login or "",
                         c.author_association or "") for c in pr.get_comments()]
+    comments += [Comment(r.submitted_at or "", r.body or "", r.author_login or "",
+                         r.author_association or "") for r in pr.get_reviews()]
     try:
         claims = open_claims(comments, (pr.head_sha or "").lower())
     except ValueError as exc:

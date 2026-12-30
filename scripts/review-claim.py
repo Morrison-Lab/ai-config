@@ -20,9 +20,13 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
-from review_claims import CLAIM_TTL, claim_marker, done_marker  # noqa: E402
+from review_claims import CLAIM_TTL, Comment, claim_ids, claim_marker, done_marker  # noqa: E402
 
-DISCLOSURE = "_Posted by Claude Code (AI agent) --- not written by a human._"
+
+def disclosure():
+    """The footer that says an agent posted this; AGENT_NAME names another agent."""
+    agent = os.environ.get("AGENT_NAME") or "Claude Code"
+    return f"_Posted by {agent} (AI agent) --- not written by a human._"
 
 
 def gh_api(path, payload=None):
@@ -35,20 +39,31 @@ def gh_api(path, payload=None):
     return json.loads(done.stdout)
 
 
+def posted_claim_ids(comments):
+    """The ids claimed on a pull request, read one page of comments at a time."""
+    ids, page = [], 1
+    while True:
+        batch = gh_api(f"{comments}?per_page=100&page={page}")
+        ids += claim_ids([Comment("", c["body"] or "", "", "") for c in batch])
+        if len(batch) < 100:
+            return ids
+        page += 1
+
+
 def start_body(claim_id, head, reviewer):
     """The comment that claims a review of `head`."""
     hours = int(CLAIM_TTL.total_seconds() // 3600)
     return (f"{claim_marker(claim_id, head)}\n"
             f"A review of `{head[:8]}` by {reviewer} is running.\n"
             f"Its result will be posted here, and the merge checker waits for it for up to {hours} hours.\n\n"
-            f"{DISCLOSURE}\n")
+            f"{disclosure()}\n")
 
 
 def done_body(claim_id):
     """The comment that ends a claim whose review posted no comment of its own."""
     return (f"{done_marker(claim_id)}\n"
             f"The review claimed as `{claim_id}` has ended, and nothing waits for it now.\n\n"
-            f"{DISCLOSURE}\n")
+            f"{disclosure()}\n")
 
 
 def main(argv=None):
@@ -63,6 +78,8 @@ def main(argv=None):
     if args.action == "done":
         if not re.fullmatch(r"[0-9a-f]{8}", args.id or ""):
             parser.error("done needs --id, the 8-character id that start printed")
+        if args.id not in posted_claim_ids(comments):
+            sys.exit(f"review-claim: no claim {args.id} on {args.repo}#{args.number}, so nothing was posted")
         print(gh_api(comments, {"body": done_body(args.id)})["html_url"])
         return 0
     if not (args.by or "").strip():

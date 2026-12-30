@@ -91,7 +91,7 @@ A Markdown table, one row per open PR, with these columns:
 | PR | Author | AI Review Verdict | CI State | Reviewers Requested | Next Step |
 |:---|:---|:---:|:---:|:---:|:---|
 | [#101](url) | `the repository owner` | [✅ Approved (Round 3)](url) | 🟢 All Green | *Self-authored* (GitHub prevents requesting review from author) | Ready for self-merge |
-| [#102](url) | `external-dev` | [✅ Clean (Round 2)](url) | 🟢 All Green | `the repository owner` | Ready for human review |
+| [#102](url) | `external-dev` | [✅ Clean (Round 2)](url)<br>separate reviewer, via `external-dev`: [✅ Clean](url) | 🟢 All Green | `the repository owner` | Ready for human review |
 | [#103](url) | `external-dev` | [✅ Clean (Round 1)](url) | 🟢 All Green | ⚠️ None (Request human review) | Request human review |
 | [#104](url) | `external-dev` | [❌ Needs Work (Round 1)](url) | 🟢 All Green | - (AI review in progress) | Drive to clean (ARDI) |
 | [#105](url) (Draft) | `external-dev` | - | ⏳ Pending (build) | - | Draft (Work in progress) |
@@ -102,6 +102,16 @@ A Markdown table, one row per open PR, with these columns:
   Verified current with the latest commit (`.createdAt >= .lastCommitDate` and matching commit SHA).
   If the review predates the latest push, display `[⏳ In-Flight / Stale](url)`.
   If no SHA is named, display `[⚠️ Unverified](url)`.
+  The script prints one line per reviewer, with the reviewer's name.
+  Keep each line and its name, since one reviewer's clean round does not clear another's findings:
+  - `Claude`, `OpenCode` and the like: a review workflow.
+  - `relay:<model>`: a cross-model review that an agent posted.
+  - `separate reviewer, via <login>`: a self-review under a person's login, whose text says a separate adversarial reviewer wrote it.
+  - `<reviewer>, via <login>`: a review under a person's login that names its reviewer, such as `OpenCode kimi-k3`.
+  - `posted by <login>, reviewer not named`: a review under a person's login that does not say who wrote it.
+    It may be the authoring session's own.
+
+  The last four never replace the automated review, so the Next Step can still be to start one.
 - **CI State** --- `🟢 All Green` / `❌ Failing (<name>)` / `⏳ Pending (<name>)`.
 - **Reviewers Requested** --- evaluates human review status per [`copilot-review-before-human.md`](../../shared/workflow/copilot-review-before-human.md).
   If human review has requested changes, flag `❌ Changes requested by <login>`.

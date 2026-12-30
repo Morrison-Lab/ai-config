@@ -109,6 +109,99 @@ picked = pr_status.latest_bot_review(comments)
 check("the newest bot comment carrying a review marker, not a cost note or a person's quote",
       picked is not None and picked["body"].endswith("round 2"))
 
+# --- comment_reviews ----------------------------------------------------------
+
+FOOTER = "\n\n_Posted by Claude Code (AI agent) --- not written by a human._"
+CLAUDE = "**Claude finished review** of abc1234"
+
+
+def comment(login, body, at="2026-01-02T00:00:00Z", kind="User"):
+    return {"user": {"login": login, "type": kind}, "body": body, "created_at": at,
+            "html_url": f"https://x/{login}/{at}"}
+
+
+def report(opening, sha=HEAD):
+    return f"{opening}\n\n### Findings\n\nNone.\n\n### Verdict: Ready for merge\n\nReviewed-Commit: {sha}{FOOTER}"
+
+
+def reviewer_of(login, body):
+    return pr_status.comment_reviewer(comment(login, body), HEAD)
+
+
+check("comment_reviewer: a bot's review is named for its marker, not its shared login",
+      reviewer_of("github-actions[bot]", CLAUDE) == "Claude")
+check("comment_reviewer: a bot's cost note is no review",
+      reviewer_of("github-actions[bot]", "Cost: $0.40") == "")
+check("comment_reviewer: a self-review under a person's login names the separate reviewer",
+      reviewer_of("ann", report("## Adversarial review at abc1234")) == "separate reviewer, via ann")
+check("comment_reviewer: the payload can name the separate reviewer",
+      reviewer_of("ann", report('## Review\n\n<!-- review-data:\n{"schema_version": "1.0", '
+                                '"reviewer": "adversarial-reviewer", "verdict": "CLEAN", "findings": []}\n-->'))
+      == "separate reviewer, via ann")
+check("comment_reviewer: a report that names no reviewer says so",
+      reviewer_of("ann", report("## Review")) == "posted by ann, reviewer not named")
+check("comment_reviewer: a cross-harness heading names its harness and model",
+      reviewer_of("ann", report(f"## Cross-harness review (OpenCode opencode-go/kimi-k3) of {HEAD}"))
+      == "OpenCode opencode-go/kimi-k3, via ann")
+check("comment_reviewer: a payload can name any reviewer, with table characters removed",
+      reviewer_of("ann", report('## Review\n\n<!-- review-data:\n{"schema_version": "1.0", '
+                                '"reviewer": "open|code [x](y)", "verdict": "CLEAN", "findings": []}\n-->'))
+      == "open code x y, via ann")
+check("comment_reviewer: a cross-harness heading below another heading is read, model in a code span",
+      reviewer_of("ann", report(f"### Antigravity agent report\n\n### Cross-harness review (Gemini via `agy` 1.3) at {HEAD[:7]}"))
+      == "Gemini via agy 1.3, via ann")
+check("comment_reviewer: a cross-harness heading quoted in a fence names no one",
+      reviewer_of("ann", report("## Review\n\n```\n## Cross-harness review (OpenCode x) of abc1234\n```"))
+      == "posted by ann, reviewer not named")
+check("comment_reviewer: a plain not-clean review counts, as it does for the merge check",
+      reviewer_of("ann", "### Verdict\n\nNeeds more work: the parser drops the last row.")
+      == "posted by ann, reviewer not named")
+check("comment_reviewer: a plain clean review that names its commit counts",
+      reviewer_of("ann", f"Independent review of head {HEAD}\n\nVerdict: clean")
+      == "posted by ann, reviewer not named")
+check("comment_reviewer: a plain clean remark that names no commit does not count",
+      reviewer_of("ann", "Verdict: clean") == "")
+REPLY = "Re the round-2 review:\n\n- **Blocking, `parse.py:21`** -- rebutted. The line already breaks after the comma."
+FOOTER = "\n\n_Posted by Claude Code (AI agent) --- not written by a human._"
+check("comment_reviewer: an agent's reply that quotes a blocking label is not a review",
+      reviewer_of("ann", REPLY + FOOTER) == "")
+check("comment_reviewer: the same text without the agent's footer counts, as in the merge check",
+      reviewer_of("ann", REPLY) == "posted by ann, reviewer not named")
+OPENED = "\n\n### Verdict\n\nNeeds more work: the parser drops the last row."
+for kind, text in (
+    ("a disposition summary", f"## {pr_status.CHECKER.ARD_DISPOSITION_PHRASE}" + OPENED),
+    ("a rebuttal record", f"Rebuttals for model `kimi-k3` on head {HEAD[:7]}:\n\n- **Finding 1** -- rebutted." + OPENED + FOOTER),
+    ("an answer to Copilot", f"Copilot findings answered on {HEAD[:7]}:\n\n- Row 1: kept." + OPENED + "\n" + FOOTER),
+):
+    check(f"comment_reviewer: {kind} that quotes a verdict is not a review", reviewer_of("ann", text) == "")
+check("comment_reviewer: the quoted verdict alone would count",
+      reviewer_of("ann", OPENED) == "posted by ann, reviewer not named")
+two = pr_status.comment_reviews(
+    [comment("ann", report(f"## Cross-harness review (OpenCode kimi-k3) of {HEAD}"), "2026-01-02T00:00:00Z"),
+     comment("ann", report(f"## Cross-harness review (Antigravity agy CLI) of {HEAD}"), "2026-01-03T00:00:00Z")],
+    HEAD, "2026-01-01T00:00:00Z")
+check("comment_reviews: two named reviewers under one login keep a row each",
+      [r["reviewer"] for r in two] == ["Antigravity agy CLI, via ann", "OpenCode kimi-k3, via ann"])
+check("comment_reviewer: a relayed cross-model review keeps its model",
+      reviewer_of("ann", report("Cross-model review by OpenCode Go, model `kimi-k3`, of head abc1234:"))
+      == "relay:kimi-k3")
+for body in ("I ran an adversarial review; nothing found.",
+             "Quoting:\n\n```\n### Verdict: Ready for merge\n\nReviewed-Commit: abc1234\n```",
+             CLAUDE):
+    check(f"comment_reviewer: a person's {body[:24]!r} is no review", reviewer_of("ann", body) == "")
+
+rows = pr_status.comment_reviews([
+    comment("github-actions[bot]", "**Claude finished review** round 1", "2026-01-01T00:00:00Z", "Bot"),
+    comment("github-actions[bot]", CLAUDE, "2026-01-03T00:00:00Z", "Bot"),
+    comment("ann", report("## Adversarial review", OLD), "2026-01-04T00:00:00Z"),
+    comment("ann", "Thanks.", "2026-01-05T00:00:00Z"),
+], HEAD, "2026-01-02T00:00:00Z")
+check("comment_reviews: one row per reviewer, its newest, newest first",
+      [(r["reviewer"], r["created_at"][:10]) for r in rows]
+      == [("separate reviewer, via ann", "2026-01-04"), ("Claude", "2026-01-03")])
+check("comment_reviews: a review of another commit stays unverified beside a current one",
+      [r["currency"] for r in rows] == ["unverified", "current"])
+
 # --- ci_summary ---------------------------------------------------------------
 
 ci = pr_status.ci_summary(
@@ -198,7 +291,7 @@ check("pending CI waits",
       pr_status.next_step(base_status(ci={"failing": [], "pending": ["a"], "reviewing": []})) == "Wait for CI (a)")
 check("a review asked for after an unverified one reads as in flight",
       pr_status.next_step(base_status(
-          ai_review={"currency": "unverified", "login": "x", "url": "u"},
+          ai_review={"currency": "unverified"},
           review_requested_at="T9")).startswith("In-flight AI review"))
 check("no verified verdict at head asks to confirm the review",
       pr_status.next_step(base_status(ai_review={"currency": "unverified"})).startswith("Confirm review"))
@@ -354,6 +447,20 @@ check("gather: current bot review, green CI, no threads -> hand off to the check
 check("gather: scope read from the assignees",
       pr_status.gather(fake_api, raising, "o/r", 7, ["cat"])["in_scope"] is True
       and pr_status.gather(fake_api, raising, "o/r", 7, ["zed"])["in_scope"] is False)
+page = "repos/o/r/issues/7/comments?per_page=100&page=1"
+with_self_review = dict(answers, **{page: answers[page] + [
+    comment("ann", report("## Adversarial review"), "2026-01-03T00:00:00Z")]})
+seen = pr_status.gather(lambda p: with_self_review[p], raising, "o/r", 7)
+seen["next_step"] = pr_status.next_step(seen)
+seen["if_clean"] = pr_status.if_clean(seen, [])
+shown = pr_status.render(seen)
+check("render: the verdict cell and the reading list both name every reviewer",
+      "Claude: [Current (SHA matches head)](c)" in shown
+      and "separate reviewer, via ann: [Current (SHA matches head)]" in shown
+      and "  - Claude 2026" in shown and "  - separate reviewer, via ann 2026" in shown)
+only_self = dict(answers, **{page: [comment("ann", report("## Adversarial review"))]})
+check("gather: a self-review does not stand in for the automated review",
+      pr_status.next_step(pr_status.gather(lambda p: only_self[p], raising, "o/r", 7, ["cat"])) == START)
 check("gather: requested reviewers carried through", status["requested_reviewers"] == ["ann"])
 check("gather: every read is a REST route, none is graphql",
       all(not c.startswith("graphql") for c in calls))

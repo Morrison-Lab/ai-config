@@ -138,6 +138,32 @@ so whether that `pkill` hit an earlier run or missed on timing was never establi
 the *mechanism* is confirmed, the damage on that occasion is not.
 Tracked as [ai-config#3427](https://github.com/Morrison-Lab/ai-config/issues/3427).)
 
+## End a background watcher at a clock time, not after a number of checks
+
+A watcher that runs 720 checks, one a minute, lasts 12 hours only while the machine stays awake.
+Sleep pauses the count, and the checks take time themselves, so the watcher outlives the time you reported.
+Compute the end time once, and compare the clock to it after each check that fails:
+
+```bash
+end=$(( $(date +%s) + 12 * 3600 ))
+until check_once; do  # check_once succeeds when the awaited state arrives
+  if [ "$(date +%s)" -ge "$end" ]; then
+    echo "Stopped at the deadline; the awaited state has not arrived."
+    break
+  fi
+  sleep 60
+done
+```
+
+A local watcher does nothing while the machine sleeps, and one that the session's own background tool started ends when the session ends.
+A watcher with a clock deadline that sleeps past its end time checks once more after the machine wakes, then stops.
+
+- **Do:** end a watcher at a clock time, and say in the report that gives that time that the watcher pauses while the machine sleeps, and that it ends with the session if the session's own background tool started it.
+- **Don't:** use a number of checks as a time limit on a machine that can sleep.
+
+(Measured 2026-12-27 on a MacBook: a watcher of 720 one-minute checks, reported as lasting about 12 hours, was still running about 18 hours later.
+Tracked as [ai-config#7784](https://github.com/Morrison-Lab/ai-config/issues/7784).)
+
 ## Heredocs in chained terminal commands are unreliable
 
 Multi-line heredoc-style commands in chained terminal commands get garbled or silently fail.

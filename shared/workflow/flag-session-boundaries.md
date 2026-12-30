@@ -30,6 +30,8 @@ that will resume the next concrete step before ending the turn.
 Report what will fire and its clock time.
 Use an active background monitor or a durable scheduled trigger when the harness
 does not provide a reliable timer.
+End a background monitor [at a clock time, not after a number of checks](../../memories/shell.md#end-a-background-watcher-at-a-clock-time-not-after-a-number-of-checks),
+and report that a local one pauses while the machine sleeps, and that it ends with the session if the session's own background tool started it.
 A verified clean stopping point needs no timer because no work remains to resume.
 This requirement depends on session state, not on whether a human-facing
 stopping-point declaration is emitted.

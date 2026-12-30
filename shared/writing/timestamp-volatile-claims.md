@@ -215,10 +215,15 @@ because both states share that timestamp.)
 - **Do:** name the commit SHA a corpus-scale figure was measured against,
   not only the calendar date, whenever the code producing the classification
   can plausibly change more than once that day.
+- **Do:** take a figure you will publish from a checkout with no uncommitted changes.
+  `scripts/check-context-closure.py` prints the commit it measured, and says so when the checkout has changes on top.
 - **Do:** state the chunking, windowing, or sampling method precisely enough
   that a reader's re-run and the original run count the same population ---
   "2000-character chunks" is under-specified without saying whether a
   trailing partial chunk counts.
+- **Don't:** publish a figure from a checkout with uncommitted changes, since it matches no commit.
+  (2026-08-26, [ai-config#2356](https://github.com/Morrison-Lab/ai-config/issues/2356):
+  a published size of 281,297 bytes matched no `main` commit of that day.)
 - **Don't:** treat a date as pinning a measurement once the measured
   artifact is itself under active edit; pin the commit instead.
 - **Don't:** quote a numerator and a denominator as a pair without

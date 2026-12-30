@@ -26,7 +26,7 @@ for the mapping between a function and its file:
   R code gets no such exemption
   (Ezra, 2026-12-30,
   [ai-config#2990](https://github.com/Morrison-Lab/ai-config/issues/2990)).
-  The rule never split a test module's `test_*` functions, and still does not.
+  A test module may also hold all of its own `test_*` functions.
   The file's own test module does not count as a second file.
   gha's `check-one-function-per-file` cannot recognize such a file,
   so where a repository runs it, put its marker in a comment above the first line of code,

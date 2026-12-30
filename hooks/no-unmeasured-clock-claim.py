@@ -71,6 +71,13 @@ transcript is output the session could not have quoted. Correlating by
 identified as a clock read is consulted, so an ordinary `Read` of a file full
 of timestamps still supplies nothing.
 
+The second check is for a relative age ("46 minutes ago"). An age is a
+difference of two times, so a clock read alone does not support it: the time of
+the event has to be read in the same turn too. The age is unmeasured when no
+tool output of the turn holds a timestamp or the age itself
+(ai-config#3455, from an age reported as "~3 hours" that was 46 minutes,
+computed from a timestamp that an earlier turn had read).
+
 Fails OPEN on any parse trouble, and fires at most once per distinct message,
 so it cannot wedge a session.
 """
@@ -244,6 +251,97 @@ RX_FUTURE_REFERENCE = re.compile(
     r"re-?arm\w*|poll\w*\s+again)\b",
     re.I,
 )
+
+
+# A relative age, such as "46 minutes ago" or "an hour old".
+RX_AGE = re.compile(
+    r"\b(?P<amount>\d+(?:\.\d+)?|an?|one|two|three|a few|several)\s+"
+    r"(?P<unit>minute|min|hour|hr|day)s?\s+(?P<form>ago|old)\b",
+    re.I,
+)
+
+# "Close it once it is 14 days old" states a limit, not an age.
+RX_AGE_LIMIT = re.compile(
+    r"\b(?:at least|at most|if|once|over|than|under|unless|until|when)\b[^.!?;\n]{0,40}$",
+    re.I,
+)
+
+# Text that is quoted rather than claimed: fenced code, a code span, a
+# blockquote line, or words in double quotes.
+RX_QUOTED = re.compile(
+    r"```.*?(?:```|\Z)|`[^`\n]*`|^[ \t]*>[^\n]*|\"[^\"\n]*\"", re.S | re.M)
+
+# A date with a time of day: ISO 8601, `git log`, `ls -l`, or epoch seconds.
+RX_STAMP = re.compile(
+    r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}"
+    r"|\b[A-Z][a-z]{2} +\d{1,2} +\d{2}:\d{2}"
+    r"|\b1\d{9}\b"
+)
+# An age in days needs only the date.
+RX_DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}(?!\d)|" + RX_STAMP.pattern)
+
+
+def _turn_sources(path, turn_start):
+    """Return (outputs, prompts) of the current turn.
+
+    `outputs` lists (text, came_from_a_clock_read) for each tool result.
+    """
+    outputs, prompts, clock_ids = [], [], set()
+    for i, record in _iter_records(path):
+        if i < turn_start:
+            continue
+        role = record.get("type")
+        content = (record.get("message") or {}).get("content")
+        if content is None:
+            content = record.get("content")
+        if role in ("GENERIC", "TOOL_RESPONSE"):
+            outputs.append((content if isinstance(content, str) else "", False))
+            continue
+        if isinstance(content, str):
+            content = [{"type": "text", "text": content}]
+        for block in content if isinstance(content, list) else ():
+            if not isinstance(block, dict):
+                continue
+            kind = block.get("type")
+            if kind == "tool_use" and RX_CLOCK_READ.search(json.dumps(block.get("input") or {})):
+                clock_ids.add(block.get("id"))
+            elif kind == "tool_result":
+                outputs.append((_result_text(block) or "",
+                                block.get("tool_use_id") in clock_ids))
+            elif kind == "text" and role in ("user", "USER_INPUT"):
+                prompts.append(block.get("text") or "")
+    return outputs, prompts
+
+
+def _age_was_read(claim, outputs, prompts):
+    """Whether the turn read something that supports the age in `claim`."""
+    amount, unit = claim.group("amount"), claim.group("unit").lower()
+    # The same amount, however a script printed it: "46 min", "46m", "46 minutes".
+    same = re.compile(rf"\b{re.escape(amount)}\s*{unit[0]}(?:[a-z]*)\b", re.I)
+    for text in prompts + [text for text, _ in outputs]:
+        if RX_AGE.search(text) or same.search(text):
+            return True
+    stamp = RX_DAY if unit == "day" else RX_STAMP
+    # One stamp from `date` is the present, which is only half of an age.
+    return any(len(stamp.findall(text)) > from_clock for text, from_clock in outputs)
+
+
+def age_finding(path, turn_start, text):
+    """Describe the first relative age in `text` that this turn did not read."""
+    prose = RX_QUOTED.sub(lambda m: " " * len(m.group(0)), text)
+    claims = [m for m in RX_AGE.finditer(prose)
+              if m.group("form").lower() == "ago"
+              or not RX_AGE_LIMIT.search(prose[:m.start()])]
+    if not claims:
+        return ""
+    outputs, prompts = _turn_sources(path, turn_start)
+    for claim in claims:
+        if not _age_was_read(claim, outputs, prompts):
+            return (f"Age reminder: Your message says \"{claim.group(0)}\", and no tool "
+                    "output in this turn holds a timestamp to work that age out from. "
+                    "Read the event's own time and the clock now, and subtract, or "
+                    "state the time instead of the age.")
+    return ""
 
 
 def _claim_minutes(claim):
@@ -925,19 +1023,9 @@ def scan(path):
     return last_clock, turn_start, text, measured
 
 
-def main() -> int:
-    try:
-        payload = json.load(sys.stdin)
-        path = payload.get("transcript_path") or ""
-        last_clock, turn_start, text, measured = scan(path)
-    except Exception:
-        return 0  # fail open
-
-    if not text:
-        return 0
+def clock_finding(last_clock, turn_start, text, measured):
+    """Describe the first Pacific clock time in `text` that nobody measured."""
     hits = list(RX_CLAIM.finditer(text))
-    if not hits:
-        return 0
 
     # A `date` invocation inside this turn makes the claim measured. The
     # comparison is inclusive because the injected read arrives ON the prompt
@@ -945,7 +1033,7 @@ def main() -> int:
     # moment the turn began. Its output is not attributed back here, so there
     # is no value to check it against -- position is all this branch has.
     if last_clock >= 0 and last_clock >= turn_start:
-        return 0
+        return ""
 
     unmeasured_hit = None
     detail = ""
@@ -993,6 +1081,22 @@ def main() -> int:
             break
 
     if not unmeasured_hit:
+        return ""
+    return (f"Timestamp reminder: Your message states Pacific time \"{unmeasured_hit.group(0).strip()}\" "
+            f"and {detail}. Run 'TZ=America/Los_Angeles date \"+%Y-%m-%d %H:%M %Z\"' "
+            "fresh for recaps; cite artifacts for past times.")
+
+
+def main() -> int:
+    try:
+        payload = json.load(sys.stdin)
+        path = payload.get("transcript_path") or ""
+        last_clock, turn_start, text, measured = scan(path)
+        warning = (clock_finding(last_clock, turn_start, text, measured)
+                   or age_finding(path, turn_start, text))
+    except Exception:
+        return 0  # fail open
+    if not warning:
         return 0
 
     key = hashlib.sha256(text.encode()).hexdigest()[:16]
@@ -1011,9 +1115,7 @@ def main() -> int:
     # one that never fires. stop_notice blocks once per turn with the warning
     # as the reason the agent reads (ai-config#4796).
     # Single-line message avoids emitting multi-line "Stop says:" blocks in Claude Code.
-    print(stop_notice(payload, f"Timestamp reminder: Your message states Pacific time \"{unmeasured_hit.group(0).strip()}\" "
-            f"and {detail}. Run 'TZ=America/Los_Angeles date \"+%Y-%m-%d %H:%M %Z\"' "
-            "fresh for recaps; cite artifacts for past times.", "no-unmeasured-clock-claim"))
+    print(stop_notice(payload, warning, "no-unmeasured-clock-claim"))
     return 0
 
 

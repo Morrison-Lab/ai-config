@@ -275,6 +275,19 @@ def say(text):
 # recaps (ai-config#1917). Where a case means "a later turn", it must say so.
 NEXT_TURN = {"type": "user", "content": "and what about the other one?"}
 
+
+def output(content, command="gh api repos/o/r/issues/1/comments"):
+    """A command and its output, for the relative-age cases (ai-config#3455)."""
+    return [{"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "id": "call_age", "name": "Bash",
+                 "input": {"command": command}}]}},
+            {"type": "user", "message": {"content": [
+                {"type": "tool_result", "tool_use_id": "call_age", "content": content}]}}]
+
+
+AGE = say("A peer claimed the issue 46 minutes ago.")
+COMMENT = output("2026-09-09T11:14:02Z I am working on this")
+
 # A loaded skill body (ai-config#3860): a `type: "user"` entry with
 # `isMeta: true`, injected by the harness rather than typed by the person.
 # It carries a `text` block, so a naive turn-boundary check treats it like a
@@ -370,6 +383,38 @@ def iso_clock(stamp, date="2026-08-21"):
 
 # (events, should_fire, label)
 CASES = [
+    # --- ai-config#3455: a relative age with no timestamp read this turn ---
+    ([PROMPT, AGE], True, "#3455: an age with nothing read fires"),
+    ([PROMPT, *output("I am working on this"), AGE], True,
+     "#3455: the comment's body, read without its time, fires"),
+    ([PROMPT, *COMMENT, say("Read."), NEXT_TURN, *output("I am working on this"), AGE], True,
+     "#3455: a timestamp read in an earlier turn does not count"),
+    ([PROMPT, *output("2026-09-09 05:00 PDT", "date '+%Y-%m-%d %H:%M %Z'"), AGE], True,
+     "#3455: a clock read alone is only half of an age"),
+    ([PROMPT, hook_clock("05:00:12"), AGE], True,
+     "#3455: the injected clock reading alone is only half of an age"),
+    ([PROMPT, say("It was opened an hour ago.")], True, "#3455: 'an hour ago' fires"),
+    ([PROMPT, say("The branch is 3 days old.")], True, "#3455: 'N days old' fires"),
+    ([PROMPT, post("Claimed 46 minutes ago.")], True, "#3455: an age in a posted reply fires"),
+    ([PROMPT, *COMMENT, AGE], False, "#3455: a timestamp read this turn passes"),
+    ([PROMPT, *output("2026-09-09T11:14:02Z\n2026-09-09 05:00", "gh api x; date"), AGE], False,
+     "#3455: a clock read beside the event's own time passes"),
+    ([PROMPT, *output("Wed Sep  9 04:14:02 2026 -0700"), AGE], False,
+     "#3455: a git log date passes"),
+    ([PROMPT, *output("age: 46m"), AGE], False, "#3455: an age that a command printed passes"),
+    ([PROMPT, *output("opened about 2 hours ago"), say("Opened 2 hours ago.")], False,
+     "#3455: an age that a tool reported passes"),
+    ([PROMPT, *output("created 2026-09-06"), say("The branch is 3 days old.")], False,
+     "#3455: a date is enough for an age in days"),
+    ([PROMPT, *output("created 2026-09-06"), AGE], True,
+     "#3455: a date is not enough for an age in minutes"),
+    ([{"type": "user", "content": "I asked 46 minutes ago"}, AGE], False,
+     "#3455: repeating the user's own age passes"),
+    ([PROMPT, say("Close a draft once it is 14 days old.")], False,
+     "#3455: a limit is not an age"),
+    ([PROMPT, say("The rule bans `46 minutes ago`, and \"3 hours ago\" too.\n"
+                  "> opened 2 days ago\n")], False, "#3455: quoted text is not a claim"),
+    ([PROMPT, say("The run took 46 minutes.")], False, "#3455: a duration is not an age"),
     # --- ai-config#5075: a project thread replies only through a posting tool ---
     ([PROMPT, post("Recap: 21:30 PDT")], True, "#5075: an unmeasured time in a posted reply fires"),
     ([PROMPT, post("Recap: 21:30 PDT"), say("Done.")], True,

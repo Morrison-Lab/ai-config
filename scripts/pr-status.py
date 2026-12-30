@@ -17,8 +17,12 @@ relay and quorum rules. When no mechanical blocker remains, the next step this
 script prints is to read the listed review bodies and run that checker; it
 never prints "ready" on its own authority.
 
+It also says when the head has no automated review, and whether this session
+may start one (shared/workflow/automated-review-before-human.md). It starts
+nothing itself: the caller does, so a fan-out over many PRs stays read-only.
+
 Usage:
-    python3 scripts/pr-status.py N [-R OWNER/REPO] [--json] [--maintainer LOGIN]
+    python3 scripts/pr-status.py N [-R OWNER/REPO] [--json] [--maintainer LOGIN] [--me LOGIN]
 
 Exit codes:
     0  the status was gathered and printed (whatever the PR's state)
@@ -48,6 +52,11 @@ DECISIVE_STATES = {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}
 # heuristic; it only moves the next step to "wait", never to "ready".
 # The word boundary keeps a "preview" deploy out.
 REVIEW_RUN_RE = re.compile(r"\breview", re.IGNORECASE)
+# A comment that asks an automated reviewer to run: `/review`, `@claude review`.
+# The two comments that start a review: claude-review.yml reads `/review` only at
+# the very start, alone or before whitespace, and claude-bot.yml reads `@claude`
+# anywhere.
+REVIEW_REQUEST_RE = re.compile(r"\A/review(?:\s|\Z)|(?<![\w`])@claude\s+review\b")
 # A hex letter is required, so an all-digit Actions run id is not read as a SHA.
 # The cost is that an all-digit SHA prefix (rare) reads as `unverified`, which
 # only asks for a manual check; the run id misread as `current` would not.
@@ -110,23 +119,23 @@ def first_line(body: Optional[str]) -> str:
     return "(empty body)"
 
 
-def _load_checker():
-    """scripts/check-pr-fully-clean.py as a module, for its reviewer predicates.
-
-    Reusing its bot-login and review-marker tables keeps one definition of
-    "an automated review comment". A login prefix alone missed this repo's
-    own reviews, which gha posts as github-actions[bot].
-    """
+def _load_script(filename: str):
+    """A sibling script as a module, so its definitions are reused, not copied."""
     here = os.path.dirname(os.path.abspath(__file__))
-    sys.path.insert(0, here)
+    if here not in sys.path:
+        sys.path.insert(0, here)
     spec = importlib.util.spec_from_file_location(
-        "check_pr_fully_clean", os.path.join(here, "check-pr-fully-clean.py"))
+        filename[:-len(".py")].replace("-", "_"), os.path.join(here, filename))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-CHECKER = _load_checker()
+# Reusing the checker's bot-login and review-marker tables keeps one definition
+# of "an automated review comment". A login prefix alone missed this repo's own
+# reviews, which gha posts as github-actions[bot].
+CHECKER = _load_script("check-pr-fully-clean.py")
+SCOPE = _load_script("pr-scope.py")
 
 
 def latest_bot_review(comments: List[dict]) -> Optional[dict]:
@@ -188,6 +197,39 @@ def human_reviews_at_head(reviews: List[dict], head_sha: str) -> List[dict]:
         }
         for login, r in sorted(latest.items())
     ]
+
+
+def bot_reviews_at_head(reviews: List[dict], head_sha: str) -> List[str]:
+    """Bots (Copilot, say) with a formal, non-dismissed review on the head commit."""
+    return sorted({
+        (r.get("user") or {}).get("login") or "" for r in reviews
+        if (r.get("user") or {}).get("type") == "Bot" and r.get("commit_id") == head_sha
+        and r.get("state") != "DISMISSED"
+    })
+
+
+def review_requested_at(comments: List[dict], head_date: str, review: Optional[dict]) -> str:
+    """When a comment last asked for a review that has not come yet, or "".
+
+    The head's check runs miss part of this: a run dispatched for a fork, or for
+    a PR that edits workflows, sits on the default branch, and a finished run
+    leaves the checks shortly before its verdict comment arrives.
+    """
+    since = max(head_date, (review or {}).get("created_at") or "")
+    return max((c.get("created_at") or "" for c in comments
+                if REVIEW_REQUEST_RE.search(c.get("body") or "")
+                and (c.get("created_at") or "") > since), default="")
+
+
+def in_scope(author: str, assignees: List[str], me: List[str]) -> Optional[bool]:
+    """Whether this session may start a review on the PR; None when it cannot tell.
+
+    scripts/pr-scope.py holds the test, from shared/workflow/pr-scope.md.
+    """
+    pr = {"number": 0, "author": author, "assignees": assignees}
+    identities = {SCOPE.normalize_login(login) for login in me}
+    scoped, reason = SCOPE.classify(pr, identities, set(), set(), bool(me))
+    return None if reason == SCOPE.REASON_NO_IDENTITY else scoped
 
 
 def blocking_reviewers(reviews: List[dict]) -> List[str]:
@@ -283,6 +325,24 @@ def gh_graphql_threads(repo: str, number: int) -> Any:
                               "-F", f"name={name}", "-F", f"number={number}"])
 
 
+def has_automated_review(s: Dict[str, Any]) -> bool:
+    """Whether an automated reviewer has reviewed the head commit."""
+    return s["ai_review"]["currency"] == "current" or bool(s["bot_reviews"])
+
+
+def missing_review_step(s: Dict[str, Any]) -> str:
+    """The step when no review of the head exists and no check run is making one."""
+    if s["ai_review"]["currency"] == "unverified":
+        return "Confirm review (no verified verdict at head)"
+    if s["review_requested_at"]:
+        return f"In-flight AI review (asked for by comment at {s['review_requested_at']})"
+    if s["in_scope"] is None:
+        return "No automated review at head (scope unknown: pass --me, start nothing)"
+    if not s["in_scope"]:
+        return "No automated review at head (out of scope: report it, start nothing)"
+    return "Start the automated review (none at head)"
+
+
 def next_step(s: Dict[str, Any]) -> str:
     """The skill's Next Step, first matching row wins, in the skill's order."""
     if s["state"] == "MERGED":
@@ -305,10 +365,11 @@ def next_step(s: Dict[str, Any]) -> str:
         return f"Resolve inline threads ({threads['open']}{more} open)"
     if s["ci"]["reviewing"]:
         return f"In-flight AI review ({', '.join(s['ci']['reviewing'])})"
+    # Before pending CI: a missing review does not need to wait for the tests.
+    if not has_automated_review(s) and not s["human_reviews"]:
+        return missing_review_step(s)
     if s["ci"]["pending"]:
         return f"Wait for CI ({', '.join(s['ci']['pending'])})"
-    if s["ai_review"]["currency"] != "current" and not s["human_reviews"]:
-        return "Confirm review (no verified verdict at head)"
     return (f"Read every listed review body for findings, then run "
             f"scripts/check-pr-fully-clean.py {s['number']} -R {s['repo']}")
 
@@ -317,12 +378,16 @@ def if_clean(s: Dict[str, Any], maintainers: List[str]) -> str:
     """What follows once check-pr-fully-clean.py prints FULLY CLEAN."""
     if s["author"] in maintainers:
         return "Ready for self-merge"
+    if not has_automated_review(s):
+        # A person's own review is no substitute (automated-review-before-human.md).
+        return "Get an automated review before asking a person"
     if s["requested_reviewers"]:
         return "Ready for human review"
     return "Request human review"
 
 
-def gather(api: Api, graphql: Callable[[str, int], Any], repo: str, number: int) -> Dict[str, Any]:
+def gather(api: Api, graphql: Callable[[str, int], Any], repo: str, number: int,
+           me: Optional[List[str]] = None) -> Dict[str, Any]:
     """Every fact the status row needs, read over REST."""
     pr = api(f"repos/{repo}/pulls/{number}")
     head_sha = (pr.get("head") or {}).get("sha") or ""
@@ -335,6 +400,7 @@ def gather(api: Api, graphql: Callable[[str, int], Any], repo: str, number: int)
         "state": state,
         "draft": bool(pr.get("draft")),
         "author": (pr.get("user") or {}).get("login") or "",
+        "assignees": sorted(u.get("login") for u in pr.get("assignees") or [] if u.get("login")),
         "head_sha": head_sha,
         "head_ref": (pr.get("head") or {}).get("ref") or "",
         "base_ref": (pr.get("base") or {}).get("ref") or "",
@@ -358,6 +424,9 @@ def gather(api: Api, graphql: Callable[[str, int], Any], repo: str, number: int)
         "first_line": first_line((bot or {}).get("body")) if bot else "",
     }
     status["head_committed_at"] = head_date
+    status["review_requested_at"] = review_requested_at(comments, head_date, bot)
+    status["in_scope"] = in_scope(status["author"], status["assignees"], me or [])
+    status["bot_reviews"] = bot_reviews_at_head(reviews, head_sha)
     status["human_reviews"] = human_reviews_at_head(reviews, head_sha)
     status["blocking"] = blocking_reviewers(reviews)
     status["all_reviews"] = [
@@ -423,6 +492,16 @@ def render(s: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def invoking_user() -> List[str]:
+    """The account `gh` acts as, or [] (scope unknown) when it cannot be read."""
+    try:
+        login = (gh_api("user") or {}).get("login")
+    except StatusError as exc:
+        print(f"pr-status: scope unknown, {exc}", file=sys.stderr)
+        return []
+    return [login] if login else []
+
+
 def resolve_repo(explicit: Optional[str]) -> str:
     """OWNER/REPO from -R, else from the origin remote."""
     if explicit:
@@ -446,10 +525,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--maintainer", action="append", default=None,
                         help="login whose own PRs are self-merged once clean; repeatable "
                              "(default: the repo owner when it is a user)")
+    parser.add_argument("--me", action="append", default=None,
+                        help="login of the invoking user, for the scope test; repeatable "
+                             "(default: the account gh acts as)")
     args = parser.parse_args(argv)
     try:
         repo = resolve_repo(args.repo)
-        status = gather(gh_api, gh_graphql_threads, repo, args.number)
+        me = args.me if args.me is not None else invoking_user()
+        status = gather(gh_api, gh_graphql_threads, repo, args.number, me)
         maintainers = args.maintainer
         if maintainers is None and status["state"] == "OPEN":
             # The repo route, not users/<owner>: a cloud session may read only

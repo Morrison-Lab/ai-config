@@ -338,8 +338,8 @@ bump is sitting unflagged.
   `chores` is the bot-PR counterpart.
   Don't run `ardi` on a Dependabot PR: the one review that step 4 dispatches is enough,
   and a finding goes to step 5 rather than into commits on the bot's branch.
-- **`pr-status-all`** — read-only status of every open PR; `chores` is the
-  acting version scoped to bump PRs.
+- **`pr-status-all`** — status of every open PR, starting only a missing
+  review; `chores` is the acting version scoped to bump PRs.
 - **`clean-branches` / `cb`** — Dependabot deletes its own remote branch on
   merge, but if you checked any out locally, sweep the stragglers there.
 - **`defer-issue`** — if a major bump needs a real code change before it can

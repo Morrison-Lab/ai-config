@@ -14,8 +14,6 @@ This document records the load-bearing operational rationale, synthetic-fixture 
 
 ## 2. External Reviewer Verification (Copilot & Humans)
 
-- **Subprocess Shell Isolation (`head=` line repetition)**: In subagent fan-out and multi-step execution, environment variables do not persist across separate subagent tool invocations.
-  Repeating `head="$(gh pr view "<N>" --json headRefOid -q .headRefOid)"` inside each code block guarantees `$head` is never an empty string that silently matches no review objects (`[]`).
 - **Suppressed Low-Confidence Comments**: Copilot reviews can output "generated no new comments" in the main overview while collapsing real findings inside `<details>` blocks (verified on PR #660 review 4767752501 with 3 suppressed findings, and PR #1029 / #1031).
   Matching case-insensitively on `suppressed` in a `<summary>` element or in an ATX heading inside a collapsed `<details>` region catches these hidden findings without false-positive matching on ordinary overview prose.
   The control is ai-config#1038 review 4837572117, whose uncollapsed overview sentence reads "Aligns ARDI-family guidance on deadlocks, sweep scheduling, and suppressed Copilot findings" while its summary table contains no occurrence of the word (re-read 2026-09-04).

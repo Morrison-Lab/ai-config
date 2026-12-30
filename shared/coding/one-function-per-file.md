@@ -4,8 +4,9 @@ There are two exceptions:
 
 - A two-liner (a trivial wrapper or short helper) may be grouped with closely
   related functions in a shared file.
-- A helper of a single-purpose script, hook or test module may stay in that
-  file, as the "Scripts, hooks and test modules" bullet says.
+- A helper of a single-purpose script, hook or test module, or a test in its
+  test module, may stay in that file, as the "Scripts, hooks and test modules"
+  bullet says.
 
 This applies per-language, following that language's file-naming convention
 for the mapping between a function and its file:
@@ -21,11 +22,11 @@ for the mapping between a function and its file:
   bundling it into one that already holds unrelated functions).
 - **Scripts, hooks and test modules**: a command-line script, a hook, or a
   test module that does one job may keep the helpers only it calls.
-  A test module also keeps all its `test_*` functions.
   Move a helper to `scripts/lib/` as soon as a second file needs it.
   R code gets no such exemption
   (Ezra, 2026-12-30,
   [ai-config#2990](https://github.com/Morrison-Lab/ai-config/issues/2990)).
+  The rule never split a test module's `test_*` functions, and still does not.
   The file's own test module does not count as a second file.
   gha's `check-one-function-per-file` cannot recognize such a file,
   so where a repository runs it, put its marker in a comment above the first line of code,

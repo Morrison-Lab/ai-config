@@ -31,7 +31,7 @@ WRITE_SHRINK_MIN_BYTES.
 WARNS rather than denies (ai-config#4169 asks for "at minimum flags loudly"):
 a deliberate large deletion is legitimate and this hook cannot read intent.
 Fails OPEN: a new file (404), a lookup error, a timeout, or a missing `gh`
-never blocks; a failed lookup (not a 404) is reported as a visible note so the
+never blocks; a failed lookup (not a missing file) is reported as a visible note so the
 silence is not mistaken for a pass.
 
 After the write (PostToolUse, ai-config#4197), it reads the commit's sha from

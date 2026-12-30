@@ -127,6 +127,8 @@ check(
     "lookup failure fails open with note",
     out and "could not fully run" in text(out) and "SHRINK WARNING" not in text(out),
 )
+out = run(CREATE, {**base, "path": "a.md", "content": big(10)}, {"a.md": "NOREF"})
+check("missing branch is noted", "found no commit for b" in text(out))
 out = run(
     CREATE, {**base, "path": "a.md", "content": big(10)}, {"a.md": 9000}, gh_on_path=False
 )

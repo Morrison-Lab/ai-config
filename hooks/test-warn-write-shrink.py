@@ -31,9 +31,10 @@ with open(os.environ["STUB_LOG"], "a") as log:
     log.write(json.dumps(sys.argv[1:]) + "\\n")
 time.sleep(float(os.environ.get("STUB_SLEEP", "0")))
 sizes = json.loads(os.environ["STUB_SIZES"])
-api = sys.argv[2].split("?")[0]
+api, _, query = sys.argv[2].partition("?")
 for key, val in sizes.items():
-    if api.endswith("/contents/" + key):
+    # A key with "?ref=" answers only for that ref.
+    if (api + "?" + query if "?" in key else api).endswith("/contents/" + key):
         if val == "ERR":
             sys.stderr.write("HTTP 500 boom")
             sys.exit(1)
@@ -44,7 +45,8 @@ sys.exit(1)
 """
 
 
-def run(tool, tool_input, sizes, gh_on_path=True, extra_env=None, calls=None):
+def run(tool, tool_input, sizes, gh_on_path=True, extra_env=None, calls=None,
+        event="PreToolUse", answer=None):
     with tempfile.TemporaryDirectory() as d:
         write_fake_exe(d, "gh", STUB.replace("PYTHON", sys.executable, 1))
         env = dict(os.environ)
@@ -55,7 +57,10 @@ def run(tool, tool_input, sizes, gh_on_path=True, extra_env=None, calls=None):
         env.update(extra_env or {})
         # Absolute interpreter path, so PATH can omit the stub dir entirely.
         env["PATH"] = (d + os.pathsep if gh_on_path else "") + "/nonexistent"
-        payload = json.dumps({"tool_name": tool, "tool_input": tool_input})
+        payload = {"hook_event_name": event, "tool_name": tool, "tool_input": tool_input}
+        if answer is not None:
+            payload["tool_response"] = answer
+        payload = json.dumps(payload)
         proc = subprocess.run(
             [sys.executable, str(HOOK)],
             input=payload,
@@ -218,6 +223,74 @@ check(
 check(
     "live size 511 is ignored",
     run(CREATE, {**base, "path": "a.md", "content": big(10)}, {"a.md": 511}) is None,
+)
+
+# --- PostToolUse: the size report after the write (ai-config#4197)
+SHA = "a" * 40
+PARENT = SHA + "%5E"
+CREATED = json.dumps({"content": {"sha": "b" * 40, "size": 1}, "commit": {"sha": SHA}})
+PUSHED = json.dumps({"ref": "refs/heads/b", "object": {"type": "commit", "sha": SHA}})
+
+
+def after(tool, tool_input, answer, sizes, **kw):
+    return run(tool, tool_input, sizes, event="PostToolUse", answer=answer, **kw)
+
+
+calls = []
+one = {**base, "path": "a.md", "content": big(40000)}
+out = after(CREATE, one, CREATED, {f"a.md?ref={SHA}": 40000, f"a.md?ref={PARENT}": 187000}, calls=calls)
+check("after: old -> new reported", "a.md: 187000 -> 40000 bytes (-147000)" in text(out))
+check("after: matching size has no MISMATCH", "MISMATCH" not in text(out))
+check("after: event name echoed", out["hookSpecificOutput"]["hookEventName"] == "PostToolUse")
+check(
+    "after: reads the commit and its parent, not the branch",
+    argv_api(calls) == [f"repos/o/r/contents/a.md?ref={SHA}", f"repos/o/r/contents/a.md?ref={PARENT}"],
+)
+out = after(CREATE, one, CREATED, {f"a.md?ref={SHA}": 21, f"a.md?ref={PARENT}": 50000})
+check("after: size differs from the content sent", "MISMATCH: the call sent 40000 bytes" in text(out))
+out = after(
+    CREATE, {**base, "path": "a.md", "content": "\u00e9" * 10}, CREATED, {f"a.md?ref={SHA}": 20}
+)
+check("after: new file, counted in bytes", "a.md: new file, 20 bytes" in text(out) and "MISMATCH" not in text(out))
+two = {**base, "files": [{"path": "a.md", "content": "xx"}, {"path": "d/c.md", "content": "yyy"}]}
+two_sizes = {
+    f"a.md?ref={SHA}": 2, f"a.md?ref={PARENT}": 1, f"d/c.md?ref={SHA}": 3, f"d/c.md?ref={PARENT}": 3,
+}
+for shape, answer in {
+    "text": PUSHED,
+    "content parts": [{"type": "text", "text": PUSHED}],
+    "wrapped parts": {"content": [{"type": "text", "text": PUSHED}]},
+    "object": json.loads(PUSHED),
+}.items():
+    got = text(after(PUSH, two, answer, two_sizes))
+    check(
+        f"after: push_files answer as {shape}",
+        "a.md: 1 -> 2 bytes (+1)" in got and "d/c.md: 3 -> 3 bytes (+0)" in got,
+    )
+calls = []
+out = after(CREATE, one, "failed to create/update file: 409", {}, calls=calls)
+check("after: an answer with no commit says so", "names no commit" in text(out) and not calls)
+blob_only = json.dumps({"content": {"sha": "b" * 40}})
+check("after: a blob sha is not a commit", "names no commit" in text(after(CREATE, one, blob_only, {})))
+check("after: missing answer says so", "names no commit" in text(after(CREATE, one, None, {})))
+out = after(CREATE, one, CREATED, {f"a.md?ref={SHA}": 40000, f"a.md?ref={PARENT}": "ERR"})
+check(
+    "after: a failed parent lookup is not a new file",
+    "lookup failed" in text(out) and "new file" not in text(out),
+)
+out = after(CREATE, one, CREATED, {})
+check("after: file absent at the commit is noted", "not found at the new commit" in text(out))
+calls = []
+out = after(PUSH, two, PUSHED, two_sizes, extra_env={"WRITE_SHRINK_MAX_LOOKUPS": "2"}, calls=calls)
+check(
+    "after: the lookup cap covers both reads of a file",
+    len(calls) == 2 and "only the first 1 of 2 files were checked" in text(out),
+)
+out = after(PUSH, two, PUSHED, two_sizes, extra_env={"WRITE_SHRINK_BUDGET": "0"})
+check("after: exhausted budget is noted", "a.md: time budget exhausted" in text(out))
+check(
+    "after: other tool ignored",
+    after("mcp__github__get_file_contents", one, CREATED, {f"a.md?ref={SHA}": 1}) is None,
 )
 
 sys.exit(1 if failures else 0)

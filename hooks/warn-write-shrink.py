@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse guard: warn when a GitHub MCP file write would shrink a file.
+"""PreToolUse, PostToolUse: check the size of a whole-file GitHub MCP write.
 
 `mcp__github__create_or_update_file` and `mcp__github__push_files` have no
 patch mode: every call replaces a file's WHOLE content. A write can therefore
@@ -11,8 +11,8 @@ several compaction cycles before anyone noticed. The size checks in
 memories/github-mcp-tools.md compare against the intended source, which a
 partial reconstruction passes.
 
-For each file write this hook fetches the live size of the path on the target
-branch (`gh api repos/O/R/contents/PATH?ref=BRANCH`) and compares it with the
+Before the write (PreToolUse), for each file this hook fetches the live size of
+the path on the target branch (`gh api repos/O/R/contents/PATH?ref=BRANCH`) and compares it with the
 byte length of the new `content` (plaintext for both tools).
 
 Thresholds (module constants, env-overridable). A write is flagged when the
@@ -34,13 +34,17 @@ Fails OPEN: a new file (404), a lookup error, a timeout, or a missing `gh`
 never blocks; a failed lookup (not a 404) is reported as a visible note so the
 silence is not mistaken for a pass.
 
-NOT done: item 4 of the issue (re-fetch and report the size delta after the
-write). It needs a PostToolUse hook that re-derives the target from the tool
-response; left to a follow-up so this PR stays small.
+After the write (PostToolUse, ai-config#4197), it reads the commit's sha from
+the tool's answer, fetches each file's size at that commit and at its parent,
+and reports `old -> new bytes`. Reading at the commit, not the branch, keeps a
+later push out of the numbers. It says MISMATCH when the committed size differs
+from the size of the `content` sent. When the answer names no commit, it says
+that it could not check, and reports no size.
 """
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -54,6 +58,9 @@ LOOKUP_TIMEOUT = 8
 # MAX_LOOKUPS x LOOKUP_TIMEOUT could reach 96 s and the harness would kill the
 # hook silently. Env-overridable (WRITE_SHRINK_BUDGET, WRITE_SHRINK_MAX_LOOKUPS).
 TOTAL_BUDGET = 40.0
+
+
+_SHA = re.compile(r"[0-9a-f]{40}")
 
 
 def _num(name, default, cast):
@@ -120,6 +127,88 @@ def shrunk(live, new, t):
     return live > t["large_bytes"] and drop > t["large_ratio"]
 
 
+def commit_sha(answer):
+    """The new commit's sha in either tool's answer, or None.
+
+    create_or_update_file answers {"content": {...}, "commit": {"sha": ...}} and
+    push_files answers the moved ref, {"object": {"sha": ...}}. The harness hands
+    over that JSON as text, alone or inside MCP content parts.
+    """
+    if isinstance(answer, str):
+        try:
+            answer = json.loads(answer)
+        except ValueError:
+            return None
+    if isinstance(answer, list):
+        return next((sha for sha in map(commit_sha, answer) if sha), None)
+    if not isinstance(answer, dict):
+        return None
+    for key in ("commit", "object"):
+        part = answer.get(key)
+        sha = part.get("sha") if isinstance(part, dict) else None
+        if isinstance(sha, str) and _SHA.fullmatch(sha):
+            return sha
+    # MCP wrappers: {"content": [parts]} and {"type": "text", "text": "<json>"}.
+    return commit_sha(answer.get("text")) or commit_sha(answer.get("content"))
+
+
+def size_line(path, old, new, sent):
+    """One file's report: its size before and after the commit."""
+    if old is None:
+        line = f"- {path}: new file, {new} bytes"
+    else:
+        line = f"- {path}: {old} -> {new} bytes ({new - old:+d})"
+    if new != sent:
+        line += f"; MISMATCH: the call sent {sent} bytes"
+    return line
+
+
+def sizes_around(owner, repo, path, sha, deadline):
+    """(size at the commit, size at its parent, note); a note means no sizes."""
+    sizes = []
+    for ref in (sha, sha + "^"):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None, None, f"{path}: time budget exhausted"
+        size, note = live_size(owner, repo, path, ref, min(LOOKUP_TIMEOUT, remaining))
+        if note:
+            return None, None, note
+        sizes.append(size)
+    if sizes[0] is None:
+        return None, None, f"{path}: not found at the new commit"
+    return sizes[0], sizes[1], None
+
+
+def report_after(tool, inp, answer):
+    """The text that reports each written file's size, or "" when none was sent."""
+    items = list(writes(tool, inp))
+    if not items:
+        return ""
+    sha = commit_sha(answer)
+    if not sha:
+        return ("Write size check could not run: the tool's answer names no commit. "
+                "Confirm that the write landed, and compare its size with the source.")
+    deadline = time.monotonic() + _num("WRITE_SHRINK_BUDGET", TOTAL_BUDGET, float)
+    # Each file takes two lookups.
+    most = max(1, _num("WRITE_SHRINK_MAX_LOOKUPS", MAX_LOOKUPS, int) // 2)
+    lines, notes = [], []
+    for path, content in items[:most]:
+        new, old, note = sizes_around(inp["owner"], inp["repo"], path, sha, deadline)
+        if note:
+            notes.append(note)
+        else:
+            lines.append(size_line(path, old, new, len(content.encode("utf-8"))))
+    if len(items) > most:
+        notes.append(f"only the first {most} of {len(items)} files were checked")
+    parts = []
+    if lines:
+        parts.append(f"Size on GitHub before and after commit {sha[:12]}:\n"
+                     + "\n".join(lines))
+    if notes:
+        parts.append("Write size check could not fully run: " + "; ".join(notes))
+    return "\n\n".join(parts)
+
+
 def main():
     try:
         payload = json.load(sys.stdin)
@@ -132,6 +221,15 @@ def main():
     inp = inp if isinstance(inp, dict) else {}
     owner, repo = inp.get("owner"), inp.get("repo")
     if not (isinstance(owner, str) and isinstance(repo, str)):
+        return 0
+    if payload.get("hook_event_name") == "PostToolUse":
+        try:
+            text = report_after(tool, inp, payload.get("tool_response"))
+        except Exception as exc:
+            text = f"Write size check aborted ({type(exc).__name__})"
+        if text:
+            print(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PostToolUse", "additionalContext": text}}))
         return 0
     branch = inp.get("branch") if isinstance(inp.get("branch"), str) else None
     t = thresholds()

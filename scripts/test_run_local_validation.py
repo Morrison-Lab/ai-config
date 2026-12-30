@@ -1083,6 +1083,49 @@ def test_a_clean_full_run_leaves_a_stamp():
         git("commit", "-q", "-m", "bad")
         run()
         check("a failing run does not cover HEAD", not covers(repo))
+        failed = rlv.validation_stamp.failed_steps_at_head
+        check("a failing run records the step that failed (ai-config#7783)",
+              failed(repo) == ["Has no bad file"])
+        rlv.validation_stamp.path(repo, rlv.validation_stamp.FAILURE_NAME).unlink()
+        (repo / "scratch").write_text("x", encoding="utf-8")
+        run()
+        check("an untracked file does not hide a failure of HEAD", failed(repo) == ["Has no bad file"])
+        (repo / "scratch").unlink()
+        run("--skip", "Has no bad file")
+        check("a passing run that skipped the step keeps the failure", bool(failed(repo)))
+        git("rm", "-q", "bad")
+        git("commit", "-q", "-m", "fix")
+        check("the failure is not held against later content", failed(repo) == [])
+        for how in ([], ["--only", "Has no bad file"]):
+            rlv.validation_stamp.write_outcomes(
+                repo, rlv.validation_stamp.tree(repo), {"Has no bad file": False})
+            run(*how)
+            check(f"a run {how} that passes the step clears its failure", failed(repo) == [])
+        (repo / "bad").write_text("x", encoding="utf-8")
+        run("--in-place")
+        check("a failing --in-place run is not held against HEAD", failed(repo) == [])
+        (repo / "bad").unlink()
+        (repo / "new").unlink()
+        (repo / "bad").mkdir()
+        (repo / "bad" / "file").write_text("x", encoding="utf-8")
+        check("the edited checkout fails", run() == 1)
+        check("a failing run with a tracked file edited is not held against HEAD", failed(repo) == [])
+        git("reset", "-q", "--hard")
+        real_step = rlv.run_step
+
+        def commit_during_step(*_args, **_kwargs):
+            (repo / "late").write_text("x", encoding="utf-8")
+            git("add", "late")
+            git("commit", "-q", "-m", "late")
+            return 1
+
+        rlv.run_step = commit_during_step
+        try:
+            run()
+        finally:
+            rlv.run_step = real_step
+        check("a commit made during a failing run does not inherit the failure",
+              (repo / "late").exists() and failed(repo) == [])
 
 
 def main():

@@ -111,12 +111,17 @@ Never pass `--skip` for the test suites to save time:
 a changed hook or script can break a test file the branch does not touch (ai-config#6413).
 `hooks/warn-partial-validation-before-push.py` notes a push whose commit no clean run of `run-local-validation.py` covers (ai-config#3533).
 It reads the stamp that script leaves in the worktree's Git directory, so a slice, a failed run, a run in another worktree and a run from before the last commit do not count (ai-config#3698, ai-config#5428).
+`hooks/no-unvalidated-hook-push.py` denies a push of content on which a step failed and has not passed since (ai-config#7783).
+When the cause was outside the commit, such as a missing package, a passing `--only REGEX` run of that step clears it.
 Any non-zero row is a red CI job waiting to happen: fix it before pushing,
 per [`fully-clean`](../../shared/workflow/fully-clean.md).
 (ai-config#1940, #1262.)
 `hooks/no-push-with-personal-identifiers.py` runs `scripts/check-personal-identifiers.py` on the push itself and denies it while a shared file names a lab machine, home path or maintainer account (ai-config#5187).
 
 - **Do:** read the run's closing summary count, and account for every failed step by name before pushing (each step's rc is in the run's table).
+- **Do:** make the run the last command of its call, so that the call's exit code is the run's.
+- **Don't:** end the call in `; echo exit=$?` and take a background task's "exit code 0" as a pass.
+  That 0 is `echo`'s, and [#7776](https://github.com/Morrison-Lab/ai-config/pull/7776) was pushed with a failed step that way (2026-12-30).
 - **Don't:** grep the output for one marker such as `FAIL:` and treat its absence as a pass.
   Failures print in several shapes (`FAIL:`, `error:`, a nonzero rc), and a 6,000-line run hid a second failed step this way ([#4227](https://github.com/Morrison-Lab/ai-config/issues/4227)).
 

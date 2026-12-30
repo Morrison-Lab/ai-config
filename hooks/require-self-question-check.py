@@ -46,6 +46,14 @@ colon, "with" or "as" right after the failure) and the failure is not under an
 "if". Ezra had to ask why three times that day. Only the cause is checked: why it
 was not prevented, and what prevents it now, are prose the reviewer reads.
 
+It treats a correction or a `cai:` the same way (ai-config#7775: "anytime you get
+an idea or correction from any other source, ask yourself 'why didn't I think of
+that already?'"). When the user's words hold no question but match the correction
+matcher of remind-encode-user-correction.py, it records the correction, and the
+post owes "Should I have thought of this myself?" in the same form. An idea given
+as a plain instruction carries no such wording, so the reviewer covers it, as it
+covers ideas and corrections from reviewers, CI, hooks, other threads and documents.
+
 A terminal reply is not a tool call, so there only the reminder and the reviewer
 apply. Whether the Yes or No is honest is the reviewer's to judge.
 ALLOW_NO_SELF_QUESTION_CHECK=1 overrides. Fails open on a missing helper or an
@@ -157,6 +165,8 @@ YES_FORM = ("Should I have asked myself this?\nYes: <the sign I missed>.\nI will
             "I <added, changed or requested> <what> in [<the name of the rule, check or issue>](<link>).\n"
             "<That rule, hook, check or issue> will <do what: how it raises the question>.\n<It works now, or what it still waits for>.")
 FORM = f"{NO_FORM}\n\nor, with Partly in place of Yes where it fits,\n\n{YES_FORM}"
+# A correction or an idea is not a question, so its check names thinking of it.
+THOUGHT_FORM = FORM.replace("Should I have asked myself this?", "Should I have thought of this myself?")
 # The texts live in hooks/messages/ (shared/coding/prose-in-files.md).
 MESSAGES = os.path.join(HERE, "messages", "require-self-question-check-{name}.md")
 FALLBACK = "In the reply that answers the user's question, say:\n\n{form}\n\nWhen you report a failure, say what caused it."
@@ -333,8 +343,12 @@ def on_prompt(payload, status, correction):
     """Record a question and return the reminder, or None."""
     words = users_words(str(payload.get("prompt") or ""), correction.typed_text)
     question = asked(words, status.REQUEST)
+    kind = "question"
     if not question:
-        return None
+        found = correction.MATCHER.search(words)
+        if not found:
+            return None
+        question, kind = " ".join(found.group(0).split()), "correction"
     from transcript_meta import is_project_session
     path = owed_path(payload) if is_project_session() else ""
     if path:
@@ -342,10 +356,28 @@ def on_prompt(payload, status, correction):
         try:
             os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
             with open(path, "w", encoding="utf-8", opener=private_opener) as fh:
-                fh.write(question[:200])
+                json.dump({"kind": kind, "text": question[:200]}, fh)
         except OSError as exc:
             print(f"require-self-question-check: {exc}; only reminding", file=sys.stderr)
+    if kind == "correction":
+        return message("remind-correction", form=THOUGHT_FORM, said=question)
     return message("remind")
+
+
+def read_owed(path):
+    """What the user said that is owed a check, and whether it was a question or a correction.
+
+    A record written before ai-config#7775 holds the question's text alone.
+    """
+    with open(path, encoding="utf-8") as fh:
+        raw = fh.read()
+    try:
+        owed = json.loads(raw)
+    except ValueError:
+        return raw, "question"
+    if not isinstance(owed, dict):
+        return raw, "question"
+    return str(owed.get("text") or ""), str(owed.get("kind") or "question")
 
 
 def on_post(payload, correction):
@@ -369,9 +401,10 @@ def on_post(payload, correction):
         return None
     elif kind == "progress" or (kind == "needs_you" and re.search(r"\?(?=[\s*_)]|$)", CHECK.sub(" ", prose))):
         return None
-    with open(path, encoding="utf-8") as fh:
-        question = fh.read()
-    return deny(message("deny", question=question, problem=problem))
+    said, owed = read_owed(path)
+    if owed == "correction":
+        return deny(message("deny-correction", said=said, problem=problem, form=THOUGHT_FORM))
+    return deny(message("deny", question=said, problem=problem))
 
 
 def after_post(payload):

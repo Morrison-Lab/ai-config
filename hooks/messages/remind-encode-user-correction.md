@@ -2,7 +2,8 @@
 or says they have had to repeat themselves ("{quote}").
 The user should never have to say this twice,
 in this session or any other project.
-Fix the instance they pointed at, then, in this same turn:
+Fix the instance they pointed at, then, in this same turn,
+ask yourself "why didn't I think of that already?" and act on the answer (shared/workflow/ask-it-yourself-first.md):
 0. Take the whole class, unasked: correct anything false you told the user,
    and look for the same mistake in other repositories, file types and routes
    (shared/workflow/layer-every-correction.md, "When a mistake is caught").

@@ -48,6 +48,10 @@ YES = (BARE + "\n**Should I have asked myself this?** Yes: the refusal was a sig
 OLD_YES = (BARE + ASKED + "Yes: the refusal was a sign.\nNext time a call is refused, I ask what should have told me, "
            "in [#1](https://github.com/o/r/pull/1).")
 YES_NO_LINK = BARE + ASKED + "Yes: I will be more careful from now on."
+# A correction and a cai: from Ezra hold no question, and owe the same check (ai-config#7775).
+CAI = wake("cai: always link the thread beside a PR")
+KEEP = wake("you keep forgetting to link the thread")
+THOUGHT = "\nShould I have thought of this myself? "
 
 # A stub `gh` on PATH answers for these pull requests of o/r and refuses the rest, so no case reaches GitHub.
 PULL_FILES = {"1": ["chapters/a.qmd", "AUTHORING.md"], "2": ["chapters/a.qmd", "latex-macros"],
@@ -79,6 +83,16 @@ PR = "https://github.com/o/r/pull/"
 # tool, and a fourth another event.
 CASES = [
     ("an answer with no check denies", [WHY], BARE, True, {}),
+    ("a cai: with no check denies", [CAI], BARE, True, {}),
+    ("a correction with no check denies", [KEEP], BARE, True, {}),
+    ("a correction answered with a No passes", [KEEP], BARE + THOUGHT + "No: only you knew that link was wanted.", False, {}),
+    ("a correction answered in the question's form passes", [CAI], NO, False, {}),
+    ("a correction answered with a Yes and its link passes", [CAI],
+     YES.replace("Should I have asked myself this?", "Should I have thought of this myself?"), False, {}),
+    ("a correction answered with a Yes and no link denies", [CAI], BARE + THOUGHT + "Yes: I will be more careful.", True, {}),
+    ("a correction, then a progress post, keeps it owed", [CAI, ("Looking.", "progress")], BARE, True, {}),
+    ("a correction from a coordinator owes nothing", [COORDINATOR.replace("Can this be folded in?", "cai: link it")],
+     BARE, False, {}),
     ("a question with no question mark denies", [WHERE], BARE, True, {}),
     ("a CI wake keeps it owed", [WHY, CI], BARE, True, {}),
     ("a coordinator's message keeps it owed", [WHY, COORDINATOR], BARE, True, {}),
@@ -374,6 +388,13 @@ def run_cases():
         open(blocked, "w", encoding="utf-8").close()
         results.append(("a record that cannot be written still reminds",
                         "Should I have asked myself this?" in run(prompt(WHY), blocked, True)))
+        reminded = run(prompt("cai: always link the thread beside a PR"), folder, False)
+        results.append(("a terminal cai: gets the thought-of reminder", "Should I have thought of this myself?" in reminded))
+        legacy = os.path.join(folder, "legacy.question")
+        with open(legacy, "w", encoding="utf-8") as fh:
+            fh.write("Why did it fail?")
+        results.append(("a record from before #7775 reads as a question",
+                        hook.read_owed(legacy) == ("Why did it fail?", "question")))
         results.append(("bad input fails open", run("not json", folder, False) == ""))
         nameless = {**post(BARE, event="PreToolUse"), "session_id": ""}
         results.append(("no session id fails open", run(nameless, folder, True) == ""))

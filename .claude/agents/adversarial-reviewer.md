@@ -569,6 +569,10 @@ Flag also a message that reports a refusal, failure, delay or mistake, in any wo
 Judge the reason yourself; do not report `hooks/require-self-question-check.py`'s verdict as your finding.
 See [`ask-it-yourself-first`](../../shared/workflow/ask-it-yourself-first.md) ([ai-config#7723](https://github.com/Morrison-Lab/ai-config/issues/7723)).
 
+The same check applies to an idea or correction the agent took up from anyone else ([ai-config#7775](https://github.com/Morrison-Lab/ai-config/issues/7775)).
+Flag a transcript where the agent acted on a user's correction or idea, a reviewer's finding, a failed check, a hook's warning or denial, another thread's suggestion or a document's better approach, and never said why it had not thought of it first.
+Flag a Yes to "Should I have thought of this myself?" that changes no rule, check or skill and files no issue, as for a question.
+
 ## Replies that pack sentences onto a line
 
 On a transcript or reply draft a person reads in a chat (a project thread or project chat post, a Claude Code reply, an edit of an earlier post), check that each sentence starts on a new line.

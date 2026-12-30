@@ -1,6 +1,7 @@
 # Say whether you should have asked the question yourself
 
 Every answer to a user's question says whether you should have asked it yourself and, if so, what will make you ask that kind from now on.
+Every idea or correction you take up from anyone else gets the same check ([below](#ask-it-of-every-idea-or-correction-whoever-it-comes-from)).
 A message that reports a failure gives its cause before the user has to ask.
 
 Ezra, 2026-12-28 ([#7723](https://github.com/Morrison-Lab/ai-config/issues/7723)):
@@ -85,6 +86,40 @@ A new session does not remember a promise, so a Yes needs something that will ra
 - **Don't:** answer No to avoid the work, or Yes to sound humble.
 - **Don't:** put the check before the answer.
 
+## Ask it of every idea or correction, whoever it comes from
+
+A question is one kind of outside idea.
+A correction, a suggestion and a new rule are others, and they show a missed check just as well.
+Ezra, 2026-12-30 ([#7775](https://github.com/Morrison-Lab/ai-config/issues/7775)):
+
+> cai: anytime you get an idea or correction from any other source, ask yourself "why didn't I think of that already?" and improve yourself according to the answer
+
+The source does not matter:
+
+- the user, in a message, a review comment or a `cai:`;
+- a reviewer, human or model, in a finding you accept;
+- a CI check that fails, or a hook that warns or denies;
+- another thread, the coordinator or a subagent;
+- a document, a web page or another repository that does it better.
+
+Ask "why didn't I think of that already?" the moment you take the idea up, and decide as in [How to decide](#how-to-decide).
+A Yes owes the same work as a Yes to a question: write the general question, name its moment, and put it where the next session meets it, in the same turn ([How to ask it yourself from now on](#how-to-ask-it-yourself-from-now-on)).
+"Improve yourself" means that change, not a sentence saying you will.
+
+Write the answer where the idea arrived:
+
+- In a reply to the user, add the check in the form above, with "Should I have thought of this myself?" as its first line.
+- On a pull request, put it in the reply to the finding, beside the fix.
+- For a check or hook, put it in the commit or the report that fixes what it caught.
+- For an idea from a thread or a document, put it in the report that uses the idea.
+
+[`learn-from-review-findings`](learn-from-review-findings.md) and [`layer-every-correction`](layer-every-correction.md) say what else an accepted finding and a correction owe.
+This question comes first, because its answer says which rule or check failed to raise the idea.
+
+- **Do:** on a failed CI check, ask why your own pre-push run did not catch it, and fix the run as well as the line.
+- **Do:** when another repository's design is better than yours, ask why you did not look there first ([`research-before-asking`](research-before-asking.md), [`dont-reinvent-wheel`](../principles/dont-reinvent-wheel.md)).
+- **Don't:** take a reviewer's idea, fix the line, and resolve the thread with no answer to why you missed it.
+
 ## Ask before you post, so that the user does not have to
 
 The check above comes after the user has already had to ask.
@@ -110,6 +145,11 @@ A message with the three answers would have needed none of them.
 ## What enforces it
 
 `hooks/require-self-question-check.py` reminds the agent when the user's message asks a question.
+It does the same when the message holds no question but reads as a correction or a `cai:`, by the matcher of `hooks/remind-encode-user-correction.py`.
+The check it then asks for opens "Should I have thought of this myself?"
+([#7775](https://github.com/Morrison-Lab/ai-config/issues/7775)).
+An idea given as a plain instruction has no such wording, so the reviewer covers it.
+`hooks/remind-learn-from-review.py` asks the question of a review finding you accepted, and the reviewer covers the other sources.
 It reads wording, and no list of wordings is complete, so it misses some questions ("can you confirm whether CI passed?") and takes some instructions for questions ("can you fix why it fails?").
 The rule still covers the ones it misses, and an instruction it catches costs one unneeded No.
 In a project thread it then denies each post until one holds a complete check, and a Yes needs its link in the same paragraph.

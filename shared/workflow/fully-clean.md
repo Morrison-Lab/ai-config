@@ -1092,7 +1092,8 @@ A session claims a review with `scripts/review-claim.py`, and the claim ends whe
   `python3 scripts/review-claim.py start <N> -R <owner>/<repo> --by "<reviewer>"`.
 - **Do:** run `review-claim.py done` when a claimed review ends with no comment, such as a reviewer that failed.
 - **Don't:** merge on your own clean review while the checker names another review as running.
-- **Don't:** end a claim that another session made; wait for its result or for the time that the checker prints.
+- **Don't:** end a claim that another session made;
+  wait for its result or for the time that the checker prints.
 
 ## An open prerequisite blocks
 

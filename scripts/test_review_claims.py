@@ -77,6 +77,8 @@ check("a marker in a code fence claims nothing",
       held(comment(f"```\n{rc.claim_marker(ID, HEAD)}\n```\n")) == [])
 check("a done marker in a code fence ends nothing",
       held(comment(START), comment(f"```\n{rc.done_marker(ID)}\n```\n")) == [ID])
+check("nor does one in a fence that never closes",
+      held(comment(START), comment(f"```text\n{rc.done_marker(ID)}\n")) == [ID])
 check("CRLF line ends are read",
       held(comment(START.replace("\n", "\r\n"))) == [ID])
 check("two claims both hold, oldest first",

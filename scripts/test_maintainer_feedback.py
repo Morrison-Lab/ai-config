@@ -230,6 +230,7 @@ class TestParityWithTheHook(unittest.TestCase):
         self.assertEqual(lib.EXEMPT_RE.pattern, hook.MAINTAINER_FEEDBACK_EXEMPT_RE.pattern)
         self.assertEqual(lib.AGENT_AUTHORSHIP_RE.pattern, hook.AGENT_AUTHORSHIP_RE.pattern)
         self.assertEqual(lib.AGENT_REPLY_RE.pattern, hook.AGENT_REPLY_RE.pattern)
+        self.assertEqual(lib.REVIEW_COMMENT_RE.pattern, hook.REVIEW_COMMENT_RE.pattern)
 
 
 class TestCheckerGate(unittest.TestCase):

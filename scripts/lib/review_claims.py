@@ -68,8 +68,8 @@ def _trusted(comment: Comment) -> bool:
 
 
 def _text(comment: Comment) -> str:
-    """The body without its fenced code blocks."""
-    return strip_fences(comment.body or "")
+    """The body without its fenced code blocks; an unclosed fence runs to the end, as on GitHub."""
+    return strip_fences(comment.body or "", swallow_unclosed=True)
 
 
 def _utc(stamp: str) -> datetime:

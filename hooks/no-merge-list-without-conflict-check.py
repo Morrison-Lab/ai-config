@@ -71,12 +71,10 @@ TOOL_RX = re.compile(
     r"|message_coordinator|message_thread)$"
 )
 # A line that opens a merge list: a "Merge order" heading or lead-in, or a
-# line about merging or readiness that ends in a colon before its list, or one
-# that says the PRs listed after it merge in any order.
+# line about merging or readiness that ends in a colon before its list.
 LIST_LEAD_RX = re.compile(
     r"^[ \t]*(?:#{1,6}[ \t]*)?\W*[ \t]*merge[ -](?:order|list|sequence)\b"
-    r"|\b(?:ready|mwc|merge word|to merge|for merge|mergeable)\b[^\n]*:[ \t]*$"
-    r"|\bmerge\b[^\n]*\bin (?:any|either) order\b[^\n]*$",
+    r"|\b(?:ready|mwc|merge word|to merge|for merge|mergeable)\b[^\n]*:[ \t]*$",
     re.I | re.M,
 )
 LIST_ITEM_RX = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+\S|\|)")
@@ -88,9 +86,10 @@ GROUP_RX = re.compile(
 )
 # A claim that the order is free, or that the PRs share nothing (ai-config#1533).
 # "Disjoint" counts as a predicate or before a word for files, since course
-# text also has disjoint events.
+# text also has disjoint events, and "in any order" after a word for merging,
+# since tests also run in any order.
 FREE_ORDER_RX = re.compile(
-    r"\bin (?:any|either) order\b"
+    r"\b(?:merge[ds]?|land|go in)\b[^\n]{0,400}?\bin (?:any|either) order\b"
     r"|\b(?:any|either) order (?:is|works|will)\b"
     r"|\bno (?:merge[- ]order|ordering) constraints?\b"
     r"|\border (?:does not|doesn't) matter\b"
@@ -104,7 +103,7 @@ FREE_ORDER_RX = re.compile(
 NO_CONFLICT_RX = re.compile(
     r"\b(?:do not|don't|does not|doesn't|cannot|can't) conflict\b"
     r"(?!\s+with\b(?!\s+(?:(?:\S+ or )?each other|one another|the other"
-    r"|(?:PR |pull request )?\S*#\d|https://)))",
+    r"|(?:PR |pull request )?\S*#\d|https://\S*/pull/\d)))",
     re.I,
 )
 # Words earlier in the same clause that deny the claim or ask about it.
@@ -228,14 +227,11 @@ def listed_prs(text, sib):
         after = prose[block_end:].lstrip("\n").split("\n\n", 1)[0]
         if CONFLICTS_UNVERIFIED_RX.search("\n".join([head, *items, after])):
             continue
-        refs |= sib.claim_refs(head)
-        for item in items:
-            # An item names one PR; later refs on its line are notes about it.
-            first = sib.REF_RX.search(item)
-            if first:
-                refs |= sib.claim_refs(item[first.start():first.end()])
+        refs |= sib.claim_refs(head) | _item_refs(items, sib)
     free = [m for rx in (FREE_ORDER_RX, NO_CONFLICT_RX) for m in rx.finditer(prose)
-            if _claims_free_order(prose, m.start())]
+            if _claims_free_order(prose, m)]
+    for m in free:  # "Merge these in any order", then the list
+        refs |= _item_refs(_list_block(prose, m.start())[1], sib)
     for m in [*GROUP_RX.finditer(prose), *free]:
         if sib._negated(prose, m.start()):
             continue
@@ -245,10 +241,18 @@ def listed_prs(text, sib):
     return refs
 
 
-def _claims_free_order(prose, start):
-    """Whether the clause up to `start` neither denies the claim nor asks about it."""
-    clause = re.split(r"[.!?,;:\n]", prose[:start])[-1]
-    return not NOT_CLAIMED_RX.search(clause)
+def _claims_free_order(prose, match):
+    """Whether the sentence is no question, and the clause up to `match` neither
+    denies the claim nor asks about it. A dot inside a URL ends no clause."""
+    clause = re.split(r"[.!?,;:](?=\s)|\n", prose[:match.start()])[-1]
+    asks = re.match(r"[^\n.!?]*\?(?=\s|$)", prose[match.end():])
+    return not asks and not NOT_CLAIMED_RX.search(clause)
+
+
+def _item_refs(items, sib):
+    """The PR each list item names; later refs on its line are notes about it."""
+    firsts = [m for m in map(sib.REF_RX.search, items) if m]
+    return set().union(*(sib.claim_refs(m.group()) for m in firsts))
 
 
 def _distinct(refs):

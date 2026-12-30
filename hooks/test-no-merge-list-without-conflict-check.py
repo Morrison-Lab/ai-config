@@ -222,6 +222,17 @@ CASES = [
      "lds#3501 and lds#3502 cannot be merged in any order.", (), False, {}),
     ("an open question about the pair passes",
      "I have not checked whether lds#3501 and lds#3502 are disjoint.", (), False, {}),
+    ("an open question about two linked PRs passes",
+     "I have not checked whether [lds#3501](https://github.com/Morrison-Lab/lds/pull/3501) and "
+     "[lds#3502](https://github.com/Morrison-Lab/lds/pull/3502) are disjoint.", (), False, {}),
+    ("'do not merge in any order' passes",
+     "Do not merge lds#3501 and lds#3502 in any order.", (), False, {}),
+    ("a question passes", "Can I merge lds#3501 and lds#3502 in any order?", (), False, {}),
+    ("no conflict with a linked main passes",
+     "lds#3501 and lds#3502 do not conflict with "
+     "[main](https://github.com/Morrison-Lab/lds/tree/main).", (), False, {}),
+    ("tests that run in any order pass",
+     "lds#3501 and lds#3502: the tests pass in any order.", (), False, {}),
     ("a plan to check the pair passes",
      "I will check that lds#3501 and lds#3502 do not conflict.", (), False, {}),
     ("disjoint events in course text pass", "lds#3501 and lds#3502 define disjoint events.", (), False, {}),

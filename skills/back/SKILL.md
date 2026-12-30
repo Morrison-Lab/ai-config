@@ -25,12 +25,16 @@ the exact wording `away` documents.
 - "back", "I'm back", "I'm back now"
 - "stop away mode", "end away mode", "cancel away", "turn off away"
 - "ask me again", "you can ask me questions again"
+- Any of these also ends a [`daytbs`](../daytb/SKILL.md) grant, whether or not `away` was active.
 
 ## Procedure
 
-1. **Check whether `away` is actually active this session.** If it was
-   never granted (or was already revoked), say so in one line and stop —
-   nothing to cancel, no decision log to show.
+1. **Check whether `away` or `daytbs` is active this session.**
+   For `daytbs`, say in one line that it has ended.
+   It kept no log, because each choice was reported as it was made.
+   Go on to step 2 only if `away` is active too.
+   If neither was granted (or both were already revoked), say so in one line and stop:
+   there is nothing to cancel and no decision log to show.
 2. **Revoke the grant immediately.** From this point on, a judgment call
    that `away` would have resolved unattended goes back to being a normal
    blocking question (or an `AskUserQuestion` prompt), exactly as if `away`
@@ -48,10 +52,10 @@ the exact wording `away` documents.
    `prompt-me`/`prompt-me-all` if there are enough of them that a single
    inline recap would be unwieldy.
 5. **Leave `mwc` (or any other separately-granted permission) untouched.**
-   `back` only cancels `away`'s question-suppression grant. If the user
-   also wants to revoke merge authority or another standing permission
-   granted separately this session, that needs its own explicit phrase
-   (`mwc`'s own "stop merging on your own") — don't silently bundle it in.
+   `back` only cancels the two grants that suppress questions, `away` and `daytbs`.
+   If the user also wants to revoke merge authority or another standing permission granted separately this session,
+   that needs its own explicit phrase (`mwc`'s own "stop merging on your own").
+   Don't silently bundle it in.
 
 ## Relationship to other skills
 

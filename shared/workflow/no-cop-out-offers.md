@@ -19,7 +19,7 @@ What decides it is whether the action was **already authorized**:
 
 - a standing instruction covers it (`pr-on-claim` opens the PR, `issue-first`
   files the issue, "always X" means always),
-- a `daytb` / `away` grant covers the decision,
+- a `daytb`, `daytbs`, `daytba` or `away` grant covers the decision,
 - or the user asked for the outcome earlier and this is a step toward it.
 
 When any of those hold, the offer is avoidance wearing courtesy.

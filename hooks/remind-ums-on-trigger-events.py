@@ -66,7 +66,7 @@ from itertools import dropwhile
 RELAY = re.compile(r"<relay\b([^>]*)>(.*?)</relay>", re.DOTALL)
 NOTE = re.compile(r"<note>(.*?)</note>", re.DOTALL)
 GRANT = re.compile(
-    r"^\s*(?:daytb|dmmhyh|rec\??|do as you think best|do it|yes,? do it|yes,? go ahead"
+    r"^\s*(?:daytb[as]?|dmmhyh|rec\??|do as you think best|do it|yes,? do it|yes,? go ahead"
     r"|your call|up to you|you decide|go ahead|just do it)\s*[.!]?\s*$",
     re.I,
 )

@@ -71,7 +71,7 @@ its description does not use (ai-config#949).
 | `skills/ct/SKILL.md` | -> cut-tools. |  |
 | `skills/cut-tools/SKILL.md` | Audit and disable unneeded MCP tools. Aliases: ct. |  |
 | `skills/cw/SKILL.md` | -> clean-worktrees. |  |
-| `skills/daytb/SKILL.md` | Decide current question yourself. Aliases: do-as-you-think-best. |  |
+| `skills/daytb/SKILL.md` | Decide current question yourself. Covers daytbs (session) and daytba (repo). Aliases: do-as-you-think-best. |  |
 | `skills/dc/SKILL.md` | -> ardi. |  |
 | `skills/decompose-skill/SKILL.md` | Split overly-broad skill. |  |
 | `skills/defer-issue/SKILL.md` | File issue for deferred work. Aliases: di. |  |

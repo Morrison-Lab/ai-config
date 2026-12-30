@@ -421,7 +421,7 @@ def main() -> int:
         f"\"{phrase or optional}\".\n\n"
         "Ask one question: was that action ALREADY AUTHORIZED? A standing "
         "instruction (pr-on-claim opens the PR, issue-first files the issue), "
-        "a daytb/away grant, or the user having asked for the outcome earlier "
+        "a daytb, daytbs, daytba or away grant, or the user having asked for the outcome earlier "
         "all count.\n\n"
         "If yes, this is avoidance wearing courtesy. Do the work and report "
         "it in the past tense. An unwanted action is cheap to revert; an "

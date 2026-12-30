@@ -109,6 +109,7 @@ A link to the PR does not say which job.
 
 `hooks/no-unlinked-ci-job-mention.py` blocks a project post that names one job without a link to that run or job, or mentions CI jobs or checks in general with neither that nor the PR's checks page.
 (Ezra, 2026-12-15: "cai: always say which one and link to it", [ai-config#6781](https://github.com/Morrison-Lab/ai-config/issues/6781).)
+A batch job on a cluster has no run to link, so name its scheduler or cluster in the same paragraph ("the setup job on shiva").
 
 ## Link other threads, never your own
 

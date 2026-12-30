@@ -1268,7 +1268,7 @@ See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-
 ## CI job or check named without a link
 
 On a transcript, reply, project-chat post or PR comment, report each CI job, check run or workflow run that the message names without linking its page, and each one it names so loosely ("one `validate` job", "a check") that the reader cannot tell which run it is.
-`hooks/no-unlinked-ci-job-mention.py` reads chat replies only, and only a noun such as job, check, check run or workflow run, so "validate is still running", "the lint step", "CI is red" and any PR comment pass it: report those.
+`hooks/no-unlinked-ci-job-mention.py` reads chat replies only, and only a noun such as job, check, check run or workflow run, so "validate is still running", "the lint step", "CI is red", any PR comment, and a CI job in a paragraph that names a cluster but no CI word pass it: report those.
 Ezra, 2026-12-15: "always say which one and link to it" ([ai-config#6781](https://github.com/Morrison-Lab/ai-config/issues/6781)).
 
 ## Model and thread choice at launch

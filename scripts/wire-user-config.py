@@ -569,12 +569,10 @@ def wire_codex(check: bool) -> tuple[str, bool]:
     return ensure_link(codex_home() / "AGENTS.md", ROOT / "AGENTS.md", check)
 
 
-def codex_tables() -> dict[str, str]:
-    """Each `[table]` of Codex's config.toml, spelled as codex writes it, and its body."""
-    path = codex_home() / "config.toml"
-    text = path.read_text(encoding="utf-8") if path.exists() else ""
-    parts = re.split(r"^\[([^\[\]\n]+)\][^\n]*$", text, flags=re.MULTILINE)
-    return {name.replace('"', ""): body for name, body in zip(parts[1::2], parts[2::2])}
+def codex_tables(text: str) -> dict[str, str]:
+    """Each `[table]` or `[[table]]` of a Codex config.toml, unquoted, and its body."""
+    parts = re.split(r"^[ \t]*\[+([^\[\]\n]+)\]+[^\n]*$", text, flags=re.MULTILINE)
+    return {re.sub(r"[\s\"']", "", name): body for name, body in zip(parts[1::2], parts[2::2])}
 
 
 def run_codex(*args: str) -> str | None:
@@ -593,15 +591,18 @@ def wire_codex_plugin(check: bool) -> tuple[str, bool]:
 
     Codex's config.toml decides: a plugin or marketplace that it names already is
     left as the user set it, because `codex plugin add` turns a disabled plugin
-    back on, and `codex plugin marketplace add` drops a pinned `ref`.
+    back on, and `codex plugin marketplace add` drops a pinned `ref`. A config that
+    names either one outside a table of its own is not parsed, so nothing is run.
     """
     if shutil.which("codex") is None:
         return "ok    codex is not installed; nothing to install", True
-    tables = codex_tables()
+    config = codex_home() / "config.toml"
+    text = config.read_text(encoding="utf-8") if config.exists() else ""
+    tables = codex_tables(text)
     marketplace = tables.get(f"marketplaces.{MARKETPLACE}")
     prefix = f"plugins.{PLUGIN.partition('@')[0]}@"
     chosen = {name.partition(".")[2]: body for name, body in tables.items()
-              if name.startswith(prefix)}
+              if name.startswith(prefix) and "." not in name[len(prefix):]}
     enabled = [name for name, body in chosen.items()
                if not re.search(r"^\s*enabled\s*=\s*false", body, re.MULTILINE)]
     if chosen and not enabled:
@@ -612,6 +613,10 @@ def wire_codex_plugin(check: bool) -> tuple[str, bool]:
             return f"ok    codex has {', '.join(sorted(enabled))}", True
         problem = run_codex("marketplace", "upgrade", MARKETPLACE)
         return (f"skip  {problem}", False) if problem else (f"ok    codex: updated {PLUGIN}", True)
+    unread = marketplace is None and "marketplaces" in text and MARKETPLACE in text
+    if prefix.partition(".")[2] in text or unread:
+        return (f"skip  {config} may name {PLUGIN} in a form this script does not read; "
+                f"to install it, run `codex plugin add {PLUGIN}`"), False
     if check:
         return f"todo  codex: install {PLUGIN}", False
     if marketplace is None:

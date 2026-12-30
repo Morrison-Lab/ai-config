@@ -420,6 +420,8 @@ class WireUserConfig(unittest.TestCase):
 
         def run(command, **options):
             calls.append(tuple(command[2:]))
+            if fail == "timeout":
+                raise wire.subprocess.TimeoutExpired(command, 600)
             bad = fail in command
             return wire.subprocess.CompletedProcess(command, int(bad), "", "boom" if bad else "")
 
@@ -472,10 +474,28 @@ class WireUserConfig(unittest.TestCase):
         self.assertIn("updated", line(out, "Codex plugin"))
         self.assertEqual(calls, [self.UPGRADE])
 
+    def test_a_disabled_skill_is_not_a_disabled_plugin(self):
+        # codex appends this block when the user turns off one skill.
+        skill = '\n[[skills.config]]\npath = "/x/SKILL.md"\nenabled = false\n'
+        calls = self.fake_codex(self.MARKET + self.codex_plugin("true") + skill)
+        self.run_main()
+        self.assertEqual(calls, [self.UPGRADE])
+
+    def test_codex_timeout_does_not_stop_the_later_steps(self):
+        self.fake_codex(fail="timeout")
+        _, out = self.run_main()
+        self.assertIn("skip", line(out, "Codex plugin"))
+        self.assertTrue(line(out, "Gemini"))
+
     def test_other_codex_choices_are_left_alone(self):
         local = self.MARKET.replace('"git"', '"local"')
         for name, config, word in (
                 ("disabled", self.MARKET + self.codex_plugin("false"), "disabled"),
+                ("disabled, with a table under it", self.MARKET + self.codex_plugin("false")
+                 + '[plugins."ai-config@Morrison-Lab".x]\na = 1\n', "disabled"),
+                ("single quotes", "[ plugins.'ai-config@Morrison-Lab' ]\nenabled = false\n", "disabled"),
+                ("inline table", '[plugins]\n"ai-config@Morrison-Lab" = { enabled = false }\n', "skip"),
+                ("inline marketplace", '[marketplaces]\nMorrison-Lab = { ref = "v1" }\n', "skip"),
                 ("own marketplace", self.codex_plugin("true", "mine"), "ok"),
                 ("local checkout", local + self.codex_plugin("true"), "ok")):
             with self.subTest(name):

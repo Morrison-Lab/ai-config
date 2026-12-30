@@ -55,7 +55,7 @@ Synonyms: `sync`, `resync-branch`, `merge-main` — all route here.
    merged diff look like new work. Query every PR for the branch, including
    closed ones:
    ```bash
-   gh pr list --head "$BR" --state all --json number,state,mergedAt,url
+   gh pr list --head "$BR" --state all --json number,state,mergedAt,url   # LIST_PRS
    ```
    If its PR is `MERGED` (or has a non-null `mergedAt`), stop: do **not** merge
    or push the old branch. Update the local checkout from `origin/main` and

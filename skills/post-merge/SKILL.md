@@ -53,7 +53,7 @@ Take `<merge-sha>` from the PR's own `mergeCommit.oid`, not from
 merge commit gets its own, different SHA on the base branch:
 
 ```bash
-merge_sha=$(gh pr view <N> --json mergeCommit -q .mergeCommit.oid)
+merge_sha=$(gh pr view <N> --json mergeCommit -q .mergeCommit.oid)   # VIEW_PR
 python3 scripts/check-merge-commit-ci.py -R <owner>/<repo> --sha "$merge_sha"
 ```
 
@@ -484,7 +484,7 @@ git -C "$REPO" fetch --prune origin
 git -C "$REPO" merge --ff-only origin/main
 python3 scripts/clean-git-plan.py --repo "$REPO" \
   | jq --arg b "$BRANCH" 'map((.worktrees, .local, .remote) |= map(select(.branch == $b)))' > "$TMP/plan.json"
-python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)" --execute
+python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)" --execute   # WHO_AM_I
 ```
 
 When a row is not deleted, read its `status` in the plan and its `why` in the second script's report:

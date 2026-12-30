@@ -116,6 +116,7 @@ from green checks.
 ## Read the LATEST review, checked for currency
 
 ```bash
+# READ_PR_COMMENTS
 gh pr view "<N>" --json comments,commits,headRefOid,author,reviewRequests \
   --jq '{
     author: .author.login,
@@ -295,6 +296,7 @@ That query answers one question --- whether a GitHub review *state* is blocking 
 The blind spot is about *where the finding sits*, not about who posted it or which state they picked, so take the unfiltered listing of every review's state, author, and body before narrowing to the state question below:
 
 ```bash
+# READ_PR_REVIEWS
 gh pr view "<N>" --json reviews \
   --jq '.reviews[] | [.state, .author.login, .submittedAt,
           ((.body // "") | split("\n") | map(select(length > 0)) | .[0] // "(empty body)")] | @tsv'

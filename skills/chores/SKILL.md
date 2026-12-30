@@ -244,7 +244,7 @@ With the pin current and the checks green, dispatch one review of the bump, beca
 ```bash
 # The review workflow is claude-code-review.yml in some repositories and claude-review.yml in others.
 WF=$(gh api "repos/$REPO/contents/.github/workflows" --jq '[.[].name | select(test("^claude-(code-)?review\\.ya?ml$"))][0]')
-gh workflow run "$WF" --repo "$REPO" -f pr_number="$N"
+gh workflow run "$WF" --repo "$REPO" -f pr_number="$N"   # RUN_WORKFLOW
 # in a cloud session, where a hook denies `gh workflow run`:
 gh api -X POST "repos/$REPO/actions/workflows/$WF/dispatches" -f ref=main -f "inputs[pr_number]=$N"
 ```

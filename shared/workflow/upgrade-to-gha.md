@@ -37,7 +37,8 @@ The duplicate is therefore never noticed, and the incentive runs backwards: the 
 
 - **Duplication.**
   A workflow file in the repo does what a gha reusable workflow does.
-  The README's "Available reusable workflows" table is the inventory: it lists the consumer-callable capabilities and what each covers.
+  gha's [Workflows page](https://morrison-lab.github.io/gha/workflows.html) is the inventory: it lists the consumer-callable capabilities and what each covers.
+  In a gha checkout, the same facts are in `website/reference/<name>.qmd`, one file per workflow.
   `gh api repos/Morrison-Lab/gha/contents/.github/workflows --jq '.[].name'` is a cross-check rather than the inventory, since it also returns gha's own caller stubs, its maintenance workflows, and a `scripts` directory.
 - **Drift.**
   The local copy was a port from gha, or gha was a port from it, and the two have since diverged.
@@ -81,7 +82,7 @@ Filing is not gated on approval, per [`report-mistakes-proactively`](report-mist
 
 `@v1` was frozen at the pre-`2.0.0` snapshot, so the recommended major tag varies by workflow rather than defaulting to one answer.
 Measured 2026-08-24: most capabilities want `@v2`, and three --- `summary`, `bump-submodule`, and `sync-shared-fragments` --- remain current at `@v1`.
-That split moves as capabilities are added, so read gha's README "Versioning" section for the current one rather than copying a tag from a neighbouring caller, and never reference `@main` from a consumer.
+That split moves as capabilities are added, so read gha's [Versioning page](https://morrison-lab.github.io/gha/versioning.html) for the current one rather than copying a tag from a neighbouring caller, and never reference `@main` from a consumer.
 
 ## Read the migration hazards before writing the stub
 
@@ -121,7 +122,7 @@ Once confirmed, re-dispatching reproduces the skip, so take the other route: the
 Post that comment deliberately, and note that the trigger is a raw substring test with no notion of code spans, so write the bot's at-mention only when you intend to fire it (see [`mention-triggers.md`](../../memories/mention-triggers.md)).
 
 - **Do:** name the specific candidate condition you found --- duplication, drift, missing fixes, or a partially migrated directory --- and migrate the workflow rather than reporting it.
-- **Do:** take the inventory from gha's README table, and each capability's tag from its Versioning section.
+- **Do:** take the inventory from gha's [Workflows page](https://morrison-lab.github.io/gha/workflows.html), and each capability's tag from its [Versioning page](https://morrison-lab.github.io/gha/versioning.html).
 - **Do:** compare the local workflow's inputs against the reusable workflow's `workflow_call` block, and send a PR to gha for whatever it does not yet model.
 - **Do:** file the migration as its own issue and PR.
 - **Do:** copy the caller's `permissions:` block from the matching `examples/<name>.yml`, and read `secrets:` from the workflow file at the tag you are pinning.
@@ -170,7 +171,7 @@ it is a repo whose CI has not been written yet.
 Every new repo gets these gha-backed callers, whatever the repo's purpose, because none of them depends on the repo having any particular language or build system:
 
 - `claude-review.yml` + `claude-bot.yml` --- the AI review and agent-dispatch pair, pinned per `claude-code-review.yml`'s and `claude.yml`'s own reference pages (`@v3` as of this writing;
-  read gha's README Versioning section rather than copying that number).
+  read gha's [Versioning page](https://morrison-lab.github.io/gha/versioning.html) rather than copying that number).
 - `check-secrets.yml` --- the gitleaks history scan.
 - `check-junk-files.yml` --- tracked OS/editor detritus.
 - `check-typos.yml` --- misspellings on the lines a PR adds.
@@ -186,7 +187,8 @@ Every new repo gets these gha-backed callers, whatever the repo's purpose, becau
 
 The baseline is deliberately generic.
 A repo's actual content decides the rest: an R package wants `r-cmd-check.yml` and friends, a Quarto site wants `preview.yml`/`preview-deploy.yml`/`quarto-publish.yml`, and so on.
-Take the inventory and the pin from gha's README table, exactly as the migration case above does --- this is not a separate lookup, only an earlier one.
+Take the inventory from gha's [Workflows page](https://morrison-lab.github.io/gha/workflows.html) and the pin from its [Versioning page](https://morrison-lab.github.io/gha/versioning.html), exactly as the migration case above does.
+This is not a separate lookup, only an earlier one.
 
 "Any other appropriate sources" (the user's own phrase) means: where gha has no matching capability, reach for a well-maintained third-party action or `r-lib/actions` rather than hand-rolling one, pinned per the gha README's "Pinning third-party actions" subsection.
 That subsection's SHA-pinning guidance applies to a third-party action exactly as it would if you were adding it to gha itself;

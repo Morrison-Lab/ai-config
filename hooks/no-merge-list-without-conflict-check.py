@@ -44,6 +44,10 @@ Limits, by design or not yet covered:
 - Only the hearthbot tools are gated. A merge order posted in a PR body or
   comment is not.
 - A list phrased in none of the shapes above passes; the audit catches it.
+- FREE_ORDER_RX and NO_CONFLICT_RX are a fixed list of phrases, not a reading
+  of English. Another wording for a free order passes, and so does one whose
+  clause names tests, which also run in any order. Add a phrase only after a
+  real post used it.
 
 In a claude.ai project thread, which keeps no transcript on disk, when
 `transcript_path` names no readable file (transcript_meta.transcript_readable;
@@ -85,30 +89,31 @@ GROUP_RX = re.compile(
     re.I,
 )
 # A claim that the order is free, or that the PRs share nothing (ai-config#1533).
-# "Disjoint" counts as a predicate or before a word for files, since course
-# text also has disjoint events, and "in any order" after a word for merging,
-# since tests also run in any order.
+# "Disjoint" counts unless it describes a noun other than files or PRs, since
+# course text also has disjoint events, and "in any order" counts after a word
+# for merging in the same sentence.
 FREE_ORDER_RX = re.compile(
-    r"\b(?:merge[ds]?|land(?:s|ed)?|go(?:es)?)\b[^\n]{0,400}?\bin (?:any|either) order\b"
+    r"\b(?:merge[ds]?|land(?:s|ed)?|go(?:es)?)\b(?:(?![.!?]\s)[^\n]){0,400}?\bin (?:any|either) order\b"
     r"|\b(?:any|either) order (?:is|works|will)\b"
     r"|\bno (?:merge[- ]order|ordering) constraints?\b"
     r"|\border (?:does not|doesn't) matter\b"
-    r"|\bare (?:(?!not\b)\w+ )?disjoint(?=\s*(?:[.,;:!)]|$|so\b|and\b))"
-    r"|\bdisjoint (?:files?|file sets|PRs|pull requests|changes)\b"
+    r"|\bdisjoint\b(?!\s+(?!(?:files?|PRs?|pull|changes|from|so|and|in|at)\b)\w)"
     r"|\btouch (?:different|separate) files\b",
     re.I | re.M,
 )
 # The same claim as "do not conflict". "Do not conflict with `main`" compares
-# each PR with main, so a "with" counts only before the other PR or "each other".
+# each PR with main, so a "with" counts only when a PR ref or "each other"
+# follows it closely in the same sentence.
 NO_CONFLICT_RX = re.compile(
     r"\b(?:do not|don't|does not|doesn't|cannot|can't) conflict\b"
-    r"(?!\s+with\b(?!\s+(?:(?:\S+ or )?each other|one another|the other"
-    r"|(?:PR |pull request )?\S*#\d|https://\S*/pull/\d)))",
+    r"(?!\s+with\b(?!(?:(?![.!?]\s)[^\n]){0,80}?"
+    r"(?:\beach other|\bone another|\bthe other\b|#\d|/pull/\d)))",
     re.I,
 )
-# Words earlier in the same clause that deny the claim or ask about it.
+# Words earlier in the same clause that deny the claim, ask about it, or make it
+# about tests.
 NOT_CLAIMED_RX = re.compile(
-    r"\b(?:not|never|cannot|hardly|whether|if|until|check|checking|verify)\b|n't\b", re.I
+    r"\b(?:not|never|cannot|hardly|whether|if|until|check|checking|verify|tests?)\b|n't\b", re.I
 )
 # A ref after one of these words is mentioned, not listed: "closes #3490".
 SIDE_REF_RX = re.compile(
@@ -233,7 +238,9 @@ def listed_prs(text, sib):
         if sib._negated(prose, m.start()):
             continue
         window = _window(prose, m.start(), m.end())
-        if not CONFLICTS_UNVERIFIED_RX.search(window):
+        head, items = _list_block(prose, m.start())
+        if not (CONFLICTS_UNVERIFIED_RX.search(window)
+                or _says_unverified(prose, m, head, items)):
             refs |= sib.claim_refs(window)
     return refs
 
@@ -255,8 +262,11 @@ def _item_refs(items, sib):
 def _says_unverified(prose, match, head, items):
     """Whether the list block, or the paragraph right after it, says the cross-PR
     conflicts are unverified. That covers this list only, not another one."""
-    end = prose.find(items[-1], match.start()) + len(items[-1]) if items else match.end()
+    start = prose.find(items[-1], match.start()) if items else match.end()
+    end = prose.find("\n", start) if "\n" in prose[start:] else len(prose)
     after = prose[end:].lstrip("\n").split("\n\n", 1)[0]
+    if not items and re.search(r"#\d|/pull/\d", after):
+        after = ""  # a paragraph that names PRs speaks of those PRs
     return bool(CONFLICTS_UNVERIFIED_RX.search("\n".join([head, *items, after])))
 
 

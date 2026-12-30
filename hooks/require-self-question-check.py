@@ -351,8 +351,8 @@ STRONG = re.compile(
     r"|\byou\s+keep\s+(?:forgetting|ignoring|missing)\b|\byou\b[^.?!\n]{0,40}\bsame\s+mistakes?\b"
     r"|\bnot\s+what\s+I\s+(?:asked|meant|said)\b|\byou\s+(?:misread|misunderstood|misinterpreted)\b",
     re.I | re.M)
-# A sentence ends at a mark followed by space, so a URL does not cut it, as in asked(),
-# and not after "e.g." or "i.e.".
+# A sentence ends at a mark followed by space, so a URL does not cut it (asked() splits
+# the same way), and not after "e.g." or "i.e." (asked() still splits there).
 SENTENCE_END = re.compile(r"(?<!\be\.g\.)(?<!\bi\.e\.)(?<=[.!?])\s+|\n", re.I)
 
 

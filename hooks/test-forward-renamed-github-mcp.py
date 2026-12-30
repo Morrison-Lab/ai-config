@@ -104,7 +104,7 @@ def fixture(folder):
     (root / "scripts" / "lib").mkdir(parents=True)
     shutil.copy(HOOK, root / "hooks" / HOOK.name)
     shutil.copy(ROOT / "hooks" / "_live.py", root / "hooks")
-    for name in ("hook_list.py", "hook_matcher.py", "tool_names.py"):
+    for name in ("hook_answers.py", "hook_list.py", "hook_matcher.py", "tool_names.py"):
         shutil.copy(ROOT / "scripts" / "lib" / name, root / "scripts" / "lib")
     for name, body in STANDINS.items():
         (root / "hooks" / name).write_text(body, encoding="utf-8")
@@ -173,11 +173,12 @@ with tempfile.TemporaryDirectory() as tmp:
     check("exit 2 denies with its stderr", decision(out) == "deny"
           and "refused on stderr" in out["hookSpecificOutput"]["permissionDecisionReason"], out)
     _, out, err = run(hook, pre("mcp__github-local__crash_tool"))
-    check("a crash is reported and decides nothing", decision(out) is None and "crash.py exited" in err, err)
-    check("the other hooks still answer", out["hookSpecificOutput"]["additionalContext"] == "a note", out)
+    said = out["hookSpecificOutput"]["additionalContext"]
+    check("a crash is reported and decides nothing", decision(out) is None and "crash.py exited" in said, out)
+    check("the other hooks still answer", said.startswith("a note\n\n"), out)
     _, out, err = run(hook, pre("mcp__github-local__slow_tool"))
     check("a timeout is reported and decides nothing",
-          decision(out) is None and "slow.py did not finish" in err, err)
+          decision(out) is None and "slow.py did not finish" in out["systemMessage"], out)
     quick = hook.with_name("quick.py")
     text = hook.read_text(encoding="utf-8")
     quick.write_text(text.replace("DEADLINE_S = 130", "DEADLINE_S = 1"), encoding="utf-8")
@@ -187,8 +188,8 @@ with tempfile.TemporaryDirectory() as tmp:
     began = time.monotonic()
     _, out, err = run(quick, pre("mcp__github-local__slow_tool"))
     check("past the deadline the hooks that answered are heard, without waiting for the rest",
-          time.monotonic() - began < 15 and "slow.py was still running" in err
-          and out["hookSpecificOutput"]["additionalContext"] == "a note", (out, err))
+          time.monotonic() - began < 15 and "slow.py was still running" in out["systemMessage"]
+          and out["hookSpecificOutput"]["additionalContext"].startswith("a note\n\n"), (out, err))
     catalog_file.write_text(catalog_text, encoding="utf-8")
 
     _, out, _ = run(hook, {"hook_event_name": "PostToolUse", "tool_name": "mcp__github-local__x"})
@@ -299,7 +300,7 @@ with tempfile.TemporaryDirectory() as tmp:
     _, out, _ = run(hook, pre("mcp__github__other_tool"))
     check("the standard name never depends on it", out == {}, out)
     lib = hook.parent.parent / "scripts" / "lib"
-    for name in ("hook_list.py", "hook_matcher.py", "tool_names.py"):
+    for name in ("hook_answers.py", "hook_list.py", "hook_matcher.py", "tool_names.py"):
         lib.joinpath(name).rename(lib / "away")
         _, out, _ = run(hook, pre("mcp__github-local__other_tool"))
         check(f"a missing {name} denies", decision(out) == "deny" and name[:-3] in json.dumps(out), out)

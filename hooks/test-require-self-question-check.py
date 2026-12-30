@@ -407,7 +407,9 @@ def run_cases():
         results.append(("a correction's deny quotes its sentence and asks the thought-of form",
                         "Should I have thought of this myself?" in reason
                         and "cai: always link the thread beside a PR" in reason))
-        # "e.g. " still ends a sentence here, as it does in asked().
+        reason = deny_reason([wake("cai: name the page, e.g. the syllabus, in each link")], BARE)
+        results.append(("an e.g. does not cut the quoted sentence",
+                        "cai: name the page, e.g. the syllabus, in each link" in reason))
         reason = deny_reason([wake("cai: see https://github.com/o/r/blob/main/x.md for the rule")], BARE)
         results.append(("a URL does not cut the quoted sentence",
                         "cai: see https://github.com/o/r/blob/main/x.md for the rule" in reason))

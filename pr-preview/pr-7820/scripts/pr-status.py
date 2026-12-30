@@ -186,6 +186,12 @@ def review_currency(review: Optional[dict], head_sha: str, head_date: str) -> st
     return "unverified"
 
 
+# Every comment shape that check_review_comments, in the checker, skips before it
+# looks for a verdict. Each can quote the verdict that it answers.
+NOT_REVIEWS = (CHECKER.is_ard_disposition_summary, CHECKER.relay_rebuttal_record,
+               CHECKER.copilot_answer_sha, CHECKER.is_non_review_notice)
+
+
 def is_person_login_review(body: str, login: str, head_sha: str) -> bool:
     """Whether a comment under a person's login is a review.
 
@@ -193,8 +199,6 @@ def is_person_login_review(body: str, login: str, head_sha: str) -> bool:
     structured report, a not-clean verdict that is not an agent's reply, or a
     clean verdict that names the commit it reviewed.
     """
-    if CHECKER.is_non_review_notice(body):
-        return False
     if CHECKER._is_structured_review_body(body):
         return True
     verdict = CHECKER.classify_verdict(body, "", login)
@@ -231,6 +235,8 @@ def comment_reviewer(comment: dict, head_sha: str) -> str:
     login = (comment.get("user") or {}).get("login") or ""
     if CHECKER._is_bot_author(login):
         return CHECKER._reviewer_identity(body, login) if CHECKER._detect_review_agent(body) else ""
+    if any(skip(body) for skip in NOT_REVIEWS):
+        return ""
     relayed = CHECKER._relayed_reviewer_identity(body)
     if relayed:
         return relayed

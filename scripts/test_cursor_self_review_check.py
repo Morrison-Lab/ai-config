@@ -150,9 +150,17 @@ for name, body, reason in [
     ("a payload still holding the template's placeholder sha",
      CLEAN_REPORT.replace(f'"{SHA}"', '"<full sha from git rev-parse HEAD>"'),
      "not a full 40-character"),
-    ("a payload for another commit",
-     CLEAN_REPORT.replace(f'"{SHA}"', '"' + "9" * 40 + '"'),
-     "does not match expected head"),
+    ("a Reviewed-Commit line naming another commit than the payload",
+     CLEAN_REPORT.replace(f"Commit: {SHA}", "Commit: " + "9" * 40),
+     "name different commits"),
+    ("the sentence only inside a fence",
+     CLEAN_REPORT.replace(SENTENCE, f"If clean:\n\n```\n{SENTENCE}\n```"),
+     "no line says"),
+    ("the sentence only inside a comment",
+     CLEAN_REPORT.replace(SENTENCE, f"<!--\n{SENTENCE}\n-->"), "no line says"),
+    ("the sentence only in an indented code block",
+     CLEAN_REPORT.replace(SENTENCE, f"If clean:\n\n    {SENTENCE}"),
+     "no line says"),
     ("a payload with no findings key",
      CLEAN_REPORT.replace(', "findings": []', ""),
      "payload is not clean"),
@@ -169,6 +177,16 @@ r = run_cli("verdict", "--report", path, "--expect-head", SHA)
 check("an emphasised, bulleted no-findings line still passes",
       r.returncode == 0, r.stdout)
 os.unlink(path)
+
+tf = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False,
+                                 encoding="utf-8")
+json.dump({"messages": [{"role": "assistant",
+                         "text": CLEAN_REPORT.replace("\n", "\r\n")}]}, tf)
+tf.close()
+r = run_cli("verdict", "--transcript", tf.name, "--expect-head", SHA)
+check("a transcript report with CRLF line endings still passes",
+      r.returncode == 0, r.stdout)
+os.unlink(tf.name)
 
 # --- verdict: transcripts ---------------------------------------------------
 

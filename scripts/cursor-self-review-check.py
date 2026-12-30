@@ -20,7 +20,8 @@ Two subcommands:
       A clean verdict passes only as a finished report, which carries the
       reviewer's no-findings sentence and a clean `review-data` payload for
       the same commit. A plan that restates the brief's headings above a real
-      HEAD sha has neither (ai-config#2343).
+      HEAD sha has neither (ai-config#2343). A message that copies both, filled
+      in, still passes: text alone cannot show that a review ran.
 
   gates    --recorded-head SHA --recorded-branch NAME
            [--remote origin] [--refspec HEAD] [-C DIR] [--skip-dry-run]
@@ -127,12 +128,12 @@ def _missing_report_headings(body: str) -> list[str]:
 
 
 NO_FINDINGS = re.compile(
-    r"(?m)^[ \t]*(?:[-*+][ \t]+)?[*_`]{0,3}No actionable findings identified\.?"
-    r"[*_`]{0,3}[ \t]*$"
+    r"(?m)^ {0,3}(?:[-*+][ \t]+)?[*_`]{0,3}No actionable findings identified\.?"
+    r"[*_`]{0,3}[ \t]*\r?$"
 )
 
 
-def _unfinished_clean_report(body: str) -> str | None:
+def _unfinished_clean_report(body: str, hook) -> str | None:
     """Why a body that reads as clean is not a finished review, or None.
 
     The headings, the verdict line and the fingerprint are all in the brief or
@@ -141,9 +142,10 @@ def _unfinished_clean_report(body: str) -> str | None:
     (`.claude/agents/adversarial-reviewer.md`) also makes a finished clean
     review state its result twice: as an exact sentence on a line of its own
     and as a `review-data` payload. This reads text only, so it cannot tell a
-    review from a false claim to have done one.
+    review from a message that copies both and fills them in.
     """
-    if not NO_FINDINGS.search(body):
+    # Fenced or commented-out text is a quotation, not the report's own result.
+    if not NO_FINDINGS.search(hook._blank_quoted_regions(body)[0]):
         return "no line says `No actionable findings identified.`"
     payload = extract_structured_review(body)
     if payload is None:
@@ -153,7 +155,12 @@ def _unfinished_clean_report(body: str) -> str | None:
     sha = str(payload.get("commit_sha") or "").lower()
     if not re.fullmatch(r"[0-9a-f]{40}", sha):
         return "the payload's commit_sha is not a full 40-character sha"
-    return None  # parse_report already read its fingerprint from this payload
+    # parse_report prefers the payload's sha, so a different `Reviewed-Commit:`
+    # line would otherwise go unread.
+    stated = hook._prose_report(body)[1]
+    if not any(sha.startswith(prefix) for prefix in stated):
+        return "the payload and the Reviewed-Commit line name different commits"
+    return None
 
 
 def cmd_verdict(args) -> int:
@@ -227,7 +234,7 @@ def cmd_verdict(args) -> int:
         print("REFUSE: verdict is not clean")
         return 1
 
-    unfinished = _unfinished_clean_report(body)
+    unfinished = _unfinished_clean_report(body, hook)
     if unfinished:
         print(f"REFUSE: not a finished report -- {unfinished} "
               "(a plan that quotes HEAD's sha lands here)")

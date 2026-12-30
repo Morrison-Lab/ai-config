@@ -125,7 +125,7 @@ def report(opening, sha=HEAD):
 
 
 def reviewer_of(login, body):
-    return pr_status.comment_reviewer(comment(login, body))
+    return pr_status.comment_reviewer(comment(login, body), HEAD)
 
 
 check("comment_reviewer: a bot's review is named for its marker, not its shared login",
@@ -147,6 +147,26 @@ check("comment_reviewer: a payload can name any reviewer, with table characters 
       reviewer_of("ann", report('## Review\n\n<!-- review-data:\n{"schema_version": "1.0", '
                                 '"reviewer": "open|code [x](y)", "verdict": "CLEAN", "findings": []}\n-->'))
       == "open code x y, via ann")
+check("comment_reviewer: a cross-harness heading below another heading is read, model in a code span",
+      reviewer_of("ann", report(f"### Antigravity agent report\n\n### Cross-harness review (Gemini via `agy` 1.3) at {HEAD[:7]}"))
+      == "Gemini via agy 1.3, via ann")
+check("comment_reviewer: a cross-harness heading quoted in a fence names no one",
+      reviewer_of("ann", report("## Review\n\n```\n## Cross-harness review (OpenCode x) of abc1234\n```"))
+      == "posted by ann, reviewer not named")
+check("comment_reviewer: a plain not-clean review counts, as it does for the merge check",
+      reviewer_of("ann", "### Verdict\n\nNeeds more work: the parser drops the last row.")
+      == "posted by ann, reviewer not named")
+check("comment_reviewer: a plain clean review that names its commit counts",
+      reviewer_of("ann", f"Independent review of head {HEAD}\n\nVerdict: clean")
+      == "posted by ann, reviewer not named")
+check("comment_reviewer: a plain clean remark that names no commit does not count",
+      reviewer_of("ann", "Verdict: clean") == "")
+REPLY = "Re the round-2 review:\n\n- **Blocking, `parse.py:21`** -- rebutted. The line already breaks after the comma."
+FOOTER = "\n\n_Posted by Claude Code (AI agent) --- not written by a human._"
+check("comment_reviewer: an agent's reply that quotes a blocking label is not a review",
+      reviewer_of("ann", REPLY + FOOTER) == "")
+check("comment_reviewer: the same text without the agent's footer counts, as in the merge check",
+      reviewer_of("ann", REPLY) == "posted by ann, reviewer not named")
 two = pr_status.comment_reviews(
     [comment("ann", report(f"## Cross-harness review (OpenCode kimi-k3) of {HEAD}"), "2026-01-02T00:00:00Z"),
      comment("ann", report(f"## Cross-harness review (Antigravity agy CLI) of {HEAD}"), "2026-01-03T00:00:00Z")],

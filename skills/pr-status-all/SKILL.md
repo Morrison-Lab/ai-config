@@ -111,7 +111,7 @@ A Markdown table, one row per open PR, with these columns:
   - `posted by <login>, reviewer not named`: a review under a person's login that does not say who wrote it.
     It may be the authoring session's own.
 
-  The last three never replace the automated review, so the Next Step can still be to start one.
+  The last four never replace the automated review, so the Next Step can still be to start one.
 - **CI State** --- `🟢 All Green` / `❌ Failing (<name>)` / `⏳ Pending (<name>)`.
 - **Reviewers Requested** --- evaluates human review status per [`copilot-review-before-human.md`](../../shared/workflow/copilot-review-before-human.md).
   If human review has requested changes, flag `❌ Changes requested by <login>`.

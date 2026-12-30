@@ -132,11 +132,16 @@ def commit_sha(answer):
 
     create_or_update_file answers {"content": {...}, "commit": {"sha": ...}} and
     push_files answers the moved ref, {"object": {"sha": ...}}. The harness hands
-    over that JSON as text, alone or inside MCP content parts.
+    over that JSON as text, alone or inside MCP content parts. An overwrite sent
+    without the old sha can have a prose warning in front of the JSON
+    (github-mcp-server v0.27.0), so the text is read from its first brace.
     """
     if isinstance(answer, str):
+        start = re.search(r"[\[{]", answer)
+        if not start:
+            return None
         try:
-            answer = json.loads(answer)
+            answer, _ = json.JSONDecoder().raw_decode(answer, start.start())
         except ValueError:
             return None
     if isinstance(answer, list):

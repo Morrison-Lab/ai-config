@@ -267,6 +267,20 @@ for shape, answer in {
         f"after: push_files answer as {shape}",
         "a.md: 1 -> 2 bytes (+1)" in got and "d/c.md: 3 -> 3 bytes (+0)" in got,
     )
+warned = "Warning: File updated without SHA validation. Previous file SHA was " + "c" * 40 + ".\n" + CREATED
+got = text(after(CREATE, one, warned, {f"a.md?ref={SHA}": 40000, f"a.md?ref={PARENT}": 9}))
+check("after: a warning in front of the JSON is skipped", "a.md: 9 -> 40000 bytes" in got)
+got = text(after(CREATE, one, CREATED, {f"a.md?ref={SHA}": 53334}))
+check("after: a larger committed size is a MISMATCH too", "MISMATCH: the call sent 40000 bytes" in got)
+calls = []
+bad_sha = json.dumps({"commit": {"sha": "main"}})
+check(
+    "after: a malformed sha is not looked up",
+    "names no commit" in text(after(CREATE, one, bad_sha, {}, calls=calls)) and not calls,
+)
+# Too deep to decode: json raises RecursionError, which is not a ValueError.
+check("after: an unexpected error is reported", "aborted (RecursionError)" in text(
+    after(CREATE, one, "[" * 200000, {})))
 calls = []
 out = after(CREATE, one, "failed to create/update file: 409", {}, calls=calls)
 check("after: an answer with no commit says so", "names no commit" in text(out) and not calls)

@@ -556,7 +556,7 @@ def site_defaults(gha_dir: str, name: str = "terms-from") -> dict[str, list[str]
 def sites_from(git_root: str, call: dict, gha_dir: str) -> dict[str, list[str]]:
     """The sites CI would clone for this call, by the variable they go in: the caller's literal
     input, else gha's course-sequence default for the repository. `terms-from: none` turns
-    both defaults off."""
+    both defaults off, and a `phrases-from` the caller writes beside it still counts, as in gha."""
     found = {}
     for name, variable in SITE_INPUTS.items():
         explicit = call["inputs"].get(name, "").strip()

@@ -89,7 +89,7 @@ GROUP_RX = re.compile(
 # text also has disjoint events, and "in any order" after a word for merging,
 # since tests also run in any order.
 FREE_ORDER_RX = re.compile(
-    r"\b(?:merge[ds]?|land|go in)\b[^\n]{0,400}?\bin (?:any|either) order\b"
+    r"\b(?:merge[ds]?|land(?:s|ed)?|go(?:es)?)\b[^\n]{0,400}?\bin (?:any|either) order\b"
     r"|\b(?:any|either) order (?:is|works|will)\b"
     r"|\bno (?:merge[- ]order|ordering) constraints?\b"
     r"|\border (?:does not|doesn't) matter\b"
@@ -221,17 +221,14 @@ def listed_prs(text, sib):
         refs |= sib.claim_refs(sentence)
     for m in LIST_LEAD_RX.finditer(prose):
         head, items = _list_block(prose, m.start())
-        # "Cross-PR conflicts unverified" in the block or the paragraph right
-        # after it covers this list only, not another list in the message.
-        block_end = prose.find(items[-1], m.start()) + len(items[-1]) if items else m.end()
-        after = prose[block_end:].lstrip("\n").split("\n\n", 1)[0]
-        if CONFLICTS_UNVERIFIED_RX.search("\n".join([head, *items, after])):
-            continue
-        refs |= sib.claim_refs(head) | _item_refs(items, sib)
+        if not _says_unverified(prose, m, head, items):
+            refs |= sib.claim_refs(head) | _item_refs(items, sib)
     free = [m for rx in (FREE_ORDER_RX, NO_CONFLICT_RX) for m in rx.finditer(prose)
             if _claims_free_order(prose, m)]
     for m in free:  # "Merge these in any order", then the list
-        refs |= _item_refs(_list_block(prose, m.start())[1], sib)
+        head, items = _list_block(prose, m.start())
+        if not _says_unverified(prose, m, head, items):
+            refs |= _item_refs(items, sib)
     for m in [*GROUP_RX.finditer(prose), *free]:
         if sib._negated(prose, m.start()):
             continue
@@ -253,6 +250,14 @@ def _item_refs(items, sib):
     """The PR each list item names; later refs on its line are notes about it."""
     firsts = [m for m in map(sib.REF_RX.search, items) if m]
     return set().union(*(sib.claim_refs(m.group()) for m in firsts))
+
+
+def _says_unverified(prose, match, head, items):
+    """Whether the list block, or the paragraph right after it, says the cross-PR
+    conflicts are unverified. That covers this list only, not another one."""
+    end = prose.find(items[-1], match.start()) + len(items[-1]) if items else match.end()
+    after = prose[end:].lstrip("\n").split("\n\n", 1)[0]
+    return bool(CONFLICTS_UNVERIFIED_RX.search("\n".join([head, *items, after])))
 
 
 def _distinct(refs):

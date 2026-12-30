@@ -42,6 +42,14 @@ When it is only your own first draft, reorder the passage.
 - **Don't:** soften a rug-pull's retraction sentence; reorder instead, so
   there is nothing left to soften.
 
+## Give a proposal the right tense at its first mention
+
+A plan told in the past tense ("extracted into a shared module") reads as finished work.
+Saying three paragraphs later that it is only proposed does not repair that, because the reader has already used the wrong fact ([#3644](https://github.com/Morrison-Lab/ai-config/issues/3644)).
+
+- **Do:** write "would extract" or "proposed" in the first sentence that mentions the change.
+- **Don't:** keep the past tense and add a note further down.
+
 ## Put a prerequisite before the steps it gates
 
 This is the same defect as a rug-pull: the order of the text follows the order the author learned the facts in, not the order the reader uses them.

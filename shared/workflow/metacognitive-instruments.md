@@ -307,6 +307,10 @@ Composing them is cheap, and it is the whole of the remedy --- what defeats
 every other check here is that such a claim never presents itself as
 unsupported.
 
+For a sentence about something you ran, name the last command you executed, and check that the sentence describes no step after it.
+A reviewer wrote "reproduced it killing this session's own shell" when the last command had only listed that shell as a candidate, in the same review that faulted the author for that kind of overclaim ([#3444](https://github.com/Morrison-Lab/ai-config/issues/3444)).
+Looking for an error in someone else's text does not keep it out of your own.
+
 A flag added to fix a measured problem is such a neighbouring claim.
 On [ai-config#3154](https://github.com/Morrison-Lab/ai-config/pull/3154) `--exclude-dir=__pycache__` was added to a `grep` recipe after `.pyc` hits were measured.
 Measured against the `-I` already in place, it changed nothing: 99 files either way (2026-09-03).

@@ -711,7 +711,7 @@ that had to be fixed with a follow-up commit.)
 
 ## Compare the diffstat with the edit before committing
 
-An `Edit` to one CSV row also dropped a space in the neighbouring row (2026-12-30).
+An `Edit` that added one CSV row also dropped a space in the neighbouring row (2026-12-30).
 `git diff --stat` showed one deletion where the change should only have inserted.
 
 - **Do:** before committing, check that the insertion and deletion counts are what the edit should produce, and read the diff when they are not.

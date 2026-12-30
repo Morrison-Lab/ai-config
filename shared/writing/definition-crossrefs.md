@@ -125,12 +125,10 @@ one of:
 
 - **Missing crossref** --- the mention is bare text; add a link to the
   defining div.
-  - **Do:** open the definition for every target you link, one you chose yourself included, and match its sense to the sentence.
-    A definition of the same words in another setting is not a target.
-  - **Do:** for a word inside a longer name, such as "prediction" in "conformal prediction", follow psw's
-    [Link the longest defined phrase](https://morrison-lab.github.io/psw/chapters/referring-to-terms.html#link-the-longest-defined-phrase).
-  - **Don't:** link "coverage probability", defined for a fixed parameter, in a sentence about prediction intervals,
-    or "F statistic", defined for one-way ANOVA, in a sentence about two crossed factors.
+- **Wrong target** --- the mention links a definition of the same words in another sense,
+  such as "coverage probability", defined for a fixed parameter, linked from a sentence about prediction intervals,
+  or "F statistic", defined for one-way ANOVA, linked from a sentence about two crossed factors.
+  Open the definition behind every link you add, one you chose yourself included.
 - **Forward reference** --- the div is at `<location>`, after the mention
   at `<location>`; move the div earlier, or restructure so the definition
   precedes its use.

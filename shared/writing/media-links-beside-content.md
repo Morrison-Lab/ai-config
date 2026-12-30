@@ -6,8 +6,9 @@ psw holds the rule: [Links to videos and other media](https://morrison-lab.githu
 Read that section for where the note goes, what it says, what to do with an old end-of-page list of links, and which sites it may link.
 This file holds only what an agent needs in addition.
 
-Before listing anything under Further reading, read psw's [Cite Wikipedia, beside the primary source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-wikipedia-beside-the-primary-source):
-gha's [`check-wikipedia-further-reading`](https://github.com/Morrison-Lab/gha/tree/main/check-wikipedia-further-reading) enforces it, `.reading` divs included.
+Never list a Wikipedia article under Further reading or in a `.reading` div
+(psw, [Cite Wikipedia, beside the primary source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-wikipedia-beside-the-primary-source)).
+gha's [`check-wikipedia-further-reading`](https://github.com/Morrison-Lab/gha/tree/main/check-wikipedia-further-reading) flags such list items on added lines.
 
 ## Format of the note
 

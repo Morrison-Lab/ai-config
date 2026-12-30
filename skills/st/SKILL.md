@@ -60,6 +60,10 @@ gh issue list --state all  --search "<keywords>" --limit 10 \
 glab issue list --search "<keywords>" --per-page=20 2>&1 | cat
 ```
 
+An empty search does not show that no issue exists, so read the newest titles too,
+with `python3 scripts/find-filed-issue.py -R <owner>/<repo> <keyword>...` or the listing in
+[`issue-first`](../../shared/workflow/issue-first.md).
+
 - **Open match** → an issue already exists, so this is just `gi` on that
   number: invoke the `gi` skill from its claim step onward (claim → check
   history → cut a worktree and branch → open draft PR → implement →

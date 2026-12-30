@@ -965,6 +965,8 @@ jobs:
         run: python3 scripts/test_check_unowned_issues.py
       - name: Run find-fixed-issues tests
         run: python3 scripts/test_find_fixed_issues.py
+      - name: Run find-filed-issue tests
+        run: python3 scripts/test_find_filed_issue.py
       - name: Run bare-fragment-mention check tests
         # ai-config#3034. The negative control: until the detector has been
         # seen to produce a non-zero, a zero from the corpus scan below is not

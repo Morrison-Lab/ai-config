@@ -255,6 +255,16 @@ RX_GH_SEARCH_ISSUES = re.compile(
     re.MULTILINE,
 )
 
+# `scripts/find-filed-issue.py`, which searches every state and reads the newest
+# issues. It takes no search without `-R`, so `--help` does not discharge.
+RX_FIND_FILED_ISSUE = re.compile(
+    r"(?:^|[;&|\n])\s*"
+    r"(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*"
+    r"(?:python3?\s+(?:-X\s+utf8\s+)?)?[\"']?[^\s;&|\"']*\bfind-filed-issue\.py\b",
+    re.MULTILINE,
+)
+RX_REPO_FLAG = re.compile(r"(?:^|\s)(?:-R|--repo(?:=|\s))")
+
 # A `--state` VALUE of any kind (open, closed, or anything else, including
 # the invalid `all` --- `gh search issues` only accepts open|closed, so
 # `--state all`/`--state=all` is a command gh itself rejects and the search
@@ -399,6 +409,15 @@ One query settles it before you spend an issue:
     gh issue list --repo <owner>/<repo> --state all --search "<keywords>"
 
 On GitLab the equivalent is `glab issue list --all --search "<keywords>"`.
+
+An empty search does not show that no issue exists: one missed an issue filed
+79 minutes earlier (#7797). So read the newest titles too:
+
+    gh api 'repos/<owner>/<repo>/issues?state=all&sort=created&per_page=50' --jq '.[].title'
+
+In an ai-config checkout one command does both:
+
+    python3 scripts/find-filed-issue.py -R <owner>/<repo> "<keyword>" ...
 
 This prompts the search; it does not judge whether the terms were good.
 If an issue already covers this, comment there instead. If you have already
@@ -572,7 +591,8 @@ def command_has_issue_dupe_check(command):
     `is:`/`state:` qualifier inside it, or command-position `glab issue
     list`/`ls` with the same shape using `--all`/`-A` (again the LAST
     occurrence, since a trailing `=false` overrides an earlier bare flag)
-    and the LAST `--search` occurrence, same as gh's. `--state open
+    and the LAST `--search` occurrence, same as gh's, or a run of
+    `scripts/find-filed-issue.py` that names a repository. `--state open
     --search` does not qualify, and neither does `--state all --search "x"
     --state open` or `--state all --search "x" --search "is:open x"` ---
     the trailing `--state open` and the trailing `--search "is:open x"` are
@@ -587,6 +607,9 @@ def command_has_issue_dupe_check(command):
         rest = _command_rest(text, match.end())
         if not (RX_GH_SEARCH_STATE_FLAG.search(rest)
                 or RX_OPEN_CLOSED_QUALIFIER.search(rest)):
+            return True
+    for match in RX_FIND_FILED_ISSUE.finditer(text):
+        if RX_REPO_FLAG.search(_command_rest(text, match.end())):
             return True
     for match in RX_GH_ISSUE_LIST.finditer(text):
         rest_raw = _command_rest(text, match.end())

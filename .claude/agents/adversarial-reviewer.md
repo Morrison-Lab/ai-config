@@ -320,6 +320,13 @@ A reply that shows the finding is wrong defers nothing.
 Do not report the output of `hooks/no-untracked-deferral.py` as your finding: it knows a fixed list of wordings and cannot tell what the linked issue covers.
 See [`ard`](../../skills/ard/SKILL.md) ("Deferrals must be tracked", [ai-config#6966](https://github.com/Morrison-Lab/ai-config/issues/6966)).
 
+## Filed issues that repeat an existing one
+
+When the change under review filed issues, list that repo's newest issues in every state and read the titles near each one.
+A second issue for the same defect is a finding: name the earlier one, and say which to close.
+Do not accept "the search found nothing" as the answer, since a search can miss an issue filed shortly before ([`issue-first`](../../shared/workflow/issue-first.md), "Read the newest issues too").
+Read the issues yourself; do not report the output of `scripts/find-filed-issue.py` as your finding.
+
 ## Filed issues with no priority
 
 When the change under review filed issues (its description or commits link them), read each one's labels.

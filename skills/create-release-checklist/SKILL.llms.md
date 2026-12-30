@@ -109,6 +109,7 @@ The final checklist should be formatted as Markdown with proper sections and che
 **If `gh` is available and authenticated**, use it to create the GitHub issue yourself, passing the checklist content directly via stdin:
 
 ``` bash
+# CREATE_ISSUE
 gh issue create \
   --title "Release ${PACKAGE_NAME} ${NEW_VERSION}" \
   --label ai-authored --label "model:<model-id>" --label P2 \

@@ -61,6 +61,7 @@ Combine these freely: a committed file for the long-lived detail, an issue for t
 If the work has an open PR/MR and you’ve **claimed** it (see `claim-pr`), the note also stops the `@claude` bot and other sessions pushing conflicting changes — especially when you have unpushed local commits or running jobs. Post it only when that PR still passes `memories/reviewing-prs.md`’s scope test: a claim confers no scope, so if the PR has since fallen out of scope, skip the note, route the handoff to the issue instead, and report the PR to the user.
 
 ``` bash
+# COMMENT_PR
 gh pr comment <N> --body "⏸️ **Local session paused** (<local timestamp>) — still claimed.
 
 <the Step 2 handoff content: where things stand, in-flight jobs + IDs, unpushed
@@ -96,6 +97,7 @@ Staleness is derivable rather than a matter of taste, so derive it. Take every P
 
 ``` bash
 grep -oE '#[0-9]+' <handoff> | sort -u | while read -r n; do
+  # VIEW_PR, VIEW_ISSUE
   printf "  %s %s\n" "$n" "$(gh pr view "${n#\#}" --json state -q .state 2>/dev/null \
     || gh issue view "${n#\#}" --json state -q .state 2>/dev/null || echo '?')"
 done

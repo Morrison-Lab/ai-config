@@ -129,8 +129,8 @@ If it closes anyway, the head branch survives, and restoring the base is a bette
 
 ``` bash
 git push origin <merged-sha>:refs/heads/<deleted-base>   # restore the base
-gh pr reopen <dependent-N>                               # only works now
-gh pr edit <dependent-N> --base main                     # retarget
+gh pr reopen <dependent-N>                               # REOPEN_PR -- only works now
+gh pr edit <dependent-N> --base main                     # EDIT_PR -- retarget
 git push origin --delete <deleted-base>                  # re-delete
 ```
 

@@ -24,7 +24,7 @@ Synonyms: `sync`, `resync-branch`, `merge-main` — all route here.
 2.  **Verify the branch’s PR is still active before changing or pushing it.** A branch may have been merged or closed while this checkout was stale; pushing it again can recreate a deleted head branch with no PR, or make a merged diff look like new work. Query every PR for the branch, including closed ones:
 
     ``` bash
-    gh pr list --head "$BR" --state all --json number,state,mergedAt,url
+    gh pr list --head "$BR" --state all --json number,state,mergedAt,url   # LIST_PRS
     ```
 
     If its PR is `MERGED` (or has a non-null `mergedAt`), stop: do **not** merge or push the old branch. Update the local checkout from `origin/main` and start a new branch for any genuinely new work. If no PR exists, or its PR remains open, continue. A `CLOSED` (unmerged) PR is treated like no PR, but flag it to the user before proceeding because the branch may still carry genuine work.

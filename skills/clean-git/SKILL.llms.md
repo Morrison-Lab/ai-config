@@ -173,8 +173,8 @@ One confirmation covers the whole plan. Do not proceed on silence.
 [`scripts/clean-git-execute.py`](../../scripts/clean-git-execute.py) carries out the confirmed plan (ai-config#4170). Save step 1’s JSON, with the person’s confirmation, as `$TMP/plan.json`, and run it first without `--execute` to see what it would do:
 
 ``` bash
-python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)"
-python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)" --execute
+python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)"   # WHO_AM_I
+python3 scripts/clean-git-execute.py --plan "$TMP/plan.json" --user "$(gh api user --jq .login)" --execute   # WHO_AM_I
 ```
 
 It classifies again before each pass and acts only on rows whose action is still the confirmed one. It keeps a branch with a claim comment from the last 24 hours on one of its PRs, and deletes a remote branch only when it is 0 commits ahead of main or every PR from it is in scope by [`scripts/pr-scope.py`](../../scripts/pr-scope.py) (pass `--alias` for the user’s other logins). A failed worktree removal is reported, and that worktree’s branch is kept while the rest of the plan goes on. It passes `--force` only for a row the plan marks `remove-force`: a worktree that holds submodules, which git refuses to remove any other way, with every submodule clean and pushed (ai-config#6118). A local branch is force-deleted (`git branch -D`) only when its fresh row is `delete-D`: a PR from it merged, and its tip is that PR’s head commit or an ancestor of it. Its `kept` list is the input to step 4’s report, including the `Survived both passes --- needs a person` rows.

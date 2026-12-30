@@ -33,13 +33,13 @@ Verify whether any uncommitted edits, unpushed commits, or detached worktrees ex
 If working on a PR or issue: - Check if the PR is still open:
 
 ``` bash
-gh pr view <N> --json state,title,headRefOid
+gh pr view <N> --json state,title,headRefOid   # VIEW_PR
 ```
 
 - Check CI status:
 
 ``` bash
-gh pr checks <N>
+gh pr checks <N>   # PR_CHECKS
 ```
 
 - Parse the latest review comments on HEAD to ensure no unresolved findings remain.

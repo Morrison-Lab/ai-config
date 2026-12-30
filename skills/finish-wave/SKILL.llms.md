@@ -18,23 +18,23 @@ The cap bounds *issue grabs*, not activity. [`gii`](../../skills/gii/SKILL.llms.
 Take the wave from a live query at every check-in, rather than freezing a list of numbers at the moment the cap arrives. A PR opened minutes ago, or one the review bot pushed to, belongs to the wave and never entered any list written earlier ([`derive-dont-enumerate`](../../shared/workflow/derive-dont-enumerate.md)).
 
 ``` bash
-me=$(gh api user -q .login)
+me=$(gh api user -q .login)   # WHO_AM_I
 export me
 python3 scripts/pr-sweep.py -R <owner>/<repo> --include-drafts --json \
   | jq --arg me "$me" '.repos[].prs[] | select(.author == $me)'
 for phrase in "hold off" "paws off" "back off"; do
   gh issue list --state open --json number \
-    --search "commenter:$me \"$phrase\" in:comments" -q '.[].number'
+    --search "commenter:$me \"$phrase\" in:comments" -q '.[].number'   # SEARCH_ISSUES
 done | sort -un | while read -r n; do
   gh issue view "$n" --json number,title,url,comments -q '
     select([.comments[] | select(.author.login == env.me)
       | select((.body | test("hold off|paws off|back off"; "i"))
       and (.body | test("unclaim|released|PR is free|now mergeable"; "i") | not))]
-      | length > 0) | [.number, .title, .url] | @tsv'
+      | length > 0) | [.number, .title, .url] | @tsv'   # VIEW_ISSUE, READ_ISSUE_COMMENTS
 done
 ```
 
-Where the script is unavailable, fall back to `gh pr list --state open --author @me --json number,title,url,headRefName,isDraft`. In a remote session without `gh` on `PATH`, substitute the GitHub MCP equivalents from [`tool-mappings.md`](../../tool-mappings.md).
+Where the script is unavailable, fall back to `LIST_PRS` (`gh pr list --state open --author @me --json number,title,url,headRefName,isDraft`). In a remote session without `gh` on `PATH`, substitute the GitHub MCP equivalents from [`tool-mappings.md`](../../tool-mappings.md).
 
 - **Do:** re-run the queries each time you report the wave’s state.
 - **Don’t:** work from a list of PR numbers captured when the cap was issued.

@@ -34,6 +34,7 @@ The same recognition applies one level down: if the emerging pattern is really a
 ## Relationship to other skills
 
 - **`skill-builder`** — the construction step this hands off to. This skill never scaffolds a `SKILL.md` itself; it only recognizes the need and routes there.
+- **[`automate-everything`](../../skills/automate-everything/SKILL.llms.md)** — builds the script, check, workflow or skill for the repeated work.
 - **`agent-builder`** — the construction step for the fan-out-worker case: when the recurring pattern is a dedicated read-only subagent for a heavy skill’s per-item step, rather than a new user-invocable workflow.
 - **`record-learnings`** — passive and continuous like this skill, but covers the broader category of learnings (facts, tool quirks, preferences). Its “if it’s a skill, create it” step is this skill’s specific case.
 - **`ums`** — the explicit checkpoint version. Its checklist item “did a workflow emerge that could be a new skill?” is this skill’s standing version, run continuously instead of only at the checkpoint.

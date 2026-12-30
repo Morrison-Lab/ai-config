@@ -10,6 +10,7 @@ its description does not use (ai-config#949).
 
 | File | Covers | Keywords |
 | --- | --- | --- |
+| `skills/aa/SKILL.md` | -> automate-everything. |  |
 | `skills/adr/SKILL.md` | -> ard. |  |
 | `skills/adri/SKILL.md` | -> ardi. |  |
 | `skills/adria/SKILL.md` | -> ardia. |  |
@@ -27,6 +28,7 @@ its description does not use (ai-config#949).
 | `skills/ardia/SKILL.md` | Drive every in-scope open PR to clean. Aliases: adria, iterate-all. |  |
 | `skills/ardiaei/SKILL.md` | Drive PRs clean and run UMS. |  |
 | `skills/assess-model-fit/SKILL.md` | Assess model fit for task. Aliases: model-fit. |  |
+| `skills/automate-everything/SKILL.md` | Turn work you keep doing by hand into a script, check, workflow or skill. Aliases: aa. |  |
 | `skills/away/SKILL.md` | Unattended best-judgment mode. |  |
 | `skills/back/SKILL.md` | Resume after away mode. |  |
 | `skills/before/SKILL.md` | Insert before a queued task. |  |

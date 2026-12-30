@@ -84,6 +84,7 @@ each is a candidate.
 The goal needs an observable trigger, or it stays aspirational.
 Two occurrences establish that a task recurs rather than being a one-off;
 the third is where building repays itself.
+The [`automate-everything`](../../skills/automate-everything/SKILL.md) skill, short name `aa`, is the procedure for building it.
 
 The trigger fires on *recurrence*, which is what keeps it from colliding
 with YAGNI (see the [catalog](README.md)): a tool for something done once

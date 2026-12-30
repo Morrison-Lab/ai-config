@@ -285,7 +285,13 @@ check(
 )
 # Too deep to decode: json raises RecursionError, which is not a ValueError.
 check("after: an unexpected error is reported", "aborted (RecursionError)" in text(
-    after(CREATE, one, "[" * 200000, {})))
+    after(CREATE, one, '{"a":' * 100000, {})))
+for prose in ("[deprecated] ", "Set {owner} first. ", "{} "):
+    got = text(after(CREATE, one, prose + CREATED, {f"a.md?ref={SHA}": 40000}))
+    check(f"after: {prose.strip()!r} in front of the JSON is skipped", "a.md: new file" in got)
+calls = []
+out = after(CREATE, one, CREATED, {}, extra_env={"WRITE_SHRINK_MAX_LOOKUPS": "1"}, calls=calls)
+check("after: a cap of 1 is respected and said", not calls and "first 0 of 1 files" in text(out))
 calls = []
 out = after(CREATE, one, "failed to create/update file: 409", {}, calls=calls)
 check("after: an answer with no commit says so", "names no commit" in text(out) and not calls)

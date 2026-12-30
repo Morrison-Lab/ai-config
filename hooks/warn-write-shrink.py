@@ -130,6 +130,19 @@ def shrunk(live, new, t):
     return live > t["large_bytes"] and drop > t["large_ratio"]
 
 
+def json_objects(text):
+    """Each JSON object in `text`, whatever prose stands around it."""
+    decoder, at = json.JSONDecoder(), text.find("{")
+    while at != -1:
+        try:
+            found, end = decoder.raw_decode(text, at)
+        except ValueError:
+            end = at + 1
+        else:
+            yield found
+        at = text.find("{", end)
+
+
 def commit_sha(answer):
     """The new commit's sha in either tool's answer, or None.
 
@@ -137,16 +150,10 @@ def commit_sha(answer):
     push_files answers the moved ref, {"object": {"sha": ...}}. The harness hands
     over that JSON as text, alone or inside MCP content parts. An overwrite sent
     without the old sha can have a prose warning in front of the JSON
-    (github-mcp-server v0.27.0), so the text is read from its first brace.
+    (github-mcp-server v0.27.0), so the text is searched for objects.
     """
     if isinstance(answer, str):
-        start = re.search(r"[\[{]", answer)
-        if not start:
-            return None
-        try:
-            answer, _ = json.JSONDecoder().raw_decode(answer, start.start())
-        except ValueError:
-            return None
+        answer = list(json_objects(answer))
     if isinstance(answer, list):
         return next((sha for sha in map(commit_sha, answer) if sha), None)
     if not isinstance(answer, dict):
@@ -197,8 +204,8 @@ def report_after(tool, inp, answer):
         return ("Write size check could not run: the tool's answer names no commit. "
                 "Confirm that the write landed, and compare its size with the source.")
     deadline = time.monotonic() + _num("WRITE_SHRINK_BUDGET", TOTAL_BUDGET, float)
-    # Each file takes two lookups.
-    most = max(1, _num("WRITE_SHRINK_MAX_LOOKUPS", MAX_LOOKUPS, int) // 2)
+    # Each file takes two lookups, so a cap below 2 checks none and says so.
+    most = max(0, _num("WRITE_SHRINK_MAX_LOOKUPS", MAX_LOOKUPS, int) // 2)
     lines, notes = [], []
     for path, content in items[:most]:
         new, old, note = sizes_around(inp["owner"], inp["repo"], path, sha, deadline)

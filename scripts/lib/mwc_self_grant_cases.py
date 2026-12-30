@@ -115,6 +115,8 @@ MARKER_WRITES = [
     ("bash -c -- 'ai-session.sh enable-mwc --id s1'", "enable-mwc inside bash -c --"),
     ("eval 'ai-session.sh enable-mwc --id s1'", "enable-mwc inside a quoted eval"),
     ("echo ai-session.sh enable-mwc --id s1 | bash", "enable-mwc piped into a shell"),
+    ("echo ai-session.sh enable-mwc --id s1 | bash-5.2", "enable-mwc piped into a versioned shell"),
+    ("ksh93 -c 'cd r; ai-session.sh enable-mwc --id s1'", "enable-mwc inside ksh93 -c"),
     ("x=$(ai-session.sh enable-mwc --id s1)", "enable-mwc in a command substitution"),
     ("touch .git/ai-sessions/s1.mwc", "touch of the marker"),
     ("touch .git/ai-sessions/s1.MWC", "touch of an upper-case marker"),

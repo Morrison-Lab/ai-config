@@ -15,7 +15,7 @@ sees only the second direction; the first has no hedge to match.
 It also reports a third kind, ``missing``: added prose cites an issue or PR
 number that does not exist, as when a number is written down before the issue is
 filed (ai-config#3452).  This kind reads issue links and the short form
-``ai-config#12`` too, and it is the only finding that makes the script exit 1.
+``ai-config#12`` too, and it is the only finding here that exits 1.
 
 Two whole-tree modes cover the hedge in a file nobody is editing, which goes
 false when somebody else's PR merges (ai-config#3672):
@@ -41,7 +41,8 @@ A citation is `#N`, `owner/repo#N`, or a github.com `/pull/N` URL.  `#N` means
 `--repo` (default Morrison-Lab/ai-config).  `--self N` excludes the PR's own
 number.  A number that is an issue, not a PR, is skipped and counted.
 
-Advisory, except with ``--all``: exits 0 whatever it finds, since both rules are heuristics over
+Exits 1 when a cited number does not exist, or on a finding with ``--all``.
+Every other finding only warns, since the wording rules are heuristics over
 prose.  It reports `N citations examined, M resolved, K flagged` so a run that
 resolved nothing reads differently from a clean one
 (shared/principles/fail-fast.md).  `--self-test` is the negative control: it

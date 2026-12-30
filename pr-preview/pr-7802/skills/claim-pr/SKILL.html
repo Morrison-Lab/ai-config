@@ -449,6 +449,7 @@ cookieconsent.run({
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="st">Session worktree: &lt;output of git rev-parse --show-toplevel&gt;</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="st">_Posted by &lt;agent&gt; (AI agent) --- not written by a human._"</span>      <span class="co"># COMMENT_PR</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>When the review is of the current head and a merge could happen while it runs, claim with <code>python3 scripts/review-claim.py start &lt;N&gt; -R &lt;owner&gt;/&lt;repo&gt; --by "&lt;reviewer&gt;"</code> instead. Its comment also holds the merge checker, until the review is posted with the done marker that the command prints (<a href="https://github.com/Morrison-Lab/ai-config/issues/4850">ai-config#4850</a>).</p>
 <p>Unclaim that review-only pass when the SHA-stamped review comment is posted (see Unclaim below), even if a watch on the PR continues. Do not unclaim a still-driving write claim just because a review comment landed in the same session.</p>
 <p>(<code>COMMENT_PR</code> / <code>COMMENT_ISSUE</code> are abstract operation tokens — resolve to your model’s tool via <a href="../../tool-mappings.md"><code>tool-mappings.md</code></a>.)</p>
 </section>

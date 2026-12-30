@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Decide current question yourself. Aliases: do-as-you-think-best.">
+<meta name="description" content="Decide current question yourself. Covers daytbs (session) and daytba (repo). Aliases: do-as-you-think-best.">
 
 <title>skill – ai-config</title>
 <style>
@@ -351,7 +351,10 @@ cookieconsent.run({
   <ul>
   <li><a href="#daytb-do-as-you-think-best" id="toc-daytb-do-as-you-think-best" class="nav-link active" data-scroll-target="#daytb-do-as-you-think-best">daytb – do as you think best</a>
   <ul class="collapse">
-  <li><a href="#scope" id="toc-scope" class="nav-link" data-scroll-target="#scope">Scope</a></li>
+  <li><a href="#scope" id="toc-scope" class="nav-link" data-scroll-target="#scope">Scope</a>
+  <ul class="collapse">
+  <li><a href="#the-two-wider-forms" id="toc-the-two-wider-forms" class="nav-link" data-scroll-target="#the-two-wider-forms">The two wider forms</a></li>
+  </ul></li>
   <li><a href="#when-this-fires" id="toc-when-this-fires" class="nav-link" data-scroll-target="#when-this-fires">When this fires</a></li>
   <li><a href="#what-it-grants" id="toc-what-it-grants" class="nav-link" data-scroll-target="#what-it-grants">What it grants</a></li>
   <li><a href="#what-it-does-not-grant" id="toc-what-it-does-not-grant" class="nav-link" data-scroll-target="#what-it-does-not-grant">What it does not grant</a></li>
@@ -375,12 +378,29 @@ cookieconsent.run({
 <p>A one-shot grant of decision latitude. The user has read the question and is handing it back rather than answering it: pick the option you would have recommended, act on it, and say what you picked.</p>
 <section id="scope" class="level2">
 <h2 class="anchored" data-anchor-id="scope">Scope</h2>
-<p>One decision, task-scoped: the question in front of you plus the follow-ons the same task raises, expiring with that task — never with the session — and repeated <code>daytb</code> keywords do not accumulate into a session grant. The sections below carry the full boundaries; <a href="../../skills/away/SKILL.html"><code>away</code></a> is the session-wide sibling, revoked by <a href="../../skills/back/SKILL.html"><code>back</code></a>.</p>
+<p>One decision, task-scoped: the question in front of you plus the follow-ons the same task raises, expiring with that task — never with the session — and repeated <code>daytb</code> keywords do not accumulate into a session grant. The sections below carry the full boundaries; <a href="../../skills/away/SKILL.html"><code>away</code></a> is the sibling for a session the user has left, revoked by <a href="../../skills/back/SKILL.html"><code>back</code></a>.</p>
+<section id="the-two-wider-forms" class="level3">
+<h3 class="anchored" data-anchor-id="the-two-wider-forms">The two wider forms</h3>
+<p>Ezra asked for these on <a href="https://github.com/Morrison-Lab/ai-config/issues/3625">#3625</a>. Each grants what <code>daytb</code> grants, stops where <code>daytb</code> stops, and changes only how long it lasts. Merges still need their own grant.</p>
+<ul>
+<li><p><strong><code>daytbs</code></strong> covers every decision for the rest of the session. The user is still present, so keep reporting each choice as you make it. It ends with the session, or when the user says “back”, “end daytbs” or “ask me again”.</p></li>
+<li><p><strong><code>daytba</code></strong> covers every decision in one repository, in every session, until someone removes it. When the user types it, open a pull request that adds this line to the root <code>AGENTS.md</code> of the repository they name, or of the current one:</p>
+<blockquote class="blockquote">
+<p><strong>Standing <code>daytb</code> (<code>daytba</code>), granted by NAME on DATE:</strong> decide questions in this repository yourself, act, and report each choice with its reason; merges and other irreversible steps still need their own approval.</p>
+</blockquote>
+<p>Until that pull request merges, treat the word as <code>daytbs</code>. To end it, remove the line.</p></li>
+</ul>
+<p>Only the user’s own typed word starts either form.</p>
+<ul>
+<li><strong>Do:</strong> under <code>daytbs</code> or <code>daytba</code>, take the option you would have recommended and say so in the past tense.</li>
+<li><strong>Don’t:</strong> read a bare <code>daytb</code> as either one, however often it is repeated.</li>
+</ul>
+</section>
 </section>
 <section id="when-this-fires" class="level2">
 <h2 class="anchored" data-anchor-id="when-this-fires">When this fires</h2>
 <ul>
-<li>The bare or slashed keyword <code>daytb</code>.</li>
+<li>The bare or slashed keyword <code>daytb</code>, or <code>daytbs</code> or <code>daytba</code> for the wider forms.</li>
 <li>The phrases it stands in for: “do as you think best”, “do as you see fit”, “do whatever you think is best”, “your call”, “you decide”, “up to you”, “I trust your judgment here”.</li>
 <li>A reply that answers a posed decision by declining to choose – “either is fine”, “whichever you prefer” – which is the same grant in different words.</li>
 </ul>
@@ -393,7 +413,7 @@ cookieconsent.run({
 <section id="what-it-does-not-grant" class="level2">
 <h2 class="anchored" data-anchor-id="what-it-does-not-grant">What it does not grant</h2>
 <ul>
-<li><p><strong>Not the rest of the session.</strong> <code>daytb</code> expires with the task it was given for. A later, unrelated decision is a fresh question. For a standing session-wide grant, that is <a href="../../skills/away/SKILL.html"><code>away</code></a>.</p></li>
+<li><p><strong>Not the rest of the session.</strong> <code>daytb</code> expires with the task it was given for. A later, unrelated decision is a fresh question. A session-wide grant is <code>daytbs</code>, or <a href="../../skills/away/SKILL.html"><code>away</code></a> when the user is leaving.</p></li>
 <li><p><strong>Not destructive or irreversible actions.</strong> A merge, a force-push, a deletion, anything outward-facing still needs its own explicit authorization. Merge authority specifically is <a href="../../skills/mwc/SKILL.html"><code>mwc</code></a>’s grant, not this one.</p>
 <p><strong>Local git housekeeping is the exception, and it is inside the grant.</strong> Removing a stale worktree, deleting a merged local branch, and fast-forwarding a <em>behind</em> local branch ref to its remote are all covered – do them rather than filing them back as a question. What makes them safe is that they are local and recoverable: the commits stay in the object store and the reflog, and nothing outward-facing changes.</p>
 <p>Each covered action has its own precondition, and none of them is satisfied by a clean tree alone:</p>
@@ -430,7 +450,7 @@ cookieconsent.run({
 <h2 class="anchored" data-anchor-id="relationship-to-other-skills">Relationship to other skills</h2>
 <ul>
 <li><strong><a href="../../skills/away/SKILL.html"><code>away</code></a></strong> – the session-scoped sibling, and the one most easily confused with this. <code>away</code> presumes the user is <em>gone</em>: it suppresses questions for the rest of the session, keeps a decision log, and is revoked by <code>back</code>. <code>daytb</code> presumes the user is <em>here</em> and simply declining to adjudicate one thing, so it carries no session state and needs no counterpart. Reading <code>daytb</code> as <code>away</code> would silently suspend clarifying questions long after the user expected them back.</li>
-<li><strong><a href="../../skills/back/SKILL.html"><code>back</code></a></strong> – revokes <code>away</code>. Nothing revokes <code>daytb</code>, because it expires on its own.</li>
+<li><strong><a href="../../skills/back/SKILL.html"><code>back</code></a></strong> – revokes <code>away</code> and <code>daytbs</code>. Nothing revokes <code>daytb</code>, because it expires on its own.</li>
 <li><strong><a href="../../skills/mwc/SKILL.html"><code>mwc</code></a></strong> – the grant that <em>does</em> extend to merging. <code>daytb</code> deliberately stops short of it.</li>
 <li><strong><a href="../../skills/prompt-me/SKILL.html"><code>prompt-me</code></a> / <a href="../../skills/prompt-me-all/SKILL.html"><code>prompt-me-all</code></a></strong> – the opposite direction: surface the questions rather than resolve them.</li>
 <li><strong><a href="../../skills/dmmhyh/SKILL.html"><code>dmmhyh</code></a></strong> – built on this skill’s procedure for resolving the triggering item, but fires when the user is correcting a <em>pattern</em> of over-asking rather than just handing back one decision. It adds a standing in-session recalibration and a durable memory write that <code>daytb</code> alone doesn’t do – reach for <code>dmmhyh</code> instead of <code>daytb</code> when the user’s complaint is about asking too much in general, not this one question.</li>
@@ -439,7 +459,7 @@ cookieconsent.run({
 <section id="anti-patterns" class="level2">
 <h2 class="anchored" data-anchor-id="anti-patterns">Anti-patterns</h2>
 <ul>
-<li>Treating it as session-wide, and quietly dropping clarifying questions for unrelated later work – that is <code>away</code>, and the user did not ask for it.</li>
+<li>Treating a bare <code>daytb</code> as session-wide, and quietly dropping clarifying questions for unrelated later work – that is <code>daytbs</code> or <code>away</code>, and the user did not ask for it.</li>
 <li>Reading it as authorization to merge, delete, or publish.</li>
 <li>Choosing silently, so the user learns what was decided only by noticing the result later.</li>
 <li>Reporting the decision in the thread and writing it nowhere else.</li>

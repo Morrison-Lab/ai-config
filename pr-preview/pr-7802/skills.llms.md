@@ -125,7 +125,7 @@ Most skills also respond to plain-English triggers listed in their `description`
 | [`select-model`](skills/select-model/SKILL.llms.md) | `model-fit`, `assess-model-fit` | Choose the right Claude model for the task at hand |
 | [`away`](skills/away/SKILL.llms.md) |  | Grant session-scoped permission to stop asking clarifying questions, pick confident work, and consult a stronger model instead of blocking |
 | [`back`](skills/back/SKILL.llms.md) |  | Cancel the `away` grant and surface a decision log of what was resolved unattended |
-| [`daytb`](skills/daytb/SKILL.llms.md) | `do-as-you-think-best` | Decide the question at hand yourself and report the choice – scoped to that task, unlike `away`’s whole-session grant |
+| [`daytb`](skills/daytb/SKILL.llms.md) | `do-as-you-think-best` | Decide the question at hand yourself and report the choice – scoped to that task; `daytbs` covers the session and `daytba` the repository |
 | [`delegate-to-codex`](skills/delegate-to-codex/SKILL.llms.md) | `dtc` | Offload heavy read/draft/verify work to the `codex` CLI before spending Claude quota, with Claude fallback |
 | [`delegate-to-agy`](skills/delegate-to-agy/SKILL.llms.md) | `dta` | Offload work to the Antigravity `agy` CLI (subscription login, local machines only) before spending Claude quota, with Claude fallback |
 | [`delegate-to-opencode`](skills/delegate-to-opencode/SKILL.llms.md) | `dto` | Offload work to OpenCode (Go subscription, hosted Zen free) or OpenRouter models, with hosted Ollama Cloud as a cloud-session fallback |

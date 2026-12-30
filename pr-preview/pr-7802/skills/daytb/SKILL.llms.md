@@ -4,11 +4,28 @@ A one-shot grant of decision latitude. The user has read the question and is han
 
 ## Scope
 
-One decision, task-scoped: the question in front of you plus the follow-ons the same task raises, expiring with that task — never with the session — and repeated `daytb` keywords do not accumulate into a session grant. The sections below carry the full boundaries; [`away`](../../skills/away/SKILL.llms.md) is the session-wide sibling, revoked by [`back`](../../skills/back/SKILL.llms.md).
+One decision, task-scoped: the question in front of you plus the follow-ons the same task raises, expiring with that task — never with the session — and repeated `daytb` keywords do not accumulate into a session grant. The sections below carry the full boundaries; [`away`](../../skills/away/SKILL.llms.md) is the sibling for a session the user has left, revoked by [`back`](../../skills/back/SKILL.llms.md).
+
+### The two wider forms
+
+Ezra asked for these on [\#3625](https://github.com/Morrison-Lab/ai-config/issues/3625). Each grants what `daytb` grants, stops where `daytb` stops, and changes only how long it lasts. Merges still need their own grant.
+
+- **`daytbs`** covers every decision for the rest of the session. The user is still present, so keep reporting each choice as you make it. It ends with the session, or when the user says “back”, “end daytbs” or “ask me again”.
+
+- **`daytba`** covers every decision in one repository, in every session, until someone removes it. When the user types it, open a pull request that adds this line to the root `AGENTS.md` of the repository they name, or of the current one:
+
+  > **Standing `daytb` (`daytba`), granted by NAME on DATE:** decide questions in this repository yourself, act, and report each choice with its reason; merges and other irreversible steps still need their own approval.
+
+  Until that pull request merges, treat the word as `daytbs`. To end it, remove the line.
+
+Only the user’s own typed word starts either form.
+
+- **Do:** under `daytbs` or `daytba`, take the option you would have recommended and say so in the past tense.
+- **Don’t:** read a bare `daytb` as either one, however often it is repeated.
 
 ## When this fires
 
-- The bare or slashed keyword `daytb`.
+- The bare or slashed keyword `daytb`, or `daytbs` or `daytba` for the wider forms.
 - The phrases it stands in for: “do as you think best”, “do as you see fit”, “do whatever you think is best”, “your call”, “you decide”, “up to you”, “I trust your judgment here”.
 - A reply that answers a posed decision by declining to choose – “either is fine”, “whichever you prefer” – which is the same grant in different words.
 
@@ -20,7 +37,7 @@ It does not silence you. The user is present, so the point is to stop *asking* r
 
 ## What it does not grant
 
-- **Not the rest of the session.** `daytb` expires with the task it was given for. A later, unrelated decision is a fresh question. For a standing session-wide grant, that is [`away`](../../skills/away/SKILL.llms.md).
+- **Not the rest of the session.** `daytb` expires with the task it was given for. A later, unrelated decision is a fresh question. A session-wide grant is `daytbs`, or [`away`](../../skills/away/SKILL.llms.md) when the user is leaving.
 
 - **Not destructive or irreversible actions.** A merge, a force-push, a deletion, anything outward-facing still needs its own explicit authorization. Merge authority specifically is [`mwc`](../../skills/mwc/SKILL.llms.md)’s grant, not this one.
 
@@ -65,14 +82,14 @@ It does not silence you. The user is present, so the point is to stop *asking* r
 ## Relationship to other skills
 
 - **[`away`](../../skills/away/SKILL.llms.md)** – the session-scoped sibling, and the one most easily confused with this. `away` presumes the user is *gone*: it suppresses questions for the rest of the session, keeps a decision log, and is revoked by `back`. `daytb` presumes the user is *here* and simply declining to adjudicate one thing, so it carries no session state and needs no counterpart. Reading `daytb` as `away` would silently suspend clarifying questions long after the user expected them back.
-- **[`back`](../../skills/back/SKILL.llms.md)** – revokes `away`. Nothing revokes `daytb`, because it expires on its own.
+- **[`back`](../../skills/back/SKILL.llms.md)** – revokes `away` and `daytbs`. Nothing revokes `daytb`, because it expires on its own.
 - **[`mwc`](../../skills/mwc/SKILL.llms.md)** – the grant that *does* extend to merging. `daytb` deliberately stops short of it.
 - **[`prompt-me`](../../skills/prompt-me/SKILL.llms.md) / [`prompt-me-all`](../../skills/prompt-me-all/SKILL.llms.md)** – the opposite direction: surface the questions rather than resolve them.
 - **[`dmmhyh`](../../skills/dmmhyh/SKILL.llms.md)** – built on this skill’s procedure for resolving the triggering item, but fires when the user is correcting a *pattern* of over-asking rather than just handing back one decision. It adds a standing in-session recalibration and a durable memory write that `daytb` alone doesn’t do – reach for `dmmhyh` instead of `daytb` when the user’s complaint is about asking too much in general, not this one question.
 
 ## Anti-patterns
 
-- Treating it as session-wide, and quietly dropping clarifying questions for unrelated later work – that is `away`, and the user did not ask for it.
+- Treating a bare `daytb` as session-wide, and quietly dropping clarifying questions for unrelated later work – that is `daytbs` or `away`, and the user did not ask for it.
 - Reading it as authorization to merge, delete, or publish.
 - Choosing silently, so the user learns what was decided only by noticing the result later.
 - Reporting the decision in the thread and writing it nowhere else.

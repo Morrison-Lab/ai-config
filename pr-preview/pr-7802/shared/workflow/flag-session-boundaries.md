@@ -303,6 +303,8 @@ So a handoff brief, a spawned session's prompt, and a relaunch prompt each list 
 - any grant that does not carry over, and why (it covered one PR, or the user revoked it).
 
 `daytb` hands back one decision, so it ends with that decision and never carries.
+`daytbs` lasts for the session, so list it as history, and let the next session ask before it relies on it.
+`daytba` is in the repository's `AGENTS.md` already.
 
 Listing a grant does not create one.
 For a merge, the receiving session follows [`mwc`](../../skills/mwc/SKILL.md)'s rule on relayed grants:

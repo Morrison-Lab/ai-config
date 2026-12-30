@@ -9,14 +9,15 @@ The explicit counterpart to [`away`](../../skills/away/SKILL.llms.md): revoke th
 - “back”, “I’m back”, “I’m back now”
 - “stop away mode”, “end away mode”, “cancel away”, “turn off away”
 - “ask me again”, “you can ask me questions again”
+- Any of these also ends a [`daytbs`](../../skills/daytb/SKILL.llms.md) grant, whether or not `away` was active.
 
 ## Procedure
 
-1.  **Check whether `away` is actually active this session.** If it was never granted (or was already revoked), say so in one line and stop — nothing to cancel, no decision log to show.
+1.  **Check whether `away` or `daytbs` is active this session.** For `daytbs`, say in one line that it has ended. It kept no log, because each choice was reported as it was made. Go on to step 2 only if `away` is active too. If neither was granted (or both were already revoked), say so in one line and stop: there is nothing to cancel and no decision log to show.
 2.  **Revoke the grant immediately.** From this point on, a judgment call that `away` would have resolved unattended goes back to being a normal blocking question (or an `AskUserQuestion` prompt), exactly as if `away` had never been invoked.
 3.  **Surface the decision log `away`’s procedure asked you to keep** — every judgment call resolved on the user’s behalf (what the question was, what you decided, why, whether a stronger model was consulted) and every candidate skipped or deferred as too ambiguous to guess at. This is the whole point of `back`: hand back a reviewable list, not just a “done, trust me.” If the log is empty (no judgment calls actually came up while `away` was active), say that plainly instead of padding the report.
 4.  **Point out anything still open.** A skipped/deferred item from the log is now fair game to resolve normally — ask about it, or use `prompt-me`/`prompt-me-all` if there are enough of them that a single inline recap would be unwieldy.
-5.  **Leave `mwc` (or any other separately-granted permission) untouched.** `back` only cancels `away`’s question-suppression grant. If the user also wants to revoke merge authority or another standing permission granted separately this session, that needs its own explicit phrase (`mwc`’s own “stop merging on your own”) — don’t silently bundle it in.
+5.  **Leave `mwc` (or any other separately-granted permission) untouched.** `back` only cancels the two grants that suppress questions, `away` and `daytbs`. If the user also wants to revoke merge authority or another standing permission granted separately this session, that needs its own explicit phrase (`mwc`’s own “stop merging on your own”). Don’t silently bundle it in.
 
 ## Relationship to other skills
 

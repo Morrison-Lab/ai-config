@@ -50,8 +50,9 @@ own wiring:
   Codex plugin  `codex plugin` -- adds the Morrison-Lab marketplace and
                 installs `ai-config@Morrison-Lab`, which carries the skill
                 wrappers and the hooks (ai-config#2352; only when the codex
-                CLI is installed). Codex asks the user to trust the hooks
-                before it runs them.
+                CLI is installed, and Python can read TOML: 3.11 or later,
+                or tomli). Codex asks the user to trust the hooks before it
+                runs them.
   Gemini CLI    ~/.gemini/GEMINI.md -- a marked block importing
                 `@./ai-config-AGENTS.md`, a link beside it to this
                 checkout's AGENTS.md (an import stays inside ~/.gemini).
@@ -94,6 +95,14 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    try:
+        import tomli as tomllib
+    except ModuleNotFoundError:
+        tomllib = None
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
@@ -569,10 +578,10 @@ def wire_codex(check: bool) -> tuple[str, bool]:
     return ensure_link(codex_home() / "AGENTS.md", ROOT / "AGENTS.md", check)
 
 
-def codex_tables(text: str) -> dict[str, str]:
-    """Each `[table]` or `[[table]]` of a Codex config.toml, unquoted, and its body."""
-    parts = re.split(r"^[ \t]*\[+([^\[\]\n]+)\]+[^\n]*$", text, flags=re.MULTILINE)
-    return {re.sub(r"[\s\"']", "", name): body for name, body in zip(parts[1::2], parts[2::2])}
+def codex_config() -> dict:
+    """Codex's config.toml, parsed."""
+    path = codex_home() / "config.toml"
+    return tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
 def run_codex(*args: str) -> str | None:
@@ -591,32 +600,26 @@ def wire_codex_plugin(check: bool) -> tuple[str, bool]:
 
     Codex's config.toml decides: a plugin or marketplace that it names already is
     left as the user set it, because `codex plugin add` turns a disabled plugin
-    back on, and `codex plugin marketplace add` drops a pinned `ref`. A config that
-    names either one outside a table of its own is not parsed, so nothing is run.
+    back on, and `codex plugin marketplace add` drops a pinned `ref`.
     """
     if shutil.which("codex") is None:
         return "ok    codex is not installed; nothing to install", True
-    config = codex_home() / "config.toml"
-    text = config.read_text(encoding="utf-8") if config.exists() else ""
-    tables = codex_tables(text)
-    marketplace = tables.get(f"marketplaces.{MARKETPLACE}")
-    prefix = f"plugins.{PLUGIN.partition('@')[0]}@"
-    chosen = {name.partition(".")[2]: body for name, body in tables.items()
-              if name.startswith(prefix) and "." not in name[len(prefix):]}
-    enabled = [name for name, body in chosen.items()
-               if not re.search(r"^\s*enabled\s*=\s*false", body, re.MULTILINE)]
+    if tomllib is None:
+        return ("skip  reading codex's config.toml needs Python 3.11 or later, or tomli; "
+                "README.md's Codex section has the commands to run by hand"), False
+    config = codex_config()
+    marketplace = config.get("marketplaces", {}).get(MARKETPLACE)
+    chosen = {name: entry.get("enabled", True) for name, entry in config.get("plugins", {}).items()
+              if name.partition("@")[0] == PLUGIN.partition("@")[0]}
+    enabled = sorted(name for name, on in chosen.items() if on)
     if chosen and not enabled:
         return (f"skip  codex has {', '.join(sorted(chosen))} disabled; "
                 "left as an explicit choice"), False
     if enabled:
-        if check or PLUGIN not in enabled or 'source_type = "git"' not in (marketplace or ""):
-            return f"ok    codex has {', '.join(sorted(enabled))}", True
+        if check or PLUGIN not in enabled or (marketplace or {}).get("source_type") != "git":
+            return f"ok    codex has {', '.join(enabled)}", True
         problem = run_codex("marketplace", "upgrade", MARKETPLACE)
         return (f"skip  {problem}", False) if problem else (f"ok    codex: updated {PLUGIN}", True)
-    unread = marketplace is None and "marketplaces" in text and MARKETPLACE in text
-    if prefix.partition(".")[2] in text or unread:
-        return (f"skip  {config} may name {PLUGIN} in a form this script does not read; "
-                f"to install it, run `codex plugin add {PLUGIN}`"), False
     if check:
         return f"todo  codex: install {PLUGIN}", False
     if marketplace is None:

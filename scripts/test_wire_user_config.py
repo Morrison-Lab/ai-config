@@ -481,6 +481,13 @@ class WireUserConfig(unittest.TestCase):
         self.run_main()
         self.assertEqual(calls, [self.UPGRADE])
 
+    def test_codex_plugin_needs_a_toml_parser(self):
+        calls = self.fake_codex()
+        with mock.patch.object(wire, "tomllib", None):
+            _, out = self.run_main()
+        self.assertIn("Python 3.11", line(out, "Codex plugin"))
+        self.assertEqual(calls, [])
+
     def test_codex_timeout_does_not_stop_the_later_steps(self):
         self.fake_codex(fail="timeout")
         _, out = self.run_main()
@@ -494,9 +501,9 @@ class WireUserConfig(unittest.TestCase):
                 ("disabled, with a table under it", self.MARKET + self.codex_plugin("false")
                  + '[plugins."ai-config@Morrison-Lab".x]\na = 1\n', "disabled"),
                 ("single quotes", "[ plugins.'ai-config@Morrison-Lab' ]\nenabled = false\n", "disabled"),
-                ("inline table", '[plugins]\n"ai-config@Morrison-Lab" = { enabled = false }\n', "skip"),
-                ("inline marketplace", '[marketplaces]\nMorrison-Lab = { ref = "v1" }\n', "skip"),
-                ("own marketplace", self.codex_plugin("true", "mine"), "ok"),
+                ("inline table", '[plugins]\n"ai-config@Morrison-Lab" = { enabled = false }\n', "disabled"),
+                ("not TOML", "[plugins\n", "skip"),
+                ("own marketplace", self.MARKET + self.codex_plugin("true", "mine"), "ok"),
                 ("local checkout", local + self.codex_plugin("true"), "ok")):
             with self.subTest(name):
                 calls = self.fake_codex(config)

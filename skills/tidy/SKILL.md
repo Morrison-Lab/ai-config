@@ -76,6 +76,7 @@ Either cut is lazy, not efficient ([`thorough-not-convoluted`](../../shared/prin
   name the parts and the new files, one function in each new file ([`one-function-per-file`](../../shared/coding/one-function-per-file.md)).
 - A repository that holds two products with separate users or release schedules:
   propose the split as an issue that lists what moves, who uses it, and how the two parts will depend on each other.
+  [`recommend-repo-refactoring`](../../shared/workflow/recommend-repo-refactoring.md) lists the other signs, the smaller changes to try first, and what each split costs.
   For notes content, topic and dependency order decide instead ([`course-sequence`](../../shared/writing/course-sequence.md)).
 - An R function whose arguments or return value are hard to predict:
   compare it with the [tidyverse design guide](https://design.tidyverse.org/), and name the chapter it departs from.

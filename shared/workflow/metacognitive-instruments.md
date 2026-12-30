@@ -96,9 +96,24 @@ the guard and then switches it off.
 - **Don't:** let the act of retracting stand in for having verified the
   replacement --- a correction is a claim, and it carries its instrument with it.
 
+## The same query three times is one reading when a cache answers it
+
+On 2026-09-07 a session ran a GitHub code search three times, got the same result, and concluded that the search leaves out one kind of file.
+The missing file had been pushed 30 minutes earlier, and all three runs read an index that had not caught up.
+A later run found it.
+By then the wrong claim was in four files and was the reason for a recommendation ([#3337](https://github.com/Morrison-Lab/ai-config/issues/3337)).
+
+Repeating a query shows that the answer is stable, not that it is right.
+An index, a cache, a mirror or a status page gives the same old answer every time until it refreshes.
+
+- **Do:** find out how old the data behind the answer can be, and compare that with the age of the thing you are looking for.
+- **Do:** ask a different source, such as the file itself instead of the search index.
+- **Do:** before you call an absence permanent, list staleness beside the other explanations.
+- **Don't:** count repeated runs as separate evidence, or feel done after ruling out one other explanation.
+
 ## A retraction is only as good as the instrument's reach
 
-The section above concerns a second reading from the **same command**, where
+"A correction inherits its instrument" concerns a second reading from the **same command**, where
 the gauge is shared and so proves nothing.
 
 - **Do:** ask what a positive result would have looked like, and where it would

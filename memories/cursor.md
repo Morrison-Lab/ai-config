@@ -198,15 +198,23 @@ The heading check still passes.
 (`REVIEWED_COMMIT` requires 7-40 hex characters,
 so a literal placeholder yields no fingerprint and gate 3 refuses).
 A restatement that already carries a real HEAD-matching sha
-is not closed by that regex
+passes that regex.
+`scripts/cursor-self-review-check.py verdict` refuses it
+unless it also holds, outside quoted text, the line
+`No actionable findings identified.`
+and a clean `review-data` payload with a full `commit_sha`,
+which is then the fingerprint the script compares with HEAD
 ([#2343](https://github.com/Morrison-Lab/ai-config/issues/2343)).
+A message that copies both, filled in, still passes:
+text alone cannot show that a review ran.
+Run that script rather than calling `parse_report()` by hand,
+which skips both checks.
 The recovered transcript file is the instrument.
 A decoder reads `transcript.json` whose path contains
 the `cloudAgentBcId`, writes that last non-empty assistant `text`
 to a file outside the checkout (under `/tmp`),
-and calls `parse_report()` on the file contents
-in one process.
-The `parse_report()` tuple always comes from that file,
+and runs `cursor-self-review-check.py verdict --report` on that file.
+The verdict and the fingerprint always come from that file,
 never from an unverified subagent return.
 Fetch only the `cloudAgentBcId` from a `Task` dispatch whose
 `subagent_type` was `adversarial-reviewer`.
@@ -226,12 +234,12 @@ with `--body-file` / `-F body=@<file>`.
 The recovered file is both the `parse_report()` input
 and the posted comment body (then the disclosure marker).
 The tuple is only the push gate.
-Call `parse_report()` from the **worktree's**
+Run the **worktree's**
+[`scripts/cursor-self-review-check.py`](../scripts/cursor-self-review-check.py),
+which loads `parse_report()` from the
 [`hooks/no-push-without-self-review.py`](../hooks/no-push-without-self-review.py)
-on the file contents
-(`importlib.util.spec_from_file_location`;
-the module loads with no side effects)
-when the worktree hook script exists in the pushing checkout.
+beside it,
+when that hook script exists in the pushing checkout.
 Measured 2026-08-26 PDT on this VM, whose primary checkout
 is ai-config:
 `~/.claude/hooks -> /workspace/hooks`,
@@ -394,7 +402,8 @@ or produced a report whose fingerprint cannot be recovered
 obtain a review via the CLI fallback in
 [`adversarial-self-review`](../shared/workflow/adversarial-self-review.md),
 write that reviewer's report to a file under `/tmp`,
-and call `parse_report()` on that file.
+and call `parse_report()` on that file
+(a CLI reviewer need not write the payload the script asks for).
 On a session whose pushes go through this repo's Cursor adapter,
 default: do not prefix `ALLOW_UNREVIEWED_PUSH=1`.
 The adapter does not run that guard, so the prefix does nothing there
@@ -479,18 +488,19 @@ Say in the reply that the carve-out was used.
    (the decoder refuses here; `parse_report` does not check
    Summary or Findings).
    If the headings are missing, there is no report;
-   do not call `parse_report`.
+   do not grade it.
    Write that text to a file outside the checkout (under `/tmp`)
-   and call `parse_report()` on that file.
+   and run `cursor-self-review-check.py verdict --report` on that file.
    **Killer item:** an author-assembled body is not a report,
-   and `parse_report` then grades the wrong text.
+   and the script then grades the wrong text.
    A real report from the wrong dispatch also fails this gate.
    Skipping a later non-empty assistant text
    to reach an earlier matching one also fails this gate.
    A last assistant message that restates the brief's
    required shape is not a report; refuse it.
    The heading check and `parse_report` do not refuse a
-   restatement that already carries a real HEAD-matching sha
+   restatement that already carries a real HEAD-matching sha;
+   `scripts/cursor-self-review-check.py verdict` does
    ([#2343](https://github.com/Morrison-Lab/ai-config/issues/2343)).
    Carve-out: skip (no report to parse;
    do not refuse for lack of a verdict).
@@ -574,9 +584,8 @@ is the instruction to use this route.
   Write it to a file outside the checkout (under `/tmp`;
   role filter is load-bearing;
   the user brief also carries those headings),
-  and call `parse_report()` on that file
-  from the worktree's `hooks/no-push-without-self-review.py`
-  (see the import rule in the procedure above).
+  and run the worktree's
+  `scripts/cursor-self-review-check.py verdict --report` on that file.
   If you cannot obtain a `clean` verdict and fingerprint,
   or HEAD is not still the recorded sha,
   or the fingerprint does not prefix-match HEAD,

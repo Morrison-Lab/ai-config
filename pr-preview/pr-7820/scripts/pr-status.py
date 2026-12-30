@@ -64,11 +64,12 @@ SLASH_REVIEW_BOTS = {"claude[bot]", "cursor[bot]"}
 # only asks for a manual check; the run id misread as `current` would not.
 SHA_RE = re.compile(r"\b(?=[0-9]*[a-f])[0-9a-f]{7,40}\b")
 
-# How a review posted under a person's own login names its reviewer: the
-# cross-harness heading (skills/delegate-to-opencode/SKILL.md), or an opening
+# How a review posted under a person's own login names its reviewer: a
+# cross-harness heading (skills/delegate-to-opencode/SKILL.md; second in the
+# reports of scripts/agy-review/post.sh), or an opening
 # line or payload that says it was a separate adversarial reviewer. This is the
 # comment's own claim. It labels a row and decides nothing.
-CROSS_HARNESS_RE = re.compile(r"^#+[ \t]*Cross-harness review \(([^()\n]+)\)", re.IGNORECASE)
+CROSS_HARNESS_RE = re.compile(r"^#+[ \t]*Cross-harness review \(([^()\n]+)\)", re.IGNORECASE | re.MULTILINE)
 SEPARATE_REVIEWER_RE = re.compile(r"\badversarial\b|\bsubagent\b", re.IGNORECASE)
 CURRENCY_LABELS = {"current": "Current (SHA matches head)", "stale": "In-flight / Stale",
                    "unverified": "Unverified (no head SHA named)", "none": "None"}
@@ -185,14 +186,46 @@ def review_currency(review: Optional[dict], head_sha: str, head_date: str) -> st
     return "unverified"
 
 
-def comment_reviewer(comment: dict) -> str:
+def is_person_login_review(body: str, login: str, head_sha: str) -> bool:
+    """Whether a comment under a person's login is a review.
+
+    The cases are the ones check-pr-fully-clean.py counts as a verdict: a
+    structured report, a not-clean verdict that is not an agent's reply, or a
+    clean verdict that names the commit it reviewed.
+    """
+    if CHECKER.is_non_review_notice(body):
+        return False
+    if CHECKER._is_structured_review_body(body):
+        return True
+    verdict = CHECKER.classify_verdict(body, "", login)
+    if verdict == "clean":
+        return bool(CHECKER._named_review_head(body)
+                    or CHECKER._is_own_head_clean_review(body, login, head_sha))
+    return verdict == "not-clean" and not CHECKER._is_agent_disclosed_reply(body)
+
+
+def named_reviewer(body: str, login: str) -> str:
+    """The reviewer that a review under a person's login names, or ""."""
+    # Searched with code blanked to spaces, so a quoted heading does not count,
+    # and read from the body, since a heading can put the model in a code span.
+    heading = CROSS_HARNESS_RE.search(CHECKER._blank_fences_and_spans(body))
+    if heading:
+        return table_text(body[heading.start(1):heading.end(1)])
+    payload = CHECKER.extract_structured_review(body)
+    named = str(payload.get("reviewer") or "") if isinstance(payload, dict) else ""
+    if SEPARATE_REVIEWER_RE.search(f"{first_line(body)} {named}"):
+        return "separate reviewer"
+    marker = CHECKER._reviewer_identity(body, login)
+    return table_text(named or ("" if marker in (login, "unknown") else marker))
+
+
+def comment_reviewer(comment: dict, head_sha: str) -> str:
     """Who reviewed, for a comment that is a review; "" for any other comment.
 
     A bot's comment counts by its review marker, and is named for that marker.
     An agent also posts reviews under the login of the person it works for:
     a relayed cross-model review, or a self-review
-    (shared/workflow/self-review-fallback.md). Those count by the report shape
-    that check-pr-fully-clean.py reads, so a comment about a review does not.
+    (shared/workflow/self-review-fallback.md).
     """
     body = comment.get("body") or ""
     login = (comment.get("user") or {}).get("login") or ""
@@ -201,19 +234,10 @@ def comment_reviewer(comment: dict) -> str:
     relayed = CHECKER._relayed_reviewer_identity(body)
     if relayed:
         return relayed
-    if not CHECKER._is_structured_review_body(body):
+    if not is_person_login_review(body, login, head_sha):
         return ""
-    payload = CHECKER.extract_structured_review(body)
-    named = str(payload.get("reviewer") or "") if isinstance(payload, dict) else ""
-    harness = CROSS_HARNESS_RE.match(first_line(body))
-    if harness:
-        named = harness.group(1)
-    elif SEPARATE_REVIEWER_RE.search(f"{first_line(body)} {named}"):
-        named = "separate reviewer"
-    named = table_text(named)
-    if named:
-        return f"{named}, via {login}"
-    return f"posted by {login}, reviewer not named"
+    named = named_reviewer(body, login)
+    return f"{named}, via {login}" if named else f"posted by {login}, reviewer not named"
 
 
 def comment_reviews(comments: List[dict], head_sha: str, head_date: str) -> List[Dict[str, str]]:
@@ -224,7 +248,7 @@ def comment_reviews(comments: List[dict], head_sha: str, head_date: str) -> List
     """
     latest: Dict[str, dict] = {}
     for comment in sorted(comments, key=lambda c: c.get("created_at") or ""):
-        reviewer = comment_reviewer(comment)
+        reviewer = comment_reviewer(comment, head_sha)
         if reviewer:
             latest[reviewer] = comment
     rows = [

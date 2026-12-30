@@ -71,7 +71,7 @@ A Markdown table, one row per open PR, with these columns:
   - `<reviewer>, via <login>`: a review under a person’s login that names its reviewer, such as `OpenCode kimi-k3`.
   - `posted by <login>, reviewer not named`: a review under a person’s login that does not say who wrote it. It may be the authoring session’s own.
 
-  The last three never replace the automated review, so the Next Step can still be to start one.
+  The last four never replace the automated review, so the Next Step can still be to start one.
 - **CI State** — `🟢 All Green` / `❌ Failing (<name>)` / `⏳ Pending (<name>)`.
 - **Reviewers Requested** — evaluates human review status per [`copilot-review-before-human.md`](../../shared/workflow/copilot-review-before-human.md). If human review has requested changes, flag `❌ Changes requested by <login>`. For self-authored PRs, note `*Self-authored*`. When AI review is clean and CI is green, list requested reviewers (e.g. `the repository owner`) or flag `⚠️ None (Request human review)`. When AI review is clean but CI is failing or pending, display `- (CI in progress / failing)`. When AI review is in-flight or unclean, display `- (AI review in progress)`.
 - **Next Step** — from the script, which applies this matrix, first match wins:

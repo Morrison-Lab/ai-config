@@ -533,7 +533,7 @@ cookieconsent.run({
 <li><code>&lt;reviewer&gt;, via &lt;login&gt;</code>: a review under a person’s login that names its reviewer, such as <code>OpenCode kimi-k3</code>.</li>
 <li><code>posted by &lt;login&gt;, reviewer not named</code>: a review under a person’s login that does not say who wrote it. It may be the authoring session’s own.</li>
 </ul>
-The last three never replace the automated review, so the Next Step can still be to start one.</li>
+The last four never replace the automated review, so the Next Step can still be to start one.</li>
 <li><strong>CI State</strong> — <code>🟢 All Green</code> / <code>❌ Failing (&lt;name&gt;)</code> / <code>⏳ Pending (&lt;name&gt;)</code>.</li>
 <li><strong>Reviewers Requested</strong> — evaluates human review status per <a href="../../shared/workflow/copilot-review-before-human.md"><code>copilot-review-before-human.md</code></a>. If human review has requested changes, flag <code>❌ Changes requested by &lt;login&gt;</code>. For self-authored PRs, note <code>*Self-authored*</code>. When AI review is clean and CI is green, list requested reviewers (e.g.&nbsp;<code>the repository owner</code>) or flag <code>⚠️ None (Request human review)</code>. When AI review is clean but CI is failing or pending, display <code>- (CI in progress / failing)</code>. When AI review is in-flight or unclean, display <code>- (AI review in progress)</code>.</li>
 <li><strong>Next Step</strong> — from the script, which applies this matrix, first match wins:

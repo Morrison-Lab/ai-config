@@ -92,6 +92,7 @@ When the word is genuinely just part of a sentence (ambiguous), fall back to the
 
 The same bare-keyword reading applies to the judgment-grant keywords, which are not queue commands and differ from each other in scope.
 `daytb` ("do as you think best", and its longhand `do-as-you-think-best`) hands back **one** decision: choose what you would have recommended, act, and report the choice in the past tense -- it expires with that task.
+`daytbs` is the same grant for the rest of the session, and `daytba` is the same grant for one repository, kept as a line in its `AGENTS.md`.
 `away` is the session-scoped version, presuming I am not there to answer at all, and `back` revokes it.
 `mwc` is the separate grant covering merge authority, which none of the others extend to.
 Read a bare "do as you think best" as `daytb`, not as `away` -- the session-wide reading suspends clarifying questions long after I expected them back.

@@ -376,16 +376,17 @@ cookieconsent.run({
 <li>“back”, “I’m back”, “I’m back now”</li>
 <li>“stop away mode”, “end away mode”, “cancel away”, “turn off away”</li>
 <li>“ask me again”, “you can ask me questions again”</li>
+<li>Any of these also ends a <a href="../../skills/daytb/SKILL.html"><code>daytbs</code></a> grant, whether or not <code>away</code> was active.</li>
 </ul>
 </section>
 <section id="procedure" class="level2">
 <h2 class="anchored" data-anchor-id="procedure">Procedure</h2>
 <ol type="1">
-<li><strong>Check whether <code>away</code> is actually active this session.</strong> If it was never granted (or was already revoked), say so in one line and stop — nothing to cancel, no decision log to show.</li>
+<li><strong>Check whether <code>away</code> or <code>daytbs</code> is active this session.</strong> For <code>daytbs</code>, say in one line that it has ended. It kept no log, because each choice was reported as it was made. Go on to step 2 only if <code>away</code> is active too. If neither was granted (or both were already revoked), say so in one line and stop: there is nothing to cancel and no decision log to show.</li>
 <li><strong>Revoke the grant immediately.</strong> From this point on, a judgment call that <code>away</code> would have resolved unattended goes back to being a normal blocking question (or an <code>AskUserQuestion</code> prompt), exactly as if <code>away</code> had never been invoked.</li>
 <li><strong>Surface the decision log <code>away</code>’s procedure asked you to keep</strong> — every judgment call resolved on the user’s behalf (what the question was, what you decided, why, whether a stronger model was consulted) and every candidate skipped or deferred as too ambiguous to guess at. This is the whole point of <code>back</code>: hand back a reviewable list, not just a “done, trust me.” If the log is empty (no judgment calls actually came up while <code>away</code> was active), say that plainly instead of padding the report.</li>
 <li><strong>Point out anything still open.</strong> A skipped/deferred item from the log is now fair game to resolve normally — ask about it, or use <code>prompt-me</code>/<code>prompt-me-all</code> if there are enough of them that a single inline recap would be unwieldy.</li>
-<li><strong>Leave <code>mwc</code> (or any other separately-granted permission) untouched.</strong> <code>back</code> only cancels <code>away</code>’s question-suppression grant. If the user also wants to revoke merge authority or another standing permission granted separately this session, that needs its own explicit phrase (<code>mwc</code>’s own “stop merging on your own”) — don’t silently bundle it in.</li>
+<li><strong>Leave <code>mwc</code> (or any other separately-granted permission) untouched.</strong> <code>back</code> only cancels the two grants that suppress questions, <code>away</code> and <code>daytbs</code>. If the user also wants to revoke merge authority or another standing permission granted separately this session, that needs its own explicit phrase (<code>mwc</code>’s own “stop merging on your own”). Don’t silently bundle it in.</li>
 </ol>
 </section>
 <section id="relationship-to-other-skills" class="level2">

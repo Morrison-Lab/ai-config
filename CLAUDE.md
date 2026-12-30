@@ -926,7 +926,7 @@ same weight as the other modularity checks above, unless the fragment exempts it
 
 [shared/coding/decompose-to-functions.md](shared/coding/decompose-to-functions.md)
 
-## Coding: avoid catastrophic backtracking in regular expressions
+## Coding: readable regular expressions, with no catastrophic backtracking
 
 [`shared/coding/regex-backtracking-pitfalls.md`](shared/coding/regex-backtracking-pitfalls.md)
 

@@ -2205,3 +2205,10 @@ Flag a case, check or requirement of the task that was dropped, and a sample tak
 Saying so in the report or PR body clears it only when the text names a limit outside the author's control and links an issue for the rest.
 A separate request deferred with its own issue, as [`issue-first`](../../shared/workflow/issue-first.md) allows, is not a drop.
 Name what is missing: a small diff or a short report is not a finding by itself.
+
+## Regex a person cannot read
+
+On a diff that adds or edits a regex with several parts, flag one that has neither a comment for each part nor a `rex` form,
+and one that a plain string call would replace ([how to write one](../../shared/coding/regex-backtracking-pitfalls.md#write-a-regex-that-a-person-can-read)).
+Give the readable version.
+A pattern the diff does not touch is not a finding.

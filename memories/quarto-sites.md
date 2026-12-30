@@ -121,12 +121,14 @@ Put the path under front-matter or
   warning in a standalone `quarto render` smoke test.)
 - **A Lua file under `_extensions/` does not show that the site runs it.**
   A site runs a filter only when a `filters:` list names it, by path or through an extension that contributes it.
-  An unstyled div renders as plain text, with no error.
-  rme vendors qwx's `watch-callouts.lua`, but qwx's `_extension.yml` does not contribute it,
-  and rme listed it in none of its `_quarto*.yml` files on 2026-12-30, so a `::: {.reading}` note there gets no box.
-  sds lists it in `_quarto-website.yml`.
-  - **Do:** before using a filter's div class, grep every `_quarto*.yml` and the page's front matter for the filter.
-  - **Don't:** infer support from the file's presence in `_extensions/`.
+  A lab callout class also needs its entry in the `custom-callout:` block:
+  `coatless-quarto/custom-callout` makes the box, and qwx's `watch-callouts.lua` only makes it foldable and anchored.
+  On 2026-12-30 rme vendored `watch-callouts.lua` but did not list it, and its `custom-callout:` block had no `reading:` entry,
+  so a `::: {.reading}` note there got no box, with no error.
+  sds has both.
+  - **Do:** before using a div class, check the `filters:` lists (in `_quarto*.yml`, `_metadata.yml`, front matter,
+    and the `_extension.yml` of each listed extension) and, for a callout class, the `custom-callout:` block.
+  - **Don't:** infer support from a file's presence in `_extensions/`.
 - **Large site renders crash Deno's default 8 GB V8 heap — deterministically,
   not flakily.**
 Quarto's launcher script hardcodes

@@ -360,6 +360,39 @@ env_tl = json.load(open(os.path.join(LOG, "check-term-links.py.env"), encoding="
 expect("T39 a literal terms-from overrides the default",
        env_tl.get("TERM_LINKS_TERMS_DIRS"), os.path.join(terms_root, "pds"))
 
+
+# gha#2397: sites whose multi-word terms alone count, in a second `case` of the same workflow.
+PHRASES_CASE = 'case "$repo_lc" in\n  morrison-lab/pds | morrison-lab/lds) PHRASES_FROM="Morrison-Lab/lads Morrison-Lab/vcods" ;;\nesac\n'
+open(TERMS_WORKFLOW, "w", encoding="utf-8").write(TERMS_CASE + PHRASES_CASE)
+with tempfile.TemporaryDirectory() as phrases_root:
+    for site in ("mds", "pds", "sds", "lads", "vcods"):
+        os.makedirs(os.path.join(phrases_root, site))
+
+    def phrase_env(cwd):
+        run("git push origin feat", cwd, 0, extra={"PUSH_CHECK_TERMS_ROOT": phrases_root})
+        env = json.load(open(os.path.join(LOG, "check-term-links.py.env"), encoding="utf-8"))
+        return tuple(" ".join(os.path.basename(d) for d in env.get(f"TERM_LINKS_{which}_DIRS", "").split())
+                     for which in ("TERMS", "PHRASES"))
+
+    expect("T39b lds gets the phrases-only sites apart from its prerequisite sites",
+           phrase_env(lds), ("mds pds sds", "lads vcods"))
+    expect("T39c a site with no phrases default gets none", phrase_env(sds), ("mds pds", ""))
+    expect("T39d terms-from: none turns both defaults off", phrase_env(none), ("", ""))
+    expect("T39e a literal terms-from keeps the phrases default", phrase_env(explicit), ("pds", "lads vcods"))
+    no_phrases = make_repo({"check-term-links.yml": WORKFLOW.replace("whole-tree:", "phrases-from: none\n      whole-tree:")})
+    git(no_phrases, "remote", "add", "origin", "https://github.com/Morrison-Lab/lds.git")
+    expect("T39f phrases-from: none keeps the prerequisite sites", phrase_env(no_phrases), ("mds pds sds", ""))
+    only_phrases = make_repo({"check-term-links.yml": WORKFLOW.replace(
+        "whole-tree:", "terms-from: none\n      phrases-from: Morrison-Lab/lads\n      whole-tree:")})
+    git(only_phrases, "remote", "add", "origin", "https://github.com/Morrison-Lab/lds.git")
+    expect("T39h a literal phrases-from counts beside terms-from: none", phrase_env(only_phrases), ("", "lads"))
+    os.rmdir(os.path.join(phrases_root, "vcods"))
+    verdict, out = run("git push origin feat", lds, 1,
+                       extra={"PUSH_CHECK_TERMS_ROOT": phrases_root, "STUB_FINDINGS": term_output(STALE)})
+    expect("T39g a phrases-only site that is not fetched keeps the opt-out markers",
+           (verdict, "could not fetch Morrison-Lab/vcods" in str(out), "stale-allow" in str(out)), ("NOTE", True, False))
+open(TERMS_WORKFLOW, "w", encoding="utf-8").write(TERMS_CASE)
+
 # lds#2793 (2026-11-18): check-title-references is warn-only in lds (`fail: false`), but
 # lds's annotation gate fails CI on its warnings, so the push was predicted clean and went red.
 CTR = """name: Check title references

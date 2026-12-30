@@ -2002,7 +2002,7 @@ def crossref_drift_issues(pr, base_entries: List[dict]) -> List[str]:
     base in clears it, since the PR's own checks then see both edits.
     """
     theirs = id_changes(base_entries)
-    if not (theirs.added or theirs.removed or theirs.cited or theirs.unread):
+    if not any(theirs):
         return []
     try:
         mine = id_changes(pr_file_patches(pr))

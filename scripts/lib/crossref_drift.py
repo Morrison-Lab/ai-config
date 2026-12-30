@@ -9,6 +9,12 @@ what the base branch gained since then, and what the pull request changes.
 Each diff is a list of GitHub file entries (`filename`, `changes` and `patch`).
 A diff removes an id when it deletes its definition and adds no other one,
 so a moved div, or an old id kept in `aliases="..."`, counts as neither.
+When both sides move one div, to different files, the merge holds it twice.
+
+An id in a code span or a code block is an example, not a definition or a citation.
+A diff shows only part of a file, so a block counts as code only when its opening
+line, with the language, is in the hunk: a bare fence there may be a closing one.
+In a chunk that runs, only a `label:` option defines an id.
 
 Only Quarto and R Markdown sources are read. A `.md` file is often
 documentation, where `{#def-x}` is an example rather than a definition.
@@ -16,7 +22,9 @@ Only ids with one of Quarto's own prefixes, listed in `_ID`, are read.
 """
 
 import re
-from typing import Any, List, NamedTuple, Set
+from typing import Any, Dict, Iterator, List, NamedTuple, Set, Tuple
+
+from fences import strip_code_spans
 
 SOURCE_SUFFIXES = (".qmd", ".rmd")
 
@@ -25,7 +33,7 @@ _ATTRIBUTE_ID_RE = re.compile(r"\{[^{}]*?#(" + _ID + ")")
 _ALIASES_RE = re.compile(r"\{[^{}]*?\baliases=[\"']([^\"']*)[\"']")
 _CHUNK_LABEL_RE = re.compile(r"^\s*(?:#\||%%\||//\|)\s*(?:lst-)?label:\s*[\"']?(" + _ID + ")")
 _CITATION_RE = re.compile(r"(?:(?<![\w@.\\/])@|\]\([\w./-]*#)(" + _ID + ")")
-_CODE_SPAN_RE = re.compile(r"`[^`]*`")
+_FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})\s*(.*?)\s*$")
 
 
 class IdChanges(NamedTuple):
@@ -35,6 +43,7 @@ class IdChanges(NamedTuple):
     removed: Set[str]
     cited: Set[str]
     unread: List[str]
+    moved: Dict[str, Set[str]]  # id -> the files it moved to
 
 
 def is_source(name: Any) -> bool:
@@ -42,20 +51,45 @@ def is_source(name: Any) -> bool:
     return isinstance(name, str) and name.lower().endswith(SOURCE_SUFFIXES)
 
 
-def _defined(text: str) -> Set[str]:
-    """The ids one source line defines."""
+def _label(text: str) -> Set[str]:
+    """The id a chunk option line defines."""
     label = _CHUNK_LABEL_RE.match(text)
-    ids = {label.group(1)} if label else set()
-    ids.update(_ATTRIBUTE_ID_RE.findall(text))
+    return {label.group(1)} if label else set()
+
+
+def _defined(text: str) -> Set[str]:
+    """The ids one line of prose defines."""
+    ids = _label(text) | set(_ATTRIBUTE_ID_RE.findall(text))
     for names in _ALIASES_RE.findall(text):
         ids.update(names.replace(",", " ").split())
     return ids
 
 
+def _changed_lines(patch: str, sign: str) -> Iterator[Tuple[str, bool]]:
+    """The lines *patch* adds (`+`) or deletes (`-`), each with whether it is inside a code block."""
+    fence = ""
+    for line in patch.splitlines():
+        if line.startswith("@@"):
+            fence = ""
+            continue
+        if line[:1] not in (sign, " "):
+            continue
+        text = line[1:]
+        marker = _FENCE_RE.match(text)
+        in_code = bool(fence)
+        if marker and fence:
+            closes = marker.group(1).startswith(fence) and not marker.group(2)
+            fence = "" if closes else fence
+        elif marker and marker.group(2) and "`" not in marker.group(2):
+            fence = marker.group(1)
+        if line[0] == sign:
+            yield text, in_code
+
+
 def id_changes(entries: List[dict]) -> IdChanges:
     """What the diff in *entries* does to cross-reference ids."""
-    before: Set[str] = set()
-    after: Set[str] = set()
+    before: Dict[str, Set[str]] = {}
+    after: Dict[str, Set[str]] = {}
     cited: Set[str] = set()
     unread: List[str] = []
     for entry in entries:
@@ -69,18 +103,20 @@ def id_changes(entries: List[dict]) -> IdChanges:
             if entry.get("changes") != 0:
                 unread.append(name)
             continue
-        for line in patch.splitlines():
-            text = _CODE_SPAN_RE.sub("", line[1:])
-            if line.startswith("-"):
-                before |= _defined(text)
-            elif line.startswith("+"):
-                after |= _defined(text)
-                cited.update(_CITATION_RE.findall(text))
-    return IdChanges(after - before, before - after, cited, unread)
+        for sign, files in (("-", before), ("+", after)):
+            for text, in_code in _changed_lines(patch, sign):
+                prose = strip_code_spans(text)
+                for found in _label(text) if in_code else _defined(prose):
+                    files.setdefault(found, set()).add(name)
+                if sign == "+" and not in_code:
+                    cited.update(_CITATION_RE.findall(prose))
+    moved = {i: after[i] - before[i] for i in after.keys() & before.keys() if after[i] - before[i]}
+    return IdChanges(after.keys() - before.keys(), before.keys() - after.keys(), cited, unread, moved)
 
 
 def base_clashes(theirs: IdChanges, mine: IdChanges, base: str) -> List[str]:
     """One sentence for each kind of clash between the base's changes and the pull request's."""
+    moved_apart = {i for i in mine.moved.keys() & theirs.moved.keys() if mine.moved[i] != theirs.moved[i]}
     kinds = (
         ((theirs.removed & mine.cited) - mine.added,
          f"{base} removed or renamed {{}}, which this pull request cites"),
@@ -88,5 +124,6 @@ def base_clashes(theirs: IdChanges, mine: IdChanges, base: str) -> List[str]:
          f"this pull request removes or renames {{}}, which {base} now cites"),
         (mine.added & theirs.added,
          f"this pull request and {base} both define {{}}"),
+        (moved_apart, f"this pull request and {base} move {{}} to different files"),
     )
     return [words.format(", ".join(f"`{i}`" for i in sorted(ids))) for ids, words in kinds if ids]

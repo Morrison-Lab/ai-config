@@ -48,6 +48,13 @@ def entry(*lines, name="a.qmd"):
 RENAME = entry("-::: {#exm-exp-survfn}", "+::: {#exm-exp-survf}", " text")
 CITE = entry("+- @exm-exp-survfn shows it.", name="b.qmd")
 
+MOVED = [entry("-::: {#exm-a}"), entry("+::: {#exm-a}", name="b.qmd")]
+MOVED_ELSEWHERE = [entry("-::: {#exm-a}"), entry("+::: {#exm-a}", name="c.qmd")]
+got = cd.base_clashes(cd.id_changes(MOVED), cd.id_changes(MOVED_ELSEWHERE), "main")
+check("one div moved to two files clashes", len(got) == 1 and "`exm-a`" in got[0])
+check("one div moved to the same file does not",
+      not cd.base_clashes(cd.id_changes(MOVED), cd.id_changes(MOVED), "main"))
+
 # What one diff does to ids.
 got = cd.id_changes([RENAME])
 check("a renamed div removes the old id and adds the new",
@@ -56,6 +63,18 @@ got = cd.id_changes([entry("-::: {#exm-a .c}"), entry("+::: {.c #exm-a}", name="
 check("a div moved to another file changes no id", not got.added and not got.removed)
 got = cd.id_changes([entry("-::: {#def-a}", '+::: {#def-b aliases="def-a"}')])
 check("an old id kept as an alias is not removed", not got.removed and got.added == {"def-b"})
+got = cd.id_changes([entry("+Use ``@fig-a`` or `{#fig-b}` here.")])
+check("a code span holds no id", not got.cited and not got.added)
+got = cd.id_changes([entry("+```markdown", "+::: {#fig-a}", "+See @fig-b.", "+```", "+See @fig-c.")])
+check("an example block holds no id, and prose after it does", not got.added and got.cited == {"fig-c"})
+got = cd.id_changes([entry("+````markdown", "+```{r}", "+#| label: x", "+```", "+@fig-a", "+````")])
+check("a shorter fence does not close an example block", not got.cited)
+got = cd.id_changes([entry("+```{r}", "+#| label: fig-a", "+x <- c(@fig-b)", "+```")])
+check("a chunk that runs defines only its label", got.added == {"fig-a"} and not got.cited)
+got = cd.id_changes([entry("+```{#lst-a .python}", "+x = 1", "+```")])
+check("an opening fence line can define an id", got.added == {"lst-a"})
+got = cd.id_changes([entry(" ```", "+See @fig-a.", "+```{r}", "+x", "+```")])
+check("a bare fence at the top of a hunk hides nothing", got.cited == {"fig-a"})
 got = cd.id_changes([entry("-#| label: fig-a", '+#| label: "fig-b"')])
 check("a chunk label defines an id", got.removed == {"fig-a"} and got.added == {"fig-b"})
 got = cd.id_changes([entry("+See @thm-a, [b](#def-b), [c](page.qmd#eq-c), and [-@sec-d].")])
@@ -104,6 +123,9 @@ check("the PR renames an id the base now cites: blocked, naming the id",
       not ok and len(issues) == 1 and "`exm-exp-survfn`, which main now cites" in issues[0])
 ok, issues, _ = drift([entry("+::: {#def-a}")], [entry("+::: {#def-a}", name="b.qmd")])
 check("both sides define one id: blocked", not ok and "both define `def-a`" in issues[0])
+ok, issues, _ = drift(MOVED, MOVED_ELSEWHERE)
+check("both sides move one div, to different files: blocked",
+      not ok and "move `exm-a` to different files" in issues[0])
 ok, issues, _ = drift([RENAME], [entry("+See @exm-exp-survf.", name="b.qmd")])
 check("the PR cites the new id: clean", ok and not issues)
 ok, issues, _ = drift([RENAME], [CITE, entry("+::: {#exm-exp-survfn}", name="c.qmd")])

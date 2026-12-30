@@ -275,7 +275,7 @@ signal is present; otherwise propose with a cost estimate first.
 - **`ardi`** — each subagent ARDIs its own PR to clean.
 - **`ardia`** — the whole-queue *PR* write loop; it stays **series** for the
   same runner-contention reason GIP caps its concurrency. Contrast, not overlap.
-- **`pr-status-all`** — status of every open PR, from a script.
+- **`pr-status-all`** --- status of every open PR, from a script.
   GIP is the *write* fan-out: one subagent per unit, with worktree isolation
   and an independence gate because its units mutate state.
 - **`check-history`** — each subagent runs it before implementing.

@@ -46,6 +46,7 @@ This skill is the procedure for one case.
 5. **Build it and replay it.**
    Run the tool on the occurrences from step 2 and compare its output with what was done by hand.
    A difference is a bug in one of the two, so find out which.
+   A tool that posts, pushes, deletes or changes anything else gets a dry-run mode first, and the replay uses only that mode or a scratch copy.
 6. **Replace the manual step.**
    Edit the instruction that told agents to do it by hand so that it names the tool.
    Open a pull request in the repository that owns the tool, and use the tool for the work in front of you.

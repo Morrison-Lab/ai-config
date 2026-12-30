@@ -215,7 +215,9 @@ See [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md#rea
 ## Preview pages: look at the figures, tables, math and prose
 
 On a pull request that publishes a preview, open each page that the diff changes, at the pull request's current commit, and look at the page itself, not only its text (Ezra, [#3509](https://github.com/Morrison-Lab/ai-config/issues/3509)).
-Take a screenshot when you can, since text extraction hides most of these faults.
+Take a screenshot when the machine has a browser, since text extraction hides most of these faults:
+`chromium --headless --screenshot=<file> <url>` from Bash, with the file in a new temporary directory outside the repository, then read the image.
+That file is the one thing this section lets you write.
 Check all four:
 
 - **Figures:** the figure is there, its labels, legend and marks do not overlap or run off the edge, and it shows what the text and caption say it shows.

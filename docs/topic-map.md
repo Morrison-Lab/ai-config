@@ -277,7 +277,7 @@ its description does not use (ai-config#949).
 | `shared/coding/heredoc-backslash-collapse.md` | Moved out of the auto-loaded `CLAUDE.md` (ai-config#3568), which keeps a short summary of the rule and links here for the pattern/anti-pattern pairs, the mec... |  |
 | `shared/coding/least-flexible-tool.md` | Use the least-flexible construct that does the job. When two constructs both work, prefer the one that can do less, because a narrower construct announces it... |  |
 | `shared/coding/loop-hygiene.md` | When a `for` loop really is the right construct --- see `least-flexible-tool` for when it is not --- three checks apply. Each is mechanical, greppable, and c... |  |
-| `shared/coding/one-function-per-file.md` | When adding a new function to a codebase, give it its own file rather than bundling it into a file that already holds other functions --- unless the function... |  |
+| `shared/coding/one-function-per-file.md` | When adding a new function to a codebase, give it its own file rather than bundling it into a file that already holds other functions. There are two exceptions: |  |
 | `shared/coding/per-operation-grouping.md` | When reviewing or writing `dplyr` code, prefer **per-operation grouping** (the `.by` argument) over persistent `group_by()` / `ungroup()` pairs. Apply it whe... |  |
 | `shared/coding/powershell-cli-safety.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/coding/prefer-packaged-functions.md` | Before writing a function, **perform a research step to look for an existing packaged one that already does the job** --- and prefer it over rolling your own: |  |

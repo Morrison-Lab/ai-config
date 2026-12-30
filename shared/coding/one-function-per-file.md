@@ -21,13 +21,14 @@ for the mapping between a function and its file:
   bundling it into one that already holds unrelated functions).
 - **Scripts, hooks and test modules**: a command-line script, a hook, or a
   test module that does one job may keep the helpers only it calls.
+  A test module also keeps all its `test_*` functions.
   Move a helper to `scripts/lib/` as soon as a second file needs it.
   R code gets no such exemption
   (Ezra, 2026-12-30,
   [ai-config#2990](https://github.com/Morrison-Lab/ai-config/issues/2990)).
   The file's own test module does not count as a second file.
   gha's `check-one-function-per-file` cannot recognize such a file,
-  so where a repository runs it, put its marker in a comment above the first import,
+  so where a repository runs it, put its marker in a comment above the first line of code,
   such as `# check-one-function-per-file: allow-multiple` in Python.
 
 **Why:** a file with one function per unit of functionality is easier to
@@ -42,7 +43,7 @@ pattern in older/vendored code that predates this convention): don't feel
 obligated to split every pre-existing function out --- that's a separate,
 larger refactor with its own cost/benefit call. Do put the **new** function
 in its own file, so at least new code follows the convention going forward,
-unless it is a helper that the scripts, hooks and test modules bullet exempts.
+unless one of the two exceptions above applies.
 
 **When splitting an existing multi-function file**, move each function's
 complete leading documentation block with the function and remove that block

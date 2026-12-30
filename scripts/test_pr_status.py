@@ -167,6 +167,15 @@ check("comment_reviewer: an agent's reply that quotes a blocking label is not a 
       reviewer_of("ann", REPLY + FOOTER) == "")
 check("comment_reviewer: the same text without the agent's footer counts, as in the merge check",
       reviewer_of("ann", REPLY) == "posted by ann, reviewer not named")
+OPENED = "\n\n### Verdict\n\nNeeds more work: the parser drops the last row."
+for kind, text in (
+    ("a disposition summary", f"## {pr_status.CHECKER.ARD_DISPOSITION_PHRASE}" + OPENED),
+    ("a rebuttal record", f"Rebuttals for model `kimi-k3` on head {HEAD[:7]}:\n\n- **Finding 1** -- rebutted." + OPENED + FOOTER),
+    ("an answer to Copilot", f"Copilot findings answered on {HEAD[:7]}:\n\n- Row 1: kept." + OPENED + "\n" + FOOTER),
+):
+    check(f"comment_reviewer: {kind} that quotes a verdict is not a review", reviewer_of("ann", text) == "")
+check("comment_reviewer: the quoted verdict alone would count",
+      reviewer_of("ann", OPENED) == "posted by ann, reviewer not named")
 two = pr_status.comment_reviews(
     [comment("ann", report(f"## Cross-harness review (OpenCode kimi-k3) of {HEAD}"), "2026-01-02T00:00:00Z"),
      comment("ann", report(f"## Cross-harness review (Antigravity agy CLI) of {HEAD}"), "2026-01-03T00:00:00Z")],

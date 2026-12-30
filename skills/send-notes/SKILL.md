@@ -182,6 +182,8 @@ gh pr create --repo Morrison-Lab/<repo> --base main --head notes/<slug> \
   `_Posted by <Agent Name> (AI agent) --- not written by a human._`
 - Run local formatting / link checks if tooling is present.
 - Monitor automated checks and drive review to clean.
+- When you report the pull request, link its project thread and the rendered section it changed, as the preview page's URL with `#<section id>`
+  ([`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md#link-the-rendered-section-of-a-content-change-too)).
 
 ### 6. Wrap Up
 

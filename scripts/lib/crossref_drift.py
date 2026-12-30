@@ -18,21 +18,24 @@ In a chunk that runs, only a `label:` option defines an id.
 
 Only Quarto and R Markdown sources are read. A `.md` file is often
 documentation, where `{#def-x}` is an example rather than a definition.
-Only ids with one of Quarto's own prefixes, listed in `_ID`, are read.
+Only ids with one of Quarto's own prefixes (`xref_prefixes.py`) are read.
 """
 
 import re
 from typing import Any, Dict, Iterator, List, NamedTuple, Set, Tuple
 
 from fences import strip_code_spans
+from xref_prefixes import XREF_PREFIXES
 
 SOURCE_SUFFIXES = (".qmd", ".rmd")
 
-_ID = r"(?:fig|tbl|lst|eq|sec|thm|lem|cor|prp|cnj|def|exm|exr|sol|rem|alg)-[\w:.-]*\w"
+_ID = "(?:" + "|".join(XREF_PREFIXES) + r")-[\w:.-]*\w"
 _ATTRIBUTE_ID_RE = re.compile(r"\{[^{}]*?#(" + _ID + ")")
 _ALIASES_RE = re.compile(r"\{[^{}]*?\baliases=[\"']([^\"']*)[\"']")
 _CHUNK_LABEL_RE = re.compile(r"^\s*(?:#\||%%\||//\|)\s*(?:lst-)?label:\s*[\"']?(" + _ID + ")")
 _CITATION_RE = re.compile(r"(?:(?<![\w@.\\/])@|\]\([\w./-]*#)(" + _ID + ")")
+# The info string of a chunk that runs: {r}, {python}, or {r fig-x}, not {.python} or {#lst-a .r}.
+_RUNS_RE = re.compile(r"\{\w")
 _FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})\s*(.*?)\s*$")
 
 
@@ -65,29 +68,33 @@ def _defined(text: str) -> Set[str]:
     return ids
 
 
-def _changed_lines(patch: str, sign: str) -> Iterator[Tuple[str, bool]]:
-    """The lines *patch* adds (`+`) or deletes (`-`), each with whether it is inside a code block.
+def _changed_lines(patch: str, sign: str) -> Iterator[Tuple[str, str]]:
+    """The lines *patch* adds (`+`) or deletes (`-`), each with where it is.
+
+    That is "chunk" inside a chunk that runs, "example" inside another code
+    block, and "prose" elsewhere, which includes a block's opening line.
 
     Reads one side of the diff: the context and the lines with *sign*. So a
     deleted opening fence does not count when the added lines are read.
     """
-    fence = ""
+    fence, inside = "", "prose"
     for line in patch.splitlines():
         if line.startswith("@@"):
-            fence = ""
+            fence, inside = "", "prose"
             continue
         if line[:1] not in (sign, " "):
             continue
         text = line[1:]
         marker = _FENCE_RE.match(text)
-        in_code = bool(fence)
+        where = inside
         if marker and fence:
-            closes = marker.group(1).startswith(fence) and not marker.group(2)
-            fence = "" if closes else fence
+            if marker.group(1).startswith(fence) and not marker.group(2):
+                fence, inside = "", "prose"
         elif marker and marker.group(2) and "`" not in marker.group(2):
             fence = marker.group(1)
+            inside = "chunk" if _RUNS_RE.match(marker.group(2)) else "example"
         if line[0] == sign:
-            yield text, in_code
+            yield text, where
 
 
 def id_changes(entries: List[dict]) -> IdChanges:
@@ -108,11 +115,13 @@ def id_changes(entries: List[dict]) -> IdChanges:
                 unread.append(name)
             continue
         for sign, files in (("-", before), ("+", after)):
-            for text, in_code in _changed_lines(patch, sign):
+            for text, where in _changed_lines(patch, sign):
+                if where == "example":
+                    continue
                 prose = strip_code_spans(text)
-                for found in _label(text) if in_code else _defined(prose):
+                for found in _label(text) if where == "chunk" else _defined(prose):
                     files.setdefault(found, set()).add(name)
-                if sign == "+" and not in_code:
+                if sign == "+" and where == "prose":
                     cited.update(_CITATION_RE.findall(prose))
     landed = {i: files - before.get(i, set()) for i, files in after.items()}
     landed = {i: files for i, files in landed.items() if files}
@@ -125,9 +134,9 @@ def base_clashes(theirs: IdChanges, mine: IdChanges, base: str) -> List[str]:
     twice = {i for i in mine.landed.keys() & theirs.landed.keys()
              if i in mine.added & theirs.added or mine.landed[i] != theirs.landed[i]}
     kinds = (
-        ((theirs.removed & mine.cited) - mine.added,
+        ((theirs.removed & mine.cited) - mine.landed.keys(),
          f"{base} removed or renamed {{}}, which this pull request cites"),
-        ((mine.removed & theirs.cited) - theirs.added,
+        ((mine.removed & theirs.cited) - theirs.landed.keys(),
          f"this pull request removes or renames {{}}, which {base} now cites"),
         (twice, f"this pull request and {base} both define {{}}"),
     )

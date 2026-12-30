@@ -73,6 +73,8 @@ got = cd.id_changes([entry("+```{r}", "+#| label: fig-a", "+x <- c(@fig-b)", "+`
 check("a chunk that runs defines only its label", got.added == {"fig-a"} and not got.cited)
 got = cd.id_changes([entry("+```{#lst-a .python}", "+x = 1", "+```")])
 check("an opening fence line can define an id", got.added == {"lst-a"})
+got = cd.id_changes([entry("+```markdown", "+#| label: fig-a", "+```")])
+check("a chunk label in an example block defines no id", not got.added)
 got = cd.id_changes([entry("-```{.python}", "+```{#lst-a .python}", " x = 1", " ```", "+See @fig-a.")])
 check("an id added to an opening fence is read, and so is the prose after the block",
       got.added == {"lst-a"} and got.cited == {"fig-a"})
@@ -135,6 +137,11 @@ check("the base moves a div and the PR adds its id elsewhere: blocked",
 ok, issues, _ = drift([entry("+::: {#exm-a}", name="c.qmd")], MOVED)
 check("the PR moves a div and the base adds its id elsewhere: blocked",
       not ok and "both define `exm-a`" in issues[0])
+DELETED = [entry("-::: {#exm-a}")]
+MOVED_AND_CITED = MOVED + [entry("+See @exm-a.", name="d.qmd")]
+for theirs, mine in ((DELETED, MOVED_AND_CITED), (MOVED_AND_CITED, DELETED)):
+    ok, issues, _ = drift(theirs, mine)
+    check("one side deletes a div that the other moves and cites: clean", ok and not issues)
 ok, issues, _ = drift([RENAME], [entry("+See @exm-exp-survf.", name="b.qmd")])
 check("the PR cites the new id: clean", ok and not issues)
 ok, issues, _ = drift([RENAME], [CITE, entry("+::: {#exm-exp-survfn}", name="c.qmd")])

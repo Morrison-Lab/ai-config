@@ -203,7 +203,7 @@ Group as **Merged**, **Flagged (major — your call)**, and **Skipped** (failing
 
 - **`check-dependency-updates` / `cdu`** — the audit counterpart. `cdu` *finds* stale pins and opens/drives the bumps itself (or recommends a `dependabot.yml` that automates them); `chores` *processes* the bump PRs that land. Use `cdu` to catch what Dependabot misses, `chores` to clear what it opens.
 - **`ardia` / `gia`** — the human-PR counterpart (drive feature PRs to a clean *review* verdict). `ardia` finishes with a `chores` pass over dependency-bot PRs in the swept repos after human PRs reach terminal states, handing bumps to this skill. `chores` is the bot-PR counterpart. Don’t run `ardi` on a Dependabot PR: the one review that step 4 dispatches is enough, and a finding goes to step 5 rather than into commits on the bot’s branch.
-- **`pr-status-all`** — read-only status of every open PR; `chores` is the acting version scoped to bump PRs.
+- **`pr-status-all`** — status of every open PR, starting only a missing review; `chores` is the acting version scoped to bump PRs.
 - **`clean-branches` / `cb`** — Dependabot deletes its own remote branch on merge, but if you checked any out locally, sweep the stragglers there.
 - **`defer-issue`** — if a major bump needs a real code change before it can land (e.g. migrate a removed Action input), file a follow-up issue instead of leaving the PR to rot.
 - **`wrap-up`** — a session-end bookend; `chores` is the focused bump-PR sweep.

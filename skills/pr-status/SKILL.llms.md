@@ -24,6 +24,19 @@ It reads everything below over REST only, so it works in a cloud session where `
 
 Commands below are annotated with their abstract operation token (e.g. `VIEW_PR`, `PR_CHECKS`) — resolve to your model’s tool via [`tool-mappings.md`](../../tool-mappings.md) instead of the `gh` command shown if this session doesn’t have `gh`.
 
+## Start a missing automated review
+
+A head with no automated review cannot go to a person, so the status pass starts that review ([`automated-review-before-human`](../../shared/workflow/automated-review-before-human.md) has the rule and each repository’s trigger). The script decides whether to:
+
+- `Start the automated review (none at head)`: the PR is in scope, is not a draft, and has no review running or asked for. Start it once, with the repository’s own trigger, and say so in the report.
+- `In-flight AI review`: a check run on the head, or a comment that asked for a review after the last push, is already on it. The script never times a comment out, so when a comment is more than 30 minutes old, look at the repository’s Actions runs. If no run came of it, ask once more, and say so in the report. The script cannot see a run that someone dispatched by hand with no comment, so look for one before you start a review in a repository that works that way.
+- `No automated review at head`: the PR is out of scope, or the script could not tell who is asking. Report the gap and start nothing.
+
+The script takes “in scope” from the account that `gh` acts as. When the user has more than one account, pass `--me <login>` once for each, or a PR opened from the other one reads as out of scope. This user’s two are in [`memories/reviewing-prs.md`](../../memories/reviewing-prs.md). Pass `--requested` when the user named this PR, which puts it in scope whoever wrote it, and `--excluded` when they said to leave it alone.
+
+- **Do:** start only what the script’s Next Step names, or replace a request that produced no run, and only from the main session, never from a subagent.
+- **Don’t:** ask Copilot for a review here, or start a second run beside one that is in flight.
+
 ## Check the transcript for stalled turns or dropped balls
 
 Before querying the forge, inspect recent session turns in the conversation transcript: - Did a push, review request, or CI check error out without being retried? - Did a PR monitoring loop, subagent, or scheduled timer fail or stop unexpectedly? - Did an earlier turn leave findings unaddressed or a merge unperformed after a clean verdict?
@@ -77,7 +90,7 @@ The reviewer’s bot login **varies by API and setup**:
 
 The `@claude` comment above isn’t the whole picture. Per [`fully-clean.md`](../../shared/workflow/fully-clean.md), reporting a PR clean/ready requires a **genuine posted verdict at the current head from an external reviewer, whenever one is reachable** – a self-review (posted when `@claude` was skipped or stubbed) is a fallback, never a substitute, once an external reviewer becomes available again. Formal reviews (e.g. Copilot) don’t show up in the comments query above at all – they’re a separate review object.
 
-**This is a status query – inspect an existing Copilot or human review, don’t request one.** Requesting a review is a mutation: it triggers a review job, consumes reviewer quota, and can collide with an active `ardi` loop driving the same PR. Use the read-only half of [`ardi`’s step 2](../../skills/ardi/SKILL.llms.md) – fetch each Copilot review’s body + inline comments, whichever commit it read, and require a zero-findings verdict or the answer comment that step describes – but skip the `POST /requested_reviewers` call. Copilot reviews a PR once, so its verdict on an older commit is not a verdict at the head. If no genuine external verdict exists at the current head, check for a human’s formal review at the head (next subsection) before reporting `no verdict at head`; only when neither exists, report that and offer to run `ardi` (which can request one); don’t request it yourself here. Green CI plus a clean self-review is not sufficient on its own if an external reviewer is reachable.
+**Inspect an existing Copilot or human review here; don’t request one.** The one review that a status pass starts is the missing automated one (*Start a missing automated review* above). Requesting a review is a mutation: it triggers a review job, consumes reviewer quota, and can collide with an active `ardi` loop driving the same PR. Use the read-only half of [`ardi`’s step 2](../../skills/ardi/SKILL.llms.md) – fetch each Copilot review’s body + inline comments, whichever commit it read, and require a zero-findings verdict or the answer comment that step describes – but skip the `POST /requested_reviewers` call. Copilot reviews a PR once, so its verdict on an older commit is not a verdict at the head. If no genuine external verdict exists at the current head, check for a human’s formal review at the head (next subsection) before reporting `no verdict at head`; only when neither exists, report that and follow the script’s Next Step. Green CI plus a clean self-review is not sufficient on its own if an external reviewer is reachable.
 
 ### A human’s formal review at the current head is an external verdict too
 
@@ -204,8 +217,9 @@ Render a **Review Summary Table** for the PR:
   - If unaddressed review threads remain: `Resolve inline threads (<N> open)`.
   - If AI review or External review has open findings: `Drive to clean (ARDI)`.
   - If AI review is running: `In-flight AI review`.
+  - If no automated review of the head exists: `Start the automated review (none at head)`, or `No automated review at head (...)` when the PR is out of scope or the scope is unknown.
+  - If the latest AI review names no commit that matches the head, and no other automated review of the head exists: `Confirm review (no verified verdict at head)`.
   - If CI is pending: `Wait for CI (<pending-check>)`.
-  - If neither AI review nor External review has a verified clean verdict at head: `Confirm review (no verified verdict at head)`.
   - If fully clean (no human blocks, at least one verified clean review at head with 0 open findings across all reviews, CI green, 0 open threads, up to date with main):
     - If `Author` is `the repository owner` (self-authored): `Ready for self-merge`.
     - If `Author` is external and human review is requested (`the repository owner`): `Ready for human review`.

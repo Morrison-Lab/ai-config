@@ -388,6 +388,7 @@ cookieconsent.run({
   <ul class="collapse">
   <li><a href="#when-this-fires" id="toc-when-this-fires" class="nav-link" data-scroll-target="#when-this-fires">When this fires</a></li>
   <li><a href="#start-with-the-script" id="toc-start-with-the-script" class="nav-link" data-scroll-target="#start-with-the-script">Start with the script</a></li>
+  <li><a href="#start-a-missing-automated-review" id="toc-start-a-missing-automated-review" class="nav-link" data-scroll-target="#start-a-missing-automated-review">Start a missing automated review</a></li>
   <li><a href="#check-the-transcript-for-stalled-turns-or-dropped-balls" id="toc-check-the-transcript-for-stalled-turns-or-dropped-balls" class="nav-link" data-scroll-target="#check-the-transcript-for-stalled-turns-or-dropped-balls">Check the transcript for stalled turns or dropped balls</a></li>
   <li><a href="#verify-the-pr-is-still-open-first" id="toc-verify-the-pr-is-still-open-first" class="nav-link" data-scroll-target="#verify-the-pr-is-still-open-first">Verify the PR is still open first</a></li>
   <li><a href="#ci-green-review-clean" id="toc-ci-green-review-clean" class="nav-link" data-scroll-target="#ci-green-review-clean">CI green ≠ review clean</a></li>
@@ -435,6 +436,20 @@ cookieconsent.run({
 </ul>
 <p>Commands below are annotated with their abstract operation token (e.g. <code>VIEW_PR</code>, <code>PR_CHECKS</code>) — resolve to your model’s tool via <a href="../../tool-mappings.md"><code>tool-mappings.md</code></a> instead of the <code>gh</code> command shown if this session doesn’t have <code>gh</code>.</p>
 </section>
+<section id="start-a-missing-automated-review" class="level2">
+<h2 class="anchored" data-anchor-id="start-a-missing-automated-review">Start a missing automated review</h2>
+<p>A head with no automated review cannot go to a person, so the status pass starts that review (<a href="../../shared/workflow/automated-review-before-human.md"><code>automated-review-before-human</code></a> has the rule and each repository’s trigger). The script decides whether to:</p>
+<ul>
+<li><code>Start the automated review (none at head)</code>: the PR is in scope, is not a draft, and has no review running or asked for. Start it once, with the repository’s own trigger, and say so in the report.</li>
+<li><code>In-flight AI review</code>: a check run on the head, or a comment that asked for a review after the last push, is already on it. The script never times a comment out, so when a comment is more than 30 minutes old, look at the repository’s Actions runs. If no run came of it, ask once more, and say so in the report. The script cannot see a run that someone dispatched by hand with no comment, so look for one before you start a review in a repository that works that way.</li>
+<li><code>No automated review at head</code>: the PR is out of scope, or the script could not tell who is asking. Report the gap and start nothing.</li>
+</ul>
+<p>The script takes “in scope” from the account that <code>gh</code> acts as. When the user has more than one account, pass <code>--me &lt;login&gt;</code> once for each, or a PR opened from the other one reads as out of scope. This user’s two are in <a href="../../memories/reviewing-prs.md"><code>memories/reviewing-prs.md</code></a>. Pass <code>--requested</code> when the user named this PR, which puts it in scope whoever wrote it, and <code>--excluded</code> when they said to leave it alone.</p>
+<ul>
+<li><strong>Do:</strong> start only what the script’s Next Step names, or replace a request that produced no run, and only from the main session, never from a subagent.</li>
+<li><strong>Don’t:</strong> ask Copilot for a review here, or start a second run beside one that is in flight.</li>
+</ul>
+</section>
 <section id="check-the-transcript-for-stalled-turns-or-dropped-balls" class="level2">
 <h2 class="anchored" data-anchor-id="check-the-transcript-for-stalled-turns-or-dropped-balls">Check the transcript for stalled turns or dropped balls</h2>
 <p>Before querying the forge, inspect recent session turns in the conversation transcript: - Did a push, review request, or CI check error out without being retried? - Did a PR monitoring loop, subagent, or scheduled timer fail or stop unexpectedly? - Did an earlier turn leave findings unaddressed or a merge unperformed after a clean verdict?</p>
@@ -478,7 +493,7 @@ cookieconsent.run({
 <section id="check-for-a-genuine-external-verdict-not-just-self-review" class="level2">
 <h2 class="anchored" data-anchor-id="check-for-a-genuine-external-verdict-not-just-self-review">Check for a genuine external verdict, not just self-review</h2>
 <p>The <code>@claude</code> comment above isn’t the whole picture. Per <a href="../../shared/workflow/fully-clean.md"><code>fully-clean.md</code></a>, reporting a PR clean/ready requires a <strong>genuine posted verdict at the current head from an external reviewer, whenever one is reachable</strong> – a self-review (posted when <code>@claude</code> was skipped or stubbed) is a fallback, never a substitute, once an external reviewer becomes available again. Formal reviews (e.g.&nbsp;Copilot) don’t show up in the comments query above at all – they’re a separate review object.</p>
-<p><strong>This is a status query – inspect an existing Copilot or human review, don’t request one.</strong> Requesting a review is a mutation: it triggers a review job, consumes reviewer quota, and can collide with an active <code>ardi</code> loop driving the same PR. Use the read-only half of <a href="../../skills/ardi/SKILL.html"><code>ardi</code>’s step 2</a> – fetch each Copilot review’s body + inline comments, whichever commit it read, and require a zero-findings verdict or the answer comment that step describes – but skip the <code>POST /requested_reviewers</code> call. Copilot reviews a PR once, so its verdict on an older commit is not a verdict at the head. If no genuine external verdict exists at the current head, check for a human’s formal review at the head (next subsection) before reporting <code>no verdict at head</code>; only when neither exists, report that and offer to run <code>ardi</code> (which can request one); don’t request it yourself here. Green CI plus a clean self-review is not sufficient on its own if an external reviewer is reachable.</p>
+<p><strong>Inspect an existing Copilot or human review here; don’t request one.</strong> The one review that a status pass starts is the missing automated one (<em>Start a missing automated review</em> above). Requesting a review is a mutation: it triggers a review job, consumes reviewer quota, and can collide with an active <code>ardi</code> loop driving the same PR. Use the read-only half of <a href="../../skills/ardi/SKILL.html"><code>ardi</code>’s step 2</a> – fetch each Copilot review’s body + inline comments, whichever commit it read, and require a zero-findings verdict or the answer comment that step describes – but skip the <code>POST /requested_reviewers</code> call. Copilot reviews a PR once, so its verdict on an older commit is not a verdict at the head. If no genuine external verdict exists at the current head, check for a human’s formal review at the head (next subsection) before reporting <code>no verdict at head</code>; only when neither exists, report that and follow the script’s Next Step. Green CI plus a clean self-review is not sufficient on its own if an external reviewer is reachable.</p>
 <section id="a-humans-formal-review-at-the-current-head-is-an-external-verdict-too" class="level3">
 <h3 class="anchored" data-anchor-id="a-humans-formal-review-at-the-current-head-is-an-external-verdict-too">A human’s formal review at the current head is an external verdict too</h3>
 <p>The Copilot query above matches only Copilot’s own login, so it cannot see a review a real person submitted through GitHub’s review UI. Without this check, a PR a human already reviewed at the current head gets reported <code>no verdict at head</code> – the gap #668 tracks. Fetch the formal reviews and keep the non-bot ones at the current head (<code>READ_PR_REVIEWS</code>):</p>
@@ -601,8 +616,9 @@ cookieconsent.run({
 <li>If unaddressed review threads remain: <code>Resolve inline threads (&lt;N&gt; open)</code>.</li>
 <li>If AI review or External review has open findings: <code>Drive to clean (ARDI)</code>.</li>
 <li>If AI review is running: <code>In-flight AI review</code>.</li>
+<li>If no automated review of the head exists: <code>Start the automated review (none at head)</code>, or <code>No automated review at head (...)</code> when the PR is out of scope or the scope is unknown.</li>
+<li>If the latest AI review names no commit that matches the head, and no other automated review of the head exists: <code>Confirm review (no verified verdict at head)</code>.</li>
 <li>If CI is pending: <code>Wait for CI (&lt;pending-check&gt;)</code>.</li>
-<li>If neither AI review nor External review has a verified clean verdict at head: <code>Confirm review (no verified verdict at head)</code>.</li>
 <li>If fully clean (no human blocks, at least one verified clean review at head with 0 open findings across all reviews, CI green, 0 open threads, up to date with main):
 <ul>
 <li>If <code>Author</code> is <code>the repository owner</code> (self-authored): <code>Ready for self-merge</code>.</li>

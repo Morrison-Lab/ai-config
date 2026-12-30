@@ -169,6 +169,10 @@ def test_cited_numbers_forms():
     assert got("[gha#5](https://github.com/Morrison-Lab/gha/pull/5#issuecomment-9)") == {
         ("Morrison-Lab/gha", 5)}
     assert got("https://github.com/o/r/issues/6.") == {("o/r", 6)}
+    for link in ("[#7](<https://github.com/o/r/issues/7>)", "[#7]: https://github.com/o/r/issues/7",
+                 '[#7](https://github.com/o/r/issues/7 "title")'):
+        assert got(link) == {("o/r", 7)}, link
+    assert got("[#7][x], [#7] and [a section](#12)") == set()
     assert got("`#226`, \"#227\", [a section](page.html#12) and &#39;") == set()
 
 

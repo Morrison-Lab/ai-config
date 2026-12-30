@@ -79,6 +79,7 @@ CITE_RE = re.compile(r"(?<![\w/&])(?:(?P<repo>[\w.-]+/[\w.-]+))?#(?P<num>\d{1,6}
 ANY_LINK_RE = re.compile(
     r"(?:\[[^\]]*\]\()?https://github\.com/([\w.-]+/[\w.-]+)/(?:pull|issues)/(\d+)[^\s)]*\)?")
 SHORT_CITE_RE = re.compile(r"(?<![\w./&-])(?P<repo>[\w-]+(?:/[\w.-]+)?)?#(?P<num>\d{1,6})\b")
+BRACKETED_RE = re.compile(r"\[[^\[\]]*\]")
 SENTENCE_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z#`\[(*_\"'])")
 
 # What a sentence says when it treats the PR's change as having happened.
@@ -175,10 +176,15 @@ def citations(paragraph: str, default_repo: str):
 
 
 def cited_numbers(paragraph: str, default_repo: str) -> set[tuple[str, int]]:
-    """Every issue or PR the paragraph cites outside code and quotes, in any form."""
+    """Every issue or PR the paragraph cites outside code and quotes, in any form.
+
+    A link counts by its address alone.  Bracketed text is dropped whatever
+    follows it, so no Markdown link form can leave its label behind to be read
+    as a number in the default repository.
+    """
     text = QUOTED_RE.sub(" ", CODE_SPAN_RE.sub(" ", paragraph))
     found = {(repo, int(number)) for repo, number in ANY_LINK_RE.findall(text)}
-    text = LINK_RE.sub(lambda m: m.group(1), ANY_LINK_RE.sub(" ", text))
+    text = BRACKETED_RE.sub(" ", LINK_RE.sub(" ", ANY_LINK_RE.sub(" ", text)))
     owner = default_repo.split("/")[0]
     for m in SHORT_CITE_RE.finditer(text):
         repo = m.group("repo") or default_repo

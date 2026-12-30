@@ -28,6 +28,7 @@ This skill is the procedure for one case.
    When the user typed the keyword without naming the work, take it from what you just did, and say which work you chose.
 2. **Count it from artifacts.**
    List the commits, comments, runs or commands that show each occurrence.
+   Browser work leaves none of these, so count it from its [log](../../shared/principles/deterministic-tools.md#browser-work-leaves-no-artifact-so-keep-a-log-of-it).
    Two occurrences with a third in front of you are enough.
    When the user typed the keyword, build it whatever the count is.
 3. **Look for a tool that already does it.**
@@ -38,8 +39,10 @@ This skill is the procedure for one case.
    - It must hold every time, whoever does the work: a check in CI or a hook.
    - It runs on a schedule or on a repository event: a workflow, in gha when more than one repository needs it.
    - It needs judgment at some step: a skill, with a script for every step that does not.
-     Follow [`skill-builder`](../skill-builder/SKILL.md).
-   - None of these can reach it: add a line to the log that [`deterministic-tools`](../../shared/principles/deterministic-tools.md#browser-work-leaves-no-artifact-so-keep-a-log-of-it) describes, naming what blocks it.
+     When the user typed the keyword, build it with [`skill-builder`](../skill-builder/SKILL.md).
+     When you noticed the repetition yourself, propose a new skill first, as [`spot-skill-opportunities`](../spot-skill-opportunities/SKILL.md) says.
+     Write the scripts, and add to a skill that exists, without waiting.
+   - None of these can reach it: add a line to that same log, naming what blocks it.
 5. **Build it and replay it.**
    Run the tool on the occurrences from step 2 and compare its output with what was done by hand.
    A difference is a bug in one of the two, so find out which.
@@ -58,6 +61,6 @@ When building the tool would hold up work that someone is waiting for, finish th
 ## Related skills
 
 - [`spot-skill-opportunities`](../spot-skill-opportunities/SKILL.md) notices work that should become a skill and proposes it.
-  This skill covers every form of automation and builds it.
+  This skill covers every form of automation and builds it, except that an unasked new skill is proposed first.
 - [`generalize`](../generalize/SKILL.md) widens a rule, not a tool.
 - [`tidy`](../tidy/SKILL.md) removes repeated code, not repeated work.

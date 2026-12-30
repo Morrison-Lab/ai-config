@@ -183,7 +183,12 @@ def test_live_state():
     deleted = ("", "gh: This issue was deleted (HTTP 410)")
     disabled = ("", "gh: Issues has been disabled in this repository. (HTTP 410)")
     assert answer({"repos/o/r/issues/1": deleted}) == "missing"
-    assert answer({"repos/o/r/issues/1": disabled}) == "error"
+    limited = ("", "gh: You have exceeded a secondary rate limit. (HTTP 403)")
+    for pull, expected in ((("merged", ""), "merged"), (gone, "issue"), (limited, "error")):
+        assert answer({"repos/o/r/issues/1": disabled, "repos/o/r/pulls/1": pull}) == expected
+    assert answer({"repos/o/r/issues/1": gone, "repos/o/r": limited}) == "error"
+    blocked = ("", "gh: Resource not accessible by integration (HTTP 403)")
+    assert answer({"repos/o/r/issues/1": gone, "repos/o/r": blocked}) == "issue"
     assert answer({"repos/o/r/issues/1": ("", "secondary rate limit (HTTP 403)")}) == "error"
 
 

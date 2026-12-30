@@ -277,14 +277,19 @@ def live_state(repo: str, number: int) -> str:
         ' else "issue" end')
     if not error:
         return state
-    if "HTTP 410" in error:  # a deleted issue, or a repository with Issues turned off
-        return "missing" if "deleted" in error else "error"
+    if "HTTP 410" in error and "deleted" in error:
+        return "missing"
+    if "HTTP 410" in error:  # Issues is turned off, so only the pulls route answers
+        state, error = gh_read(f"repos/{repo}/pulls/{number}",
+                               'if .merged_at then "merged" else .state end')
+        return state or ("issue" if "HTTP 404" in error else "error")
     if "HTTP 404" not in error:
         return "error"
     _, repo_error = gh_read(f"repos/{repo}", ".full_name")
     if not repo_error:
         return "missing"
-    return "issue" if "HTTP 404" in repo_error or "HTTP 403" in repo_error else "error"
+    unreadable = "HTTP 404" in repo_error or "HTTP 403" in repo_error
+    return "issue" if unreadable and "rate limit" not in repo_error else "error"
 
 
 SELF_TEST_CASES = [

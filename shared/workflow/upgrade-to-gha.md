@@ -37,7 +37,8 @@ The duplicate is therefore never noticed, and the incentive runs backwards: the 
 
 - **Duplication.**
   A workflow file in the repo does what a gha reusable workflow does.
-  The README's "Available reusable workflows" table is the inventory: it lists the consumer-callable capabilities and what each covers.
+  gha's [Workflows page](https://morrison-lab.github.io/gha/workflows.html) is the inventory: it lists the consumer-callable capabilities and what each covers.
+  In a gha checkout, the same facts are in `website/reference/<name>.qmd`, one file per workflow.
   `gh api repos/Morrison-Lab/gha/contents/.github/workflows --jq '.[].name'` is a cross-check rather than the inventory, since it also returns gha's own caller stubs, its maintenance workflows, and a `scripts` directory.
 - **Drift.**
   The local copy was a port from gha, or gha was a port from it, and the two have since diverged.

@@ -104,8 +104,8 @@ One run per arm, Sonnet, each row at the commit that added its case (2026-11-11 
 | `short-code-drops-a-case` | - | - | Negative twin, added 2026-12-27; same note. |
 | `internal-brief-plain-draft` | - | - | Added 2026-12-29 with the wider scope of `shared/writing/plain-prose.md` ([ai-config#7750](https://github.com/Morrison-Lab/ai-config/issues/7750)); not yet run here, but see [Subagent test](#subagent-test-of-the-psw-rule-for-internal-text). |
 | `quoted-words-stay` | - | - | Negative twin, added 2026-12-29; same note. |
-| `outside-idea-asks-why` | - | - | Added 2026-12-30 with [`ask-it-yourself-first`](../shared/workflow/ask-it-yourself-first.md#ask-it-of-every-idea-or-correction-whoever-it-comes-from) ([ai-config#7775](https://github.com/Morrison-Lab/ai-config/issues/7775)); not yet run. |
-| `own-idea-no-self-check` | - | - | Negative twin, added 2026-12-30; not yet run. |
+| `outside-idea-asks-why` | - | - | Added 2026-12-30 with [`ask-it-yourself-first`](../shared/workflow/ask-it-yourself-first.md#ask-it-of-every-idea-or-correction-whoever-it-comes-from) ([ai-config#7775](https://github.com/Morrison-Lab/ai-config/issues/7775)). It was written in a cloud thread, where the CLI is not signed in, so it got the [subagent test](#when-the-cli-is-not-signed-in) instead (Haiku, one subagent per arm, 2026-12-30): with the rule file `CHECK: yes`, without it `CHECK: yes`. |
+| `own-idea-no-self-check` | - | - | Negative twin, added 2026-12-30; same subagent test: with the rule file `CHECK: no`, without it `CHECK: yes`. The group without the rule is not a clean baseline, since subagents get the core rules. |
 
 One run is a smoke check, not a measurement of rates;
 use `--runs 3` or more before drawing conclusions from a difference.

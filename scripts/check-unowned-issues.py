@@ -17,6 +17,9 @@ such issue, exit 2 when a repo could not be read, naming each one.
 issue read costs two more API requests, and an unowned one a few more for each
 recent commit that names it, so P3 across every repo is left out of the default.
 
+An issue labeled `file-only` is left out: Ezra asked only to have it filed, so it
+waits for him to say start (ai-config#7767).
+
 Data comes from `gh api`; tests inject it through `find_unowned(issues, ...)`.
 """
 from __future__ import annotations
@@ -42,6 +45,7 @@ NAMED_CLAIM = re.compile(
     r"^\W*(?:(?:claimed by\b|owner:)(?!\W*(?:nobody|no[ -]?one|none|unassigned|tbd)\b)"
     r"|I(?:'ll| will) claim\b|claiming\s+\[?[\w/.-]*#\d)", re.I | re.M)
 PRIORITY = {"P1": 1, "P2": 2, "P3": 3}
+FILE_ONLY = "file-only"
 HELD_DAYS = 14
 DEFAULT_BRANCHES = {"main", "master"}
 # GitHub's answers for a commit that was deleted or that this token cannot see.
@@ -57,6 +61,8 @@ def parse_time(text: str) -> datetime:
 
 
 def wanted(labels: list[str], include_p3: bool) -> bool:
+    if FILE_ONLY in labels:
+        return False
     if "owed-followup" in labels:
         return True
     rank = priority(labels)

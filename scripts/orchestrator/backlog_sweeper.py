@@ -42,7 +42,9 @@ class BacklogSweeper:
             logger.warning("gh CLI not found on PATH. Using mock backlog.")
             return []
 
-        cmd = ["gh", "issue", "list", "--limit", str(limit), "--json", "number,title,body,labels,createdAt,url"]
+        # A file-only issue waits for the user to say start (shared/workflow/start-or-file.md).
+        cmd = ["gh", "issue", "list", "--limit", str(limit), "--search=-label:file-only",
+               "--json", "number,title,body,labels,createdAt,url"]
         if self.repo:
             cmd.extend(["-R", self.repo])
 

@@ -312,6 +312,9 @@ def scan(full_repo, asked_rx, hold_rx=DEFAULT_HOLD_RX):
         examined += 1
         if not is_asked(issue.get("body"), asked_rx, hold_rx):
             continue
+        # Ezra asked only for the filing (shared/workflow/start-or-file.md).
+        if any(label["name"] == "file-only" for label in issue.get("labels", [])):
+            continue
         blockers = blockers_of(issue, owner, repo)
         prs = linked_prs(owner, repo, issue["number"]) if blockers else []
         verdict = classify(issue, blockers, prs, asked_rx, hold_rx)

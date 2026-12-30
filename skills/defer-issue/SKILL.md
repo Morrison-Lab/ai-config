@@ -17,7 +17,8 @@ enough for them (or a future Claude) to pick it up cold.
 `/defer-issue` (alias `/di`) means **file the issue and stop**.
 Do not branch, edit, or start the work after filing, even when the work looks small.
 Its counterpart is [`st`](../st/SKILL.md): `/st` files the issue (or finds the existing one) and **starts the work**.
-When the user names neither shorthand, the default is to start the work, per [`issue-first`](../../shared/workflow/issue-first.md#defer-issue-files-and-stops-st-files-and-starts).
+When the user typed `/di`, said "file it" or asked to defer the work, add the label `file-only`, which keeps every agent from starting the issue until the user says so ([`start-or-file`](../../shared/workflow/start-or-file.md#file-it-means-file-only)).
+When the user's words name neither the filing nor a shorthand, the default is to start the work, per [`issue-first`](../../shared/workflow/issue-first.md#defer-issue-files-and-stops-st-files-and-starts).
 
 ## When this fires
 
@@ -133,6 +134,7 @@ Deferred from <source: e.g., PR #42, commit abc1234, review on path/to/file.R:12
 **GitHub:**
 
 ```sh
+# Add --label file-only when the user asked to file or defer it.
 gh issue create \
   --title "..." \
   --label ai-authored --label "model:<model-id>" --label P2 \
@@ -152,6 +154,9 @@ EOF
   [`issue-first`](../../shared/workflow/issue-first.md);
   [`label-agent-filed-issues`](../../shared/workflow/label-agent-filed-issues.md)
   covers normalizing the model id and creating the labels where they are missing.
+- `file-only` goes on an issue that the user asked to file or defer.
+  Leave it off when you deferred the item on your own judgment.
+  Create the label where it is missing.
 - Then check `gh label list` for an existing `followup`, `deferred`, or
   `tech-debt` label and add it with `--label` too.
   **Don't fabricate labels
@@ -164,6 +169,7 @@ EOF
 **GitLab:**
 
 ```sh
+# Add ,file-only to the labels when the user asked to file or defer it.
 glab issue create --title "..." --label "ai-authored,model:<model-id>,P2" \
   --description "$(cat <<'EOF'
 ...

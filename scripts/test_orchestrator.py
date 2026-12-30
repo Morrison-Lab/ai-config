@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 # Ensure orchestrator package is on path
@@ -908,6 +909,13 @@ class TestModelRouterAndSweeper(unittest.TestCase):
         self.assertEqual(len(dag_default), 4)
         for task in dag_default:
             self.assertIsNone(task.payload["pr_number"])
+
+    def test_fetch_open_issues_leaves_out_file_only_issues(self):
+        done = subprocess.CompletedProcess([], 0, stdout="[]", stderr="")
+        with unittest.mock.patch("shutil.which", return_value="/usr/bin/gh"), \
+             unittest.mock.patch("subprocess.run", return_value=done) as run:
+            self.assertEqual(self.sweeper.fetch_open_issues(limit=5), [])
+        self.assertIn("--search=-label:file-only", run.call_args.args[0])
 
     def test_retry_task_status_guard(self):
         task = Task(title="Failed Task", role="coder")

@@ -78,5 +78,75 @@ for prompt in ["Can we render the decks in CI?", "could we drop the cache step"]
 ok = "can and should we" not in output("Should we drop the cache step?")
 wrong += not ok
 print(f"  {'ok' if ok else 'WRONG':<7} should-we keeps the plain reminder")
+
+RELAY = ('<coordinator-relay>\n<relay from="coordinator">\n<cited id="cmsg_1" author="user" name="Ezra">\n'
+         "  &lt;!-- reply 1 --&gt;\n  &gt; Should they move to the shared theme?\n  \n  {}\n</cited>\n"
+         "<note>{}</note>\n</relay>\n</coordinator-relay>")
+WAKE = ('<wake reason="mention"><message trigger="true" from="human" trust="principal" author="Ezra">'
+        "{}</message></wake>")
+FILE_ONLY = [
+    "yes, file it",
+    "no, file it instead",
+    "Could you file it?",
+    "can you please file an issue?",
+    "Please file it?",
+    "file it and label it P3",
+    "file it and also label it P3",
+    "file an issue about fonts and colors",
+    "File an issue for that.",
+    "file an issue to fix the typo",
+    "just file issues for both",
+    "file it, but don't start it",
+    "file it. do not start it yet",
+    "file it, not start it",
+    "file it and do not ever start it",
+    "File a follow-up issue.",
+    "you should file one issue per page",
+    "file it. Start the lds page next.",
+    "yes, file it. Make it P3.",
+    "file it. Do the lds PR next.",
+    "yes, file it. Get back to the lds deck.",
+    # The 2026-12-29 message, as a thread and as the coordinator received it.
+    RELAY.format("yes, file it", "Please file an rme issue."),
+    WAKE.format("&gt; I recommend yes.\n\nyes, file it"),
+]
+NOT_FILE_ONLY = [
+    "file it and start it now",
+    "file it, then fix it",
+    "File an issue. Then open a PR for it.",
+    "file it and go ahead and implement it",
+    "file it and address it",
+    "file it and take care of it",
+    "file it and get started",
+    "file it and start moving the figures",
+    "yes, file it and move the figures",
+    "file that, then rewrite the page",
+    "file issues and send PRs",
+    "file an issue and a PR for it",
+    "should we file it?",
+    "so, file it?",
+    "Could you file it and fix it?",
+    "file it and go ahead and write the page",
+    "don't file it",
+    "> file it\nwhat did that mean",
+    "Add a new file for this.",
+    "Rename the file it reads.",
+    "Fix the CSS file that breaks the deck.",
+    "There's a config file that sets the theme; change it to teal.",
+    "never file it",
+    "No need to file it.",
+    "I don't want to file it.",
+    "```\nfile it\n```\nwhat did that mean",
+    RELAY.format("carry on", "Please file it."),
+]
+for prompts, want in ((FILE_ONLY, True), (NOT_FILE_ONLY, False)):
+    for prompt in prompts:
+        ok = ("file-only" in output(prompt)) == want
+        wrong += not ok
+        print(f"  {'ok' if ok else 'WRONG':<7} file-only {'reminds' if want else 'silent'}: {prompt[-60:]!r}")
+answered = output(RELAY.format("yes, file it", "Should we move the files?"))
+ok = "File-only reminder" in answered and "Start-or-file reminder" not in answered
+wrong += not ok
+print(f"  {'ok' if ok else 'WRONG':<7} an answered question gets the file-only reminder alone")
 print("FAIL" if wrong else "ok")
 sys.exit(1 if wrong else 0)

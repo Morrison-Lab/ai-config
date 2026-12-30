@@ -158,13 +158,15 @@ issues = [
      "body": "Ezra asked for it. Blocked by #3507."},
     {"number": 3525, "title": "not asked", "html_url": "u3",
      "body": "Blocked by #3507."},
+    {"number": 3526, "title": "asked only to file", "html_url": "u4",
+     "body": "Ezra asked for it. Blocked by #3507.", "labels": [{"name": "file-only"}]},
 ]
 mod.open_issues = lambda owner, repo: issues
 mod.ref_state = lambda owner, repo, number: merged_pr
 mod.linked_prs = lambda owner, repo, number: [pr("open")] if number == 3524 else []
 mod.traces = lambda owner, repo, number: []
 found, examined = mod.scan("Morrison-Lab/lds", rx)
-check("scan examines every open issue", examined == 3)
+check("scan examines every open issue", examined == 4)
 check("scan reports only the unstarted asked-for issue",
       [f["number"] for f in found] == [3523])
 check("scan names the cleared blocker",

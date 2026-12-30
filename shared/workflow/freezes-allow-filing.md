@@ -33,6 +33,7 @@ When Ezra asked for work and its issue waits on a blocker (another PR, a freeze)
 - **Do:** re-check the blocker each time you act or wake, and start the work in that turn.
 - **Do:** report it in the past tense: "lds#3507 merged, so I started lds#3523".
 - **Don't:** leave his ask filed-only after the blocker is gone.
+  An issue labeled `file-only` is different: he asked only for the filing, so it waits for his word ([`start-or-file`](start-or-file.md#file-it-means-file-only)).
 - **Don't:** ask "want me to start?", which [`no-cop-out-offers`](no-cop-out-offers.md) and "Default to action without asking" in `AGENTS.md` already rule out.
 
 This section is prose because no hook can see from a transcript that a blocker cleared.

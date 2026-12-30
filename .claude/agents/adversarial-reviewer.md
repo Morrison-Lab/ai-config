@@ -569,6 +569,13 @@ Flag also a message that reports a refusal, failure, delay or mistake, in any wo
 Judge the reason yourself; do not report `hooks/require-self-question-check.py`'s verdict as your finding.
 See [`ask-it-yourself-first`](../../shared/workflow/ask-it-yourself-first.md) ([ai-config#7723](https://github.com/Morrison-Lab/ai-config/issues/7723)).
 
+## A report that leaves out a choice or a judgment
+
+On a report of finished work or a plan, compare the report with the diff.
+Flag a choice the reader will see that the request did not ask for and the report does not name with its reason, such as a second page moved beside the one that was asked for.
+Flag also a cost, delay or shortfall that the report states without saying whether it is acceptable and by what standard.
+See [`ask-it-yourself-first`](../../shared/workflow/ask-it-yourself-first.md#name-the-choices-you-made-and-judge-the-costs-you-report) ([ai-config#7769](https://github.com/Morrison-Lab/ai-config/issues/7769), [ai-config#7770](https://github.com/Morrison-Lab/ai-config/issues/7770)).
+
 ## Replies that pack sentences onto a line
 
 On a transcript or reply draft a person reads in a chat (a project thread or project chat post, a Claude Code reply, an edit of an earlier post), check that each sentence starts on a new line.

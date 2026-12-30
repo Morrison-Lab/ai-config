@@ -77,6 +77,11 @@ Session worktree: <output of git rev-parse --show-toplevel>
 _Posted by <agent> (AI agent) --- not written by a human._"      # COMMENT_PR
 ```
 
+When the review is of the current head and a merge could happen while it runs, claim with
+`python3 scripts/review-claim.py start <N> -R <owner>/<repo> --by "<reviewer>"` instead.
+Its comment also holds the merge checker, until the review is posted with the done marker that the command prints
+([ai-config#4850](https://github.com/Morrison-Lab/ai-config/issues/4850)).
+
 Unclaim that review-only pass when the SHA-stamped review comment is posted
 (see Unclaim below), even if a watch on the PR continues.
 Do not unclaim a still-driving write claim just because a review comment

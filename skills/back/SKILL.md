@@ -52,10 +52,10 @@ the exact wording `away` documents.
    `prompt-me`/`prompt-me-all` if there are enough of them that a single
    inline recap would be unwieldy.
 5. **Leave `mwc` (or any other separately-granted permission) untouched.**
-   `back` only cancels the two grants that suppress questions, `away` and `daytbs`. If the user
-   also wants to revoke merge authority or another standing permission
-   granted separately this session, that needs its own explicit phrase
-   (`mwc`'s own "stop merging on your own") — don't silently bundle it in.
+   `back` only cancels the two grants that suppress questions, `away` and `daytbs`.
+   If the user also wants to revoke merge authority or another standing permission granted separately this session,
+   that needs its own explicit phrase (`mwc`'s own "stop merging on your own").
+   Don't silently bundle it in.
 
 ## Relationship to other skills
 

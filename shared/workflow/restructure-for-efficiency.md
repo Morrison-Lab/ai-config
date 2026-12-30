@@ -18,8 +18,8 @@ None was found by a rule saying to look, because no such rule existed.
 
 ## Tells, and who owns each
 
-None of these is a new claim.
-Each is a fragment this corpus already has, read for its **cost** rather than for the property it was written about --- which is the half none of them states.
+The last three come from [ai-config#2054](https://github.com/Morrison-Lab/ai-config/issues/2054), and have no other home.
+Each of the others is a fragment this corpus already has, read for its **cost** rather than for the property it was written about --- which is the half none of them states.
 
 - **Always-loaded content that only some sessions read.**
   Demote it to a markdown link, or prune it.
@@ -39,6 +39,20 @@ Each is a fragment this corpus already has, read for its **cost** rather than fo
   [Batch jobs on the WWU CS cluster](../../memories/wwu-cs-it-instructions.md#llm-batch-jobs) are the exception (Ezra, 2026-12-22).
 - **A large tool output re-read rather than summarized once.**
   Record the conclusion and stop re-fetching the evidence, per [`efficient-pr-babysitting`](efficient-pr-babysitting.md).
+- **An intermediate result that passes through the model on its way to the next step.**
+  Pass it by reference: write it to a file, and give the next command, subagent or `Workflow` stage the path and the one question to answer.
+  Claude Code does this itself for an MCP text result over 50,000 characters, which it [saves to a file and replaces with a reference](https://code.claude.com/docs/en/mcp#mcp-output-limits-and-warnings) (read 2026-12-30).
+  A smaller one goes straight into the context, so ask that tool for less.
+- **Several tool calls whose results only feed each other.**
+  Write one script that makes the calls and prints the answer, so the model reads one result instead of every step's.
+  [`scripts/batch-read-annotations.py`](../../scripts/batch-read-annotations.py) is this shape.
+  Keep separate calls where the model has to judge a result before it can choose the next call,
+  and where a call posts or changes something, since hooks and permission rules see the script's command line rather than the calls inside it.
+- **A payload with more fields, or more markup, than the question needs.**
+  Select the fields at the source (`gh api --jq '[.number, .title] | @tsv'`), which drops the unused ones and the repeated key names together.
+  That is the useful part of the compact formats such as [TOON](https://github.com/toon-format/toon), with no new format to install or teach.
+
+Tool definitions need no rule here, because Claude Code already [loads MCP tools on demand](../../memories/claude-code.md#claude-code-mcp-tool-search-is-default-on).
 
 ## The instrument for the always-loaded pool
 

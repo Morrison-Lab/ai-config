@@ -18,8 +18,8 @@ None was found by a rule saying to look, because no such rule existed.
 
 ## Tells, and who owns each
 
-None of these is a new claim.
-Each is a fragment this corpus already has, read for its **cost** rather than for the property it was written about --- which is the half none of them states.
+The last three come from [ai-config#2054](https://github.com/Morrison-Lab/ai-config/issues/2054), and have no other home.
+Each of the others is a fragment this corpus already has, read for its **cost** rather than for the property it was written about --- which is the half none of them states.
 
 - **Always-loaded content that only some sessions read.**
   Demote it to a markdown link, or prune it.
@@ -41,7 +41,8 @@ Each is a fragment this corpus already has, read for its **cost** rather than fo
   Record the conclusion and stop re-fetching the evidence, per [`efficient-pr-babysitting`](efficient-pr-babysitting.md).
 - **An intermediate result that passes through the model on its way to the next step.**
   Pass it by reference: write it to a file, and give the next command, subagent or `Workflow` stage the path and the one question to answer.
-  Claude Code does this itself for an MCP text result over 50,000 characters, which it [saves to a file and replaces with a reference](https://code.claude.com/docs/en/mcp#mcp-output-limits-and-warnings) (read 2026-12-30), so a smaller result is yours to redirect.
+  Claude Code does this itself for an MCP text result over 50,000 characters, which it [saves to a file and replaces with a reference](https://code.claude.com/docs/en/mcp#mcp-output-limits-and-warnings) (read 2026-12-30).
+  A smaller one goes straight into the context, so ask that tool for less.
 - **Several tool calls whose results only feed each other.**
   Write one script that makes the calls and prints the answer, so the model reads one result instead of every step's.
   [`scripts/batch-read-annotations.py`](../../scripts/batch-read-annotations.py) is this shape.

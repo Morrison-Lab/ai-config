@@ -7,6 +7,7 @@ server under another name (ai-config#6986).
 import concurrent.futures
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -19,6 +20,8 @@ FIELD_CAP = 10_000
 # Processes that run_hooks keeps at the same time. Starting one takes up to 8 file
 # descriptors, and macOS gives a process 256.
 PROCESSES_AT_ONCE = 16
+# How long run_hooks waits past its deadline for hooks that it ended to be gone.
+LAST_WAIT_S = 2
 SEVERAL = "Other checks refuse this call too. Fix every finding, here and above, before you retry."
 UNDECIDED = "These ai-config checks did not finish, so they decided nothing about this call:"
 
@@ -47,46 +50,58 @@ def cut_short(script):
                                            "hooks took too long. Try the call again."}
 
 
-def run_hook(hook, root, text, cwd):
-    """The answer of one HOOK entry of the copy at ROOT, started as its own process."""
-    script = hook["script"]
+def run_hook(hook, root, text, cwd, deadline, started):
+    """The answer of one HOOK entry of the copy at ROOT, run as its own process.
+
+    The process joins the list STARTED, and is ended at the DEADLINE.
+    """
+    script, limit, left = hook["script"], hook.get("timeout", 60), deadline - time.monotonic()
+    if left <= 0:
+        return cut_short(script)
     argv = [sys.executable, "-X", "utf8", os.path.join(root, "hooks", "_live.py"), script]
     env = dict(os.environ, CLAUDE_PLUGIN_ROOT=root)
     try:
-        proc = subprocess.run(argv, input=text, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", cwd=cwd, env=env, timeout=hook.get("timeout", 60))
-    except subprocess.TimeoutExpired as exc:
-        return {"failed": f"{script} did not finish: {exc}"}
+        proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                                errors="replace", cwd=cwd, env=env)
     except OSError as exc:
         return {"decision": "block", "reason": f"{script} could not be started ({exc}). Try the call again."}
-    return read_answer(script, proc.returncode, proc.stdout, proc.stderr)
+    started.append(proc)
+    try:
+        stdout, stderr = proc.communicate(text, timeout=min(limit, left))
+    except subprocess.TimeoutExpired:
+        # Its output is not read: a process that the hook left behind can hold the pipes open.
+        proc.kill()
+        proc.wait()
+        return cut_short(script) if left < limit else {"failed": f"{script} did not finish in its {limit} s"}
+    return read_answer(script, proc.returncode, stdout, stderr)
 
 
 def run_hooks(hooks, root, text, cwd, deadline):
     """The answers of HOOKS, in order, by the time.monotonic() DEADLINE.
 
-    A hook still running then keeps its thread, so the caller must leave with
-    os._exit.
+    No hook's process outlives this function, but a thread can, so the caller
+    must leave with os._exit. Call it from the main thread: it handles SIGTERM.
     """
-    began = {}
+    started = []
 
-    def run(place):
-        began[place] = time.monotonic()
-        return run_hook(hooks[place], root, text, cwd)
+    def end_all():
+        for proc in started:
+            proc.kill()  # does nothing to one that has ended
 
+    def end(*_):
+        end_all()
+        os._exit(2)
+
+    signal.signal(signal.SIGTERM, end)
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=min(len(hooks), PROCESSES_AT_ONCE))
-    runs = [pool.submit(run, place) for place in range(len(hooks))]
-    done, _ = concurrent.futures.wait(runs, timeout=max(0, deadline - time.monotonic()))
-    pool.shutdown(wait=False, cancel_futures=True)
-    answers = []
-    for place, (started, hook) in enumerate(zip(runs, hooks)):
-        if started in done:
-            answers.append(started.result())
-        elif began.get(place, deadline) + hook.get("timeout", 60) > deadline:
-            answers.append(cut_short(hook["script"]))
-        else:
-            answers.append({"failed": f"{hook['script']} was still running"})
-    return answers
+    try:
+        runs = [pool.submit(run_hook, hook, root, text, cwd, deadline, started) for hook in hooks]
+        done, _ = concurrent.futures.wait(runs, timeout=max(0, deadline - time.monotonic()) + LAST_WAIT_S)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+        end_all()
+    return [run.result() if run in done else cut_short(hook["script"]) for run, hook in zip(runs, hooks)]
 
 
 def fit(notes):

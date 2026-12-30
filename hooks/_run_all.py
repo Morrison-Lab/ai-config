@@ -17,8 +17,9 @@ given at once.
 
 A hook that crashes, or runs past its own `timeout`, decides nothing, as when
 the harness starts it, and the answer names it. One that this file stops before
-its `timeout`, since others took too long, refuses the call. When this file cannot run the
-list at all, it refuses the call (exit 2), since no guard would have seen it.
+its `timeout`, or never starts, since others took too long, refuses the call.
+When this file cannot run the list at all, it refuses the call (exit 2), since
+no guard would have seen it.
 It ends before the timeout of its own entry in hooks.json (ENTRY_MARGIN_S past
 the longest one in the list), because the harness lets a call through when a
 hook times out.
@@ -67,7 +68,11 @@ class Running:
         self.ends = time.monotonic() + hook.get("timeout", 60)
         self.pid = os.fork()
         if self.pid == 0:
-            become(self.script, payload, self.out, self.err)
+            try:
+                become(self.script, payload, self.out, self.err)
+            except BaseException as exc:  # must not reach the parent's cleanup, which ends the other hooks
+                os.write(self.err, f"{self.script} could not be started ({exc!r}). Try the call again.".encode())
+                os._exit(2)
             raise InHook
 
     def answer(self, deadline):
@@ -129,13 +134,23 @@ def fork_hooks(hooks, payload, deadline):
     import signal
     for name in COMMON:
         importlib.import_module(name)
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(2))  # `finally` runs, and the call is refused
+    runner = os.getpid()
+
+    def end(*_):
+        if os.getpid() != runner:  # a forked copy that is not a hook yet
+            os._exit(2)
+        sys.exit(2)  # `finally` runs, and the call is refused
+
+    signal.signal(signal.SIGTERM, end)
     waiting, running, answers = list(enumerate(hooks))[::-1], {}, {}
     try:
         while waiting or running:
             while waiting and len(running) < AT_ONCE:
                 place, hook = waiting.pop()
-                running[place] = Running(hook, payload)
+                if time.monotonic() < deadline:
+                    running[place] = Running(hook, payload)
+                else:
+                    answers[place] = cut_short(hook["script"])
             for place, hook in list(running.items()):
                 answer = hook.answer(deadline)
                 if answer is not None:
@@ -212,20 +227,20 @@ def main():
         print(f"ai-config could not run its checks on this call, so it is refused "
               f"({type(exc).__name__}: {exc}). Try the call once more. If it is refused again, "
               f"the plugin copy at {ROOT} is broken: tell the user, who can update or disable "
-              "the ai-config plugin and start a new session.", file=sys.stderr)
-        sys.exit(2)
+              "the ai-config plugin and start a new session.", file=sys.stderr, flush=True)
+        os._exit(2)  # sys.exit would wait for the threads of run_hooks
     if answer is None:
         finish_as_hook()
     if answer:
         print(json.dumps(answer))
     sys.stdout.flush()
     sys.stderr.flush()
-    os._exit(0)  # on macOS and Windows a hook past the deadline still has a thread
+    os._exit(0)  # on macOS and Windows a thread of run_hooks can still be waiting
 
 
 if __name__ == "__main__":
     sys.path.insert(0, LIB)
-    # A failed import ends with exit code 1, which lets the call through.
+    # Not caught, a failed import would exit 1, which lets the call through.
     try:
         import json
 

@@ -30,6 +30,15 @@ def denies(reason):
     return says(permissionDecision="deny", permissionDecisionReason=reason)
 
 
+def running(pid):
+    """Whether process PID runs a second from now, not counting one that only waits to be reaped."""
+    time.sleep(1)
+    try:
+        return Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").rsplit(")", 1)[1].split()[0] != "Z"
+    except FileNotFoundError:
+        return False
+
+
 class Runner(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp()).resolve()
@@ -77,10 +86,19 @@ class Runner(unittest.TestCase):
     def in_process(self, change=("", "")):
         """A copy of the runner with one edit, whose path to give as SOURCE."""
         text = (self.root / "hooks" / "_run_all.py").read_text(encoding="utf-8")
-        self.assertEqual(text.count(change[0]), 1, change[0])
         copy = self.root / "hooks" / "_edited.py"
-        copy.write_text(text.replace(*change), encoding="utf-8")
+        copy.write_text(text, encoding="utf-8")
+        self.edit(copy, *change)
         return copy
+
+    def edit(self, path, old, new):
+        """Replace OLD, which must be there once, by NEW in the file at PATH."""
+        text = path.read_text(encoding="utf-8")
+        self.assertEqual(text.count(old), 1, old)
+        path.write_text(text.replace(old, new), encoding="utf-8")
+
+    def margin(self, source, seconds):
+        self.edit(source, "OWN_MARGIN_S, ENTRY_MARGIN_S = 10, 20", f"OWN_MARGIN_S = {seconds}")
 
     def test_silent_hooks_give_no_answer(self):
         self.list("", "import sys\nsys.exit(0)\n")
@@ -175,7 +193,8 @@ class Runner(unittest.TestCase):
 
     def test_the_whole_run_ends_before_its_entry_times_out(self):
         self.list(("import time\ntime.sleep(30)\n", {"timeout": 20}), denies("still"))
-        source = self.in_process(("OWN_MARGIN_S, ENTRY_MARGIN_S = 10, 20", "OWN_MARGIN_S = -18"))
+        source = self.in_process(("AT_ONCE = 32", "AT_ONCE = 32"))
+        self.margin(source, -18)
         began = time.monotonic()
         inner = self.inner(source=source)
         self.assertLess(time.monotonic() - began, 10)
@@ -187,11 +206,13 @@ class Runner(unittest.TestCase):
     def test_a_hook_that_got_no_time_refuses_the_call(self):
         hang = ("import time\ntime.sleep(30)\n", {"timeout": 2})
         self.list(hang, hang, ("", {"timeout": 2}))
-        text = (self.root / "hooks" / "_run_all.py").read_text(encoding="utf-8")
-        source = self.root / "hooks" / "_edited.py"
-        source.write_text(text.replace("AT_ONCE = 32", "AT_ONCE = 1").replace("MARGIN_S = 10,", "MARGIN_S = 1,"),
-                          encoding="utf-8")
+        source = self.in_process(("AT_ONCE = 32", "AT_ONCE = 1"))
+        self.margin(source, 1)
+        # A copy forked for c.py would leave this file.
+        self.edit(source, "        self.pid = os.fork()\n",
+                  "        open(self.script + '.forked', 'w').close()\n        self.pid = os.fork()\n")
         inner = self.inner(source=source)
+        self.assertEqual([path.name for path in sorted(self.root.glob("*.forked"))], ["a.py.forked", "b.py.forked"])
         self.assertEqual(inner["permissionDecision"], "deny")
         self.assertIn("b.py did not get its full time", inner["permissionDecisionReason"])
         self.assertIn("c.py did not get its full time", inner["permissionDecisionReason"])
@@ -242,10 +263,8 @@ class Runner(unittest.TestCase):
     def without_fork(self, at_once=None):
         """The runner as it works on macOS and Windows, starting AT_ONCE processes at a time."""
         if at_once:
-            library = self.root / "scripts" / "lib" / "hook_answers.py"
-            text = library.read_text(encoding="utf-8")
-            self.assertEqual(text.count("PROCESSES_AT_ONCE = 16"), 1)
-            library.write_text(text.replace("AT_ONCE = 16", f"AT_ONCE = {at_once}"), encoding="utf-8")
+            self.edit(self.root / "scripts" / "lib" / "hook_answers.py", "PROCESSES_AT_ONCE = 16",
+                      f"PROCESSES_AT_ONCE = {at_once}")
         return self.in_process(('FORKS = sys.platform == "linux" and hasattr(os, "memfd_create")',
                                 "FORKS = False"))
 
@@ -267,12 +286,15 @@ class Runner(unittest.TestCase):
         self.assertIn("a.py could not be started", inner["permissionDecisionReason"])
 
     def test_without_fork_a_hook_that_got_no_time_refuses_the_call(self):
-        hang = ("import time\ntime.sleep(30)\n", {"timeout": 6})
-        self.list(hang, hang, ("", {"timeout": 6}))
+        mark = self.root / "alive"
+        self.list(("import time\ntime.sleep(30)\n", {"timeout": 6}),
+                  (f"import time\ntime.sleep(3)\nopen({str(mark)!r}, 'w')\n", {"timeout": 6}),
+                  ("", {"timeout": 6}))
         source = self.without_fork(at_once=1)
-        text = source.read_text(encoding="utf-8")
-        source.write_text(text.replace("MARGIN_S = 10,", "MARGIN_S = 2,"), encoding="utf-8")
+        self.margin(source, 2)
         inner = self.inner(source=source)
+        time.sleep(2)
+        self.assertFalse(mark.exists(), "b.py still ran after the answer")
         self.assertEqual(inner["permissionDecision"], "deny")
         self.assertIn("b.py did not get its full time", inner["permissionDecisionReason"])
         self.assertIn("c.py did not get its full time", inner["permissionDecisionReason"])
@@ -288,10 +310,35 @@ class Runner(unittest.TestCase):
         self.assertIn("no more processes", said)
 
     @unittest.skipUnless(LINUX, "only Linux forks")
+    def test_a_forked_copy_that_cannot_become_its_hook_ends_no_other(self):
+        self.list("import time\ntime.sleep(1)\n" + denies("still"), "")
+        source = self.in_process(("    os.setpgid(0, 0)\n",
+                                  "    os.setpgid(0, 0)\n    if script == 'b.py':\n        raise OSError('odd')\n"))
+        reason = self.inner(source=source)["permissionDecisionReason"]
+        self.assertIn("still", reason)
+        self.assertIn("b.py could not be started (OSError('odd'))", reason)
+
+    def test_without_fork_a_failure_after_the_start_refuses_at_once(self):
+        self.list("import time\ntime.sleep(15)\n")
+        self.edit(self.root / "scripts" / "lib" / "hook_answers.py", "        done, _ = ",
+                  "        time.sleep(1)\n        raise RuntimeError('odd')\n        done, _ = ")
+        began = time.monotonic()
+        _, code, said = self.run_all(source=self.without_fork())
+        self.assertLess(time.monotonic() - began, 10)
+        self.assertEqual(code, 2)
+        self.assertIn("odd", said)
+
+    @unittest.skipUnless(LINUX, "sends a signal that Windows does not have")
     def test_ending_the_runner_ends_its_hooks(self):
+        for source in (None, self.without_fork()):
+            with self.subTest(source=source):
+                self.check_ending(source)
+
+    def check_ending(self, source):
         note = self.root / "pid"
+        note.unlink(missing_ok=True)
         self.list(f"import os, time\nopen({str(note)!r}, 'w').write(str(os.getpid()))\ntime.sleep(15)\n")
-        runner = subprocess.Popen(self.command(), stdin=subprocess.PIPE, env=self.env, cwd=self.root)
+        runner = subprocess.Popen(self.command(source), stdin=subprocess.PIPE, env=self.env, cwd=self.root)
         runner.stdin.write(b'{"tool_name": "Bash"}')
         runner.stdin.close()
         until = time.monotonic() + 10
@@ -299,8 +346,7 @@ class Runner(unittest.TestCase):
             time.sleep(0.05)
         runner.send_signal(signal.SIGTERM)
         self.assertEqual(runner.wait(timeout=10), 2)
-        with self.assertRaises(ProcessLookupError):
-            os.kill(int(note.read_text(encoding="utf-8")), 0)
+        self.assertFalse(running(int(note.read_text(encoding="utf-8"))))
 
     def test_long_notes_stay_under_the_harness_cap(self):
         self.list(says(additionalContext="a" * 9000), says(additionalContext="short"),

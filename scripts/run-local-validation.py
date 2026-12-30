@@ -850,17 +850,23 @@ def unnarrowed(args: argparse.Namespace) -> bool:
             and args.job == "validate")
 
 
-def _record_outcomes(root: Path, run_root: Path, outcomes: Dict[str, bool]) -> None:
-    """Record the outcomes under the tree that was checked, and failures under HEAD's too.
+def _pushed_tree(root: Path) -> Optional[str]:
+    """HEAD's tree, or None when there is no commit or a tracked file has uncommitted edits."""
+    if not _has_commit(root) or _git(root, "status", "--porcelain", "--untracked-files=no"):
+        return None
+    return validation_stamp.tree(root)
+
+
+def _record_outcomes(root: Path, checked: str, head: Optional[str], outcomes: Dict[str, bool]) -> None:
+    """Record the outcomes under the tree CHECKED, and the failures under HEAD's tree too.
 
     An untracked scratch file makes the checked tree differ from HEAD's, though
     a push sends HEAD. A pass is not carried over, since the file may have
-    caused it. HEAD is left alone when a tracked file has uncommitted edits.
+    caused it. HEAD is read before the steps run, so a commit made meanwhile
+    does not inherit their failures.
     """
-    checked = validation_stamp.tree(run_root)
     validation_stamp.write_outcomes(root, checked, outcomes)
-    head = validation_stamp.tree(root)
-    if head != checked and _git(root, "status", "--porcelain", "--untracked-files=no") == "":
+    if head not in (None, checked):
         failures = {name: passed for name, passed in outcomes.items() if not passed}
         validation_stamp.write_outcomes(root, head, failures)
 
@@ -875,12 +881,13 @@ def _run_plan(plan, root: Path, changed: Optional[List[str]], args: argparse.Nam
             if changed:
                 listing = str(Path(aside) / "changed-files.txt")
                 Path(listing).write_text("\n".join(changed) + "\n", encoding="utf-8")
+            head = _pushed_tree(root)
             outcomes = _execute(plan, run_root, tmpdir, listing, args)
             rc = 0 if all(outcomes.values()) else 1
             if not args.in_place and _has_commit(run_root):
                 # What failed, for the same hook (ai-config#7783).
                 try:
-                    _record_outcomes(root, run_root, outcomes)
+                    _record_outcomes(root, validation_stamp.tree(run_root), head, outcomes)
                 except (OSError, subprocess.CalledProcessError) as exc:
                     print(f"warning: the failure record for the push hook could not be "
                           f"written: {exc}", file=sys.stderr)

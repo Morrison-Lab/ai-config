@@ -1110,6 +1110,22 @@ def test_a_clean_full_run_leaves_a_stamp():
         (repo / "bad" / "file").write_text("x", encoding="utf-8")
         check("the edited checkout fails", run() == 1)
         check("a failing run with a tracked file edited is not held against HEAD", failed(repo) == [])
+        git("reset", "-q", "--hard")
+        real_step = rlv.run_step
+
+        def commit_during_step(*_args, **_kwargs):
+            (repo / "late").write_text("x", encoding="utf-8")
+            git("add", "late")
+            git("commit", "-q", "-m", "late")
+            return 1
+
+        rlv.run_step = commit_during_step
+        try:
+            run()
+        finally:
+            rlv.run_step = real_step
+        check("a commit made during a failing run does not inherit the failure",
+              (repo / "late").exists() and failed(repo) == [])
 
 
 def main():

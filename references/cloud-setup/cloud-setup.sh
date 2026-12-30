@@ -234,7 +234,7 @@ fi
 # workflow; update it when that pin moves. Best-effort: a failure warns and the
 # build continues.
 echo "==> Installing the lab's lms linters"
-LMS_REF="${LMS_REF:-1490eaac059118041bc17e7a846618eac2d41320}"
+LMS_REF="${LMS_REF:-c28f96f46f4ee368ca20dd4c219ec3f24e76303e}" # lms-v0.5.0
 if ! Rscript -e 'quit(status = !requireNamespace("lms", quietly = TRUE))' >/dev/null 2>&1; then
   lms_dir="$(mktemp -d)"
   if GIT_LFS_SKIP_SMUDGE=1 git clone -q --depth 1 https://github.com/Morrison-Lab/psc "$lms_dir/psc" \

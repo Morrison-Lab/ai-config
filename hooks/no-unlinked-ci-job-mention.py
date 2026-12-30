@@ -80,8 +80,10 @@ CHECKS_PAGE = re.compile(rf"{GH}/(?:pull/\d+/checks|commit/[0-9a-f]+/checks)", r
 
 # Words that make a paragraph about a cluster batch job, unless it holds a CI word too.
 CLUSTER = re.compile(
-    r"\b(?:slurm|sbatch|srun|squeue|sacct|scancel|htcondor|condor_\w+|shiva|mercury)\b", re.I)
+    r"\b(?:slurm|sbatch|srun|squeue|sacct|scancel|(?:ht)?condor|condor_\w+|shiva|mercury)\b", re.I)
 CI_WORD = re.compile(r"\b(?:CI|workflows?|checks?|actions|github|gitlab|pull requests?|PRs?)\b", re.I)
+
+URL = re.compile(r"https?://[^\s)>\]]+")
 
 HOOK_DIR = Path(__file__).resolve().parent
 # A code span or a hyphenated word followed by "check": the text a hook's name
@@ -102,7 +104,7 @@ def unlinked_mention(text: str):
     text = FENCE.sub(" ", text.replace("\r\n", "\n"))
     text = HOOK_CHECK.sub(lambda m: "hook" if is_hook(m.group(2)) else m.group(0), text)
     for unit in UNIT_BREAK.split(text):
-        if CLUSTER.search(unit) and not CI_WORD.search(unit):
+        if CLUSTER.search(unit) and not CI_WORD.search(URL.sub("", unit)):
             continue
         masked = INLINE_CODE.sub(CODE, unit)
         named = NAMED.search(masked)

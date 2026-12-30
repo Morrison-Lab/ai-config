@@ -167,8 +167,8 @@ Many skills go a step further and name the operation token inline next to the co
 (e.g. `` gh pr comment <N> ... # COMMENT_PR ``),
 so a non-Claude wrapper can resolve by token instead of pattern-matching the `gh` command.
 This started as a pilot in four skills (`ard`, `ardi`, `claim-pr`, `pr-status`; ai-config#195)
-and is being extended to the rest of the corpus (ai-config#416);
-skills not yet converted name only concrete commands.
+and now covers the rest of the corpus (ai-config#416).
+A command with no token in the registry stays as it is, so name the token when you add a command that has one.
 `scripts/validate-skills.py` lints every such token against the registry,
 so a typo'd token fails CI instead of silently not resolving for other models.
 

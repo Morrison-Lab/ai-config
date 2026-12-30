@@ -152,11 +152,11 @@ and the default branch for each issue:
 >
 > 1. **Claim it** so no one else double-works it:
 >    post a brief "Working on this --- please hold off until I'm done." comment on the issue
->    (`gh issue comment <N> --body "..."`, or the MCP `mcp__github__add_issue_comment` equivalent in a remote session).
+>    (`COMMENT_ISSUE`: `gh issue comment <N> --body "..."`, or the MCP `mcp__github__add_issue_comment` equivalent in a remote session).
 >    Put `Session worktree: <output of git rev-parse --show-toplevel>` on a line of its own, since several workers claim under one login.
 >    End the body with the agent-disclosure marker every agent-posted comment carries: `_Posted by Claude Code (AI agent) --- not written by a human._`
 > 2. **Check history** — before writing code,
->    scan merged/closed PRs that touched the same area so you don't undo past work or reintroduce a fixed bug (`gh pr list --state all --search "<keywords>"`).
+>    scan merged/closed PRs that touched the same area so you don't undo past work or reintroduce a fixed bug (`SEARCH_PRS`: `gh pr list --state all --search "<keywords>"`).
 >    If a past PR already solved this,
 >    stop and report that instead of re-doing it.
 > 3. **Research before writing code (DRW check)** --- before hand-rolling any custom code,
@@ -176,7 +176,7 @@ and the default branch for each issue:
 >    and open a **draft** PR into `<default-branch>` referencing `Closes #<N>`:
 >    `git commit --allow-empty -m "start: <title> (refs #<N>)"`,
 >    then `git push -u origin HEAD` (retry with backoff on a network error),
->    then `gh pr create --draft …` (or `mcp__github__create_pull_request` with `draft: true`).
+>    then `gh pr create --draft …` (`CREATE_PR`, or `mcp__github__create_pull_request` with `draft: true`).
 >    If drafting the PR body in a temporary file, use a unique per-agent path (e.g. `pr-<N>.md` or `mktemp`) per [`use-subagents`](../../shared/workflow/use-subagents.md), never a shared static path like `pr.md`.
 >    A draft doesn't trigger the review bot on an empty diff.
 > 6. **Implement** the change.
@@ -185,7 +185,7 @@ and the default branch for each issue:
 >    Run the repo's pre-commit checks (render / lint / spell / tests) and fix what they flag.
 > 7. **Commit and push** the implementation onto the draft PR with a clear
 >    message referencing the issue (`Closes #<N>` so the PR auto-closes it),
->    then **mark the PR ready for review** --- `gh pr ready <N>` (or
+>    then **mark the PR ready for review** --- `gh pr ready <N>` (`MARK_PR_READY`, or
 >    `mcp__github__update_pull_request` with `draft: false`). Marking it ready
 >    is what kicks off review.
 > 8. **ARDI to clean** --- drive the PR to a clean review verdict: read the
@@ -216,7 +216,7 @@ It lists commits that no report covers, which is how an agent that stopped while
 ### 6. Combined report (orchestrator)
 
 Before assembling the report, **verify cross-agent artifacts post-batch**:
-inspect each opened or updated PR's body (`gh pr view <PR> --json body`) to confirm that issue references (`Closes #<N>`) and cited files match `<owner>/<repo>`, verifying that no parallel worker clobbered another worker's temporary PR body in a shared scratchpad (per [`use-subagents`](../../shared/workflow/use-subagents.md)).
+inspect each opened or updated PR's body (`VIEW_PR`: `gh pr view <PR> --json body`) to confirm that issue references (`Closes #<N>`) and cited files match `<owner>/<repo>`, verifying that no parallel worker clobbered another worker's temporary PR body in a shared scratchpad (per [`use-subagents`](../../shared/workflow/use-subagents.md)).
 
 Collect each subagent's returned row and print one summary:
 

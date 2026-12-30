@@ -138,8 +138,10 @@ RX_UTC_CONVERT = re.compile(
 # The lookbehind excludes a word character and a hyphen, so `apt-get update`
 # and git's `--date=format-local` are not read as clock reads, while a bare
 # `date` -- which reaches this scan JSON-quoted, as `"date"` -- still is.
+# The lookahead does the same on the right, so `npm install date-fns` is not a
+# clock read either (ai-config#1967).
 RX_CLOCK_READ = re.compile(
-    r"(?<![\w-])date\b"
+    r"(?<![\w-])date(?![\w-])"
     r"|\bTZ=[A-Za-z_]+/[A-Za-z_]+\s+date\b"
     r"|ConvertTimeBySystemTimeZoneId"
     r"|\[DateTime\]::UtcNow",

@@ -4,6 +4,7 @@ The merge gate can read no transcript in this session, so it runs `check-pr-full
 This refusal says nothing against the pull request, so there is nothing in it to fix.
 
 What to do:
+
 1. Run the gate's own command yourself, and read its answer:
    `python3 {checker} {num} -R {repo} --annotations-base auto --annotations-read all`
 2. If it passes on this head, send the same merge again, in a later step.

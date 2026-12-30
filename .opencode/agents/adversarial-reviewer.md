@@ -61,7 +61,7 @@ Otherwise:
      Explicitly report this assessment even if no issues are identified.
    - `### Findings`: an itemized list, each tagged **[Defect]**, **[Factual Error]**, **[Convention]**, or **[Edge Case]**, and each naming the file and line plus the concrete failure it would produce.
      Enumerate every defect found across the entire change in this pass --- do not hold back minor or convention issues for later rounds.
-     If nothing survives rigorous inspection, say exactly: `No actionable findings identified.`
+     If nothing survives rigorous inspection, say exactly, on a line of its own: `No actionable findings identified.`
      State the findings again in the structured payload of the last step: its `findings` list is what the hooks count.
    - `### Verdict`: exactly one of `### Verdict: Ready for merge` (only if no actionable finding remains) or `### Verdict: Needs more work`.
 

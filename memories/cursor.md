@@ -202,8 +202,8 @@ passes that regex.
 `scripts/cursor-self-review-check.py verdict` refuses it
 unless it also holds, outside quoted text, the line
 `No actionable findings identified.`
-and a clean `review-data` payload whose full `commit_sha`
-matches the fingerprint
+and a clean `review-data` payload with a full `commit_sha`,
+which is then the fingerprint the script compares with HEAD
 ([#2343](https://github.com/Morrison-Lab/ai-config/issues/2343)).
 A message that copies both, filled in, still passes:
 text alone cannot show that a review ran.

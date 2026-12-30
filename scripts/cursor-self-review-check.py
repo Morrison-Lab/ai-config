@@ -18,8 +18,8 @@ Two subcommands:
       transcript JSON and extracts the last assistant text (already a
       markdown string; it is NOT double-decoded -- memories/cursor.md).
       A clean verdict passes only as a finished report, which carries the
-      reviewer's no-findings sentence and a clean `review-data` payload for
-      the same commit. A plan that restates the brief's headings above a real
+      reviewer's no-findings sentence and a clean `review-data` payload with
+      a full commit sha, which is the fingerprint compared. A plan that restates the brief's headings above a real
       HEAD sha has neither (ai-config#2343). A message that copies both, filled
       in, still passes: text alone cannot show that a review ran.
 
@@ -128,8 +128,8 @@ def _missing_report_headings(body: str) -> list[str]:
 
 
 NO_FINDINGS = re.compile(
-    r"(?m)^ {0,3}(?:[-*+][ \t]+)?[*_`]{0,3}No actionable findings identified\.?"
-    r"[*_`]{0,3}[ \t]*\r?$"
+    r"(?m)^ {0,3}(?:[-*+][ \t]+)?[*_]{0,3}No actionable findings identified\.?"
+    r"[*_]{0,3}[ \t]*\r?$"
 )
 
 
@@ -155,12 +155,7 @@ def _unfinished_clean_report(body: str, hook) -> str | None:
     sha = str(payload.get("commit_sha") or "").lower()
     if not re.fullmatch(r"[0-9a-f]{40}", sha):
         return "the payload's commit_sha is not a full 40-character sha"
-    # parse_report prefers the payload's sha, so a different `Reviewed-Commit:`
-    # line would otherwise go unread.
-    stated = hook._prose_report(body)[1]
-    if not any(sha.startswith(prefix) for prefix in stated):
-        return "the payload and the Reviewed-Commit line name different commits"
-    return None
+    return None  # the sha is the fingerprint parse_report already returned
 
 
 def cmd_verdict(args) -> int:

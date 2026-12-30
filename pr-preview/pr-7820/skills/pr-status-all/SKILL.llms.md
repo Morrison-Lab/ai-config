@@ -68,6 +68,7 @@ A Markdown table, one row per open PR, with these columns:
   - `Claude`, `OpenCode` and the like: a review workflow.
   - `relay:<model>`: a cross-model review that an agent posted.
   - `separate reviewer, via <login>`: a self-review under a person’s login, whose text says a separate adversarial reviewer wrote it.
+  - `<reviewer>, via <login>`: a review under a person’s login that names its reviewer, such as `OpenCode kimi-k3`.
   - `posted by <login>, reviewer not named`: a review under a person’s login that does not say who wrote it. It may be the authoring session’s own.
 
   The last three never replace the automated review, so the Next Step can still be to start one.

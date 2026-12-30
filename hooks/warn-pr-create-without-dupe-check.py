@@ -146,6 +146,8 @@ Any parse trouble, an unreadable transcript, or a missing transcript path all
 return 0 silently. A reminder that cannot establish its own precondition must
 not fire --- see `fail-fast.md` on making a fallback explicit and bounded.
 """
+import contextlib
+import io
 import json
 import os
 import re
@@ -169,6 +171,16 @@ except ImportError as _exc:  # broken install: miss the `gh api` forms only
         return False
 
     command_lists_prs = command_creates_pr
+try:
+    from issue_lookup_args import parse_args
+    from shellcmd import simple_commands, strip_env, without_redirections
+except ImportError as _exc:  # broken install: a run of find-filed-issue.py is not seen
+    print(f"{os.path.basename(__file__)}: cannot load shellcmd.py or issue_lookup_args.py from scripts/lib ({_exc})", file=sys.stderr)
+
+    def simple_commands(_command):
+        return None
+
+    parse_args = strip_env = without_redirections = None  # never reached without commands
 
 # `gh pr create` / `glab mr create` at a command position.
 RX_CREATE = re.compile(
@@ -400,6 +412,15 @@ One query settles it before you spend an issue:
 
 On GitLab the equivalent is `glab issue list --all --search "<keywords>"`.
 
+An empty search does not show that no issue exists: one missed an issue filed
+79 minutes earlier (#7797). So read the newest titles too:
+
+    gh api 'repos/<owner>/<repo>/issues?state=all&sort=created&per_page=50' --jq '.[].title'
+
+In an ai-config checkout one command does both:
+
+    python3 scripts/find-filed-issue.py -R <owner>/<repo> "<keyword>" ...
+
 This prompts the search; it does not judge whether the terms were good.
 If an issue already covers this, comment there instead. If you have already
 checked another way, carry on --- this is a reminder, not a refusal.
@@ -560,6 +581,34 @@ def _glab_all_is_true(rest):
     return value.strip("'\"").lower() != "false"
 
 
+RX_LONE_VARIABLE = re.compile(r"(?:(?<=\A--repo=)|(?<=\A-R)|\A)\$(?:\w+|\{\w+\})\Z")
+RX_TIMEOUT = re.compile(r"[0-9.]+[smhd]?\Z")
+RX_PYTHON = re.compile(r"python[0-9.]*(?:\.exe)?\Z")
+
+
+def _looks_up_issues(argv):
+    """True when ARGV runs `find-filed-issue.py` with arguments the script accepts.
+
+    With others, or with `--help`, it exits before it asks GitHub."""
+    words = without_redirections(strip_env(argv)[1])
+    if words and RX_TIMEOUT.match(words[0]):  # `timeout 60 python3 ...`
+        words = words[1:]
+    if words and RX_PYTHON.match(os.path.basename(words[0])):
+        words = words[1:]
+        while words and words[0].startswith("-"):
+            words = words[2 if words[0] in ("-X", "-W") else 1:]
+    if not words or os.path.basename(words[0]) != "find-filed-issue.py":
+        return False
+    # The shell fills in `-R "$REPO"`, so read a lone variable as a repository.
+    given = [RX_LONE_VARIABLE.sub("owner/repo", word) for word in words[1:]]
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            parse_args(given)
+    except SystemExit:
+        return False
+    return True
+
+
 def command_has_issue_dupe_check(command):
     """True when this command string is a qualifying issue search.
 
@@ -572,7 +621,8 @@ def command_has_issue_dupe_check(command):
     `is:`/`state:` qualifier inside it, or command-position `glab issue
     list`/`ls` with the same shape using `--all`/`-A` (again the LAST
     occurrence, since a trailing `=false` overrides an earlier bare flag)
-    and the LAST `--search` occurrence, same as gh's. `--state open
+    and the LAST `--search` occurrence, same as gh's, or a run of
+    `scripts/find-filed-issue.py` that has something to look up. `--state open
     --search` does not qualify, and neither does `--state all --search "x"
     --state open` or `--state all --search "x" --search "is:open x"` ---
     the trailing `--state open` and the trailing `--search "is:open x"` are
@@ -588,6 +638,9 @@ def command_has_issue_dupe_check(command):
         if not (RX_GH_SEARCH_STATE_FLAG.search(rest)
                 or RX_OPEN_CLOSED_QUALIFIER.search(rest)):
             return True
+    if "find-filed-issue.py" in text and any(
+            _looks_up_issues(argv) for argv in simple_commands(text) or []):
+        return True
     for match in RX_GH_ISSUE_LIST.finditer(text):
         rest_raw = _command_rest(text, match.end())
         rest = RX_QUOTED_SPAN.sub(" ", rest_raw)

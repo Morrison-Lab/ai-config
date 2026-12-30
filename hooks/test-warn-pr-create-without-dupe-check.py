@@ -413,6 +413,33 @@ with_issue_all_eq = write_transcript(
     ['gh issue list --search=cp1252 --state=all'])
 with_issue_all_short = write_transcript(
     ["gh issue list -s all -S cp1252"])
+for label, command, want in (
+        ("the lookup script", 'python3 scripts/find-filed-issue.py -R o/r cp1252', True),
+        ("its path in quotes", 'python3 "$ROOT/scripts/find-filed-issue.py" --repo o/r cp1252', True),
+        ("the script run directly", "cd /x && ./scripts/find-filed-issue.py --repo=o/r cp1252", True),
+        ("the script with python options, a wrapper and a pipe",
+         "timeout 60 python3 -X utf8 /x/find-filed-issue.py --titles 5 -R o/r cp1252 2>&1 | head", True),
+        ("a quoted path, then a repo flag on a later command",
+         'python3 "$ROOT/scripts/find-filed-issue.py" --help; gh pr list -R o/r x', False),
+        ("a repo and --help", "python3 scripts/find-filed-issue.py -R o/r cp1252 --help", False),
+        ("a repo and no keyword", "python3 scripts/find-filed-issue.py -R o/r", False),
+        ("a blank keyword", "python3 scripts/find-filed-issue.py -R o/r ' '", False),
+        ("a repo flag only inside a keyword",
+         "python3 scripts/find-filed-issue.py 'about -R o/r'", False),
+        ("a repo flag with no value", "python3 scripts/find-filed-issue.py cp1252 -R", False),
+        ("a repo in a variable", 'python3 scripts/find-filed-issue.py -R "$REPO" cp1252', True),
+        ("a repo in a variable after =", 'python3 scripts/find-filed-issue.py --repo=${REPO} cp1252', True),
+        ("a repo with no owner", "python3 scripts/find-filed-issue.py -R nope cp1252", False),
+        ("a count that is too small", "python3 scripts/find-filed-issue.py -R o/r --newest 0 cp1252", False),
+        ("a count that is no number", "python3 scripts/find-filed-issue.py -R o/r --titles abc cp1252", False),
+        ("an unknown option", "python3 scripts/find-filed-issue.py -R o/r --bogus cp1252", False),
+        ("the script's help", "python3 scripts/find-filed-issue.py --help", False),
+        ("reading the script", "cat scripts/find-filed-issue.py -R o/r x", False),
+        ("a repo flag on a later command",
+         "python3 scripts/find-filed-issue.py --help; gh pr list -R o/r", False)):
+    check(f"issue check: {label}", hook.command_has_issue_dupe_check(command), want)
+check("the issue note says to read the newest issues",
+      "sort=created" in hook.ISSUE_NOTE and "find-filed-issue.py" in hook.ISSUE_NOTE, True)
 with_issue_open = write_transcript(
     ['gh issue list --state open --search "cp1252"'])
 with_issue_all_no_search = write_transcript(

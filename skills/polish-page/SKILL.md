@@ -181,6 +181,9 @@ the ones with a workflow of their own, and gha's whole `content-checks.yml` bund
   CI still runs those.
 - **Don't:** expect it to lint R code: run the [`lint`](../lint/SKILL.md) skill for that.
 
+- [ ] For each definition I added or edited: does each quantity have a symbol, do later definitions use it, and is its kind named exactly and linked?
+  Report any exemption: [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition).
+
 Then render the page to every format the site builds, and read the rendered output against the prose.
 A renamed heading changes its anchor: grep the repository for the old `#slug` before pushing.
 Checks are diff-scoped.

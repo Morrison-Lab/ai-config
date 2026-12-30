@@ -1,6 +1,6 @@
 ---
 name: daytb
-description: "Decide current question yourself. Aliases: do-as-you-think-best."
+description: "Decide current question yourself. Covers daytbs (session) and daytba (repo). Aliases: do-as-you-think-best."
 user-invocable: true
 allowed-tools:
   - Bash
@@ -21,11 +21,34 @@ pick the option you would have recommended, act on it, and say what you picked.
 
 One decision, task-scoped: the question in front of you plus the follow-ons the same task raises, expiring with that task --- never with the session --- and repeated `daytb` keywords do not accumulate into a session grant.
 The sections below carry the full boundaries;
-[`away`](../away/SKILL.md) is the session-wide sibling, revoked by [`back`](../back/SKILL.md).
+[`away`](../away/SKILL.md) is the sibling for a session the user has left, revoked by [`back`](../back/SKILL.md).
+
+### The two wider forms
+
+Ezra asked for these on [#3625](https://github.com/Morrison-Lab/ai-config/issues/3625).
+Each grants what `daytb` grants, stops where `daytb` stops, and changes only how long it lasts.
+Merges still need their own grant.
+
+- **`daytbs`** covers every decision for the rest of the session.
+  The user is still present, so keep reporting each choice as you make it.
+  It ends with the session, or when the user says "back", "end daytbs" or "ask me again".
+- **`daytba`** covers every decision in one repository, in every session, until someone removes it.
+  When the user types it, open a pull request that adds this line to the root `AGENTS.md` of the repository they name, or of the current one:
+
+  > **Standing `daytb` (`daytba`), granted by NAME on DATE:** decide questions in this repository yourself, act, and report each choice with its reason;
+  > merges and other irreversible steps still need their own approval.
+
+  Until that pull request merges, treat the word as `daytbs`.
+  To end it, remove the line.
+
+Only the user's own typed word starts either form.
+
+- **Do:** under `daytbs` or `daytba`, take the option you would have recommended and say so in the past tense.
+- **Don't:** read a bare `daytb` as either one, however often it is repeated.
 
 ## When this fires
 
-- The bare or slashed keyword `daytb`.
+- The bare or slashed keyword `daytb`, or `daytbs` or `daytba` for the wider forms.
 - The phrases it stands in for: "do as you think best", "do as you see fit",
   "do whatever you think is best", "your call", "you decide", "up to you",
   "I trust your judgment here".
@@ -49,7 +72,7 @@ That is what keeps countermanding cheap.
 - **Not the rest of the session.**
   `daytb` expires with the task it was given for.
   A later, unrelated decision is a fresh question.
-  For a standing session-wide grant, that is [`away`](../away/SKILL.md).
+  A session-wide grant is `daytbs`, or [`away`](../away/SKILL.md) when the user is leaving.
 - **Not destructive or irreversible actions.**
   A merge, a force-push, a deletion, anything outward-facing still needs its
   own explicit authorization.
@@ -173,7 +196,7 @@ That is what keeps countermanding cheap.
   thing, so it carries no session state and needs no counterpart.
   Reading `daytb` as `away` would silently suspend clarifying questions long
   after the user expected them back.
-- **[`back`](../back/SKILL.md)** -- revokes `away`.
+- **[`back`](../back/SKILL.md)** -- revokes `away` and `daytbs`.
   Nothing revokes `daytb`, because it expires on its own.
 - **[`mwc`](../mwc/SKILL.md)** -- the grant that *does* extend to merging.
   `daytb` deliberately stops short of it.
@@ -185,8 +208,7 @@ That is what keeps countermanding cheap.
 
 ## Anti-patterns
 
-- Treating it as session-wide, and quietly dropping clarifying questions for
-  unrelated later work -- that is `away`, and the user did not ask for it.
+- Treating a bare `daytb` as session-wide, and quietly dropping clarifying questions for unrelated later work -- that is `daytbs` or `away`, and the user did not ask for it.
 - Reading it as authorization to merge, delete, or publish.
 - Choosing silently, so the user learns what was decided only by noticing the
   result later.

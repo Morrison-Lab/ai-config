@@ -36,7 +36,7 @@ check("coordinator correction note reminds",
       "coordinator" in run(ups(relay("", "Install TinyTeX; do not defer to CI."))))
 check("a spawn brief does not", run(ups(relay("spawn", "Fix the bug."))) == "")
 check("a relay with an empty note does not", run(ups(relay("", "  "))) == "")
-for grant in ("daytb", "yes, do it", "Your call.", "rec?"):
+for grant in ("daytb", "daytbs", "daytba", "yes, do it", "Your call.", "rec?"):
     check(f"grant {grant!r} reminds", "grant" in run(ups(grant)))
 check("a grant inside a task sentence does not", run(ups("please do it in R and render the page")) == "")
 check("'ums' reminds in both places", "BOTH" in run(ups("ums")) and "ai-config and/or" in run(ups("ums please")))

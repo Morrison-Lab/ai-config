@@ -25,6 +25,8 @@ the exact wording `away` documents.
 - "back", "I'm back", "I'm back now"
 - "stop away mode", "end away mode", "cancel away", "turn off away"
 - "ask me again", "you can ask me questions again"
+- Any of these also ends a [`daytbs`](../daytb/SKILL.md) grant.
+  It kept no log, because each choice was reported as it was made, so say that it has ended and stop.
 
 ## Procedure
 

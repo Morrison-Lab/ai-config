@@ -1,6 +1,6 @@
 ---
 name: "daytb"
-description: "Decide current question yourself. Aliases: do-as-you-think-best."
+description: "Decide current question yourself. Covers daytbs (session) and daytba (repo). Aliases: do-as-you-think-best."
 ---
 
 # daytb (Codex wrapper)

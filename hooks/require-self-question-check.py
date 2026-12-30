@@ -357,10 +357,10 @@ SENTENCE_END = re.compile(r"(?<!\be\.g\.)(?<!\bi\.e\.)(?<=[.!?])\s+|\n", re.I)
 
 
 def correction_said(words, found):
-    """The sentence or line of the user's words that holds this match, up to 200 characters."""
+    """The whole sentence or line of the user's words that holds this match."""
     start = max((end.end() for end in SENTENCE_END.finditer(words, 0, found.start())), default=0)
     after = SENTENCE_END.search(words, found.end())
-    return " ".join(words[start:after.start() if after else len(words)].split())[:200]
+    return " ".join(words[start:after.start() if after else len(words)].split())
 
 
 def correction_in(words, matcher):
@@ -402,7 +402,7 @@ def on_prompt(payload, status, correction):
         except OSError as exc:
             print(f"require-self-question-check: {exc}; only reminding", file=sys.stderr)
     if kind == "correction":
-        return message("remind-correction", form=THOUGHT_FORM, said=question)
+        return message("remind-correction", form=THOUGHT_FORM, said=question[:200])
     return message("remind")
 
 

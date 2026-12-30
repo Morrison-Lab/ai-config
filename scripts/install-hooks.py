@@ -10,7 +10,8 @@ edits `settings.json` -- it does not place the hook *scripts* onto disk.
 `bootstrap.sh` used to symlink `hooks/` into `~/.claude` for that, but no
 longer does (see its header comment), so this path currently only helps on a
 machine whose `~/.claude/hooks` already holds the scripts some other way
-(see [#2352](https://github.com/Morrison-Lab/ai-config/issues/2352)).
+(by hand: the plugin is the replacement,
+[#2352](https://github.com/Morrison-Lab/ai-config/issues/2352)).
 Editing a user's harness config as a side effect of installing skills is a
 separate concern from placing files, which is the same objection that kept
 `git config --global fetch.prune` out of bootstrap (ai-config#901) -- so

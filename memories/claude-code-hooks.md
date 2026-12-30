@@ -3,7 +3,7 @@
 How this repo's hooks reach a machine and how that goes wrong --- the native `hooks/hooks.json` schema, the split between `install-hooks.py` (which binds) and a manual copy (which places, the plugin loader serving its hooks from the plugin root instead), and three routes to a registered hook that blocks the whole `Bash` tool: two where the script is genuinely absent, and one (Windows) where it exists and `python3` cannot see it.
 For the complete catalog of active hooks and rules for proactively complying with each hook, see [`hooks.md`](hooks.md).
 `check-install.py`, this file's original placement instrument, was removed along with the symlink install it verified.
-[ai-config#2352](https://github.com/Morrison-Lab/ai-config/issues/2352) tracks a replacement, so read every reference to it below as historical.
+The plugin replaced it ([ai-config#2352](https://github.com/Morrison-Lab/ai-config/issues/2352)), so read every reference to it below as historical.
 
 Split out of [`claude-code.md`](claude-code.md), which had reached the
 1200-line advisory threshold; the harness behaviour that is not about hooks

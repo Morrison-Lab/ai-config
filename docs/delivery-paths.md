@@ -71,7 +71,7 @@ Status as of 2026-11-12.
   The card showed a greyed **Update** marked "On latest version", and nobody compared the synced copy's files with `main` that day ([#6726](https://github.com/Morrison-Lab/ai-config/issues/6726)).
   Skills uploaded to claude.ai do not reach Claude Code at all.
 - **Codex runs no `SessionStart` hook**, since `codex-hooks.json` routes only `UserPromptSubmit`, `PreToolUse` and `Stop`, so `inject-core-rules.py` never runs there.
-  No script registers the Codex plugin, and `bootstrap.sh`'s header still says Codex has no install path for skills, which this row contradicts ([#2352](https://github.com/Morrison-Lab/ai-config/issues/2352)).
+  `scripts/wire-user-config.py` installs the Codex plugin where the `codex` CLI is present ([#2352](https://github.com/Morrison-Lab/ai-config/issues/2352)).
 - **opencode gets skills only by hand, and hooks only through a leftover on a machine with the Claude Code plugin.** oh-my-openagent's Claude-hooks bridge runs the catalog only from `~/.claude/settings.json` entries that `install-hooks.py --fix` writes ([`docs/opencode-hook-mapping.md`](opencode-hook-mapping.md)), and those entries are a leftover wherever the plugin is enabled.
 - **Codex, Gemini CLI, Antigravity, Cursor and opencode have no freshness check.**
 - **ai-config's own review workflow loads ai-config twice.**

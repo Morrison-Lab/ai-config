@@ -47,6 +47,11 @@ own wiring:
   Codex        $CODEX_HOME/AGENTS.md (default ~/.codex) -- Codex's
                 user-global instruction file, linked to this checkout's
                 AGENTS.md.
+  Codex plugin  `codex plugin` -- adds the Morrison-Lab marketplace and
+                installs `ai-config@Morrison-Lab`, which carries the skill
+                wrappers and the hooks (ai-config#2352; only when the codex
+                CLI is installed). Codex asks the user to trust the hooks
+                before it runs them.
   Gemini CLI    ~/.gemini/GEMINI.md -- a marked block importing
                 `@./ai-config-AGENTS.md`, a link beside it to this
                 checkout's AGENTS.md (an import stays inside ~/.gemini).
@@ -67,6 +72,7 @@ Every step is idempotent and conservative:
     container with no synced copy is reported as `skip`: the account sync is
     missing or failed (ai-config#3948), and enabling a second copy there
     would double every hook once the sync delivers one.
+  - A Codex plugin entry for ai-config, enabled or disabled, is left as it is.
   - A Codex file or link that is not ours is left alone; a dangling link, or
     one into another ai-config checkout, is repointed here.
   - Each step reports `ok`, `write`/`link`, `todo` (with --check) or `skip`
@@ -82,6 +88,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -557,6 +564,39 @@ def wire_codex(check: bool) -> tuple[str, bool]:
     return ensure_link(codex_home / "AGENTS.md", ROOT / "AGENTS.md", check)
 
 
+def run_codex(*args: str) -> subprocess.CompletedProcess:
+    # The first marketplace add clones the repository, which can take a while.
+    return subprocess.run([shutil.which("codex"), "plugin", *args], text=True,
+                          capture_output=True, encoding="utf-8", timeout=600)
+
+
+def wire_codex_plugin(check: bool) -> tuple[str, bool]:
+    """Install the Codex plugin, which carries the skill wrappers and hooks."""
+    if shutil.which("codex") is None:
+        return "ok    codex is not installed; nothing to install", True
+    listed = run_codex("list", "--json")
+    if listed.returncode:
+        return ("skip  `codex plugin list --json` failed; update codex, then "
+                f"rerun: {listed.stderr.strip()[-200:]}"), False
+    entries = {row["pluginId"]: row["enabled"]
+               for row in json.loads(listed.stdout)["installed"]
+               if row["name"] == PLUGIN.partition("@")[0]}
+    if any(entries.values()):
+        return f"ok    codex has {', '.join(sorted(entries))}", True
+    if entries:
+        return (f"skip  codex has {', '.join(sorted(entries))} disabled; "
+                "left as an explicit choice"), False
+    if check:
+        return f"todo  codex: add {MARKETPLACE} and install {PLUGIN}", False
+    for args in (("marketplace", "add", MARKETPLACE_SOURCE["repo"]), ("add", PLUGIN)):
+        done = run_codex(*args)
+        if done.returncode:
+            return (f"skip  `codex plugin {' '.join(args)}` failed: "
+                    f"{done.stderr.strip()[-200:]}"), False
+    return (f"write codex: installed {PLUGIN}; trust its hooks when codex "
+            "next asks"), True
+
+
 def gemini_block() -> str:
     return f"{GEMINI_BEGIN}\n@./{GEMINI_LINK}\n\n{GEMINI_FALLBACK}{GEMINI_END}\n"
 
@@ -626,6 +666,7 @@ STEPS = (
     ("Approvals", wire_claude_approval_scope),
     ("TeX Live", wire_claude_texlive),
     ("Codex", wire_codex),
+    ("Codex plugin", wire_codex_plugin),
     ("Gemini CLI", wire_gemini),
     ("opencode", wire_opencode),
 )
@@ -640,7 +681,8 @@ def main(argv: list[str] | None = None) -> int:
     for label, step in STEPS:
         try:
             message, ok = step(args.check)
-        except (OSError, UnicodeError, ValueError) as err:
+        except (OSError, UnicodeError, ValueError, KeyError,
+                subprocess.SubprocessError) as err:
             message, ok = f"skip  {type(err).__name__}: {err}", False
         print(f"{label:<12} {message}")
         all_ok = all_ok and ok

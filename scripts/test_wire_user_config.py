@@ -411,6 +411,62 @@ class WireUserConfig(unittest.TestCase):
             self.assertFalse(wire.leftover_hook(
                 {"command": f"python3 /x/claude/hooks/no-placeholder-reply.py{suffix}"}, {"no-placeholder-reply.py"}))
 
+    def fake_codex(self, installed=(), fail=None):
+        """Stand in for the codex CLI; return the list of calls it gets.
+
+        The rows copy the fields `codex plugin list --json` printed from
+        codex-cli 0.180.0 on 2026-12-30.
+        """
+        calls = []
+
+        def run(*args):
+            calls.append(args)
+            out = json.dumps({"installed": [
+                {"pluginId": f"{name}@{market}", "name": name, "enabled": on}
+                for name, market, on in installed], "available": []})
+            return wire.subprocess.CompletedProcess(
+                args, int(args[0] == fail), out, "boom" if args[0] == fail else "")
+
+        for target, attr, value in (
+                (wire.shutil, "which", lambda name: name if name == "codex" else None),
+                (wire, "run_codex", run)):
+            patcher = mock.patch.object(target, attr, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        return calls
+
+    INSTALL = [("marketplace", "add", "Morrison-Lab/ai-config"),
+               ("add", "ai-config@Morrison-Lab")]
+
+    def test_codex_plugin_needs_codex(self):
+        _, out = self.run_main()
+        self.assertIn("not installed", line(out, "Codex plugin"))
+
+    def test_codex_plugin_is_installed_and_check_only_reports(self):
+        calls = self.fake_codex(installed=[("other", "Morrison-Lab", True)])
+        _, out = self.run_main("--check")
+        self.assertIn("todo", line(out, "Codex plugin"))
+        self.assertEqual(calls, [("list", "--json")])
+        _, out = self.run_main()
+        self.assertIn("write", line(out, "Codex plugin"))
+        self.assertEqual(calls[2:], self.INSTALL)
+
+    def test_existing_codex_plugin_is_left_alone(self):
+        for enabled, word in ((True, "ok"), (False, "disabled")):
+            with self.subTest(enabled=enabled):
+                calls = self.fake_codex(installed=[("ai-config", "mine", enabled)])
+                _, out = self.run_main()
+                self.assertIn(word, line(out, "Codex plugin"))
+                self.assertEqual(calls, [("list", "--json")])
+
+    def test_codex_failures_are_reported(self):
+        for step in ("list", "marketplace", "add"):
+            with self.subTest(step=step):
+                self.fake_codex(fail=step)
+                _, out = self.run_main()
+                self.assertIn("skip", line(out, "Codex plugin"))
+                self.assertIn("boom", line(out, "Codex plugin"))
+
     def test_foreign_codex_file_is_left_alone(self):
         codex = self.home / ".codex/AGENTS.md"
         codex.parent.mkdir(parents=True)

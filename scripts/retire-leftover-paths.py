@@ -32,7 +32,7 @@ _spec.loader.exec_module(wire)
 
 def provenance(path: Path) -> str | None:
     """Why `path` is provably ai-config's, or None: a link into a checkout, or only repo names."""
-    if path.name == "memories":  # ~/.claude/CLAUDE.md may import from it, and nothing replaces it (#2352)
+    if path.name == "memories":  # ~/.claude/CLAUDE.md may import from it (#2352)
         return None
     if path.is_symlink():
         return doctor.describe_path(path) if doctor.points_into_ai_config(path) else None

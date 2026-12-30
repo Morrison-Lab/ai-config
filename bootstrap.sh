@@ -4,11 +4,10 @@
 # installers.
 #
 # Note: Global symlink installations for Claude Code, Codex, and Cursor have
-# been removed. Claude Code and Cursor install this repo as a native plugin;
-# Codex has no replacement install path for skills yet (see ai-config#2352);
-# scripts/wire-user-config.py (run below) links ~/.codex/AGENTS.md so Codex
-# at least loads the rules, and wires Claude Code's user settings, Gemini
-# CLI's GEMINI.md and opencode's instructions the same way (ai-config#4206).
+# been removed. Claude Code, Codex and Cursor install this repo as a native
+# plugin. scripts/wire-user-config.py (run below) installs the Codex plugin and
+# links ~/.codex/AGENTS.md (ai-config#2352), and wires Claude Code's user
+# settings, Gemini CLI's GEMINI.md and opencode's instructions (ai-config#4206).
 
 set -euo pipefail
 

@@ -522,7 +522,7 @@ class TestConsumerLeftovers(unittest.TestCase):
 
     def test_documented_shared_symlink_does_not_turn_the_check_red(self):
         # README.md tells a reader with a global `~/.claude/CLAUDE.md` to
-        # place `shared/` by hand until ai-config#2352 lands, so red here
+        # place `shared/` by hand (ai-config#2352), so red here
         # would leave `--strict` red by construction on a conformant machine.
         self.enable_plugin()
         self.symlink(REPO_ROOT / "shared", self.home / "shared")

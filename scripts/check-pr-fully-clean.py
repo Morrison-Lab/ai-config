@@ -85,6 +85,7 @@ import bisect
 import shlex
 import subprocess
 import sys
+import time
 import unicodedata
 import urllib.parse
 from datetime import datetime, timedelta, timezone
@@ -168,6 +169,12 @@ USAGE_EXIT = 2
 def die(message: str) -> None:
     print(message, file=sys.stderr)
     raise SystemExit(USAGE_EXIT)
+
+
+def _step(what: str) -> None:
+    """Name the step that starts now, for a caller that may stop this run (ai-config#7759)."""
+    if os.environ.get("AI_CONFIG_CHECKER_STEPS"):
+        print(f"step: {time.strftime('%H:%M:%S')} {what}", file=sys.stderr, flush=True)
 
 
 def _payload_remedy() -> str:
@@ -7850,6 +7857,7 @@ def main():
     if (not args.from_json and args.repo
             and os.environ.get("CLAUDE_CODE_REMOTE") == "true"
             and (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN"))):
+        _step("gathering the pull request over REST")
         args.from_json = _auto_build_payload(args.repo, args.pr_number, args.mwr)
         _AUTO_PAYLOAD = shutil.which("gh") is not None
 
@@ -7887,7 +7895,9 @@ def main():
     sha, branch, state, commit_date, review_decision = pr.head_sha, pr.branch, pr.state, pr.commit_date, pr.review_decision
     print(f"PR #{pr_num} ({branch}): state={state}, HEAD={sha[:8]} (committed {commit_date})")
 
+    _step("check runs and their annotations")
     ci_ok, ci_issues = check_ci_runs(pr)
+    _step("threads, feedback, suggestions and preview reports")
     threads_ok, thread_issues = check_review_threads(pr)
     feedback_ok, feedback_issues = check_maintainer_feedback(pr)
     _, suppressed_issues = check_copilot_suppressed(pr)
@@ -7905,6 +7915,7 @@ def main():
     # The verdict below comes from the non-NOTE entries of all_issues, not
     # from the boolean check_review_comments returns, so filtering the issue
     # list is the whole of the --mwr change.
+    _step("reviews")
     _, review_issues = check_review_comments(pr, args.quorum)
     waiver_line: Optional[str] = None
     if not mwr:
@@ -7922,10 +7933,12 @@ def main():
         review_issues.append(
             "NOTE: --mwr: review verdicts and quorum were not evaluated (ai-config#3946); "
             "a pass under --mwr authorizes a merge only under an mwr or mwrs grant")
+    _step("base branch and required checks")
     drift_ok, drift_issues = check_base_drift(pr)
     required_ok, required_issues = check_required_checks(pr)
     # Kept under --mwr too: the links are for whoever reads the PR, not a
     # review verdict that an mwr grant skips.
+    _step("section links, preview, merge order and review claims")
     _, section_issues = check_section_links(pr)
     # Kept under --mwr too: Ezra reviews the rendered preview, not the diff.
     _, preview_issues = check_preview_deployed(pr)

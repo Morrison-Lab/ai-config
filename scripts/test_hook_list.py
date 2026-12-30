@@ -46,9 +46,10 @@ class HookList(unittest.TestCase):
         with self.assertRaises(OSError):
             read_hook_list(self.hooks_json)
         self.write("hooks.json", {"PreToolUse": [group("_run_all.py")]})
-        self.write("run-all.json", "{")
-        with self.assertRaises(ValueError):
-            read_hook_list(self.hooks_json)
+        for text in ("{", "{}", "[]", '{"hooks": []}', '{"hooks": {}}', '{"hooks": {"PreToolUse": null}}'):
+            self.write("run-all.json", text)
+            with self.subTest(text), self.assertRaises(ValueError):
+                read_hook_list(self.hooks_json)
 
     def test_this_repository_lists_its_hooks(self):
         events = read_hook_list(ROOT / "hooks" / "hooks.json")["hooks"]

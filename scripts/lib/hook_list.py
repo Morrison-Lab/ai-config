@@ -16,7 +16,7 @@ RUNNER = "_run_all.py"
 def read_hook_list(hooks_json):
     """The content of the file HOOKS_JSON, with each runner entry replaced by the hooks it starts.
 
-    Raises OSError or ValueError when either file cannot be read.
+    Raises OSError or ValueError when either file cannot be read or is no hook list.
     """
     with open(hooks_json, encoding="utf-8") as f:
         listed = json.load(f)
@@ -24,10 +24,16 @@ def read_hook_list(hooks_json):
     if not os.path.isfile(together):
         return listed
     with open(together, encoding="utf-8") as f:
-        started = json.load(f)["hooks"]
-    events = {}
-    for event, groups in listed["hooks"].items():
-        own = [group for group in groups
-               if [hook.get("script") for hook in group.get("hooks", [])] != [RUNNER]]
-        events[event] = started.get(event, []) + own if own != groups else groups
-    return dict(listed, hooks=events)
+        started = json.load(f)
+    try:
+        return dict(listed, hooks={event: replace_runner(groups, event, started["hooks"])
+                                   for event, groups in listed["hooks"].items()})
+    except (AttributeError, KeyError, TypeError) as exc:
+        raise ValueError(f"{hooks_json} or {together} is no hook list: {exc!r}") from exc
+
+
+def replace_runner(groups, event, started):
+    """GROUPS of one EVENT, with the hooks STARTED for it in place of the runner's entry."""
+    own = [group for group in groups
+           if [hook.get("script") for hook in group.get("hooks", [])] != [RUNNER]]
+    return groups if own == groups else started[event] + own

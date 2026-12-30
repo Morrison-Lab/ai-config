@@ -1374,7 +1374,7 @@ def main():
                  {"owner": "Morrison-Lab", "repo": "mlg", "pullNumber": 465})
     ask_both = thread_post("Why I can't: the classifier denied both. "
                            "Go ahead with ai-config#6260 and mlg#465?")
-    for text in ("go ahead", "yes", "do it", "daytb", "merge them",
+    for text in ("go ahead", "yes", "do it", "daytb", "daytbs", "daytba", "merge them",
                  "ok, finish both", "Yes please, go ahead."):
         check(f"a bare go-ahead after an ask naming the PR releases: {text!r}",
               not run(*merge_6260, [dm1, dm2, ask_both, wake(text)])[0])

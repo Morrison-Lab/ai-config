@@ -273,11 +273,11 @@ MCP_VERBS = {
 
 RX_GO = re.compile(
     r"\b(?:retry|re-?run|go\s+ahead|proceed|do\s+it|redo|try\s+again|"
-    r"approved?|allow(?:ed)?|ok(?:ay)?\s+to|yes|daytb|"
+    r"approved?|allow(?:ed)?|ok(?:ay)?\s+to|yes|daytb[sa]?|"
     r"do\s+as\s+you\s+think\s+best)\b", re.IGNORECASE)
 # A bare go-ahead: a whole reply made only of these words (ai-config#6092).
 BARE_CORE = frozenset(
-    "yes yep yeah y ok okay sure go do daytb proceed retry try redo approve "
+    "yes yep yeah y ok okay sure go do daytb daytbs daytba proceed retry try redo approve "
     "approved allow allowed".split())
 # Words that may join a core word but never stand for one. Thanks may join
 # only a core word that is more than an acknowledgement: "yes, thanks" is a
@@ -1279,7 +1279,7 @@ _ACTS_PERMIT = (r"\bpermit(?:s|ted)?\b"
                 r"\s+(?:\w+\s+)?permission\b")
 _ACTS_WORDS = "|".join((
     r"grant(?:s|ed|ing)?|ok'?e?d|okay(?:ed)?|sign(?:s|ed)?[- ]?off",
-    r"lgtm|go[- ]ahead|ship it|mwc|maw|mwrs?|daytb|difm|thumbsup",
+    r"lgtm|go[- ]ahead|ship it|mwc|maw|mwrs?|daytb[sa]?|difm|thumbsup",
     r"merge[- ]at[- ]will|merge[- ]when[- ](?:confident|ready)",
     r"(?:ready|safe|good|free|fine|ok|cleared) (?:to|for) (?:merg\w*|land\w*|ship\w*)",
     r"(?:merge|land|ship) (?:it|this|now|away|when|once)|please (?:merge|land|ship)",

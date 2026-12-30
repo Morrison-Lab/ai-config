@@ -680,7 +680,7 @@ classifier anyway.
 the session once the PR merged.)
 
 ## stop-hook-git-check lists squash merges on `main`, and pushes that are held
-Two more false positives from the same hook, both from [#3083](https://github.com/Morrison-Lab/ai-config/issues/3083).
+The same hook misreads two other cases, both from [#3083](https://github.com/Morrison-Lab/ai-config/issues/3083).
 
 On local `main` it can list every commit, because GitHub is the committer of each squash merge.
 Such a commit has one parent, so the two-parent tell above does not find it.
@@ -695,11 +695,11 @@ It also says "Please push" while another guard holds the push for a review.
 - **Do:** finish the review that holds a push, and push after its verdict.
 - **Don't:** amend, rebase or force-push `main`, or push unreviewed commits, because this hook asks.
 
-The script comes with the cloud container, so a change here cannot fix it.
-A cloud container checked on 2026-12-30 had no `~/.claude/stop-hook-git-check.sh`, so look for the file before you assume that it runs.
+The script is not in ai-config, so a change here cannot fix it.
+Some cloud containers have it and some do not: one checked on 2026-12-30 had no `~/.claude/stop-hook-git-check.sh`.
 
 ## stop-hook-git-check's "no remote branch" can mean no remote-tracking ref
-A third false positive from the same hook.
+Another false positive from the same hook.
 It reads `origin/<branch>` with `git rev-parse`, and when that ref is missing
 it reports "Branch '<branch>' has N unpushed commit(s) and no remote branch".
 A cloud session that fetches a branch by name (`git fetch origin <branch>`)

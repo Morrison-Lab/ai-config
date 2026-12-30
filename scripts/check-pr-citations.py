@@ -37,7 +37,8 @@ a claim).  Consecutive added lines form one paragraph and each paragraph is
 split into sentences after whitespace is collapsed, so a citation and its hedge
 may straddle a semantic line break.
 
-A citation is `#N`, `owner/repo#N`, or a github.com `/pull/N` URL.  `#N` means
+A citation is `#N`, `owner/repo#N`, or a github.com `/pull/N` or `/issues/N` URL;
+``missing`` also reads the short `repo#N`, with the default owner.  `#N` means
 `--repo` (default Morrison-Lab/ai-config).  `--self N` excludes the PR's own
 number.  A number that is an issue, not a PR, is skipped and counted.
 
@@ -72,8 +73,8 @@ CODE_SPAN_RE = re.compile(r"(`+)(?:(?!\1).)+?\1", re.DOTALL)
 LINK_RE = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 QUOTED_RE = re.compile("\"[^\"]*\"|\u201c[^\u201c\u201d]*\u201d")
 PR_LINK_RE = re.compile(
-    r"\[[^\]]*\]\(https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)[^)]*\)")
-URL_RE = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)\S*")
+    r"\[[^\]]*\]\(https://github\.com/([\w.-]+/[\w.-]+)/(?:pull|issues)/(\d+)[^)]*\)")
+URL_RE = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/(?:pull|issues)/(\d+)\S*")
 CITE_RE = re.compile(r"(?<![\w/&])(?:(?P<repo>[\w.-]+/[\w.-]+))?#(?P<num>\d{1,6})\b")
 ANY_LINK_RE = re.compile(
     r"(?:\[[^\]]*\]\()?https://github\.com/([\w.-]+/[\w.-]+)/(?:pull|issues)/(\d+)[^\s)]*\)?")
@@ -276,8 +277,8 @@ def live_state(repo: str, number: int) -> str:
         ' else "issue" end')
     if not error:
         return state
-    if "HTTP 410" in error:  # a deleted issue
-        return "missing"
+    if "HTTP 410" in error:  # a deleted issue, or a repository with Issues turned off
+        return "missing" if "deleted" in error else "error"
     if "HTTP 404" not in error:
         return "error"
     _, repo_error = gh_read(f"repos/{repo}", ".full_name")

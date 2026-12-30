@@ -157,6 +157,7 @@ def test_missing_number_fails(tmp_path):
     assert out.returncode == 1
     assert "missing: Morrison-Lab/ai-config#3439" in out.stdout
     assert "2 numbers looked up, 1 cited that do not exist" in out.stdout
+    assert "0 unresolved" in out.stdout  # the link is o/r#8, never the default repository's #8
 
 
 def test_cited_numbers_forms():
@@ -179,7 +180,10 @@ def test_live_state():
     assert answer({"repos/o/r/issues/1": ("merged", "")}) == "merged"
     assert answer({"repos/o/r/issues/1": gone, "repos/o/r": ("o/r", "")}) == "missing"
     assert answer({"repos/o/r/issues/1": gone, "repos/o/r": gone}) == "issue"
-    assert answer({"repos/o/r/issues/1": ("", "gh: gone (HTTP 410)")}) == "missing"
+    deleted = ("", "gh: This issue was deleted (HTTP 410)")
+    disabled = ("", "gh: Issues has been disabled in this repository. (HTTP 410)")
+    assert answer({"repos/o/r/issues/1": deleted}) == "missing"
+    assert answer({"repos/o/r/issues/1": disabled}) == "error"
     assert answer({"repos/o/r/issues/1": ("", "secondary rate limit (HTTP 403)")}) == "error"
 
 

@@ -356,9 +356,7 @@ def has_automated_review(s: Dict[str, Any]) -> bool:
 
 
 def missing_review_step(s: Dict[str, Any]) -> str:
-    """The step when no review of the head exists and no check run is making one."""
-    if s["review_requested_at"]:
-        return f"In-flight AI review (asked for by comment at {s['review_requested_at']})"
+    """The step when no review of the head exists, is running, or was asked for."""
     if s["ai_review"]["currency"] == "unverified":
         return "Confirm review (no verified verdict at head)"
     if s["in_scope"] is None:
@@ -390,6 +388,8 @@ def next_step(s: Dict[str, Any]) -> str:
         return f"Resolve inline threads ({threads['open']}{more} open)"
     if s["ci"]["reviewing"]:
         return f"In-flight AI review ({', '.join(s['ci']['reviewing'])})"
+    if s["review_requested_at"]:
+        return f"In-flight AI review (asked for by comment at {s['review_requested_at']})"
     # Before pending CI: a missing review does not need to wait for the tests.
     # A person's review is no substitute (automated-review-before-human.md).
     if not has_automated_review(s):

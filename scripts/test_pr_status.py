@@ -234,6 +234,9 @@ check("a review run on the head is in flight, so none is started",
 check("a review asked for by comment is in flight too",
       pr_status.next_step(base_status(ai_review=NONE, review_requested_at="T1"))
       == "In-flight AI review (asked for by comment at T1)")
+check("a newer request outranks a review already at the head",
+      pr_status.next_step(base_status(review_requested_at="T1"))
+      == "In-flight AI review (asked for by comment at T1)")
 check("out of scope: report, start nothing",
       "out of scope" in pr_status.next_step(base_status(ai_review=NONE, in_scope=False)))
 check("scope unknown: start nothing",

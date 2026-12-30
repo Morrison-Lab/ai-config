@@ -67,7 +67,8 @@ The script decides whether to:
 - `Start the automated review (none at head)`: the PR is in scope, is not a draft, and has no review running or asked for.
   Start it once, with the repository's own trigger, and say so in the report.
 - `In-flight AI review`: a check run on the head, or a comment that asked for a review after the last push, is already on it.
-  When that comment is old and no run came of it, look at the repository's Actions runs before you ask again.
+  The script never times a comment out, so when a comment is more than 30 minutes old, look at the repository's Actions runs.
+  If no run came of it, ask once more, and say so in the report.
   The script cannot see a run that someone dispatched by hand with no comment, so look for one before you start a review in a repository that works that way.
 - `No automated review at head`: the PR is out of scope, or the script could not tell who is asking.
   Report the gap and start nothing.
@@ -77,7 +78,7 @@ When the user has more than one account, pass `--me <login>` once for each, or a
 This user's two are in [`memories/reviewing-prs.md`](../../memories/reviewing-prs.md).
 Pass `--requested` when the user named this PR, which puts it in scope whoever wrote it, and `--excluded` when they said to leave it alone.
 
-- **Do:** start only what the script's Next Step names, and only from the main session, never from a subagent.
+- **Do:** start only what the script's Next Step names, or replace a request that produced no run, and only from the main session, never from a subagent.
 - **Don't:** ask Copilot for a review here, or start a second run beside one that is in flight.
 
 ## Check the transcript for stalled turns or dropped balls

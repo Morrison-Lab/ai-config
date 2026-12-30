@@ -348,31 +348,47 @@ def deny(reason):
 # only remind.
 STRONG = re.compile(
     r"^\s*cai\s*:|\btold\s+you\b|\brepeat(?:ing|ed)?\s+myself\b|\bremind(?:ing)?\s+you\b"
-    r"|\byou\s+keep\s+(?:forgetting|ignoring|missing)\b|\bsame\s+mistake\b"
+    r"|\byou\s+keep\s+(?:forgetting|ignoring|missing)\b|\byou\b[^.?!\n]{0,40}\bsame\s+mistakes?\b"
     r"|\bnot\s+what\s+I\s+(?:asked|meant|said)\b|\byou\s+(?:misread|misunderstood|misinterpreted)\b",
     re.I | re.M)
+# A sentence ends at a mark followed by space, so a URL or "e.g." does not cut it, as in asked().
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n")
 
 
 def correction_said(words, found):
-    """The sentence or line of the user's words that holds the correction, up to 200 characters."""
-    start = max(words.rfind("\n", 0, found.start()), *(words.rfind(mark, 0, found.start()) for mark in ". ! ?".split()))
-    end = min((i for i in (words.find(mark, found.end()) for mark in ("\n", ".", "!", "?")) if i >= 0),
-              default=len(words))
-    return " ".join(words[start + 1:end + 1].split())[:200]
+    """The sentence or line of the user's words that holds this match, up to 200 characters."""
+    start = max((end.end() for end in SENTENCE_END.finditer(words, 0, found.start())), default=0)
+    after = SENTENCE_END.search(words, found.end())
+    return " ".join(words[start:after.start() if after else len(words)].split())[:200]
+
+
+def correction_in(words, matcher):
+    """The sentence of a correction in the user's words, and whether the post owes its check, or None.
+
+    The strong patterns are searched over the whole text first, so a weak match on
+    an earlier line does not hide a later `cai:`. Both need the reminder's matcher
+    to fire somewhere, so a bare "told you" in an ordinary sentence is no correction.
+    """
+    if not matcher.search(words):
+        return None
+    strong = STRONG.search(words)
+    if strong:
+        return correction_said(words, strong), True
+    return correction_said(words, matcher.search(words)), False
 
 
 def on_prompt(payload, status, correction):
     """Record a question and return the reminder, or None."""
     words = users_words(str(payload.get("prompt") or ""), correction.typed_text)
     question = asked(words, status.REQUEST)
-    kind = "question"
+    kind, owes = "question", True
     if not question:
-        found = correction.MATCHER.search(words)
+        found = correction_in(words, correction.MATCHER)
         if not found:
             return None
-        question, kind = correction_said(words, found), "correction"
+        (question, owes), kind = found, "correction"
     from transcript_meta import is_project_session
-    path = owed_path(payload) if is_project_session() and (kind == "question" or STRONG.search(question)) else ""
+    path = owed_path(payload) if is_project_session() and owes else ""
     if path:
         from call_ledger import private_opener
         try:

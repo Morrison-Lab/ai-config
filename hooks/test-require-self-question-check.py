@@ -93,6 +93,11 @@ CASES = [
     ("a correction, then a progress post, keeps it owed", [CAI, ("Looking.", "progress")], BARE, True, {}),
     ("an instruction the correction matcher also matches owes nothing",
      [wake("Render it for the second time with the label.")], BARE, False, {}),
+    ("a cai: after a weak match on an earlier line denies",
+     [wake("Render it for the second time\ncai: always link the thread.")], BARE, True, {}),
+    ("an instruction about the same mistake owes nothing",
+     [wake("Don't repeat the same mistake as before with the old code.")], BARE, False, {}),
+    ("a complaint about the same mistakes denies", [wake("you made the same mistakes again")], BARE, True, {}),
     ("a cai: in a code span owes nothing", [wake("see `cai: x` in the log, then merge it")], BARE, False, {}),
     ("a correction from a coordinator owes nothing", [COORDINATOR.replace("Can this be folded in?", "cai: link it")],
      BARE, False, {}),
@@ -400,6 +405,10 @@ def run_cases():
         results.append(("a correction's deny quotes its sentence and asks the thought-of form",
                         "Should I have thought of this myself?" in reason
                         and "cai: always link the thread beside a PR" in reason))
+        # "e.g. " still ends a sentence here, as it does in asked().
+        reason = deny_reason([wake("cai: see https://github.com/o/r/blob/main/x.md for the rule")], BARE)
+        results.append(("a URL does not cut the quoted sentence",
+                        "cai: see https://github.com/o/r/blob/main/x.md for the rule" in reason))
         reason = deny_reason([wake("cai: link threads. Why did it fail?")], BARE)
         results.append(("a question beside a cai: owes the question's check", "Why did it fail?" in reason
                         and "Should I have asked myself this?" in reason))

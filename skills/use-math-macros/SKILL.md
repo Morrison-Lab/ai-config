@@ -258,11 +258,13 @@ Unlike the rule above, this excuse names the pin, so it has a lexical shape a ho
 a sentence that moves the pin with no "not", "later" or "will", or one that quotes the rule, passes.
 
 **A pin bump changes pages the PR does not edit, so list what prints differently.**
-Before posting a merge line for a PR that bumps a `latex-macros` pin,
+Before merging a PR that bumps a `latex-macros` pin, or posting a merge line for it,
 expand every macro the repo uses at the old pin and at the new one, and compare the results.
+This applies to a pin-only PR that merges under a standing grant, which gets no merge line.
 In the PR description,
 list each macro whose printed output changed, with a link to one rendered example of it.
-Beside the merge line, say plainly whether any notation changes outside the lines the PR edits.
+Beside the merge line, or in the report of the merge when there is none,
+say plainly whether any notation changes outside the lines the PR edits.
 
 - **Do:** run the comparison yourself, and open each example link in the preview.
 - **Don't:** ask the reader to check the preview for notation changes.

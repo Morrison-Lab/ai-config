@@ -95,6 +95,8 @@ CASES = [
      [wake("Render it for the second time with the label.")], BARE, False, {}),
     ("a cai: after a weak match on an earlier line denies",
      [wake("Render it for the second time\ncai: always link the thread.")], BARE, True, {}),
+    ("a strong phrase in one sentence and a weak match in another owe nothing",
+     [wake("I was told you need the figures. Render it for the second time with the label.")], BARE, False, {}),
     ("an instruction about the same mistake owes nothing",
      [wake("Don't repeat the same mistake as before with the old code.")], BARE, False, {}),
     ("a complaint about the same mistakes denies", [wake("you made the same mistakes again")], BARE, True, {}),

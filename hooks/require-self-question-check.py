@@ -366,14 +366,17 @@ def correction_in(words, matcher):
     """The sentence of a correction in the user's words, and whether the post owes its check, or None.
 
     The strong patterns are searched over the whole text first, so a weak match on
-    an earlier line does not hide a later `cai:`. Both need the reminder's matcher
-    to fire somewhere, so a bare "told you" in an ordinary sentence is no correction.
+    an earlier line does not hide a later `cai:`. A strong match other than `cai:`
+    counts only when the reminder's matcher fires in the same sentence, so a bare
+    "told you" in an ordinary sentence ("I was told you need it") is no correction,
+    even beside a weak match elsewhere.
     """
     if not matcher.search(words):
         return None
-    strong = STRONG.search(words)
-    if strong:
-        return correction_said(words, strong), True
+    for strong in STRONG.finditer(words):
+        said = correction_said(words, strong)
+        if strong.group(0).lower().lstrip().startswith("cai") or matcher.search(said):
+            return said, True
     return correction_said(words, matcher.search(words)), False
 
 

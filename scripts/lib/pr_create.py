@@ -307,6 +307,7 @@ def _gh_api_finds_issues(args):
     asked = {key: values[-1] for key, values in parse_qs(query).items()}
     asked.update((key, value) for key, _, value in (field.partition("=") for field in fields))
     if ISSUES_ENDPOINT.match(path):
+        # Lowercase only: GitHub answers `state=ALL` with HTTP 422 and lists nothing.
         return asked.get("state") == "all"
     words = asked.get("q", "")
     return bool(SEARCH_ISSUES_ENDPOINT.match(path)

@@ -452,6 +452,7 @@ for label, command, want in (
         ("a search of PRs only", "gh api -X GET search/issues -f q='repo:o/r is:pr cp1252'", False),
         ("a search with no words", "gh api -X GET search/issues -f q='repo:o/r is:issue'", False),
         ("a search that sends a POST", "gh api search/issues -f q='repo:o/r cp1252'", False),
+        ("a state GitHub rejects with HTTP 422", "gh api 'repos/o/r/issues?state=ALL'", False),
         ("reading one issue", "gh api 'repos/o/r/issues/5?state=all'", False),
         ("reading comments", "gh api 'repos/o/r/issues/comments?state=all'", False)):
     check(f"issue check: {label}", hook.command_has_issue_dupe_check(command), want)

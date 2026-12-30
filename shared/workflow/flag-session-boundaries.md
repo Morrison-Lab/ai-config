@@ -273,7 +273,9 @@ If a recommendation applies,
 prefix it with the `⚠️ **FLAG** ---` tag and present it.
 Regardless of whether a recommendation applies,
 report what the sweep found:
-every open PR and issue, linked,
+every open PR and issue, linked, and each PR this session drives with its live state
+([`pr-status-all`](../../skills/pr-status-all/SKILL.md)'s table, limited to those PRs;
+[ai-config#2246](https://github.com/Morrison-Lab/ai-config/issues/2246)),
 any uncommitted changes,
 and any leftover branches or worktrees.
 For a clean stopping point,

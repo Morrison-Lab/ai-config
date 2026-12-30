@@ -75,7 +75,7 @@ A relayed card tap was not enough on 2026-12-17: auto mode refused the create un
 3. **Add the baseline CI** that
    [`upgrade-to-gha`](../../shared/workflow/upgrade-to-gha.md#the-baseline-set) lists,
    and the callers the repository's type needs,
-   taking each pin from gha's README table.
+   taking each pin from gha's [Versioning page](https://morrison-lab.github.io/gha/versioning.html).
    For the review pair, follow
    [`claude-review-workflow`](../claude-review-workflow/SKILL.md) and
    [`claude-agent-workflow`](../claude-agent-workflow/SKILL.md).

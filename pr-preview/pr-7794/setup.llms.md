@@ -9,7 +9,7 @@ git clone https://github.com/Morrison-Lab/ai-config.git ~/ai-config
 bash ~/ai-config/bootstrap.sh
 ```
 
-Claude Code and Cursor install this repo’s skills natively as a plugin (see the repo README’s per-harness sections). `bootstrap.sh` handles what a plugin install can’t: Gemini CLI / Antigravity config and per-machine dotfiles. Codex and Cursor’s user-global rules currently have no install path other than a manual symlink or copy of `codex-skills/` / `cursor-rules/` respectively ([ai-config#2352](https://github.com/Morrison-Lab/ai-config/issues/2352)) — except that the Cursor plugin already ships `cursor-rules/` as its user-global rules, so a Cursor plugin install covers that one.
+Claude Code, Codex and Cursor install this repo’s skills natively as a plugin (see the repo README’s per-harness sections). `bootstrap.sh` installs the Codex plugin when the `codex` command is present, and handles what a plugin install can’t: Gemini CLI / Antigravity config and per-machine dotfiles.
 
 ### Verify the install
 

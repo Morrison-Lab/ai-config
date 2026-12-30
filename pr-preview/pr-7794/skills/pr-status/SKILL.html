@@ -441,12 +441,12 @@ cookieconsent.run({
 <p>A head with no automated review cannot go to a person, so the status pass starts that review (<a href="../../shared/workflow/automated-review-before-human.md"><code>automated-review-before-human</code></a> has the rule and each repository’s trigger). The script decides whether to:</p>
 <ul>
 <li><code>Start the automated review (none at head)</code>: the PR is in scope, is not a draft, and has no review running or asked for. Start it once, with the repository’s own trigger, and say so in the report.</li>
-<li><code>In-flight AI review</code>: a check run on the head, or a comment that asked for a review after the last push, is already on it. When that comment is old and no run came of it, look at the repository’s Actions runs before you ask again. The script cannot see a run that someone dispatched by hand with no comment, so look for one before you start a review in a repository that works that way.</li>
+<li><code>In-flight AI review</code>: a check run on the head, or a comment that asked for a review after the last push, is already on it. The script never times a comment out, so when a comment is more than 30 minutes old, look at the repository’s Actions runs. If no run came of it, ask once more, and say so in the report. The script cannot see a run that someone dispatched by hand with no comment, so look for one before you start a review in a repository that works that way.</li>
 <li><code>No automated review at head</code>: the PR is out of scope, or the script could not tell who is asking. Report the gap and start nothing.</li>
 </ul>
 <p>The script takes “in scope” from the account that <code>gh</code> acts as. When the user has more than one account, pass <code>--me &lt;login&gt;</code> once for each, or a PR opened from the other one reads as out of scope. This user’s two are in <a href="../../memories/reviewing-prs.md"><code>memories/reviewing-prs.md</code></a>. Pass <code>--requested</code> when the user named this PR, which puts it in scope whoever wrote it, and <code>--excluded</code> when they said to leave it alone.</p>
 <ul>
-<li><strong>Do:</strong> start only what the script’s Next Step names, and only from the main session, never from a subagent.</li>
+<li><strong>Do:</strong> start only what the script’s Next Step names, or replace a request that produced no run, and only from the main session, never from a subagent.</li>
 <li><strong>Don’t:</strong> ask Copilot for a review here, or start a second run beside one that is in flight.</li>
 </ul>
 </section>

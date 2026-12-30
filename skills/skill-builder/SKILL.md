@@ -332,16 +332,12 @@ allowed-tools:               # real skill: list its tools. alias: mirror the can
 
 ## If the skill fans out to subagents
 
-When a skill's procedure spawns subagents (to parallelize per-item work, e.g.
-`gip` runs one subagent per issue), write the **subagent prompt as if the
-skill file doesn't exist** — because for the subagent it doesn't. A spawned
-subagent starts fresh: it sees only the prompt the orchestrator hands it, not
-this skill's text. Any discipline the work depends on (the exact query, the
-bot-login wording, how to resolve owner/repo, "read the LATEST review") has to be
-restated inside the subagent prompt, not assumed inherited. Keep the cheap,
-once-per-run setup in the orchestrator — enumerate the work items there, and pass
-down the per-item data the orchestrator already holds so each subagent doesn't
-re-fetch it. `gip` is the worked example.
+When a skill's procedure spawns subagents (to parallelize per-item work, e.g. `gip` runs one subagent per issue), write the **subagent prompt as if the skill file doesn't exist** — because for the subagent it doesn't.
+A spawned subagent starts fresh: it sees only the prompt the orchestrator hands it, not this skill's text.
+Any discipline the work depends on (the exact query, the bot-login wording, how to resolve owner/repo, "read the LATEST review") has to be restated inside the subagent prompt, not assumed inherited.
+Keep the cheap,
+once-per-run setup in the orchestrator — enumerate the work items there, and pass down the per-item data the orchestrator already holds so each subagent doesn't re-fetch it.
+`gip` is the worked example.
 
 If the same worker persona would be spawned by more than one call site, or the
 fan-out step needs a harness-enforced tool boundary an inline prompt can't

@@ -9,13 +9,10 @@ allowed-tools:
 
 # pr-status-all
 
-Produce a **one-row-per-PR status table** for all open PRs. This is the
-whole-queue version of [`pr-status`](../pr-status/SKILL.md): apply the same
-"read the **latest** review and parse it for findings" discipline to every
-open PR, then lay the results out as a table. It reports status and starts a
-missing automated review; it does not push, merge, or run review loops (use
-[`ardia`](../ardia/SKILL.md) for that, or
-[`sync-pr-branch`](../sync-pr-branch/SKILL.md) to update a branch).
+Produce a **one-row-per-PR status table** for all open PRs.
+This is the whole-queue version of [`pr-status`](../pr-status/SKILL.md): apply the same "read the **latest** review and parse it for findings" discipline to every open PR, then lay the results out as a table.
+It reports status and starts a missing automated review;
+it does not push, merge, or run review loops (use [`ardia`](../ardia/SKILL.md) for that, or [`sync-pr-branch`](../sync-pr-branch/SKILL.md) to update a branch).
 
 [`scripts/pr-status.py`](../../scripts/pr-status.py) gathers each PR's signals and computes its Next Step.
 Reading the review bodies is the part left to an agent, and it can fan out (*Why fan-out is safe here*).
@@ -140,9 +137,8 @@ Never hedge with "ready except for one nit."
 
 ## Why fan-out is safe here (and the write-loops stay series)
 
-Reading the reviews parallelizes because its units are **independent and side-effect-free**
---- each PR's reviews are only read, and don't depend on any other PR. The
-whole-queue *write* loops are different, and deliberately stay (mostly) series:
+Reading the reviews parallelizes because its units are **independent and side-effect-free** --- each PR's reviews are only read, and don't depend on any other PR.
+The whole-queue *write* loops are different, and deliberately stay (mostly) series:
 
 - **`ardia` / `iterate-all`** --- share one working directory, compete for CI
   runner capacity, and have human checkpoints. Parallelize only opt-in, with
@@ -159,8 +155,7 @@ independent and don't mutate shared state --- like this one.
 ## Notes
 
 - Extended operational rationale, empirical measurements, and synthetic fixture histories live in [`pr-status-all.rationale.md`](pr-status-all.rationale.md).
-- Skip draft PRs from the "ready" assessment but still show them (mark as
-  draft).
+- Skip draft PRs from the "ready" assessment but still show them (mark as draft).
 
 ## Relationship to other skills
 

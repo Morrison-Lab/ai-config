@@ -126,11 +126,13 @@ Canonical rule: psw's [Give each quantity its own symbol](https://morrison-lab.g
 Before you open the pull request, ask these of each definition you added or edited:
 
 1. Does each quantity the definition defines have a symbol ([psw](https://morrison-lab.github.io/psw/chapters/defining-terms.html#pair-each-term-with-its-symbol))?
-   If a `def-lhs-ok` comment or anything else exempts one, name that choice and its reason in the PR description and in the report to the requester.
+   A `def-lhs-ok` comment is legitimate only when the display is not the defining equation.
+   Name each one, with its reason, in the PR description and in the report to the requester.
 2. Do later definitions on the page use that symbol ([psw](https://morrison-lab.github.io/psw/chapters/defining-terms.html#reuse-the-introducing-notation))?
-3. Does the definition name exactly what kind of thing the term is, such as "probability distribution" and not only "distribution", and link that kind to its own definition ([psw](https://morrison-lab.github.io/psw/chapters/defining-terms.html#define-by-what-it-is))?
+3. Does the definition name exactly what kind of thing the term is, such as "probability distribution" and not only "distribution" ([psw](https://morrison-lab.github.io/psw/chapters/defining-terms.html#define-by-what-it-is)),
+   and link that kind to its own definition ([`definition-crossrefs`](definition-crossrefs.md))?
 
-- **Do:** fix each "no" before the pull request opens.
+- **Do:** fix each "no" before the pull request opens, unless an exemption that you report covers it.
 - **Don't:** answer a "no" with an exemption comment that only the source shows.
 
 On [sds#820](https://github.com/Morrison-Lab/sds/pull/820), CI and both automated reviews passed, and Ezra had to ask all three (2026-12-29):

@@ -915,8 +915,7 @@ persistent `group_by()` that `.by` would replace.
 
 Apply this both when writing new code and when reviewing it — a new function
 added inline to an existing multi-function file is a review finding, the
-same weight as the other modularity checks above, unless the fragment exempts it
-(a two-liner, or a helper that only one single-purpose script, hook or test module calls).
+same weight as the other modularity checks above, unless the fragment exempts it.
 
 ## Coding: no em-dashes or non-ASCII punctuation in source files
 

@@ -1,7 +1,11 @@
 When adding a new function to a codebase, give it its own file rather than
-bundling it into a file that already holds other functions --- unless the
-function is a two-liner (a trivial wrapper or short helper), in which case
-grouping it with closely related functions in a shared file is fine.
+bundling it into a file that already holds other functions.
+There are two exceptions:
+
+- A two-liner (a trivial wrapper or short helper) may be grouped with closely
+  related functions in a shared file.
+- A helper of a single-purpose script, hook or test module may stay in that
+  file, as the "Scripts, hooks and test modules" bullet says.
 
 This applies per-language, following that language's file-naming convention
 for the mapping between a function and its file:

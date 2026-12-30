@@ -64,6 +64,13 @@ SLASH_REVIEW_BOTS = {"claude[bot]", "cursor[bot]"}
 # only asks for a manual check; the run id misread as `current` would not.
 SHA_RE = re.compile(r"\b(?=[0-9]*[a-f])[0-9a-f]{7,40}\b")
 
+# How a review posted under a person's own login names its reviewer: the opening
+# line, or the payload, says it was a separate adversarial reviewer. This is the
+# comment's own claim. It labels a row and decides nothing.
+SEPARATE_REVIEWER_RE = re.compile(r"\badversarial\b|\bsubagent\b", re.IGNORECASE)
+CURRENCY_LABELS = {"current": "Current (SHA matches head)", "stale": "In-flight / Stale",
+                   "unverified": "Unverified (no head SHA named)", "none": "None"}
+
 THREADS_QUERY = (
     "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name)"
     "{pullRequest(number:$number){reviewThreads(first:100){totalCount "
@@ -169,6 +176,55 @@ def review_currency(review: Optional[dict], head_sha: str, head_date: str) -> st
         if head_sha.startswith(sha):
             return "current"
     return "unverified"
+
+
+def comment_reviewer(comment: dict) -> str:
+    """Who reviewed, for a comment that is a review; "" for any other comment.
+
+    A bot's comment counts by its review marker, and is named for that marker.
+    An agent also posts reviews under the login of the person it works for:
+    a relayed cross-model review, or a self-review
+    (shared/workflow/self-review-fallback.md). Those count by the report shape
+    that check-pr-fully-clean.py reads, so a comment about a review does not.
+    """
+    body = comment.get("body") or ""
+    login = (comment.get("user") or {}).get("login") or ""
+    if CHECKER._is_bot_author(login):
+        return CHECKER._reviewer_identity(body, login) if CHECKER._detect_review_agent(body) else ""
+    relayed = CHECKER._relayed_reviewer_identity(body)
+    if relayed:
+        return relayed
+    if not CHECKER._is_structured_review_body(body):
+        return ""
+    payload = CHECKER.extract_structured_review(body)
+    named = str(payload.get("reviewer") or "") if isinstance(payload, dict) else ""
+    if SEPARATE_REVIEWER_RE.search(f"{first_line(body)} {named}"):
+        return f"separate reviewer, via {login}"
+    return f"posted by {login}, reviewer not named"
+
+
+def comment_reviews(comments: List[dict], head_sha: str, head_date: str) -> List[Dict[str, str]]:
+    """Each reviewer's newest review comment, newest first, with its currency.
+
+    One reviewer's clean round must not hide another's findings, so the
+    reduction is per reviewer, as in `human_reviews_at_head`.
+    """
+    latest: Dict[str, dict] = {}
+    for comment in sorted(comments, key=lambda c: c.get("created_at") or ""):
+        reviewer = comment_reviewer(comment)
+        if reviewer:
+            latest[reviewer] = comment
+    rows = [
+        {
+            "reviewer": reviewer,
+            "currency": review_currency(c, head_sha, head_date),
+            "created_at": c.get("created_at") or "",
+            "url": c.get("html_url") or "",
+            "first_line": first_line(c.get("body")),
+        }
+        for reviewer, c in latest.items()
+    ]
+    return sorted(rows, key=lambda r: r["created_at"], reverse=True)
 
 
 def human_reviews_at_head(reviews: List[dict], head_sha: str) -> List[dict]:
@@ -439,13 +495,8 @@ def gather(api: Api, graphql: Callable[[str, int], Any], repo: str, number: int,
     comments = paged(api, f"repos/{repo}/issues/{number}/comments")
     reviews = paged(api, f"repos/{repo}/pulls/{number}/reviews")
     bot = latest_bot_review(comments)
-    status["ai_review"] = {
-        "currency": review_currency(bot, head_sha, head_date),
-        "login": ((bot or {}).get("user") or {}).get("login") or "",
-        "url": (bot or {}).get("html_url") or "",
-        "created_at": (bot or {}).get("created_at") or "",
-        "first_line": first_line((bot or {}).get("body")) if bot else "",
-    }
+    status["ai_review"] = {"currency": review_currency(bot, head_sha, head_date)}
+    status["comment_reviews"] = comment_reviews(comments, head_sha, head_date)
     status["head_committed_at"] = head_date
     status["review_requested_at"] = review_requested_at(comments, head_date, bot)
     status["in_scope"] = in_scope(status["author"], status["assignees"], me or [], asked)
@@ -483,10 +534,9 @@ def render(s: Dict[str, Any]) -> str:
     if s["state"] != "OPEN":
         lines.append(f"Next step: {s['next_step']}")
         return "\n".join(lines)
-    ai = s["ai_review"]
-    verdict = {"current": "Current (SHA matches head)", "stale": "In-flight / Stale",
-               "unverified": "Unverified (no head SHA named)", "none": "None"}[ai["currency"]]
-    verdict_cell = f"[{verdict}]({ai['url']})" if ai["url"] else verdict
+    verdict_cell = "<br>".join(
+        f"{r['reviewer']}: [{CURRENCY_LABELS[r['currency']]}]({r['url']})"
+        for r in s["comment_reviews"]) or CURRENCY_LABELS["none"]
     reviewers = ", ".join(s["requested_reviewers"]) or "None"
     if s["blocking"]:
         reviewers = f"Changes requested by {', '.join(s['blocking'])}"
@@ -505,11 +555,11 @@ def render(s: Dict[str, Any]) -> str:
         capped = " (100-thread cap reached; may undercount)" if threads["capped"] else ""
         lines.append(f"Threads: {threads['open']} open, {threads['outdated']} outdated-unresolved{capped}")
     lines.append("Reviews to read in full (every one, whatever its first line says):")
-    if ai["url"]:
-        lines.append(f"  - {ai['login']} {ai['created_at']} {ai['url']} :: {ai['first_line']}")
+    for r in s["comment_reviews"]:
+        lines.append(f"  - {r['reviewer']} {r['created_at']} {r['url']} :: {r['first_line']}")
     for r in s["all_reviews"]:
         lines.append(f"  - {r['login']} {r['state']} {r['submitted_at']} {r['url']} :: {r['first_line']}")
-    if not ai["url"] and not s["all_reviews"]:
+    if not s["comment_reviews"] and not s["all_reviews"]:
         lines.append("  (none)")
     lines.append(f"Once check-pr-fully-clean.py prints FULLY CLEAN: {s['if_clean']}")
     return "\n".join(lines)

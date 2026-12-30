@@ -42,6 +42,7 @@ python3 scripts/pr-status.py <N> -R <owner>/<repo>   # add --maintainer <login> 
 
 It reads everything below over REST only, so it works in a cloud session where `gh pr view` and `gh api graphql` are refused.
 It prints the *Output* table row, with the Next Step computed from this skill's matrix in its order, then every review to read in full.
+The list holds each reviewer's newest review comment, a self-review posted under a person's own login included, and every formal review.
 It does not judge whether a review body carries findings.
 When no mechanical blocker remains, its Next Step names [`scripts/check-pr-fully-clean.py`](../../scripts/check-pr-fully-clean.py), which owns that verdict.
 The sections below are what the script implements and why;

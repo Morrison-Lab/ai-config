@@ -65,6 +65,8 @@ a link per section makes the review one click per change.
 - `python3 scripts/check-pr-section-links.py <N> -R <owner>/<repo> --print` writes the list to paste, once the PR has a number.
   Before it does, `--repo-dir <checkout> --base origin/main --print` writes it with `<N>` for the number.
   Run it after each push that changes pages, since a new change can sit in a new section.
+- The script reads changed `.qmd` lines, so it lists no section for a page built from a changed data file, such as a CSV.
+  Write that preview link by hand.
 - A PR whose preview cannot show the change (a filter, a format setting) puts `section-links: exempt - <reason>` in its description instead.
 - Put the list under a `## Preview` heading at the top of the description, right after any attribution lines, as one bullet per link with link text naming the change.
   A bare URL on the last line of the body passes the check and is still missed:

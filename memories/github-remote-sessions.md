@@ -634,6 +634,8 @@ Measured in claude.ai cloud sessions on the dates each entry gives (2026-11-19 u
   The same query without it returned 200 from `gh` on a PC the same day, so the 422 is the cloud session's, not GitHub's everywhere.
 - **Do:** call `mcp__claude-code-remote__subscribe_pr_activity` with `pullNumber`, an integer.
 - **Don't:** pass `pr_number`, which is not the parameter name.
+- **Do:** attach the repository with `add_repo` before `subscribe_pr_activity`, which was denied for an unattached one (2026-12-30).
+- **Don't:** read that denial as the PR being unwatchable.
 - **Do:** call `mcp__claude-code-remote__add_repo` with `owner` and `repo` as separate bare names, and `access: "push"` to file issues or open PRs there.
 - **Don't:** pass `repo: "<owner>/<repo>"` alone, which the tool refuses with nothing attached.
 - **Do:** when `mcp__github__create_pull_request` times out with "timed out after 60s",

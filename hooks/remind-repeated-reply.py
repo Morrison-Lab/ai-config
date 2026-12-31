@@ -24,11 +24,12 @@ the record drops an entry that the resend matches almost whole (RESEND_SHARE).
 ai-config#4445 is the same mistake outside a project thread: a session answered about
 25 notices that a background agent was still running, each with the full status recap.
 There the reply is the turn's last text, so the `Stop` event records it, in a record of
-its own. When a background notice arrives as the prompt and the last two
-final replies repeat each other, the hook asks for one line. The reminder comes before
-the third reply is written, since a warning at `Stop` comes after the user has read it.
-Any other prompt clears that record. The hook does not judge whether the notice itself
-brings news, so the reminder says to report news if there is any.
+its own. When a background notice arrives as the prompt and the last two final replies
+repeat each other, the hook asks for one line. The reminder comes before the third reply
+is written, since a warning at `Stop` comes after the user has read it. Any other prompt
+clears that record. A reply of a few words stays out of it, so a later recap is compared
+with the recaps before; so does a reply rewritten for a stop hook. The hook does not
+judge whether the notice brings news, so the reminder says to report news if there is any.
 
 The run length and share were set from the issue's own example and from a thread's real
 replies (test-remind-repeated-reply.py). A question asked again in wholly new words is
@@ -67,7 +68,7 @@ NOTICE_MESSAGE = (
     "Your last two replies repeat each other, and this prompt is a background notice, not "
     "the user (ai-config#4445). If the notice brings a result, a failure or a decision, say "
     "just that. If nothing changed, answer in one line, with no status table, no question "
-    "asked again and no list of what is still open."
+    "asked again and no list of what is still open; in a project thread, call `no_reply_needed` instead."
 )
 
 MESSAGE = (
@@ -144,7 +145,7 @@ def respond(payload):
         return on_prompt(session, str(payload.get("prompt") or ""))
     if event == "Stop":
         text = payload.get("last_assistant_message")
-        if isinstance(text, str) and not payload.get("stop_hook_active"):
+        if isinstance(text, str) and len(runs(text)) >= MIN_RUNS and not payload.get("stop_hook_active"):
             _save(session + FINAL, _load(session + FINAL) + [text])
         return None
     text = (payload.get("tool_input") or {}).get("text")

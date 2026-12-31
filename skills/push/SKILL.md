@@ -92,6 +92,7 @@ It derives its step list from `.github/workflows/validate.yml` (so it cannot
 drift from CI), runs each step in order after every edit, and reports
 `N passed, M failed, K skipped, J not runnable locally, of T step(s)`.
 It also fails when your branch or commit moved during the run (ai-config#6363), so do not commit in the checkout until the run ends.
+Do not commit, fetch or add a worktree in a sister worktree either: the worktrees share their refs, so the hook-test step fails although every test passes (2026-12-31).
 A step listed as **not runnable locally** (a `uses:`-only job whose check is
 not vendored here, or a step reading a `${{ github.* }}` expression) is a check
 CI will run that this pass did not; say so when you report the push as

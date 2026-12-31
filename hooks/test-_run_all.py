@@ -412,6 +412,11 @@ class ThisRepository(unittest.TestCase):
             self.assertEqual({"if", "async", "once"} & set(hook), set(), hook["script"])
             self.assertTrue((ROOT / "hooks" / hook["script"]).is_file(), hook["script"])
 
+    def test_a_pretooluse_hook_with_a_process_of_its_own_needs_it(self):
+        for hook in self.hooks(self.loaded["PreToolUse"]):
+            self.assertTrue(hook["script"] == RUNNER or "if" in hook,
+                            f"{hook['script']}: list it in hooks/run-all.json (ai-config#2406)")
+
     def test_a_matcher_for_one_name_of_the_agent_tool_has_the_other(self):
         """Claude Code takes `Task` and `Agent` for one tool; hook_matcher does not."""
         for group in self.together["PreToolUse"]:

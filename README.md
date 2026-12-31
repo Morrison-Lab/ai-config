@@ -1191,8 +1191,7 @@ Bindings live in [`hooks/hooks.json`](hooks/hooks.json), in the native Claude
 Code plugin-hooks schema (`hooks` keyed by event) --- a script cannot declare
 its own event, so the file names the event, matcher, and, as tolerated extra
 keys, the `script` and the rule each one enforces.
-New `PreToolUse` bindings go in [`hooks/run-all.json`](hooks/run-all.json), in the same schema.
-The older ones are moving there from `hooks/hooks.json` ([#2406](https://github.com/Morrison-Lab/ai-config/issues/2406)).
+The bindings of `PreToolUse` hooks live in [`hooks/run-all.json`](hooks/run-all.json), in the same schema.
 The file is dual-purpose: the plugin loader reads it directly when the ai-config plugin is enabled, and `install-hooks.py` reads both files to register the hooks into `~/.claude/settings.json` for a non-plugin install.
 
 **A hook that misfires is worse than a missing one**, since it trains everyone

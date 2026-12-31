@@ -673,17 +673,13 @@ psw's [Pair each exercise with its solution](https://morrison-lab.github.io/psw/
 
 ## Keep a proof's main idea when you repair it, and keep the proof short
 
-A proof rests on one idea, and the reader takes that idea away.
-A repair that replaces the argument can drop the idea even when every new step is right.
+psw's [State a proof's main idea first](https://morrison-lab.github.io/psw/chapters/theorems.html#state-a-proofs-main-idea-first) section states the rule.
+It says how to open a proof with its idea, how to keep the proof short, and how to keep the idea in a repair.
+Agents also do the following.
 
-- **Do:** before you restore or repair a proof, write down its main idea in one sentence.
-  Then change only the step that fails.
-- **Do:** tell the person why before you replace an idea that cannot be kept.
-- **Do:** before you write any proof, state its idea in one sentence.
-  Ask whether that sentence, with one displayed line, is already the proof.
-  Add a step only when you can name the question of a reader that it answers
-  ([`thorough-not-convoluted`](../principles/thorough-not-convoluted.md)).
-  The steps that remain still follow [Writing: don't skip steps](#writing-dont-skip-steps).
+- **Do:** follow psw's repair steps when you restore a proof from an old version, not only when you repair one.
+- **Do:** apply [`thorough-not-convoluted`](../principles/thorough-not-convoluted.md) to choose the steps,
+  and [Writing: don't skip steps](#writing-dont-skip-steps) to the steps that remain.
 - **Do:** when one lost piece of an old version turns up, compare the whole old section with the new one,
   and report what to bring back and what to leave out.
 - **Don't:** restore a statement and write a different argument for it without saying so.

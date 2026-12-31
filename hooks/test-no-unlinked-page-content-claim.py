@@ -2,8 +2,10 @@
 """Self-test for no-unlinked-page-content-claim.py: each case pins one guard."""
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 
 HOOK = os.path.realpath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-unlinked-page-content-claim.py")
@@ -29,6 +31,11 @@ DENY = [
     "(Is it done?) The page has two proofs.",
     "The `README.md` doesn't mention the new input.",
     "The `lds` note sheet has a table.",
+    # Code is not a link, a condition, a question or a note that it is unverified.
+    "The note sheet has a table: `https://example.org/sheet`.",
+    "The `unverified` page has a table.",
+    "In `if` form, the page has a table.",
+    "The page has a table for `?`",
     "The v1.2 note sheet is ready. The page has no table.",
 ]
 ALLOW = [
@@ -55,17 +62,23 @@ ALLOW = [
 ]
 
 
-def run(text, tool=POST, env=None, **extra):
+def run(text, tool=POST, env=None, hook=HOOK, **extra):
     """Whether the hook denies a post of `text`."""
     payload = json.dumps({"tool_name": tool, "tool_input": {"message" if "__message_" in tool else "text": text, **extra}})
     base = {k: v for k, v in os.environ.items() if k != "ALLOW_UNLINKED_PAGE_CLAIM"}
-    out = subprocess.run([sys.executable, HOOK], input=payload, text=True, encoding="utf-8",
+    out = subprocess.run([sys.executable, hook], input=payload, text=True, encoding="utf-8",
                          capture_output=True, env={**base, **(env or {})}, check=True).stdout
     if not out:
         return False
     decision = json.loads(out)["hookSpecificOutput"]
     return (decision["permissionDecision"] == "deny"
             and "no-unlinked-page-content-claim" in decision["permissionDecisionReason"])
+
+
+def denies_without_message_file():
+    """Whether a copy of the hook with no messages directory still denies."""
+    with tempfile.TemporaryDirectory() as folder:
+        return run(CLAIM, hook=shutil.copy(HOOK, folder))
 
 
 CLAIM = DENY[0]
@@ -77,6 +90,7 @@ CHECKS += [
     ("another tool", run(CLAIM, "mcp__hearthbot__request_decision"), False),
     ("attached file", run(CLAIM, attached_outputs=[{"kind": "file", "ref": "/x"}]), False),
     ("override", run(CLAIM, env={"ALLOW_UNLINKED_PAGE_CLAIM": "1"}), False),
+    ("message file missing", denies_without_message_file(), True),
     ("text is not a string", run(["x"]), False),
 ]
 failed = [name for name, got, want in CHECKS if got != want]

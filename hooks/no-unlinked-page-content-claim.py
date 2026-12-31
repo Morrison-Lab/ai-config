@@ -27,8 +27,9 @@ What counts, per paragraph or list item:
   - A link is an http(s) URL or a Markdown link to something other than a
     project message (`#cmsg_...`, or its claude.ai address), which is a relay and not the page.
     A file attached to the post counts too.
-  - Fenced code is removed first. Inline code of one word is
-    read as that word (`README.md`), and longer code as a placeholder.
+  - Fenced code is removed first. Inline code that names a page (`README.md`) is
+    read as that name, and any other code as a placeholder, so a URL or a word
+    such as "unverified" in code exempts nothing.
 Known misses, left to the adversarial-reviewer audit: the claim turned round
 ("there is a table on the note sheet"), "file" and other nouns not in NOUN, and
 a link in the paragraph that leads to some other page.
@@ -71,13 +72,24 @@ CONDITION = re.compile(r"\b(?:if|whether|when|once|unless|until|so that|make sur
 
 MESSAGE = (Path(__file__).resolve().parent / "messages"
            / "no-unlinked-page-content-claim.md")
+FALLBACK = ('[hook: no-unlinked-page-content-claim] This post says what a page or document holds '
+            '("{phrase}") with no link to it. Link the page, or say the claim is unverified.')
+
+
+def message() -> str:
+    """The deny text, or the short one when its file cannot be read."""
+    try:
+        return MESSAGE.read_text(encoding="utf-8").strip()
+    except OSError as exc:
+        print(f"no-unlinked-page-content-claim: cannot read {MESSAGE} ({exc})", file=sys.stderr)
+        return FALLBACK
 
 
 def unlinked_claim(text: str) -> str | None:
     """The first content claim in a paragraph or list item with no link, or None."""
     text = FENCE.sub(" ", text.replace("\r\n", "\n"))
     for unit in UNIT_BREAK.split(text):
-        unit = INLINE_CODE.sub(lambda code: code[2] if re.fullmatch(r"\S+", code[2]) else "code", unit)
+        unit = INLINE_CODE.sub(lambda code: code[2] if re.fullmatch(NOUN, code[2], re.I) else "code", unit)
         if LINK.search(unit) or UNVERIFIED.search(unit):
             continue
         for sentence in SENTENCE_BREAK.split(unit):
@@ -110,7 +122,7 @@ def main() -> int:
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
             "permissionDecisionReason":
-                MESSAGE.read_text(encoding="utf-8").format(phrase=phrase).strip(),
+                message().replace("{phrase}", phrase),
         }
     }))
     return 0

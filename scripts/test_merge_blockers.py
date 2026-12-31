@@ -350,5 +350,34 @@ with patch.object(builder, "rest_get", side_effect=RuntimeError("HTTP 502")):
 check("builder: a failed read is recorded as an error, not as no prerequisites",
       isinstance(recorded, dict) and "HTTP 502" in recorded.get("error", ""))
 
+
+def built_notes(open_pulls):
+    """The same-issue notes fetch_payload records for PR 7, given the open-PR read."""
+    def rest_get(path, token, envelope=None):
+        if path == f"/repos/{REPO}/pulls/7":
+            return {"number": 7, "state": "open", "changed_files": 0, "commits": 0,
+                    "head": {"sha": "a" * 40, "ref": "h"}, "base": {"sha": "b" * 40, "ref": "main"}}
+        if path == f"/repos/{REPO}/pulls":  # exact, so an unstripped query finds no pull request
+            return open_pulls()
+        return [] if envelope or not path.startswith(f"/repos/{REPO}/compare/") else {}
+
+    with patch.object(builder, "rest_get", side_effect=rest_get), \
+            patch.object(builder, "fetch_actions_runs", return_value={}), \
+            patch.object(builder, "fetch_review_threads", return_value=[]):
+        return builder.fetch_payload(REPO, 7, "t")["same_issue_prs"]
+
+
+def failed_read():
+    raise RuntimeError("HTTP 502")
+
+
+recorded = built_notes(lambda: [{"number": 7, "title": "", "body": "Closes #5"},
+                                {"number": 8, "title": "Part of #5", "body": ""}])
+check("builder: the payload records another open PR on the same issue",
+      len(recorded) == 1 and f"{REPO}#8" in recorded[0])
+recorded = built_notes(failed_read)
+check("builder: a failed read of the open PRs is recorded as a note",
+      len(recorded) == 1 and "were not looked for" in recorded[0] and "HTTP 502" in recorded[0])
+
 print(f"\n{passes} passed, {failures} failed")
 sys.exit(1 if failures else 0)

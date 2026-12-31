@@ -360,11 +360,14 @@ conflicting PR can sit in `UNKNOWN` and get missed if you filter for
    python3 scripts/conflicts-caused-by-merge.py "$merge" <pr-number>...
    ```
    The script is in ai-config, so in another repo give its full path and run it from that repo's checkout.
+   After a rebase merge or a merge queue, which land several commits, add `--before <the base's tip before the first of them>`;
+   without it, a conflict from an earlier one of those commits reads as drift.
    `CAUSED` is yours, and `BEFORE` is drift: skip it.
    A PR **stacked** on the branch you just merged comes back `CAUSED` after a squash;
    reach for [`cascade`](../cascade/SKILL.md) rather than resolving its conflicts line by line.
    See [`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md),
    "A conflict your sweep found is not a conflict your merge caused", which also gives the two `git merge-tree` lines to run by hand.
+
 3. **Check claim status.**
    Read the most recent comment **of the claim/release exchange**, not the most recent comment overall:
 

@@ -102,7 +102,7 @@ with tempfile.TemporaryDirectory() as tmp:
           "CAUSED old-conflict: b" in out.splitlines(), out)
 
     clone = Path(tmp, "clone")
-    git(Path(tmp), "clone", "-q", str(origin), str(clone))
+    git(Path(tmp), "clone", "-q", "-b", "main", str(origin), str(clone))
     code, out = compare("origin/main", "#7", cwd=clone)
     check("a pull request number is fetched", code == 0 and "CAUSED #7: a" in out, out)
 

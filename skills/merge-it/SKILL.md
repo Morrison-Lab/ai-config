@@ -47,7 +47,7 @@ On a restart where the head is unchanged, items 3 and 5 stand when their posts a
 4. Read every check annotation and warn-only report, fix each true positive, then post `Annotation dispositions for head <sha7>:` on the PR.
 5. Post on the PR a clean cross-harness verdict for that head, or the step 1.5 waiver with its evidence.
 6. Run step 2's base-currency check and record the base tip it prints, and do not merge if it cannot run.
-7. **Killer item:** run `check-pr-fully-clean.py` alone and unpiped to `FULLY CLEAN on HEAD <sha8>` or the gate refuses, then settle every PR its `NOTE` names, which the gate does not check.
+7. **Killer item:** run `check-pr-fully-clean.py` alone and unpiped to `FULLY CLEAN on HEAD <sha8>` or the gate refuses, then settle every PR the checker's `NOTE` names, which the gate does not check.
 8. **Killer item:** just before merging, re-read the live head SHA, base name and base tip, and match them to items 1 and 6, or ungated code ships.
 9. Merge with the head pinned, a commit title and any `Closes #N`, re-read the PR as merged, and run `post-merge`.
 

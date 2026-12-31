@@ -14,35 +14,32 @@ denies when the loop would end without waiting:
   - `while ! grep ... FILE; do ... sleep ... done`, the same wait written the
     other way
 
-It also reads a loop inside `bash -c '...'`. `grep` runs from an argument list,
-with no shell, on regular files of up to 20 MB. The denial never shows the line
-that matched, since the file can hold a secret.
+`grep` runs from an argument list, with no shell, on regular files of up to
+20 MB. The denial never shows the line that matched, since the file can hold a
+secret.
 
-It skips, and does not guess, when any of these hold:
+Bash has too many ways to change what a loop reads for a hook to follow them, so
+the hook reads one form and skips everything else:
 
-  - the condition is more than one `grep`: a pipe, `&&`, `||`, `[ ... ]`
-  - the `grep` is in the loop's body, as in `for i in $(seq 60); do grep -q x log
-    && break; sleep 5; done` or a `while true` loop
-  - the pattern or a path holds a substitution, or a variable other than `$HOME`
-    that the same command does not set to plain text
-  - the command holds a dollar sign that the shell leaves alone, as in `'$HOME'`
-    or `\\$HOME`, or a string in `$'...'`, since the words lose their quotes before
+  - before the loop, only these, joined by `;`, a new line or `&&`: `name=value`
+    with a lowercase name and a value of PLAIN characters; `cd DIR` with a PLAIN
+    folder, no `..` and no option; `echo` or `sleep` with no dollar
+    sign or backtick
+  - or the loop is the whole script of `bash -c '...'`, with or without
+    `timeout N`, after the same commands, and that script holds no variable
+  - the condition is one `grep` with the options of OPTIONS, one pattern and at
+    least one file. A variable in it is `$HOME` or one set as above
+  - every file is there, and is not a folder, a pipe or a wildcard
+  - no redirection in the whole command writes to a file, since it could empty
+    the watched one. `/dev/null` and `2>&1` are fine
+  - the command has no dollar sign that quotes or a backslash keep, as in
+    `'$HOME'`, and no string in `$'...'`, since the words lose their quotes before
     the hook reads them
-  - a file does not exist yet or is named by a wildcard, or `grep` reads a folder
-    or standard input
-  - `grep` has an option that OPTIONS does not list, a second `-e`, or an option
-    after the pattern
-  - any command but `cd`, `echo`, `export`, `printf`, `set`, `sleep` or an
-    assignment runs before the loop, also inside `$(...)`, since it could empty
-    the file or rewrite it
-  - the command sets `HOME`, uses `printf -v`, or sets a variable in front of
-    `bash -c`
-  - `||`, a pipe, a background job or a closed subshell comes before the loop, as
-    in `cd dir || exit 1; until ...`
+  - `grep` is the one on the hook's own `PATH`
 
-Because the quotes are lost, the hook also misreads what the shell treats in
-another way with and without quotes: `"~/log"` is taken for a file in the home
-folder, and an unquoted `x{1,2}`, wildcard or variable with a space for one word.
+Because the quotes are lost, the hook misreads two things that the shell treats
+in another way when they have none: `"~/log"` is taken for a file in the home
+folder, and `x{1,2}` or a wildcard in the pattern for one word.
 
 `while grep ... FILE`, which waits for text to go away, is out of scope: a file
 without the text can mean that the work is over.
@@ -51,6 +48,7 @@ Fails open: trouble is named on stderr and denies nothing.
 import json
 import os
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -58,8 +56,7 @@ import sys
 sys.path.insert(0, os.path.join(
     os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from shellcmd import (  # noqa: E402
-    is_operator_token, move_dir, nested_shell_commands, payload_dir, shell_tokens,
-    without_redirections)
+    is_operator_token, payload_dir, shell_tokens, without_redirections)
 
 NAME = "no-satisfied-waiter"
 OVERRIDE = "ALLOW_SATISFIED_WAITER=1"
@@ -69,10 +66,10 @@ REASON_FALLBACK = (f"[hook: {NAME}] Denied: this loop waits until `{{grep}}` mat
                    "matches already. To run it anyway, start the command with `{override};`.")
 TOOLS = {"Bash", "Monitor"}
 GREPS = {"grep", "egrep", "fgrep"}
-# Commands that leave a watched file alone when they have no redirection.
-HARMLESS = {"echo", "printf", "set", "sleep"}
+# Text that means the same with and without quotes, and that sets nothing.
+PLAIN = re.compile(r"[\w./:@%+,-]+", re.A)
 OPTIONS = re.compile(r"-[EFGPahinqsvwxHy]+")
-ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)=(.*)", re.S)
+ASSIGNMENT = re.compile(rf"([a-z_][a-z0-9_]*)=({PLAIN.pattern})", re.A)
 VARIABLE = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})")
 # What is left of `$` syntax after VARIABLE. A `$` that ends a regex is plain.
 SUBSTITUTION = re.compile(r"`|\$[-\w{([!$@*#?]")
@@ -80,11 +77,11 @@ SUBSTITUTION = re.compile(r"`|\$[-\w{([!$@*#?]")
 # an operator, an escape, `$'` or `$"` (group 1), and a quoted span, with the text
 # of a single-quoted one in group 2.
 QUOTED = re.compile(r"""(?<![^\s;&|()<>])#[^\n]*|\\.|(\$['"])|"(?:\\.|[^"\\])*"|'([^']*)'""", re.S)
-COMMAND_INSIDE = re.compile(r"`|\$\(")
+# A redirection that writes to no file.
+NO_FILE = re.compile(r"(?:\d*|&)>\s*/dev/null(?![\w./-])|\d*>&\d")
 # What may stand between a harmless command and the loop, newlines read as `;`.
 JOINS = {"", "&&"}
 MAX_BYTES = 20_000_000
-MAX_DEPTH = 3
 SECONDS = 5
 
 
@@ -173,72 +170,62 @@ def readable(path):
 
 
 def matches_now(program, parts, cwd):
-    """True when the `grep` matches its files as they are."""
+    """True when the `grep` PROGRAM matches its files as they are."""
+    found = shutil.which(os.path.basename(program))
+    if not found or ("/" in program and
+                     os.path.realpath(os.path.join(cwd, program)) != os.path.realpath(found)):
+        return False
     options, pattern, paths = parts
     paths = [os.path.join(cwd, os.path.expanduser(path)) for path in paths]
     if not all(map(readable, paths)):
         return False
     done = subprocess.run(
-        [program, *options, "-q", "-e", pattern, "--", *paths],
+        [found, *options, "-q", "-e", pattern, "--", *paths],
         stdin=subprocess.DEVNULL, capture_output=True, timeout=SECONDS, check=False)
     return done.returncode == 0
 
 
-def learn(argv, values):
-    """Record in VALUES what an all-assignment ARGV sets; False when it is not one."""
-    words = argv[1:] if argv[0] == "export" else argv
-    found = [ASSIGNMENT.fullmatch(word) for word in words]
-    if not all(found):
-        return False
-    if any(match.group(1) == "HOME" for match in found):
-        return False  # `~` would still be read as the old home folder
-    for match in found:
-        values[match.group(1)] = expand(match.group(2), values)
-    return True
+def inner_script(argv):
+    """The script of `bash -c SCRIPT`, with or without `timeout N`, else None."""
+    words = without_redirections(argv)
+    if words[:1] == ["timeout"]:
+        words = words[2:]
+    return words[2] if len(words) == 3 and words[:2] in (["bash", "-c"], ["sh", "-c"]) else None
 
 
-def satisfied_wait(command, cwd, values, depth=0):
+def folder_after(argv, cwd):
+    """The folder that a plain `cd DIR` leads to from CWD, else None."""
+    if len(argv) != 2 or argv[1].startswith("-") or not PLAIN.fullmatch(argv[1]):
+        return None
+    return None if ".." in argv[1].split("/") else os.path.join(cwd, argv[1])
+
+
+def satisfied_wait(command, cwd, values):
     """The `grep` of a wait in COMMAND that is over already, else None."""
+    if ">" in NO_FILE.sub("", command) or has_literal_dollar(command):
+        return None
     commands = split_commands(shell_tokens(command) or [])
     for index, (argv, operator) in enumerate(commands):
         grep = grep_of(argv)
         if grep:
-            parts = None if has_literal_dollar(command) else read_grep(grep, values)
-            if not parts or not waits(commands[index + 1:]):
-                return None
-            over = matches_now(os.path.basename(grep[0]), parts, cwd)
+            parts = read_grep(grep, values)
+            over = parts and waits(commands[index + 1:]) and matches_now(grep[0], parts, cwd)
             return " ".join(grep) if over else None
-        nested = nested_shell_commands(without_redirections(argv))
-        if nested:
-            if ASSIGNMENT.fullmatch(argv[0]):
-                return None
-            # In single quotes the inner shell expands `$t`, and it has not seen
-            # what this command set.
-            seen = {"HOME": values["HOME"]} if has_literal_dollar(command) else values
-            return nested_wait(nested, cwd, seen, depth)
-        if (operator.strip(";") not in JOINS or without_redirections(argv) != argv
-                or any(map(COMMAND_INSIDE.search, argv))):
+        script = inner_script(argv)
+        if script:
+            # In double quotes, the outer shell fills in a variable before `bash` runs.
+            return None if VARIABLE.search(script) else satisfied_wait(script, cwd, {})
+        if operator.strip(";") not in JOINS or without_redirections(argv) != argv:
             return None
-        if argv[0] == "cd":
-            words = [expand(word, values) for word in argv]
-            cwd = None if None in words else move_dir(words, cwd)
+        found = [ASSIGNMENT.fullmatch(word) for word in argv]
+        if all(found):
+            values.update(match.groups() for match in found)
+        elif argv[0] == "cd":
+            cwd = folder_after(argv, cwd)
             if cwd is None:
                 return None
-        elif argv[:2] == ["printf", "-v"]:
+        elif argv[0] not in ("echo", "sleep") or re.search(r"[$`]", " ".join(argv)):
             return None
-        elif not learn(argv, values) and argv[0] not in HARMLESS:
-            return None
-    return None
-
-
-def nested_wait(scripts, cwd, values, depth):
-    """`satisfied_wait` for the SCRIPTS that a shell may be handed with `-c`."""
-    if depth >= MAX_DEPTH:
-        return None
-    for script in scripts:
-        found = satisfied_wait(script, cwd, dict(values), depth + 1)
-        if found:
-            return found
     return None
 
 
@@ -262,7 +249,8 @@ def main():
             return 0
         if "grep" not in command or OVERRIDE in command:
             return 0
-        values = {"HOME": os.path.expanduser("~")}
+        home = os.path.expanduser("~")
+        values = {"HOME": home} if PLAIN.fullmatch(home) else {}
         found = satisfied_wait(command, payload_dir(payload), values)
     except Exception as exc:  # fail open, but say so
         print(f"{NAME}: {type(exc).__name__}: {exc}; not gating", file=sys.stderr)

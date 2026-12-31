@@ -14,8 +14,8 @@ HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
 LOOP = "; do sleep 5; done"
 
 # Each runs in a folder that holds `log` ("Reviewed-Commit: abc exit$ 1 $-", "exit 0", and
-# the text `$(echo exit)`), `other` ("nothing here"), `sub/log` ("deep"), `big`
-# (over the size cap, "exit" first), an empty `-x` and, where there are such, a
+# the text `$(echo exit)`), `other` ("nothing here"), `sub/log` and `-P/log` ("deep"), `big`
+# (over the size cap, "exit" first), an empty `-x` and `grep` and, where there are such, a
 # pipe `fifo`. HOME is that folder too.
 DENY = [
     # The 2026-09-22 command, with the transcript's name set on the same line.
@@ -37,7 +37,7 @@ DENY = [
     f"until grep -q exit other log{LOOP}",
     f"until grep -q exit ~/log{LOOP}",
     f'until grep -q exit "$HOME/log"{LOOP}',
-    f'export t=log; until grep -q exit "${{t}}"{LOOP}',
+    f't=log; until grep -q exit "${{t}}"{LOOP}',
     f'p=exit; until grep -q "$p" log{LOOP}',
     f"until grep -q '^exit' \"$HOME/log\"{LOOP}; echo 'finished'",
     f'echo "it\'s on"; until grep -q exit "$HOME/log"{LOOP}; echo "it\'s over"',
@@ -48,11 +48,7 @@ DENY = [
     f"(until grep -q exit log{LOOP}) && echo finished",
     f"timeout 600 bash -c 'until grep -q exit log{LOOP}'",
     f"cd sub && timeout 600 bash -c 'until grep -q deep log{LOOP}'",
-    f"bash -c 'until grep -q exit log{LOOP}' > out",
-    f't=log; bash -c "until grep -q exit $t{LOOP}"',
     f"timeout 600 bash -c 'until grep -q exit log{LOOP}' 2>&1",
-    f"bash -c 't=log; until grep -q exit \"$t\"{LOOP}'",
-    f"bash -c 'until grep -q exit $HOME/log{LOOP}'",
 ]
 QUIET = [
     f"until grep -q '^VERDICT' log{LOOP}",  # false now, so the loop does wait
@@ -91,8 +87,39 @@ QUIET = [
     f"t=log; bash -c 'until grep -q exit $t{LOOP}'",  # `t` was not exported
     # What the loop reads was set in a way that the hook does not follow.
     f"t=log; printf -v t other; until grep -q exit $t{LOOP}",
+    f"t=log; printf -vt other; until grep -q exit $t{LOOP}",
+    f"t=log; echo $[t=5]; until grep -q exit $t{LOOP}",
+    f't=; echo ${{t:=VERDICT}}; until grep -q "$t" log{LOOP}',
     f"HOME=sub; until grep -q exit ~/log{LOOP}",
+    f"PATH=/nonexistent; until grep -q exit log{LOOP}",
+    f"export LC_ALL=C; until grep -q exit log{LOOP}",
+    f"until /no/such/grep -q exit log{LOOP}",
+    f"until ./grep -q exit log{LOOP}",  # another program with the same name
     f"HOME=sub bash -c 'until grep -q exit ~/log{LOOP}'",
+    # Outside the one form that the hook reads.
+    f'export t=log; until grep -q exit "${{t}}"{LOOP}',
+    f"bash -c 'until grep -q exit log{LOOP}' > out",
+    f't=log; bash -c "until grep -q exit $t{LOOP}"',
+    f"bash -c 't=log; until grep -q exit \"$t\"{LOOP}'",
+    f"bash -c 'until grep -q exit $HOME/log{LOOP}'",
+    f"until grep -q exit log{LOOP} > log",  # emptied before the first `grep`
+    f"until grep -q exit log{LOOP} > /dev/null.log",
+    f"(until grep -q exit log{LOOP}) &> log",
+    f"set -P; until grep -q exit log{LOOP}",
+    f"cd -P; until grep -q deep log{LOOP}",
+    f"cd missing; until grep -q exit log{LOOP}",
+    f"cd sub/..; until grep -q exit log{LOOP}",
+    f"cd sub sub; until grep -q deep log{LOOP}",
+    f"t=log; echo $((t=5)); until grep -q exit $t{LOOP}",
+    f"t=log; r=t; echo ${{!r:=x}}; until grep -q exit $t{LOOP}",
+    f"t=; until grep -q $t exit log{LOOP}",
+    f"t='a b'; until grep -q $t log{LOOP}",
+    f't="~/log"; until grep -q exit "$t"{LOOP}',
+    f"RANDOM=exit; until grep -q $RANDOM log{LOOP}",
+    f't=other; bash -c "t=log; until grep -q exit $t{LOOP}"',
+    f"env -C sub bash -c 'until grep -q exit log{LOOP}'",
+    f"bash -c 'until grep -q exit log{LOOP}' name",
+    f"bash -c 'until grep -q $(echo exit) log{LOOP}'",
     # An earlier command can empty the file or write it again.
     f": > log; until grep -q exit log{LOOP}",
     f"rm -f log; until grep -q exit log{LOOP}",
@@ -153,14 +180,16 @@ def main():
 
     with tempfile.TemporaryDirectory() as folder:
         write(os.path.join(folder, "-x"), "")
+        write(os.path.join(folder, "grep"), "")
         write(os.path.join(folder, "log"), "Reviewed-Commit: abc exit$ 1 $-\nexit 0\n$(echo exit)\n")
         write(os.path.join(folder, "big"), "exit\n")
         os.truncate(os.path.join(folder, "big"), 20_000_001)
         if hasattr(os, "mkfifo"):
             os.mkfifo(os.path.join(folder, "fifo"))
         write(os.path.join(folder, "other"), "nothing here\n")
-        os.mkdir(os.path.join(folder, "sub"))
-        write(os.path.join(folder, "sub", "log"), "deep\n")
+        for name in ("sub", "-P"):
+            os.mkdir(os.path.join(folder, name))
+            write(os.path.join(folder, name, "log"), "deep\n")
 
         def call(command, tool="Bash"):
             return run({"tool_name": tool, "tool_input": {"command": command},

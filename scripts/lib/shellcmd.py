@@ -489,20 +489,29 @@ def simple_commands(command):
 
 
 # A `$'...'` string, which may hold `\'`; `shlex` knows no such quote.
-ANSI_C_STRING_RE = re.compile(r"\$'(?:[^'\\]|\\.)*'", re.DOTALL)
+RX_ANSI_C_STRING = re.compile(r"\$'(?:[^'\\]|\\.)*'", re.DOTALL)
 
 
 def read_commands(command):
     """`simple_commands`, read again without its `$'...'` strings if it cannot be read.
 
     Bash runs `git commit -m $'it\\'s done' && git push`, and `shlex` cannot
-    split it (ai-config#7037). Each such string becomes the word `ansi-c`.
+    split it (ai-config#7037). Each such string becomes the word `[...]`.
     Still `None` for a command that stays unreadable.
     """
     commands = simple_commands(command)
     if commands is None:
-        commands = simple_commands(ANSI_C_STRING_RE.sub("'ansi-c'", command))
+        commands = simple_commands(RX_ANSI_C_STRING.sub("'[...]'", command))
     return commands
+
+
+def starts_with_override(command, name):
+    """Whether the call opens with the assignment `<name>=1`, after an optional `export`.
+
+    For a command that `read_commands` cannot read: the start of the call is the
+    one place where the assignment cannot be part of a quoted text.
+    """
+    return re.match(rf"\s*(?:export\s+)?{re.escape(name)}=1(?![^\s;&|])", command) is not None
 
 
 def words_in_order(command, *words):

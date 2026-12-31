@@ -177,12 +177,13 @@ try:
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
     from shellcmd import (GIT_VALUE_OPTS, env_value, resolve_cd_target,
-                          read_commands, shell_c_expansions, strip_env,
+                          read_commands, shell_c_expansions, starts_with_override, strip_env,
                           words_in_order)
 except Exception as _exc:  # broken install: fail open, and say so
     print(f"no-pr-work-without-claim: cannot load scripts/lib/shellcmd.py "
           f"({_exc}); not evaluating", file=sys.stderr)
     env_value = read_commands = strip_env = resolve_cd_target = words_in_order = None
+    starts_with_override = None
     shell_c_expansions = None
     GIT_VALUE_OPTS = frozenset()
 
@@ -457,7 +458,7 @@ def matched_command(command, start_dir):
 
 def _scan(command, start_dir):
     cmds = read_commands(command)
-    if cmds is None and f"{OVERRIDE}=1" not in command and any(
+    if cmds is None and not starts_with_override(command, OVERRIDE) and any(
             words_in_order(command, "git", verb) for verb in ("commit", "push")):
         raise Indeterminate("its quoting cannot be read")
     if not cmds:

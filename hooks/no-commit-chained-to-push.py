@@ -250,11 +250,12 @@ try:
         "scripts", "lib")
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
-    from shellcmd import env_value, git_subcommand, read_commands, words_in_order
+    from shellcmd import (env_value, git_subcommand, read_commands, starts_with_override,
+                          words_in_order)
 except Exception as _exc:  # broken install; fail open and say so
     print(f"no-commit-chained-to-push: cannot load scripts/lib/shellcmd.py "
           f"({_exc}); not evaluating", file=sys.stderr)
-    env_value = git_subcommand = read_commands = words_in_order = None
+    env_value = git_subcommand = read_commands = starts_with_override = words_in_order = None
 
 DENY = """\
 A `git commit` and a `git push` are in the SAME Bash call.
@@ -302,7 +303,7 @@ DENY_UNREADABLE = (
     "[no-commit-chained-to-push] This hook cannot read the quoting in this command, and its text "
     "holds a `git commit` and, after it, a `git push`. Run the two in separate Bash calls, or "
     "write the message to a file and use `git commit -F <file>`, since a refused push discards "
-    f"the commit too. `{OVERRIDE}=1` anywhere in the call clears this (ai-config#7037)."
+    f"the commit too. `{OVERRIDE}=1` at the start of the call clears this (ai-config#7037)."
 )
 
 
@@ -383,7 +384,7 @@ def evaluate(command):
     cmds = read_commands(command)
     if cmds is None:
         chained = words_in_order(command, "git", "commit", "git", "push")
-        return DENY_UNREADABLE if chained and f"{OVERRIDE}=1" not in command else None
+        return DENY_UNREADABLE if chained and not starts_with_override(command, OVERRIDE) else None
     if not cmds:
         return None
     if _standalone_override(command):

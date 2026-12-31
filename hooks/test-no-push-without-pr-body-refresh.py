@@ -95,8 +95,11 @@ check("a push and then a body write with a $'...' string allows",
 NESTED = """git tag -m "$(echo "it's")" v1 && git push"""
 check("a push in a command whose quoting cannot be read blocks",
       [prompt(), call("Bash", command=NESTED), result()], True)
-check("a gh call after an unreadable push allows",
-      [prompt(), call("Bash", command=NESTED + " && gh pr edit 1 --body x"), result()], False)
+check("another gh call after an unreadable push does not hide it",
+      [prompt(), call("Bash", command=NESTED + " && gh pr view 1"), result()], True)
+check("a body write in the next call clears an unreadable push",
+      [prompt(), call("Bash", command=NESTED), result(),
+       call("Bash", command="gh pr edit 1 --body x"), result()], False)
 check("echo git push is not a push", [prompt(), ECHO_PUSH], False)
 check("a chained push then body edit is fine", [prompt(), CHAINED], False)
 check("a chained body edit then push blocks", [prompt(), CHAINED_REVERSED], True)

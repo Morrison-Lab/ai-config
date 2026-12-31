@@ -110,10 +110,10 @@ def classify(block):
     command = str(inputs.get("command", ""))
     commands = read_commands(command)
     if commands is None:
-        # Unreadable quoting: the text decides (ai-config#7037). A `gh` after the push may
-        # be the body write, so such a command does not count as a push.
-        pushed = words_in_order(command, "git", "push")
-        return ["push"] if pushed and not words_in_order(command, "git", "push", "gh") else []
+        # Unreadable quoting: a `git push` anywhere in the text counts (ai-config#7037), even
+        # in a quotation or before a body write in the same call. A wrong guess costs one
+        # sentence, since the Stop check blocks once a turn and accepts "the body covers it".
+        return ["push"] if words_in_order(command, "git", "push") else []
     return [kind for kind in map(classify_argv, commands) if kind]
 
 

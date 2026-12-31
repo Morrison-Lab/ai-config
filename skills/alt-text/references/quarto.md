@@ -59,9 +59,10 @@ alt_scatter <- sprintf(
 plot_code_here()
 ```
 
-The assignment can come after the option, because [knitr evaluates `fig.cap`, `fig.scap` and `fig.alt` after the chunk](https://yihui.org/knitr/options/#package-options) by default.
-A reviewer should not report "object not found" for these three options.
-Every other option written with `!expr` is evaluated before the chunk, so its value must come from an earlier chunk.
+The assignment can come after the option, because knitr evaluates `fig.alt` after the chunk, like every option in its [`eval.after`](https://yihui.org/knitr/options/#package-options) list.
+In knitr 1.53 that list holds `fig.cap`, `fig.scap`, `fig.alt` and `fig.note`, and `knitr::opts_knit$get("eval.after")` prints it.
+A reviewer should not report "object not found" for an option in the list.
+An option outside the list, such as `fig-width`, is evaluated before the chunk, so a variable that it uses must come from an earlier chunk.
 (Rendered to HTML and Word for twelve figures in [cie#181](https://github.com/Morrison-Lab/cie/pull/181).)
 
 ## Adding fig-alt to a static image

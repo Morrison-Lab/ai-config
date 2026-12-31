@@ -52,6 +52,30 @@ That is a positive and a negative control on the one page that matters, and it i
 
 When a CI render fails and a local render of the same page passes, see [`reproduce-ci-failures-locally`](reproduce-ci-failures-locally.md) before pushing again.
 
+## View each interactive figure in a browser, from several angles
+
+On [lds#4424](https://github.com/Morrison-Lab/lds/pull/4424) an agent added an interactive 3D figure and looked only at its static PDF version.
+It wrote that it had not viewed the interactive one, and reported the PR ready anyway.
+From above, the figure showed only one of its three surfaces.
+Ezra asked: "why didn't you examine the interactive version" ([ai-config#7869](https://github.com/Morrison-Lab/ai-config/issues/7869)).
+
+The static version is another artifact, drawn from one fixed view, so it cannot show what a reader sees after turning the figure.
+Before you call a PR ready, open each new or changed interactive figure in a browser and use it as a reader would.
+
+- **3D figure:** turn it to the front, a side, a low angle and straight above, and check that each surface, line and point the caption names is visible.
+- **Slider, menu or button:** move it to both ends and to one value between, and check the figure after each move.
+- **Hover text:** hover over one mark of each kind and read the text.
+
+A headless browser in your own environment (Playwright, Chromium) is enough: set the camera or the control, take a screenshot of each view, and look at each image.
+If the session has none, ask for the built-in browser on one of Ezra's computers before you report the PR ready, never for his own Chrome ([`browser-last-resort`](browser-last-resort.md)).
+Name the views you looked at in the PR description.
+
+- **Do:** write "viewed the interactive figure in Chromium from the front, the side, a low angle and above, and all three surfaces show in each".
+- **Don't:** report a PR ready with "I did not view the interactive version" in its description, since saying so does not replace looking.
+
+`scripts/check-pr-fully-clean.py` refuses a PR whose description has a sentence of the form "I have not viewed the interactive figure."
+It cannot see other wordings or a description that stays silent, so the [reviewer](../../.claude/agents/adversarial-reviewer.md#interactive-figures-nobody-turned) checks for the list of views.
+
 ## Link each changed section in the PR description
 
 A PR in a notes repo (a Quarto course site: every repo in `NOTES_REPOS` in `scripts/lib/notes_repos.py`, such as lds, mds, pds and sds) links, in its description, the start of every section of its own preview that the diff changes (Ezra, 2026-12-01, [ai-config#6291](https://github.com/Morrison-Lab/ai-config/issues/6291)).

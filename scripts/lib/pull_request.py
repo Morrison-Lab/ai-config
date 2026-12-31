@@ -82,7 +82,7 @@ class PullRequest:
         fields = [
             "headRefOid", "headRefName", "state", "commits",
             "reviewDecision", "reviews", "comments", "reviewRequests",
-            "isDraft", "baseRefName", "author",
+            "isDraft", "baseRefName", "author", "body",
         ]
         cmd = ["gh", "pr", "view", self.pr_num, "--repo", self.repo, "--json", ",".join(fields)]
         stdout = self._fetcher(cmd)

@@ -223,6 +223,7 @@ class TestBlocks(unittest.TestCase):
             # A word after a heredoc's delimiter must not hide what follows.
             "bash -c 'tee <<EOF job.sub\nx\nEOF\npython3 x.py'",
             "cat <<EOF a\nx\nEOF\npython3 x.py",
+            'bash -c "cat <<EOF $(date)\nx\nEOF\npython3 x.py"',
             "ls \\\n  -l\npython3 x.py",
         ]:
             with self.subTest(command=command):

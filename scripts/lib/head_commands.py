@@ -66,8 +66,8 @@ SSH_OPTS_WITH_ARG = set("BbcDEeFIiJLlmOoPpQRSWw")
 OPERATORS = "();|&<>\n"
 # What `_heredoc_free` leaves of a heredoc, in quoted text too. A second pass
 # would read the word after it as a delimiter and drop the commands that follow.
-# A `<<` with no word to read, as in the code `1 << (n)`, was there from the start.
-LEFTOVER = re.compile(r""" << (?=[ \t]*['"]?[^\s'"<>&|;()`$])""")
+# A `<<` before `(` is a shift in quoted code, such as `1 << (n)`, and stays.
+LEFTOVER = re.compile(r" << (?![ \t]*\()")
 MASK = {ord(c): 0xE000 + n for n, c in enumerate(OPERATORS)}
 UNMASK = {private: ord_c for ord_c, private in MASK.items()}
 

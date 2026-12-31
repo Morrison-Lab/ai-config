@@ -156,6 +156,13 @@ Since [#2406](https://github.com/Morrison-Lab/ai-config/issues/2406) a new `PreT
 
 - **Do:** split a shell command into stages with `shlex` (`punctuation_chars=";&|\n"`), as [`least-flexible-tool`](../coding/least-flexible-tool.md) says, and test a quoted operator, a trailing operator and an unbalanced quote.
 - **Don't:** split on `&&`, `|` or `;` with a regex that cannot see quoting, as #5631 first did and broke on `rg "a|b" f` and `grep x f;`.
+
+- **Do:** when a shell reader misses a kind of quoting (`$'...'`, a heredoc, a `#` inside a word), teach the one scan that already tracks quotes about it, and run each helper that may run twice on its own output in a test.
+- **Don't:** add a second pass over the text for the new case, since the two passes disagree about where a quote opens (six review rounds on [#7894](https://github.com/Morrison-Lab/ai-config/pull/7894), 2026-12-31).
+
+- **Do:** when a hook reads a command from the transcript, join lines that end in a backslash once, where the command is first read.
+- **Don't:** join them in one of the functions that read it, which let `--help` on a second line count as a real run in [#7905](https://github.com/Morrison-Lab/ai-config/pull/7905).
+
 - **Do:** when a hook judges a git command by reading local refs, test each command that fetches before it acts (`git pull`, `git fetch ... && git merge FETCH_HEAD`) on a repo that has not fetched the new commits, since there the local ref is stale.
 - **Don't:** fetch in every test before running the case, which hid exactly that gap in #5990 until agy's second round.
 - **Do:** when a hook runs a check script on the repository a `git push` command targets, decline the command if it sets `--git-dir`, `--work-tree`, `GIT_DIR=` or `GIT_WORK_TREE=`, as [`no-clobbering-push.py`](../../hooks/no-clobbering-push.py) does.

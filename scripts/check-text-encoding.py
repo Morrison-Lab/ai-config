@@ -317,14 +317,13 @@ class TextIOVisitor(ast.NodeVisitor):
                     if rec_id in NON_PATH_RECEIVERS or rec_id.endswith(("_zip", "_tar", "_archive")):
                         self.generic_visit(node)
                         return
-                # If first positional argument exists and is a string literal, it must be a valid mode string for Path.open
-                if len(node.args) >= 1:
-                    first_arg = node.args[0]
-                    if isinstance(first_arg, ast.Constant) and isinstance(first_arg.value, str):
-                        if not is_valid_mode_string(first_arg.value):
-                            # First argument is a filename or archive member, not a mode string (e.g. zf.open("file.txt"))
-                            self.generic_visit(node)
-                            return
+                # Path.open takes a mode first. Any other first argument is the thing to open,
+                # as in zf.open("file.txt") or webbrowser.open(url), which take no encoding.
+                if node.args:
+                    mode = getattr(node.args[0], "value", None)
+                    if not (isinstance(mode, str) and is_valid_mode_string(mode)):
+                        self.generic_visit(node)
+                        return
                 is_path_open = True
 
             mode_val: Optional[str] = None

@@ -2351,3 +2351,8 @@ On a transcript, report or instruction that opens the user's own browser, flag a
 The one exception is a tab that the user offered and opened themselves, read by computer use and never by the plugin ([`reddit-access`](../../memories/reddit-access.md)).
 `hooks/no-claude-in-chrome.py` refuses the Claude in Chrome tools, so look for the routes it does not see: computer use pointed at Chrome, and a skill or brief that tells an agent to use the plugin.
 A headless browser in the agent's own container is not a finding.
+
+## Hold label taken off without the holder's word
+
+On a PR whose timeline shows a hold label removed (the labels in `HOLD_LABELS`, `scripts/lib/merge_blockers.py`), find the words of the person who asked for the hold that release it, and flag a removal with none ([`fully-clean`](../../shared/workflow/fully-clean.md#a-hold-label-blocks)).
+Read `gh api repos/<owner>/<repo>/issues/<N>/timeline`, since `scripts/check-pr-fully-clean.py` sees only the labels a PR has now.

@@ -198,8 +198,9 @@ gh pr view "$PR" --json labels -q '.labels[].name'   # VIEW_PR
 ```
 
 If any label signals a hold — case-insensitive matches on `do-not-merge`,
-`do not merge`, `WIP`, `hold`, `blocked`, `on hold`, `dont-merge` — **do not
+`do not merge`, `don't merge`, `WIP`, `hold`, `blocked`, `on hold`, `dont-merge` --- **do not
 push.** Ask the user.
+Each of these labels also stops the merge, and only the person who asked for the hold clears it ([`fully-clean`](../../shared/workflow/fully-clean.md#a-hold-label-blocks)).
 
 ### 5. `@claude` agent run in flight
 

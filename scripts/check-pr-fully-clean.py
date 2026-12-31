@@ -2565,9 +2565,11 @@ def check_interactive_viewed(pr) -> Tuple[bool, List[str]]:
 
 
 def check_merge_blockers(pr) -> Tuple[bool, List[str]]:
-    """Fail while a prerequisite the PR names has not landed (ai-config#6398).
+    """Fail while a label holds the PR, or a prerequisite it names has not landed.
 
-    A prerequisite is a "blocked by" relationship of the PR or of an issue it
+    The labels are `HOLD_LABELS` in scripts/lib/merge_blockers.py (ai-config#5582).
+
+    A prerequisite (ai-config#6398) is a "blocked by" relationship of the PR or of an issue it
     closes, or a PR or issue that a merge-order `> [!IMPORTANT]` alert in its
     body names (scripts/lib/merge_blockers.py). A read that fails exits 2,
     as a payload failure does, since a gate that cannot read its input has
@@ -2587,7 +2589,7 @@ def check_merge_blockers(pr) -> Tuple[bool, List[str]]:
             die(f"Merge prerequisites could not be read ({exc}), so merge "
                 "order is unchecked (ai-config#6398)")
     if not issues:
-        print("✓ No open prerequisite (blocked-by relationship or merge-first alert).")
+        print("✓ No hold label and no open prerequisite (blocked-by relationship or merge-first alert).")
         return True, []
     return False, list(issues)
 

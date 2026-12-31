@@ -21,6 +21,9 @@ A prerequisite blocks while it is open, and also when it is a pull request
 closed without merging, since its change then never landed.
 A closed issue clears.
 
+A label that holds the PR (`HOLD_LABELS`, such as `hold`) blocks as well, until
+the label is gone: no push or reply clears it (ai-config#5582).
+
 The reads go through *get_json*, a callable taking a REST path such as
 `repos/o/r/issues/1` and returning parsed JSON, so the checker can pass `gh`
 and build-pr-payload.py its token reader.
@@ -34,6 +37,11 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 Ref = Tuple[str, int]
 Key = Tuple[str, int]
 GetJson = Callable[[str], Any]
+
+# Compared without case, and with `-` and `_` read as spaces. Whole names only,
+# so gha's `hold-slide`, which holds a tag and not a merge, is not one.
+# skills/push/SKILL.md, section 4, names the same labels.
+HOLD_LABELS = {"hold", "on hold", "do not merge", "dont merge", "don't merge", "blocked", "wip"}
 
 _NAME = r"[A-Za-z0-9_.-]+"
 _URL_RE = re.compile(
@@ -368,16 +376,29 @@ def _candidates(repo: str, number: int, body: str, closes: List[Ref],
     return out
 
 
+def hold_messages(pull: Dict[str, Any]) -> List[str]:
+    """One message per label of *pull* (a REST pull object) that holds its merge."""
+    labels = pull.get("labels") or []
+    if not isinstance(labels, list) or not all(
+            isinstance(label, dict) and isinstance(label.get("name"), str) for label in labels):
+        raise MergeBlockersError(f"the PR's labels are not a list of names: {labels!r:.200}")
+    return [f"The label '{label['name']}' holds this PR; whoever asked for the hold clears it, "
+            "and an agent takes the label off only on their word (ai-config#5582)"
+            for label in labels
+            if re.sub(r"[-_\s]+", " ", label["name"]).strip().lower() in HOLD_LABELS]
+
+
 def find_open_blockers(repo: str, number: int, get_json: GetJson) -> List[str]:
-    """One message per prerequisite of *repo*#*number* that has not landed."""
+    """One message per hold label, and per prerequisite of *repo*#*number* that has not landed."""
     number = int(number)
-    body = _read_object(get_json, f"repos/{repo}/pulls/{number}").get("body") or ""
+    pull = _read_object(get_json, f"repos/{repo}/pulls/{number}")
+    body = pull.get("body") or ""
     if not isinstance(body, str):
         raise MergeBlockersError(f"the PR body is not text: {body!r:.200}")
     me = _key((repo, number))
     closes = [r for r in closing_refs(body, repo) if _key(r) != me]
     skip: Set[Key] = {me} | {_key(r) for r in closes}
-    issues: List[str] = []
+    issues = hold_messages(pull)
     for ref, item, source in _candidates(repo, number, body, closes, get_json):
         if _key(ref) in skip:
             continue

@@ -176,12 +176,13 @@ print("same")
 """
 with tempfile.TemporaryDirectory(prefix="hook-runner-") as tmp:
     for stem, rest in (("bytes", "failing()"), ("in_unittest", IN_UNITTEST),
-                       ("text", "failing(encoding='utf-8', errors='replace')")):
+                       ("text", "failing(encoding='utf-8', errors='replace')"),
+                       ("timeout", "raise subprocess.TimeoutExpired('x', 1, b'some progress', b'the disk is full')")):
         quiet_test, quiet_subj = _write_pair(Path(tmp), stem, QUIET_FAILURE + rest)
         rc, _, stderr = _capture(
             lambda: th.run_one_suite(quiet_test, quiet_subj, timeout=30))
         check(f"a failed command's captured output is shown ({stem})",
-              rc == 1 and "CalledProcessError" in stderr
+              rc == 1 and ("TimeoutExpired" if stem == "timeout" else "CalledProcessError") in stderr
               and "The command's stderr:\nthe disk is full\n" in stderr
               and "The command's stdout:\nsome progress\n" in stderr, repr(stderr))
     same_test, same_subj = _write_pair(Path(tmp), "same", SAME_AS_DIRECT)

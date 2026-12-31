@@ -266,7 +266,7 @@ When a list outgrows nine items, the usual cause is that it has started
 teaching -- move the explanation into the prose above it and leave the
 reminder behind.
 Move only the explanation.
-Each action, object and place of posting stays in its item,
+Each condition, action, object and place of posting stays in its item,
 and a reviewer compares the old and new items clause by clause,
 since an item can be ticked without reading the prose
 ([ai-config#7912](https://github.com/Morrison-Lab/ai-config/pull/7912):

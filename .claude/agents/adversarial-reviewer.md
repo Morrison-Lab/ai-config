@@ -2201,6 +2201,12 @@ On a diff that adds a waiting loop to a script, a workflow or an instruction, as
 a file left by an earlier run, or a word that the job's prompt or command line also writes to the log.
 `hooks/no-satisfied-waiter.py` reads only the commands an agent runs, and only a plain `grep` on a named file ([ai-config#3880](https://github.com/Morrison-Lab/ai-config/issues/3880)).
 
+## Absence claimed from a cut search
+
+When a diff, commit message or PR body says that nothing else matches, or that a sweep is complete, run the search yourself with `-c` or `-l`.
+A search piped to `head` can stop before it reaches a folder ([ai-config#4804](https://github.com/Morrison-Lab/ai-config/issues/4804)).
+`hooks/warn-capped-search-hides-path.py` warns the author only when the command names each path.
+
 ## Example command that works in one shell or on one system
 
 On a diff that adds a shell command to a skill or an instruction, flag `set -- $var` or `for x in $list` that needs the value split into words, since zsh keeps it whole.

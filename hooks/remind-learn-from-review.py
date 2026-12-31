@@ -187,7 +187,7 @@ REVIEW_WORD = re.compile(
 # mechanism built from the finding. A Read/Grep touching such a path builds
 # nothing and must not discharge (ai-config#1075 review).
 MECH_PATH = re.compile(
-    r"hooks/[\w.-]+\.py|hooks\.json|install-hooks\.py|\.github/workflows/", re.I)
+    r"hooks/[\w.-]+\.py|(?:hooks|run-all)\.json|install-hooks\.py|\.github/workflows/", re.I)
 
 # An explicit judgment that the finding is not a learnable pattern. Narrow on
 # purpose: it must read as declining to encode, not as routine PR-status prose.

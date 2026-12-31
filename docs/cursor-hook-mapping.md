@@ -1,6 +1,6 @@
 # Cursor hook mapping
 
-Claude Code loads enforcement guards from [`hooks/hooks.json`](../hooks/hooks.json).
+Claude Code loads enforcement guards from [`hooks/hooks.json`](../hooks/hooks.json), and through it those in [`hooks/run-all.json`](../hooks/run-all.json).
 Cursor Cloud does not.
 It loads [`.cursor/hooks.json`](../.cursor/hooks.json), which must use Cursor's native schema (`version: 1`).
 
@@ -66,7 +66,7 @@ Cursor `preToolUse` has no injection field on an allow.
 ## What this file is not
 
 It is not a second catalog.
-New guards still land in `hooks/` with a `hooks/hooks.json` row, a README row, and a `test-<name>.py`.
+New guards still land in `hooks/` with a `hooks/hooks.json` or `hooks/run-all.json` row, a README row, and a `test-<name>.py`.
 The adapter reads that catalog.
 Do not add a parallel list of script names here.
 

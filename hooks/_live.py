@@ -5,7 +5,8 @@
 
 A cloud thread loads the plugin once and lives for days, so a hook fixed on
 `main` kept its old behaviour there until a restart (ai-config#6401). Every
-Python hook in hooks.json starts through this file. It reads the note that
+Python hook starts through this file, from its own entry in hooks.json or from
+hooks/_run_all.py. It reads the note that
 `scripts/lib/live_copy.py` leaves for the loaded copy, and runs the named hook
 from the snapshot that note names, or from this directory when there is none.
 Matchers, timeouts and new hooks still come from the list the session loaded.
@@ -22,7 +23,7 @@ When a hook refuses a project post, `scripts/lib/join_refusals.py` adds what the
 other hooks on that post refuse, since the session is shown one refusal per call
 (ai-config#6839).
 
-About 120 hooks start on each Bash call, so this file imports only what every
+It runs once per hook, so this file imports only what every
 run needs and reads the note itself instead of importing live_copy.
 """
 import io

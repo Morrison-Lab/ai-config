@@ -4,7 +4,7 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
 
 - `hooks/<name>.py`, and `hooks/messages/<name>.md` when its message has eight lines or more.
 - `hooks/test-<name>.py`.
-- `hooks/hooks.json`.
+- `hooks/run-all.json` for a `PreToolUse` hook, and `hooks/hooks.json` for any other.
 - The hook's rows in `README.md` and in [`memories/hooks.md`](../../memories/hooks.md).
 - The writer rule, in a `shared/**/*.md` fragment, `AGENTS.md`, `CLAUDE.md` or a `skills/*/SKILL.md`.
 - `docs/topic-map.md`, when the writer rule is a new `shared/` file or changes the opening of one (`python3 scripts/gen-topic-map.py` writes it).
@@ -74,11 +74,19 @@ When you change what an existing hook or checker accepts, other tests may still 
 - **Don't:** run only the hook's own test file, or skip the test suites.
   [#7267](https://github.com/Morrison-Lab/ai-config/pull/7267) went red that way, on an example in `scripts/test_tool_names.py` that the hook no longer accepted (2026-12-24).
 
-Changing an existing hook's event or matcher in `hooks/hooks.json` needs its catalog row updated, as a new hook does.
+Changing an existing hook's event or matcher needs its catalog row updated, as a new hook does.
 [#5631](https://github.com/Morrison-Lab/ai-config/pull/5631) widened a matcher from `Bash` to `.*` and failed `validate` on the row it left behind (2026-11-13):
 
-- **Do:** after any edit to `hooks/hooks.json`, update the hook's `README.md` catalog row, and then run `python3 scripts/check-hook-catalog.py`.
-- **Don't:** treat a matcher change as a one-line edit to `hooks/hooks.json`.
+- **Do:** after any edit to `hooks/hooks.json` or `hooks/run-all.json`, update the hook's `README.md` catalog row, and then run `python3 scripts/check-hook-catalog.py`.
+- **Don't:** treat a matcher change as a one-line edit to one of those files.
+
+Claude Code starts one Python process for each entry in `hooks/hooks.json` that matches a call, which was about 152 for a Bash call.
+`hooks/_run_all.py` is now one such entry, and it starts the `PreToolUse` hooks listed in `hooks/run-all.json`, each in a forked copy of itself on Linux ([#2406](https://github.com/Morrison-Lab/ai-config/issues/2406)).
+It joins their answers, names a hook that crashed or ran out of time, and refuses the call when it cannot run the list.
+
+- **Do:** list a `PreToolUse` hook in `hooks/run-all.json`, with the plain `_live.py` command.
+- **Don't:** add a `PreToolUse` hook to `hooks/hooks.json`, unless it needs an `if` condition, which only Claude Code reads.
+  The older entries there are moving to `hooks/run-all.json`.
 
 On Windows, Python reads a piped standard input in the system's ANSI code page, not UTF-8.
 A right double curly quote in a prompt then stops the hook's JSON parse, and the hook fails open ([#5468](https://github.com/Morrison-Lab/ai-config/issues/5468)).
@@ -88,10 +96,10 @@ A right double curly quote in a prompt then stops the hook's JSON parse, and the
   `hooks/_live.py` runs the hook from a newer copy of `main` when a long-lived cloud session has one ([#6401](https://github.com/Morrison-Lab/ai-config/issues/6401)).
 - **Don't:** register a bare `python3` command, or fix the encoding inside one hook, which leaves the rest broken.
 
-A session is shown one refusal per call, so a post with three problems used to be sent four times.
-When a hook refuses a project post (`mcp__hearthbot__...`), `hooks/_live.py` runs the other hooks on that tool and adds their refusals to its text ([#6839](https://github.com/Morrison-Lab/ai-config/issues/6839)).
+A session is shown one refusal per call, so a post with three problems used to be sent four times ([#6839](https://github.com/Morrison-Lab/ai-config/issues/6839)).
+`hooks/_run_all.py` puts the refusals of all the hooks on a call into one answer.
 
-- **Do:** report every finding of one check in a single `permissionDecisionReason`, and let the launcher add the other checks.
+- **Do:** report every finding of one check in a single `permissionDecisionReason`, and let the runner add the other checks.
 - **Don't:** merge several post checks into one hook so that they report together.
 
 A GitHub MCP server can be registered under a name other than `github`, and its tools then have other names (`mcp__github-local__merge_pull_request`).
@@ -119,11 +127,12 @@ The forwarder does not run for a hook on another tool or event, such as `Bash` o
 A cloud session refuses every tool call when its hook list is over the host's unpublished cap, and two copies of ai-config's hooks are over it ([#6752](https://github.com/Morrison-Lab/ai-config/issues/6752)).
 One copy has loaded at up to 342,216 bytes, and a thread with one copy of 361,869 bytes refused every call ([#7648](https://github.com/Morrison-Lab/ai-config/issues/7648)).
 The number of entries is the best explanation: 335 entries loaded on 2026-12-16, and 359 entries in only 294,211 bytes were refused on 2026-12-30.
+Since [#2406](https://github.com/Morrison-Lab/ai-config/issues/2406) a new `PreToolUse` hook adds nothing to that list, and a hook on any other event still does.
 `scripts/check-hook-budget.py` fails `validate` when `hooks/hooks.json` outgrows its budget, and the reviewer checks for the same growth ([`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md)).
 
 - **Do:** bind a hook that covers several named tools with one `|` matcher (`"Write|Edit|NotebookEdit"`, `"mcp__github__.*|Bash"`), which is one entry.
 - **Do:** make room for a new hook by registering fewer entries (retire a superseded hook, or merge matchers), and run `python3 scripts/check-hook-budget.py` before pushing.
-- **Do:** keep a `why` in `hooks/hooks.json` to 1,000 characters, which the check enforces, and put a longer account, or a note on how the hook behaves, in `hooks/hook-notes.json` under the script's name.
+- **Do:** keep a `why` in either file to 1,000 characters, which the check enforces, and put a longer account, or a note on how the hook behaves, in `hooks/hook-notes.json` under the script's name.
   Nothing loads that file, so its text does not count toward the list.
 - **Don't:** repeat the same entry under `Write`, `Edit` and `NotebookEdit`, which is three.
   The check fails that too, for `Bash` and pattern matchers as well ([#7232](https://github.com/Morrison-Lab/ai-config/issues/7232)).

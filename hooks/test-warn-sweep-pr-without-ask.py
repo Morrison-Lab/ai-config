@@ -75,6 +75,8 @@ CASES = [
     ("gh api: a GET of pulls is not a create", bash(
         "gh api 'repos/O/R/pulls?state=open' --jq '.[].title'"), False),
     # A pass over every instance, not called a sweep (#6477).
+    ("gh api: a title about each of the pages of a notes repo", bash(
+        "gh api repos/O/lds/pulls -f title='Update each of the pages' -f head=b -f base=main -f body=x"), True),
     ("gh api: a title about every page of a notes repo", bash(
         "gh api repos/O/lds/pulls -f title='Link names on every page' -f head=b -f base=main -f body=x"), True),
     ("gh pr create -R: the same title", bash(

@@ -81,9 +81,13 @@ EDIT_VERB = re.compile(
 PATTERN_ASK = re.compile(
     r"\b(?:generally|in\s+general|whenever|similarly|going\s+forward|from\s+now\s+on|always)\b", re.I)
 # The verb of the 2026-12-03 pass, which linked people's names.
-LINK_VERB = re.compile(r"\blink(?:s|ing)?\b", re.I)
+# "every linked page" describes a page, so "linked" counts only after "be" or "get".
+LINK_VERB = re.compile(r"\blink(?:s|ing)?\b|(?<=\bbe\s)linked\b|(?<=\bget\s)linked\b", re.I)
 # "Add a check that flags every use" builds a check; the every-instance phrase says what it reads.
-CHECK_READS = re.compile(r"\b(?:check|checker|hook|linter|rule|test|gate|warning)s?\s+(?:that|which|for)\b", re.I)
+# "Apply the rule for every page" builds nothing.
+CHECK_READS = re.compile(
+    r"\b(?:add|build|create|extend|make|write)\b.*"
+    r"\b(?:check|checker|hook|linter|rule|test|gate|warning)s?\s+(?:that|which|for)\b", re.I)
 # A standing rule, as opposed to an order: "whenever you name a person, link every mention".
 STANDING = re.compile(r"\b(?:whenever|going\s+forward|from\s+now\s+on|always)\b", re.I)
 # A clause about PRs, CI or hooks is driving infrastructure, not editing content.
@@ -170,13 +174,14 @@ def live(clause, pattern):
     return match
 
 
-def recounts(text):
+def recounts(text, *other_verbs):
     """True when *text* describes past work: a describing word, and every edit verb past tense.
 
     "Summarize how a thread replaced the macro across the notes" recounts;
     "Replace the macro across the notes and summarize what you changed" orders.
+    `other_verbs` are patterns for edit verbs that EDIT_VERB lacks.
     """
-    verbs = [m.group(0) for m in EDIT_VERB.finditer(text)]
+    verbs = [m.group(0) for rx in (EDIT_VERB, *other_verbs) for m in rx.finditer(text)]
     return bool(DESCRIBE.search(text)) and all(v.lower().endswith("ed") for v in verbs)
 
 
@@ -211,17 +216,28 @@ def widening(text):
     return None
 
 
+def orders_every_instance(clause):
+    """The phrase in one clause that orders an edit of every instance, or None."""
+    hit = live(clause, EVERY_INSTANCE)
+    if not hit or not (EDIT_VERB.search(clause) or LINK_VERB.search(clause)):
+        return None
+    if CHECK_READS.search(clause[:hit.start()]):
+        # What the check reads is no order, but "... and fix every use" after it is.
+        return orders_every_instance(clause[hit.end():])
+    if OFFER.search(clause) or recounts(clause, LINK_VERB):
+        return None
+    return hit.group(0)
+
+
 def every_instance(text):
     """The first phrase in a brief that orders an edit of every instance, or None."""
     for sentence in SENTENCE.findall(text):
         if sentence.rstrip().endswith("?"):
             continue
         for clause in CLAUSE.split(sentence):
-            hit = live(clause, EVERY_INSTANCE)
-            if hit and (EDIT_VERB.search(clause) or LINK_VERB.search(clause)) and not (
-                    OFFER.search(clause) or CHECK_READS.search(clause[:hit.start()])
-                    or recounts(clause)):
-                return hit.group(0)
+            phrase = orders_every_instance(clause)
+            if phrase:
+                return phrase
     return None
 
 

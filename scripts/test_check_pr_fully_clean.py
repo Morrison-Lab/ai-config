@@ -12752,10 +12752,15 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
             ("a PR that changes a page", same, ["a.yml", "b.qmd"], "cross-reference"),
             ("a PR that renames a page", same, ["b.txt\tb.qmd"], "cross-reference"),
             ("an unreadable PR file list", same, None, "cross-reference"),
-            ("an empty PR file list", same, [], "cross-reference")):
+            ("an empty PR file list", same, [], "cross-reference"),
+            ("a PR file list at its own cap", same,
+             [f"g{i}.yml" for i in range(checker.PR_FILES_CAP)], "cross-reference")):
         ok, issues = capped_drift(trees, pr_files)
         check(f"check_base_drift: past the cap, {label} blocks (#7910)",
               not ok and words in issues[0])
+    ok, issues = capped_drift(
+        same, [f"new{i}.yml\told{i}.yml" for i in range(checker.PR_FILES_CAP // 2)])
+    check("check_base_drift: past the cap, a rename counts once toward the PR's cap (#7910)", ok)
     ok, issues = capped_drift(same, ["a.yml"], last=".github/workflows/new.yml")
     check("check_base_drift: past the cap, a listed workflow change still blocks (#7910)", not ok)
     with patch.object(checker, "_FETCHER", object()):

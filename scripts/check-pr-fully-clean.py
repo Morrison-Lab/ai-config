@@ -2048,10 +2048,11 @@ def capped_drift_issue(pr, data: dict, quoted_base: str) -> Optional[str]:
     if same is not True:
         return f"so a {WORKFLOW_DIR} change cannot be ruled out"
     try:
-        names = [n for entry in pr_file_entries(pr) for n in entry]
+        changed = pr_file_entries(pr)
     except (RuntimeError, PayloadError):
-        names = []
-    if not names or len(names) >= PR_FILES_CAP or any(is_source(n) for n in names):
+        changed = []
+    if (not changed or len(changed) >= PR_FILES_CAP
+            or any(is_source(n) for names in changed for n in names)):
         return ("so a renamed cross-reference id that this PR cites cannot be "
                 "ruled out")
     return None

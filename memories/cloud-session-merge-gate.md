@@ -283,8 +283,6 @@ Learned on [ai-config#7010](https://github.com/Morrison-Lab/ai-config/pull/7010)
 Learned on [ai-config#6103](https://github.com/Morrison-Lab/ai-config/pull/6103) (2026-11-24).
 `no-unfixed-preexisting-failure` denies a comment that calls a failure "pre-existing" or "not this PR's" unless the same paragraph names its fix.
 Selftest negative controls and runner notices have no fix to name, because nothing is broken.
-
-- **Do:** include a `Should fail CI: <answer>` line, without which `check-pr-fully-clean.py` does not credit the comment ([`fully-clean`](../shared/workflow/fully-clean.md)).
 - **Do:** call each one a false positive and give the reason, for example "a negative control whose fixture is built to fail".
 - **Don't:** describe them as another PR's failures.
 

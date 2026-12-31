@@ -749,6 +749,10 @@ def _test_own_actions_job():
     code, text = run_main(_actions_env(**in_actions), [human])
     check("a blocker with no drift does not print CLEAN EXCEPT BASE DRIFT (#6028)",
           code == 1 and "CLEAN EXCEPT BASE DRIFT" not in text)
+    from refused_prs import VERDICT_RX
+    last = VERDICT_RX.search(text.rstrip().splitlines()[-1])
+    check("a refusal ends with a line that names its PR, which refused_prs.py reads (#6662)",
+          last is not None and not last.group("clean"))
 
     # The prefixes are matched against message text built elsewhere in the
     # checker, so a reworded message would silently drop out of the note.

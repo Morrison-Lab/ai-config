@@ -1979,6 +1979,12 @@ Flag wording the hook cannot parse too, such as a claim that names the PR only b
 Read the transcript; do not report `hooks/no-unreviewed-claim-without-comments-read.py`'s verdict as your finding.
 See [`recheck-review-findings`](../../shared/workflow/recheck-review-findings.md).
 
+## Highlight link answered at another place
+
+When the request behind a diff links a page with `:~:text=`, run `python3 scripts/find-text-fragment.py '<link>'` and compare the text it finds with the lines the diff changes.
+Flag a diff that changes another place, such as a neighbouring example with the same words.
+See [`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md#find-a-highlight-links-text-on-the-page-first) ([ai-config#6104](https://github.com/Morrison-Lab/ai-config/issues/6104)).
+
 ## Link target called nonexistent after one search
 
 For any claim that a link target, a section id or a label does not exist, ask which repositories were searched, and whether their history was.

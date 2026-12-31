@@ -185,7 +185,8 @@ committed pass.
      so an error string carrying `[`, `.`, or `*` is searched for as written;
      `-I` skips binary files, bytecode caches included,
      which a plain `grep -r` would otherwise report as hits.
-     `-l` lists every file that matches; matching lines cut by `head` can leave out whole folders
+     `-l` lists every file that matches.
+     Matching lines cut by `head` can leave out whole folders
      ([ai-config#4804](https://github.com/Morrison-Lab/ai-config/issues/4804)).
      A rule can be owned by a `shared/` fragment or a skill as easily as by a memory,
      and a `memories/`-only grep stays outside those paths.

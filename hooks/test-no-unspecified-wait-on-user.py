@@ -86,6 +86,10 @@ CASES = [
     ("**Nothing** is waiting on you.", False, "a negative subject in bold passes"),
     ("None of the follow-up PRs is waiting on you.", False, "a hyphen inside a word is no dash"),
     ("The return type is `str` now, waiting on you.", True, "the noun 'type' is no action"),
+    ("Waiting on you: the **type** is `str`.", True, "the noun in bold is no action"),
+    ("Waiting on you: **type** `merge mds#960`.", False, "the verb in bold is an action"),
+    ("The PR is not merged and waiting on you.", True, "a negation ends at 'and'"),
+    ("No PRs or issues are waiting on you.", False, "a negation reaches past 'or'"),
     ("Waiting on you to review the page.", True, "'the page' names no page"),
     ("Waiting on you: see the decision card above.", False, "'see the decision card' passes"),
 ]
@@ -95,6 +99,8 @@ RELAY_CASES = [
     ("The PR is awaiting Ezra's review.", True, "'awaiting Ezra's' in a relay is denied"),
     ("The PR is waiting on Ezra to answer the decision card.", False, "a relay with an action passes"),
     ("Ezra, the PR is waiting on you.", True, "a relay that speaks to Ezra is denied"),
+    ("Ezra, please take a look.\n\nThe PR is waiting on you.", True,
+     "a relay that opens by speaking to Ezra is denied in a later paragraph"),
     ("Ezra, 2026-12-04, asked for it. I am waiting on you for the CI results.", False,
      "a citation of Ezra does not speak to him"),
 ]

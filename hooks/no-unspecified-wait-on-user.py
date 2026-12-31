@@ -20,7 +20,8 @@ and are skipped. Runs on the outgoing hearthbot text tools (post_message,
 reply, update_message, edit_message, message_thread, message_coordinator),
 because a relay to the coordinator reaches the person in the coordinator's
 summary. In the last two, "you" is the agent that reads the message, so only a
-wait on Ezra by name counts (ai-config#6491). The honest forms are "type `merge repo#N` in that PR's thread",
+wait on Ezra by name counts, unless a line opens "Ezra," (ai-config#6491).
+The honest forms are "type `merge repo#N` in that PR's thread",
 "answer the decision card", or "this is not waiting on you".
 
 Under a lead-in such as "Both are waiting on you:", which names no action, each
@@ -70,13 +71,14 @@ RELAY_WAIT_RX = re.compile(r"""
       \b (?:on|for) \s+ ezra \b                     # "on Ezra", "for Ezra's review"
   | \b awaiting \s+ ezra\W?s \b                     # "awaiting Ezra's review"
 """, re.I | re.VERBOSE)
-# A negation counts only in the same clause, so any mark but emphasis ends its reach.
-NEGATION_RX = re.compile(r"""
-    (?: \bnot | n't | \bno\ longer | \bnever ) [\s*_]+ (?: \w+ [\s*_]+ ){0,2} $     # "isn't", at most two words
-  | \b (?: nothing | no\ one | none | nobody | no ) [\s*_]+                         # a negative subject
-      (?: (?! (?: so|and|but|because|while|until|which|that|than|except ) \b )      # no new clause
-          [\w#'-]* \w [\s*_]+                                                       # a word, such as "follow-up"
-      ){0,5} $                                                                      # at most five, then the wait
+# A negation counts only in the same clause, so any mark but emphasis ends its reach, and so
+# does a word that joins on a new clause.
+SAME_CLAUSE = r"(?! (?: so|and|but|because|while|until|which|that|than|except ) \b )"
+NEGATION_RX = re.compile(rf"""
+    (?: \bnot | n't | \bno\ longer | \bnever ) [\s*_]+       # "isn't"
+      (?: {SAME_CLAUSE} \w+ [\s*_]+ ){{0,2}} $                 # at most two words, then the wait
+  | \b (?: nothing | no\ one | none | nobody | no ) [\s*_]+  # a negative subject
+      (?: {SAME_CLAUSE} [\w#'-]* \w [\s*_]+ ){{0,5}} $         # at most five words, then the wait
 """, re.I | re.VERBOSE)
 NEGATED_END_RX = re.compile(r"\bnot\s+(?:on|for)\s+\S+$", re.I)
 # An action is a verb with its object ("tap the decision card", "answer the question"),
@@ -86,10 +88,10 @@ NEGATED_END_RX = re.compile(r"\bnot\s+(?:on|for)\s+\S+$", re.I)
 # or follows "to" or the like, so "the return type is `str`" is not marked.
 TYPED = "\x00"
 TYPED_CODE_RX = re.compile(r"""
-    ( (?: ^ | [^\w\s] | \b (?:to|please|and|then|just|by) )   # the start of a clause, or "to"
-      [ \t]* \b typ(?:e|ing) \b [^.!?\n`]{0,60}? )            # "type this here", in one sentence
-    (?= : [ \t]* \n \s* (?: ``` | ~~~ )                       # a colon, then a fenced block
-      | ` (?! `` ) )                                          # or a code span
+    ( (?: ^ (?: [ \t]{0,12} (?:[-*+]|\d{1,3}[.)]) )?          # the start of a line or list item,
+        | [.!?:;,(-] | \b (?:to|please|and|then|just|by) )     # of a clause, or "to"
+      [ \t*_]{0,12} \b typ(?:e|ing) \b [^.!?\n`]{0,60}? )          # "type this here", in one sentence
+    (?= : [ \t]* \n \s* (?: ``` | ~~~ ) | ` (?! `` ) )        # a colon and a fenced block, or a code span
 """, re.I | re.M | re.VERBOSE)
 TYPE_ACTION = r"""
     \x00                                                      # TYPED: a verb and its code
@@ -119,12 +121,12 @@ QUOTED_RX = re.compile(
     re.M,
 )
 LIST_ITEM_RX = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
-# In a relay, "Ezra, ..." speaks to him; "Ezra, 2026-12-04" cites him.
+# A relay with a line that opens "Ezra, ..." speaks to him; "Ezra, 2026-12-04" cites him.
 TO_EZRA_RX = re.compile(r"""
-    [\s*_]* (?: (?:hi|hey) \s+ )?    # emphasis and a greeting
-    ezra [,:] \s+                    # his name, set off from the sentence
-    (?! \d )                         # but no date
-""", re.I | re.VERBOSE)
+    ^ (?: [ \t]{0,12} (?:[-*+]|\d{1,3}[.)]) )?   # the start of a line or list item
+    [ \t*_]{0,12} (?: (?:hi|hey) [ \t]+ )?       # emphasis and a greeting
+    ezra [,:] \s+ (?! \d )                       # his name, set off, and no date after it
+""", re.I | re.M | re.VERBOSE)
 NUMBERED_REF_RX = re.compile(r"#\d+|/(?:pull|issues|merge_requests)/\d+")
 
 REASON = (
@@ -139,8 +141,6 @@ REASON = (
 
 def user_wait(prose, wait_rx):
     """The first phrase saying that something waits on the user, or None. Negated ones pass."""
-    if TO_EZRA_RX.match(prose):
-        wait_rx = WAIT_RX
     for match in wait_rx.finditer(prose):
         if NEGATED_END_RX.search(match.group(0)):
             continue
@@ -161,6 +161,8 @@ def find_unspecified(text, wait_rx=WAIT_RX):
     later list item that names a PR or issue is judged with it too.
     """
     prose_all = QUOTED_RX.sub(" ", strip_code(TYPED_CODE_RX.sub(r"\1" + TYPED, text)))
+    if TO_EZRA_RX.search(prose_all):
+        wait_rx = WAIT_RX
     items = []
     lead = None
     chunk = ""

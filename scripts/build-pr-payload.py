@@ -59,6 +59,7 @@ from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
+from same_issue_prs import same_issue_notes  # noqa: E402
 import copied_check_runs  # noqa: E402
 import crossref_drift  # noqa: E402
 import preview_deploy  # noqa: E402
@@ -692,6 +693,8 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str, mwr: bool = False
     if mwr:  # one read per workflow file, which only `--mwr` needs
         payload["ci_workflows"] = fetch_ci_workflows(owner_repo, pr_raw["base"]["sha"], token)
     payload["merge_blockers"] = fetch_merge_blockers(owner_repo, pr_number, token)
+    payload["same_issue_prs"] = same_issue_notes(
+        owner_repo, pr_number, lambda path: rest_get_unpaged(path, token))
     payload["preview_deploy"] = fetch_preview_deploy(owner_repo, pr_number, token, pr_raw["head"]["sha"])
     return payload
 
@@ -739,18 +742,23 @@ def fetch_preview_deploy(owner_repo: str, pr_number: int, token: str, head: Opti
     return {"status": result.status, "stamp": result.stamp()}
 
 
+def rest_get_unpaged(path: str, token: str) -> Any:
+    """Read *path* without its query string, as rest_get adds its own paging.
+
+    The one query dropped that is not paging is `state=open`, GitHub's default
+    for a list of pull requests.
+    """
+    return rest_get("/" + path.split("?", 1)[0], token)
+
+
 def fetch_merge_blockers(owner_repo: str, pr_number: int, token: str) -> Any:
     """Open prerequisites for check_merge_blockers (ai-config#6398).
 
     A failed read is recorded as {"error": ...}, so the checker refuses the
     payload rather than reading an empty list as "no prerequisites".
     """
-    def get_json(path: str) -> Any:
-        # rest_get adds its own per_page and page parameters.
-        return rest_get("/" + path.split("?", 1)[0], token)
-
     try:
-        return find_open_blockers(owner_repo, pr_number, get_json)
+        return find_open_blockers(owner_repo, pr_number, lambda path: rest_get_unpaged(path, token))
     except MergeBlockersError as exc:
         return {"error": str(exc)}
 

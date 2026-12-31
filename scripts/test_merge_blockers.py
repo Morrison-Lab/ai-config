@@ -290,6 +290,49 @@ check("gate: a list read is paginated and its pages flattened",
       pages == [{"a": 1}, {"a": 2}] and "--paginate" in run.call_args[0][0])
 
 
+# --- other open PRs on the same issue (ai-config#7863) ---
+def pull(number, title="t", body=""):
+    return {"number": number, "title": title, "body": body}
+
+
+def notes(*others, body="Closes #5", payload=None, live=None):
+    pulls = [pull(100, body=body), *others]
+    checker._FETCHER = PayloadFetcher(payload) if payload is not None else None
+    getter = live or routes_getter({f"repos/{REPO}/pulls": pulls})
+    try:
+        with patch.object(checker, "_gh_api_json", side_effect=getter):
+            return checker.same_issue_pr_notes(FakePR())
+    finally:
+        checker._FETCHER = None
+
+
+found = notes(pull(7, body="Refs #5"), pull(8, title="Part 2 of #5"), pull(9, body="Refs #6"))
+check("same issue: another open PR naming the closed issue is noted, by body or title",
+      len(found) == 2 and f"{REPO}#7 " in found[0] and f"{REPO}#8 " in found[1])
+check("same issue: every message is a note, so none blocks",
+      all(note.startswith("NOTE: ") for note in found))
+check("same issue: the PR itself is not listed, and one that closes nothing has none",
+      notes() == [] and notes(pull(7, body="Refs #5"), body="Refs #5") == [])
+check("same issue: the same number in another repository is a different issue",
+      notes(pull(7, body="Refs other/repo#5")) == [])
+check("same issue: a PR with an empty body is read as naming nothing",
+      notes(pull(7, body=None)) == [])
+check("same issue: a number inside a code block is not a mention",
+      notes(pull(7, body="```\n#5\n```")) == [])
+check("same issue: a payload's notes are passed on, and an empty list is clear",
+      notes(payload={"same_issue_prs": ["NOTE: x"]}) == ["NOTE: x"]
+      and notes(payload={"same_issue_prs": []}) == [])
+check("same issue: a payload message can never block",
+      notes(payload={"same_issue_prs": ["x"]}) == ["NOTE: x"])
+for case, unread in (
+        ("a payload built before the check says it did not look", notes(payload={})),
+        ("a malformed payload value says it did not look", notes(payload={"same_issue_prs": [5]})),
+        ("a failed read is a note, not a pass", notes(live=routes_getter({}))),
+        ("a list without this PR is a note, not a pass",
+         notes(live=routes_getter({f"repos/{REPO}/pulls": []})))):
+    check(f"same issue: {case}", len(unread) == 1 and "were not looked for" in unread[0])
+
+
 # --- build-pr-payload ---
 def fake_rest_get(path, token, envelope=None):
     # rest_get appends per_page itself, so the builder must strip the query.
@@ -306,6 +349,35 @@ with patch.object(builder, "rest_get", side_effect=RuntimeError("HTTP 502")):
     recorded = builder.fetch_merge_blockers(REPO, 100, "t")
 check("builder: a failed read is recorded as an error, not as no prerequisites",
       isinstance(recorded, dict) and "HTTP 502" in recorded.get("error", ""))
+
+
+def built_notes(open_pulls):
+    """The same-issue notes fetch_payload records for PR 7, given the open-PR read."""
+    def rest_get(path, token, envelope=None):
+        if path == f"/repos/{REPO}/pulls/7":
+            return {"number": 7, "state": "open", "changed_files": 0, "commits": 0,
+                    "head": {"sha": "a" * 40, "ref": "h"}, "base": {"sha": "b" * 40, "ref": "main"}}
+        if path == f"/repos/{REPO}/pulls":  # exact, so an unstripped query finds no pull request
+            return open_pulls()
+        return [] if envelope or not path.startswith(f"/repos/{REPO}/compare/") else {}
+
+    with patch.object(builder, "rest_get", side_effect=rest_get), \
+            patch.object(builder, "fetch_actions_runs", return_value={}), \
+            patch.object(builder, "fetch_review_threads", return_value=[]):
+        return builder.fetch_payload(REPO, 7, "t")["same_issue_prs"]
+
+
+def failed_read():
+    raise RuntimeError("HTTP 502")
+
+
+recorded = built_notes(lambda: [{"number": 7, "title": "", "body": "Closes #5"},
+                                {"number": 8, "title": "Part of #5", "body": ""}])
+check("builder: the payload records another open PR on the same issue",
+      len(recorded) == 1 and f"{REPO}#8" in recorded[0])
+recorded = built_notes(failed_read)
+check("builder: a failed read of the open PRs is recorded as a note",
+      len(recorded) == 1 and "were not looked for" in recorded[0] and "HTTP 502" in recorded[0])
 
 print(f"\n{passes} passed, {failures} failed")
 sys.exit(1 if failures else 0)

@@ -12,6 +12,8 @@ A memory entry or a planned hook does not keep it.
 Build and merge the mechanism first, or state the fact without the promise.
 `hooks/no-unenforced-promise.py` denies a hearthbot message that breaks this (Ezra, 2026-11-26: "why haven't you written a check", after the coordinator sent "From now on, I'll check every PR for conflicts";
 ai-config#6157).
+A session that loaded no hooks gets no such refusal.
+There, drop the promise and state the fact, unless the mechanism the message names already exists in the repo.
 
 Every promise or commitment names its accountability mechanism, in the same message (Ezra, 2026-12-04, `cai`: "whenever you make a promise or commitment, always name your accountability mechanism").
 A standing promise is covered by the hook above.

@@ -15,8 +15,9 @@ The script reads a line only when it holds both of these:
   such version as" right before it.
 
 A denial of anything else on the line is not read, so "in `acme/tool@v4`, the
-`token` input does not exist" looks nothing up. Neither is a version that is said
-to be missing from a place, as in "`tool==1.2` does not exist in the lockfile".
+`token` input does not exist" looks nothing up. The denial must also end its
+clause: "`tool==1.2` does not exist in the lockfile" or "... before 2020" says
+something narrower, which no registry can refute.
 
 It looks each denied version up and prints one of these:
 
@@ -25,7 +26,8 @@ It looks each denied version up and prints one of these:
 * UNKNOWN: the lookup failed, so look it up another way.
 
 A claim written any other way is not read, so a clean run does not say that a
-review denies no version. Look those up by hand, a model id included. The pattern comes from `suppressions.json` in
+review denies no version. Look those up by hand, a model id included.
+The pattern comes from `suppressions.json` in
 https://github.com/tag1consulting/claude-comprehensive-review (MIT).
 
 Usage:
@@ -66,10 +68,14 @@ ABSENT = (
 STALE = (
     r"not\s+the\s+(?:latest|newest)|not\s+the\s+current\s+(?:version|release|tag)"
     r"|out-?dated")
+# What may follow a denial: a noun, "yet", and then the end of the clause.
+CLAUSE_END = (
+    r"(?:\s+(?:version|release|tag|one|yet))*"
+    r"(?=\s*(?:$|[^\w\s`(]|(?:and|but|so)\b))")
 DENIALS = (
     re.compile(
         rf"{SPAN}:?(?:\s+(?:version|release|tag|is|was|has))*\s+"
-        rf"(?:(?P<absent>{ABSENT})|{STALE})\b(?!\s+(?:in|at|from|under)\b)", re.I),
+        rf"(?:(?P<absent>{ABSENT})|{STALE})\b{CLAUSE_END}", re.I),
     re.compile(
         rf"\b(?P<absent>no\s+such\s+(?:version|release|tag))\s+(?:as\s+)?{SPAN}", re.I),
 )
@@ -165,7 +171,9 @@ def judge(claim: re.Match, says_absent: bool) -> tuple[str, str]:
 
 def denied(line: str) -> list[re.Match]:
     """Each denial of a version on the line; group "absent" holds "does not exist"."""
-    return [claim for pattern in DENIALS for claim in pattern.finditer(line)]
+    claims = [claim for pattern in DENIALS for claim in pattern.finditer(line)]
+    # "No such version as X does not exist" matches both patterns.
+    return list({claim.start("span"): claim for claim in claims}.values())
 
 
 def check(report: str):

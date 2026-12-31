@@ -28,7 +28,7 @@ A reviewer's knowledge ends at its training cutoff, so a release, tag, package v
 Before posting a finding that a version does not exist, or is not the latest, look it up in its registry or forge (the repository's releases or tags, PyPI, npm, the vendor's model list) at review time.
 Post the finding only when the lookup confirms it (the version is absent, or a newer one is listed), and quote the lookup's answer in the finding.
 `python3 scripts/check-version-claims.py <review>` does the lookup for a version written in a code span as `owner/repo@v4` (GitHub), `name==1.2.3` (PyPI) or `name@1.2.3` (npm), and exits 1 when the registry refutes the finding.
-Look up any other form, such as a model id, by hand.
+It reads only a denial that ends its clause, so look up any other wording, and any other form such as a model id, by hand.
 (Pattern from the `suppressions.json` of [tag1consulting/claude-comprehensive-review](https://github.com/tag1consulting/claude-comprehensive-review), MIT, which drops such a finding only after the same lookup.)
 
 ## Companion norm

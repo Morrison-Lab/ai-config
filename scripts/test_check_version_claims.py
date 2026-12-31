@@ -55,6 +55,8 @@ class Claims(unittest.TestCase):
                     "There is no such version as `tool==2.9.0`.",
                     "`tool==2.9.0`: no such release",
                     "`acme/tool@v7` has not been released.",
+                    "**`acme/tool@v7` does not exist** (blocking)",
+                    "| `acme/tool@v7` does not exist | line 3 |",
                     "`tool==2.9.0` was never published.",
                     "`@org/tool@3.0.0` is not a real release.")
 
@@ -98,8 +100,19 @@ class Claims(unittest.TestCase):
                     "The option does not exist in `tool==2.9.0`.",
                     "`acme/tool@v7` reads a file that does not exist.",
                     "`tool==2.9.0` does not exist in the lockfile.",
+                    "`tool==2.9.0` did not exist before 2020.",
+                    "`acme/tool@v7` does not exist on main.",
                     "`acme/tool@v7` is not the current problem.",
                     "The docs are outdated; `acme/tool@v7` is fine.")
+
+    def test_one_version_is_reported_once(self):
+        self.expect("CONFIRMED", "No such version as `tool==9.9` does not exist.")
+
+    def test_no_newest_version_is_unknown(self):
+        page = {"https://pypi.org/pypi/tool/json": {"releases": {"2.9.0": []}}}
+        with patch.object(subject, "fetch_json", page.get):
+            found = list(subject.check("`tool==2.9.0` is outdated."))
+        self.assertEqual("UNKNOWN", found[0][2])
 
     def test_a_failed_lookup_is_unknown(self):
         failure = subprocess.CalledProcessError(128, "git", stderr="no route")

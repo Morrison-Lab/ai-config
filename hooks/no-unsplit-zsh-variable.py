@@ -23,6 +23,8 @@ The hook cannot tell a list from one value with a space in it, such as a path.
 Deliberate limits:
   - A `for` over a variable the command does not set passes: it may be an array.
   - A `for` over several words passes, since a space in one of them may be meant.
+  - A word that holds more than the variable, such as `$dir/*.md`, passes:
+    the variable there is most often one folder.
   - `set` and `for` after `time`, `!` or an assignment are not seen.
   - `emulate sh` and `setopt shwordsplit`, which make zsh split, are not read.
     `${=name}` works there too, so the command is denied and can still be met.

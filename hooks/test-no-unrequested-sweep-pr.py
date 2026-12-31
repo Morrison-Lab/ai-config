@@ -12,6 +12,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath
 from card_answer_fixtures import card, dequeued, relayed_tap, tap  # noqa: E402
 
 MCP = "mcp__github__create_pull_request"
+# A test run inside a project thread must not take on that thread's handling.
+TERMINAL = {k: v for k, v in os.environ.items()
+            if k not in ("CLAUDE_CODE_PROJECTS_SESSION", "CLAUDE_CODE_ENTRYPOINT")}
 LIMIT = 10  # the hook's default: the 11th PR on one ask is denied
 
 
@@ -54,12 +57,31 @@ def denies(records, tool=MCP, tool_input=None, env=None, path=None):
         path = fh.name
     payload = {"tool_name": tool, "tool_input": tool_input or {"title": "next"}, "transcript_path": path}
     p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), capture_output=True,
-                       text=True, timeout=20, env={**os.environ, **(env or {})})
+                       text=True, encoding="utf-8", errors="replace", timeout=20, env={**TERMINAL, **(env or {})})
     assert p.returncode == 0, p.stderr
     out = json.loads(p.stdout)["hookSpecificOutput"] if p.stdout.strip() else {}
     assert "permissionDecision" not in out, "the cap warns and never denies (ai-config#6072)"
     return bool(out.get("additionalContext"))
 
+
+def in_project_thread(transcript=(), ledger=None):
+    """What the hook answers in a claude.ai project thread, whose calls only a ledger records."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "transcript.jsonl")
+        for name, records in ((path, transcript), (os.path.join(tmp, "s1.jsonl"), ledger)):
+            if records is not None:
+                with open(name, "w", encoding="utf-8") as fh:
+                    fh.writelines(json.dumps(r) + "\n" for r in records)
+        payload = {"session_id": "s1", "transcript_path": path, "tool_name": MCP, "tool_input": {"title": "next"}}
+        p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=20,
+                           env={**os.environ, "CLAUDE_CODE_PROJECTS_SESSION": "1", "AI_CONFIG_LEDGER_DIR": tmp})
+    out = json.loads(p.stdout)["hookSpecificOutput"] if p.stdout.strip() else {}
+    return out.get("permissionDecision") or ("warn" if out.get("additionalContext") else "pass")
+
+
+# All that the transcript file of a project thread was seen to hold.
+PR_LINK = {"type": "pr-link", "prNumber": 1}
 
 ASK = wake("add a check that flags British spellings")
 PR_EVENT = user('<wake reason="external-event"><event source="github">CI passed</event></wake>')
@@ -135,11 +157,23 @@ CASES = [
 ]
 
 
+PROJECT_CASES = [
+    ("an 11th PR in the ledger warns", {"ledger": [ASK] + prs(LIMIT)}, "warn"),
+    ("a 10th PR in the ledger passes", {"ledger": [ASK] + prs(LIMIT - 1)}, "pass"),
+    ("bookkeeping records do not hide the ledger",
+     {"transcript": [PR_LINK], "ledger": [ASK] + prs(LIMIT)}, "warn"),
+    ("no file at all passes", {"transcript": None}, "pass"),
+]
+
+
 def main():
     failures = [label for label, records, want, kw in CASES if denies(records, **kw) != want]
+    failures += [f"project thread: {label}" for label, files, want in PROJECT_CASES
+                 if in_project_thread(**files) != want]
     for label in failures:
         print(f"FAIL: {label}")
-    print(f"{len(CASES) - len(failures)}/{len(CASES)} passed")
+    total = len(CASES) + len(PROJECT_CASES)
+    print(f"{total - len(failures)}/{total} passed")
     return 1 if failures else 0
 
 

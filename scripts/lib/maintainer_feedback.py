@@ -126,19 +126,50 @@ def maintainer_logins() -> Set[str]:
     return {x.strip().lower() for x in raw.split(",") if x.strip()}
 
 
+def _words(line):
+    """The letters and digits of one line, so no mark, space or case matters.
+    A code-fence line holds none: "```suggestion" says nothing."""
+    text = line.lstrip("> \t")
+    return "" if text.startswith(("```", "~~~")) else "".join(re.findall(r"[^\W_]+", text.lower()))
+
+
+def _own_lines(item):
+    """The lines of `item` that hold words, without the lines it quotes from
+    someone else, unless it holds nothing but quotes."""
+    lines = [line.strip() for line in item.splitlines() if _words(line)]
+    return [line for line in lines if not line.startswith(">")] or lines
+
+
+def _answers(reply, item):
+    """True when `reply` block-quotes (`> `) the words of a line of `item`, or
+    12 or more characters of them, so that one shared word does not count. An
+    item with no words ("??") cannot be quoted, so any reply answers it. The
+    quote says which item the reply answers, so this reads the text and not the
+    rendered Markdown: a `> ` line inside a code block names the item too."""
+    lines = [_words(line) for line in _own_lines(item)]
+    quoted = [_words(line) for line in reply.splitlines()
+              if line.lstrip().startswith(">")]
+    return not lines or any(
+        q in lines or len(q) >= 12 and any(q in line for line in lines)
+        for q in quoted)
+
+
 def unread_maintainer_feedback(pr_data: Dict[str, Any]) -> List[str]:
     """Descriptions of maintainer items that no agent reply has answered yet.
 
     Input: the PR as `gh pr view --json` returns it, plus `reviewComments`
     (`pulls/<n>/comments` entries with `createdAt`, `author`, `body`).
-    Output: one `"<kind> by <login> at <timestamp>"` string per item, empty
-    when none.
+    Output: one `"<kind> by <login> at <timestamp>, opening "> <line>""`
+    string per item, empty when none.
 
-    An item is answered only by a later agent reply: an item under a
-    maintainer login whose body carries the agent footer (`AGENT_REPLY_RE`)
-    and is not itself a head review. A push answers nothing, since a merge of
-    the base branch is a push too (ai-config#5577; the rule before was "newer
-    than the head commit", ai-config#4611).
+    An item is answered only by a later agent reply that quotes a line of it:
+    an item under a maintainer login whose body carries the agent footer
+    (`AGENT_REPLY_RE`) and is not itself a head review. Before ai-config#5587
+    any later agent post answered every item, a note about CI included. One
+    quoted line answers the whole item, so whether each point in it was met is
+    still for the reader. A push answers nothing, since a merge of the base
+    branch is a push too (ai-config#5577; the rule before was "newer than the
+    head commit", ai-config#4611).
 
     Skipped as not feedback: a blank body (an Approve click with no text), a
     body with the agent-disclosure marker, a bare grant or approval, and an
@@ -162,17 +193,16 @@ def unread_maintainer_feedback(pr_data: Dict[str, Any]) -> List[str]:
         login = ((author or {}).get("login") or "").lower().removesuffix("[bot]")
         if login in logins:
             mine.append((kind, login, when or "", body or ""))
-    last_reply = max(
-        (when for _, _, when, body in mine
-         if AGENT_REPLY_RE.search(body) and not REVIEW_COMMENT_RE.search(body)),
-        default="")
+    replies = [(when, body) for _, _, when, body in mine
+               if AGENT_REPLY_RE.search(body) and not REVIEW_COMMENT_RE.search(body)]
     found = []
     for kind, login, when, body in mine:
-        if when < last_reply:
+        if any(sent > when and _answers(reply, body) for sent, reply in replies):
             continue
         text = body.strip()
         if not text or AGENT_AUTHORSHIP_RE.search(body) or EXEMPT_RE.fullmatch(text) \
                 or REVIEW_COMMENT_RE.search(body):
             continue
-        found.append(f"{kind} by {login} at {when}")
+        opening = (_own_lines(text) or [text])[0].lstrip("> ")[:80]
+        found.append(f'{kind} by {login} at {when}, opening "> {opening}"')
     return found

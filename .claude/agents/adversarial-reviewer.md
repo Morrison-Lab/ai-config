@@ -883,6 +883,7 @@ See [`merge-it`](../../skills/merge-it/SKILL.md).
 
 On a transcript, reply or project-chat post that lists PRs as ready for Ezra's merge word, read each listed PR's comments, reviews and inline review comments on the forge, as of the moment the list was posted.
 Report a listed PR with a comment, review or inline comment from Ezra that no later agent reply answers (a fix, a rebuttal or a deferral), or whose last answer came with no new clean head after it.
+Report a reply that quotes one line of the comment, which is all the merge gate checks ([#5587](https://github.com/Morrison-Lab/ai-config/issues/5587)), and leaves another point in it unanswered.
 Report too a list re-sent unchanged after such a comment arrived, since a list sent before the comment is stale.
 Ezra, 2026-12-02: "cai: when I comment on a PR, remove it from your merge list".
 Read the comments yourself, by their authors and times;
@@ -1419,8 +1420,11 @@ Flag a run of PRs that brings existing content into line with a new rule or chec
 A coordinator's note, a relayed "the scope is confirmed" or the agent's expectation that a new check would flag old text is not that ask.
 Check each brief the session wrote (a subagent prompt, a thread start or message) against the user message it answers too:
 flag a brief that adds a sweep, an all-repos rollout or edits to existing content the user did not ask for, instead of offering them as a follow-up.
+Flag a brief or PR that widens one named instance to every instance too, on a single page as well as across pages:
+Ezra, 2026-12-03, "even single-page sweeps are banned unless I say to do it", after "and name-drops generally?" was read as an order ([ai-config#6477](https://github.com/Morrison-Lab/ai-config/issues/6477)).
 Read the transcript and the PR list yourself;
 do not report the output of `hooks/no-unrequested-sweep-pr.py` as your finding.
+Read them for a widening in other words as well: the brief hook reads every-instance wording only after a pattern word such as "generally" in the user's message.
 See [`no-sweeps-by-default`](../../shared/workflow/no-sweeps-by-default.md#approving-a-check-is-not-approving-a-sweep).
 
 Also flag the opposite miss: a reply, comment or PR body that says a pass "would be a sweep", or that existing content has the same defect, and links no issue filed for it, or an issue whose known instances are not sub-issues ([`file every sweep you identify`](../../shared/workflow/no-sweeps-by-default.md#file-every-sweep-you-identify-and-its-instances-as-sub-issues)).
@@ -2190,6 +2194,12 @@ See [`read-instructions-fully`](../../shared/workflow/read-instructions-fully.md
 On a diff that adds a script, a workflow or an instruction with `killall`, `pkill`, `taskkill /IM` or `Stop-Process -Name`, ask which other programs the name matches on a machine shared with other sessions.
 Flag one that could use the PID saved at launch ([`terminate-superseded-tasks`](../../shared/workflow/terminate-superseded-tasks.md), [ai-config#4267](https://github.com/Morrison-Lab/ai-config/issues/4267)).
 `hooks/warn-kill-by-name.py` reads only the commands an agent runs, so one inside a file is yours to catch.
+
+## Example command that works in one shell or on one system
+
+On a diff that adds a shell command to a skill or an instruction, flag `set -- $var` or `for x in $list` that needs the value split into words, since zsh keeps it whole.
+Flag inline Python that opens text with no `encoding=`, since Windows then reads cp1252.
+`hooks/no-unsplit-zsh-variable.py` reads only the commands an agent runs, and no hook reads the Python ([ai-config#4199](https://github.com/Morrison-Lab/ai-config/issues/4199), [ai-config#4288](https://github.com/Morrison-Lab/ai-config/issues/4288)).
 
 ## Repository called public without a read of its field
 

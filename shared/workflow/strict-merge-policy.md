@@ -22,7 +22,7 @@ Merging a Pull Request or Merge Request is strictly controlled across all agents
   Report it as blocked on review, not as merge-ready.
 - **A user's comment on a PR takes it off the merge list.**
   Ezra, 2026-12-01: "when I comment on a PR, remove it from your merge list for me".
-  A PR the user has commented on, in a comment, review or inline comment with no later agent reply, is not ready, whatever its earlier clean head said.
+  A PR the user has commented on, in a comment, review or inline comment with no later agent reply that quotes it, is not ready, whatever its earlier clean head said.
   The project chat drops it from the merge list it shows the user, and the owner thread answers the comment (a fix, a rebuttal or a deferral, each in a reply), then sends the new clean head, which puts the PR back.
   `check-pr-fully-clean.py` fails such a PR through `scripts/lib/maintainer_feedback.py`, the merge gate denies it, and `hooks/no-unfetched-pr-state-claim.py` refuses a "ready" claim whose checker run showed the unanswered comment.
   In a cloud container the maintainer logins include the login the container's token acts as, since the user comments from that account there ([ai-config#6321](https://github.com/Morrison-Lab/ai-config/issues/6321)).

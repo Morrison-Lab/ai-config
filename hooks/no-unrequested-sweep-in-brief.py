@@ -38,6 +38,25 @@ user_bodies() from remind-plain-english-merge-word.py, so a coordinator <note>
 never counts; a verified decision-card tap mentioning a sweep or all repos
 grants both. No agent-side bypass: brief the asked step and offer the rest.
 Fails open on a missing transcript, a missing helper or parse trouble.
+
+WARNS, and never denies, when the user's latest message holds a pattern word
+("generally", "whenever", "similarly", "going forward", "from now on",
+"always") and the brief has a content-edit verb or "link" in a clause with
+"every name", "all mentions", "the rest of the page" or the like
+(scripts/lib/instance_breadth.py). Ezra asked "and name-drops generally?" and
+two PRs linked names on every lds page; he then banned "even single-page
+sweeps" (2026-12-03, ai-config#6477). Why not deny: this part does not tell an
+order from a description, or read whether the user asked for the pass, because
+each attempt to parse that misread another sentence (ai-config#7861). So it
+also warns on "add a check that flags every use", and the message says that is
+fine. An all-repos or sweep ask from the user silences it.
+
+WARNS instead in a claude.ai project thread, which keeps no transcript
+(ai-config#7768). Why not deny: the record of the thread's calls that stands in
+for one (scripts/lib/call_ledger.py) can miss a message that arrived while a
+turn was running, so the user's ask may be absent from it. The session can also
+write that record, so it must not decide what is allowed; here it only leaves
+out a needless warning.
 """
 import importlib.util
 import json
@@ -48,7 +67,10 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 import card_answer  # noqa: E402
+from call_ledger import evidence_path  # noqa: E402
+from instance_breadth import EVERY_INSTANCE  # noqa: E402
 from notes_repos import NOTES_REPOS  # noqa: E402
+from transcript_meta import transcript_readable  # noqa: E402
 
 BRIEF_TOOLS = re.compile(
     r"^(?:Agent|Task|SendMessage|mcp__hearthbot__start_thread|mcp__hearthbot__message_thread"
@@ -67,6 +89,11 @@ NOTES_REPO = re.compile(rf"\b(?:{'|'.join(sorted(NOTES_REPOS))})\b", re.I)
 EDIT_VERB = re.compile(
     r"\b(?:label|relabel|fix|convert|update|rewrite|apply|backfill|migrate|rename|replace"
     r"|roll|bring|edit|change|add|enable|install|wire|clean|sweep)\w*\b", re.I)
+# Only the every-instance warning counts "link" as an edit, so the denials keep their reach.
+LINK_VERB = re.compile(r"\blink\b", re.I)
+# A question or a standing rule about a pattern: it names a kind of thing, not a pass over it.
+PATTERN_ASK = re.compile(
+    r"\b(?:generally|in\s+general|whenever|similarly|going\s+forward|from\s+now\s+on|always)\b", re.I)
 # A clause about PRs, CI or hooks is driving infrastructure, not editing content.
 INFRA = re.compile(r"\bPRs?\b|\bCI\b|\bpull\s+requests?\b|\bmerg\w*|\bhooks?\b|\bbranch(?:es)?\b", re.I)
 NEGATED = re.compile(r"\b(?:don'?t|do\s+not|never|no|not|stop|without|isn'?t|must\s+not)\b(?!-)", re.I)
@@ -104,6 +131,25 @@ REASON = (
     "asked for, and put the wider work in the brief as something to offer the user as a follow-up. "
     "Rewording the same sweep to dodge this check is the same failure. See "
     "shared/workflow/no-sweeps-by-default.md."
+)
+
+BLIND = (
+    "[hook: no-unrequested-sweep-in-brief] This brief says \"{hit}\", and this project thread has no "
+    "transcript or record in which to look for the user's ask. Brief that breadth only if the "
+    "user's own message asked for it; otherwise brief the asked step and offer the rest. See "
+    "shared/workflow/no-sweeps-by-default.md."
+)
+EVERY = (
+    "[hook: no-unrequested-sweep-in-brief] The user's latest message asks about a pattern or states a "
+    "rule (\"generally\", \"whenever\"), and this brief says \"{hit}\". Such a message asks for a rule, "
+    "not for an edit of every instance, even on one page (Ezra, 2026-12-03: \"even single-page sweeps "
+    "are banned unless I say to do it\"). Go on if the user's own words ask for that edit, or if the "
+    "phrase only says what a check reads. Otherwise brief the one instance they named and offer the "
+    "rest. See shared/workflow/no-sweeps-by-default.md."
+)
+UNRECORDED = (
+    " This is a warning because a project thread keeps no transcript, and its record can miss a "
+    "message that came while you were working: go on only if the user's own message asked for it."
 )
 
 
@@ -192,6 +238,18 @@ def widening(text):
     return None
 
 
+def every_instance(text):
+    """The first phrase in a brief that puts an edit verb beside every instance, or None."""
+    for sentence in SENTENCE.findall(text):
+        if sentence.rstrip().endswith("?"):
+            continue
+        for clause in CLAUSE.split(sentence):
+            hit = live(clause, EVERY_INSTANCE)
+            if hit and not OFFER.search(clause) and (EDIT_VERB.search(clause) or LINK_VERB.search(clause)):
+                return hit.group(0)
+    return None
+
+
 def user_grants(text, typed):
     """The kinds of breadth the user's words ask for: a subset of {"sweep", "scope"}."""
     text = typed(text)
@@ -223,7 +281,7 @@ def prompt_text(content):
 
 
 def granted(transcript_path, user_bodies, typed):
-    """The kinds of breadth the user's words since their latest message ask for."""
+    """The kinds of breadth the user's latest message asks for, plus "pattern" if it holds a pattern word."""
     cards_pending, cards, grant, seen = {}, {}, set(), set()
     with open(transcript_path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
@@ -248,42 +306,54 @@ def granted(transcript_path, user_bodies, typed):
                 continue
             seen.update(b.strip() for b in bodies)
             grant = set().union(*(user_grants(b, typed) for b in bodies))
+            if any(PATTERN_ASK.search(typed(b)) for b in bodies):
+                grant.add("pattern")
             if any(CARD_BROAD.search(t) for t in taps):
                 grant |= {"sweep", "scope"}
     return grant
 
 
 def decide(payload):
+    """(reason, whether to deny) for a brief that widens the ask, else None."""
     if not BRIEF_TOOLS.match(payload.get("tool_name") or ""):
         return None
     tool_input = payload.get("tool_input")
     # A read-only reviewer edits nothing, so its brief cannot order a sweep (ai-config#6842).
     if isinstance(tool_input, dict) and tool_input.get("subagent_type") in REVIEWERS:
         return None
-    hit = widening("\n".join(strings(tool_input)))
-    if not hit:
+    text = "\n".join(strings(tool_input))
+    hit, instance = widening(text), every_instance(text)
+    if not hit and not instance:
         return None
-    path = payload.get("transcript_path") or payload.get("transcriptPath")
-    if not isinstance(path, str) or not os.path.isfile(path):
+    transcript = payload.get("transcript_path") or payload.get("transcriptPath")
+    path = evidence_path({**payload, "transcript_path": transcript})
+    if path is None:
+        # An every-instance phrase matters only after a pattern word, which nothing here can show.
+        return (BLIND.format(hit=hit[1]), False) if hit else None
+    if not os.path.isfile(path):
         return None
-    kind, phrase = hit
-    user_bodies, typed = load_helpers()
-    if kind in granted(path, user_bodies, typed):
-        return None
-    return REASON.format(hit=phrase)
+    grant = granted(path, *load_helpers())
+    if hit and hit[0] not in grant:
+        reason = REASON.format(hit=hit[1])
+        if transcript_readable(transcript):
+            return reason, True
+        return reason + UNRECORDED, False
+    if instance and grant == {"pattern"}:
+        return EVERY.format(hit=instance), False
+    return None
 
 
 def main():
     try:
         payload = json.load(sys.stdin)
-        reason = decide(payload) if isinstance(payload, dict) else None
+        found = decide(payload) if isinstance(payload, dict) else None
     except Exception:
         return 0
-    if reason:
-        print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
-            "permissionDecisionReason": reason}}))
+    if found:
+        reason, deny = found
+        answer = ({"permissionDecision": "deny", "permissionDecisionReason": reason} if deny
+                  else {"additionalContext": reason})
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", **answer}}))
     return 0
 
 

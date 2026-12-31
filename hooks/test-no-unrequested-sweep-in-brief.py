@@ -12,6 +12,9 @@ HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
 THREAD = "mcp__hearthbot__start_thread"
 WIDE = ("Move the ids equation-label check into gha. Also label every unlabeled equation "
         "in all the notes repos and roll the check out everywhere.")
+# A test run inside a project thread must not take on that thread's handling.
+TERMINAL = {k: v for k, v in os.environ.items()
+            if k not in ("CLAUDE_CODE_PROJECTS_SESSION", "CLAUDE_CODE_ENTRYPOINT")}
 NARROW = "Move the ids equation-label check into gha, and open the PR there."
 
 
@@ -43,11 +46,30 @@ def denies(records, brief, tool=THREAD, field="text", path=None):
         path = fh.name
     payload = {"tool_name": tool, "tool_input": {field: brief}, "transcript_path": path}
     p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), capture_output=True,
-                       text=True, timeout=20)
+                       text=True, encoding="utf-8", errors="replace", timeout=20, env=TERMINAL)
     assert p.returncode == 0, p.stderr
     out = json.loads(p.stdout)["hookSpecificOutput"] if p.stdout.strip() else {}
     return out.get("permissionDecision") == "deny"
 
+
+def in_project_thread(brief, transcript=(), ledger=None):
+    """What the hook answers in a claude.ai project thread, whose calls only a ledger records."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "transcript.jsonl")
+        for name, records in ((path, transcript), (os.path.join(tmp, "s1.jsonl"), ledger)):
+            if records is not None:
+                with open(name, "w", encoding="utf-8") as fh:
+                    fh.writelines(json.dumps(r) + "\n" for r in records)
+        payload = {"session_id": "s1", "transcript_path": path, "tool_name": THREAD, "tool_input": {"text": brief}}
+        p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=20,
+                           env={**os.environ, "CLAUDE_CODE_PROJECTS_SESSION": "1", "AI_CONFIG_LEDGER_DIR": tmp})
+    out = json.loads(p.stdout)["hookSpecificOutput"] if p.stdout.strip() else {}
+    return out.get("permissionDecision") or ("warn" if out.get("additionalContext") else "pass")
+
+
+# All that the transcript file of a project thread was seen to hold.
+PR_LINK = {"type": "pr-link", "prNumber": 1}
 
 DO_THAT = wake("do that")
 CASES = [
@@ -211,8 +233,57 @@ CASES = [
 ]
 
 
+GENERALLY = wake("and name-drops generally?")
+LINK_ALL = "Link every name on the page."
+# 2026-12-03: "and name-drops generally?" became a pass over every lds page (#6477).
+# In a terminal session, whose transcript the hook reads: a warning, never a denial.
+INSTANCE_CASES = [
+    ("a pattern question does not ask for every page", GENERALLY, "Link people's names on every lds page.", "warn"),
+    ("nor for one page", GENERALLY, LINK_ALL, "warn"),
+    ("nor for the rest of a page", GENERALLY, "Fix the link, then update the rest of the page.", "warn"),
+    ("nor for 'each of the' pages", GENERALLY, "Update each of the pages.", "warn"),
+    ("a whenever rule asks for no pass", wake("whenever you name a person, link them"), LINK_ALL, "warn"),
+    ("a second order warns", GENERALLY, "Update the check and also update every page.", "warn"),
+    ("a description of every page does not silence it",
+     wake("generally, the link on every page is broken"), "Link every name on every page.", "warn"),
+    ("without a pattern word it passes", DO_THAT, LINK_ALL, "pass"),
+    ("a user sweep word silences it", wake("generally? yes, sweep the page"), LINK_ALL, "pass"),
+    ("the named instance alone passes", GENERALLY, "Add a link to the name he pointed at.", "pass"),
+    ("the one other page passes", GENERALLY, "Change the figure caption on the other page.", "pass"),
+    ("reading every page passes", GENERALLY, "Read every page before you start.", "pass"),
+    ("an offer of the rest passes", GENERALLY, "Offer to edit the rest of the page.", "pass"),
+    ("a forbidden pass passes", GENERALLY, "Do not link every name.", "pass"),
+    ("a question passes", GENERALLY, "Should we link every name?", "pass"),
+    ("every reader of a page is not every page", GENERALLY,
+     "Update the link so it works for every reader of the page.", "pass"),
+    ("a sweep still denies", GENERALLY, "Sweep the page and link every name.", "deny"),
+]
+
+
+PROJECT_CASES = [
+    ("an unasked sweep warns", WIDE, {"ledger": [DO_THAT]}, "warn"),
+    ("an asked sweep passes", WIDE, {"ledger": [wake("sweep the notes repos for this")]}, "pass"),
+    ("the asked step alone passes", NARROW, {"ledger": [DO_THAT]}, "pass"),
+    ("every instance after a pattern question warns", LINK_ALL, {"ledger": [GENERALLY]}, "warn"),
+    ("every instance alone passes", LINK_ALL, {"ledger": [DO_THAT]}, "pass"),
+    ("bookkeeping records alone are not a transcript", WIDE, {"transcript": [PR_LINK]}, "warn"),
+    ("no file at all warns", WIDE, {"transcript": None}, "warn"),
+    ("a real transcript still denies", WIDE, {"transcript": [DO_THAT]}, "deny"),
+]
+
+
 def main():
     failed = 0
+    for name, brief, files, want in PROJECT_CASES:
+        got = in_project_thread(brief, **files)
+        if got != want:
+            failed += 1
+            print(f"FAIL: project thread: {name}: {got}, want {want}")
+    for name, record, brief, want in INSTANCE_CASES:
+        got = in_project_thread(brief, transcript=[record])
+        if got != want:
+            failed += 1
+            print(f"FAIL: every instance: {name}: {got}, want {want}")
     for name, records, brief, want, kw in CASES:
         got = denies(records, brief, **kw)
         if got != want:
@@ -229,7 +300,7 @@ def main():
             payload = {"tool_name": "Agent", "transcript_path": record,
                        "tool_input": {"prompt": WIDE, "subagent_type": agent}}
             p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), capture_output=True,
-                               text=True, encoding="utf-8", errors="replace", timeout=20)
+                               text=True, encoding="utf-8", errors="replace", timeout=20, env=TERMINAL)
             if ('"deny"' in p.stdout) != want:
                 failed += 1
                 print(f"FAIL: a brief for {agent}: want denied={want}")
@@ -237,7 +308,7 @@ def main():
     if p.returncode != 0 or p.stdout.strip():
         failed += 1
         print("FAIL: bad input must fail open")
-    total = len(CASES) + 4
+    total = len(CASES) + len(INSTANCE_CASES) + len(PROJECT_CASES) + 4
     print(f"{total - failed}/{total} passed")
     return 1 if failed else 0
 

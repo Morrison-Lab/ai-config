@@ -16,11 +16,12 @@ The condition is read from the command and its output. All of these must hold:
   - the search named two or more paths, and at least one path shows matches and
     at least one shows none
 
-It stays quiet for `-l`, `-L` and `-c`, which list files or counts. It does not
-see a path written as a wildcard, a variable or a git pathspec with `:` first, a
+It stays quiet for `-l`, `-c` and the `-L` of `grep`, which list files or counts.
+It does not see a path written as a wildcard, a variable or a git pathspec with `:` first, a
 search over one folder, or a command with anything after the `head`. It skips a
 search with a long option that is not in FLAGS and has no `=`, because the next
-word can be that option's value.
+word can be that option's value. It can miss a search with a value joined to a
+short option, as in `-tmd` or `-efoo`.
 
 Why not deny: it runs after the command, and cut output can be enough (https://github.com/Morrison-Lab/ai-config/issues/4804)
 Fails open.
@@ -53,6 +54,8 @@ FLAGS = re.compile(
 HEAD_COUNT = re.compile(r"(?:-n?|--lines=?)(\d+)")
 UNKNOWN = re.compile(r"[*?\[$`]|^[~:]")
 DEFAULT_HEAD = 10
+# What follows a path in a line of output. `-12-` marks a line of context.
+AFTER_PATH = re.compile(r"[/:]|-\d+-")
 
 
 def head_limit(argv):
@@ -94,7 +97,8 @@ def named_paths(words, program):
         elif options and word.startswith("-") and word != "-":
             pattern = bool(GIVES_PATTERN.fullmatch(word))
             long = word.startswith("--") and "=" not in word
-            if LISTS.fullmatch(word) or (long and not pattern and not FLAGS.fullmatch(word)):
+            follows_links = program == "rg" and word == "-L"
+            if (LISTS.fullmatch(word) and not follows_links) or (long and not pattern and not FLAGS.fullmatch(word)):
                 return [], []
             has_pattern = has_pattern or pattern
             index += bool(takes_value.fullmatch(word)) or (long and pattern)
@@ -113,7 +117,7 @@ def plain(path):
 def shows(path, line, words):
     """True when LINE is a match in PATH, with or without a ref of WORDS before it."""
     after_ref = [line[len(word) + 1:] for word in words if line.startswith(word + ":")]
-    return any(text.startswith(path) and text[len(path):len(path) + 1] in ("/", ":", "-")
+    return any(text.startswith(path) and AFTER_PATH.match(text, len(path))
                for text in [line, *after_ref])
 
 

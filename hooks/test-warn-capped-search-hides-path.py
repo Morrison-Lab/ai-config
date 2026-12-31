@@ -57,6 +57,10 @@ WARN = [
     ("git grep -n x shared memories | head -5", SHARED, "memories"),
     ("git -C repo grep -n x -- shared memories | head -5", SHARED, "memories"),
     ("grep -n x a.md b.md | head -5", lines("a.md:", 5), "b.md"),
+    ("grep -nC 9 x a.md b.md | head -5", "".join(f"a.md-{n}-y\n" for n in range(1, 6)), "b.md"),
+    ("rg -n -L x shared memories | head -5", SHARED, "memories"),
+    # A folder whose name starts with another one's name.
+    ("grep -rn x shared shared-old | head -5", lines("shared-old/a.md:", 5), "shared"),
 ]
 QUIET = [
     ("grep -rn x shared memories | head -20", SHARED),  # not cut
@@ -110,7 +114,7 @@ def main():
 
     for command, output, missing in WARN:
         status, out, err = call(command, output)
-        shown = next(p for p in ("shared", "_quarto-website.yml", "a.md") if p in output)
+        shown = next(p for p in ("shared-old", "shared", "_quarto-website.yml", "a.md") if p in output)
         shown = "shared/a.md" if " shared/a.md " in command else shown
         want = f"The lines come from {shown}, and none come from {missing}. "
         check(f"warn {command!r} {out} {err}", status == 0 and want in out)

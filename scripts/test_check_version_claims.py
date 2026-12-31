@@ -53,6 +53,8 @@ class Claims(unittest.TestCase):
                     "`acme/tool@v7` does not exist.",
                     "`acme/tool/sub/action@v7.0.0` doesn't exist yet",
                     "There is no such version as `tool==2.9.0`.",
+                    "`tool==2.9.0`: no such release",
+                    "`acme/tool@v7` has not been released.",
                     "`tool==2.9.0` was never published.",
                     "`@org/tool@3.0.0` is not a real release.")
 
@@ -89,6 +91,15 @@ class Claims(unittest.TestCase):
                     "The file does not exist.",
                     "`acme/tool@main` does not exist.",
                     "acme/tool@v7 does not exist, but it is not in a code span.")
+
+    def test_a_denial_of_something_else_is_not_about_the_version(self):
+        self.expect(None,
+                    "In `acme/tool@v4`, the `token` input does not exist.",
+                    "The option does not exist in `tool==2.9.0`.",
+                    "`acme/tool@v7` reads a file that does not exist.",
+                    "`tool==2.9.0` does not exist in the lockfile.",
+                    "`acme/tool@v7` is not the current problem.",
+                    "The docs are outdated; `acme/tool@v7` is fine.")
 
     def test_a_failed_lookup_is_unknown(self):
         failure = subprocess.CalledProcessError(128, "git", stderr="no route")

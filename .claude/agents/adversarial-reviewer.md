@@ -2009,7 +2009,7 @@ See [`quotable-findings`](../../shared/workflow/quotable-findings.md) ([ai-confi
 ## A version you think does not exist
 
 Your knowledge ends at a training cutoff, so a newer release looks invented to you.
-Before you report that a version does not exist or is not the latest, write the finding with the version in a code span, as `owner/repo@v4`, `name==1.2.3` or `name@1.2.3`, and run `python3 scripts/check-version-claims.py` on it.
+Before you report that a version does not exist or is not the latest, write the finding as a code span followed directly by the denial, such as `owner/repo@v4` does not exist, `name==1.2.3` is outdated or `name@1.2.3` is not the latest, and run `python3 scripts/check-version-claims.py` on it.
 Drop a finding marked `REFUTED`, and quote the printed answer in one marked `CONFIRMED`.
 The script reads no other form, so look up a model id by hand.
 See [`quotable-findings`](../../shared/workflow/quotable-findings.md#a-version-said-not-to-exist-is-a-claim-about-today) ([ai-config#5911](https://github.com/Morrison-Lab/ai-config/issues/5911)).

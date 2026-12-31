@@ -10,18 +10,22 @@ The script reads a line only when it holds both of these:
 * a version in a code span, in one of three forms:
   `owner/repo@v4` (a Git tag or branch on GitHub), `name==1.2.3` (PyPI), or
   `name@1.2.3` and `@scope/name@1.2.3` (npm);
-* words that deny it, such as "does not exist", "no such version", "outdated"
-  or "not the latest".
+* words that deny that version: "does not exist", "was never published", "is
+  outdated", "is not the latest" and the like right after the code span, or "no
+  such version as" right before it.
 
-The words deny the version just before them on the line, or the first one after
-them when none comes before. It looks that version up and prints one of these:
+A denial of anything else on the line is not read, so "in `acme/tool@v4`, the
+`token` input does not exist" looks nothing up. Neither is a version that is said
+to be missing from a place, as in "`tool==1.2` does not exist in the lockfile".
+
+It looks each denied version up and prints one of these:
 
 * REFUTED: the version exists, or is the newest one. Drop the finding.
 * CONFIRMED: quote the printed answer in the finding.
 * UNKNOWN: the lookup failed, so look it up another way.
 
-A version written any other way is not read, so a clean run does not say that a
-review denies no version. The pattern comes from `suppressions.json` in
+A claim written any other way is not read, so a clean run does not say that a
+review denies no version. Look those up by hand, a model id included. The pattern comes from `suppressions.json` in
 https://github.com/tag1consulting/claude-comprehensive-review (MIT).
 
 Usage:
@@ -47,20 +51,28 @@ from pathlib import Path
 TIMEOUT_SECONDS = 30
 
 VERSION = r"v?\d[\w.+-]*"
-CLAIMED = re.compile(
-    r"`(?:"
+SPAN = (
+    r"(?P<span>`(?:"
     rf"(?P<repo>[\w-]+/[\w.-]+)(?:/[\w./-]+)?@(?P<tag>{VERSION})"
     rf"|(?P<pypi>[\w.-]+)==(?P<release>{VERSION})"
     rf"|(?P<npm>(?:@[\w.-]+/)?[\w.-]+)@(?P<package>{VERSION})"
-    r")`")
-ABSENT = re.compile(
-    r"\b(?:do(?:es)?|did)\s*(?:not|n't)\s+(?:yet\s+)?exist\b"
-    r"|\bnon-?existent\b"
-    r"|\bno\s+such\s+(?:version|release|tag)\b"
-    r"|\bnot\s+a\s+(?:real|valid|published)\s+(?:version|release|tag)\b"
-    r"|\b(?:not|never)\s+(?:been\s+)?(?:released|published)\b", re.I)
-STALE = re.compile(
-    r"\bnot\s+the\s+(?:latest|newest|current)\b|\bout-?dated\b", re.I)
+    r")`)")
+ABSENT = (
+    r"(?:do(?:es)?|did)\s*(?:not|n't)\s+(?:yet\s+)?exist"
+    r"|non-?existent"
+    r"|no\s+such\s+(?:version|release|tag)"
+    r"|not\s+a\s+(?:real|valid|published)\s+(?:version|release|tag)"
+    r"|(?:not|never)\s+(?:been\s+)?(?:released|published)")
+STALE = (
+    r"not\s+the\s+(?:latest|newest)|not\s+the\s+current\s+(?:version|release|tag)"
+    r"|out-?dated")
+DENIALS = (
+    re.compile(
+        rf"{SPAN}:?(?:\s+(?:version|release|tag|is|was|has))*\s+"
+        rf"(?:(?P<absent>{ABSENT})|{STALE})\b(?!\s+(?:in|at|from|under)\b)", re.I),
+    re.compile(
+        rf"\b(?P<absent>no\s+such\s+(?:version|release|tag))\s+(?:as\s+)?{SPAN}", re.I),
+)
 RELEASE = re.compile(r"v?(\d+(?:\.\d+)*)")
 
 
@@ -151,28 +163,21 @@ def judge(claim: re.Match, says_absent: bool) -> tuple[str, str]:
     return "CONFIRMED", f"the newest is {latest}"
 
 
-def denied(line: str) -> dict[re.Match, bool]:
-    """Each version the line denies, and whether it is said to be absent."""
-    claims = list(CLAIMED.finditer(line))
-    found = {}
-    for pattern, says_absent in ((STALE, False), (ABSENT, True)):
-        for words in pattern.finditer(line):
-            before = [claim for claim in claims if claim.end() <= words.start()]
-            after = [claim for claim in claims if claim.start() >= words.end()]
-            for claim in before[-1:] or after[:1]:
-                found[claim] = says_absent
-    return found
+def denied(line: str) -> list[re.Match]:
+    """Each denial of a version on the line; group "absent" holds "does not exist"."""
+    return [claim for pattern in DENIALS for claim in pattern.finditer(line)]
 
 
 def check(report: str):
     """Yield (line number, code span, verdict, answer) for each denied version."""
     for number, line in enumerate(report.splitlines(), start=1):
-        for claim, says_absent in denied(line).items():
-            yield number, claim[0], *judge(claim, says_absent)
+        for claim in denied(line):
+            yield number, claim["span"], *judge(claim, bool(claim["absent"]))
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("report", type=Path)
     args = parser.parse_args()
     try:

@@ -636,6 +636,10 @@ Tracked in [#3465](https://github.com/Morrison-Lab/ai-config/issues/3465).
 
 A reminder does not stop a merge, so the merge gate backs it: `hooks/enforce-mwc-review-gate.py` re-lists the PR's comments, reviews and inline comments at the merge call and denies when any one by a `MAINTAINER_LOGINS` author has no later agent reply, which closes the gap that let sds#278 merge with two suggestions unread.
 An agent reply is a later comment, review or inline comment under a maintainer login that carries the `Posted by ... (AI agent)` footer and is not a head review.
+It answers only the comments it quotes: at least one line of the reply is a block quote (`> `) of a whole line of the comment, or of 12 or more characters of one.
+Only the words are compared, and a line that the comment itself quotes from someone else does not count.
+Until 2026-12-30 any later agent post answered every comment, so "Ack." or a note about CI cleared them all ([#5587](https://github.com/Morrison-Lab/ai-config/issues/5587)).
+One quoted line answers the whole comment, so check by hand that the reply covers each point in it.
 A push alone answers nothing, since a merge of `main` is a push too, so a question holds the PR until an agent answers it ([#5577](https://github.com/Morrison-Lab/ai-config/issues/5577)).
 A bare merge grant or approval and a body carrying the agent-disclosure marker are not feedback.
 The same hook denies a merge while any inline review thread is unresolved and not outdated, whoever opened it, and denies when it cannot read the threads.

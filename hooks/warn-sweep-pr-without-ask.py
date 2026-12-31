@@ -15,11 +15,16 @@ PRs (lds#3569 to lds#3572, sds#669 to sds#672, mds#955; 2026-12-02) were
 titled "Replace bare \\mid ..." with "Mechanical sweep" in the body, and were
 opened through `gh api`, so the title-only `gh pr create` check never saw
 them (Ezra: "did i say to sweep mid").
+A title in a notes repository that names every instance or page ("Link people's
+names on every page") warns too, since Ezra banned "even single-page sweeps"
+unless he asks (2026-12-03, ai-config#6477).
 It warns, never blocks: a title can say "sweep" for honest reasons, and
 Ezra, 2026-11-29, made opening a PR never need his approval (ai-config#6148).
 
 Deliberate limits:
-  - A sweep PR whose title and body never use the word is not seen.
+  - A sweep PR whose title and body never use the word is seen only when its
+    title names every instance or page and its repository is a notes repository
+    named in the call, so a `gh pr create` with no `-R` is not.
   - A `gh pr create` body is read only for the marker, not for the word,
     as before.
   - `gh pr edit` (a later retitle or relabel) and labels on an MCP create
@@ -38,9 +43,14 @@ Deliberate limits:
   - Fails open on any parse trouble.
 """
 import json
+import os
 import re
 import shlex
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from instance_breadth import EVERY_INSTANCE  # noqa: E402
+from notes_repos import NOTES_REPOS  # noqa: E402
 
 SWEEP = re.compile(r"\bsweep(?:s|ing|ed)?\b", re.I)
 AUTHORIZED = re.compile(r"\bSweep authorized:\s*\S.{8,}", re.I)
@@ -48,10 +58,11 @@ CREATE = re.compile(r"\bgh\s+pr\s+create\b")
 API_PULLS = re.compile(r"\bgh\s+api\b[^\n|;&]*?\brepos/[^/\s]+/[^/\s]+/pulls(?:[\s'\"]|$)")
 PULLS_PATH = re.compile(r"^(?:https://api\.github\.com)?/?repos/[^/\s]+/[^/\s]+/pulls$")
 NEGATED_BEFORE = re.compile(r"\b(?:not|no|never|isn'?t|without)\s+(?:an?\s+)?$", re.I)
+REPO_ARG = re.compile(r"\brepos/[^/\s]+/([\w.-]+)/pulls\b|(?:\s-R|--repo)[ =]?['\"]?[^/\s]+/([\w.-]+)")
 OPERATORS = ("&&", "||", ";", "|")
 
 NOTE = (
-    "This PR is titled or labelled as a sweep, and nothing in it cites an explicit "
+    "This PR reads as a sweep (the word itself, or a title about every instance or page), and nothing in it cites an explicit "
     "sweep ask. Ezra, 2026-10-29 (ai-config#4829): a new rule is not swept across "
     "existing content unless he explicitly says to sweep; by default, fix a violation "
     "incrementally when you are editing that passage anyway, and let checks look at "
@@ -189,6 +200,14 @@ def says_sweep(text):
                for m in SWEEP.finditer(text))
 
 
+def notes_repo(name, inp):
+    """True when the call opens its PR in a notes repository that it names."""
+    if name != "Bash":
+        return (inp.get("repo") or "").lower() in NOTES_REPOS
+    match = REPO_ARG.search(inp.get("command") or "")
+    return bool(match) and (match.group(1) or match.group(2)).lower() in NOTES_REPOS
+
+
 def decide(payload):
     name = payload.get("tool_name") or ""
     inp = payload.get("tool_input") or {}
@@ -210,7 +229,8 @@ def decide(payload):
     else:
         return None
     if not (SWEEP.search(title) or says_sweep(body)
-            or any(SWEEP.search(label) for label in labels)):
+            or any(SWEEP.search(label) for label in labels)
+            or (EVERY_INSTANCE.search(title) and notes_repo(name, inp))):
         return None
     if AUTHORIZED.search(text):
         return None

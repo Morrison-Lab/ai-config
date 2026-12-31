@@ -22,7 +22,7 @@ Merging a Pull Request or Merge Request is strictly controlled across all agents
   Report it as blocked on review, not as merge-ready.
 - **A user's comment on a PR takes it off the merge list.**
   Ezra, 2026-12-01: "when I comment on a PR, remove it from your merge list for me".
-  A PR the user has commented on, in a comment, review or inline comment with no later agent reply, is not ready, whatever its earlier clean head said.
+  A PR the user has commented on, in a comment, review or inline comment with no later agent reply that quotes it, is not ready, whatever its earlier clean head said.
   The project chat drops it from the merge list it shows the user, and the owner thread answers the comment (a fix, a rebuttal or a deferral, each in a reply), then sends the new clean head, which puts the PR back.
   `check-pr-fully-clean.py` fails such a PR through `scripts/lib/maintainer_feedback.py`, the merge gate denies it, and `hooks/no-unfetched-pr-state-claim.py` refuses a "ready" claim whose checker run showed the unanswered comment.
   In a cloud container the maintainer logins include the login the container's token acts as, since the user comments from that account there ([ai-config#6321](https://github.com/Morrison-Lab/ai-config/issues/6321)).
@@ -83,6 +83,13 @@ The agent writes a card's text, so the hook counts a tap only when all of these 
 A waiver in another session's note, or a tap relayed from another thread, does not count.
 The merge still needs the full head sha pinned, and a PR comment recording the waiver and why the check could not pass.
 
+Until the check passes, a plain `merge REPO N` or `mwc REPO N` line unlocks nothing, so the user would have to type a second one ([ai-config#6662](https://github.com/Morrison-Lab/ai-config/issues/6662)).
+
+- **Do:** when only the user can settle what is left, put `override the merge check` in the same fence as the merge line, or post the card.
+  The gate reads neither in a project thread, which has no transcript, so there the check has to pass.
+- **Don't:** hand over the plain line while the last `check-pr-fully-clean.py` run says `NOT fully clean`; `hooks/no-ready-before-preview.py` refuses it.
+  A head that the check calls `CLEAN EXCEPT BASE DRIFT` is the exception, since one merge line covers that merge of `main` too ([`sync-with-main`](sync-with-main.md)).
+
 When the user waives one reviewer or one failed check rather than the whole check, record exactly that (Ezra, 2026-12-23, [ai-config#5046](https://github.com/Morrison-Lab/ai-config/issues/5046)):
 
 ```bash
@@ -114,6 +121,10 @@ The exact path list the merge guard accepts is `INFRA_PATH_PATTERNS` in `hooks/n
 `scripts/merge-infra-pr` reads that same list from a fresh ai-config clone, so the wrapper and the hook cannot drift apart (ai-config#5293).
 Agent configuration is infra in every repo, content repos included (Ezra, 2026-11-11: "the infra grant should cover agent-config files").
 So are agent memory files, such as a repo's `.claude/memories/` notes, whether the PR adds or edits them (Ezra, 2026-12-16: "memory files are infra"), and a repo's own CLAUDE.md that lists infrastructure for its own merge grant should list them too.
+So are `tools/run_local_checks.py`, which starts the checks that CI runs, and `tools/test_check_*.py`, the unit tests of the check scripts
+(Ezra, 2026-12-30, tapping "Merge from now on, unasked";
+[ai-config#7714](https://github.com/Morrison-Lab/ai-config/issues/7714), [ai-config#6817](https://github.com/Morrison-Lab/ai-config/issues/6817)).
+Another script under `tools/`, such as a figure generator, still needs his word.
 So is a changelog fragment in a repo's root `news.d/` folder (Ezra, 2026-12-16: "yes, news fragments are infra").
 So are `.gitignore` files and AI instruction files such as `CLAUDE.md`, at any depth (Ezra, 2026-11-29: "edits to .gitignore files and ai files like claude.md count as infra";
 ai-config#6227).

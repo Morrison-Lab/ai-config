@@ -59,6 +59,7 @@ QUIET = [
     'dir="/tmp/My Documents"; for d in $dir /usr; do ls -d "$d"; done',
     "for f in $(ls); do echo $f; done",
     "for f in a b; do echo $f; done",
+    # The word is a file pattern, not `$dir` alone, so the hook passes it.
     "dir=$(pwd); for f in $dir/*.md; do echo $f; done",
     "for f in $files; do echo $f; done",
     'x="$1"; for f in $x; do echo $f; done',

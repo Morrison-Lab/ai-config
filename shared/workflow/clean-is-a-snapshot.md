@@ -29,7 +29,9 @@ That branch added hook bindings to `hooks/hooks.json` before [#2967](https://git
 a GIA session merged it under `mwc`,
 and `validate` on `main` went red at `da1a2d03` until [#2983](https://github.com/Morrison-Lab/ai-config/pull/2983) regenerated the manifest.
 `check-pr-fully-clean.py` now reads the compare endpoint and exits 1 when the base gained commits that touch anything under `.github/workflows/` since the head's merge base ([#2982](https://github.com/Morrison-Lab/ai-config/issues/2982)).
-It also exits 1 when the list reaches 300 files, the cap [GitHub's compare endpoint](https://docs.github.com/en/rest/commits/commits#compare-two-commits) documents, since a workflow change may then be unlisted.
+When the list reaches 300 files, the cap [GitHub's compare endpoint](https://docs.github.com/en/rest/commits/commits#compare-two-commits) documents, a workflow change may be unlisted.
+The checker then compares the git tree id of `.github/workflows` at the merge base and on the base branch, and exits 1 unless the two are the same ([#7910](https://github.com/Morrison-Lab/ai-config/issues/7910)).
+At the cap it also exits 1 on a pull request that changes a file with cross-references, such as a `.qmd` page, since an id the base renamed may be unlisted.
 A workflow edit that changes no trigger, condition or job is a NOTE instead, and so is a new workflow that could not have run on the pull request:
 one with no pull request trigger, or whose `paths` are file names or whole folders (`tools/**`) the pull request does not change ([#7049](https://github.com/Morrison-Lab/ai-config/issues/7049), [#7666](https://github.com/Morrison-Lab/ai-config/issues/7666)).
 Drift that touches no workflow file is a NOTE, and a `--from-json` payload built before this check (no `base_compare` key) passes with a NOTE saying the check did not run.
@@ -59,7 +61,7 @@ On a base whose protection or ruleset requires an up-to-date branch, GitHub repo
 read the ruleset's `strict_required_status_checks_policy` rather than assuming either way.
 
 Update the branch only when one of those fails for a reason an update fixes: a real conflict, or the checker's base-drift failure (the base gained a workflow gate the head never ran).
-On a base whose protection requires an up-to-date branch (`mergeable_state` `behind`), or when the checker's comparison hit the 300-file cap with no workflow change, stop and report it instead.
+On a base whose protection requires an up-to-date branch (`mergeable_state` `behind`), or when the checker exits 1 at the 300-file cap and main changed no workflow file, stop and report it instead.
 The residual risk is accepted rather than closed: a gate the base gained through a script or a reusable workflow is invisible to the path diff, and the post-merge CI run on the base is what catches it, under the red-main rule ([`red-main`](red-main.md)).
 `hooks/no-update-branch-on-clean-pr.py` is the instrument:
 it denies the update, by the MCP `update_pull_request_branch` call, `gh api .../update-branch` or `gh pr update-branch`, on a PR the transcript shows as fully clean,
@@ -141,7 +143,7 @@ Merge synchronously, right after the check, with the merge command pinned.
   The update is a new head, so a clean verdict on the old one no longer counts, per [`sync-with-main`](sync-with-main.md).
   Don't use GitHub's `update-branch` call or the MCP `update_pull_request_branch` tool: `hooks/no-routine-main-merge.py` refuses both, since neither can say why the branch needs the base ([#6181](https://github.com/Morrison-Lab/ai-config/issues/6181)).
   The hook lets a local merge through on a conflict, or when main changed a workflow file since the merge base.
-  It has no case for a base that only requires an up-to-date branch, nor for a comparison that hit the 300-file cap with no workflow change, so stop there and report it.
+  It has no case for a base that only requires an up-to-date branch, nor for a checker that exits 1 at the 300-file cap when main changed no workflow file, so stop there and report it.
   Fetch the PR's head first and check that it is still the recorded one, so the base is never merged under someone else's push ([`claim-pr`](claim-pr.md)).
   A call that takes an expected head may answer a wrong pin and a moved head with the same message.
   Measured 2026-09-20 on [Lacaedemon/sparta#1615](https://github.com/Lacaedemon/sparta/pull/1615): a 40-character SHA constructed by padding the 8-character abbreviation that `check-pr-fully-clean.py` had printed (`d4691095`) returned the same `422` from `update-branch` as a moved head does, with no other writer involved --- the padded string was never a real commit on the PR.

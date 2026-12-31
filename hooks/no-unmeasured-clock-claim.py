@@ -260,6 +260,11 @@ RX_AGE = re.compile(
     re.I,
 )
 
+AGE_NUMBERS = {"a": "1", "an": "1", "one": "1", "two": "2", "three": "3"}
+
+# How a script may print each unit after a number.
+AGE_UNITS = {"minute": "m|mins?|minutes?", "hour": "h|hrs?|hours?", "day": "d|days?"}
+
 # "Close it once it is 14 days old" states a limit, not an age.
 RX_AGE_LIMIT = re.compile(
     r"\b(?:at least|at most|if|once|over|than|under|unless|until|when)\b[^.!?;\n]{0,40}$",
@@ -271,11 +276,12 @@ RX_AGE_LIMIT = re.compile(
 RX_QUOTED = re.compile(
     r"```.*?(?:```|\Z)|`[^`\n]*`|^[ \t]*>[^\n]*|\"[^\"\n]*\"", re.S | re.M)
 
-# A date with a time of day: ISO 8601, `git log`, `ls -l`, or epoch seconds.
+# A date with a time of day: ISO 8601, `git log`, `ls -l`, or epoch seconds
+# from 2020 to 2033, so that most other ten-digit numbers do not count.
 RX_STAMP = re.compile(
     r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}"
     r"|\b[A-Z][a-z]{2} +\d{1,2} +\d{2}:\d{2}"
-    r"|\b1\d{9}\b"
+    r"|\b1[6-9]\d{8}\b"
 )
 # An age in days needs only the date.
 RX_DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}(?!\d)|" + RX_STAMP.pattern)
@@ -287,16 +293,19 @@ def _turn_sources(path, turn_start):
     `outputs` lists (text, came_from_a_clock_read) for each tool result.
     """
     outputs, prompts, clock_ids = [], [], set()
+    agy = _AgyPairing()
     for i, record in _iter_records(path):
-        if i < turn_start:
+        if is_skill_load_meta(record):
             continue
+        # Earlier turns are read only for their calls: a background task that
+        # started there can report its result in this one.
+        in_turn = i >= turn_start
         role = record.get("type")
         content = (record.get("message") or {}).get("content")
         if content is None:
             content = record.get("content")
-        if role in ("GENERIC", "TOOL_RESPONSE"):
-            outputs.append((content if isinstance(content, str) else "", False))
-            continue
+        if role in ("PLANNER_RESPONSE", "GENERIC", "TOOL_RESPONSE"):
+            content = agy.blocks(i, record)
         if isinstance(content, str):
             content = [{"type": "text", "text": content}]
         for block in content if isinstance(content, list) else ():
@@ -305,21 +314,31 @@ def _turn_sources(path, turn_start):
             kind = block.get("type")
             if kind == "tool_use" and RX_CLOCK_READ.search(json.dumps(block.get("input") or {})):
                 clock_ids.add(block.get("id"))
-            elif kind == "tool_result":
+            elif kind == "tool_result" and in_turn:
                 outputs.append((_result_text(block) or "",
                                 block.get("tool_use_id") in clock_ids))
-            elif kind == "text" and role in ("user", "USER_INPUT"):
+            elif kind == "text" and in_turn and role in ("user", "USER_INPUT"):
                 prompts.append(block.get("text") or "")
     return outputs, prompts
 
 
+def _age_key(age):
+    """Return (amount, unit) of an RX_AGE match, with "an hour" equal to "1 hour"."""
+    amount, unit = age.group("amount").lower(), age.group("unit").lower()
+    return AGE_NUMBERS.get(amount, amount), {"min": "minute", "hr": "hour"}.get(unit, unit)
+
+
 def _age_was_read(claim, outputs, prompts):
     """Whether the turn read something that supports the age in `claim`."""
-    amount, unit = claim.group("amount"), claim.group("unit").lower()
-    # The same amount, however a script printed it: "46 min", "46m", "46 minutes".
-    same = re.compile(rf"\b{re.escape(amount)}\s*{unit[0]}(?:[a-z]*)\b", re.I)
-    for text in prompts + [text for text, _ in outputs]:
-        if RX_AGE.search(text) or same.search(text):
+    amount, unit = _age_key(claim)
+    texts = prompts + [text for text, _ in outputs]
+    if any(_age_key(age) == (amount, unit) for text in texts for age in RX_AGE.finditer(text)):
+        return True
+    # A script may print the bare amount: "age: 46m". Only digits count, since
+    # "a day" and "an hour" are ordinary words in any output.
+    if claim.group("amount")[0].isdigit():
+        bare = re.compile(rf"(?<![\d.]){re.escape(amount)}\s*(?:{AGE_UNITS[unit]})\b", re.I)
+        if any(bare.search(text) for text in texts):
             return True
     stamp = RX_DAY if unit == "day" else RX_STAMP
     # One stamp from `date` is the present, which is only half of an age.
@@ -771,6 +790,74 @@ def _iter_records(path):
         yield idx, m
 
 
+class _AgyPairing:
+    """Turn Antigravity records into Claude-style blocks, pairing results with calls."""
+
+    def __init__(self):
+        self.pending_ids = []
+        self.step_to_tid = {}
+        self.bg_tasks = {}
+
+    def blocks(self, i, m):
+        """Return the tool_use or tool_result blocks of record `m`, at index `i`."""
+        if m.get("type") == "PLANNER_RESPONSE":
+            return self._calls(i, m)
+        return self._results(m)
+
+    def _calls(self, i, m):
+        if not isinstance(m.get("tool_calls"), list):
+            return []
+        blocks = []
+        self.pending_ids.clear()
+        self.step_to_tid.clear()
+        step_idx = m.get("step_index")
+        for idx, tc in enumerate(m["tool_calls"]):
+            if not isinstance(tc, dict):
+                continue
+            tid = tc.get("id") or f"agy_tc_{i}_{idx}"
+            raw_args = tc.get("args") or tc.get("arguments") or tc.get("input") or {}
+            blocks.append({
+                "type": "tool_use",
+                "id": tid,
+                "name": tc.get("name") or "",
+                "input": _agy_unwrap_args(raw_args),
+            })
+            if isinstance(step_idx, int):
+                self.step_to_tid[step_idx + 1 + idx] = tid
+            else:
+                self.pending_ids.append(tid)
+        return blocks
+
+    def _results(self, m):
+        content = m.get("content")
+        content = content if isinstance(content, str) else ""
+        primary = content.split(AGY_SYS_MSG_SEP, 1)[0]
+        step_idx = m.get("step_index")
+        tid = m.get("tool_call_id") or m.get("tool_use_id")
+        if not tid:
+            if isinstance(step_idx, int):
+                tid = self.step_to_tid.pop(step_idx, None)
+            elif self.pending_ids:
+                tid = self.pending_ids.pop(0)
+        blocks = []
+        started = RX_AGY_BG_START.search(primary)
+        if tid and started:
+            self.bg_tasks[started.group(1).strip()] = tid
+        else:
+            # A result with no known call keeps a `tool_use_id` of None.
+            blocks.append({"type": "tool_result", "tool_use_id": tid, "content": primary})
+        if 'Task id "' in content:
+            for done in RX_AGY_BG_DONE.finditer(content):
+                bg_tid = self.bg_tasks.pop(done.group(1), None)
+                if bg_tid:
+                    blocks.append({
+                        "type": "tool_result",
+                        "tool_use_id": bg_tid,
+                        "content": done.group(3),
+                    })
+        return blocks
+
+
 def scan(path):
     """Return (opaque_clock_idx, turn_start_idx, text, measured_minutes).
 
@@ -806,9 +893,7 @@ def scan(path):
     # plain text is narration nobody sees (ai-config#5075).
     posts = False
     pending = {}
-    agy_pending_ids = []
-    agy_step_to_tid = {}
-    agy_bg_tasks = {}
+    agy = _AgyPairing()
     for i, m in _iter_records(path):
             role = m.get("type")
 
@@ -828,61 +913,11 @@ def scan(path):
                 content = m.get("content")
                 if isinstance(content, str) and content.strip():
                     text = content
-                blocks = []
-                if isinstance(m.get("tool_calls"), list):
-                    agy_pending_ids.clear()
-                    agy_step_to_tid.clear()
-                    step_idx = m.get("step_index")
-                    for idx, tc in enumerate(m["tool_calls"]):
-                        if not isinstance(tc, dict):
-                            continue
-                        tid = tc.get("id") or f"agy_tc_{i}_{idx}"
-                        raw_args = (tc.get("args") or tc.get("arguments")
-                                    or tc.get("input") or {})
-                        blocks.append({
-                            "type": "tool_use",
-                            "id": tid,
-                            "name": tc.get("name") or "",
-                            "input": _agy_unwrap_args(raw_args),
-                        })
-                        if isinstance(step_idx, int):
-                            agy_step_to_tid[step_idx + 1 + idx] = tid
-                        else:
-                            agy_pending_ids.append(tid)
+                blocks = agy.blocks(i, m)
                 if not blocks:
                     continue
             elif role in ("GENERIC", "TOOL_RESPONSE"):
-                content = m.get("content")
-                primary = content if isinstance(content, str) else ""
-                if AGY_SYS_MSG_SEP in primary:
-                    primary = primary.split(AGY_SYS_MSG_SEP, 1)[0]
-                step_idx = m.get("step_index")
-                tid = m.get("tool_call_id") or m.get("tool_use_id")
-                if not tid:
-                    if isinstance(step_idx, int):
-                        tid = agy_step_to_tid.pop(step_idx, None)
-                    elif agy_pending_ids:
-                        tid = agy_pending_ids.pop(0)
-                blocks = []
-                if tid:
-                    m_bg = RX_AGY_BG_START.search(primary)
-                    if m_bg:
-                        agy_bg_tasks[m_bg.group(1).strip()] = tid
-                    else:
-                        blocks.append({
-                            "type": "tool_result",
-                            "tool_use_id": tid,
-                            "content": primary,
-                        })
-                if isinstance(content, str) and 'Task id "' in content:
-                    for m_done in RX_AGY_BG_DONE.finditer(content):
-                        bg_tid = agy_bg_tasks.pop(m_done.group(1), None)
-                        if bg_tid:
-                            blocks.append({
-                                "type": "tool_result",
-                                "tool_use_id": bg_tid,
-                                "content": m_done.group(3),
-                            })
+                blocks = agy.blocks(i, m)
                 if not blocks:
                     continue
             else:

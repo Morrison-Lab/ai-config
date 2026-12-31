@@ -285,6 +285,17 @@ def output(content, command="gh api repos/o/r/issues/1/comments"):
                 {"type": "tool_result", "tool_use_id": "call_age", "content": content}]}}]
 
 
+def agy_turn(command, result):
+    """An Antigravity turn that runs `command`, then states AGE's claim."""
+    return [
+        {"type": "USER_INPUT", "content": "status?", "step_index": 1},
+        {"type": "PLANNER_RESPONSE", "content": "", "step_index": 2,
+         "tool_calls": [{"name": "run_command", "args": {"CommandLine": command}}]},
+        {"type": "GENERIC", "content": result, "step_index": 3},
+        {"type": "PLANNER_RESPONSE", "step_index": 4,
+         "content": "A peer claimed the issue 46 minutes ago."}]
+
+
 AGE = say("A peer claimed the issue 46 minutes ago.")
 COMMENT = output("2026-09-09T11:14:02Z I am working on this")
 
@@ -404,6 +415,42 @@ CASES = [
     ([PROMPT, *output("age: 46m"), AGE], False, "#3455: an age that a command printed passes"),
     ([PROMPT, *output("opened about 2 hours ago"), say("Opened 2 hours ago.")], False,
      "#3455: an age that a tool reported passes"),
+    ([PROMPT, *output("opened about 1 hour ago"), say("It was opened an hour ago.")], False,
+     "#3455: 'an hour ago' passes when a tool reported '1 hour ago'"),
+    (agy_turn("date '+%Y-%m-%d %H:%M %Z'", "2026-09-09 05:00 PDT"), True,
+     "#7856: Antigravity: a clock read alone is only half of an age"),
+    (agy_turn("gh api repos/o/r/issues/1/comments", "2026-09-09T11:14:02Z I am on it"), False,
+     "#7856: Antigravity: a timestamp in a result passes"),
+    (agy_turn("gh api repos/o/r/issues/1/comments", "I am on it"), True,
+     "#7856: Antigravity: a result with no timestamp fires"),
+    ([{"type": "USER_INPUT", "content": "wait for it", "step_index": 1},
+      {"type": "PLANNER_RESPONSE", "content": "", "step_index": 2,
+       "tool_calls": [{"name": "run_command", "args": {"CommandLine": "gh api repos/o/r"}}]},
+      {"type": "GENERIC", "step_index": 3,
+       "content": "Tool is running as a background task with task id: t1"},
+      {"type": "USER_INPUT", "content": "status?", "step_index": 4},
+      {"type": "GENERIC", "step_index": 5,
+       "content": "ok\n\nThe following is a <" + "SYSTEM_MESSAGE>\n"
+                  "Task id \"t1\" finished with result:\n2026-09-09T11:14:02Z I am on it\n"
+                  "</" + "SYSTEM_MESSAGE>"},
+      {"type": "PLANNER_RESPONSE", "step_index": 6,
+       "content": "A peer claimed the issue 46 minutes ago."}], False,
+     "#7856: Antigravity: a background result from an earlier call passes"),
+    ([PROMPT, {"type": "user", "isMeta": True, "sourceToolUseID": "s1", "message": {"content": [
+        {"type": "text", "text": "Example: claimed 46 minutes ago"}]}}, AGE], True,
+     "#7856: an age quoted in a loaded skill does not support this one"),
+    ([PROMPT, *output("add the file, once a day"), say("It was opened a day ago.")], True,
+     "#7856: ordinary words do not support 'a day ago'"),
+    ([PROMPT, *output("an honest mistake, a main branch"), say("It was opened an hour ago.")],
+     True, "#7856: ordinary words do not support 'an hour ago'"),
+    ([PROMPT, *output("3 different files"), say("The branch is 3 days old.")], True,
+     "#7856: a number before another word does not support an age"),
+    ([PROMPT, *output("opened 5 days ago"), AGE], True,
+     "#7856: another event's age does not support this one"),
+    ([PROMPT, *output("size 1048576000 bytes"), AGE], True,
+     "#7856: a ten-digit size is not a timestamp"),
+    ([PROMPT, *output("mtime 1788952442"), AGE], False,
+     "#3455: epoch seconds count as a timestamp"),
     ([PROMPT, *output("created 2026-09-06"), say("The branch is 3 days old.")], False,
      "#3455: a date is enough for an age in days"),
     ([PROMPT, *output("created 2026-09-06"), AGE], True,

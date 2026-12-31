@@ -2344,3 +2344,10 @@ On a PR that closes an issue, or a session that merged one, list the open PRs th
 Flag one that has no comment saying what changed and what it now needs to change, and flag a message that asks the user to pass that on ([`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md#tell-the-other-open-prs-on-the-issue-you-closed), [ai-config#7863](https://github.com/Morrison-Lab/ai-config/issues/7863)).
 `scripts/check-pr-fully-clean.py` prints a `NOTE` for a shared issue and does not look for the comment, so look for it yourself.
 Do not flag a PR that fails the [scope test](../../shared/workflow/pr-scope.md), which gets a report to the user instead.
+
+## The user's own Chrome
+
+On a transcript, report or instruction that opens the user's own browser, flag any route to it, whatever the task ([`browser-last-resort`](../../shared/workflow/browser-last-resort.md)).
+The one exception is a tab that the user offered and opened themselves, read by computer use and never by the plugin ([`reddit-access`](../../memories/reddit-access.md)).
+`hooks/no-claude-in-chrome.py` refuses the Claude in Chrome tools, so look for the routes it does not see: computer use pointed at Chrome, and a skill or brief that tells an agent to use the plugin.
+A headless browser in the agent's own container is not a finding.

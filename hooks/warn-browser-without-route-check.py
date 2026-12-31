@@ -12,7 +12,6 @@ THE CHECK
 Fires only when ALL of these hold:
 
   1. The tool call is a browser call:
-       - `mcp__claude-in-chrome__navigate`
        - `mcp__Claude_Browser__navigate`
        - `mcp__Claude_Browser__preview_start` whose input has a `url`
        - `mcp__computer-use__request_access` whose `apps` name a browser
@@ -71,10 +70,8 @@ except Exception as _exc:  # broken install: degrade loudly, not silently
                 isinstance(b, dict) and b.get("type") == "tool_result"
                 for b in content))
 
-NAV_TOOLS = (
-    "mcp__claude-in-chrome__navigate",
-    "mcp__Claude_Browser__navigate",
-)
+# Claude in Chrome is not here: no-claude-in-chrome.py refuses it (ai-config#5608).
+NAV_TOOLS = ("mcp__Claude_Browser__navigate",)
 PREVIEW_TOOL = "mcp__Claude_Browser__preview_start"
 ACCESS_TOOL = "mcp__computer-use__request_access"
 

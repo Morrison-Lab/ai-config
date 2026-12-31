@@ -30,7 +30,9 @@ the hook reads one form and skips everything else:
     script has this same form and holds no variable. Nothing after it is read
   - the condition is one `grep` with the options of OPTIONS, one pattern and at
     least one file. A variable in it is `$HOME` or one set as above
-  - every file is there, and is not a folder, a pipe or a wildcard
+  - the pattern is PLAIN, or stands in the command between quotes on one line
+  - every file has a PLAIN name, after a `~/` or not, and is there, and is not a
+    folder or a pipe
   - the whole command has no `<` or `>`, since a redirection or a `<(...)` could
     empty the watched file. Output to `/dev/null` and `2>&1` are fine
   - the command has no dollar sign that quotes or a backslash keep, as in
@@ -38,10 +40,9 @@ the hook reads one form and skips everything else:
     the hook reads them
   - `grep` is the one on the hook's own `PATH`
 
-Because the quotes are lost, the hook misreads what the shell treats in another
-way with and without them: `"~/log"` is taken for a file in the home folder,
-`x{1,2}` or a wildcard in the pattern for one word, and the `;` of `echo ";"` for
-the end of a command.
+Because the quotes are lost, the hook misreads two things that the shell treats in
+another way with quotes: `"~/log"` is taken for a file in the home folder, and the
+`;` of `echo ";"` for the end of a command.
 
 `while grep ... FILE`, which waits for text to go away, is out of scope: a file
 without the text can mean that the work is over.
@@ -80,7 +81,7 @@ SUBSTITUTION = re.compile(r"`|\$[-\w{([!$@*#?]")
 # of a single-quoted one in group 2.
 QUOTED = re.compile(r"""(?<![^\s;&|()<>])#[^\n]*|\\.|(\$['"])|"(?:\\.|[^"\\])*"|'([^']*)'""", re.S)
 # A redirection that writes to no file.
-NO_FILE = re.compile(r"(?:\d*|&)>\s*/dev/null(?![\w./-])|\d*>&\d")
+NO_FILE = re.compile(r"(?:(?:\d*|&)>\s*/dev/null|\d*>&\d)(?=[\s;&|)'\"]|$)")
 # What may stand between a harmless command and the loop, newlines read as `;`.
 JOINS = {"", "&&"}
 MAX_BYTES = 20_000_000
@@ -142,8 +143,8 @@ def waits(commands):
     return False
 
 
-def read_grep(argv, values):
-    """`(options, pattern, paths)` of a plain `grep` ARGV, or None to skip it."""
+def read_grep(argv, values, command):
+    """`(options, pattern, paths)` of a plain `grep` ARGV in COMMAND, or None to skip it."""
     words = [expand(word, values) for word in without_redirections(argv)[1:]]
     if None in words:
         return None
@@ -159,6 +160,11 @@ def read_grep(argv, values):
     if marker != "--" and paths[:1] == ["--"]:
         paths.pop(0)
     if not paths or any(path.startswith("-") for path in paths):
+        return None
+    if not all(PLAIN.fullmatch(path.removeprefix("~/")) for path in paths):
+        return None
+    if not (PLAIN.fullmatch(pattern[0]) or f"'{pattern[0]}'" in command
+            or f'"{pattern[0]}"' in command):
         return None
     return [option for option in options if option != "-"], pattern[0], paths
 
@@ -211,7 +217,7 @@ def satisfied_wait(command, cwd, values):
     for index, (argv, operator) in enumerate(commands):
         grep = grep_of(argv)
         if grep:
-            parts = read_grep(grep, values)
+            parts = read_grep(grep, values, command)
             over = parts and waits(commands[index + 1:]) and matches_now(grep[0], parts, cwd)
             return " ".join(grep) if over else None
         script = inner_script(argv)

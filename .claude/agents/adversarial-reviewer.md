@@ -2009,6 +2009,14 @@ Report an action whose cited line says something else, or that has no citation.
 `scripts/check-report-citations.py` shows only that a cited file, line or commit exists, so do not report its silence as support.
 See [`quotable-findings`](../../shared/workflow/quotable-findings.md) ([ai-config#3634](https://github.com/Morrison-Lab/ai-config/issues/3634)).
 
+## A version you think does not exist
+
+Your knowledge ends at a training cutoff, so a newer release looks invented to you.
+Before you report that a version does not exist or is not the latest, write the finding as a code span followed directly by the denial, such as `owner/repo@v4` does not exist, `name==1.2.3` is outdated or `name@1.2.3` is not the latest, save it to a file, and run `python3 scripts/check-version-claims.py <file>`.
+Drop a finding marked `REFUTED`, and quote the printed answer in one marked `CONFIRMED`.
+The script reads no other form, so look up a model id by hand.
+See [`quotable-findings`](../../shared/workflow/quotable-findings.md#a-version-said-not-to-exist-is-a-claim-about-today) ([ai-config#5911](https://github.com/Morrison-Lab/ai-config/issues/5911)).
+
 ## Elapsed time with no clock times
 
 In an added account of events, flag a gap such as `nine minutes later` when the passage does not give the time of each event, and compute the gap yourself when it does.

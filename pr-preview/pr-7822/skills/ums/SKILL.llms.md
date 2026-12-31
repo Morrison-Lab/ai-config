@@ -183,6 +183,7 @@ git -C "$repo/../ai-config-worktrees/ums-<topic>" push -u origin HEAD   # PUSH -
 ``` bash
 gh repo view "<upstream-owner>/<repo>" --json defaultBranchRef \
   -q .defaultBranchRef.name   # discover the base -- don't hard-code main
+# CREATE_PR
 gh pr create --repo "<upstream-owner>/<repo>" --base "<discovered-default-branch>" \
   --head "<head-owner>:<current-branch>" \
   --title "ums: <summary>" --body-file /tmp/ums-pr-body.md \

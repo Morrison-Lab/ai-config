@@ -59,8 +59,8 @@ gh api -X POST "repos/<owner>/<repo>/pulls/<N>/copilot-code-review" \
 Send that request in a Bash call of its own, since the hooks do not credit a request chained to another command. Then check it in a later call:
 
 ``` bash
-gh pr view <N> --json reviewRequests,reviews
-gh pr checks <N>
+gh pr view <N> --json reviewRequests,reviews   # READ_PR_REVIEWS
+gh pr checks <N>   # PR_CHECKS
 ```
 
 Ask for Balanced effort, since a PR gets one Copilot review and a Lite one can decline to approve a large diff ([ai-config#3967](https://github.com/Morrison-Lab/ai-config/issues/3967)). When that endpoint answers 404, or 422 naming the effort, use the older form (`requested_reviewers` with `reviewers[]=copilot-pull-request-reviewer[bot]`), which has no effort setting. A 422 naming the quota means no Copilot review is coming, so go on with the other reviewers. In a remote/web session without `gh`, use `mcp__github__request_copilot_review` instead, which has no effort setting either.

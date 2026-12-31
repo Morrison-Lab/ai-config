@@ -16,7 +16,7 @@ Run [`scripts/pr-status.py`](../../scripts/pr-status.py) first:
 python3 scripts/pr-status.py <N> -R <owner>/<repo>   # add --maintainer <login> to mark self-authored PRs
 ```
 
-It reads everything below over REST only, so it works in a cloud session where `gh pr view` and `gh api graphql` are refused. It prints the *Output* table row, with the Next Step computed from this skill’s matrix in its order, then every review to read in full. It does not judge whether a review body carries findings. When no mechanical blocker remains, its Next Step names [`scripts/check-pr-fully-clean.py`](../../scripts/check-pr-fully-clean.py), which owns that verdict. The sections below are what the script implements and why; use their commands only to check a result the script printed.
+It reads everything below over REST only, so it works in a cloud session where `gh pr view` and `gh api graphql` are refused. It prints the *Output* table row, with the Next Step computed from this skill’s matrix in its order, then every review to read in full. The list holds each reviewer’s newest review comment, a self-review posted under a person’s own login included, and every formal review. It does not judge whether a review body carries findings. When no mechanical blocker remains, its Next Step names [`scripts/check-pr-fully-clean.py`](../../scripts/check-pr-fully-clean.py), which owns that verdict. The sections below are what the script implements and why; use their commands only to check a result the script printed.
 
 - **Do:** run the script, read every review it lists, then run the checker it names.
 - **Do:** in a project thread, run the checker after the last push and before the post that calls the PR clean; `hooks/no-unchecked-status-claim-in-post.py` denies a post whose claim rests on less.
@@ -64,6 +64,7 @@ A PR can merge between a “status?” call and a follow-up “status?” in the
 ## Read the LATEST review, checked for currency
 
 ``` bash
+# READ_PR_COMMENTS
 gh pr view "<N>" --json comments,commits,headRefOid,author,reviewRequests \
   --jq '{
     author: .author.login,
@@ -130,6 +131,7 @@ A collapsed suppression block carries findings too, and none of those keywords f
 **List every review first: this section’s query is deliberately narrow, and its narrowness is not the clean bar.** That query answers one question — whether a GitHub review *state* is blocking the merge button — and that question is indifferent to a bot’s `COMMENTED` review carrying real findings in its body, which the forge never blocks and which vetoes merge under [`fully-clean`](../../shared/workflow/fully-clean.md) all the same. The blind spot is about *where the finding sits*, not about who posted it or which state they picked, so take the unfiltered listing of every review’s state, author, and body before narrowing to the state question below:
 
 ``` bash
+# READ_PR_REVIEWS
 gh pr view "<N>" --json reviews \
   --jq '.reviews[] | [.state, .author.login, .submittedAt,
           ((.body // "") | split("\n") | map(select(length > 0)) | .[0] // "(empty body)")] | @tsv'

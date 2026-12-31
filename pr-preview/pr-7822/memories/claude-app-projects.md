@@ -334,7 +334,7 @@ He answered "false; never say this again".
 - **Do:** call `list_repos` and `add_repo` (push access), then write, when a lesson or fix belongs in a repository the thread has not attached.
 - **Don't:** tell the user a repository is unwritable, out of reach or not attached as a reason to skip the work, before `add_repo` has refused it.
 
-## A cloud session's hook list has an unpublished cap; one copy of ai-config's hooks fits and two do not
+## A cloud session's hook list has an unpublished cap; 335 entries loaded and 359 did not
 
 Over the cap, a cloud session refuses every tool call, even the call that would report the failure, with "its machine's list of hooks can't be used: they are more than a session takes" ([#6752](https://github.com/Morrison-Lab/ai-config/issues/6752), 2026-12-15).
 The container's local Claude Code binary (`CLAUDE_CODE_VERSION` 2.1.42, checked 2026-12-16) holds neither that text nor a hook limit, while the broken sessions reported `claude_code_version` 2.1.348-ccs.
@@ -343,7 +343,13 @@ Measured: one copy of `hooks/hooks.json` loads (334 entries and 340,978 bytes at
 Two copies, the account-synced copy plus a marketplace install, do not.
 So the cap lies above one copy and at or below two, by entry count, by bytes, or both.
 One copy can fail too: on 2026-12-27 a thread with no synced copy ran `claude plugin install ai-config@Morrison-Lab` by hand, with `hooks/hooks.json` at 361,869 bytes, and within about 12 minutes every call was refused, through two worker restarts ([#7648](https://github.com/Morrison-Lab/ai-config/issues/7648)).
-Whether the size or the install during the session caused that is not known, so `MAX_BYTES` is now the largest size measured to load, 342,216 bytes.
+A new thread fails the same way, so installing during a session is not needed for it.
+On 2026-12-30 at 22:38 UTC a thread started in an environment whose Setup script installs only `ai-config@Morrison-Lab`, with no synced copy.
+It got the "more than a session takes" warning before its first call, and every call was refused (`claude_code_version` 2.1.359-ccs, [#7648](https://github.com/Morrison-Lab/ai-config/issues/7648)).
+`hooks/hooks.json` then had 359 entries and 294,211 bytes, fewer bytes than the 342,216 that loaded on 2026-12-16 with 335 entries.
+So a small file is not enough, and the number of entries is the best explanation: a limit above 335 and below 359, unless the host lowered its cap in between.
+`MAX_ENTRIES` (360) is therefore too high to protect a session, although `MAX_BYTES` is the largest size measured to load.
+[#7806](https://github.com/Morrison-Lab/ai-config/pull/7806) prepares moving the `PreToolUse` entries, 250 of the 359, behind one entry.
 `scripts/check-hook-budget.py` fails `validate` when `hooks/hooks.json` goes over its `MAX_ENTRIES` or `MAX_BYTES`.
 It guards ai-config's own list only, keeping it near the size known to load, so it cannot prove that the combined list of every source fits.
 
@@ -353,6 +359,6 @@ Each source of a second copy needs its own guard:
 - an install left in a container's user state (`refresh-stale-plugin-pin-cloud.py` uninstalls it, #6759);
 - a repository's own SessionStart hook that installs the plugin, such as lds's `.claude/hooks/ai-config-skills.sh`, which runs in a single-repository lds session.
 
-- **Do:** make room by shrinking the list (merge PreToolUse matchers, move text to `hooks/hook-notes.json`), and raise the budget only with evidence that a larger list loads after a worker restart.
+- **Do:** make room by registering fewer entries (merge PreToolUse matchers, retire superseded hooks), since moving text to `hooks/hook-notes.json` cuts only bytes, and raise the budget only with evidence that a larger list loads after a worker restart.
 - **Don't:** install `ai-config@Morrison-Lab` by hand in a running cloud thread: it can end the thread.
 - **Don't:** install `ai-config@Morrison-Lab` from any hook or script when `~/.claude/plugins/synced/*/ai-config/hooks/hooks.json` exists.

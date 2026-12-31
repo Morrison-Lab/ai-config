@@ -7,7 +7,7 @@ Create (or maintain) a PR that is **stacked** on another open, unmerged PR: its 
 - “stack this on \#N”, “stack-prs”, “branch off that PR”, “make this depend on PR \#N”.
 - Substantive modification following a refactor: always refactor before modifying substance ([refactor-before-modifying-substance](../../shared/principles/refactor-before-modifying-substance.md)), stacking the substantive PR on top of the behavior-preserving refactor PR so reviewers see what actually changes.
 - The decision question itself — “should I stack this?”, “does this need to stack on \#N?” — routes here too: the gate below is the answer.
-- A follow-up depends on open PRs: open it now, stacked on them, instead of promising to open it after they merge. To put it off, name what stops you ([ai-config#6969](https://github.com/Morrison-Lab/ai-config/issues/6969)).
+- A follow-up depends on open PRs: open it now, stacked on them, instead of promising to open it after they merge. A PR has one base, so for two open parents, chain them when one can stack on the other. To put the follow-up off, give the reason it must wait ([ai-config#6969](https://github.com/Morrison-Lab/ai-config/issues/6969)).
 - New work may need another open PR’s code, or might conflict with it if branched from `main` in parallel — the gate below determines which.
 
 It does **not** fire when the work is independent of every open PR — branch from `main` as usual. Don’t stack just because two PRs happen to be open at the same time.
@@ -130,8 +130,8 @@ If it closes anyway, the head branch survives, and restoring the base is a bette
 
 ``` bash
 git push origin <merged-sha>:refs/heads/<deleted-base>   # restore the base
-gh pr reopen <dependent-N>                               # only works now
-gh pr edit <dependent-N> --base main                     # retarget
+gh pr reopen <dependent-N>                               # REOPEN_PR -- only works now
+gh pr edit <dependent-N> --base main                     # EDIT_PR -- retarget
 git push origin --delete <deleted-base>                  # re-delete
 ```
 

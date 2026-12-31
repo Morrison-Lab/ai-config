@@ -121,7 +121,7 @@ First find the reviewer’s login **in this repo**, rather than assuming it. It 
 
 ``` bash
 gh pr view <N> --repo <owner>/<repo> --json comments \
-  --jq '[.comments[].author.login] | unique'      # pick the reviewer's login
+  --jq '[.comments[].author.login] | unique'      # READ_PR_COMMENTS; pick the reviewer's login
 ```
 
 Then record the current state and dispatch:
@@ -129,7 +129,7 @@ Then record the current state and dispatch:
 ``` bash
 BOT=claude                                        # from the query above
 BEFORE=$(gh pr view <N> --repo <owner>/<repo> --json comments \
-  | jq -r --arg bot "$BOT" '[.comments[] | select(.author.login == $bot)] | last | .id // "none"')
+  | jq -r --arg bot "$BOT" '[.comments[] | select(.author.login == $bot)] | last | .id // "none"')   # READ_PR_COMMENTS
 gh workflow run claude-review.yml --repo <owner>/<repo> \
   --ref <branch> --field pr_number=<N>            # RUN_WORKFLOW
 ```
@@ -143,6 +143,7 @@ This corpus already records that, in [`skills/ardi/SKILL.md`](../../skills/ardi/
 Once the run completes, evaluate it in **one** filter that names every outcome:
 
 ``` bash
+# READ_PR_COMMENTS
 gh pr view <N> --repo <owner>/<repo> --json comments \
   | jq -r --arg bot "$BOT" --arg before "$BEFORE" '
     [.comments[] | select(.author.login == $bot)] as $all

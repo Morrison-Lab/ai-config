@@ -498,40 +498,53 @@ def has_allow_override(segment: str) -> bool:
     return False
 
 
-def mask_trailing_comments(text: str) -> str:
-    """Mask trailing shell comments (# ...) with spaces while respecting quote context.
+# Read from the left, so a `#` inside a quote or after an escape is never a comment.
+_QUOTE_OR_COMMENT = re.compile(
+    r"""\\.\#*                    # an escaped character, and any # right after it
+    | \$'(?:\\.|[^'\\])*'?        # $'...', where a backslash escapes
+    | '[^']*'?
+    | "(?:\\.|[^"\\])*"?
+    | (?<![^ \t\n;&|`(])\#[^\n]*  # a comment, where a word starts
+    """,
+    re.DOTALL | re.VERBOSE,
+)
 
-    In Bash, '#' inside quotes ('...' or "...") is a literal character, not a comment boundary.
-    This function tokenizes quote state line-by-line to ensure '#' inside quoted strings is NOT
-    mistaken for a shell comment, preventing quote-enclosed '#...' strings from swallowing
-    subsequent statement separators or merge commands.
+
+def mask_trailing_comments(text: str) -> str:
+    """`text` with each shell comment (`# ...`) written as spaces, at the same offsets.
+
+    A character is hidden only where two readings call it a comment, because each
+    one alone hides a real merge. The per-line reading forgets a quote that spans
+    lines, so it reads a `#` line inside a quoted message as a comment. The
+    whole-text reading can be turned inside out by one stray apostrophe, such as
+    one in heredoc text that no earlier step blanked.
+
+    Quotes nested in `"$(...)"` are not followed by either reading.
     """
-    lines = text.split("\n")
+    whole = _QUOTE_OR_COMMENT.sub(
+        lambda m: " " * len(m[0]) if m[0][0] == "#" else m[0], text)
+    return "".join(a if a == b else c for a, b, c in
+                   zip(whole, _mask_comments_by_line(text), text))
+
+
+def _mask_comments_by_line(text: str) -> str:
+    """`text` with its comments as spaces, the quote state starting over on each line."""
     masked_lines = []
-    for line in lines:
-        in_single = False
-        in_double = False
-        escaped = False
-        comment_start = -1
+    for line in text.split("\n"):
+        in_single = in_double = escaped = False
         for i, c in enumerate(line):
             if escaped:
                 escaped = False
-                continue
-            if c == "\\" and not in_single:
+            elif c == "\\" and not in_single:
                 escaped = True
-                continue
-            if c == "'" and not in_double:
+            elif c == "'" and not in_double:
                 in_single = not in_single
-                continue
-            if c == '"' and not in_single:
+            elif c == '"' and not in_single:
                 in_double = not in_double
-                continue
-            if c == "#" and not in_single and not in_double:
-                if i == 0 or line[i - 1] in " \t;&|`()":
-                    comment_start = i
-                    break
-        if comment_start != -1:
-            line = line[:comment_start] + " " * (len(line) - comment_start)
+            elif (c == "#" and not in_single and not in_double
+                    and (i == 0 or line[i - 1] in " \t;&|`()")):
+                line = line[:i] + " " * (len(line) - i)
+                break
         masked_lines.append(line)
     return "\n".join(masked_lines)
 

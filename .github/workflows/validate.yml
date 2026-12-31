@@ -969,6 +969,9 @@ jobs:
       - name: Run unowned-issue check tests
         # ai-config#5056: the negative control reports a known unowned P1.
         run: python3 scripts/test_check_unowned_issues.py
+      - name: Run unviewed-figure check tests
+        # ai-config#7869: a PR that says its interactive figure was not viewed is not ready.
+        run: python3 scripts/test_unviewed_figures.py
       - name: Run find-fixed-issues tests
         run: python3 scripts/test_find_fixed_issues.py
       - name: Run find-filed-issue tests

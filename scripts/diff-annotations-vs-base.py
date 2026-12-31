@@ -53,6 +53,10 @@ class ReadError(Exception):
     pass
 
 
+class UnfinishedError(ReadError):
+    """A commit still has unfinished check runs, so its annotations may not exist yet."""
+
+
 def gh_api(path):
     proc = subprocess.run(["gh", "api", path], capture_output=True, text=True)
     if proc.returncode != 0:
@@ -80,8 +84,8 @@ def check_runs(api, repo, sha):
         runs = [r for r in runs if r not in updaters]
     pending = [r["name"] for r in runs if not annotation_cache.is_finished(r)]
     if pending:
-        raise ReadError(f"{sha}: {len(pending)} run(s) not completed, "
-                        f"e.g. {pending[0]}; their annotations may not exist yet")
+        raise UnfinishedError(f"{sha}: {len(pending)} run(s) not completed, "
+                              f"e.g. {pending[0]}; their annotations may not exist yet")
     return copied_check_runs.restore(runs, annotation_cache.every_attempt(api, repo, sha))
 
 

@@ -121,6 +121,10 @@ The exact path list the merge guard accepts is `INFRA_PATH_PATTERNS` in `hooks/n
 `scripts/merge-infra-pr` reads that same list from a fresh ai-config clone, so the wrapper and the hook cannot drift apart (ai-config#5293).
 Agent configuration is infra in every repo, content repos included (Ezra, 2026-11-11: "the infra grant should cover agent-config files").
 So are agent memory files, such as a repo's `.claude/memories/` notes, whether the PR adds or edits them (Ezra, 2026-12-16: "memory files are infra"), and a repo's own CLAUDE.md that lists infrastructure for its own merge grant should list them too.
+So are `tools/run_local_checks.py`, which starts the checks that CI runs, and `tools/test_check_*.py`, the unit tests of the check scripts
+(Ezra, 2026-12-30, tapping "Merge from now on, unasked";
+[ai-config#7714](https://github.com/Morrison-Lab/ai-config/issues/7714), [ai-config#6817](https://github.com/Morrison-Lab/ai-config/issues/6817)).
+Another script under `tools/`, such as a figure generator, still needs his word.
 So is a changelog fragment in a repo's root `news.d/` folder (Ezra, 2026-12-16: "yes, news fragments are infra").
 So are `.gitignore` files and AI instruction files such as `CLAUDE.md`, at any depth (Ezra, 2026-11-29: "edits to .gitignore files and ai files like claude.md count as infra";
 ai-config#6227).
@@ -408,6 +412,7 @@ apart from a page split's renamed headings and reworded overview, a changed word
   The guard passes a changed label (`{#def-x}`) when it follows a label rename the same PR makes, one to one.
   Swapping two labels or changing a label's type is content to the guard.
   Since Ezra's 2026-12-17 rule ("citations and references are infra"), a cross-reference (`@def-x`) or citation key added, dropped or repointed is infra wherever it points, as the reference-and-citation paragraph above describes.
+  A link to a label on another course site, `[text](@itds:thm-x)`, counts as a hyperlink ([ai-config#7805](https://github.com/Morrison-Lab/ai-config/issues/7805)).
   An image or a comment holding a shortcode is not unwrapped, so changing one is content too.
   So a hyperlink-only, crossref-fix or rewrap-only PR merges through the merge tool with its head SHA pinned and no override.
   The guard cannot yet see a new id or a render-identical LaTeX change, so read the diff to classify those.

@@ -201,9 +201,10 @@ MWC_LINE = re.compile(
 )
 # `mwc pr 14` names a PR and no repository (ai-config#6882): "pr" is a noun
 # here, not a repo name, so it grants that number in any repository, as
-# "merge PR 14" does.
+# "merge PR 14" does. `mwc prs 14, 15` lists several (ai-config#7816).
 MWC_PR_LINE = re.compile(
-    r"^[^\w/\n]*/?mwc[ \t]+(?:PR|pull[ \t]+request)[ \t]*#?(?P<num>\d+)"
+    r"^[^\w/\n]*/?mwc[ \t]+(?:PRs?|pull[ \t]+requests?)[ \t]*"
+    r"(?P<nums>#?\d+(?:(?:[ \t]*,[ \t]*(?:and[ \t]+)?|[ \t]+and[ \t]+|[ \t]*&[ \t]*)#?\d+)*)"
     r"(?:[ \t]+[0-9a-f]{7,40})?[^\w?\n]*$",
     re.I | re.M,
 )
@@ -212,18 +213,19 @@ MWC_PR_LINE = re.compile(
 # The merge line that posts hand the user (ai-config#7378): `merge mcs 275`,
 # `merge gha 2152 d6004d3`, `merge ifp 98, ifp 99 and 102`, and
 # `merge qwx 3 merge qwx 2`. It is read only when it is the whole line, and a
-# number with no repository before it belongs to the last one named.
-_MERGE_ITEM = (r"(?:(?:[\w.-]+/)?(?!(?:PRs?|pull|issues?|anyway|and|merge)\b)[A-Za-z][\w.-]*(?:[ \t]+#?|#))"
+# number with no repository before it belongs to the last one named. The same
+# list may start with `mwc`: `mwc cie 170, 171` (ai-config#7816).
+_MERGE_ITEM = (r"(?:(?:[\w.-]+/)?(?!(?:PRs?|pull|issues?|anyway|and|not|merge|mwc)\b)[A-Za-z][\w.-]*(?:[ \t]+#?|#))"
                r"{repo}\d+(?:[ \t]+(?=[0-9a-f]*[a-f])[0-9a-f]{{7,40}})?")
 MERGE_LINE = re.compile(
-    r"^[ \t]*merge[ \t]+" + _MERGE_ITEM.format(repo="")
+    r"^[ \t]*(?:merge|mwc)[ \t]+" + _MERGE_ITEM.format(repo="")
     + r"(?:(?:[ \t]*,[ \t]*(?:and[ \t]+)?|[ \t]+and[ \t]+|[ \t]*&[ \t]*|[ \t]+merge[ \t]+)"
     + _MERGE_ITEM.format(repo="?") + r")*[ \t.!]*$", re.I | re.M)
 _LINE_REF = re.compile(r"(?:([A-Za-z][\w.-]*)(?:[ \t]+#?|#)|(?<![\w#]))(\d+)(?![\w])", re.I)
 
 
 def merge_line_grants(text: str) -> set:
-    """{(repo, number)} for each PR a whole-line `merge <repo> <N>` list names."""
+    """{(repo, number)} for each PR a whole-line `merge <repo> <N>` or `mwc <repo> <N>` list names."""
     grants = set()
     for line in MERGE_LINE.finditer(text):
         repo = None
@@ -257,7 +259,7 @@ def named_merge_grants(prompt: str) -> set:
         for match in MWC_LINE.finditer(text):
             grants.add((match.group("repo").lower(), int(match.group("num"))))
         for match in MWC_PR_LINE.finditer(text):
-            grants.add((None, int(match.group("num"))))
+            grants |= {(None, int(n)) for n in re.findall(r"\d+", match.group("nums"))}
         grants |= merge_line_grants(text)
     return grants
 

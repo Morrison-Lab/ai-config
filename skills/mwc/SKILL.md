@@ -606,6 +606,8 @@ An infra PR is one where every changed path is tooling or agent configuration
 - `.gitignore` files at any depth (Ezra, 2026-11-29: "edits to .gitignore files and ai files like claude.md count as infra")
 - `.lintr`, `.lintr.R`, `lychee.toml`, `_typos.toml` and `inst/WORDLIST`
 - `tools/check_*`, `tools/check-*` and `tools/tests/**`
+- `tools/run_local_checks.py`, which starts the checks that CI runs, and `tools/test_check_*.py`, the unit tests of the check scripts (Ezra, 2026-12-30;
+  [ai-config#7714](https://github.com/Morrison-Lab/ai-config/issues/7714), [ai-config#6817](https://github.com/Morrison-Lab/ai-config/issues/6817))
 - preview and CI helpers under `tools/`, by name (`skip-pdf-in-previews`, `rerun_timed_out`): each changes only what a PR preview or a CI run does, never the published site (ai-config#5293)
 - a Quarto project's root `filters/*.lua` (ai-config#6309)
 - the root `latex-macros` submodule pin (Ezra, 2026-12-01: "count a macros pin bump as infra";
@@ -855,6 +857,7 @@ When the user gives an MWC grant (e.g. `/mwc` or "merge when confident"):
 An mwc line covers the PRs it names.
 Both forms are lines: `mwc lds 2910`, with no SHA, and `mwc lds 2910 <sha>` (Ezra, 2026-11-19, on a project decision card, ai-config#5967).
 A typed `merge lds 2910`, alone on its line, names that PR too, and so does a list such as `merge ifp 98, ifp 99 and 102` ([#7378](https://github.com/Morrison-Lab/ai-config/issues/7378)).
+A list after `mwc`, such as `mwc cie 170, 171`, also grants only the PRs it names ([#7816](https://github.com/Morrison-Lab/ai-config/issues/7816)).
 `mwc pr 14` names PR 14 in whatever repository the merge targets, since "pr" is a noun and not a repository (ai-config#6882).
 The approved head is the SHA the line names, or for a line without one, the head named in the post the line answers (`scripts/mwc-batch.py` prints it beside each line).
 An `mwc <repo> <pr>` line without a SHA that answers no post naming a head approves no head of that PR (a bare `mwc` is the separate session grant): ask for the line again in a post that names one.

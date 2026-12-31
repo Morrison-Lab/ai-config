@@ -35,6 +35,13 @@ The rest are prose because no condition in the transcript can decide them.
 
 - Ask every multiple-choice question on a decision card (`request_decision`), never as a plain-text option list: "start now or file?", "which option?", lettered or numbered options (Ezra, 2026-11-18, ai-config#5826: "anytime you ask me a multiple choice question, can you use a multiple choice card?").
   This holds for every agent, coordinator and thread alike.
+  A request to approve a step is such a question too, also when it is worded as a statement (Ezra, 2026-11-19: "where's the card").
+  The one exception is a line that he must type for the auto-mode classifier, covered further down this list.
+  Ask for that line directly ("Type this line to let me push:"), with none of the wordings below.
+  A card's question and options show Markdown as typed, so name a PR in plain words there and put its link in `context`.
+  The fixed merge card in [`ask-for-manual-approval`](ask-for-manual-approval.md) is different: it needs the whole pull URL in the question.
+  - **Do:** post the card with "Approve the runner change?" and the options "Approve" and "Leave it".
+  - **Don't:** write "I need you to approve X", "this would need your OK" or "your call: A or B" in a message.
   Enforced by `hooks/no-plain-text-choice.py`; an open-ended question with no fixed answers stays plain text.
 - Keep an unanswered decision card last in its thread.
   A card moves when anything is posted after it.

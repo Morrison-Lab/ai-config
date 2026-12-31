@@ -647,10 +647,25 @@ for bad in ({"tool_name": "Bash", "tool_input": "oops"},
     check(f"degenerate payload {bad} prints nothing to stdout",
           proc.stdout.strip(), "")
 
-# An unparseable command (an unbalanced quote) must fail open rather than
-# refuse. `shlex` raises ValueError, `simple_commands` returns None.
-check("unparseable command fails open", fires("git commit -m \"unclosed && git push"),
-      False)
+# `shlex` cannot split a `$'...'` string that holds an escaped quote (ai-config#7037).
+check("a chain past a $'...' message is refused", fires(r"git commit -m $'it\'s done' && git push"), True)
+check("a $'...' message that mentions a push passes", fires(r"git commit -m $'it\'s for git push'"), False)
+check("the override on the commit clears a chain past a $'...' message",
+      fires(r"ALLOW_COMMIT_AND_PUSH=1 git commit -m $'it\'s done' && git push"), False)
+# Quotes nested in "$(...)" stay unreadable, so the text decides.
+NESTED = """git commit -m "$(echo "it's")" """
+check("an unreadable chain is refused", fires(NESTED + "&& git push"), True)
+check("an unreadable chain through $GIT is refused too",
+      fires(NESTED.replace("git", "$GIT") + "&& ${GIT} push"), True)
+check("an exported override clears an unreadable chain",
+      fires("export ALLOW_COMMIT_AND_PUSH=1; " + NESTED + "&& git push"), False)
+check("an override on one command of an unreadable chain clears nothing",
+      fires("ALLOW_COMMIT_AND_PUSH=1 true && " + NESTED + "&& git push"), True)
+check("an override inside an unreadable message clears nothing",
+      fires(NESTED.replace("it's", "it's ALLOW_COMMIT_AND_PUSH=1") + "&& git push"), True)
+check("an unclosed quote is refused too", fires("git commit -m \"unclosed && git push"), True)
+check("an unreadable commit alone passes", fires(NESTED), False)
+check("an unreadable push before the commit passes", fires("git push && " + NESTED), False)
 
 # ------------------------------------------------------------- the mutation
 #

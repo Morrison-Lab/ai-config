@@ -119,6 +119,8 @@ On a restart where the head is unchanged, items 3 and 5 stand when their posts a
   - **Do:** post a PR comment beginning `Annotation dispositions for head <sha7>:` before the credited run, since the checker counts annotations as read only with it.
   - **Do:** where most annotations also sit on the base tip (gha's selftest negative controls), add `--annotations-base auto`.
     Runs whose warnings and failures all appear on the base need no `--annotations-read` and no disposition (ai-config#6972).
+    While the tip's own checks still run, `auto` compares with the merge base and says so in its NOTE ([ai-config#7887](https://github.com/Morrison-Lab/ai-config/issues/7887)).
+    **Don't:** wait for the tip to finish, or read each annotation by hand, unless the NOTE says that it could not compare.
   - **Do:** where the checker's NOTE names an `annotation-gate` check run, read the table in that check run's details and take the ids from its `Check-run ids:` line, rather than running `batch-read-annotations.py` ([ai-config#7693](https://github.com/Morrison-Lab/ai-config/issues/7693)).
     **Don't:** skip the batch reader when the table says rows were omitted, since the checker then gives no NOTE.
     **Don't:** pass only the table's ids when the NOTE names runs that finished after the gate.
@@ -300,9 +302,12 @@ so run it in this order instead of rediscovering it:
 4. Post the fixed decision card as the turn's last call, in the exact form
    `ask-for-manual-approval` gives, naming the PR by its full pull URL.
    Never send the card in parallel with the message or before it.
-   If a hook still refuses the card, say in its context "Auto mode refused my merge of PR.",
-   which `hooks/no-mwc-ask-for-infra-pr.py` accepts on any card or message to the user about that one PR
-   ([ai-config#7077](https://github.com/Morrison-Lab/ai-config/issues/7077)).
+   If a hook still refuses the card, begin a sentence of its context with "Auto mode refused my merge of PR",
+   where PR is a Markdown link to the pull request.
+   `hooks/no-mwc-ask-for-infra-pr.py` accepts that wording and no other,
+   on any card or message to the user about that one PR
+   ([ai-config#7077](https://github.com/Morrison-Lab/ai-config/issues/7077),
+   [ai-config#7084](https://github.com/Morrison-Lab/ai-config/issues/7084)).
 5. On the user's tap, or a typed line naming the PR, retry the identical call once,
    naming the repository.
 

@@ -14,6 +14,8 @@ Verifies that:
    preview (scripts/lib/section_links.py, ai-config#6291).
 7. A repo that builds PR previews has deployed the preview of the PR's
    current head (scripts/lib/preview_deploy.py, ai-config#6603).
+8. The description does not say that an interactive figure was not viewed
+   (scripts/lib/unviewed_figures.py, ai-config#7869).
 
 Criterion 4 is deliberately scoped wider than criteria 2 and 3, which look only
 at items evaluating the current HEAD SHA. An explicit "Needs more work" posted
@@ -134,6 +136,7 @@ from maintainer_feedback import (  # noqa: E402
 from pull_request import extract_request_names  # noqa: E402
 import section_links  # noqa: E402
 import preview_deploy  # noqa: E402
+from unviewed_figures import unviewed_statement  # noqa: E402
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
 from review_claims import Comment, open_claims  # noqa: E402
 from same_issue_prs import same_issue_notes, unread_note  # noqa: E402
@@ -1192,6 +1195,27 @@ def _load_annotation_diff():
     return module
 
 
+def _auto_base(api, collect, unfinished, pr) -> Tuple[str, dict, str]:
+    """The commit `--annotations-base auto` compares with, its annotations, and why.
+
+    The base branch's tip, or, while the tip has unfinished check runs, the
+    merge base of the head and that branch (ai-config#7887). An unfinished
+    merge base raises, so the comparison still fails closed, and so does a
+    merge base that is the head itself.
+    """
+    if not pr.base_ref:
+        raise ValueError("the PR's base branch is unknown")
+    tip = api(f"repos/{pr.repo}/commits/{pr.base_ref}")["sha"]
+    try:
+        return tip, collect(tip), ""
+    except unfinished:
+        base = api(f"repos/{pr.repo}/compare/{tip}...{pr.head_sha}")["merge_base_commit"]["sha"]
+        if base == pr.head_sha:
+            raise  # the head would be compared with itself
+        return base, collect(base), (
+            f" (the merge base, since the tip {tip[:7]} still has unfinished runs, ai-config#7887)")
+
+
 def _base_identical_runs(check_runs, pr) -> Tuple[set, str]:
     """Ids of annotated runs whose warnings and failures all appear on the base.
 
@@ -1227,16 +1251,18 @@ def _base_identical_runs(check_runs, pr) -> Tuple[set, str]:
         def api(path):
             return json.loads(run_cmd(["gh", "api", path]))
 
-        base = _ANNOTATIONS_BASE
-        if base == "auto":
-            if not pr.base_ref:
-                raise ValueError("the PR's base branch is unknown")
-            base = api(f"repos/{repo}/commits/{pr.base_ref}")["sha"]
         levels = {"warning", "failure"}
         patterns = list(diff_mod.DEFAULT_NORMALIZERS)
         cache = diff_mod.annotation_cache.default_cache_dir()
-        base_ann, _, _ = diff_mod.collect(api, repo, base, levels, patterns, cache)
-        head_ann, _, _ = diff_mod.collect(api, repo, head, levels, patterns, cache)
+
+        def collect(sha):
+            return diff_mod.collect(api, repo, sha, levels, patterns, cache)[0]
+
+        if _ANNOTATIONS_BASE == "auto":
+            base, base_ann, why = _auto_base(api, collect, diff_mod.UnfinishedError, pr)
+        else:
+            base, base_ann, why = _ANNOTATIONS_BASE, collect(_ANNOTATIONS_BASE), ""
+        head_ann = collect(head)
     except (read_error, RuntimeError, PayloadError, ValueError,
             KeyError, TypeError, OSError) as exc:
         return set(), (
@@ -1253,7 +1279,7 @@ def _base_identical_runs(check_runs, pr) -> Tuple[set, str]:
     set_aside = sum(sum(head_ann[name].values()) for name in matched)
     return ids, (
         f"NOTE: {len(ids)} annotated run(s) carrying {set_aside} warning or "
-        f"failure annotation(s) match the base {base[:7]} and need no "
+        f"failure annotation(s) match the base {base[:7]}{why} and need no "
         f"disposition (`scripts/diff-annotations-vs-base.py --repo {repo} "
         f"--head {head[:12]} --base {base[:12]} --levels failure,warning`, "
         "ai-config#6972)")
@@ -2517,6 +2543,25 @@ def _payload_merge_blockers() -> Optional[List[str]]:
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
         raise PayloadError(f"payload 'merge_blockers' must be a list of strings, got {value!r:.200}")
     return value
+
+
+def check_interactive_viewed(pr) -> Tuple[bool, List[str]]:
+    """Fail a PR whose description says an interactive figure was not viewed.
+
+    Reads the description alone, so a PR that says nothing passes and the
+    reviewer covers it (check-the-renders.md, ai-config#7869).
+    """
+    data = getattr(pr, "_data", {}) or {}
+    if "body" not in data:
+        return True, ["NOTE: the description was not read, since this payload carries none, "
+                      "so an unviewed interactive figure was not checked for (ai-config#7869)"]
+    statement = unviewed_statement(data["body"])
+    if not statement:
+        return True, []
+    return False, [
+        f"The description says an interactive figure was not viewed: \"{statement}\" "
+        "View it in a browser from several angles, fix what you see, and say in the "
+        "description which views you looked at (check-the-renders.md, ai-config#7869)"]
 
 
 def check_merge_blockers(pr) -> Tuple[bool, List[str]]:
@@ -7644,7 +7689,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--annotations-base", default=None, metavar="SHA|auto",
         help="Compare the head's warning and failure annotations with this "
-             "commit's (`auto`: the base branch's tip), per check-run name, "
+             "commit's (`auto`: the base branch's tip, or the merge base while the "
+             "tip's runs are unfinished), per check-run name, "
              "and set aside the runs whose annotations all appear there: they "
              "need no --annotations-read and no disposition. The NOTE line "
              "reports how many were set aside (ai-config#6972).",
@@ -7992,6 +8038,8 @@ def main():
     _, section_issues = check_section_links(pr)
     # Kept under --mwr too: Ezra reviews the rendered preview, not the diff.
     _, preview_issues = check_preview_deployed(pr)
+    # Kept under --mwr too: an unviewed figure is no review verdict either.
+    _, unviewed_issues = check_interactive_viewed(pr)
     # Kept under --mwr too: merge order is not a review verdict.
     _, blocker_issues = check_merge_blockers(pr)
     same_issue_notices = same_issue_pr_notes(pr)
@@ -8001,7 +8049,8 @@ def main():
     all_issues = (ci_issues + thread_issues + feedback_issues + suppressed_issues + suggestion_issues
                   + preview_report_issues + review_issues
                   + mwr_issues + drift_issues + required_issues + section_issues
-                  + preview_issues + blocker_issues + same_issue_notices + claim_issues)
+                  + preview_issues + unviewed_issues + blocker_issues
+                  + same_issue_notices + claim_issues)
 
     # Inside a CI job whose own check run is on this head, some review items
     # describe the PR BEFORE that job posts anything: no review on this head

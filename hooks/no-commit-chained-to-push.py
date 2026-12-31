@@ -166,10 +166,13 @@ sends the author looking for a bypass.
 
 FAILS OPEN
 ----------
-Malformed stdin, a non-dict payload, a non-string command, an unparseable
-command, and a failure to import `scripts/lib/shellcmd.py` all return 0 with
-nothing on stdout. A deny guard that cannot establish its own precondition must
-not refuse -- see `shared/principles/fail-fast.md` on bounding a fallback. The
+Malformed stdin, a non-dict payload, a non-string command, and a failure to
+import `scripts/lib/shellcmd.py` all return 0 with nothing on stdout.
+A deny guard that cannot establish its own precondition must not refuse -- see
+`shared/principles/fail-fast.md` on bounding a fallback. The one exception is a
+command that the parser cannot read, such as one with quotes nested in
+`"$(...)"`: its text decides, and it is refused when `git ... commit` comes
+before `git ... push` there, even inside a quotation (ai-config#7037). The
 import failure additionally prints to stderr, because a missing sibling module
 is a broken install rather than an ordinary condition, and ai-config#2981
 records a sibling guard failing exactly that way from a worktree.
@@ -247,11 +250,11 @@ try:
         "scripts", "lib")
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
-    from shellcmd import env_value, git_subcommand, simple_commands
+    from shellcmd import env_value, git_subcommand, simple_commands, words_in_order
 except Exception as _exc:  # broken install; fail open and say so
     print(f"no-commit-chained-to-push: cannot load scripts/lib/shellcmd.py "
           f"({_exc}); not evaluating", file=sys.stderr)
-    env_value = git_subcommand = simple_commands = None
+    env_value = git_subcommand = simple_commands = words_in_order = None
 
 DENY = """\
 A `git commit` and a `git push` are in the SAME Bash call.
@@ -293,6 +296,14 @@ though the shell would honour it -- move it to the front. It is for a case this
 guard did not foresee; reaching for it means saying why the call could not be
 split.
 """
+
+
+DENY_UNREADABLE = (
+    "[no-commit-chained-to-push] This hook cannot read the quoting in this command, and its text "
+    "holds a `git commit` and, after it, a `git push`. Run the two in separate Bash calls, or "
+    "write the message to a file and use `git commit -F <file>`, since a refused push discards "
+    f"the commit too. `export {OVERRIDE}=1;` at the start of the call clears this (ai-config#7037)."
+)
 
 
 # A standalone assignment counts only at the very START of the command text.
@@ -369,10 +380,13 @@ def evaluate(command):
     """`reason` when the call chains a commit into a later push, else `None`."""
     if simple_commands is None:
         return None
-    cmds = simple_commands(command)
-    if not cmds:
-        return None
     if _standalone_override(command):
+        return None
+    cmds = simple_commands(command)
+    if cmds is None:
+        chained = words_in_order(command, "git", "commit", "git", "push")
+        return DENY_UNREADABLE if chained else None
+    if not cmds:
         return None
 
     commit_argv = None

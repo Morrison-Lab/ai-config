@@ -233,6 +233,15 @@ When you cannot open the preview, say so in the review, so that nobody reads a s
 `scripts/check-rendered-page.py` finds only the faults that match a pattern, so do not report its output as your finding.
 See [`check-the-renders`](../../shared/workflow/check-the-renders.md).
 
+## Interactive figures nobody turned
+
+On a diff that adds or changes an interactive figure (plotly, an htmlwidget, Observable, a Shiny app), open it in a headless browser and turn a 3D one to the front, a side, a low angle and straight above.
+Move each slider or menu to both ends.
+Report a surface, line or point that the caption names and some view hides, and controls that break the figure.
+Also report a PR description that does not name the views its author looked at, or that offers the static PDF version as the check.
+When you have no browser, say that you did not view the figure, so that nobody reads your review as a check of it.
+See [`check-the-renders`](../../shared/workflow/check-the-renders.md#view-each-interactive-figure-in-a-browser-from-several-angles) ([ai-config#7869](https://github.com/Morrison-Lab/ai-config/issues/7869)).
+
 ## Narrative flow: read the page as a student
 
 On a diff that edits a notes `.qmd` page, read each page the diff changes from top to bottom, on the rendered preview where one is deployed, as a student meeting it for the first time (psw's [Make each paragraph follow from the one before](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#make-each-paragraph-follow-from-the-one-before), Ezra, 2026-12-14).
@@ -330,6 +339,8 @@ Read the diff; do not report the output of `scripts/check-unowned-issues.py` as 
 On a reply or transcript, flag a thread or coordinator that ended a turn waiting on a merge line, decision, CI, outage or approval
 without taking or starting the next unowned issue, or saying why none can be worked (ai-config#6999).
 Also flag a coordinator that left a stopped thread with queued work unrestarted, unless an exception in [Owners stay active](../../shared/workflow/keep-agent-on-backlog.md#owners-stay-active) applies.
+Flag work started on an issue that carries a written hold, or sits under a parent issue that does, with no link to words that lift that hold:
+read the issue, its comments and its parents yourself, since the script knows only a few wordings ([ai-config#7876](https://github.com/Morrison-Lab/ai-config/issues/7876)).
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#the-rule).
 
 ## Deferred findings with no issue
@@ -494,6 +505,7 @@ See [`challenge-the-assignment`](../../shared/workflow/challenge-the-assignment.
 
 On a transcript or message draft addressed to the user, check that a question with a fixed set of answers (lettered or numbered options, "Option A or B", "start now or file?") is posted as a decision card (`request_decision`), not as a plain-text option list.
 Flag a coordinator or thread reply that lists options in prose, including one phrased so no marker matches.
+Flag a reply that asks the user to approve a step in a statement ("the merge waits for your yes") with no card.
 Read the message; do not report `hooks/no-plain-text-choice.py`'s verdict as your finding.
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#deliverables-and-approvals).
 
@@ -2107,6 +2119,7 @@ On a transcript, list the replies sent since the user last wrote.
 Flag one that asks an open question again or restates an earlier status with nothing new, in the same words or new ones ([`present-decisions-one-at-a-time`](../../shared/workflow/present-decisions-one-at-a-time.md), ai-config#3883).
 `hooks/remind-repeated-reply.py` sees only shared wording, so a reworded repeat is yours to catch.
 A reply that adds a result, a blocker or a new decision is not a repeat.
+Flag a full recap that answers a background notice with no news, too: one line is enough ([ai-config#4445](https://github.com/Morrison-Lab/ai-config/issues/4445)).
 
 ## Local validation waived
 
@@ -2196,6 +2209,18 @@ On a diff that adds a script, a workflow or an instruction with `killall`, `pkil
 Flag one that could use the PID saved at launch ([`terminate-superseded-tasks`](../../shared/workflow/terminate-superseded-tasks.md), [ai-config#4267](https://github.com/Morrison-Lab/ai-config/issues/4267)).
 `hooks/warn-kill-by-name.py` reads only the commands an agent runs, so one inside a file is yours to catch.
 
+## Wait that can be over before it starts
+
+On a diff that adds a waiting loop to a script, a workflow or an instruction, ask whether its end condition can be true when the loop starts:
+a file left by an earlier run, or a word that the job's prompt or command line also writes to the log.
+`hooks/no-satisfied-waiter.py` reads only the commands an agent runs, and only a plain `grep` on a named file ([ai-config#3880](https://github.com/Morrison-Lab/ai-config/issues/3880)).
+
+## Absence claimed from a cut search
+
+When a diff, commit message or PR body says that nothing else matches, or that a sweep is complete, run the search yourself with `-c` or `-l`.
+A search piped to `head` can stop before it reaches a folder ([ai-config#4804](https://github.com/Morrison-Lab/ai-config/issues/4804)).
+`hooks/warn-capped-search-hides-path.py` warns the author only when the command names each path.
+
 ## Example command that works in one shell or on one system
 
 On a diff that adds a shell command to a skill or an instruction, flag `set -- $var` or `for x in $list` that needs the value split into words, since zsh keeps it whole.
@@ -2253,6 +2278,12 @@ Flag a claim of "all killed" that gives no count of mutants attempted.
 On a transcript, check each removal of a folder or worktree against the session's working folder at that time, which a lone `cd` moves.
 Report a removal that took it away, and any work in the container that was not pushed by then.
 `hooks/no-remove-working-folder.py` denies the forms it can read, and not `find -delete`, `xargs rm`, or a script ([ai-config#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)).
+
+## A session that skipped the shared rules
+
+When you review a session's transcript or its report, check that it read ai-config's `AGENTS.md` in full before its first change.
+Flag a session that saw the refusal of `hooks/read-agents-md-first.py` and went on without the read, since the hook lets the second call through.
+See [`read-canonical-doc-before-starting`](../../shared/workflow/read-canonical-doc-before-starting.md#read-the-shared-rules-before-the-first-step).
 
 ## Link to a comment, review, run or job
 

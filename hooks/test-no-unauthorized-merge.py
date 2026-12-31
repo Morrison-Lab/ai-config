@@ -884,6 +884,15 @@ BLOCK = [
     ("echo https://api.github.com/repos/O/R/merges | xargs curl -X POST localhost:9200",
      "xargs adding a URL after localhost"),
     ('http --auth me:1234/ PUT "$H:x"', "httpie credentials are not the URL"),
+    # ai-config#5341: a # that starts no comment hides nothing.
+    ('echo "## A\n\n# B"; gh pr merge 1', 'a merge after a quoted message with a # line'),
+    ("echo 'a\n#b'; gh pr merge 1", 'the same in single quotes'),
+    ('echo \\ #; gh pr merge 1', 'a # after an escaped space'),
+    ("echo $'a\\' #'; gh pr merge 1", "a # after an escaped quote in $'...'"),
+    ('echo $(date)#x; gh pr merge 1', 'a # inside a word, after a substitution'),
+    ('cat <(ls)#x; gh pr merge 1', 'a # inside a word, after a process substitution'),
+    ("cat > n.md <<\\EOF\ndon't merge yet\nEOF\necho 'Merging PR #5' && gh pr merge 5", 'a merge after an apostrophe in an unread heredoc'),
+    ("cat > n.md <<EOF\nWe \\`can't\\` wait\nEOF\necho 'Merging PR #5'; gh pr merge 5", 'a merge after an apostrophe in escaped backticks'),
     # ai-config#6924: just outside the literal-text form.
     ("echo 'a; gh pr merge 1' | bash", "literal text with a merge, piped into bash"),
     ("echo 'a; gh pr merge 1' > x.sh", "literal text with a merge, written to a script"),
@@ -906,6 +915,17 @@ BLOCK = [
 ]
 
 ALLOW = [
+    # ai-config#5341: a real comment is not read.
+    ('# gh pr merge 1\nls', 'a merge in a comment that opens the command'),
+    ('ls;# gh pr merge 1', 'a merge in a comment right after a separator'),
+    ('ls\n# gh pr merge 1\nls', 'a merge in a comment on its own line'),
+    ('(# gh pr merge 1\nls)', 'a merge in a comment that opens a subshell'),
+    ('x=$(# gh pr merge 1\nls)', 'a merge in a comment that opens a substitution'),
+    ('x=`# gh pr merge 1`', 'a merge in a comment that opens a backtick'),
+    ('git commit -m x # then gh pr merge 1', 'a merge in a trailing comment'),
+    ("echo hi # don't gh pr merge 1\nls", 'a merge in a comment with an apostrophe'),
+    ('(echo a) # gh pr merge 1', 'a merge in a comment after a subshell'),
+    ('echo ${x#a} ${#x} $# # gh pr merge 1', 'a merge in a comment after # expansions'),
     # ai-config#6924: quoted text that only mentions a client or a merge.
     ("printf 'a loop; curl \"https://h/$p\" is denied\\n' >> note.md", "a note about curl, appended by printf"),
     ("echo 'x' >> ~/a/note.md && echo 'then; gh pr merge 1'", "two literal-text statements"),
@@ -1527,6 +1547,8 @@ def curl_json_body(n):
 
 
 check(report_growth("curl JSON body", curl_json_body))
+# ai-config#5341: nested quotes and comments, read by mask_trailing_comments.
+check(report_growth("comments", lambda n: "true " + "\"$(a '#' ${b:-c})\" # d\n" * n))
 
 
 # ai-config#6829: `gh api` repeated on one line. Each `gh` is a start for the
@@ -3744,6 +3766,26 @@ _link_case("links to a page, a URL and a page anchor are infra", "allow",
            ["See the fit, the guide and the mean."],
            ["See the [fit](fit.qmd), the [guide](https://example.org/g) and the "
             "[mean](https://morrison-lab.github.io/pds/expectation.html#def-expectation)."])
+# A label on another course site is a link target too (ai-config#7805, from lds#4400).
+_link_case("adding a cross-site label link is infra", "allow",
+           ["The loss counts wrong codes."],
+           ["The loss counts [wrong codes](@itds:thm-wrong-code)."])
+_link_case("repointing a full address to a cross-site label is infra", "allow",
+           ["The loss counts [wrong codes](https://example.org/itds/codes.html#thm-wrong-code)."],
+           ["The loss counts [wrong codes](@itds:thm-wrong-code)."])
+_link_case("a cross-site label link that rewords its text is not infra", "BLOCK",
+           ["The loss counts wrong codes."],
+           ["The loss counts [right codes](@itds:thm-wrong-code)."])
+_link_case("a cross-site label link with no text is compared as written", "BLOCK",
+           ["The loss counts wrong codes."],
+           ["The loss counts wrong codes [](@itds:thm-wrong-code)."])
+_link_case("a target with no site label is compared as written", "BLOCK",
+           ["The loss counts wrong codes."],
+           ["The loss counts [wrong codes](itds:thm-wrong-code)."])
+_link_case("a cross-site link inside a code span is compared as written", "BLOCK",
+           ["Write `a` here."], ["Write `[a](@itds:thm-wrong-code)` here."])
+_link_case("a cross-site link inside math is compared as written", "BLOCK",
+           ["So $a$ holds."], ["So $[a](@itds:thm-wrong-code)$ holds."])
 # A link whose text holds `$` math unwraps too (ai-config#6228, shaped on sds#661).
 _link_case("a link whose text holds inline math is infra", "allow",
            [r"maps each value $\predvar$ to the mean of $\Outvar$ given $\Predvar = \predvar$:"],
@@ -4321,6 +4363,27 @@ _infra_case("a rename whose previous path is content", "BLOCK",
             f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("tools/ checkers and their tests are infra", "allow",
             ["tools/check_site.py", "tools/check-links.sh", "tools/tests/test_check_site.py"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("the local check runner is infra (ai-config#7714)", "allow",
+            ["tools/run_local_checks.py"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("a checker's test beside it is infra (ai-config#6817)", "allow",
+            ["tools/check_practice_reuse.py", "tools/test_check_practice_reuse.py"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("tools/run_local_render.py is not infra", "BLOCK",
+            ["tools/run_local_render.py"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("tools/x/run_local_checks.py is not infra", "BLOCK",
+            ["tools/x/run_local_checks.py"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("tools/test_figures.py is not infra", "BLOCK",
+            ["tools/test_figures.py"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("tools/test_check_x.qmd is not infra", "BLOCK",
+            ["tools/test_check_x.qmd"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("tools/x/test_check_x.py is not infra", "BLOCK",
+            ["tools/x/test_check_x.py"],
             f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a checker plus its tools/ ratchet file is infra (ai-config#6158)", "allow",
             ["tools/check_calendar_refs.py", "tools/calendar_refs_known.txt"],

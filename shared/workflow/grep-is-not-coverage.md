@@ -1049,6 +1049,9 @@ grep -rn <term> memories/ | head -20        # then read one path at a time
   `memories/` had none;
   the command never got there.
 
+`hooks/warn-capped-search-hides-path.py` names such a path when it can read it from the command and the output ([ai-config#4804](https://github.com/Morrison-Lab/ai-config/issues/4804)).
+It does not see a search over one folder, a wildcard, or `git grep` with no path, so count those yourself.
+
 ## A `timeout`-killed search's output is partial, not complete
 
 The `head -N` section above caps a result by **count**.

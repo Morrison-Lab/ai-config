@@ -12,10 +12,20 @@ edit_message), in every session. `request_decision` itself and agent-to-agent
 messages are not matched. Denies a text that holds a question and either two or
 more option lines / "Option N" labels, and any
 text that asks for a go-ahead in prose ("Reply 'push it' and I'll push", "I need
-your OK", "say the word"), which is a yes-or-no choice too (Ezra, 2026-11-20, lds
+your OK", "I need you to approve X", "this would need your OK", "your call: A or B",
+"say the word"), which is a yes-or-no choice too (Ezra, 2026-11-20, lds
 thread: "why didn't you post a card?"). A deny is
 possible because the failing shape is lexical (ai-config#4741). An open-ended
 question with no fixed answers is left alone. Fenced code is ignored.
+
+The statements ("I need you to approve X", "this would need your OK", "your call:")
+are read in one place only: the start of a sentence, line, list item or table cell,
+or after a colon. They pass in a blockquote or after a quote mark. The one typed line
+that shared/workflow/lab-operating-rules.md allows needs none of these wordings:
+"Type this line to let me push:", then the line in a fenced block. Known limits, left to the reviewer checklist in
+adversarial-reviewer.md: a statement after a comma or "and" ("Also, I need you to
+approve X") passes, and so does any wording not listed here.
+
 `ALLOW_PLAIN_CHOICE=1` overrides. Fails open on any parse trouble.
 """
 import json
@@ -38,6 +48,15 @@ APPROVAL_ASK = re.compile(
     r"|\bsay\s+the\s+word\b"
     r"|\bI\s+need\s+your\s+(?:OK|okay|go-?ahead|approval|sign-?off)\b"
     r"|\b(?:give|send)\s+me\s+(?:the|a)\s+go-?ahead\b", re.I)
+# Read only where a sentence starts, so that "Nothing here would need your OK" and
+# "That was your call: A or B" pass.
+APPROVAL_STATEMENT = re.compile(r"""
+    (?: ^(?:_|[^\w\n>"'`\u201c\u2018])*(?:\d+[.)][ ]+)? | (?<=[.!?:])[ ]+ | (?<=\|)[ ]* )  # start of a line, sentence or cell
+    (?:so,?[ ])?                                                                     # "so this would need"
+    (?: I[ ]need[ ]you[ ]to[ ](?:OK|okay|approve|sign[ ]off)\b                       # "I need you to approve"
+      | (?:this|that|it)(?:'d|\u2019d|[ ]would)[ ]need[ ]your[ ](?:OK|okay|go-?ahead|approval|sign-?off)\b
+      | (?:it(?:'s|\u2019s|[ ]is)[ ])?your[ ]call(?=[:.!]|[ \t]*$) )                 # "your call:", "it's your call."
+""", re.I | re.M | re.VERBOSE)
 CHOICE_CUE = re.compile(
     r"\b(?:which|choose|pick|prefer|select)\b|\bor\b", re.I)
 
@@ -46,7 +65,8 @@ REASON = (
     "text ({shape}) (ai-config#5826, Ezra 2026-11-18: \"anytime you ask me a multiple "
     "choice question, can you use a multiple choice card?\"). Post it with "
     "mcp__hearthbot__request_decision: one question, 2 to 4 options, one recommended. "
-    "That covers \"which option?\" questions. Set "
+    "That covers \"which option?\" questions. A line that he must type needs no go-ahead "
+    "wording: write \"Type this line to let me push:\" and the line in a fenced block. Set "
     "ALLOW_PLAIN_CHOICE=1 only for a question with no fixed set of answers."
 )
 
@@ -58,7 +78,7 @@ def user_text(tool_input: dict) -> str:
 
 def choice_shape(text: str):
     """Describe the plain-text multiple-choice shape found in the text, or None."""
-    if APPROVAL_ASK.search(text):
+    if APPROVAL_ASK.search(text) or APPROVAL_STATEMENT.search(text):
         return "a request for a go-ahead"
     questions = [s for s in re.split(r"(?<=[?])\s+|\n+", text) if s.strip().endswith("?")]
     if not questions:

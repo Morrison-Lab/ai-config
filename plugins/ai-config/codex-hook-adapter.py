@@ -131,6 +131,8 @@ def resolve_command(command: str) -> str:
 
 def run_entry(entry: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any] | None:
     env = os.environ.copy()
+    # This program is not Claude Code, even when a Claude Code session started it.
+    env.pop("CLAUDE_CODE_ENTRYPOINT", None)
     env.update({
         "AI_CONFIG_ROOT": str(ROOT),
         "CLAUDE_PLUGIN_ROOT": str(ROOT),

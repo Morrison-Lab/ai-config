@@ -44,6 +44,11 @@ Pin down, concretely:
 - The **follow-up step** to run on success (e.g. `combine-slurm-results.R`), and
   what counts as failure (missing chunks, non-zero exit, error in logs).
 
+Run the done condition once now, and see it fail.
+A condition that is true already ends the wait at once and reads as success.
+`hooks/no-satisfied-waiter.py` checks only a plain `grep` on a named file
+([`memories/shell.md`](../../memories/shell.md#a-waiters-condition-must-be-false-when-it-starts), [ai-config#3880](https://github.com/Morrison-Lab/ai-config/issues/3880)).
+
 ## Step 3 — Poll on a sensible cadence
 
 Pick the waiting mechanism by whether the wait must survive the session ending
@@ -62,6 +67,9 @@ or a context reset:
 
 Either way, match the cadence to how fast the state actually changes; don't
 burn cycles polling every few seconds for a multi-hour job.
+
+Answer a notice that a job or an agent is still running in one line, not with the status table again
+([`present-decisions-one-at-a-time`](../../shared/workflow/present-decisions-one-at-a-time.md), [ai-config#4445](https://github.com/Morrison-Lab/ai-config/issues/4445)).
 
 Give the wait a stop condition, an attempt limit and a limit on checks with no change
 ([`persistent-pr-loop`](../../shared/workflow/persistent-pr-loop.md#cap-every-unattended-loop-when-you-arm-it)).

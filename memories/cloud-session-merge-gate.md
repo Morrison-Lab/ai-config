@@ -299,8 +299,8 @@ Learned on [ai-config#6442](https://github.com/Morrison-Lab/ai-config/pull/6442)
 - `check-pr-fully-clean.py --annotations-read` takes one comma-separated list (`id1,id2`).
   A space-separated list failed with "unrecognized arguments".
 - The checker credits only a comment that begins `Annotation dispositions for head <sha7>:`.
-  It also needs a `Should fail CI: <answer>` line ([`fully-clean`](../shared/workflow/fully-clean.md)).
   A comment that opened with other words, and listed the same items, was not credited.
+  It also needs a `Should fail CI: <answer>` line ([`fully-clean`](../shared/workflow/fully-clean.md)).
 - Two probes of the wrong Ollama route did not show that Ollama Cloud was unreachable.
   `https://ollama.com/api/tags` (the apex host) answered a proxy CONNECT 403, and a `GET https://api.ollama.com/api/tags` was denied once by the classifier.
   Neither is the documented review route, which is a `POST` to `https://api.ollama.com/api/chat` ([`delegate-to-opencode`](../skills/delegate-to-opencode/SKILL.md), "Ollama Cloud").

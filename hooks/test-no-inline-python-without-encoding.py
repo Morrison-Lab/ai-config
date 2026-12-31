@@ -42,6 +42,8 @@ DENY = [
     ("Bash", 'python -c "print(open(\\"a\\").read())" -X utf8'),
     ("Bash", 'python -c "print(open(\\"a\\").read())"; python -X utf8 -c "print(1)"'),
     ("Bash", "python - <<'E'\nE\npython -c 'open(p)'"),
+    ("Bash", "python -c \"open('$(pwd)/a')\" -X utf8"),
+    ("Bash", "python - <<-E\n\tif p:\n\t\topen(p)\n\tE"),
     ("Bash", 'python -c "print(open(\\"a\\").read())"; ALLOW_LOCALE_ENCODING=1 true'),
     ("Bash", "python -c 'open(p)'; ALLOW_LOCALE_ENCODING=1 true"),
 ]
@@ -56,6 +58,7 @@ QUIET = [
     ("Bash", "python - <<'E'\nE"),
     ("Bash", 'python -c "print(1)"; ALLOW_LOCALE_ENCODING=1 python -c "print(open(\\"a\\").read())"'),
     ("Bash", "python -X utf8 - <<-E\n\tif p:\n\t\topen(p)\n\tE"),
+    ("Bash", "python -X utf8 -c \"open('$(pwd)/a')\""),
     ("Bash", 'bash -c "python -X utf8 -c \\"open(p)\\""'),
     ("Bash", "PYTHONUTF8=1 python -c 'open(p)'"),
     ("PowerShell", "$env:PYTHONUTF8 = 1; python -c 'open(p)'"),

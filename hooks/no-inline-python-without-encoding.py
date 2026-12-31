@@ -35,6 +35,7 @@ import json
 import os
 import re
 import sys
+import textwrap
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
@@ -82,7 +83,7 @@ def inline_scripts(tool, command, feeds):
         for _delim, body, opener in feeds._PARSER._heredoc_bodies(command):
             feed = feeds.interpreter_feed(opener)
             if feed and PYTHON.fullmatch(feed[0]):
-                yield body
+                yield textwrap.dedent(body)  # `<<-` lets a script be indented
     for argv in argvs:
         name, args, _override = feeds._program(argv)
         if not name or not PYTHON.fullmatch(name):
@@ -105,10 +106,16 @@ def first_problem(code, checker):
 
 
 def text_before(command, code):
-    """COMMAND up to CODE, found by the characters the shell keeps; all of it if CODE is not there."""
+    """COMMAND up to CODE, found by the characters the shell keeps.
+
+    The parser puts a placeholder in CODE for `$(...)`, so the longest start of
+    CODE that COMMAND holds marks the place.
+    """
     kept = [spot for spot, char in enumerate(command) if not DROPPED.match(char)]
-    start = "".join(command[spot] for spot in kept).find(DROPPED.sub("", code))
-    return command if start < 0 else command[:kept[start]]
+    text, lead = "".join(command[spot] for spot in kept), DROPPED.sub("", code)
+    while lead not in text:
+        lead = lead[:-1]
+    return command[:kept[text.find(lead)]] if lead else command
 
 
 def is_excused(command, code):
@@ -123,9 +130,11 @@ def find_problem(tool, command):
     feeds = load_sibling(__file__, "no-interpreter-heredoc.py", required=True)
     checker = load_sibling(
         __file__, os.path.join("..", "scripts", "check-text-encoding.py"), "_text_encoding", required=True)
-    return next(filter(None, (first_problem(code, checker)
-                              for code in inline_scripts(tool, command, feeds)
-                              if code.strip() and not is_excused(command, code))), None)
+    for code in inline_scripts(tool, command, feeds):
+        problem = first_problem(code, checker)
+        if problem and not is_excused(command, code):
+            return problem
+    return None
 
 
 def main():

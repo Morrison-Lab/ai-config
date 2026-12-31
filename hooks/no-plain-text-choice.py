@@ -12,7 +12,8 @@ edit_message), in every session. `request_decision` itself and agent-to-agent
 messages are not matched. Denies a text that holds a question and either two or
 more option lines / "Option N" labels, and any
 text that asks for a go-ahead in prose ("Reply 'push it' and I'll push", "I need
-your OK", "say the word"), which is a yes-or-no choice too (Ezra, 2026-11-20, lds
+your OK", "I need you to approve X", "this would need your OK", "your call: A or B",
+"say the word"), which is a yes-or-no choice too (Ezra, 2026-11-20, lds
 thread: "why didn't you post a card?"). A deny is
 possible because the failing shape is lexical (ai-config#4741). An open-ended
 question with no fixed answers is left alone. Fenced code is ignored.
@@ -38,6 +39,14 @@ APPROVAL_ASK = re.compile(
     r"|\bsay\s+the\s+word\b"
     r"|\bI\s+need\s+your\s+(?:OK|okay|go-?ahead|approval|sign-?off)\b"
     r"|\b(?:give|send)\s+me\s+(?:the|a)\s+go-?ahead\b", re.I)
+# Read only where a sentence starts, so that "Nothing here would need your OK" and
+# "That was your call: A or B" pass. A line to type is asked for in the message
+# itself (shared/workflow/lab-operating-rules.md), so that ask passes too.
+APPROVAL_STATEMENT = re.compile(
+    r"(?:^[ \t>*_-]*|(?<=[.!?]) +)(?:"
+    r"I need you to (?:OK|okay|approve|sign off)\b(?![^.!?\n]*\btyp(?:e|ing)\b)"
+    r"|(?:this|that|it)(?:'d|\u2019d| would) need your (?:OK|okay|go-?ahead|approval|sign-?off)\b"
+    r"|(?:it(?:'s|\u2019s| is) )?your call\b(?=[:.]))", re.I | re.M)
 CHOICE_CUE = re.compile(
     r"\b(?:which|choose|pick|prefer|select)\b|\bor\b", re.I)
 
@@ -58,7 +67,7 @@ def user_text(tool_input: dict) -> str:
 
 def choice_shape(text: str):
     """Describe the plain-text multiple-choice shape found in the text, or None."""
-    if APPROVAL_ASK.search(text):
+    if APPROVAL_ASK.search(text) or APPROVAL_STATEMENT.search(text):
         return "a request for a go-ahead"
     questions = [s for s in re.split(r"(?<=[?])\s+|\n+", text) if s.strip().endswith("?")]
     if not questions:

@@ -46,6 +46,7 @@ Exit codes: 0 report printed; 2 called wrong or a GitHub read failed.
 from __future__ import annotations
 
 import argparse
+import functools
 import importlib.util
 import json
 import re
@@ -99,25 +100,28 @@ def gh_list(path: str) -> list:
     return [item for page in gh_pages(path) for item in page]
 
 
+@functools.lru_cache(maxsize=None)
+def merge_hook():
+    """The merge hook as a module, loaded once."""
+    spec = importlib.util.spec_from_file_location("merge_hook", MERGE_HOOK)
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    return hook
+
+
 def infra_repos(script_text: str) -> set[str]:
     """The whole-repository infra set merge-infra-pr uses: the merge hook's
     Morrison-Lab STANDING_MERGE_GRANT_REPOS plus its WRAPPER_ONLY_REPOS line."""
     match = INFRA_REPOS_RE.search(script_text)
     if not match:
         die(f"cannot find the infra repository list in {MERGE_INFRA_PR}")
-    spec = importlib.util.spec_from_file_location("merge_hook", MERGE_HOOK)
-    hook = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(hook)
-    standing = {r.split("/", 1)[1] for r in hook.STANDING_MERGE_GRANT_REPOS
+    standing = {r.split("/", 1)[1] for r in merge_hook().STANDING_MERGE_GRANT_REPOS
                 if r.startswith("morrison-lab/")}
     return standing | set(match.group(1).split())
 
 
 def infra_patterns() -> tuple:
-    spec = importlib.util.spec_from_file_location("merge_hook", MERGE_HOOK)
-    hook = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(hook)
-    return hook.INFRA_PATH_PATTERNS + (CHANGELOG_RE,)
+    return merge_hook().INFRA_PATH_PATTERNS + (CHANGELOG_RE,)
 
 
 def scope(repo_name: str, files: list[str], repos: set[str], patterns) -> str:
@@ -126,7 +130,9 @@ def scope(repo_name: str, files: list[str], repos: set[str], patterns) -> str:
         return "canvas"
     if repo_name in repos:
         return "infra"
-    if files and all(any(p.fullmatch(f) for p in patterns) for f in files):
+    # is_infra_path_in knows the paths whose answer depends on the repository.
+    if files and all(any(p.fullmatch(f) for p in patterns)
+                     or merge_hook().is_infra_path_in(f"morrison-lab/{repo_name}", f) for f in files):
         return "infra"
     return "content"
 

@@ -355,6 +355,7 @@ Learned over about 90 merges through `merge-infra-pr` and pinned `gh pr merge` i
   The identical command passed once his message arrived as a wake (psc "Sync site scaffolding" dispatch, pds#392, #406, #408).
   Try once after a cite, report the denial, and stop before a third attempt.
 - `merge-infra-pr` accepts a PR only when every changed path matches `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py` or is under `changelog.d/`,
+  or that hook's `infra_grant_applies` passes on the head (a pure move, or a GitLab CI file outside mlg),
   or the repo is in `STANDING_MERGE_GRANT_REPOS` there (gha, macros, ai-config, the templates and the Quarto extension repos),
   or is in the wrapper's own `WRAPPER_ONLY_REPOS` (teaching-tools), never with Canvas paths.
   Ezra, 2026-11-10: "teaching-tools is infra".

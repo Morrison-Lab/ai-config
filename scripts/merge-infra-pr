@@ -17,7 +17,8 @@
 #      tools/ checkers and tests, and named preview/CI helpers (ai-config#5293). A blanket tools/ or
 #      scripts/ is not accepted: a content repository can keep figure and analysis code there.
 #      Paths outside that list pass only when the hook's infra_grant_applies passes on the head:
-#      submodule bumps, pure moves and hyperlink-only changes (ai-config#6642, ai-config#6656).
+#      submodule bumps, pure moves and hyperlink-only changes (ai-config#6642, ai-config#6656),
+#      and GitLab CI files outside mlg (ai-config#7006).
 #      No PR that touches a canvas/ path is merged here, in any repository: Canvas writes need Ezra's explicit ok.
 #   2. the PR is open, targets the default branch, and is not a draft;
 #   3. scripts/check-pr-fully-clean.py exits 0 on the exact head SHA read in step 0

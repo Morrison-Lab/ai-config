@@ -13,7 +13,8 @@ override, an active session `/mwc` grant (PR merges only: never a PR-less
 `repos/O/R/merges` branch merge, ai-config#5959), a STANDING per-repository grant for
 PRs targeting a repo in STANDING_MERGE_GRANT_REPOS, and a STANDING infra-PR
 grant for PRs in an INFRA_GRANT_OWNERS repo whose every changed path matches
-INFRA_PATH_PATTERNS, or whose every other changed line is a pure move, within
+INFRA_PATH_PATTERNS (or is a GitLab CI file outside mlg, is_infra_path_in),
+or whose every other changed line is a pure move, within
 the PR or pooled with a cross-repo companion PR (pure_move_applies,
 ai-config#6189), or that is a page split (reworded_split_applies), or that
 moves blocks into new subfiles included where they stood
@@ -1714,6 +1715,11 @@ STANDING_MERGE_GRANT_REPOS = frozenset(
         # The lab's shared Quarto extension (Ezra, 2026-12-17: swapping in or
         # bumping it is infra).
         "morrison-lab/qwx",
+        # Ezra, 2026-12-31, tapping "Both, from now on" on a card that named
+        # it (ai-config#7862). The repository moved from d-morrison, and cloud
+        # sessions still use the old name.
+        "morrison-lab/equation-anchors",
+        "d-morrison/equation-anchors",
     }
 )
 
@@ -2896,6 +2902,28 @@ def is_infra_path(path: str) -> bool:
     return any(p.fullmatch(path) for p in INFRA_PATH_PATTERNS)
 
 
+# GitLab CI files, at the root only (Ezra, 2026-12-31, tapping "Both, from now
+# on" on a card that said "in every repository except mlg"; ai-config#7006).
+# mlg's `.gitlab-ci.yml` publishes a private site that holds answer keys. The
+# answer depends on the repository, so these are not in INFRA_PATH_PATTERNS,
+# which `merge-infra-pr` reads with no repository. The grants that read a diff
+# do not know them, so a PR that mixes one of these files with, say, a pure
+# move still denies.
+GITLAB_CI_PATH = re.compile(r"\.gitlab-ci\.yml|\.gitlab/ci/.+")
+GITLAB_CI_CONTENT_REPOS = frozenset({"morrison-lab/mlg"})
+# GitHub's API also answers `./mlg`, `%6dlg` and `mlg/`, which the exception
+# would not recognize, so only a plainly spelled name can pass.
+PLAIN_REPO = re.compile(r"[a-z0-9-]+/[a-z0-9_.-]*[a-z0-9_-](?<!\.git)")
+
+
+def is_infra_path_in(target: str, path: str) -> bool:
+    """Whether `path` is infra in the repository `target` ("owner/name")."""
+    if GITLAB_CI_PATH.fullmatch(path):
+        target = target.lower()
+        return PLAIN_REPO.fullmatch(target) is not None and target not in GITLAB_CI_CONTENT_REPOS
+    return is_infra_path(path)
+
+
 _PR_WORD = re.compile(r"\bpr\s+")
 _MERGE_TOKEN = re.compile(r"(?<!\S)merge\b")
 
@@ -3146,7 +3174,7 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
     h_sha = head_sha.lower()
     if not (p_sha == h_sha or (len(p_sha) >= 7 and h_sha.startswith(p_sha))):
         return False
-    if all(is_infra_path(p) for p in paths):
+    if all(is_infra_path_in(target, p) for p in paths):
         return True
     # The merge pins `pinned_sha`, so a diff read after a newer push describes
     # a head the merge will refuse; the diff read here is the one merged.
@@ -9536,7 +9564,7 @@ def main() -> int:
         "AI agents are mechanistically forbidden from merging PRs/MRs unless explicitly instructed "
         "by the user, executing under an explicit override (e.g. ALLOW_MERGE=1 or active /mwc), or "
         "merging a PR whose target repo carries a standing grant (see STANDING_MERGE_GRANT_REPOS), "
-        "or merging an infra-only PR under the standing infra-PR grant (see INFRA_PATH_PATTERNS).\n\n"
+        "or merging an infra-only PR under the standing infra-PR grant (see INFRA_PATH_PATTERNS and is_infra_path_in).\n\n"
         "The typed named grant and the infra-PR grant cover one Bash form only: "
         "`gh api -X PUT repos/<owner>/<repo>/pulls/<N>/merge`, or `--method PUT`, with at most "
         "`-f merge_method=squash|merge|rebase` and `-f sha=<40-hex head sha>`, each once; "

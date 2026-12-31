@@ -42,6 +42,7 @@ BLOCK = [
     ("gh pr merge 12 -R Other-Owner/macros", "the macros name under an ungranted owner"),
     ("gh pr merge 12 -R Other-Owner/rpt", "a template repo name under an ungranted owner"),
     ("gh pr merge 12 -R Morrison-Lab/rpt-fork", "a repo whose name merely starts with a template's"),
+    ("gh pr merge 12 -R Other-Owner/equation-anchors", "an extension repo name under an ungranted owner"),
     ("gh pr merge 12 -R d-morrison/macros -R Morrison-Lab/pds", "a granted macros target beside an ungranted one"),
     ("gh pr merge 411 --squash", "bare gh pr merge"),
     ('bash -c "gh pr merge 411 --squash"', "subshell bash -c gh pr merge inside double quotes"),
@@ -1152,6 +1153,10 @@ ALLOW = [
      "the REST PR-merge form against a Quarto extension repo"),
     ("gh api -X PUT repos/Morrison-Lab/racket-doc-links/pulls/2/merge",
      "racket-doc-links carries the standing grant (Ezra, 2026-12-10)"),
+    ("gh api -X PUT repos/Morrison-Lab/equation-anchors/pulls/12/merge",
+     "equation-anchors carries the standing grant (Ezra, 2026-12-31)"),
+    ("gh pr merge 12 -R d-morrison/equation-anchors --squash",
+     "equation-anchors under its old owner carries it too"),
     ("gh api -X PUT repos/Morrison-Lab/ai-config/pulls/1352/merge",
      "the REST PR-merge form against the granted repo"),
     ("gh api --method PUT /repos/Morrison-Lab/ai-config/pulls/1352/merge",
@@ -4387,6 +4392,32 @@ _infra_case("the local check runner is infra (ai-config#7714)", "allow",
             f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a checker's test beside it is infra (ai-config#6817)", "allow",
             ["tools/check_practice_reuse.py", "tools/test_check_practice_reuse.py"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("root GitLab CI files are infra (ai-config#7006)", "allow",
+            [".gitlab-ci.yml", ".gitlab/ci/lint.yml", "CLAUDE.md"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("GitLab CI files are not infra in mlg, which publishes a private site", "BLOCK",
+            [".gitlab-ci.yml", "CLAUDE.md"],
+            f"gh api -X PUT repos/Morrison-Lab/mlg/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("nor in mlg in another case", "BLOCK",
+            [".gitlab/ci/lint.yml"],
+            f"gh api -X PUT repos/Morrison-Lab/MLG/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("other infra files in mlg still are", "allow",
+            ["CLAUDE.md"],
+            f"gh api -X PUT repos/Morrison-Lab/mlg/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+for _repo in ("./mlg", "%6dlg", "mlg/", "mlg.git", "mlg"):
+    _infra_case(f"an MCP merge of GitLab CI files with repo {_repo!r} is not infra", "BLOCK", [".gitlab-ci.yml"],
+                mcp=(_MCP, {"owner": "Morrison-Lab", "repo": _repo, "pullNumber": 15,
+                            "expectedHeadSha": TEST_HEAD_SHA}))
+for _repo in ("pds", ".github"):
+    _infra_case(f"an MCP merge of GitLab CI files in {_repo} is infra", "allow", [".gitlab-ci.yml"],
+                mcp=(_MCP, {"owner": "Morrison-Lab", "repo": _repo, "pullNumber": 15,
+                            "expectedHeadSha": TEST_HEAD_SHA}))
+_infra_case("a nested .gitlab-ci.yml is not infra", "BLOCK",
+            ["template/.gitlab-ci.yml"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("another file under .gitlab/ is not infra", "BLOCK",
+            [".gitlab/pages.py"],
             f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("tools/run_local_render.py is not infra", "BLOCK",
             ["tools/run_local_render.py"],

@@ -117,7 +117,7 @@ When to ask for a waiver at all:
 
 Infrastructure PRs carry a standing `mwc` grant in every repo the user can push to.
 A PR whose diff is only infrastructure --- CI workflows, tooling and scripts, configuration, and recorded instructions and notes for AI and human developers (`CLAUDE.md`, `AGENTS.md`, `.github/`, `.claude/`, memories, skills, contributor docs, checker scripts and their tests under `tools/`) --- may be merged without asking once it is fully clean.
-The exact path list the merge guard accepts is `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py`.
+The exact path list the merge guard accepts is `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py`, plus the paths that `is_infra_path_in` there accepts for some repositories only.
 `scripts/merge-infra-pr` reads that same list from a fresh ai-config clone, so the wrapper and the hook cannot drift apart (ai-config#5293).
 Agent configuration is infra in every repo, content repos included (Ezra, 2026-11-11: "the infra grant should cover agent-config files").
 So are agent memory files, such as a repo's `.claude/memories/` notes, whether the PR adds or edits them (Ezra, 2026-12-16: "memory files are infra"), and a repo's own CLAUDE.md that lists infrastructure for its own merge grant should list them too.
@@ -125,6 +125,9 @@ So are `tools/run_local_checks.py`, which starts the checks that CI runs, and `t
 (Ezra, 2026-12-30, tapping "Merge from now on, unasked";
 [ai-config#7714](https://github.com/Morrison-Lab/ai-config/issues/7714), [ai-config#6817](https://github.com/Morrison-Lab/ai-config/issues/6817)).
 Another script under `tools/`, such as a figure generator, still needs his word.
+So are GitLab CI files, a root `.gitlab-ci.yml` and files under `.gitlab/ci/`, in every repository except mlg, whose CI publishes a private site
+(Ezra, 2026-12-31, tapping "Both, from now on";
+[ai-config#7006](https://github.com/Morrison-Lab/ai-config/issues/7006)).
 So is a changelog fragment in a repo's root `news.d/` folder (Ezra, 2026-12-16: "yes, news fragments are infra").
 So are `.gitignore` files and AI instruction files such as `CLAUDE.md`, at any depth (Ezra, 2026-11-29: "edits to .gitignore files and ai files like claude.md count as infra";
 ai-config#6227).
@@ -392,7 +395,7 @@ apart from a page split's renamed headings and reworded overview, a changed word
 
 - **Classify before asking.**
   Before telling the user a PR waits on `mwc`, list its changed paths.
-  If every path matches `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py` (`.github/`, AI instruction files such as `.claude/` and `CLAUDE.md`/`AGENTS.md`, `.gitignore` files, lint, spell and link-check configuration, the `latex-macros` submodule pin, Quarto `_extensions/`) or the repo is in `STANDING_MERGE_GRANT_REPOS` (gha, macros, ai-config, the templates, the Quarto extension repos), report it as merging under the infra grant, not as waiting on the user (Ezra, 2026-11-07, about lds#2009: "it's infra and shouldn't need my word").
+  If every path matches `INFRA_PATH_PATTERNS` or `is_infra_path_in` in `hooks/no-unauthorized-merge.py` (`.github/`, GitLab CI files outside mlg, AI instruction files such as `.claude/` and `CLAUDE.md`/`AGENTS.md`, `.gitignore` files, lint, spell and link-check configuration, the `latex-macros` submodule pin, Quarto `_extensions/`) or the repo is in `STANDING_MERGE_GRANT_REPOS` (gha, macros, ai-config, the templates, the Quarto extension repos), report it as merging under the infra grant, not as waiting on the user (Ezra, 2026-11-07, about lds#2009: "it's infra and shouldn't need my word").
   A PR in a content file whose every changed line is a hyperlink, id, render-identical LaTeX, formatting-only, or reference or citation change, as defined above, is infra too;
   `hooks/no-unauthorized-merge.py` decides the hyperlink case itself ([ai-config#6063](https://github.com/Morrison-Lab/ai-config/issues/6063)): a line swapped in place for one that reads the same, once each inline link `[text](target)` with a link-shaped target (`#id`, a URL, a page path) is unwrapped to its text and one-line HTML comments are dropped, is a hyperlink change.
   The comparison is line for line, and it keeps indentation: a joined paragraph or an indentation change is content to the guard.

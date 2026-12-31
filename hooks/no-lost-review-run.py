@@ -118,6 +118,15 @@ def changes(payload):
     return found
 
 
+def is_open_at(root, number, sha, cwd):
+    """Whether pull request NUMBER is open with SHA as its head now.
+
+    A run's own `pull_requests` list still names a PR after it merges.
+    """
+    pull = RERUN.read(f"{root}/pulls/{number}", cwd)
+    return pull["state"] == "open" and pull["head"]["sha"] == sha
+
+
 def problem(change, cwd):
     """Why CHANGE would lose or duplicate a review, or None."""
     kind, repo, *rest = change
@@ -141,7 +150,8 @@ def problem(change, cwd):
         return (f"Run {rest[0]} is an unfinished review that was started by hand. "
                 "Starting it may have cancelled the earlier review of the same PR, so it can be the only one left. "
                 "Find the PR it reviews, and leave it running unless another review of that PR's current head is unfinished.")
-    prs = [pr["number"] for pr in run.get("pull_requests") or [] if pr["head"]["sha"] == run["head_sha"]]
+    prs = [pr["number"] for pr in run.get("pull_requests") or []
+           if is_open_at(root, pr["number"], run["head_sha"], cwd)]
     return prs and (
         f"Run {rest[0]} is reviewing #{prs[0]} at its current head {run['head_sha'][:8]}. "
         "Cancelling it can leave that head with no review. Leave it running.")

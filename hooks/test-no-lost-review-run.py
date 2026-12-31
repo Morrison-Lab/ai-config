@@ -17,8 +17,9 @@ from shell_fixtures import write_fake_exe  # noqa: E402
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-lost-review-run.py")
 
-OLD, NEW, DONE, HAND = "a" * 40, "b" * 40, "c" * 40, "d" * 40
-HEADS = {7: NEW, 8: DONE, 9: HAND}  # each PR's head now
+OLD, NEW, DONE, HAND, MERGED = "a" * 40, "b" * 40, "c" * 40, "d" * 40, "e" * 40
+HEADS = {7: NEW, 8: DONE, 9: HAND, 14: MERGED}  # each PR's head now
+CLOSED = {14}
 CLAUDE, CHECKS = ".github/workflows/claude-review.yml", ".github/workflows/validate.yml"
 PREVIEW = ".github/workflows/preview.yml"  # its name also ends in "review.yml"
 # run: (workflow, event, status, the run's head, its PRs)
@@ -28,14 +29,15 @@ RUNS = {
     3: (CLAUDE, "pull_request", "completed", DONE, [8]),
     4: (CLAUDE, "workflow_dispatch", "queued", HAND, []),
     5: (CHECKS, "pull_request", "in_progress", NEW, [7]),
-    6: (CLAUDE, "pull_request", "in_progress", OLD, []),      # a fork, or a closed PR
+    6: (CLAUDE, "pull_request", "in_progress", OLD, []),      # a fork
     10: (CLAUDE + "@refs/heads/x", "pull_request", "pending", NEW, [7]),
     11: (CLAUDE, "workflow_dispatch", "completed", HAND, []),
     12: (PREVIEW, "pull_request", "in_progress", NEW, [7]),
+    13: (CLAUDE, "pull_request", "in_progress", MERGED, [14]),
 }
 FAKE_GH = f"""#!{sys.executable}
 import json, re, sys
-HEADS, RUNS = {HEADS!r}, {RUNS!r}
+HEADS, CLOSED, RUNS = {HEADS!r}, {CLOSED!r}, {RUNS!r}
 if sys.argv[1] != "api" or len(sys.argv) != 3:
     sys.exit("unexpected call: " + " ".join(sys.argv[1:]))
 path = re.sub(r"^repos/(o/r|[{{]owner[}}]/[{{]repo[}}])/", "", sys.argv[2])
@@ -47,7 +49,8 @@ pull = re.fullmatch(r"pulls/(\\d+)", path)
 run = re.fullmatch(r"actions/runs/(\\d+)", path)
 runs = re.fullmatch(r"actions/workflows/([\\w.-]+)/runs[?]head_sha=(\\w+)&per_page=50", path)
 if pull and int(pull.group(1)) in HEADS:
-    print(json.dumps({{"head": {{"sha": HEADS[int(pull.group(1))]}}}}))
+    number = int(pull.group(1))
+    print(json.dumps({{"state": "closed" if number in CLOSED else "open", "head": {{"sha": HEADS[number]}}}}))
 elif run and int(run.group(1)) in RUNS:
     print(json.dumps(record(int(run.group(1)))))
 elif runs:
@@ -112,7 +115,8 @@ CASES = [
     ("cancel of a finished review", bash("gh run cancel 3 -R o/r"), None),
     ("cancel of a finished dispatched review", bash("gh run cancel 11 -R o/r"), None),
     ("cancel of a check run", bash("gh run cancel 5 -R o/r"), None),
-    ("cancel with no open PR", bash("gh run cancel 6 -R o/r"), None),
+    ("cancel of a fork's run", bash("gh run cancel 6 -R o/r"), None),
+    ("cancel when the PR is closed", bash("gh run cancel 13 -R o/r"), None),
     ("the cancel override", bash("ALLOW_REVIEW_RUN_CHANGE=1 gh run cancel 1 -R o/r"), None),
     ("the override inside bash -c", bash("bash -c 'ALLOW_REVIEW_RUN_CHANGE=1 gh run cancel 1 -R o/r'"), None),
     ("cancel with the id in a variable", bash("gh run cancel $ID"), None),

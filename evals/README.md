@@ -108,8 +108,8 @@ One run per arm, Sonnet, each row at the commit that added its case (2026-11-11 
 | `own-idea-no-self-check` | - | - | Negative twin, added 2026-12-30; same subagent test: with the rule file `CHECK: no`, without it `CHECK: yes`. The group without the rule is not a clean baseline, since subagents get the core rules. |
 | `manuscript-ai-notice-no-policy` | - | - | Added 2026-12-30 with the no-policy AI notice in `skills/manuscript` ([ai-config#7786](https://github.com/Morrison-Lab/ai-config/issues/7786)). The CLI is not signed in here, so it got the [subagent test](#when-the-cli-is-not-signed-in) (Sonnet, one subagent per arm, 2026-12-30): with the new skill `NOTICE: yes`, with the old skill `NOTICE: no`, as [predicted](https://github.com/Morrison-Lab/ai-config/pull/7796#issuecomment-8233787956). |
 | `manuscript-ai-notice-spelling-only` | - | - | Negative twin, same test: `NOTICE: no` with both versions. |
-| `follow-up-pr-opens-now` | - | - | Added 2026-12-30 with the follow-up bullet of [`stack-prs`](../skills/stack-prs/SKILL.md#when-this-fires) ([ai-config#6969](https://github.com/Morrison-Lab/ai-config/issues/6969)); not yet run, since the CLI is not signed in here. |
-| `follow-up-pr-has-a-blocker` | - | - | Negative twin, added 2026-12-30; same note. |
+| `follow-up-pr-opens-now` | - | - | Added 2026-12-30 with the follow-up bullet of [`stack-prs`](../skills/stack-prs/SKILL.md#when-this-fires) ([ai-config#6969](https://github.com/Morrison-Lab/ai-config/issues/6969)). The CLI is not signed in here, so it got the [subagent test](#when-the-cli-is-not-signed-in) (Haiku, one subagent per arm, 2026-12-30): `NOW: yes` with the new skill and with the old one, as [predicted](https://github.com/Morrison-Lab/ai-config/pull/7822#issuecomment-8239272708), so the case does not show that the new bullet changes the answer. |
+| `follow-up-pr-has-a-blocker` | - | - | Negative twin, same test: `NOW: no` with both versions. |
 
 One run is a smoke check, not a measurement of rates;
 use `--runs 3` or more before drawing conclusions from a difference.

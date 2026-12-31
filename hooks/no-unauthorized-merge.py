@@ -2722,6 +2722,8 @@ INFRA_GRANT_OWNERS = frozenset({"morrison-lab"})
 #   - checkers: `tools/check_*` and `tools/check-*` scripts, `tools/tests/`,
 #     and the `tools/<name>_known.txt` ratchet files checkers read
 #     (ai-config#6158).
+#     Also `tools/test_check_*.py`, a checker's test beside it, and
+#     `tools/run_local_checks.py`, which starts the checks that CI runs.
 #     A blanket `tools/` is absent: lds keeps figure and data generators there,
 #     which change what readers see (ai-config#5102).
 #   - preview and CI helpers under `tools/`, by name: each one's job is what
@@ -2769,6 +2771,10 @@ INFRA_PATH_PATTERNS = tuple(re.compile(p) for p in (
     r"inst/WORDLIST",
     r"tools/check[_-][\w.-]+",
     r"tools/tests/.+",
+    # Ezra, 2026-12-30, tapping "Merge from now on, unasked" on a card that
+    # named these two (ai-config#7714, ai-config#6817).
+    r"tools/run_local_checks\.py",
+    r"tools/test_check_[\w.-]+\.py",
     # A checker's ratchet file (lds tools/calendar_refs_known.txt), which only
     # that checker reads (ai-config#6158, lds#3251).
     r"tools/[a-z0-9_]+_known\.txt",

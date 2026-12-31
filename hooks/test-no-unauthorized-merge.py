@@ -4322,6 +4322,27 @@ _infra_case("a rename whose previous path is content", "BLOCK",
 _infra_case("tools/ checkers and their tests are infra", "allow",
             ["tools/check_site.py", "tools/check-links.sh", "tools/tests/test_check_site.py"],
             f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("the local check runner is infra (ai-config#7714)", "allow",
+            ["tools/run_local_checks.py"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("a checker's test beside it is infra (ai-config#6817)", "allow",
+            ["tools/check_practice_reuse.py", "tools/test_check_practice_reuse.py"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("tools/run_local_render.py is not infra", "BLOCK",
+            ["tools/run_local_render.py"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("tools/x/run_local_checks.py is not infra", "BLOCK",
+            ["tools/x/run_local_checks.py"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("tools/test_figures.py is not infra", "BLOCK",
+            ["tools/test_figures.py"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("tools/test_check_x.qmd is not infra", "BLOCK",
+            ["tools/test_check_x.qmd"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("tools/x/test_check_x.py is not infra", "BLOCK",
+            ["tools/x/test_check_x.py"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a checker plus its tools/ ratchet file is infra (ai-config#6158)", "allow",
             ["tools/check_calendar_refs.py", "tools/calendar_refs_known.txt"],
             f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")

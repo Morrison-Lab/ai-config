@@ -26,7 +26,8 @@ import re
 import sys
 
 OVERRIDE = "ALLOW_CLAUDE_IN_CHROME"
-SERVER = re.compile(r"(?:^|__)claude[-_]in[-_]chrome(?:__|$)", re.I)
+# The matcher in run-all.json lists the same spellings.
+SERVER = re.compile(r"(?:^|__)(?:claude-in-chrome|claude_in_chrome|Claude-in-Chrome|Claude_in_Chrome)(?:__|$)")
 MESSAGE = (
     "[hook: no-claude-in-chrome] Refused: Claude in Chrome is not used for any task "
     "(Ezra, 2026-10-22: \"no chrome ever\").\n\n"

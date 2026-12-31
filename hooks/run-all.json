@@ -920,7 +920,7 @@
         ]
       },
       {
-        "matcher": ".*claude-in-chrome.*|.*Claude_in_Chrome.*",
+        "matcher": ".*claude-in-chrome.*|.*claude_in_chrome.*|.*Claude-in-Chrome.*|.*Claude_in_Chrome.*",
         "hooks": [
           {
             "type": "command",

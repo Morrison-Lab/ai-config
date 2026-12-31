@@ -94,15 +94,22 @@ BODIES = [
     "<!-- review-claim-done: id=1f2e3d4c -->\nThe review has ended.",
 ]
 
-# An agent's reply under the maintainer's login, which answers what came
-# before it (ai-config#5577).
-REPLY = "Done in abc1234.\n\n---\n_Posted by Claude Code (AI agent) --- not written by a human._"
+# An agent's reply under the maintainer's login, which answers the earlier
+# "Why?" that it quotes (ai-config#5577, #5587).
+REPLY = "> Why?\n\nDone in abc1234.\n\n---\n_Posted by Claude Code (AI agent) --- not written by a human._"
+
+
+FOOTER = "\n\n_Posted by Claude Code (AI agent) --- not written by a human._"
+
+
+def asked(when, line="Why?", login="d-morrison"):
+    return f'comment by {login} at {when}, opening "> {line}"'
 
 
 class TestLibrary(unittest.TestCase):
     def test_comment_after_push_is_reported(self):
         out = lib.unread_maintainer_feedback(pr_data([comment("Nit.")]))
-        self.assertEqual(out, [f"comment by d-morrison at {LATER}"])
+        self.assertEqual(out, [asked(LATER, "Nit.")])
 
     def test_a_review_claim_does_not_answer(self):
         # ai-config#4850: a claim carries the agent footer, and answers nothing.
@@ -114,7 +121,7 @@ class TestLibrary(unittest.TestCase):
                     self.assertEqual(
                         copy.unread_maintainer_feedback(pr_data(
                             [comment("Why?", when=EARLIER), comment(marker + footer)])),
-                        [f"comment by d-morrison at {EARLIER}"])
+                        [asked(EARLIER)])
 
     def test_a_push_alone_does_not_answer(self):
         # ai-config#5577: a merge of main is a push too, and answers nothing.
@@ -122,7 +129,7 @@ class TestLibrary(unittest.TestCase):
             with self.subTest(when=when):
                 self.assertEqual(
                     lib.unread_maintainer_feedback(pr_data([comment("Why?", when=when)])),
-                    [f"comment by d-morrison at {when}"])
+                    [asked(when)])
 
     def test_a_later_agent_reply_answers(self):
         for kind in ("comment", "review", "inline comment"):
@@ -136,12 +143,73 @@ class TestLibrary(unittest.TestCase):
                 data[key].append(answer)
                 self.assertEqual(lib.unread_maintainer_feedback(data), [])
 
+    def test_only_a_reply_that_quotes_the_item_answers(self):
+        # ai-config#5587: "Ack.", or a note about CI, answered everything.
+        item = "Two points.\r\n\r\n- Define  the estimand first, then the estimator.\r\n> the old text"
+        cases = [
+            ("Ack.", False),
+            ("Annotation dispositions for head abc1234: all benign.", False),
+            ("Define the estimand first, then the estimator: done.", False),
+            ("> Some other comment\n\nDone.", False),
+            ("> the\n\nDone.", False),
+            (">\n\nDone.", False),
+            ("> Two points.\n\nBoth done.", True),
+            ("> - Define the estimand first\n\nDone.", True),
+            ("> > the old text\n\nDone.", False),
+        ]
+        for body, answers in cases:
+            data = pr_data([comment(item, when=EARLIER), comment(body + FOOTER)])
+            for copy in (lib, hook):
+                with self.subTest(body=body, copy=copy.__name__):
+                    self.assertEqual(copy.unread_maintainer_feedback(data),
+                                     [] if answers else [asked(EARLIER, "Two points.")])
+
+    def test_which_lines_of_an_item_can_be_quoted(self):
+        long_line = "Rename the helper so that its name says which of the two estimators it computes."
+        cases = [
+            # (item, reply, answered, opening offered)
+            ("```suggestion\ntheta <- 1\n```", "> ```suggestion", False, "theta <- 1"),
+            ("```suggestion\ntheta <- 1\n```", "> theta <- 1", True, ""),
+            ("~~~python\ntheta = 1\n~~~", "> ~~~python", False, "theta = 1"),
+            ("_Why_ this?", "> Why this?", True, ""),
+            ("Un**safe** now", "> Unsafe now", True, ""),
+            # A quote shown as code still names the item it answers.
+            ("Rename the helper.", "```\n> Rename the helper.\n```", True, ""),
+            ("First.\n\n---\n\nSecond.", "> ---", False, "First."),
+            ("> I used the plug-in estimator.\n\nWhy not the MLE?",
+             "> I used the plug-in estimator.", False, "Why not the MLE?"),
+            ("> I used the plug-in estimator.\n\nWhy not the MLE?", "> Why not the MLE?", True, ""),
+            ("Why not the MLE?", "> why not the mle?", True, ""),
+            ("> only a quotation", "> only a quotation", True, ""),
+            ("- fix typo", "> fix typo", True, ""),
+            ("**Why** this?", "> Why this?", True, ""),
+            (long_line, "> Rename the helper so that...", True, ""),
+            ("abcdefghijklmn", "> abcdefghijk", False, "abcdefghijklmn"),
+            ("abcdefghijklmn", "> abcdefghijkl", True, ""),
+            (long_line, "Done.", False, long_line[:80]),
+            (long_line, "> " + long_line[:80], True, ""),
+            ("??", "Explained above.", True, ""),
+        ]
+        for item, body, answered, opening in cases:
+            data = pr_data([comment(item, when=EARLIER), comment(body + FOOTER)])
+            for copy in (lib, hook):
+                with self.subTest(item=item, body=body, copy=copy.__name__):
+                    self.assertEqual(copy.unread_maintainer_feedback(data),
+                                     [] if answered else [asked(EARLIER, opening)])
+
+    def test_each_item_needs_its_own_quote(self):
+        data = pr_data([comment("Why?", when=EARLIER), comment("Nit.", when=PUSHED),
+                        comment(REPLY)])
+        for copy in (lib, hook):
+            with self.subTest(copy=copy.__name__):
+                self.assertEqual(copy.unread_maintainer_feedback(data), [asked(PUSHED, "Nit.")])
+
     def test_a_reply_with_only_the_harness_footer_answers(self):
         # The cloud harness footer marks an agent reply too (ai-config#4785).
         for footer in ("_Generated by [Claude Code](https://claude.ai/code)_",
                        "_Generated with [Claude Code](https://claude.com/claude-code)_"):
             with self.subTest(footer=footer):
-                body = "Merged under the infra grant.\n\n---\n" + footer
+                body = "> Why?\n\nThe grant covers it.\n\n---\n" + footer
                 data = pr_data([comment("Why?", when=EARLIER), comment(body, when=LATER)])
                 self.assertEqual(lib.unread_maintainer_feedback(data), [])
 
@@ -152,18 +220,18 @@ class TestLibrary(unittest.TestCase):
     def test_naming_claude_code_without_the_footer_is_still_feedback(self):
         body = "Was this generated by Claude Code? Please explain."
         self.assertEqual(lib.unread_maintainer_feedback(pr_data([comment(body)])),
-                         [f"comment by d-morrison at {LATER}"])
+                         [asked(LATER, body)])
 
     def test_an_earlier_reply_does_not_answer_a_later_question(self):
         data = pr_data([comment(REPLY, when=EARLIER), comment("Why?", when=LATER)])
         self.assertEqual(lib.unread_maintainer_feedback(data),
-                         [f"comment by d-morrison at {LATER}"])
+                         [asked(LATER)])
 
     def test_a_reply_at_the_same_second_does_not_answer(self):
         # Order within one second is unknown, so the item stays unread.
         data = pr_data([comment("Why?", when=LATER), comment(REPLY, when=LATER)])
         self.assertEqual(lib.unread_maintainer_feedback(data),
-                         [f"comment by d-morrison at {LATER}"])
+                         [asked(LATER)])
 
     def test_automated_output_and_head_reviews_do_not_answer(self):
         # The robot emoji and "Claude finished" mark CI review output, and a
@@ -242,7 +310,7 @@ class TestCheckerGate(unittest.TestCase):
 
     def test_clean_when_every_item_is_answered(self):
         ok, issues, out = self.run_check(
-            pr_data([comment("Nit.", when=EARLIER), comment(REPLY)]))
+            pr_data([comment("Why?", when=EARLIER), comment(REPLY)]))
         self.assertTrue(ok)
         self.assertEqual(issues, [])
         self.assertIn("No maintainer feedback", out)
@@ -319,7 +387,7 @@ class TestCheckerGate(unittest.TestCase):
 
     def test_main_exits_0_when_feedback_is_answered(self):
         code, text = self.run_main(
-            pr_data([comment("Define this directly.", when=EARLIER), comment(REPLY)]))
+            pr_data([comment("Why?", when=EARLIER), comment(REPLY)]))
         self.assertEqual(code, 0)
         self.assertIn("FULLY CLEAN", text)
 
@@ -425,7 +493,7 @@ class TestCopilotSuppressed(unittest.TestCase):
         self.assertIn(LATER, issues[0])
 
     def test_main_reports_it(self):
-        data = pr_data([comment("Nit.", when=EARLIER), comment(REPLY)],
+        data = pr_data([comment("Why?", when=EARLIER), comment(REPLY)],
                        [review(BLOCK_SUMMARY, COPILOT)])
         code, text = TestCheckerGate.run_main(self, data)
         self.assertEqual(code, 1)
@@ -767,12 +835,12 @@ class TestSessionLogin(unittest.TestCase):
         with patch.dict(os.environ, {"CLAUDE_CODE_REMOTE": "true"}):
             os.environ.pop("MAINTAINER_LOGINS", None)
             with patch.object(lib.subprocess, "run", run):
-                asked = lib.unread_maintainer_feedback(pr_data(
+                unread = lib.unread_maintainer_feedback(pr_data(
                     [comment("should we use pi here?", login="second-account")]))
                 answered = lib.unread_maintainer_feedback(pr_data([
                     comment("should we use pi here?", login="second-account", when=EARLIER),
-                    comment(REPLY, login="second-account")]))
-        self.assertEqual(asked, [f"comment by second-account at {LATER}"])
+                    comment("> should we use pi here?\n\n" + REPLY, login="second-account")]))
+        self.assertEqual(unread, [asked(LATER, "should we use pi here?", "second-account")])
         self.assertEqual(answered, [])
 
 

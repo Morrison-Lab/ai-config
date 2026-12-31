@@ -43,10 +43,10 @@ APPROVAL_ASK = re.compile(
 # "That was your call: A or B" pass. A line to type is asked for in the message
 # itself (shared/workflow/lab-operating-rules.md), so that ask passes too.
 APPROVAL_STATEMENT = re.compile(
-    r"(?:^[ \t>*_-]*|(?<=[.!?]) +)(?:"
-    r"I need you to (?:OK|okay|approve|sign off)\b(?![^.!?\n]*\btyp(?:e|ing)\b)"
+    r"(?:^[ \t>*_-]*(?:\d+[.)] +)?|(?<=[.!?:]) +)(?:so,? )?(?:"
+    r"I need you to (?:OK|okay|approve|sign off)\b(?! it by typing\b)"
     r"|(?:this|that|it)(?:'d|\u2019d| would) need your (?:OK|okay|go-?ahead|approval|sign-?off)\b"
-    r"|(?:it(?:'s|\u2019s| is) )?your call\b(?=[:.]))", re.I | re.M)
+    r"|(?:it(?:'s|\u2019s| is) )?your call(?=[:.!]|[ \t]*$))", re.I | re.M)
 CHOICE_CUE = re.compile(
     r"\b(?:which|choose|pick|prefer|select)\b|\bor\b", re.I)
 

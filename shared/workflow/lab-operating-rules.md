@@ -38,6 +38,7 @@ The rest are prose because no condition in the transcript can decide them.
   A request to approve a step is such a question too, also when it is worded as a statement (Ezra, 2026-11-19: "where's the card").
   The one exception is a line that he must type for the auto-mode classifier, covered further down this list.
   A card's question and options show Markdown as typed, so name a PR in plain words there and put its link in `context`.
+  The fixed merge card in [`ask-for-manual-approval`](ask-for-manual-approval.md) is different: it needs the whole pull URL in the question.
   - **Do:** post the card with "Approve the runner change?" and the options "Approve" and "Leave it".
   - **Don't:** write "I need you to approve X", "this would need your OK" or "your call: A or B" in a message.
   Enforced by `hooks/no-plain-text-choice.py`; an open-ended question with no fixed answers stays plain text.

@@ -35,7 +35,7 @@ REASON = (
     "[hook: no-bare-repo-ref] {refs} is a PR or issue mention that is not a hyperlink "
     "(ai-config#5164, Ezra 2026-11-09). Write each as a markdown link to its GitHub URL, "
     "such as [psw#542](https://github.com/Morrison-Lab/psw/pull/542) (use /issues/ for "
-    "an issue); on a decision card, whose question and options show Markdown as typed, name the PR in plain words there and put the link in `context`. Look up whether it is a PR or an issue rather than guessing. "
+    "an issue); on a decision card, whose question and options show Markdown as typed, name the PR in plain words there and put the link in `context`, or write the whole URL where a fixed card form asks for it. Look up whether it is a PR or an issue rather than guessing. "
     "Set ALLOW_BARE_REPO_REF=1 only when the user asked for the bare form."
 )
 

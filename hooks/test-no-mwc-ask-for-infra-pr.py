@@ -95,6 +95,8 @@ CASES = [
     ("ready for you to merge", POST, "gha#2174 is ready for you to merge.", True),
     ("yours to merge", POST, "gha#2174 is clean and yours to merge.", True),
     ("content PR ready to merge", POST, "lds#3057 is ready for you to review and merge.", False),
+    ("report of a merge once ready to merge", POST, "I merged gha#2174 once it was ready to merge.", False),
+    ("report of a merge, clean to merge", POST, "gha#2174 is clean to merge now, so I am merging it.", False),
     ("infra PR merged once ready", POST, "gha#2174 was ready, so I merged it.", False),
     ("content merge ask", POST, "lds#3057 needs your go-ahead to merge.", False),
     ("merged report", POST, "Merged the six caller PRs under the infra grant.", False),

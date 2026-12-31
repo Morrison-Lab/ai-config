@@ -126,7 +126,7 @@ MERGE_ASK = re.compile(
     r"|\bmerg\w*[^.?!\n]{0,40}\b(?:needs?|awaits?|awaiting|waits?\s+(?:on|for))\s+(?:your|you|ezra|the\s+user)\b"
     r"|\b(?:needs?|awaits?|awaiting|waits?\s+(?:on|for))\s+(?:your|you|ezra|the\s+user)\b[^.?!\n]{0,40}\bmerg"
     # "ready for you to review and merge" (ai-config#7898)
-    r"|\b(?:ready|clean|yours)\s+(?:for\s+(?:you|ezra|the\s+user)\s+)?to\s+(?:review\s+and\s+)?merge\b",
+    r"|\b(?:(?:ready|clean)\s+for\s+(?:you|ezra|the\s+user)|yours)\s+to\s+(?:review\s+and\s+)?merge\b",
     re.I)
 # A conditional offer is an ask too: 'If you say "merge", I'll merge the four
 # ready ones' (2026-12-21, over dependency bumps).

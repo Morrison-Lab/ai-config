@@ -11,8 +11,9 @@ from __future__ import annotations
 import re
 
 # What lifts the hold is a person's word: "until Ezra says so", "without
-# Ezra's yes". "Until CI is green" is an ordinary step order, not a hold.
+# Ezra's yes", "until the vote". "Until CI is green" is an ordinary step order, not a hold.
 _PERSON = (r"(?:(?:until|before|unless) \w+ (?:says|approves|confirms|decides|agrees|asks)\b"
+           r"|(?:until|before) the vote\b(?!-)"
            r"|without \w+['\u2019]s\b)")
 HOLD = re.compile(
     r"\bnot started,? (?:by|on|per|at) \w+['\u2019]s? (?:instructions?|request|word)\b"
@@ -25,6 +26,8 @@ HOLD = re.compile(
 # someone wrote somewhere else, so a hold there is not this issue's own.
 FENCES = ("```", "~~~")
 QUOTED = re.compile(r"`[^`]*`|\"[^\"]*\"|\u201c[^\u201c\u201d]*\u201d")
+# Bold and italic marks, but not the underscore inside `on_hold`.
+EMPHASIS = re.compile(r"\*+|(?<!\w)_+|_+(?!\w)")
 SENTENCE_END = re.compile(r"(?<=[.!?]) ")
 
 
@@ -43,7 +46,7 @@ def own_lines(text: str):
 def written_hold(text: str | None) -> str:
     """The first sentence of `text` that holds the issue, or ''."""
     for line in own_lines(text or ""):
-        for sentence in SENTENCE_END.split(QUOTED.sub("", line)):
+        for sentence in SENTENCE_END.split(EMPHASIS.sub("", QUOTED.sub("", line))):
             words = sentence.strip(" #*_-")
             if HOLD.search(words):
                 return words

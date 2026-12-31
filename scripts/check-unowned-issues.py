@@ -141,23 +141,31 @@ def split_by(found: list[dict], key: str) -> tuple[list[dict], list[dict]]:
     return [i for i in found if not i.get(key)], [i for i in found if i.get(key)]
 
 
+def read_or_warn(read, path: str):
+    """What `read` returns for `path`, or None after a warning when it fails."""
+    try:
+        return read(path)
+    except subprocess.CalledProcessError as err:
+        print(f"WARNING could not read {path}, so an issue under it may be on hold: "
+              f"{(err.stderr or '').strip()[:200]}", file=sys.stderr)
+        return None
+
+
 def hold_on(row: dict, comments: list[str], read_issue, read_comments) -> str:
     """The written hold on `row` or on an issue above it, with where it is, or ''.
 
     A hold on a plan issue covers each of its sub-issues, so every parent is read.
+    Comments that cannot be read do not stop the walk to the next parent.
     """
     seen, path = set(), ""
     while True:
-        try:
-            if path:
-                row, comments = read_issue(path), None
-            sentence = written_hold(row.get("body"))
-            if not sentence and comments is None:
-                comments = [c["body"] for c in read_comments(f"{path}/comments")]
-        except subprocess.CalledProcessError as err:
-            print(f"WARNING could not read {path}, so an issue under it may be on hold: "
-                  f"{(err.stderr or '').strip()[:200]}", file=sys.stderr)
-            return ""
+        if path:
+            row, comments = read_or_warn(read_issue, path), None
+            if row is None:
+                return ""
+        sentence = written_hold(row.get("body"))
+        if not sentence and comments is None:
+            comments = [c["body"] for c in read_or_warn(read_comments, f"{path}/comments") or []]
         sentence = sentence or next(filter(None, map(written_hold, comments)), "")
         if sentence:
             return f"{row['html_url']}: {sentence}"

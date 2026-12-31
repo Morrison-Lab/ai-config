@@ -110,6 +110,8 @@ check("a held issue is listed apart from the unowned ones",
 for text in ["Not started, by Ezra's instruction (2026-11-03).",
              "Part of the plan.\n\nA plan only: nothing here starts until Ezra says so.",
              "Do not start until Ezra says so.", "Don\u2019t start this without Ezra\u2019s yes.",
+             "Nothing here starts until **Ezra** says so.", "Do not start without **Ezra**'s yes.",
+             "**Not started**, by **Ezra**'s instruction.", "Don\u2019t start this until the vote.",
              "This issue is on hold.", "**Status:** on hold", "On hold: waiting for Ezra."]:
     check(f"written hold: {text!r}", cui.written_hold(text) != "")
 for text in [None, "", "Not started yet.", "Work starts when someone takes it.",
@@ -117,7 +119,8 @@ for text in [None, "", "Not started yet.", "Work starts when someone takes it.",
              'The parent says "nothing here starts until Ezra says so".',
              "> Do not start until Ezra says so.", "```\nOn hold\n```", "~~~\nOn hold\n~~~", "## On hold label",
              "Nothing here starts until CI is green.", "Do not start work without a claim comment.",
-             "The issue is on hold no longer.", "Print an `on hold` line."]:
+             "The issue is on hold no longer.", "Print an `on hold` line.", "The on_hold flag is set.",
+             "Do not start work until the vote-counting job is fixed."]:
     check(f"no written hold: {text!r}", cui.written_hold(text) == "")
 
 API = "https://api.github.com/repos/Morrison-Lab/sds/issues/"
@@ -149,6 +152,10 @@ def refuse(path):
     raise cui.subprocess.CalledProcessError(1, ["gh"], stderr="HTTP 403")
 check("a parent's hold is kept when its comments cannot be read",
       cui.hold_on({"body": None, "html_url": WEB + "526", **UNREAD}, [], lambda path: PLAN, refuse)
+      .startswith(WEB + "592"))
+check("a grandparent's hold is found behind comments that cannot be read",
+      cui.hold_on({"body": None, "html_url": WEB + "526", "parent_issue_url": API + "593"}, [],
+                  lambda path: {"592": PLAN, "593": MIDDLE}[path.split("/")[-1]], refuse)
       .startswith(WEB + "592"))
 check("an issue with no hold anywhere is not held",
       hold({"parent_issue_url": API + "592"}, rows={"592": {**PLAN, "body": "A plan."}}) == "")

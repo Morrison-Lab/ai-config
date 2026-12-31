@@ -194,7 +194,8 @@ the next edit of the live task should say "no Claude in Chrome" instead.
 
 That prompt predates the label `file-only`, so the next edit of the live task should add "and that is not labeled `file-only`" to step 2.
 It should also add "and that carries no written hold, on itself or on a parent issue".
-Until then `hooks/no-start-on-file-only-issue.py` denies such a start.
+Until then `hooks/no-start-on-file-only-issue.py` denies a start on a `file-only` issue.
+No hook reads a written hold, so the thread that is about to start the issue checks for one.
 
 No hook starts a thread on an unowned issue, so the scheduled task is the only enforcement, in cloud sessions and on a device.
 Update or delete that task rather than adding a second one.

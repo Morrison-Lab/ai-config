@@ -19,7 +19,9 @@ Also denies a `git push` when all of these hold:
 * the repository has `scripts/run-local-validation.py`;
 * HEAD adds a `hooks/<name>.py` (not a `test-*` or `_*` file) that the remote
   default branch lacks;
-* the server does not have the branch yet, so this is its first push; and
+* the server does not have the branch yet, so this is its first push (the branch
+  is `dst` when the whole command is `git push origin src:dst`, and the current
+  branch for any longer command or when `dst` is the default branch); and
 * the last clean run of `scripts/run-local-validation.py` in this worktree did
   not validate HEAD's exact content (`scripts/lib/validation_stamp.py`).
 
@@ -58,6 +60,11 @@ except Exception as _exc:  # broken install: fail open and say so
 
 ALLOW = re.compile(r"(?:^|[;&|\s])ALLOW_UNVALIDATED_HOOK_PUSH=1\b")
 NEW_HOOK = re.compile(r"hooks/(?!test-|_)[^/]+\.py")
+# `git push origin src:dst`, with an optional `-C <dir>` and `-u`; group 1 is the branch.
+NAMED_PUSH = re.compile(r"""
+    git\ (?:-C\ [\w./-]+\ )?push\ (?:-u\ )?origin
+    \ [\w./-]+ : (?:refs/heads/)? (?!refs/) ([\w./-]+)
+""", re.VERBOSE)
 # The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
 MESSAGES = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages")
 
@@ -79,6 +86,19 @@ def on_server(root, branch):
     return push.git(root, "ls-remote", "--heads", "origin", f"refs/heads/{branch}") != ""
 
 
+def pushed_branch(command, root, base):
+    """The remote branch the push starts or updates, or None on a detached HEAD.
+
+    NAMED_PUSH must match the whole command. Any longer command is judged by the
+    current branch, since a second push can hide in it in more ways than a
+    parser can list.
+    """
+    named = NAMED_PUSH.fullmatch(command.strip())
+    if named and f"origin/{named[1]}" != base:
+        return named[1]
+    return push.git(root, "symbolic-ref", "--short", "-q", "HEAD")
+
+
 def decide(command, cwd):
     """The denial reason, or None to allow."""
     match = push.PUSH.search(command)
@@ -95,7 +115,7 @@ def decide(command, cwd):
     hooks = new_hooks(root, base) if base else []
     if not hooks or validation_stamp.covers_head(root):
         return None
-    branch = push.git(root, "symbolic-ref", "--short", "-q", "HEAD")
+    branch = pushed_branch(command, root, base)
     if not branch or on_server(root, branch):
         return None
     return message("no-unvalidated-hook-push.md", hooks=", ".join(f"`{h}`" for h in hooks), base=base)

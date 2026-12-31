@@ -171,7 +171,7 @@ A PR that works on the issue without naming it is not found, so read the titles 
   Where the PR fails the scope test in the section above, tell the user instead of commenting.
   Every PR opened under the user's own login passes it, whichever session or project opened it.
 - **Do:** look for these PRs before you start on an issue too, and comment on the issue to claim it as you file it.
-  [ai-config#7873](https://github.com/Morrison-Lab/ai-config/pull/7873) repeated most of [ai-config#7871](https://github.com/Morrison-Lab/ai-config/pull/7871), because its author filed the issue, did not claim it, and did not look again before pushing.
+  For [ai-config#7863](https://github.com/Morrison-Lab/ai-config/issues/7863) itself, one session filed the issue without claiming it, another claimed it, and both wrote the same fix.
 - **Don't:** ask the user to pass the news to another session.
   A PR comment reaches whoever picks that PR up next, even when you cannot message its session (2026-12-30: "why didn't you comment on those prs").
 - **Don't:** treat the closed issue as notice, or leave the comment for the user to ask for.

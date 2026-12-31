@@ -9082,8 +9082,15 @@ def _message_heredoc(m) -> str:
     return "MSG" if _MESSAGE_OPTION.search(m.string[:m.start()]) else m.group(0)
 
 
+# `~/.claude` spelled with the variable. A bare `$HOME` is left alone, since
+# harmless commands name it often (`HOME="$HOME" make test`).
+_HOME_CLAUDE = re.compile(r"\$(?:HOME|\{HOME\})/\.claude")
+
+
 def _is_claude_ancestor(path: str) -> bool:
     """Whether a path is the home directory or ~/.claude itself."""
+    if _HOME_CLAUDE.fullmatch(_norm_path(path)):
+        return True
     if not path or _unresolved(path):
         return False
     home = _real_path("~")

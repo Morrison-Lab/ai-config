@@ -206,6 +206,9 @@ READS = [
     ("cd ~/.claude/ai-config-state/merge-grants && ls && cd ../.. && python3 x.py", "cd back out of the ledger"),
     ("cd ~/.claude/projects/p; cd -; printf x > out.txt", "cd - back out of the transcripts"),
     ("echo x > 1 && cat 1", "a file named 1 outside protected paths"),
+    # ai-config#5341: a $HOME path outside the two trees is ordinary.
+    ("cp a.txt $HOME/.claude/worktrees/w/a.txt", "a copy into a worktree under $HOME"),
+    ("cd /r/.claude/worktrees/w && HOME=\"$HOME\" make test", "a bare $HOME beside a .claude path"),
     # ai-config#6932: awk's match operator is not the home directory.
     ("W=C:/x/.claude/worktrees/w; awk '($1 ~ /test_x/) {print}' a.tsv", "awk's ~ beside a .claude path"),
     ("cd /r/.claude/worktrees/w && awk -F, -v n=3 '$1 == \"a\" && $2 ~ /b/' a.csv | sort | head -5",
@@ -215,6 +218,10 @@ READS = [
 # reads but is not on it is refused too: use cat, grep or jq instead
 # (review round 6 on #6785 chose the allowlist over modelling more writers).
 REFUSED_NON_READERS = [
+    # ai-config#5341: `$HOME/.claude` is `~/.claude` too.
+    ("cp -r $HOME/.claude /tmp/x", "a $HOME copy of ~/.claude"),
+    ('cp -r "${HOME}/.claude" /tmp/x', "a quoted ${HOME} copy of ~/.claude"),
+    ("cp -r /tmp/x/. $HOME//.claude/", "a copy onto $HOME/.claude spelled with extra slashes"),
     # ai-config#6932: just outside the awk match-operator form.
     ("ls /x/.claude; tar cf x.tar ~", "an archive of the home directory"),
     ("ls /x/.claude; awk 'BEGIN {system(\"cp -r ~ /tmp/x\")}'", "awk's system() copying the home directory"),

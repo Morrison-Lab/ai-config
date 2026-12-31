@@ -162,6 +162,18 @@ The same day a report said "Quantifiers are now taught two days before Homework 
 - **Do:** "Quantifiers are taught two days before Homework 1 is due, which is too short, so I propose moving the due date to Wednesday."
 - **Don't:** give the number alone, and leave the reader to judge it.
 
+Ask a third question before you post a decision card.
+
+**What could I count that would settle this?**
+On 2026-12-30 a card asked whether to refuse reviews that lack a JSON payload, and said that nobody had counted them.
+One script then counted them:
+all 299 recent reviews from the automated reviewers had the payload,
+so the recommended option was safe and needed no card
+([ai-config#4402](https://github.com/Morrison-Lab/ai-config/issues/4402)).
+
+- **Do:** count first, then act on the recommendation when the change can be reverted.
+- **Don't:** write "I have not counted" on a card when the count is one script away.
+
 ## What enforces it
 
 `hooks/require-self-question-check.py` reminds the agent when the user's message asks a question.

@@ -457,9 +457,14 @@ so the requirement reads as that persona's rather than as a rule about reviews.
 It binds every review you post or produce: a forge comment, a local report, a review composed in-transcript.
 The one you are likeliest to write without a payload is the review nobody dispatched and no push follows --- a review-only request on somebody else's PR --- since neither the persona nor the pre-push guard is in play there.
 
-Nothing goes red when the payload is omitted, which is why this needs stating rather than more care.
-Such a review still yields a verdict its consumers read, since Markdown parsing is every one of their fallbacks when no payload is present.
-What a missing payload loses is the per-finding records, which no prose pattern recovers.
+Nothing goes red when a review is posted without the payload.
+The refusal comes at the merge check:
+`check-pr-fully-clean.py` does not count an agent's clean review that has no payload,
+either toward the review a merge needs or as the self-review that a quota waiver needs
+([ai-config#4402](https://github.com/Morrison-Lab/ai-config/issues/4402)).
+A blocking review still blocks without one.
+A person's own review, a formal GitHub approval and a Copilot review need no payload.
+A missing payload also loses the per-finding records, which no prose pattern recovers.
 The near-miss is a thorough report --- findings reproduced, locations cited, the disclosure marker appended --- where every standard a human reader can see is met and the machine-readable half is the one absent.
 
 The Markdown half owes a verdict line the consumers' own patterns match, and the forms are not interchangeable.

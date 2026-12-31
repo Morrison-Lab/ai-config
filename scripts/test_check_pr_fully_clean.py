@@ -29,6 +29,20 @@ spec = importlib.util.spec_from_file_location(
 checker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checker)
 
+# Most fixtures here state a verdict in prose alone, to test how prose is read.
+# A payload would decide each one before its prose is read, so the payload
+# requirement (ai-config#4402) is off, and its own cases turn it back on.
+LACKS_REQUIRED_PAYLOAD = checker._lacks_required_payload
+checker._lacks_required_payload = lambda body, state, login: False
+
+
+def clean_payload(sha):
+    """The review-data comment of a clean review of *sha*."""
+    return ("\n\n<!-- review-data:\n" + json.dumps(
+        {"schema_version": "1.0", "commit_sha": sha, "verdict": "CLEAN", "findings": []})
+        + "\n-->")
+
+
 # Deliberately NOT Morrison-Lab/ai-config. A test run against this repo's own
 # name passes under both the hardcoded and the parameterized version, so it
 # would be vacuous -- the population holds no positive instance of the class it
@@ -1855,6 +1869,35 @@ def main() -> int:
                   "the-repo-owner")[0])
     check("quorum: a bot's formal approval still counts (#3495)",
           _quorum(stub_body, "github-actions", "APPROVED")[0])
+
+    # ai-config#4402: an agent's clean verdict counts only with its payload.
+    payload = clean_payload(stub_sha)
+    reasoned = stub_body + reason
+    local = ("## OpenCode review (`glm-5.4`)\n\nNo defects found.\n\n"
+             f"### Verdict: Ready for merge\n\nReviewed-Commit: {stub_sha}\n")
+    with patch.object(checker, "_lacks_required_payload", LACKS_REQUIRED_PAYLOAD):
+        no_ok, no_issues = _quorum(reasoned, "github-actions")
+        check("payload: a bot's clean prose verdict alone does not count, and says why (#4402)",
+              not no_ok and any("#4402" in i for i in no_issues))
+        check("payload: the same verdict with its payload counts (#4402)",
+              _quorum(reasoned + payload, "github-actions")[0])
+        check("payload: a payload quoted in a code fence does not count (#4402)",
+              not _quorum(reasoned + "\n```html" + payload + "\n```\n", "github-actions")[0])
+        check("payload: a bot's formal approval counts without one (#4402)",
+              _quorum(reasoned, "github-actions", "APPROVED")[0])
+    footer = "\n_Posted by Claude Code (AI agent) --- not written by a human._"
+    own = f"Reviewed {stub_sha}. No defects.\n\n### Verdict: Ready for merge\n"
+    for label, text, state, login, want in (
+        ("a bot's review", reasoned, "", "github-actions", True),
+        ("an agent's report under a person's login", local, "", "d-morrison", True),
+        ("a self-review with the agent footer", own + footer, "", "d-morrison", True),
+        ("the same self-review with its payload", own + payload + footer, "", "d-morrison", False),
+        ("a person's own review", own, "", "d-morrison", False),
+        ("Copilot, which cannot be asked for one", "## Copilot review\n\nLooks good.", "",
+         "copilot-pull-request-reviewer[bot]", False),
+    ):
+        check(f"payload: {label} lacks a required payload: {want} (#4402)",
+              LACKS_REQUIRED_PAYLOAD(text, state, login) is want)
 
     items_same_reviewer = [
         (
@@ -13408,7 +13451,7 @@ def _test_cp1252_stdout_utf8_glyph():
             "comments": [
                 {
                     "body": "**Claude finished review**\n\n### Verdict\n"
-                            f"**Ready for merge**\n\nReviewed commit: {head_sha}",
+                            f"**Ready for merge**\n\nReviewed commit: {head_sha}" + clean_payload(head_sha),
                     "author": {"login": "github-actions"},
                     "createdAt": "2026-12-14T00:05:00Z",
                     "authorAssociation": "NONE",
@@ -13461,7 +13504,7 @@ def _test_out_of_quota_needs_self_review():
     footer = "\n\n_Posted by Claude Code (AI agent) --- not written by a human._"
     bot_clean = {
         "body": "**Claude finished review**\n\n### Verdict\n"
-                f"**Ready for merge**\n\nReviewed commit: {head_sha}",
+                f"**Ready for merge**\n\nReviewed commit: {head_sha}" + clean_payload(head_sha),
         "author": {"login": "github-actions"},
         "createdAt": "2026-12-14T00:05:00Z",
         "authorAssociation": "NONE",
@@ -13471,7 +13514,8 @@ def _test_out_of_quota_needs_self_review():
         return {
             "body": f"## Adversarial review at {commit[:8]}\n\n### Summary\n\nNo defects.\n\n"
                     f"### Findings\n\nNone.\n\n### Verdict: {verdict}\n\n"
-                    f"Reviewed-Commit: {commit}" + footer,
+                    f"Reviewed-Commit: {commit}"
+                    + ("" if verdict == "Needs more work" else clean_payload(commit)) + footer,
             "author": {"login": "d-morrison"},
             "createdAt": at,
             "authorAssociation": "OWNER",
@@ -13559,7 +13603,7 @@ def _test_out_of_quota_needs_self_review():
     check("#5959: the persona's `Verdict: Ready for merge` counts as clean",
           code == 0 and confirm in text)
     bare = dict(self_review(), body=self_review()["body"].replace(
-        "### Verdict: Clean", "### Verdict\n\nclean"))
+        "### Verdict: Clean", "### Verdict\n\nclean").replace(clean_payload(head_sha), ""))
     code, _, text = run([bot_clean, bare], quota)
     check("#6878: a bare `clean` under the heading is refused by naming the line to write",
           bare["body"] != self_review()["body"] and code == 1
@@ -13600,6 +13644,10 @@ def _test_out_of_quota_needs_self_review():
                         quota)
     check("#5959: comment times are compared as times, not strings",
           code == 1 and "verdict is not clean" in text)
+    no_payload = dict(self_review(), body=self_review()["body"].replace(clean_payload(head_sha), ""))
+    code, _, text = run([bot_clean, no_payload], quota)
+    check("#4402: a self-review with no review-data payload does not count",
+          code == 1 and passed not in text and "no review-data payload" in text)
     no_footer = dict(self_review(), body=self_review()["body"].replace(footer, ""))
     code, _, text = run([bot_clean, no_footer], quota)
     check("#5959: a self-review without the agent disclosure footer does not count",
@@ -13614,7 +13662,8 @@ def _test_out_of_quota_needs_self_review():
     check("#5959: a later clean non-adversarial own review does not cancel the waiver",
           code == 0 and confirm in text)
     later_open = dict(claude_titled, createdAt="2026-12-14T00:07:00Z",
-                      body=claude_titled["body"].replace("Verdict: Clean", "Verdict: Needs more work"))
+                      body=claude_titled["body"].replace("Verdict: Clean", "Verdict: Needs more work")
+                      .replace(clean_payload(head_sha), ""))
     code, _, text = run([bot_clean, self_review(), later_open], quota)
     check("#5959: a later not-clean non-adversarial own review cancels the waiver",
           code == 1 and "is not clean" in text and confirm not in text)
@@ -13659,7 +13708,7 @@ def _test_opencode_ci_read():
     run_id = "4711"
     bot_clean = {
         "body": "**Claude finished review**\n\n### Verdict\n"
-                f"**Ready for merge**\n\nReviewed commit: {head_sha}",
+                f"**Ready for merge**\n\nReviewed commit: {head_sha}" + clean_payload(head_sha),
         "author": {"login": "github-actions"},
         "createdAt": "2026-12-14T00:05:00Z",
         "authorAssociation": "NONE",

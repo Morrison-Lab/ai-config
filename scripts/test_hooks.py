@@ -55,6 +55,7 @@ import hook_test_times  # noqa: E402
 from git_config_env import GIT_LOCATION_VARS, disable_signing, drop_caller_checkout  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RUN_SUITE = os.path.join(ROOT, "scripts", "lib", "run_suite.py")
 HOOKS = os.path.join(ROOT, "hooks")
 
 # Per-suite deadline. The slowest suite is test-no-clobbering-push, and its
@@ -275,7 +276,7 @@ def run_one_suite(test_path, subject, timeout):
 def _run_in_env(test_path, subject, timeout, rel_test, env):
     """Run the suite under env and print its verdict. 0 = pass, 1 = fail."""
     proc = subprocess.Popen(
-        [sys.executable, test_path, subject],
+        [sys.executable, RUN_SUITE, test_path, subject],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
         # Decode as UTF-8 and replace what does not decode. A suite that wrote
         # cp1252 bytes (its PYTHONIOENCODING was cp1252, ai-config#1288) made

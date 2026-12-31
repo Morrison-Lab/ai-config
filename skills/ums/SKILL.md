@@ -210,6 +210,9 @@ committed pass.
      Whether or not a rule already states it, when the principle is not trivial to implement in this pass
      (for example, it needs a new hook, a sweep, a new fragment or a rewrite of several rules),
      file that work with [`defer-issue`](../defer-issue/SKILL.md) in the same pass.
+   - **Link a new rule file from a file that agents load**, such as `CLAUDE.md` or the skill or rule that needs it, in the PR that adds it.
+     An entry in `docs/topic-map.md` alone does not bring an agent to the rule
+     ([ai-config#7833](https://github.com/Morrison-Lab/ai-config/pull/7833)).
    - **Run `python3 scripts/check-memory-file-size.py` before writing the
      append, and read its warning band, not only its pass/fail line.**
      The band names every memory file near the cap and how many lines each

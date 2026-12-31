@@ -92,6 +92,10 @@ def _token() -> str:
     return token
 
 
+# Anchored on the endpoint, so a repository or owner named "contents" still pages.
+CONTENTS_ENDPOINT_RE = re.compile(r"/repos/[^/]+/[^/]+/contents(?:[/?]|$)")
+
+
 def rest_get(path: str, token: str, envelope: Optional[str] = None) -> Any:
     """GET a REST resource, paginating a list response to completion.
 
@@ -107,7 +111,7 @@ def rest_get(path: str, token: str, envelope: Optional[str] = None) -> Any:
     and ignores ``page``, so a folder of 100 entries or more would be asked for
     without end; it is read once (ai-config#7915 review).
     """
-    paged = "/contents/" not in path
+    paged = not CONTENTS_ENDPOINT_RE.match(path)
     items: List[Any] = []
     page = 1
     while True:

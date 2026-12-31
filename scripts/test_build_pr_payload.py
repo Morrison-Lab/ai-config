@@ -292,6 +292,22 @@ def test_rest_get_reads_a_folder_listing_once():
           len(got) == 120 and len(calls) == 1)
 
 
+def test_rest_get_pages_a_repository_named_contents():
+    """Only the contents endpoint is read once, not every path with that word."""
+    import io
+    import urllib.request
+
+    for path in ("/repos/o/contents/pulls/1/files", "/repos/contents/r/pulls/1/files"):
+        pages = [[{"n": i} for i in range(100)], [{"n": 100}]]
+
+        def fake_urlopen(req, pages=pages):
+            return io.BytesIO(json.dumps(pages.pop(0)).encode())
+
+        with patch.object(urllib.request, "urlopen", fake_urlopen):
+            got = build_pr_payload.rest_get(path, "t")
+        check(f"{path} is read to its second page", len(got) == 101)
+
+
 def test_run_ids_from_check_runs():
     runs = [
         {"html_url": "https://github.com/o/r/actions/runs/33570074739/job/100061971212"},
@@ -953,6 +969,7 @@ def main():
     test_check_runs_bare_list_accepted_by_payload_fetcher()
     test_rest_get_paginates_enveloped_check_runs()
     test_rest_get_reads_a_folder_listing_once()
+    test_rest_get_pages_a_repository_named_contents()
     test_main_fails_fast_with_no_token()
     test_failed_job_steps_reach_the_checker_through_the_payload()
     test_lost_opencode_gate_is_recognised_through_the_payload()

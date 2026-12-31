@@ -51,7 +51,9 @@ WORD_LIST = re.compile(r"""
     ([^;&|\n)]*)                                  # 2: its words, up to the end
     """, re.M | re.X)
 VARIABLE = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})")
-SPLITTING_ON = re.compile(r"\bemulate\b[^;\n]*\b(?:sh|bash|ksh)\b|\bsh_?word_?split\b", re.I)
+# `emulate sh -c '...'` changes only the string it runs, so it does not count.
+SPLITTING_ON = re.compile(
+    r"\bemulate\b(?![^;\n]*\s-c\b)[^;\n]*\b(?:sh|bash|ksh)\b|\bsh_?word_?split\b", re.I)
 ZSH_ARRAYS = {"argv", "path", "fpath", "cdpath", "match", "reply", "pipestatus"}
 MESSAGE = (
     "Refused: `{form}` needs the shell to split `${name}` into words, and this session's "
@@ -73,8 +75,8 @@ def value_kind(name, text, masked, end):
     """What the last assignment to NAME before END gives it: "array", "words",
     "one word", or None when the command does not show it."""
     declared = re.compile(r"""
-        (?:typeset|declare|local|read|set)[ \t]+
-        -\w*[aA]\w*[ \t]          # a flag that makes an array, such as -a or -rA
+        \b(?:(?:typeset|declare|local|read)[ \t]+-\w*[aA]\w*  # such as -a or -rA
+            |set[ \t]+-A)[ \t]    # `set -a` exports instead
         [^;\n]*\b%s\b            # the name, among others
         """ % name, re.X)
     assigned = re.compile(r"""
@@ -99,7 +101,7 @@ def value_kind(name, text, masked, end):
 
 def find_unsplit(command):
     """(the command form, the variable's name) of the first problem, or None."""
-    text = _comment_free(_heredoc_free(command))
+    text = _comment_free(_heredoc_free(command)).replace("\\\n", "")
     masked = QUOTED.sub(lambda quoted: MASK * len(quoted.group()), text)
     if OVERRIDE in masked or SPLITTING_ON.search(masked):
         return None

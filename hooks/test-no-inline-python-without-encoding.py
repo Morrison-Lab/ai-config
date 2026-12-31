@@ -38,6 +38,8 @@ DENY = [
     ("Bash", "python \\\n  -c 'open(p)'"),
     ("PowerShell", "python -c 'open(p)'"),
     ("PowerShell", "$x = py -c \"print(open('a').read())\""),
+    ("Bash", "python -c 'open(p)' -X utf8"),
+    ("Bash", "python -c 'open(p)'; ALLOW_LOCALE_ENCODING=1 true"),
 ]
 QUIET = [
     ("Bash", "python -c 'open(p, encoding=\"utf-8\")'"),

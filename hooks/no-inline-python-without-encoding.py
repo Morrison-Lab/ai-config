@@ -23,7 +23,9 @@ Deliberate limits:
     same string, which the heredoc parser takes for an opener, pass.
   - It acts when the hook's own Python is a native Windows build. Cygwin's and
     MSYS2's own builds take a UTF-8 locale by default.
-  - `-X utf8` and `PYTHONUTF8=1` pass, since both make UTF-8 the default.
+  - `-X utf8` and `PYTHONUTF8=1` pass, since both make UTF-8 the default. The hook
+    looks for them, and for the override, anywhere before the code, so a mention in
+    an earlier command passes too.
   - Python 3.15 makes UTF-8 the default too. The command does not say which
     version it starts, so the argument is asked for there as well.
 Fails open: trouble is named on stderr and denies nothing.
@@ -100,14 +102,21 @@ def first_problem(code, checker):
                  if found.call_kind not in checker.DIFF_ONLY_KINDS), None)
 
 
+def is_excused(command, code):
+    """True when COMMAND names the override or UTF-8 mode before CODE starts."""
+    before = command.partition(code)[0]
+    return OVERRIDE.search(before) or UTF8_MODE.search(before)
+
+
 def find_problem(tool, command):
-    if OVERRIDE.search(command) or UTF8_MODE.search(command) or os.environ.get("PYTHONUTF8") == "1":
+    if os.environ.get("PYTHONUTF8") == "1":
         return None
     feeds = load_sibling(__file__, "no-interpreter-heredoc.py", required=True)
     checker = load_sibling(
         __file__, os.path.join("..", "scripts", "check-text-encoding.py"), "_text_encoding", required=True)
     return next(filter(None, (first_problem(code, checker)
-                              for code in inline_scripts(tool, command, feeds))), None)
+                              for code in inline_scripts(tool, command, feeds)
+                              if not is_excused(command, code))), None)
 
 
 def main():

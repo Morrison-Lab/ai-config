@@ -32,6 +32,9 @@ DENY = [
     "if true; then set -- a; else set -- $r; fi",
     "echo it\\'s; set -- $r; echo it\\'s",
     'local names="a b"; for n in $names; do echo $n; done',
+    "emulate sh -c 'true'; set -- $r",
+    "set \\\n  -- $r",
+    "set -a && parts='a b'; set -- $parts",
 ]
 QUIET = [
     'r="804 MERGED"; set -- ${=r}; echo "$2"',
@@ -57,7 +60,8 @@ QUIET = [
     "for f in $files; do echo $f; done",
     'x="$1"; for f in $x; do echo $f; done',
     "setopt sh_word_split; set -- $r",
-    "emulate sh -c 'true'; set -- $r",
+    "emulate sh; set -- $r",
+    "set -A parts a b; set -- $parts",
     "bash -c 'set -- $r'",
     "bash -s <<'EOF'\nset -- $r\nEOF",
     "# set -- $r\ntrue",

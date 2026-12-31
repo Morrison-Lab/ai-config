@@ -1317,7 +1317,7 @@ See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-
 On a transcript, reply, project-chat post or relay, find each statement of what a page or document says, lists, has or lacks.
 Report it when the message does not link that page, or when the session never opened the page and only repeats another session's report.
 Open the page and report wording that does not match it, such as a table given another title.
-`hooks/no-unlinked-page-content-claim.py` matches a page noun followed by a content verb, so these pass it: the claim turned round ("there is a table on the note sheet"), a claim about a "file" or a "section", and a paragraph whose only link leads to some other page.
+`hooks/no-unlinked-page-content-claim.py` matches a page noun followed by a content verb, so these pass it: the claim turned round ("there is a table on the note sheet"), a claim about a "file" or a "section", a page named with no determiner ("README says the input is required"), a claim after a condition word ("when I checked, the page has a table"), and a paragraph whose only link leads to some other page.
 It also passes a paragraph that says "unverified", so report one whose page was one read away.
 See [`check-sources-over-recall`](../../shared/workflow/check-sources-over-recall.md#read-the-page-before-you-repeat-what-it-holds) ([ai-config#5626](https://github.com/Morrison-Lab/ai-config/issues/5626)).
 

@@ -30,9 +30,14 @@ What counts, per paragraph or list item:
   - Fenced code is removed first. Inline code that names a page (`README.md`) is
     read as that name, and any other code as a placeholder, so a URL or a word
     such as "unverified" in code exempts nothing.
+  - Bold marks are dropped, so "the **note sheet** has a table" is a claim.
 Known misses, left to the adversarial-reviewer audit: the claim turned round
-("there is a table on the note sheet"), "file" and other nouns not in NOUN, and
-a link in the paragraph that leads to some other page.
+("there is a table on the note sheet"), "file" and other nouns not in NOUN, a
+page named with no determiner ("README says ..."), a claim after any condition
+word ("when I checked, the page has a ..."), and a link in the paragraph that
+leads to some other page.
+Known false alarm: a reference-style link (`[sheet][1]`) whose address is in
+another paragraph. Link the page inline instead.
 ALLOW_UNLINKED_PAGE_CLAIM=1 overrides. Fails open on any parse trouble.
 """
 import json
@@ -51,7 +56,7 @@ UNIT_BREAK = re.compile(r"\n[ \t]*\n|\n(?=[ \t]*(?:[-*+]|\d+[.)])[ \t])")
 # with a capital starts a new one, since posts put each sentence on its own line.
 SENTENCE_BREAK = re.compile(r"(?<=[.!?])[\"'\u201d\u2019)\]*_]*\s+|\n(?=[ \t]*[\"'\u201c(*_]*[A-Z])")
 QUESTION = re.compile(r"\?[\"'\u201d\u2019)\]*_\s]*$")
-LINK = re.compile(r"https?://(?!claude\.ai/\S*cmsg_)\S+|\]\((?!#cmsg_|https?://)[^)\s]+\)")
+LINK = re.compile(r"https?://(?!claude\.ai/\S*cmsg_)\S+|\]\((?!#cmsg_|https?://)[^)\s][^)\n]*\)")
 UNVERIFIED = re.compile(r"\b(?:unverified|not (?:yet )?verified)\b", re.I)
 
 NOUN = (r"(?:(?:note |cheat |formula )?sheets?|(?:web ?)?pages?|chapters?|handouts?|"
@@ -89,7 +94,7 @@ def unlinked_claim(text: str) -> str | None:
     """The first content claim in a paragraph or list item with no link, or None."""
     text = FENCE.sub(" ", text.replace("\r\n", "\n"))
     for unit in UNIT_BREAK.split(text):
-        unit = INLINE_CODE.sub(lambda code: code[2] if re.fullmatch(NOUN, code[2], re.I) else "code", unit)
+        unit = INLINE_CODE.sub(lambda code: code[2] if re.fullmatch(NOUN, code[2], re.I) else "code", unit).replace("**", "")
         if LINK.search(unit) or UNVERIFIED.search(unit):
             continue
         for sentence in SENTENCE_BREAK.split(unit):

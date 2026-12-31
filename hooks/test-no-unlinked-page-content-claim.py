@@ -36,12 +36,17 @@ DENY = [
     "The `unverified` page has a table.",
     "In `if` form, the page has a table.",
     "The page has a table for `?`",
+    "The **note sheet** has a table.",
     "The v1.2 note sheet is ready. The page has no table.",
 ]
 ALLOW = [
     f"The [note sheet]({URL}) already has an exp/log table.",
     f"Midterm 2's sheet already has an exp/log table: {URL}",
     "The note sheet has a table: [sheet](/mnt/project-files/sheet.pdf).",
+    'The note sheet has a table: [sheet](/mnt/project-files/sheet.pdf "Midterm 2").',
+    # Known misses, named in the hook and in the adversarial-reviewer section.
+    "When I checked, the page has a table.",
+    "README says the input is required.",
     "The page has been updated.",
     "The page has to be rebuilt.",
     "The slides have changed.",

@@ -71,6 +71,33 @@ check("backslash continuation is joined",
       subs("git commit \\\n  -m x\ngit push"), ["commit", "push"])
 check("subshell parens split", subs("(git commit -m x; git push)"),
       ["commit", "push"])
+check("a command with a $'...' string is read without it",
+      shellcmd.simple_commands(r"git commit -m $'it\'s; git push' && git status"),
+      [["git", "commit", "-m", "[...]"], ["git", "status"]])
+check("a $'...' string with no escaped quote keeps its words", shellcmd.simple_commands("git commit -m $'a b'"),
+      [["git", "commit", "-m", "$a b"]])
+check("a later quote cannot hide the command after a $'...' string",
+      subs(r"git commit -m $'it\'s' && git push && echo \'ok"), ["commit", "push"])
+check("a # that ends a $(...) word starts no comment before a $'...' string",
+      subs(r"echo $(true)#x; git commit -m $'it\'s' && git push && echo \'done"), ["commit", "push"])
+check("a heredoc opener with a word after it hides nothing",
+      subs("cat <<EOF file\nEOF\ngit commit -m a && git push"), ["commit", "push"])
+check("a comment scan that is not for shlex keeps the text of a $'...' string",
+      shellcmd._comment_free(r"echo $'it\'s # x' # y"), r"echo $'it\'s # x' ")
+for name, text in (("single quotes", r"grep 'a$' f && git push && echo \'x 'b'"),
+                   ("double quotes", r"""grep "a$'" f && git push && echo \' "b" """),
+                   ("a comment", "ls # $'\ngit push && echo \\'x 'b'"),
+                   ("a heredoc", "cat <<EOF\n$'\nEOF\ngit push && echo \\'x 'b'")):
+    check(f"a $' in {name} opens no string", subs(text), ["push"])
+check("nested quotes stay unreadable",
+      shellcmd.simple_commands("""git commit -m "$(echo "it's")" && git push"""), None)
+check("words in order are found past other text",
+      shellcmd.words_in_order(r"git -C a commit -m $'it\'s' && git push", "git", "commit", "git", "push"), True)
+for program in ("$GIT", "${GIT}", "/usr/bin/git", "git.exe"):
+    check(f"{program} counts as git", shellcmd.words_in_order(f"{program} push", "git", "push"), True)
+check("words in another order are not found",
+      shellcmd.words_in_order("git push && git commit", "git", "commit", "git", "push"), False)
+check("a longer word is no match", shellcmd.words_in_order("git push-all pre-push", "git", "push"), False)
 check("unbalanced quote is a parse error",
       shellcmd.simple_commands('git commit -m "unclosed'), None)
 # The heredoc pre-pass and the newline rewrite both run on RAW TEXT, ahead of

@@ -325,14 +325,21 @@ RX_TICK_COMMENT_END = re.compile(r"(?:\\.|[^\n`\\]|\\(?=\n|\Z))*")
 
 
 RX_CONTINUATION = re.compile(r"\\\r?\n")
+# A `$'...'` string, which may hold an escaped quote.
+RX_ANSI_C_STRING = re.compile(r"\$'(?:[^'\\]|\\.)*'", re.DOTALL)
 
 
-def _comment_free(command, join_lines=False):
+def _comment_free(command, for_shlex=False):
     """Drop unquoted `#` comments, keeping the newlines that terminate them.
 
-    With `join_lines`, a backslash that continues a line is written with its
-    newline as a blank. One that is itself escaped, or that ends a comment,
-    continues nothing, and joining there hid the next line's command.
+    With `for_shlex`, the text is also put in a form that `shlex` can read:
+
+    - A backslash that continues a line is written with its newline as a blank.
+      One that is itself escaped, or that ends a comment, continues nothing, and
+      joining there hid the next line's command.
+    - A `$'...'` string that holds a `\\'` is written as `'[...]'`. `shlex` ends
+      it at the escaped quote, and then fails, or takes the next command for
+      quoted text when a later quote closes what it thinks is open (ai-config#7037).
 
     `simple_commands` turns a newline into `;` so a script's second line is
     seen as its own command. A `#` comment must therefore be removed BEFORE
@@ -387,7 +394,7 @@ def _comment_free(command, join_lines=False):
     n = len(command)
     while i < n:
         ch = command[i]
-        joined = RX_CONTINUATION.match(command, i) if join_lines else None
+        joined = RX_CONTINUATION.match(command, i) if for_shlex else None
         if joined:
             out.append(" ")
             i = joined.end()
@@ -400,6 +407,12 @@ def _comment_free(command, join_lines=False):
             continue
         starts = word_end
         word_end = False
+        ansi_c = None if single or double else RX_ANSI_C_STRING.match(command, i)
+        if ansi_c:
+            text = ansi_c.group()
+            out.append("'[...]'" if for_shlex and r"\'" in text else text)
+            i = ansi_c.end()
+            continue
         if ch == "'" and not double:
             single = not single
         elif ch == '"' and not single:
@@ -447,7 +460,7 @@ def shell_tokens(command):
     # backslash in it continues nothing, so it must be removed BEFORE the
     # continuation join runs over what remains.
     command = _heredoc_free(command)
-    command = _comment_free(command, join_lines=True)
+    command = _comment_free(command, for_shlex=True)
     command = command.replace("\n", ";")
     try:
         lex = shlex.shlex(command, posix=True, punctuation_chars=True)
@@ -486,6 +499,24 @@ def simple_commands(command):
     if with_scope is None:
         return None
     return [argv for _scope, argv in with_scope]
+
+
+def words_in_order(command, *words):
+    """Whether `command` holds the whole words `words`, in that order and in any case.
+
+    A text search for a guard whose `simple_commands` returned `None`, so that a
+    command it cannot read (`git commit -m "$(echo "it's")" && git push`) is not
+    taken for one with nothing in it (ai-config#7037). It reads quoted text and
+    comments too, so ask it only after the parser has failed. Any case, so that
+    `git` finds each program word `git_subcommand` knows, `$GIT` and `${GIT}` too.
+    """
+    at = 0
+    for word in words:
+        found = re.compile(rf"(?<![\w-]){re.escape(word)}(?![\w-])", re.IGNORECASE).search(command, at)
+        if found is None:
+            return False
+        at = found.end()
+    return True
 
 
 def simple_commands_with_scope(command):

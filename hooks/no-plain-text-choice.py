@@ -50,17 +50,11 @@ APPROVAL_ASK = re.compile(
 # Read only where a sentence starts, so that "Nothing here would need your OK" and
 # "That was your call: A or B" pass.
 APPROVAL_STATEMENT = re.compile(r"""
-    (?: ^ [^\w\n>"'`\u201c\u2018]*          # any mark opens the line, except a quote mark
-          (?: \d+ [.)] [ ]+ )?              # a list number
-      | (?<= [.!?:] ) [ ]+                  # after a sentence or a lead-in's colon
-      | (?<= \| ) [ ]* )                    # a table cell
-    (?: so,? [ ] )?
-    (?: I [ ] need [ ] you [ ] to [ ] (?: OK|okay|approve|sign [ ] off ) \b
-      | (?: this|that|it ) (?: 'd|\u2019d|[ ]would )      # "this would need your OK"
-        [ ] need [ ] your [ ] (?: OK|okay|go-?ahead|approval|sign-?off ) \b
-      | (?: it (?: 's|\u2019s|[ ]is ) [ ] )?              # "your call:", "it's your call."
-        your [ ] call (?= [:.!] | [ \t]* $ )
-    )
+    (?: ^[^\w\n>"'`\u201c\u2018]*(?:\d+[.)][ ]+)? | (?<=[.!?:])[ ]+ | (?<=\|)[ ]* )  # start of a line, sentence or cell
+    (?:so,?[ ])?                                                                     # "so this would need"
+    (?: I[ ]need[ ]you[ ]to[ ](?:OK|okay|approve|sign[ ]off)\b                       # "I need you to approve"
+      | (?:this|that|it)(?:'d|\u2019d|[ ]would)[ ]need[ ]your[ ](?:OK|okay|go-?ahead|approval|sign-?off)\b
+      | (?:it(?:'s|\u2019s|[ ]is)[ ])?your[ ]call(?=[:.!]|[ \t]*$) )                 # "your call:", "it's your call."
 """, re.I | re.M | re.VERBOSE)
 # A line to type is asked for in the message itself (shared/workflow/lab-operating-rules.md).
 TYPED_LINE = re.compile(r"""

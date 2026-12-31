@@ -49,6 +49,21 @@ keeps its URL across pushes, so it cannot show which head was deployed, and
 no prose escape applies, since "this repo has no preview" is what the
 script's EXEMPT stamp decides.
 
+A merge line is also refused while the last check-pr-fully-clean.py run on a
+PR it names, anywhere in the transcript, printed `NOT fully clean`: the merge
+gate would refuse the merge, so the line would cost the user a second message
+(ai-config#6662). A later FULLY CLEAN run clears it, and a PR that is clean
+except for base drift is not refused, since one line covers that merge of main
+too (shared/workflow/sync-with-main.md). The user's waiver also clears it, read
+with that gate's own patterns: words such as "override the merge check", not
+negated, in the same fence or sentence as the line, or a waiver already typed
+or tapped.
+A project thread keeps no transcript, so this part reads the thread's own call
+record there (scripts/lib/call_ledger.py), which starts at the user's latest
+message, so a refusal or a waiver from before it is not seen there. A waiver
+read from it lifts only this refusal; the merge gate decides the merge itself.
+Not covered: `merge all`, which names no PR to look up.
+
 Text in code spans, quotes and blockquotes is skipped. Runs at PreToolUse on
 the hearthbot reply tools and at Stop, like no-unfetched-pr-state-claim.py.
 Fires at most once per distinct text and twice per user turn, and fails OPEN
@@ -83,6 +98,8 @@ try:
     strip_code = _offer.strip_code
     _typed = load_sibling(__file__, "no-unfenced-typed-line-ask.py",
                           "no_unfenced_typed_line_ask", required=True)
+    from call_ledger import evidence_path
+    from refused_prs import update_refused
 except Exception:
     sys.exit(0)
 
@@ -251,21 +268,18 @@ def turn_state(path):
     return deployed, stamped, replied, turn
 
 
-def find_merge_line(text, stamped, verify=None):
-    """(line, missing numbers) for the first merge line without a stamp, or None.
+def offered_merge_lines(text):
+    """(line, PR refs, the words offered with it) for each merge line in TEXT.
 
     Fenced lines count as offered; outside fences, a merge word counts where
-    the typed-line hook would read it as an ask. `verify(repo, number)`, when
-    given, checks a PR the stamps do not cover; a bare number is never
-    verified, since the line does not say which repo it means. Every PR the
-    message offers is started before the first result is read, so they share
-    the budget side by side (ai-config#6668).
+    the typed-line hook would read it as an ask. The words offered with a
+    fenced line are its whole fence, which the user pastes at once.
     """
     candidates = []
     for f in _typed.FENCE.finditer(text):
         # A fenced line counts when it names a PR or "all", so a code line
         # such as `merge(a, b)` is not read as a merge line.
-        candidates += [line for line in f.group(2).splitlines()
+        candidates += [(line, f.group(2)) for line in f.group(2).splitlines()
                        if LINE_HEAD_RX.match(line)
                        and (pr_refs(LINE_HEAD_RX.sub("", line, count=1))
                             or ALL_RX.match(LINE_HEAD_RX.sub("", line, count=1)))]
@@ -282,11 +296,23 @@ def find_merge_line(text, stamped, verify=None):
                 continue
             if _typed.MERGE_STATEMENT.match(s, m.end()):
                 continue
-            candidates.append(m.group("m"))
+            candidates.append((m.group("m"), s))
         # A per-PR grant (`mwc lds 25`) asked for inline.
         if _typed.ASK.search(s) and not _typed.REPORTED.search(s):
-            candidates += [m.group(0) for m in GRANT_RX.finditer(s)]
-    offered = [(line, pr_refs(LINE_HEAD_RX.sub("", line, count=1))) for line in candidates]
+            candidates += [(m.group(0), s) for m in GRANT_RX.finditer(s)]
+    return [(line, pr_refs(LINE_HEAD_RX.sub("", line, count=1)), words)
+            for line, words in candidates]
+
+
+def find_merge_line(text, stamped, verify=None):
+    """(line, missing numbers) for the first merge line without a stamp, or None.
+
+    `verify(repo, number)`, when given, checks a PR the stamps do not cover; a
+    bare number is never verified, since the line does not say which repo it
+    means. Every PR the message offers is started before the first result is
+    read, so they share the budget side by side (ai-config#6668).
+    """
+    offered = [(line, refs) for line, refs, _ in offered_merge_lines(text)]
     if verify:
         for repo, n in (ref for _, refs in offered for ref in refs):
             if repo and not _covered(repo, n, stamped):
@@ -297,6 +323,69 @@ def find_merge_line(text, stamped, verify=None):
         if missing or (not refs and not stamped):
             return line.strip(), missing
     return None
+
+
+def refused_prs(path):
+    """{(owner/name, number)} whose last fully-clean check in the transcript said no."""
+    refused, commands = set(), {}
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as fh:
+            for line in standard_lines(fh):
+                try:
+                    blocks = _blocks(json.loads(line))
+                except Exception:
+                    continue
+                for b in blocks:
+                    if not isinstance(b, dict):
+                        continue
+                    if b.get("type") == "tool_use" and isinstance(b.get("input"), dict):
+                        commands[b.get("id")] = str(b["input"].get("command") or "")
+                    elif b.get("type") == "tool_result":
+                        # The checker exits 1 on a refusal, so an errored result counts.
+                        update_refused(refused, commands.pop(b.get("tool_use_id"), ""), _result_text(b))
+    except OSError:
+        pass  # no transcript: nothing to judge by
+    return refused
+
+
+def asks_waiver(words, gate):
+    """Whether WORDS hold the merge gate's override phrase with no negation before it in its clause."""
+    return any(not gate.RX_NEGATED.search(gate.RX_CLAUSE_START.split(words[:m.start()])[-1])
+               for m in gate.RX_OVERRIDE.finditer(words))
+
+
+def find_refused_line(text, refused, stamped, gate):
+    """(line, refused numbers) for the first merge line the merge gate would refuse, or None.
+
+    A bare number may mean any repository, so it passes when another
+    repository's pull request of that number has a stamp.
+    """
+    others = stamped - refused
+    for line, refs, words in offered_merge_lines(text):
+        if asks_waiver(words, gate):
+            continue
+        numbers = {n for repo, n in refs if _covered(repo, n, refused)
+                   and not (repo is None and _covered(None, n, others))}
+        if numbers:
+            return line.strip(), sorted(numbers, key=int)
+    return None
+
+
+def refused_merge_line(text, path, stamped):
+    """The first merge line in TEXT that the merge gate would refuse, less what the user waived."""
+    refused = refused_prs(path)
+    if not refused:
+        return None
+    try:
+        gate = load_sibling(__file__, "block-merge-without-clean-checker.py", "clean_checker_gate", required=True)
+        if gate.typed_override(path):
+            return None
+        waived = {(repo, str(n)) for repo, n in gate.tapped_waivers(path)}
+    except Exception as exc:  # without the gate, a waiver cannot be read, so refuse nothing
+        print(f"no-ready-before-preview.py: cannot read the merge gate ({exc})", file=sys.stderr)
+        return None
+    refused = {(repo, n) for repo, n in refused if not _covered(repo, n, waived)}
+    return find_refused_line(text, refused, stamped, gate)
 
 
 LIVE_OWNER = "Morrison-Lab"
@@ -405,9 +494,15 @@ MERGE_LINE_FALLBACK = (
     "[hook: no-ready-before-preview] This message hands the user a merge line (\"{line}\"), "
     "and nothing shows the preview deployed for the current head of {which}. Run "
     "`python3 scripts/check-preview-deployed.py N -R OWNER/REPO` first (ai-config#6603).")
+NOT_CLEAN_MESSAGE = os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "messages", "no-ready-before-preview-not-clean.md")
+NOT_CLEAN_FALLBACK = (
+    "[hook: no-ready-before-preview] This message hands the user a merge line (\"{line}\"), "
+    "and the last check-pr-fully-clean.py run on {which} printed `NOT fully clean`. "
+    "Clear what it lists and run it again first (ai-config#6662).")
 
 
-def merge_reason(line, missing, message=MERGE_LINE_MESSAGE):
+def merge_reason(line, missing, message=MERGE_LINE_MESSAGE, fallback=MERGE_LINE_FALLBACK):
     """The deny text, read from hooks/messages/ (shared/coding/prose-in-files.md)."""
     which = ", ".join("#" + n for n in missing) if missing else "the PRs it covers"
     try:
@@ -415,7 +510,7 @@ def merge_reason(line, missing, message=MERGE_LINE_MESSAGE):
             paragraphs = [" ".join(p.split()) for p in fh.read().split("\n\n") if p.strip()]
         return "\n\n".join(paragraphs).format(line=line, which=which)
     except (OSError, KeyError, ValueError, IndexError):
-        return MERGE_LINE_FALLBACK.format(line=line, which=which)
+        return fallback.format(line=line, which=which)
 
 
 def _sentence_repos(sentence, number):
@@ -534,11 +629,12 @@ def main() -> int:
         if replied:
             return 0
 
+    refused_hit = refused_merge_line(text, evidence_path(payload) or "", stamped)
     # One verifier serves both checks: two would each spend the whole budget,
     # past the hook's own timeout (ai-config#7228).
     verify = None
-    merge_hit = find_merge_line(text, stamped)
-    if merge_hit:
+    merge_hit = refused_hit or find_merge_line(text, stamped)
+    if merge_hit and not refused_hit:
         verify = live_verifier()
         merge_hit = find_merge_line(text, stamped, verify)
     prose = QUOTED_RX.sub(" ", strip_code(text))
@@ -550,7 +646,10 @@ def main() -> int:
     # per-turn fire limit that tempers the readiness check does not apply.
     if not merge_hit and (not hit or not _may_fire(text, path, turn)):
         return 0
-    reason = merge_reason(*merge_hit) if merge_hit else reason_for(*hit)
+    if refused_hit:
+        reason = merge_reason(*refused_hit, NOT_CLEAN_MESSAGE, NOT_CLEAN_FALLBACK)
+    else:
+        reason = merge_reason(*merge_hit) if merge_hit else reason_for(*hit)
     reason += late_note(verify, (merge_hit or hit)[1])
     if tool_name is not None:
         out = {"hookSpecificOutput": {

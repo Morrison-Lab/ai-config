@@ -9,6 +9,8 @@ the file that `evidence_path` names to its usual reader (ai-config#6772).
 
 This is a record that the session itself can write, so it may support a claim
 about what was read. Never read a merge grant or any other permission from it.
+One reader looks for the user's waiver here, `hooks/no-ready-before-preview.py`:
+it lifts only that hook's own refusal of a message, and no merge.
 """
 from __future__ import annotations
 
@@ -24,7 +26,9 @@ MAX_TEXT = 8_000
 MAX_INPUT = 20_000
 # Kept from the middle of a clipped result, each different one once.
 MERGE_STATE_RX = re.compile(
-    r"[\"']?merge(?:able|_?state)\w*[\"']?\s*[:=]\s*[\"']?\w+|Maintainer feedback no agent reply has answered", re.I)
+    r"[\"']?merge(?:able|_?state)\w*[\"']?\s*[:=]\s*[\"']?\w+|Maintainer feedback no agent reply has answered"
+    # The two lines scripts/lib/refused_prs.py reads a refusal from.
+    r"|Checking ARDI / fully-clean status for \S+|PR is NOT fully clean:", re.I)
 MAX_KEPT = 20
 # One prompt can start a night of work: past this, the older half is dropped.
 MAX_BYTES = 4_000_000

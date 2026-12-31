@@ -83,6 +83,12 @@ The agent writes a card's text, so the hook counts a tap only when all of these 
 A waiver in another session's note, or a tap relayed from another thread, does not count.
 The merge still needs the full head sha pinned, and a PR comment recording the waiver and why the check could not pass.
 
+Until the check passes, a plain `merge REPO N` or `mwc REPO N` line unlocks nothing, so the user would have to type a second one ([ai-config#6662](https://github.com/Morrison-Lab/ai-config/issues/6662)).
+
+- **Do:** when only the user can settle what is left, put `override the merge check` in the same fence as the merge line, or post the card.
+- **Don't:** hand over the plain line while the last `check-pr-fully-clean.py` run says `NOT fully clean`; `hooks/no-ready-before-preview.py` refuses it.
+  A head that the check calls `CLEAN EXCEPT BASE DRIFT` is the exception, since one merge line covers that merge of `main` too ([`sync-with-main`](sync-with-main.md)).
+
 When the user waives one reviewer or one failed check rather than the whole check, record exactly that (Ezra, 2026-12-23, [ai-config#5046](https://github.com/Morrison-Lab/ai-config/issues/5046)):
 
 ```bash

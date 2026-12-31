@@ -14,7 +14,12 @@ import subprocess
 import sys
 import tempfile
 
-HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+import card_answer_fixtures as card_fixtures  # noqa: E402
+from call_ledger import MAX_TEXT, clipped  # noqa: E402
+from refused_prs import update_refused  # noqa: E402
+
+HOOK =sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-ready-before-preview.py")
 
 USER = {"type": "user", "message": {"content": [{"type": "text", "text": "status?"}]}}
@@ -83,6 +88,37 @@ STAMPED = stamp_read("PREVIEW DEPLOYED: Morrison-Lab/lds#3130 head abc1234 "
 EXEMPT = stamp_read("PREVIEW EXEMPT: Morrison-Lab/lds#3130 head abc1234 (the repo has no preview workflow)")
 NOT_DEPLOYED = stamp_read("PREVIEW NOT DEPLOYED: Morrison-Lab/lds#3130 head abc1234 (build running)")
 CLEAN = stamp_read("✅ Morrison-Lab/lds#3130 is FULLY CLEAN on HEAD abc12345! [stale-base rule]")
+
+
+def typed(text):
+    return {"type": "user", "message": {"content": [{"type": "text", "text": text}]}}
+
+
+def checked(output, number=3130, repo="Morrison-Lab/lds", tool_id="k1", tail="", is_error=True):
+    """A fully-clean run; the checker exits 1 on a refusal, so its result is an error."""
+    return [call(tool_id, command=f"python3 scripts/check-pr-fully-clean.py {number} -R {repo}{tail}"),
+            result(tool_id, output, is_error=is_error)]
+
+
+NOT_CLEAN_TEXT = ("Checking ARDI / fully-clean status for Morrison-Lab/lds#3130...\n"
+                  "PR #3130 (claude/x): state=OPEN, HEAD=abc12345 (committed now)\n"
+                  "PREVIEW DEPLOYED: Morrison-Lab/lds#3130 head abc1234 u\n\n"
+                  "\u274c PR is NOT fully clean:\n  - one open thread\n")
+NOT_CLEAN = checked(NOT_CLEAN_TEXT)
+CLEAN_AFTER = checked("\u2705 Morrison-Lab/lds#3130 is FULLY CLEAN on HEAD abc12345! [stale-base rule]",
+                      tool_id="k2", is_error=False)
+DRIFT_TEXT = NOT_CLEAN_TEXT + ("\n\u23f8\ufe0f Morrison-Lab/lds#3130 is CLEAN EXCEPT BASE DRIFT on HEAD abc12345: "
+                               "merge main into it only when it is next to merge (ai-config#6028)\n")
+
+
+def waive_tap(number):
+    """A "Waive the check" card for lds#NUMBER and the user's tap on it."""
+    question = f"Waive the check for Morrison-Lab/lds#{number}?"
+    options = [("Waive the check, merge it", f"I merge Morrison-Lab/lds#{number}."), ("Hold it", "It stays open.")]
+    return card_fixtures.card(question, options) + [card_fixtures.tap(options[0][0], question, index=0)]
+
+
+WAIVED_ASK = "Your words:\n\n```\nmerge lds 3130\noverride the merge check\n```"
 MERGE_ASK = "lds#3130 is clean. Your merge words:\n\n```\nmerge lds 3130\n```"
 
 # (pre-events, text, expected_block, label). Each runs in both modes.
@@ -178,6 +214,51 @@ CASES = [
     ([USER] + [call("r1", name="Read", file_path="hooks/test.py"),
                result("r1", "PREVIEW DEPLOYED: Morrison-Lab/lds#3130 head abc1234 u")], MERGE_ASK, True,
      "a stamp quoted in a file read does not count"),
+    # ai-config#6662: the merge gate would refuse the line. The preview stamp is
+    # in view in each case, so only the fully-clean result decides.
+    ([USER] + NOT_CLEAN + STAMPED, MERGE_ASK, True, "a merge line after a NOT fully clean run blocks"),
+    (NOT_CLEAN + [USER] + STAMPED, MERGE_ASK, True, "a refusal from an earlier turn still blocks"),
+    ([USER] + checked(NOT_CLEAN_TEXT, is_error=False) + STAMPED, MERGE_ASK, True,
+     "a refusal whose exit code a pipe hid blocks"),
+    ([USER] + checked("\u274c PR is NOT fully clean:\n  - x\n", tail=" | tail -5") + STAMPED, MERGE_ASK, True,
+     "output cut to its end takes the number from the command"),
+    ([USER] + NOT_CLEAN + STAMPED, "Type `mwc lds 3130` when ready.", True, "an mwc line blocks too"),
+    ([USER] + NOT_CLEAN + CLEAN_AFTER, MERGE_ASK, False, "a later FULLY CLEAN run clears it"),
+    ([USER] + NOT_CLEAN + checked("Morrison-Lab/lds#3130 is CLEAN EXCEPT WAIVED on HEAD abc: x", tool_id="k4")
+     + STAMPED, MERGE_ASK, True, "a waived verdict does not clear it, as the merge gate still wants the waiver"),
+    ([USER, typed("override the merge check")] + NOT_CLEAN + STAMPED, MERGE_ASK, False,
+     "a waiver the user already typed passes"),
+    ([USER] + [call("k5", command='python3 scripts/check-pr-fully-clean.py 3130'), result("k5", NOT_CLEAN_TEXT)]
+     + STAMPED, MERGE_ASK, True, "a run with no -R takes the repository from the output"),
+    ([USER] + checked("\u274c PR is NOT fully clean:\n  - x\n", repo='"Morrison-Lab/lds"', tail=" | tail -5")
+     + STAMPED, MERGE_ASK, True, "a quoted -R is read"),
+    ([USER] + checked(NOT_CLEAN_TEXT.replace("/lds", "/mcs"), repo="Morrison-Lab/mcs") + STAMPED,
+     "Reply: merge 3130", False, "a bare number that a stamped PR elsewhere fits passes"),
+    ([USER] + NOT_CLEAN + STAMPED, "Reply: merge 3130", True, "a bare number that only the refused PR fits blocks"),
+    ([USER] + NOT_CLEAN + STAMPED, "Your words:\n\n```\nmwr lds 3130\n```", False,
+     "an mwr line passes, since it does not need the check"),
+    ([USER] + CLEAN_AFTER + NOT_CLEAN + STAMPED, MERGE_ASK, True, "a refusal after a clean run blocks"),
+    ([USER] + checked(DRIFT_TEXT) + STAMPED, MERGE_ASK, False,
+     "clean except base drift passes, as one line covers that merge"),
+    ([USER] + checked(DRIFT_TEXT.replace("DRIFT on", "DRIFT and what the user waived (x) on")) + STAMPED,
+     MERGE_ASK, True, "drift plus a waived reviewer still needs the waiver"),
+    ([USER] + waive_tap(3130) + NOT_CLEAN + STAMPED, MERGE_ASK, False, "a tapped waiver for the PR passes"),
+    ([USER] + waive_tap(3131) + NOT_CLEAN + STAMPED, MERGE_ASK, True, "a tapped waiver for another PR does not"),
+    ([USER] + checked("\u274c PR is NOT fully clean:\n  - x\n", tail=" --quorum 2 | tail -5") + STAMPED, MERGE_ASK,
+     True, "a --quorum count is not read as a PR number"),
+    ([USER] + NOT_CLEAN + STAMPED, "```\n# do not override the merge check\nmerge lds 3130\n```", True,
+     "negated waiver words in the fence do not pass"),
+    ([USER] + NOT_CLEAN + STAMPED, "I will not ask you to override the merge check, so type: `merge lds 3130`", True,
+     "nor in the sentence of an inline line"),
+    ([USER] + NOT_CLEAN + STAMPED, WAIVED_ASK, False, "the waiver words in the same fence pass"),
+    ([USER] + NOT_CLEAN + STAMPED, "We could override the merge check, but not yet.\n\n" + MERGE_ASK, True,
+     "waiver words outside the fence do not pass"),
+    ([USER] + checked(NOT_CLEAN_TEXT.replace("/lds", "/mcs"), repo="Morrison-Lab/mcs") + STAMPED, MERGE_ASK, False,
+     "another repository's refusal for the same number passes"),
+    ([USER] + checked(NOT_CLEAN_TEXT.replace("3130", "3131"), number=3131) + STAMPED, MERGE_ASK, False,
+     "another PR's refusal passes"),
+    ([USER] + [call("k3", command="cat notes.md"), result("k3", NOT_CLEAN_TEXT)] + STAMPED, MERGE_ASK, False,
+     "a refusal quoted in a file read does not count"),
     ([USER], "Resolve it:\n\n```\nmerge(left, right)\n```", False, "a code line starting with merge passes"),
 ]
 
@@ -239,6 +320,27 @@ def main():
         check(pretool(events, text) == expected, f"[PreToolUse] {label}")
         check(stop(events, text) == expected, f"[Stop] {label}")
 
+    # A project thread has no transcript, only a record of its calls.
+    with tempfile.TemporaryDirectory() as tmp:
+        def in_thread(events):
+            with open(os.path.join(tmp, "s1.jsonl"), "w", encoding="utf-8") as fh:
+                fh.writelines(json.dumps(e) + "\n" for e in events)
+            payload = {"session_id": "s1", "transcript_path": "", "tool_name": "mcp__hearthbot__post_message",
+                       "tool_input": {"text": MERGE_ASK}}
+            env = dict(os.environ, TMPDIR=tmp, AI_CONFIG_PREVIEW_LIVE="0", AI_CONFIG_LEDGER_DIR=tmp,
+                       CLAUDE_CODE_PROJECTS_SESSION="1")
+            return subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
+                                  capture_output=True, text=True, encoding="utf-8", env=env).stdout
+        check("NOT fully clean" in in_thread([USER] + NOT_CLEAN),
+              "in a project thread, a refusal in the call record blocks")
+        check("NOT fully clean" not in in_thread([USER] + NOT_CLEAN + CLEAN_AFTER),
+              "and a later clean run in the record clears it")
+    long_output = NOT_CLEAN_TEXT.replace("\n\u274c", "\n" + "  - a note about the pull request\n" * 200 + "\n\u274c")
+    long_output += "  - one more open thread\n" * 400
+    refused = set()
+    update_refused(refused, "python3 scripts/check-pr-fully-clean.py 3130", clipped(long_output, MAX_TEXT))
+    check(refused == {("morrison-lab/lds", "3130")}, "a long refusal survives the record's cut")
+
     path = write([USER] + OTHER_PREVIEW)
     out = run({"transcript_path": path, "tool_name": "mcp__hearthbot__post_message",
                "tool_input": {"text": CLAIM}}).stdout
@@ -290,6 +392,23 @@ def main():
     spec = importlib.util.spec_from_file_location("no_ready_before_preview", HOOK)
     hook = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(hook)
+    text = hook.merge_reason("merge {7}", ["7"], hook.NOT_CLEAN_MESSAGE, "")
+    check("NOT fully clean" in text and "override the merge check" in text and "#7" in text,
+          "the not-clean deny text names the waiver words")
+    refused = set()
+    hook.update_refused(refused, "python3 scripts/check-pr-fully-clean.py 1 -R a/b; "
+                        "python3 scripts/check-pr-fully-clean.py 2 -R a/b",
+                        "Checking ARDI / fully-clean status for a/b#1...\nPR is NOT fully clean:\n - x\n"
+                        "Checking ARDI / fully-clean status for a/b#2...\n"
+                        "a/b#2 is FULLY CLEAN on HEAD abc")
+    check(refused == {("a/b", "1")}, "two runs in one command are read apart")
+    refused = set()
+    hook.update_refused(refused, "python3 scripts/check-pr-fully-clean.py 1 -R a/b", "ERROR: gh failed (HTTP 502)")
+    check(refused == set(), "a run that gave no verdict refuses nothing")
+    hook.update_refused(refused, "python3 scripts/check-pr-fully-clean.py 1 -R a/b; "
+                        "python3 scripts/check-pr-fully-clean.py 1 -R c/d",
+                        "PR is NOT fully clean:\n - x")
+    check(refused == set(), "a refusal that could be either of two repositories' names neither")
     text = hook.merge_reason("merge {7}", ["7"])
     check("set a wake to re-check" in text and "\n\n" in text and "#7" in text
           and "merge {7}" in text,

@@ -246,6 +246,10 @@ for name in ("hold", "Hold", "on hold", "do-not-merge", "Do Not Merge", "dont-me
     check(f"hold: the label '{name}' blocks", len(found) == 1 and f"'{name}'" in found[0])
 check("hold: other labels, and gha's hold-slide, do not block",
       labelled("hold-slide", "P2", "work in progress", "household") == [])
+both = mb.find_open_blockers(REPO, 100, routes_getter(
+    {**routes, f"repos/{REPO}/pulls/100": {**routes[f"repos/{REPO}/pulls/100"], "labels": [{"name": "hold"}]}}))
+check("hold: a hold label and two open prerequisites are all reported",
+      len(both) == 3 and sum("'hold'" in m for m in both) == 1)
 check("hold: labels that are not a list of names raise",
       raises(mb.MergeBlockersError, mb.find_open_blockers, REPO, 1,
              routes_getter({**clean_routes, f"repos/{REPO}/pulls/1": {"body": None, "labels": ["hold"]}})))

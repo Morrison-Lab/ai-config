@@ -1,11 +1,12 @@
 {
   "README.md": 2,
   "hooks/flag-rc-device-mismatch.py": 11,
-  "hooks/hooks.json": 8,
+  "hooks/hooks.json": 5,
   "hooks/messages/no-cloud-unreachable-excuse.md": 2,
   "hooks/no-ask-to-start-rc.py": 3,
   "hooks/no-cloud-unreachable-excuse.py": 3,
   "hooks/no-single-computer-blocker.py": 12,
+  "hooks/run-all.json": 3,
   "hooks/warn-bash-command-for-powershell-user.py": 1,
   "hooks/warn-cross-drive-toolchain-move.py": 1,
   "scripts/agy-dispatch.py": 2,

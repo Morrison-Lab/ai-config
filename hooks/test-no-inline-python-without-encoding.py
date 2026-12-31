@@ -64,6 +64,8 @@ QUIET = [
     ("Bash", "python - <<'E'\nE"),
     ("Bash", "python -c 'import webbrowser; webbrowser.open(u)'"),
     ("Bash", "python -c 'from PIL import Image; Image.open(p).show()'"),
+    ("Bash", "python -c 'import webbrowser; webbrowser.open(url=u)'"),
+    ("Bash", "python -c 'import fitz; fitz.open()'"),
     ("Bash", "git commit -m 'use python -c ' && cat <<E\npython -c 'open(p)'\nE"),
     ("Bash", 'python -c "print(1)"; ALLOW_LOCALE_ENCODING=1 python -c "print(open(\\"a\\").read())"'),
     ("Bash", "python -X utf8 - <<-E\n\tif p:\n\t\topen(p)\n\tE"),

@@ -160,7 +160,9 @@ def has_exemption(line: str) -> bool:
 
 VALID_MODE_CHARS = set("rwax+btU")
 
+PATH_OPEN_KEYWORDS = {"mode", "buffering", "encoding", "errors", "newline"}
 NON_PATH_RECEIVERS = {
+    "fitz", "pymupdf",
     "os", "tarfile", "zipfile", "gzip", "bz2", "lzma", "shutil",
     "zf", "tf", "archive", "zip_file", "tar_file",
     "client", "session", "app", "window", "driver", "browser", "page",
@@ -319,6 +321,9 @@ class TextIOVisitor(ast.NodeVisitor):
                         return
                 # Path.open takes a mode first. Any other first argument is the thing to open,
                 # as in zf.open("file.txt") or webbrowser.open(url), which take no encoding.
+                if not PATH_OPEN_KEYWORDS.issuperset(kw.arg for kw in node.keywords if kw.arg):
+                    self.generic_visit(node)
+                    return
                 if node.args:
                     mode = getattr(node.args[0], "value", None)
                     if not (isinstance(mode, str) and is_valid_mode_string(mode)):

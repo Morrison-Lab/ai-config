@@ -191,6 +191,8 @@ def main() -> int:
             '    return archive.open(name)\n'
             'webbrowser.open(url)\n'
             'Image.open(path)\n'
+            'Image.open(fp=path)\n'
+            'fitz.open()\n'
         )
         write_file(d, "clean_all.py", clean_code)
         code, out, err = run_script(str(d / "clean_all.py"))

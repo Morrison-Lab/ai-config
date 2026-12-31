@@ -146,24 +146,26 @@ def hold_on(row: dict, comments: list[str], read_issue, read_comments) -> str:
 
     A hold on a plan issue covers each of its sub-issues, so every parent is read.
     """
-    seen = set()
+    seen, path = set(), ""
     while True:
-        for text in [row.get("body"), *comments]:
-            sentence = written_hold(text)
-            if sentence:
-                return f"{row['html_url']}: {sentence}"
+        try:
+            if path:
+                row, comments = read_issue(path), None
+            sentence = written_hold(row.get("body"))
+            if not sentence and comments is None:
+                comments = [c["body"] for c in read_comments(f"{path}/comments")]
+        except subprocess.CalledProcessError as err:
+            print(f"WARNING could not read {path}, so an issue under it may be on hold: "
+                  f"{(err.stderr or '').strip()[:200]}", file=sys.stderr)
+            return ""
+        sentence = sentence or next(filter(None, map(written_hold, comments)), "")
+        if sentence:
+            return f"{row['html_url']}: {sentence}"
         parent = row.get("parent_issue_url")
         if not parent or parent in seen:
             return ""
         seen.add(parent)
         path = parent.split("api.github.com/")[-1]
-        try:
-            row = read_issue(path)
-            comments = [c["body"] for c in read_comments(f"{path}/comments")]
-        except subprocess.CalledProcessError as err:
-            print(f"WARNING could not read {path}, so an issue under it may be on hold: "
-                  f"{(err.stderr or '').strip()[:200]}", file=sys.stderr)
-            return ""
 
 
 def find_unowned(issues: list[dict], now: datetime, grace_minutes: int = 60,
@@ -212,7 +214,8 @@ def fetch_page(path: str, page: int) -> list:
 @functools.lru_cache(maxsize=None)
 def fetch_issue(path: str) -> dict:
     """One issue; cached, because a plan's sub-issues share their parent."""
-    done = subprocess.run(["gh", "api", path], capture_output=True, text=True, check=True)
+    done = subprocess.run(["gh", "api", path], capture_output=True, text=True,
+                          encoding="utf-8", check=True)
     return json.loads(done.stdout)
 
 

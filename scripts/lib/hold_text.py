@@ -10,23 +10,41 @@ from __future__ import annotations
 
 import re
 
+# What lifts the hold is a person's word: "until Ezra says so", "without
+# Ezra's yes". "Until CI is green" is an ordinary step order, not a hold.
+_PERSON = (r"(?:(?:until|before|unless) \w+ (?:says|approves|confirms|decides|agrees|asks)\b"
+           r"|without \w+['\u2019]s\b)")
 HOLD = re.compile(
     r"\bnot started,? (?:by|on|per|at) \w+['\u2019]s? (?:instructions?|request|word)\b"
-    r"|\bnothing (?:here |in this (?:issue|plan) )?starts (?:until|before|without)\b"
-    r"|\b(?:do not|don['\u2019]t) start (?:(?:on )?(?:this|it|any of (?:this|these)|work)"
-    r"(?: issue| plan)? )?(?:until|before|without)\b"
-    r"|\b(?:this|the) (?:issue|plan|work) is on hold\b"
-    r"|^\W*(?:status:\W*)?on hold\b", re.I)
+    r"|\bnothing (?:here |in this (?:issue|plan) )?starts " + _PERSON
+    + r"|\b(?:do not|don['\u2019]t) start (?:(?:on )?(?:this|it|any of (?:this|these)|work)"
+    r"(?: issue| plan)? )?" + _PERSON
+    + r"|(?:\b(?:this|the) (?:issue|plan|work) is |^(?:status:[ *_]{0,4})?)on hold"
+    r"(?=[.!*_]{0,4}$|:| (?:until|by|for)\b)", re.I)
 # Fenced code, inline code, block quotes and double-quoted words report what
 # someone wrote somewhere else, so a hold there is not this issue's own.
-QUOTED = re.compile(r"^```.*?^```[^\n]*$|`[^`\n]*`|^[ \t]*>[^\n]*$"
-                    r"|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d", re.M | re.S)
-SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
+FENCES = ("```", "~~~")
+QUOTED = re.compile(r"`[^`]*`|\"[^\"]*\"|\u201c[^\u201c\u201d]*\u201d")
+SENTENCE_END = re.compile(r"(?<=[.!?]) ")
+
+
+def own_lines(text: str):
+    """The lines of `text` outside fenced code and block quotes."""
+    fence = ""
+    for line in map(str.strip, text.splitlines()):
+        if fence:
+            fence = "" if line.startswith(fence) else fence
+        elif line.startswith(FENCES):
+            fence = line[:3]
+        elif not line.startswith(">"):
+            yield line
 
 
 def written_hold(text: str | None) -> str:
     """The first sentence of `text` that holds the issue, or ''."""
-    for sentence in SENTENCE_END.split(QUOTED.sub(" ", text or "")):
-        if HOLD.search(sentence):
-            return sentence.strip()
+    for line in own_lines(text or ""):
+        for sentence in SENTENCE_END.split(QUOTED.sub("", line)):
+            words = sentence.strip(" #*_-")
+            if HOLD.search(words):
+                return words
     return ""

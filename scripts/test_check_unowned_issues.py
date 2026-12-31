@@ -109,13 +109,15 @@ check("a held issue is listed apart from the unowned ones",
 # A written hold (ai-config#7876), in the wordings of sds#526, sds#592 and sds#594.
 for text in ["Not started, by Ezra's instruction (2026-11-03).",
              "Part of the plan.\n\nA plan only: nothing here starts until Ezra says so.",
-             "Do not start until Ezra says so.", "Don\u2019t start this until the vote.",
+             "Do not start until Ezra says so.", "Don\u2019t start this without Ezra\u2019s yes.",
              "This issue is on hold.", "**Status:** on hold", "On hold: waiting for Ezra."]:
     check(f"written hold: {text!r}", cui.written_hold(text) != "")
 for text in [None, "", "Not started yet.", "Work starts when someone takes it.",
              "The queue is put on hold by a freeze.", "Do not start the server until the port is free.",
              'The parent says "nothing here starts until Ezra says so".',
-             "> Do not start until Ezra says so.", "```\nOn hold\n```", "Print an `on hold` line."]:
+             "> Do not start until Ezra says so.", "```\nOn hold\n```", "~~~\nOn hold\n~~~", "## On hold label",
+             "Nothing here starts until CI is green.", "Do not start work without a claim comment.",
+             "The issue is on hold no longer.", "Print an `on hold` line."]:
     check(f"no written hold: {text!r}", cui.written_hold(text) == "")
 
 API = "https://api.github.com/repos/Morrison-Lab/sds/issues/"
@@ -142,6 +144,12 @@ check("a hold two levels up covers the issue",
 check("a hold in a parent's comment covers the issue",
       hold({"parent_issue_url": API + "593"}, rows={"592": {**PLAN, "body": ""}, "593": MIDDLE},
            notes={"593": [{"body": "On hold."}]}).startswith(WEB + "593"))
+UNREAD = {"parent_issue_url": API + "592"}
+def refuse(path):
+    raise cui.subprocess.CalledProcessError(1, ["gh"], stderr="HTTP 403")
+check("a parent's hold is kept when its comments cannot be read",
+      cui.hold_on({"body": None, "html_url": WEB + "526", **UNREAD}, [], lambda path: PLAN, refuse)
+      .startswith(WEB + "592"))
 check("an issue with no hold anywhere is not held",
       hold({"parent_issue_url": API + "592"}, rows={"592": {**PLAN, "body": "A plan."}}) == "")
 LOOP = {**MIDDLE, "parent_issue_url": API + "593"}

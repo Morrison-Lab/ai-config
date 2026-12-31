@@ -4243,9 +4243,13 @@ _XREF = re.compile(
 
 
 def _unwrap_links(text: str) -> str:
-    return _INLINE_LINK.sub(
-        lambda m: m.group(1) if _LINK_TARGET_OK.fullmatch(m.group(2)) else m.group(0),
-        text)
+    def words(m):
+        # A cross-site label with no link text may render as the label's own
+        # name, which a reader sees, so it is compared as written.
+        empty_label = m.group(2).startswith("@") and not m.group(1).strip()
+        return m.group(1) if _LINK_TARGET_OK.fullmatch(m.group(2)) and not empty_label else m.group(0)
+
+    return _INLINE_LINK.sub(words, text)
 
 
 # Citations and cross-references are infra (Ezra, 2026-12-17: "citations and

@@ -3754,6 +3754,9 @@ _link_case("repointing a full address to a cross-site label is infra", "allow",
 _link_case("a cross-site label link that rewords its text is not infra", "BLOCK",
            ["The loss counts wrong codes."],
            ["The loss counts [right codes](@itds:thm-wrong-code)."])
+_link_case("a cross-site label link with no text is compared as written", "BLOCK",
+           ["The loss counts wrong codes."],
+           ["The loss counts wrong codes [](@itds:thm-wrong-code)."])
 _link_case("a target with no site label is compared as written", "BLOCK",
            ["The loss counts wrong codes."],
            ["The loss counts [wrong codes](itds:thm-wrong-code)."])

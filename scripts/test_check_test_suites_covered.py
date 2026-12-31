@@ -194,5 +194,33 @@ class TestMainCLI(unittest.TestCase):
         self.assertEqual(data["status"], "error")
 
 
+class TestTestsBelowRunner(unittest.TestCase):
+    RUNNER = 'if __name__ == "__main__":\n    run()\n'
+
+    def test_names_what_the_script_never_runs(self):
+        late = "def test_b():\n    pass\nclass TestC:\n    pass\ndef helper():\n    pass\n"
+        source = "def test_a():\n    pass\n" + self.RUNNER + late
+        self.assertEqual(mod.tests_below_runner(source), ["test_b", "TestC"])
+
+    def test_quiet_when_the_runner_is_last_or_absent(self):
+        for tail in (self.RUNNER, ""):
+            self.assertEqual(mod.tests_below_runner("def test_a():\n    pass\n" + tail), [])
+
+    def test_main_fails_and_names_a_late_test_in_either_directory(self):
+        for in_hooks in (False, True):
+            with tempfile.TemporaryDirectory() as scripts, tempfile.TemporaryDirectory() as hooks:
+                late = self.RUNNER + "def test_late():\n    pass\n"
+                (Path(scripts) / "test_a.py").write_text("" if in_hooks else late, encoding="utf-8")
+                (Path(hooks) / "test-b.py").write_text(late if in_hooks else "", encoding="utf-8")
+                wf = Path(scripts) / "validate.yml"
+                wf.write_text("steps:\n  - run: python3 scripts/test_a.py\n", encoding="utf-8")
+                stderr = io.StringIO()
+                with patch("sys.stderr", stderr):
+                    code = main(["--workflow", str(wf), "--scripts-dir", scripts, "--hooks-dir", hooks])
+                self.assertEqual(code, 1)
+                self.assertIn("test-b.py: test_late" if in_hooks else "test_a.py: test_late",
+                              stderr.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

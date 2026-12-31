@@ -1068,6 +1068,8 @@ jobs:
         run: python3 scripts/test_check_added_prose.py
       - name: Run check-report-citations tests
         run: python3 scripts/test_check_report_citations.py
+      - name: Run check-version-claims tests
+        run: python3 scripts/test_check_version_claims.py
       - name: Run check-caught-raises tests
         run: python3 scripts/test_check_caught_raises.py
       - name: Check shared files for new hardcoded machine names, paths and accounts

@@ -127,6 +127,7 @@ A `nohup` launcher returning is not the run finishing.
   The script lists each cited file, line and commit that does not exist.
   A clean run is not enough: open a sample of the cited lines, and check that each says what the report claims.
   One 59-issue audit came back complete and invented, and following it would have closed about a dozen live issues ([ai-config#3634](https://github.com/Morrison-Lab/ai-config/issues/3634)).
+- When it returns a review, run `python3 scripts/check-version-claims.py <review>` from ai-config, and drop each finding about a version that it marks `REFUTED`.
 - Re-derive every number it reports.
   `agy` has miscounted lines while reading correctly.
 - Do not edit the allow list or skip permissions on your own to make a run succeed.

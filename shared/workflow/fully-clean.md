@@ -1116,6 +1116,18 @@ A session claims a review with `scripts/review-claim.py`, and the claim ends whe
 - **Don't:** end a claim that another session made;
   wait for its result or for the time that the checker prints.
 
+## A hold label blocks
+
+`scripts/check-pr-fully-clean.py` fails while the PR carries a label named `hold`, `on hold`, `do not merge`, `don't merge`, `dont merge`, `blocked` or `WIP`, in any case and with spaces or hyphens ([ai-config#5582](https://github.com/Morrison-Lab/ai-config/issues/5582)).
+A maintainer's comment stops blocking once an agent answers it, so a comment cannot keep a PR back.
+The label can: no push, reply or clean review clears it.
+
+- **Do:** put the `hold` label on a PR when its maintainer says to hold it, or raises a point that only they can settle, and say so in a comment that links their words.
+  Create the label first in a repository that has none.
+- **Do:** take the label off only when the person who asked for the hold says to.
+- **Don't:** take the label off because the point looks settled, or because the PR is otherwise clean.
+  No hook stops that, so reviewers look for it.
+
 ## An open prerequisite blocks
 
 `scripts/check-pr-fully-clean.py` fails while a prerequisite of the PR has not landed ([ai-config#6398](https://github.com/Morrison-Lab/ai-config/issues/6398)).

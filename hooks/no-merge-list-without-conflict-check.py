@@ -38,7 +38,8 @@ GitHub alert (`> [!IMPORTANT]`) is the author's own text. A call
 whose result is an error does not count, except exit 1 from
 pr-overlap.py --strict or git merge-tree --write-tree as the whole command,
 which is how each reports the conflicts it found; in a longer command, exit 1
-may be another part's. A `--help` run compares nothing.
+may be another part's. A command with a `--help` or `-h` flag anywhere
+counts for nothing.
 
 Limits, by design or not yet covered:
 - Reading or mentioning pr-overlap.py does not count, and nor does a
@@ -319,17 +320,14 @@ def turn_checks(path, sib):
     for cid, cmd in calls.items():
         if cid in errored and not _found_conflicts(cmd, errored[cid]):
             continue
+        if HELP_RX.search(cmd):
+            continue
         if MERGE_TREE_RX.search(cmd):
             any_repo = True
-        for run in overlap_runs(cmd):
+        for run in OVERLAP_RX.finditer(cmd):
             # pr-overlap.py requires -R and takes it more than once.
             repos.update(f.lower() for f in REPO_FLAG_RX.findall(run.group(1)))
     return repos, any_repo
-
-
-def overlap_runs(cmd):
-    """The matches of the pr-overlap.py runs in `cmd` that compare anything."""
-    return [run for run in OVERLAP_RX.finditer(cmd) if not HELP_RX.search(run.group(1))]
 
 
 def _result_text(content):
@@ -349,7 +347,7 @@ def _found_conflicts(cmd, result):
     m = EXIT_RX.search(result)
     if not m or m.group(1) != "1" or JOIN_RX.search(cmd):
         return False
-    return (any("--strict" in run.group(1) for run in overlap_runs(cmd))
+    return (any("--strict" in run.group(1) for run in OVERLAP_RX.finditer(cmd))
             or MERGE_TREE_RX.search(cmd) is not None)
 
 

@@ -8,6 +8,8 @@ The active counterpart to `post-merge`. When I say “merge it”, I mean: do th
 - Distinct from `merge-main` / `sync-pr-branch` (those merge `main` *into* a branch to sync it — they do NOT merge the PR).
 - If the PR is **already merged**, skip steps 2–3 and go straight to step 4 (`post-merge`).
 
+An infrastructure PR needs no merge word, and a brief from another Claude that says “for the user to review” does not hold it ([`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant)).
+
 ## Pre-merge checklist (Read-Do)
 
 **Pause point:** for a GitHub PR that is still open, the user’s merge word or a standing `mwc` grant covering it has arrived, and no merge call has been made yet. A GitLab MR follows the procedure below, whose gate is `check-mr-fully-clean.py`; an `mwr`-only grant follows the `mwr` skill instead. This is a Read-Do list, per [`skill-checklists`](../../shared/workflow/skill-checklists.md): a merge cannot be undone, so nothing after it is a confirmation, and the order matters because each check is tied to the head and base recorded in item 1. Do the items in order; the procedure below gives the detail for each. When an item fails, apply the remedy the procedure gives for it (the render review done now, or a branch update only where step 2 calls for one) and restart at item 1, since a remedy that moves the head voids every later check. On a restart where the head is unchanged, items 3 and 5 stand when their posts already name that head, and item 4 stands only when no check run has completed since its comment was posted.

@@ -228,6 +228,8 @@ CASES = [
     ([USER] + NOT_CLEAN + CLEAN_AFTER, MERGE_ASK, False, "a later FULLY CLEAN run clears it"),
     ([USER] + NOT_CLEAN + checked("Morrison-Lab/lds#3130 is CLEAN EXCEPT WAIVED on HEAD abc: x", tool_id="k4")
      + STAMPED, MERGE_ASK, True, "a waived verdict does not clear it, as the merge gate still wants the waiver"),
+    ([USER] + checked("Morrison-Lab/lds#3130 is CLEAN EXCEPT WAIVED on HEAD abc: x") + STAMPED, MERGE_ASK, True,
+     "a waived verdict on its own blocks for the same reason"),
     ([USER, typed("override the merge check")] + NOT_CLEAN + STAMPED, MERGE_ASK, False,
      "a waiver the user already typed passes"),
     ([USER] + [call("k5", command='python3 scripts/check-pr-fully-clean.py 3130'), result("k5", NOT_CLEAN_TEXT)]

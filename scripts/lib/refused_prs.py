@@ -9,10 +9,10 @@ CHECKER = "check-pr-fully-clean.py"
 # The line that ends each run and names its pull request, so output cut by
 # `| tail` keeps it. Base drift alone does not stop a merge line: the one line
 # also covers the merge of main that the checker asks for
-# (shared/workflow/sync-with-main.md). Drift "and what the user waived" does.
+# (shared/workflow/sync-with-main.md). Every other "CLEAN EXCEPT" does.
 VERDICT_RX = re.compile(
     r"([\w.-]+/[\w.-]+)#(\d+) is (?:(?P<clean>FULLY CLEAN on|CLEAN EXCEPT BASE DRIFT on)"
-    r"|NOT fully clean on|CLEAN EXCEPT BASE DRIFT and)\b")
+    r"|NOT fully clean on|CLEAN EXCEPT)\b")
 
 
 def update_refused(refused, command, output):

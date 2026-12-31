@@ -7167,7 +7167,7 @@ def main() -> int:
     # Guarding one sibling path and leaving the others is the partial guard
     # fail-fast.md describes, so this asserts the guard where it was absent
     # rather than where it already existed.
-    with patch.object(checker, "subprocess") as fake_sub:
+    with patch.object(checker.github_rate_limit, "subprocess") as fake_sub:
         fake_sub.run.side_effect = FileNotFoundError(2, "No such file or directory", "gh")
         check("a missing gh exits 2 from get_pr_info, not 1 ('not clean')",
               exit_code_of(lambda: checker.get_pr_info("445", TEST_REPO)) == 2)
@@ -7180,7 +7180,7 @@ def main() -> int:
     # but never reached would still fail.
     def stderr_of_missing_binary(argv):
         buf = io.StringIO()
-        with patch.object(checker, "subprocess") as missing:
+        with patch.object(checker.github_rate_limit, "subprocess") as missing:
             missing.run.side_effect = FileNotFoundError(
                 2, "No such file or directory", argv[0]
             )
@@ -7200,7 +7200,7 @@ def main() -> int:
     # with the same recipe, never exit 1 "not clean" (ai-config#4220, #4722).
     def stderr_of_graphql_refusal():
         buf = io.StringIO()
-        with patch.object(checker, "subprocess") as refused:
+        with patch.object(checker.github_rate_limit, "subprocess") as refused:
             refused.run.return_value = types.SimpleNamespace(
                 returncode=1, stdout="",
                 stderr="HTTP 403: GitHub GraphQL is not available from Claude Code sessions",
@@ -7223,7 +7223,7 @@ def main() -> int:
                 return exit_code_of(checker.run_main), buf.getvalue()
 
     def refused_check_runs():
-        with patch.object(checker, "subprocess") as refused:
+        with patch.object(checker.github_rate_limit, "subprocess") as refused:
             refused.run.return_value = types.SimpleNamespace(
                 returncode=1, stdout="",
                 stderr="gh: Resource not accessible by integration (HTTP 403)",

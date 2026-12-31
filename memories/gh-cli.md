@@ -1141,5 +1141,5 @@ That call re-posted a superseded merge-gate record on [ai-config#6736](https://g
 Outside a terminal, `gh issue view N --comments` and `gh pr view N --comments` print the comments alone, with no title or body.
 An agent's shell is not a terminal, so an issue with no comments prints nothing there and looks empty.
 
-- **Do:** read an issue whole with `gh issue view N --json title,body,comments`, or with `gh api repos/O/R/issues/N` and `.../comments`.
-- **Don't:** conclude from `--comments` output that an issue has no body.
+- **Do:** read an issue or pull request whole with `gh issue view N --json title,body,comments` or `gh pr view N --json title,body,comments`, or with `gh api repos/O/R/issues/N` and `.../comments`.
+- **Don't:** conclude from `--comments` output that an issue or pull request has no body.

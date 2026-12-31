@@ -127,6 +127,7 @@ from fences import (  # noqa: E402
     strip_code_spans,
 )
 from payload_fetcher import PayloadError, PayloadFetcher  # noqa: E402
+import github_rate_limit  # noqa: E402
 from copilot_suppressed import suppressed_block_labels  # noqa: E402
 from review_suggestions import suggestion_labels  # noqa: E402
 from preview_reports import reporting_check  # noqa: E402
@@ -229,7 +230,7 @@ def run_cmd(cmd: List[str]) -> str:
         # text, encoding, errors or universal_newlines", so `encoding` already
         # selects it and naming both invites the reader to think one of them is
         # doing separate work.
-        res = subprocess.run(cmd, capture_output=True, encoding="utf-8", check=False)
+        res = github_rate_limit.run_gh(cmd, encoding="utf-8", check=False)
     except FileNotFoundError:
         # A missing binary is an ENVIRONMENT failure, and it must not surface as
         # exit 1 -- that is this script's "not clean" code, so an uninstalled
@@ -1852,9 +1853,8 @@ BATCH_READ_CMD = "scripts/batch-read-annotations.py --repo {repo} --sha {sha}"
 def _core_budget_note(unread: int, repo: str, sha: str) -> str:
     """A NOTE with the core budget from GET /rate_limit (free); a failed read is stated."""
     try:
-        core = json.loads(fetch(["gh", "api", "rate_limit"]))["resources"]["core"]
-        reset = datetime.fromtimestamp(core["reset"], tz=timezone.utc)
-        budget = f"has {core['remaining']} request(s) left until {reset.strftime('%H:%M UTC')}"
+        budget = github_rate_limit.core_budget(
+            json.loads(fetch(["gh", "api", "rate_limit"]))["resources"]["core"])
     except (RuntimeError, PayloadError, ValueError, KeyError, TypeError) as exc:
         budget = f"could not be read ({type(exc).__name__}: {exc})"
     return (f"NOTE: {unread} run(s) carry unread annotations, and the GitHub core budget every "

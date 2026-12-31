@@ -62,7 +62,7 @@ REASON = (
     "\"{sentence}\". Delete your own temporary downloads, installers, extracted archives and scratch directories "
     "yourself, without asking, then report what you removed and how much space it freed (Ezra, 2026-11-18: "
     "\"always clean up after yourself after installs etc\"; ai-config#5843). If the file is not yours to delete, "
-    "say whose it is; ALLOW_LEFTOVER_HANDOFF=1 overrides."
+    "say whose it is."
 )
 
 

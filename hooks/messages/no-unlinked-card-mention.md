@@ -9,5 +9,5 @@ Do one of these:
   `request_decision` returned the card id.
   A link to the thread alone does not open the card.
 
-`ALLOW_UNLINKED_CARD=1` overrides a false positive
+If this is a false positive, reword the sentence
 (shared/workflow/lab-operating-rules.md).

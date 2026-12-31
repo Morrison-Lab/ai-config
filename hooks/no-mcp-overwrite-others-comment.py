@@ -32,7 +32,7 @@ account `{me}` (ai-config#5153; the same overwrite as #1151, which replaced \
 five claude[bot] findings with no edit history to restore from).
 To reply instead, post a new comment (`add_issue_comment`) or, for a review \
 comment, `add_reply_to_pull_request_comment`.
-If you really mean to edit it, set `ALLOW_COMMENT_PATCH=1` for the session."""
+If the user asked for this edit, say that this hook refused it and link your new comment."""
 
 
 def gh_login(args):

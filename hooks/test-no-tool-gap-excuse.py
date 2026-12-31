@@ -43,6 +43,8 @@ CASES = [
     ("a missing config key passes", POST,
      {"text": "I couldn't finish the migration because a config key was missing from the YAML file."},
      False, {}),
+    ("the report form that the refusal suggests passes", POST,
+     {"text": "Installing LaTeX failed: apt returned 404, tinytex returned 403."}, False, {}),
     ("an unrelated tool passes", "Read", {"file_path": "x"}, False, {}),
     ("an unrelated Bash passes", "Bash", {"command": "echo hi"}, False, {}),
     ("the override passes", POST, {"text": EXCUSE}, False, {"env": {"ALLOW_TOOL_GAP_EXCUSE": "1"}}),

@@ -66,8 +66,7 @@ REASON = (
     "choice question, can you use a multiple choice card?\"). Post it with "
     "mcp__hearthbot__request_decision: one question, 2 to 4 options, one recommended. "
     "That covers \"which option?\" questions. A line that he must type needs no go-ahead "
-    "wording: write \"Type this line to let me push:\" and the line in a fenced block. Set "
-    "ALLOW_PLAIN_CHOICE=1 only for a question with no fixed set of answers."
+    "wording: write \"Type this line to let me push:\" and the line in a fenced block."
 )
 
 

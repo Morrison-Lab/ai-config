@@ -183,7 +183,7 @@ def message(name, **fields):
     except OSError as exc:
         print(f"require-self-question-check: {exc}; using the short text", file=sys.stderr)
         text = FALLBACK
-    for field, value in {"form": FORM, "override": OVERRIDE, **fields}.items():
+    for field, value in {"form": FORM, **fields}.items():
         text = text.replace("{" + field + "}", value)
     return text
 

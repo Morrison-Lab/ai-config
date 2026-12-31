@@ -6,4 +6,3 @@ After the answer, add
 
 See shared/workflow/ask-it-yourself-first.md.
 A post that only reports work under way passes as `update_type: progress`.
-{override}=1 overrides.

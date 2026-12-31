@@ -62,7 +62,7 @@ RECOMMEND_PHRASES = re.compile(
 MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages",
                        "no-question-without-recommendation.md")
 FALLBACK = ("[hook: no-question-without-recommendation] {what}. {fix} "
-            "AGENTS.md: always give recommendations with questions. ALLOW_UNRECOMMENDED_ASK=1 overrides.")
+            "AGENTS.md: always give recommendations with questions.")
 
 
 def reason_template() -> str:

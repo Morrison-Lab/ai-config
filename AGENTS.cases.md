@@ -99,3 +99,7 @@ Asked at 18:29 PST whether renaming an id that outside sites link to should be l
 
 (User directive, 2026-11-22 00:04 PST, via `cai` in the lds project:
 "changes to latex that don't change the rendered math (for example swapping in macros in place of raw latex expressions) count as infra".)
+
+## Worktree isolation --- One parent directory for each repository
+
+This one parent directory per repository replaces the several listed in [#3042](https://github.com/Morrison-Lab/ai-config/issues/3042) (Ezra, 2026-11-20).

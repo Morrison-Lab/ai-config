@@ -385,7 +385,7 @@ def age_finding(path, turn_start, text):
     for claim in claims:
         if not _age_was_read(claim, outputs, prompts):
             return (f"Age reminder: Your message says \"{claim.group(0)}\", and no tool "
-                    "output in this turn holds a timestamp to work that age out from. "
+                    "output in this turn holds the time of the event it is about. "
                     "Read the event's own time and the clock now, and subtract, or "
                     "state the time instead of the age.")
     return ""

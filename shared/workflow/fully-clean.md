@@ -1105,6 +1105,3 @@ On 2026-12-02, Morrison-Lab/pds#565 had to merge before Morrison-Lab/lds#3538, a
 
 - **Do:** merge the prerequisite first, or remove the relationship or alert once it no longer holds.
 - **Don't:** list a PR as ready while the checker names an open prerequisite.
-
-The same check fails while an open PR in the repository names an issue this PR closes and nobody has connected the two
-([`batch-merge-and-resolve`](batch-merge-and-resolve.md#look-for-the-prs-a-merge-will-affect-and-tell-them), [ai-config#7863](https://github.com/Morrison-Lab/ai-config/issues/7863)).

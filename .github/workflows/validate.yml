@@ -345,10 +345,10 @@ jobs:
         # ai-config#6398: the gate fails while a prerequisite named by a
         # blocked-by relationship or a merge-order alert has not landed.
         run: python3 scripts/test_merge_blockers.py
-      - name: Run same-issue-PRs tests
-        # ai-config#7863: the gate fails while an open PR on an issue this one
-        # closes has not been told about it.
-        run: python3 scripts/test_same_issue_prs.py
+      - name: Run conflicts-caused-by-merge tests
+        # ai-config#7863: a conflict on a file the merge only changed or
+        # added was read as one that predated the merge.
+        run: python3 scripts/test_conflicts_caused_by_merge.py
       - name: Run review-claims tests
         # ai-config#4850: the gate holds while another session's claimed
         # review of the same head has not posted its result.

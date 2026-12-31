@@ -354,38 +354,17 @@ conflicting PR can sit in `UNKNOWN` and get missed if you filter for
    (`DESCRIPTION`, a word list, a directory deleted months ago)
    and were conflicting before you arrived.
    Claiming them means resolving other people's branches for no reason.
-   Derive the merge's own deleted and renamed paths
-   and intersect them with each conflict's paths:
+   Compare each conflicting PR with the base just before and just after the merge:
    ```bash
    merge=$(git rev-parse HEAD)   # the merge commit you just confirmed
-   git diff --name-status -M "$merge^1" "$merge" | grep -E '^(D|R)'
+   python3 scripts/conflicts-caused-by-merge.py "$merge" <pr-number>...
    ```
-   A conflicting path in neither set is drift only if the PR already conflicted before the merge:
-   `git merge-tree --write-tree "$merge^1" origin/<branch>` exits 0 when it did not, and the conflict is then yours.
-   Skip drift, and comment on each affected PR that another session drives, saying what it needs to change
-   ([`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md#look-for-the-prs-a-merge-will-affect-and-tell-them)).
-   **One exception, and it is the conflict this merge most certainly caused:**
-   a PR **stacked** on the branch you just merged conflicts on the paths that
-   merge modified and added, never on the ones it deleted or renamed, so the
-   intersection is empty and this step would skip it.
-   Check `gh pr list --base <merged-branch>` before merging, treat any PR it
-   returns as caused by you whatever the intersection says, and reach for
-   [`cascade`](../cascade/SKILL.md) rather than resolving the conflicts
-   line by line.
-   The `git diff` form is used because it is correct for **both** merge
-   styles, which `git show` is not.
-   A squash merge is an ordinary single-parent commit, so
-   `git show --name-status "$merge"` diffs it normally and would do.
-   A **true** merge commit has two parents, and `git show` defaults to a
-   combined diff that omits every path changed in only one parent ---
-   on a clean merge that is all of them, so it prints no file list at all
-   and silently yields an empty attribution set.
-   Reaching for `git show` therefore works or fails depending on how the
-   repo merges, which is not a property of the commit in front of you;
-   naming `^1` explicitly removes the question.
+   The script is in ai-config, so in another repo give its full path and run it from that repo's checkout.
+   `CAUSED` is yours, and `BEFORE` is drift: skip it.
+   A PR **stacked** on the branch you just merged comes back `CAUSED` after a squash;
+   reach for [`cascade`](../cascade/SKILL.md) rather than resolving its conflicts line by line.
    See [`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md),
-   "A conflict your sweep found is not a conflict your merge caused"
-   and "A stacked PR is the one conflict that intersection cannot attribute".
+   "A conflict your sweep found is not a conflict your merge caused", which also gives the two `git merge-tree` lines to run by hand.
 3. **Check claim status.**
    Read the most recent comment **of the claim/release exchange**, not the most recent comment overall:
 
@@ -466,13 +445,21 @@ Skip any PR whose conflict is in a file you can't understand without more contex
 Step 2 says whether a conflict is yours; the scope filter in the paragraph
 above step 1 says whether the PR is.
 A conflict you genuinely caused on a PR that fails that test is a report to
-the user naming the deletion or rename and where the content went; the PR
+the user naming what the merge changed and where the content went; the PR
 gets no comment and no push.
 On an in-scope PR, `sync-with-main` does prescribe re-applying the change on
 the sibling branch and pushing it, and that fits a workflow or CI file in a
 repo you drive.
 A release branch carrying an out-of-band process gets the report instead,
 whatever the test says.
+
+**Tell the PRs this merge affects, even the ones with no conflict.**
+Look for other open PRs that name an issue this merge closed, and read each one.
+`scripts/check-pr-fully-clean.py` listed them before the merge as `NOTE` lines;
+read the open PRs again now, since one may have opened since.
+On each in-scope PR the merge affects, comment with what landed and what is left for it to do;
+report an out-of-scope one to the user instead.
+See [`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md), "Tell the other open PRs on the issue you closed".
 
 ### 2. Tidy the local branch
 
@@ -1156,8 +1143,9 @@ When this post-merge wrap-up completes the session's work **and no PR this sessi
 - ❌ Calling a merge wrapped up in a release-gated repo without comparing the release ref against `main` (step 3.5) -- the merged docs pin a version consumers cannot resolve until the tag slides.
 - ❌ Reporting "all cleaned up" while a stacked sibling branch dangles unmentioned.
 - ❌ Treating the whole cascade-scan hit list as work caused by this merge, without
-  intersecting it against the merge's own deleted and renamed paths (step 1.5's own step 2) --- on
+  running `scripts/conflicts-caused-by-merge.py` on it (step 1.5's own step 2) --- on
   an old backlog that claims other people's stale PRs for no reason.
+- ❌ Closing an issue with a merge and saying nothing on the other open PRs that work on it.
 - ❌ Pushing to, or commenting on, a PR that fails the scope test --- it gets a
   report to the user --- or pushing to a release branch carrying an out-of-band
   process even when it passes, where a report is the safe form.

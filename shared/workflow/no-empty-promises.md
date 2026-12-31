@@ -12,6 +12,13 @@ A memory entry or a planned hook does not keep it.
 Build and merge the mechanism first, or state the fact without the promise.
 `hooks/no-unenforced-promise.py` denies a hearthbot message that breaks this (Ezra, 2026-11-26: "why haven't you written a check", after the coordinator sent "From now on, I'll check every PR for conflicts";
 ai-config#6157).
+A session that loaded no hooks gets no such refusal, and a hook that the message names will not run there either.
+There, what reaches the next session is text that it loads: the project's instructions or its memory index.
+Write the change there and open the ai-config PR first, then say in the past tense what you changed, with a link;
+or drop the promise and state the fact.
+On 2026-12-30 a project's coordinator replied "From now on I'll leave a comment on the pull request in cases like this" with nothing written yet, and the user answered "empty promise?".
+The hook denies that exact text, but the plugin was off in that project ([ai-config#7648](https://github.com/Morrison-Lab/ai-config/issues/7648), [ai-config#7863](https://github.com/Morrison-Lab/ai-config/issues/7863)).
+When no ai-config hook has fired in a session, check the message yourself.
 
 Every promise or commitment names its accountability mechanism, in the same message (Ezra, 2026-12-04, `cai`: "whenever you make a promise or commitment, always name your accountability mechanism").
 A standing promise is covered by the hook above.
@@ -115,24 +122,6 @@ An error admission is right to send, so blocking it would suppress an honest
 correction.
 An undischarged promise is wrong to send, and delivering it first buys nothing
 --- the mechanism was the whole point of the promise.
-
-## A session without the hooks
-
-The hooks above run only where the ai-config plugin is loaded.
-On 2026-12-31 a project's coordinator, asked why it had not commented on three PRs, replied "From now on I'll leave a comment on the pull request in cases like this", with nothing behind it.
-The user answered "empty promise?".
-`no-unenforced-promise.py` denies that exact text, but the plugin was off in that project ([ai-config#7648](https://github.com/Morrison-Lab/ai-config/issues/7648)), so nothing ran ([ai-config#7863](https://github.com/Morrison-Lab/ai-config/issues/7863)).
-
-There, naming a hook does not keep a promise either, since the hook will not run.
-What reaches the next session is text that it loads: the project's instructions or its memory index.
-So before you say that your behavior will change, write the change where the next session will read it, then report it in the past tense with a link.
-Open the ai-config PR too, since that text reaches only one project.
-
-- **Do:** write "I added this rule to the project's memory, and the check is in the linked PR, not merged yet".
-- **Do:** say only what went wrong and what you are doing now, when you have changed nothing yet.
-- **Don't:** write "from now on", "going forward" or "next time I'll" in a message sent before the change exists.
-- **Don't:** assume that a hook would have stopped you.
-  When no ai-config hook has fired in the session, check the message yourself.
 
 ## Going back on an override you ruled out
 

@@ -1,79 +1,61 @@
-"""Find open pull requests on an issue this one closes that nobody has told about it.
+"""Find the other open pull requests that work on an issue this one closes.
 
-ai-config#7863: on 2026-12-30, Morrison-Lab/csci201#339 closed an issue and
-merged while three open pull requests from another session worked on the same
-issue. Nobody had looked for them, no comment told their owner, and one of
-them came to conflict with the merge.
+ai-config#7863: csci201#339 closed csci201#335 and merged while three other
+open pull requests worked on the same issue. Nobody looked for them before the
+merge, and nobody told their authors after it.
 
-An open pull request in the same repository is reported when
-
-- its title or body names an issue that this one closes with a closing keyword,
-- neither pull request's title or body names the other, and
-- no comment on it names this one.
-
-A mention shows only that somebody connected the two. Whether the comment says
-what has to change is for a reader to judge (adversarial-reviewer.md).
-
-Only issues this pull request closes count. Several pull requests that are all
-"part of" one tracking issue are ordinary, and closing the issue is what says
-the work is finished.
-
-`get_json` is as in merge_blockers.py, and a failed read raises its error.
+A pull request works on the issue when its title or its body, outside code and
+comments, names it in any way: a part of a larger issue says "Refs #N" rather
+than "Closes #N". A mention made for context also matches, which is why the
+gate prints these as a note and does not block on them.
 """
 
 from typing import Any, Dict, List
 
-from merge_blockers import GetJson, MergeBlockersError, Ref, closing_refs, refs_in
+from merge_blockers import (GetJson, MergeBlockersError, _key, _read, _unfenced_lines,
+                            closing_refs, refs_in)
 
 
-def _keys(refs: List[Ref]) -> set:
-    return {(name.lower(), number) for name, number in refs}
+def _open_pulls(repo: str, get_json: GetJson) -> Dict[int, Dict[str, Any]]:
+    """The open pull requests of *repo*, by number."""
+    path = f"repos/{repo}/pulls?state=open&per_page=100"
+    pulls = _read(get_json, path)
+    if not isinstance(pulls, list) or not all(
+            isinstance(p, dict) and isinstance(p.get("number"), int) for p in pulls):
+        raise MergeBlockersError(f"the read of {path} is not a list of pull requests")
+    return {pull["number"]: pull for pull in pulls}
 
 
-def _text(pull: Dict[str, Any]) -> str:
-    return f"{pull.get('title') or ''}\n{pull.get('body') or ''}"
+def unread_note(why: str) -> str:
+    return ("NOTE: other open PRs on the issues this PR closes were not looked for: "
+            f"{why} (ai-config#7863)")
 
 
-def _read(get_json: GetJson, path: str, kind: type) -> Any:
+def same_issue_notes(repo: str, number: int, get_json: GetJson) -> List[str]:
+    """One note per other open pull request in *repo* that names an issue *number* closes.
+
+    A failed read returns a note that says so, since an empty list means
+    every open pull request was read.
+    """
     try:
-        data = get_json(path)
-    except MergeBlockersError:
-        raise
-    except Exception as exc:  # noqa: BLE001 - every failure is a failed read
-        raise MergeBlockersError(f"could not read {path}: {exc}") from exc
-    if not isinstance(data, kind):
-        raise MergeBlockersError(f"the read of {path} is not a {kind.__name__}: {data!r:.200}")
-    return data
+        return _notes(repo, number, get_json)
+    except MergeBlockersError as exc:
+        return [unread_note(str(exc))]
 
 
-def _message(repo: str, number: int, other: int, shared: List[Ref]) -> str:
-    issues = ", ".join(f"{name}#{n}" for name, n in shared)
-    return (f"Open PR {repo}#{other} (https://github.com/{repo}/pull/{other}) also works on "
-            f"{issues}, which this PR closes, and neither names the other. Read it, settle any "
-            f"conflicting decision, and comment on it naming #{number} and what it needs to "
-            "change (ai-config#7863)")
-
-
-def find_untold_prs(repo: str, number: int, get_json: GetJson) -> List[str]:
-    """One message per open PR on an issue *repo*#*number* closes that was not told of it."""
-    me = (repo.lower(), number)
-    mine = _read(get_json, f"repos/{repo}/pulls/{number}", dict)
-    closes = closing_refs(mine.get("body") or "", repo)
-    if not closes:
-        return []
-    named = _keys(refs_in(_text(mine), repo))
-    messages: List[str] = []
-    # GitHub lists only open pull requests here by default.
-    for pull in _read(get_json, f"repos/{repo}/pulls?per_page=100", list):
-        if not isinstance(pull, dict) or not isinstance(pull.get("number"), int):
-            raise MergeBlockersError(f"a listed pull request has no number: {pull!r:.200}")
-        other = pull["number"]
-        theirs = _keys(refs_in(_text(pull), repo))
-        shared = [ref for ref in closes if (ref[0].lower(), ref[1]) in theirs]
-        if other == number or not shared or me in theirs or (me[0], other) in named:
-            continue
-        comments = _read(get_json, f"repos/{repo}/issues/{other}/comments?per_page=100", list)
-        if any(me in _keys(refs_in(c.get("body") or "", repo)) for c in comments):
-            continue
-        messages.append(_message(repo, number, other, shared))
-    return messages
+def _notes(repo: str, number: int, get_json: GetJson) -> List[str]:
+    pulls = _open_pulls(repo, get_json)
+    if number not in pulls:
+        raise MergeBlockersError(f"{repo}#{number} is not among the open pull requests")
+    closes = closing_refs(pulls.pop(number).get("body") or "", repo)
+    notes: List[str] = []
+    for other, pull in sorted(pulls.items()):
+        text = "\n".join([pull.get("title") or "", *_unfenced_lines(pull.get("body") or "")])
+        named = {_key(ref) for ref in refs_in(text, repo)}
+        shared = sorted({f"{ref[0]}#{ref[1]}" for ref in closes if _key(ref) in named})
+        if shared:
+            notes.append(
+                f"NOTE: {repo}#{other} (https://github.com/{repo}/pull/{other}) is open and "
+                f"names {', '.join(shared)}, which this PR closes. Read it before merging, and "
+                "comment on it after the merge if its work is affected (ai-config#7863)")
+    return notes

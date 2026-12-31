@@ -386,6 +386,7 @@ def _test_own_actions_job():
             "check_review_suggestions", "check_preview_reports",
             "check_base_drift", "check_required_checks", "check_section_links",
             "check_preview_deployed", "check_merge_blockers")}
+        quiet["same_issue_pr_notes"] = []
         with contextlib.ExitStack() as stack:
             for name, value in quiet.items():
                 stack.enter_context(patch.object(checker, name, return_value=value))
@@ -694,6 +695,7 @@ def _test_own_actions_job():
                 patch.object(checker, "check_base_drift",
                              return_value=(not drift, list(drift or []))), \
                 patch.object(checker, "check_merge_blockers", return_value=(True, [])), \
+                patch.object(checker, "same_issue_pr_notes", return_value=[]), \
                 patch.object(checker, "check_preview_deployed", return_value=(True, [])), \
                 contextlib.redirect_stdout(out):
             try:
@@ -13218,6 +13220,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
                 patch.object(checker, "check_required_checks", return_value=(True, [])), \
                 patch.object(checker, "check_mwr_ci_edits", return_value=list(ci_edits)), \
                 patch.object(checker, "check_merge_blockers", return_value=(True, [])), \
+                patch.object(checker, "same_issue_pr_notes", return_value=[]), \
                 patch.object(checker, "check_preview_deployed", return_value=(True, [])), \
                 contextlib.redirect_stdout(out):
             try:

@@ -233,8 +233,8 @@ conflict.
 And a repo configured to delete merged head branches does so whatever flag you
 passed, so omitting it changes nothing there.
 [`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md)'s
-"A stacked PR is the one conflict that intersection cannot attribute" section
-carries the measurement and the attribution rule.
+"Look for stacked PRs before the merge, not after" section
+carries the measurement.
 
 If it closes anyway, the head branch survives, and restoring the base is a
 better recovery than opening a replacement PR --- it keeps the PR number, its

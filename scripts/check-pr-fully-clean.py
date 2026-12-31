@@ -135,8 +135,8 @@ from pull_request import extract_request_names  # noqa: E402
 import section_links  # noqa: E402
 import preview_deploy  # noqa: E402
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
-from same_issue_prs import find_untold_prs  # noqa: E402
 from review_claims import Comment, open_claims  # noqa: E402
+from same_issue_prs import same_issue_notes, unread_note  # noqa: E402
 from crossref_drift import base_clashes, id_changes  # noqa: E402
 from review_payload import (  # noqa: E402
     extract_structured_review,
@@ -2524,10 +2524,7 @@ def check_merge_blockers(pr) -> Tuple[bool, List[str]]:
 
     A prerequisite is a "blocked by" relationship of the PR or of an issue it
     closes, or a PR or issue that a merge-order `> [!IMPORTANT]` alert in its
-    body names (scripts/lib/merge_blockers.py). An open PR on an issue this one
-    closes that nobody has told about it fails too, since its owner learns of
-    the merge from nothing else (scripts/lib/same_issue_prs.py, ai-config#7863).
-    A read that fails exits 2,
+    body names (scripts/lib/merge_blockers.py). A read that fails exits 2,
     as a payload failure does, since a gate that cannot read its input has
     not checked it, and that is an environment failure rather than a verdict
     on the PR (fail-fast.md, ai-config#2441).
@@ -2540,15 +2537,29 @@ def check_merge_blockers(pr) -> Tuple[bool, List[str]]:
             die(f"Merge prerequisites could not be read (no PR number, got {number!r}), "
                 "so merge order is unchecked (ai-config#6398)")
         try:
-            issues = (find_open_blockers(repo, int(number), _gh_api_json)
-                      + find_untold_prs(repo, int(number), _gh_api_json))
+            issues = find_open_blockers(repo, int(number), _gh_api_json)
         except MergeBlockersError as exc:
             die(f"Merge prerequisites could not be read ({exc}), so merge "
                 "order is unchecked (ai-config#6398)")
     if not issues:
-        print("✓ No open prerequisite, and no untold open PR on an issue this one closes.")
+        print("✓ No open prerequisite (blocked-by relationship or merge-first alert).")
         return True, []
     return False, list(issues)
+
+
+def same_issue_pr_notes(pr) -> List[str]:
+    """A NOTE for each other open PR on an issue this PR closes (ai-config#7863).
+
+    Notes only: two PRs may share an issue on purpose, and a mention made for
+    context matches too. So an unreadable value is a note as well.
+    """
+    if _FETCHER is None:
+        return same_issue_notes(pr.repo, int(pr.pr_num), _gh_api_json)
+    notes = _FETCHER.payload.get("same_issue_prs")
+    if not isinstance(notes, list) or not all(isinstance(note, str) for note in notes):
+        return [unread_note("the payload has no 'same_issue_prs' list; rebuild it with the "
+                            "current scripts/build-pr-payload.py")]
+    return [note if note.startswith("NOTE: ") else f"NOTE: {note}" for note in notes]
 
 
 def check_review_claims(pr) -> List[str]:
@@ -7983,13 +7994,14 @@ def main():
     _, preview_issues = check_preview_deployed(pr)
     # Kept under --mwr too: merge order is not a review verdict.
     _, blocker_issues = check_merge_blockers(pr)
+    same_issue_notices = same_issue_pr_notes(pr)
     # Not read under --mwr, whose grant merges with no review at all.
     claim_issues = [] if mwr else check_review_claims(pr)
 
     all_issues = (ci_issues + thread_issues + feedback_issues + suppressed_issues + suggestion_issues
                   + preview_report_issues + review_issues
                   + mwr_issues + drift_issues + required_issues + section_issues
-                  + preview_issues + blocker_issues + claim_issues)
+                  + preview_issues + blocker_issues + same_issue_notices + claim_issues)
 
     # Inside a CI job whose own check run is on this head, some review items
     # describe the PR BEFORE that job posts anything: no review on this head

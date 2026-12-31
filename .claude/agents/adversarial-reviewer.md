@@ -2284,6 +2284,6 @@ A pattern the diff does not touch is not a finding.
 ## Merge whose affected PRs were not told
 
 On a PR that closes an issue, or a session that merged one, list the open PRs that name the same issue, edit the same files or rest on a decision it changes.
-Flag one that has no comment saying what changed and what it now needs to change, and flag a message that asks the user to pass that on ([`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md#look-for-the-prs-a-merge-will-affect-and-tell-them), [ai-config#7863](https://github.com/Morrison-Lab/ai-config/issues/7863)).
-`scripts/check-pr-fully-clean.py` looks only for a mention, so read the comment.
+Flag one that has no comment saying what changed and what it now needs to change, and flag a message that asks the user to pass that on ([`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md#tell-the-other-open-prs-on-the-issue-you-closed), [ai-config#7863](https://github.com/Morrison-Lab/ai-config/issues/7863)).
+`scripts/check-pr-fully-clean.py` prints a `NOTE` for a shared issue and does not look for the comment, so look for it yourself.
 Do not flag a PR that fails the [scope test](../../shared/workflow/pr-scope.md), which gets a report to the user instead.

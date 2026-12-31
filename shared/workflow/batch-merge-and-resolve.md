@@ -83,33 +83,6 @@ A conflict inside your own added lines is a real disagreement.
 - **Don't:** read `DIRTY` as "this PR is broken" --- most of the time it is a
   statement about `main`, not about the PR.
 
-## Look for the PRs a merge will affect, and tell them
-
-On 2026-12-30, [csci201#339](https://github.com/Morrison-Lab/csci201/pull/339) closed an issue and merged while three open PRs from another session worked on that issue.
-Nobody had looked for them.
-The session could not message the one that owned them, so it asked the user to pass the news on, and the user replied "why didn't you comment on those prs" ([ai-config#7863](https://github.com/Morrison-Lab/ai-config/issues/7863)).
-
-Before you start on an issue, and again before you merge, look for open PRs that your change affects:
-
-- a PR that names an issue yours closes;
-- a PR that edits a file yours edits (`python3 scripts/pr-overlap.py -R <owner>/<repo>`);
-- a PR that rests on a decision yours changes, which you find only by reading the ones above.
-
-When two PRs rest on different decisions, find the later decision before you merge either one.
-
-Then comment on each PR that your work affects and that another session or person is driving.
-Say what changed, with a link, and what that PR now needs to change.
-A PR comment reaches whoever picks the PR up next, even when you cannot message its session.
-Comment without asking first when the PR passes the [scope test](pr-scope.md), and every PR opened under the user's own login does, whichever session or project opened it.
-A PR that fails the test still gets a report to the user and no comment.
-
-`scripts/check-pr-fully-clean.py` fails while an open PR names an issue this PR closes, neither names the other, and no comment there names this one.
-It cannot see a shared decision with no shared issue, and it does not read what the comment says.
-
-- **Do:** comment on the affected PR in the same turn that you find the effect, before you report it to the user.
-- **Don't:** ask the user to relay the news to another session, or call the comment optional because you could not reach that session.
-- **Don't:** push to the other session's branch in place of the comment.
-
 ## Look for conflicts right after a merge
 
 GitHub sends no event when a pull request becomes conflicted, so look when a merge into its base is reported, whoever merged it.
@@ -140,46 +113,28 @@ been open for months that means claiming and resolving other people's branches
 for no reason.
 
 Attribution is mechanical, and it runs **before** the claim rather than after.
-Deletions and renames are what to intersect, because they are what breaks a
-branch that still references the old path:
+A conflict is yours when the PR merged cleanly with the base just before your merge and conflicts with the base just after it.
+`scripts/conflicts-caused-by-merge.py` makes both comparisons for each PR and prints which paths the merge added:
 
 ```bash
-git diff --name-status -M "$merge^1" "$merge" | grep -E '^(D|R)'
+python3 scripts/conflicts-caused-by-merge.py <merge-commit> <pr-number>...
 ```
 
-A conflicting path in neither set can still be yours, because two PRs that change the same lines conflict too.
-Compare the PR's head with the base before and after the merge:
+`CAUSED` lists the paths your merge put into conflict, and `BEFORE` means the PR already conflicted on the same paths, which is drift.
+Where the script is not at hand, run the comparison yourself (git 2.41 or later).
+Exit 0 on the first line and 1 on the second means your merge caused the conflict:
 
 ```bash
-git merge-tree --write-tree "$merge^1" <pr-head>   # exit 0: clean before the merge
-git merge-tree --write-tree "$merge" <pr-head>     # exit 1: conflicts after it
+empty=$(git hash-object -t tree /dev/null)   # ignore merge=union, as GitHub does
+git --attr-source="$empty" merge-tree --write-tree "$merge^1" "$head"
+git --attr-source="$empty" merge-tree --write-tree "$merge" "$head"
 ```
 
-Clean before and conflicting after means that your merge caused it, whatever the paths say.
-[csci201#344](https://github.com/Morrison-Lab/csci201/pull/344), since closed, was such a case on 2026-12-30: the merge had only changed and added the files it conflicted on.
-A path in neither set, on a PR that already conflicted before the merge, is drift.
-The intersection subtracts as well as adds, which is the half a detector cannot
-supply: a PR conflicting on a *similarly named* file that some older commit
-deleted is exonerated outright, not merely deprioritized.
-Settle that with `git log --diff-filter=D -- <path>`, noting that a shallow
-clone answers "never deleted" for anything removed before its window
-([`memories/claude-code.md`](../../memories/claude-code.md)).
+A rebase merge or a merge queue lands several commits, so there pass the base's older tip with `--before`.
 
-**`git show --name-status <merge>` prints no file list at all on a true
-merge**, and it is the natural command to reach for here.
-A true merge has two parents, and `git show` defaults to the combined (`--cc`)
-diff, which omits any path matching some parent --- on a clean merge that is
-every path, so it yields an empty attribution set.
-Grepping that output for `^[ADMR]` then returns 3, because `Merge:`, `Author:`
-and `Date:` each begin with one of those letters.
-A squash merge is an ordinary single-parent commit and is diffed normally, so
-`git show` would serve there.
-That is the reason to standardize on the `git diff` form: it is correct under
-both merge styles, and which style produced the commit in front of you is a
-property of the repo's settings rather than of the commit.
-So its empty answer and its broken answer look alike, per
-[`fail-fast`](../principles/fail-fast.md).
-Use the `git diff <merge>^1 <merge>` form above.
+Do not decide this from the paths the merge deleted or renamed, which is the test this section used to give.
+It misses every conflict on a file the merge changed or added:
+[csci201#344](https://github.com/Morrison-Lab/csci201/pull/344) conflicted on such files right after [csci201#339](https://github.com/Morrison-Lab/csci201/pull/339) merged, and that test called it drift ([#7863](https://github.com/Morrison-Lab/ai-config/issues/7863)).
 
 Then match the response to scope, not only to cause.
 A conflict you caused on a PR that fails `memories/reviewing-prs.md`'s scope
@@ -191,35 +146,45 @@ a CI workflow in a repo you drive.
 It does not fit a release branch carrying an out-of-band process a push can
 disrupt, which gets the report instead however it scores on the test.
 
-- **Do:** derive the merge's own deleted and renamed paths, and intersect them
-  with each conflict before claiming anything.
+- **Do:** run `scripts/conflicts-caused-by-merge.py` on the conflicting PRs before claiming anything.
 - **Do:** report both counts --- conflicts found, and conflicts caused --- so
   the gap between them is visible rather than implied.
 - **Do:** report to the user rather than push or comment when a conflict you
   caused sits on a PR that fails the scope test.
 - **Don't:** read a post-merge sweep's hit list as your work queue; on an old
   backlog most of it predates your merge.
-- **Don't:** derive that path set with `git show` --- it reports nothing for a
-  true merge, and a naive grep of its header reports three phantom paths.
-  It happens to work on a squash merge, which is what makes reaching for it
-  unreliable rather than simply wrong.
+- **Don't:** call a conflict drift because your merge only changed or added the path.
 
-## A stacked PR is the one conflict that intersection cannot attribute
+## Tell the other open PRs on the issue you closed
 
-The section above is right about drift and blind in exactly one case, and it
-is the case where the merge is unambiguously at fault.
-A PR **stacked** on the PR you just merged conflicts on the paths that merge
-**modified and added**, never on the ones it deleted or renamed.
-So the intersection comes back empty, the rule reports drift, and the one hit
-in the sweep your merge definitely caused is the one it tells you to skip.
+Merging a PR that closes an issue can leave other open PRs on that issue with nothing left to do, or with work to redo.
+Nobody is told: GitHub closes the issue and says nothing on those PRs.
+[csci201#339](https://github.com/Morrison-Lab/csci201/pull/339) closed an issue that three other open PRs were working on, and nobody looked before the merge or wrote to them after it ([#7863](https://github.com/Morrison-Lab/ai-config/issues/7863)).
+
+`scripts/check-pr-fully-clean.py` prints a `NOTE` for each other open PR that names an issue the PR closes.
+The note does not block, since two PRs can share an issue on purpose.
+A PR that works on the issue without naming it is not found, so read the titles of the open PRs too.
+
+- **Do:** read each PR a note names before merging.
+  When it does the same work, or its work still needs the issue open, settle which one lands first, or change `Closes` to `Refs`.
+- **Do:** right after the merge, comment on each open PR that the merge affects, by a conflict it caused or by the issue it closed, saying what landed and what is left for that PR.
+  Where the PR fails the scope test in the section above, tell the user instead of commenting.
+  Every PR opened under the user's own login passes it, whichever session or project opened it.
+- **Do:** look for these PRs before you start on an issue too, and comment on the issue to claim it as you file it.
+  [ai-config#7873](https://github.com/Morrison-Lab/ai-config/pull/7873) repeated most of [ai-config#7871](https://github.com/Morrison-Lab/ai-config/pull/7871), because its author filed the issue, did not claim it, and did not look again before pushing.
+- **Don't:** ask the user to pass the news to another session.
+  A PR comment reaches whoever picks that PR up next, even when you cannot message its session (2026-12-30: "why didn't you comment on those prs").
+- **Don't:** treat the closed issue as notice, or leave the comment for the user to ask for.
+
+## Look for stacked PRs before the merge, not after
+
+A PR **stacked** on the branch you merge conflicts after a squash, and the comparison above reports it as caused, but only once the damage is done.
 
 The mechanism is the squash.
 A squash merge writes a single new commit on the base branch, so the merged
 PR's own branch commits never become ancestors of it.
 A PR stacked on that branch therefore keeps its old merge base, and its diff
 re-shows the merged content as though it were new.
-Nothing in that requires a deletion or a rename, which is why a
-deleted-or-renamed path set is the wrong instrument for it.
 
 **The pre-merge check already exists and is scoped to the wrong trigger.**
 [`memories/git-branches.md`](../../memories/git-branches.md) and
@@ -241,8 +206,7 @@ The dependent's owner pays all of it and cannot prevent it.
 not one of them is visible from the PR being merged.
 
 So run the base query before **any** merge rather than before a
-`--delete-branch` one, and treat a conflicting PR whose base was your merged
-branch as caused by you whatever the intersection says.
+`--delete-branch` one.
 [`cascade`](../../skills/cascade/SKILL.md) is the remediation once it has
 happened.
 
@@ -262,10 +226,6 @@ this one before merging anything.
 
 - **Do:** run `gh pr list --base <branch>` before merging any PR, not only one
   you are about to merge with `--delete-branch`.
-- **Do:** exempt a PR stacked on your merged branch from the deleted-or-renamed
-  intersection, since a squash orphans it without deleting anything.
-- **Don't:** read an empty intersection as drift when the conflicting PR's base
-  was the branch you just merged.
 - **Don't:** rely on the merge-order surfaces to warn you --- every one of them
   sits on the dependent PR, which the merging party is not reading.
 
@@ -276,7 +236,7 @@ The squash left `git merge-base --is-ancestor` reporting `#1504`'s branch tip
 as unreachable from `main`, so `#1507`'s merge base stayed at `4a1e317b`, and
 `git merge-tree` over that base reported 10 conflict markers where it had
 reported none.
-The attribution set is what settles the rule:
+The old attribution test, on deleted and renamed paths, missed it:
 `git diff --name-status -M 41d82611^ 41d82611 | grep -E '^(D|R)' | wc -l`
 returns 0, while `#1507` conflicts on `README.md`,
 `scripts/check-hook-catalog.py`, and `scripts/test_check_hook_catalog.py` ---

@@ -474,11 +474,11 @@ The key points, restated here because a bare pointer is invisible to a consumer 
   A PR whose content is clean but whose base moved is stale rather than broken.
   Staleness resolves once, at merge time, so re-syncing it eagerly spends a CI cycle and a review round on a state that expires within one merge interval.
 - **A conflict your sweep found is not a conflict your merge caused.**
-  Attribution is a second axis, and it runs before the claim: intersect the merge's own deleted and renamed paths (`git diff --name-status -M "$merge^1" "$merge" | grep -E '^(D|R)'`) with each conflict, and report conflicts caused alongside conflicts found.
-  `git show --name-status <merge>` cannot supply that set for a **true** (two-parent) merge --- it prints no file list at all there, and grepping its header for `^[ADMR]` returns three phantom paths.
-  It does diff a squash merge normally, so whether it works depends on how the repo merges rather than on the commit in front of you.
-  A conflict you caused on a PR that fails `memories/reviewing-prs.md`'s scope test is a report to the user, not a comment or a push;
-  one that passes it gets [a comment from you](shared/workflow/batch-merge-and-resolve.md#look-for-the-prs-a-merge-will-affect-and-tell-them), never a request that the user relay it.
+  Attribution is a second axis, and it runs before the claim: `python3 scripts/conflicts-caused-by-merge.py <merge> <pr>...` compares each PR with the base just before and just after the merge.
+  Report conflicts caused alongside conflicts found.
+  A conflict you caused on a PR that fails `memories/reviewing-prs.md`'s scope test is a report to the user, not a comment or a push.
+- **Merging a PR that closes an issue affects the other open PRs on that issue.**
+  Read them before the merge, and comment on each one it affects after it ([#7863](https://github.com/Morrison-Lab/ai-config/issues/7863)).
 - **Independent per-PR checking cannot see pair collisions.**
   Every PR can be clean against `main` while two of them conflict with each other.
   Only a pairwise `git merge-tree` between PR heads finds that.

@@ -60,8 +60,8 @@ negated, in the same fence or sentence as the line, or a waiver already typed
 or tapped.
 A project thread keeps no transcript, so this part reads the thread's own call
 record there (scripts/lib/call_ledger.py), which starts at the user's latest
-message, so a refusal or a waiver from before it is not seen there. A waiver
-read from it lifts only this refusal; the merge gate decides the merge itself.
+message, so a refusal from before it is not seen there. No waiver lifts the
+refusal there, since the merge gate reads none without a transcript.
 Not covered: `merge all`, which names no PR to look up.
 
 Text in code spans, quotes and blockquotes is skipped. Runs at PreToolUse on
@@ -358,11 +358,12 @@ def find_refused_line(text, refused, stamped, gate):
     """(line, refused numbers) for the first merge line the merge gate would refuse, or None.
 
     A bare number may mean any repository, so it passes when another
-    repository's pull request of that number has a stamp.
+    repository's pull request of that number has a stamp. `gate` is None where
+    the merge gate reads no waiver.
     """
     others = stamped - refused
     for line, refs, words in offered_merge_lines(text):
-        if asks_waiver(words, gate):
+        if gate and asks_waiver(words, gate):
             continue
         numbers = {n for repo, n in refs if _covered(repo, n, refused)
                    and not (repo is None and _covered(None, n, others))}
@@ -371,11 +372,14 @@ def find_refused_line(text, refused, stamped, gate):
     return None
 
 
-def refused_merge_line(text, path, stamped):
+def refused_merge_line(text, payload, stamped):
     """The first merge line in TEXT that the merge gate would refuse, less what the user waived."""
-    refused = refused_prs(path)
+    refused = refused_prs(evidence_path(payload) or "")
     if not refused:
         return None
+    path = payload.get("transcript_path") or ""
+    if not os.path.isfile(path):
+        return find_refused_line(text, refused, stamped, None)
     try:
         gate = load_sibling(__file__, "block-merge-without-clean-checker.py", "clean_checker_gate", required=True)
         if gate.typed_override(path):
@@ -629,7 +633,7 @@ def main() -> int:
         if replied:
             return 0
 
-    refused_hit = refused_merge_line(text, evidence_path(payload) or "", stamped)
+    refused_hit = refused_merge_line(text, payload, stamped)
     # One verifier serves both checks: two would each spend the whole budget,
     # past the hook's own timeout (ai-config#7228).
     verify = None

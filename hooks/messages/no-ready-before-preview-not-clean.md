@@ -6,3 +6,4 @@ Clear what the check lists, run it again in the foreground, and offer the line o
 When all that is left is a review finding you rebutted, offer the `mwr` line instead (shared/workflow/lab-operating-rules.md, "Asking for a merge word").
 When only the user can settle what is left, say what the check found and ask for its waiver in words the gate reads:
 put the line `override the merge check` in the same fence as the merge line, or post the "Waive the check" card that shared/workflow/strict-merge-policy.md describes.
+In a project thread that merge gate reads no waiver, so there only a passing check unlocks the merge.

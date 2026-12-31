@@ -86,6 +86,7 @@ The merge still needs the full head sha pinned, and a PR comment recording the w
 Until the check passes, a plain `merge REPO N` or `mwc REPO N` line unlocks nothing, so the user would have to type a second one ([ai-config#6662](https://github.com/Morrison-Lab/ai-config/issues/6662)).
 
 - **Do:** when only the user can settle what is left, put `override the merge check` in the same fence as the merge line, or post the card.
+  The gate reads neither in a project thread, which has no transcript, so there the check has to pass.
 - **Don't:** hand over the plain line while the last `check-pr-fully-clean.py` run says `NOT fully clean`; `hooks/no-ready-before-preview.py` refuses it.
   A head that the check calls `CLEAN EXCEPT BASE DRIFT` is the exception, since one merge line covers that merge of `main` too ([`sync-with-main`](sync-with-main.md)).
 

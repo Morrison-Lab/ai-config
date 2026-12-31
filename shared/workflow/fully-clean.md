@@ -302,6 +302,10 @@ That covers a missing or wrong-typed top-level key, a `pr` missing
 `headRefOid`, malformed JSON, and --- while `--from-json` is active --- any
 other exception, since none of them can be a statement about the PR.
 A live read that GitHub refuses, such as a 403 on check runs, exits 2 as well and says `Not verifiable` (ai-config#6810).
+When the refusal is a rate limit, the checker first waits and tries again, for up to three minutes of waiting in all, and then reports the hourly quota beside the error (ai-config#7926).
+
+- **Do:** treat exit 2 as no verdict, and read the pull request's `state` and `merged_at` again after any wait, before trying to merge.
+- **Don't:** take a healthy `rate_limit` count as proof that reads will succeed, since GitHub also limits how fast an account may ask.
 
 Note what the rationale is *not*: an absent `check_runs` read as `[]` does not
 score clean.

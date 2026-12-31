@@ -62,6 +62,7 @@ from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
 from same_issue_prs import same_issue_notes  # noqa: E402
 import copied_check_runs  # noqa: E402
 import crossref_drift  # noqa: E402
+import github_rate_limit  # noqa: E402
 import preview_deploy  # noqa: E402
 from ci_scripts import workflow_entries  # noqa: E402
 from workflows_tree import workflows_unchanged  # noqa: E402
@@ -96,6 +97,22 @@ def _token() -> str:
 CONTENTS_ENDPOINT_RE = re.compile(r"/repos/[^/]+/[^/]+/contents(?:[/?]|$)")
 
 
+def _open(req: urllib.request.Request, what: str) -> Any:
+    """Open *req*, waiting out a short rate limit, or raise PayloadBuildError."""
+    while True:
+        try:
+            return urllib.request.urlopen(req)
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", "replace")
+            quota = ""
+            if github_rate_limit.is_refusal(body):
+                if (exc.headers.get("X-RateLimit-Remaining") != "0"
+                        and github_rate_limit.wait_to_retry(exc.headers.get("Retry-After"))):
+                    continue
+                quota = github_rate_limit.header_quota(exc.headers)
+            raise PayloadBuildError(f"{req.get_method()} {what} failed: {exc.code} {body}{quota}", status=exc.code) from exc
+
+
 def rest_get(path: str, token: str, envelope: Optional[str] = None) -> Any:
     """GET a REST resource, paginating a list response to completion.
 
@@ -125,12 +142,8 @@ def rest_get(path: str, token: str, envelope: Optional[str] = None) -> Any:
                 "User-Agent": USER_AGENT,
             },
         )
-        try:
-            with urllib.request.urlopen(req) as resp:
-                data = json.load(resp)
-        except urllib.error.HTTPError as exc:
-            body = exc.read().decode("utf-8", "replace")
-            raise PayloadBuildError(f"GET {path} failed: {exc.code} {body}", status=exc.code) from exc
+        with _open(req, path) as resp:
+            data = json.load(resp)
         if isinstance(data, dict):
             if envelope is None:
                 return data
@@ -157,11 +170,8 @@ def rest_get_text(path: str, token: str) -> str:
         headers={"Accept": "application/vnd.github+json", "User-Agent": USER_AGENT},
     )
     req.add_unredirected_header("Authorization", f"Bearer {token}")
-    try:
-        with urllib.request.urlopen(req) as resp:
-            return resp.read().decode("utf-8", "replace")
-    except urllib.error.HTTPError as exc:
-        raise PayloadBuildError(f"GET {path} failed: {exc.code}", status=exc.code) from exc
+    with _open(req, path) as resp:
+        return resp.read().decode("utf-8", "replace")
 
 
 def derive_review_decision(reviews: List[Dict[str, Any]]) -> str:
@@ -474,16 +484,8 @@ def _fetch_review_threads_graphql(owner_repo: str, pr_number: int, token: str) -
             },
         )
         try:
-            with urllib.request.urlopen(req) as resp:
+            with _open(req, "graphql") as resp:
                 data = json.load(resp)
-        except urllib.error.HTTPError as exc:
-            err_body = exc.read().decode("utf-8", "replace")
-            print(
-                f"warning: GraphQL reviewThreads query failed ({exc.code} {err_body}); "
-                "trying the CCR review_threads route",
-                file=sys.stderr,
-            )
-            return None
         except Exception as exc:  # noqa: BLE001
             print(
                 f"warning: GraphQL reviewThreads query failed ({exc}); "
@@ -551,7 +553,7 @@ def _fetch_review_threads_ccr(owner_repo: str, pr_number: int, token: str) -> Op
         },
     )
     try:
-        with urllib.request.urlopen(req) as resp:
+        with _open(req, "ccr/review_threads") as resp:
             data = json.load(resp)
             link = (getattr(resp, "headers", None) or {}).get("Link") or ""
     except Exception as exc:  # noqa: BLE001

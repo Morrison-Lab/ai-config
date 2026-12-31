@@ -55,13 +55,14 @@ import base64
 import concurrent.futures
 import json
 import re
-import subprocess
 import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Callable, List, Optional
+
+from github_rate_limit import run_gh
 
 Fetch = Callable[[str], object]
 Probe = Callable[[str], int]
@@ -133,7 +134,7 @@ class PreviewError(RuntimeError):
 
 def gh_api(path: str):
     try:
-        proc = subprocess.run(["gh", "api", path], capture_output=True)
+        proc = run_gh(["gh", "api", path])
     except OSError as exc:
         raise PreviewError(f"could not run gh: {exc}") from exc
     if proc.returncode != 0:
@@ -153,9 +154,9 @@ def gh_text(path: str) -> str:
     2026-12-10).
     """
     try:
-        proc = subprocess.run(["gh", "api", path], capture_output=True)
+        proc = run_gh(["gh", "api", path])
         if proc.returncode != 0 and ESCAPE_REFUSAL in proc.stderr.decode(errors="replace"):
-            proc = subprocess.run(["gh", "api", ESCAPE_REFUSAL, path], capture_output=True)
+            proc = run_gh(["gh", "api", ESCAPE_REFUSAL, path])
     except OSError as exc:
         raise PreviewError(f"could not run gh: {exc}") from exc
     if proc.returncode != 0:

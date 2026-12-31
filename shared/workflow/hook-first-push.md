@@ -86,7 +86,7 @@ It joins their answers, names a hook that crashed or ran out of time, and refuse
 
 - **Do:** list a `PreToolUse` hook in `hooks/run-all.json`, with the plain `_live.py` command.
 - **Don't:** add a `PreToolUse` hook to `hooks/hooks.json`, unless it needs an `if` condition, which only Claude Code reads.
-  The older entries there are moving to `hooks/run-all.json`.
+  `hooks/test-_run_all.py` fails a new one.
 
 On Windows, Python reads a piped standard input in the system's ANSI code page, not UTF-8.
 A right double curly quote in a prompt then stops the hook's JSON parse, and the hook fails open ([#5468](https://github.com/Morrison-Lab/ai-config/issues/5468)).

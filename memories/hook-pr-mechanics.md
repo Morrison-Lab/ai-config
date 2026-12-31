@@ -218,3 +218,12 @@ Measured 2026-12-03 on ai-config#6456.
 - After a squash-merge, run `git fetch origin main` alone, then `git checkout -q -B <work branch> origin/main`, before opening the next PR on the same branch.
 - Pushing a second commit while a review runs cancels the first review, so that commit gets no verdict.
   See [`efficient-pr-babysitting.md`](https://github.com/Morrison-Lab/ai-config/blob/main/shared/workflow/efficient-pr-babysitting.md) ("push racing push").
+
+## The OpenCode review refuses its own verdict on a diff over 210,000 bytes
+
+gha's OpenCode review workflow cuts a longer diff at `MAX_DIFF_BYTES` (210,000 on 2026-12-31) and then rejects the verdict, so its `require-review` job fails.
+A re-run fails the same way.
+[#7836](https://github.com/Morrison-Lab/ai-config/pull/7836) lost a review round to it: moving 249 entries from one JSON file to another made a diff of 476,271 bytes, since moved text counts twice.
+
+- **Do:** run `git diff origin/main...HEAD | wc -c` before pushing a large move, and split it into pull requests that each fit and each work on their own.
+- **Don't:** re-run the failed review, or mark the files `linguist-generated` to hide them from it.

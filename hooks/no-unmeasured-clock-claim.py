@@ -78,6 +78,11 @@ tool output of the turn holds a timestamp or the age itself
 (ai-config#3455, from an age reported as "~3 hours" that was 46 minutes,
 computed from a timestamp that an earlier turn had read).
 
+People can word an age in endless ways, so this check reads only the plain
+forms in `RX_AGE` and does not try for the rest. Known misses, accepted because
+it only warns: other wordings ("46m ago", "two weeks ago"), a clock read that
+prints the time twice, and a file that happens to contain the same age.
+
 Fails OPEN on any parse trouble, and fires at most once per distinct message,
 so it cannot wedge a session.
 """
@@ -270,7 +275,7 @@ AGE_UNITS = {"minute": "m|mins?|minutes?", "hour": "h|hrs?|hours?", "day": "d|da
 
 # "Close it once it is 14 days old" states a limit, not an age.
 RX_AGE_LIMIT = re.compile(
-    r"\b(?:at least|at most|if|once|over|than|under|unless|until|when)\b[^.!?;\n]{0,40}$",
+    r"\b(?:after|at least|at most|before|if|once|over|than|under|unless|until|when)\b[^.!?;\n]{0,40}$",
     re.I,
 )
 
@@ -293,10 +298,12 @@ RX_DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}(?!\d)|" + RX_STAMP.pattern)
 def _lands_mid_turn(record):
     """True for hook feedback or a bare reminder, which opens no turn.
 
-    Narrower than `is_hook_feedback`: a background task's notice does open one,
-    since the agent may have been idle for hours before it (ai-config#5421).
+    A background task's notice does open one, since the agent may have been
+    idle for hours before it (ai-config#5421).
     """
-    return is_harness_meta(record) or is_reminder_only(record)
+    if is_harness_meta(record) or is_reminder_only(record):
+        return True
+    return is_hook_feedback(record) and "[SYSTEM NOTIFICATION" not in str(record.get("message"))
 
 
 def _is_typed(record):

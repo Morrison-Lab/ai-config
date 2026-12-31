@@ -443,6 +443,16 @@ CASES = [
         "content": [{"type": "text", "text": "Stop hook feedback: finish the checklist"}]}}, AGE], False,
      "#7856: hook feedback does not end the turn, so an earlier timestamp still counts"),
     ([PROMPT, *output("2026-09-09T11:14:02Z I am on it"), {"type": "user", "message": {
+        "content": "Stop hook feedback: finish the checklist"}}, AGE], False,
+     "#7856: hook feedback without isMeta does not end the turn either"),
+    ([PROMPT, *output("2026-09-09T11:14:02Z I am on it"), {"type": "user", "message": {
+        "content": "[SYSTEM NOTIFICATION - NOT USER INPUT] the check-in fired"}}, AGE], True,
+     "#7856: a system notification opens a turn, so an earlier timestamp has expired"),
+    ([PROMPT, say("Merge it after it is 14 days old.")], False,
+     "#7856: a limit after 'after' is not an age"),
+    ([PROMPT, say("Look at it before it is 14 days old.")], False,
+     "#7856: a limit after 'before' is not an age"),
+    ([PROMPT, *output("2026-09-09T11:14:02Z I am on it"), {"type": "user", "message": {
         "content": "<task-notification>the check-in fired</task-notification>"}}, AGE], True,
      "#7856: a background notice opens a turn, so an earlier timestamp has expired"),
     ([PROMPT, {"type": "user", "message": {

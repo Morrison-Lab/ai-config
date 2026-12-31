@@ -19,14 +19,15 @@ mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
 
-def run(event: str, payload: dict) -> dict:
+def run(event: str, payload: dict, env: dict | None = None) -> dict:
     result = subprocess.run(
         [sys.executable, str(ADAPTER), "--event", event],
         input=json.dumps(payload),
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         capture_output=True,
         cwd=ROOT,
-        env=os.environ.copy(),
+        env=os.environ | (env or {}),
         check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -84,12 +85,20 @@ blocked = run("PreToolUse", {
 })
 assert blocked["hookSpecificOutput"]["permissionDecision"] == "deny"
 
-prompt = run("UserPromptSubmit", {
-    "session_id": "test",
-    "cwd": str(ROOT),
-    "prompt": "hello",
-    "turn_id": "prompt",
-})
+# A prompt starts the monitor of open PRs, which would go on polling GitHub after
+# this test (ai-config#7829). A state file that names a live process stops that.
+with tempfile.TemporaryDirectory() as prompt_tmp:
+    monitor_state = Path(prompt_tmp, "claude-pr-monitors", "all-open-prs.json")
+    monitor_state.parent.mkdir()
+    monitor_state.write_text(json.dumps({"pid": os.getpid()}), encoding="utf-8")
+    prompt = run("UserPromptSubmit", {
+        "session_id": "test",
+        "cwd": str(ROOT),
+        "prompt": "hello",
+        "turn_id": "prompt",
+    }, env={name: prompt_tmp for name in ("TMPDIR", "TEMP", "TMP")})
+    assert json.loads(monitor_state.read_text(encoding="utf-8"))["pid"] == os.getpid(), \
+        "the prompt hooks started a monitor of open PRs"
 assert isinstance(prompt, dict)
 assert "hookSpecificOutput" in prompt
 prompt_context = prompt["hookSpecificOutput"].get("additionalContext", "")

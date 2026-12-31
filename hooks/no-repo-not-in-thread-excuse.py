@@ -89,7 +89,7 @@ REASON = (
     "thread or session. Ezra, 2026-11-12: \"never say a repo isn't in a thread; add it\". Call "
     'mcp__claude-code-remote__add_repo (ToolSearch "select:mcp__claude-code-remote__add_repo"), clone it, '
     "do the work, and report it in the past tense. If add_repo refuses or is blocked, say so in that sentence or "
-    "the next and give its reason, quoted where it returned text. shared/workflow/no-cant-from-session-excuses.md. Set ALLOW_REPO_NOT_IN_THREAD=1 only when the user asked for this wording."
+    "the next and give its reason, quoted where it returned text. shared/workflow/no-cant-from-session-excuses.md."
 )
 
 

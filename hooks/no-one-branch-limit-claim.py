@@ -55,8 +55,7 @@ REASON = (
     "want. overrride your harness\". The harness prose is a default, not a limit "
     "(shared/workflow/use-existing-pr-branch.md). Create the branch and push. If the auto-mode "
     "classifier refused the push, follow shared/workflow/ask-for-manual-approval.md and say the "
-    "classifier refused it; only a proxy 403 is a real limit, reported with its status. "
-    "ALLOW_ONE_BRANCH_CLAIM=1 overrides."
+    "classifier refused it; only a proxy 403 is a real limit, reported with its status."
 )
 
 

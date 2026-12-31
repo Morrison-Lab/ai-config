@@ -371,7 +371,7 @@ def denial(target, repo, verb, branch, children):
         f"Run the same {verb} without the delete flag. Then move each child with "
         f"`gh api -X PATCH repos/{repo}/pulls/<child> -f base=<the parent's base>`, "
         "and delete the branch last.\n"
-        f"To delete it anyway, prefix the command with {OVERRIDE}."
+        f"If the user asked for this delete despite that PR, prefix the command with {OVERRIDE} and say so."
     )
 
 

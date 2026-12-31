@@ -4,4 +4,4 @@ Ezra, 2026-12-09: "instead of asking whether to file or start, say which one you
 Pick one yourself.
 Say "I recommend X, so I'm starting it now" or "I'm filing it as an issue because ...", then do it in the same turn.
 See shared/workflow/start-or-file.md.
-Set ALLOW_START_OR_FILE_ASK=1 only if the text quotes the old question rather than asking it.
+To quote the old question rather than ask it, put it in a block fenced with triple backticks.

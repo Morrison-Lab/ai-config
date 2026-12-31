@@ -693,6 +693,14 @@ A new warn-only hook with no `Why not deny:` line is caught by `scripts/check-ho
 read the rest yourself, since a copied choice is not visible in a diff.
 See [`hook-deny-default`](../../shared/workflow/hook-deny-default.md).
 
+## Refusals that name the way around them
+
+On a diff that adds or edits a hook's refusal message, check who can use any override that it names.
+Flag one that only the user can set, unless the message says so, and one offered with no condition ("to do it anyway, prefix ...").
+Look hardest at a hook that watches Bash and other tools but reads its override only from `os.environ`: a prefix on the command never reaches it, and `scripts/check-hook-override-text.py` does not check it.
+Read the hook yourself rather than report that check's output.
+See [`hook-deny-default`](../../shared/workflow/hook-deny-default.md#name-the-fix-not-the-override).
+
 ## Tests that Windows cannot run
 
 On a diff that adds a test, look for a native path written into a shell command (`f"cd {folder}"`, `f"git -C {repo}"`) without `sh_path()`.
@@ -1313,6 +1321,15 @@ Report an open question he is asked to answer that is described without the word
 `hooks/no-view-ask-without-link.py` matches an ask-to-view phrase beside an artifact noun, so an ask worded another way ("it's yours to inspect", "here is the result") with a deliverable that has no link passes it: report those.
 Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR") passes all of them, and `warn-bare-forge-reference.py` only warns.
 See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6331](https://github.com/Morrison-Lab/ai-config/issues/6331)).
+
+## A page's content reported without reading the page
+
+On a transcript, reply, project-chat post or relay, find each statement of what a page or document says, lists, has or lacks.
+Report it when the message does not link that page, or when the session never opened the page and only repeats another session's report.
+Open the page and report wording that does not match it, such as a table given another title.
+`hooks/no-unlinked-page-content-claim.py` matches a page noun followed by a content verb, so these pass it: the claim turned round ("there is a table on the note sheet"), a claim about a "file" or a "section", a page named with no determiner ("README says the input is required"), a claim after a condition word ("when I checked, the page has a table"), and a paragraph whose only link leads to some other page.
+It also passes a paragraph that says "unverified", so report one whose page was one read away.
+See [`check-sources-over-recall`](../../shared/workflow/check-sources-over-recall.md#read-the-page-before-you-repeat-what-it-holds) ([ai-config#5626](https://github.com/Morrison-Lab/ai-config/issues/5626)).
 
 ## Unlinked PR mentions in replies
 

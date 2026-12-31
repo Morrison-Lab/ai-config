@@ -583,8 +583,7 @@ def main() -> int:
         "Reviewers must inspect and report findings for the authoring session to disposition; "
         "reviewers do not apply fixes, switch branches, create commits, or pop stashes "
         "(Morrison-Lab/ai-config#3612, citing #3602 and #3584).\n\n"
-        "If this mutation is genuinely authorized and intentional, re-run with "
-        "`ALLOW_READ_ONLY_MUTATION=1`."
+        "If the change is wanted, report it, and the session that launched you makes it."
     )
 
     print(json.dumps({

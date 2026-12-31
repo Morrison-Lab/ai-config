@@ -363,6 +363,7 @@ EXEMPT = {
     "flag-unmeasured-timestamp": OWN_CALL,
     "forward-renamed-github-mcp": "standardizes each line of the copy it makes",
     "handoff-ask-needs-why": TEXT_ONLY,
+    "no-merge-list-without-conflict-check": OWN_CALL,
     "no-unauthorized-merge": OWN_CALL,
     "no-undefined-claim-without-def-search": OWN_CALL,
     "no-unfiled-finding": "matches the action without its server prefix",

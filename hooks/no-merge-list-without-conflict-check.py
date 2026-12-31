@@ -22,14 +22,18 @@ The miss is decidable from the transcript:
         `git merge-tree --write-tree` of two heads
 
 DENIES an mcp__hearthbot__ reply, post_message, update_message, edit_message,
-message_coordinator or message_thread in that case. One PR alone is not a
+message_coordinator or message_thread in that case, and a GitHub comment,
+review or PR body (`gh`, `gh api` or an MCP tool, ai-config#6361). On GitHub
+only a list or a group phrase counts, not PRs that separate sentences call
+ready, and "this PR" in a list names the PR it is posted on. One PR alone is not a
 list, and nor is one PR in each of several repositories: two PRs of different
 repositories cannot conflict (ai-config#6649). A ref after "closes", "fixes", "see", "stacked on" and the like is a
 mention, not a listed PR, and in a list item (a bullet, a number or a table
 row) only the first ref is the listed PR. Saying the cross-PR conflicts are
 unverified passes for the sentence, list or group it is said of, as does a
 sentence calling the state unverified, as in the sibling hook. Text in code
-spans, fences, quotes and blockquotes is a quotation, not a claim. A call
+spans, fences, quotes and blockquotes is a quotation, not a claim, but a
+GitHub alert (`> [!IMPORTANT]`) is the author's own text. A call
 whose result is an error does not count, except exit 1 from
 pr-overlap.py --strict or git merge-tree --write-tree, which is how each
 reports the conflicts it found.
@@ -40,8 +44,7 @@ Limits, by design or not yet covered:
   the listed PRs, so the adversarial-reviewer section re-merges the pairs.
 - A comparison a subagent ran is not in this transcript. Say the conflicts
   are unverified, or run the comparison here.
-- Only the hearthbot tools are gated. A merge order posted in a PR body or
-  comment is not.
+- A body built in the shell, or an issue's own text, is not read.
 - A list phrased in none of the shapes above passes; the audit catches it.
 
 In a claude.ai project thread, which keeps no transcript on disk, when
@@ -90,6 +93,15 @@ SIDE_REF_RX = re.compile(
     r"(?:\[[^\]]*\]\([^)]*\)|(?:[\w.-]+/)?[\w.-]*#\d+|https://\S+)",
     re.I,
 )
+# "This PR" in a list on GitHub; no PR has the number 0.
+THIS_PR_RX = re.compile(r"\bthis (?:PR|pull request)\b", re.I)
+THIS_PR = "#0"
+ALERT_RX = re.compile(r"^[ \t]*>[ \t]*\[!\w+\][^\n]*(?:\n[ \t]*>[^\n]*)*", re.M)
+QUOTE_MARK_RX = re.compile(r"^[ \t]*>[ \t]?", re.M)
+# GitHub writes that hold a comment, a review or a PR body, not an issue's text.
+MCP_PR_BODY_RX = re.compile(r"^mcp__github__(?:create|update)_pull_request$")
+GH_PR_BODY = {("pr", "create"), ("pr", "edit")}
+API_PR_BODY_RX = re.compile(r"(?:^|/)repos/[^/]+/[^/]+/pulls(?:/\d+)?/?$")
 # Saying the comparison was not made passes, as in the sibling hook.
 CONFLICTS_UNVERIFIED_RX = re.compile(
     r"\bconflicts?\b[^.\n]{0,40}\b(?:unverified|not (?:yet )?(?:checked|verified|compared))\b"
@@ -176,14 +188,39 @@ def _window(prose, start, end):
     return prose[first:sentences[idx][1]]
 
 
-def listed_prs(text, sib):
+def github_bodies(payload):
+    """Each comment, review or PR body the call would post to GitHub."""
+    from sibling import load_sibling
+    from tool_names import is_shell_tool, shell_command, standard_github_name
+    posts = load_sibling(__file__, "no-unlinked-style-guide-citation.py", required=True)
+    tool, inp = str(payload.get("tool_name") or ""), payload.get("tool_input")
+    if not isinstance(inp, dict):
+        return []
+    if is_shell_tool(tool):
+        return posts.bash_bodies(shell_command(inp), str(payload.get("cwd") or os.getcwd()),
+                                 more_verbs=GH_PR_BODY, more_paths=API_PR_BODY_RX,
+                                 override=OVERRIDE)
+    name = standard_github_name(tool) or tool
+    if MCP_PR_BODY_RX.match(name) or posts.MCP_TOOL.match(name):
+        return list(posts.strings(inp))
+    return []
+
+
+def github_refs(body, sib):
+    """The PRs a GitHub body lists for merge."""
+    body = ALERT_RX.sub(lambda m: QUOTE_MARK_RX.sub("", m[0]), body)
+    return listed_prs(body, sib, github=True)
+
+
+def listed_prs(text, sib, github=False):
     """{(repo or None, number)} the message lists for merge."""
     prose = sib.QUOTED_RX.sub(" ", sib.strip_code(text))
     prose = SIDE_REF_RX.sub(" ", prose)
     # A link's URL names its PR; the label would add a second ref to the same one.
     prose = re.sub(r"\[[^\]]*\]\((https://[^)\s]*)\)", r" \1 ", prose)
     refs = set()
-    hits = list(sib.MERGE_READY_RX.finditer(prose)) + list(sib.READY_CONTEXT_RX.finditer(prose))
+    hits = [] if github else [
+        *sib.MERGE_READY_RX.finditer(prose), *sib.READY_CONTEXT_RX.finditer(prose)]
     for m in hits:
         if sib._negated(prose, m.start()):
             continue
@@ -191,6 +228,7 @@ def listed_prs(text, sib):
         if sib.UNVERIFIED_RX.search(sentence) or CONFLICTS_UNVERIFIED_RX.search(sentence):
             continue
         refs |= sib.claim_refs(sentence)
+    own = THIS_PR if github else r"\g<0>"  # in chat, "this PR" stays as it is
     for m in LIST_LEAD_RX.finditer(prose):
         head, items = _list_block(prose, m.start())
         # "Cross-PR conflicts unverified" in the block or the paragraph right
@@ -199,8 +237,9 @@ def listed_prs(text, sib):
         after = prose[block_end:].lstrip("\n").split("\n\n", 1)[0]
         if CONFLICTS_UNVERIFIED_RX.search("\n".join([head, *items, after])):
             continue
-        refs |= sib.claim_refs(head)
+        refs |= sib.claim_refs(THIS_PR_RX.sub(own, head))
         for item in items:
+            item = THIS_PR_RX.sub(own, item)
             # An item names one PR; later refs on its line are notes about it.
             first = sib.REF_RX.search(item)
             if first:
@@ -298,7 +337,8 @@ def unchecked(refs, repos, any_repo):
 
 
 def reason_for(missing):
-    prs = ", ".join(f"{r or ''}#{n}" for r, n in sorted(missing, key=lambda x: (x[0] or "", int(x[1]))))
+    prs = ", ".join("this PR" if f"#{n}" == THIS_PR else f"{r or ''}#{n}"
+                    for r, n in sorted(missing, key=lambda x: (x[0] or "", int(x[1]))))
     try:
         with open(MESSAGE, encoding="utf-8") as fh:
             template = fh.read().strip()
@@ -310,14 +350,20 @@ def reason_for(missing):
 def denial(payload):
     if os.environ.get(OVERRIDE) or not isinstance(payload, dict):
         return None
-    if not TOOL_RX.match(str(payload.get("tool_name") or "")):
-        return None
-    inp = payload.get("tool_input")
-    text = inp.get("text") if isinstance(inp, dict) else None
-    if not isinstance(text, str) or not text.strip():
-        return None
-    sib = _sibling()
-    refs = _comparable(_distinct(listed_prs(text, sib)))
+    if TOOL_RX.match(str(payload.get("tool_name") or "")):
+        inp = payload.get("tool_input")
+        text = inp.get("text") if isinstance(inp, dict) else None
+        if not isinstance(text, str) or not text.strip():
+            return None
+        sib = _sibling()
+        listed = listed_prs(text, sib)
+    else:
+        bodies = github_bodies(payload)
+        if not bodies:
+            return None
+        sib = _sibling()
+        listed = set().union(*(github_refs(body, sib) for body in bodies))
+    refs = _comparable(_distinct(listed))
     # A list is two or more PRs; _distinct already folded a bare #N into the
     # repo-qualified ref with its number, so lds#12 and mlg#12 count as two.
     if len(refs) < 2:

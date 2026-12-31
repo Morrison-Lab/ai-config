@@ -2190,6 +2190,12 @@ On a diff that adds a script, a workflow or an instruction with `killall`, `pkil
 Flag one that could use the PID saved at launch ([`terminate-superseded-tasks`](../../shared/workflow/terminate-superseded-tasks.md), [ai-config#4267](https://github.com/Morrison-Lab/ai-config/issues/4267)).
 `hooks/warn-kill-by-name.py` reads only the commands an agent runs, so one inside a file is yours to catch.
 
+## Wait that can be over before it starts
+
+On a diff that adds a waiting loop to a script, a workflow or an instruction, ask whether its end condition can be true when the loop starts:
+a file left by an earlier run, or a word that the job's prompt or command line also writes to the log.
+`hooks/no-satisfied-waiter.py` reads only the commands an agent runs, and only a plain `grep` on a named file ([ai-config#3880](https://github.com/Morrison-Lab/ai-config/issues/3880)).
+
 ## Repository called public without a read of its field
 
 On a diff, commit message or PR body that calls a named repository public, run `python3 scripts/repo-visibility.py OWNER/REPO` for it, and report a claim the script contradicts.

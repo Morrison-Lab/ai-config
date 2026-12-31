@@ -865,6 +865,18 @@
         ]
       },
       {
+        "matcher": "Bash|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-satisfied-waiter.py",
+            "timeout": 15,
+            "script": "no-satisfied-waiter.py",
+            "why": "ai-config#3880: on 2026-09-22 a session waited with `until grep -q Reviewed-Commit <transcript>`, the reviewer's own instructions in that file already matched, and the loop reported a verdict that did not exist. Runs the loop's grep once and denies when it matches already (memories/shell.md). ALLOW_SATISFIED_WAITER=1 overrides. Fails open."
+          }
+        ]
+      },
+      {
         "matcher": "AskUserQuestion",
         "hooks": [
           {

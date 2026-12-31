@@ -168,6 +168,8 @@ def section_cases():
         ("another owner's repository", "", "https://github.com/someone/lds/pull/7", False),
         ("a section linked by an earlier post", called(POST, f"{pr}: {preview}"),
          f"{pr} is merged.", False),
+        ("a section quoted as code by an earlier post",
+         called(POST, f"{pr}: `{site}/a.html#sec-b`"), f"{pr} is merged.", True),
         ("a section linked only in a pull request body",
          called("mcp__github__create_pull_request", f"{pr}: {preview}"), f"{pr} is merged.", True),
         ("a section named only by a tool result", record("user", f"{pr}: {preview}"),

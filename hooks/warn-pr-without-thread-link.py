@@ -94,7 +94,7 @@ type an id from memory. If a listed PR has no thread, ignore this note."""
 
 def without_section(text: str, transcript_path) -> list[str]:
     """The notes-repository PRs in `text` whose site no post links a section of."""
-    text = INLINE_CODE.sub(" ", FENCE.sub(" ", text.replace("\r\n", "\n")))
+    text = without_code(text)
     prs = list(dict.fromkeys(
         f"{owner_repo}#{number}" for owner_repo, number in PR_URL.findall(text)))
     prs = [pr for pr in prs if site_of(pr) in NOTES_REPOS]
@@ -102,6 +102,11 @@ def without_section(text: str, transcript_path) -> list[str]:
         return []
     linked = sites_linked(text) | linked_earlier(transcript_path)
     return [pr for pr in prs if site_of(pr) not in linked]
+
+
+def without_code(text: str) -> str:
+    """`text` with its code fences and code spans blanked: a link there is only quoted."""
+    return INLINE_CODE.sub(" ", FENCE.sub(" ", text.replace("\r\n", "\n")))
 
 
 def site_of(pr: str) -> str:
@@ -126,8 +131,8 @@ def linked_earlier(transcript_path) -> set[str]:
     try:
         with open(transcript_path, encoding="utf-8", errors="replace") as f:
             for line in f:
-                if "github.io" in line:
-                    sites |= sites_linked(posted_text(line))
+                if SECTION_LINK.search(line):
+                    sites |= sites_linked(without_code(posted_text(line)))
     except (OSError, TypeError, ValueError):
         return sites
     return sites

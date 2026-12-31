@@ -3969,9 +3969,21 @@ class TestMaintainerFeedback(unittest.TestCase):
         s = self.state()
         s["comments"].append(comment("Define this directly.", "d-morrison", self.EARLIER))
         s["comments"].append(comment(
-            "Done.\n\n_Posted by Claude Code (AI agent) --- not written by a human._",
+            "> Define this directly.\n\nDone.\n\n"
+            "_Posted by Claude Code (AI agent) --- not written by a human._",
             "d-morrison", self.LATER))
         self.assertEqual(self.decide(s)["decision"], "allow")
+
+    def test_agent_reply_that_quotes_nothing_denies(self):
+        # ai-config#5587: any later agent post used to answer every comment.
+        s = self.state()
+        s["comments"].append(comment("Define this directly.", "d-morrison", self.EARLIER))
+        s["comments"].append(comment(
+            "Ack.\n\n_Posted by Claude Code (AI agent) --- not written by a human._",
+            "d-morrison", self.LATER))
+        d = self.decide(s)
+        self.assertEqual(d["decision"], "deny")
+        self.assertIn('opening "> Define this directly."', d["reason"])
 
     def test_maintainer_inline_comment_after_push_denies(self):
         rc = inline_comment("d-morrison")

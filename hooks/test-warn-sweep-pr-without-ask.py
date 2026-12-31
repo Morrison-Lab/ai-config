@@ -74,6 +74,22 @@ CASES = [
         "gh api -X PATCH repos/O/R/pulls/5 -f body='sweep notes'"), False),
     ("gh api: a GET of pulls is not a create", bash(
         "gh api 'repos/O/R/pulls?state=open' --jq '.[].title'"), False),
+    # A pass over every instance, not called a sweep (#6477).
+    ("gh api: a title about each of the pages of a notes repo", bash(
+        "gh api repos/O/lds/pulls -f title='Update each of the pages' -f head=b -f base=main -f body=x"), True),
+    ("gh api: a title about every page of a notes repo", bash(
+        "gh api repos/O/lds/pulls -f title='Link names on every page' -f head=b -f base=main -f body=x"), True),
+    ("gh pr create -R: the same title", bash(
+        "gh pr create -R O/lds --title 'Link names on every page' --body x"), True),
+    ("the same title in another repo passes", bash(
+        "gh api repos/O/tools/pulls -f title='Link names on every page' -f head=b -f base=main -f body=x"), False),
+    ("the same title with the marker passes", bash(
+        "gh api repos/O/lds/pulls -f title='Link names on every page' -f head=b -f base=main "
+        "-f body='Sweep authorized: cmsg_0123456789'"), False),
+    ("one instance in a notes repo passes", bash(
+        "gh api repos/O/lds/pulls -f title='Link the name on the bias page' -f head=b -f base=main -f body=x"), False),
+    ("mcp: the same title", {"tool_name": "mcp__github__create_pull_request", "tool_input": {
+        "owner": "O", "repo": "lds", "title": "Fix all remaining instances of the hat", "body": "x"}}, True),
     ("mcp: sweep in the body only", mcp("Replace bare mid", "Mechanical sweep of bare mid"), True),
     ("gh api: an explicit -X POST is a create", bash(
         "gh api -X POST repos/O/R/pulls -f title='Fix def' -f head=b -f base=main "

@@ -7,6 +7,7 @@ not exist anywhere in the org before this PR -- a search of `ai-config` and
 a read of its tree turned up no `rulesets/` or `examples/` directory
 carrying one, so this PR is what creates the canonical example set rather
 than restoring one that was exported earlier.
+`psw.json`, added later, is the exception: it is a copy of a live ruleset.
 
 ## What every draft does
 
@@ -20,7 +21,7 @@ than restoring one that was exported earlier.
   before an `mwc`-style merge, so the ruleset enforces "came in through a
   PR" without also enforcing "was approved", which would block the
   standing merge grants recorded in team memory.
-- No `required_status_checks` rule is included anywhere in this PR.
+- No `required_status_checks` rule is included in any of the drafts from [#4001](https://github.com/Morrison-Lab/ai-config/pull/4001) (`psw.json`, added later, has one).
   `ai-config`'s own `hooks/no-underived-required-check.py` warns for good
   reason: a required-check context is matched against a check-run name by
   exact string, and a wrong or renamed one sits as `Expected` forever and
@@ -77,11 +78,21 @@ are blocked here too.
   `Spellcheck / spellcheck`, `check-render-headers`, `lint-changed-files`;
   `epi204` has no PR requirement at all).
 
-## Repos not covered here
+## `psw.json`
 
-`psw` is in the requested scope but outside every session's configured
-repository list so far, so it could not be read or drafted for in this
-pass.
+`psw.json` is a copy of `psw`'s live ruleset (id 11739784), read on 2026-12-31,
+without the fields that GitHub assigns, such as `id` and `created_at`.
+It differs from `base.json` in three ways:
+
+- The ruleset is named `main`, not `protect-default-branch`.
+- It requires one status check, `Spellcheck`, from the GitHub Actions app (`integration_id` 15368).
+  The check does not have to run against the latest default branch.
+- Its `pull_request` rule also sets `require_extra_approval_for_unattributed_changes` to `true`,
+  and lists an empty `required_reviewers` and a disabled `dismissal_restriction`.
+
+`apply-all.sh` does not read this file.
+To restore the ruleset after a deletion, `POST` `psw.json` as "Applying a draft" describes, and do not run `apply-all.sh --apply` on `psw`.
+GitHub records no template for `psw`, so the script would apply `base.json`, without the `Spellcheck` requirement, and later report `psw` as `ok`.
 
 ## Applying a draft
 

@@ -44,6 +44,27 @@ plot_code_here()
 
 Note: use `fig-alt` (hyphen) in `.qmd` files.
 
+### Computing the numbers in alt text
+
+Alt text that quotes a result goes stale when the data or the seed changes.
+Compute the text in the chunk that draws the figure, and pass it with `!expr`:
+
+```r
+#| label: fig-penguin-scatter
+#| fig-alt: !expr alt_scatter
+alt_scatter <- sprintf(
+  "Scatter chart of bill length vs. bill depth for %d penguins.",
+  nrow(penguins)
+)
+plot_code_here()
+```
+
+The assignment can come after the option, because knitr evaluates `fig.alt` after the chunk, like every option in its [`eval.after`](https://yihui.org/knitr/options/#package-options) list.
+In knitr 1.53 that list holds `fig.cap`, `fig.scap`, `fig.alt` and `fig.note`, and `knitr::opts_knit$get("eval.after")` prints it.
+A reviewer should not report "object not found" for an option in the list.
+An option outside the list, such as `fig-width`, is evaluated before the chunk, so a variable that it uses must come from an earlier chunk.
+(Rendered to HTML and Word for twelve figures in [cie#181](https://github.com/Morrison-Lab/cie/pull/181).)
+
 ## Adding fig-alt to a static image
 
 A markdown image has no generating code, so the "source code access" advantage in the main skill does not apply.

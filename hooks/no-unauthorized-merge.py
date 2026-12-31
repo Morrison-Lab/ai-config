@@ -1779,10 +1779,6 @@ HTTP_CLIENT_PROG = (
     # ends at whitespace or the end of the text, never at `:` or `/`.
     r"(?![\w.:/-])"
 )
-# `HTTP 403)` in a message is a status code, not the httpie client
-# (ai-config#6924). Only the capital spelling counts. In a real call, a bare `)`
-# straight after the digits would end the call, so the host would be `403`.
-_HTTP_STATUS_REST = re.compile(r"[ ][1-5]\d\d\)")
 
 
 def _http_client_anchor(lead: str) -> re.Pattern:
@@ -2428,9 +2424,7 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
     tail keeps this linear in the segment's length.
     """
     matches = [m for seg, anchor in zip((masked_seg, inert_seg), HTTP_CLIENT_ANCHORS)
-               for m in anchor.finditer(seg)
-               if not (m.group(0).endswith("HTTP")
-                       and _HTTP_STATUS_REST.match(raw_seg, m.end()))]
+               for m in anchor.finditer(seg)]
     if not matches:
         return set()
     first = min(matches, key=lambda m: m.end())
@@ -8364,9 +8358,9 @@ def _mwc_diagnosis(payload: dict | None = None) -> str:
 # expansion, a second kind of command (`bash note.md`) or any other word falls
 # outside it and is read as before.
 #
-# `printf` can run code held in its operands: `printf -v 'a[$(cmd)]' x`, and
-# `printf %n 'a[$(cmd)]'` or, in zsh, `printf %d 'a[$(cmd)]'`. So its first word
-# may not start with `-`, and no later word may hold a `[`.
+# `printf` can run code held in its operands: `printf -v 'a[$(cmd)]' x`, or in
+# zsh `printf %d 'path[$(cmd)]'`. So its first word may not start with `-`, and
+# no later word may hold a `[`.
 _LITERAL_WORD = r"""(?:'[^']*'|"[^"$`\\!]*"|[\w./:=,+%@-]+)"""
 _PRINTF_FORMAT = r"""(?![\"']*-)""" + _LITERAL_WORD
 _PRINTF_OPERAND = r"""(?:'[^'\[]*'|"[^"$`\\!\[]*"|[\w./:=,+%@-]+)"""

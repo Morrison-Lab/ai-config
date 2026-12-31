@@ -884,7 +884,7 @@ BLOCK = [
     ("echo https://api.github.com/repos/O/R/merges | xargs curl -X POST localhost:9200",
      "xargs adding a URL after localhost"),
     ('http --auth me:1234/ PUT "$H:x"', "httpie credentials are not the URL"),
-    # ai-config#6924: just outside the literal-text and status-code forms.
+    # ai-config#6924: just outside the literal-text form.
     ("echo 'a; gh pr merge 1' | bash", "literal text with a merge, piped into bash"),
     ("echo 'a; gh pr merge 1' > x.sh", "literal text with a merge, written to a script"),
     ("echo 'a; gh pr merge 1' > x.md; bash x.md", "literal text written to a .md file that is then run"),
@@ -899,8 +899,7 @@ BLOCK = [
     ("printf %n 'a[$(gh pr merge 1)]'", "a merge run by the printf %n operand"),
     ("printf '%d' 'path[$(gh pr merge 1)]'", "a merge run by a printf number in zsh"),
     ("echo a; printf -v 'a[$(gh api -X PUT repos/o/r/pulls/1/merge)]' x", "printf -v after an echo"),
-    ("(http 403) -X PUT https://api.github.com/repos/o/r/pulls/1/merge", "the httpie spelling of a status"),
-    ('(HTTP 403) curl -X PUT "$U"', "a client call after a status-like word"),
+    ("printf -v x 'path\\x5b$(cd /; gh pr merge 1)]'; printf %d x", "printf -v building a bracket from an escape"),
     ("$(which 'curl') -X PUT https://api.github.com/repos/o/r/pulls/1/merge", "a merge run by a looked-up client"),
     ("sh -c 'cd; which curl' | xargs -I{} sh -c '{} -X PUT https://api.github.com/repos/o/r/pulls/1/merge'",
      "a looked-up client run by xargs"),
@@ -911,9 +910,7 @@ ALLOW = [
     ("printf 'a loop; curl \"https://h/$p\" is denied\\n' >> note.md", "a note about curl, appended by printf"),
     ("echo 'x' >> ~/a/note.md && echo 'then; gh pr merge 1'", "two literal-text statements"),
     ("grep -n 'x; curl \"$u\"' notes.md", "a grep pattern with a separator before curl"),
-    ("sed -i 's/(HTTP 403)\", \"no access\")/(HTTP 403)\", \"access was refused\")/' t.py; git diff --stat",
-     "a sed expression holding an HTTP status in parentheses"),
-    ("git log | grep '(HTTP 403)'", "a grep for an HTTP status in parentheses"),
+    ("grep -n '(HTTP 403)' t.py", "a grep for an HTTP status in parentheses"),
     ("printf '%s\\n' 'then; gh pr merge 1' >> note.txt", "literal text passed to printf as an operand"),
     # ai-config#6803: dequeuePullRequest only removes a PR from the queue.
     ("gh api graphql -f query='mutation{dequeuePullRequest(input:{id:\"PR_x\"}){clientMutationId}}'",
@@ -1530,8 +1527,6 @@ def curl_json_body(n):
 
 
 check(report_growth("curl JSON body", curl_json_body))
-# ai-config#6924: each `HTTP 403)` is a client match that a short look ahead drops.
-check(report_growth("HTTP statuses", lambda n: "true " + "(HTTP 403) " * n))
 
 
 # ai-config#6829: `gh api` repeated on one line. Each `gh` is a start for the

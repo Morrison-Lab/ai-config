@@ -2278,6 +2278,12 @@ On a transcript, check each removal of a folder or worktree against the session'
 Report a removal that took it away, and any work in the container that was not pushed by then.
 `hooks/no-remove-working-folder.py` denies the forms it can read, and not `find -delete`, `xargs rm`, or a script ([ai-config#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)).
 
+## A session that skipped the shared rules
+
+When you review a session's transcript or its report, check that it read ai-config's `AGENTS.md` in full before its first change.
+Flag a session that saw the refusal of `hooks/read-agents-md-first.py` and went on without the read, since the hook lets the second call through.
+See [`read-canonical-doc-before-starting`](../../shared/workflow/read-canonical-doc-before-starting.md#read-the-shared-rules-before-the-first-step).
+
 ## Link to a comment, review, run or job
 
 Open each such link that a pull request body or the diff adds, and flag one that returns nothing or shows something other than what the text says.

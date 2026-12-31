@@ -41,11 +41,18 @@ The Jules reviewer's own misfires live in [`jules-review.md`](jules-review.md).
   **Don't:** read a `workflow_run` run listed under `main` as `main`'s status, or a red one there as a pre-existing failure.
   (Morrison-Lab/mln `check-site.yml`, 2026-09-28: every run showed `main`, whichever PR's preview build had triggered it.)
   **Do:** for an `Annotation gate` run, read the `GATE_HEAD_SHA` and `GATE_RUN_ID` lines in its job log before blaming the commit it is listed under.
-  In a cloud session fetch that log with `mcp__github__get_job_logs` (`return_content: true`): `gh api .../actions/jobs/<id>/logs` redirects to a `*.blob.core.windows.net` URL the agent proxy answers with `Forbidden`.
+  In a cloud session fetch that log with `gh api .../actions/jobs/<id>/logs` where `gh` is installed (it worked on 2026-12-31),
+  or else with `mcp__github__get_job_logs` (`return_content: true`).
   (2nd occurrence, [Morrison-Lab/lds#1516](https://github.com/Morrison-Lab/lds/pull/1516), 2026-10-28: gate run 40783835248, listed under merge commit `812c98c2`, failed on `Cache save failed`, but its log read `GATE_HEAD_SHA: 0083336c`, a `pull_request` run on another PR's branch.)
   **Do:** for `check-equation-renders` in `Morrison-Lab/lds` and `Morrison-Lab/macros`, which runs as `workflow_run` and whose check run carries `main`'s SHA rather than the PR head, read the gate job's `RUN_ID` env var and match it to the preview-build run for the PR head, to learn which preview it rendered.
   **Don't:** treat an equation-render result as belonging to the PR head because it is listed on the PR.
   (Reported from [Morrison-Lab/lds#1534](https://github.com/Morrison-Lab/lds/pull/1534), 2026-10-29.)
+- **A cloud session may be unable to download an Actions artifact.**
+  GitHub answers the download with a `*.blob.core.windows.net` address, which the session's proxy can refuse
+  (2026-11-10 and 2026-12-31, [gha#1813](https://github.com/Morrison-Lab/gha/issues/1813)).
+  **Do:** say so at once, read the job log or the check-run annotations (annotations need `gh api`) when they hold the fact,
+  and otherwise ask the coordinator in the same turn to route the read to a session on a self-hosted runner.
+  **Don't:** schedule a retry, or hand the read to Ezra.
 - **`${{ env.PATH }}` evaluates to an empty string in step `env:` context.**
   Setting `env: PATH: ${{ github.workspace }}/bin:${{ env.PATH }}` in Actions step context overwrites `PATH` with only that directory (dropping `/usr/bin`, `/bin`, etc.), causing `command not found` (exit code 127).
   Use `echo "${GITHUB_WORKSPACE}/bin" >> "$GITHUB_PATH"` in a setup step to

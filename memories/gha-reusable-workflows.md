@@ -161,7 +161,8 @@ Generic Actions-authoring material stays there.
   Cross-check with `mcp__github__actions_get` (`method: "get_workflow_job"` --- confirmed in the live schema alongside `get_workflow_run`) for the per-step `conclusion` breakdown to know which step actually failed and roughly where in the log to look. (ai-config#403.)
 - **`get_job_logs` hard-caps the returned content at 5,000 lines regardless of `tail_lines`** --- a `tail_lines: 100000` request on a 14,503-line job log still returns only the last 5,000 lines.
   The result's `original_length` field reports the full line count, so compute the offset: returned line `i` (0-based) is full-log line `original_length - 5000 + i + 1`.
-  There's no way to fetch the head through this tool, and the REST fallback (`/actions/jobs/{id}/logs`) needs `api.github.com`, which the agent proxy blocks in these sessions.
+  There's no way to fetch the head through this tool.
+  Where `gh` is installed, `gh api repos/<owner>/<repo>/actions/jobs/<id>/logs` returns the whole log (it worked in cloud sessions on 2026-12-31).
   A GitHub UI deep link `#step:N:L` means line `L` counted *within step N* (step N's first log line is 1), so locating it in the tail needs the step's start line --- estimable from the earlier steps' typical output volume when the head is unfetchable, and worth cross-checking against whether a plausible warning/error actually sits at the computed spot. (rme#1047: located a docx TeX-math warning this way at `#step:10:8366` of a truncated publish log.)
 - **`claude-review` failing with "Skipping action due to workflow validation… must have identical content to the default branch" is NOT always the documented self-mod-skip or stale-`@v1`-tag drift.**
   Before assuming either, verify: diff the PR branch's own workflow files against current `origin/main` (`git diff origin/<branch> origin/main -- .github/workflows/`) --- if that's empty, the branch has zero drift and neither known cause applies.

@@ -49,9 +49,8 @@ UTF8_MODE = re.compile(r"""
     \bPYTHONUTF8\W+1\b       # the variable, set in Bash or PowerShell
     | -X\s*utf8(?!=0)        # the option, unless it turns the mode off
     """, re.X)
-# Up to the last `-c` or `<<`, or all of a command that shows neither. The last one,
-# so that a second Python keeps its own `-X utf8`.
-BEFORE_CODE = re.compile(r".*(?=\s-[A-Za-z]*c\b|<<)|.*", re.S)
+# What the shell can drop from code as it is typed: escapes, quotes and white space.
+DROPPED = re.compile(r"[\\\"'`\s]")
 MESSAGE = (
     "Refused: this inline Python opens a text file with no `encoding=`:\n\n    {line}\n\n"
     "On Windows, Python before 3.15 then reads and writes cp1252, so UTF-8 text comes back "
@@ -105,11 +104,16 @@ def first_problem(code, checker):
                  if found.call_kind not in checker.DIFF_ONLY_KINDS), None)
 
 
+def text_before(command, code):
+    """COMMAND up to CODE, found by the characters the shell keeps; all of it if CODE is not there."""
+    kept = [spot for spot, char in enumerate(command) if not DROPPED.match(char)]
+    start = "".join(command[spot] for spot in kept).find(DROPPED.sub("", code))
+    return command if start < 0 else command[:kept[start]]
+
+
 def is_excused(command, code):
     """True when COMMAND names the override or UTF-8 mode before CODE starts."""
-    before, found, _after = command.partition(code)
-    if not found:  # the shell removes escapes and tabs, so CODE can differ from the text
-        before = BEFORE_CODE.match(command).group()
+    before = text_before(command, code)
     return OVERRIDE.search(before) or UTF8_MODE.search(before)
 
 
@@ -121,7 +125,7 @@ def find_problem(tool, command):
         __file__, os.path.join("..", "scripts", "check-text-encoding.py"), "_text_encoding", required=True)
     return next(filter(None, (first_problem(code, checker)
                               for code in inline_scripts(tool, command, feeds)
-                              if not is_excused(command, code))), None)
+                              if code.strip() and not is_excused(command, code))), None)
 
 
 def main():

@@ -12710,7 +12710,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
           not ok and issues and "cap" in issues[0])
 
     # ai-config#7910: past the cap, the workflow folder's tree ids decide.
-    def capped_drift(trees, pr_files, in_payload=None, last="z.md"):
+    def capped_drift(trees, pr_files, in_payload=None, last="z.md", pr_patch="@@ -1 +1 @@\n+See @fig-x."):
         compare = {"ahead_by": 9, "merge_base_commit": {"sha": "mb"},
                    "files": [{"filename": f"f{i}.md"}
                              for i in range(checker.COMPARE_FILE_CAP - 1)] + [{"filename": last}]}
@@ -12732,9 +12732,12 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
                                    {"path": ".github/x", "type": "dir", "sha": "other"}])
             if path.endswith("/pulls/7/files") and pr_files is None:
                 raise RuntimeError("HTTP 502")
+            if path.endswith("/pulls/7/files") and "patch" in cmd[-1]:
+                return "\n".join(json.dumps({"filename": f.split("\t")[0], "changes": 1,
+                                             "patch": pr_patch}) for f in pr_files)
             if path.endswith("/pulls/7/files"):
                 return "\n".join(pr_files)
-            raise AssertionError(path)
+            raise RuntimeError(f"HTTP 404 {path}")
 
         with patch.object(checker, "fetch", side_effect=fake_fetch), \
                 patch.object(checker, "shared_file_notes", return_value=[]), \
@@ -12749,7 +12752,8 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
             ("a changed workflow folder", {"mb": "t1", "main": "t2"}, ["a.yml"], "workflows"),
             ("an unreadable merge base", {"main": "t1"}, ["a.yml"], "workflows"),
             ("an unreadable base branch", {"mb": "t1"}, ["a.yml"], "workflows"),
-            ("a PR that changes a page", same, ["a.yml", "b.qmd"], "cross-reference"),
+            ("a PR that cites an id, with unreadable trees", same, ["a.yml", "b.qmd"],
+             "cross-reference"),
             ("a PR that renames a page", same, ["b.txt\tb.qmd"], "cross-reference"),
             ("an unreadable PR file list", same, None, "cross-reference"),
             ("an empty PR file list", same, [], "cross-reference"),

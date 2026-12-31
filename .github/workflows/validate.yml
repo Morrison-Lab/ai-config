@@ -365,6 +365,10 @@ jobs:
         # gha#3230: the gate fails when one side of a merge renames a
         # cross-reference id that the other side newly cites.
         run: python3 scripts/test_crossref_drift.py
+      - name: Run unlisted-sources tests
+        # ai-config#7917: a pull request that edits a page stayed blocked once
+        # main had moved by 300 files, since a renamed id could be unlisted.
+        run: python3 scripts/test_unlisted_sources.py
       - name: Run verdict-scan parity tool tests
         run: python3 scripts/test_check_verdict_scan_parity.py
       - name: Run check-user-quote tests

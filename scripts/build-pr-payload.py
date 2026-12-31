@@ -64,6 +64,7 @@ import copied_check_runs  # noqa: E402
 import crossref_drift  # noqa: E402
 import preview_deploy  # noqa: E402
 from ci_scripts import workflow_entries  # noqa: E402
+from unlisted_sources import unlisted_sources  # noqa: E402
 from workflows_tree import workflows_unchanged  # noqa: E402
 
 USER_AGENT = "ai-config-build-pr-payload"
@@ -710,6 +711,16 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str, mwr: bool = False
              **({"patch": f.get("patch")} if crossref_drift.is_source(f.get("filename")) else {})}
             for f in (files_raw if isinstance(files_raw, list) else [])
             if isinstance(f, dict)]
+        # Past the cap, a page whose id the base renamed may be missing from the
+        # comparison (ai-config#7917). Without this key the checker blocks.
+        if (payload["base_compare"].get("workflows_unchanged")
+                and crossref_drift.may_clash(crossref_drift.id_changes(payload["pr_files"]))):
+            try:
+                payload["base_compare"]["unlisted_sources"] = unlisted_sources(
+                    compare, owner_repo, base_ref, lambda path: rest_get(f"/{path}", token))
+            except Exception as exc:  # noqa: BLE001
+                print(f"warning: could not read the pages past the comparison's cap ({exc})",
+                      file=sys.stderr)
     if mwr:  # one read per workflow file, which only `--mwr` needs
         payload["ci_workflows"] = fetch_ci_workflows(owner_repo, pr_raw["base"]["sha"], token)
     payload["merge_blockers"] = fetch_merge_blockers(owner_repo, pr_number, token)

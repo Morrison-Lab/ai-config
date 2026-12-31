@@ -140,7 +140,8 @@ from unviewed_figures import unviewed_statement  # noqa: E402
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
 from review_claims import Comment, open_claims  # noqa: E402
 from same_issue_prs import same_issue_notes, unread_note  # noqa: E402
-from crossref_drift import base_clashes, id_changes, is_source  # noqa: E402
+from crossref_drift import base_clashes, id_changes, is_source, may_clash  # noqa: E402
+from unlisted_sources import unlisted_sources  # noqa: E402
 from workflows_tree import workflows_unchanged  # noqa: E402
 from review_payload import (  # noqa: E402
     extract_structured_review,
@@ -2030,32 +2031,44 @@ def crossref_drift_issues(pr, base_entries: List[dict]) -> List[str]:
     return issues
 
 
-def capped_drift_issue(pr, data: dict, quoted_base: str) -> Optional[str]:
-    """Why a comparison cut off at COMPARE_FILE_CAP files must block, or None.
+def capped_drift(pr, data: dict, quoted_base: str) -> Tuple[Optional[str], List[dict]]:
+    """Why a comparison cut off at COMPARE_FILE_CAP files must block, or None,
+    and the changed source pages it left out.
 
     Two things can hide past the cap: a workflow change, which the tree ids of
-    `.github/workflows` rule out, and a renamed cross-reference id, which
-    matters only to a PR that changes a file with cross-references
-    (ai-config#7910).
+    `.github/workflows` rule out (ai-config#7910), and a renamed cross-reference
+    id. The id matters only to a PR that touches one, and the pages the
+    comparison left out are then read from the two git trees (ai-config#7917).
     """
+    def get_json(path: str) -> Any:
+        return json.loads(fetch(["gh", "api", path]))
+
     same = data.get("workflows_unchanged")
     if same is None and _FETCHER is None:
         try:
-            same = workflows_unchanged(data, pr.repo, quoted_base,
-                                       lambda path: json.loads(fetch(["gh", "api", path])))
+            same = workflows_unchanged(data, pr.repo, quoted_base, get_json)
         except (RuntimeError, ValueError):
             same = False
     if same is not True:
-        return f"so a {WORKFLOW_DIR} change cannot be ruled out"
+        return f"so a {WORKFLOW_DIR} change cannot be ruled out", []
+    unknown = "so a renamed cross-reference id that this PR cites cannot be ruled out"
     try:
         changed = pr_file_entries(pr)
-    except (RuntimeError, PayloadError):
-        changed = []
-    if (not changed or len(changed) >= PR_FILES_CAP
-            or any(is_source(n) for names in changed for n in names)):
-        return ("so a renamed cross-reference id that this PR cites cannot be "
-                "ruled out")
-    return None
+        if not any(is_source(n) for names in changed for n in names):
+            # An empty or cut-off list could hide a page.
+            return (None if 0 < len(changed) < PR_FILES_CAP else unknown), []
+        # A page that lost its source suffix leaves no patch that id_changes reads.
+        if (len(changed) >= PR_FILES_CAP
+                or any(is_source(names[-1]) and not is_source(names[0]) for names in changed)):
+            return unknown, []
+        if not may_clash(id_changes(pr_file_patches(pr))):
+            return None, []
+        if _FETCHER is None:
+            return None, unlisted_sources(data, pr.repo, quoted_base, get_json)
+    except (RuntimeError, PayloadError, ValueError) as exc:
+        return f"{unknown} ({exc})", []
+    recorded = data.get("unlisted_sources")
+    return (None, recorded) if isinstance(recorded, list) else (unknown, [])
 
 
 def check_base_drift(pr) -> Tuple[bool, List[str]]:
@@ -2078,7 +2091,7 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
     not have run on this PR (`new_workflow_skips`, ai-config#7049).
 
     A cross-reference id that one side renamed and the other cites blocks too
-    (`crossref_drift_issues`, gha#3230). `capped_drift_issue` decides when the
+    (`crossref_drift_issues`, gha#3230). `capped_drift` decides when the
     comparison is too long to list every file.
     """
     if pr.state and pr.state != "OPEN":
@@ -2129,7 +2142,8 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
         gates = [g for g in gates if g not in skipped]
     if not gates:
         if len(files) >= COMPARE_FILE_CAP:
-            capped = capped_drift_issue(pr, data, quoted)
+            capped, unlisted = capped_drift(pr, data, quoted)
+            entries += unlisted
             if capped:
                 return False, [
                     f"{base} gained {behind} commit(s) since this head's merge base "

@@ -128,6 +128,11 @@ def id_changes(entries: List[dict]) -> IdChanges:
     return IdChanges(after.keys() - before.keys(), before.keys() - after.keys(), cited, unread, landed)
 
 
+def may_clash(mine: IdChanges) -> bool:
+    """False when the diff touches no id, so that nothing the base did can clash with it."""
+    return bool(mine.landed or mine.removed or mine.cited or mine.unread)
+
+
 def base_clashes(theirs: IdChanges, mine: IdChanges, base: str) -> List[str]:
     """One sentence for each kind of clash between the base's changes and the pull request's."""
     # Two moves of one div to the same file are the same edit, so they define it once.

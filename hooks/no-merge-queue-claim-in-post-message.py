@@ -43,7 +43,7 @@ REASON = (
     "(ai-config#5754, 2026-11-17: lds#2687 and lds#2685 both told Ezra this while the PR "
     "waited for his mwc line).\n"
     "Say what is true instead: the final head was sent on, and it waits on a merge in the "
-    "runner. Set ALLOW_MERGE_QUEUE_CLAIM=1 only when a queue or auto-merge really exists."
+    "runner."
 )
 
 

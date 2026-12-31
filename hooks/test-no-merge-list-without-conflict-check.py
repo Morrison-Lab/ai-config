@@ -194,11 +194,104 @@ CASES = [
     ("a merge order with one PR per repo passes",
      "### MERGE ORDER\n\n1. csci201#126\n2. ifp#17\n", (), False, {}),
     ("a bare number may be of either repo", "Merge list: lds#12 then #13.", (), True, {}),
+    # ai-config#6364: the edges in reading a command, left after ai-config#6359.
+    ("an exit 1 from a later part of the command does not count", TWO_READY,
+     (call("c1", "git merge-tree --write-tree origin/a origin/b && false"),
+      result("c1", "Exit code 1\nabc123\nCONFLICT (content): Merge conflict in a.md", error=True)), True, {}),
+    ("a merge-tree with a redirect still counts", TWO_READY,
+     (call("c1", "git merge-tree --write-tree origin/a origin/b 2>&1\n"),
+      result("c1", "Exit code 1\nabc123\nCONFLICT (content): Merge conflict in a.md", error=True)), False, {}),
+    ("a --help run does not count", TWO_READY,
+     (call("c1", "python3 scripts/pr-overlap.py -R Morrison-Lab/ai-config --help"), result("c1")), True, {}),
+    ("a run through uv counts", TWO_READY,
+     (call("c1", "uv run scripts/pr-overlap.py -R Morrison-Lab/ai-config"), result("c1")), False, {}),
+    ("an exit 1 from a comparison continued over two lines counts", TWO_READY,
+     (call("c1", "python3 scripts/pr-overlap.py -R Morrison-Lab/ai-config \\\n  --strict"),
+      result("c1", "Exit code 1\nCollisions: ai-config#6342 x ai-config#6344 share a.md", error=True)),
+     False, {}),
+    ("a --help on a continued line does not count", TWO_READY,
+     (call("c1", "python3 scripts/pr-overlap.py -R Morrison-Lab/ai-config \\\n  --help"), result("c1")),
+     True, {}),
+    ("a repository named on a continued line counts", TWO_READY,
+     (call("c1", "python3 scripts/pr-overlap.py \\\n  -R Morrison-Lab/ai-config"), result("c1")), False, {}),
+    ("an exit 1 from a part before && does not count", TWO_READY,
+     (call("c1", "git diff --quiet && git merge-tree --write-tree origin/a origin/b"),
+      result("c1", "Exit code 1", error=True)), True, {}),
+    ("an exit 1 from a part before && on the line above does not count", TWO_READY,
+     (call("c1", "git diff --quiet &&\n  git merge-tree --write-tree origin/a origin/b"),
+      result("c1", "Exit code 1", error=True)), True, {}),
+    ("a run through uv with an option value counts", TWO_READY,
+     (call("c1", "uv run --with pyyaml scripts/pr-overlap.py -R Morrison-Lab/ai-config"), result("c1")),
+     False, {}),
+    ("a compile of the script does not count", TWO_READY,
+     (call("c1", "python3 -m py_compile scripts/pr-overlap.py -R Morrison-Lab/ai-config"), result("c1")),
+     True, {}),
+    ("a help flag before the script does not count", TWO_READY,
+     (call("c1", "uv run --help scripts/pr-overlap.py -R Morrison-Lab/ai-config"), result("c1")), True, {}),
+    ("a merge-tree --help with two heads does not count", TWO_READY,
+     (call("c1", "git merge-tree --write-tree origin/a origin/b --help"), result("c1")), True, {}),
+    ("an exit 1 after a single & does not count", TWO_READY,
+     (call("c1", "git merge-tree --write-tree origin/a origin/b & false"),
+      result("c1", "Exit code 1", error=True)), True, {}),
 ]
+
+
+ALERT = "> [!IMPORTANT]\n> Merge order: #6342, then this PR.\n\nWhat changes.\n"
+READY_SENTENCES = "ai-config#6342 is ready for merge, and ai-config#6344 is ready for merge too."
+COMMENT = "mcp__github__add_issue_comment"
+# ai-config#6361: (name, tool, input, records, want a denial)
+GITHUB_CASES = [
+    ("an MCP comment with a merge list denies", COMMENT, {"body": TWO_READY}, (), True),
+    ("an MCP comment after an overlap run passes", COMMENT, {"body": TWO_READY}, OVERLAP, False),
+    ("an alert in a new PR body denies", "mcp__github__create_pull_request", {"body": ALERT}, (), True),
+    ("a merge order in an issue's own text passes", "mcp__github__issue_write", {"body": TWO_READY}, (), False),
+    ("ready sentences on GitHub are no list", COMMENT, {"body": READY_SENTENCES}, (), False),
+    ("list items that call PRs ready on GitHub deny", COMMENT,
+     {"body": "Status:\n\n1. ai-config#6342 is ready for merge.\n2. ai-config#6344 is ready for merge."}, (), True),
+    ("a ready list item for this PR counts", COMMENT,
+     {"body": "Status:\n\n1. ai-config#6342 is ready for merge.\n2. This PR is ready for merge."}, (), True),
+    ("a second PR noted in one ready list item is not listed", COMMENT,
+     {"body": "1. ai-config#6342 is ready for merge (supersedes ai-config#6300)."}, (), False),
+    ("an ordinary quotation on GitHub passes", COMMENT,
+     {"body": "> Merge order: #6342, then #6344.\n\nDone."}, (), False),
+    ("gh pr comment --body denies", "Bash",
+     {"command": "gh pr comment 6344 -R o/r --body 'Merge order: #6342, then #6344.'"}, (), True),
+    ("gh api PATCH of a PR body from a file denies", "Bash",
+     {"command": "gh api -X PATCH repos/o/r/pulls/6344 -F body=@{file}"}, (), True),
+    ("the leading override passes", "Bash",
+     {"command": "ALLOW_MERGE_LIST_WITHOUT_CONFLICT_CHECK=1 gh pr comment 1 --body 'Merge order: #2, then #3.'"},
+     (), False),
+    ("a command that posts nothing passes", "Bash", {"command": "echo 'Merge order: #2, then #3.'"}, (), False),
+]
+
+
+def run_github(tool, tool_input, records):
+    path = transcript(user("post it"), *records)
+    with tempfile.TemporaryDirectory() as folder:
+        body = os.path.join(folder, "body.md")
+        with open(body, "w", encoding="utf-8") as fh:
+            fh.write(ALERT)
+        if "command" in tool_input:
+            command = tool_input["command"].replace("{file}", body.replace(os.sep, "/"))
+            tool_input = {"command": command}
+        try:
+            p = subprocess.run([sys.executable, HOOK], input=json.dumps(
+                {"tool_name": tool, "tool_input": tool_input, "transcript_path": path}),
+                capture_output=True, encoding="utf-8", errors="replace", timeout=20)
+        finally:
+            os.unlink(path)
+    assert p.returncode == 0, p.stderr
+    out = json.loads(p.stdout)["hookSpecificOutput"] if p.stdout.strip() else {}
+    return out.get("permissionDecision") == "deny", out.get("permissionDecisionReason", "")
 
 
 def main():
     failed = 0
+    for name, tool, tool_input, records, want in GITHUB_CASES:
+        got, reason = run_github(tool, tool_input, records)
+        if got != want or (ALERT in tool_input.values() and "this PR" not in reason):
+            failed += 1
+            print(f"FAIL: {name}: denied={got}, want {want}: {reason[:200]}")
     for name, text, records, want, kw in CASES:
         got, _ = run(text, records, **kw)
         if got != want:
@@ -231,7 +324,7 @@ def main():
         if p.returncode != 0 or got_deny != want_deny or got_notice != want_notice:
             failed += 1
             print(f"FAIL: {name}: {p.stdout!r} {p.stderr!r}")
-    total = len(CASES) + 6
+    total = len(CASES) + len(GITHUB_CASES) + 6
     print(f"{total - failed}/{total} passed")
     return 1 if failed else 0
 

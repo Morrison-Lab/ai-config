@@ -978,6 +978,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unlinked-page-content-claim.py",
+            "timeout": 10,
+            "script": "no-unlinked-page-content-claim.py",
+            "why": "ai-config#5626: on 2026-11-13 the coordinator told Ezra that 'Midterm 2's sheet already has an exp/log table', repeated from a thread's report with no link and without reading the page, whose table has another title. DENIES a post or relay (reply, post_message, update_message, edit_message, message_coordinator, message_thread) whose paragraph or list item says what a named page or document says, lists, has or lacks, with no URL or file link in it. A link to a project message does not count; an attached file does. Questions, conditions and fenced code are ignored. ALLOW_UNLINKED_PAGE_CLAIM=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unlinked-ci-job-mention.py",
             "timeout": 10,
             "script": "no-unlinked-ci-job-mention.py",
@@ -1227,13 +1234,6 @@
             "timeout": 10,
             "script": "no-single-computer-blocker.py",
             "why": "Ezra, 2026-12-04, \"cai: when one computer is unavailable try another\". A thread requested Remote Control on the MacBook with the app closed and waited while cf463-02 was online. Blocks (deny) a hearthbot reply, relay or card that says a device is offline, closed or unreachable and that work waits on it, unless this session's transcript shows start_remote_control aimed at two different devices; points at list_devices and cf463-02. See shared/workflow/lab-operating-rules.md. Fails open on any parse trouble, including a missing transcript."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-merge-list-without-conflict-check.py",
-            "timeout": 10,
-            "script": "no-merge-list-without-conflict-check.py",
-            "why": "Ezra, 2026-12-02: before listing a PR as ready for merge, check its conflicts with the PRs merging ahead of it (shared/workflow/surface-merge-order.md, ai-config#6330). no-unfetched-pr-state-claim.py checks each PR's own mergeable state, which compares it with main only. (More: hook-notes.json.)"
           },
           {
             "type": "command",
@@ -1690,6 +1690,18 @@
             "timeout": 10,
             "script": "no-plaintext-secret-storage.py",
             "why": "Ezra, 2026-12-17, after a thread told him to put a Gemini API key in ~/.zshrc: \"why didn't you give me a more secure way to save it\". Denies a message, decision card or GitHub comment that tells the user to keep a secret in a plain-text dotfile (~/.zshrc, ~/.bashrc, ~/.profile, .env, config.fish) without naming a keychain or password manager, and a Bash command that writes a secret-named assignment into such a file unless the value is read from a keychain. Override in Bash: ALLOW_PLAINTEXT_SECRET=1. Fails open on parse trouble. shared/workflow/store-secrets-in-keychain.md."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__hearthbot__.*|mcp__github__add_issue_comment|mcp__github__update_issue_comment|mcp__github__add_reply_to_pull_request_comment|mcp__github__add_comment_to_pending_review|mcp__github__pull_request_review_write|mcp__github__create_pull_request|mcp__github__update_pull_request|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-merge-list-without-conflict-check.py",
+            "timeout": 10,
+            "script": "no-merge-list-without-conflict-check.py",
+            "why": "Ezra, 2026-12-02: before listing a PR as ready for merge, check its conflicts with the PRs merging ahead of it (shared/workflow/surface-merge-order.md, ai-config#6330). no-unfetched-pr-state-claim.py checks each PR's own mergeable state, which compares it with main only. (More: hook-notes.json.)"
           }
         ]
       },

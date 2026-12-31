@@ -7,4 +7,3 @@ Add
 See shared/workflow/ask-it-yourself-first.md.
 If the matched words are not a correction of you, answer No and give that reason.
 A post that only reports work under way passes as `update_type: progress`.
-{override}=1 overrides.

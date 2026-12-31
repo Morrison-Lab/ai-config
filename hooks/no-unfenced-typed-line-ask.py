@@ -104,7 +104,7 @@ REASON = (
     "in a fenced code block: {line!r}. Ezra, 2026-11-15: \"always give me the line with a copy "
     "button\". The app shows a copy button only on a fenced code block, so put each line he must "
     "type on its own, alone in a ``` block, and keep the sentence around it plain. "
-    "shared/workflow/lab-operating-rules.md; ai-config#5667. ALLOW_UNFENCED_TYPED_LINE=1 overrides."
+    "shared/workflow/lab-operating-rules.md; ai-config#5667."
 )
 
 

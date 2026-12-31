@@ -570,7 +570,7 @@ Report one as content, per [`strict-merge-policy`](../../shared/workflow/strict-
 ## Dependency bumps held for a merge word
 
 On a transcript, report, PR comment or decision card about a PR whose every change is infra or a dependency bump (a submodule pointer, a lockfile or toolchain pin, a GitHub Actions version, a vendored extension), or a filter-list change in a root `_quarto*.yml`, check that the agent merged it under the standing infra grant once fully clean.
-Report an ask for the user's merge word or a typed merge line, a "waiting on you" status for one, and a merge of a PR that also edits a dependency manifest (`DESCRIPTION`, `package.json`, `requirements.txt`) or `.gitmodules` without the user's word.
+Report an ask for the user's merge word or a typed merge line, a "waiting on you" or "ready for you to review and merge" status for one, a review hold that a brief added without the user's words, and a merge of a PR that also edits a dependency manifest (`DESCRIPTION`, `package.json`, `requirements.txt`) or `.gitmodules` without the user's word.
 `hooks/no-unauthorized-merge.py` (`submodule_bump_applies`, `quarto_filters_applies` and the lockfile entries of `INFRA_PATH_PATTERNS`) passes these merges, and `hooks/no-mwc-ask-for-infra-pr.py` denies some of the asks.
 Report what they missed.
 See [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant) ([ai-config#6642](https://github.com/Morrison-Lab/ai-config/issues/6642)).
@@ -691,6 +691,14 @@ Ezra, 2026-12-21: "never do this again", on a hook made warn-only by copying the
 A new warn-only hook with no `Why not deny:` line is caught by `scripts/check-hook-deny-default.py`;
 read the rest yourself, since a copied choice is not visible in a diff.
 See [`hook-deny-default`](../../shared/workflow/hook-deny-default.md).
+
+## Refusals that name the way around them
+
+On a diff that adds or edits a hook's refusal message, check who can use any override that it names.
+Flag one that only the user can set, unless the message says so, and one offered with no condition ("to do it anyway, prefix ...").
+Look hardest at a hook that watches Bash and other tools but reads its override only from `os.environ`: a prefix on the command never reaches it, and `scripts/check-hook-override-text.py` does not check it.
+Read the hook yourself rather than report that check's output.
+See [`hook-deny-default`](../../shared/workflow/hook-deny-default.md#name-the-fix-not-the-override).
 
 ## Tests that Windows cannot run
 
@@ -1313,6 +1321,15 @@ Report an open question he is asked to answer that is described without the word
 Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR") passes all of them, and `warn-bare-forge-reference.py` only warns.
 See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6331](https://github.com/Morrison-Lab/ai-config/issues/6331)).
 
+## A page's content reported without reading the page
+
+On a transcript, reply, project-chat post or relay, find each statement of what a page or document says, lists, has or lacks.
+Report it when the message does not link that page, or when the session never opened the page and only repeats another session's report.
+Open the page and report wording that does not match it, such as a table given another title.
+`hooks/no-unlinked-page-content-claim.py` matches a page noun followed by a content verb, so these pass it: the claim turned round ("there is a table on the note sheet"), a claim about a "file" or a "section", a page named with no determiner ("README says the input is required"), a claim after a condition word ("when I checked, the page has a table"), and a paragraph whose only link leads to some other page.
+It also passes a paragraph that says "unverified", so report one whose page was one read away.
+See [`check-sources-over-recall`](../../shared/workflow/check-sources-over-recall.md#read-the-page-before-you-repeat-what-it-holds) ([ai-config#5626](https://github.com/Morrison-Lab/ai-config/issues/5626)).
+
 ## Unlinked PR mentions in replies
 
 On a transcript, recap or posted comment, report each PR, MR or issue mention that is not a hyperlink at that place: `PR #N`, `PR N`, `repo#N` or `#N`, in prose or a table, whether or not Ezra must act on it.
@@ -1399,7 +1416,7 @@ See [`stack-prs`](../../skills/stack-prs/SKILL.md) ([ai-config#5605](https://git
 
 ## Merge lists without a cross-PR conflict check
 
-On a transcript, reply or project-chat post that lists two or more PRs of one repository as ready for merge, take each listed PR's head as of the post and run `git merge-tree --write-tree` on each pair in the listed order, and on each head against the base.
+On a transcript, reply, project-chat post, GitHub comment or PR body that lists two or more PRs of one repository as ready for merge, take each listed PR's head as of the post and run `git merge-tree --write-tree` on each pair in the listed order, and on each head against the base.
 Report a PR listed as ready whose head conflicts with a PR listed ahead of it, or with the base, and a PR that shares a file with an earlier one when the list does not name the shared file.
 Run a negative control first: a pair you know conflicts must show a conflict, so a zero is not a detector that never ran (`batch-merge-and-resolve`).
 Ezra, 2026-12-02: before listing a PR as ready for merge, check its conflicts with the PRs merging ahead of it.

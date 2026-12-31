@@ -108,7 +108,7 @@ REASON = (
     "request_access (the site's URL, scope once or site), or update_environment adding the host so he "
     "approves it on a card. Then retry the fetch and report the request and its result. "
     "shared/workflow/standing-habits-from-ezra.md#request-access-to-a-blocked-host. "
-    "ALLOW_BLOCKED_HOST_REPORT=1 only for quoting someone else's words."
+    "A shell command that only quotes someone else's words can take the prefix ALLOW_BLOCKED_HOST_REPORT=1."
 )
 
 

@@ -7016,6 +7016,22 @@ def check_unanswered_review_request(
     ]
 
 
+def _lacks_required_payload(body: str, state: str, login: str) -> bool:
+    """True for an agent's review that states its verdict only in prose (ai-config#4402).
+
+    A bot's login, an agent's report header or the agent disclosure footer
+    marks an agent's review; a person's own review needs no payload. A formal
+    GitHub approval is already machine-readable, and nobody can ask Copilot
+    for the payload, so neither needs one.
+    """
+    identity = _reviewer_identity(body, login)
+    if state == "APPROVED" or identity == "Copilot":
+        return False
+    by_agent = (_is_bot_author(login) or identity not in (login, "unknown")
+                or _AGENT_REPLY_FOOTER_RE.search(body))
+    return bool(by_agent) and extract_structured_review(body) is None
+
+
 def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
     pr_num, sha, repo, review_decision, branch = pr.pr_num, pr.head_sha, pr.repo, pr.review_decision, pr.branch
     global _CI_READ_SHA
@@ -7382,6 +7398,7 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
         unique_authors = set()
         logins_with_markers = set()
         stubs = []
+        without_payload = []
         for item in matching_items:
             # Quorum eligibility is carried from ADMISSION time (item[6]):
             # a non-bot item admitted for supersession only (#2402) must
@@ -7397,6 +7414,9 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
                 if item[4] != "APPROVED" and _is_bare_verdict_stub(item[2]):
                     stubs.append(identity)
                     continue
+                if _lacks_required_payload(item[2], item[4], login):
+                    without_payload.append(identity)
+                    continue
                 unique_authors.add(identity)
                 if identity != login and identity != "unknown":
                     logins_with_markers.add(login)
@@ -7411,6 +7431,12 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
                     "summary, findings or review-data payload, so it is not "
                     "counted as a review. Re-run the review or post a "
                     "self-review with its reasoning (ai-config#3495).")
+            for identity in without_payload:
+                issues.append(
+                    f"The clean verdict from {identity} for SHA {sha[:8]} has no "
+                    "review-data payload, so it is not counted as a review. Re-run "
+                    "the review, or have its author add the payload (ai-config#4402, "
+                    "self-review-verdict-mechanics.md, \"Structured review data\").")
             if len(unique_authors) == 0 and quorum > 0:
                 issues.append(f"No valid clean review found for HEAD SHA {sha[:8]}.")
             elif quorum > 0:
@@ -7501,7 +7527,8 @@ def check_out_of_quota_self_review(pr) -> Tuple[Optional[str], List[str]]:
         f"maintainer, and {problem}. Post the adversarial-reviewer subagent's "
         f"report with a title such as `## Adversarial review at {head[:8]}`, "
         f"Summary and Findings headings, the line `{CLEAN_VERDICT_LINE}`, a "
-        f"`Reviewed-Commit: {head}` line with the full SHA, and the agent "
+        f"`Reviewed-Commit: {head}` line with the full SHA, the review-data "
+        "payload, and the agent "
         "disclosure footer (ai-config#5959)"]
 
 
@@ -7551,7 +7578,11 @@ def _self_review_problem(body: str, login: str, head: str) -> Optional[str]:
     if not verdict:
         return ("no verdict could be read in it; state a clean one as the line "
                 f"`{CLEAN_VERDICT_LINE}` (ai-config#6878)")
-    return None if verdict == "clean" else "its verdict is not clean"
+    if verdict != "clean":
+        return "its verdict is not clean"
+    if _lacks_required_payload(body, "", login):
+        return "it has no review-data payload (ai-config#4402)"
+    return None
 
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:

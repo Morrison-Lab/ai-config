@@ -222,6 +222,7 @@ REFUSED_NON_READERS = [
     ("cp -r $HOME/.claude /tmp/x", "a $HOME copy of ~/.claude"),
     ('cp -r "${HOME}/.claude" /tmp/x', "a quoted ${HOME} copy of ~/.claude"),
     ("cp -r /tmp/x/. $HOME//.claude/", "a copy onto $HOME/.claude spelled with extra slashes"),
+    ("cp -r $HOME/.claude/.. /tmp/x", "a home copy spelled as the parent of $HOME/.claude"),
     # ai-config#6932: just outside the awk match-operator form.
     ("ls /x/.claude; tar cf x.tar ~", "an archive of the home directory"),
     ("ls /x/.claude; awk 'BEGIN {system(\"cp -r ~ /tmp/x\")}'", "awk's system() copying the home directory"),

@@ -9083,13 +9083,15 @@ def _message_heredoc(m) -> str:
 
 
 # `~/.claude` spelled with the variable. A bare `$HOME` is left alone, since
-# harmless commands name it often (`HOME="$HOME" make test`).
-_HOME_CLAUDE = re.compile(r"\$(?:HOME|\{HOME\})/\.claude")
+# harmless commands name it often (`HOME="$HOME" make test`), but not a longer
+# path that leads back to it (`$HOME/.claude/..`).
+_HOME_CLAUDE = re.compile(r"\$(?:HOME|\{HOME\})(/\.claude)?")
 
 
 def _is_claude_ancestor(path: str) -> bool:
     """Whether a path is the home directory or ~/.claude itself."""
-    if _HOME_CLAUDE.fullmatch(_norm_path(path)):
+    m = _HOME_CLAUDE.fullmatch(_norm_path(path))
+    if m and (m.group(1) or ".." in path):
         return True
     if not path or _unresolved(path):
         return False

@@ -6,7 +6,7 @@ cannot be lifted by a prefix on the call: such a call carries no environment.
 Its `ALLOW_<NAME>=1` works only in the environment the session starts with,
 which the user sets. Telling the agent to set it names a way around the check
 that the agent cannot take, and says nothing about how to fix the call.
-On 2026-12-31, 22 such hooks did that (ai-config#5904).
+On 2026-12-31, 23 such hooks did that (ai-config#5904).
 
 Checked: every hook in hooks/hooks.json and hooks/run-all.json that no shell
 tool call starts and that does not run at the end of a turn. (A Stop hook can
@@ -16,7 +16,7 @@ MIN_WORDS words or more, docstrings excluded. A sentence of that text that holds
 `ALLOW_<NAME>=1`, or a placeholder such as `{override}`, is a finding, unless it says
 that the user or person sets or lifts it.
 
-Not seen: an offer with no `=1`, a name joined with `+`, a constant bound any other way
+Not seen: an offer with no `=1`, a constant bound any other way
 than `NAME = "..."` (unless its own name holds "override"), an override not named
 `ALLOW_...`, and a hook that does watch a shell tool but reads its override only
 from the environment. Reviewers cover those.
@@ -70,7 +70,7 @@ def constants(tree: ast.Module) -> dict:
 
 
 def text_of(node: ast.AST, names: dict) -> str:
-    """The text of a string literal, f-string or named constant.
+    """The text of a string literal, f-string, named constant or sum of these.
 
     A name with no known text stays as {name}, and any other expression as {}.
     """
@@ -82,7 +82,14 @@ def text_of(node: ast.AST, names: dict) -> str:
         return text_of(node.value, names)
     if isinstance(node, ast.JoinedStr):
         return "".join(text_of(part, names) for part in node.values)
+    if is_sum(node):
+        return text_of(node.left, names) + text_of(node.right, names)
     return "{}"
+
+
+def is_sum(node: ast.AST) -> bool:
+    """Whether NODE joins two values with +."""
+    return isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add)
 
 
 def docstrings(tree: ast.Module) -> set:
@@ -98,8 +105,11 @@ def message_texts(tree: ast.Module, names: dict) -> list:
     for node in ast.walk(tree):
         if isinstance(node, ast.JoinedStr):
             skip.update(id(part) for part in node.values)
+        elif is_sum(node):
+            skip.update((id(node.left), id(node.right)))
     texts = [text_of(node, names) for node in ast.walk(tree)
-             if isinstance(node, (ast.Constant, ast.JoinedStr)) and id(node) not in skip]
+             if (isinstance(node, (ast.Constant, ast.JoinedStr)) or is_sum(node))
+             and id(node) not in skip]
     return [text for text in texts if len(text.split()) >= MIN_WORDS]
 
 

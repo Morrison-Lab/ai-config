@@ -59,6 +59,8 @@ expect("a function docstring may name it",
 expect("implicit concatenation is one text", run('REASON = ("Link it. "\n    "ALLOW_X=1 overrides.")\n')[0], 1)
 expect("an f-string's constant is filled in",
        run('NAME = "ALLOW_X"\nREASON = f"Link the PR. {NAME}=1 overrides."\n')[0], 1)
+expect("a name joined with + is filled in",
+       run('NAME = "ALLOW_X"\nREASON = "Link the PR. " + NAME + "=1 overrides."\n')[0], 1)
 expect("the user sets it", run('REASON = "Link it. The user can set ALLOW_X=1 for the session."\n')[0], 0)
 for wording in ("Ask the user to set ALLOW_X=1.", "Only the user may set ALLOW_X=1.",
                 "Only the user lifts this, with ALLOW_X=1.",

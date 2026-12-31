@@ -34,7 +34,7 @@ Before it names an override, ask who can use it.
 - **Do:** end with the repair: "If this is a false positive, reword the line."
 - **Don't:** end with "`ALLOW_<NAME>=1` overrides." on a hook that no shell command starts.
 
-On 2026-12-31, 22 hooks told the agent to set a variable that it had no way to set.
+On 2026-12-31, 23 hooks told the agent to set a variable that it had no way to set.
 The idea of keeping the escape out of a failure message comes from [cleat](https://github.com/svetdev/cleat).
 
 ## Decide; do not copy

@@ -30,6 +30,7 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from git_config_env import isolate_test_process  # noqa: E402
+from shell_fixtures import write_fake_exe  # noqa: E402
 
 isolate_test_process()
 
@@ -2493,6 +2494,27 @@ def fingerprint_resolution_cases() -> tuple[int, int]:
     return failures, ran
 
 
+_FAILING_GIT = """\
+#!{python}
+import subprocess, sys
+args = sys.argv[1:]
+data = sys.stdin.buffer.read() if "cat-file" in args else None
+if "merge-base" in args or "eeeeeeee" in " ".join(args) or b"eeeeeeee" in (data or b""):
+    sys.exit(128)
+sys.exit(subprocess.run([{real_git!r}, *args], input=data).returncode)
+"""
+
+
+def _failing_git(directory: str) -> str:
+    """Put a git in `directory` that fails merge-base and any lookup of `eeee...`.
+
+    Return the PATH that finds it, on Windows too (ai-config#5511).
+    """
+    real_git = shutil.which("git")
+    write_fake_exe(directory, "git", _FAILING_GIT.format(python=sys.executable, real_git=real_git))
+    return os.pathsep.join([directory, os.path.dirname(real_git)])
+
+
 def verdict_map_cases() -> tuple[int, int]:
     """Verdicts are keyed by commit, not one slot (ai-config#4006, #4237)."""
     failures = 0
@@ -2612,28 +2634,14 @@ def verdict_map_cases() -> tuple[int, int]:
           PUSH, verdicts((clean, HEAD), (clean, FEATURE), ("Looks fine", FEATURE)),
           True)
     wrap = tempfile.mkdtemp(prefix="npwsr-git-")
-    real_git = shutil.which("git")
-    with open(os.path.join(wrap, "git"), "w", encoding="utf-8") as f:
-        f.write(
-            "#!/bin/sh\n"
-            'case " $* " in\n'
-            '  *" merge-base "*|*eeeeeeee*) exit 128;;\n'
-            '  *" cat-file "*)\n'
-            '    buf=$(cat)\n'
-            '    case "$buf" in *eeeeeeee*) exit 128;; esac\n'
-            f'    printf "%s\\n" "$buf" | exec {real_git} "$@"\n'
-            "    ;;\n"
-            "esac\n"
-            f'exec {real_git} "$@"\n'
-        )
-    os.chmod(os.path.join(wrap, "git"), 0o755)
-    if os.name != "nt":  # a shell-script git stands in for a failing merge-base or cat-file/rev-parse
-        for step, events in (("ancestor", verdicts((clean, FEATURE), (nmw, HEAD), (clean, OTHER_HEAD))),
-                             ("fingerprint", verdicts((clean, FEATURE), (nmw, "e" * 40)))):
-            out = run_hook(f"PATH={wrap}:{os.environ['PATH']} git -C {REPO} push origin feature", events)[1]
-            ok = "verdict check could not run" in str(out.get("hookSpecificOutput"))  # only refusals say it
-            ran, failures = ran + 1, failures + (not ok)
-            print(f"{'PASS' if ok else 'FAIL'}: a git failure in the {step} check defers, and says so")
+    path = _failing_git(wrap)
+    for step, events in (("ancestor", verdicts((clean, FEATURE), (nmw, HEAD), (clean, OTHER_HEAD))),
+                         ("fingerprint", verdicts((clean, FEATURE), (nmw, "e" * 40)))):
+        out = run_hook(f"PATH={shlex.quote(path)} git -C {REPO} push origin feature", events)[1]
+        ok = "verdict check could not run" in str(out.get("hookSpecificOutput"))  # only refusals say it
+        ran, failures = ran + 1, failures + (not ok)
+        print(f"{'PASS' if ok else 'FAIL'}: a git failure in the {step} check defers, and says so"
+              + ("" if ok else f" - {out}"))
     shutil.rmtree(wrap, ignore_errors=True)
     return failures, ran
 

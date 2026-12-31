@@ -51,6 +51,9 @@ WARN = [
     ("grep -rn -- x shared memories | head -5", SHARED, "memories"),
     ("rg -n x shared memories | head -5", SHARED, "memories"),
     ("rg -t py x shared memories | head -5", SHARED, "memories"),
+    ("rg -M 80 x shared memories | head -5", SHARED, "memories"),
+    ("grep -nE x shared/a.md memories/b.md | head -5", SHARED, "memories/b.md"),
+    ("grep -nr x shared memories | head -5", SHARED, "memories"),
     ("git grep -n x shared memories | head -5", SHARED, "memories"),
     ("git -C repo grep -n x -- shared memories | head -5", SHARED, "memories"),
     ("grep -n x a.md b.md | head -5", lines("a.md:", 5), "b.md"),
@@ -63,6 +66,8 @@ QUIET = [
     ("git grep -n x -- shared ':!shared/old' | head -5", SHARED),
     # The word after an unlisted long option can be its value.
     ("rg --type py x shared | head -5", SHARED),
+    ("rg -E utf8 x shared | head -5", SHARED),
+    ("rg -r new x shared | head -5", SHARED),
     ("grep -rn --exclude-dir old x shared | head -5", SHARED),
     ("grep -rn x . | head -5", lines("./shared/a.md:", 5)),
     ("grep -rln x shared memories | head -5", SHARED),
@@ -106,6 +111,7 @@ def main():
     for command, output, missing in WARN:
         status, out, err = call(command, output)
         shown = next(p for p in ("shared", "_quarto-website.yml", "a.md") if p in output)
+        shown = "shared/a.md" if " shared/a.md " in command else shown
         want = f"The lines come from {shown}, and none come from {missing}. "
         check(f"warn {command!r} {out} {err}", status == 0 and want in out)
     for command, output in QUIET:

@@ -40,7 +40,10 @@ LISTS = re.compile(
     r"-[A-Za-z]*[lLc][A-Za-z]*"  # `-l`, `-rc`: files or counts, not matches
     r"|--(?:count|files|files-with-matches|files-without-match|name-only)")
 # A short option, alone or last in a group, whose value is the next word.
-TAKES_VALUE = re.compile(r"-[A-Za-z]*[ABCDdefgjmtT]")
+TAKES_VALUE = {
+    "grep": re.compile(r"-[A-Za-z]*[ABCDdefm]"),
+    "rg": re.compile(r"-[A-Za-z]*[ABCdeEfgjmMrtT]"),
+}
 GIVES_PATTERN = re.compile(r"-[A-Za-z]*[ef]|--(?:regexp|file)(?:=.*)?")
 # Long options with no value of their own.
 FLAGS = re.compile(
@@ -74,12 +77,14 @@ def search_words(argv):
     return None
 
 
-def named_paths(words, is_git):
+def named_paths(words, program):
     """`(words that are not options or the pattern, the paths among them)`.
 
     Both are empty for a search that lists files or counts, or cannot be read.
+    PROGRAM is `grep`, `rg` or `git`.
     """
     found, has_pattern, options, before = [], False, True, 0
+    takes_value = TAKES_VALUE["rg" if program == "rg" else "grep"]
     index = 0
     while index < len(words):
         word = words[index]
@@ -92,12 +97,12 @@ def named_paths(words, is_git):
             if LISTS.fullmatch(word) or (long and not pattern and not FLAGS.fullmatch(word)):
                 return [], []
             has_pattern = has_pattern or pattern
-            index += bool(TAKES_VALUE.fullmatch(word)) or (long and pattern)
+            index += bool(takes_value.fullmatch(word)) or (long and pattern)
         else:
             found.append(word)
     skip = 0 if has_pattern else 1
     # In `git grep PATTERN REF -- PATH`, what comes before `--` is a ref.
-    refs_end = before if is_git and before > skip else skip
+    refs_end = before if program == "git" and before > skip else skip
     return found[skip:], found[refs_end:]
 
 
@@ -124,7 +129,8 @@ def hidden_paths(command, output):
     lines = output.rstrip("\n").split("\n")
     if words is None or not limit or limit == 1 or len(lines) != limit:
         return None
-    named, paths = named_paths(words, git_subcommand(stages[0]) is not None)
+    program = "git" if git_subcommand(stages[0]) else os.path.basename(stages[0][0])
+    named, paths = named_paths(words, program)
     names = [plain(path) for path in paths if not UNKNOWN.search(path) and plain(path) != "."]
     lines = [plain(line) for line in lines]
     shown = [name for name in names if any(shows(name, line, named) for line in lines)]

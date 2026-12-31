@@ -31,16 +31,14 @@ list, and nor is one PR in each of several repositories: two PRs of different
 repositories cannot conflict (ai-config#6649). A ref after "closes", "fixes", "see", "stacked on" and the like is a
 mention, not a listed PR, and in a list item (a bullet, a number or a table
 row) only the first ref is the listed PR. Saying the cross-PR conflicts are
-unverified passes for the sentence, list or group it is said of, or only for
-the PRs its sentence names, and a sentence calling the state unverified passes
-too, as in the sibling hook. Text in code
+unverified passes for the sentence, list or group it is said of, as does a
+sentence calling the state unverified, as in the sibling hook. Text in code
 spans, fences, quotes and blockquotes is a quotation, not a claim, but a
 GitHub alert (`> [!IMPORTANT]`) is the author's own text. A call
 whose result is an error does not count, except exit 1 from
 pr-overlap.py --strict or git merge-tree --write-tree as the command's last
 part and not after `&&` or `||`, which is how each reports the conflicts it
-found. A `--help` run compares
-nothing.
+found. A `--help` run compares nothing.
 
 Limits, by design or not yet covered:
 - Reading or mentioning pr-overlap.py does not count, and nor does a
@@ -52,6 +50,11 @@ Limits, by design or not yet covered:
   reader knows older names of GitHub's review tools, which no matcher here binds.
 - A list phrased in none of the shapes above passes; the audit catches it.
 - A group phrase reaches back two sentences, so PRs named earlier than that pass.
+- An unverified note beside a list excuses the whole list, whichever PR it
+  names, and a bullet list after a one-PR order is read as part of that order.
+  Telling these apart means reading prose, which the audit does (ai-config#6364).
+- A comparison whose command succeeds counts, even if a later part such as
+  `; true` hid its failure.
 
 In a claude.ai project thread, which keeps no transcript on disk, when
 `transcript_path` names no readable file (transcript_meta.transcript_readable;
@@ -95,7 +98,7 @@ GROUP_RX = re.compile(
 # A ref after one of these words is mentioned, not listed: "closes #3490".
 SIDE_REF_RX = re.compile(
     r"\b(?:closes|closed|fixes|fixed|resolves|resolved|see|per|(?<!well )as|filed|from"
-    r"|stacked on|on top of|based on|tracked (?:in|by))\s+"
+    r"|stacked on|on top of|based on)\s+"
     r"(?:\[[^\]]*\]\([^)]*\)|(?:[\w.-]+/)?[\w.-]*#\d+|https://\S+)",
     re.I,
 )
@@ -128,13 +131,8 @@ OVERLAP_RX = re.compile(
 HELP_RX = re.compile(r"(?:^|\s)(?:-h|--help)(?=\s|$)")
 # What ends a part of a command, so that the exit status is a later part's.
 PART_END_RX = re.compile(r"[;|\n]|&&|(?<!>)&(?!>)")  # not the & of 2>&1 or &>file
-# What stands before and after the PR of a lead that says its whole order in
-# one line: "Merge order: #12." The PR may be a URL, whose number ends it.
-ORDER_START_RX = re.compile(r":[ \t*_]*(?:https://\S*)?$")
-ORDER_DONE_RX = re.compile(r"[ \t*_]*[.!][ \t*_]*$")
 # A part that runs only if the one before it in the same list lets it.
 CHAINED_RX = re.compile(r"(?:&&|\|\|)[^;\n]*$")
-SENTENCE_BREAK_RX = re.compile(r"(?<=[.!?])\s+|\n")
 # Claude Code starts a failed Bash result with its exit status.
 EXIT_RX = re.compile(r"^\s*Exit code (\d+)")
 # A pairwise comparison: merge-tree --write-tree with two operands.
@@ -176,25 +174,19 @@ def _sibling():
                         "no_unfetched_pr_state_claim", required=True)
 
 
-def _list_block(prose, start, sib):
+def _list_block(prose, start):
     """The lead line holding `start`, plus the list items that follow it.
 
     Blank lines between items (a loose list) and a second lead line before
-    the first item ("### MERGE ORDER" then "In order:") stay in the block. A
-    lead that is only a colon and one PR ("Merge order: #12.") ends at a blank
-    line, and a list after that is about something else."""
+    the first item ("### MERGE ORDER" then "In order:") stay in the block."""
     lines = prose[start:].split("\n")
     head = prose[prose.rfind("\n", 0, start) + 1:start] + lines[0]
     items = []
-    ref = sib.REF_RX.search(head)
-    complete = (ref and ORDER_START_RX.search(head[:ref.start()])
-                and ORDER_DONE_RX.match(head, ref.end()))
     for line in lines[1:]:
         if LIST_ITEM_RX.match(line):
             items.append(line)
         elif not line.strip():
-            if complete and not items:
-                break
+            continue
         elif not items and line.rstrip().endswith(":"):
             head += "\n" + line
         else:
@@ -212,25 +204,6 @@ def _window(prose, start, end):
         return prose[start:end]
     first = sentences[max(idx - 2, 0)][0]
     return prose[first:sentences[idx][1]]
-
-
-def _unexcused(refs, scope, sib):
-    """`refs` without the PRs whose conflicts `scope` calls unverified.
-
-    A sentence that names PRs speaks for those only, and one that names none
-    speaks for every listed PR. SIDE_REF_RX has already removed a mention such
-    as "tracked in #12"."""
-    for sentence in SENTENCE_BREAK_RX.split(scope):
-        if CONFLICTS_UNVERIFIED_RX.search(sentence):
-            about = sib.claim_refs(sentence)
-            refs = {ref for ref in refs if about and not _named_in(ref, about)}
-    return refs
-
-
-def _named_in(ref, others):
-    """Whether `others` holds the same PR; a bare number may be of any repo."""
-    repo, number = ref
-    return any(number == n and (repo == r or None in (repo, r)) for r, n in others)
 
 
 def github_bodies(payload):
@@ -284,20 +257,22 @@ def listed_prs(text, sib, github=False):
             continue
         refs |= _item_refs(line, own, sib) if github else sib.claim_refs(sentence)
     for m in LIST_LEAD_RX.finditer(prose):
-        head, items = _list_block(prose, m.start(), sib)
+        head, items = _list_block(prose, m.start())
         # "Cross-PR conflicts unverified" in the block or the paragraph right
         # after it covers this list only, not another list in the message.
         block_end = prose.find(items[-1], m.start()) + len(items[-1]) if items else m.end()
         after = prose[block_end:].lstrip("\n").split("\n\n", 1)[0]
-        listed = sib.claim_refs(THIS_PR_RX.sub(own, head))
+        if CONFLICTS_UNVERIFIED_RX.search("\n".join([head, *items, after])):
+            continue
+        refs |= sib.claim_refs(THIS_PR_RX.sub(own, head))
         for item in items:
-            listed |= _item_refs(item, own, sib)
-        refs |= _unexcused(listed, "\n".join([head, *items, after]), sib)
+            refs |= _item_refs(item, own, sib)
     for m in GROUP_RX.finditer(prose):
         if sib._negated(prose, m.start()):
             continue
         window = _window(prose, m.start(), m.end())
-        refs |= _unexcused(sib.claim_refs(window), window, sib)
+        if not CONFLICTS_UNVERIFIED_RX.search(window):
+            refs |= sib.claim_refs(window)
     return refs
 
 

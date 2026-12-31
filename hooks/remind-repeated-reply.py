@@ -59,6 +59,8 @@ KEEP = 20
 MIN_RECAP = 25  # words; a shorter final reply is the one line the rule asks for
 
 URL = re.compile(r"\]\([^)\s]*\)|https?://\S+")
+# A line that the rules ask for in every report, so two reports share it by design.
+REQUIRED = re.compile(r"^.*\*\*stopping point\*\*.*$", re.M)
 WORD = re.compile(r"[a-z0-9#']+")
 PERSON = re.compile(r"<message\b[^>]*\bfrom=\"human\"[^>]*\btrust=\"principal\"|<cited author=\"user\">")
 
@@ -84,8 +86,8 @@ MESSAGE = (
 
 
 def words(text):
-    """The words of `text` in lower case, link addresses and punctuation dropped."""
-    return WORD.findall(URL.sub(" ", text.lower()))
+    """The words of `text` in lower case, less link addresses, punctuation and required lines."""
+    return WORD.findall(URL.sub(" ", REQUIRED.sub(" ", text.lower())))
 
 
 def runs(text):

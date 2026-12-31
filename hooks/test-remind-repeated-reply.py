@@ -143,6 +143,20 @@ class RepeatedReply(unittest.TestCase):
                     self.stop(text)
                 self.assertEqual(self.prompt(NOTICE), "")
 
+    def test_the_required_stopping_line_does_not_count(self):
+        required = ("\n\n**Stopping Point**: Not a clean stopping point / work remains queued: "
+                    "session not done; UMS executed.")
+        news = ("The parser change is merged, and its issue closed by itself. The build of the "
+                "site passed on the first try, so the branch is deleted. The map is next.",
+                "A test fails on Windows, where the path has a drive letter in front. I moved "
+                "the check into a helper and pushed it. Both reviews of that push are running.")
+        for text in news:
+            self.stop(text + required)
+        self.assertEqual(self.prompt(NOTICE), "")
+        for text in RECAPS:
+            self.stop(text + required)
+        self.assertTrue(self.prompt(NOTICE))
+
     def test_only_the_last_two_replies_count(self):
         for text in (*RECAPS, RESULTS[0]):
             self.stop(text)

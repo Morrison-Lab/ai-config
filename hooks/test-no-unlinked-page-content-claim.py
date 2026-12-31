@@ -22,7 +22,12 @@ DENY = [
     "Merged.\n\n- The handout covers recursion.\n- See [the PR](https://example.org/1).",
     # A project message is a relay of the claim, not the page.
     "The note sheet has a table, per [the thread](#cmsg_abc/cmsg_def).",
+    "The note sheet has a table, per [the thread](https://claude.ai/code/project/chan_X?thread=cmsg_a).",
+    "The note sheet has a table: https://claude.ai/code/project/chan_X?thread=cmsg_a",
     "Is it done? The page has two proofs.",
+    "The note sheet has a table\nIs that right?",
+    "(Is it done?) The page has two proofs.",
+    "The `README.md` doesn't mention the new input.",
     "The `lds` note sheet has a table.",
     "The v1.2 note sheet is ready. The page has no table.",
 ]
@@ -35,6 +40,10 @@ ALLOW = [
     "The slides have changed.",
     "Does the page have a table? I am checking.",
     "The page has a table?",
+    "(Does the page have a table? The page has a table?)",
+    'Ezra asked "the page has a table?"',
+    "The note sheet has a table (unverified).",
+    "I have not verified this: the note sheet has a table.",
     "If the page has a table, I will link it.",
     "I will check whether the syllabus says so.",
     "```\nThe page has a table.\n```",
@@ -48,7 +57,7 @@ ALLOW = [
 
 def run(text, tool=POST, env=None, **extra):
     """Whether the hook denies a post of `text`."""
-    payload = json.dumps({"tool_name": tool, "tool_input": {"text": text, **extra}})
+    payload = json.dumps({"tool_name": tool, "tool_input": {"message" if "__message_" in tool else "text": text, **extra}})
     base = {k: v for k, v in os.environ.items() if k != "ALLOW_UNLINKED_PAGE_CLAIM"}
     out = subprocess.run([sys.executable, HOOK], input=payload, text=True, encoding="utf-8",
                          capture_output=True, env={**base, **(env or {})}, check=True).stdout

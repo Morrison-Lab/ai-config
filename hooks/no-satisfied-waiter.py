@@ -26,7 +26,8 @@ It skips, and does not guess, when any of these hold:
   - the pattern or a path holds a substitution, or a variable other than `$HOME`
     that the same command does not set to plain text
   - the command holds a dollar sign that the shell leaves alone, as in `'$HOME'`
-    or `\\$HOME`, since the words lose their quotes before the hook reads them
+    or `\\$HOME`, or a string in `$'...'`, since the words lose their quotes before
+    the hook reads them
   - a file does not exist yet or is named by a wildcard, or `grep` reads a folder
     or standard input
   - `grep` has an option that OPTIONS does not list, a second `-e`, or an option
@@ -39,8 +40,9 @@ It skips, and does not guess, when any of these hold:
   - `||`, a pipe, a background job or a closed subshell comes before the loop, as
     in `cd dir || exit 1; until ...`
 
-The lost quotes leave two rare misreadings: `"~/log"` is taken for a file in the
-home folder, and an unquoted variable that holds a space for one word.
+Because the quotes are lost, the hook also misreads what the shell treats in
+another way with and without quotes: `"~/log"` is taken for a file in the home
+folder, and an unquoted `x{1,2}`, wildcard or variable with a space for one word.
 
 `while grep ... FILE`, which waits for text to go away, is out of scope: a file
 without the text can mean that the work is over.
@@ -73,9 +75,11 @@ OPTIONS = re.compile(r"-[EFGPahinqsvwxHy]+")
 ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)=(.*)", re.S)
 VARIABLE = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})")
 # What is left of `$` syntax after VARIABLE. A `$` that ends a regex is plain.
-SUBSTITUTION = re.compile(r"`|\$[\w{(!$@*#?]")
-# A comment or a quoted span, with the text of a single-quoted one in the group.
-QUOTED = re.compile(r"""(?<!\S)#[^\n]*|\\.|"(?:\\.|[^"\\])*"|'([^']*)'""", re.S)
+SUBSTITUTION = re.compile(r"`|\$[-\w{([!$@*#?]")
+# What a scan for quotes steps over whole: a comment, which starts after a space or
+# an operator, an escape, `$'` or `$"` (group 1), and a quoted span, with the text
+# of a single-quoted one in group 2.
+QUOTED = re.compile(r"""(?<![^\s;&|()<>])#[^\n]*|\\.|(\$['"])|"(?:\\.|[^"\\])*"|'([^']*)'""", re.S)
 COMMAND_INSIDE = re.compile(r"`|\$\(")
 # What may stand between a harmless command and the loop, newlines read as `;`.
 JOINS = {"", "&&"}
@@ -97,7 +101,7 @@ def expand(text, values):
 def has_literal_dollar(command):
     """True when quotes or a backslash keep a `$name` in COMMAND from expanding."""
     return "\\$" in command or any(
-        VARIABLE.search(span.group(1) or "") for span in QUOTED.finditer(command))
+        span.group(1) or VARIABLE.search(span.group(2) or "") for span in QUOTED.finditer(command))
 
 
 def split_commands(tokens):

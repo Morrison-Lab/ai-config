@@ -13,7 +13,7 @@ HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-satisfied-waiter.py")
 LOOP = "; do sleep 5; done"
 
-# Each runs in a folder that holds `log` ("Reviewed-Commit: abc exit$ 1", "exit 0", and
+# Each runs in a folder that holds `log` ("Reviewed-Commit: abc exit$ 1 $-", "exit 0", and
 # the text `$(echo exit)`), `other` ("nothing here"), `sub/log` ("deep"), `big`
 # (over the size cap, "exit" first), an empty `-x` and, where there are such, a
 # pipe `fifo`. HOME is that folder too.
@@ -83,6 +83,11 @@ QUIET = [
     f'p=exit; until grep -q "\\$p" log{LOOP}',
     f'until grep -q "exit\\$" log{LOOP}',  # here `$` is the end of the line
     f"p=exit # it's set\nuntil grep -q '$p' log{LOOP}",
+    f"p=exit; echo a;# it's set\nuntil grep -q '$p' log{LOOP}",
+    f'p=exit; until grep -q "$-" log{LOOP}',
+    # One string and a quote mark, so no loop runs.
+    f"echo $'a\\'; until grep -q exit log{LOOP}; echo b' \\'",
+    f"until grep -qe exit log{LOOP}",  # an option that the hook does not list
     f"t=log; bash -c 'until grep -q exit $t{LOOP}'",  # `t` was not exported
     # What the loop reads was set in a way that the hook does not follow.
     f"t=log; printf -v t other; until grep -q exit $t{LOOP}",
@@ -148,7 +153,7 @@ def main():
 
     with tempfile.TemporaryDirectory() as folder:
         write(os.path.join(folder, "-x"), "")
-        write(os.path.join(folder, "log"), "Reviewed-Commit: abc exit$ 1\nexit 0\n$(echo exit)\n")
+        write(os.path.join(folder, "log"), "Reviewed-Commit: abc exit$ 1 $-\nexit 0\n$(echo exit)\n")
         write(os.path.join(folder, "big"), "exit\n")
         os.truncate(os.path.join(folder, "big"), 20_000_001)
         if hasattr(os, "mkfifo"):

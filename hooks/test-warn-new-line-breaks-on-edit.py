@@ -426,10 +426,12 @@ def test_mutations():
         tree = tempfile.mkdtemp()
         os.makedirs(os.path.join(tree, "hooks"))
         shutil.copytree(os.path.join(os.path.dirname(os.path.dirname(HOOK)), "scripts", "lib"),
-                        os.path.join(tree, "scripts", "lib"))
+                        os.path.join(tree, "scripts", "lib"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
         for part in ("vendor", "check-common"):
             shutil.copytree(os.path.join(ROOT, "scripts", part),
-                            os.path.join(tree, "scripts", part))
+                            os.path.join(tree, "scripts", part),
+                            ignore=shutil.ignore_patterns("__pycache__"))
         path = os.path.join(tree, "hooks", "warn-new-line-breaks-on-edit.py")
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(mutated)

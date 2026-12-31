@@ -174,7 +174,8 @@ def probe_copy(hook_name, sibs, with_lib, with_sibs):
         lib_dir = os.path.join(bare, "scripts", "lib")
         os.makedirs(hooks_dir)
         if with_lib:
-            shutil.copytree(os.path.join(HERE, "lib"), lib_dir)
+            shutil.copytree(os.path.join(HERE, "lib"), lib_dir,
+                            ignore=shutil.ignore_patterns("__pycache__"))
         else:
             os.makedirs(lib_dir)
         for name in (hook_name, *(sibs.values() if with_sibs else ())):
@@ -286,7 +287,8 @@ def required_copy(hook_name, fn, sib, with_lib, with_sib):
         hooks_dir = os.path.join(bare, "hooks")
         os.makedirs(hooks_dir)
         if with_lib:
-            shutil.copytree(os.path.join(HERE, "lib"), os.path.join(bare, "scripts", "lib"))
+            shutil.copytree(os.path.join(HERE, "lib"), os.path.join(bare, "scripts", "lib"),
+                            ignore=shutil.ignore_patterns("__pycache__"))
         else:
             os.makedirs(os.path.join(bare, "scripts", "lib"))
         for name in (hook_name, *((sib,) if with_sib else ())):

@@ -207,6 +207,8 @@ GITHUB_CASES = [
     ("an alert in a new PR body denies", "mcp__github__create_pull_request", {"body": ALERT}, (), True),
     ("a merge order in an issue's own text passes", "mcp__github__issue_write", {"body": TWO_READY}, (), False),
     ("ready sentences on GitHub are no list", COMMENT, {"body": READY_SENTENCES}, (), False),
+    ("list items that call PRs ready on GitHub deny", COMMENT,
+     {"body": "Status:\n\n1. ai-config#6342 is ready for merge.\n2. ai-config#6344 is ready for merge."}, (), True),
     ("an ordinary quotation on GitHub passes", COMMENT,
      {"body": "> Merge order: #6342, then #6344.\n\nDone."}, (), False),
     ("gh pr comment --body denies", "Bash",

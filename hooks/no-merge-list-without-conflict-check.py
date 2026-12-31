@@ -24,8 +24,9 @@ The miss is decidable from the transcript:
 DENIES an mcp__hearthbot__ reply, post_message, update_message, edit_message,
 message_coordinator or message_thread in that case, and a GitHub comment,
 review or PR body (`gh`, `gh api` or an MCP tool, ai-config#6361). On GitHub
-only a list or a group phrase counts, not PRs that separate sentences call
-ready, and "this PR" in a list names the PR it is posted on. One PR alone is not a
+only a list, list items that call PRs ready, or a group phrase counts, not
+prose sentences that call PRs ready, and "this PR" in a list names the PR it is
+posted on. One PR alone is not a
 list, and nor is one PR in each of several repositories: two PRs of different
 repositories cannot conflict (ai-config#6649). A ref after "closes", "fixes", "see", "stacked on" and the like is a
 mention, not a listed PR, and in a list item (a bullet, a number or a table
@@ -44,7 +45,8 @@ Limits, by design or not yet covered:
   the listed PRs, so the adversarial-reviewer section re-merges the pairs.
 - A comparison a subagent ran is not in this transcript. Say the conflicts
   are unverified, or run the comparison here.
-- A body built in the shell, or an issue's own text, is not read.
+- A body built in the shell, or an issue's own text, is not read. The shared
+  reader knows older names of GitHub's review tools, which no matcher here binds.
 - A list phrased in none of the shapes above passes; the audit catches it.
 
 In a claude.ai project thread, which keeps no transcript on disk, when
@@ -219,9 +221,10 @@ def listed_prs(text, sib, github=False):
     # A link's URL names its PR; the label would add a second ref to the same one.
     prose = re.sub(r"\[[^\]]*\]\((https://[^)\s]*)\)", r" \1 ", prose)
     refs = set()
-    hits = [] if github else [
-        *sib.MERGE_READY_RX.finditer(prose), *sib.READY_CONTEXT_RX.finditer(prose)]
-    for m in hits:
+    for m in (*sib.MERGE_READY_RX.finditer(prose), *sib.READY_CONTEXT_RX.finditer(prose)):
+        # On GitHub a sentence may call a PR ready, but a list of them is a merge list.
+        if github and not LIST_ITEM_RX.match(prose[prose.rfind("\n", 0, m.start()) + 1:]):
+            continue
         if sib._negated(prose, m.start()):
             continue
         sentence = sib.sentence_around(prose, m.start(), m.end())

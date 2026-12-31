@@ -456,7 +456,7 @@ The linked output was a different example two subsections down, the `Default` da
 The fragment named its values (`0.0046`, `0.0055`), and the fixed example printed `0.0322` and `-0.0545`, so one look at the rendered numbers would have shown the mismatch.
 The source grep could not, because the printed values exist only in the render.
 
-- **Do:** resolve a `:~:text=` link against the live page: fetch it, strip the tags, find the decoded fragment text, and only then map it to its source chunk.
+- **Do:** resolve a `:~:text=` link against the live page with `python3 scripts/find-text-fragment.py '<link>'`, and only then map it to its source chunk.
 - **Do:** confirm the output you changed prints the fragment's own values before calling it the linked target.
 - **Don't:** take the first source match for the words in a fragment as its target, when the fragment's distinguishing part is rendered output.
 

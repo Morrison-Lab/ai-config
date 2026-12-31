@@ -169,6 +169,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-find-linked-text.py",
+            "timeout": 10,
+            "script": "remind-find-linked-text.py",
+            "why": "ai-config#6104 (lds#3146): a `:~:text=` link names words on the rendered page, which can be printed output that the source does not hold, so a source search finds a neighbour. Injects, never blocks, on a prompt with such a link: the decoded words and the scripts/find-text-fragment.py command that finds them on the page."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-start-or-file-on-question.py",
             "timeout": 10,
             "script": "remind-start-or-file-on-question.py",

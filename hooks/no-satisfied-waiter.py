@@ -27,7 +27,7 @@ the hook reads one form and skips everything else:
     `CDPATH` can lead a relative one elsewhere; `echo` or `sleep` with no dollar
     sign or backtick
   - or, in the loop's place, `bash -c '...'`, with or without `timeout N`, whose
-    script has this same form and holds no variable
+    script has this same form and holds no variable. Nothing after it is read
   - the condition is one `grep` with the options of OPTIONS, one pattern and at
     least one file. A variable in it is `$HOME` or one set as above
   - every file is there, and is not a folder, a pipe or a wildcard
@@ -136,7 +136,8 @@ def waits(commands):
     for argv, _operator in commands:
         if argv[0] == "done":
             return False
-        if "sleep" in argv[:2]:
+        command = argv[1:] if argv[0] in ("do", "then", "else") else argv
+        if command[:1] == ["sleep"]:
             return True
     return False
 

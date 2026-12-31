@@ -33,9 +33,10 @@ DENY = [
     f"until grep -q -e exit -- log{LOOP}",
     f"until grep -q exit -- log{LOOP}",
     f"until egrep -q 'exit|done' log{LOOP}",
-    f"until /usr/bin/grep -q exit log{LOOP}",
+    *([f"until /usr/bin/grep -q exit log{LOOP}"] if os.path.exists("/usr/bin/grep") else []),
     f"until grep -q exit other log{LOOP}",
     f"until grep -q exit ~/log{LOOP}",
+    "until grep -q exit log; do if true; then sleep 5; fi; done",
     f'until grep -q exit "$HOME/log"{LOOP}',
     f't=log; until grep -q exit "${{t}}"{LOOP}',
     f'p=exit; until grep -q "$p" log{LOOP}',
@@ -125,6 +126,7 @@ QUIET = [
     f"bash -c 'until grep -q $(echo exit) log{LOOP}'",
     # An earlier command can empty the file or write it again.
     f": > log; until grep -q exit log{LOOP}",
+    f"bash -c 'rm -f log'; until grep -q exit log{LOOP}",
     f"rm -f log; until grep -q exit log{LOOP}",
     f"./job > log 2>&1 & until grep -q exit log{LOOP}",
     f"echo start > log; until grep -q exit log{LOOP}",
@@ -147,6 +149,7 @@ QUIET = [
     # Loops that are not waits, and text that only shows one.
     "until grep -q exit log; do echo x >> log; done",
     "until grep -q exit log; do ./step; done; sleep 5",
+    "until grep -q exit log; do echo sleep; done",
     "while read -r line; do grep -q exit log; sleep 1; done < log",
     "until grep -q exit log; sleep 5; do echo waiting; done",  # `sleep` ends the condition
     "for i in $(seq 60); do grep -q exit log && break; sleep 5; done",
@@ -181,7 +184,9 @@ def main():
         if not passed:
             print(f"FAIL: {name}")
 
-    with tempfile.TemporaryDirectory() as folder:
+    with tempfile.TemporaryDirectory() as made:
+        # The form that a shell command on Windows can hold too.
+        folder = os.path.realpath(made).replace(os.sep, "/")
         write(os.path.join(folder, "-x"), "")
         write(os.path.join(folder, "grep"), "")
         write(os.path.join(folder, "log"), "Reviewed-Commit: abc exit$ 1 $-\nexit 0\n$(echo exit)\n")

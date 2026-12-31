@@ -86,9 +86,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-e352efe81a5c1f9fb6ec1d5c456e50cb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-e67d272f840b3375907c012a7faa47dd.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-e352efe81a5c1f9fb6ec1d5c456e50cb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-eda6d349c1577040fd99b649042f7ccb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-9e64b39255f63df88307ea218a11abe6.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-eda6d349c1577040fd99b649042f7ccb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -493,6 +493,7 @@ cookieconsent.run({
 <ul>
 <li><strong>Do:</strong> copy every item (bullet, numbered point or prose sentence) under a review’s suggestions, notes or “consider” heading into the finding set, beside its blocking items.</li>
 <li><strong>Do:</strong> after you push the fixes, post a PR comment that opens with <code>Suggestions answered:</code> and says what you did with each suggestion. <code>scripts/check-pr-fully-clean.py</code> blocks on a Claude review’s suggestions until a later agent comment under a maintainer login opens that way. The summary of step 4 can be that comment when it opens with the line.</li>
+<li><strong>Do:</strong> answer each comment from the user in a reply that quotes a line of it (<code>&gt; &lt;their words&gt;</code>), inside an inline thread too, and then says what you did. The merge gate counts a comment as answered only by a reply that quotes it (<a href="https://github.com/Morrison-Lab/ai-config/issues/5587">#5587</a>).</li>
 <li><strong>Don’t:</strong> fix a round’s blocking list and record only those fixes. On <a href="https://github.com/Morrison-Lab/lds/pull/4317">lds#4317</a> that left five rounds of suggestions undispositioned until Ezra asked “have you ardi’d all the suggestions” (2026-12-26, <a href="https://github.com/Morrison-Lab/ai-config/issues/7600">#7600</a>).</li>
 </ul>
 <p>Bots often post the same finding twice — once inline and once in the summary comment. Collect the <strong>union and dedupe</strong> before numbering, so one issue doesn’t get two rows (or two conflicting dispositions). Then number 1..n; every number must end up with a row in the summary.</p>

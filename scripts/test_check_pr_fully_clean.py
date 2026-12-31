@@ -787,10 +787,15 @@ def _test_preview_live_branch():
         check(f"live preview branch: {status} gives ok={want}", ok is want and bool(issues) is not want)
     check("live preview branch reads the checker's own head",
           seen == {"repo": "o/r", "number": "7", "head": "abc1234def"})
-    with patch.object(checker, "_FETCHER", None), patch.object(pd, "check", broken):
-        ok, issues = checker.check_preview_deployed(pr)
-    check("live preview branch blocks on a failed read",
-          not ok and "could not be read" in issues[0])
+    err, code = io.StringIO(), None
+    with patch.object(checker, "_FETCHER", None), patch.object(pd, "check", broken), \
+            contextlib.redirect_stderr(err):
+        try:
+            checker.check_preview_deployed(pr)
+        except SystemExit as exc:
+            code = exc.code
+    check("live preview branch exits 2 on a failed read (ai-config#7931)",
+          code == 2 and "could not be read" in err.getvalue())
 
 
 def _test_stale_in_progress_check_run():

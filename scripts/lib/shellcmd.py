@@ -519,16 +519,17 @@ def read_commands(command):
 
 
 def words_in_order(command, *words):
-    """Whether `command` holds the whole words `words`, in that order.
+    """Whether `command` holds the whole words `words`, in that order and in any case.
 
     A text search for a guard whose `read_commands` returned `None`, so that a
     command it cannot read (`git commit -m "$(echo "it's")" && git push`) is not
     taken for one with nothing in it (ai-config#7037). It reads quoted text and
-    comments too, so ask it only after the parser has failed.
+    comments too, so ask it only after the parser has failed. Any case, so that
+    `git` finds each program word `git_subcommand` knows, `$GIT` and `${GIT}` too.
     """
     at = 0
     for word in words:
-        found = re.compile(rf"(?<![\w-]){re.escape(word)}(?![\w-])").search(command, at)
+        found = re.compile(rf"(?<![\w-]){re.escape(word)}(?![\w-])", re.IGNORECASE).search(command, at)
         if found is None:
             return False
         at = found.end()

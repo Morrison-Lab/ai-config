@@ -87,6 +87,8 @@ check("nested quotes stay unreadable",
       shellcmd.read_commands("""git commit -m "$(echo "it's")" && git push"""), None)
 check("words in order are found past other text",
       shellcmd.words_in_order(r"git -C a commit -m $'it\'s' && git push", "git", "commit", "git", "push"), True)
+for program in ("$GIT", "${GIT}", "/usr/bin/git", "git.exe"):
+    check(f"{program} counts as git", shellcmd.words_in_order(f"{program} push", "git", "push"), True)
 check("words in another order are not found",
       shellcmd.words_in_order("git push && git commit", "git", "commit", "git", "push"), False)
 check("a longer word is no match", shellcmd.words_in_order("git push-all pre-push", "git", "push"), False)

@@ -194,6 +194,7 @@ Learned on [ai-config#5023](https://github.com/Morrison-Lab/ai-config/pull/5023)
   Ask for it in parallel with the fully-clean checker, not after, because Ezra must approve the card.
 - Run `check-pr-fully-clean.py` as its own Bash call, with no `&&` and no pipe.
   Pass `--annotations-read=all` after `-R` only once you have read every listed annotation and posted a comment beginning `Annotation dispositions for head <sha7>:`, which the checker requires (ai-config#4893).
+  It also needs a `Should fail CI: <answer>` line ([`fully-clean`](../shared/workflow/fully-clean.md)).
   The merge hook does not credit a compound or piped run, or one whose output is redirected to a file (ai-config#6186, 2026-11-28).
   After posting the dispositions comment, rerun the checker.
   A bare `-R` run in a cloud container builds a fresh payload itself.
@@ -282,9 +283,9 @@ Learned on [ai-config#7010](https://github.com/Morrison-Lab/ai-config/pull/7010)
 Learned on [ai-config#6103](https://github.com/Morrison-Lab/ai-config/pull/6103) (2026-11-24).
 `no-unfixed-preexisting-failure` denies a comment that calls a failure "pre-existing" or "not this PR's" unless the same paragraph names its fix.
 Selftest negative controls and runner notices have no fix to name, because nothing is broken.
+- **Do:** include a `Should fail CI: <answer>` line, without which `check-pr-fully-clean.py` does not credit the comment ([`fully-clean`](../shared/workflow/fully-clean.md)).
 - **Do:** call each one a false positive and give the reason, for example "a negative control whose fixture is built to fail".
 - **Don't:** describe them as another PR's failures.
-- **Do:** include a `Should fail CI: <answer>` line, without which `check-pr-fully-clean.py` does not credit the comment ([`fully-clean`](../shared/workflow/fully-clean.md)).
 
 A real finding with no fix in sight still passes the hook once the paragraph links a tracking issue.
 On [gha#2140](https://github.com/Morrison-Lab/gha/pull/2140) (2026-11-27) the fix that worked was filing [gha#2209](https://github.com/Morrison-Lab/gha/issues/2209) and linking it in that paragraph.
@@ -298,6 +299,7 @@ Learned on [ai-config#6442](https://github.com/Morrison-Lab/ai-config/pull/6442)
 - `check-pr-fully-clean.py --annotations-read` takes one comma-separated list (`id1,id2`).
   A space-separated list failed with "unrecognized arguments".
 - The checker credits only a comment that begins `Annotation dispositions for head <sha7>:`.
+  It also needs a `Should fail CI: <answer>` line ([`fully-clean`](../shared/workflow/fully-clean.md)).
   A comment that opened with other words, and listed the same items, was not credited.
 - Two probes of the wrong Ollama route did not show that Ollama Cloud was unreachable.
   `https://ollama.com/api/tags` (the apex host) answered a proxy CONNECT 403, and a `GET https://api.ollama.com/api/tags` was denied once by the classifier.

@@ -196,6 +196,7 @@ Measured 2026-12-03 on ai-config#6456.
   The agent proxy refused `ollama.com`, so no Ollama review ran.
   Post the waiver as a PR comment, then merge.
 - `check-pr-fully-clean.py` demands `--annotations-read <id>` for each passing run with annotations, then a PR comment starting `Annotation dispositions for head <sha7>:`.
+  It also needs a `Should fail CI: <answer>` line ([`fully-clean`](../shared/workflow/fully-clean.md)).
   `scripts/batch-read-annotations.py --repo <o/r> --sha <sha>` lists them and labels the known fixture and negative-control ones.
 - `send_later` takes `initiation` of `human_request`, `human_schedule`, `own_followup` or `own_initiative`.
   Use `own_followup` for a check-in on in-flight work.

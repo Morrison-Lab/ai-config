@@ -1731,7 +1731,8 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
 # The marker a disposition comment opens with (ai-config#4893).
 DISPOSITION_MARKER = "Annotation dispositions for head"
 # The line that answers Ezra's question about findings CI lets pass.
-SHOULD_FAIL_RE = re.compile(r"^Should fail CI: *\S", re.MULTILINE)
+# An answer that starts with `<` is the unfilled placeholder.
+SHOULD_FAIL_RE = re.compile(r"^Should fail CI: *[^\s<]", re.MULTILINE)
 
 
 def _has_disposition_comment(pr, runs=()) -> bool:
@@ -1790,7 +1791,8 @@ def _missing_disposition_issue(count: int, sha: str) -> str:
         "failure annotation as fixed or as a false positive, with the reason, "
         "and may group routine notices, and that has a line "
         "`Should fail CI: <what, or none and why>` naming any finding CI "
-        "lets pass today that should fail it, then rerun (ai-config#4893)")
+        "lets pass today that should fail it; start that line at column 0, "
+        "with no bullet or bold, then rerun (ai-config#4893)")
 
 
 # The marker gha's annotation-gate puts on the first line of its check run's

@@ -173,6 +173,7 @@ The mwc and fully-clean gates still decide whether the merge may run.
 ## Merge-gate comments
 
 The fully-clean gate needs two kinds of comment from the PR's own thread: an `Annotation dispositions for head <sha>:` record ([`fully-clean`](fully-clean.md)) and, for a relayed reviewer's findings, a ``Rebuttals for model `<model>` on head <sha>:`` record.
+The disposition record also needs a `Should fail CI: <answer>` line.
 A free-model read in the cross-harness review envelope of [`delegate-to-opencode`](../../skills/delegate-to-opencode/SKILL.md) (`## Cross-harness review (OpenCode <model>) of <sha>`, or `(Ollama Cloud <model>)`) is the third.
 The classifier refused one on [lds#3566](https://github.com/Morrison-Lab/lds/pull/3566) on 2026-12-02.
 These are routine, and Ezra is not asked to release one (Ezra, 2026-12-02, "fix the safety check", [ai-config#6372](https://github.com/Morrison-Lab/ai-config/issues/6372)).

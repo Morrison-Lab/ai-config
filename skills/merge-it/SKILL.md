@@ -56,6 +56,7 @@ On a restart where the head is unchanged, items 3 and 5 stand when their posts a
 **Item 4.**
 Post a PR comment beginning `Annotation dispositions for head <sha7>:` that covers every check run's annotations.
 Each disposition is fixed or false positive.
+It also needs a `Should fail CI: <answer>` line ([`fully-clean`](../../shared/workflow/fully-clean.md)).
 Fix a true-positive warning, warn-only ones included, before posting that comment, and never defer it to the maintainer ([`fully-clean`](../../shared/workflow/fully-clean.md)).
 Read the warn-only checks' PR comments too, such as a slide-overflow report.
 For an item that stays, post a comment that opens with `Preview reports answered:` and gives the reason.

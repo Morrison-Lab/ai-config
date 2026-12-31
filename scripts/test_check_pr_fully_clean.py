@@ -13099,7 +13099,9 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         same_ok, _ = checker.check_ci_runs(
             "sha1234abc", TEST_REPO, comments=same, commit_date=head_date)
         check("a disposition comment stamped with the head's own time does not count", not same_ok)
-        for label, line in (("no", ""), ("an empty", "\nShould fail CI:  \n")):
+        for label, line in (("no", ""), ("an empty", "\nShould fail CI:  \n"),
+                            ("a placeholder", "\nShould fail CI: <what, or none and why>"),
+                            ("a bulleted", "\n- Should fail CI: none")):
             unasked = [dict(dispo[0], body="Annotation dispositions for head sha1234: ok" + line)]
             unasked_ok, _ = checker.check_ci_runs(
                 "sha1234abc", TEST_REPO, comments=unasked, commit_date=head_date)

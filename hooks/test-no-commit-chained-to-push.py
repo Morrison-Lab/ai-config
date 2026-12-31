@@ -655,8 +655,10 @@ check("the override on the commit clears a chain past a $'...' message",
 # Quotes nested in "$(...)" stay unreadable, so the text decides.
 NESTED = """git commit -m "$(echo "it's")" """
 check("an unreadable chain is refused", fires(NESTED + "&& git push"), True)
-check("an override that starts the call clears an unreadable chain",
-      fires("ALLOW_COMMIT_AND_PUSH=1 " + NESTED + "&& git push"), False)
+check("an exported override clears an unreadable chain",
+      fires("export ALLOW_COMMIT_AND_PUSH=1; " + NESTED + "&& git push"), False)
+check("an override on one command of an unreadable chain clears nothing",
+      fires("ALLOW_COMMIT_AND_PUSH=1 true && " + NESTED + "&& git push"), True)
 check("an override inside an unreadable message clears nothing",
       fires(NESTED.replace("it's", "it's ALLOW_COMMIT_AND_PUSH=1") + "&& git push"), True)
 check("an unclosed quote is refused too", fires("git commit -m \"unclosed && git push"), True)

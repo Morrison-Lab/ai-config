@@ -78,12 +78,6 @@ check("a readable command keeps its own words", shellcmd.read_commands("git comm
       shellcmd.simple_commands("git commit -m $'a b'"))
 check("nested quotes stay unreadable",
       shellcmd.read_commands("""git commit -m "$(echo "it's")" && git push"""), None)
-check("an override that starts the call counts",
-      [shellcmd.starts_with_override(c, "OK") for c in ("OK=1 git push", "export OK=1; git push", "OK=1&& x")],
-      [True] * 3)
-check("an override elsewhere, or with another value, does not",
-      [shellcmd.starts_with_override(c, "OK") for c in ("git commit -m 'OK=1'", "OK=10 x", "NOT_OK=1 x")],
-      [False] * 3)
 check("words in order are found past other text",
       shellcmd.words_in_order(r"git -C a commit -m $'it\'s' && git push", "git", "commit", "git", "push"), True)
 check("words in another order are not found",

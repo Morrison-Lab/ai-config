@@ -410,7 +410,7 @@ run("R2-13 a spent time budget is a visible fail-open", COMMIT, "ctx",
 run("a commit whose quoting cannot be read is a visible fail-open",
     """git commit -m "$(echo "it's")" """, "ctx", check_in_ctx="quoting cannot be read")
 run("the override clears a commit whose quoting cannot be read",
-    """ALLOW_UNCLAIMED_PR_WORK=1 git commit -m "$(echo "it's")" """, None)
+    """export ALLOW_UNCLAIMED_PR_WORK=1; git commit -m "$(echo "it's")" """, None)
 run("an override inside an unreadable message clears nothing",
     """git commit -m "$(echo "it's ALLOW_UNCLAIMED_PR_WORK=1")" """, "ctx",
     check_in_ctx="quoting cannot be read")

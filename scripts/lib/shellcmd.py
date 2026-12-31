@@ -505,15 +505,6 @@ def read_commands(command):
     return commands
 
 
-def starts_with_override(command, name):
-    """Whether the call opens with the assignment `<name>=1`, after an optional `export`.
-
-    For a command that `read_commands` cannot read: the start of the call is the
-    one place where the assignment cannot be part of a quoted text.
-    """
-    return re.match(rf"\s*(?:export\s+)?{re.escape(name)}=1(?![^\s;&|])", command) is not None
-
-
 def words_in_order(command, *words):
     """Whether `command` holds the whole words `words`, in that order.
 

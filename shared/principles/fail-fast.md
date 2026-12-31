@@ -255,15 +255,6 @@ locale, a swallowed non-zero exit --- and prints its failure as a pass.
 - **Don't:** treat an exit-status or locale guard as covering this --- both
   pass cleanly while the check examines nothing.
 
-### A third cause: the check never ran, and its results file is from an earlier run
-
-A script that will not start leaves the results file of the run before it, and that file reads as this run's pass.
-
-- **Do:** delete the results file before the run, then read the script's exit status and the new file.
-- **Don't:** send a check script's own output to `/dev/null` and read its results file afterwards.
-  (2026-12-30: a wrapper without execute permission failed that way for two pushes,
-  [#7811](https://github.com/Morrison-Lab/ai-config/pull/7811) and [#7815](https://github.com/Morrison-Lab/ai-config/pull/7815), and an old "104 passed" was reported for both.)
-
 ### A sound command can still examine almost nothing, when the selection stage collapses
 
 The two cases above are the check **breaking** and the input being **empty**.
@@ -998,6 +989,15 @@ A table-of-contents parser silently dropped wrapped entries (a title continued o
   they are correct by construction.
 
 (See [`algorithmatize-checks`](../workflow/algorithmatize-checks.md) for building the cross-check as an instrument rather than eyeballing the list.)
+
+### A tenth cause: the check never ran, and its results file is from an earlier run
+
+A script that will not start leaves the results file of the run before it, and that file reads as this run's pass.
+
+- **Do:** delete the results file before the run, then read the script's exit status and the new file.
+- **Don't:** send a check script's own output to `/dev/null` and read its results file afterwards.
+  (2026-12-30: a wrapper without execute permission failed that way for two pushes,
+  [#7811](https://github.com/Morrison-Lab/ai-config/pull/7811) and [#7815](https://github.com/Morrison-Lab/ai-config/pull/7815), and an old "104 passed" was reported for both.)
 
 ## In a guard you ship: partial is worse than absent
 

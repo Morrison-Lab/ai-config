@@ -97,9 +97,9 @@ ORDER = re.compile(
     r"(?:" + EDIT_BASES + r"|link)\b(?!-)", re.I)
 # Where a second order starts: "... and fix every use".
 NEXT_ORDER = re.compile(r"\b(?:and|then)\s+(?=(?:" + EDIT_BASES + r"|link)\b)", re.I)
-# In "add a check that flags every use", the phrase says what the check reads.
+# Naming a check before the phrase makes the phrase what the check reads: "add a check that flags every use".
 CHECK_READS = re.compile(
-    r"\b(?:check|checker|hook|linter|test|gate|warning)s?\s+(?:that|which|for)\b|\brules?\s+(?:that|which)\b", re.I)
+    r"\b(?:check|checker|hook|linter|test|gate|warning)s?\b|\brules?\s+(?:that|which)\b", re.I)
 # A standing rule, as opposed to an order: "whenever you name a person, link every mention".
 STANDING = re.compile(r"\b(?:whenever|going\s+forward|from\s+now\s+on|always)\b", re.I)
 # A clause about PRs, CI or hooks is driving infrastructure, not editing content.
@@ -266,6 +266,13 @@ def every_instance(text):
     return None
 
 
+def asks_every_instance(clause):
+    """Whether the user's clause asks for an edit of every instance, in any word order."""
+    hit = live(clause, EVERY_INSTANCE)
+    return bool(hit and (EDIT_VERB.search(clause) or re.search(r"\blink\b", clause, re.I))
+                and not CHECK_READS.search(clause[:hit.start()]))
+
+
 def user_grants(text, typed):
     """The kinds of breadth the user's words ask for: a subset of {"sweep", "scope", "instances"}."""
     text = typed(text)
@@ -282,7 +289,7 @@ def user_grants(text, typed):
                 kinds.update({"sweep", "scope", "instances"})
             elif live(clause, SCOPE):
                 kinds.update({"scope", "instances"})
-            elif live(clause, EVERY_INSTANCE) and not STANDING.search(sentence):
+            elif asks_every_instance(clause) and not STANDING.search(sentence):
                 kinds.add("instances")
     return kinds
 

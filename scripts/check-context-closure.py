@@ -561,6 +561,34 @@ def local_reader(base: Path):
     return read
 
 
+def checkout_state(base: Path) -> str:
+    """Say which commit a working-tree measurement came from.
+
+    A figure read from a tree with uncommitted changes matches no commit, so
+    nobody can reproduce it (ai-config#2356).
+    """
+
+    def git_output(*args: str) -> str | None:
+        result = subprocess.run(
+            ["git", "-C", str(base), *args],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+        return None if result.returncode else result.stdout.strip()
+
+    head = git_output("rev-parse", "--short=12", "HEAD")
+    if not head:
+        return "not a commit"
+    changes = git_output("status", "--porcelain")
+    if changes is None:
+        return f"commit {head}, uncommitted changes unknown"
+    if changes:
+        return (
+            f"commit {head} plus uncommitted changes: "
+            "commit or stash them before you publish this figure"
+        )
+    return f"commit {head}"
+
+
 def git_reader(base: Path, rev: str):
     """Read blobs from `rev` in the git repo at `base`."""
 
@@ -1330,7 +1358,6 @@ def main(argv=None) -> int:
 
     base = Path(args.base).resolve()
     reader = local_reader(base)
-    measured = str(base)
     if args.merge_result:
         tree, why = merge_result_tree(base, args.merge_result)
         if tree is None:
@@ -1338,6 +1365,8 @@ def main(argv=None) -> int:
             return 2
         reader, missing_pins = merge_tree_reader(base, tree)
         measured = f"{base} merged with {args.merge_result} (tree {tree[:12]})"
+    else:
+        measured = f"{base} ({checkout_state(base)})"
     files, missing, inline, ambiguous = walk_closure(args.root, reader)
     if args.merge_result and missing_pins:
         pins = ", ".join(missing_pins)

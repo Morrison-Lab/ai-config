@@ -77,6 +77,19 @@ A run resumes from its run id, with completed agents replayed from cache, only w
 The second time, none was, so the four loops were relaunched from their scripts with no record of what they had verified.
 When the tool refused a persisted script path as unreadable, a copy under the scratchpad resumed with the same id.
 
+## Measure efficiency by the merged pull request
+
+Judge an agent by what a merged pull request cost and how many review rounds it took, not by tokens per line or per commit.
+Agents make lines and commits cheap, so counting them rewards volume.
+Each Claude review posts its cost in a pull request comment, so both numbers are already on the page.
+
+Baseline, for the 28 ai-config pull requests that opened after 2026-12-29 12:59 UTC and had merged by 2026-12-30 21:35 UTC:
+the median took 3 Claude review rounds and $1.32 of Claude review, and 9 of the 28 took one round
+([ai-config#4019](https://github.com/Morrison-Lab/ai-config/issues/4019) has the method and what it leaves out).
+
+- **Do:** when a change is meant to make agents more efficient, compare the share of pull requests that merge after one round before and after it.
+- **Don't:** report a fall in tokens as a gain without checking that rounds did not rise.
+
 ## Delegation rules for every agent
 
 These rules moved verbatim from `AGENTS.md`'s "Manage quota, including the structural kind" section ([ai-config#5310](https://github.com/Morrison-Lab/ai-config/issues/5310)), which keeps its absolute rules inline and points here for the rest.

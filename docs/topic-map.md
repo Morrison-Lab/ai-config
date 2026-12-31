@@ -436,6 +436,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/read-instructions-fully.md` | The "Interpret instructions broadly and maximize safe progress" bullet of AGENTS.md's "Act on the whole request, and decide rather than ask" section sets the... |  |
 | `shared/workflow/read-published-html-from-gh-pages.md` | Every Morrison-Lab notes repo (`lds`, `mds`, `pds`, `sds`, `rme` and the rest) publishes its rendered site to the `gh-pages` branch. Pull request previews si... |  |
 | `shared/workflow/recheck-review-findings.md` | Moved out of the auto-loaded `CLAUDE.md` (ai-config#3568), which keeps the rule and its pattern/anti-pattern pairs and links here for the queries, the login-... |  |
+| `shared/workflow/recommend-repo-refactoring.md` | Say when a repository's structure has become the problem, and recommend a change, without waiting to be asked. |  |
 | `shared/workflow/record-every-decision.md` | Ezra, 2026-10-22 (ai-config#4676): every decision gets documented somewhere outside the thread, typically in a repo file. |  |
 | `shared/workflow/red-main.md` | When a check on `main` fails after a change an agent merged or enabled, fixing it is already requested. Find the root cause and open the fix, without waiting... |  |
 | `shared/workflow/remove-redundant-plugin-submodules.md` | Native plugin integration is the primary mechanism for consuming AI tools and skills across Claude Code, Cursor, Antigravity, and GitHub Actions workflows (v... |  |

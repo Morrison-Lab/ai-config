@@ -568,6 +568,9 @@ the correct action.
 Run the dupe-check, take whichever action it selects, then quote the number
 the API actually returned.
 
+`scripts/check-pr-citations.py` fails a pull request whose added prose cites a number that does not exist.
+It cannot see a guessed number that exists and belongs to something else.
+
 - **Do:** file (or comment) first, and cite only the identifier the create
   call returned.
 - **Do:** write the link-back as a separate step after step 2 has chosen new

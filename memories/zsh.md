@@ -278,3 +278,17 @@ This session had no zsh, so the mechanism is the issue's measurement and not a r
 
 - **Do:** brace every parameter expansion that a colon follows, refspecs above all: `"refs/heads/${b913}:refs/remotes/origin/${b913}"`.
 - **Don't:** write `$var:refs/...` in a command that may run under zsh, or trust a `merge-tree` result that follows a failed fetch in the same call, since the ref may exist from an earlier fetch and the check cannot fail.
+
+## Assigning to `path` empties the command search path
+
+zsh ties the array `path` to `$PATH`, so a script that uses `path` as an ordinary variable name can no longer find `curl`, `head` or `sort`.
+`fpath`, `cdpath` and `manpath` are tied to their uppercase forms in the same way ([zsh manual, "Parameters Used By The Shell"](https://zsh.sourceforge.io/Doc/Release/Parameters.html)).
+It happened twice, both reported on [#3337](https://github.com/Morrison-Lab/ai-config/issues/3337):
+
+- `path="${x##*|}"` in a loop made 18 API reads all come back empty.
+  That looked like a sign-in problem, and the session tried two other causes before a `command not found: sort` gave it away.
+- `for path in ...; do curl ...` failed at once with `command not found: curl`.
+
+- **Do:** name such a variable `p`, `file` or `route`.
+- **Do:** suspect the environment when every item fails in the same way, and run one command that cannot fail for another reason, such as `command -v curl`.
+- **Don't:** use `path`, `fpath`, `cdpath` or `manpath` as a variable or loop name in a command that may run under zsh.

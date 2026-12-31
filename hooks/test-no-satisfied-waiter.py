@@ -135,6 +135,9 @@ QUIET = [
     f"env -C sub bash -c 'until grep -q exit log{LOOP}'",
     f"bash -c 'until grep -q exit log{LOOP}' name",
     f"bash -c 'until grep -q $(echo exit) log{LOOP}'",
+    # The file can change while the first wait still runs.
+    f"until grep -q nope log{LOOP}; until grep -q exit log{LOOP}",
+    f"bash -c 'until grep -q nope log{LOOP}'; until grep -q exit log{LOOP}",
     # An earlier command can empty the file or write it again.
     f": > log; until grep -q exit log{LOOP}",
     f"bash -c 'rm -f log'; until grep -q exit log{LOOP}",

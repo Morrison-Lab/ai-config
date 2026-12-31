@@ -27,8 +27,9 @@ the hook reads one form and skips everything else:
     `CDPATH` can lead a relative one elsewhere; `echo` or `sleep` with no dollar
     sign or backtick
   - or, in the loop's place, `bash -c '...'` or `sh -c '...'`, with or without
-    `timeout N`, whose script has this same form and holds no variable. Nothing
-    after it is read
+    `timeout N`, whose script has this same form and holds no variable
+  - only the first wait is read. While it waits, another program can write to or
+    empty the file of a later one, so no one can tell yet if that one is over
   - the condition is one `grep` with the options of OPTIONS, one pattern and at
     least one file. A variable in it is `$HOME` or one set as above
   - the pattern is PLAIN, or stands in the command between quotes on one line

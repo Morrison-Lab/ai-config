@@ -138,7 +138,7 @@ It misses every conflict on a file the merge changed or added:
 
 Then match the response to scope, not only to cause.
 A conflict you caused on a PR that fails `memories/reviewing-prs.md`'s scope
-test is a report to the user naming the deletion or rename and where the
+test is a report to the user naming what the merge changed and where the
 content went, and the PR is left untouched: no comment, no push.
 On a PR that passes the test, [`sync-with-main`](sync-with-main.md) does
 prescribe pushing the re-applied change to the sibling branch, and that fits

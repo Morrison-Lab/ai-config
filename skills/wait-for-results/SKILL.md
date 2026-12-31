@@ -68,6 +68,9 @@ or a context reset:
 Either way, match the cadence to how fast the state actually changes; don't
 burn cycles polling every few seconds for a multi-hour job.
 
+Answer a notice that a job or an agent is still running in one line, not with the status table again
+([`present-decisions-one-at-a-time`](../../shared/workflow/present-decisions-one-at-a-time.md), [ai-config#4445](https://github.com/Morrison-Lab/ai-config/issues/4445)).
+
 Give the wait a stop condition, an attempt limit and a limit on checks with no change
 ([`persistent-pr-loop`](../../shared/workflow/persistent-pr-loop.md#cap-every-unattended-loop-when-you-arm-it)).
 

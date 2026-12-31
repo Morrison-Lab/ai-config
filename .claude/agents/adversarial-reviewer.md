@@ -2106,6 +2106,7 @@ On a transcript, list the replies sent since the user last wrote.
 Flag one that asks an open question again or restates an earlier status with nothing new, in the same words or new ones ([`present-decisions-one-at-a-time`](../../shared/workflow/present-decisions-one-at-a-time.md), ai-config#3883).
 `hooks/remind-repeated-reply.py` sees only shared wording, so a reworded repeat is yours to catch.
 A reply that adds a result, a blocker or a new decision is not a repeat.
+Flag a full recap that answers a background notice with no news, too: one line is enough ([ai-config#4445](https://github.com/Morrison-Lab/ai-config/issues/4445)).
 
 ## Local validation waived
 

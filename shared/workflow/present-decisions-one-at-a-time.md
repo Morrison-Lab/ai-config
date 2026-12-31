@@ -47,5 +47,11 @@ Reply again only with a new result, a blocker, or a different decision, and say 
 `hooks/remind-repeated-reply.py` adds a reminder when a third reply repeats an earlier one in much the same words.
 It cannot see a question asked again in new words.
 
+Outside a project thread every turn needs a reply, so answer a background notice that changes nothing in one line
+([ai-config#4445](https://github.com/Morrison-Lab/ai-config/issues/4445), about 25 full recaps for notices that an agent was still running).
+The same hook asks for that line when a notice follows two final replies that repeat each other.
+
 - **Do:** refresh the checklist with `update_progress_checklist`, then call `no_reply_needed`.
+- **Do:** write "The parser agent is still running, and nothing changed." for a notice with no news.
 - **Don't:** post "still waiting on your answer about `<question>`" on each wake.
+- **Don't:** repeat the status table, the open question and the stopping point for each notice.

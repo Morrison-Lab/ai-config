@@ -128,7 +128,7 @@ When the request links highlighted text (`:~:text=`), run `python3 scripts/find-
 
 Before the PR opens, confirm:
 
-For each definition I added or edited: does each quantity have a symbol, do later definitions use it, and is its kind named exactly and linked? Report any exemption: [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition).
+For each definition I added or edited: does each quantity have a symbol, do later definitions use it, is its kind named exactly and linked, and does its equation follow every psw rule on defining equations? Report any exemption: [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition).
 
 ### 7. Ship
 

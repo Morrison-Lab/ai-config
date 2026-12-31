@@ -131,6 +131,9 @@ Before you open the pull request, ask these of each definition you added or edit
 2. Do later definitions on the page use that symbol ([psw](https://morrison-lab.github.io/psw/chapters/defining-terms.html#reuse-the-introducing-notation))?
 3. Does the definition name exactly what kind of thing the term is, such as "probability distribution" and not only "distribution" ([psw](https://morrison-lab.github.io/psw/chapters/defining-terms.html#define-by-what-it-is)),
    and link that kind to its own definition ([`definition-crossrefs`](definition-crossrefs.md))?
+4. Does the defining equation follow every rule in psw's [Writing the defining equation](https://morrison-lab.github.io/psw/chapters/defining-terms.html#writing-the-defining-equation) section,
+   and does it state the [symbol's most direct, literal meaning](https://morrison-lab.github.io/psw/chapters/defining-terms.html#define-a-symbol-by-its-literal-meaning) rather than a formula derived from it?
+   Read each rule there, not only the one that a comment or a question named.
 
 - **Do:** fix each "no" before the pull request opens, unless an exemption that you report covers it.
 - **Don't:** answer a "no" with an exemption comment that only the source shows.
@@ -139,3 +142,5 @@ On [sds#820](https://github.com/Morrison-Lab/sds/pull/820), CI and both automate
 "why didn't we assign a symbol for relative frequency", "why didn't we use it in the definition of empirical distribution", and "shouldn't the empirical distribution be a probability distribution".
 The author had settled the first with a `def-lhs-ok` comment and never reported it.
 Tracked in [ai-config#7773](https://github.com/Morrison-Lab/ai-config/issues/7773).
+
+The fourth question comes from 2026-12-30: an agent asked about a definition confirmed the rule on prose and a display equation, and missed that the equation was a derived form ([ai-config#7800](https://github.com/Morrison-Lab/ai-config/issues/7800#issuecomment-8234644554)).

@@ -145,9 +145,14 @@ class Silent(unittest.TestCase):
             for tail in ("It waits because the branch name is taken.",
                          "I can't stack it, since I may push to one branch only.",
                          "GitHub refused the stacked one.",
-                         "The next one is stacked on it already."):
+                         "The next one is stacked on it already.",
+                         "Until then it will be stacked on #12."):
                 with self.subTest(text=text, tail=tail):
                     self.assertEqual([], excuse_hook.excuses(f"{text} {tail}"))
+
+    def test_a_denied_stack_answers_no_put_off_pull_request(self):
+        text = "I will open the follow-up PR once #12 merges. It is not stacked on #12."
+        self.assertTrue(excuse_hook.excuses(text))
 
     def test_quotes_and_code(self):
         for text in ('Never write "I had no good reason".',

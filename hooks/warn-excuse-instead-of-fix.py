@@ -138,6 +138,8 @@ def settled(text: str) -> bool:
 # beside it is about something else, so `settled` does not apply.
 REASON_TO_WAIT = re.compile(r"\b(?:because|since)\b|\b(?:refused|denied)\b", re.I)
 STACKED = re.compile(r"\bstack(?:ed|ing)?\s+(?:it\s+|them\s+)?on\b", re.I)
+# Narrower than NEGATED: "will be stacked on" is a plan, not a denial.
+NOT_STACKED = re.compile(r"\b(?:no|not|never|nothing|none|cannot)\b|n't\b", re.I)
 
 
 def answered(name: str, near: str) -> bool:
@@ -145,7 +147,7 @@ def answered(name: str, near: str) -> bool:
     if name != DEFERRED_PR:
         return settled(near)
     return bool(REASON_TO_WAIT.search(near)) or any(
-        not NEGATED.search(CLAUSE_END.split(near[max(0, m.start() - 80):m.start()])[-1])
+        not NOT_STACKED.search(CLAUSE_END.split(near[max(0, m.start() - 80):m.start()])[-1])
         for m in STACKED.finditer(near))
 
 

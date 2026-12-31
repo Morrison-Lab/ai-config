@@ -482,7 +482,7 @@ cookieconsent.run({
 <section id="hold-block-labels" class="level3">
 <h3 class="anchored" data-anchor-id="hold-block-labels">4. Hold / block labels</h3>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">gh</span> pr view <span class="st">"</span><span class="va">$PR</span><span class="st">"</span> <span class="at">--json</span> labels <span class="at">-q</span> <span class="st">'.labels[].name'</span>   <span class="co"># VIEW_PR</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>If any label signals a hold — case-insensitive matches on <code>do-not-merge</code>, <code>do not merge</code>, <code>WIP</code>, <code>hold</code>, <code>blocked</code>, <code>on hold</code>, <code>dont-merge</code> — <strong>do not push.</strong> Ask the user.</p>
+<p>If any label signals a hold — case-insensitive matches on <code>do-not-merge</code>, <code>do not merge</code>, <code>don't merge</code>, <code>WIP</code>, <code>hold</code>, <code>blocked</code>, <code>on hold</code>, <code>dont-merge</code> — <strong>do not push.</strong> Ask the user. Each of these labels also stops the merge, and only the person who asked for the hold clears it (<a href="../../shared/workflow/fully-clean.md#a-hold-label-blocks"><code>fully-clean</code></a>).</p>
 </section>
 <section id="claude-agent-run-in-flight" class="level3">
 <h3 class="anchored" data-anchor-id="claude-agent-run-in-flight">5. <code>@claude</code> agent run in flight</h3>

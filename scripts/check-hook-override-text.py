@@ -13,10 +13,11 @@ tool call starts and that does not run at the end of a turn. (A Stop hook can
 read an override off a command the agent ran earlier in the turn.)
 Its message text is its files in hooks/messages/ plus its string literals of
 MIN_WORDS words or more, docstrings excluded. A sentence of that text that holds
-`ALLOW_<NAME>=1`, or the placeholder `{override}=1`, is a finding, unless it says
+`ALLOW_<NAME>=1`, or a placeholder such as `{override}`, is a finding, unless it says
 that the user or person sets or lifts it.
 
-Not seen: an offer with no `=1`, a name joined with `+`, an override not named
+Not seen: an offer with no `=1`, a name joined with `+`, a constant bound any other way
+than `NAME = "..."` (unless its own name holds "override"), an override not named
 `ALLOW_...`, and a hook that does watch a shell tool but reads its override only
 from the environment. Reviewers cover those.
 The rule: shared/workflow/hook-deny-default.md, "Name the fix, not the override".
@@ -38,8 +39,8 @@ TOOL_EVENTS = ("PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionReq
 STOP_EVENTS = ("Stop", "SubagentStop")
 MIN_WORDS = 3
 USER_SETS = re.compile(r"\b(?:user|person)\s+(?:(?:can|may|must|to)\s+(?:set|lift)|sets|lifts)\b")
-OFFER = re.compile(r"(?:\bALLOW_[A-Z0-9_]+|\{\w*override\w*\})=1\b", re.IGNORECASE)
-SENTENCE_END = re.compile(r"(?<=[.;:])\s+")
+OFFER = re.compile(r"\bALLOW_[A-Z0-9_]+=1\b|\{\w*override\w*\}", re.IGNORECASE)
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
 def shellless_hooks(listed: dict) -> list:

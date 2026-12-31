@@ -39,10 +39,12 @@ expect("a clean message passes", run(CLEAN)[0], 0)
 expect("a message file that offers it fails", run(CLEAN, message="Link it.\nALLOW_X=1 overrides.\n")[0], 1)
 TEMPLATE = "Link it.\n{override}=1 overrides.\n"
 expect("a placeholder offers it", run(CLEAN, message=TEMPLATE)[0], 1)
+expect("a placeholder whose value carries the =1 offers it",
+       run(CLEAN, message="Link it.\nTo post anyway, use `{override}`.\n")[0], 1)
 expect("a second message file is read", run(CLEAN, message=TEMPLATE, name="no-x-second.md")[0], 1)
 expect("a file the source names is read", run('FILE = "other.md"\n', message=TEMPLATE, name="other.md")[0], 1)
 expect("another hook's file is not read", run(CLEAN, message=TEMPLATE, name="other.md")[0], 0)
-expect("a constant bound by tuple counts",
+expect("an OVERRIDE placeholder counts though its value is not resolved",
        run('OVERRIDE, N = "ALLOW_X", 2\nREASON = f"Link the PR. {OVERRIDE}=1 overrides."\n')[0], 1)
 expect("a variable that is no override passes",
        run('REASON = "Run PYTHONUTF8=1 python3 x.py in Bash."\n')[0], 0)
@@ -55,7 +57,8 @@ expect("an f-string's constant is filled in",
        run('NAME = "ALLOW_X"\nREASON = f"Link the PR. {NAME}=1 overrides."\n')[0], 1)
 expect("the user sets it", run('REASON = "Link it. The user can set ALLOW_X=1 for the session."\n')[0], 0)
 for wording in ("Ask the user to set ALLOW_X=1.", "Only the user may set ALLOW_X=1.",
-                "Only the user lifts this, with ALLOW_X=1."):
+                "Only the user lifts this, with ALLOW_X=1.",
+                "Only the user can set this: ALLOW_X=1 for the session."):
     expect(wording, run(f"REASON = {wording!r}\n")[0], 0)
 expect("the user is named, but does not set it",
        run('REASON = "Set ALLOW_X=1 only when the user asked for the bare form."\n')[0], 1)

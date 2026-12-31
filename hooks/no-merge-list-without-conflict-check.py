@@ -38,7 +38,8 @@ spans, fences, quotes and blockquotes is a quotation, not a claim, but a
 GitHub alert (`> [!IMPORTANT]`) is the author's own text. A call
 whose result is an error does not count, except exit 1 from
 pr-overlap.py --strict or git merge-tree --write-tree as the command's last
-part, which is how each reports the conflicts it found. A `--help` run compares
+part and not after `&&` or `||`, which is how each reports the conflicts it
+found. A `--help` run compares
 nothing.
 
 Limits, by design or not yet covered:
@@ -126,7 +127,11 @@ OVERLAP_RX = re.compile(
 )
 HELP_RX = re.compile(r"(?:^|\s)(?:-h|--help)(?=\s|$)")
 # What ends a part of a command, so that the exit status is a later part's.
-PART_END_RX = re.compile(r"[;|\n]|&&")
+PART_END_RX = re.compile(r"[;|\n]|&&|(?<!>)&(?!>)")  # not the & of 2>&1 or &>file
+# The rest of a lead that says its whole order in one line: "Merge order: #12."
+ORDER_DONE_RX = re.compile(r"[ \t*_]*[.!][ \t*_]*$")
+# A part that runs only if the one before it in the same list lets it.
+CHAINED_RX = re.compile(r"(?:&&|\|\|)[^;\n]*$")
 SENTENCE_BREAK_RX = re.compile(r"(?<=[.!?])\s+|\n")
 # Claude Code starts a failed Bash result with its exit status.
 EXIT_RX = re.compile(r"^\s*Exit code (\d+)")
@@ -174,13 +179,14 @@ def _list_block(prose, start, sib):
 
     Blank lines between items (a loose list) and a second lead line before
     the first item ("### MERGE ORDER" then "In order:") stay in the block. A
-    lead sentence that names its PR ("Merge order: #12.") ends at a blank line,
-    and a list after that is about something else."""
+    lead that is only a colon and one PR ("Merge order: #12.") ends at a blank
+    line, and a list after that is about something else."""
     lines = prose[start:].split("\n")
     head = prose[prose.rfind("\n", 0, start) + 1:start] + lines[0]
     items = []
-    complete = (sib.REF_RX.search(head) and not head.lstrip().startswith("#")
-                and head.rstrip(" \t*_").endswith((".", "!")))
+    ref = sib.REF_RX.search(head)
+    complete = (ref and head[:ref.start()].rstrip(" \t*_").endswith(":")
+                and ORDER_DONE_RX.match(head, ref.end()))
     for line in lines[1:]:
         if LIST_ITEM_RX.match(line):
             items.append(line)
@@ -331,7 +337,8 @@ def turn_checks(path, sib):
                         inp = b.get("input") if isinstance(b.get("input"), dict) else {}
                         cmd = inp.get("command")
                         if isinstance(cmd, str):
-                            calls[b.get("id")] = cmd
+                            # A backslash at a line's end continues the command.
+                            calls[b.get("id")] = cmd.replace("\\\n", " ").rstrip()
                     elif b.get("type") == "tool_result" and b.get("is_error"):
                         errored[b.get("tool_use_id")] = _result_text(b.get("content"))
     except Exception:
@@ -366,14 +373,15 @@ def _found_conflicts(cmd, result):
     `pr-overlap.py --strict` (collisions) and `git merge-tree --write-tree`
     (a conflicted merge) report what they found. Any other exit code, such as
     pr-overlap.py's 2 for a repo it could not examine, compared nothing. The
-    status is the comparison's own only when that is the command's last part."""
+    status is the comparison's own only when nothing follows it, and when no
+    `&&` or `||` before it could have kept it from running."""
     m = EXIT_RX.search(result)
     if not m or m.group(1) != "1":
         return False
-    cmd = cmd.replace("\\\n", " ").rstrip()  # a line continued with a backslash
     runs = [run for run in overlap_runs(cmd) if "--strict" in run.group(1)]
     runs += MERGE_TREE_RX.finditer(cmd)
-    return any(not PART_END_RX.search(cmd, run.end()) for run in runs)
+    return any(not PART_END_RX.search(cmd, run.end())
+               and not CHAINED_RX.search(cmd[:run.start()]) for run in runs)
 
 
 def unchecked(refs, repos, any_repo):

@@ -85,8 +85,7 @@ REASON = (
     "the coordinator puts a PR on his merge line after the agy review and the fully-clean "
     "checker pass.\n"
     "Send the PR link and its final head SHA to the coordinator with message_coordinator "
-    "instead, and tell the user in the past tense that the coordinator has it. "
-    "Set ALLOW_MERGE_ASK=1 only when the user asked this thread to ask."
+    "instead, and tell the user in the past tense that the coordinator has it."
 )
 
 

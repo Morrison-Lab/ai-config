@@ -5,4 +5,3 @@ Call mcp__claude-code-remote__list_events with that session_id and kinds includi
 Say what the transcript shows, and cite the event.
 A session whose tool calls are all refused needs a fresh thread, not a nudge.
 See shared/workflow/status-requests-act.md.
-ALLOW_UNREAD_THREAD_NUDGE=1 overrides.

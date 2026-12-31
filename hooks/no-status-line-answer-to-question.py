@@ -168,7 +168,7 @@ def denial(payload):
         "in the first sentence. When it needs a lookup, first say what you already know "
         "(\"I hadn't looked at it; another thread opened it.\"), then the step. "
         "See shared/workflow/answer-questions-directly.md. "
-        f"{OVERRIDE}=1 overrides when the gerund really is the answer."
+        "If the gerund really is the answer, open with its subject instead."
     )
 
 

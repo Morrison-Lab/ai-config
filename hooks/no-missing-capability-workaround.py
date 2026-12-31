@@ -55,8 +55,7 @@ REASON = (
     "defect to fix, not a constraint to work around (AGENTS.md 'No cheap fixes', 'Prefer "
     "systemic solutions'; Ezra 2026-12-07, ai-config#6537). Open the PR that adds the caller "
     "(gha's claude.yml and claude-code-review.yml for review; the repo's usual check callers "
-    "for CI), then report it with its link in the same paragraph. Set "
-    "ALLOW_MISSING_CAPABILITY_REPORT=1 only when no PR can add it, and say why."
+    "for CI), then report it with its link in the same paragraph."
 )
 
 

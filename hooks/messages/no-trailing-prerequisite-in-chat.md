@@ -9,4 +9,4 @@ When relaying another thread's or agent's report, reorder it the same way;
 do not copy its order
 (shared/writing/no-rug-pulls.md#put-a-prerequisite-before-the-steps-it-gates).
 
-ALLOW_TRAILING_PREREQUISITE=1 overrides a false positive.
+If this is a false positive, reword the line.

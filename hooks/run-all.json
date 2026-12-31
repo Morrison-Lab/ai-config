@@ -978,6 +978,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unlinked-page-content-claim.py",
+            "timeout": 10,
+            "script": "no-unlinked-page-content-claim.py",
+            "why": "ai-config#5626: on 2026-11-13 the coordinator told Ezra that 'Midterm 2's sheet already has an exp/log table', repeated from a thread's report with no link and without reading the page, whose table has another title. DENIES a post or relay (reply, post_message, update_message, edit_message, message_coordinator, message_thread) whose paragraph or list item says what a named page or document says, lists, has or lacks, with no URL or file link in it. A link to a project message does not count; an attached file does. \"uestions, conditions and fenced code are ignored. ALLOW_UNLINKED_PAGE_CLAIM=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unlinked-ci-job-mention.py",
             "timeout": 10,
             "script": "no-unlinked-ci-job-mention.py",

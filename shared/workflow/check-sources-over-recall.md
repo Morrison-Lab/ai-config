@@ -47,8 +47,20 @@ then "(in other words, don't rely on your neural memory)" ([#5588](https://githu
   A source named without a link, or a link to an earlier report, is not evidence of current state.
 - If no live source exists, say the claim is unverified.
 
-No hook: whether a sentence is a factual claim is not lexically decidable,
-so this rests on the rule, as [#5215](https://github.com/Morrison-Lab/ai-config/issues/5215) concluded for its sibling.
+Whether a sentence is a factual claim is not lexically decidable in general,
+so most of this rests on the rule, as [#5215](https://github.com/Morrison-Lab/ai-config/issues/5215) concluded for its sibling.
+One kind is: what a page or document says, lists, has or lacks.
+
+### Read the page before you repeat what it holds
+
+On 2026-11-13 a coordinator told Ezra "Midterm 2's sheet already has an exp/log table", repeated from a thread's report.
+It had not opened the [note sheet](https://morrison-lab.github.io/lds/chapters/midterm2-note-sheet.html), and it linked nothing ([#5626](https://github.com/Morrison-Lab/ai-config/issues/5626)).
+
+- **Do:** open the live page yourself before you repeat another session's claim about it, use the page's own wording, and link the page at its `#anchor`.
+- **Don't:** pass on a report of what a page holds, or cite the report as the evidence.
+
+`hooks/no-unlinked-page-content-claim.py` denies a project post or a relay that makes such a claim with no link in its paragraph or list item.
+It cannot tell whether you read the page.
 
 ## Claims about how code or a statistical method works
 

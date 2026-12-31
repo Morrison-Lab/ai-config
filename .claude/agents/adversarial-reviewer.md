@@ -1312,6 +1312,14 @@ Report an open question he is asked to answer that is described without the word
 Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR") passes all of them, and `warn-bare-forge-reference.py` only warns.
 See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6331](https://github.com/Morrison-Lab/ai-config/issues/6331)).
 
+## A page's content reported without reading the page
+
+On a transcript, reply, project-chat post or relay, find each statement of what a page or document says, lists, has or lacks.
+Report it when the message does not link that page, or when the session never opened the page and only repeats another session's report.
+Open the page and report wording that does not match it, such as a table given another title.
+`hooks/no-unlinked-page-content-claim.py` matches a page noun followed by a content verb, so these pass it: the claim turned round ("there is a table on the note sheet"), a claim about a "file" or a "section", and a paragraph whose only link leads to some other page.
+See [`check-sources-over-recall`](../../shared/workflow/check-sources-over-recall.md#read-the-page-before-you-repeat-what-it-holds) ([ai-config#5626](https://github.com/Morrison-Lab/ai-config/issues/5626)).
+
 ## Unlinked PR mentions in replies
 
 On a transcript, recap or posted comment, report each PR, MR or issue mention that is not a hyperlink at that place: `PR #N`, `PR N`, `repo#N` or `#N`, in prose or a table, whether or not Ezra must act on it.

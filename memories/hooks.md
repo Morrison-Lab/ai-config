@@ -1,6 +1,6 @@
 # Active Hooks Catalog & Proactive Compliance Guide
 
-`Morrison-Lab/ai-config`'s active hooks are those registered in [`hooks/hooks.json`](../hooks/hooks.json), plus the `monitor-open-prs.py` daemon, which is not registered there.
+`Morrison-Lab/ai-config`'s active hooks are those registered in [`hooks/hooks.json`](../hooks/hooks.json) and [`hooks/run-all.json`](../hooks/run-all.json), plus the `monitor-open-prs.py` daemon, which is not registered in either.
 For the current number run `python3 scripts/check-hook-catalog.py` and add one for the daemon.
 No count is written here on purpose: it moves whenever any hook-adding PR merges, so a figure in this file is stale the moment it is written and a reader cannot tell.
 This document describes those hooks --- their lifecycle events, triggering conditions, verification mechanisms, and rules for **proactive compliance** so agents can satisfy requirements naturally without tripping guards.
@@ -519,9 +519,9 @@ When authoring a new hook:
    `scripts/check-unpinned-git-fixtures.py` fails one that does not.
    Without that call, an inherited `GIT_DIR` or `OLDPWD` sends the test's commits to the caller's checkout when the file is run on its own ([ai-config#6744](https://github.com/Morrison-Lab/ai-config/issues/6744)).
    `scripts/test_git_config_env.py` fails when a suite that passes a `"git"` argument list lacks the call.
-3. Register the hook in [`hooks/hooks.json`](../hooks/hooks.json) under the correct event and matcher.
+3. Register the hook under the correct event and matcher: a `PreToolUse` hook in [`hooks/run-all.json`](../hooks/run-all.json), and any other in [`hooks/hooks.json`](../hooks/hooks.json).
 4. Add a row to the README hooks table in [`README.md`](../README.md#enforcement-hooks-hooks).
-   The row's matcher list must equal the `hooks.json` groups for that script joined by `, `, in file order:
+   The row's matcher list must equal the groups for that script in those files joined by `, `, in file order:
    `check-hook-catalog.py` concatenates the groups as it meets them and compares the string, so `(Agent, Task, Workflow)` fails against a manifest that lists `Task` before `Agent`.
    Write the manifest first, then copy its order into the row (measured 2026-09-01, ai-config#2930).
    An alternation matcher such as `Write|Edit|NotebookEdit` is ONE group, so it occupies one item of that list;

@@ -49,7 +49,7 @@ Detect uncalled functions, unused variables, and dangling imports using language
 Identify files no longer connected to the build, test, or execution pipeline:
 
 1.  **Manifest and registration audit:**
-    - In `ai-config`: verify every script in `hooks/` has an entry in `hooks/hooks.json` and a test in `hooks/test-*.py`.
+    - In `ai-config`: verify every script in `hooks/` has an entry in `hooks/hooks.json` or `hooks/run-all.json` and a test in `hooks/test-*.py`.
     - Verify every skill in `skills/` has a valid `SKILL.md` and corresponding `codex-skills/` wrapper.
     - Verify plugin declarations in `plugins/` match active manifests.
 2.  **CI/CD workflows:**

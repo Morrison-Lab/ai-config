@@ -253,6 +253,37 @@ IRREALIS_LEAD = re.compile(
     re.I | re.X,
 )
 
+# A denial is not an admission either (ai-config#7907): "not that I made a
+# mistake", "that was not my error". "Whether or not" is the irrealis lead above.
+DENIAL_LEAD = re.compile(r"(?<!\bor\s)\bnot\s+(?:(?:that|because)\s+)?$", re.I)
+
+# "There was no question about scope that I should have surfaced" denies an
+# omission. The nouns are a closed list, since many others admit one ("I had no
+# idea that I should have checked"). "No question" and "no doubt" also open an
+# admission ("no question that I should have checked", "no question in my mind
+# that ..."), so `question` needs a phrase after it that is not such an idiom.
+ABSENT_LEAD = re.compile(
+    r"""\b(?:
+        nothing(?:\s+(?:here|there|new|else))?
+      | no\s+(?:\w+\s+)?(?:
+            (?:ambiguity|assumption|choice|concern|decision|gap|problem)
+            (?:\s+(?:here|there|in|about|of|for)\b[^.!?;:,\n]{0,60}?)?
+          | questions?\s+(?:here|there|in|about|of|for)\b
+            (?!\s+(?:it|that|my\s+mind)\b)[^.!?;:,\n]{0,60}?
+        )
+    )\s+that\s+$""",
+    re.I | re.X,
+)
+ABSENT_WINDOW = 120
+
+
+def _is_denied(text, hit):
+    """True when the words before HIT, in its own paragraph, deny the admission."""
+    before = text[max(0, hit.start() - ABSENT_WINDOW):hit.start()].rpartition("\n\n")[2]
+    if DENIAL_LEAD.search(before):
+        return True
+    return hit.group(0).lower().startswith("i should") and bool(ABSENT_LEAD.search(before))
+
 # 40 characters holds the longest marker above ("whether or not") plus a
 # wrapped line's trailing space, the one newline `IRREALIS_LEAD` now accepts,
 # and up to eight columns of indentation on the line the admission continues
@@ -262,7 +293,7 @@ LEAD_WINDOW = 40
 
 
 class _AdmissionMatcher:
-    """`_ADMISSION_RE` with the irrealis guard applied.
+    """`_ADMISSION_RE` with the irrealis and denial guards applied.
 
     Exposes `search()` and nothing else, because `search()` plus `.group(0)`
     on what it returns is the entire surface the three consumers use
@@ -286,6 +317,8 @@ class _AdmissionMatcher:
         for hit in self.regex.finditer(text, *args, **kwargs):
             before = text[max(0, hit.start() - self.window):hit.start()]
             if self.lead.search(before):
+                continue
+            if _is_denied(text, hit):
                 continue
             return hit
         return None

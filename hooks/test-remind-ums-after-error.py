@@ -184,6 +184,27 @@ REMIND = [
     # (in IRREALIS_2997) exercises from the other side.
     ([txt("The check still runs even if\n\nI was wrong about the base branch.")],
      "a blank line after the marker is a paragraph break, not a wrap -- fires"),
+    # The other side of the denial guard (ai-config#7907).
+    ([txt("There is no question that I should have checked first.")],
+     "`no question that` opens an admission"),
+    ([txt("There is no question in my mind that I should have checked first.")],
+     "`no question in my mind that` opens an admission"),
+    ([txt("There is no question about it that I should have checked first.")],
+     "`no question about it that` opens an admission"),
+    ([txt("There is no doubt that I should have checked first.")],
+     "`no doubt that` opens an admission"),
+    ([txt("I had no idea that I should have checked first.")],
+     "`no idea that` opens an admission"),
+    ([txt("There was no decision about scope, and I found that I should have asked.")],
+     "a denial in another clause does not cover this one"),
+    ([txt("There was no problem that I was wrong about the pin hid.")],
+     "the absent-noun guard covers only `I should have`"),
+    ([txt("It is not that I misread the log. I was wrong about the base branch.")],
+     "a denied hit is skipped, not treated as the end of the search"),
+    ([txt("The answer is that it did not\n\nMy mistake was the pin.")],
+     "a `not` in an earlier paragraph does not reach across the break"),
+    ([txt("I did not check, and I should have asked first.")],
+     "a `not` that belongs to another verb"),
     ([txt("My earlier claim was wrong about the pin.")],
      "my earlier claim was wrong (ai-config#1898 anchored form still fires)"),
     # ai-config#2446 and #2887, each quoted from the reply that did not fire.
@@ -256,8 +277,30 @@ IRREALIS_2997 = [
      "a single newline plus indentation is still irrealis"),
 ]
 
+# Denials (ai-config#7907): a reviewer in CI wrote the first two, and the hook
+# blocked its stop on each. The mutation block below checks that every one of
+# them fires once the guard is off.
+DENIALS_7907 = [
+    ([txt("Should I have asked myself this? No: the prompt was a review request, with no "
+          "question about scope that I should have surfaced before acting.")],
+     "issue #7907: no question ... that I should have surfaced"),
+    ([txt("This is a false positive: the hook matched my wording, not that I made a mistake.")],
+     "issue #7907: not that I made a mistake"),
+    ([txt("The count changed because main moved, not because I miscounted.")],
+     "not because I miscounted"),
+    ([txt("That was not my mistake; the runner was down.")], "not my mistake"),
+    ([txt("It is not that\nI misread the log.")], "a denial wrapped onto a second line"),
+    ([txt("There was nothing here that I should have flagged earlier.")],
+     "nothing here that I should have flagged"),
+    ([txt("The brief left no hidden assumption that I should have stated.")],
+     "no hidden assumption that I should have stated"),
+    ([txt("There were no questions for Ezra that I should have raised.")],
+     "no questions for Ezra that I should have raised"),
+]
+
 SILENT = [
     ([txt("All checks are green; nothing to correct.")], "no admission at all"),
+    *DENIALS_7907,
     # The other side of each ai-config#2446 phrase.
     ([txt("There is no good reason to keep the shim.")], "no good reason, about code"),
     ([txt("No good reason to keep the shim remains.")], "no good reason to ..., about code"),
@@ -712,6 +755,24 @@ for got, desc in mutation_2997:
     wrong += got != "REMIND"
     print(f"  {got:<7} {desc}")
 
+# Revert mutation (ai-config#7907): the same check for the denial guard.
+print("\nrevert mutation (#7907 denial guard disabled -- each control must fire):")
+mutant_7907 = source.replace("if _is_denied(text, hit):", "if False and _is_denied(text, hit):")
+if mutant_7907 == source:
+    sys.exit("FATAL: the #7907 denial skip was not found in the hook, so the mutation is inert")
+fd, mutant_path = tempfile.mkstemp(suffix=".py")
+with os.fdopen(fd, "w", encoding="utf-8") as fh:
+    fh.write(mutant_7907)
+try:
+    HOOK = mutant_path
+    mutation_7907 = [(run(recs), desc) for recs, desc in DENIALS_7907]
+finally:
+    HOOK = real_hook
+    os.unlink(mutant_path)
+for got, desc in mutation_7907:
+    wrong += got != "REMIND"
+    print(f"  {got:<7} {desc}")
+
 # A cp1252 console must not change the bytes the hook writes (ai-config#1288):
 # the reminder quotes a curly-quoted admission, which cp1252 wrote as 0x92.
 print("\ncp1252 console:")
@@ -781,6 +842,6 @@ for ok, desc in stop_checks:
     print(f"  {'ok' if ok else 'WRONG':<7} {desc}")
 
 total = (len(REMIND) + len(SILENT) + len(seq) + len(mutation)
-         + len(mutation_2997) + 1 + len(stop_checks))
+         + len(mutation_2997) + len(mutation_7907) + 1 + len(stop_checks))
 print(f"\n{total - wrong}/{total} correct" + ("" if wrong == 0 else f"  ({wrong} WRONG)"))
 sys.exit(1 if wrong else 0)

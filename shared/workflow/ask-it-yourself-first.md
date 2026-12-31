@@ -179,6 +179,8 @@ so the recommended option was safe and needed no card
 `hooks/require-self-question-check.py` reminds the agent when the user's message asks a question.
 It reads wording, and no list of wordings is complete, so it misses some questions ("can you confirm whether CI passed?") and takes some instructions for questions ("can you fix why it fails?").
 The rule still covers the ones it misses, and an instruction it catches costs one unneeded No.
+It stays silent in a GitHub Actions run, where the prompt is a workflow's template and the reply is posted in public.
+Leave the check out of a posted review ([#7907](https://github.com/Morrison-Lab/ai-config/issues/7907)).
 In a project thread it then denies each post until one holds a complete check, and a Yes needs its link in the same paragraph.
 It also denies a Yes whose only link ends a line such as "Next time ..., I ask ..., in [link]" or "I will ask ... via [link]".
 It misses other short forms, so the reviewer reads for those.

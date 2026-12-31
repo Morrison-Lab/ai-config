@@ -24,16 +24,23 @@ It skips, and does not guess, when any of these hold:
   - the `grep` is in the loop's body, as in `for i in $(seq 60); do grep -q x log
     && break; sleep 5; done` or a `while true` loop
   - the pattern or a path holds a substitution, or a variable other than `$HOME`
-    that the same command does not set to plain text. Single-quoted `'$x'` looks
-    the same as a variable here, so it is skipped too
+    that the same command does not set to plain text
+  - the command holds a dollar sign that the shell leaves alone, as in `'$HOME'`
+    or `\\$HOME`, since the words lose their quotes before the hook reads them
   - a file does not exist yet or is named by a wildcard, or `grep` reads a folder
     or standard input
-  - `grep` has an option that OPTIONS does not list
+  - `grep` has an option that OPTIONS does not list, a second `-e`, or an option
+    after the pattern
   - any command but `cd`, `echo`, `export`, `printf`, `set`, `sleep` or an
     assignment runs before the loop, also inside `$(...)`, since it could empty
     the file or rewrite it
+  - the command sets `HOME`, uses `printf -v`, or sets a variable in front of
+    `bash -c`
   - `||`, a pipe, a background job or a closed subshell comes before the loop, as
     in `cd dir || exit 1; until ...`
+
+The lost quotes leave two rare misreadings: `"~/log"` is taken for a file in the
+home folder, and an unquoted variable that holds a space for one word.
 
 `while grep ... FILE`, which waits for text to go away, is out of scope: a file
 without the text can mean that the work is over.
@@ -67,6 +74,8 @@ ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)=(.*)", re.S)
 VARIABLE = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})")
 # What is left of `$` syntax after VARIABLE. A `$` that ends a regex is plain.
 SUBSTITUTION = re.compile(r"`|\$[\w{(!$@*#?]")
+# A comment or a quoted span, with the text of a single-quoted one in the group.
+QUOTED = re.compile(r"""(?<!\S)#[^\n]*|\\.|"(?:\\.|[^"\\])*"|'([^']*)'""", re.S)
 COMMAND_INSIDE = re.compile(r"`|\$\(")
 # What may stand between a harmless command and the loop, newlines read as `;`.
 JOINS = {"", "&&"}
@@ -83,6 +92,12 @@ def expand(text, values):
     if SUBSTITUTION.search(VARIABLE.sub("", text)):
         return None
     return VARIABLE.sub(lambda m: values[m.group(1) or m.group(2)], text)
+
+
+def has_literal_dollar(command):
+    """True when quotes or a backslash keep a `$name` in COMMAND from expanding."""
+    return "\\$" in command or any(
+        VARIABLE.search(span.group(1) or "") for span in QUOTED.finditer(command))
 
 
 def split_commands(tokens):
@@ -135,11 +150,13 @@ def read_grep(argv, values):
         if not OPTIONS.fullmatch(words[0]):
             return None
         options.append(words.pop(0).replace("q", ""))
-    if words and words[0] in ("-e", "--"):
-        words.pop(0)
-    if len(words) < 2:
+    marker = words.pop(0) if words and words[0] in ("-e", "--") else ""
+    pattern, paths = words[:1], words[1:]
+    if marker != "--" and paths[:1] == ["--"]:
+        paths.pop(0)
+    if not paths or any(path.startswith("-") for path in paths):
         return None
-    return [option for option in options if option != "-"], words[0], words[1:]
+    return [option for option in options if option != "-"], pattern[0], paths
 
 
 def readable(path):
@@ -169,6 +186,8 @@ def learn(argv, values):
     found = [ASSIGNMENT.fullmatch(word) for word in words]
     if not all(found):
         return False
+    if any(match.group(1) == "HOME" for match in found):
+        return False  # `~` would still be read as the old home folder
     for match in found:
         values[match.group(1)] = expand(match.group(2), values)
     return True
@@ -180,14 +199,19 @@ def satisfied_wait(command, cwd, values, depth=0):
     for index, (argv, operator) in enumerate(commands):
         grep = grep_of(argv)
         if grep:
-            parts = read_grep(grep, values)
+            parts = None if has_literal_dollar(command) else read_grep(grep, values)
             if not parts or not waits(commands[index + 1:]):
                 return None
             over = matches_now(os.path.basename(grep[0]), parts, cwd)
             return " ".join(grep) if over else None
         nested = nested_shell_commands(without_redirections(argv))
         if nested:
-            return nested_wait(nested, cwd, values, depth)
+            if ASSIGNMENT.fullmatch(argv[0]):
+                return None
+            # In single quotes the inner shell expands `$t`, and it has not seen
+            # what this command set.
+            seen = {"HOME": values["HOME"]} if has_literal_dollar(command) else values
+            return nested_wait(nested, cwd, seen, depth)
         if (operator.strip(";") not in JOINS or without_redirections(argv) != argv
                 or any(map(COMMAND_INSIDE.search, argv))):
             return None
@@ -196,6 +220,8 @@ def satisfied_wait(command, cwd, values, depth=0):
             cwd = None if None in words else move_dir(words, cwd)
             if cwd is None:
                 return None
+        elif argv[:2] == ["printf", "-v"]:
+            return None
         elif not learn(argv, values) and argv[0] not in HARMLESS:
             return None
     return None

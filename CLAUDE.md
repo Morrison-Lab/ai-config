@@ -784,6 +784,12 @@ Not candidates are repo-specific logic gha does not model, a repo deliberately p
 The fragment carries the rest: taking the inventory from gha's Workflows page rather than its directory listing, pinning per capability, filing the migration as its own issue and PR, the private-consumer access precondition, the `permissions:` and `concurrency:` traps, and how to confirm the self-edit guard when a migration PR gets no review.
 Its "new repo" counterpart: a brand-new repository gets gha-backed CI (the baseline set, plus whatever fits the repo type) in the same first PR that creates it, never deferred to later.
 
+## Recommend refactoring a repository when its structure gets in the way
+
+[`shared/workflow/recommend-repo-refactoring.md`](shared/workflow/recommend-repo-refactoring.md)
+
+When a change is hard to place, or two independent parts slow each other down, measure the sign and recommend the smallest change that removes it, without being asked.
+
 ## Don't incur technical debt
 
 [shared/principles/dont-incur-technical-debt.md](shared/principles/dont-incur-technical-debt.md)

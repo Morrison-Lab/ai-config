@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for scripts/lib/ci_run.py and its use in hooks/_live.py (ai-config#7907)."""
+"""Tests for scripts/lib/ci_run.py and its use in hooks/_live.py (ai-config#7907, #7913)."""
 from __future__ import annotations
 
 import json
@@ -14,7 +14,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
 
-from ci_run import QUIET_IN_CI, in_ci, skips  # noqa: E402
+from ci_run import QUIET_IN_CI, QUIET_IN_REVIEW, in_ci, skips  # noqa: E402
 from hook_list import read_hook_list  # noqa: E402
 
 # Lines of gha's review prompt (claude-code-review action), the "user" message of a review run.
@@ -25,6 +25,16 @@ explain the verdict, but it doesn't substitute for it; the
 explicit status line must still be present and unambiguous at a
 glance.
 """
+# With the lines that review-guidance.txt adds to that prompt, each reminder below fires.
+TEMPLATE = REVIEW_PROMPT + """
+takes a picture of it when webshot2 is installed. Do not flag a
+file that carries `<!-- static-version: reason -->` with a reason
+that holds, such as a figure whose content is the interaction
+itself.
+"""
+# Replies shaped like posted reviews that these two hooks stopped.
+MISSING_TOOL = "I did not run the suite because pytest is not installed.\n\n### Verdict\n\nClean."
+STATUS = "All checks pass on #7.\n\n### Verdict\n\nClean."
 # Replies like the ones posted after the review of UCD-SERG/ucd-serg.github.io#126,
 # worded so that the admission matcher still reads them as admissions.
 SELF_CHECK = ("### Verdict\n\nClean.\n\nShould I have asked myself this? No: the prompt was a "
@@ -42,17 +52,17 @@ FAILED_CALL = [
 ]
 
 
-def launch(hook, event, reply=None, actions="true", root=ROOT):
+def launch(hook, event, reply=None, actions="true", root=ROOT, prompt=REVIEW_PROMPT, review=""):
     """What HOOK prints when hooks.json starts it on EVENT, in an Actions run or not."""
     with tempfile.TemporaryDirectory() as home:
-        records = [{"type": "user", "message": {"role": "user", "content": REVIEW_PROMPT}}]
+        records = [{"type": "user", "message": {"role": "user", "content": prompt}}]
         payload = {"hook_event_name": event, "session_id": "s1", "cwd": home,
                    "transcript_path": os.path.join(home, "t.jsonl")}
         if event == "PreToolUse":
             records += FAILED_CALL
             payload.update(tool_name="Bash", tool_input={"command": "make html"})
         elif reply is None:
-            payload["prompt"] = REVIEW_PROMPT
+            payload["prompt"] = prompt
         else:
             records.append({"type": "assistant", "message": {
                 "role": "assistant", "content": [{"type": "text", "text": reply}]}})
@@ -62,7 +72,7 @@ def launch(hook, event, reply=None, actions="true", root=ROOT):
         # A review run is no project thread, whatever session runs this test.
         env = {name: value for name, value in os.environ.items()
                if not name.startswith(("CLAUDE", "AI_CONFIG", "ALLOW_"))}
-        env.update(GITHUB_ACTIONS=actions, HOME=home, TMPDIR=home,
+        env.update(GITHUB_ACTIONS=actions, AI_CONFIG_REVIEW_RUN=review, HOME=home, TMPDIR=home,
                    AI_CONFIG_STOP="1" if event == "Stop" else "")
         done = subprocess.run(
             [sys.executable, "-X", "utf8", os.path.join(root, "hooks", "_live.py"), hook],
@@ -127,9 +137,39 @@ class QuietHooks(unittest.TestCase):
                 for group in groups:
                     for entry in group["hooks"]:
                         registered.setdefault(entry["script"], set()).add(event)
-        for hook, events in QUIET_IN_CI.items():
+        for hook, events in [*QUIET_IN_CI.items(), *QUIET_IN_REVIEW.items()]:
             with self.subTest(hook=hook):
                 self.assertLessEqual(events, registered.get(hook, set()))
+
+
+class QuietInReview(unittest.TestCase):
+    """Hooks that only the review job skips: the `@claude` bot keeps them."""
+
+    def check(self, hook, event, spoken, **case):
+        with self.subTest(hook=hook):
+            for elsewhere in ({"actions": ""}, {"actions": "false", "review": "true"}, {}):
+                self.assertIn(spoken, launch(hook, event, **case, **elsewhere), elsewhere)
+            self.assertEqual(launch(hook, event, **case, review="true"), "")
+
+    def test_the_template_draws_no_reminder(self):
+        for hook, spoken in (
+            ("remind-extend-open-list.py", "non-exhaustive"),
+            ("remind-record-standing-guidance.py", "Standing-guidance reminder"),
+            ("remind-start-or-file-on-question.py", "File-only reminder"),
+            ("remind-treat-wording-as-draft.py", "Hedged-wording reminder"),
+        ):
+            self.check(hook, "UserPromptSubmit", spoken, prompt=TEMPLATE)
+
+    def test_a_review_is_not_stopped_for_work_it_cannot_do(self):
+        self.check("flag-tool-gap-handling.py", "Stop", '"block"', reply=MISSING_TOOL)
+        self.check("remind-mergeability-on-status.py", "Stop", '"block"', reply=STATUS)
+
+    def test_the_review_job_skips_the_self_checks_too(self):
+        self.assertEqual(
+            launch("remind-ums-after-error.py", "Stop", SELF_CHECK, review="true"), "")
+
+    def test_a_check_on_the_reply_itself_still_runs(self):
+        self.assertIn('"block"', launch("no-placeholder-reply.py", "Stop", UNTRUE, review="true"))
 
 
 if __name__ == "__main__":

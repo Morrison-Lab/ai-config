@@ -24,7 +24,8 @@ other hooks on that post refuse, since the session is shown one refusal per call
 (ai-config#6839).
 
 In a GitHub Actions run it skips the hooks that `scripts/lib/ci_run.py` names,
-since the agent's answers to them would be posted (ai-config#7907).
+since the agent's answers to them would be posted (ai-config#7907), and a few
+more in gha's review job (ai-config#7913).
 
 It runs once per hook, so this file imports only what every
 run needs and reads the note itself instead of importing live_copy.
@@ -134,7 +135,7 @@ def quiet_while_paused(payload):
 
 
 def quiet_in_ci(payload):
-    """True in a GitHub Actions run when this hook only asks about the agent's own conduct."""
+    """True in a GitHub Actions run when scripts/lib/ci_run.py lists this hook for the event."""
     try:
         sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
         from ci_run import skips

@@ -1530,8 +1530,14 @@ def mask_inert_quotes(text: str, exec_subject: str | None = None) -> str:
     return re.sub(r"'[^']*'", repl_single, text, flags=re.DOTALL)
 
 
+# A delimiter that is one quoted string, or one plain word with an optional `\` before
+# it. Any other spelling (`<<EOF"x"`, `<<EOF$x`) is not read, so its body is judged as commands.
 HEREDOC_START = re.compile(
-    r"""<<-?[ \t]*(?:(['"])([A-Za-z_][A-Za-z0-9_]*)\1|([A-Za-z_][A-Za-z0-9_]*))"""
+    r"""<<-?[ \t]*
+    (?: (?P<quote>['"]) (?P<text>[^'"\\$`\n]+) (?P=quote)
+      | (?P<escape>\\?) (?P<word>[A-Za-z_][\w.+-]*) )
+    (?=[\s;&|<>()]|$)""",
+    re.VERBOSE,
 )
 
 
@@ -1573,7 +1579,7 @@ def _heredoc_intro(line: str):
 def mask_heredocs(text: str) -> str:
     """Mask heredoc bodies, preserving length and line structure.
 
-    A QUOTED delimiter (`<<'EOF'`, `<<"EOF"`) tells bash to perform no expansion
+    A QUOTED delimiter (`<<'EOF'`, `<<"EOF"`, `<<\\EOF`) tells bash to perform no expansion
     at all in the body, so nothing in it can execute: it is inert text and is
     masked in full. An UNQUOTED delimiter (`<<EOF`) does expand, so only the
     literal prose is masked and `$(...)` / backtick substitutions are left live,
@@ -1588,20 +1594,25 @@ def mask_heredocs(text: str) -> str:
     masking it hid a real merge from both later passes -- the quoted-delimiter
     form included, since `<<'EOF'` suppresses expansion and bash still runs
     what it reads. Those are left untouched; see HEREDOC_EXECUTOR.
+
+    A `<<WORD` with no closing `WORD` line is left untouched too. It is often not a
+    heredoc at all (`$((1<<N))`), and masking to the end of the text hid every
+    command after it.
     """
     lines = text.split("\n")
     out = list(lines)
+    last_line = {line.strip(): n for n, line in enumerate(lines)}
     i = 0
     while i < len(lines):
         m = _heredoc_intro(lines[i])
-        if not m:
+        delim = m and (m["text"] or m["word"])
+        if not m or last_line.get(delim, 0) <= i:
             i += 1
             continue
-        quoted = bool(m.group(2))
-        delim = m.group(2) or m.group(3)
+        quoted = bool(m["quote"] or m["escape"])
         executes = bool(HEREDOC_EXECUTOR.search(lines[i]))
         j = i + 1
-        while j < len(lines) and lines[j].strip() != delim:
+        while lines[j].strip() != delim:
             if not executes:
                 out[j] = " " * len(lines[j]) if quoted else mask_subexpressions(lines[j])
             j += 1
@@ -9236,9 +9247,9 @@ def self_grant_problem(command: str, session=None, depth: int = 0, transcript=No
     # A heredoc fed to an interpreter is a script the walk above cannot see,
     # so a protected path written anywhere in it counts.
     # Any consumer but a reader or git/gh (whose heredoc is a message) may run it.
-    if body != command and any("<<" in seg and words and os.path.basename(words[0]) not in ("git", "gh")
-                               and not _is_plain_read(seg, words, lambda p: False)
-                               for seg, words, _ in walk):
+    if any("<<" in seg and words and os.path.basename(words[0]) not in ("git", "gh")
+           and not _is_plain_read(seg, words, lambda p: False)
+           for seg, words, _ in walk):
         for t in _ARG_PATH_TOKEN.findall(command):
             if _ledger_token(t, cwd) or _at(cwd, is_transcript)(t):
                 return ("ledger" if _ledger_token(t, cwd) else "transcript"), t

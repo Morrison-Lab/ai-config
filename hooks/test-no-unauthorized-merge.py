@@ -884,6 +884,16 @@ BLOCK = [
     ("echo https://api.github.com/repos/O/R/merges | xargs curl -X POST localhost:9200",
      "xargs adding a URL after localhost"),
     ('http --auth me:1234/ PUT "$H:x"', "httpie credentials are not the URL"),
+    # ai-config#5341: where a heredoc ends, and what is no heredoc.
+    ('cat > n.md <<END-OF-NOTE\nhi\nEND-OF-NOTE\ngh pr merge 5', 'a merge after a heredoc with a hyphenated delimiter'),
+    ('cat > n.md <<EOF.md\nhi\nEOF.md\ngh pr merge 5', 'a merge after a heredoc with a dotted delimiter'),
+    ("cat > n.md <<'EOF'x\nhi\nEOFx\ngh pr merge 5", 'a merge after a heredoc with a partly quoted delimiter'),
+    ('echo $((1<<N))\ngh pr merge 5', 'a merge after a bit shift'),
+    ('# see <<EOF\ngh pr merge 5', 'a merge after a comment that names a heredoc'),
+    ('cat <<\\EOF\ndon\'t\nEOF\necho "a\'b\n# x"; gh pr merge 5', 'a merge after an apostrophe in an escaped-delimiter heredoc'),
+    ('bash <<\\EOF\ngh pr merge 5\nEOF', 'a heredoc with an escaped delimiter fed to bash'),
+    ("cat <<'EOF'x\nhi\nEOFx\ngh pr merge 5\nEOF", "a merge between the real and the misread closing line"),
+    ('cat <<E-F\n$(gh pr merge 5)\nE-F', 'a merge substituted into a hyphenated heredoc'),
     # ai-config#5341: a # that starts no comment hides nothing.
     ('echo "## A\n\n# B"; gh pr merge 1', 'a merge after a quoted message with a # line'),
     ("echo 'a\n#b'; gh pr merge 1", 'the same in single quotes'),
@@ -915,6 +925,12 @@ BLOCK = [
 ]
 
 ALLOW = [
+    # ai-config#5341: text in a heredoc.
+    ("cat > n.md <<END-X.1\ngh pr merge 5\nEND-X.1", "a merge named in a heredoc with a plain, hyphenated delimiter"),
+    ("cat <<\\EOF\n$(gh pr merge 5)\nEOF", "a substitution in a heredoc with an escaped delimiter"),
+    ('cat > n.md <<\\EOF\ngh pr merge 5\nEOF', 'a merge named in a heredoc with an escaped delimiter'),
+    ("cat > n.md <<'END-X'\ngh pr merge 5\nEND-X", 'a merge named in a heredoc with a quoted, hyphenated delimiter'),
+    ('cat > n.md <<"END OF"\n$(gh pr merge 5)\nEND OF', 'a substitution in a heredoc whose quoted delimiter has a space'),
     # ai-config#5341: a real comment is not read.
     ('# gh pr merge 1\nls', 'a merge in a comment that opens the command'),
     ('ls;# gh pr merge 1', 'a merge in a comment right after a separator'),
@@ -1547,6 +1563,8 @@ def curl_json_body(n):
 
 
 check(report_growth("curl JSON body", curl_json_body))
+# ai-config#5341: openers with no closing line, read by mask_heredocs.
+check(report_growth("open heredocs", lambda n: "true <<E\n" * n))
 # ai-config#5341: nested quotes and comments, read by mask_trailing_comments.
 check(report_growth("comments", lambda n: "true " + "\"$(a '#' ${b:-c})\" # d\n" * n))
 

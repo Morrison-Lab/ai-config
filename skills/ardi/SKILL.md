@@ -416,7 +416,7 @@ thread) and your reply to it. (Thread mechanics live in the `ard` skill, step
 Do-Confirm; per
 [`shared/workflow/skill-checklists.md`](../../shared/workflow/skill-checklists.md).
 
-- [ ] **Run automated clean check**: `python3 scripts/check-pr-fully-clean.py --quorum <number-of-reachable-providers> <pr-number>` returned exit code `0` (confirming all CI check runs completed with success AND clean review comments for current HEAD SHA have been posted).
+- [ ] **Run automated clean check**: `python3 scripts/check-pr-fully-clean.py --quorum <number-of-reachable-providers> <pr-number>` returned exit code `0` (confirming all CI check runs completed with success AND clean review comments for current HEAD SHA have been posted, each agent review with its `review-data` payload).
 - [ ] **No reviews in flight:** no review check runs are in progress and no review requests are pending;
   consensus clean verdicts have landed across all active reviewers with none still running (ai-config#3570).
 - [ ] **Killer item:** all workflows and check runs are green **and completed** for the current head --- re-fetched and re-counted now, not checked off from the names you were watching.

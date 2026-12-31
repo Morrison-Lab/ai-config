@@ -11,13 +11,17 @@ POST = "mcp__hearthbot__.*"
 FAILURES = []
 
 
-def run(source, matcher=POST, event="PreToolUse", message=None, name="no-x.md"):
-    """The check's (exit code, output) on a repository with one hook."""
+def run(source, matcher=POST, event="PreToolUse", message=None, name="no-x.md", other=True):
+    """The check's (exit code, output) on one hook, beside a clean OTHER hook it always checks."""
     with tempfile.TemporaryDirectory() as folder:
         hooks = Path(folder) / "hooks"
         (hooks / "messages").mkdir(parents=True)
         entry = {"matcher": matcher, "hooks": [{"script": "no-x.py"}]}
-        (hooks / "hooks.json").write_text(json.dumps({"hooks": {event: [entry]}}), encoding="utf-8")
+        listed = {event: [entry]}
+        if other:
+            listed.setdefault("PreToolUse", []).append({"matcher": POST, "hooks": [{"script": "no-y.py"}]})
+            (hooks / "no-y.py").write_text("", encoding="utf-8")
+        (hooks / "hooks.json").write_text(json.dumps({"hooks": listed}), encoding="utf-8")
         (hooks / "no-x.py").write_text(source, encoding="utf-8")
         if message is not None:
             (hooks / "messages" / name).write_text(message, encoding="utf-8")
@@ -67,6 +71,7 @@ expect("another sentence about the user does not excuse it",
 for matcher in ("Bash", "mcp__hearthbot__.*|Bash", "^Bash$|Edit", "PowerShell", "Monitor", "", "*", ".*"):
     expect(f"a shell call can carry it: {matcher!r}", run(OFFER, matcher=matcher)[0], 0)
 expect("a Stop hook can read it off an earlier command", run(OFFER, matcher="", event="Stop")[0], 0)
+expect("no hook to check is an error", run(OFFER, matcher="Bash", other=False)[0], 2)
 expect("a hook that does not parse is an error", run("def (:\n")[0], 2)
 
 code, output = run(OFFER)

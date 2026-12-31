@@ -23,7 +23,7 @@ from the environment. Reviewers cover those.
 The rule: shared/workflow/hook-deny-default.md, "Name the fix, not the override".
 
 Usage: check-hook-override-text.py [--root DIR]
-Exit 0 clean, 1 on a finding, 2 when a file cannot be read or parsed.
+Exit 0 clean, 1 on a finding, 2 when a file cannot be read or parsed, or no hook is found.
 """
 import argparse
 import ast
@@ -136,6 +136,8 @@ def main() -> int:
     found = 0
     try:
         scripts = shellless_hooks(read_hook_list(hooks / "hooks.json"))
+        if not scripts:
+            raise ValueError("no hook to check, so the hook lists are empty or misread")
         for script in scripts:
             for sentence in check(hooks / script):
                 found += 1

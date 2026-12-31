@@ -8,15 +8,17 @@ words, and its answer ("Should I have asked myself this? No: ...") is posted.
 
 `hooks/_live.py` skips the hooks in QUIET_IN_CI there, on the events listed.
 Name a hook here only when all it asks for on that event is a remark about the
-agent's own mistakes or learnings. Leave out a hook that checks whether the
-reply is true, or that refuses a push, a merge or another command: a posted
-reply still owes readers the truth.
+agent's own mistakes or learnings.
 
 QUIET_IN_REVIEW adds the hooks to skip in gha's review job alone. The `@claude`
 bot keeps them, since it can carry a person's request and do more work. gha's
 `run-claude-review-attempt` action sets AI_CONFIG_REVIEW_RUN to mark that job.
-Name a hook there when a review run cannot do what the hook asks, or when the
-hook reads the prompt as the user's own words: that prompt is only a template.
+Name a hook there when its request does not fit a review, or when it reads the
+prompt as the user's own words: that prompt is only a template.
+
+Leave out of both lists a hook that checks whether the reply is true, or that
+refuses a push, a merge or another command: a posted reply still owes readers
+the truth.
 """
 from __future__ import annotations
 
@@ -34,8 +36,8 @@ QUIET_IN_CI = {
 }
 
 QUIET_IN_REVIEW = {
-    # Asks for an install, on a runner that other jobs share, and for a word to
-    # Ezra about the cloud startup script.
+    # Asks for an install, on a runner that other jobs may share, and for a word
+    # to Ezra about the cloud startup script.
     "flag-tool-gap-handling.py": {"Stop"},
     # Asks for the merge state, which the review job may not read.
     "remind-mergeability-on-status.py": {"Stop"},

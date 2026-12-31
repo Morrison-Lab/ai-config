@@ -39,7 +39,7 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
 - **Do:** block a Stop through `stop_notice` in `scripts/lib/agent_notice.py`, which blocks once per turn, keeps the temp sentinel out of the project, and shows the user the message.
 - **Do:** add a hook to `QUIET_IN_CI` in `scripts/lib/ci_run.py` when all it asks for is a remark about the agent's own mistakes or learnings.
   Such a hook also runs in gha's review jobs, where the prompt is the workflow's template and the remark is posted on the pull request ([#7907](https://github.com/Morrison-Lab/ai-config/issues/7907)).
-- **Do:** add a hook to `QUIET_IN_REVIEW` in the same file when a review job cannot do what it asks, or when it reads the prompt as the user's own words.
+- **Do:** add a hook to `QUIET_IN_REVIEW` in the same file when its request does not fit a review, or when it reads the prompt as the user's own words.
   The `@claude` bot keeps such a hook, since it can carry a person's request ([#7913](https://github.com/Morrison-Lab/ai-config/issues/7913)).
 - **Do:** run `python3 scripts/check-ascii-punctuation.py <hook>` too.
   Write a curly quote in a regex as the escape `\u201c`, which `re` reads inside a raw string.

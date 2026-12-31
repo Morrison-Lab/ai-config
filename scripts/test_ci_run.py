@@ -147,22 +147,28 @@ class QuietInReview(unittest.TestCase):
 
     def check(self, hook, event, spoken, **case):
         with self.subTest(hook=hook):
-            for elsewhere in ({"actions": ""}, {"actions": "false", "review": "true"}, {}):
+            for elsewhere in ({"actions": ""}, {"actions": "false", "review": "true"}, {"review": "false"}, {}):
                 self.assertIn(spoken, launch(hook, event, **case, **elsewhere), elsewhere)
             self.assertEqual(launch(hook, event, **case, review="true"), "")
 
+    REMINDERS = {
+        "remind-extend-open-list.py": "non-exhaustive",
+        "remind-record-standing-guidance.py": "Standing-guidance reminder",
+        "remind-start-or-file-on-question.py": "File-only reminder",
+        "remind-treat-wording-as-draft.py": "Hedged-wording reminder",
+    }
+    STOPS = {"flag-tool-gap-handling.py": MISSING_TOOL, "remind-mergeability-on-status.py": STATUS}
+
     def test_the_template_draws_no_reminder(self):
-        for hook, spoken in (
-            ("remind-extend-open-list.py", "non-exhaustive"),
-            ("remind-record-standing-guidance.py", "Standing-guidance reminder"),
-            ("remind-start-or-file-on-question.py", "File-only reminder"),
-            ("remind-treat-wording-as-draft.py", "Hedged-wording reminder"),
-        ):
+        for hook, spoken in self.REMINDERS.items():
             self.check(hook, "UserPromptSubmit", spoken, prompt=TEMPLATE)
 
-    def test_a_review_is_not_stopped_for_work_it_cannot_do(self):
-        self.check("flag-tool-gap-handling.py", "Stop", '"block"', reply=MISSING_TOOL)
-        self.check("remind-mergeability-on-status.py", "Stop", '"block"', reply=STATUS)
+    def test_a_review_is_not_stopped_for_work_that_does_not_fit_it(self):
+        for hook, reply in self.STOPS.items():
+            self.check(hook, "Stop", '"block"', reply=reply)
+
+    def test_the_list_holds_only_the_hooks_tested_here(self):
+        self.assertEqual(set(QUIET_IN_REVIEW), {*self.REMINDERS, *self.STOPS})
 
     def test_the_review_job_skips_the_self_checks_too(self):
         self.assertEqual(

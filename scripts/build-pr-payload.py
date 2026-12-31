@@ -713,11 +713,12 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str, mwr: bool = False
             if isinstance(f, dict)]
         # Past the cap, a page whose id the base renamed may be missing from the
         # comparison (ai-config#7917). Without this key the checker blocks.
-        if (payload["base_compare"].get("workflows_unchanged")
-                and crossref_drift.may_clash(crossref_drift.id_changes(payload["pr_files"]))):
+        mine = crossref_drift.id_changes(payload["pr_files"])
+        if payload["base_compare"].get("workflows_unchanged") and crossref_drift.may_clash(mine):
             try:
                 payload["base_compare"]["unlisted_sources"] = unlisted_sources(
-                    compare, owner_repo, base_ref, lambda path: rest_get(f"/{path}", token))
+                    compare, owner_repo, base_ref, crossref_drift.touched_ids(mine),
+                    lambda path: rest_get(f"/{path}", token))
             except Exception as exc:  # noqa: BLE001
                 print(f"warning: could not read the pages past the comparison's cap ({exc})",
                       file=sys.stderr)

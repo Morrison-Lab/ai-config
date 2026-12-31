@@ -76,13 +76,13 @@ def listed(*files):
     return {"ahead_by": 9, "merge_base_commit": {"sha": "mb"}, "files": [*files, *filler]}
 
 
-def pages(repo, compare=None):
-    return us.unlisted_sources(compare or listed(), REPO, "main", repo.get_json)
+def pages(repo, compare=None, ids=frozenset()):
+    return us.unlisted_sources(compare or listed(), REPO, "main", ids, repo.get_json)
 
 
-def fails(repo, compare=None):
+def fails(repo, compare=None, ids=frozenset()):
     try:
-        pages(repo, compare)
+        pages(repo, compare, ids)
     except ValueError:
         return True
     return False
@@ -122,14 +122,38 @@ repo = Repo({"a.qmd": OLD}, {"a.qmd": NEW, "b.qmd": NEW})
 check("the source of a listed copy is still read",
       [f["filename"] for f in pages(repo, listed(dict(moved, status="copied")))] == ["a.qmd"])
 
-far = "line\n" * 40
-example = "```{.markdown}\n" + far + "::: {#def-old}\n:::\n```\n"
-changes = cd.id_changes(pages(Repo({"a.qmd": example}, {"a.qmd": example.replace("def-old", "def-new")})))
-check("an id deep inside a code example is no id", not changes.added and not changes.removed)
+stray = "<!--\n```{.r}\n-->\n" + "line\n" * 10 + OLD
+changes = cd.id_changes(pages(Repo({"a.qmd": stray}, {"a.qmd": stray.replace("def-old", "def-new")})))
+check("a far-off opening fence does not hide a renamed id", changes.removed == {"def-old"})
+check("a page whose line endings alone changed is left out",
+      pages(Repo({"a.qmd": OLD}, {"a.qmd": OLD.replace("\n", "\r\n")})) == [])
+
+# The base renamed a.qmd and edited it, or moved the div to a new page.
+MOVED = Repo({"a.qmd": OLD}, {"b.qmd": OLD + "More.\n", "c.qmd": "By @def-old."})
+check("an id that the PR touches, moved from a deleted page to an added one, is refused",
+      fails(MOVED, ids={"def-old"}))
+check("another PR is not refused for it",
+      [f["filename"] for f in pages(MOVED, ids={"def-x"})] == ["a.qmd", "b.qmd", "c.qmd"])
+check("an id that only a deleted page defines is not refused, since both readings agree",
+      len(pages(Repo({"a.qmd": OLD}, {"b.qmd": "Text."}), ids={"def-old"})) == 2)
+check("nor is an id that only an added page defines",
+      len(pages(Repo({"a.qmd": "Text."}, {"b.qmd": OLD}), ids={"def-old"})) == 2)
 
 # -- When it cannot tell -----------------------------------------------------
 check("a cut-off tree is refused", fails(Repo({}, {}, truncated=True)))
 check("a tree that does not say whether it is cut off is refused", fails(Repo({}, {}, truncated=None)))
+for label, answer in (("an entry with no blob id", {"truncated": False, "tree": [
+        {"path": "a.qmd", "type": "blob"}]}), ("a list", [])):
+    try:
+        us.unlisted_sources(listed(), REPO, "main", set(), lambda path, answer=answer: answer)
+        refused = False
+    except ValueError:
+        refused = True
+    check(f"a tree answer that is {label} is refused", refused)
+repo = Repo({}, {"a.qmd": "x"})
+plain = repo.get_json
+repo.get_json = lambda path: {"encoding": "base64"} if "/blobs/" in path else plain(path)
+check("a blob answer with no content is refused", fails(repo))
 check("a comparison with no merge base is refused", fails(Repo({}, {}), {"files": []}))
 many = {f"p{i}.qmd": "x" for i in range(us.MAX_BLOB_READS)}
 check("as many blobs as the limit are read", len(pages(Repo({}, many))) == us.MAX_BLOB_READS)
@@ -179,6 +203,10 @@ ok, issues = gate(RENAMED, PROSE)
 check("a PR that touches no id passes without reading a tree", ok and RENAMED.reads == [])
 ok, issues = gate(Repo({}, {}, truncated=True), CITE)
 check("a cut-off tree blocks and says why", not ok and "cut off)" in issues[0])
+REMOVES = {"filename": "a.qmd", "changes": 2, "patch": "@@ -1,4 +1,2 @@\n Text.\n \n-::: {#def-old}\n-:::"}
+ok, issues = gate(MOVED, REMOVES)
+check("a PR that removes an id from a page the base renamed, and that the base now cites, blocks",
+      not ok and "def-old moved" in issues[0])
 listed_rename = {"filename": "a.qmd", "changes": 2, "patch": "@@ -1 +1 @@\n-{#def-old}\n+{#def-new}"}
 ok, issues = gate(RENAMED, CITE, listed(listed_rename))
 check("a listed rename still blocks", not ok and any("`def-old`" in i for i in issues))
@@ -225,6 +253,13 @@ check("from a payload, a PR that touches no id passes, with no pages recorded",
 ok, issues, compare = from_payload(Repo({}, {}, truncated=True), CITE)
 check("from a payload, a cut-off tree blocks", not ok and "unlisted_sources" not in compare)
 
+with patch.object(checker, "_FETCHER", object()):
+    for recorded in (["a.qmd"], "a.qmd", None):
+        ok, issues = gate(UNRELATED, CITE, {
+            **listed(), "workflows_unchanged": True, "unlisted_sources": recorded})
+        check(f"a payload whose unlisted_sources is {recorded!r} blocks", not ok)
+ok, issues, compare = from_payload(MOVED, REMOVES)
+check("from a payload, an id with two readings blocks", not ok and "unlisted_sources" not in compare)
 short = {**listed(), "files": [{"filename": "f.md"}]}
 ok, issues, compare = from_payload(RENAMED, CITE, short)
 check("the builder reads no tree when the comparison is complete",

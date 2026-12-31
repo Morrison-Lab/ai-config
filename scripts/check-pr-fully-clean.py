@@ -140,7 +140,8 @@ from unviewed_figures import unviewed_statement  # noqa: E402
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
 from review_claims import Comment, open_claims  # noqa: E402
 from same_issue_prs import same_issue_notes, unread_note  # noqa: E402
-from crossref_drift import base_clashes, id_changes, is_source, may_clash  # noqa: E402
+from crossref_drift import (  # noqa: E402
+    base_clashes, id_changes, is_source, may_clash, touched_ids)
 from unlisted_sources import unlisted_sources  # noqa: E402
 from workflows_tree import workflows_unchanged  # noqa: E402
 from review_payload import (  # noqa: E402
@@ -2061,14 +2062,17 @@ def capped_drift(pr, data: dict, quoted_base: str) -> Tuple[Optional[str], List[
         if (len(changed) >= PR_FILES_CAP
                 or any(is_source(names[-1]) and not is_source(names[0]) for names in changed)):
             return unknown, []
-        if not may_clash(id_changes(pr_file_patches(pr))):
+        mine = id_changes(pr_file_patches(pr))
+        if not may_clash(mine):
             return None, []
         if _FETCHER is None:
-            return None, unlisted_sources(data, pr.repo, quoted_base, get_json)
+            return None, unlisted_sources(data, pr.repo, quoted_base, touched_ids(mine), get_json)
     except (RuntimeError, PayloadError, ValueError) as exc:
         return f"{unknown} ({exc})", []
     recorded = data.get("unlisted_sources")
-    return (None, recorded) if isinstance(recorded, list) else (unknown, [])
+    if not isinstance(recorded, list) or not all(isinstance(e, dict) for e in recorded):
+        return unknown, []
+    return None, recorded
 
 
 def check_base_drift(pr) -> Tuple[bool, List[str]]:

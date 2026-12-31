@@ -12,9 +12,9 @@ Each result has the shape of a file entry of the comparison, so
 
 import base64
 import difflib
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, List, Set
 
-from crossref_drift import is_source
+from crossref_drift import id_changes, is_source
 
 GetJson = Callable[[str], Any]
 
@@ -28,7 +28,10 @@ def _source_blobs(repo: str, ref: str, get_json: GetJson) -> Dict[str, str]:
     tree = data.get("tree") if isinstance(data, dict) else None
     if not isinstance(tree, list) or data.get("truncated") is not False:
         raise ValueError(f"the file list of {ref} is missing or cut off")
-    return {e["path"]: e["sha"] for e in tree if e.get("type") == "blob" and is_source(e.get("path"))}
+    pages = [e for e in tree if isinstance(e, dict) and e.get("type") == "blob" and is_source(e.get("path"))]
+    if not all(e.get("sha") for e in pages):
+        raise ValueError(f"the file list of {ref} names a page with no blob id")
+    return {e["path"]: e["sha"] for e in pages}
 
 
 def _drop_pure_renames(before: Dict[str, str], after: Dict[str, str]) -> None:
@@ -45,22 +48,38 @@ def _lines(repo: str, blob: str, get_json: GetJson) -> List[str]:
     if not blob:
         return []
     data = get_json(f"repos/{repo}/git/blobs/{blob}")
-    if not isinstance(data, dict) or data.get("encoding") != "base64":
+    if (not isinstance(data, dict) or data.get("encoding") != "base64"
+            or not isinstance(data.get("content"), str)):
         raise ValueError(f"blob {blob} has no base64 content")
     return base64.b64decode(data["content"]).decode("utf-8", errors="replace").splitlines()
 
 
 def _patch(before: List[str], after: List[str]) -> str:
-    """A patch with the whole page as context, so each code block shows its opening line."""
-    diff = difflib.unified_diff(before, after, lineterm="", n=len(before) + len(after))
+    """The page's patch, with the three lines of context that GitHub gives."""
+    diff = difflib.unified_diff(before, after, lineterm="", n=3)
     return "\n".join(list(diff)[2:])  # the first two lines name the files
 
 
-def unlisted_sources(compare: Any, repo: str, base_ref: str, get_json: GetJson) -> List[dict]:
+def _moved_ids(entries: List[dict], before: Dict[str, str], after: Dict[str, str]) -> Set[str]:
+    """The ids that a deleted page and an added page both define.
+
+    When the added page is the deleted one renamed and edited, GitHub shows such
+    an id as unchanged. When it is a new page, GitHub shows the id as moved.
+    Which of the two GitHub would say rests on its own measure of likeness.
+    """
+    gone = id_changes([e for e in entries if e["filename"] not in after])
+    new = id_changes([e for e in entries if e["filename"] not in before])
+    return gone.removed & new.added
+
+
+def unlisted_sources(compare: Any, repo: str, base_ref: str, ids: Set[str],
+                     get_json: GetJson) -> List[dict]:
     """An entry for each source page that changed and that *compare* does not list.
 
-    *base_ref* is the base branch's name, percent-encoded. Raises ValueError
-    when the pages cannot all be read. Errors of *get_json* propagate.
+    *base_ref* is the base branch's name, percent-encoded, and *ids* are the ids
+    that the pull request touches. Raises ValueError when the pages cannot all
+    be read, or when one of *ids* moved between pages in a way that has two
+    readings (`_moved_ids`). Errors of *get_json* propagate.
     """
     merge_base = compare.get("merge_base_commit") if isinstance(compare, dict) else None
     sha = merge_base.get("sha") if isinstance(merge_base, dict) else None
@@ -78,7 +97,11 @@ def unlisted_sources(compare: Any, repo: str, base_ref: str, get_json: GetJson) 
     reads = sum((p in before) + (p in after) for p in changed)
     if reads > MAX_BLOB_READS:
         raise ValueError(f"{len(changed)} more pages changed, too many to read")
-    return [{"filename": p, "changes": None,
-             "patch": _patch(_lines(repo, before.get(p, ""), get_json),
-                             _lines(repo, after.get(p, ""), get_json))}
-            for p in changed]
+    found = [{"filename": p, "patch": _patch(_lines(repo, before.get(p, ""), get_json),
+                                             _lines(repo, after.get(p, ""), get_json))}
+             for p in changed]
+    found = [e for e in found if e["patch"]]  # no patch: only the line endings changed
+    moved = sorted(_moved_ids(found, before, after) & ids)
+    if moved:
+        raise ValueError(f"{', '.join(moved)} moved from a deleted page to an added one")
+    return found

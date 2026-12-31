@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for hooks/_run_all.py, which runs the PreToolUse hooks (ai-config#2406)."""
+"""Tests for hooks/_run_all.py, which runs the hooks of one event (ai-config#2406, #7843)."""
 import json
 import os
 import re
@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
-from hook_answers import FIELD_CAP, SEVERAL, UNDECIDED  # noqa: E402
+from hook_answers import FIELD_CAP, SEVERAL, SEVERAL_AT_STOP, UNDECIDED, UNDECIDED_ELSEWHERE  # noqa: E402
 from hook_list import RUNNER  # noqa: E402
 
 LINUX = sys.platform == "linux"
@@ -41,16 +41,20 @@ def running(pid):
         return False
 
 
-class Runner(unittest.TestCase):
+class Fixture(unittest.TestCase):
+    """A copy of the runner that starts the hooks a test lists."""
+
+    EVENT = "PreToolUse"
+
     def setUp(self):
         self.root = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
-        for name in COPIED:
+        for name in COPIED + ("scripts/lib/session_pause.py",):
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / name, self.root / name)
         self.env = dict(os.environ, CLAUDE_PLUGIN_ROOT=str(self.root), AI_CONFIG_NO_LIVE_COPY="1")
 
-    def list(self, *hooks, matcher="Bash"):
+    def list(self, *hooks, matcher=None):
         """List HOOKS, as (code, extra entry keys) or code, under names a.py, b.py, ..."""
         entries = []
         for letter, hook in zip("abcdefgh", hooks):
@@ -59,15 +63,17 @@ class Runner(unittest.TestCase):
             (self.root / "hooks" / name).write_text(code, encoding="utf-8")
             entries.append({"type": "command", "command": PLAIN + name, "timeout": 20,
                             "script": name, **extra})
-        self.write([{"matcher": matcher, "hooks": entries}])
+        if self.EVENT == "PreToolUse":
+            matcher = matcher or "Bash"
+        self.write([{"matcher": matcher, "hooks": entries} if matcher else {"hooks": entries}])
 
     def write(self, groups):
         (self.root / "hooks" / "run-all.json").write_text(
-            json.dumps({"hooks": {"PreToolUse": groups}}), encoding="utf-8")
+            json.dumps({"hooks": {self.EVENT: groups}}), encoding="utf-8")
 
     def command(self, source=None):
         return [sys.executable, "-X", "utf8", str(source or self.root / "hooks" / "_run_all.py"),
-                "PreToolUse"]
+                self.EVENT]
 
     def run_all(self, tool="Bash", source=None, open_files=None, **call):
         """(answer, exit code, stderr) of one call, with at most OPEN_FILES open per process."""
@@ -75,7 +81,7 @@ class Runner(unittest.TestCase):
             import resource
             resource.setrlimit(resource.RLIMIT_NOFILE, (open_files, open_files))
 
-        payload = json.dumps({"hook_event_name": "PreToolUse", "tool_name": tool,
+        payload = json.dumps({"hook_event_name": self.EVENT, "tool_name": tool,
                               "tool_input": {"command": "caf\u00e9"}, **call}, ensure_ascii=False)
         done = subprocess.run(self.command(source), input=payload, capture_output=True,
                               text=True, encoding="utf-8", env=self.env, timeout=90, cwd=self.root,
@@ -103,6 +109,16 @@ class Runner(unittest.TestCase):
     def margin(self, source, seconds):
         self.edit(source, "OWN_MARGIN_S, ENTRY_MARGIN_S = 10, 20", f"OWN_MARGIN_S = {seconds}")
 
+    def without_fork(self, at_once=None):
+        """The runner as it works on macOS and Windows, starting AT_ONCE processes at a time."""
+        if at_once:
+            self.edit(self.root / "scripts" / "lib" / "hook_answers.py", "PROCESSES_AT_ONCE = 16",
+                      f"PROCESSES_AT_ONCE = {at_once}")
+        return self.in_process(('FORKS = sys.platform == "linux" and hasattr(os, "memfd_create")',
+                                "FORKS = False"))
+
+
+class Runner(Fixture):
     def test_silent_hooks_give_no_answer(self):
         self.list("", "import sys\nsys.exit(0)\n")
         self.assertEqual(self.run_all()[:2], ({}, 0))
@@ -263,14 +279,6 @@ class Runner(unittest.TestCase):
             self.assertEqual(code, 2, key)
             self.assertIn("b.py", said)
 
-    def without_fork(self, at_once=None):
-        """The runner as it works on macOS and Windows, starting AT_ONCE processes at a time."""
-        if at_once:
-            self.edit(self.root / "scripts" / "lib" / "hook_answers.py", "PROCESSES_AT_ONCE = 16",
-                      f"PROCESSES_AT_ONCE = {at_once}")
-        return self.in_process(('FORKS = sys.platform == "linux" and hasattr(os, "memfd_create")',
-                                "FORKS = False"))
-
     @unittest.skipUnless(LINUX, "sets a limit that Windows does not have")
     def test_many_hooks_without_fork_stay_under_the_open_file_limit(self):
         self.list("import time; time.sleep(1); " + says(additionalContext="a note"))
@@ -325,7 +333,7 @@ class Runner(unittest.TestCase):
     def test_a_forked_copy_that_cannot_become_its_hook_ends_no_other(self):
         self.list("import time\ntime.sleep(1)\n" + denies("still"), "")
         source = self.in_process(("    os.setpgid(0, 0)\n",
-                                  "    os.setpgid(0, 0)\n    if script == 'b.py':\n        raise OSError('odd')\n"))
+                                  "    os.setpgid(0, 0)\n    if hook['script'] == 'b.py':\n        raise OSError('odd')\n"))
         reason = self.inner(source=source)["permissionDecisionReason"]
         self.assertIn("still", reason)
         self.assertIn("b.py could not be started (OSError('odd'))", reason)
@@ -382,6 +390,112 @@ class Runner(unittest.TestCase):
         self.assertEqual(text.count("[cut here]"), 2)
 
 
+def blocks(reason):
+    return f"import json\nprint(json.dumps({{'decision': 'block', 'reason': {reason!r}}}))\n"
+
+
+class AtStop(Fixture):
+    """A stop goes ahead when a hook could not judge it."""
+
+    EVENT = "Stop"
+
+    def run_all(self, **call):
+        """As the parent's, for a payload with no tool in it."""
+        payload = json.dumps({"hook_event_name": self.EVENT})
+        done = subprocess.run(self.command(call.get("source")), input=payload, capture_output=True, text=True,
+                              encoding="utf-8", env=self.env, timeout=90, cwd=self.root)
+        return json.loads(done.stdout or "{}"), done.returncode, done.stderr
+
+    def sources(self):
+        return (None, self.without_fork())
+
+    def test_every_block_is_given_in_the_form_a_stop_takes(self):
+        self.list(blocks("first"), "", "import sys\nprint('second', file=sys.stderr)\nsys.exit(2)\n",
+                  "print('{\"systemMessage\": \"for the user\"}')\n", says(additionalContext="a note"))
+        for source in self.sources():
+            answer, code, _ = self.run_all(source=source)
+            self.assertEqual(code, 0)
+            self.assertEqual(answer, {
+                "decision": "block", "reason": f"first\n\n{SEVERAL_AT_STOP}\n\nsecond",
+                "systemMessage": "for the user",
+                "hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": "a note"}})
+
+    def test_a_variable_that_an_entry_sets_reaches_only_its_hook(self):
+        look = "import os\n" + says(additionalContext="VALUE").replace("'VALUE'", "'{} ' + os.environ.get('AI_X', 'none')")
+        self.list((look.replace("{}", "a"), {"command": "AI_X=1 " + PLAIN + "a.py"}), look.replace("{}", "b"))
+        for source in self.sources():
+            self.assertEqual(self.inner(source=source)["additionalContext"], "a 1\n\nb none")
+
+    def test_a_crash_or_hang_is_told_to_the_user_only(self):
+        """A note for the model would keep the turn going, at every stop."""
+        self.list("raise ValueError('odd')\n", ("import time\ntime.sleep(9)\n", {"timeout": 1}))
+        for source in self.sources():
+            answer, code, _ = self.run_all(source=source)
+            self.assertEqual((list(answer), code), (["systemMessage"], 0))
+            for text in (UNDECIDED_ELSEWHERE, "a.py exited 1: ValueError: odd", "b.py"):
+                self.assertIn(text, answer["systemMessage"])
+
+    def test_a_hook_that_got_no_time_does_not_block(self):
+        self.list(("import time\ntime.sleep(30)\n", {"timeout": 20}), blocks("still"))
+        for make in (self.in_process, self.without_fork):
+            source = make()
+            self.margin(source, -18)
+            answer = self.run_all(source=source)[0]
+            self.assertEqual(answer["reason"], "still")
+            self.assertIn("a.py did not get its full time", answer["systemMessage"])
+
+    @unittest.skipUnless(LINUX, "only Linux forks")
+    def test_a_forked_copy_that_cannot_become_its_hook_does_not_block(self):
+        self.list("")
+        answer = self.run_all(source=self.in_process(("    os.setpgid(0, 0)\n", "    raise OSError('odd')\n")))[0]
+        self.assertEqual(list(answer), ["systemMessage"])
+        self.assertIn("a.py could not be started (OSError('odd'))", answer["systemMessage"])
+
+    def test_a_list_that_cannot_be_run_lets_the_event_through(self):
+        self.list("")
+        listed = self.root / "hooks" / "run-all.json"
+        good = listed.read_text(encoding="utf-8")
+        listed.write_text("{", encoding="utf-8")
+        answer, code, said = self.run_all()
+        self.assertEqual((answer, code), ({}, 1))
+        self.assertIn(f"{self.EVENT} went ahead without", said)
+        listed.write_text(good, encoding="utf-8")
+        for name in COPIED[1:]:
+            (self.root / name).rename(self.root / "away")
+            _, code, said = self.run_all()
+            self.assertEqual(code, 1, name)
+            self.assertIn(f"{self.EVENT} went ahead without", said)
+            (self.root / "away").rename(self.root / name)
+
+    @unittest.skipUnless(LINUX, "sends a signal that Windows does not have")
+    def test_ending_the_runner_does_not_block(self):
+        for source in self.sources():
+            note = self.root / "pid"
+            note.unlink(missing_ok=True)
+            self.list(f"import time\nopen({str(note)!r}, 'w').close()\ntime.sleep(15)\n")
+            runner = subprocess.Popen(self.command(source), stdin=subprocess.PIPE, env=self.env, cwd=self.root)
+            runner.stdin.write(b"{}")
+            runner.stdin.close()
+            until = time.monotonic() + 10
+            while time.monotonic() < until and not note.exists():
+                time.sleep(0.05)
+            runner.send_signal(signal.SIGTERM)
+            self.assertEqual(runner.wait(timeout=10), 1)
+
+
+class AtPrompt(AtStop):
+    """A prompt reaches the model, with what the hooks print."""
+
+    EVENT = "UserPromptSubmit"
+
+    def test_every_block_is_given_in_the_form_a_stop_takes(self):
+        self.list("print('plain text')\n", says(additionalContext="a note"), blocks("first"))
+        for source in self.sources():
+            self.assertEqual(self.run_all(source=source)[0], {
+                "decision": "block", "reason": "first",
+                "hookSpecificOutput": {"hookEventName": self.EVENT, "additionalContext": "plain text\n\na note"}})
+
+
 class ThisRepository(unittest.TestCase):
     """The two files that say what starts here."""
 
@@ -394,28 +508,36 @@ class ThisRepository(unittest.TestCase):
         return [hook for group in groups for hook in group["hooks"]]
 
     def test_the_runner_has_one_entry_that_outlasts_the_hooks_it_starts(self):
-        self.assertEqual(list(self.together), ["PreToolUse"])
-        entry = {"hooks": [hook for hook in self.hooks(self.loaded["PreToolUse"]) if hook["script"] == RUNNER]}
-        self.assertIn(entry, self.loaded["PreToolUse"])  # with no matcher
-        self.assertEqual(len(entry["hooks"]), 1)
-        self.assertEqual(entry["hooks"][0]["command"],
-                         f'python3 -X utf8 "${{CLAUDE_PLUGIN_ROOT}}/hooks/{RUNNER}" PreToolUse')
         margin = re.search(r"^OWN_MARGIN_S, ENTRY_MARGIN_S = 10, (\d+)$",
                            (ROOT / "hooks" / RUNNER).read_text(encoding="utf-8"), re.MULTILINE)
-        longest = max(hook["timeout"] for hook in self.hooks(self.together["PreToolUse"]))
-        self.assertGreaterEqual(entry["hooks"][0]["timeout"], longest + int(margin[1]))
+        self.assertEqual(set(self.together), {"PreToolUse", "Stop"})
+        for event, groups in self.together.items():
+            with self.subTest(event):
+                entry = {"hooks": [hook for hook in self.hooks(self.loaded[event]) if hook["script"] == RUNNER]}
+                self.assertIn(entry, self.loaded[event])  # with no matcher
+                self.assertEqual(len(entry["hooks"]), 1)
+                self.assertEqual(entry["hooks"][0]["command"],
+                                 f'python3 -X utf8 "${{CLAUDE_PLUGIN_ROOT}}/hooks/{RUNNER}" {event}')
+                longest = max(hook["timeout"] for hook in self.hooks(groups))
+                self.assertGreaterEqual(entry["hooks"][0]["timeout"], longest + int(margin[1]))
 
     def test_the_runner_can_start_every_hook_it_lists(self):
         """It starts a script by name, so it would drop anything else an entry asks for."""
-        for hook in self.hooks(self.together["PreToolUse"]):
-            self.assertEqual(hook["command"], PLAIN + hook["script"])
+        for hook in (hook for groups in self.together.values() for hook in self.hooks(groups)):
+            self.assertRegex(hook["command"], r"^([A-Z_]+=\w+ )*" + re.escape(PLAIN + hook["script"]) + "$")
             self.assertEqual({"if", "async", "once"} & set(hook), set(), hook["script"])
             self.assertTrue((ROOT / "hooks" / hook["script"]).is_file(), hook["script"])
 
-    def test_a_pretooluse_hook_with_a_process_of_its_own_needs_it(self):
-        for hook in self.hooks(self.loaded["PreToolUse"]):
-            self.assertTrue(hook["script"] == RUNNER or "if" in hook,
-                            f"{hook['script']}: list it in hooks/run-all.json (ai-config#2406)")
+    def test_only_an_event_with_tools_has_matchers(self):
+        """Claude Code ignores a matcher on the others, and the runner would not."""
+        for event in set(self.together) - {"PreToolUse"}:
+            self.assertEqual([group for group in self.together[event] if "matcher" in group], [], event)
+
+    def test_a_hook_with_a_process_of_its_own_needs_it(self):
+        for event in self.together:
+            for hook in self.hooks(self.loaded[event]):
+                self.assertTrue(hook["script"] == RUNNER or "if" in hook,
+                                f"{hook['script']}: list it in hooks/run-all.json (ai-config#2406)")
 
     def test_a_matcher_for_one_name_of_the_agent_tool_has_the_other(self):
         """Claude Code takes `Task` and `Agent` for one tool; hook_matcher does not."""

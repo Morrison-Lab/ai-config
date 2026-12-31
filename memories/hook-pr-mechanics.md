@@ -180,7 +180,7 @@ Each item below failed once, in this order:
    Put the deny text in `hooks/messages/<hook>.md` and read it with `Path(__file__)`.
 3. The Claude review denied an over-broad verb matcher twice: bare `see|read|open the`, then a bare `to` in the request frame.
    Anchor a prose matcher to a request frame ("please", "can you", "you can", "for you to") or a sentence-initial imperative, and write first-person past-tense negatives ("I read the file and merged.", "failed to read the file") before the first push.
-4. Register the hook in `hooks/run-all.json` for `PreToolUse`, or `hooks/hooks.json` for any other event, and add a README row.
+4. Register the hook in `hooks/run-all.json` for `PreToolUse` or `Stop`, or `hooks/hooks.json` for any other event, and add a README row.
 
 - **Do:** run `python3 scripts/check-hook-prose-literals.py` and the hook's own test with negative cases before the first push.
 - **Don't:** let a deny hook match a bare verb plus a noun: a hard deny costs a resend on every false positive.

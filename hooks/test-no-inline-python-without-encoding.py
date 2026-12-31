@@ -45,6 +45,8 @@ DENY = [
     ("Bash", "python -c \"open('$(pwd)/a')\" -X utf8"),
     ("Bash", "python -c 'x = 1 << (2); open(p)'"),
     ("Bash", 'python -c "x = 1 << (2); open(p)"'),
+    ("Bash", "python -c 'x = 1 << 2; open(p)'"),
+    ("Bash", 'python3 -I -c "x = 1<<n\nopen(p)"'),
     ("Bash", "python - <<-E\n\tif p:\n\t\topen(p)\n\tE"),
     ("Bash", 'python -c "print(open(\\"a\\").read())"; ALLOW_LOCALE_ENCODING=1 true'),
     ("Bash", "python -c 'open(p)'; ALLOW_LOCALE_ENCODING=1 true"),

@@ -18,9 +18,8 @@ Deliberate limits:
   - Code that does not parse passes, such as a string the shell builds.
   - Code piped to Python (`echo '...' | python`, or a PowerShell here-string)
     passes, and so does a here-string (`python <<< '...'`).
-  - Code attached to the flag (`-c"..."`), code after a launcher's own options
-    (`uv run --with x`, `conda run -n e`), and code that follows a `<<` in the
-    same string, which the heredoc parser takes for an opener, pass.
+  - Code attached to the flag (`-c"..."`) and code after a launcher's own options
+    (`uv run --with x`, `conda run -n e`) pass.
   - It acts when the hook's own Python is a native Windows build. Cygwin's and
     MSYS2's own builds take a UTF-8 locale by default.
   - `-X utf8` and `PYTHONUTF8=1` pass, since both make UTF-8 the default. The hook
@@ -50,6 +49,8 @@ UTF8_MODE = re.compile(r"""
     \bPYTHONUTF8\W+1\b       # the variable, set in Bash or PowerShell
     | -X\s*utf8(?!=0)        # the option, unless it turns the mode off
     """, re.X)
+# The quoted code of `python -c`, where `<<` is a shift and opens no heredoc.
+QUOTED_CODE = re.compile(r"""\bpy(?:thon[\d.]*)?\b[^'"\n;|&<]*[ ]-\w*c\s+(?:'[^']*'|"(?:[^"\\]|\\.)*")""", re.S)
 # What the shell can drop from code as it is typed: escapes, quotes and white space.
 DROPPED = re.compile(r"[\\\"'`\s]")
 MESSAGE = (
@@ -130,6 +131,8 @@ def find_problem(tool, command):
     feeds = load_sibling(__file__, "no-interpreter-heredoc.py", required=True)
     checker = load_sibling(
         __file__, os.path.join("..", "scripts", "check-text-encoding.py"), "_text_encoding", required=True)
+    # The heredoc parser reads any `<<` as an opener. `>>` parses the same in Python.
+    command = QUOTED_CODE.sub(lambda quoted: quoted.group().replace("<<", ">>"), command)
     for code in inline_scripts(tool, command, feeds):
         problem = first_problem(code, checker)
         if problem and not is_excused(command, code):

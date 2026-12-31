@@ -24,6 +24,8 @@ Deliberate limits:
   - A `for` over a variable the command does not set passes: it may be an array.
   - A `for` over several words passes, since a space in one of them may be meant.
   - `set` and `for` after `time`, `!` or an assignment are not seen.
+  - `emulate sh` or `setopt shwordsplit` earlier in the command counts as in
+    force, also when it ran in a subshell or was turned off again.
   - Text in quotes, comments and heredocs passes, so `bash -c '...'` does too.
   - `cmd $flags` has the same trap and is not read, since a one-word value there
     is common and the command does not show which it is.
@@ -54,7 +56,7 @@ VARIABLE = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})")
 # `emulate sh -c '...'` changes only the string it runs, so it does not count.
 SPLITTING_ON = re.compile(r"""
     \bemulate(?:[ \t]+-\w+)*[ \t]+(?:sh|bash|ksh)\b(?![^;&|\n]*\s-c\b)
-    | (?<!\bunsetopt[ ])\bsh_?word_?split\b
+    | \bset(?:opt|[ \t]+-o)\b[^;&|\n]*\bsh_?word_?split\b
     """, re.I | re.X)
 ZSH_ARRAYS = {"argv", "path", "fpath", "cdpath", "match", "reply", "pipestatus"}
 MESSAGE = (
@@ -77,7 +79,7 @@ def value_kind(name, text, masked, end):
     """What the last assignment to NAME before END gives it: "array", "words",
     "one word", or None when the command does not show it."""
     declared = re.compile(r"""
-        \b(?:(?:typeset|declare|local|read)[ \t]+-\w*[aA]\w*  # such as -a or -rA
+        \b(?:(?:typeset|declare|local|read)\b[^;&|<\n]*?[ \t]-\w*[aA]\w*  # -a, -rA, -r -a
             |set[ \t]+-A)[ \t]    # `set -a` exports instead
         [^;&|<\n]*\b%s\b         # the name, among others
         """ % name, re.X)
@@ -105,9 +107,11 @@ def find_unsplit(command):
     """(the command form, the variable's name) of the first problem, or None."""
     text = _comment_free(_heredoc_free(command)).replace("\\\n", "")
     masked = QUOTED.sub(lambda quoted: MASK * len(quoted.group()), text)
-    if OVERRIDE in masked or SPLITTING_ON.search(masked):
+    if OVERRIDE in masked:
         return None
     for listed in WORD_LIST.finditer(masked):
+        if SPLITTING_ON.search(masked, 0, listed.start(1)):
+            return None
         start, words = listed.group(1), listed.group(2).split()
         # `set -o name` and `set -A name` do not set `$1`, and a loop over more
         # than one word may name a value whose space is meant, such as a path.

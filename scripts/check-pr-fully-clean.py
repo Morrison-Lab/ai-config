@@ -2254,8 +2254,8 @@ def _unstarted_workflow_runs(repo: str, sha: str) -> List[str]:
 
 def check_maintainer_feedback(pr) -> Tuple[bool, List[str]]:
     """Fail when a maintainer comment, review or inline comment has no later
-    agent reply: the merge hook denies the same state (ai-config#4611,
-    ai-config#5577)."""
+    agent reply that quotes it: the merge hook denies the same state
+    (ai-config#4611, ai-config#5577, ai-config#5587)."""
     pr_data = dict(getattr(pr, "_data", {}) or {})
     inline_note = ""
     try:
@@ -2268,7 +2268,10 @@ def check_maintainer_feedback(pr) -> Tuple[bool, List[str]]:
     if not unread:
         print(f"✓ No maintainer feedback is unanswered by an agent reply{inline_note}.")
         return True, []
-    return False, [f"Maintainer feedback no agent reply has answered: {item}" for item in unread]
+    return False, [
+        f"Maintainer feedback no agent reply has answered: {item}. Fix it, rebut "
+        "it, defer it or answer it, in a reply with the agent footer that quotes a whole "
+        "line of it, or 12 or more characters of one (ai-config#5587)" for item in unread]
 
 
 # What was done: on the opening line, or as a list that starts under it.

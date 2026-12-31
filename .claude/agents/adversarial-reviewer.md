@@ -882,6 +882,7 @@ See [`merge-it`](../../skills/merge-it/SKILL.md).
 
 On a transcript, reply or project-chat post that lists PRs as ready for Ezra's merge word, read each listed PR's comments, reviews and inline review comments on the forge, as of the moment the list was posted.
 Report a listed PR with a comment, review or inline comment from Ezra that no later agent reply answers (a fix, a rebuttal or a deferral), or whose last answer came with no new clean head after it.
+Report a reply that quotes one line of the comment, which is all the merge gate checks ([#5587](https://github.com/Morrison-Lab/ai-config/issues/5587)), and leaves another point in it unanswered.
 Report too a list re-sent unchanged after such a comment arrived, since a list sent before the comment is stale.
 Ezra, 2026-12-02: "cai: when I comment on a PR, remove it from your merge list".
 Read the comments yourself, by their authors and times;

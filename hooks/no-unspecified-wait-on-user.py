@@ -54,27 +54,31 @@ TOOL_RX = re.compile(
 )
 RELAY_RX = re.compile(r"^mcp__hearthbot__(?:message_thread|message_coordinator)$")
 
-
-def _wait_rx(who, whose):
-    """A phrase saying that something waits on `who`. The gap holds no second wait verb."""
-    return re.compile(
-        rf"\b(?:wait(?:s|ing)?|await(?:s|ing)?)\b(?:(?!\ba?wait)[^.!?]){{0,30}}?"
-        rf"\b(?:on|for)\s+(?:{who})\b"
-        rf"|\bawaiting\s+(?:{whose})\b"
-        rf"|\bwait(?:s|ing)?\s+(?:on|for)\s+(?:{whose})\b",
-        re.I,
-    )
-
-
-WAIT_RX = _wait_rx("you|ezra", r"your|ezra\W?s")
-RELAY_WAIT_RX = _wait_rx("ezra", r"ezra\W?s")
+# A phrase saying that something waits on the user. The gap in the first line's phrase holds
+# no second wait verb, so "not waiting on CI, waiting on you" is read as two waits.
+WAIT_RX = re.compile(r"""
+    \b (?: wait(?:s|ing)? | await(?:s|ing)? ) \b    # the wait verb
+      (?: (?! \b a?wait ) [^.!?] ){0,30}?           # a gap in the same sentence
+      \b (?:on|for) \s+ (?:you|ezra) \b             # "on you", "for Ezra"
+  | \b awaiting \s+ (?: your | ezra\W?s ) \b        # "awaiting your review"
+  | \b wait(?:s|ing)? \s+ (?:on|for) \s+ (?: your | ezra\W?s ) \b   # "waiting on your input"
+""", re.I | re.VERBOSE)
+# The same, where "you" is an agent, so only Ezra by name counts.
+RELAY_WAIT_RX = re.compile(r"""
+    \b (?: wait(?:s|ing)? | await(?:s|ing)? ) \b    # the wait verb
+      (?: (?! \b a?wait ) [^.!?] ){0,30}?           # a gap in the same sentence
+      \b (?:on|for) \s+ ezra \b                     # "on Ezra", "for Ezra's review"
+  | \b awaiting \s+ ezra\W?s \b                     # "awaiting Ezra's review"
+""", re.I | re.VERBOSE)
 # A negation counts only in the same clause, so any mark but emphasis ends its reach.
-NEGATION_RX = re.compile(
-    r"(?:\bnot|n't|\bno longer|\bnever)[\s*_]+(?:\w+[\s*_]+){0,2}$"
-    r"|\b(?:nothing|no one|none|nobody|no)[\s*_]+"
-    r"(?:(?!(?:so|and|but|because|while|until|which|that|than|except)\b)[\w#'-]*\w[\s*_]+){0,5}$",
-    re.I,
-)
+NEGATION_RX = re.compile(r"""
+    (?: \bnot | n't | \bno\ longer | \bnever ) [\s*_]+    # "not", "isn't", "no longer"
+      (?: \w+ [\s*_]+ ){0,2} $                            # at most two words, then the wait
+  | \b (?: nothing | no\ one | none | nobody | no ) [\s*_]+    # a negative subject
+      (?: (?! (?: so|and|but|because|while|until|which|that|than|except ) \b )  # no new clause
+          [\w#'-]* \w [\s*_]+                             # a word, such as "follow-up"
+      ){0,5} $                                            # at most five, then the wait
+""", re.I | re.VERBOSE)
 NEGATED_END_RX = re.compile(r"\bnot\s+(?:on|for)\s+\S+$", re.I)
 # An action is a verb with its object ("tap the decision card", "answer the question"),
 # not a bare word such as "card" or "reply" (the review of ai-config#6488).
@@ -82,20 +86,33 @@ NEGATED_END_RX = re.compile(r"\bnot\s+(?:on|for)\s+\S+$", re.I)
 # span ("type `merge x#1`") or, after a colon, a fenced block. The verb opens a clause
 # or follows "to" or the like, so "the return type is `str`" is not marked.
 TYPED = "\x00"
-TYPED_CODE_RX = re.compile(
-    r"((?:^|[^\w\s]|\b(?:to|please|and|then|just|by))[ \t]*\btyp(?:e|ing)\b[^.!?\n`]{0,60}?)(?="
-    r":[ \t]*\n\s*(?:```|~~~)|`(?!``))", re.I | re.M)
-ACTION_RX = re.compile(
-    TYPED + r"|\btyp(?:e|ing)\b[^.!?\n]{0,40}(?:\bmerge\b|\bin\s+(?:that|its|the|this)\b.{0,30}\bthread\b)"
-    r"|\bmerge\s+(?:word|line)\b|\bmerge\s+`?[\w.-]+#\d+|\bno action\b"
-    r"|\b(?:tap|tapping|click|pick|choose|select)\b[^.!?\n]{0,40}\b(?:option|card|button)\b"
-    r"|\banswer(?:ing)?\b[^.!?\n]{0,40}"
-    r"\b(?:question|card|whether|if|which|what|who|when|where|why|how)\b"
-    r"|\banswer(?:ing)?\s*:[^.!?\n]*\?|\bpr-preview/"
-    r"|\b(?:look|check|view|open|review|see)\b[^.!?\n]{0,60}(?:\bpreview\b|\bdecision\s+card\b|https?://"
-    r"|(?<!\bthe )(?<!\bthis )(?<!\bthat )(?<!\ba )\bpage\b)",
-    re.I,
-)
+TYPED_CODE_RX = re.compile(r"""
+    (                                                       # kept, and TYPED goes after it
+      (?: ^ | [^\w\s] | \b (?:to|please|and|then|just|by) ) # the start of a clause, or "to"
+      [ \t]* \b typ(?:e|ing) \b                             # the typing verb
+      [^.!?\n`]{0,60}?                                      # "this here", in one sentence
+    )
+    (?= : [ \t]* \n \s* (?: ``` | ~~~ )                     # a colon, then a fenced block
+      | ` (?! `` ) )                                        # or a code span
+""", re.I | re.M | re.VERBOSE)
+ACTION_RX = re.compile(r"""
+    \x00                                                    # TYPED: a verb and its code
+  | \b typ(?:e|ing) \b [^.!?\n]{0,40}                       # "type ... merge"
+      (?: \b merge \b
+        | \b in \s+ (?:that|its|the|this) \b .{0,30} \b thread \b )  # "type ... in its thread"
+  | \b merge \s+ (?:word|line) \b                           # "your merge word"
+  | \b merge \s+ `? [\w.-]+ \# \d+                          # "merge mds#960"
+  | \b no\ action \b                                        # "no action from you"
+  | \b (?: tap|tapping|click|pick|choose|select ) \b        # "tap the option"
+      [^.!?\n]{0,40} \b (?:option|card|button) \b
+  | \b answer(?:ing)? \b [^.!?\n]{0,40}                     # "answer which", "answer the card"
+      \b (?: question|card|whether|if|which|what|who|when|where|why|how ) \b
+  | \b answer(?:ing)? \s* : [^.!?\n]* \?                    # "answer: should we split it?"
+  | \b pr-preview/                                          # a preview's address
+  | \b (?: look|check|view|open|review|see ) \b [^.!?\n]{0,60}   # "check the Home page"
+      (?: \b preview \b | \b decision \s+ card \b | https?://
+        | (?<!\bthe\ ) (?<!\bthis\ ) (?<!\bthat\ ) (?<!\ba\ ) \b page \b )  # not "the page"
+""", re.I | re.VERBOSE)
 # The curly quotes are written as escapes: the repo keeps non-ASCII punctuation out of source.
 QUOTED_RX = re.compile(
     r'"[^"\n]*"|\N{LEFT DOUBLE QUOTATION MARK}[^\N{RIGHT DOUBLE QUOTATION MARK}\n]*'
@@ -104,7 +121,11 @@ QUOTED_RX = re.compile(
 )
 LIST_ITEM_RX = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
 # In a relay, "Ezra, ..." speaks to him; "Ezra, 2026-12-04" cites him.
-TO_EZRA_RX = re.compile(r"[\s*_]*(?:(?:hi|hey)\s+)?ezra[,:]\s+(?!\d)", re.I)
+TO_EZRA_RX = re.compile(r"""
+    [\s*_]* (?: (?:hi|hey) \s+ )?    # emphasis and a greeting
+    ezra [,:] \s+                    # his name, set off from the sentence
+    (?! \d )                         # but no date
+""", re.I | re.VERBOSE)
 NUMBERED_REF_RX = re.compile(r"#\d+|/(?:pull|issues|merge_requests)/\d+")
 
 REASON = (

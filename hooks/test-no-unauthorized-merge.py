@@ -884,6 +884,15 @@ BLOCK = [
     ("echo https://api.github.com/repos/O/R/merges | xargs curl -X POST localhost:9200",
      "xargs adding a URL after localhost"),
     ('http --auth me:1234/ PUT "$H:x"', "httpie credentials are not the URL"),
+    # ai-config#5341: a # that starts no comment hides nothing.
+    ('echo "## A\n\n# B"; gh pr merge 1', 'a merge after a quoted message with a # line'),
+    ("echo 'a\n#b'; gh pr merge 1", 'the same in single quotes'),
+    ('echo \\ #; gh pr merge 1', 'a # after an escaped space'),
+    ("echo $'a\\' #'; gh pr merge 1", "a # after an escaped quote in $'...'"),
+    ('echo $(date)#x; gh pr merge 1', 'a # inside a word, after a substitution'),
+    ('cat <(ls)#x; gh pr merge 1', 'a # inside a word, after a process substitution'),
+    ("cat > n.md <<\\EOF\ndon't merge yet\nEOF\necho 'Merging PR #5' && gh pr merge 5", 'a merge after an apostrophe in an unread heredoc'),
+    ("cat > n.md <<EOF\nWe \\`can't\\` wait\nEOF\necho 'Merging PR #5'; gh pr merge 5", 'a merge after an apostrophe in escaped backticks'),
     # ai-config#6924: just outside the literal-text form.
     ("echo 'a; gh pr merge 1' | bash", "literal text with a merge, piped into bash"),
     ("echo 'a; gh pr merge 1' > x.sh", "literal text with a merge, written to a script"),
@@ -906,6 +915,17 @@ BLOCK = [
 ]
 
 ALLOW = [
+    # ai-config#5341: a real comment is not read.
+    ('# gh pr merge 1\nls', 'a merge in a comment that opens the command'),
+    ('ls;# gh pr merge 1', 'a merge in a comment right after a separator'),
+    ('ls\n# gh pr merge 1\nls', 'a merge in a comment on its own line'),
+    ('(# gh pr merge 1\nls)', 'a merge in a comment that opens a subshell'),
+    ('x=$(# gh pr merge 1\nls)', 'a merge in a comment that opens a substitution'),
+    ('x=`# gh pr merge 1`', 'a merge in a comment that opens a backtick'),
+    ('git commit -m x # then gh pr merge 1', 'a merge in a trailing comment'),
+    ("echo hi # don't gh pr merge 1\nls", 'a merge in a comment with an apostrophe'),
+    ('(echo a) # gh pr merge 1', 'a merge in a comment after a subshell'),
+    ('echo ${x#a} ${#x} $# # gh pr merge 1', 'a merge in a comment after # expansions'),
     # ai-config#6924: quoted text that only mentions a client or a merge.
     ("printf 'a loop; curl \"https://h/$p\" is denied\\n' >> note.md", "a note about curl, appended by printf"),
     ("echo 'x' >> ~/a/note.md && echo 'then; gh pr merge 1'", "two literal-text statements"),
@@ -1527,6 +1547,8 @@ def curl_json_body(n):
 
 
 check(report_growth("curl JSON body", curl_json_body))
+# ai-config#5341: nested quotes and comments, read by mask_trailing_comments.
+check(report_growth("comments", lambda n: "true " + "\"$(a '#' ${b:-c})\" # d\n" * n))
 
 
 # ai-config#6829: `gh api` repeated on one line. Each `gh` is a start for the

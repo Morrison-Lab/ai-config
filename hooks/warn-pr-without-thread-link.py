@@ -35,10 +35,21 @@ What counts, so the warning stays rare enough to be read:
     links a PR also carries a `cmsg_` id, so it can still warn for such a PR.
   - With no readable transcript, nothing says which PRs have threads, so every
     unlinked PR is named, and the note says to ignore it for a PR with no thread.
+
+ai-config#4562: the same rule asks for the rendered section that a content PR
+changed. So a second note names each pull request of a notes repository
+(scripts/lib/notes_repos.py) when the message links no `#section` of that
+repository's site. It stays silent once an earlier post of the session linked
+one, so status updates are not warned again. It cannot tell a content change
+from an infrastructure one, so the note says to ignore it for the second.
 """
 import json
+import os
 import re
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from notes_repos import NOTES_REPOS, OLD_NAMES  # noqa: E402
 
 REPLY_TOOL = re.compile(r"(^|__)(reply|post_message|update_message)$")
 # A fence runs to its closing fence, or to the end of the text when unclosed.
@@ -53,6 +64,16 @@ THREAD_LINK = re.compile(r"\(#cmsg_\w+\)|[?&]thread=cmsg_\w+")
 # new item. An indented marker is a nested item and stays in its parent's unit,
 # so a thread link on a sub-bullet covers the PR named by the bullet above it.
 UNIT_BREAK = re.compile(r"\n[ \t]*\n|\n(?=(?:[-*+]|\d+[.)])[ \t])")
+
+# A link into a page of the lab's rendered site: a preview or the published page.
+SECTION_LINK = re.compile(r"https?://morrison-lab\.github\.io/([\w.-]+)/[^\s)#]*#[^\s)]", re.I)
+
+SECTION_NOTE = """\
+[hook: warn-pr-without-thread-link] This reply names {prs} without linking a \
+rendered section. A report of a content change links the section that changed, \
+as <preview or published page>.html#<section id> \
+(shared/writing/link-forge-artifacts.md, "Link the rendered section of a \
+content change too"). Ignore this note for a change with no rendered section."""
 
 THREAD_NOTE = """\
 [hook: warn-pr-without-thread-link] This reply names {prs} without a thread \
@@ -69,6 +90,52 @@ names a PR links both the PR and its thread, written \
 Resend with the thread link beside each PR. Get the thread id from \
 list_thread_sessions, project memory, or the PR's attribution block; do not \
 type an id from memory. If a listed PR has no thread, ignore this note."""
+
+
+def without_section(text: str, transcript_path) -> list[str]:
+    """The notes-repository PRs in `text` whose site no post links a section of."""
+    text = without_code(text)
+    prs = list(dict.fromkeys(
+        f"{owner_repo}#{number}" for owner_repo, number in PR_URL.findall(text)))
+    prs = [pr for pr in prs if site_of(pr) in NOTES_REPOS]
+    if not prs:
+        return []
+    linked = sites_linked(text) | linked_earlier(transcript_path)
+    return [pr for pr in prs if site_of(pr) not in linked]
+
+
+def without_code(text: str) -> str:
+    """`text` with its code fences and code spans blanked: a link there is only quoted."""
+    return INLINE_CODE.sub(" ", FENCE.sub(" ", text.replace("\r\n", "\n")))
+
+
+def site_of(pr: str) -> str:
+    """`lds` for `Morrison-Lab/lds#7`; empty for another owner's repository."""
+    owner, _, rest = pr.partition("/")
+    return current_name(rest.split("#")[0]) if owner.lower() == "morrison-lab" else ""
+
+
+def current_name(repo: str) -> str:
+    """A repository's name today: an old link or checkout can still use an earlier one."""
+    return OLD_NAMES.get(repo.lower(), repo.lower())
+
+
+def sites_linked(text: str) -> set[str]:
+    """The sites that `text` links a section of."""
+    return {current_name(site) for site in SECTION_LINK.findall(text)}
+
+
+def linked_earlier(transcript_path) -> set[str]:
+    """The sites that an earlier post of this session linked a section of."""
+    sites: set[str] = set()
+    try:
+        with open(transcript_path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if SECTION_LINK.search(line):
+                    sites |= sites_linked(without_code(posted_text(line)))
+    except (OSError, TypeError, ValueError):
+        return sites
+    return sites
 
 
 def unlinked_prs(text: str) -> list[str]:
@@ -118,6 +185,19 @@ def with_threads(prs: list[str], transcript_path) -> list[str]:
     return [pr for pr in prs if pr in known]
 
 
+def posted_text(line: str) -> str:
+    """The text of each reply-tool call in one transcript record."""
+    try:
+        content = json.loads(line)["message"]["content"]
+    except (ValueError, KeyError, TypeError):
+        return ""
+    if not isinstance(content, list):
+        return ""
+    calls = [block for block in content if isinstance(block, dict)
+             and block.get("type") == "tool_use" and REPLY_TOOL.search(str(block.get("name") or ""))]
+    return "\n".join(str((call.get("input") or {}).get("text") or "") for call in calls)
+
+
 def from_assistant(line: str) -> bool:
     """True for the agent's own record: its earlier post is no evidence of a thread."""
     try:
@@ -125,6 +205,12 @@ def from_assistant(line: str) -> bool:
     except ValueError:
         return False
     return isinstance(record, dict) and record.get("type") == "assistant"
+
+
+def shown(prs: list[str]) -> str:
+    """The first five PRs, and how many more there are."""
+    more = f" and {len(prs) - 5} more" if len(prs) > 5 else ""
+    return ", ".join(f"`{p}`" for p in prs[:5]) + more
 
 
 def main() -> int:
@@ -140,20 +226,22 @@ def main() -> int:
     text = tool_input.get("text") if isinstance(tool_input, dict) else None
     if not isinstance(text, str):
         return 0
-    prs = with_threads(unlinked_prs(text), payload.get("transcript_path"))
-    if not prs:
-        return 0
-    shown = ", ".join(f"`{p}`" for p in prs[:5])
-    if len(prs) > 5:
-        shown += f" and {len(prs) - 5} more"
-    print(json.dumps({
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "additionalContext": (
-                THREAD_NOTE if in_thread_session(payload.get("transcript_path"))
-                else NOTE).format(prs=shown),
-        }
-    }))
+    transcript = payload.get("transcript_path")
+    notes = []
+    prs = with_threads(unlinked_prs(text), transcript)
+    if prs:
+        note = THREAD_NOTE if in_thread_session(transcript) else NOTE
+        notes.append(note.format(prs=shown(prs)))
+    prs = without_section(text, transcript)
+    if prs:
+        notes.append(SECTION_NOTE.format(prs=shown(prs)))
+    if notes:
+        print(json.dumps({
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "additionalContext": "\n\n".join(notes),
+            }
+        }))
     return 0
 
 

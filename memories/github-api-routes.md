@@ -342,3 +342,12 @@ Satellite of [`github-mcp-tools.md`](github-mcp-tools.md), split when that file 
     failed.
   - **Don't:** tune `tail_lines` toward the default hoping the response will
     fit --- 300 already overflows, so 500 cannot.
+
+- **An issue read that answers HTTP 410 has two meanings.**
+  The issue was deleted, or the repository has Issues turned off;
+  in the second case a pull request with that number still exists,
+  and only the pulls route answers for it
+  ([ai-config#7826](https://github.com/Morrison-Lab/ai-config/pull/7826)).
+
+  - **Do:** on a 410 from `repos/<owner>/<repo>/issues/<n>`, read `repos/<owner>/<repo>/pulls/<n>` before calling the number missing.
+  - **Don't:** treat every 410 as a deleted issue.

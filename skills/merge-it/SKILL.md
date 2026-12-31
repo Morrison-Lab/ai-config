@@ -299,9 +299,12 @@ so run it in this order instead of rediscovering it:
 4. Post the fixed decision card as the turn's last call, in the exact form
    `ask-for-manual-approval` gives, naming the PR by its full pull URL.
    Never send the card in parallel with the message or before it.
-   If a hook still refuses the card, say in its context "Auto mode refused my merge of PR.",
-   which `hooks/no-mwc-ask-for-infra-pr.py` accepts on any card or message to the user about that one PR
-   ([ai-config#7077](https://github.com/Morrison-Lab/ai-config/issues/7077)).
+   If a hook still refuses the card, begin a sentence of its context with "Auto mode refused my merge of PR",
+   where PR is a Markdown link to the pull request.
+   `hooks/no-mwc-ask-for-infra-pr.py` accepts that wording and no other,
+   on any card or message to the user about that one PR
+   ([ai-config#7077](https://github.com/Morrison-Lab/ai-config/issues/7077),
+   [ai-config#7084](https://github.com/Morrison-Lab/ai-config/issues/7084)).
 5. On the user's tap, or a typed line naming the PR, retry the identical call once,
    naming the repository.
 

@@ -22,7 +22,7 @@ layers from R chunks (its `figure_theme_applies`). A message that says the PR me
 under the infra grant is allowed. Fails open on any parse or lookup trouble.
 
 After the auto-mode classifier refuses a merge, one ask about that PR passes, as a
-card or a message to the user, whatever its wording (`refused_merge_ask`, ai-config#7077). A
+card or a message to the user (`refused_merge_ask`, ai-config#7077). A
 standing grant does not clear a classifier denial, so asking is the only way
 forward, and four earlier fixes that each passed one card wording let the
 deadlock come back (ai-config#6263, #6760, #6950, #6960). The ask must name
@@ -34,8 +34,11 @@ refusal is known in one of two ways:
     (block-redo-denied-write-via-other-tool.py's `live_merge_denials`);
   * in a claude.ai project thread, which keeps no transcript on disk
     (transcript_meta.transcript_readable; elsewhere a missing transcript is
-    still judged strictly), the ask itself says that auto mode refused the merge.
-    It then passes with a notice, since the hook cannot check the statement.
+    still judged strictly), a sentence of the ask begins "Auto mode refused my
+    merge of PR". No other wording counts,
+    since reading more of them misread some (ai-config#7084); the refusal names
+    the sentence. The ask then passes with a notice, since the hook cannot
+    check the statement.
 
 The fixed-form card ("Can I merge PR?", "Merge it" with "I merge PR", and a
 declining option; that hook's `card_ref`) also passes in both, without the
@@ -66,7 +69,8 @@ your word to merge"). A report of a finished merge in a sentence that neither
 `MERGE_REPORT` nor `GRANT_STATED` matches can be denied too, and the refusal
 names a form that passes. The other way round, an ask that leans on a report
 line without its own merge wording ("gha#1 merged on your mwc.", then "Same for
-the next one?") passes, and an unnamed infra PR passes when the
+the next one?") passes, as does "Then the rest of them." after an ask about a
+refused merge, and an unnamed infra PR passes when the
 same text names an open PR to ask about ("lds#7 and the fix for ai-config#6063
 need your mwc"): the ask is then taken to be about the open one.
 """
@@ -157,15 +161,8 @@ def names_infra(part, context, text):
     return bool(BUMP_WORD.search(part) and not MANIFEST.search(text) and not refs(context))
 
 
-# "Auto mode refused my merge", "my merge was blocked by the classifier" (ai-config#7077).
-_REFUSER = r"\b(?:auto[- ]mode|classifier)\b"
-_REFUSED = r"\b(?:refused|denied|blocked|rejected|declined|stopped)\b"
-MERGE_REFUSED = re.compile(
-    rf"{_REFUSER}[^.?!\n]{{0,40}}{_REFUSED}|{_REFUSED}\s+by\s+(?:the\s+)?{_REFUSER}", re.I)
-NOT_ASSERTED = re.compile(
-    r"\b(?:if|unless|whether|in\s+case|not|never|no|nothing|might|may|could|would)\b|n't\b", re.I)
-# "No checks fail, but auto mode refused": the negation belongs to the first part.
-CONTRAST = re.compile(r";|\bbut\b", re.I)
+# The one statement of a refused merge that counts; the pull request follows it (ai-config#7084).
+MERGE_REFUSED = re.compile(r"\s*(?:[-*]\s+)?auto mode refused my merge of\s", re.I)
 # An ask that reaches past one PR, in a sentence that speaks of merging.
 PLURAL_PRS = re.compile(r"\b(?:PRs|pull\s+requests)\b", re.I)
 MERGE_GROUP = re.compile(
@@ -306,19 +303,12 @@ def asked_refs(sentences):
 
 
 def says_merge_refused(sentences, ref):
-    """True when a sentence asserts that auto mode refused to merge *ref*.
-
-    A sentence that names other PRs and not *ref* is about another merge.
-    """
+    """True when a sentence begins "Auto mode refused my merge of *ref*" and is no question."""
     for sentence in sentences:
-        m = MERGE_REFUSED.search(sentence)
-        if not m or not MERGE_WORD.search(sentence):
-            continue
-        if NOT_ASSERTED.search(CONTRAST.split(sentence[:m.end()])[-1]):
-            continue
-        named = {r for _, r in refs(sentence)}
-        if not named or ref in named:
-            return True
+        if MERGE_REFUSED.match(sentence) and not sentence.rstrip().endswith("?"):
+            named = refs(sentence)
+            if named and named[0][1] == ref:
+                return True
     return False
 
 
@@ -577,10 +567,11 @@ _TEXT = ""
 BLIND_NOTE = (
     " If the auto-mode classifier refused this merge, do not retry it: ask. This session keeps "
     "no transcript to show the refusal, so say it in the ask. A message to the user, or a card with this in "
-    "its context, passes here when it says \"Auto mode refused my merge of PR.\" and asks about "
-    "that one PR and names no other, where PR is the pull URL. A card in exactly this form passes too: "
+    "its context, passes here when a sentence of it begins \"Auto mode refused my merge of PR.\" and it "
+    "asks about that one PR and names no other, where PR is a Markdown link to the pull URL. No other "
+    "wording of the refusal counts. A card in exactly this form passes too, with PR as the bare pull URL: "
     "question \"Can I merge PR?\", option \"Merge it\" with the consequence \"I merge PR\", and "
-    "option \"Not now\" with the consequence \"It stays open\". ai-config#6770, #7077."
+    "option \"Not now\" with the consequence \"It stays open\". ai-config#6770, #7077, #7084."
 )
 TAP_NOTE = (
     "[hook: no-mwc-ask-for-infra-pr] This card passes because the classifier refused this merge, "

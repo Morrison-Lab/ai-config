@@ -42,6 +42,9 @@ The preview is the confirmation gate, and a failed listing exits 2 rather than r
 ## Notes
 
 - **Don't cancel across branches** — only cancel older pipelines on the *same* ref.
+- **Don't cancel the review of a PR's current head**, even when two review runs are listed:
+  starting the newer one may have cancelled the older one.
+  `hooks/no-lost-review-run.py` denies it ([ai-config#5699](https://github.com/Morrison-Lab/ai-config/issues/5699)).
 - **Don't cancel `success` or `failed`** pipelines — they're already done.
 - The `claude-review` job runs early and fast; the `check-package` job is usually
   what's hogging the runner. Canceling a superseded pipeline frees the runner for

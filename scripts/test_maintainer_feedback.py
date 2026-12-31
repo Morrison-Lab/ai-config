@@ -373,6 +373,7 @@ class TestCheckerGate(unittest.TestCase):
                 patch.object(checker, "check_base_drift", return_value=(True, [])), \
                 patch.object(checker, "check_required_checks", return_value=(True, [])), \
                 patch.object(checker, "check_merge_blockers", return_value=(True, [])), \
+                patch.object(checker, "same_issue_pr_notes", return_value=[]), \
                 patch.object(checker, "check_preview_deployed", return_value=(True, [])), \
                 patch.object(checker, "check_review_claims", return_value=[]), \
                 contextlib.redirect_stdout(out):

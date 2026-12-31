@@ -290,6 +290,49 @@ check("gate: a list read is paginated and its pages flattened",
       pages == [{"a": 1}, {"a": 2}] and "--paginate" in run.call_args[0][0])
 
 
+# --- other open PRs on the same issue (ai-config#7863) ---
+def pull(number, title="t", body=""):
+    return {"number": number, "title": title, "body": body}
+
+
+def notes(*others, body="Closes #5", payload=None, live=None):
+    pulls = [pull(100, body=body), *others]
+    checker._FETCHER = PayloadFetcher(payload) if payload is not None else None
+    getter = live or routes_getter({f"repos/{REPO}/pulls": pulls})
+    try:
+        with patch.object(checker, "_gh_api_json", side_effect=getter):
+            return checker.same_issue_pr_notes(FakePR())
+    finally:
+        checker._FETCHER = None
+
+
+found = notes(pull(7, body="Refs #5"), pull(8, title="Part 2 of #5"), pull(9, body="Refs #6"))
+check("same issue: another open PR naming the closed issue is noted, by body or title",
+      len(found) == 2 and f"{REPO}#7 " in found[0] and f"{REPO}#8 " in found[1])
+check("same issue: every message is a note, so none blocks",
+      all(note.startswith("NOTE: ") for note in found))
+check("same issue: the PR itself is not listed, and one that closes nothing has none",
+      notes() == [] and notes(pull(7, body="Refs #5"), body="Refs #5") == [])
+check("same issue: the same number in another repository is a different issue",
+      notes(pull(7, body="Refs other/repo#5")) == [])
+check("same issue: a PR with an empty body is read as naming nothing",
+      notes(pull(7, body=None)) == [])
+check("same issue: a number inside a code block is not a mention",
+      notes(pull(7, body="```\n#5\n```")) == [])
+check("same issue: a payload's notes are passed on, and an empty list is clear",
+      notes(payload={"same_issue_prs": ["NOTE: x"]}) == ["NOTE: x"]
+      and notes(payload={"same_issue_prs": []}) == [])
+check("same issue: a payload message can never block",
+      notes(payload={"same_issue_prs": ["x"]}) == ["NOTE: x"])
+for case, unread in (
+        ("a payload built before the check says it did not look", notes(payload={})),
+        ("a malformed payload value says it did not look", notes(payload={"same_issue_prs": [5]})),
+        ("a failed read is a note, not a pass", notes(live=routes_getter({}))),
+        ("a list without this PR is a note, not a pass",
+         notes(live=routes_getter({f"repos/{REPO}/pulls": []})))):
+    check(f"same issue: {case}", len(unread) == 1 and "were not looked for" in unread[0])
+
+
 # --- build-pr-payload ---
 def fake_rest_get(path, token, envelope=None):
     # rest_get appends per_page itself, so the builder must strip the query.

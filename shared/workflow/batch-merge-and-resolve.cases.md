@@ -12,7 +12,7 @@ The PR consolidated the methodology and simulation vignettes, deleting one and
 renaming four out of `vignettes/articles/` into `vignettes/methodology/`.
 After it merged, 26 open PRs reported `mergeable: UNKNOWN`, and a
 `git merge-tree --write-tree` sweep found 20 genuinely conflicting.
-Attribution ran on the merge commit itself:
+Attribution then used the merge's deleted and renamed paths, a test the rule has since dropped because it misses files a merge changed or added ([#7863](https://github.com/Morrison-Lab/ai-config/issues/7863)):
 
 ```bash
 git diff --name-status -M "$merge^1" "$merge" | grep -E '^(D|R)'

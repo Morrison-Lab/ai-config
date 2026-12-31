@@ -20,4 +20,6 @@ A status report that lists items "waiting on you" (the `wrfm`, `wwfm`, `ww` and 
 - **Don't:** write "waiting on you" with no action in the paragraph.
 
 `hooks/no-unspecified-wait-on-user.py` denies a hearthbot message whose paragraph says something is waiting on the user and names no action.
+Under a lead-in such as "Both PRs are waiting on you:", each listed PR or issue needs its own action.
+In a message to another thread or to the coordinator, "you" is the agent that reads it, so there the hook looks only for a wait on Ezra by name.
 The reviewer checks the same defect in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#waiting-on-the-user-with-no-action), because the hook sees only wording, not whether the named action is real.

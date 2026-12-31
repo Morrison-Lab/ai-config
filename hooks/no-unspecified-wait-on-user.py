@@ -19,8 +19,13 @@ Quoted text, code spans and blockquote lines are a report of someone's words
 and are skipped. Runs on the outgoing hearthbot text tools (post_message,
 reply, update_message, edit_message, message_thread, message_coordinator),
 because a relay to the coordinator reaches the person in the coordinator's
-summary. The honest forms are "type `merge repo#N` in that PR's thread",
+summary. In the last two, "you" is the agent that reads the message, so only a
+wait on Ezra by name counts (ai-config#6491). The honest forms are "type `merge repo#N` in that PR's thread",
 "answer the decision card", or "this is not waiting on you".
+
+Under a lead-in such as "Both are waiting on you:", each bullet that names a PR
+or issue number needs its own action. Bullets that name none are not judged,
+since they are often the steps of one action.
 
 There is no override variable. Fails OPEN on any parse trouble.
 """
@@ -47,26 +52,45 @@ TOOL_RX = re.compile(
     r"^mcp__hearthbot__(reply|post_message|update_message|edit_message"
     r"|message_thread|message_coordinator)$"
 )
-WAIT_RX = re.compile(
-    r"\b(?:wait(?:s|ing)?|await(?:s|ing)?)\b[^.!?]{0,30}?\b(?:on|for)\s+(?:you|ezra)\b"
-    r"|\bawaiting\s+(?:your|ezra\W?s)\b"
-    r"|\bwait(?:s|ing)?\s+(?:on|for)\s+your\b",
-    re.I,
-)
+RELAY_RX = re.compile(r"^mcp__hearthbot__(?:message_thread|message_coordinator)$")
+
+
+def _wait_rx(who, whose):
+    """A phrase saying that something waits on `who`. The gap holds no second wait verb."""
+    return re.compile(
+        rf"\b(?:wait(?:s|ing)?|await(?:s|ing)?)\b(?:(?!\ba?wait)[^.!?]){{0,30}}?"
+        rf"\b(?:on|for)\s+(?:{who})\b"
+        rf"|\bawaiting\s+(?:{whose})\b"
+        rf"|\bwait(?:s|ing)?\s+(?:on|for)\s+(?:{whose})\b",
+        re.I,
+    )
+
+
+WAIT_RX = _wait_rx("you|ezra", r"your|ezra\W?s")
+RELAY_WAIT_RX = _wait_rx("ezra", r"ezra\W?s")
+# A negation counts only in the same clause, so a comma, colon or semicolon ends its reach.
 NEGATION_RX = re.compile(
-    r"(?:\bnot|n't|\bno longer|\bnever|\bnothing|\bno one|\bnone|\bnobody)\W+(?:\w+\W+){0,2}$",
+    r"(?:\bnot|n't|\bno longer|\bnever)[^\w,;:]+(?:\w+[^\w,;:]+){0,2}$"
+    r"|\b(?:nothing|no one|none|nobody|no)[^\w,;:]+"
+    r"(?:(?!(?:so|and|but|because|while|until|which|that)\b)\w+[^\w,;:]+){0,5}$",
     re.I,
 )
+NEGATED_END_RX = re.compile(r"\bnot\s+(?:on|for)\s+\S+$", re.I)
 # An action is a verb with its object ("tap the decision card", "answer the question"),
 # not a bare word such as "card" or "reply" (the review of ai-config#6488).
-# Code spans are stripped before the match: "type `merge x#1` in its thread" leaves
-# "type  in its thread".
+# Code is stripped before the match, so TYPED marks a typing verb followed by code: a
+# span ("type `merge x#1`") or, after a colon, a fenced block.
+TYPED = "\x00"
+TYPED_CODE_RX = re.compile(
+    r"(\btyp(?:e|ing)\b[^.!?\n`]{0,60}?)(?=:[ \t]*\n\s*(?:```|~~~)|`(?!``))", re.I)
 ACTION_RX = re.compile(
-    r"\btyp(?:e|ing)\b[^.!?\n]{0,40}(?:\bmerge\b|\bin\s+(?:that|its|the|this)\b.{0,30}\bthread\b)"
-    r"|\bmerge\s+(?:word|line)\b|\bmerge\s+`?[\w.-]+#\d+|\bdecision\s+card\b|\bno action\b"
+    TYPED + r"|\btyp(?:e|ing)\b[^.!?\n]{0,40}(?:\bmerge\b|\bin\s+(?:that|its|the|this)\b.{0,30}\bthread\b)"
+    r"|\bmerge\s+(?:word|line)\b|\bmerge\s+`?[\w.-]+#\d+|\bno action\b"
     r"|\b(?:tap|tapping|click|pick|choose|select)\b[^.!?\n]{0,40}\b(?:option|card|button)\b"
-    r"|\banswer(?:ing)?\b[^.!?\n]{0,40}\b(?:question|whether|if)\b|\bpr-preview/"
-    r"|\b(?:look|check|view|open|review)\b[^.!?\n]{0,60}(?:\bpreview\b|https?://)",
+    r"|\banswer(?:ing)?\b[^.!?\n]{0,40}"
+    r"\b(?:question|card|whether|if|which|what|who|when|where|why|how)\b"
+    r"|\banswer(?:ing)?\s*:[^.!?\n]*\?|\bpr-preview/"
+    r"|\b(?:look|check|view|open|review)\b[^.!?\n]{0,60}(?:\b(?:preview|page)\b|https?://)",
     re.I,
 )
 # The curly quotes are written as escapes: the repo keeps non-ASCII punctuation out of source.
@@ -75,6 +99,8 @@ QUOTED_RX = re.compile(
     r'\N{RIGHT DOUBLE QUOTATION MARK}|^[ \t]*>.*$',
     re.M,
 )
+LIST_ITEM_RX = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
+NUMBERED_REF_RX = re.compile(r"#\d+|/(?:pull|issues|merge_requests)/\d+")
 
 REASON = (
     "[hook: no-unspecified-wait-on-user] This message says something is waiting on the user "
@@ -86,7 +112,17 @@ REASON = (
 )
 
 
-def find_unspecified(text):
+def user_wait(prose, wait_rx):
+    """The first phrase saying that something waits on the user, or None. Negated ones pass."""
+    for match in wait_rx.finditer(prose):
+        if NEGATED_END_RX.search(match.group(0)):
+            continue
+        if not NEGATION_RX.search(prose[max(0, match.start() - 80):match.start()]):
+            return match.group(0)
+    return None
+
+
+def find_unspecified(text, wait_rx=WAIT_RX):
     """The first waiting-on-the-user phrase in an item with no action, or None.
 
     Code is stripped from the whole message first, so a fence holding a blank line does not
@@ -94,20 +130,28 @@ def find_unspecified(text):
     Each paragraph and each list item is judged on its own, so an action on one list item
     does not excuse another item that only says it is waiting.
     A lead-in that ends in a colon is judged with the first item that follows it.
+    When the lead-in itself says that something waits on the user, each later list item
+    that names a PR or issue is judged with it too.
     """
-    prose_all = QUOTED_RX.sub(" ", strip_code(text))
+    prose_all = QUOTED_RX.sub(" ", strip_code(TYPED_CODE_RX.sub(r"\1" + TYPED, text)))
     items = []
-    for chunk in re.split(r"\n\s*\n|\n(?=[ \t]*(?:[-*+]|\d+[.)])[ \t])", prose_all):
-        if items and items[-1].rstrip().endswith(":"):
-            items[-1] += "\n" + chunk
-        else:
-            items.append(chunk)
+    lead = None
+    for raw in re.split(r"\n\s*\n|\n(?=[ \t]*(?:[-*+]|\d+[.)])[ \t])", prose_all):
+        chunk = " ".join(raw.split())
+        listed = bool(LIST_ITEM_RX.match(raw))
+        if items and items[-1].endswith(":"):
+            lead = user_wait(items[-1], wait_rx) if listed else None
+            items[-1] += " " + chunk
+            continue
+        if not listed:
+            lead = None
+        elif lead and NUMBERED_REF_RX.search(chunk) and not ACTION_RX.search(chunk):
+            return lead
+        items.append(chunk)
     for prose in items:
-        for match in WAIT_RX.finditer(prose):
-            if NEGATION_RX.search(prose[max(0, match.start() - 24):match.start()]):
-                continue
-            if not ACTION_RX.search(prose):
-                return match.group(0)
+        phrase = user_wait(prose, wait_rx)
+        if phrase and not ACTION_RX.search(prose):
+            return phrase
     return None
 
 
@@ -120,7 +164,8 @@ def main() -> int:
         text = inp.get("text") if isinstance(inp, dict) else None
         if not isinstance(text, str) or not text.strip():
             return 0
-        phrase = find_unspecified(text)
+        wait_rx = RELAY_WAIT_RX if RELAY_RX.match(payload["tool_name"]) else WAIT_RX
+        phrase = find_unspecified(text, wait_rx)
     except Exception:
         return 0
     if not phrase:

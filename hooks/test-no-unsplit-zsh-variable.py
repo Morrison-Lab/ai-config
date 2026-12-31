@@ -68,6 +68,8 @@ QUIET = [
     'x="$1"; for f in $x; do echo $f; done',
     "setopt sh_word_split; set -- $r",
     "emulate sh; set -- $r",
+    "set -eo shwordsplit; set -- $r",
+    "set -euo pipefail -o shwordsplit; set -- $r",
     'read -r -A parts <<< "$r"; set -- $parts',
     "typeset -r -a parts; set -- $parts",
     "emulate -LR sh; set -- $r",

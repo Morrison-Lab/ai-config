@@ -56,7 +56,7 @@ VARIABLE = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})")
 # `emulate sh -c '...'` changes only the string it runs, so it does not count.
 SPLITTING_ON = re.compile(r"""
     \bemulate(?:[ \t]+-\w+)*[ \t]+(?:sh|bash|ksh)\b(?![^;&|\n]*\s-c\b)
-    | \bset(?:opt|[ \t]+-o)\b[^;&|\n]*\bsh_?word_?split\b
+    | \bset(?:opt\b|[ \t][^;&|\n]*-\w*o\b)[^;&|\n]*\bsh_?word_?split\b
     """, re.I | re.X)
 ZSH_ARRAYS = {"argv", "path", "fpath", "cdpath", "match", "reply", "pipestatus"}
 MESSAGE = (

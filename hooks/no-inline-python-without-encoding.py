@@ -49,8 +49,12 @@ UTF8_MODE = re.compile(r"""
     \bPYTHONUTF8\W+1\b       # the variable, set in Bash or PowerShell
     | -X\s*utf8(?!=0)        # the option, unless it turns the mode off
     """, re.X)
-# The quoted code of `python -c`, where `<<` is a shift and opens no heredoc.
-QUOTED_CODE = re.compile(r"""\bpy(?:thon[\d.]*)?\b[^'"\n;|&<]*[ ]-\w*c\s+(?:'[^']*'|"(?:[^"\\]|\\.)*")""", re.S)
+# The quoted code of `python -c`, where `<<` is a shift and opens no heredoc. Group 1
+# is unset for any other string, which is matched so that no search starts inside it.
+QUOTED_CODE = re.compile(r"""
+    (\bpy(?:thon[\d.]*)?\b[^'"\n;|&<]*[ ]-\w*c\s+)?
+    (?:'[^']*'|"(?:[^"\\]|\\.)*")
+    """, re.S | re.X)
 # What the shell can drop from code as it is typed: escapes, quotes and white space.
 DROPPED = re.compile(r"[\\\"'`\s]")
 MESSAGE = (
@@ -125,14 +129,22 @@ def is_excused(command, code):
     return OVERRIDE.search(before) or UTF8_MODE.search(before)
 
 
+def shifts_hidden(command):
+    """COMMAND with `>>` for `<<` in the code of `python -c`.
+
+    The heredoc parser reads any `<<` as an opener. `>>` parses the same in Python.
+    """
+    return QUOTED_CODE.sub(
+        lambda quoted: quoted.group().replace("<<", ">>") if quoted.group(1) else quoted.group(), command)
+
+
 def find_problem(tool, command):
     if os.environ.get("PYTHONUTF8") == "1":
         return None
     feeds = load_sibling(__file__, "no-interpreter-heredoc.py", required=True)
     checker = load_sibling(
         __file__, os.path.join("..", "scripts", "check-text-encoding.py"), "_text_encoding", required=True)
-    # The heredoc parser reads any `<<` as an opener. `>>` parses the same in Python.
-    command = QUOTED_CODE.sub(lambda quoted: quoted.group().replace("<<", ">>"), command)
+    command = shifts_hidden(command)
     for code in inline_scripts(tool, command, feeds):
         problem = first_problem(code, checker)
         if problem and not is_excused(command, code):

@@ -103,8 +103,11 @@ def rest_get(path: str, token: str, envelope: Optional[str] = None) -> Any:
     ``check_runs[]`` is indistinguishable from a complete one, which is the
     one error the fully-clean instrument exists to prevent (ai-config#2909
     review round 1). A single-object endpoint (the PR itself) returns its
-    dict on the first page.
+    dict on the first page. The contents endpoint lists a whole folder at once
+    and ignores ``page``, so a folder of 100 entries or more would be asked for
+    without end; it is read once (ai-config#7915 review).
     """
+    paged = "/contents/" not in path
     items: List[Any] = []
     page = 1
     while True:
@@ -134,7 +137,7 @@ def rest_get(path: str, token: str, envelope: Optional[str] = None) -> Any:
                 return items
         else:
             items.extend(data)
-            if len(data) < 100:
+            if len(data) < 100 or not paged:
                 return items
         page += 1
 

@@ -270,6 +270,28 @@ def test_rest_get_paginates_enveloped_check_runs():
         urllib.request.urlopen = real
 
 
+def test_rest_get_reads_a_folder_listing_once():
+    """The contents endpoint ignores `page`, so a long listing is not asked for again."""
+    import io
+    import urllib.request
+
+    calls = []
+
+    def fake_urlopen(req):
+        calls.append(req.full_url)
+        if len(calls) > 3:
+            raise RuntimeError("the same listing was asked for again")
+        return io.BytesIO(json.dumps([{"path": f".github/f{i}"} for i in range(120)]).encode())
+
+    with patch.object(urllib.request, "urlopen", fake_urlopen):
+        try:
+            got = build_pr_payload.rest_get("/repos/o/r/contents/.github?ref=main", "t")
+        except RuntimeError as exc:
+            got = [str(exc)]
+    check("a folder listing of 120 entries is read once and kept whole",
+          len(got) == 120 and len(calls) == 1)
+
+
 def test_run_ids_from_check_runs():
     runs = [
         {"html_url": "https://github.com/o/r/actions/runs/33570074739/job/100061971212"},
@@ -930,6 +952,7 @@ def main():
     test_comments_mapped()
     test_check_runs_bare_list_accepted_by_payload_fetcher()
     test_rest_get_paginates_enveloped_check_runs()
+    test_rest_get_reads_a_folder_listing_once()
     test_main_fails_fast_with_no_token()
     test_failed_job_steps_reach_the_checker_through_the_payload()
     test_lost_opencode_gate_is_recognised_through_the_payload()

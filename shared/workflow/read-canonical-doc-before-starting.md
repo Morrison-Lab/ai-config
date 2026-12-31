@@ -78,6 +78,18 @@ reading the fragment on demand."
 This fragment exists so the rule is wired into the auto-loaded surface
 instead of sitting one grep away from every session that needed it.)
 
+## Read the shared rules before the first step
+
+The same holds for ai-config's own `AGENTS.md`.
+The note at the start of a session names its path and lists only its sections.
+On 2026-11-17 a session skipped the read, and then broke a rule about shell scripts ([ai-config#5811](https://github.com/Morrison-Lab/ai-config/issues/5811)).
+
+- **Do:** make a full read of that `AGENTS.md`, with no offset or limit, the first tool call of the session.
+- **Don't:** act on the section list alone.
+
+`hooks/read-agents-md-first.py` refuses the first call of a session, one time, when it is anything else.
+The next call passes either way, so a session that sees the refusal still has to do the read itself.
+
 ## Switch on the repository's own pre-push hook
 
 Some repositories ship a `.githooks/pre-push` that runs their checks before a push,

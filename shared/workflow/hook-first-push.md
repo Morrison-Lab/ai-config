@@ -33,6 +33,9 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
 - **Do:** make a test's fake `gh`, `glab` or other program exit 1 on a call it does not expect, so a hook that asks the wrong question fails its test.
   A reviewer asks which argument the fake would reject.
   `scripts/check-hook-test-argv.py` fails a test whose fakes all ignore their arguments ([#2458](https://github.com/Morrison-Lab/ai-config/issues/2458)).
+- **Do:** pass `ignore=shutil.ignore_patterns("__pycache__")` to every `shutil.copytree` in a test or script.
+  The suites run in parallel, and a copy fails when another process renames a `.pyc` file under it ([#7865](https://github.com/Morrison-Lab/ai-config/issues/7865)).
+  `scripts/check-copytree-pycache.py` fails a call without it.
 - **Do:** block a Stop through `stop_notice` in `scripts/lib/agent_notice.py`, which blocks once per turn, keeps the temp sentinel out of the project, and shows the user the message.
 - **Do:** run `python3 scripts/check-ascii-punctuation.py <hook>` too.
   Write a curly quote in a regex as the escape `\u201c`, which `re` reads inside a raw string.

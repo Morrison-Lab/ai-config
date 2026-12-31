@@ -646,7 +646,7 @@ check("a copy on another tool is not reported",
 
 with tempfile.TemporaryDirectory() as tmp:
     home = Path(tmp) / "claude"
-    shutil.copytree(REPO_HOOK.parent, home / "hooks", ignore=shutil.ignore_patterns("test-*"))
+    shutil.copytree(REPO_HOOK.parent, home / "hooks", ignore=shutil.ignore_patterns("test-*", "__pycache__"))
     settings_path = home / "settings.json"
     MATH = "warn-raw-math-notation.py"
 
@@ -708,7 +708,8 @@ with tempfile.TemporaryDirectory() as tmp:
 # --- a hook list that cannot be read is named, with no traceback ---------------
 with tempfile.TemporaryDirectory() as tmp:
     copy = Path(tmp)
-    shutil.copytree(SCRIPTS / "lib", copy / "scripts" / "lib")
+    shutil.copytree(SCRIPTS / "lib", copy / "scripts" / "lib",
+                    ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy(INSTALLER, copy / "scripts")
     (copy / "hooks").mkdir()
     (copy / "hooks" / "hooks.json").write_text('{"hooks": {"Stop": []}}', encoding="utf-8")

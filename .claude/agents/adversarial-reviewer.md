@@ -412,6 +412,7 @@ See [`learn-from-review-findings`](../../shared/workflow/learn-from-review-findi
 
 On a message, relay or PR comment that makes a standing first-person promise ("from now on, I'll", "I'll always", "until the hook lands, I'll"), check that the same paragraph names a hook, script or workflow file that exists on the default branch and does what the promise says.
 Flag a promise kept only by a memory entry, a planned hook or the agent's intention.
+Where the ai-config hooks were not loaded, a named hook does not keep the promise: look for the rule in the project's instructions or memory index, written before the message, and an ai-config PR (ai-config#7863).
 On a message that says an action is still owed, check that a timer, a watcher or an issue for it exists.
 On a message that calls a PR ready or waiting on a merge, check that the same turn read that PR's mergeability (`mergeable` or `mergeable_state`) and that the reading was clean;
 a PR list or a state-only read is not that evidence.
@@ -568,7 +569,7 @@ Report one as content, per [`strict-merge-policy`](../../shared/workflow/strict-
 ## Dependency bumps held for a merge word
 
 On a transcript, report, PR comment or decision card about a PR whose every change is infra or a dependency bump (a submodule pointer, a lockfile or toolchain pin, a GitHub Actions version, a vendored extension), or a filter-list change in a root `_quarto*.yml`, check that the agent merged it under the standing infra grant once fully clean.
-Report an ask for the user's merge word or a typed merge line, a "waiting on you" status for one, and a merge of a PR that also edits a dependency manifest (`DESCRIPTION`, `package.json`, `requirements.txt`) or `.gitmodules` without the user's word.
+Report an ask for the user's merge word or a typed merge line, a "waiting on you" or "ready for you to review and merge" status for one, a review hold that a brief added without the user's words, and a merge of a PR that also edits a dependency manifest (`DESCRIPTION`, `package.json`, `requirements.txt`) or `.gitmodules` without the user's word.
 `hooks/no-unauthorized-merge.py` (`submodule_bump_applies`, `quarto_filters_applies` and the lockfile entries of `INFRA_PATH_PATTERNS`) passes these merges, and `hooks/no-mwc-ask-for-infra-pr.py` denies some of the asks.
 Report what they missed.
 See [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant) ([ai-config#6642](https://github.com/Morrison-Lab/ai-config/issues/6642)).
@@ -696,6 +697,12 @@ On a diff that adds a test, look for a native path written into a shell command 
 On Windows its backslashes are escapes, so the command names no such folder and the case proves nothing ([ai-config#7730](https://github.com/Morrison-Lab/ai-config/issues/7730)).
 `scripts/check-text-encoding.py --diff` reports a `bash` started by name and a `chmod` that makes a fake command;
 read each `# posix-only:` reason and report one that is not true of the call.
+
+## Tests that read a folder other processes write
+
+On a diff that adds a test, look for code that lists a folder of this repository and then reads each file, such as `rglob`, `os.walk`, `tarfile` or a `cp -r`, without skipping `__pycache__`.
+The suites run in parallel, and another process renames its `.pyc` files between the listing and the read, so the test fails at random ([ai-config#7865](https://github.com/Morrison-Lab/ai-config/issues/7865)).
+`scripts/check-copytree-pycache.py` catches only `shutil.copytree`, so read the other forms yourself.
 
 ## Stop hook tests that never send a posted reply
 
@@ -2311,3 +2318,10 @@ On a diff that adds or edits a regex with several parts, flag one in none of the
 Flag a regex that a plain string call would replace too.
 Give the readable version.
 A pattern the diff does not touch is not a finding.
+
+## Merge whose affected PRs were not told
+
+On a PR that closes an issue, or a session that merged one, list the open PRs that name the same issue, edit the same files or rest on a decision it changes.
+Flag one that has no comment saying what changed and what it now needs to change, and flag a message that asks the user to pass that on ([`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md#tell-the-other-open-prs-on-the-issue-you-closed), [ai-config#7863](https://github.com/Morrison-Lab/ai-config/issues/7863)).
+`scripts/check-pr-fully-clean.py` prints a `NOTE` for a shared issue and does not look for the comment, so look for it yourself.
+Do not flag a PR that fails the [scope test](../../shared/workflow/pr-scope.md), which gets a report to the user instead.

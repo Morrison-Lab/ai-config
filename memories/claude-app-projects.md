@@ -351,6 +351,8 @@ It got the "more than a session takes" warning before its first call, and every 
 So a small file is not enough, and the number of entries is the best explanation: a limit above 335 and below 359, unless the host lowered its cap in between.
 So `MAX_ENTRIES` (335) and `MAX_BYTES` are both the largest measured to load.
 Since [#2406](https://github.com/Morrison-Lab/ai-config/issues/2406) the `PreToolUse` hooks are in `hooks/run-all.json` behind one entry, which cut `hooks/hooks.json` from 359 entries to 111.
+On 2026-12-31 the same test passed with 112 entries and 79,268 bytes (1f43007): tools and hooks ran in the new thread at 03:46 UTC, and again at 07:43 UTC after its worker restarted ([#7648](https://github.com/Morrison-Lab/ai-config/issues/7648)).
+So one marketplace copy loaded at that length in the one thread tested, and the exact limit is still unknown.
 `scripts/check-hook-budget.py` fails `validate` when `hooks/hooks.json` goes over its `MAX_ENTRIES` or `MAX_BYTES`.
 It guards ai-config's own list only, keeping it near the size known to load, so it cannot prove that the combined list of every source fits.
 

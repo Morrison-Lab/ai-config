@@ -775,7 +775,8 @@ def _ground_truth(case_id, builder, command):
     copy = tempfile.mkdtemp()
     _SCRATCH.append(copy)
     dst = os.path.join(copy, "r")
-    shutil.copytree(_REPOS[builder], dst, symlinks=True)
+    shutil.copytree(_REPOS[builder], dst, symlinks=True,
+                    ignore=shutil.ignore_patterns("__pycache__"))
     cwd = ELSEWHERE if any(k in command for k in ("{repo}", "{link}",
                                                  "{reporel}")) else dst
     command = (command.replace("{reporel}", sh_path(os.path.relpath(dst, ELSEWHERE)))
@@ -1330,7 +1331,8 @@ with tempfile.TemporaryDirectory() as tmp:
         _lib_path = SHELLCMD_LIB
         if texts[LIB] != LIB_SOURCE:
             _lib_path = os.path.join(tmp, f"lib-{clause}")
-            shutil.copytree(SHELLCMD_LIB, _lib_path)
+            shutil.copytree(SHELLCMD_LIB, _lib_path,
+                            ignore=shutil.ignore_patterns("__pycache__"))
             with open(os.path.join(_lib_path, "shellcmd.py"), "w",
                       encoding="utf-8") as handle:
                 handle.write(texts[LIB])

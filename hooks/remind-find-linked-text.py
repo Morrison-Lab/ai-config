@@ -42,8 +42,10 @@ def links(prompt: str) -> list[str]:
 
 
 def reminder(link: str) -> str:
-    words = " ".join(unquote(link.partition(":~:")[2].partition("text=")[2]).split())
-    return (f'The link points at text on the rendered page: "{words}". That text can be '
+    parts = [" ".join(unquote(part.removeprefix("text=")).split())
+             for part in link.partition(":~:")[2].split("&") if part.startswith("text=")]
+    words = " and ".join(f'"{part}"' for part in parts)
+    return (f'The link points at text on the rendered page: {words}. That text can be '
             "printed output that the source does not hold, so find it on the page "
             "before you search or edit the source:\n"
             f"    python3 {shlex.quote(SCRIPT)} {shlex.quote(link)}")

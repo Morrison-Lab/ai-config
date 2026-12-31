@@ -57,6 +57,8 @@ for label, prompt, expected in CASES:
 
 said = run(json.dumps({"prompt": LDS}))
 wrong += '"LDA logistic 0.0046 0.0055"' not in said
+two = run(json.dumps({"prompt": "https://s.org/a#:~:text=one%26a&x=y&text=two"}))
+wrong += 'page: "one&a" and "two". That' not in two
 script = shlex.split(said.splitlines()[1])[1]
 wrong += not os.path.isfile(script)
 print(f"  decoded words shown, and the script exists: {os.path.isfile(script)}")

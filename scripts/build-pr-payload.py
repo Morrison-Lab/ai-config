@@ -362,6 +362,7 @@ def build_payload(
         "baseRefName": pr_raw["base"]["ref"],
         "state": "MERGED" if pr_raw.get("merged") else str(pr_raw["state"]).upper(),
         "isDraft": pr_raw.get("draft", False),
+        "body": pr_raw.get("body") or "",
         "mergeable": pr_raw.get("mergeable"),
         "mergeStateStatus": str(pr_raw.get("mergeable_state") or "").upper(),
         "reviewDecision": derive_review_decision(reviews),

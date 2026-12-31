@@ -14,6 +14,8 @@ Verifies that:
    preview (scripts/lib/section_links.py, ai-config#6291).
 7. A repo that builds PR previews has deployed the preview of the PR's
    current head (scripts/lib/preview_deploy.py, ai-config#6603).
+8. The description does not say that an interactive figure was not viewed
+   (scripts/lib/unviewed_figures.py, ai-config#7869).
 
 Criterion 4 is deliberately scoped wider than criteria 2 and 3, which look only
 at items evaluating the current HEAD SHA. An explicit "Needs more work" posted
@@ -134,6 +136,7 @@ from maintainer_feedback import (  # noqa: E402
 from pull_request import extract_request_names  # noqa: E402
 import section_links  # noqa: E402
 import preview_deploy  # noqa: E402
+from unviewed_figures import unviewed_statement  # noqa: E402
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
 from review_claims import Comment, open_claims  # noqa: E402
 from same_issue_prs import same_issue_notes, unread_note  # noqa: E402
@@ -2517,6 +2520,25 @@ def _payload_merge_blockers() -> Optional[List[str]]:
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
         raise PayloadError(f"payload 'merge_blockers' must be a list of strings, got {value!r:.200}")
     return value
+
+
+def check_interactive_viewed(pr) -> Tuple[bool, List[str]]:
+    """Fail a PR whose description says an interactive figure was not viewed.
+
+    Reads the description alone, so a PR that says nothing passes and the
+    reviewer covers it (check-the-renders.md, ai-config#7869).
+    """
+    data = getattr(pr, "_data", {}) or {}
+    if "body" not in data:
+        return True, ["NOTE: the description was not read, since this payload carries none, "
+                      "so an unviewed interactive figure was not checked for (ai-config#7869)"]
+    statement = unviewed_statement(data["body"])
+    if not statement:
+        return True, []
+    return False, [
+        f"The description says an interactive figure was not viewed: \"{statement}\" "
+        "View it in a browser from several angles, fix what you see, and say in the "
+        "description which views you looked at (check-the-renders.md, ai-config#7869)"]
 
 
 def check_merge_blockers(pr) -> Tuple[bool, List[str]]:
@@ -7992,6 +8014,8 @@ def main():
     _, section_issues = check_section_links(pr)
     # Kept under --mwr too: Ezra reviews the rendered preview, not the diff.
     _, preview_issues = check_preview_deployed(pr)
+    # Kept under --mwr too: an unviewed figure is no review verdict either.
+    _, unviewed_issues = check_interactive_viewed(pr)
     # Kept under --mwr too: merge order is not a review verdict.
     _, blocker_issues = check_merge_blockers(pr)
     same_issue_notices = same_issue_pr_notes(pr)
@@ -8001,7 +8025,8 @@ def main():
     all_issues = (ci_issues + thread_issues + feedback_issues + suppressed_issues + suggestion_issues
                   + preview_report_issues + review_issues
                   + mwr_issues + drift_issues + required_issues + section_issues
-                  + preview_issues + blocker_issues + same_issue_notices + claim_issues)
+                  + preview_issues + unviewed_issues + blocker_issues
+                  + same_issue_notices + claim_issues)
 
     # Inside a CI job whose own check run is on this head, some review items
     # describe the PR BEFORE that job posts anything: no review on this head

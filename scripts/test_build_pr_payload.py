@@ -105,6 +105,7 @@ def test_maps_pr_fields():
     check("headRefOid mapped from head.sha", pr["headRefOid"] == PR_RAW["head"]["sha"])
     check("headRefName mapped from head.ref", pr["headRefName"] == "feat/example")
     check("baseRefName mapped from base.ref", pr["baseRefName"] == "main")
+    check("body carried for the unviewed-figure check", isinstance(pr["body"], str))
     check("state uppercased when open", pr["state"] == "OPEN")
     check("mergeStateStatus uppercased", pr["mergeStateStatus"] == "CLEAN")
     check("labels mapped to name objects", pr["labels"] == [{"name": "bug"}])

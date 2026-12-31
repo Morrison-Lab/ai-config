@@ -233,6 +233,15 @@ When you cannot open the preview, say so in the review, so that nobody reads a s
 `scripts/check-rendered-page.py` finds only the faults that match a pattern, so do not report its output as your finding.
 See [`check-the-renders`](../../shared/workflow/check-the-renders.md).
 
+## Interactive figures nobody turned
+
+On a diff that adds or changes an interactive figure (plotly, an htmlwidget, Observable, a Shiny app), open it in a headless browser and turn a 3D one to the front, a side, a low angle and straight above.
+Move each slider or menu to both ends.
+Report a surface, line or point that the caption names and some view hides, and controls that break the figure.
+Also report a PR description that does not name the views its author looked at, or that offers the static PDF version as the check.
+When you have no browser, say that you did not view the figure, so that nobody reads your review as a check of it.
+See [`check-the-renders`](../../shared/workflow/check-the-renders.md#view-each-interactive-figure-in-a-browser-from-several-angles) ([ai-config#7869](https://github.com/Morrison-Lab/ai-config/issues/7869)).
+
 ## Narrative flow: read the page as a student
 
 On a diff that edits a notes `.qmd` page, read each page the diff changes from top to bottom, on the rendered preview where one is deployed, as a student meeting it for the first time (psw's [Make each paragraph follow from the one before](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#make-each-paragraph-follow-from-the-one-before), Ezra, 2026-12-14).

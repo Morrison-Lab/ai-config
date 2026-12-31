@@ -19,6 +19,11 @@ What the result covers can:
 A part is a step, check, layer, option or paragraph.
 The part is thorough if you can name a case, claim or requirement of this task that nothing simpler, and nothing already there, covers.
 Otherwise leave it out, or use the simpler thing.
+When a plan adds a file, class, layer, option or dependency, write the answer down before you build it: one line with the simplest version that does without the part, and the case that version misses.
+If you cannot name the case, build the simple version ([a shared CLAUDE.md on Reddit](https://www.reddit.com/r/claudeskills/comments/1yhhjpt/heres_my_claudemd_which_was_refined_over_months/), [ai-config#6884](https://github.com/Morrison-Lab/ai-config/issues/6884)).
+
+- **Do:** write "simplest version: a constant in the script; it misses the two callers that need another value", then add the option.
+- **Don't:** write "for flexibility" or "in case we need it", which names no case of this task.
 
 **Before skipping or shortening a part, ask what the result loses.**
 If it loses nothing, because a cheaper method gives the same answer with the same evidence, the cut is efficient.

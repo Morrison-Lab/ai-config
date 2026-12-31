@@ -360,6 +360,7 @@ cookieconsent.run({
   <li><a href="#dry-dont-repeat-yourself" id="toc-dry-dont-repeat-yourself" class="nav-link" data-scroll-target="#dry-dont-repeat-yourself">3. DRY (Don’t Repeat Yourself)</a></li>
   <li><a href="#simplify" id="toc-simplify" class="nav-link" data-scroll-target="#simplify">4. Simplify</a></li>
   <li><a href="#reduce-maintenance-burden" id="toc-reduce-maintenance-burden" class="nav-link" data-scroll-target="#reduce-maintenance-burden">5. Reduce maintenance burden</a></li>
+  <li><a href="#split-what-holds-two-jobs" id="toc-split-what-holds-two-jobs" class="nav-link" data-scroll-target="#split-what-holds-two-jobs">6. Split what holds two jobs</a></li>
   </ul></li>
   <li><a href="#output-format" id="toc-output-format" class="nav-link" data-scroll-target="#output-format">Output format</a></li>
   <li><a href="#what-not-to-do" id="toc-what-not-to-do" class="nav-link" data-scroll-target="#what-not-to-do">What NOT to do</a></li>
@@ -413,7 +414,7 @@ cookieconsent.run({
 <section id="dry-dont-repeat-yourself" class="level3">
 <h3 class="anchored" data-anchor-id="dry-dont-repeat-yourself">3. DRY (Don’t Repeat Yourself)</h3>
 <ul>
-<li>Duplicated logic across files that could be extracted into a shared helper/module.</li>
+<li>Duplicated logic across files that could be extracted into a shared helper/module (<a href="../../shared/principles/dont-copy-decompose.md"><code>dont-copy-decompose</code></a>).</li>
 <li>Copy-pasted config blocks that could be templated or parameterized.</li>
 <li>Repeated patterns that suggest a missing abstraction.</li>
 </ul>
@@ -436,6 +437,19 @@ cookieconsent.run({
 <li>CI/CD steps that could be consolidated or parallelized.</li>
 <li>Documentation that duplicates what the code already says.</li>
 <li>Config files with stale/irrelevant entries.</li>
+</ul>
+</section>
+<section id="split-what-holds-two-jobs" class="level3">
+<h3 class="anchored" data-anchor-id="split-what-holds-two-jobs">6. Split what holds two jobs</h3>
+<ul>
+<li>A file whose parts change for different reasons, or that a reader never needs together: name the parts and the new files, one function in each new file (<a href="../../shared/coding/one-function-per-file.md"><code>one-function-per-file</code></a>).</li>
+<li>A repository that holds two products with separate users or release schedules: propose the split as an issue that lists what moves, who uses it, and how the two parts will depend on each other. For notes content, topic and dependency order decide instead (<a href="../../shared/writing/course-sequence.md"><code>course-sequence</code></a>).</li>
+<li>An R function whose arguments or return value are hard to predict: compare it with the <a href="https://design.tidyverse.org/">tidyverse design guide</a>, and name the chapter it departs from.</li>
+</ul>
+<p>Length alone is not a reason to split.</p>
+<ul>
+<li><strong>Do:</strong> propose “move the three date helpers of <code>utils.R</code> to <code>R/parse_visit_date.R</code> and two siblings, since both <code>clean_visits()</code> and the report use them”.</li>
+<li><strong>Don’t:</strong> propose “split <code>utils.R</code>, it is 900 lines”.</li>
 </ul>
 </section>
 </section>
@@ -468,7 +482,7 @@ cookieconsent.run({
 <section id="relationship-to-other-skills" class="level2">
 <h2 class="anchored" data-anchor-id="relationship-to-other-skills">Relationship to other skills</h2>
 <ul>
-<li><strong><code>shared/workflow/challenge-unnecessary-complexity.md</code></strong> — the standing review-time counterpart to this skill’s axis 4 (“Simplify”). That fragment folds an unnecessary-complexity check into every normal review pass (including prose and math, not just code) and runs automatically, not on demand; run <code>/tidy</code> when you want a full prioritized audit across all 5 axes on demand, not just complexity.</li>
+<li><strong><code>shared/workflow/challenge-unnecessary-complexity.md</code></strong> — the standing review-time counterpart to this skill’s axis 4 (“Simplify”). That fragment folds an unnecessary-complexity check into every normal review pass (including prose and math, not just code) and runs automatically, not on demand; run <code>/tidy</code> when you want a full prioritized audit across all 6 axes on demand, not just complexity.</li>
 <li><strong><code>prune-dead-code</code></strong> (<code>pdc</code>) — the dedicated dead-code and orphaned-asset removal procedure for axis 1, systematically eliminating dead symbols, orphaned configs, and stale docs.</li>
 <li><strong><code>simplify</code></strong> — the narrow dead-code-removal counterpart, triggered after a refactor narrows invocation context, not an on-demand audit.</li>
 <li><strong><code>code-editor</code> agent</strong> (<a href="../../.claude/agents/code-editor.md"><code>.claude/agents/code-editor.md</code></a>) — the dedicated code editor subagent. Coding workflows work iteratively: implement functionally-correct code first, then hand off to <code>code-editor</code> to enforce style guide compliance and refactor cleanly. While <code>/tidy</code> audits complexity and produces prioritized recommendations, <code>code-editor</code> can be dispatched to implement approved simplification and cleanup. See <a href="../../shared/workflow/iterative-editing.md"><code>shared/workflow/iterative-editing.md</code></a>.</li>

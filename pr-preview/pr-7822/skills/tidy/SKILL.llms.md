@@ -30,7 +30,7 @@ Evaluate the codebase along these axes (in priority order):
 
 ### 3. DRY (Don’t Repeat Yourself)
 
-- Duplicated logic across files that could be extracted into a shared helper/module.
+- Duplicated logic across files that could be extracted into a shared helper/module ([`dont-copy-decompose`](../../shared/principles/dont-copy-decompose.md)).
 - Copy-pasted config blocks that could be templated or parameterized.
 - Repeated patterns that suggest a missing abstraction.
 
@@ -50,6 +50,17 @@ Before you propose a cut, ask what the code would lose. If a simpler part would 
 - CI/CD steps that could be consolidated or parallelized.
 - Documentation that duplicates what the code already says.
 - Config files with stale/irrelevant entries.
+
+### 6. Split what holds two jobs
+
+- A file whose parts change for different reasons, or that a reader never needs together: name the parts and the new files, one function in each new file ([`one-function-per-file`](../../shared/coding/one-function-per-file.md)).
+- A repository that holds two products with separate users or release schedules: propose the split as an issue that lists what moves, who uses it, and how the two parts will depend on each other. For notes content, topic and dependency order decide instead ([`course-sequence`](../../shared/writing/course-sequence.md)).
+- An R function whose arguments or return value are hard to predict: compare it with the [tidyverse design guide](https://design.tidyverse.org/), and name the chapter it departs from.
+
+Length alone is not a reason to split.
+
+- **Do:** propose “move the three date helpers of `utils.R` to `R/parse_visit_date.R` and two siblings, since both `clean_visits()` and the report use them”.
+- **Don’t:** propose “split `utils.R`, it is 900 lines”.
 
 ## Output format
 
@@ -77,7 +88,7 @@ Ask the user which items (if any) they’d like you to implement. Offer to: - Im
 
 ## Relationship to other skills
 
-- **`shared/workflow/challenge-unnecessary-complexity.md`** — the standing review-time counterpart to this skill’s axis 4 (“Simplify”). That fragment folds an unnecessary-complexity check into every normal review pass (including prose and math, not just code) and runs automatically, not on demand; run `/tidy` when you want a full prioritized audit across all 5 axes on demand, not just complexity.
+- **`shared/workflow/challenge-unnecessary-complexity.md`** — the standing review-time counterpart to this skill’s axis 4 (“Simplify”). That fragment folds an unnecessary-complexity check into every normal review pass (including prose and math, not just code) and runs automatically, not on demand; run `/tidy` when you want a full prioritized audit across all 6 axes on demand, not just complexity.
 - **`prune-dead-code`** (`pdc`) — the dedicated dead-code and orphaned-asset removal procedure for axis 1, systematically eliminating dead symbols, orphaned configs, and stale docs.
 - **`simplify`** — the narrow dead-code-removal counterpart, triggered after a refactor narrows invocation context, not an on-demand audit.
 - **`code-editor` agent** ([`.claude/agents/code-editor.md`](../../.claude/agents/code-editor.md)) — the dedicated code editor subagent. Coding workflows work iteratively: implement functionally-correct code first, then hand off to `code-editor` to enforce style guide compliance and refactor cleanly. While `/tidy` audits complexity and produces prioritized recommendations, `code-editor` can be dispatched to implement approved simplification and cleanup. See [`shared/workflow/iterative-editing.md`](../../shared/workflow/iterative-editing.md).

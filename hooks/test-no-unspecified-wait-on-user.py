@@ -72,16 +72,31 @@ CASES = [
      "- pds#569: clean.", True, "each listed PR needs its own action"),
     ("Both PRs are waiting on you:\n- mds#960: type the merge word in its thread.\n"
      "- pds#569: tap the option on its card.", False, "a list with an action per PR passes"),
-    ("Waiting on you: check this page:\n- Open the settings.\n- Press Save.", False,
+    ("This is waiting on you:\n- Type `merge mds#960` in its thread.\n- Press Enter.", False,
      "bullets that name no PR are steps of one action"),
     ("Waiting on you: type `merge mds#960`.\n\nAlso done:\n- pds#569: merged.\n- rme#12: merged.",
      False, "a later list under another lead-in passes"),
+    ("Waiting on your merge word:\n- mds#960\n- pds#569", False,
+     "an action in the lead-in covers every item"),
+    ("Both are waiting on you to answer the decision card:\n- mds#960\n- pds#569", False,
+     "a card in the lead-in covers every item"),
+    ("CI is green with no findings. Waiting on you.", True, "'no' in another sentence does not count"),
+    ("No blockers - waiting on you.", True, "'no' before a dash does not count"),
+    ("There are no blockers other than waiting on you.", True, "'no ... other than' does not count"),
+    ("**Nothing** is waiting on you.", False, "a negative subject in bold passes"),
+    ("None of the follow-up PRs is waiting on you.", False, "a hyphen inside a word is no dash"),
+    ("The return type is `str` now, waiting on you.", True, "the noun 'type' is no action"),
+    ("Waiting on you to review the page.", True, "'the page' names no page"),
+    ("Waiting on you: see the decision card above.", False, "'see the decision card' passes"),
 ]
 RELAY_CASES = [
     ("I am waiting on you for the CI results.", False, "'you' in a relay is the other agent"),
     ("The PR is waiting on Ezra.", True, "a relay that names Ezra is denied"),
     ("The PR is awaiting Ezra's review.", True, "'awaiting Ezra's' in a relay is denied"),
     ("The PR is waiting on Ezra to answer the decision card.", False, "a relay with an action passes"),
+    ("Ezra, the PR is waiting on you.", True, "a relay that speaks to Ezra is denied"),
+    ("Ezra, 2026-12-04, asked for it. I am waiting on you for the CI results.", False,
+     "a citation of Ezra does not speak to him"),
 ]
 
 

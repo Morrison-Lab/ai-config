@@ -23,8 +23,8 @@ summary. In the last two, "you" is the agent that reads the message, so only a
 wait on Ezra by name counts (ai-config#6491). The honest forms are "type `merge repo#N` in that PR's thread",
 "answer the decision card", or "this is not waiting on you".
 
-Under a lead-in such as "Both are waiting on you:", each bullet that names a PR
-or issue number needs its own action. Bullets that name none are not judged,
+Under a lead-in such as "Both are waiting on you:", which names no action, each
+bullet that names a PR or issue number needs its own. Bullets that name none are not judged,
 since they are often the steps of one action.
 
 There is no override variable. Fails OPEN on any parse trouble.
@@ -68,21 +68,23 @@ def _wait_rx(who, whose):
 
 WAIT_RX = _wait_rx("you|ezra", r"your|ezra\W?s")
 RELAY_WAIT_RX = _wait_rx("ezra", r"ezra\W?s")
-# A negation counts only in the same clause, so a comma, colon or semicolon ends its reach.
+# A negation counts only in the same clause, so any mark but emphasis ends its reach.
 NEGATION_RX = re.compile(
-    r"(?:\bnot|n't|\bno longer|\bnever)[^\w,;:]+(?:\w+[^\w,;:]+){0,2}$"
-    r"|\b(?:nothing|no one|none|nobody|no)[^\w,;:]+"
-    r"(?:(?!(?:so|and|but|because|while|until|which|that)\b)\w+[^\w,;:]+){0,5}$",
+    r"(?:\bnot|n't|\bno longer|\bnever)[\s*_]+(?:\w+[\s*_]+){0,2}$"
+    r"|\b(?:nothing|no one|none|nobody|no)[\s*_]+"
+    r"(?:(?!(?:so|and|but|because|while|until|which|that|than|except)\b)[\w#'-]*\w[\s*_]+){0,5}$",
     re.I,
 )
 NEGATED_END_RX = re.compile(r"\bnot\s+(?:on|for)\s+\S+$", re.I)
 # An action is a verb with its object ("tap the decision card", "answer the question"),
 # not a bare word such as "card" or "reply" (the review of ai-config#6488).
 # Code is stripped before the match, so TYPED marks a typing verb followed by code: a
-# span ("type `merge x#1`") or, after a colon, a fenced block.
+# span ("type `merge x#1`") or, after a colon, a fenced block. The verb opens a clause
+# or follows "to" or the like, so "the return type is `str`" is not marked.
 TYPED = "\x00"
 TYPED_CODE_RX = re.compile(
-    r"(\btyp(?:e|ing)\b[^.!?\n`]{0,60}?)(?=:[ \t]*\n\s*(?:```|~~~)|`(?!``))", re.I)
+    r"((?:^|[^\w\s]|\b(?:to|please|and|then|just|by))[ \t]*\btyp(?:e|ing)\b[^.!?\n`]{0,60}?)(?="
+    r":[ \t]*\n\s*(?:```|~~~)|`(?!``))", re.I | re.M)
 ACTION_RX = re.compile(
     TYPED + r"|\btyp(?:e|ing)\b[^.!?\n]{0,40}(?:\bmerge\b|\bin\s+(?:that|its|the|this)\b.{0,30}\bthread\b)"
     r"|\bmerge\s+(?:word|line)\b|\bmerge\s+`?[\w.-]+#\d+|\bno action\b"
@@ -90,7 +92,8 @@ ACTION_RX = re.compile(
     r"|\banswer(?:ing)?\b[^.!?\n]{0,40}"
     r"\b(?:question|card|whether|if|which|what|who|when|where|why|how)\b"
     r"|\banswer(?:ing)?\s*:[^.!?\n]*\?|\bpr-preview/"
-    r"|\b(?:look|check|view|open|review)\b[^.!?\n]{0,60}(?:\b(?:preview|page)\b|https?://)",
+    r"|\b(?:look|check|view|open|review|see)\b[^.!?\n]{0,60}(?:\bpreview\b|\bdecision\s+card\b|https?://"
+    r"|(?<!\bthe )(?<!\bthis )(?<!\bthat )(?<!\ba )\bpage\b)",
     re.I,
 )
 # The curly quotes are written as escapes: the repo keeps non-ASCII punctuation out of source.
@@ -100,6 +103,8 @@ QUOTED_RX = re.compile(
     re.M,
 )
 LIST_ITEM_RX = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
+# In a relay, "Ezra, ..." speaks to him; "Ezra, 2026-12-04" cites him.
+TO_EZRA_RX = re.compile(r"[\s*_]*(?:(?:hi|hey)\s+)?ezra[,:]\s+(?!\d)", re.I)
 NUMBERED_REF_RX = re.compile(r"#\d+|/(?:pull|issues|merge_requests)/\d+")
 
 REASON = (
@@ -114,6 +119,8 @@ REASON = (
 
 def user_wait(prose, wait_rx):
     """The first phrase saying that something waits on the user, or None. Negated ones pass."""
+    if TO_EZRA_RX.match(prose):
+        wait_rx = WAIT_RX
     for match in wait_rx.finditer(prose):
         if NEGATED_END_RX.search(match.group(0)):
             continue
@@ -130,17 +137,19 @@ def find_unspecified(text, wait_rx=WAIT_RX):
     Each paragraph and each list item is judged on its own, so an action on one list item
     does not excuse another item that only says it is waiting.
     A lead-in that ends in a colon is judged with the first item that follows it.
-    When the lead-in itself says that something waits on the user, each later list item
-    that names a PR or issue is judged with it too.
+    When the lead-in says that something waits on the user and names no action, each
+    later list item that names a PR or issue is judged with it too.
     """
     prose_all = QUOTED_RX.sub(" ", strip_code(TYPED_CODE_RX.sub(r"\1" + TYPED, text)))
     items = []
     lead = None
+    chunk = ""
     for raw in re.split(r"\n\s*\n|\n(?=[ \t]*(?:[-*+]|\d+[.)])[ \t])", prose_all):
-        chunk = " ".join(raw.split())
+        before, chunk = chunk, " ".join(raw.split())
         listed = bool(LIST_ITEM_RX.match(raw))
         if items and items[-1].endswith(":"):
-            lead = user_wait(items[-1], wait_rx) if listed else None
+            acts = ACTION_RX.search(before)
+            lead = user_wait(before, wait_rx) if listed and not acts else None
             items[-1] += " " + chunk
             continue
         if not listed:

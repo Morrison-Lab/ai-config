@@ -197,8 +197,62 @@ CASES = [
 ]
 
 
+ALERT = "> [!IMPORTANT]\n> Merge order: #6342, then this PR.\n\nWhat changes.\n"
+READY_SENTENCES = "ai-config#6342 is ready for merge, and ai-config#6344 is ready for merge too."
+COMMENT = "mcp__github__add_issue_comment"
+# ai-config#6361: (name, tool, input, records, want a denial)
+GITHUB_CASES = [
+    ("an MCP comment with a merge list denies", COMMENT, {"body": TWO_READY}, (), True),
+    ("an MCP comment after an overlap run passes", COMMENT, {"body": TWO_READY}, OVERLAP, False),
+    ("an alert in a new PR body denies", "mcp__github__create_pull_request", {"body": ALERT}, (), True),
+    ("a merge order in an issue's own text passes", "mcp__github__issue_write", {"body": TWO_READY}, (), False),
+    ("ready sentences on GitHub are no list", COMMENT, {"body": READY_SENTENCES}, (), False),
+    ("list items that call PRs ready on GitHub deny", COMMENT,
+     {"body": "Status:\n\n1. ai-config#6342 is ready for merge.\n2. ai-config#6344 is ready for merge."}, (), True),
+    ("a ready list item for this PR counts", COMMENT,
+     {"body": "Status:\n\n1. ai-config#6342 is ready for merge.\n2. This PR is ready for merge."}, (), True),
+    ("a second PR noted in one ready list item is not listed", COMMENT,
+     {"body": "1. ai-config#6342 is ready for merge (supersedes ai-config#6300)."}, (), False),
+    ("an ordinary quotation on GitHub passes", COMMENT,
+     {"body": "> Merge order: #6342, then #6344.\n\nDone."}, (), False),
+    ("gh pr comment --body denies", "Bash",
+     {"command": "gh pr comment 6344 -R o/r --body 'Merge order: #6342, then #6344.'"}, (), True),
+    ("gh api PATCH of a PR body from a file denies", "Bash",
+     {"command": "gh api -X PATCH repos/o/r/pulls/6344 -F body=@{file}"}, (), True),
+    ("the leading override passes", "Bash",
+     {"command": "ALLOW_MERGE_LIST_WITHOUT_CONFLICT_CHECK=1 gh pr comment 1 --body 'Merge order: #2, then #3.'"},
+     (), False),
+    ("a command that posts nothing passes", "Bash", {"command": "echo 'Merge order: #2, then #3.'"}, (), False),
+]
+
+
+def run_github(tool, tool_input, records):
+    path = transcript(user("post it"), *records)
+    with tempfile.TemporaryDirectory() as folder:
+        body = os.path.join(folder, "body.md")
+        with open(body, "w", encoding="utf-8") as fh:
+            fh.write(ALERT)
+        if "command" in tool_input:
+            command = tool_input["command"].replace("{file}", body.replace(os.sep, "/"))
+            tool_input = {"command": command}
+        try:
+            p = subprocess.run([sys.executable, HOOK], input=json.dumps(
+                {"tool_name": tool, "tool_input": tool_input, "transcript_path": path}),
+                capture_output=True, encoding="utf-8", errors="replace", timeout=20)
+        finally:
+            os.unlink(path)
+    assert p.returncode == 0, p.stderr
+    out = json.loads(p.stdout)["hookSpecificOutput"] if p.stdout.strip() else {}
+    return out.get("permissionDecision") == "deny", out.get("permissionDecisionReason", "")
+
+
 def main():
     failed = 0
+    for name, tool, tool_input, records, want in GITHUB_CASES:
+        got, reason = run_github(tool, tool_input, records)
+        if got != want or (ALERT in tool_input.values() and "this PR" not in reason):
+            failed += 1
+            print(f"FAIL: {name}: denied={got}, want {want}: {reason[:200]}")
     for name, text, records, want, kw in CASES:
         got, _ = run(text, records, **kw)
         if got != want:
@@ -231,7 +285,7 @@ def main():
         if p.returncode != 0 or got_deny != want_deny or got_notice != want_notice:
             failed += 1
             print(f"FAIL: {name}: {p.stdout!r} {p.stderr!r}")
-    total = len(CASES) + 6
+    total = len(CASES) + len(GITHUB_CASES) + 6
     print(f"{total - failed}/{total} passed")
     return 1 if failed else 0
 

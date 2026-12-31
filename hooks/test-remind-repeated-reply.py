@@ -119,7 +119,10 @@ class RepeatedReply(unittest.TestCase):
     def test_a_notice_behind_the_harness_banner_counts(self):
         for text in RECAPS:
             self.stop(text)
-        self.assertTrue(self.prompt("[SYSTEM NOTIFICATION - NOT USER INPUT]\nNo human input.\n\n" + NOTICE))
+        for before in ("[SYSTEM NOTIFICATION - NOT USER INPUT]\nNo human input.\n\n",
+                       "<system-reminder>Use the local time.</system-reminder>\n"):
+            with self.subTest(before=before):
+                self.assertTrue(self.prompt(before + NOTICE))
 
     def test_a_one_line_answer_does_not_hide_the_recaps(self):
         for text in (*RECAPS, "Still running.", "The parser agent is still running, and "
@@ -134,6 +137,20 @@ class RepeatedReply(unittest.TestCase):
             self.stop(text)
         self.assertEqual(self.prompt("what is <task-notification>?"), "")
         self.assertEqual(self.prompt(NOTICE), "")
+        for text in RECAPS:
+            self.stop(text)
+        self.assertEqual(self.prompt(NOTICE + "\nPlease stop that agent."), "")
+        self.assertEqual(self.prompt(NOTICE), "")
+
+    def test_a_reminder_alone_is_no_notice(self):
+        for text in RECAPS:
+            self.stop(text)
+        self.assertEqual(self.prompt("<system-reminder>Use the local time.</system-reminder>"), "")
+
+    def test_a_stop_event_without_the_reply_field_records_nothing(self):
+        for text in RECAPS:
+            self.run_hook({"hook_event_name": "Stop", "reply": text})
+        self.assertEqual(self.prompt(NOTICE), "")
 
     def test_different_or_short_final_replies_pass(self):
         for pair in (RESULTS[:2], ["Still running."] * 2, RECAPS[:1]):
@@ -144,17 +161,20 @@ class RepeatedReply(unittest.TestCase):
                 self.assertEqual(self.prompt(NOTICE), "")
 
     def test_the_required_stopping_line_does_not_count(self):
-        required = ("\n\n**Stopping Point**: Not a clean stopping point / work remains queued: "
-                    "session not done; UMS executed.")
+        rest = " Not a clean stopping point / work remains queued: session not done; UMS executed."
         news = ("The parser change is merged, and its issue closed by itself. The build of the "
                 "site passed on the first try, so the branch is deleted. The map is next.",
                 "A test fails on Windows, where the path has a drive letter in front. I moved "
                 "the check into a helper and pushed it. Both reviews of that push are running.")
-        for text in news:
-            self.stop(text + required)
-        self.assertEqual(self.prompt(NOTICE), "")
+        for lead in ("**Stopping Point**:", "**Stopping Point:**", "Stopping Point:",
+                     "- **Stopping Point**:", "## Stopping Point:"):
+            with self.subTest(lead=lead):
+                self.prompt("go on")
+                for text in news:
+                    self.stop(f"{text}\n\n{lead}{rest}")
+                self.assertEqual(self.prompt(NOTICE), "")
         for text in RECAPS:
-            self.stop(text + required)
+            self.stop(f"{text}\n\n**Stopping Point**:{rest}")
         self.assertTrue(self.prompt(NOTICE))
 
     def test_only_the_last_two_replies_count(self):

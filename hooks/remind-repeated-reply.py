@@ -30,7 +30,9 @@ is written, since a warning at `Stop` comes after the user has read it. Any othe
 clears that record. A reply under MIN_RECAP words is not recorded, so a later recap is
 compared with the recaps before it. A reply rewritten for a stop hook is not recorded
 either. The hook does not judge whether the notice brings news, so the reminder says to
-report news if there is any.
+report news if there is any. It covers Claude Code, whose `Stop` event carries the reply
+in `last_assistant_message`; from a harness that does not send that field, no final
+reply is recorded and no reminder comes.
 
 The run length and share were set from the issue's own example and from a thread's real
 replies (test-remind-repeated-reply.py). A question asked again in wholly new words is
@@ -49,6 +51,10 @@ import re
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from transcript_meta import has_only_agent_text  # noqa: E402
+
 NAME = "remind-repeated-reply"
 RUN = 4
 REPEAT_SHARE = 0.3
@@ -60,12 +66,11 @@ MIN_RECAP = 25  # words; a shorter final reply is the one line the rule asks for
 
 URL = re.compile(r"\]\([^)\s]*\)|https?://\S+")
 # A line that the rules ask for in every report, so two reports share it by design.
-REQUIRED = re.compile(r"^.*\*\*stopping point\*\*.*$", re.M)
+REQUIRED = re.compile(r"^[ \t>*#-]*stopping point\b.*$", re.M)
 WORD = re.compile(r"[a-z0-9#']+")
 PERSON = re.compile(r"<message\b[^>]*\bfrom=\"human\"[^>]*\btrust=\"principal\"|<cited author=\"user\">")
 
-# A notice comes bare, or after a banner saying that no person wrote it (seen 2026-12-31).
-NOTICE = ("<task-notification", "[SYSTEM NOTIFICATION")
+NOTICE = "<task-notification"  # what a background task's notice holds
 FINAL = "-final"  # added to the session's name for the record of final replies
 
 NOTICE_MESSAGE = (
@@ -138,7 +143,7 @@ def on_prompt(session, prompt):
     """Clear the records that this prompt ends; the reminder to add, or None."""
     if PERSON.search(prompt):
         _save(session, [])
-    if not prompt.lstrip().startswith(NOTICE):
+    if NOTICE not in prompt or not has_only_agent_text(prompt):
         _save(session + FINAL, [])
         return None
     last = _load(session + FINAL)[-2:]

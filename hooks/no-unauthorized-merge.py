@@ -4141,9 +4141,10 @@ _COMPANION_RE = re.compile(
 _INLINE_LINK = re.compile(
     r"(?<!!)\[([^\[\]]*)\]\(([^()\s]*(?:\([^()\s]*\)[^()\s]*)*)(?:\s+\"[^\"]*\")?\)")
 # Only a target shaped like a link is unwrapped, so code such as `f[i](x)` that
-# the pattern also matches is compared as written.
+# the pattern also matches is compared as written. `@itds:thm-x` is the short
+# label of another course site (gha's check-cross-site-links; ai-config#7805).
 _LINK_TARGET_OK = re.compile(
-    r"#[\w:.-]+|https?://\S+|mailto:\S+|[\w./-]+\.(?:qmd|md|html|pdf)(?:#[\w:.-]+)?")
+    r"#[\w:.-]+|@[a-z][a-z0-9]*:[A-Za-z]+-[\w.-]*\w|https?://\S+|mailto:\S+|[\w./-]+\.(?:qmd|md|html|pdf)(?:#[\w:.-]+)?")
 _HUNK_HEADER = re.compile(r"@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 # A one-line HTML comment, which no page renders. One holding a shortcode
 # (`<!-- {{< include ... >}} -->`) is not stripped: Quarto expands a shortcode
@@ -4242,9 +4243,13 @@ _XREF = re.compile(
 
 
 def _unwrap_links(text: str) -> str:
-    return _INLINE_LINK.sub(
-        lambda m: m.group(1) if _LINK_TARGET_OK.fullmatch(m.group(2)) else m.group(0),
-        text)
+    def words(m):
+        # A cross-site label with no link text may render as the label's own
+        # name, which a reader sees, so it is compared as written.
+        empty_label = m.group(2).startswith("@") and not m.group(1).strip()
+        return m.group(1) if _LINK_TARGET_OK.fullmatch(m.group(2)) and not empty_label else m.group(0)
+
+    return _INLINE_LINK.sub(words, text)
 
 
 # Citations and cross-references are infra (Ezra, 2026-12-17: "citations and

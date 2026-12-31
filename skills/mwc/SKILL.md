@@ -857,6 +857,7 @@ When the user gives an MWC grant (e.g. `/mwc` or "merge when confident"):
 An mwc line covers the PRs it names.
 Both forms are lines: `mwc lds 2910`, with no SHA, and `mwc lds 2910 <sha>` (Ezra, 2026-11-19, on a project decision card, ai-config#5967).
 A typed `merge lds 2910`, alone on its line, names that PR too, and so does a list such as `merge ifp 98, ifp 99 and 102` ([#7378](https://github.com/Morrison-Lab/ai-config/issues/7378)).
+A list after `mwc`, such as `mwc cie 170, 171`, also grants only the PRs it names ([#7816](https://github.com/Morrison-Lab/ai-config/issues/7816)).
 `mwc pr 14` names PR 14 in whatever repository the merge targets, since "pr" is a noun and not a repository (ai-config#6882).
 The approved head is the SHA the line names, or for a line without one, the head named in the post the line answers (`scripts/mwc-batch.py` prints it beside each line).
 An `mwc <repo> <pr>` line without a SHA that answers no post naming a head approves no head of that PR (a bare `mwc` is the separate session grant): ask for the line again in a post that names one.

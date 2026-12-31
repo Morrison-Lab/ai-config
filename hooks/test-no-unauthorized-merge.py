@@ -3744,6 +3744,26 @@ _link_case("links to a page, a URL and a page anchor are infra", "allow",
            ["See the fit, the guide and the mean."],
            ["See the [fit](fit.qmd), the [guide](https://example.org/g) and the "
             "[mean](https://morrison-lab.github.io/pds/expectation.html#def-expectation)."])
+# A label on another course site is a link target too (ai-config#7805, from lds#4400).
+_link_case("adding a cross-site label link is infra", "allow",
+           ["The loss counts wrong codes."],
+           ["The loss counts [wrong codes](@itds:thm-wrong-code)."])
+_link_case("repointing a full address to a cross-site label is infra", "allow",
+           ["The loss counts [wrong codes](https://example.org/itds/codes.html#thm-wrong-code)."],
+           ["The loss counts [wrong codes](@itds:thm-wrong-code)."])
+_link_case("a cross-site label link that rewords its text is not infra", "BLOCK",
+           ["The loss counts wrong codes."],
+           ["The loss counts [right codes](@itds:thm-wrong-code)."])
+_link_case("a cross-site label link with no text is compared as written", "BLOCK",
+           ["The loss counts wrong codes."],
+           ["The loss counts wrong codes [](@itds:thm-wrong-code)."])
+_link_case("a target with no site label is compared as written", "BLOCK",
+           ["The loss counts wrong codes."],
+           ["The loss counts [wrong codes](itds:thm-wrong-code)."])
+_link_case("a cross-site link inside a code span is compared as written", "BLOCK",
+           ["Write `a` here."], ["Write `[a](@itds:thm-wrong-code)` here."])
+_link_case("a cross-site link inside math is compared as written", "BLOCK",
+           ["So $a$ holds."], ["So $[a](@itds:thm-wrong-code)$ holds."])
 # A link whose text holds `$` math unwraps too (ai-config#6228, shaped on sds#661).
 _link_case("a link whose text holds inline math is infra", "allow",
            [r"maps each value $\predvar$ to the mean of $\Outvar$ given $\Predvar = \predvar$:"],

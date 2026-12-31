@@ -11,7 +11,9 @@ old message again does not reset the count. A verified decision-card tap whose
 option, question or consequence mentions PRs or a sweep is the user's word too
 (scripts/lib/card_answer.py, ai-config#5839). Not seen:
 creates in subagent transcripts; a slow sweep across many user messages. Fails
-open on a missing transcript or helper.
+open on a missing transcript or helper. A claude.ai project thread keeps no
+transcript, so there it counts from the thread's record of its own calls
+(scripts/lib/call_ledger.py, ai-config#7768).
 
 Why a warning, not a deny (ai-config#6072, #6148): opening a PR never needs the
 user's approval (Ezra, 2026-11-20 09:16 PST: "i shouldn't need to approve opening
@@ -28,6 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 import card_answer  # noqa: E402
+from call_ledger import evidence_path  # noqa: E402
 
 try:
     from tool_names import standard_lines  # ai-config#7004, #4390
@@ -146,7 +149,7 @@ def decide(payload):
     name = payload.get("tool_name") or ""
     if not is_pr_create(name, payload.get("tool_input")):
         return None
-    path = payload.get("transcript_path") or payload.get("transcriptPath")
+    path = evidence_path({**payload, "transcript_path": payload.get("transcript_path") or payload.get("transcriptPath")})
     if not isinstance(path, str) or not os.path.isfile(path):
         return None
     try:

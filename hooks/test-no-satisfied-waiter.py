@@ -152,6 +152,8 @@ def main():
         out = call(DENY[0])[1]
         check("the reason names the grep", "until `grep -q Reviewed-Commit $t`" in out)
         check("the reason never shows the line, which can hold a secret", "abc" not in out)
+        check("the reason comes from its message file",
+              "a marker file that the job writes" in out)
         check("the reason names the override", "ALLOW_SATISFIED_WAITER=1;" in out)
         status, out, err = run([], folder)
         check("trouble denies nothing and says so",

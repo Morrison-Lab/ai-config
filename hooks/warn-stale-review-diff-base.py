@@ -512,7 +512,7 @@ def _emit(note, summary):
     `warn-pr-create-without-dupe-check.py`). Deriving snippet:
 
         import json, pathlib
-        d = json.load(open("hooks/run-all.json"))
+        d = json.load(open("hooks/hooks.json"))
         s = [h["script"] for e in d["hooks"]["PreToolUse"] for h in e["hooks"]]
         c = [x for x in dict.fromkeys(s)
              if x.startswith(("warn-", "flag-", "remind-"))

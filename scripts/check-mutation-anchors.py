@@ -22,6 +22,7 @@ LABEL = {"clause", "name", "mid", "label"}
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Harnesses that mutate source outside a table; their anchors go unchecked here.
 ALLOWED_SKIPS = {
+    "hooks/test-_run_all.py": "anchors passed to edit() calls, which check that each occurs once",
     "hooks/test-flag-uncited-rebuttal.py": "one inline anchor, not a table",
     "hooks/test-warn-status-read-after-pipe.py": "anchors passed to load_mutant() calls",
 }

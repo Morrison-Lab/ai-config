@@ -36,9 +36,10 @@ A new guard needs nothing for this: bind it to `mcp__github__...` alone
 If the hook list, or a module in scripts/lib that this hook imports, cannot be
 read, or the transcript cannot be copied, a PreToolUse call is denied, since the guards would not run,
 or would miss what the transcript says about this server's calls. One forwarded hook
-that crashes or runs out of time is reported on stderr and does not decide the
-call, which is what the harness does with it under the standard name. Input
-that is not JSON passes, as it does in the hooks themselves.
+that crashes or runs past its own timeout is named in the answer and does not
+decide the call, which is what the harness does with it under the standard name.
+One that cannot start, or that DEADLINE_S ends before its own timeout, denies
+the call. Input that is not JSON passes, as it does in the hooks themselves.
 
 ## Limits
 
@@ -50,13 +51,11 @@ that is not JSON passes, as it does in the hooks themselves.
 * A one-time lock keyed on the transcript's path is kept apart from the one the
   same hook takes when the harness runs it on the original path.
 """
-import concurrent.futures
 import hashlib
 import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
@@ -65,6 +64,7 @@ _HERE = os.path.dirname(os.path.realpath(__file__))
 _ROOT = os.path.dirname(_HERE)
 sys.path.insert(0, os.path.join(_ROOT, "scripts", "lib"))
 try:
+    from hook_answers import combine, run_hooks
     from hook_list import read_hook_list
     from hook_matcher import matcher_matches
     from tool_names import standard_github_name, standard_line
@@ -72,9 +72,6 @@ try:
 except ImportError as _exc:
     _IMPORT_ERROR = str(_exc)
 
-# An "allow" is not passed on: it would skip the harness's permission prompt on
-# the word of one hook among many.
-RANK = {"deny": 2, "ask": 1}
 # Under the 140 s that hooks.json gives this hook, past which the harness would
 # drop every answer, and over the longest timeout of a forwarded hook (120 s,
 # the merge gate's), past which a guard's refusal would be dropped (#7492).
@@ -198,80 +195,6 @@ def link_beside(source, link):
         print(f"forward-renamed-github-mcp: {source} not linked ({exc})", file=sys.stderr)
 
 
-def run_hook(hook, text, cwd):
-    """One hook's answer as a dict, {} when it says nothing or fails."""
-    script = hook["script"]
-    argv = [sys.executable, "-X", "utf8", os.path.join(_HERE, "_live.py"), script]
-    env = dict(os.environ, CLAUDE_PLUGIN_ROOT=_ROOT)
-    try:
-        proc = subprocess.run(argv, input=text, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", cwd=cwd, env=env, timeout=hook.get("timeout", 60))
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        print(f"forward-renamed-github-mcp: {script} did not finish: {exc}", file=sys.stderr)
-        return {}
-    if proc.returncode == 2:
-        return {"decision": "block", "reason": proc.stderr.strip() or f"{script} refused this call."}
-    if proc.stderr.strip():
-        print(proc.stderr.strip(), file=sys.stderr)
-    if proc.returncode != 0:
-        print(f"forward-renamed-github-mcp: {script} exited {proc.returncode}", file=sys.stderr)
-        return {}
-    if not proc.stdout.strip():
-        return {}
-    try:
-        answer = json.loads(proc.stdout)
-    except ValueError as exc:
-        print(f"forward-renamed-github-mcp: {script} printed invalid JSON: {exc}", file=sys.stderr)
-        return {}
-    return answer if isinstance(answer, dict) else {}
-
-
-def combine(event, answers):
-    """One hook answer from many: the strictest decision, with every note joined."""
-    decision, reasons, notes, messages = None, {}, [], []
-    merged = {}
-    for answer in answers:
-        inner = answer.get("hookSpecificOutput")
-        inner = inner if isinstance(inner, dict) else {}
-        said = inner.get("permissionDecision") or answer.get("decision")
-        said = "deny" if said == "block" else said
-        if said in RANK:
-            reason = inner.get("permissionDecisionReason") or answer.get("reason")
-            if reason:
-                reasons.setdefault(said, []).append(str(reason))
-            if RANK[said] > RANK.get(decision, 0):
-                decision = said
-        if inner.get("additionalContext"):
-            notes.append(str(inner["additionalContext"]))
-        if answer.get("systemMessage"):
-            messages.append(str(answer["systemMessage"]))
-        if isinstance(inner.get("updatedInput"), dict):
-            merged["updatedInput"] = inner["updatedInput"]
-        if answer.get("continue") is False:
-            merged["stop"] = str(answer.get("stopReason") or "")
-    out = {}
-    inner = {"hookEventName": event}
-    reason = "\n\n".join(dict.fromkeys(reasons.get(decision, [])))
-    if decision and event == "PreToolUse":
-        inner["permissionDecision"] = decision
-        inner["permissionDecisionReason"] = reason
-    elif decision == "deny":
-        out["decision"] = "block"
-        out["reason"] = reason
-    if "updatedInput" in merged and decision != "deny":
-        inner["updatedInput"] = merged["updatedInput"]
-    if notes:
-        inner["additionalContext"] = "\n\n".join(dict.fromkeys(notes))
-    if len(inner) > 1:
-        out["hookSpecificOutput"] = inner
-    if messages:
-        out["systemMessage"] = "\n\n".join(dict.fromkeys(messages))
-    if "stop" in merged:
-        out["continue"] = False
-        out["stopReason"] = merged["stop"]
-    return out
-
-
 def cannot_check(event, tool, why):
     text = (f"BLOCKED: `{tool}` is a GitHub tool under a server name the GitHub guards are not "
             f"bound to, and the hook that runs them for it failed: {why}.\n\n"
@@ -280,7 +203,8 @@ def cannot_check(event, tool, why):
             "so the guards run directly.")
     if event != "PreToolUse":
         return {"systemMessage": text}
-    return combine(event, [{"decision": "block", "reason": text}])
+    return {"hookSpecificOutput": {"hookEventName": event, "permissionDecision": "deny",
+                                   "permissionDecisionReason": text}}
 
 
 def answer_for(payload, start):
@@ -314,12 +238,7 @@ def answer_for(payload, start):
     if copy:
         forwarded["transcript_path"] = copy
     text = json.dumps(forwarded)
-    pool = concurrent.futures.ThreadPoolExecutor(max_workers=len(hooks))
-    runs = {pool.submit(run_hook, hook, text, cwd): hook["script"] for hook in hooks}
-    done, late = concurrent.futures.wait(runs, timeout=max(0, start + DEADLINE_S - time.monotonic()))
-    for run in late:
-        print(f"forward-renamed-github-mcp: {runs[run]} was still running", file=sys.stderr)
-    return combine(event, [run.result() for run in runs if run in done])
+    return combine(event, run_hooks(hooks, _ROOT, text, cwd, start + DEADLINE_S))
 
 
 def main():

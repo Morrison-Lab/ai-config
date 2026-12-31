@@ -42,8 +42,7 @@ REASON = (
     "no duration (ai-config#5160, Ezra 2026-11-09). Say for how long: a reset time in PST "
     'or a duration ("until 16:00 PST", "for about 2 hours"). Never estimate a '
     "GitHub rate-limit reset: read the reset field of `gh api rate_limit` and convert it to "
-    "PST. If it is unknown, say that it is unknown and when you will recheck. "
-    "Set ALLOW_BARE_FOR_NOW=1 only when the user asked for the bare form."
+    "PST. If it is unknown, say that it is unknown and when you will recheck."
 )
 
 

@@ -48,8 +48,7 @@ REASON = (
     "told you to distinguish relevant from separate issues when I provide feedback based on "
     "previews?\" A preview link names a page, not the scope. For each item, say whether it is "
     "in scope for the PR (the PR changed that content) or a separate issue, and route each "
-    "separate issue to its own issue, thread and PR. See shared/workflow/post-feedback-to-pr.md. "
-    "ALLOW_PREVIEW_FEEDBACK_WITHOUT_TRIAGE=1 overrides."
+    "separate issue to its own issue, thread and PR. See shared/workflow/post-feedback-to-pr.md."
 )
 
 

@@ -892,7 +892,7 @@ check("reason mentions MECHANISTIC PROHIBITION", "MECHANISTIC PROHIBITION" in re
 check("reason cites #3612", "3612" in reason, True)
 check("reason cites #3602", "3602" in reason, True)
 check("reason cites #3584", "3584" in reason, True)
-check("reason names ALLOW_READ_ONLY_MUTATION=1 override", "ALLOW_READ_ONLY_MUTATION=1" in reason, True)
+check("reason does not offer the reviewer the override (#5904)", "ALLOW_READ_ONLY_MUTATION" in reason, False)
 
 # Allowed process execution
 payload_allow = {

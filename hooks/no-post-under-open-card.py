@@ -39,8 +39,7 @@ REASON = (
     "[hook: no-post-under-open-card] Decision card {card} is still waiting for an answer, and this "
     "call would put something under it, so the card moves under Ezra's tap (2026-11-19).\n"
     "Keep the card last: mcp__hearthbot__close_decision (message_id {card}, no `chose`), make this post, "
-    "then mcp__hearthbot__request_decision again as the turn's last thread-visible call. "
-    "ALLOW_POST_UNDER_CARD=1 overrides."
+    "then mcp__hearthbot__request_decision again as the turn's last thread-visible call."
 )
 
 

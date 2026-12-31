@@ -691,6 +691,14 @@ A new warn-only hook with no `Why not deny:` line is caught by `scripts/check-ho
 read the rest yourself, since a copied choice is not visible in a diff.
 See [`hook-deny-default`](../../shared/workflow/hook-deny-default.md).
 
+## Refusals that name the way around them
+
+On a diff that adds or edits a hook's refusal message, check who can use any override that it names.
+Flag one that only the user can set, unless the message says so, and one offered with no condition ("to do it anyway, prefix ...").
+Look hardest at a hook that watches Bash and other tools but reads its override only from `os.environ`: a prefix on the command never reaches it, and `scripts/check-hook-override-text.py` does not check it.
+Read the hook yourself rather than report that check's output.
+See [`hook-deny-default`](../../shared/workflow/hook-deny-default.md#name-the-fix-not-the-override).
+
 ## Tests that Windows cannot run
 
 On a diff that adds a test, look for a native path written into a shell command (`f"cd {folder}"`, `f"git -C {repo}"`) without `sh_path()`.

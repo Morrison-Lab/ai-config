@@ -32,7 +32,8 @@ REASON = (
     "or too old. Ezra, 2026-11-24: \"never make excuses like this; install the software you "
     "need.\" Install or upgrade it (apt, pip, uv, install.packages, tinytex::install_tinytex(), "
     "tlmgr from a CTAN mirror, juliaup ...), run the work, and then report the result. If it "
-    "truly cannot be installed, say every route you tried and set ALLOW_TOOL_GAP_EXCUSE=1. "
+    "truly cannot be installed, report the attempts on their own: "
+    "\"Installing LaTeX failed: apt returned 404, tinytex returned 403.\" "
     "See shared/workflow/growth-mindset.md."
 )
 

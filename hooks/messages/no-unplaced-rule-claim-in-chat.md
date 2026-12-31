@@ -13,4 +13,4 @@ Ezra, 2026-12-15, "insufficient", to "The earlier rule went into this project's 
   then link that PR or file in the post.
   Project memory holds at most a pointer (shared/workflow/global-by-default.md).
 
-ALLOW_UNPLACED_RULE_CLAIM=1 overrides a false positive; say why in the post.
+If this is a false positive, reword the claim.

@@ -196,6 +196,10 @@ jobs:
         # ai-config#6966: a warn-only hook names the evidence that a deny would misfire.
         # Exit 2 (no hooks found) fails the job too, so the gate cannot pass without looking.
         run: python3 scripts/check-hook-deny-default.py
+      - name: Run check-hook-override-text tests
+        run: python3 scripts/test_check_hook_override_text.py
+      - name: Check no hook offers the agent an override only the user can set
+        run: python3 scripts/check-hook-override-text.py
       - name: Check mistake-pattern numbering
         # ai-config#2946: `## Pattern N:` headings unique and sequential; the
         # test below dogfoods the live file, so this step names the defect.

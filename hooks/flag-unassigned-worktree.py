@@ -346,10 +346,7 @@ DENY = (
     "`git switch` in the primary checkout.\n\n"
     "If `isolation: \"worktree\"` is refused too (a cloud project thread can "
     "refuse it), commit and push first: then no work can be stranded, and this "
-    "launch passes.\n\n"
-    "If this specific launch is genuinely safe despite the above, set "
-    f"`{OVERRIDE_ENV}=1` for THIS command only (never export it for the "
-    "session) and say why."
+    "launch passes."
 )
 
 

@@ -1764,7 +1764,8 @@ BRANCH_MERGE_LABELS = frozenset({
 # which read the target from gh's own flags, never apply to an HTTP client.
 #
 # Not closed here: ai-config#6802 (`\curl`, `eval`), #6805 (files, rc
-# files, redirects, other programs), #6800 (a quoted separator).
+# files, redirects, other programs), #6800 (a quoted separator,
+# except in _LITERAL_TEXT_COMMAND).
 HTTP_CLIENT_NAMES = (
     r"curl|curlie|wget|wget2|http|https|httpie|httpx|xh|xhs|hurl|aria2c|lwp-request"
 )
@@ -8349,7 +8350,32 @@ def _mwc_diagnosis(payload: dict | None = None) -> str:
             f"`ai-session.sh enable-mwc --id {sanitized}`.")
 
 
+# A whole command that only prints or searches for literal text: `echo`, `printf`
+# or `grep` with plain or fully quoted words, sent nowhere or to a `.md` or
+# `.txt` file, alone or joined by `;` or `&&` (ai-config#6924). The segment
+# split below cuts at a `;` or `(` inside such a quote and reads the rest of
+# the sentence as a command. The form is closed on purpose: a pipe, an
+# expansion, a second kind of command (`bash note.md`) or any other word falls
+# outside it and is read as before.
+#
+# `printf` can run code held in its operands: `printf -v 'a[$(cmd)]' x`, or in
+# zsh `printf %d 'path[$(cmd)]'`. So its first word may not start with `-`, and
+# no later word may hold a `[`.
+_LITERAL_WORD = r"""(?:'[^']*'|"[^"$`\\!]*"|[\w./:=,+%@-]+)"""
+_PRINTF_FORMAT = r"""(?![\"']*-)""" + _LITERAL_WORD
+_PRINTF_OPERAND = r"""(?:'[^'\[]*'|"[^"$`\\!\[]*"|[\w./:=,+%@-]+)"""
+_LITERAL_TEXT_STATEMENT = (
+    r"(?:(?:echo|grep)(?:[ ]+" + _LITERAL_WORD + r")+"
+    r"|printf[ ]+" + _PRINTF_FORMAT + r"(?:[ ]+" + _PRINTF_OPERAND + r")*)"
+    r"(?:[ ]*>>?[ ]*(?:~/)?[\w./-]+\.(?:md|txt)(?![\w./-]))?")
+_LITERAL_TEXT_COMMAND = re.compile(
+    r"\s*" + _LITERAL_TEXT_STATEMENT
+    + r"(?:[ ]*(?:;|&&)[ ]*" + _LITERAL_TEXT_STATEMENT + r")*\s*")
+
+
 def offending(command: str, payload: dict | None = None):
+    if _LITERAL_TEXT_COMMAND.fullmatch(command):
+        return None
     # 1. Normalize bash backslash-newline line continuations (matching bash semantics: remove backslash and newline without inserting a space)
     norm_command = re.sub(r"\\\n", "", command)
     # 2. Mask heredoc bodies BEFORE unquote_words, which would otherwise strip
@@ -9056,8 +9082,17 @@ def _message_heredoc(m) -> str:
     return "MSG" if _MESSAGE_OPTION.search(m.string[:m.start()]) else m.group(0)
 
 
+# `~/.claude` spelled with the variable. A bare `$HOME` is left alone, since
+# harmless commands name it often (`HOME="$HOME" make test`), but not a longer
+# path that leads back to it (`$HOME/.claude/..`).
+_HOME_CLAUDE = re.compile(r"\$(?:HOME|\{HOME\})(/\.claude)?")
+
+
 def _is_claude_ancestor(path: str) -> bool:
     """Whether a path is the home directory or ~/.claude itself."""
+    m = _HOME_CLAUDE.fullmatch(_norm_path(path))
+    if m and (m.group(1) or ".." in path):
+        return True
     if not path or _unresolved(path):
         return False
     home = _real_path("~")
@@ -9070,6 +9105,38 @@ def _ledger_token(token: str, here) -> bool:
     if "/" not in _slashed(token) and not here:
         return False
     return _at(here, _names_ledger)(token)
+
+
+# One variable set to a plain value, and nothing run (`W=C:/x/y`). `PATH`, or
+# `path` in zsh, could change which `awk` runs.
+_ONLY_ASSIGNMENT = re.compile(r"""(?!PATH=|path=)[A-Za-z_]\w*=[\w./:~-]*""")
+# `awk`, then any `-F` or `-v` options with a plain or single-quoted value, then
+# the program: single-quoted, so the shell passes it on unchanged, and not
+# starting with `-`, which awk would read as an option. `[ \t]` and not `\s`,
+# since the shell keeps a carriage return inside a word.
+_PLAIN_AWK = re.compile(
+    r"""awk(?:[ \t]+-[Fv][ \t]*(?:'[^']+'|[\w.,:=/-]+))*[ \t]+'([^'-][^']*)'(?=[ \t]|$)""")
+
+
+def _awk_program(segment: str):
+    """The program of a `_PLAIN_AWK` call that holds no `system`, `|` or `@`, or None.
+
+    Without those three, an awk program cannot start another command.
+    """
+    m = _PLAIN_AWK.match(segment)
+    return m.group(1) if m and not re.search(r"system|[|@]", m.group(1)) else None
+
+
+def _tilde_is_awk_match(walk: list, body: str) -> bool:
+    """Whether a lone `~` in an awk program here is only awk's match operator (ai-config#6932).
+
+    Every segment must be an assignment, a plain read or an `_awk_program`, with
+    no substitution, so no segment the split finds can run the program's text.
+    """
+    return not _SUBSTITUTION.search(body) and all(
+        _ONLY_ASSIGNMENT.fullmatch(seg) or _awk_program(seg) is not None
+        or _is_plain_read(seg, words, lambda p: False)
+        for seg, words, _ in walk)
 
 
 def _protected_problem(walk: list, is_transcript, body: str = ""):
@@ -9085,9 +9152,11 @@ def _protected_problem(walk: list, is_transcript, body: str = ""):
     target, or relative to the working directory a `cd` left.
     """
     named = None
+    awk_match = _tilde_is_awk_match(walk, body)
     for seg, words, here in walk:
+        program = _awk_program(seg) if awk_match else None
         tokens = [t for w in _argument_words(seg) + _redirect_targets(seg)
-                  for t in _ARG_PATH_TOKEN.findall(w)]
+                  for t in _ARG_PATH_TOKEN.findall(w) if not (w == program and t == "~")]
         # A path glued to a short option (`sort -o/abs`, `cp -t~/x`) counts from its first / ~ or $.
         tokens += [t[m.start():] for t in tokens if t.startswith("-")
                    for m in [re.search(r"[/~$]", t)] if m]

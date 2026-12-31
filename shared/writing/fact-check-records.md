@@ -276,7 +276,16 @@ Both endpoints are almost always recorded --- a commit timestamp, a merge event,
 a comment's `created_at`, a run's `started_at`.
 Subtract them.
 
+`hooks/no-unmeasured-clock-claim.py` warns at `Stop` when a reply gives an age
+such as "46 minutes ago" and the same turn read neither that age nor a timestamp
+([ai-config#3455](https://github.com/Morrison-Lab/ai-config/issues/3455)).
+It cannot see a wrong subtraction, or an age taken from another event's time,
+and it does not know every wording ("46m ago", "two weeks ago").
+Reviewers check those by hand, and check ages in files and in comments too.
+
 - **Do:** derive a duration from two recorded timestamps, and cite them.
+- **Do:** read the event's time again in the turn that states its age, since a
+  newer comment or run may have replaced the one you read before.
 - **Do:** read a duration you are about to write as a claim of the same kind as
   a version number, since both are lookups wearing different clothes.
 - **Don't:** report elapsed time from the sense of how much happened --- that
@@ -336,8 +345,8 @@ Pairing a body fetched now with a timestamp fetched earlier is the same class of
   the arithmetic will be right and the answer wrong.
 - **Don't:** read "I measured this" as covering the operands --- it usually covers only the clock.
 
-(Tracked as [#3455](https://github.com/Morrison-Lab/ai-config/issues/3455), which proposes extending `hooks/no-unmeasured-clock-claim.py` to relative-age claims keyed on a timestamp read in the same turn.
-That hook currently matches absolute Pacific times only, so it guards "as of 04:37 PDT" and not "45 minutes ago" --- the harder of the two, since only the second requires arithmetic.)
+`hooks/no-unmeasured-clock-claim.py` warns about an age with no timestamp from the same turn ([#3455](https://github.com/Morrison-Lab/ai-config/issues/3455)).
+It cannot tell whether that timestamp belongs to the event the age is about, so the rule above still needs a person or a reviewer.
 
 ## An instrument named in a rule must be one that exists
 

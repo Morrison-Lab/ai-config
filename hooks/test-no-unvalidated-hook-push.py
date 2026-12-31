@@ -102,6 +102,35 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
     git(repo, "switch", "-q", "-c", "second")
     check("the same content on a new branch is a first push",
           bool(denied("git push origin second", repo)))
+    # ai-config#7850: the server's branch is the one the push names.
+    check("a later push from a local branch with another name passes",
+          not denied("git push origin second:feature", repo))
+    check("a later push of HEAD to a named branch passes",
+          not denied("git push origin HEAD:refs/heads/feature", repo))
+    git(repo, "switch", "-q", "feature")
+    check("a first push to a new name is denied from a pushed branch",
+          bool(denied("git push origin feature:third", repo)))
+    check("a first push of another branch at the same commit is denied",
+          bool(denied("git push origin second", repo)))
+    check("a push of HEAD by that name passes", not denied("git push -u origin HEAD", repo))
+    git(repo, "tag", "v1")
+    check("a push of a tag passes", not denied("git push origin v1", repo))
+    git(repo, "branch", "docs", "origin/main")
+    for command in ("git push origin docs", "git push origin docs:docs"):
+        check(f"{command!r} sends no new hook, so it passes", not denied(command, repo))
+    git(repo, "switch", "-q", "second")
+    # Each names `feature`, which the server has. A hook that read the first
+    # name it finds would pass them all; the current branch, new here, decides.
+    for command in ("git push origin second feature:feature",
+                    "git push origin feature:feature second",
+                    "git push origin feature:feature && git push origin second",
+                    "git push origin feature:feature && bash -c 'git push origin second'",
+                    'git push origin feature:feature; out="$(git push origin second)"',
+                    "git push origin feature:feature >$(echo /dev/null) second",
+                    "git push origin feature:feature\ngit push origin second",
+                    "git push fork second:feature",
+                    "git push origin second:main"):
+        check(f"{command!r} cannot hide a first push", bool(denied(command, repo)))
     git(repo, "remote", "set-url", "origin", os.path.join(root, "gone"))
     check("an unreachable server fails open", not denied("git push origin second", repo))
 

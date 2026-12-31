@@ -378,6 +378,7 @@ script will never run under bash.
   the same value.
 - **Don't:** carry a `set -- $var` idiom over from bash notes and assume it
   splits here.
+  `hooks/no-unsplit-zsh-variable.py` denies it in a zsh session ([ai-config#4199](https://github.com/Morrison-Lab/ai-config/issues/4199)).
 - **Don't:** put `2>/dev/null` on the command whose output the table is built
   from --- that hides the other half of this failure class (see
   [`fail-fast`](../shared/principles/fail-fast.md)).

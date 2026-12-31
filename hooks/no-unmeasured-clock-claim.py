@@ -71,6 +71,18 @@ transcript is output the session could not have quoted. Correlating by
 identified as a clock read is consulted, so an ordinary `Read` of a file full
 of timestamps still supplies nothing.
 
+The second check is for a relative age ("46 minutes ago"). An age is a
+difference of two times, so a clock read alone does not support it: the time of
+the event has to be read in the same turn too. The age is unmeasured when
+the turn read neither the age itself nor a timestamp besides the clock's own
+(ai-config#3455, from an age reported as "~3 hours" that was 46 minutes,
+computed from a timestamp that an earlier turn had read).
+
+People can word an age in endless ways, so this check reads only the plain
+forms in `RX_AGE` and does not try for the rest. Known misses, accepted because
+it only warns: other wordings ("46m ago", "two weeks ago"), a clock read that
+prints the time twice, and a file that happens to contain the same age.
+
 Fails OPEN on any parse trouble, and fires at most once per distinct message,
 so it cannot wedge a session.
 """
@@ -100,7 +112,8 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
-    from transcript_meta import is_skill_load_meta
+    from transcript_meta import (
+        is_hook_feedback, is_reminder_only, is_skill_load_meta)
 except Exception as _exc:  # broken install: degrade, do not fail open silently
     print(f"no-unmeasured-clock-claim: cannot load "
           f"scripts/lib/transcript_meta.py ({_exc}); a mid-turn skill load "
@@ -109,6 +122,8 @@ except Exception as _exc:  # broken install: degrade, do not fail open silently
 
     def is_skill_load_meta(entry):  # noqa: D103 -- fail-open fallback
         return False
+
+    is_hook_feedback = is_reminder_only = is_skill_load_meta
 
 # A claim about the present, in the form the recap convention prescribes.
 # The Pacific marker is required: it is what distinguishes "it is now 18:52 PT"
@@ -244,6 +259,136 @@ RX_FUTURE_REFERENCE = re.compile(
     r"re-?arm\w*|poll\w*\s+again)\b",
     re.I,
 )
+
+
+# A relative age, such as "46 minutes ago" or "an hour old".
+RX_AGE = re.compile(
+    r"\b(?P<amount>\d+(?:\.\d+)?|an?|one|two|three|a few|several)\s+"
+    r"(?P<unit>minute|min|hour|hr|day)s?\s+(?P<form>ago|old)\b",
+    re.I,
+)
+
+AGE_NUMBERS = {"a": "1", "an": "1", "one": "1", "two": "2", "three": "3"}
+
+# How a script may print each unit after a number.
+AGE_UNITS = {"minute": "m|mins?|minutes?", "hour": "h|hrs?|hours?", "day": "d|days?"}
+
+# "Close it once it is 14 days old" states a limit, not an age.
+RX_AGE_LIMIT = re.compile(
+    r"\b(?:after|at least|at most|before|if|once|over|than|under|unless|until|when)\b[^.!?;\n]{0,40}$",
+    re.I,
+)
+
+# Text that is quoted rather than claimed: fenced code, a code span, a
+# blockquote line, or words in double quotes.
+RX_QUOTED = re.compile(
+    r"```.*?(?:```|\Z)|`[^`\n]*`|^[ \t]*>[^\n]*|\"[^\"\n]*\"", re.S | re.M)
+
+# A date with a time of day: ISO 8601, `git log`, `ls -l`, or epoch seconds
+# from 2020 to 2033, so that most other ten-digit numbers do not count.
+RX_STAMP = re.compile(
+    r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}"
+    r"|\b[A-Z][a-z]{2} +\d{1,2} +\d{2}:\d{2}"
+    r"|\b1[6-9]\d{8}\b"
+)
+# An age in days needs only the date.
+RX_DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}(?!\d)|" + RX_STAMP.pattern)
+
+
+def _lands_mid_turn(record):
+    """True for hook feedback or a bare reminder, which opens no turn.
+
+    A background task's notice does open one, since the agent may have been
+    idle for hours before it (ai-config#5421).
+    """
+    if "[SYSTEM NOTIFICATION" in str(record.get("message")):
+        return False
+    return is_hook_feedback(record) or is_reminder_only(record)
+
+
+def _is_typed(record):
+    """True when a user record is a prompt rather than text the harness wrote.
+
+    This guard's own warning is harness text, and it quotes the age it warns about.
+    """
+    return not (is_hook_feedback(record) or is_reminder_only(record))
+
+
+def _turn_sources(path, turn_start):
+    """Return (outputs, prompts) of the current turn.
+
+    `outputs` lists (text, came_from_a_clock_read) for each tool result.
+    """
+    outputs, prompts, clock_ids = [], [], set()
+    agy = _AgyPairing()
+    for i, record in _iter_records(path):
+        if is_skill_load_meta(record):
+            continue
+        # Earlier turns are read only for their calls: a background task that
+        # started there can report its result in this one.
+        in_turn = i >= turn_start
+        role = record.get("type")
+        content = (record.get("message") or {}).get("content")
+        if content is None:
+            content = record.get("content")
+        if role in ("PLANNER_RESPONSE", "GENERIC", "TOOL_RESPONSE"):
+            content = agy.blocks(i, record)
+        if isinstance(content, str):
+            content = [{"type": "text", "text": content}]
+        for block in content if isinstance(content, list) else ():
+            if not isinstance(block, dict):
+                continue
+            kind = block.get("type")
+            if kind == "tool_use" and RX_CLOCK_READ.search(json.dumps(block.get("input") or {})):
+                clock_ids.add(block.get("id"))
+            elif kind == "tool_result" and in_turn:
+                outputs.append((_result_text(block) or "",
+                                block.get("tool_use_id") in clock_ids))
+            elif (kind == "text" and in_turn and role in ("user", "USER_INPUT")
+                  and _is_typed(record)):
+                prompts.append(block.get("text") or "")
+    return outputs, prompts
+
+
+def _age_key(age):
+    """Return (amount, unit) of an RX_AGE match, with "an hour" equal to "1 hour"."""
+    amount, unit = age.group("amount").lower(), age.group("unit").lower()
+    return AGE_NUMBERS.get(amount, amount), {"min": "minute", "hr": "hour"}.get(unit, unit)
+
+
+def _age_was_read(claim, outputs, prompts):
+    """Whether the turn read something that supports the age in `claim`."""
+    amount, unit = _age_key(claim)
+    texts = prompts + [text for text, _ in outputs]
+    if any(_age_key(age) == (amount, unit) for text in texts for age in RX_AGE.finditer(text)):
+        return True
+    # A script may print the bare amount: "age: 46m". Only digits count in the
+    # output, since "a day" and "an hour" are ordinary words there.
+    if amount[0].isdigit():
+        bare = re.compile(rf"(?<![\d.]){re.escape(amount)}\s*(?:{AGE_UNITS[unit]})\b", re.I)
+        if any(bare.search(text) for text in texts):
+            return True
+    stamp = RX_DAY if unit == "day" else RX_STAMP
+    # One stamp from `date` is the present, which is only half of an age.
+    return any(len(stamp.findall(text)) > from_clock for text, from_clock in outputs)
+
+
+def age_finding(path, turn_start, text):
+    """Describe the first relative age in `text` that this turn did not read."""
+    prose = RX_QUOTED.sub(lambda m: " " * len(m.group(0)), text)
+    claims = [m for m in RX_AGE.finditer(prose)
+              if m.group("form").lower() == "ago"
+              or not RX_AGE_LIMIT.search(prose[:m.start()])]
+    if not claims:
+        return ""
+    outputs, prompts = _turn_sources(path, turn_start)
+    for claim in claims:
+        if not _age_was_read(claim, outputs, prompts):
+            return (f"Age reminder: Your message says \"{claim.group(0)}\", and no tool "
+                    "output in this turn holds the time of the event it is about. "
+                    "Read the event's own time and the clock now, and subtract, or "
+                    "state the time instead of the age.")
+    return ""
 
 
 def _claim_minutes(claim):
@@ -673,6 +818,74 @@ def _iter_records(path):
         yield idx, m
 
 
+class _AgyPairing:
+    """Turn Antigravity records into Claude-style blocks, pairing results with calls."""
+
+    def __init__(self):
+        self.pending_ids = []
+        self.step_to_tid = {}
+        self.bg_tasks = {}
+
+    def blocks(self, i, m):
+        """Return the tool_use or tool_result blocks of record `m`, at index `i`."""
+        if m.get("type") == "PLANNER_RESPONSE":
+            return self._calls(i, m)
+        return self._results(m)
+
+    def _calls(self, i, m):
+        if not isinstance(m.get("tool_calls"), list):
+            return []
+        blocks = []
+        self.pending_ids.clear()
+        self.step_to_tid.clear()
+        step_idx = m.get("step_index")
+        for idx, tc in enumerate(m["tool_calls"]):
+            if not isinstance(tc, dict):
+                continue
+            tid = tc.get("id") or f"agy_tc_{i}_{idx}"
+            raw_args = tc.get("args") or tc.get("arguments") or tc.get("input") or {}
+            blocks.append({
+                "type": "tool_use",
+                "id": tid,
+                "name": tc.get("name") or "",
+                "input": _agy_unwrap_args(raw_args),
+            })
+            if isinstance(step_idx, int):
+                self.step_to_tid[step_idx + 1 + idx] = tid
+            else:
+                self.pending_ids.append(tid)
+        return blocks
+
+    def _results(self, m):
+        content = m.get("content")
+        content = content if isinstance(content, str) else ""
+        primary = content.split(AGY_SYS_MSG_SEP, 1)[0]
+        step_idx = m.get("step_index")
+        tid = m.get("tool_call_id") or m.get("tool_use_id")
+        if not tid:
+            if isinstance(step_idx, int):
+                tid = self.step_to_tid.pop(step_idx, None)
+            elif self.pending_ids:
+                tid = self.pending_ids.pop(0)
+        blocks = []
+        started = RX_AGY_BG_START.search(primary)
+        if tid and started:
+            self.bg_tasks[started.group(1).strip()] = tid
+        else:
+            # A result with no known call keeps a `tool_use_id` of None.
+            blocks.append({"type": "tool_result", "tool_use_id": tid, "content": primary})
+        if 'Task id "' in content:
+            for done in RX_AGY_BG_DONE.finditer(content):
+                bg_tid = self.bg_tasks.pop(done.group(1), None)
+                if bg_tid:
+                    blocks.append({
+                        "type": "tool_result",
+                        "tool_use_id": bg_tid,
+                        "content": done.group(3),
+                    })
+        return blocks
+
+
 def scan(path):
     """Return (opaque_clock_idx, turn_start_idx, text, measured_minutes).
 
@@ -708,9 +921,7 @@ def scan(path):
     # plain text is narration nobody sees (ai-config#5075).
     posts = False
     pending = {}
-    agy_pending_ids = []
-    agy_step_to_tid = {}
-    agy_bg_tasks = {}
+    agy = _AgyPairing()
     for i, m in _iter_records(path):
             role = m.get("type")
 
@@ -730,61 +941,11 @@ def scan(path):
                 content = m.get("content")
                 if isinstance(content, str) and content.strip():
                     text = content
-                blocks = []
-                if isinstance(m.get("tool_calls"), list):
-                    agy_pending_ids.clear()
-                    agy_step_to_tid.clear()
-                    step_idx = m.get("step_index")
-                    for idx, tc in enumerate(m["tool_calls"]):
-                        if not isinstance(tc, dict):
-                            continue
-                        tid = tc.get("id") or f"agy_tc_{i}_{idx}"
-                        raw_args = (tc.get("args") or tc.get("arguments")
-                                    or tc.get("input") or {})
-                        blocks.append({
-                            "type": "tool_use",
-                            "id": tid,
-                            "name": tc.get("name") or "",
-                            "input": _agy_unwrap_args(raw_args),
-                        })
-                        if isinstance(step_idx, int):
-                            agy_step_to_tid[step_idx + 1 + idx] = tid
-                        else:
-                            agy_pending_ids.append(tid)
+                blocks = agy.blocks(i, m)
                 if not blocks:
                     continue
             elif role in ("GENERIC", "TOOL_RESPONSE"):
-                content = m.get("content")
-                primary = content if isinstance(content, str) else ""
-                if AGY_SYS_MSG_SEP in primary:
-                    primary = primary.split(AGY_SYS_MSG_SEP, 1)[0]
-                step_idx = m.get("step_index")
-                tid = m.get("tool_call_id") or m.get("tool_use_id")
-                if not tid:
-                    if isinstance(step_idx, int):
-                        tid = agy_step_to_tid.pop(step_idx, None)
-                    elif agy_pending_ids:
-                        tid = agy_pending_ids.pop(0)
-                blocks = []
-                if tid:
-                    m_bg = RX_AGY_BG_START.search(primary)
-                    if m_bg:
-                        agy_bg_tasks[m_bg.group(1).strip()] = tid
-                    else:
-                        blocks.append({
-                            "type": "tool_result",
-                            "tool_use_id": tid,
-                            "content": primary,
-                        })
-                if isinstance(content, str) and 'Task id "' in content:
-                    for m_done in RX_AGY_BG_DONE.finditer(content):
-                        bg_tid = agy_bg_tasks.pop(m_done.group(1), None)
-                        if bg_tid:
-                            blocks.append({
-                                "type": "tool_result",
-                                "tool_use_id": bg_tid,
-                                "content": m_done.group(3),
-                            })
+                blocks = agy.blocks(i, m)
                 if not blocks:
                     continue
             else:
@@ -848,7 +1009,7 @@ def scan(path):
                 # beside it. (A loaded skill body, `isMeta: true`, is also
                 # not a real prompt -- handled by the early `continue` above,
                 # ai-config#3860.)
-                if role == "user":
+                if role == "user" and not _lands_mid_turn(m):
                     turn_start = i
                 if role != "assistant" and RX_HOOK_CLOCK.search(blocks):
                     got = RX_HOOK_CLOCK_VALUE.search(blocks)
@@ -867,7 +1028,7 @@ def scan(path):
             # `isMeta: true`, also carries a `text` block but was never typed
             # by the person -- handled by the early `continue` above,
             # ai-config#3860.)
-            if role == "user" and any(
+            if role == "user" and not _lands_mid_turn(m) and any(
                     isinstance(b, dict) and b.get("type") == "text"
                     for b in blocks):
                 turn_start = i
@@ -925,19 +1086,9 @@ def scan(path):
     return last_clock, turn_start, text, measured
 
 
-def main() -> int:
-    try:
-        payload = json.load(sys.stdin)
-        path = payload.get("transcript_path") or ""
-        last_clock, turn_start, text, measured = scan(path)
-    except Exception:
-        return 0  # fail open
-
-    if not text:
-        return 0
+def clock_finding(last_clock, turn_start, text, measured):
+    """Describe the first Pacific clock time in `text` that nobody measured."""
     hits = list(RX_CLAIM.finditer(text))
-    if not hits:
-        return 0
 
     # A `date` invocation inside this turn makes the claim measured. The
     # comparison is inclusive because the injected read arrives ON the prompt
@@ -945,7 +1096,7 @@ def main() -> int:
     # moment the turn began. Its output is not attributed back here, so there
     # is no value to check it against -- position is all this branch has.
     if last_clock >= 0 and last_clock >= turn_start:
-        return 0
+        return ""
 
     unmeasured_hit = None
     detail = ""
@@ -993,6 +1144,22 @@ def main() -> int:
             break
 
     if not unmeasured_hit:
+        return ""
+    return (f"Timestamp reminder: Your message states Pacific time \"{unmeasured_hit.group(0).strip()}\" "
+            f"and {detail}. Run 'TZ=America/Los_Angeles date \"+%Y-%m-%d %H:%M %Z\"' "
+            "fresh for recaps; cite artifacts for past times.")
+
+
+def main() -> int:
+    try:
+        payload = json.load(sys.stdin)
+        path = payload.get("transcript_path") or ""
+        last_clock, turn_start, text, measured = scan(path)
+        warning = (clock_finding(last_clock, turn_start, text, measured)
+                   or age_finding(path, turn_start, text))
+    except Exception:
+        return 0  # fail open
+    if not warning:
         return 0
 
     key = hashlib.sha256(text.encode()).hexdigest()[:16]
@@ -1011,9 +1178,7 @@ def main() -> int:
     # one that never fires. stop_notice blocks once per turn with the warning
     # as the reason the agent reads (ai-config#4796).
     # Single-line message avoids emitting multi-line "Stop says:" blocks in Claude Code.
-    print(stop_notice(payload, f"Timestamp reminder: Your message states Pacific time \"{unmeasured_hit.group(0).strip()}\" "
-            f"and {detail}. Run 'TZ=America/Los_Angeles date \"+%Y-%m-%d %H:%M %Z\"' "
-            "fresh for recaps; cite artifacts for past times.", "no-unmeasured-clock-claim"))
+    print(stop_notice(payload, warning, "no-unmeasured-clock-claim"))
     return 0
 
 

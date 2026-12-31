@@ -170,6 +170,7 @@ class TestLibrary(unittest.TestCase):
             # (item, reply, answered, opening offered)
             ("```suggestion\ntheta <- 1\n```", "> ```suggestion", False, "theta <- 1"),
             ("```suggestion\ntheta <- 1\n```", "> theta <- 1", True, ""),
+            ("~~~python\ntheta = 1\n~~~", "> ~~~python", False, "theta = 1"),
             ("First.\n\n---\n\nSecond.", "> ---", False, "First."),
             ("> I used the plug-in estimator.\n\nWhy not the MLE?",
              "> I used the plug-in estimator.", False, "Why not the MLE?"),

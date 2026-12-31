@@ -50,10 +50,10 @@ are you considering that?", "haven't I told you to distinguish relevant from sep
 
 A link with `:~:text=` holds the words that the user selected on the rendered page.
 Those words can be a code chunk's printed output, which the source does not hold, so a source search finds a neighbour instead ([the case](verify-the-right-artifact.cases.md#a-text-fragment-link-resolved-by-grepping-the-source-which-found-the-neighbour)).
-`python3 scripts/find-text-fragment.py '<link>'` finds the words on the page and prints the text around them and the last element id before them.
+`python3 scripts/find-text-fragment.py '<link>'` finds the words on the page and prints the text around them and the last heading and element id before them.
 `hooks/remind-find-linked-text.py` prints that command when a message holds such a link.
 
-- **Do:** run the script on the link, and map the id and the nearby text to the source.
+- **Do:** run the script on the link, and map the heading, id and nearby text to the source.
 - **Don't:** search the source for the linked words before you have found them on the page.
 
 ## Independent edits get their own thread and their own PR, even from a preview

@@ -6,12 +6,12 @@ On lds#3146 a thread searched the source for those words, edited a neighbour,
 and opened a PR before it saw that the linked output was another example: the
 printed values stood only in the render (ai-config#6104).
 
-When the prompt holds such a link, this prints the decoded words and the
+When the prompt holds such a link, this prints its decoded text part and the
 `scripts/find-text-fragment.py` command that finds them on the page.
 
 Why not deny: the edit guard that https://github.com/Morrison-Lab/ai-config/issues/6104
-proposed needs a transcript, which a project thread does not keep. The prompt
-itself reaches this hook everywhere, and there is nothing in it to refuse.
+proposed needs a transcript, which a project thread does not keep. This hook
+reads the prompt itself, and there is nothing in a prompt to refuse.
 
 Fails open: a payload that it cannot read prints nothing.
 """
@@ -43,8 +43,8 @@ def links(prompt: str) -> list[str]:
 
 def reminder(link: str) -> str:
     words = " ".join(unquote(link.partition(":~:")[2].partition("text=")[2]).split())
-    return (f'The link highlights "{words}" on the rendered page. Those words can be '
-            "printed output that the source does not hold, so find them on the page "
+    return (f'The link points at text on the rendered page: "{words}". That text can be '
+            "printed output that the source does not hold, so find it on the page "
             "before you search or edit the source:\n"
             f"    python3 {shlex.quote(SCRIPT)} {shlex.quote(link)}")
 

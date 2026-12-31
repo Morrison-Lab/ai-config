@@ -17,7 +17,9 @@ What is measured:
 - on 2026-12-30 a new thread with one copy, 359 entries and 294,211 bytes,
   refused every call from its start (ai-config#7648). That is fewer bytes than
   the list that loaded, so the number of entries is the best explanation, with a
-  cap above 335 and below 359 unless the host lowered its cap in between.
+  cap above 335 and below 359 unless the host lowered its cap in between;
+- on 2026-12-31 a new thread with one copy, 112 entries and 79,268 bytes, ran
+  its tools at the start and again after a worker restart (ai-config#7648).
 
 So MAX_ENTRIES and MAX_BYTES are the largest list measured to load, with
 nothing added: cautious limits, not a measured cap.

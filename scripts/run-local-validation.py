@@ -53,6 +53,11 @@ scripts/test_hooks.py runs only the hook suites the change can affect, read
 from RLV_CHANGED_FILES (#5087). A test that lists a directory always runs,
 since what it reads cannot be told from its text. CI still runs every suite.
 
+Each step sees GITHUB_ACTIONS=true, as on a runner, since hooks/_live.py keeps
+some hooks quiet there and a suite can pass only without it (#7921). It also
+sees RLV_LOCAL_RUN=1, for a test that must fail in CI where the machine cannot
+run a case, and only say so here.
+
 Steps whose name matches --skip (default: the dependency install, which needs
 the network and is already satisfied locally) are skipped and counted. Where
 pytest cannot be imported, the steps that call it are listed as not run, and
@@ -556,6 +561,7 @@ def run_step(step: Step, root: Path, timeout: Optional[float], tmpdir: Optional[
     env.pop("RLV_CHANGED_FILES", None)
     if changed_listing:
         env["RLV_CHANGED_FILES"] = changed_listing
+    env.update(GITHUB_ACTIONS="true", RLV_LOCAL_RUN="1")
     env.update(step.env)
     cwd = root / step.cwd if step.cwd else root
     proc = subprocess.run(

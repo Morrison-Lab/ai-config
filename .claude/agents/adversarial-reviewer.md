@@ -2173,7 +2173,7 @@ Flag one that could use the PID saved at launch ([`terminate-superseded-tasks`](
 
 On a diff that adds a shell command to a skill or an instruction, flag `set -- $var` or `for x in $list` that needs the value split into words, since zsh keeps it whole.
 Flag inline Python that opens text with no `encoding=`, since Windows then reads cp1252.
-`hooks/no-unsplit-zsh-variable.py` and `hooks/no-inline-python-without-encoding.py` read only the commands an agent runs ([ai-config#4199](https://github.com/Morrison-Lab/ai-config/issues/4199), [ai-config#4288](https://github.com/Morrison-Lab/ai-config/issues/4288)).
+`hooks/no-unsplit-zsh-variable.py` reads only the commands an agent runs, and no hook reads the Python ([ai-config#4199](https://github.com/Morrison-Lab/ai-config/issues/4199), [ai-config#4288](https://github.com/Morrison-Lab/ai-config/issues/4288)).
 
 ## Repository called public without a read of its field
 

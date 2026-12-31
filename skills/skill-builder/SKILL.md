@@ -318,7 +318,7 @@ allowed-tools:               # real skill: list its tools. alias: mirror the can
   Never rely on `set -- $var` or `for x in $list` to split a value into words, because zsh does not:
   use `read -r a b <<< "$var"` or a `while read -r` loop.
   Pass `encoding="utf-8"` to every `open()` in inline Python.
-  `hooks/no-unsplit-zsh-variable.py` and `hooks/no-inline-python-without-encoding.py` read only the commands an agent runs, not the ones a skill shows
+  `hooks/no-unsplit-zsh-variable.py` reads only the commands an agent runs, not the ones a skill shows
   ([ai-config#4199](https://github.com/Morrison-Lab/ai-config/issues/4199), [ai-config#4288](https://github.com/Morrison-Lab/ai-config/issues/4288)).
 - **Every procedural step needs a runnable command, not just prose.** If
   sibling steps in the same skill show a bash snippet, a step that only

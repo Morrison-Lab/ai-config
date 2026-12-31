@@ -62,12 +62,7 @@ SSH_OPTS_WITH_ARG = set("BbcDEeFIiJLlmOoPpQRSWw")
 # shellcmd's splitter dequotes before it looks for operators, so a quoted `'|'`
 # would split a command. `normalize` swaps the operators that quotes or a
 # backslash make literal for private characters, and `commands` swaps them back.
-# A quoted newline is swapped too, since the splitter turns every newline into `;`.
-OPERATORS = "();|&<>\n"
-# What `_heredoc_free` leaves of a heredoc, in quoted text too. A second pass
-# would read the word after it as a delimiter and drop the commands that follow.
-# A `<<` before `(` is a shift in quoted code, such as `1 << (n)`, and stays.
-LEFTOVER = re.compile(r" << (?![ \t]*\()")
+OPERATORS = "();|&<>"
 MASK = {ord(c): 0xE000 + n for n, c in enumerate(OPERATORS)}
 UNMASK = {private: ord_c for ord_c, private in MASK.items()}
 
@@ -118,9 +113,7 @@ def normalize(command):
     while i < len(text):
         char, two = text[i], text[i:i + 2]
         word_start = i == 0 or text[i - 1] in " \t\n;&|("
-        if two == "\\\n":
-            i += 2             # a line continuation, which the shell deletes
-        elif char == "\\":
+        if char == "\\":
             out.append(two.translate(MASK))
             i += 2
         elif char == '"':
@@ -130,7 +123,7 @@ def normalize(command):
         elif char == "'" and not quoted:
             end = text.find("'", i + 1)
             end = len(text) if end < 0 else end + 1
-            out.append(LEFTOVER.sub(" ", text[i:end]).translate(MASK))
+            out.append(text[i:end].translate(MASK))
             i = end
         elif text.startswith("$((", i):
             i = replace(_closing(text, i + 2), i + 3, "0")
@@ -145,18 +138,9 @@ def normalize(command):
             inner.append(text[i + 1:end])
             out.append("X")
             i = end + 1
-        elif quoted and (match := LEFTOVER.match(text, i)):
-            out.append(" ")
-            i = match.end()
         elif quoted:
             out.append(char.translate(MASK))
             i += 1
-        elif text.startswith("<<<", i):
-            out.append("<<<")
-            i += 3
-        elif two == "<<":
-            out.append("<< '' ")   # an empty delimiter, which no pass reads as an opener
-            i += 2
         elif two == "+=":
             i += 1             # `files+=(a)` is an assignment like `files=(a)`
         elif two == "((" and word_start:

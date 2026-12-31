@@ -24,8 +24,8 @@ Deliberate limits:
   - A `for` over a variable the command does not set passes: it may be an array.
   - A `for` over several words passes, since a space in one of them may be meant.
   - `set` and `for` after `time`, `!` or an assignment are not seen.
-  - `emulate sh` or `setopt shwordsplit` earlier in the command counts as in
-    force, also when it ran in a subshell or was turned off again.
+  - `emulate sh` and `setopt shwordsplit`, which make zsh split, are not read.
+    `${=name}` works there too, so the command is denied and can still be met.
   - Text in quotes, comments and heredocs passes, so `bash -c '...'` does too.
   - `cmd $flags` has the same trap and is not read, since a one-word value there
     is common and the command does not show which it is.
@@ -53,11 +53,6 @@ WORD_LIST = re.compile(r"""
     ([^;&|\n)]*)                                  # 2: its words, up to the end
     """, re.M | re.X)
 VARIABLE = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})")
-# `emulate sh -c '...'` changes only the string it runs, so it does not count.
-SPLITTING_ON = re.compile(r"""
-    \bemulate(?:[ \t]+-\w+)*[ \t]+(?:sh|bash|ksh)\b(?![^;&|\n]*\s-c\b)
-    | \bset(?:opt\b|[ \t][^;&|\n]*-\w*o\b)[^;&|\n]*\bsh_?word_?split\b
-    """, re.I | re.X)
 ZSH_ARRAYS = {"argv", "path", "fpath", "cdpath", "match", "reply", "pipestatus"}
 MESSAGE = (
     "Refused: `{form}` needs the shell to split `${name}` into words, and this session's "
@@ -110,8 +105,6 @@ def find_unsplit(command):
     if OVERRIDE in masked:
         return None
     for listed in WORD_LIST.finditer(masked):
-        if SPLITTING_ON.search(masked, 0, listed.start(1)):
-            return None
         start, words = listed.group(1), listed.group(2).split()
         # `set -o name` and `set -A name` do not set `$1`, and a loop over more
         # than one word may name a value whose space is meant, such as a path.

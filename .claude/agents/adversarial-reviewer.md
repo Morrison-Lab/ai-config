@@ -698,6 +698,12 @@ On Windows its backslashes are escapes, so the command names no such folder and 
 `scripts/check-text-encoding.py --diff` reports a `bash` started by name and a `chmod` that makes a fake command;
 read each `# posix-only:` reason and report one that is not true of the call.
 
+## Tests that read a folder other processes write
+
+On a diff that adds a test, look for code that lists a folder of this repository and then reads each file, such as `rglob`, `os.walk`, `tarfile` or a `cp -r`, without skipping `__pycache__`.
+The suites run in parallel, and another process renames its `.pyc` files between the listing and the read, so the test fails at random ([ai-config#7865](https://github.com/Morrison-Lab/ai-config/issues/7865)).
+`scripts/check-copytree-pycache.py` catches only `shutil.copytree`, so read the other forms yourself.
+
 ## Stop hook tests that never send a posted reply
 
 On a diff that adds or edits a Stop hook, check that its test sends text the way each harness does, not only as a plain text block.

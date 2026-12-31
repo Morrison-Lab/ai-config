@@ -240,7 +240,8 @@ STARTS = [sys.executable, "-c", "import runpy, sys; runpy.run_path(sys.argv[1], 
 with tempfile.TemporaryDirectory() as tmp:
     source, home = Path(tmp) / "clone", Path(tmp) / "home"
     shutil.copytree(saved["ROOT"] / "hooks", source / "hooks", ignore=shutil.ignore_patterns("test-*", "__pycache__"))
-    shutil.copytree(saved["ROOT"] / "scripts" / "lib", source / "scripts" / "lib")
+    shutil.copytree(saved["ROOT"] / "scripts" / "lib", source / "scripts" / "lib",
+                    ignore=shutil.ignore_patterns("__pycache__"))
     subject.ROOT, subject.HOOK = source, source / "hooks" / saved["HOOK"].name
     subject.INSTALLED_ROOT = home
     subject.INSTALLED_HOOK = home / "hooks" / saved["HOOK"].name

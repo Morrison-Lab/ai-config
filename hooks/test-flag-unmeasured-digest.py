@@ -842,7 +842,8 @@ def _notes_survive_a_missing_file():
     root = os.path.dirname(os.path.dirname(os.path.realpath(HOOK)))
     with tempfile.TemporaryDirectory() as tmp:
         for name in ("hooks", "scripts"):
-            shutil.copytree(os.path.join(root, name), os.path.join(tmp, name))
+            shutil.copytree(os.path.join(root, name), os.path.join(tmp, name),
+                            ignore=shutil.ignore_patterns("__pycache__"))
         copy = os.path.join(tmp, "hooks", os.path.basename(HOOK))
         os.remove(os.path.join(
             tmp, "hooks", "messages", "flag-unmeasured-digest-record.md"))

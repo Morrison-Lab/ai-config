@@ -1375,7 +1375,8 @@ def symlinked_plugin_root_cases() -> tuple[int, int]:
         # (ai-config#3178), which the checkout carries beside `hooks/`.
         shutil.copytree(os.path.join(os.path.dirname(os.path.dirname(
             os.path.realpath(HOOK))), "scripts", "lib"),
-            os.path.join(d, "scripts", "lib"))
+            os.path.join(d, "scripts", "lib"),
+            ignore=shutil.ignore_patterns("__pycache__"))
         try:
             os.symlink(os.path.join("..", "real"),
                        os.path.join(dotclaude, "skills"))

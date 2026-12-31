@@ -226,6 +226,10 @@ jobs:
         run: python3 scripts/check-unpinned-git-fixtures.py
       - name: Run unpinned-git-fixtures tests
         run: python3 scripts/test_check_unpinned_git_fixtures.py
+      - name: Check that folder copies skip __pycache__
+        run: python3 scripts/check-copytree-pycache.py
+      - name: Run copytree-pycache tests
+        run: python3 scripts/test_check_copytree_pycache.py
       - name: Check hook mutation anchors
         run: python3 scripts/check-mutation-anchors.py
       - name: Run check-mutation-anchors tests

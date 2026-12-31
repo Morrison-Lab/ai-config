@@ -70,7 +70,8 @@ class Denies(unittest.TestCase):
                 (copy.parent / "messages").mkdir(parents=True)
                 shutil.copy(HOOK, copy)
                 shutil.copytree(HOOK.parent.parent / "scripts" / "lib",
-                                Path(folder) / "scripts" / "lib")
+                                Path(folder) / "scripts" / "lib",
+                                ignore=shutil.ignore_patterns("__pycache__"))
                 if text is not None:
                     (copy.parent / "messages" / f"{HOOK.stem}.md").write_text(text, encoding="utf-8")
                 found = run("/etc/hosts", hook=copy)

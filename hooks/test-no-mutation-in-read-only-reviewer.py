@@ -376,7 +376,8 @@ try:
     with tempfile.TemporaryDirectory() as broken:
         os.makedirs(os.path.join(broken, "hooks"))
         lib = os.path.join(broken, "scripts", "lib")
-        shutil.copytree(os.path.join(os.path.dirname(HERE), "scripts", "lib"), lib)
+        shutil.copytree(os.path.join(os.path.dirname(HERE), "scripts", "lib"), lib,
+                        ignore=shutil.ignore_patterns("__pycache__"))
         os.remove(os.path.join(lib, "transcript_meta.py"))
         copy = shutil.copy(hook.__file__, os.path.join(broken, "hooks"))
         run = subprocess.run(

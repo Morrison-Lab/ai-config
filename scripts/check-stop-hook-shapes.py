@@ -196,7 +196,7 @@ def blind_run(repo, base=None):
         return violations, len(violations)
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(4) as pool:
         plain, blind = Path(tmp) / "plain", Path(tmp) / "blind"
-        shutil.copytree(repo, plain, symlinks=True)
+        shutil.copytree(repo, plain, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
         blind_copy(repo, blind)
         broken = [n for n, ok in zip(todo, pool.map(lambda n: passes(plain, n), todo)) if not ok]
         if broken:

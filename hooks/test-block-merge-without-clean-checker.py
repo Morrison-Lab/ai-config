@@ -832,7 +832,8 @@ def main():
         os.makedirs(os.path.join(_root, "hooks"))
         _sh.copytree(os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(HOOK))),
                                   "scripts", "lib"),
-                     os.path.join(_root, "scripts", "lib"))
+                     os.path.join(_root, "scripts", "lib"),
+                     ignore=_sh.ignore_patterns("__pycache__"))
         _copy = os.path.join(_root, "hooks", os.path.basename(HOOK))
         _sh.copy(HOOK, _copy)
         _probe = subprocess.run(

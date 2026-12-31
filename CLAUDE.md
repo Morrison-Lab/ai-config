@@ -1268,6 +1268,8 @@ Never link private repositories, such as ones that hold graded homework or exams
 
 Applies wherever `code-review`/`ard`/`ardi` already reviews a prose diff, alongside the fact-check and ambiguous-terminology checks above.
 
+In a reply about notes content, check a technical term first with `python3 scripts/find-definition.py "<term>"`, and link its definition or say that the notes lack one ([rule](shared/workflow/ask-it-yourself-first.md#check-that-the-notes-define-the-term-you-use)).
+
 `python3 scripts/check-bare-fragment-mentions.py` is the instrument for this corpus's own version of the miss: a fragment linked once and then named as plain prose further down the same file.
 Advisory, always exits 0, and wired into `validate.yml` as a non-gating step.
 

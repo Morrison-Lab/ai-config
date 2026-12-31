@@ -174,6 +174,27 @@ so the recommended option was safe and needed no card
 - **Do:** count first, then act on the recommendation when the change can be reverted.
 - **Don't:** write "I have not counted" on a card when the count is one script away.
 
+## Check that the notes define the term you use
+
+Before you explain notes content to Ezra with a technical term, check whether the lab's notes define that term and the family of methods it belongs to:
+
+```bash
+python3 scripts/find-definition.py "plug-in estimator"
+```
+
+The script searches the definition blocks of every published notes site, so a site with no index or a term explained only in prose needs a look at the page.
+
+- If the notes define the term, link the definition.
+- If they do not, say so in the same reply, link the issue that you filed for the gap, and explain the term in plain words.
+
+On 2026-12-31 an agent told Ezra that an estimate was a "plug-in estimator".
+Ezra then asked whether the notes define plug-in estimators generally and discuss the other strategies.
+They did not, and the agent had not checked ([#7906](https://github.com/Morrison-Lab/ai-config/issues/7906)).
+
+- **Do:** "The page puts the sample proportion in place of the probability, which is called a plug-in estimator.
+  No notes site defines that term yet, so I filed the gap."
+- **Don't:** "This is a plug-in estimator", and leave him to ask where the notes say so.
+
 ## What enforces it
 
 `hooks/require-self-question-check.py` reminds the agent when the user's message asks a question.
@@ -192,6 +213,7 @@ It reads only that narrow wording, since a failure can be reported in many ways,
 It cannot tell whether the cause is right, or whether the message says why nothing prevented the failure and what does now, so the reviewer checks those.
 A question that a project's coordinator passes on to a thread is not recorded for that thread, since the coordinator owes the user that answer.
 No hook can tell an honest No from a convenient one, so the reviewer judges that too.
+Nor can one tell which words of a reply are technical terms that the notes should define, so the reviewer [checks those](../../.claude/agents/adversarial-reviewer.md#technical-terms-the-notes-do-not-define) too.
 Nor can one see an unreported choice or an unjudged cost, so for those the only check is the reviewer's [section](../../.claude/agents/adversarial-reviewer.md#a-report-that-leaves-out-a-choice-or-a-judgment).
 
 For an idea or a correction, `hooks/require-self-question-check.py` reminds the agent when the user's message holds no question but matches the correction matcher of `hooks/remind-encode-user-correction.py` ([#7775](https://github.com/Morrison-Lab/ai-config/issues/7775)).

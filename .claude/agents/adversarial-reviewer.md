@@ -628,6 +628,13 @@ Flag a choice the reader will see that the request did not ask for and the repor
 Flag also a cost, delay or shortfall that the report states without saying whether it is acceptable and by what standard.
 See [`ask-it-yourself-first`](../../shared/workflow/ask-it-yourself-first.md#name-the-choices-you-made-and-judge-the-costs-you-report) ([ai-config#7769](https://github.com/Morrison-Lab/ai-config/issues/7769), [ai-config#7770](https://github.com/Morrison-Lab/ai-config/issues/7770)).
 
+## Technical terms the notes do not define
+
+On a transcript or reply that explains notes content to the user, pick out each technical term that the agent brought in itself.
+Flag one that comes with no link to its definition in the notes and no statement that the notes lack it.
+Run `python3 scripts/find-definition.py "<term>"` to see which it should have been.
+See [`ask-it-yourself-first`](../../shared/workflow/ask-it-yourself-first.md#check-that-the-notes-define-the-term-you-use) ([ai-config#7906](https://github.com/Morrison-Lab/ai-config/issues/7906)).
+
 ## A computed comparison with no commit, or with an untested margin
 
 When a PR body or a report recommends an option because a count or another computed number favors it, check the comparison.

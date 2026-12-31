@@ -621,6 +621,7 @@ cookieconsent.run({
 <li><code>.gitignore</code> files at any depth (Ezra, 2026-11-29: “edits to .gitignore files and ai files like claude.md count as infra”)</li>
 <li><code>.lintr</code>, <code>.lintr.R</code>, <code>lychee.toml</code>, <code>_typos.toml</code> and <code>inst/WORDLIST</code></li>
 <li><code>tools/check_*</code>, <code>tools/check-*</code> and <code>tools/tests/**</code></li>
+<li><code>tools/run_local_checks.py</code>, which starts the checks that CI runs, and <code>tools/test_check_*.py</code>, the unit tests of the check scripts (Ezra, 2026-12-30; <a href="https://github.com/Morrison-Lab/ai-config/issues/7714">ai-config#7714</a>, <a href="https://github.com/Morrison-Lab/ai-config/issues/6817">ai-config#6817</a>)</li>
 <li>preview and CI helpers under <code>tools/</code>, by name (<code>skip-pdf-in-previews</code>, <code>rerun_timed_out</code>): each changes only what a PR preview or a CI run does, never the published site (ai-config#5293)</li>
 <li>a Quarto project’s root <code>filters/*.lua</code> (ai-config#6309)</li>
 <li>the root <code>latex-macros</code> submodule pin (Ezra, 2026-12-01: “count a macros pin bump as infra”; ai-config#6315); <code>.gitmodules</code> is not, so adding a submodule still denies</li>

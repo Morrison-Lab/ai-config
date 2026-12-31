@@ -196,6 +196,7 @@ A second standing grant covers **infra PRs** in any `Morrison-Lab/*` repository.
 - `.gitignore` files at any depth (Ezra, 2026-11-29: “edits to .gitignore files and ai files like claude.md count as infra”)
 - `.lintr`, `.lintr.R`, `lychee.toml`, `_typos.toml` and `inst/WORDLIST`
 - `tools/check_*`, `tools/check-*` and `tools/tests/**`
+- `tools/run_local_checks.py`, which starts the checks that CI runs, and `tools/test_check_*.py`, the unit tests of the check scripts (Ezra, 2026-12-30; [ai-config#7714](https://github.com/Morrison-Lab/ai-config/issues/7714), [ai-config#6817](https://github.com/Morrison-Lab/ai-config/issues/6817))
 - preview and CI helpers under `tools/`, by name (`skip-pdf-in-previews`, `rerun_timed_out`): each changes only what a PR preview or a CI run does, never the published site (ai-config#5293)
 - a Quarto project’s root `filters/*.lua` (ai-config#6309)
 - the root `latex-macros` submodule pin (Ezra, 2026-12-01: “count a macros pin bump as infra”; ai-config#6315); `.gitmodules` is not, so adding a submodule still denies

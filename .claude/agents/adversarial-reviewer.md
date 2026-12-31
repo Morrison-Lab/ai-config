@@ -944,7 +944,8 @@ See [`no-cant-from-session-excuses`](../../shared/workflow/no-cant-from-session-
 
 On a message, PR comment or brief an agent wrote, look for a reason given for leaving a defect alone.
 Report it when the fix was in reach and the text names neither the fix, the issue that tracks it, nor the blocker.
-Judge whether the fix was in reach from the diff and the tools the agent had, since `hooks/warn-excuse-instead-of-fix.py` reads only six wordings and only the words.
+Judge whether the fix was in reach from the diff and the tools the agent had, since `hooks/warn-excuse-instead-of-fix.py` reads only seven wordings and only the words.
+A follow-up PR put off until another merges is one: ask whether it could be stacked now.
 See [`report-mistakes-proactively`](../../shared/workflow/report-mistakes-proactively.md#do-the-fix-instead-of-giving-a-reason-not-to).
 
 ## Work skipped for a missing or old tool

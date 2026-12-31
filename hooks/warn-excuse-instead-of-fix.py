@@ -2,10 +2,12 @@
 """PreToolUse warn: a post gives an excuse where a fix or a named blocker belongs.
 
 Ezra asked "what other lame excuses should we block?" (ai-config#6971, which
-also holds #6968 and #6970). `EXCUSES` lists one pattern for each. A pattern
+also holds #6968 and #6970), and later of a follow-up pull request put off until
+others merge (#6969). `EXCUSES` lists one pattern for each. A pattern
 warns when neither its sentence nor the sentence on either side says what was
 done about it (`settled`), or that the gap is "by design". A count of none,
-such as "no new non-blocking issues", is no excuse (`NONE_FOUND`).
+such as "no new non-blocking issues", is no excuse (`NONE_FOUND`). The put-off pull
+request passes only with a reason to wait or a stack (`answered`).
 
 Why not deny: ai-config#6971 asks for a warning first, and a deny for each
 phrase once its false-positive rate is measured. Whether a fix was possible,
@@ -44,6 +46,11 @@ FINDING = (r"(?:finding|issue|bug|defect|failure|error|warning|nit|problem|typo"
            r"|item|comment|point|suggestion|remark)s?")
 CHECK = r"(?:check|checker|hook|linter|guard|test|rule|gate)"
 MINOR = r"(?:non-?blocking|pre-?existing)"
+# "follow-up" alone is a pull request, but "a follow-up issue" is not one.
+PR = (r"(?:PRs?|pull\s+requests?"
+      r"|follow-?ups?(?!\s+(?!(?:after|once|when|until|for|on|to|that|which|and|will)\b)\w))")
+
+DEFERRED_PR = "a pull request put off until another one merges"
 
 # (name, patterns one sentence must all match, what the post should say instead)
 EXCUSES = (
@@ -82,6 +89,17 @@ EXCUSES = (
         r"\b(?:no|without\s+(?:a|any))\s+good\s+reason\b(?!\s+(?:to|for|why)\b)"
         r"|\b(?:had|was)\s+no\s+good\s+reason\b", re.I),),
      "Name the cause: what you did, and what let it happen."),
+    (DEFERRED_PR, (
+        re.compile(r"\b(?:after|once|when|until)\b[^;]{0,80}?\bmerge(?:s|d)?\b", re.I),
+        re.compile(
+            r"\b(?:I|we)(?:'ll|\s+(?:will|can|plan\s+to|am\s+going\s+to))\s+(?:then\s+)?"
+            r"(?:open|create|put\s+up)\s+"
+            r"(?:(?:(?!issue|preview|page)[\w-]+\s+){0,4}?" + PR + r"\b(?!\s+work)"
+            r"|(?:it|them)\b(?=\s*(?:[.,!]|$)|\s+(?:after|once|when)\b))"
+            r"|\b" + PR + r"\s+will\s+(?:then\s+)?"
+            r"(?:be\s+(?:opened|created)|follow|come\s+(?:after|once|when|later|next))\b", re.I)),
+     "Open it now, from main or stacked on the one it depends on "
+     "(skills/stack-prs/SKILL.md), or give the reason it must wait."),
 )
 
 # A review that found none: only these exact words, so an excuse that merely
@@ -118,6 +136,24 @@ def settled(text: str) -> bool:
     return False
 
 
+# What answers DEFERRED_PR. The awaited merge is its excuse, and a fix or an issue
+# beside it is about something else, so `settled` does not apply.
+REASON_TO_WAIT = re.compile(r"\b(?:because|since)\b|\b(?:refused|denied)\b", re.I)
+# Any form of the word counts, rather than a list of the phrases around it.
+STACKED = re.compile(r"\bstack(?:s|ed|ing)?\b", re.I)
+# Narrower than NEGATED: "will be stacked on" is a plan, not a denial.
+NOT_STACKED = re.compile(r"\b(?:no|not|never|nothing|none|cannot)\b|n't\b", re.I)
+
+
+def answered(name: str, near: str) -> bool:
+    """Whether the sentences near an excuse say what was done about it."""
+    if name != DEFERRED_PR:
+        return settled(near)
+    return bool(REASON_TO_WAIT.search(near)) or any(
+        not NOT_STACKED.search(CLAUSE_END.split(near[max(0, m.start() - 80):m.start()])[-1])
+        for m in STACKED.finditer(near))
+
+
 def message_text(tool_input: dict) -> str:
     """The words a post or a decision card shows."""
     parts = [v for k, v in tool_input.items() if not k.endswith("_id")]
@@ -145,7 +181,7 @@ def excuses(text: str) -> list[tuple[str, str, str]]:
     for name, patterns, remedy in EXCUSES:
         for i, line in enumerate(lines):
             near = " ".join(lines[max(0, i - 1):i + 2])
-            if all(p.search(line) for p in patterns) and not settled(near):
+            if all(p.search(line) for p in patterns) and not answered(name, near):
                 found.append((name, " ".join(line.split())[:160], remedy))
                 break
     return found

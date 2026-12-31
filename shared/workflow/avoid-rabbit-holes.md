@@ -57,6 +57,10 @@ Whether those findings are one family stays your judgment, since the checker can
 
 - **Do:** after the second round that finds a new member of the same family, ask whether a finite list of fixes can end it, and if not, switch to a fixed form, move the check, or stop.
 - **Do:** check whether the gap has ever actually been used before treating it as urgent.
+- **Do:** before you write a hook that reads free prose, ask what it must read.
+  If the answer is any sentence that makes a claim, use a short fixed list of phrases, and name in the docstring what it leaves out.
 - **Don't:** answer each round's finding with the next patch, nine rounds running.
   On [ai-config#6814](https://github.com/Morrison-Lab/ai-config/pull/6814) (2026-12-16) a merge guard that read free-form bash took nine review rounds, each finding a new way to build `--auto` or another PR number, until Ezra asked whether it was a rabbit hole.
   Switching the grants to one exact REST command ended it in one round.
+- **Don't:** widen a prose hook's grammar one reviewer example at a time.
+  (2026-12-30, [#7811](https://github.com/Morrison-Lab/ai-config/pull/7811): four review rounds each found more wordings, and the pull request was closed unmerged.)

@@ -73,8 +73,8 @@ of timestamps still supplies nothing.
 
 The second check is for a relative age ("46 minutes ago"). An age is a
 difference of two times, so a clock read alone does not support it: the time of
-the event has to be read in the same turn too. The age is unmeasured when no
-tool output of the turn holds a timestamp or the age itself
+the event has to be read in the same turn too. The age is unmeasured when
+the turn read neither the age itself nor a timestamp besides the clock's own
 (ai-config#3455, from an age reported as "~3 hours" that was 46 minutes,
 computed from a timestamp that an earlier turn had read).
 
@@ -113,7 +113,7 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
     from transcript_meta import (
-        is_harness_meta, is_hook_feedback, is_reminder_only, is_skill_load_meta)
+        is_hook_feedback, is_reminder_only, is_skill_load_meta)
 except Exception as _exc:  # broken install: degrade, do not fail open silently
     print(f"no-unmeasured-clock-claim: cannot load "
           f"scripts/lib/transcript_meta.py ({_exc}); a mid-turn skill load "
@@ -123,7 +123,7 @@ except Exception as _exc:  # broken install: degrade, do not fail open silently
     def is_skill_load_meta(entry):  # noqa: D103 -- fail-open fallback
         return False
 
-    is_harness_meta = is_hook_feedback = is_reminder_only = is_skill_load_meta
+    is_hook_feedback = is_reminder_only = is_skill_load_meta
 
 # A claim about the present, in the form the recap convention prescribes.
 # The Pacific marker is required: it is what distinguishes "it is now 18:52 PT"
@@ -301,9 +301,9 @@ def _lands_mid_turn(record):
     A background task's notice does open one, since the agent may have been
     idle for hours before it (ai-config#5421).
     """
-    if is_harness_meta(record) or is_reminder_only(record):
-        return True
-    return is_hook_feedback(record) and "[SYSTEM NOTIFICATION" not in str(record.get("message"))
+    if "[SYSTEM NOTIFICATION" in str(record.get("message")):
+        return False
+    return is_hook_feedback(record) or is_reminder_only(record)
 
 
 def _is_typed(record):

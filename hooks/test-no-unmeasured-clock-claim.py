@@ -448,6 +448,9 @@ CASES = [
     ([PROMPT, *output("2026-09-09T11:14:02Z I am on it"), {"type": "user", "message": {
         "content": "[SYSTEM NOTIFICATION - NOT USER INPUT] the check-in fired"}}, AGE], True,
      "#7856: a system notification opens a turn, so an earlier timestamp has expired"),
+    ([PROMPT, *output("2026-09-09T11:14:02Z I am on it"), {"type": "user", "isMeta": True, "message": {
+        "content": "[SYSTEM NOTIFICATION - NOT USER INPUT] the check-in fired"}}, AGE], True,
+     "#7856: a system notification with isMeta opens a turn too"),
     ([PROMPT, say("Merge it after it is 14 days old.")], False,
      "#7856: a limit after 'after' is not an age"),
     ([PROMPT, say("Look at it before it is 14 days old.")], False,

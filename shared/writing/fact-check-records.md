@@ -345,8 +345,8 @@ Pairing a body fetched now with a timestamp fetched earlier is the same class of
   the arithmetic will be right and the answer wrong.
 - **Don't:** read "I measured this" as covering the operands --- it usually covers only the clock.
 
-(Tracked as [#3455](https://github.com/Morrison-Lab/ai-config/issues/3455), which proposes extending `hooks/no-unmeasured-clock-claim.py` to relative-age claims keyed on a timestamp read in the same turn.
-That hook currently matches absolute Pacific times only, so it guards "as of 04:37 PDT" and not "45 minutes ago" --- the harder of the two, since only the second requires arithmetic.)
+`hooks/no-unmeasured-clock-claim.py` warns about an age with no timestamp from the same turn ([#3455](https://github.com/Morrison-Lab/ai-config/issues/3455)).
+It cannot tell whether that timestamp belongs to the event the age is about, so the rule above still needs a person or a reviewer.
 
 ## An instrument named in a rule must be one that exists
 

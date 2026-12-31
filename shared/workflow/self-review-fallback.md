@@ -56,6 +56,19 @@ It cannot judge a run from a fork, a run whose PR is closed, or a run id held in
 (2026-12-22, [ai-config#7030](https://github.com/Morrison-Lab/ai-config/issues/7030):
 a rerun of ai-config#6995's old OpenCode run cancelled the review of its new head.)
 
+Before you start a review by hand, list the review workflow's runs at the PR's head (`gh api "repos/<owner>/<repo>/actions/workflows/<file>/runs?head_sha=<sha>"`).
+A push usually starts one already, and a second one repeats its work or cancels it.
+
+- **Do:** wait for the unfinished run's verdict, and start a review only when no run of the head is unfinished.
+- **Don't:** cancel the newest review run as a duplicate, since starting it may have cancelled the older one.
+- **Don't:** report a review as running without reading that run's status.
+
+`hooks/no-lost-review-run.py` denies both the second dispatch and the cancel.
+It does not judge a `/review` comment, a workflow named by its title, or a PR number or run id held in a variable.
+(2026-11-15, [ai-config#5699](https://github.com/Morrison-Lab/ai-config/issues/5699):
+a dispatch on dlg#28 cancelled the review its push had started,
+the session then cancelled the dispatched run as the duplicate, and reported a review as running when none was.)
+
 **Provider quotas reset independently, and each has to be checked on its own, not inferred from another provider's state.**
 [`memories/copilot-reviews.md`](../../memories/copilot-reviews.md) already records that Copilot and `claude-review` **fail** independently (one quota-dead does not mean the other is);
 the same independence applies to **resetting**.

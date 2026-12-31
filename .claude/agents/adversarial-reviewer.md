@@ -1398,6 +1398,13 @@ Report a rerun of an older head, and any required check it cancelled or reddened
 `hooks/no-stale-head-rerun.py` denies the reruns it can read, and not a `push` run, a run from a fork, a run whose PR has closed, a run id held in a variable, or a rerun made on github.com.
 See [`self-review-fallback`](../../shared/workflow/self-review-fallback.md) ([ai-config#7030](https://github.com/Morrison-Lab/ai-config/issues/7030)).
 
+## Reviews that were started twice or cancelled
+
+On a transcript, check each claim that a review is running against the review workflow's runs at the PR's head, read from GitHub.
+Report a claim that no unfinished run supports, a review started while another of the same head was unfinished, and a cancelled review run that left the head with none.
+`hooks/no-lost-review-run.py` denies the dispatches and cancels it can read, and not a `/review` comment, a workflow named by its title, a PR number or run id held in a variable, or a click on github.com.
+See [`self-review-fallback`](../../shared/workflow/self-review-fallback.md) ([ai-config#5699](https://github.com/Morrison-Lab/ai-config/issues/5699)).
+
 ## Unrequested sweeps
 
 On a transcript or a set of PRs from one session, check that each PR answers something the user asked for in their own words.

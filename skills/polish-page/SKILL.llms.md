@@ -124,7 +124,7 @@ Commit before you run them, since a check that compares two commits, such as `ch
 - **Don’t:** read a silent push as “every check passed” when the hook said that some checks could not run or did not finish. CI still runs those.
 - **Don’t:** expect it to lint R code: run the [`lint`](../../skills/lint/SKILL.llms.md) skill for that.
 
-Then render the page to every format the site builds, and read the rendered output against the prose. A renamed heading changes its anchor: grep the repository for the old `#slug` before pushing. Checks are diff-scoped. Do not sweep other pages (AGENTS.md, “No sweeps for new rules by default”).
+When the request links highlighted text (`:~:text=`), run `python3 scripts/find-text-fragment.py '<link>'` from ai-config and check that your diff changed that place ([`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md#find-a-highlight-links-text-on-the-page-first)). Then render the page to every format the site builds, and read the rendered output against the prose. A renamed heading changes its anchor: grep the repository for the old `#slug` before pushing. Checks are diff-scoped. Do not sweep other pages (AGENTS.md, “No sweeps for new rules by default”).
 
 Before the PR opens, confirm:
 

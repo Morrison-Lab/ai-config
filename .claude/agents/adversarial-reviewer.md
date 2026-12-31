@@ -1418,8 +1418,11 @@ Flag a run of PRs that brings existing content into line with a new rule or chec
 A coordinator's note, a relayed "the scope is confirmed" or the agent's expectation that a new check would flag old text is not that ask.
 Check each brief the session wrote (a subagent prompt, a thread start or message) against the user message it answers too:
 flag a brief that adds a sweep, an all-repos rollout or edits to existing content the user did not ask for, instead of offering them as a follow-up.
+Flag a brief or PR that widens one named instance to every instance too, on a single page as well as across pages:
+Ezra, 2026-12-03, "even single-page sweeps are banned unless I say to do it", after "and name-drops generally?" was read as an order ([ai-config#6477](https://github.com/Morrison-Lab/ai-config/issues/6477)).
 Read the transcript and the PR list yourself;
 do not report the output of `hooks/no-unrequested-sweep-pr.py` as your finding.
+Read them for a widening in other words as well: the brief hook reads every-instance wording only after a pattern word such as "generally" in the user's message.
 See [`no-sweeps-by-default`](../../shared/workflow/no-sweeps-by-default.md#approving-a-check-is-not-approving-a-sweep).
 
 Also flag the opposite miss: a reply, comment or PR body that says a pass "would be a sweep", or that existing content has the same defect, and links no issue filed for it, or an issue whose known instances are not sub-issues ([`file every sweep you identify`](../../shared/workflow/no-sweeps-by-default.md#file-every-sweep-you-identify-and-its-instances-as-sub-issues)).

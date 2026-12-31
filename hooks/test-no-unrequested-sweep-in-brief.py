@@ -233,10 +233,39 @@ CASES = [
 ]
 
 
+GENERALLY = wake("and name-drops generally?")
+LINK_ALL = "Link every name on the page."
+# 2026-12-03: "and name-drops generally?" became a pass over every lds page (#6477).
+# In a terminal session, whose transcript the hook reads: a warning, never a denial.
+INSTANCE_CASES = [
+    ("a pattern question does not ask for every page", GENERALLY, "Link people's names on every lds page.", "warn"),
+    ("nor for one page", GENERALLY, LINK_ALL, "warn"),
+    ("nor for the rest of a page", GENERALLY, "Fix the link, then update the rest of the page.", "warn"),
+    ("nor for 'each of the' pages", GENERALLY, "Update each of the pages.", "warn"),
+    ("a whenever rule asks for no pass", wake("whenever you name a person, link them"), LINK_ALL, "warn"),
+    ("a second order warns", GENERALLY, "Update the check and also update every page.", "warn"),
+    ("a description of every page does not silence it",
+     wake("generally, the link on every page is broken"), "Link every name on every page.", "warn"),
+    ("without a pattern word it passes", DO_THAT, LINK_ALL, "pass"),
+    ("a user sweep word silences it", wake("generally? yes, sweep the page"), LINK_ALL, "pass"),
+    ("the named instance alone passes", GENERALLY, "Add a link to the name he pointed at.", "pass"),
+    ("the one other page passes", GENERALLY, "Change the figure caption on the other page.", "pass"),
+    ("reading every page passes", GENERALLY, "Read every page before you start.", "pass"),
+    ("an offer of the rest passes", GENERALLY, "Offer to edit the rest of the page.", "pass"),
+    ("a forbidden pass passes", GENERALLY, "Do not link every name.", "pass"),
+    ("a question passes", GENERALLY, "Should we link every name?", "pass"),
+    ("every reader of a page is not every page", GENERALLY,
+     "Update the link so it works for every reader of the page.", "pass"),
+    ("a sweep still denies", GENERALLY, "Sweep the page and link every name.", "deny"),
+]
+
+
 PROJECT_CASES = [
     ("an unasked sweep warns", WIDE, {"ledger": [DO_THAT]}, "warn"),
     ("an asked sweep passes", WIDE, {"ledger": [wake("sweep the notes repos for this")]}, "pass"),
     ("the asked step alone passes", NARROW, {"ledger": [DO_THAT]}, "pass"),
+    ("every instance after a pattern question warns", LINK_ALL, {"ledger": [GENERALLY]}, "warn"),
+    ("every instance alone passes", LINK_ALL, {"ledger": [DO_THAT]}, "pass"),
     ("bookkeeping records alone are not a transcript", WIDE, {"transcript": [PR_LINK]}, "warn"),
     ("no file at all warns", WIDE, {"transcript": None}, "warn"),
     ("a real transcript still denies", WIDE, {"transcript": [DO_THAT]}, "deny"),
@@ -250,6 +279,11 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL: project thread: {name}: {got}, want {want}")
+    for name, record, brief, want in INSTANCE_CASES:
+        got = in_project_thread(brief, transcript=[record])
+        if got != want:
+            failed += 1
+            print(f"FAIL: every instance: {name}: {got}, want {want}")
     for name, records, brief, want, kw in CASES:
         got = denies(records, brief, **kw)
         if got != want:
@@ -274,7 +308,7 @@ def main():
     if p.returncode != 0 or p.stdout.strip():
         failed += 1
         print("FAIL: bad input must fail open")
-    total = len(CASES) + len(PROJECT_CASES) + 4
+    total = len(CASES) + len(INSTANCE_CASES) + len(PROJECT_CASES) + 4
     print(f"{total - failed}/{total} passed")
     return 1 if failed else 0
 

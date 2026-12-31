@@ -172,8 +172,12 @@ A `tippy` exclusion for the hover popups was tried and removed: that markup is i
   The script ties the head to the preview through the build run on the head's SHA, since a deploy run reports the default branch's SHA.
   `check-pr-fully-clean.py` runs the same check, so its `FULLY CLEAN` line also counts, and `hooks/no-ready-before-preview.py` refuses a merge line with neither stamp.
   A coordinator relaying a thread's merge line runs the script itself first, since the thread's stamp is not in the coordinator's transcript.
+- **Do:** run the same script before you view a preview, not only before a merge line, and write the comment that says what you saw after you have looked at the picture.
+  A finished build check is not a finished deploy: Pages can serve the previous build for several minutes after the build job passes.
+  On [lds#4450](https://github.com/Morrison-Lab/lds/pull/4450#issuecomment-8251559425) (2026-12-31) the build had passed, and an agent posted that a figure was fixed on the preview before opening the screenshot, which still showed the old figure.
 - **Do:** run a source-shape sweep as well as the render check when both exist, since each finds defects the other misses.
   A render sweep never sees a page the preview did not build.
+- **Don't:** post "I viewed it on the preview" in the same command that takes the screenshot.
 - **Don't:** treat a correct source diff as evidence the published page is correct.
 - **Don't:** read a clean run of the pattern checker as evidence the page is current;
   it answers a different question.

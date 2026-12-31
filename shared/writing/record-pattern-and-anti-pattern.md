@@ -23,6 +23,7 @@ Put every `- **Do:**` bullet of a block before its first `- **Don't:**` bullet.
 Put a sentence between the pair and any bullet list above it.
 With only a blank line between them, Markdown renders both as one list, and the pair reads as two more cases.
 `python3 scripts/check-merged-lists.py <file>...` names each pair that does this ([ai-config#4282](https://github.com/Morrison-Lab/ai-config/issues/4282)).
+CI runs it with `--base-ref` and fails a branch that adds or edits one ([ai-config#7932](https://github.com/Morrison-Lab/ai-config/issues/7932)).
 
 This applies to how the entry is *written*, so it composes with whatever the entry is about.
 It also applies to this entry: below is its own pair.

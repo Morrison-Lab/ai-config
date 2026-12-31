@@ -22,8 +22,9 @@ Bash has too many ways to change what a loop reads for a hook to follow them, so
 the hook reads one form and skips everything else:
 
   - before the loop, only these, joined by `;`, a new line or `&&`: `name=value`
-    with a lowercase name and a value of PLAIN characters; `cd DIR` with a PLAIN
-    folder, no `..` and no option; `echo` or `sleep` with no dollar
+    with a lowercase name and a value of PLAIN characters, but not `path`, which
+    zsh ties to `PATH`; `cd DIR` with an absolute PLAIN folder and no `..`, since
+    `CDPATH` can lead a relative one elsewhere; `echo` or `sleep` with no dollar
     sign or backtick
   - or, in the loop's place, `bash -c '...'`, with or without `timeout N`, whose
     script has this same form and holds no variable
@@ -70,7 +71,7 @@ GREPS = {"grep", "egrep", "fgrep"}
 # Text that means the same with and without quotes, and that sets nothing.
 PLAIN = re.compile(r"[\w./:@%+,-]+", re.A)
 OPTIONS = re.compile(r"-[EFGPahinqsvwxHy]+")
-ASSIGNMENT = re.compile(rf"([a-z_][a-z0-9_]*)=({PLAIN.pattern})", re.A)
+ASSIGNMENT = re.compile(rf"(?!path=)([a-z_][a-z0-9_]*)=({PLAIN.pattern})", re.A)
 VARIABLE = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})")
 # What is left of `$` syntax after VARIABLE. A `$` that ends a regex is plain.
 SUBSTITUTION = re.compile(r"`|\$[-\w{([!$@*#?]")
@@ -194,11 +195,11 @@ def inner_script(argv):
     return words[2] if len(words) == 3 and words[:2] in (["bash", "-c"], ["sh", "-c"]) else None
 
 
-def folder_after(argv, cwd):
-    """The folder that a plain `cd DIR` leads to from CWD, else None."""
-    if len(argv) != 2 or argv[1].startswith("-") or not PLAIN.fullmatch(argv[1]):
+def folder_after(argv):
+    """The folder that `cd DIR` leads to when DIR is plain and absolute, else None."""
+    if len(argv) != 2 or not os.path.isabs(argv[1]) or not PLAIN.fullmatch(argv[1]):
         return None
-    return None if ".." in argv[1].split("/") else os.path.join(cwd, argv[1])
+    return None if ".." in argv[1].split("/") else argv[1]
 
 
 def satisfied_wait(command, cwd, values):
@@ -222,7 +223,7 @@ def satisfied_wait(command, cwd, values):
         if all(found):
             values.update(match.groups() for match in found)
         elif argv[0] == "cd":
-            cwd = folder_after(argv, cwd)
+            cwd = folder_after(argv)
             if cwd is None:
                 return None
         elif argv[0] not in ("echo", "sleep") or re.search(r"[$`]", " ".join(argv)):

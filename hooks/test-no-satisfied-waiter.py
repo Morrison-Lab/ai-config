@@ -9,14 +9,14 @@ import subprocess
 import sys
 import tempfile
 
-HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+HOOK = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-satisfied-waiter.py")
 LOOP = "; do sleep 5; done"
 
 # Each runs in a folder that holds `log` ("Reviewed-Commit: abc exit$ 1 $-", "exit 0", and
-# the text `$(echo exit)`), `other` ("nothing here"), `sub/log` and `-P/log` ("deep"), `big`
+# the text `$(echo exit)`), `other` ("nothing here"), `sub/log` ("deep"), `big`
 # (over the size cap, "exit" first), an empty `-x` and `grep` and, where there are such, a
-# pipe `fifo`. HOME is that folder too.
+# pipe `fifo`. HOME is that folder too, and HERE stands for its path.
 DENY = [
     # The 2026-09-22 command, with the transcript's name set on the same line.
     f't=log; until grep -q "Reviewed-Commit" "$t"{LOOP}; echo "VERDICT PRESENT"',
@@ -42,12 +42,12 @@ DENY = [
     f"until grep -q '^exit' \"$HOME/log\"{LOOP}; echo 'finished'",
     f'echo "it\'s on"; until grep -q exit "$HOME/log"{LOOP}; echo "it\'s over"',
     f"until grep -q deep sub/log{LOOP}",
-    f"cd sub && until grep -q deep log{LOOP}",
+    f"cd HERE/sub && until grep -q deep log{LOOP}",
     f"sleep 30; until grep -q exit log{LOOP}",
     f"echo waiting; until grep -q exit log{LOOP}",
     f"(until grep -q exit log{LOOP}) && echo finished",
     f"timeout 600 bash -c 'until grep -q exit log{LOOP}'",
-    f"cd sub && timeout 600 bash -c 'until grep -q deep log{LOOP}'",
+    f"cd HERE/sub && timeout 600 bash -c 'until grep -q deep log{LOOP}'",
     f"timeout 600 bash -c 'until grep -q exit log{LOOP}' 2>&1",
 ]
 QUIET = [
@@ -107,10 +107,10 @@ QUIET = [
     f"(until grep -q exit log{LOOP}) &> log",
     f"until grep -q exit log{LOOP} < <(truncate -s0 log)",
     f"set -P; until grep -q exit log{LOOP}",
-    f"cd -P; until grep -q deep log{LOOP}",
+    f"cd -P HERE/sub; until grep -q deep log{LOOP}",
     f"cd missing; until grep -q exit log{LOOP}",
-    f"cd sub/..; until grep -q exit log{LOOP}",
-    f"cd sub sub; until grep -q deep log{LOOP}",
+    f"cd HERE/sub/..; until grep -q exit log{LOOP}",
+    f"cd HERE/sub sub; until grep -q deep log{LOOP}",
     f"t=log; echo $((t=5)); until grep -q exit $t{LOOP}",
     f"t=log; r=t; echo ${{!r:=x}}; until grep -q exit $t{LOOP}",
     f"t=; until grep -q $t exit log{LOOP}",
@@ -118,6 +118,8 @@ QUIET = [
     f't="~/log"; until grep -q exit "$t"{LOOP}',
     f"RANDOM=exit; until grep -q $RANDOM log{LOOP}",
     f't=other; bash -c "t=log; until grep -q exit $t{LOOP}"',
+    f"cd sub; until grep -q deep log{LOOP}",  # `CDPATH` may lead elsewhere
+    f"path=HERE; until grep -q exit log{LOOP}",  # zsh sets `PATH` from it
     f"env -C sub bash -c 'until grep -q exit log{LOOP}'",
     f"bash -c 'until grep -q exit log{LOOP}' name",
     f"bash -c 'until grep -q $(echo exit) log{LOOP}'",
@@ -133,12 +135,12 @@ QUIET = [
     f'echo "started $(./restart)"; until grep -q exit log{LOOP}',
     f"echo `./restart`; until grep -q exit log{LOOP}",
     # A folder change that the loop does not see.
-    f"(cd sub); until grep -q deep log{LOOP}",
-    f"cd sub & until grep -q deep log{LOOP}",
-    f"cd sub &\nuntil grep -q deep log{LOOP}",
-    f"cd sub && echo a & until grep -q deep log{LOOP}",
-    f"t=$(cd sub && echo); until grep -q deep log{LOOP}",
-    f"cd sub || exit 1; until grep -q deep log{LOOP}",
+    f"(cd HERE/sub); until grep -q deep log{LOOP}",
+    f"cd HERE/sub & until grep -q deep log{LOOP}",
+    f"cd HERE/sub &\nuntil grep -q deep log{LOOP}",
+    f"cd HERE/sub && echo a & until grep -q deep log{LOOP}",
+    f"t=$(cd HERE/sub && echo); until grep -q deep log{LOOP}",
+    f"cd HERE/sub || exit 1; until grep -q deep log{LOOP}",
     # Files that are not searched.
     f"until grep -q exit big{LOOP}",
     f"until grep -q exit fifo{LOOP}",
@@ -161,7 +163,7 @@ QUIET = [
 def run(payload, folder):
     """`(exit status, stdout, stderr)` of the hook on PAYLOAD."""
     env = {**os.environ, "HOME": folder, "USERPROFILE": folder}
-    done = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), env=env,
+    done = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), env=env, cwd=folder,
                           capture_output=True, encoding="utf-8", check=False)
     return done.returncode, done.stdout, done.stderr
 
@@ -188,11 +190,11 @@ def main():
         if hasattr(os, "mkfifo"):
             os.mkfifo(os.path.join(folder, "fifo"))
         write(os.path.join(folder, "other"), "nothing here\n")
-        for name in ("sub", "-P"):
-            os.mkdir(os.path.join(folder, name))
-            write(os.path.join(folder, name, "log"), "deep\n")
+        os.mkdir(os.path.join(folder, "sub"))
+        write(os.path.join(folder, "sub", "log"), "deep\n")
 
         def call(command, tool="Bash"):
+            command = command.replace("HERE", folder)
             return run({"tool_name": tool, "tool_input": {"command": command},
                         "cwd": folder}, folder)
 

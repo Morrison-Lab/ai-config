@@ -66,6 +66,7 @@ Without a coordinator (a single session), the same agent does both jobs, and the
    Otherwise it joins the queue and is worked in priority order, older issues first among equal priorities, so it never preempts work of the same priority.
    It starts at once only when no work is in progress and nothing open outranks or ties it.
    An ask to file only ("file it") stops after step 3: label the issue `file-only`, and leave it out of the queue ([`start-or-file`](start-or-file.md#file-it-means-file-only)).
+   Leave out an issue that carries a written hold too, or sits under a plan issue that does ([`keep-agent-on-backlog`](keep-agent-on-backlog.md#a-written-hold-keeps-an-issue-out-of-the-backlog)).
    Report the issue links, their priorities, and what runs first.
 
 ## Rank change work by tier in a project with core repos

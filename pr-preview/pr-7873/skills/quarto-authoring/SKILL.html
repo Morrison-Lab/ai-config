@@ -629,6 +629,7 @@ cookieconsent.run({
 <li><strong>Do:</strong> collect the files and make one call, with <code>--to</code> after them.</li>
 <li><strong>Don’t:</strong> loop <code>quarto render</code> over files, or put <code>--to html</code> before several files, as an <code>xargs</code> command tends to: Quarto 1.11.10 refuses it.</li>
 </ul>
+<p>Open each new or changed interactive figure in a browser before you call the pull request ready, and turn a 3D one to several angles, straight above included: the static PDF version cannot stand in for it (<a href="../../shared/workflow/check-the-renders.md#view-each-interactive-figure-in-a-browser-from-several-angles"><code>check-the-renders</code></a>). Before you look at a page on a pull request’s preview, run <code>python3 scripts/check-preview-deployed.py N -R OWNER/REPO</code> from an ai-config checkout and go on only at <code>PREVIEW DEPLOYED</code>: until then the address can still show the previous build. Write what you saw only after you have looked at it.</p>
 <p>Render every format of a website in one bare <code>quarto render</code>, or publish with gha’s <code>parallel-formats: true</code> when that render runs out of memory. Separate <code>--to &lt;format&gt;</code> passes, even with <code>--no-clean</code>, overwrite the site map and <code>llms.txt</code> and can remove the other formats’ files. See <a href="../../memories/quarto-sites.md"><code>memories/quarto-sites.md</code></a> before you split a site’s formats.</p>
 </section>
 <section id="creating-an-html-document" class="level3">

@@ -251,6 +251,8 @@ Render several files in one call, files first and options last: `quarto render a
 - **Do:** collect the files and make one call, with `--to` after them.
 - **Don’t:** loop `quarto render` over files, or put `--to html` before several files, as an `xargs` command tends to: Quarto 1.11.10 refuses it.
 
+Open each new or changed interactive figure in a browser before you call the pull request ready, and turn a 3D one to several angles, straight above included: the static PDF version cannot stand in for it ([`check-the-renders`](../../shared/workflow/check-the-renders.md#view-each-interactive-figure-in-a-browser-from-several-angles)). Before you look at a page on a pull request’s preview, run `python3 scripts/check-preview-deployed.py N -R OWNER/REPO` from an ai-config checkout and go on only at `PREVIEW DEPLOYED`: until then the address can still show the previous build. Write what you saw only after you have looked at it.
+
 Render every format of a website in one bare `quarto render`, or publish with gha’s `parallel-formats: true` when that render runs out of memory. Separate `--to <format>` passes, even with `--no-clean`, overwrite the site map and `llms.txt` and can remove the other formats’ files. See [`memories/quarto-sites.md`](../../memories/quarto-sites.md) before you split a site’s formats.
 
 ### Creating an HTML Document

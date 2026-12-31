@@ -24,7 +24,7 @@ gh issue list --state open --search="-label:file-only" --limit 20 --json number,
 glab issue list --per-page=20 2>&1 | cat
 ```
 
-Leave out each issue labeled `file-only`, unless the user named it for this run: Ezra asked only to have it filed ([`start-or-file`](../../shared/workflow/start-or-file.md#file-it-means-file-only)). When the user did name it, remove the label and link their words in a comment on the issue before you open the pull request.
+Leave out each issue labeled `file-only`, unless the user named it for this run: Ezra asked only to have it filed ([`start-or-file`](../../shared/workflow/start-or-file.md#file-it-means-file-only)). When the user did name it, remove the label and link their words in a comment on the issue before you open the pull request. Skip an issue that carries a written hold, such as “nothing here starts until Ezra says so”, or sits under a parent that does: read its body, its comments and each parent first ([`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#a-written-hold-keeps-an-issue-out-of-the-backlog)).
 
 ### 2. Triage, label, and prioritize
 

@@ -17,6 +17,8 @@ Refresh the handoff (re-run it) if the situation materially changes during the w
 
 Pin down, concretely: - **What** the jobs are — SLURM array IDs, background task IDs + output files, CI run, etc. - The **done** condition — `squeue` empty, expected output-file count reached, `gh run watch` exits, a sentinel file appears. - The **follow-up step** to run on success (e.g. `combine-slurm-results.R`), and what counts as failure (missing chunks, non-zero exit, error in logs).
 
+Run the done condition once now, and see it fail. A condition that is true already ends the wait at once and reads as success. `hooks/no-satisfied-waiter.py` checks only a plain `grep` on a named file ([`memories/shell.md`](../../memories/shell.md#a-waiters-condition-must-be-false-when-it-starts), [ai-config#3880](https://github.com/Morrison-Lab/ai-config/issues/3880)).
+
 ## Step 3 — Poll on a sensible cadence
 
 Pick the waiting mechanism by whether the wait must survive the session ending or a context reset:
@@ -25,6 +27,8 @@ Pick the waiting mechanism by whether the wait must survive the session ending o
 - **Background Bash loop (same-session short waits).** Run the poll as a background Bash command so the session stays responsive; the harness re-invokes you when the command exits — but only while *this* session is still alive. If the session has already ended, a finished loop wakes nobody, so don’t rely on it to survive a reset.
 
 Either way, match the cadence to how fast the state actually changes; don’t burn cycles polling every few seconds for a multi-hour job.
+
+Answer a notice that a job or an agent is still running in one line, not with the status table again ([`present-decisions-one-at-a-time`](../../shared/workflow/present-decisions-one-at-a-time.md), [ai-config#4445](https://github.com/Morrison-Lab/ai-config/issues/4445)).
 
 Give the wait a stop condition, an attempt limit and a limit on checks with no change ([`persistent-pr-loop`](../../shared/workflow/persistent-pr-loop.md#cap-every-unattended-loop-when-you-arm-it)).
 

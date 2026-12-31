@@ -47,13 +47,19 @@ and requiring consensus clean verdicts at the current HEAD.
   The checker compares warnings and failures per check-run name, pooling same-name runs, with `diff-annotations-vs-base.py`'s reader and normalizers.
   It sets aside each run whose name carries at least one warning or failure, all of which appear on the base.
   Those runs need no `--annotations-read` and no disposition, and a NOTE line gives their count.
+  While the base tip's own checks still run, `auto` compares with the merge base instead, and the NOTE names it
+  (on [gha#3327](https://github.com/Morrison-Lab/gha/pull/3327), 2026-12-31, 171 of 179 runs matched it; [ai-config#7887](https://github.com/Morrison-Lab/ai-config/issues/7887)).
+  That also sets aside an annotation that the base branch has fixed since, which is not the PR's to fix.
   A notice-only run is not compared and still needs reading.
   Any disposition comment you still owe names only the runs that were not set aside.
-  The comparison needs every other run on both commits finished;
+  The comparison needs every other run on both commits finished, or on the head and the merge base with `auto`;
   until then it says so and counts every run.
   A base-identical annotation on a real file is still a defect on `main`, so file it in the repo rather than in each PR's comment.
 - **Do:** fix, in the same PR or one it stacks on, any warning a warn-only check newly raises at the head, such as a slide that gha's `check-slide-overflow` now finds over its limit, and do the follow-up work you can do now rather than filing it (coordinator correction, 2026-12-17, [mcs#395](https://github.com/Morrison-Lab/mcs/pull/395)).
 - **Don't:** call a PR fully clean, or hand over its merge line, while it newly breaks a warn-only check, even when every check concluded `success`, or file the fix as a follow-up issue you could close this turn ([mcs#396](https://github.com/Morrison-Lab/mcs/issues/396) and [mcs#397](https://github.com/Morrison-Lab/mcs/issues/397) were filed that way and then done in mcs#395).
+
+Take the verdict from the checker, and answer each annotation:
+
 - **Do:** run `python3 scripts/check-pr-fully-clean.py <pr> -R <owner/repo>` in a cloud session too, and take its exit status as the verdict (Ezra, 2026-11-19, ai-config#4830).
   Slip, 2026-11-19, lds project: a thread called [lds#2858](https://github.com/Morrison-Lab/lds/pull/2858) "clean on its current head" from a Clean review comment and MCP `get_check_runs`, believing the checker cannot run in cloud.
   The checker exited 1 on that head, because `build / build` was still queued.
@@ -64,9 +70,15 @@ and requiring consensus clean verdicts at the current HEAD.
 - **Don't:** give a true-positive warning a third disposition such as "deferred to the maintainer" or "warn-only, the job still passes".
   The only dispositions are fixed and false positive, so fix it (Ezra, 2026-12-17, on cie#98's `check-def-wiktionary` warnings: "why are you ignoring these annotations?").
   A check's warn-only default says the job may pass while you fix it, not that the finding is optional.
+
+Compare two commits' annotations with the script, not by a total:
+
 - **Do:** when you compare a head's annotations with the base branch's tip, run `scripts/diff-annotations-vs-base.py --repo <owner/repo> --base <sha> --head <sha>` (ai-config#5281).
   It reads every page of check runs and annotations on both commits, compares per check-run name after normalizing temp paths, shas, run ids and durations, exits 1 on any difference you have not traced and named with `--explained <run name>`, and exits 2 until every run on both commits has finished.
 - **Don't:** report a bare annotation total, or a total from the first page of `commits/<sha>/check-runs`, as evidence that a head adds nothing (gha#1825 counted 174 against 168 that way, but over every page both had 249).
+
+Replace a reviewer that cannot review:
+
 - **Do:** substitute a reviewer that is out of quota (Ezra, 2026-11-07, ai-config#5064).
   A Clean verdict on the live head from another reviewer (agy or Claude) fills its slot, so being out of quota is never, by itself, grounds to ask for a manual waiver.
   Argon's quota is not agy's: Gemini 3.8 Flash has its own (Ezra, 2026-11-11, ai-config#5291),
@@ -83,6 +95,9 @@ and requiring consensus clean verdicts at the current HEAD.
 - **Don't:** merge on a run with `--quorum 0` or `--from-json` (Ezra, 2026-12-16, ai-config#5959).
   The checker fails closed on a quorum below 1, and under `--from-json` it scores a payload the caller supplied, so its pass line there says it is not merge evidence.
   The merge hook refuses both flags as well, in case an older checker copy ran.
+
+Count every reviewer's verdict:
+
 - **Do:** require consensus clean verdicts across all reviewers evaluating the current head.
 - **Don't:** declare a PR clean or merge under MWC when one reviewer has posted clean but another review is still in flight.
 - **Don't:** assume an empty `reviewRequests` list means a bot review has completed ---

@@ -36,37 +36,58 @@ An infrastructure PR needs no merge word, and a brief from another Claude that s
 A GitLab MR follows the procedure below, whose gate is `check-mr-fully-clean.py`;
 an `mwr`-only grant follows the `mwr` skill instead.
 This is a Read-Do list, per [`skill-checklists`](../../shared/workflow/skill-checklists.md): a merge cannot be undone, so nothing after it is a confirmation, and the order matters because each check is tied to the head and base recorded in item 1.
-Do the items in order; the procedure below gives the detail for each.
-When an item fails, apply the remedy the procedure gives for it (the render review done now, or a branch update only where step 2 calls for one) and restart at item 1, since a remedy that moves the head voids every later check.
+Do the items in order;
+the [item notes](#item-notes) and the procedure below give the detail for each.
+When an item fails, apply the remedy those give for it (the render review done now, or a branch update only where step 2 calls for one) and restart at item 1, since a remedy that moves the head voids every later check.
 On a restart where the head is unchanged, items 3 and 5 stand when their posts already name that head, and item 4 stands only when no check run has completed since its comment was posted.
 
-1. Read the PR fresh and record its full head SHA and its base branch name.
-2. Read the base's branch rules;
-   if they require a merge queue, stop and report (step 2).
-3. If the PR changes a rendered document, view every page of the render at that head and post the evidence and an independent referee read on the PR.
-4. Read every check run's annotations and post a PR comment beginning `Annotation dispositions for head <sha7>:` that covers each one.
-   Each disposition is fixed or false positive.
-   Fix a true-positive warning, warn-only ones included, before this item, and never defer it to the maintainer ([`fully-clean`](../../shared/workflow/fully-clean.md)).
-   Read the warn-only checks' PR comments too, such as a slide-overflow report.
-   For an item that stays, post a comment that opens with `Preview reports answered:` and gives the reason.
-   The checker blocks on an unanswered report ([#7716](https://github.com/Morrison-Lab/ai-config/issues/7716)).
-   A regression the PR newly causes is fixed in this PR or one it stacks on, not filed as a follow-up.
-5. Post a clean cross-harness verdict for that head on the PR, or, under the waiver in step 1.5, post every route's probe result and the waiver note alongside a clean Claude review and green CI.
-6. Run the base-currency check from step 2 and record the base tip it prints, so the checker in item 7 reads the same tip;
-   where neither a fetch nor the compare endpoint is available, do not merge.
-7. **Killer item:** run `check-pr-fully-clean.py <N> -R <owner>/<repo>` alone and unpiped, with any `--annotations-read` ids written out, and confirm the checker's last line reads `FULLY CLEAN on HEAD` followed by the first 8 characters of the SHA from item 1 (then `exit=0`, if you echo the status as step 1 shows).
-   Output that starts `Not verifiable` (exit 2) means a read of GitHub failed: fix the access and run it again, because it says nothing about the PR.
-   Read each other open PR that a `NOTE` says is on an issue this PR closes, and settle any overlap before merging ([`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md)).
-   Skipped, the merge gate refuses the merge;
-   piped, the gate refuses it too ([psw#766](https://github.com/Morrison-Lab/psw/pull/766), 2026-12-03).
-   The exception is the user's own waiver of this check, typed or tapped, in the forms [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#the-users-waiver-of-the-fully-clean-check) lists.
-8. **Killer item:** immediately before the merge call, re-read the live head SHA, base name and base tip, and confirm each equals what items 1 and 6 recorded.
-   A head or base that moved means the merge would ship code the gate never saw.
-   For a moved head, settle ownership per `claim-pr` first;
-   for a base that moved once, restart at item 1 without updating the branch;
-   for a base that moved twice, use strict up-to-date protection (step 2).
-9. Call the merge with the head pinned (`sha=`, `--match-head-commit` or `expectedHeadSha`), a commit title, and `Closes #N` in the body when the PR closes an issue;
-   re-read the PR and confirm it shows as merged, then run `post-merge`.
+1. Read the PR fresh, and record its full head SHA and its base branch name.
+2. Read the base's branch rules, and stop and report if they require a merge queue.
+3. For a rendered document, view every page at that head, then post the evidence and an independent referee read.
+4. Fix or answer every check annotation and warn-only report, then post `Annotation dispositions for head <sha7>:`.
+5. Post a clean cross-harness verdict for that head, or the step 1.5 waiver with its evidence.
+6. Run step 2's base-currency check, and record the base tip it prints.
+7. **Killer item:** run `check-pr-fully-clean.py` alone and unpiped, confirm `FULLY CLEAN on HEAD <sha8>`, and settle any overlap it notes.
+8. **Killer item:** just before merging, confirm the live head, base name and base tip still match items 1 and 6, or ungated code ships.
+9. Merge with the head pinned, confirm the PR shows as merged, and run `post-merge`.
+
+### Item notes
+
+**Item 4.**
+Post a PR comment beginning `Annotation dispositions for head <sha7>:` that covers every check run's annotations.
+Each disposition is fixed or false positive.
+Fix a true-positive warning, warn-only ones included, before this item, and never defer it to the maintainer ([`fully-clean`](../../shared/workflow/fully-clean.md)).
+Read the warn-only checks' PR comments too, such as a slide-overflow report.
+For an item that stays, post a comment that opens with `Preview reports answered:` and gives the reason.
+The checker blocks on an unanswered report ([#7716](https://github.com/Morrison-Lab/ai-config/issues/7716)).
+A regression the PR newly causes is fixed in this PR or one it stacks on, not filed as a follow-up.
+
+**Item 5.**
+The waiver is the one in step 1.5.
+It needs every route's probe result and the waiver note posted on the PR, alongside a clean Claude review and green CI.
+
+**Item 6.**
+The checker in item 7 must read the same base tip.
+Where neither a fetch nor the compare endpoint is available, do not merge.
+
+**Item 7.**
+Run `check-pr-fully-clean.py <N> -R <owner>/<repo>` alone and unpiped, with any `--annotations-read` ids written out.
+The last line must read `FULLY CLEAN on HEAD` followed by the first 8 characters of the SHA from item 1 (then `exit=0`, if you echo the status as step 1 shows).
+Output that starts `Not verifiable` (exit 2) means a read of GitHub failed: fix the access and run it again, because it says nothing about the PR.
+Read each other open PR that a `NOTE` says is on an issue this PR closes, and settle any overlap before merging ([`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md)).
+Skipped, the merge gate refuses the merge;
+piped, the gate refuses it too ([psw#766](https://github.com/Morrison-Lab/psw/pull/766), 2026-12-03).
+The exception is the user's own waiver of this check, typed or tapped, in the forms [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#the-users-waiver-of-the-fully-clean-check) lists.
+
+**Item 8.**
+A head or base that moved means the merge would ship code the gate never saw.
+For a moved head, settle ownership per `claim-pr` first.
+For a base that moved once, restart at item 1 without updating the branch.
+For a base that moved twice, use strict up-to-date protection (step 2).
+
+**Item 9.**
+Pin the head with `sha=`, `--match-head-commit` or `expectedHeadSha`.
+Give the merge a commit title, and put `Closes #N` in the body when the PR closes an issue.
 
 ## Procedure
 

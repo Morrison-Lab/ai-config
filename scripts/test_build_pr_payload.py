@@ -702,6 +702,28 @@ def test_fetch_payload_integration():
                           {"context": "ci/x", "state": "pending", "target_url": None}]
                       and status_calls[-1][0].endswith(f"/commits/{head}/status")
                       and status_calls[-1][1] == "statuses")
+                capped_files = [{"filename": f"f{i}.md"} for i in range(300)]
+                for label, trees, want in (
+                        ("the same workflow tree", {"mb": "t1", "main": "t1"}, True),
+                        ("a changed workflow tree", {"mb": "t1", "main": "t2"}, False),
+                        ("an unreadable workflow tree", {"mb": "t1"}, False)):
+                    def capped_rest_get(endpoint, token=None, envelope=None, trees=trees):
+                        if "/compare/" in endpoint:
+                            return {"ahead_by": 9, "merge_base_commit": {"sha": "mb"},
+                                    "files": capped_files}
+                        if "/contents/.github?ref=" in endpoint:
+                            ref = endpoint.rsplit("=", 1)[1]
+                            if ref not in trees:
+                                raise RuntimeError("HTTP 502")
+                            return [{"path": ".github/workflows", "type": "dir",
+                                     "sha": trees[ref]}]
+                        return fake_rest_get(endpoint, token, envelope)
+
+                    with patch.object(build_pr_payload, "rest_get", side_effect=capped_rest_get):
+                        capped = build_pr_payload.fetch_payload(
+                            "example-org/example-repo", 123, "token")
+                    check(f"a comparison cut off at the cap records {label} (ai-config#7910)",
+                          capped["base_compare"].get("workflows_unchanged") is want)
                 compare_fail.append(True)
                 payload = build_pr_payload.fetch_payload("example-org/example-repo", 123, "token")
                 check("a failed commit-status read is recorded, not omitted (ai-config#3106)",

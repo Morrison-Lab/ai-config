@@ -12708,6 +12708,61 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         {"filename": f"f{i}.md"} for i in range(checker.COMPARE_FILE_CAP)]})
     check("check_base_drift: a capped file list blocks rather than passing (#2982)",
           not ok and issues and "cap" in issues[0])
+
+    # ai-config#7910: past the cap, the workflow folder's tree ids decide.
+    def capped_drift(trees, pr_files, in_payload=None, last="z.md"):
+        compare = {"ahead_by": 9, "merge_base_commit": {"sha": "mb"},
+                   "files": [{"filename": f"f{i}.md"}
+                             for i in range(checker.COMPARE_FILE_CAP - 1)] + [{"filename": last}]}
+        if in_payload is not None:
+            compare["workflows_unchanged"] = in_payload
+        pr = SimpleNamespace(state="OPEN", base_ref="main", head_sha="sha123",
+                             repo=TEST_REPO, pr_num=7)
+
+        def fake_fetch(cmd):
+            path = cmd[2]
+            if "/compare/" in path:
+                return json.dumps(compare)
+            if path.startswith(f"repos/{TEST_REPO}/contents/.github?ref="):
+                ref = path.rsplit("=", 1)[1]
+                if ref not in trees:
+                    raise RuntimeError("HTTP 404")
+                return json.dumps([{"path": ".github/workflows", "type": "dir",
+                                    "sha": trees[ref]},
+                                   {"path": ".github/x", "type": "dir", "sha": "other"}])
+            if path.endswith("/pulls/7/files") and pr_files is None:
+                raise RuntimeError("HTTP 502")
+            if path.endswith("/pulls/7/files"):
+                return "\n".join(pr_files)
+            raise AssertionError(path)
+
+        with patch.object(checker, "fetch", side_effect=fake_fetch), \
+                patch.object(checker, "shared_file_notes", return_value=[]), \
+                patch.object(checker, "crossref_drift_issues", return_value=[]):
+            return checker.check_base_drift(pr)
+
+    same = {"mb": "t1", "main": "t1"}
+    ok, issues = capped_drift(same, ["a.yml"])
+    check("check_base_drift: past the cap, an unchanged workflow folder is a NOTE (#7910)",
+          ok and issues and issues[0].startswith("NOTE"))
+    for label, trees, pr_files, words in (
+            ("a changed workflow folder", {"mb": "t1", "main": "t2"}, ["a.yml"], "workflows"),
+            ("an unreadable merge base", {"main": "t1"}, ["a.yml"], "workflows"),
+            ("an unreadable base branch", {"mb": "t1"}, ["a.yml"], "workflows"),
+            ("a PR that changes a page", same, ["a.yml", "b.qmd"], "cross-reference"),
+            ("a PR that renames a page", same, ["b.txt\tb.qmd"], "cross-reference"),
+            ("an unreadable PR file list", same, None, "cross-reference"),
+            ("an empty PR file list", same, [], "cross-reference")):
+        ok, issues = capped_drift(trees, pr_files)
+        check(f"check_base_drift: past the cap, {label} blocks (#7910)",
+              not ok and words in issues[0])
+    ok, issues = capped_drift(same, ["a.yml"], last=".github/workflows/new.yml")
+    check("check_base_drift: past the cap, a listed workflow change still blocks (#7910)", not ok)
+    with patch.object(checker, "_FETCHER", object()):
+        for recorded, want in ((True, True), (False, False), (None, False), ("yes", False)):
+            ok, issues = capped_drift(same, ["a.yml"], in_payload=recorded)
+            check(f"check_base_drift: a capped payload with workflows_unchanged={recorded!r} "
+                  f"{'is a NOTE' if want else 'blocks'} (#7910)", ok is want)
     ok, issues, _ = drift({"ahead_by": 9, "files": [
         {"filename": f"f{i}.md"} for i in range(checker.COMPARE_FILE_CAP - 1)]})
     check("check_base_drift: one file under the cap is a NOTE", ok)

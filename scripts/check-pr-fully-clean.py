@@ -140,7 +140,8 @@ from unviewed_figures import unviewed_statement  # noqa: E402
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
 from review_claims import Comment, open_claims  # noqa: E402
 from same_issue_prs import same_issue_notes, unread_note  # noqa: E402
-from crossref_drift import base_clashes, id_changes  # noqa: E402
+from crossref_drift import base_clashes, id_changes, is_source  # noqa: E402
+from workflows_tree import workflows_unchanged  # noqa: E402
 from review_payload import (  # noqa: E402
     extract_structured_review,
     payload_findings,
@@ -2029,6 +2030,33 @@ def crossref_drift_issues(pr, base_entries: List[dict]) -> List[str]:
     return issues
 
 
+def capped_drift_issue(pr, data: dict, quoted_base: str) -> Optional[str]:
+    """Why a comparison cut off at COMPARE_FILE_CAP files must block, or None.
+
+    Two things can hide past the cap: a workflow change, which the tree ids of
+    `.github/workflows` rule out, and a renamed cross-reference id, which
+    matters only to a PR that changes a file with cross-references
+    (ai-config#7910).
+    """
+    same = data.get("workflows_unchanged")
+    if same is None and _FETCHER is None:
+        try:
+            same = workflows_unchanged(data, pr.repo, quoted_base,
+                                       lambda path: json.loads(fetch(["gh", "api", path])))
+        except (RuntimeError, ValueError):
+            same = False
+    if same is not True:
+        return f"so a {WORKFLOW_DIR} change cannot be ruled out"
+    try:
+        names = [n for entry in pr_file_entries(pr) for n in entry]
+    except (RuntimeError, PayloadError):
+        names = []
+    if not names or len(names) >= PR_FILES_CAP or any(is_source(n) for n in names):
+        return ("so a renamed cross-reference id that this PR cites cannot be "
+                "ruled out")
+    return None
+
+
 def check_base_drift(pr) -> Tuple[bool, List[str]]:
     """Refuse a head the base branch has added a CI gate behind.
 
@@ -2049,7 +2077,8 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
     not have run on this PR (`new_workflow_skips`, ai-config#7049).
 
     A cross-reference id that one side renamed and the other cites blocks too
-    (`crossref_drift_issues`, gha#3230).
+    (`crossref_drift_issues`, gha#3230). `capped_drift_issue` decides when the
+    comparison is too long to list every file.
     """
     if pr.state and pr.state != "OPEN":
         return True, []
@@ -2099,11 +2128,13 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
         gates = [g for g in gates if g not in skipped]
     if not gates:
         if len(files) >= COMPARE_FILE_CAP:
-            return False, [
-                f"{base} gained {behind} commit(s) since this head's merge base "
-                f"and the comparison lists {len(files)} files, the endpoint's "
-                f"cap, so a {WORKFLOW_DIR} change cannot be ruled out. Merge "
-                f"{base} into the branch and let CI re-run (ai-config#2982)"]
+            capped = capped_drift_issue(pr, data, quoted)
+            if capped:
+                return False, [
+                    f"{base} gained {behind} commit(s) since this head's merge base "
+                    f"and the comparison lists {len(files)} files, the endpoint's "
+                    f"cap, {capped}. Merge {base} into the branch and let CI "
+                    "re-run (ai-config#2982)"]
         notes = []
         if skipped:
             notes.append(f"NOTE: head is {behind} commit(s) behind {base}; the new "

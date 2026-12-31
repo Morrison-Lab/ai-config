@@ -110,6 +110,14 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
     git(repo, "switch", "-q", "feature")
     check("a first push to a new name is denied from a pushed branch",
           bool(denied("git push origin feature:third", repo)))
+    check("a first push of another branch at the same commit is denied",
+          bool(denied("git push origin second", repo)))
+    check("a push of HEAD by that name passes", not denied("git push -u origin HEAD", repo))
+    git(repo, "tag", "v1")
+    check("a push of a tag passes", not denied("git push origin v1", repo))
+    git(repo, "branch", "docs", "origin/main")
+    for command in ("git push origin docs", "git push origin docs:docs"):
+        check(f"{command!r} sends no new hook, so it passes", not denied(command, repo))
     git(repo, "switch", "-q", "second")
     for command in ("git push origin second feature:feature",
                     "git push origin feature:feature second",

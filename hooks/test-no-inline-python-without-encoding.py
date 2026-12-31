@@ -50,6 +50,7 @@ QUIET = [
     ("Bash", "python -c 'print(1)'"),
     ("Bash", "python -X utf8 -c 'open(p)'"),
     ("Bash", 'python -X utf8 -c "print(open(\\"a\\").read())"'),
+    ("Bash", 'python -c "print(1)"; python -X utf8 -c "print(open(\\"a\\").read())"'),
     ("Bash", 'bash -c "python -X utf8 -c \\"open(p)\\""'),
     ("Bash", "PYTHONUTF8=1 python -c 'open(p)'"),
     ("PowerShell", "$env:PYTHONUTF8 = 1; python -c 'open(p)'"),

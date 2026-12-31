@@ -1698,7 +1698,9 @@ def _own_lines(item):
 def _answers(reply, item):
     """True when `reply` block-quotes (`> `) the words of a line of `item`, or
     12 or more characters of them, so that one shared word does not count. An
-    item with no words ("??") cannot be quoted, so any reply answers it."""
+    item with no words ("??") cannot be quoted, so any reply answers it. The
+    quote says which item the reply answers, so this reads the text and not the
+    rendered Markdown: a `> ` line inside a code block names the item too."""
     lines = [_words(line) for line in _own_lines(item)]
     quoted = [_words(line) for line in reply.splitlines()
               if line.lstrip().startswith(">")]

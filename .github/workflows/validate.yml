@@ -989,6 +989,8 @@ jobs:
         # excluding it makes the checker call a broken page clean). Neither
         # is visible in the checker's output, only in its silence.
         run: python3 scripts/test_check_rendered_page.py
+      - name: Run text-fragment finder tests
+        run: python3 scripts/test_find_text_fragment.py
       - name: Run docx tracked-change checker tests
         run: python3 scripts/test_check_docx_tracked_changes.py
       - name: Run field-safe merge_runs wrapper tests

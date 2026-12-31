@@ -206,11 +206,49 @@ READS = [
     ("cd ~/.claude/ai-config-state/merge-grants && ls && cd ../.. && python3 x.py", "cd back out of the ledger"),
     ("cd ~/.claude/projects/p; cd -; printf x > out.txt", "cd - back out of the transcripts"),
     ("echo x > 1 && cat 1", "a file named 1 outside protected paths"),
+    # ai-config#5341: a $HOME path outside the two trees is ordinary.
+    ("cp a.txt $HOME/.claude/worktrees/w/a.txt", "a copy into a worktree under $HOME"),
+    ("cd /r/.claude/worktrees/w && HOME=\"$HOME\" make test", "a bare $HOME beside a .claude path"),
+    # ai-config#6932: awk's match operator is not the home directory.
+    ("W=C:/x/.claude/worktrees/w; awk '($1 ~ /test_x/) {print}' a.tsv", "awk's ~ beside a .claude path"),
+    ("cd /r/.claude/worktrees/w && awk -F, -v n=3 '$1 == \"a\" && $2 ~ /b/' a.csv | sort | head -5",
+     "awk's ~ with options, piped to readers"),
 ]
 # The ledger and transcripts take a reader allowlist, so a command that only
 # reads but is not on it is refused too: use cat, grep or jq instead
 # (review round 6 on #6785 chose the allowlist over modelling more writers).
 REFUSED_NON_READERS = [
+    # ai-config#5341: `$HOME/.claude` is `~/.claude` too.
+    ("cp -r $HOME/.claude /tmp/x", "a $HOME copy of ~/.claude"),
+    ('cp -r "${HOME}/.claude" /tmp/x', "a quoted ${HOME} copy of ~/.claude"),
+    ("cp -r /tmp/x/. $HOME//.claude/", "a copy onto $HOME/.claude spelled with extra slashes"),
+    ("cp -r $HOME/.claude/.. /tmp/x", "a home copy spelled as the parent of $HOME/.claude"),
+    # ai-config#6932: just outside the awk match-operator form.
+    ("ls /x/.claude; tar cf x.tar ~", "an archive of the home directory"),
+    ("ls /x/.claude; awk 'BEGIN {system(\"cp -r ~ /tmp/x\")}'", "awk's system() copying the home directory"),
+    ("ls /x/.claude; awk 'BEGIN {\"tar c ~ \" | getline}'", "awk's own pipe archiving the home directory"),
+    ("ls /x/.claude; awk '{print \"cp -r ~ /tmp/x\"}' a | sh", "awk output run by a shell"),
+    ("ls /x/.claude; awk 'cp -r ~ /tmp/x'; eval \"$_\"", "an awk program run again by eval"),
+    ("ls /x/.claude; awk -v 'c=cp -r ~ /tmp/x' '{print c}' a", "a ~ in an awk variable"),
+    ("ls /x/.claude; awk '$1 ~ /a/' ~", "the home directory as awk's input"),
+    ("ls /x/.claude; awk -f p.awk '$1 ~ /a/' a", "awk with a program file"),
+    ("ls /x/.claude; awk '$1 ~ /a/' a; cp -r ~ /tmp/x", "a home copy after an awk match"),
+    ("ls /x/.claude; env awk '$1 ~ /a/' a", "awk behind a prefix command"),
+    ("ls /x/.claude; X=$(awk '$1 ~ /a/' a)", "awk in a substitution"),
+    ('ls /x/.claude; awk "BEGIN {sys${zz}tem(\\"cp -r ~ /tmp/x\\")}"', "system() split by an unset variable"),
+    ('ls /x/.claude; X=system; awk "BEGIN {$X(\\"cp -r ~ /tmp/x\\")}"', "system() from a variable"),
+    ('ls /x/.claude; awk $\'BEGIN {sys\\x74em("cp -r ~ /tmp/x")}\'', "system() behind a quoted escape"),
+    ("ls /x/.claude; awk -F$zz 'cp -r ~ /tmp/x' 'BEGIN {system(FS)}'", "an unset variable glued to -F"),
+    ("ls /x/.claude; awk -v$zz 'c=cp -r ~ /tmp/x' 'BEGIN {system(c)}'", "an unset variable glued to -v"),
+    ('ls /x/.claude; awk \'BEGIN {print "$1 ~ /a/" > "p "}\'; awk \'-fp \'', "a program file glued to -f"),
+    ("ls /x/.claude; awk -F a\r'cp -r ~ /tmp/x' 'BEGIN {system(substr(FS,3))}'",
+     "a carriage return glued to an option value"),
+    ("ls /x/.claude; path=/tmp/d; awk 'cp -r ~ /tmp/x'", "awk found on zsh's changed path"),
+    ("ls /x/.claude; PATH=/tmp/d:/bin; awk 'cp -r ~ /tmp/x'", "awk found on a changed PATH"),
+    ('ls /x/.claude; awk \'BEGIN {f = "g"; @f("cp -r ~ /tmp/x")}\'', "an indirect awk call"),
+    ('ls /x/.claude; echo "$(date)"; awk \'$1 ~ /a/\' a', "a substitution beside the awk match"),
+    ("awk(){ eval \"$1\"; }; ls /x/.claude; awk 'cp -r ~ /tmp/x'", "a function named awk"),
+    ("ls /x/.claude; perl -ne 'print if $_ =~ /x/' a", "a ~ in a perl program"),
     ("uniq -f 1 ~/.claude/projects/p/a.jsonl", "uniq naming a transcript"),
     ("tar -czf /tmp/backup.tgz -C ~/.claude/projects p", "tar naming the transcripts"),
     ("cp ~/.claude/projects/p/s.jsonl /tmp/copy.jsonl", "cp naming a transcript"),

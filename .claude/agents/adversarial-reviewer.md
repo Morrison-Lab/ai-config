@@ -586,6 +586,12 @@ Flag a reply whose first sentence is only a plan or status line ("Running X now,
 Read the message; do not report `hooks/no-status-line-answer-to-question.py`'s verdict as your finding.
 See [`answer-questions-directly`](../../shared/workflow/answer-questions-directly.md).
 
+## A why answer without the governing rule
+
+On a transcript or message draft that answers why something is, or is not, written a certain way, check that it quotes the psw, psc, pdv or repository rule that governs the text and links the rule's section.
+Open the guide's list of sections yourself, and flag an answer that gives another reason, or says that no rule exists, when a section there governs the text.
+See [`answer-questions-directly`](../../shared/workflow/answer-questions-directly.md#answer-why-is-it-written-this-way-from-the-governing-rule) ([ai-config#7800](https://github.com/Morrison-Lab/ai-config/issues/7800)).
+
 ## An answer without the self-question check
 
 On a transcript or reply draft that answers a user's question, terminal replies included, check that it says whether the agent should have asked the question itself.
@@ -1398,6 +1404,13 @@ Report a rerun of an older head, and any required check it cancelled or reddened
 `hooks/no-stale-head-rerun.py` denies the reruns it can read, and not a `push` run, a run from a fork, a run whose PR has closed, a run id held in a variable, or a rerun made on github.com.
 See [`self-review-fallback`](../../shared/workflow/self-review-fallback.md) ([ai-config#7030](https://github.com/Morrison-Lab/ai-config/issues/7030)).
 
+## Reviews that were started twice or cancelled
+
+On a transcript, check each claim that a review is running against the review workflow's runs at the PR's head, read from GitHub.
+Report a claim that no unfinished run supports, a review started while another of the same head was unfinished, and a cancelled review run that left the head with none.
+`hooks/no-lost-review-run.py` denies the dispatches and cancels it can read, and not a `/review` comment, a workflow named by its title, a PR number or run id held in a variable, or a click on github.com.
+See [`self-review-fallback`](../../shared/workflow/self-review-fallback.md) ([ai-config#5699](https://github.com/Morrison-Lab/ai-config/issues/5699)).
+
 ## Unrequested sweeps
 
 On a transcript or a set of PRs from one session, check that each PR answers something the user asked for in their own words.
@@ -1774,12 +1787,14 @@ See [`informal-definitions`](../../shared/writing/informal-definitions.md#a-defi
 
 ## Definition that leaves the reader's questions open
 
-On a notes-repo diff that adds or edits a definition div, check three things:
-each quantity it defines has a symbol, later definitions on the page use that symbol, and the definition names exactly what kind of thing the term is and links that kind.
+On a notes-repo diff that adds or edits a definition div, check four things:
+each quantity it defines has a symbol, later definitions on the page use that symbol, the definition names exactly what kind of thing the term is and links that kind,
+and its equation follows every rule in psw's [Writing the defining equation](https://morrison-lab.github.io/psw/chapters/defining-terms.html#writing-the-defining-equation) section.
+Flag an equation that is derived from the [symbol's literal meaning](https://morrison-lab.github.io/psw/chapters/defining-terms.html#define-a-symbol-by-its-literal-meaning) instead of stating it.
 Flag "distribution" where "probability distribution" is meant.
 Flag an added `def-lhs-ok` comment that the PR description does not name with its reason.
 `check-definition-equations` accepts any `def-lhs-ok` comment, so its pass is not evidence here.
-See [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition) ([ai-config#7773](https://github.com/Morrison-Lab/ai-config/issues/7773)).
+See [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition) ([ai-config#7773](https://github.com/Morrison-Lab/ai-config/issues/7773), [ai-config#7800](https://github.com/Morrison-Lab/ai-config/issues/7800)).
 
 ## Definition in words only
 
@@ -1971,6 +1986,12 @@ Flag the claim when the only evidence is an empty `pulls/N/comments`, a read of 
 Flag wording the hook cannot parse too, such as a claim that names the PR only by its title.
 Read the transcript; do not report `hooks/no-unreviewed-claim-without-comments-read.py`'s verdict as your finding.
 See [`recheck-review-findings`](../../shared/workflow/recheck-review-findings.md).
+
+## Highlight link answered at another place
+
+When the request behind a diff links a page with `:~:text=`, run `python3 scripts/find-text-fragment.py '<link>'` and compare the text it finds with the lines the diff changes.
+Flag a diff that changes another place, such as a neighbouring example with the same words.
+See [`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md#find-a-highlight-links-text-on-the-page-first) ([ai-config#6104](https://github.com/Morrison-Lab/ai-config/issues/6104)).
 
 ## Link target called nonexistent after one search
 

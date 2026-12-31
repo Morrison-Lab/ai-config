@@ -181,6 +181,7 @@ the ones with a workflow of their own, and gha's whole `content-checks.yml` bund
   CI still runs those.
 - **Don't:** expect it to lint R code: run the [`lint`](../lint/SKILL.md) skill for that.
 
+When the request links highlighted text (`:~:text=`), run `python3 scripts/find-text-fragment.py '<link>'` from ai-config and check that your diff changed that place ([`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md#find-a-highlight-links-text-on-the-page-first)).
 Then render the page to every format the site builds, and read the rendered output against the prose.
 A renamed heading changes its anchor: grep the repository for the old `#slug` before pushing.
 Checks are diff-scoped.
@@ -188,7 +189,7 @@ Do not sweep other pages (AGENTS.md, "No sweeps for new rules by default").
 
 Before the PR opens, confirm:
 
-- [ ] For each definition I added or edited: does each quantity have a symbol, do later definitions use it, and is its kind named exactly and linked?
+- [ ] For each definition I added or edited: does each quantity have a symbol, do later definitions use it, is its kind named exactly and linked, and does its equation follow every psw rule on defining equations?
   Report any exemption: [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition).
 
 ### 7. Ship

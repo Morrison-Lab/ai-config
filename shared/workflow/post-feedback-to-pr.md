@@ -46,6 +46,16 @@ It cannot judge the sort itself, which is a question of what the PR changed, so 
 are you considering that?", "haven't I told you to distinguish relevant from separate issues when I provide feedback based on previews?", and "are you sending independent issues to separate threads?".
 [ai-config#6318](https://github.com/Morrison-Lab/ai-config/issues/6318).)
 
+## Find a highlight link's text on the page first
+
+A link with `:~:text=` holds the words that the user selected on the rendered page.
+Those words can be a code chunk's printed output, which the source does not hold, so a source search finds a neighbour instead ([the case](verify-the-right-artifact.cases.md#a-text-fragment-link-resolved-by-grepping-the-source-which-found-the-neighbour)).
+`python3 scripts/find-text-fragment.py '<link>'` finds the words on the page and prints the text around them and the last heading and element id before them.
+`hooks/remind-find-linked-text.py` prints that command when a message holds such a link.
+
+- **Do:** run the script on the link, and map the heading, id and nearby text to the source.
+- **Don't:** search the source for the linked words before you have found them on the page.
+
 ## Independent edits get their own thread and their own PR, even from a preview
 
 Sorting an item "in scope" does not license pushing it onto the previewed PR.

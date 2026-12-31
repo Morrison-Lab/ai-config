@@ -19,7 +19,10 @@ Also denies a `git push` when all of these hold:
 * the repository has `scripts/run-local-validation.py`;
 * HEAD adds a `hooks/<name>.py` (not a `test-*` or `_*` file) that the remote
   default branch lacks;
-* the server does not have the branch yet, so this is its first push; and
+* the server does not have the branch yet, so this is its first push (the branch
+  is the one named when the whole command is `git push origin src:dst` or `git
+  push origin branch` and sends HEAD's commit, and the current branch otherwise
+  or when the name is the default branch); and
 * the last clean run of `scripts/run-local-validation.py` in this worktree did
   not validate HEAD's exact content (`scripts/lib/validation_stamp.py`).
 
@@ -29,6 +32,12 @@ file rather than a reading of the transcript, because a project thread has no
 transcript to read and a command's text does not say which content it checked.
 
 LIMITS: it reads HEAD, so a push of another branch by name is judged by HEAD.
+From a branch the server has, a first push of a new name passes when the
+command holds anything more: a second push, another option (`--force`,
+`+src:dst`), several refspecs or another remote. That is accepted on purpose
+(ai-config#7850): no parser can list every such command, denying them all would
+refuse ordinary later pushes such as `git push | tail`, and CI runs the same
+checks on what gets through.
 A push that only deletes a branch is judged by HEAD too. A run or a commit
 earlier in the push's own command has not happened when this hook reads the
 record. A run killed before its summary records no failure.
@@ -58,6 +67,12 @@ except Exception as _exc:  # broken install: fail open and say so
 
 ALLOW = re.compile(r"(?:^|[;&|\s])ALLOW_UNVALIDATED_HOOK_PUSH=1\b")
 NEW_HOOK = re.compile(r"hooks/(?!test-|_)[^/]+\.py")
+# `git push origin src` or `git push origin src:dst`, with an optional `-C <dir>`
+# and `-u`; the groups are `src` and `dst`.
+NAMED_PUSH = re.compile(r"""
+    git\ (?:-C\ [\w./-]+\ )?push\ (?:-u\ )?origin
+    \ ([\w./-]+) (?: : (?:refs/heads/)? (?!refs/) ([\w./-]+) )?
+""", re.VERBOSE)
 # The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
 MESSAGES = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages")
 
@@ -79,6 +94,23 @@ def on_server(root, branch):
     return push.git(root, "ls-remote", "--heads", "origin", f"refs/heads/{branch}") != ""
 
 
+def pushed_branch(command, root, base):
+    """The remote branch the push starts or updates, or None on a detached HEAD.
+
+    NAMED_PUSH must match the whole command. Any longer command is judged by the
+    current branch, since a second push can hide in it in more ways than a
+    parser can list.
+    """
+    named = NAMED_PUSH.fullmatch(command.strip())
+    if named and f"origin/{named[2] or named[1]}" != base:
+        # A bare name may be HEAD or a tag, so it must be a local branch.
+        source = named[1] if named[2] else f"refs/heads/{named[1]}"
+        commit = push.git(root, "rev-parse", "-q", "--verify", f"{source}^{{commit}}")
+        if commit and commit == push.git(root, "rev-parse", "HEAD"):
+            return named[2] or named[1]
+    return push.git(root, "symbolic-ref", "--short", "-q", "HEAD")
+
+
 def decide(command, cwd):
     """The denial reason, or None to allow."""
     match = push.PUSH.search(command)
@@ -95,7 +127,7 @@ def decide(command, cwd):
     hooks = new_hooks(root, base) if base else []
     if not hooks or validation_stamp.covers_head(root):
         return None
-    branch = push.git(root, "symbolic-ref", "--short", "-q", "HEAD")
+    branch = pushed_branch(command, root, base)
     if not branch or on_server(root, branch):
         return None
     return message("no-unvalidated-hook-push.md", hooks=", ".join(f"`{h}`" for h in hooks), base=base)

@@ -1860,6 +1860,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-lost-review-run.py",
+            "timeout": 25,
+            "script": "no-lost-review-run.py",
+            "why": "ai-config#5699: on 2026-11-15 an agent dispatched a second review of dlg#28, which cancelled the first, then cancelled the second as a duplicate, leaving no review. DENIES a dispatch of a review workflow for a PR whose current head has an unfinished pull_request run of it, and a cancel of an unfinished review run that is at an open PR's head or was dispatched. ALLOW_REVIEW_RUN_CHANGE=1 overrides in Bash. A failed GitHub read denies nothing and says so."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-sweep-pr-without-ask.py",
             "timeout": 10,
             "script": "warn-sweep-pr-without-ask.py",

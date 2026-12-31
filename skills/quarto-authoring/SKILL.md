@@ -101,7 +101,7 @@ This is [important text]{.highlight}.
 
 Details: [references/divs-and-spans.md](references/divs-and-spans.md)
 
-In a lab notes repository, ask [the reader's three questions](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition) of each definition div you add or edit, before you open the PR.
+In a lab notes repository, ask [the reader's questions](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition) of each definition div you add or edit, before you open the PR.
 
 ### Code Cell Options Syntax
 

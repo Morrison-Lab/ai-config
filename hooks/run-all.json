@@ -861,6 +861,25 @@
             "timeout": 10,
             "script": "warn-kill-by-name.py",
             "why": "ai-config#4267: on 2026-10-03 a session ran `taskkill //F //IM python3.exe` to stop one server it had started, on a machine where other sessions had python3 running. Warns, never denies, on killall, a pkill with none of -f, -P and -F, taskkill /IM and Stop-Process -Name, in Bash or PowerShell, and names the handle to use instead (memories/shell.md). Whether a name matches another session's process is not in the command."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-inline-python-without-encoding.py",
+            "timeout": 10,
+            "script": "no-inline-python-without-encoding.py",
+            "why": "ai-config#4288: on 2026-10-05 an inline python -c on Windows opened a UTF-8 settings file with no encoding, and the session reported a fault the file did not have. Denies python -c code, or a heredoc that feeds Python, that opens text with no encoding=, on Windows only (memories/python.md). ALLOW_LOCALE_ENCODING=1 overrides. Fails open."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unsplit-zsh-variable.py",
+            "timeout": 10,
+            "script": "no-unsplit-zsh-variable.py",
+            "why": "ai-config#4199: on 2026-10-01 a session wrote `set -- $p` in zsh, which does not split a variable into words, so $2 was empty and two requests asked for the wrong thing. Denies `set -- $name`, and `for x in $name` over a value the command gives several words, only when the session's shell is zsh (memories/tools.md). ALLOW_ZSH_UNSPLIT=1 overrides. Fails open."
           }
         ]
       },

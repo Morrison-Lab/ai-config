@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""PreToolUse guard: on Windows, inline Python that opens text with no encoding.
+
+Rule: `memories/python.md`, "`Path.read_text`, `Path.write_text`, and `open`
+default to system encoding on Windows (cp1252)".
+`scripts/check-text-encoding.py` applies it to files in a repository. Code typed
+into a command never reaches a file, so that check cannot see it.
+On 2026-10-05 an inline `json.load(open(...))` on Windows misread a settings file.
+The session then reported a fault the file did not have, and wrote a repair script
+for characters that were not there (ai-config#4288).
+
+It denies on Windows only, for `python -c CODE` and a heredoc that feeds Python
+its script, when the code calls `open`, `read_text` or `write_text` in text mode
+with no `encoding=`. The check itself is `TextIOVisitor`, which the script above uses.
+The fix is one argument, so a denial can always be met.
+
+Deliberate limits:
+  - Code that does not parse passes, such as a string the shell builds.
+  - Code piped to Python (`echo '...' | python`, or a PowerShell here-string)
+    passes, and so does a here-string (`python <<< '...'`).
+  - Code attached to the flag (`-c"..."`), code after a launcher's own options
+    (`uv run --with x`, `conda run -n e`), and code that follows a `<<` in the
+    same string, which the heredoc parser takes for an opener, pass.
+  - It acts when the hook's own Python is a native Windows build. Cygwin's and
+    MSYS2's own builds take a UTF-8 locale by default.
+  - `-X utf8` and `PYTHONUTF8=1` pass, since both make UTF-8 the default.
+  - Python 3.15 makes UTF-8 the default too. The command does not say which
+    version it starts, so the argument is asked for there as well.
+Fails open: trouble is named on stderr and denies nothing.
+"""
+import ast
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
+from head_commands import commands  # noqa: E402
+from pwshcmd import pwsh_commands  # noqa: E402
+from sibling import load_sibling  # noqa: E402
+
+# `NAME=1` in Bash, or `$env:NAME = 1` in PowerShell.
+OVERRIDE = re.compile(r"\bALLOW_LOCALE_ENCODING\W+1\b")
+PYTHON = re.compile(r"python[\d.]*|py")
+UTF8_MODE = re.compile(r"""
+    \bPYTHONUTF8\W+1\b       # the variable, set in Bash or PowerShell
+    | -X\s*utf8(?!=0)        # the option, unless it turns the mode off
+    """, re.X)
+MESSAGE = (
+    "Refused: this inline Python opens a text file with no `encoding=`:\n\n    {line}\n\n"
+    "On Windows, Python before 3.15 then reads and writes cp1252, so UTF-8 text comes back "
+    "with wrong characters and no error. Pass `encoding=\"utf-8\"`. "
+    "Override, when the file really is in the system's code page: put "
+    "`ALLOW_LOCALE_ENCODING=1` before the command, or `$env:ALLOW_LOCALE_ENCODING = 1;` in "
+    "PowerShell. (memories/python.md, ai-config#4288)")
+
+
+def code_argument(args):
+    """The CODE of `python -c CODE`, or None when ARGS run a script instead."""
+    args = iter(args)
+    for arg in args:
+        if re.fullmatch(r"-[A-Za-z]*c", arg):
+            return next(args, None)
+        if arg in ("-W", "-X"):
+            next(args, None)
+        elif not arg.startswith("-"):
+            return None
+    return None
+
+
+def inline_scripts(tool, command, feeds):
+    """The Python source that COMMAND carries. FEEDS is `no-interpreter-heredoc.py`."""
+    if tool == "PowerShell":
+        argvs = pwsh_commands(command)
+    else:
+        argvs = [argv[start:] for argv, start, _functions, _heredoc in commands(command) if argv]
+        for _delim, body, opener in feeds._PARSER._heredoc_bodies(command):
+            feed = feeds.interpreter_feed(opener)
+            if feed and PYTHON.fullmatch(feed[0]):
+                yield body
+    for argv in argvs:
+        name, args, _override = feeds._program(argv)
+        if not name or not PYTHON.fullmatch(name):
+            continue
+        code = code_argument(args)
+        if code:
+            yield code
+
+
+def first_problem(code, checker):
+    """The first line of CODE that opens text with no encoding, or None."""
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError):
+        return None
+    visitor = checker.TextIOVisitor("<inline>", code.splitlines())
+    visitor.visit(tree)
+    return next((found.line_content for found in visitor.violations
+                 if found.call_kind not in checker.DIFF_ONLY_KINDS), None)
+
+
+def find_problem(tool, command):
+    if OVERRIDE.search(command) or UTF8_MODE.search(command) or os.environ.get("PYTHONUTF8") == "1":
+        return None
+    feeds = load_sibling(__file__, "no-interpreter-heredoc.py", required=True)
+    checker = load_sibling(
+        __file__, os.path.join("..", "scripts", "check-text-encoding.py"), "_text_encoding", required=True)
+    return next(filter(None, (first_problem(code, checker)
+                              for code in inline_scripts(tool, command, feeds))), None)
+
+
+def main():
+    if sys.platform != "win32":
+        return 0
+    try:
+        payload = json.load(sys.stdin)
+        command = (payload.get("tool_input") or {}).get("command") or ""
+        found = find_problem(payload.get("tool_name"), command)
+    except Exception as exc:
+        print(f"no-inline-python-without-encoding: not checked ({type(exc).__name__}: {exc})",
+              file=sys.stderr)
+        return 0
+    if found:
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": MESSAGE.format(line=found[:200])}}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

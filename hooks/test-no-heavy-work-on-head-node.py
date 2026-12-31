@@ -220,6 +220,10 @@ class TestBlocks(unittest.TestCase):
             "git -C d submodule update",
             "echo 'unbalanced",
             "Rscript -e 'cat(1)'",
+            # A word after a heredoc's delimiter must not hide what follows.
+            "bash -c 'tee <<EOF job.sub\nx\nEOF\npython3 x.py'",
+            "cat <<EOF a\nx\nEOF\npython3 x.py",
+            "ls \\\n  -l\npython3 x.py",
         ]:
             with self.subTest(command=command):
                 reason = self.assert_blocked(

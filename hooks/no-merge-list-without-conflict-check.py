@@ -214,6 +214,13 @@ def github_refs(body, sib):
     return listed_prs(body, sib, github=True)
 
 
+def _item_refs(item, own, sib):
+    """The one PR a list item names; later refs on its line are notes about it."""
+    item = THIS_PR_RX.sub(own, item)
+    first = sib.REF_RX.search(item)
+    return sib.claim_refs(item[first.start():first.end()]) if first else set()
+
+
 def listed_prs(text, sib, github=False):
     """{(repo or None, number)} the message lists for merge."""
     prose = sib.QUOTED_RX.sub(" ", sib.strip_code(text))
@@ -221,17 +228,18 @@ def listed_prs(text, sib, github=False):
     # A link's URL names its PR; the label would add a second ref to the same one.
     prose = re.sub(r"\[[^\]]*\]\((https://[^)\s]*)\)", r" \1 ", prose)
     refs = set()
+    own = THIS_PR if github else r"\g<0>"  # in chat, "this PR" stays as it is
     for m in (*sib.MERGE_READY_RX.finditer(prose), *sib.READY_CONTEXT_RX.finditer(prose)):
         # On GitHub a sentence may call a PR ready, but a list of them is a merge list.
-        if github and not LIST_ITEM_RX.match(prose[prose.rfind("\n", 0, m.start()) + 1:]):
+        line = prose[prose.rfind("\n", 0, m.start()) + 1:].split("\n", 1)[0]
+        if github and not LIST_ITEM_RX.match(line):
             continue
         if sib._negated(prose, m.start()):
             continue
         sentence = sib.sentence_around(prose, m.start(), m.end())
         if sib.UNVERIFIED_RX.search(sentence) or CONFLICTS_UNVERIFIED_RX.search(sentence):
             continue
-        refs |= sib.claim_refs(sentence)
-    own = THIS_PR if github else r"\g<0>"  # in chat, "this PR" stays as it is
+        refs |= _item_refs(line, own, sib) if github else sib.claim_refs(sentence)
     for m in LIST_LEAD_RX.finditer(prose):
         head, items = _list_block(prose, m.start())
         # "Cross-PR conflicts unverified" in the block or the paragraph right
@@ -242,11 +250,7 @@ def listed_prs(text, sib, github=False):
             continue
         refs |= sib.claim_refs(THIS_PR_RX.sub(own, head))
         for item in items:
-            item = THIS_PR_RX.sub(own, item)
-            # An item names one PR; later refs on its line are notes about it.
-            first = sib.REF_RX.search(item)
-            if first:
-                refs |= sib.claim_refs(item[first.start():first.end()])
+            refs |= _item_refs(item, own, sib)
     for m in GROUP_RX.finditer(prose):
         if sib._negated(prose, m.start()):
             continue

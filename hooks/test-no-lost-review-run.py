@@ -20,6 +20,7 @@ HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
 OLD, NEW, DONE, HAND = "a" * 40, "b" * 40, "c" * 40, "d" * 40
 HEADS = {7: NEW, 8: DONE, 9: HAND}  # each PR's head now
 CLAUDE, CHECKS = ".github/workflows/claude-review.yml", ".github/workflows/validate.yml"
+PREVIEW = ".github/workflows/preview.yml"  # its name also ends in "review.yml"
 # run: (workflow, event, status, the run's head, its PRs)
 RUNS = {
     1: (CLAUDE, "pull_request", "in_progress", NEW, [7]),
@@ -30,6 +31,7 @@ RUNS = {
     6: (CLAUDE, "pull_request", "in_progress", OLD, []),      # a fork, or a closed PR
     10: (CLAUDE + "@refs/heads/x", "pull_request", "pending", NEW, [7]),
     11: (CLAUDE, "workflow_dispatch", "completed", HAND, []),
+    12: (PREVIEW, "pull_request", "in_progress", NEW, [7]),
 }
 FAKE_GH = f"""#!{sys.executable}
 import json, re, sys
@@ -82,6 +84,7 @@ CASES = [
     ("dispatch after a push", bash("git push && gh workflow run claude-review.yml -f pr_number=7"), SECOND),
     ("GH_REPO with a host", bash("GH_REPO=github.com/o/r gh workflow run claude-review.yml -f pr_number=7"), SECOND),
     ("MCP dispatch", mcp("run_workflow", workflow_id="claude-review.yml", ref="main", inputs={"pr_number": 7}), SECOND),
+    ("MCP dispatch, pr-number", mcp("run_workflow", workflow_id="claude-review.yml", inputs={"pr-number": "7"}), SECOND),
     ("cancel", bash("gh run cancel 1 -R o/r"), LAST),
     ("cancel --force", bash("gh run cancel --force 1"), LAST),
     ("REST cancel", bash(API + "runs/1/cancel"), LAST),
@@ -96,6 +99,9 @@ CASES = [
     ("dispatch beside a dispatched run", bash("gh workflow run claude-review.yml -f pr_number=9"), None),
     ("dispatch of a workflow with no active run", bash("gh workflow run opencode-code-review.yml -f pr_number=7"), None),
     ("dispatch of a check workflow", bash("gh workflow run validate.yml -f pr_number=7"), None),
+    ("dispatch of the preview", bash("gh workflow run preview.yml -f pr_number=7"), None),
+    ("REST dispatch of the preview", bash(API + "workflows/preview.yml/dispatches -f 'inputs[pr_number]=7'"), None),
+    ("cancel of a preview", bash("gh run cancel 12 -R o/r"), None),
     ("dispatch with no PR number", bash("gh workflow run claude-review.yml"), None),
     ("dispatch with the PR in a variable", bash("gh workflow run claude-review.yml -f pr_number=$PR"), None),
     ("the dispatch override", bash("ALLOW_REVIEW_RUN_CHANGE=1 gh workflow run claude-review.yml -f pr_number=7"), None),
@@ -108,6 +114,7 @@ CASES = [
     ("cancel of a check run", bash("gh run cancel 5 -R o/r"), None),
     ("cancel with no open PR", bash("gh run cancel 6 -R o/r"), None),
     ("the cancel override", bash("ALLOW_REVIEW_RUN_CHANGE=1 gh run cancel 1 -R o/r"), None),
+    ("the override inside bash -c", bash("bash -c 'ALLOW_REVIEW_RUN_CHANGE=1 gh run cancel 1 -R o/r'"), None),
     ("cancel with the id in a variable", bash("gh run cancel $ID"), None),
     ("cancel with no id", bash("gh run cancel"), None),
     ("reading the run", bash("gh api repos/o/r/actions/runs/1 # cancel"), None),
@@ -142,9 +149,15 @@ def main():
         out, _ = run(bash("gh run cancel 99 -R o/r"), path)
         if "permissionDecision" in out or "cancel o/r 99 was not checked" not in out.get("additionalContext", ""):
             failures.append(f"a failed read must pass with a note: {out}")
+        # With no repository named, gh reads it from the session's directory.
+        write_fake_exe(tmp, "gh", f"#!{sys.executable}\nimport os, sys\nsys.exit('ran in ' + os.getcwd())\n")
+        where = os.path.realpath(tmp)
+        out, _ = run({**bash("gh run cancel 1"), "cwd": where}, path)
+        if f"ran in {where}" not in out.get("additionalContext", ""):
+            failures.append(f"the read must run in the session's directory: {out}")
     for failure in failures:
         print("FAIL", failure)
-    total = len(CASES) + 1
+    total = len(CASES) + 2
     print(f"{total - len(failures)}/{total} correct")
     return 1 if failures else 0
 

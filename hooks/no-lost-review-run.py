@@ -7,8 +7,9 @@ dispatched the review workflow. The dispatched run cancelled the first one, and
 the agent then cancelled the dispatched run as the duplicate. The PR was left
 with no review, and the agent reported one as running.
 
-A review workflow is one whose file name ends in `review.yml` or `review.yaml`.
-The hook denies:
+The review workflows are the files named `REVIEWER-review.yml` or
+`REVIEWER-code-review.yml` (or `.yaml`) for the reviewers in REVIEW_NAME, so
+`preview.yml` and `dependency-review.yml` are not among them. The hook denies:
 
   - a dispatch of one for a PR while a `pull_request` run of that workflow at
     the PR's current head is unfinished;
@@ -30,7 +31,12 @@ Deliberate limits:
   - An unfinished dispatched run does not block another dispatch, since nothing
     ties it to a PR.
   - A `/review` comment also starts a review, and is not judged.
-  - A run from a fork, or whose PR is closed, may be cancelled.
+  - A `pull_request` run from a fork, or whose PR is closed, may be cancelled.
+  - A cancel made by a script, such as `scripts/cancel-superseded.py`, is not
+    seen.
+  - A command with no `-R` is read in the session's directory, not in one a
+    `cd` in the same command moved to, and an earlier `export GH_REPO=` is not
+    read.
   - A failed GitHub read denies nothing: the note says what was not checked.
 """
 import json
@@ -47,9 +53,10 @@ RERUN = load_sibling(__file__, "no-stale-head-rerun.py", required=True)
 UPDATE = load_sibling(__file__, "no-update-branch-on-clean-pr.py", required=True)
 
 OVERRIDE = "ALLOW_REVIEW_RUN_CHANGE=1"
-REVIEW_FILE = re.compile(r"(?:\.github/workflows/)?([\w.-]*review\.ya?ml)\Z")
+REVIEW_NAME = r"((?:claude|opencode|antigravity|jules)-(?:code-)?review\.ya?ml)"
+REVIEW_FILE = re.compile(r"(?:\.github/workflows/)?" + REVIEW_NAME + r"\Z")
 API_ROOT = r"(?:https://api\.github\.com)?/?repos/([^/\s$`]+/[^/\s$`]+)/actions/"
-API_DISPATCH = re.compile(API_ROOT + r"workflows/([\w.-]*review\.ya?ml)/dispatches/?\Z")
+API_DISPATCH = re.compile(API_ROOT + r"workflows/" + REVIEW_NAME + r"/dispatches/?\Z")
 API_CANCEL = re.compile(API_ROOT + r"runs/(\d+)/(?:force-)?cancel/?\Z")
 PR_FIELD = re.compile(r"(?:-[fF]=?|--(?:raw-)?field=)?(?:inputs\[)?pr[_-]number\]?=(\d+)\Z")
 

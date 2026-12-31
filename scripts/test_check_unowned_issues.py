@@ -120,7 +120,9 @@ for text in [None, "", "Not started yet.", "Work starts when someone takes it.",
              "> Do not start until Ezra says so.", "```\nOn hold\n```", "~~~\nOn hold\n~~~", "## On hold label",
              "Nothing here starts until CI is green.", "Do not start work without a claim comment.",
              "The issue is on hold no longer.", "Print an `on hold` line.", "The on_hold flag is set.",
-             "Do not start work until the vote-counting job is fixed."]:
+             "Do not start work until the vote-counting job is fixed.",
+             "Do not start until CI says all checks pass.", "Do not start without CI's signal.",
+             "    Status: on hold", "````\n```\nOn hold.\n```\n````"]:
     check(f"no written hold: {text!r}", cui.written_hold(text) == "")
 
 API = "https://api.github.com/repos/Morrison-Lab/sds/issues/"

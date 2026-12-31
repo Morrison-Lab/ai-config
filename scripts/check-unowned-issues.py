@@ -237,6 +237,12 @@ def gh(path: str) -> list:
         page += 1
 
 
+@functools.lru_cache(maxsize=None)
+def fetch_parent_comments(path: str) -> list:
+    """A parent's comments; cached for the same reason as `fetch_issue`."""
+    return gh(path)
+
+
 def load_repo(repo: str, include_p3: bool = False) -> list[dict]:
     issues = []
     rows = gh(f"repos/{ORG}/{repo}/issues?state=open")
@@ -257,7 +263,7 @@ def load_repo(repo: str, include_p3: bool = False) -> list[dict]:
         bodies = [c["body"] for c in comments]
         owned = refs > 0 or is_claimed(bodies)
         held = "" if owned else held_branch(events, datetime.now(timezone.utc))
-        hold = "" if owned else hold_on(row, bodies, fetch_issue, gh)
+        hold = "" if owned else hold_on(row, bodies, fetch_issue, fetch_parent_comments)
         issues.append({"repo": repo, "number": row["number"], "title": row["title"],
                        "labels": label_names, "created_at": row["created_at"],
                        "open_pr_refs": refs, "comments": bodies, "held_branch": held,

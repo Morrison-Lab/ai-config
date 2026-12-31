@@ -873,6 +873,13 @@
             "timeout": 10,
             "script": "no-unsplit-zsh-variable.py",
             "why": "ai-config#4199: on 2026-10-01 a session wrote `set -- $p` in zsh, which does not split a variable into words, so $2 was empty and two requests asked for the wrong thing. Denies `set -- $name`, and `for x in $name` over a value the command gives several words, only when the session's shell is zsh (memories/tools.md). ALLOW_ZSH_UNSPLIT=1 overrides. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-satisfied-waiter.py",
+            "timeout": 15,
+            "script": "no-satisfied-waiter.py",
+            "why": "ai-config#3880: on 2026-09-22 a session waited with `until grep -q Reviewed-Commit <transcript>`, the reviewer's own instructions in that file already matched, and the loop reported a verdict that did not exist. Runs the loop's grep once and denies when it matches already (memories/shell.md). ALLOW_SATISFIED_WAITER=1 overrides. Fails open."
           }
         ]
       },

@@ -693,7 +693,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unmeasured-clock-claim.py",
             "timeout": 10,
             "script": "no-unmeasured-clock-claim.py",
-            "why": "AGENTS.md 'Timestamp recaps in local time' -- warns when a reply states a Pacific clock time and no clock read appears since the previous message, so an extrapolated time is not reported as measured. A read whose output is only ever captured (`t=$(TZ=... date ...)` writing into a file) does not discharge it: the value never reaches the transcript, so the session could not have quoted it (ai-config#2991)."
+            "why": "AGENTS.md 'Timestamp recaps in local time' -- warns when a reply states a Pacific clock time and no clock read appears since the previous message, so an extrapolated time is not reported as measured. A read whose output is only ever captured (`t=$(TZ=... date ...)` writing into a file) does not discharge it: the value never reaches the transcript, so the session could not have quoted it (ai-config#2991). Also warns on a relative age ('46 minutes ago') when the turn read neither that age nor the event's timestamp; a clock read alone is only half of an age (ai-config#3455)."
           },
           {
             "type": "command",

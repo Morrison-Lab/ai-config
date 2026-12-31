@@ -33,8 +33,11 @@ transcript to read and a command's text does not say which content it checked.
 
 LIMITS: it reads HEAD, so a push of another branch by name is judged by HEAD.
 From a branch the server has, a first push of a new name passes when the
-command has another option (`--force`, `+src:dst`), several refspecs or another
-remote.
+command holds anything more: a second push, another option (`--force`,
+`+src:dst`), several refspecs or another remote. That is accepted on purpose
+(ai-config#7850): no parser can list every such command, denying them all would
+refuse ordinary later pushes such as `git push | tail`, and CI runs the same
+checks on what gets through.
 A push that only deletes a branch is judged by HEAD too. A run or a commit
 earlier in the push's own command has not happened when this hook reads the
 record. A run killed before its summary records no failure.

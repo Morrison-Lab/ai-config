@@ -119,6 +119,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
     for command in ("git push origin docs", "git push origin docs:docs"):
         check(f"{command!r} sends no new hook, so it passes", not denied(command, repo))
     git(repo, "switch", "-q", "second")
+    # Each names `feature`, which the server has. A hook that read the first
+    # name it finds would pass them all; the current branch, new here, decides.
     for command in ("git push origin second feature:feature",
                     "git push origin feature:feature second",
                     "git push origin feature:feature && git push origin second",

@@ -61,6 +61,7 @@ Read each review comment to its end, not only to its blocking list. A review tha
 
 - **Do:** copy every item (bullet, numbered point or prose sentence) under a review’s suggestions, notes or “consider” heading into the finding set, beside its blocking items.
 - **Do:** after you push the fixes, post a PR comment that opens with `Suggestions answered:` and says what you did with each suggestion. `scripts/check-pr-fully-clean.py` blocks on a Claude review’s suggestions until a later agent comment under a maintainer login opens that way. The summary of step 4 can be that comment when it opens with the line.
+- **Do:** answer each comment from the user in a reply that quotes a line of it (`> <their words>`), inside an inline thread too, and then says what you did. The merge gate counts a comment as answered only by a reply that quotes it ([\#5587](https://github.com/Morrison-Lab/ai-config/issues/5587)).
 - **Don’t:** fix a round’s blocking list and record only those fixes. On [lds#4317](https://github.com/Morrison-Lab/lds/pull/4317) that left five rounds of suggestions undispositioned until Ezra asked “have you ardi’d all the suggestions” (2026-12-26, [\#7600](https://github.com/Morrison-Lab/ai-config/issues/7600)).
 
 Bots often post the same finding twice — once inline and once in the summary comment. Collect the **union and dedupe** before numbering, so one issue doesn’t get two rows (or two conflicting dispositions). Then number 1..n; every number must end up with a row in the summary.

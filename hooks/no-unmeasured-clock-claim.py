@@ -355,9 +355,9 @@ def _age_was_read(claim, outputs, prompts):
     texts = prompts + [text for text, _ in outputs]
     if any(_age_key(age) == (amount, unit) for text in texts for age in RX_AGE.finditer(text)):
         return True
-    # A script may print the bare amount: "age: 46m". Only digits count, since
-    # "a day" and "an hour" are ordinary words in any output.
-    if claim.group("amount")[0].isdigit():
+    # A script may print the bare amount: "age: 46m". Only digits count in the
+    # output, since "a day" and "an hour" are ordinary words there.
+    if amount[0].isdigit():
         bare = re.compile(rf"(?<![\d.]){re.escape(amount)}\s*(?:{AGE_UNITS[unit]})\b", re.I)
         if any(bare.search(text) for text in texts):
             return True

@@ -451,6 +451,12 @@ CASES = [
     ([PROMPT, {"type": "user", "isMeta": True, "sourceToolUseID": "s1", "message": {"content": [
         {"type": "text", "text": "Example: claimed 46 minutes ago"}]}}, AGE], True,
      "#7856: an age quoted in a loaded skill does not support this one"),
+    ([PROMPT, *output("age: 1h"), say("The check ran an hour ago.")], False,
+     "#7856: a printed 1h supports an hour ago"),
+    ([PROMPT, *output("age: 2d"), say("It was opened two days ago.")], False,
+     "#7856: a printed 2d supports two days ago"),
+    ([PROMPT, *output("age: 3d"), say("It was opened two days ago.")], True,
+     "#7856: a printed 3d does not support two days ago"),
     ([PROMPT, *output("add the file, once a day"), say("It was opened a day ago.")], True,
      "#7856: ordinary words do not support 'a day ago'"),
     ([PROMPT, *output("an honest mistake, a main branch"), say("It was opened an hour ago.")],

@@ -9098,6 +9098,38 @@ def _ledger_token(token: str, here) -> bool:
     return _at(here, _names_ledger)(token)
 
 
+# One variable set to a plain value, and nothing run (`W=C:/x/y`). `PATH`, or
+# `path` in zsh, could change which `awk` runs.
+_ONLY_ASSIGNMENT = re.compile(r"""(?!PATH=|path=)[A-Za-z_]\w*=[\w./:~-]*""")
+# `awk`, then any `-F` or `-v` options with a plain or single-quoted value, then
+# the program: single-quoted, so the shell passes it on unchanged, and not
+# starting with `-`, which awk would read as an option. `[ \t]` and not `\s`,
+# since the shell keeps a carriage return inside a word.
+_PLAIN_AWK = re.compile(
+    r"""awk(?:[ \t]+-[Fv][ \t]*(?:'[^']+'|[\w.,:=/-]+))*[ \t]+'([^'-][^']*)'(?=[ \t]|$)""")
+
+
+def _awk_program(segment: str):
+    """The program of a `_PLAIN_AWK` call that holds no `system`, `|` or `@`, or None.
+
+    Without those three, an awk program cannot start another command.
+    """
+    m = _PLAIN_AWK.match(segment)
+    return m.group(1) if m and not re.search(r"system|[|@]", m.group(1)) else None
+
+
+def _tilde_is_awk_match(walk: list, body: str) -> bool:
+    """Whether a lone `~` in an awk program here is only awk's match operator (ai-config#6932).
+
+    Every segment must be an assignment, a plain read or an `_awk_program`, with
+    no substitution, so no segment the split finds can run the program's text.
+    """
+    return not _SUBSTITUTION.search(body) and all(
+        _ONLY_ASSIGNMENT.fullmatch(seg) or _awk_program(seg) is not None
+        or _is_plain_read(seg, words, lambda p: False)
+        for seg, words, _ in walk)
+
+
 def _protected_problem(walk: list, is_transcript, body: str = ""):
     """("transcript" | "ledger", segment) for a command that names a transcript or
     the ledger, directly or relative to a `cd`, and is not entirely plain reads.
@@ -9111,9 +9143,11 @@ def _protected_problem(walk: list, is_transcript, body: str = ""):
     target, or relative to the working directory a `cd` left.
     """
     named = None
+    awk_match = _tilde_is_awk_match(walk, body)
     for seg, words, here in walk:
+        program = _awk_program(seg) if awk_match else None
         tokens = [t for w in _argument_words(seg) + _redirect_targets(seg)
-                  for t in _ARG_PATH_TOKEN.findall(w)]
+                  for t in _ARG_PATH_TOKEN.findall(w) if not (w == program and t == "~")]
         # A path glued to a short option (`sort -o/abs`, `cp -t~/x`) counts from its first / ~ or $.
         tokens += [t[m.start():] for t in tokens if t.startswith("-")
                    for m in [re.search(r"[/~$]", t)] if m]

@@ -474,6 +474,10 @@ jobs:
         run: python3 scripts/test_transcript_meta.py
       - name: Test reading the current pull request body
         run: python3 scripts/test_pr_body.py
+      - name: Run CI-run library tests
+        # ai-config#7907: hooks/_live.py skips the hooks that only ask about the
+        # agent's own conduct in an Actions run, whose reply is posted.
+        run: python3 scripts/test_ci_run.py
       - name: Run session-pause library tests
         # ai-config#3911: scripts/lib/session_pause.py reads a pause from the
         # transcript, and agent_notice.stop_notice never blocks while paused.

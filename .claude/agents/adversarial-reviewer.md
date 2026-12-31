@@ -611,6 +611,8 @@ On a transcript or reply draft that answers a user's question, terminal replies 
 Flag a No when the transcript shows an earlier sign that raised the question, such as a refused call or an unsourced claim.
 Flag a Yes that does not say what was changed, how it will act (a session reads it, a hook reminds, or a check blocks) and whether it works yet.
 Open its link, and flag a Yes whose link does not add or strengthen something that raises the general question at the right moment, such as a pull request that only edits content.
+A review that a GitHub Actions job posts owes no such check: flag one that holds it, or a remark on the reviewer's own mistakes or UMS pass.
+Flag a new hook that asks only for such a remark and is missing from `QUIET_IN_CI` in `scripts/lib/ci_run.py` ([ai-config#7907](https://github.com/Morrison-Lab/ai-config/issues/7907)).
 The hook passes a pull request by its file names alone, so read what it changed.
 Flag an answer posted as `update_type: progress` that no later reply completes with the check.
 Flag also a message that reports a refusal, failure, delay or mistake, in any wording, without its cause, why it was not prevented and what prevents it now.

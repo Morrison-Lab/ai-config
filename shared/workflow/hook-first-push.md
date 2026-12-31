@@ -37,6 +37,8 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
   The suites run in parallel, and a copy fails when another process renames a `.pyc` file under it ([#7865](https://github.com/Morrison-Lab/ai-config/issues/7865)).
   `scripts/check-copytree-pycache.py` fails a call without it.
 - **Do:** block a Stop through `stop_notice` in `scripts/lib/agent_notice.py`, which blocks once per turn, keeps the temp sentinel out of the project, and shows the user the message.
+- **Do:** add a hook to `QUIET_IN_CI` in `scripts/lib/ci_run.py` when all it asks for is a remark about the agent's own mistakes or learnings.
+  Such a hook also runs in gha's review jobs, where the prompt is the workflow's template and the remark is posted on the pull request ([#7907](https://github.com/Morrison-Lab/ai-config/issues/7907)).
 - **Do:** run `python3 scripts/check-ascii-punctuation.py <hook>` too.
   Write a curly quote in a regex as the escape `\u201c`, which `re` reads inside a raw string.
   [#5686](https://github.com/Morrison-Lab/ai-config/pull/5686) went red on its first push because the glyph itself landed in the file (2026-11-15).
@@ -50,6 +52,7 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
   A Write or Edit call can turn it into the glyph, so print the line back with `cat -A`.
 - **Don't:** assert a block by searching stdout for the word, or take state from `tool_use` blocks alone.
 - **Don't:** keep a block-once marker beside the transcript.
+- **Don't:** list a hook in `QUIET_IN_CI` that checks whether the reply is true, or that refuses a command.
 
 Read the nearest sibling hook before writing the new one, since the reviewer will compare them.
 

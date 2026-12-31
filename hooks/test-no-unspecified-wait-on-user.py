@@ -43,6 +43,66 @@ CASES = [
     ("The PR is waiting on CI.", False, "waiting on something else passes"),
     ("Done.\n\nIt is waiting on you.\n\nType `merge x#1` elsewhere.", True,
      "an action in another paragraph does not count"),
+    # ai-config#6491
+    ("Waiting on you to answer\nwhether to split the page.", False,
+     "a line break inside the action passes"),
+    ("Waiting on you to answer which model we should use.", False, "a 'which' question passes"),
+    ("Waiting on you to answer: should we split this page?", False, "a question after a colon passes"),
+    ("Waiting on you to answer: the split.", True, "'answer:' with no question is no action"),
+    ("Waiting on you: check the Home page and say whether the layout is right.", False,
+     "a page named by its title passes"),
+    ("The thread is waiting on CI, not on you.", False, "a negation inside the phrase passes"),
+    ("No threads are waiting on you.", False, "a negative subject passes"),
+    ("Nothing in this project is waiting on you.", False, "a longer negative subject passes"),
+    ("It is not waiting on CI, it is waiting on you.", True,
+     "a negated wait does not excuse a second one"),
+    ("The checks are not done, waiting on you.", True, "a negation in another clause does not count"),
+    ("There is no preview yet, so it is waiting on you.", True, "'no' before a comma does not count"),
+    ("There is no preview so it is waiting on you.", True, "'no' before 'so' does not count"),
+    ("Waiting on you: type this here:\n```\nmerge mds#960\n```", False,
+     "a fenced line after a typing request passes"),
+    ("Waiting on you: type this here:\n\n~~~\nmerge mds#960\n~~~", False,
+     "a blank line before the fence passes"),
+    ("Waiting on you to type `merge mds#960`.", False, "an inline line to type passes"),
+    ("Waiting on you.\n```\ntype this\n```", True, "a typing verb inside the fence is code"),
+    ("Waiting on you; the decision card has not been created yet.", True,
+     "a mention of a card is no action"),
+    ("Waiting on your answer to the decision card.", False, "answering a card passes"),
+    ("Both PRs are waiting on you:\n- mds#960: type the merge word in its thread.\n"
+     "- pds#569: clean.", True, "each listed PR needs its own action"),
+    ("Both PRs are waiting on you:\n- mds#960: type the merge word in its thread.\n"
+     "- pds#569: tap the option on its card.", False, "a list with an action per PR passes"),
+    ("This is waiting on you:\n- Type `merge mds#960` in its thread.\n- Press Enter.", False,
+     "bullets that name no PR are steps of one action"),
+    ("Waiting on you: type `merge mds#960`.\n\nAlso done:\n- pds#569: merged.\n- rme#12: merged.",
+     False, "a later list under another lead-in passes"),
+    ("Waiting on your merge word:\n- mds#960\n- pds#569", False,
+     "an action in the lead-in covers every item"),
+    ("Both are waiting on you to answer the decision card:\n- mds#960\n- pds#569", False,
+     "a card in the lead-in covers every item"),
+    ("CI is green with no findings. Waiting on you.", True, "'no' in another sentence does not count"),
+    ("No blockers - waiting on you.", True, "'no' before a dash does not count"),
+    ("There are no blockers other than waiting on you.", True, "'no ... other than' does not count"),
+    ("**Nothing** is waiting on you.", False, "a negative subject in bold passes"),
+    ("None of the follow-up PRs is waiting on you.", False, "a hyphen inside a word is no dash"),
+    ("The return type is `str` now, waiting on you.", True, "the noun 'type' is no action"),
+    ("Waiting on you: the **type** is `str`.", True, "the noun in bold is no action"),
+    ("Waiting on you: **type** `merge mds#960`.", False, "the verb in bold is an action"),
+    ("The PR is not merged and waiting on you.", True, "a negation ends at 'and'"),
+    ("No PRs or issues are waiting on you.", False, "a negation reaches past 'or'"),
+    ("Waiting on you to review the page.", True, "'the page' names no page"),
+    ("Waiting on you: see the decision card above.", False, "'see the decision card' passes"),
+]
+RELAY_CASES = [
+    ("I am waiting on you for the CI results.", False, "'you' in a relay is the other agent"),
+    ("The PR is waiting on Ezra.", True, "a relay that names Ezra is denied"),
+    ("The PR is awaiting Ezra's review.", True, "'awaiting Ezra's' in a relay is denied"),
+    ("The PR is waiting on Ezra to answer the decision card.", False, "a relay with an action passes"),
+    ("Ezra, the PR is waiting on you.", True, "a relay that speaks to Ezra is denied"),
+    ("Ezra, please take a look.\n\nThe PR is waiting on you.", True,
+     "a relay that opens by speaking to Ezra is denied in a later paragraph"),
+    ("Ezra, 2026-12-04, asked for it. I am waiting on you for the CI results.", False,
+     "a citation of Ezra does not speak to him"),
 ]
 
 
@@ -58,6 +118,11 @@ def main():
         if run(text) != want:
             bad += 1
             print(f"FAIL: {label} (wanted deny={want})")
+    for relay in ("message_thread", "message_coordinator"):
+        for text, want, label in RELAY_CASES:
+            if run(text, tool=f"mcp__hearthbot__{relay}") != want:
+                bad += 1
+                print(f"FAIL: {relay}: {label} (wanted deny={want})")
     if run("Waiting on you.", tool="Bash"):
         bad += 1
         print("FAIL: a non-hearthbot tool passes")

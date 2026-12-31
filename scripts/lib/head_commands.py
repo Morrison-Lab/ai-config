@@ -66,7 +66,8 @@ SSH_OPTS_WITH_ARG = set("BbcDEeFIiJLlmOoPpQRSWw")
 OPERATORS = "();|&<>\n"
 # What `_heredoc_free` leaves of a heredoc, in quoted text too. A second pass
 # would read the word after it as a delimiter and drop the commands that follow.
-LEFTOVER = " << "
+# A `<<` with no word to read, as in the code `1 << (n)`, was there from the start.
+LEFTOVER = re.compile(r""" << (?=[ \t]*['"]?[^\s'"<>&|;()`$])""")
 MASK = {ord(c): 0xE000 + n for n, c in enumerate(OPERATORS)}
 UNMASK = {private: ord_c for ord_c, private in MASK.items()}
 
@@ -129,7 +130,7 @@ def normalize(command):
         elif char == "'" and not quoted:
             end = text.find("'", i + 1)
             end = len(text) if end < 0 else end + 1
-            out.append(text[i:end].replace(LEFTOVER, " ").translate(MASK))
+            out.append(LEFTOVER.sub(" ", text[i:end]).translate(MASK))
             i = end
         elif text.startswith("$((", i):
             i = replace(_closing(text, i + 2), i + 3, "0")
@@ -144,9 +145,9 @@ def normalize(command):
             inner.append(text[i + 1:end])
             out.append("X")
             i = end + 1
-        elif quoted and text.startswith(LEFTOVER, i):
+        elif quoted and (match := LEFTOVER.match(text, i)):
             out.append(" ")
-            i += len(LEFTOVER)
+            i = match.end()
         elif quoted:
             out.append(char.translate(MASK))
             i += 1

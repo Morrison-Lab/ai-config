@@ -2473,8 +2473,8 @@ def check_section_links(pr) -> Tuple[bool, List[str]]:
     The links are derived from the diff and the head's source by
     scripts/lib/section_links.py, which reads the PR through REST on its own:
     a --from-json payload carries neither the patches nor the source tree.
-    A failure to derive them blocks rather than passes, since a merge gate
-    that cannot read its input has not checked it (fail-fast.md).
+    A failure to derive them exits 2, since a gate that cannot read its input
+    has not checked it and has no verdict on the PR (fail-fast.md, ai-config#7931).
     """
     repo = getattr(pr, "repo", "") or ""
     if not section_links.is_notes_repo(repo):
@@ -2483,10 +2483,9 @@ def check_section_links(pr) -> Tuple[bool, List[str]]:
     try:
         reqs, gaps, _notes, site, exempt = section_links.check_pr(repo, number)
     except section_links.SectionLinksError as exc:
-        return False, [
-            f"Preview section links could not be derived ({exc}); run "
+        die(f"Preview section links could not be derived ({exc}); run "
             f"`python3 scripts/check-pr-section-links.py {number} -R {repo}` "
-            "(ai-config#6291)"]
+            "(ai-config#6291)")
     if not gaps:
         print(f"✓ {len(reqs)} changed preview section(s) linked in the description.")
         return True, []
@@ -2508,7 +2507,7 @@ def check_preview_deployed(pr) -> Tuple[bool, List[str]]:
     or whose paths filter skips the diff, passes as exempt. The state is read
     through REST by scripts/lib/preview_deploy.py, or in --from-json mode from
     the payload's preview_deploy key, which build-pr-payload.py records with
-    the same module; a failed read blocks (fail-fast.md).
+    the same module; a failed read exits 2 (fail-fast.md, ai-config#7931).
     """
     repo = getattr(pr, "repo", "") or ""
     number = str(getattr(pr, "pr_num", "") or "")
@@ -2532,9 +2531,8 @@ def check_preview_deployed(pr) -> Tuple[bool, List[str]]:
         # describe the same commit even if a push lands in between.
         result = preview_deploy.check(repo, number, head=getattr(pr, "head_sha", None) or None)
     except (preview_deploy.PreviewError, AttributeError, KeyError, TypeError, ValueError) as exc:
-        return False, [
-            f"Preview deploy state could not be read ({exc}); run "
-            f"`python3 scripts/check-preview-deployed.py {number} -R {repo}` (ai-config#6603)"]
+        die(f"Preview deploy state could not be read ({exc}); run "
+            f"`python3 scripts/check-preview-deployed.py {number} -R {repo}` (ai-config#6603)")
     print(result.stamp())
     if result.status != "missing":
         return True, []

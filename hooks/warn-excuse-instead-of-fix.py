@@ -139,7 +139,8 @@ def settled(text: str) -> bool:
 # What answers DEFERRED_PR. The awaited merge is its excuse, and a fix or an issue
 # beside it is about something else, so `settled` does not apply.
 REASON_TO_WAIT = re.compile(r"\b(?:because|since)\b|\b(?:refused|denied)\b", re.I)
-STACKED = re.compile(r"\bstack(?:ed|ing)?\s+(?:it\s+|them\s+)?on\b", re.I)
+# Any form of the word counts, rather than a list of the phrases around it.
+STACKED = re.compile(r"\bstack(?:s|ed|ing)?\b", re.I)
 # Narrower than NEGATED: "will be stacked on" is a plan, not a denial.
 NOT_STACKED = re.compile(r"\b(?:no|not|never|nothing|none|cannot)\b|n't\b", re.I)
 

@@ -146,7 +146,9 @@ class Silent(unittest.TestCase):
                          "I can't stack it, since I may push to one branch only.",
                          "GitHub refused the stacked one.",
                          "The next one is stacked on it already.",
-                         "Until then it will be stacked on #12."):
+                         "Until then it will be stacked on #12.",
+                         "I stacked this PR onto #12.",
+                         "Both go in one stack."):
                 with self.subTest(text=text, tail=tail):
                     self.assertEqual([], excuse_hook.excuses(f"{text} {tail}"))
 

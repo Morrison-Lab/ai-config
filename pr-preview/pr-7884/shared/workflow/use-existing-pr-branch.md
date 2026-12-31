@@ -173,11 +173,10 @@ If you've already pushed a bloated diff, the same fix applies retroactively: reb
 
 **A stacked PR reaches that bloated state with no push of yours at all, and it announces itself as a merge conflict.**
 The preventable half of this sits on the other party, in
-[`batch-merge-and-resolve`](batch-merge-and-resolve.md)'s "A stacked PR is the
-one conflict that intersection cannot attribute" section --- run
+[`batch-merge-and-resolve`](batch-merge-and-resolve.md)'s "Look for stacked
+PRs before the merge, not after" section --- run
 `gh pr list --base <branch>` before merging *anything*, since a plain squash
-orphans a dependent with no deletion or rename for an attribution sweep to
-find.
+orphans a dependent.
 This section is what the dependent's own session does once that did not
 happen.
 The rule above is written around an action you take: you add commits to a stale branch, so the check fires when you are about to commit.

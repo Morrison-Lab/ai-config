@@ -36,8 +36,8 @@ gate.
   --heads origin`, the sixth surviving only because an open PR still used it).
   So run the base query before **any** merge.
   [`shared/workflow/batch-merge-and-resolve.md`](../shared/workflow/batch-merge-and-resolve.md)'s
-  "A stacked PR is the one conflict that intersection cannot attribute" section
-  carries the derivation and the attribution rule.
+  "Look for stacked PRs before the merge, not after" section
+  carries the derivation.
 - **Recovery when it happens anyway:** the *head* branch of the closed PR
   usually still exists (only the deleted *base* branch is gone) ---
   `gh pr reopen` fails once the base is gone, so instead open a **new** PR

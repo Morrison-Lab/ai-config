@@ -18,21 +18,27 @@ def _text(output):
     return output.decode("utf-8", "replace") if isinstance(output, bytes) else output
 
 
-def add_output_to_message(kind):
-    """Make the message of each `kind` error end with what its command printed."""
-    plain = kind.__str__
+def add_output_note(kind):
+    """Attach what a command printed to each `kind` error, as a note.
 
-    def message(exc):
-        parts = [f"\nThe command's {name}:\n{_text(output).rstrip()}"
-                 for name, output in (("stdout", exc.stdout), ("stderr", exc.stderr)) if output]
-        return plain(exc) + "".join(parts)
+    A traceback prints an error's notes, and str() leaves them out, so a hook
+    that a suite imports still reads the message it reads in real use.
+    Notes need Python 3.11; an older one shows no output.
+    """
+    plain = kind.__init__
 
-    kind.__str__ = message
+    def init(exc, *args, **kwargs):
+        plain(exc, *args, **kwargs)
+        for name, output in (("stdout", exc.stdout), ("stderr", exc.stderr)):
+            if output and hasattr(exc, "add_note"):
+                exc.add_note(f"The command's {name}:\n{_text(output).rstrip()}")
+
+    kind.__init__ = init
 
 
 if __name__ == "__main__":
-    add_output_to_message(subprocess.CalledProcessError)
-    add_output_to_message(subprocess.TimeoutExpired)
+    add_output_note(subprocess.CalledProcessError)
+    add_output_note(subprocess.TimeoutExpired)
     del sys.argv[0]
     sys.path[0] = os.path.dirname(os.path.abspath(sys.argv[0]))
     runpy.run_path(sys.argv[0], run_name="__main__")

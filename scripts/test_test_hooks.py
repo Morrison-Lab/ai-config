@@ -167,7 +167,8 @@ class T(unittest.TestCase):
         failing()
 unittest.main(argv=sys.argv[:1])
 """
-SAME_AS_DIRECT = """import os, sys
+SAME_AS_DIRECT = """import os, subprocess, sys
+assert "disk" not in str(subprocess.CalledProcessError(1, "x", None, "disk"))
 assert __name__ == "__main__" and sys.modules["__main__"].__file__ == __file__
 assert sys.argv[0] == __file__ and len(sys.argv) == 2, sys.argv
 assert sys.path[0] == os.path.dirname(__file__), sys.path
@@ -185,7 +186,7 @@ with tempfile.TemporaryDirectory(prefix="hook-runner-") as tmp:
               and "The command's stdout:\nsome progress\n" in stderr, repr(stderr))
     same_test, same_subj = _write_pair(Path(tmp), "same", SAME_AS_DIRECT)
     rc, stdout, stderr = _capture(lambda: th.run_one_suite(same_test, same_subj, timeout=30))
-    check("a suite sees the name, arguments and import path of a direct run",
+    check("a suite sees the name, arguments, import path and error messages of a direct run",
           rc == 0, stdout + stderr)
 
 

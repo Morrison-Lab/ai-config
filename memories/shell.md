@@ -22,6 +22,17 @@ Recurrence, 2026-10-03 (an ardia sweep): `pkill -f run_validate.py; ...` matched
 - **Do:** run `pkill` in its own call, or use a pattern the calling command line does not contain, such as `pkill -f '[r]un_validate'`.
 - **Don't:** chain `pkill` with other work in one call using a literal pattern taken from that same line.
 
+### A waiter's condition must be false when it starts
+
+A loop such as `until grep -q "Reviewed-Commit" "$transcript"; do sleep 10; done` ends at once when the text is there already, and its end then reads as "the work finished".
+On 2026-09-22 the reviewer's own instructions, which sit in its transcript, held those words, so a session reported a verdict that nobody had written ([ai-config#3880](https://github.com/Morrison-Lab/ai-config/issues/3880)).
+
+- **Do:** run the condition once before the wait and see it fail, then wait for something only the finished job writes, such as a marker file.
+- **Don't:** wait for a word that the job's prompt, its command line or an earlier run can also put in the file.
+
+`hooks/no-satisfied-waiter.py` runs the loop's `grep` and denies a wait that is over before it starts.
+It reads only a plain `grep` on a named file, so check `[ -f marker ]` and pipes yourself.
+
 ### Robust remedies
 
 - **Poll a done-marker file**:

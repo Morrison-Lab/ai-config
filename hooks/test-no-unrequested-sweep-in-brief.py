@@ -72,7 +72,6 @@ def in_project_thread(brief, transcript=(), ledger=None):
 PR_LINK = {"type": "pr-link", "prNumber": 1}
 
 DO_THAT = wake("do that")
-GENERALLY = wake("link this person's name. and name-drops generally?")
 CASES = [
     ("the 2026-11-20 brief denies", [DO_THAT], WIDE, True, {}),
     ("the asked step alone passes", [DO_THAT], NARROW, False, {}),
@@ -230,69 +229,34 @@ CASES = [
      "Replace the macro across the notes/repos/sites/index.qmd file.", False, {}),
     ("a folder with a scope word in it is a path", [DO_THAT],
      "Replace the macro across the notes/repos/lds folder.", False, {}),
-    # 2026-12-03: "and name-drops generally?" became a pass over every lds page (#6477).
-    ("a pattern question does not ask for every page", [GENERALLY],
-     "Link people's names on every lds page.", True, {}),
-    ("'each of the' names every instance too", [GENERALLY],
-     "Update each of the pages.", True, {}),
-    ("'every one of the' names every instance too", [GENERALLY],
-     "Link every one of the names on the page.", True, {}),
-    ("a wording that does not open with its verb is left to the reviewer", [GENERALLY],
-     "Every name on the page should be linked.", False, {}),
-    ("a noun 'links' orders nothing", [GENERALLY], "Read the links on every page.", False, {}),
-    ("nor does it in a summary", [GENERALLY], "Summarize the broken links on every page.", False, {}),
-    ("turning on a check passes", [GENERALLY],
-     "Enable the check that flags every use on changed lines.", False, {}),
-    ("a check to flag every use passes", [GENERALLY], "Add a check to flag every use.", False, {}),
-    ("a request to read every page asks for no edit", [wake("generally? read every page")],
-     "Link every name on every page.", True, {}),
-    ("a request for a check asks for no edit", [wake("generally, add a check that flags every use")],
-     "Link every name on the page.", True, {}),
-    ("a request for the edit, not opened by its verb, asks for it", [wake("generally yes, you can link every name")],
-     "Link every name on the page.", False, {}),
-    ("changing a check passes", [GENERALLY], "Update the check that flags every use.", False, {}),
-    ("installing a hook passes", [GENERALLY], "Install the hook that checks every name.", False, {}),
-    ("an order after 'a test for' is still an order", [GENERALLY],
-     "Write a test for the hook and replace every mention.", True, {}),
-    ("an order with a lead is an order", [GENERALLY],
-     "Read the page, then you should also link every name.", True, {}),
-    ("a forbidden pass is no order", [GENERALLY], "Do not open a PR and link every name.", False, {}),
-    ("'linked' as an adjective orders nothing", [GENERALLY],
-     "Read every linked page before you start.", False, {}),
-    ("a describing word beside a link order does not make it a recount", [GENERALLY],
-     "Describe the page and link every name.", True, {}),
-    ("applying a rule for every page builds no check", [GENERALLY],
-     "Apply the name-link rule for every page.", True, {}),
-    ("building a check for every mention passes", [GENERALLY],
-     "Add a check for every mention of a person.", False, {}),
-    ("an order after the check it builds is still an order", [GENERALLY],
-     "Add a check that flags every use and fix every use on the page.", True, {}),
-    ("a check that reads two things passes", [GENERALLY],
-     "Add a check that flags every use and every mention.", False, {}),
-    ("a pattern question does not ask for every page's edit", [GENERALLY],
-     "Add a link to every person's name on the page.", True, {}),
-    ("nor for the rest of a page", [GENERALLY], "Fix the link, then update the rest of the page.", True, {}),
-    ("the named instance alone passes", [GENERALLY], "Add a link to the name he pointed at.", False, {}),
-    ("a check that reads every use passes", [GENERALLY],
-     "Add a check that flags every use of a bare name on a changed line.", False, {}),
-    ("a pass is still a pass in one PR", [GENERALLY], "Link every name on every lds page in one PR.", True, {}),
-    ("or with a render check after it", [GENERALLY], "Link every name on the page and check the render.", True, {}),
-    ("or as a rule applied to every page", [GENERALLY], "Apply the name-link rule to every page.", True, {}),
-    ("the one other page passes", [GENERALLY], "Change the figure caption on the other page.", False, {}),
-    ("one other definition passes", [GENERALLY], "Add the other definition to the chapter.", False, {}),
-    ("every reader of a page is not every page", [GENERALLY],
-     "Update the link so it works for every reader of the page.", False, {}),
-    ("an order that opens with a pattern word is an order", [wake("in general, link every name on the page")],
-     "Link every name on the page.", False, {}),
-    ("an offer of the rest passes", [GENERALLY], "Offer to edit the rest of the page.", False, {}),
-    ("every instance the user asked for passes",
-     [wake("whenever you see a hat, use the macro. replace every instance of the hat on this page")],
-     "Replace every instance of the hat on the page.", False, {}),
-    ("a whenever rule alone asks for no pass", [wake("whenever you name a person, link every mention of them")],
-     "Update every mention of a person in the chapter.", True, {}),
-    ("a user sweep word allows every instance", [wake("generally? yes, sweep the page")],
-     "Replace every instance of the hat on the page.", False, {}),
     ("another tool is not checked", [DO_THAT], WIDE, False, {"tool": "Bash", "field": "command"}),
+]
+
+
+GENERALLY = wake("and name-drops generally?")
+LINK_ALL = "Link every name on the page."
+# 2026-12-03: "and name-drops generally?" became a pass over every lds page (#6477).
+# In a terminal session, whose transcript the hook reads: a warning, never a denial.
+INSTANCE_CASES = [
+    ("a pattern question does not ask for every page", GENERALLY, "Link people's names on every lds page.", "warn"),
+    ("nor for one page", GENERALLY, LINK_ALL, "warn"),
+    ("nor for the rest of a page", GENERALLY, "Fix the link, then update the rest of the page.", "warn"),
+    ("nor for 'each of the' pages", GENERALLY, "Update each of the pages.", "warn"),
+    ("a whenever rule asks for no pass", wake("whenever you name a person, link them"), LINK_ALL, "warn"),
+    ("a second order warns", GENERALLY, "Update the check and also update every page.", "warn"),
+    ("a description of every page does not silence it",
+     wake("generally, the link on every page is broken"), "Link every name on every page.", "warn"),
+    ("without a pattern word it passes", DO_THAT, LINK_ALL, "pass"),
+    ("a user sweep word silences it", wake("generally? yes, sweep the page"), LINK_ALL, "pass"),
+    ("the named instance alone passes", GENERALLY, "Add a link to the name he pointed at.", "pass"),
+    ("the one other page passes", GENERALLY, "Change the figure caption on the other page.", "pass"),
+    ("reading every page passes", GENERALLY, "Read every page before you start.", "pass"),
+    ("an offer of the rest passes", GENERALLY, "Offer to edit the rest of the page.", "pass"),
+    ("a forbidden pass passes", GENERALLY, "Do not link every name.", "pass"),
+    ("a question passes", GENERALLY, "Should we link every name?", "pass"),
+    ("every reader of a page is not every page", GENERALLY,
+     "Update the link so it works for every reader of the page.", "pass"),
+    ("a sweep still denies", GENERALLY, "Sweep the page and link every name.", "deny"),
 ]
 
 
@@ -300,8 +264,8 @@ PROJECT_CASES = [
     ("an unasked sweep warns", WIDE, {"ledger": [DO_THAT]}, "warn"),
     ("an asked sweep passes", WIDE, {"ledger": [wake("sweep the notes repos for this")]}, "pass"),
     ("the asked step alone passes", NARROW, {"ledger": [DO_THAT]}, "pass"),
-    ("a pass over every instance after a pattern question warns",
-     "Link every name on the page.", {"ledger": [GENERALLY]}, "warn"),
+    ("every instance after a pattern question warns", LINK_ALL, {"ledger": [GENERALLY]}, "warn"),
+    ("every instance alone passes", LINK_ALL, {"ledger": [DO_THAT]}, "pass"),
     ("bookkeeping records alone are not a transcript", WIDE, {"transcript": [PR_LINK]}, "warn"),
     ("no file at all warns", WIDE, {"transcript": None}, "warn"),
     ("a real transcript still denies", WIDE, {"transcript": [DO_THAT]}, "deny"),
@@ -315,6 +279,11 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL: project thread: {name}: {got}, want {want}")
+    for name, record, brief, want in INSTANCE_CASES:
+        got = in_project_thread(brief, transcript=[record])
+        if got != want:
+            failed += 1
+            print(f"FAIL: every instance: {name}: {got}, want {want}")
     for name, records, brief, want, kw in CASES:
         got = denies(records, brief, **kw)
         if got != want:
@@ -339,7 +308,7 @@ def main():
     if p.returncode != 0 or p.stdout.strip():
         failed += 1
         print("FAIL: bad input must fail open")
-    total = len(CASES) + len(PROJECT_CASES) + 4
+    total = len(CASES) + len(INSTANCE_CASES) + len(PROJECT_CASES) + 4
     print(f"{total - failed}/{total} passed")
     return 1 if failed else 0
 

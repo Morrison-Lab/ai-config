@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse (post_message) and UserPromptSubmit: notice a reply that repeats itself.
+"""PreToolUse (post_message), UserPromptSubmit and Stop: notice a reply that repeats itself.
 
 ai-config#3883: a thread asked a question, the user went away, and the thread posted
 the same unanswered question four times in 78 minutes in slightly different words.
@@ -20,6 +20,15 @@ directory, because a cloud thread's transcript holds no replies to read (#6772).
 A UserPromptSubmit whose text holds a person's own message clears it. A post that
 another hook then denies is recorded too, so its corrected resend is compared as well:
 the record drops an entry that the resend matches almost whole (RESEND_SHARE).
+
+ai-config#4445 is the same mistake outside a project thread: a session answered about
+25 notices that a background agent was still running, each with the full status recap.
+There the reply is the turn's last text, so the `Stop` event records it, in a record of
+its own. When a background notice arrives as the prompt and the last two
+final replies repeat each other, the hook asks for one line. The reminder comes before
+the third reply is written, since a warning at `Stop` comes after the user has read it.
+Any other prompt clears that record. The hook does not judge whether the notice itself
+brings news, so the reminder says to report news if there is any.
 
 The run length and share were set from the issue's own example and from a thread's real
 replies (test-remind-repeated-reply.py). A question asked again in wholly new words is
@@ -49,6 +58,17 @@ KEEP = 20
 URL = re.compile(r"\]\([^)\s]*\)|https?://\S+")
 WORD = re.compile(r"[a-z0-9#']+")
 PERSON = re.compile(r"<message\b[^>]*\bfrom=\"human\"[^>]*\btrust=\"principal\"|<cited author=\"user\">")
+
+# A notice comes bare, or after a banner saying that no person wrote it (seen 2026-12-31).
+NOTICE = ("<task-notification", "[SYSTEM NOTIFICATION")
+FINAL = "-final"  # added to the session's name for the record of final replies
+
+NOTICE_MESSAGE = (
+    "Your last two replies repeat each other, and this prompt is a background notice, not "
+    "the user (ai-config#4445). If the notice brings a result, a failure or a decision, say "
+    "just that. If nothing changed, answer in one line, with no status table, no question "
+    "asked again and no list of what is still open."
+)
 
 MESSAGE = (
     "This reply repeats one you already sent, and the user has not written since "
@@ -104,26 +124,46 @@ def check(session, text):
     return MESSAGE.format(count=len(earlier))
 
 
+def on_prompt(session, prompt):
+    """Clear the records that this prompt ends; the reminder to add, or None."""
+    if PERSON.search(prompt):
+        _save(session, [])
+    if not prompt.lstrip().startswith(NOTICE):
+        _save(session + FINAL, [])
+        return None
+    last = _load(session + FINAL)[-2:]
+    return NOTICE_MESSAGE if len(last) == 2 and share(*reversed(last)) >= REPEAT_SHARE else None
+
+
+def respond(payload):
+    """Act on one event; the reminder to add, or None."""
+    session, event = str(payload.get("session_id") or ""), payload.get("hook_event_name")
+    if not session:
+        return None
+    if event == "UserPromptSubmit":
+        return on_prompt(session, str(payload.get("prompt") or ""))
+    if event == "Stop":
+        text = payload.get("last_assistant_message")
+        if isinstance(text, str) and not payload.get("stop_hook_active"):
+            _save(session + FINAL, _load(session + FINAL) + [text])
+        return None
+    text = (payload.get("tool_input") or {}).get("text")
+    return check(session, text) if isinstance(text, str) else None
+
+
 def main():
     if os.environ.get("AI_CONFIG_NO_REPEATED_REPLY_REMINDER") == "1":
         return 0
     try:
         payload = json.load(sys.stdin)
-        session = str(payload.get("session_id") or "")
-        if not session:
-            return 0
-        if payload.get("hook_event_name") == "UserPromptSubmit":
-            if PERSON.search(str(payload.get("prompt") or "")):
-                _save(session, [])
-            return 0
-        text = (payload.get("tool_input") or {}).get("text")
-        note = check(session, text) if isinstance(text, str) else None
+        note = respond(payload)
     except (OSError, ValueError, AttributeError) as exc:
         print(f"{NAME}: {exc}; not checking", file=sys.stderr)
         return 0
     if note:
         print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": "PreToolUse", "additionalContext": f"{NAME}: {note}"}}))
+            "hookEventName": payload.get("hook_event_name") or "PreToolUse",
+            "additionalContext": f"{NAME}: {note}"}}))
     return 0
 
 

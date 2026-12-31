@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for remind-repeated-reply.py (ai-config#3883)."""
+"""Tests for remind-repeated-reply.py (ai-config#3883, ai-config#4445)."""
 import json
 import os
 import subprocess
@@ -30,6 +30,14 @@ RESULTS = [
     "to P3, and 570 stay at P2. The result for each issue is in the attached file.",
 ]
 PERSON = '<wake reason="mention"><message trigger="true" from="human" trust="principal">hi</message></wake>'
+NOTICE = ("<task-notification><task-id>a1</task-id><status>running</status>"
+          "<summary>still running; the result may be interim</summary></task-notification>")
+RECAPS = [
+    "Wave 6: 3 of 8 pull requests are merged and 5 agents are still running. "
+    "Should I merge the parser change before the map change? Not a clean stopping point.",
+    "Wave 6 status: 3 of 8 pull requests are merged and 5 agents are still running. "
+    "Should I merge the parser change before the map change? Work remains queued.",
+]
 BOT = '<wake reason="pr"><message from="bot" trust="relay">checks passed</message></wake>'
 
 
@@ -96,6 +104,51 @@ class RepeatedReply(unittest.TestCase):
         for text in (f"First[a]{link} one two three four five six seven", RESULTS[1]):
             self.post(text)
         self.assertEqual(self.post(f"Other[a]{link} eight nine ten red blue green pink"), "")
+
+    def stop(self, text, **extra):
+        return self.run_hook({"hook_event_name": "Stop", "last_assistant_message": text, **extra})
+
+    def test_a_notice_after_two_like_recaps_asks_for_one_line(self):
+        for text in RECAPS:
+            self.assertEqual(self.prompt(NOTICE), "")
+            self.assertEqual(self.stop(text), "")
+        out = json.loads(self.prompt(NOTICE))["hookSpecificOutput"]
+        self.assertEqual(out["hookEventName"], "UserPromptSubmit")
+        self.assertIn("answer in one line", out["additionalContext"])
+
+    def test_a_notice_behind_the_harness_banner_counts(self):
+        for text in RECAPS:
+            self.stop(text)
+        self.assertTrue(self.prompt("[SYSTEM NOTIFICATION - NOT USER INPUT]\nNo human input.\n\n" + NOTICE))
+
+    def test_a_typed_prompt_clears_the_recaps(self):
+        for text in RECAPS:
+            self.stop(text)
+        self.assertEqual(self.prompt("what is <task-notification>?"), "")
+        self.assertEqual(self.prompt(NOTICE), "")
+
+    def test_different_or_short_final_replies_pass(self):
+        for pair in (RESULTS[:2], ["Still running."] * 2, RECAPS[:1]):
+            with self.subTest(pair=pair):
+                self.prompt("go on")
+                for text in pair:
+                    self.stop(text)
+                self.assertEqual(self.prompt(NOTICE), "")
+
+    def test_only_the_last_two_replies_count(self):
+        for text in (*RECAPS, RESULTS[0]):
+            self.stop(text)
+        self.assertEqual(self.prompt(NOTICE), "")
+
+    def test_a_reply_rewritten_for_a_stop_hook_counts_once(self):
+        self.stop(RECAPS[0])
+        self.stop(RECAPS[1], stop_hook_active=True)
+        self.assertEqual(self.prompt(NOTICE), "")
+
+    def test_final_replies_and_posts_are_kept_apart(self):
+        for text in ASKS[:2]:
+            self.stop(text)
+        self.assertEqual(self.post(ASKS[2]), "")
 
     def test_malformed_input_is_reported_and_passes(self):
         for raw in ("not json", "[]", '{"session_id": "s", "tool_input": "x"}'):

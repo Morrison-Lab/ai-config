@@ -911,6 +911,13 @@
             "timeout": 10,
             "script": "no-ums-deferral-in-stopping-point.py",
             "why": "ai-config#5133. Ezra, 2026-11-08 ('wtf ums'): the gha owner ended pauses with a Stopping Point line saying UMS was not run. Blocks the stop once per turn when a Stopping Point line says UMS is not run, pending, skipped or deferred; run the ums skill and restate the line in the past tense. Also blocks a line that says 'UMS executed' when the transcript holds no UMS pass (ai-config#4670: a session claimed it twice on 2026-10-22 with none run)."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-repeated-reply.py",
+            "timeout": 10,
+            "script": "remind-repeated-reply.py",
+            "why": "ai-config#4445: records each final reply, so the prompt binding can ask for one line when a background notice arrives after two recaps that repeat each other."
           }
         ]
       }

@@ -135,6 +135,8 @@ When the task naturally builds on an open issue or PR (it needs that work's code
   [`prefer-upstream`](../prefer-upstream/SKILL.md) and
   [`dont-reinvent-wheel`](../../shared/principles/dont-reinvent-wheel.md)
   before hand-rolling custom code.
+- When the plan adds a file, class, layer, option or dependency, write one line with the simplest version that does without it and the case, claim or requirement that version misses, per
+  [`thorough-not-convoluted`](../../shared/principles/thorough-not-convoluted.md#two-questions).
 - Choose explicitly whether to centralize or distribute the content or other
   work, both within the repo and across repos, and state the choice in the
   issue or PR, per

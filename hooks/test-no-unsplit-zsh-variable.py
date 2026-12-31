@@ -71,6 +71,8 @@ QUIET = [
     "emulate ksh; set -- $r",
     "for d in $path; do echo $d; done; set -- $fpath",
     "ALLOW_ZSH_UNSPLIT=1; set -- $r",
+    'dir="/tmp/My Documents"; set -- "$dir"',
+    'dir="/tmp/My Documents"; set -- "${dir}"; for d in "$dir"; do ls "$d"; done',
     "",
 ]
 
@@ -115,8 +117,8 @@ check(not run(payload(DENY[0]), SHELL="/bin/zsh", CLAUDE_CODE_SHELL="/bin/bash")
       "CLAUDE_CODE_SHELL=bash is quiet under a zsh login shell")
 reason = json.loads(run(payload(DENY[0]), SHELL="/bin/zsh").stdout)[
     "hookSpecificOutput"]["permissionDecisionReason"]
-check("`set -- $p`" in reason and "`${=p}`" in reason and "`${(f)p}`" in reason,
-      "the denial names the form and both fixes")
+check("`set -- $p`" in reason and "`${=p}`" in reason and "`${(f)p}`" in reason
+      and '`"$p"`' in reason, "the denial names the form, both fixes and the quoted form")
 broken = run("not json", SHELL="/bin/zsh")
 check(not broken.stdout and "not checked" in broken.stderr, "a bad payload is named on stderr")
 

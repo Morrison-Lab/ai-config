@@ -17,6 +17,8 @@ It reads the command only when the session's shell is zsh, and denies two forms:
 
 Both have a form that always works, so a denial can always be met:
 `${=name}` splits on spaces and newlines, and `${(f)name}` on newlines.
+The hook cannot tell a list from one value with a space in it, such as a path.
+`"$name"` in quotes stays one word in every shell, and passes.
 
 Deliberate limits:
   - A `for` over a variable the command does not set passes: it may be an array.
@@ -56,7 +58,8 @@ MESSAGE = (
     "shell is zsh, which does not. The whole value stays one word, with no error. "
     "Write `${{={name}}}` to split on spaces and newlines, or `${{(f){name}}}` to split on "
     "newlines only. `read -r a b <<< \"${name}\"` works in both shells. "
-    "Override, when one word is what you want: start the command with `" + OVERRIDE + ";`. "
+    "When one word is what you want, such as a path with a space in it, write `\"${name}\"` "
+    "in quotes. Override: start the command with `" + OVERRIDE + ";`. "
     "(memories/tools.md, ai-config#4199)")
 
 

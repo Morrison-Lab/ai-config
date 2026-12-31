@@ -44,7 +44,7 @@ On a restart where the head is unchanged, items 3 and 5 stand when their posts a
 1. Read the PR fresh, and record its full head SHA and its base branch name.
 2. Read the base's branch rules, and stop and report if they require a merge queue (step 2).
 3. If the PR changes a rendered document, view every page of the render at that head, and post the evidence and an independent referee read on the PR.
-4. Read every check annotation and warn-only report, fix each true positive, then post `Annotation dispositions for head <sha7>:` on the PR.
+4. Read every check annotation and warn-only report, fix each true positive, then post `Annotation dispositions for head <sha7>:` on the PR, with a `Should fail CI:` line that names anything CI let pass that should fail it, or says none and why ([`fully-clean`](../../shared/workflow/fully-clean.md)).
 5. Post on the PR a clean cross-harness verdict for that head, or the step 1.5 waiver with its evidence.
 6. Run step 2's base-currency check and record the base tip it prints, and do not merge if it cannot run.
 7. **Killer item:** run `check-pr-fully-clean.py` alone and unpiped to `FULLY CLEAN on HEAD <sha8>` or the gate refuses, then settle every PR the checker's `NOTE` names, which the gate does not check.

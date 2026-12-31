@@ -42,6 +42,11 @@ and requiring consensus clean verdicts at the current HEAD.
   GitHub puts a platform notice on every Actions job, so the checker cannot tell a notice you can ignore from a warning you cannot).
 - **Do:** before that rerun, post a PR comment beginning `Annotation dispositions for head <sha7>:` that names each warning or failure annotation as fixed or as a false positive, with the reason, and may group routine notices (Ezra, 2026-11-12, ai-config#4893).
   The checker fails while runs are marked read and no such comment, newer than the head commit, names the head.
+- **Do:** each time you check annotations, ask whether any finding that does not fail CI today should fail it (Ezra, 2026-12-31: "when you check annotations, ask yourself if any should fail CI that don't currently").
+  Look at what CI let pass: a warning or notice in a repository with no annotation gate, one the gate allows, and a warn-only report in a log, job summary or PR comment.
+  Answer on a `Should fail CI:` line in the disposition comment, which the checker requires, or in your report when you owe no comment.
+  For each yes, make CI fail on it, in a separate infrastructure PR, or file the issue when the fix is too large for this turn.
+- **Don't:** write `Should fail CI: none` after reading only the annotations that already fail.
 - **Do:** pass `--annotations-base auto` (or a base sha) when the base tip already carries most of the head's annotations, as Morrison-Lab/gha PRs do from their selftest negative controls (on [gha#2564](https://github.com/Morrison-Lab/gha/pull/2564), 2026-12-21, 654 of 660 warnings and failures matched the base;
   Ezra's `daytb`, [ai-config#6972](https://github.com/Morrison-Lab/ai-config/issues/6972)).
   The checker compares warnings and failures per check-run name, pooling same-name runs, with `diff-annotations-vs-base.py`'s reader and normalizers.

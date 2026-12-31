@@ -284,6 +284,7 @@ Learned on [ai-config#6103](https://github.com/Morrison-Lab/ai-config/pull/6103)
 Selftest negative controls and runner notices have no fix to name, because nothing is broken.
 - **Do:** call each one a false positive and give the reason, for example "a negative control whose fixture is built to fail".
 - **Don't:** describe them as another PR's failures.
+- **Do:** include a `Should fail CI: <answer>` line, without which `check-pr-fully-clean.py` does not credit the comment ([`fully-clean`](../shared/workflow/fully-clean.md)).
 
 A real finding with no fix in sight still passes the hook once the paragraph links a tracking issue.
 On [gha#2140](https://github.com/Morrison-Lab/gha/pull/2140) (2026-11-27) the fix that worked was filing [gha#2209](https://github.com/Morrison-Lab/gha/issues/2209) and linking it in that paragraph.

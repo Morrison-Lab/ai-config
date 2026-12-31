@@ -1730,6 +1730,8 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
 
 # The marker a disposition comment opens with (ai-config#4893).
 DISPOSITION_MARKER = "Annotation dispositions for head"
+# The line that answers Ezra's question about findings CI lets pass.
+SHOULD_FAIL_RE = re.compile(r"^Should fail CI: *\S", re.MULTILINE)
 
 
 def _has_disposition_comment(pr, runs=()) -> bool:
@@ -1745,7 +1747,9 @@ def _has_disposition_comment(pr, runs=()) -> bool:
     It must also be newer than the completion of every run in `runs` (the
     runs --annotations-read marks read), so a run that finished after the
     comment was posted, on the same head, is not credited to a comment that
-    could not have read it (ai-config#6808).
+    could not have read it (ai-config#6808). It must also carry a
+    `Should fail CI: <answer>` line, which says whether anything that CI let
+    pass should fail it (Ezra, 2026-12-31).
     """
     sha7 = (pr.head_sha or "")[:7].lower()
     head_date = pr.commit_date or ""
@@ -1764,7 +1768,7 @@ def _has_disposition_comment(pr, runs=()) -> bool:
         # inside some other comment (a review, this checker's own message) is
         # no record. Leading blank lines are allowed.
         body = (comment.body or "").lstrip()
-        if not opening.match(body):
+        if not opening.match(body) or not SHOULD_FAIL_RE.search(body):
             continue
         # ISO 8601 UTC timestamps from one API compare correctly as strings;
         # "newer" is strict, so a comment stamped with the head's own second
@@ -1784,7 +1788,9 @@ def _missing_disposition_issue(count: int, sha: str) -> str:
         "comment needs a new one, ai-config#6808): post a comment beginning "
         f"`{DISPOSITION_MARKER} {sha[:7]}:` that names each warning or "
         "failure annotation as fixed or as a false positive, with the reason, "
-        "and may group routine notices, then rerun (ai-config#4893)")
+        "and may group routine notices, and that has a line "
+        "`Should fail CI: <what, or none and why>` naming any finding CI "
+        "lets pass today that should fail it, then rerun (ai-config#4893)")
 
 
 # The marker gha's annotation-gate puts on the first line of its check run's

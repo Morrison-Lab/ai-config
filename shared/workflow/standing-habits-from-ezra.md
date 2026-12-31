@@ -137,6 +137,7 @@ A thread had told him that the session's network settings blocked `stanford.edu`
 ## Annotations fail CI
 
 - **Do:** treat a CI annotation of any level (error, warning or notice) as a failure in every repository.
+- **Do:** when you check annotations, also ask which findings CI lets pass should fail it ([`fully-clean`](fully-clean.md), Ezra, 2026-12-31).
 - **Do:** make the workflow itself fail on one: a repository's CI calls the `annotation-gate.yml` job from `Morrison-Lab/gha`, which fails the run on any annotation not on its allowlist.
 - **Do:** allow only a tracked exception, with a link to its issue, in the caller's `allow-patterns`.
   The gate already allows the runner-image migration notice and the forced-Node deprecation warning.

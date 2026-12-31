@@ -2353,3 +2353,11 @@ On a transcript, report or instruction that opens the user's own browser, flag a
 The one exception is a tab that the user offered and opened themselves, read by computer use and never by the plugin ([`reddit-access`](../../memories/reddit-access.md)).
 `hooks/no-claude-in-chrome.py` refuses the Claude in Chrome tools, so look for the routes it does not see: computer use pointed at Chrome, and a skill or brief that tells an agent to use the plugin.
 A headless browser in the agent's own container is not a finding.
+
+## Annotations read without asking what should fail CI
+
+On a transcript or PR comment that reports a head's annotations, look for the answer to Ezra's question (2026-12-31): should anything that CI let pass fail it?
+Flag a `Should fail CI:` answer of none that gives no reason,
+and one posted after reading only the runs that already fail.
+Flag an annotation, allowlist entry or warn-only report on that head that hides a real defect while the answer names no change to CI.
+On a yes, flag an answer with no PR or issue that makes CI fail.

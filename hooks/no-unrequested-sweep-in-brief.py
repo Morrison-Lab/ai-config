@@ -32,8 +32,9 @@ fourth review round), so a wrongly denied brief is reworded instead:
   - three or more notes repos named in one sentence with an edit verb and no
     offer, negation or infra word (kind "scope");
   - "all|every|each|other|remaining|rest of ... instance|occurrence|mention|
-    use|name|page|chapter" beside a content-edit verb and not in "a check that
-    ..." (kind "instances"), but only when the user's latest message holds a
+    use|name|page|chapter" in an order that opens with a content-edit verb
+    ("link every name", "... and fix every use") and not in "a check that ..."
+    (kind "instances"), but only when the user's latest message holds a
     pattern word ("generally", "whenever", "similarly", "going forward",
     "from now on", "always"). Ezra asked "and name-drops generally?" and two PRs
     linked names on every lds page; he then banned "even single-page sweeps"
@@ -74,20 +75,22 @@ SCOPE = re.compile(
     r"|\bacross\s+(?:the\s+|all\s+)?(?:notes|repos?|repositories|sites)\b"
     r"|\bthroughout\s+the\s+(?:notes|repos?|sites)\b|\brepo-?wide\b", re.I)
 NOTES_REPO = re.compile(rf"\b(?:{'|'.join(sorted(NOTES_REPOS))})\b", re.I)
-EDIT_VERB = re.compile(
-    r"\b(?:label|relabel|fix|convert|update|rewrite|apply|backfill|migrate|rename|replace"
-    r"|roll|bring|edit|change|add|enable|install|wire|clean|sweep)\w*\b", re.I)
+EDIT_BASES = (
+    "label|relabel|fix|convert|update|rewrite|apply|backfill|migrate|rename|replace"
+    "|roll|bring|edit|change|add|enable|install|wire|clean|sweep")
+EDIT_VERB = re.compile(r"\b(?:" + EDIT_BASES + r")\w*\b", re.I)
 # A question or a standing rule about a pattern: it names a kind of thing, not a pass over it.
 PATTERN_ASK = re.compile(
     r"\b(?:generally|in\s+general|whenever|similarly|going\s+forward|from\s+now\s+on|always)\b", re.I)
-# The verb of the 2026-12-03 pass, which linked people's names.
-# "every linked page" describes a page, so "linked" counts only after "be" or "get".
-LINK_VERB = re.compile(r"\blink(?:s|ing)?\b|(?<=\bbe\s)linked\b|(?<=\bget\s)linked\b", re.I)
-# "Add a check that flags every use" builds a check; the every-instance phrase says what it reads.
-# "Apply the rule for every page" builds nothing.
+# One order in a clause: it opens with a bare edit verb, after a lead such as "please" or "you should".
+ORDER = re.compile(
+    r"\s*(?:[-*]\s+)?(?:(?:please|also|now|then|next|first|just|you|we|should|must|to|and)\s+)*"
+    r"(?:" + EDIT_BASES + r"|link)\b(?!-)", re.I)
+# Where a second order starts: "... and fix every use".
+NEXT_ORDER = re.compile(r"\b(?:and|then)\s+(?=(?:" + EDIT_BASES + r"|link)\b)", re.I)
+# In "add a check that flags every use", the phrase says what the check reads.
 CHECK_READS = re.compile(
-    r"\b(?:add|build|create|extend|make|write)\b.*"
-    r"\b(?:check|checker|hook|linter|rule|test|gate|warning)s?\s+(?:that|which|for)\b", re.I)
+    r"\b(?:check|checker|hook|linter|test|gate|warning)s?\s+(?:that|which|for)\b|\brules?\s+(?:that|which)\b", re.I)
 # A standing rule, as opposed to an order: "whenever you name a person, link every mention".
 STANDING = re.compile(r"\b(?:whenever|going\s+forward|from\s+now\s+on|always)\b", re.I)
 # A clause about PRs, CI or hooks is driving infrastructure, not editing content.
@@ -174,14 +177,13 @@ def live(clause, pattern):
     return match
 
 
-def recounts(text, *other_verbs):
+def recounts(text):
     """True when *text* describes past work: a describing word, and every edit verb past tense.
 
     "Summarize how a thread replaced the macro across the notes" recounts;
     "Replace the macro across the notes and summarize what you changed" orders.
-    `other_verbs` are patterns for edit verbs that EDIT_VERB lacks.
     """
-    verbs = [m.group(0) for rx in (EDIT_VERB, *other_verbs) for m in rx.finditer(text)]
+    verbs = [m.group(0) for m in EDIT_VERB.finditer(text)]
     return bool(DESCRIBE.search(text)) and all(v.lower().endswith("ed") for v in verbs)
 
 
@@ -217,16 +219,19 @@ def widening(text):
 
 
 def orders_every_instance(clause):
-    """The phrase in one clause that orders an edit of every instance, or None."""
-    hit = live(clause, EVERY_INSTANCE)
-    if not hit or not (EDIT_VERB.search(clause) or LINK_VERB.search(clause)):
+    """The phrase in one clause that orders an edit of every instance, or None.
+
+    Only an order that opens with its verb counts ("link every name", "... and
+    fix every use"). Other wordings are left to the reviewer: matching a verb
+    anywhere took a new exemption for each noun and participle it met.
+    """
+    if OFFER.search(clause) or not live(clause, EVERY_INSTANCE):
         return None
-    if CHECK_READS.search(clause[:hit.start()]):
-        # What the check reads is no order, but "... and fix every use" after it is.
-        return orders_every_instance(clause[hit.end():])
-    if OFFER.search(clause) or recounts(clause, LINK_VERB):
-        return None
-    return hit.group(0)
+    for part in NEXT_ORDER.split(clause):
+        hit = outside_paths(part, EVERY_INSTANCE)
+        if hit and ORDER.match(part) and not CHECK_READS.search(part[:hit.start()]):
+            return hit.group(0)
+    return None
 
 
 def every_instance(text):

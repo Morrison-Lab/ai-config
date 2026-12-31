@@ -118,6 +118,7 @@ The no-sweep default above still holds for it: the gate or check reads changed l
   After a user message with a pattern word ("generally", "whenever", "going forward"), it also denies an edit of "every instance", "all mentions" or "the rest of the page", on one page as well as many, unless that message asks for it outside a question or a rule ([ai-config#6477](https://github.com/Morrison-Lab/ai-config/issues/6477)).
   A typed `gia`, `gii`, `gip`, `gmd` or `ardia` grants it, as for the PR guard.
   It catches the widening when the work is handed over, before `no-unrequested-sweep-pr.py` can see any PR.
+  In a claude.ai project thread, which keeps no transcript, it warns instead of denying, because the thread's record of its calls can miss a message that arrived while it was working ([ai-config#7768](https://github.com/Morrison-Lab/ai-config/issues/7768)).
 
 - `hooks/no-unrequested-sweep-pr.py` warns, and never denies, on a PR creation (`gh pr create` or `mcp__github__create_pull_request`) once ten PRs were opened since the user's latest message, unless a sentence the user wrote asks for a sweep.
   Ezra, 2026-11-29 12:53 PST: "make the 10-PR cap in no-unrequested-sweep-pr a warning instead of a deny", since opening a PR never needs his approval ([ai-config#6148](https://github.com/Morrison-Lab/ai-config/issues/6148)).

@@ -12,6 +12,9 @@ HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
 THREAD = "mcp__hearthbot__start_thread"
 WIDE = ("Move the ids equation-label check into gha. Also label every unlabeled equation "
         "in all the notes repos and roll the check out everywhere.")
+# A test run inside a project thread must not take on that thread's handling.
+TERMINAL = {k: v for k, v in os.environ.items()
+            if k not in ("CLAUDE_CODE_PROJECTS_SESSION", "CLAUDE_CODE_ENTRYPOINT")}
 NARROW = "Move the ids equation-label check into gha, and open the PR there."
 
 
@@ -43,11 +46,30 @@ def denies(records, brief, tool=THREAD, field="text", path=None):
         path = fh.name
     payload = {"tool_name": tool, "tool_input": {field: brief}, "transcript_path": path}
     p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), capture_output=True,
-                       text=True, timeout=20)
+                       text=True, encoding="utf-8", errors="replace", timeout=20, env=TERMINAL)
     assert p.returncode == 0, p.stderr
     out = json.loads(p.stdout)["hookSpecificOutput"] if p.stdout.strip() else {}
     return out.get("permissionDecision") == "deny"
 
+
+def in_project_thread(brief, transcript=(), ledger=None):
+    """What the hook answers in a claude.ai project thread, whose calls only a ledger records."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "transcript.jsonl")
+        for name, records in ((path, transcript), (os.path.join(tmp, "s1.jsonl"), ledger)):
+            if records is not None:
+                with open(name, "w", encoding="utf-8") as fh:
+                    fh.writelines(json.dumps(r) + "\n" for r in records)
+        payload = {"session_id": "s1", "transcript_path": path, "tool_name": THREAD, "tool_input": {"text": brief}}
+        p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=20,
+                           env={**os.environ, "CLAUDE_CODE_PROJECTS_SESSION": "1", "AI_CONFIG_LEDGER_DIR": tmp})
+    out = json.loads(p.stdout)["hookSpecificOutput"] if p.stdout.strip() else {}
+    return out.get("permissionDecision") or ("warn" if out.get("additionalContext") else "pass")
+
+
+# All that the transcript file of a project thread was seen to hold.
+PR_LINK = {"type": "pr-link", "prNumber": 1}
 
 DO_THAT = wake("do that")
 GENERALLY = wake("link this person's name. and name-drops generally?")
@@ -267,8 +289,25 @@ CASES = [
 ]
 
 
+PROJECT_CASES = [
+    ("an unasked sweep warns", WIDE, {"ledger": [DO_THAT]}, "warn"),
+    ("an asked sweep passes", WIDE, {"ledger": [wake("sweep the notes repos for this")]}, "pass"),
+    ("the asked step alone passes", NARROW, {"ledger": [DO_THAT]}, "pass"),
+    ("a pass over every instance after a pattern question warns",
+     "Link every name on the page.", {"ledger": [GENERALLY]}, "warn"),
+    ("bookkeeping records alone are not a transcript", WIDE, {"transcript": [PR_LINK]}, "warn"),
+    ("no file at all warns", WIDE, {"transcript": None}, "warn"),
+    ("a real transcript still denies", WIDE, {"transcript": [DO_THAT]}, "deny"),
+]
+
+
 def main():
     failed = 0
+    for name, brief, files, want in PROJECT_CASES:
+        got = in_project_thread(brief, **files)
+        if got != want:
+            failed += 1
+            print(f"FAIL: project thread: {name}: {got}, want {want}")
     for name, records, brief, want, kw in CASES:
         got = denies(records, brief, **kw)
         if got != want:
@@ -285,7 +324,7 @@ def main():
             payload = {"tool_name": "Agent", "transcript_path": record,
                        "tool_input": {"prompt": WIDE, "subagent_type": agent}}
             p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), capture_output=True,
-                               text=True, encoding="utf-8", errors="replace", timeout=20)
+                               text=True, encoding="utf-8", errors="replace", timeout=20, env=TERMINAL)
             if ('"deny"' in p.stdout) != want:
                 failed += 1
                 print(f"FAIL: a brief for {agent}: want denied={want}")
@@ -293,7 +332,7 @@ def main():
     if p.returncode != 0 or p.stdout.strip():
         failed += 1
         print("FAIL: bad input must fail open")
-    total = len(CASES) + 4
+    total = len(CASES) + len(PROJECT_CASES) + 4
     print(f"{total - failed}/{total} passed")
     return 1 if failed else 0
 

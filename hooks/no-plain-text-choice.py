@@ -20,8 +20,9 @@ question with no fixed answers is left alone. Fenced code is ignored.
 
 The statements ("I need you to approve X", "this would need your OK", "your call:")
 are read in one place only: the start of a sentence, line, list item or table cell,
-or after a colon. They pass in a blockquote or after a quote mark, and in a message
-that also asks for a line to type. Known limits, left to the reviewer checklist in
+or after a colon. They pass in a blockquote or after a quote mark. Any go-ahead
+wording passes in a message that asks for a line to type and gives that line in a
+fenced block, as shared/workflow/lab-operating-rules.md allows. Known limits, left to the reviewer checklist in
 adversarial-reviewer.md: a statement after a comma or "and" ("Also, I need you to
 approve X") passes, and so does any wording not listed here.
 
@@ -56,12 +57,11 @@ APPROVAL_STATEMENT = re.compile(r"""
       | (?:this|that|it)(?:'d|\u2019d|[ ]would)[ ]need[ ]your[ ](?:OK|okay|go-?ahead|approval|sign-?off)\b
       | (?:it(?:'s|\u2019s|[ ]is)[ ])?your[ ]call(?=[:.!]|[ \t]*$) )                 # "your call:", "it's your call."
 """, re.I | re.M | re.VERBOSE)
-# A line to type is asked for in the message itself (shared/workflow/lab-operating-rules.md).
+# The one typed line that the rules allow: "type", then the line in a fenced block.
 TYPED_LINE = re.compile(r"""
-    \b typ(?:e|ing) \b                      # "type", "by typing"
-    [^.!?\n]{0,40}
-    \b (?: line|below|here ) \b             # "the line below", "this here"
-""", re.I | re.VERBOSE)
+    \b typ(?:e|ing) \b [^`]{0,200}          # "Type this", "by typing the line below"
+    ^ [ \t]* ```                            # the fence that opens the line
+""", re.I | re.M | re.VERBOSE)
 CHOICE_CUE = re.compile(
     r"\b(?:which|choose|pick|prefer|select)\b|\bor\b", re.I)
 
@@ -75,15 +75,11 @@ REASON = (
 )
 
 
-def user_text(tool_input: dict) -> str:
-    text = tool_input.get("text")
-    return FENCE.sub(" ", text) if isinstance(text, str) else ""
-
-
-def choice_shape(text: str):
-    """Describe the plain-text multiple-choice shape found in the text, or None."""
-    statement = APPROVAL_STATEMENT.search(text) and not TYPED_LINE.search(text)
-    if APPROVAL_ASK.search(text) or statement:
+def choice_shape(message: str):
+    """Describe the plain-text multiple-choice shape found in the message, or None."""
+    text = FENCE.sub(" ", message)
+    asks = APPROVAL_ASK.search(text) or APPROVAL_STATEMENT.search(text)
+    if asks and not TYPED_LINE.search(message):
         return "a request for a go-ahead"
     questions = [s for s in re.split(r"(?<=[?])\s+|\n+", text) if s.strip().endswith("?")]
     if not questions:
@@ -103,7 +99,8 @@ def denial(payload: dict):
     tool_input = payload.get("tool_input")
     if not isinstance(tool_input, dict):
         return None
-    shape = choice_shape(user_text(tool_input))
+    message = tool_input.get("text")
+    shape = choice_shape(message) if isinstance(message, str) else None
     return REASON.format(shape=shape) if shape else None
 
 

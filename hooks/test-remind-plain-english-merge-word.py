@@ -305,7 +305,6 @@ NAMED_CASES = [
     ("mwc", set()),
     ("mwc them all", set()),
     ("mwc lds 3208 tomorrow", set()),
-    ("mwc lds 3208 and 3209", set()),
     # Review of #6180: the line form never spans a line break.
     ("mwc\nlds 3208", set()),
     ("mwc lds\n3208", set()),
@@ -319,9 +318,26 @@ NAMED_CASES = [
     ("mwc pr 14?", set()),
     ("`mwc pr 14`", set()),
     ("mwc pr", set()),
-    ("mwc prs 14", set()),
     # A repo that merely starts with "pr" is still a repo.
     ("mwc prism 14", {("prism", 14)}),
+    # ai-config#7816: a list after `mwc` grants only the PRs it names.
+    ("mwc cie 170, 171", {("cie", 170), ("cie", 171)}),
+    (_WAKE.format("mwc cie 170, 171"), {("cie", 170), ("cie", 171)}),
+    ("mwc cie 170 and 171", {("cie", 170), ("cie", 171)}),
+    ("mwc lds 25, mcs 30, and 31", {("lds", 25), ("mcs", 30), ("mcs", 31)}),
+    ("mwc pr 14, 15", {(None, 14), (None, 15)}),
+    ("mwc prs 14 and #15", {(None, 14), (None, 15)}),
+    ("mwc cie 170, 171?", set()),
+    ("`mwc cie 170, 171`", set()),
+    ("don't mwc cie 170, 171", set()),
+    ("mwc cie 170, 171 tomorrow", set()),
+    ("mwc cie 170, not 171", set()),
+    ("mwc cie 170 - 175", set()),
+    ("mwc 170, 171", set()),
+    ("mwc mwc 170, 171", set()),
+    ("mwc issue 170, 171", set()),
+    ("mwc pr 14, 15?", set()),
+    ("mwc pr 14, not 15", set()),
     # ai-config#7378: the merge line the posts hand the user.
     ("merge qwx 3", {("qwx", 3)}),
     ("Merge mcs 275.", {("mcs", 275)}),
@@ -370,7 +386,11 @@ def named_checks():
     ok = module.merge_word("mwc lds 3208", strict=True) is None
     print(("  ok      " if ok else "  FAIL    ") + "'mwc lds 3208' is no bare mwc")
     fails += 0 if ok else 1
-    return fails, len(NAMED_CASES) + 1
+    lists = ("mwc cie 170, 171", "mwc cie 170 and 171", "mwc pr 14, 15")
+    ok = not any(module.ledger_grant(_WAKE.format(line)) for line in lists)
+    print(("  ok      " if ok else "  FAIL    ") + "a list after mwc is no session-wide grant")
+    fails += 0 if ok else 1
+    return fails, len(NAMED_CASES) + 2
 
 
 def mwr_checks():

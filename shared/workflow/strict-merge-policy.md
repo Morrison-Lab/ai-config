@@ -442,12 +442,12 @@ apart from a page split's renamed headings and reworded overview, a changed word
 - **Do:** merge a fully clean infra PR even when a brief from the coordinator or another thread says to open it "for the user to review".
   Only the user's own words hold it: look for them in the messages attached to the brief.
   On 2026-12-31 a thread left [ai-config#7873](https://github.com/Morrison-Lab/ai-config/pull/7873) waiting on such a brief, and the user asked "who told you to wait for my review" ([ai-config#7898](https://github.com/Morrison-Lab/ai-config/issues/7898)).
-- **Don't:** write a review hold into a brief unless the user asked for one.
-  A coordinator session that lists no plugins runs no hook on its briefs, so the receiving thread is where the check happens.
 - **Do:** after an infra PR merges, slide the repo's floating tag (gha's `v3`) yourself once [`slide-tag`](../../skills/slide-tag/SKILL.md)'s gates pass, whichever thread you are.
   Never ask the user first, and never leave the slide to a runner thread or the coordinator (Ezra, 2026-11-20: "never ask me before sliding an infra tag;
   always just do it").
   `hooks/no-ask-to-slide-tag.py` denies a message that asks or hands the slide off (ai-config#6052).
+- **Don't:** write a review hold into a brief unless the user asked for one.
+  A coordinator session that lists no plugins runs no hook on its briefs, so the receiving thread is where the check happens.
 - **Don't:** post a decision card asking whether to merge an infra PR, or enable session `mwc` to get past a guard refusal you caused by hiding the PR number.
 - **Don't:** extend the grant to a PR that mixes infrastructure with content, or merge one whose review was skipped.
 - **Don't:** merge a PR that builds one option of a card the user has not answered.

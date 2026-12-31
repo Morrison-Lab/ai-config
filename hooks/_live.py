@@ -23,8 +23,8 @@ When a hook refuses a project post, `scripts/lib/join_refusals.py` adds what the
 other hooks on that post refuse, since the session is shown one refusal per call
 (ai-config#6839).
 
-In a GitHub Actions run it skips the Stop and UserPromptSubmit hooks that
-`scripts/lib/ci_run.py` names, whose answers would be posted (ai-config#7907).
+In a GitHub Actions run it skips the hooks that `scripts/lib/ci_run.py` names,
+since the agent's answers to them would be posted (ai-config#7907).
 
 It runs once per hook, so this file imports only what every
 run needs and reads the note itself instead of importing live_copy.
@@ -42,7 +42,6 @@ import types
 LOADED_ONLY = {"inject-core-rules.py", "forward-renamed-github-mcp.py"}
 A_POST = re.compile(rb'"tool_name"\s*:\s*"mcp__hearthbot__')
 A_STOP = re.compile(rb'"hook_event_name"\s*:\s*"Stop"')
-A_TURN_EDGE = re.compile(rb'"hook_event_name"\s*:\s*"(?:Stop|UserPromptSubmit)"')
 HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(HERE)
 
@@ -105,7 +104,7 @@ def main():
     payload, env, stdout = sys.stdin.buffer.read(), dict(os.environ), sys.stdout
     if A_STOP.search(payload) and quiet_while_paused(payload):
         return
-    if os.environ.get("GITHUB_ACTIONS") and A_TURN_EDGE.search(payload) and quiet_in_ci():
+    if os.environ.get("GITHUB_ACTIONS") and quiet_in_ci(payload):
         return
     # As a direct start under `-X utf8` decodes it.
     sys.stdin = io.TextIOWrapper(io.BytesIO(payload), encoding="utf-8", errors="surrogateescape")
@@ -134,12 +133,12 @@ def quiet_while_paused(payload):
         sys.path.pop(0)
 
 
-def quiet_in_ci():
+def quiet_in_ci(payload):
     """True in a GitHub Actions run when this hook only asks about the agent's own conduct."""
     try:
         sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
         from ci_run import skips
-        return skips(os.path.basename(sys.argv[1]))
+        return skips(os.path.basename(sys.argv[1]), payload)
     except Exception as exc:  # the hook runs as it does outside Actions
         print(f"_live: CI list not read ({type(exc).__name__}: {exc})", file=sys.stderr)
         return False

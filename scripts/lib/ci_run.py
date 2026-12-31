@@ -6,23 +6,26 @@ prompt is the workflow's own template. A hook that asks the agent to report on
 its own conduct then does two wrong things: it reads the template as the user's
 words, and its answer ("Should I have asked myself this? No: ...") is posted.
 
-`hooks/_live.py` skips the hooks in QUIET_IN_CI there. Name a hook here only
-when all it asks for is a remark about the agent's own mistakes or learnings.
-Leave out a hook that checks whether the reply is true, or that refuses a push,
-a merge or another command: a posted reply still owes readers the truth.
+`hooks/_live.py` skips the hooks in QUIET_IN_CI there, on the events listed.
+Name a hook here only when all it asks for on that event is a remark about the
+agent's own mistakes or learnings. Leave out a hook that checks whether the
+reply is true, or that refuses a push, a merge or another command: a posted
+reply still owes readers the truth.
 """
 from __future__ import annotations
 
+import json
 import os
 
-QUIET_IN_CI = frozenset({
-    "no-mistake-without-a-hook.py",
-    "remind-learn-from-review.py",
-    "remind-ums-after-error.py",
-    "remind-ums-on-scrutiny.py",
-    "remind-ums-on-trigger-events.py",
-    "require-self-question-check.py",
-})
+QUIET_IN_CI = {
+    "no-mistake-without-a-hook.py": {"Stop", "UserPromptSubmit"},
+    "remind-learn-from-review.py": {"UserPromptSubmit"},
+    "remind-ums-after-error.py": {"Stop", "UserPromptSubmit"},
+    "remind-ums-on-scrutiny.py": {"UserPromptSubmit"},
+    "remind-ums-on-trigger-events.py": {"PreToolUse", "SessionStart", "UserPromptSubmit"},
+    # Its PreToolUse and PostToolUse entries read project-thread posts, so they stay.
+    "require-self-question-check.py": {"UserPromptSubmit"},
+}
 
 
 def in_ci() -> bool:
@@ -34,6 +37,9 @@ def in_ci() -> bool:
     return (os.environ.get("GITHUB_ACTIONS") or "").strip().lower() == "true"
 
 
-def skips(hook: str) -> bool:
-    """True when HOOK only asks for a remark about the agent, and this is an Actions run."""
-    return hook in QUIET_IN_CI and in_ci()
+def skips(hook: str, raw_payload: bytes) -> bool:
+    """True when this is an Actions run and QUIET_IN_CI lists HOOK for this event."""
+    if hook not in QUIET_IN_CI or not in_ci():
+        return False
+    payload = json.loads(raw_payload)
+    return isinstance(payload, dict) and payload.get("hook_event_name") in QUIET_IN_CI[hook]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,7 +14,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
 
-from ci_run import QUIET_IN_CI, in_ci  # noqa: E402
+from ci_run import QUIET_IN_CI, in_ci, skips  # noqa: E402
 from hook_list import read_hook_list  # noqa: E402
 
 # Lines of gha's review prompt (claude-code-review action), the "user" message of a review run.
@@ -32,13 +33,25 @@ FALSE_POSITIVE = "This is a false positive: the reply says that I made a mistake
 UNTRUE = "No response requested."
 
 
-def launch(hook, event, reply=None, actions="true"):
+FAILED_CALL = [
+    {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "a", "name": "Bash", "input": {"command": "make docs"}}]}},
+    {"type": "user", "message": {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": "a", "is_error": True,
+         "content": "Exit code 2\nmake: *** No rule to make target 'docs'."}]}},
+]
+
+
+def launch(hook, event, reply=None, actions="true", root=ROOT):
     """What HOOK prints when hooks.json starts it on EVENT, in an Actions run or not."""
     with tempfile.TemporaryDirectory() as home:
         records = [{"type": "user", "message": {"role": "user", "content": REVIEW_PROMPT}}]
         payload = {"hook_event_name": event, "session_id": "s1", "cwd": home,
                    "transcript_path": os.path.join(home, "t.jsonl")}
-        if reply is None:
+        if event == "PreToolUse":
+            records += FAILED_CALL
+            payload.update(tool_name="Bash", tool_input={"command": "make html"})
+        elif reply is None:
             payload["prompt"] = REVIEW_PROMPT
         else:
             records.append({"type": "assistant", "message": {
@@ -52,7 +65,7 @@ def launch(hook, event, reply=None, actions="true"):
         env.update(GITHUB_ACTIONS=actions, HOME=home, TMPDIR=home,
                    AI_CONFIG_STOP="1" if event == "Stop" else "")
         done = subprocess.run(
-            [sys.executable, "-X", "utf8", os.path.join(ROOT, "hooks", "_live.py"), hook],
+            [sys.executable, "-X", "utf8", os.path.join(root, "hooks", "_live.py"), hook],
             input=json.dumps(payload), capture_output=True, encoding="utf-8", env=env, cwd=home)
     assert done.returncode == 0, done.stderr
     return done.stdout.strip()
@@ -82,11 +95,41 @@ class QuietHooks(unittest.TestCase):
     def test_a_check_on_the_reply_itself_still_runs(self):
         self.assertIn('"block"', launch("no-placeholder-reply.py", "Stop", UNTRUE))
 
-    def test_every_listed_hook_is_registered_at_a_turn_edge(self):
-        listed = read_hook_list(os.path.join(ROOT, "hooks", "hooks.json"))["hooks"]
-        at_edge = {entry["script"] for event in ("Stop", "UserPromptSubmit")
-                   for group in listed[event] for entry in group["hooks"]}
-        self.assertEqual(QUIET_IN_CI - at_edge, set())
+    def test_a_failed_command_draws_no_ums_remark(self):
+        hook = "remind-ums-on-trigger-events.py"
+        self.assertIn("UMS", launch(hook, "PreToolUse", actions=""))
+        self.assertEqual(launch(hook, "PreToolUse"), "")
+
+    def test_only_the_listed_events_are_skipped(self):
+        def skipped(event):
+            return skips("require-self-question-check.py",
+                         json.dumps({"hook_event_name": event}).encode())
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}):
+            self.assertTrue(skipped("UserPromptSubmit"))
+            self.assertFalse(skipped("PreToolUse"))
+            self.assertFalse(skipped("PostToolUse"))
+
+    def test_a_hook_runs_when_the_list_cannot_be_read(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.mkdir(os.path.join(root, "hooks"))
+            shutil.copy(os.path.join(ROOT, "hooks", "_live.py"), os.path.join(root, "hooks"))
+            with open(os.path.join(root, "hooks", "remind-ums-after-error.py"), "w",
+                      encoding="utf-8") as fh:
+                fh.write("print('ran')")
+            self.assertEqual(
+                launch("remind-ums-after-error.py", "UserPromptSubmit", root=root), "ran")
+
+    def test_every_listed_event_has_a_registration(self):
+        registered = {}
+        for name in ("hooks.json", "run-all.json"):
+            listed = read_hook_list(os.path.join(ROOT, "hooks", name))
+            for event, groups in listed.get("hooks", listed).items():
+                for group in groups:
+                    for entry in group["hooks"]:
+                        registered.setdefault(entry["script"], set()).add(event)
+        for hook, events in QUIET_IN_CI.items():
+            with self.subTest(hook=hook):
+                self.assertLessEqual(events, registered.get(hook, set()))
 
 
 if __name__ == "__main__":

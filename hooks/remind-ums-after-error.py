@@ -254,35 +254,39 @@ IRREALIS_LEAD = re.compile(
 )
 
 # A denial is not an admission either (ai-config#7907): "not that I made a
-# mistake", "that was not my error". "Whether or not" is the irrealis lead above.
-DENIAL_LEAD = re.compile(r"(?<!\bor\s)\bnot\s+(?:(?:that|because)\s+)?$", re.I)
+# mistake", "that wasn't my error". "Whether or not" is the irrealis lead above.
+DENIAL_LEAD = re.compile(
+    r"(?:(?<!\bor\s)\bnot|\b(?:is|was)n['\u2019]t)\s+(?:that\s+)?$", re.I)
+# "Not my mistake alone" admits a share.
+SHARED_BLAME = re.compile(r"\s+(?:alone|only)\b", re.I)
 
-# "There was no question about scope that I should have surfaced" denies an
-# omission. The nouns are a closed list, since many others admit one ("I had no
-# idea that I should have checked"). "No question" and "no doubt" also open an
-# admission ("no question that I should have checked", "no question in my mind
-# that ..."), so `question` needs a phrase after it that is not such an idiom.
+# "There was no gap that I should have flagged" denies an omission. Only "there
+# was no ..." counts, with a closed list of nouns, since other wordings admit
+# one ("I had no idea that I should have checked"). "No question" also opens an
+# admission ("no question in my mind that ..."), so it needs a real topic.
 ABSENT_LEAD = re.compile(
-    r"""\b(?:
-        nothing(?:\s+(?:here|there|new|else))?
-      | no\s+(?:\w+\s+)?(?:
-            (?:ambiguity|assumption|choice|concern|decision|gap|problem)
-            (?:\s+(?:here|there|in|about|of|for)\b[^.!?;:,\n]{0,60}?)?
-          | questions?\s+(?:here|there|in|about|of|for)\b
-            (?!\s+(?:it|that|my\s+mind)\b)[^.!?;:,\n]{0,60}?
-        )
-    )\s+that\s+$""",
+    r"""\bthere\s+(?:is|was|are|were)\s+nothing(?:\s+(?:here|new|else))?\s+that\s+$
+      | \bthere\s+(?:is|was|are|were)\s+no\s+(?:\w+\s+)?
+        (?:ambiguity|assumption|choice|concern|decision|gap|problem)s?\s+that\s+$
+      | \b(?:there\s+(?:is|was|are|were)|with|asked|held|contained)\s+no\s+(?:\w+\s+)?questions?\s+
+        (?:about|for)\s+(?!(?:it|that|this|whether|the\s+fact)\b)[^.!?;:,\n]{0,60}?\s+that\s+$""",
     re.I | re.X,
 )
-ABSENT_WINDOW = 120
+# "I asked no question about scope that I should have asked" admits the omission.
+FIRST_PERSON = re.compile(r"\b(?:i|we|my|our)\b[^.!?\n]*$", re.I)
+ABSENT_WINDOW = 240
 
 
 def _is_denied(text, hit):
-    """True when the words before HIT, in its own paragraph, deny the admission."""
+    """True when the words around HIT, in its own paragraph, deny the admission."""
     before = text[max(0, hit.start() - ABSENT_WINDOW):hit.start()].rpartition("\n\n")[2]
     if DENIAL_LEAD.search(before):
-        return True
-    return hit.group(0).lower().startswith("i should") and bool(ABSENT_LEAD.search(before))
+        return not SHARED_BLAME.match(text, hit.end())
+    if not hit.group(0).lower().startswith("i should"):
+        return False
+    absent = ABSENT_LEAD.search(before)
+    return bool(absent) and not FIRST_PERSON.search(before[:absent.start()])
+
 
 # 40 characters holds the longest marker above ("whether or not") plus a
 # wrapped line's trailing space, the one newline `IRREALIS_LEAD` now accepts,

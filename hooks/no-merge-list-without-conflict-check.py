@@ -36,8 +36,10 @@ sentence calling the state unverified, as in the sibling hook. Text in code
 spans, fences, quotes and blockquotes is a quotation, not a claim, but a
 GitHub alert (`> [!IMPORTANT]`) is the author's own text. A call
 whose result is an error does not count, except exit 1 from
-pr-overlap.py --strict or git merge-tree --write-tree, which is how each
-reports the conflicts it found.
+pr-overlap.py --strict or git merge-tree --write-tree as the whole command,
+which is how each reports the conflicts it found; in a longer command, exit 1
+may be another part's. A command with a `--help` or `-h` flag anywhere
+counts for nothing.
 
 Limits, by design or not yet covered:
 - Reading or mentioning pr-overlap.py does not count, and nor does a
@@ -48,6 +50,12 @@ Limits, by design or not yet covered:
 - A body built in the shell, or an issue's own text, is not read. The shared
   reader knows older names of GitHub's review tools, which no matcher here binds.
 - A list phrased in none of the shapes above passes; the audit catches it.
+- A group phrase reaches back two sentences, so PRs named earlier than that pass.
+- An unverified note beside a list excuses the whole list, whichever PR it
+  names, and a bullet list after a one-PR order is read as part of that order.
+  Telling these apart means reading prose, which the audit does (ai-config#6364).
+- A comparison whose command succeeds counts, even if a later part such as
+  `; true` hid its failure.
 
 In a claude.ai project thread, which keeps no transcript on disk, when
 `transcript_path` names no readable file (transcript_meta.transcript_readable;
@@ -110,13 +118,20 @@ CONFLICTS_UNVERIFIED_RX = re.compile(
     r"|\bunverified\b[^.\n]{0,40}\bconflicts?\b",
     re.I,
 )
-# A pr-overlap.py run, not a read or a mention of the file: through python
-# (with any flags, such as -I), or executed by path at the start of a command.
+# A pr-overlap.py run, not a read or a mention of the file.
 OVERLAP_RX = re.compile(
-    r"(?:\bpython(?:3(?:\.\d+)?)?(?:\s+-\w+)*\s+(?:\S*/)?"
-    r"|(?:^|[;&|(]\s*)\S*/)pr-overlap\.py\b([^|;&\n]*)",
-    re.M,
+    r"""
+    (?: \b (?: python (?: 3 (?: \. \d+ )? )? (?: \s+ -\w+ )*                  # with any flags, such as -I
+             | uv \s+ run (?: \s+ -[\w-]+ (?: [ =] [^\s-] \S* )? )* ) \s+      # or --with pyyaml
+        (?: \S* / )?
+      | (?: ^ | [;&|(] \s* ) \S* /                                              # by path, starting a command
+    ) pr-overlap\.py \b ( [^|;&\n]* )                              # the script and its arguments
+    """,
+    re.M | re.VERBOSE,
 )
+HELP_RX = re.compile(r"(?:^|\s)(?:-h|--help)(?=\s|$)")
+# What joins commands, so that the exit status may be another command's.
+JOIN_RX = re.compile(r"[;|\n]|(?<!>)&(?!>)")  # not the & of 2>&1 or &>file
 # Claude Code starts a failed Bash result with its exit status.
 EXIT_RX = re.compile(r"^\s*Exit code (\d+)")
 # A pairwise comparison: merge-tree --write-tree with two operands.
@@ -295,7 +310,8 @@ def turn_checks(path, sib):
                         inp = b.get("input") if isinstance(b.get("input"), dict) else {}
                         cmd = inp.get("command")
                         if isinstance(cmd, str):
-                            calls[b.get("id")] = cmd
+                            # A backslash at a line's end continues the command.
+                            calls[b.get("id")] = cmd.replace("\\\n", " ").strip()
                     elif b.get("type") == "tool_result" and b.get("is_error"):
                         errored[b.get("tool_use_id")] = _result_text(b.get("content"))
     except Exception:
@@ -303,6 +319,8 @@ def turn_checks(path, sib):
     repos, any_repo = set(), False
     for cid, cmd in calls.items():
         if cid in errored and not _found_conflicts(cmd, errored[cid]):
+            continue
+        if HELP_RX.search(cmd):
             continue
         if MERGE_TREE_RX.search(cmd):
             any_repo = True
@@ -324,12 +342,13 @@ def _found_conflicts(cmd, result):
     """An errored call that still compared the PRs: exit 1 is how both
     `pr-overlap.py --strict` (collisions) and `git merge-tree --write-tree`
     (a conflicted merge) report what they found. Any other exit code, such as
-    pr-overlap.py's 2 for a repo it could not examine, compared nothing."""
+    pr-overlap.py's 2 for a repo it could not examine, compared nothing. The
+    status is surely the comparison's own only when it is the whole command."""
     m = EXIT_RX.search(result)
-    if not m or m.group(1) != "1":
+    if not m or m.group(1) != "1" or JOIN_RX.search(cmd):
         return False
-    strict_overlap = "--strict" in cmd and OVERLAP_RX.search(cmd) is not None
-    return strict_overlap or MERGE_TREE_RX.search(cmd) is not None
+    return (any("--strict" in run.group(1) for run in OVERLAP_RX.finditer(cmd))
+            or MERGE_TREE_RX.search(cmd) is not None)
 
 
 def unchecked(refs, repos, any_repo):

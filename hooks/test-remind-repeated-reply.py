@@ -122,7 +122,8 @@ class RepeatedReply(unittest.TestCase):
         self.assertTrue(self.prompt("[SYSTEM NOTIFICATION - NOT USER INPUT]\nNo human input.\n\n" + NOTICE))
 
     def test_a_one_line_answer_does_not_hide_the_recaps(self):
-        for text in (*RECAPS, "The parser agent is still running; nothing changed."):
+        for text in (*RECAPS, "Still running.", "The parser agent is still running, and "
+                     "nothing has changed since the last notice."):
             self.stop(text)
         self.assertTrue(self.prompt(NOTICE))
 

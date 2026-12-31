@@ -27,9 +27,10 @@ There the reply is the turn's last text, so the `Stop` event records it, in a re
 its own. When a background notice arrives as the prompt and the last two final replies
 repeat each other, the hook asks for one line. The reminder comes before the third reply
 is written, since a warning at `Stop` comes after the user has read it. Any other prompt
-clears that record. A reply of a few words stays out of it, so a later recap is compared
-with the recaps before; so does a reply rewritten for a stop hook. The hook does not
-judge whether the notice brings news, so the reminder says to report news if there is any.
+clears that record. A reply under MIN_RECAP words is not recorded, so a later recap is
+compared with the recaps before it. A reply rewritten for a stop hook is not recorded
+either. The hook does not judge whether the notice brings news, so the reminder says to
+report news if there is any.
 
 The run length and share were set from the issue's own example and from a thread's real
 replies (test-remind-repeated-reply.py). A question asked again in wholly new words is
@@ -55,6 +56,7 @@ RESEND_SHARE = 0.9
 MIN_RUNS = 6  # a reply of a few words shares runs by chance
 MIN_EARLIER = 2
 KEEP = 20
+MIN_RECAP = 25  # words; a shorter final reply is the one line the rule asks for
 
 URL = re.compile(r"\]\([^)\s]*\)|https?://\S+")
 WORD = re.compile(r"[a-z0-9#']+")
@@ -145,7 +147,7 @@ def respond(payload):
         return on_prompt(session, str(payload.get("prompt") or ""))
     if event == "Stop":
         text = payload.get("last_assistant_message")
-        if isinstance(text, str) and len(runs(text)) >= MIN_RUNS and not payload.get("stop_hook_active"):
+        if isinstance(text, str) and len(WORD.findall(text)) >= MIN_RECAP and not payload.get("stop_hook_active"):
             _save(session + FINAL, _load(session + FINAL) + [text])
         return None
     text = (payload.get("tool_input") or {}).get("text")

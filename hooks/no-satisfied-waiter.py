@@ -26,8 +26,9 @@ the hook reads one form and skips everything else:
     zsh ties to `PATH`; `cd DIR` with an absolute PLAIN folder and no `..`, since
     `CDPATH` can lead a relative one elsewhere; `echo` or `sleep` with no dollar
     sign or backtick
-  - or, in the loop's place, `bash -c '...'`, with or without `timeout N`, whose
-    script has this same form and holds no variable. Nothing after it is read
+  - or, in the loop's place, `bash -c '...'` or `sh -c '...'`, with or without
+    `timeout N`, whose script has this same form and holds no variable. Nothing
+    after it is read
   - the condition is one `grep` with the options of OPTIONS, one pattern and at
     least one file. A variable in it is `$HOME` or one set as above
   - the pattern is PLAIN, or stands in the command between quotes on one line
@@ -40,9 +41,9 @@ the hook reads one form and skips everything else:
     the hook reads them
   - `grep` is the one on the hook's own `PATH`
 
-Because the quotes are lost, the hook misreads two things that the shell treats in
-another way with quotes: `"~/log"` is taken for a file in the home folder, and the
-`;` of `echo ";"` for the end of a command.
+Because the quotes are lost, the hook misreads three things: it takes `"~/log"` for
+a file in the home folder, the `;` of `echo ";"` for the end of a command, and a
+bare pattern for a quoted one when the command holds the same text in quotes too.
 
 `while grep ... FILE`, which waits for text to go away, is out of scope: a file
 without the text can mean that the work is over.
@@ -72,8 +73,9 @@ GREPS = {"grep", "egrep", "fgrep"}
 # Text that means the same with and without quotes, and that sets nothing.
 PLAIN = re.compile(r"[\w./:@%+,-]+", re.A)
 OPTIONS = re.compile(r"-[EFGPahinqsvwxHy]+")
-ASSIGNMENT = re.compile(rf"(?!path=)([a-z_][a-z0-9_]*)=({PLAIN.pattern})", re.A)
-VARIABLE = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})")
+ASSIGNMENT = re.compile(rf"(?!path=)([a-z][a-z0-9_]*)=({PLAIN.pattern})", re.A)
+# zsh reads a modifier after `$name:`, so that is no variable here.
+VARIABLE = re.compile(r"\$(?:([A-Za-z_]\w*)(?![\w:])|\{([A-Za-z_]\w*)\})")
 # What is left of `$` syntax after VARIABLE. A `$` that ends a regex is plain.
 SUBSTITUTION = re.compile(r"`|\$[-\w{([!$@*#?]")
 # What a scan for quotes steps over whole: a comment, which starts after a space or

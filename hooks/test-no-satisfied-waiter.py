@@ -16,7 +16,8 @@ LOOP = "; do sleep 5; done"
 # Each runs in a folder that holds `log` ("Reviewed-Commit: abc exit$ 1 $-", "exit 0", and
 # the text `$(echo exit)`), `other` ("nothing here"), `sub/log` ("deep"), `big`
 # (over the size cap, "exit" first), an empty `-x` and `grep`, `semicolon` ("no;way"),
-# "exit" in `1log`, `[l]og` and `l{o,x}g` and, where there are such, a pipe `fifo`.
+# `colon` ("exit:u", "exit1"), "exit" in `1log`, `[l]og` and `l{o,x}g` and, where
+# there are such, a pipe `fifo`.
 # HOME is that folder too, and HERE stands for its path.
 DENY = [
     # The 2026-09-22 command, with the transcript's name set on the same line.
@@ -66,6 +67,9 @@ QUIET = [
     f"until grep -q exit lo*{LOOP}",
     f"until grep -q exit [l]og{LOOP}",  # a file has that name, and the shell reads `log`
     f"until grep -q exit l{{o,x}}g{LOOP}",
+    f'p=exit; until grep -q "$p:u" colon{LOOP}',  # zsh changes the case of `$p`
+    f'p=exit; until grep -q "$p[1]" colon{LOOP}',
+    f"_=log; until grep -q exit $_{LOOP}",  # the shell sets `_` again
     f"until grep -q ex[i]t log{LOOP}",  # the shell may turn it into a file's name
     f"until grep -q 'no\nway' semicolon{LOOP}",
     f'until grep -q exit "$unknown"{LOOP}',
@@ -204,6 +208,7 @@ def main():
             os.mkfifo(os.path.join(folder, "fifo"))
         write(os.path.join(folder, "other"), "nothing here\n")
         write(os.path.join(folder, "semicolon"), "no;way\n")
+        write(os.path.join(folder, "colon"), "exit:u\nexit1\n")
         for name in ("1log", "[l]og", "l{o,x}g"):
             write(os.path.join(folder, name), "exit\n")
         os.mkdir(os.path.join(folder, "sub"))

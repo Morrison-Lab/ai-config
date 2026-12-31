@@ -586,6 +586,12 @@ Flag a reply whose first sentence is only a plan or status line ("Running X now,
 Read the message; do not report `hooks/no-status-line-answer-to-question.py`'s verdict as your finding.
 See [`answer-questions-directly`](../../shared/workflow/answer-questions-directly.md).
 
+## A why answer without the governing rule
+
+On a transcript or message draft that answers why something is, or is not, written a certain way, check that it quotes the psw, psc, pdv or repository rule that governs the text and links the rule's section.
+Open the guide's list of sections yourself, and flag an answer that gives another reason, or says that no rule exists, when a section there governs the text.
+See [`answer-questions-directly`](../../shared/workflow/answer-questions-directly.md#answer-why-is-it-written-this-way-from-the-governing-rule) ([ai-config#7800](https://github.com/Morrison-Lab/ai-config/issues/7800)).
+
 ## An answer without the self-question check
 
 On a transcript or reply draft that answers a user's question, terminal replies included, check that it says whether the agent should have asked the question itself.
@@ -1781,12 +1787,14 @@ See [`informal-definitions`](../../shared/writing/informal-definitions.md#a-defi
 
 ## Definition that leaves the reader's questions open
 
-On a notes-repo diff that adds or edits a definition div, check three things:
-each quantity it defines has a symbol, later definitions on the page use that symbol, and the definition names exactly what kind of thing the term is and links that kind.
+On a notes-repo diff that adds or edits a definition div, check four things:
+each quantity it defines has a symbol, later definitions on the page use that symbol, the definition names exactly what kind of thing the term is and links that kind,
+and its equation follows every rule in psw's [Writing the defining equation](https://morrison-lab.github.io/psw/chapters/defining-terms.html#writing-the-defining-equation) section.
+Flag an equation that is derived from the [symbol's literal meaning](https://morrison-lab.github.io/psw/chapters/defining-terms.html#define-a-symbol-by-its-literal-meaning) instead of stating it.
 Flag "distribution" where "probability distribution" is meant.
 Flag an added `def-lhs-ok` comment that the PR description does not name with its reason.
 `check-definition-equations` accepts any `def-lhs-ok` comment, so its pass is not evidence here.
-See [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition) ([ai-config#7773](https://github.com/Morrison-Lab/ai-config/issues/7773)).
+See [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition) ([ai-config#7773](https://github.com/Morrison-Lab/ai-config/issues/7773), [ai-config#7800](https://github.com/Morrison-Lab/ai-config/issues/7800)).
 
 ## Definition in words only
 

@@ -197,6 +197,9 @@ They did not, and the agent had not checked ([#7906](https://github.com/Morrison
 
 ## What enforces it
 
+A review that a GitHub Actions job posts leaves the check out, since the prompt there is a workflow's template and the reply is public.
+The reminder described next is silent in such a job ([#7907](https://github.com/Morrison-Lab/ai-config/issues/7907)).
+
 `hooks/require-self-question-check.py` reminds the agent when the user's message asks a question.
 It reads wording, and no list of wordings is complete, so it misses some questions ("can you confirm whether CI passed?") and takes some instructions for questions ("can you fix why it fails?").
 The rule still covers the ones it misses, and an instruction it catches costs one unneeded No.

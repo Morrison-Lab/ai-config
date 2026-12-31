@@ -30,6 +30,7 @@ _AGENT_NOTICE_LIB = os.path.join(
 if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
+from ci_run import in_ci  # noqa: E402
 
 _LIB = os.path.join(
     os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"
@@ -465,15 +466,6 @@ def extract_text_from_payload(payload):
     return ""
 
 
-def _in_ci() -> bool:
-    """True on a GitHub Actions runner, where a harness posts the final message.
-
-    Keyed on GITHUB_ACTIONS alone: a bare CI=true is also set by devcontainers
-    and some Docker images used interactively, which would lose the check.
-    """
-    return (os.environ.get("GITHUB_ACTIONS") or "").strip().lower() == "true"
-
-
 def _in_one_shot_run() -> bool:
     """True in a headless `claude -p` run, whose caller keeps only the last message.
 
@@ -523,7 +515,7 @@ def main() -> int:
     # little while the hook only warned the user, but since #4799 it blocks the
     # agent once, which made CI reviews append the line (mds#591). A false
     # "session done" claim is still flagged in CI.
-    harness_posts = _in_ci() or _in_one_shot_run()
+    harness_posts = in_ci() or _in_one_shot_run()
     text = extract_text_from_payload(payload)
     if not text:
         return 0

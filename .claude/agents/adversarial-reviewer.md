@@ -611,6 +611,8 @@ On a transcript or reply draft that answers a user's question, terminal replies 
 Flag a No when the transcript shows an earlier sign that raised the question, such as a refused call or an unsourced claim.
 Flag a Yes that does not say what was changed, how it will act (a session reads it, a hook reminds, or a check blocks) and whether it works yet.
 Open its link, and flag a Yes whose link does not add or strengthen something that raises the general question at the right moment, such as a pull request that only edits content.
+A review that a GitHub Actions job posts owes no such check: flag one that holds it, or a remark on the reviewer's own mistakes or UMS pass.
+Flag a new hook that asks only for such a remark and is missing from `QUIET_IN_CI` in `scripts/lib/ci_run.py` ([ai-config#7907](https://github.com/Morrison-Lab/ai-config/issues/7907)).
 The hook passes a pull request by its file names alone, so read what it changed.
 Flag an answer posted as `update_type: progress` that no later reply completes with the check.
 Flag also a message that reports a refusal, failure, delay or mistake, in any wording, without its cause, why it was not prevented and what prevents it now.
@@ -2349,3 +2351,10 @@ On a PR that closes an issue, or a session that merged one, list the open PRs th
 Flag one that has no comment saying what changed and what it now needs to change, and flag a message that asks the user to pass that on ([`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md#tell-the-other-open-prs-on-the-issue-you-closed), [ai-config#7863](https://github.com/Morrison-Lab/ai-config/issues/7863)).
 `scripts/check-pr-fully-clean.py` prints a `NOTE` for a shared issue and does not look for the comment, so look for it yourself.
 Do not flag a PR that fails the [scope test](../../shared/workflow/pr-scope.md), which gets a report to the user instead.
+
+## The user's own Chrome
+
+On a transcript, report or instruction that opens the user's own browser, flag any route to it, whatever the task ([`browser-last-resort`](../../shared/workflow/browser-last-resort.md)).
+The one exception is a tab that the user offered and opened themselves, read by computer use and never by the plugin ([`reddit-access`](../../memories/reddit-access.md)).
+`hooks/no-claude-in-chrome.py` refuses the Claude in Chrome tools, so look for the routes it does not see: computer use pointed at Chrome, and a skill or brief that tells an agent to use the plugin.
+A headless browser in the agent's own container is not a finding.

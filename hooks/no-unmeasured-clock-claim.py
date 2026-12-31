@@ -107,7 +107,8 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
-    from transcript_meta import is_skill_load_meta
+    from transcript_meta import (
+        is_harness_meta, is_hook_feedback, is_reminder_only, is_skill_load_meta)
 except Exception as _exc:  # broken install: degrade, do not fail open silently
     print(f"no-unmeasured-clock-claim: cannot load "
           f"scripts/lib/transcript_meta.py ({_exc}); a mid-turn skill load "
@@ -116,6 +117,8 @@ except Exception as _exc:  # broken install: degrade, do not fail open silently
 
     def is_skill_load_meta(entry):  # noqa: D103 -- fail-open fallback
         return False
+
+    is_harness_meta = is_hook_feedback = is_reminder_only = is_skill_load_meta
 
 # A claim about the present, in the form the recap convention prescribes.
 # The Pacific marker is required: it is what distinguishes "it is now 18:52 PT"
@@ -287,6 +290,23 @@ RX_STAMP = re.compile(
 RX_DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}(?!\d)|" + RX_STAMP.pattern)
 
 
+def _lands_mid_turn(record):
+    """True for hook feedback or a bare reminder, which opens no turn.
+
+    Narrower than `is_hook_feedback`: a background task's notice does open one,
+    since the agent may have been idle for hours before it (ai-config#5421).
+    """
+    return is_harness_meta(record) or is_reminder_only(record)
+
+
+def _is_typed(record):
+    """True when a user record is a prompt rather than text the harness wrote.
+
+    This guard's own warning is harness text, and it quotes the age it warns about.
+    """
+    return not (is_hook_feedback(record) or is_reminder_only(record))
+
+
 def _turn_sources(path, turn_start):
     """Return (outputs, prompts) of the current turn.
 
@@ -317,7 +337,8 @@ def _turn_sources(path, turn_start):
             elif kind == "tool_result" and in_turn:
                 outputs.append((_result_text(block) or "",
                                 block.get("tool_use_id") in clock_ids))
-            elif kind == "text" and in_turn and role in ("user", "USER_INPUT"):
+            elif (kind == "text" and in_turn and role in ("user", "USER_INPUT")
+                  and _is_typed(record)):
                 prompts.append(block.get("text") or "")
     return outputs, prompts
 
@@ -981,7 +1002,7 @@ def scan(path):
                 # beside it. (A loaded skill body, `isMeta: true`, is also
                 # not a real prompt -- handled by the early `continue` above,
                 # ai-config#3860.)
-                if role == "user":
+                if role == "user" and not _lands_mid_turn(m):
                     turn_start = i
                 if role != "assistant" and RX_HOOK_CLOCK.search(blocks):
                     got = RX_HOOK_CLOCK_VALUE.search(blocks)
@@ -1000,7 +1021,7 @@ def scan(path):
             # `isMeta: true`, also carries a `text` block but was never typed
             # by the person -- handled by the early `continue` above,
             # ai-config#3860.)
-            if role == "user" and any(
+            if role == "user" and not _lands_mid_turn(m) and any(
                     isinstance(b, dict) and b.get("type") == "text"
                     for b in blocks):
                 turn_start = i

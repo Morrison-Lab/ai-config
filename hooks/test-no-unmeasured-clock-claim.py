@@ -436,6 +436,18 @@ CASES = [
       {"type": "PLANNER_RESPONSE", "step_index": 6,
        "content": "A peer claimed the issue 46 minutes ago."}], False,
      "#7856: Antigravity: a background result from an earlier call passes"),
+    ([PROMPT, AGE, {"type": "user", "isMeta": True, "message": {
+        "content": 'Your message says "46 minutes ago", and nothing measured it.'}}, AGE], True,
+     "#7856: this hook's own warning does not support the age it quotes"),
+    ([PROMPT, *output("2026-09-09T11:14:02Z I am on it"), AGE, {"type": "user", "isMeta": True, "message": {
+        "content": [{"type": "text", "text": "Stop hook feedback: finish the checklist"}]}}, AGE], False,
+     "#7856: hook feedback does not end the turn, so an earlier timestamp still counts"),
+    ([PROMPT, *output("2026-09-09T11:14:02Z I am on it"), {"type": "user", "message": {
+        "content": "<task-notification>the check-in fired</task-notification>"}}, AGE], True,
+     "#7856: a background notice opens a turn, so an earlier timestamp has expired"),
+    ([PROMPT, {"type": "user", "message": {
+        "content": "<system-reminder>claimed 46 minutes ago</system-reminder>"}}, AGE], True,
+     "#7856: an age in a bare reminder is not something the user said"),
     ([PROMPT, {"type": "user", "isMeta": True, "sourceToolUseID": "s1", "message": {"content": [
         {"type": "text", "text": "Example: claimed 46 minutes ago"}]}}, AGE], True,
      "#7856: an age quoted in a loaded skill does not support this one"),

@@ -325,7 +325,7 @@ def decide(payload):
             "issues, and worked in priority order; a new item starts now only if it is high "
             "priority. Record that intake in the instructions before routing work:\n\n"
             + TEMPLATE + (FORWARD if forward else "") + "\n\nProblems:\n- " + "\n- ".join(found)
-            + "\n\nSee shared/workflow/triage-new-asks.md. " + OVERRIDE + "=1 overrides.")
+            + "\n\nSee shared/workflow/triage-new-asks.md.")
 
 
 def main():

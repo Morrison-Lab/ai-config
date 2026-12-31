@@ -236,7 +236,7 @@ Did a hook or check block something its own rule allows? → fix the hook with t
 
 Did this pass add or edit a rule (a `shared/` fragment, `AGENTS.md`, `CLAUDE.md`, a `memories/` note) or a check (a hook, a `scripts/check-*.py`)? → update, in the same PR, the skills that run the task it governs, or write `skill-impact: none - <reason>` in the PR body, per [`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md#when-you-add-or-edit-a-rule-or-a-check) (`scripts/check-skill-impact.py` fails the PR otherwise)
 
-Did this pass add a hook? → make it deny unless the evidence shows a deny would be wrong. Give that evidence in a `Why not deny:` line of its docstring, per [`hook-deny-default`](../../shared/workflow/hook-deny-default.md), since `scripts/check-hook-deny-default.py` fails a warn-only hook without one. Never copy the choice from neighbouring hooks.
+Did this pass add a hook? → make it deny unless the evidence shows a deny would be wrong. Give that evidence in a `Why not deny:` line of its docstring, per [`hook-deny-default`](../../shared/workflow/hook-deny-default.md), since `scripts/check-hook-deny-default.py` fails a warn-only hook without one. Never copy the choice from neighbouring hooks. End its refusal with the repair, and name an override there only when the agent can use it ([rule](../../shared/workflow/hook-deny-default.md#name-the-fix-not-the-override)).
 
 Did this pass add or edit a Stop hook that reads the final message? → give its test a case whose text arrives in a `mcp__hearthbot__post_message` tool call, the only way a project thread replies. `python3 scripts/check-stop-hook-shapes.py --blind --base origin/main` fails a test that would not notice the hook missing such a reply.
 

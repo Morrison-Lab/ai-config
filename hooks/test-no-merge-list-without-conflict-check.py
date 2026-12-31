@@ -228,6 +228,17 @@ CASES = [
      (call("c1", "python3 scripts/pr-overlap.py -R Morrison-Lab/ai-config \\\n  --strict"),
       result("c1", "Exit code 1\nCollisions: ai-config#6342 x ai-config#6344 share a.md", error=True)),
      False, {}),
+    ("an unverified note that names another PR last does not excuse the list",
+     "Merge order:\n1. lds#3501\n2. lds#3502\n\nConflicts are unverified for mlg#90.", (), True, {}),
+    ("a second note about an excused PR does not excuse the others",
+     "Merge order:\n1. lds#3501\n2. lds#3502\n3. lds#3503\n\nlds#3501 has conflicts not yet checked. "
+     "Conflicts are unverified for lds#3501.", (), True, {}),
+    ("an unverified note that links its tracking issue by URL excuses the list",
+     "Merge order:\n1. lds#3501\n2. lds#3502\n\nConflicts are unverified, tracked in "
+     "[#6330](https://github.com/Morrison-Lab/ai-config/issues/6330).", (), False, {}),
+    ("a bullet after a finished one-PR order with a linked PR is not in it",
+     "Merge order: [lds#3501](https://github.com/Morrison-Lab/lds/pull/3501).\n\n"
+     "- lds#3490 still needs a fix.", (), False, {}),
     ("a list after a bold lead sentence that names a PR denies",
      "**Merge order after lds#3400.**\n\n1. lds#3501\n2. lds#3502", (), True, {}),
     ("a list after a colon lead that goes on past its PR denies",

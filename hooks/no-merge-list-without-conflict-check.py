@@ -95,7 +95,7 @@ GROUP_RX = re.compile(
 # A ref after one of these words is mentioned, not listed: "closes #3490".
 SIDE_REF_RX = re.compile(
     r"\b(?:closes|closed|fixes|fixed|resolves|resolved|see|per|(?<!well )as|filed|from"
-    r"|stacked on|on top of|based on)\s+"
+    r"|stacked on|on top of|based on|tracked (?:in|by))\s+"
     r"(?:\[[^\]]*\]\([^)]*\)|(?:[\w.-]+/)?[\w.-]*#\d+|https://\S+)",
     re.I,
 )
@@ -128,7 +128,9 @@ OVERLAP_RX = re.compile(
 HELP_RX = re.compile(r"(?:^|\s)(?:-h|--help)(?=\s|$)")
 # What ends a part of a command, so that the exit status is a later part's.
 PART_END_RX = re.compile(r"[;|\n]|&&|(?<!>)&(?!>)")  # not the & of 2>&1 or &>file
-# The rest of a lead that says its whole order in one line: "Merge order: #12."
+# What stands before and after the PR of a lead that says its whole order in
+# one line: "Merge order: #12." The PR may be a URL, whose number ends it.
+ORDER_START_RX = re.compile(r":[ \t*_]*(?:https://\S*)?$")
 ORDER_DONE_RX = re.compile(r"[ \t*_]*[.!][ \t*_]*$")
 # A part that runs only if the one before it in the same list lets it.
 CHAINED_RX = re.compile(r"(?:&&|\|\|)[^;\n]*$")
@@ -185,7 +187,7 @@ def _list_block(prose, start, sib):
     head = prose[prose.rfind("\n", 0, start) + 1:start] + lines[0]
     items = []
     ref = sib.REF_RX.search(head)
-    complete = (ref and head[:ref.start()].rstrip(" \t*_").endswith(":")
+    complete = (ref and ORDER_START_RX.search(head[:ref.start()])
                 and ORDER_DONE_RX.match(head, ref.end()))
     for line in lines[1:]:
         if LIST_ITEM_RX.match(line):
@@ -216,15 +218,12 @@ def _unexcused(refs, scope, sib):
     """`refs` without the PRs whose conflicts `scope` calls unverified.
 
     A sentence that names PRs speaks for those only, and one that names none
-    speaks for every listed PR. An unlisted number after the claim, as in
-    "unverified; tracked in #12", is not what the sentence is about."""
+    speaks for every listed PR. SIDE_REF_RX has already removed a mention such
+    as "tracked in #12"."""
     for sentence in SENTENCE_BREAK_RX.split(scope):
-        claim = CONFLICTS_UNVERIFIED_RX.search(sentence)
-        if not claim:
-            continue
-        about = sib.claim_refs(sentence[:claim.end()])
-        about |= {ref for ref in sib.claim_refs(sentence) if _named_in(ref, refs)}
-        refs = {ref for ref in refs if not _named_in(ref, about)} if about else set()
+        if CONFLICTS_UNVERIFIED_RX.search(sentence):
+            about = sib.claim_refs(sentence)
+            refs = {ref for ref in refs if about and not _named_in(ref, about)}
     return refs
 
 

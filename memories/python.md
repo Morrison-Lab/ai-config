@@ -444,6 +444,9 @@ Mechanical enforcement is provided by `scripts/check-text-encoding.py` and gated
 (Measured 2026-09-29 when running `scripts/install-hooks.py` on Windows, where reading UTF-8 characters in `hooks/hooks.json` raised `UnicodeDecodeError` in `cp1252`;
 repo-wide audit and mechanical lint guard shipped in #4121.)
 
+Code typed into a command (`python -c`, or a heredoc) needs the argument too, and no file check sees it.
+On 2026-10-05 a one-liner on Windows misread a settings file, and the session reported a fault the file did not have ([ai-config#4288](https://github.com/Morrison-Lab/ai-config/issues/4288)).
+
 The same default applies to `subprocess` in text mode: `run`, `check_output` or `Popen` with `text=True`, `universal_newlines=True` or a bare `errors=`, and no `encoding=`, decode the child's output with cp1252.
 A `git diff` holding a U+201D then raises `UnicodeDecodeError` in the reader thread, `stdout` comes back `None`, and the caller crashes on the next line (ai-config#4154).
 `scripts/check-text-encoding.py --diff` flags such a call on a line a PR adds, and CI runs it that way ([ai-config#4159](https://github.com/Morrison-Lab/ai-config/issues/4159)).

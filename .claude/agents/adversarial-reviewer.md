@@ -2190,6 +2190,12 @@ On a diff that adds a script, a workflow or an instruction with `killall`, `pkil
 Flag one that could use the PID saved at launch ([`terminate-superseded-tasks`](../../shared/workflow/terminate-superseded-tasks.md), [ai-config#4267](https://github.com/Morrison-Lab/ai-config/issues/4267)).
 `hooks/warn-kill-by-name.py` reads only the commands an agent runs, so one inside a file is yours to catch.
 
+## Example command that works in one shell or on one system
+
+On a diff that adds a shell command to a skill or an instruction, flag `set -- $var` or `for x in $list` that needs the value split into words, since zsh keeps it whole.
+Flag inline Python that opens text with no `encoding=`, since Windows then reads cp1252.
+`hooks/no-unsplit-zsh-variable.py` reads only the commands an agent runs, and no hook reads the Python ([ai-config#4199](https://github.com/Morrison-Lab/ai-config/issues/4199), [ai-config#4288](https://github.com/Morrison-Lab/ai-config/issues/4288)).
+
 ## Repository called public without a read of its field
 
 On a diff, commit message or PR body that calls a named repository public, run `python3 scripts/repo-visibility.py OWNER/REPO` for it, and report a claim the script contradicts.

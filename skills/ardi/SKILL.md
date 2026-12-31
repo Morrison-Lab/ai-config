@@ -211,9 +211,10 @@ sits unread.
    git merge origin/main
    ```
    Resolve conflicts, run the repo's pre-commit checks, then re-scan the PR's touched files with whitespace-normalizing search for merge-status hedges that `main` may have falsified (`still open`, `not yet merged`, `once that merges`, `as of`, `will live at`, `proposed in`) before pushing.
-   In ai-config, `python3 scripts/check-pr-citations.py --base origin/main --self <N>` also finds hedges about this PR in files it does not touch.
+   In ai-config, `python3 scripts/check-pr-citations.py --base origin/main --self <N>` also finds hedges about this PR in files it does not touch, and fails on a cited issue or PR number that does not exist.
    Do not use line-oriented literal grep; semantic line breaks can split the phrase this check needs to find.
-   Don't rebase/squash a published branch -- a merge commit matches GitHub's "Update branch" button. (The `sync-pr-branch` skill does exactly this.)
+   Don't rebase/squash a published branch -- a merge commit matches GitHub's "Update branch" button.
+   (The `sync-pr-branch` skill does exactly this.)
 
    **Resolve inline threads as you go --- including outdated ones.**
    After pushing fixes for a round, resolve the corresponding inline review threads immediately (`RESOLVE_REVIEW_THREAD`) via `mcp__github__pull_request_review_write` with `method: resolve_thread` and the `threadId` (returned by `READ_PR_REVIEW_COMMENTS` --- `mcp__github__pull_request_read` with `method: get_review_comments`).

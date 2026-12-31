@@ -117,6 +117,7 @@ The no-sweep default above still holds for it: the gate or check reads changed l
   The phrase is read clause by clause (split at commas, semicolons and colons): a clause that is a question, offers the work ("offer it as a follow-up"), recounts past work (a word such as "summarize" with every edit verb in the past tense, never for "sweep") or negates the phrase passes, as does a phrase inside a path or file name, and an all-repos or named-repos phrase in a clause about PRs, CI, merges, hooks or branches passes too (the word "sweep" does not).
   A typed `gia`, `gii`, `gip`, `gmd` or `ardia` grants it, as for the PR guard.
   It catches the widening when the work is handed over, before `no-unrequested-sweep-pr.py` can see any PR.
+  In a claude.ai project thread, which keeps no transcript, it warns instead of denying, because the thread's record of its calls can miss a message that arrived while it was working ([ai-config#7768](https://github.com/Morrison-Lab/ai-config/issues/7768)).
 
 - `hooks/no-unrequested-sweep-pr.py` warns, and never denies, on a PR creation (`gh pr create` or `mcp__github__create_pull_request`) once ten PRs were opened since the user's latest message, unless a sentence the user wrote asks for a sweep.
   Ezra, 2026-11-29 12:53 PST: "make the 10-PR cap in no-unrequested-sweep-pr a warning instead of a deny", since opening a PR never needs his approval ([ai-config#6148](https://github.com/Morrison-Lab/ai-config/issues/6148)).

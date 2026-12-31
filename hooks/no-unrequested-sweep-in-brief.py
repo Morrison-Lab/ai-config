@@ -38,6 +38,13 @@ user_bodies() from remind-plain-english-merge-word.py, so a coordinator <note>
 never counts; a verified decision-card tap mentioning a sweep or all repos
 grants both. No agent-side bypass: brief the asked step and offer the rest.
 Fails open on a missing transcript, a missing helper or parse trouble.
+
+WARNS instead in a claude.ai project thread, which keeps no transcript
+(ai-config#7768). Why not deny: the record of the thread's calls that stands in
+for one (scripts/lib/call_ledger.py) can miss a message that arrived while a
+turn was running, so the user's ask may be absent from it. The session can also
+write that record, so it must not decide what is allowed; here it only leaves
+out a needless warning.
 """
 import importlib.util
 import json
@@ -48,7 +55,9 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 import card_answer  # noqa: E402
+from call_ledger import evidence_path  # noqa: E402
 from notes_repos import NOTES_REPOS  # noqa: E402
+from transcript_meta import transcript_readable  # noqa: E402
 
 BRIEF_TOOLS = re.compile(
     r"^(?:Agent|Task|SendMessage|mcp__hearthbot__start_thread|mcp__hearthbot__message_thread"
@@ -104,6 +113,17 @@ REASON = (
     "asked for, and put the wider work in the brief as something to offer the user as a follow-up. "
     "Rewording the same sweep to dodge this check is the same failure. See "
     "shared/workflow/no-sweeps-by-default.md."
+)
+
+BLIND = (
+    "[hook: no-unrequested-sweep-in-brief] This brief says \"{hit}\", and this project thread has no "
+    "transcript or record in which to look for the user's ask. Brief that breadth only if the "
+    "user's own message asked for it; otherwise brief the asked step and offer the rest. See "
+    "shared/workflow/no-sweeps-by-default.md."
+)
+UNRECORDED = (
+    " This is a warning because a project thread keeps no transcript, and its record can miss a "
+    "message that came while you were working: go on only if the user's own message asked for it."
 )
 
 
@@ -254,6 +274,7 @@ def granted(transcript_path, user_bodies, typed):
 
 
 def decide(payload):
+    """(reason, whether to deny) for a brief that widens the ask, else None."""
     if not BRIEF_TOOLS.match(payload.get("tool_name") or ""):
         return None
     tool_input = payload.get("tool_input")
@@ -263,27 +284,33 @@ def decide(payload):
     hit = widening("\n".join(strings(tool_input)))
     if not hit:
         return None
-    path = payload.get("transcript_path") or payload.get("transcriptPath")
-    if not isinstance(path, str) or not os.path.isfile(path):
-        return None
+    transcript = payload.get("transcript_path") or payload.get("transcriptPath")
     kind, phrase = hit
+    path = evidence_path({**payload, "transcript_path": transcript})
+    if path is None:
+        return BLIND.format(hit=phrase), False
+    if not os.path.isfile(path):
+        return None
     user_bodies, typed = load_helpers()
     if kind in granted(path, user_bodies, typed):
         return None
-    return REASON.format(hit=phrase)
+    reason = REASON.format(hit=phrase)
+    if transcript_readable(transcript):
+        return reason, True
+    return reason + UNRECORDED, False
 
 
 def main():
     try:
         payload = json.load(sys.stdin)
-        reason = decide(payload) if isinstance(payload, dict) else None
+        found = decide(payload) if isinstance(payload, dict) else None
     except Exception:
         return 0
-    if reason:
-        print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
-            "permissionDecisionReason": reason}}))
+    if found:
+        reason, deny = found
+        answer = ({"permissionDecision": "deny", "permissionDecisionReason": reason} if deny
+                  else {"additionalContext": reason})
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", **answer}}))
     return 0
 
 

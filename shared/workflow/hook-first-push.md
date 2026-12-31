@@ -24,7 +24,7 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
   Six review rounds on [ai-config#7728](https://github.com/Morrison-Lab/ai-config/pull/7728) each found a miss that this list, or the Don't on text the rule asks for, would have caught (2026-12-28).
 - **Do:** run `python3 scripts/check-text-encoding.py` (every `open()` takes `encoding="utf-8"`), `python3 scripts/check-hook-output-shape.py` (a Stop hook's test parses the output and asserts `decision` and `reason`), and `python3 scripts/check-hook-catalog.py` before pushing.
 - **Do:** parse a shell command with `commands` in `scripts/lib/head_commands.py`, and give programs that share a letter their own option table (`rg -E` takes a value, `grep -E` does not).
-- **Don't:** print the matching line when a hook runs a search or quotes a file, since it can hold a secret; name the file instead.
+- **Do:** when a hook runs a search or quotes a file, name the file and never the matching line, since that line can hold a secret.
   The first reviews of two hooks found these on 2026-12-31 ([#3880](https://github.com/Morrison-Lab/ai-config/issues/3880), [#4804](https://github.com/Morrison-Lab/ai-config/issues/4804)).
 - **Do:** make a test's fake `gh`, `glab` or other program exit 1 on a call it does not expect, so a hook that asks the wrong question fails its test.
   A reviewer asks which argument the fake would reject.

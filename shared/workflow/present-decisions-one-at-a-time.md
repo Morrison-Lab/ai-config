@@ -52,6 +52,6 @@ Outside a project thread every turn needs a reply, so answer a background notice
 The same hook asks for that line when a notice follows two final replies that repeat each other.
 
 - **Do:** refresh the checklist with `update_progress_checklist`, then call `no_reply_needed`.
-- **Do:** write "The parser agent is still running; nothing changed." for a notice with no news.
+- **Do:** write "The parser agent is still running, and nothing changed." for a notice with no news.
 - **Don't:** post "still waiting on your answer about `<question>`" on each wake.
 - **Don't:** repeat the status table, the open question and the stopping point for each notice.

@@ -255,8 +255,10 @@ IRREALIS_LEAD = re.compile(
 
 # A denial is not an admission either (ai-config#7907): "not that I made a
 # mistake", "that wasn't my error". "Whether or not" is the irrealis lead above.
+# "Not because" needs a comma: "I did not because I misread it" admits a cause.
 DENIAL_LEAD = re.compile(
-    r"(?:(?<!\bor\s)\bnot|\b(?:is|was)n['\u2019]t)\s+(?:that\s+)?$", re.I)
+    r"(?:(?:(?<!\bor\s)\bnot|\b(?:is|was)n['\u2019]t)\s+(?:that\s+)?"
+    r"|,\s+(?:and\s+)?not\s+(?:because|due\s+to)\s+)$", re.I)
 # "Not my mistake alone" admits a share.
 SHARED_BLAME = re.compile(r"\s+(?:alone|only)\b", re.I)
 

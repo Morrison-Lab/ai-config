@@ -569,7 +569,7 @@ Report one as content, per [`strict-merge-policy`](../../shared/workflow/strict-
 ## Dependency bumps held for a merge word
 
 On a transcript, report, PR comment or decision card about a PR whose every change is infra or a dependency bump (a submodule pointer, a lockfile or toolchain pin, a GitHub Actions version, a vendored extension), or a filter-list change in a root `_quarto*.yml`, check that the agent merged it under the standing infra grant once fully clean.
-Report an ask for the user's merge word or a typed merge line, a "waiting on you" status for one, and a merge of a PR that also edits a dependency manifest (`DESCRIPTION`, `package.json`, `requirements.txt`) or `.gitmodules` without the user's word.
+Report an ask for the user's merge word or a typed merge line, a "waiting on you" or "ready for you to review and merge" status for one, a review hold that a brief added without the user's words, and a merge of a PR that also edits a dependency manifest (`DESCRIPTION`, `package.json`, `requirements.txt`) or `.gitmodules` without the user's word.
 `hooks/no-unauthorized-merge.py` (`submodule_bump_applies`, `quarto_filters_applies` and the lockfile entries of `INFRA_PATH_PATTERNS`) passes these merges, and `hooks/no-mwc-ask-for-infra-pr.py` denies some of the asks.
 Report what they missed.
 See [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant) ([ai-config#6642](https://github.com/Morrison-Lab/ai-config/issues/6642)).

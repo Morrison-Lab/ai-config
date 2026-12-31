@@ -90,6 +90,12 @@ CASES = [
     ("needs your go-ahead for gha", POST, "gha#2174 needs your go-ahead to merge.", True),
     ("coordinator relay", COORD, "The caller PRs need Ezra's word before I merge them; please ask him.", True),
     ("coordinator relay infra", COORD, "Shall I merge the caller PRs, or does Ezra want to look first?", True),
+    ("ready for you to review and merge", POST,
+     "[ai-config#7873](https://github.com/Morrison-Lab/ai-config/pull/7873) is ready for you to review and merge.", True),
+    ("ready for you to merge", POST, "gha#2174 is ready for you to merge.", True),
+    ("yours to merge", POST, "gha#2174 is clean and yours to merge.", True),
+    ("content PR ready to merge", POST, "lds#3057 is ready for you to review and merge.", False),
+    ("infra PR merged once ready", POST, "gha#2174 was ready, so I merged it.", False),
     ("content merge ask", POST, "lds#3057 needs your go-ahead to merge.", False),
     ("merged report", POST, "Merged the six caller PRs under the infra grant.", False),
     # 2026-12-21: a conditional offer over dependency bumps got through.

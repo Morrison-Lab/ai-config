@@ -24,6 +24,15 @@ any Quarto website (rme, psw, qwt, …).
   or applying the repository's `clear freezer` PR label so CI invalidates the cache
   (3rd occurrence, 2026-09-30 on `Morrison-Lab/lds` #276;
   prior: `d-morrison/rme` #1134 and #1138, 2026-09-07).
+  Where CI builds with gha's preview and publish workflows, a subfile edit no longer needs the label:
+  [`prune-stale-freeze.py`](https://github.com/Morrison-Lab/gha/blob/main/preview/prune-stale-freeze.py) drops the stored results of each page that includes a changed file,
+  or that names a changed file anywhere in its source.
+- **A file that a page depends on but never names, such as `.Rprofile`, does not make gha's builds run the page again.**
+  An alt-text hook added to `lds`'s `.Rprofile` left four pages with their old alt text in the preview
+  ([lds#4411](https://github.com/Morrison-Lab/lds/pull/4411), 2026-12-30).
+  - **Do:** name the file in an HTML comment on each page it changes, since the script counts a mention in a comment
+    (tested on a throwaway clone for [lds#4416](https://github.com/Morrison-Lab/lds/pull/4416)).
+  - **Don't:** list it under `resources:`, which would also copy it into the published site.
 - **Single-file `quarto render <file>.qmd` serves cached compiled theme CSS.**
   Edits to `custom.scss` / theme SCSS may NOT appear in the output — Quarto reuses
   the cached sass bundle.

@@ -5,6 +5,11 @@ Shared by `hooks/no-unrequested-sweep-in-brief.py`, which reads briefs, and
 """
 import re
 
+# Up to three words between the count and the noun. A preposition ends the phrase:
+# "every reader of the page" counts readers, not pages.
+GAP = r"(?:\s+(?!(?:of|in|on|to|for|at|from|and|or|so|that)\b)[\w'/-]+){0,3}\s+"
+NOUN = r"(?:instance|occurrence|mention|use|name|page|chapter)"
 EVERY_INSTANCE = re.compile(
-    r"\b(?:all|every|each|other|remaining|rest\s+of)\b[^.,;:?!\n]{0,60}?"
-    r"\b(?:instance|occurrence|mention|use|name|page|chapter)s?\b", re.I)
+    rf"\b(?:every|each){GAP}{NOUN}\b"
+    rf"|\b(?:all|other|remaining)(?:\s+of)?{GAP}{NOUN}s\b"
+    rf"|\brest\s+of{GAP}{NOUN}s?\b", re.I)

@@ -32,8 +32,8 @@ fourth review round), so a wrongly denied brief is reworded instead:
   - three or more notes repos named in one sentence with an edit verb and no
     offer, negation or infra word (kind "scope");
   - "all|every|each|other|remaining|rest of ... instance|occurrence|mention|
-    use|name|page|chapter" beside a content-edit verb and no word about a check
-    or rule (kind "instances"), but only when the user's latest message holds a
+    use|name|page|chapter" beside a content-edit verb and not in "a check that
+    ..." (kind "instances"), but only when the user's latest message holds a
     pattern word ("generally", "whenever", "similarly", "going forward",
     "from now on", "always"). Ezra asked "and name-drops generally?" and two PRs
     linked names on every lds page; he then banned "even single-page sweeps"
@@ -82,8 +82,10 @@ PATTERN_ASK = re.compile(
     r"\b(?:generally|in\s+general|whenever|similarly|going\s+forward|from\s+now\s+on|always)\b", re.I)
 # The verb of the 2026-12-03 pass, which linked people's names.
 LINK_VERB = re.compile(r"\blink(?:s|ing)?\b", re.I)
-# A clause that builds or words a check or a rule edits no existing content.
-RULE_WORK = re.compile(r"\b(?:check|lint|flag|warn|den(?:y|ies)|test|rule|detect)\w*\b", re.I)
+# "Add a check that flags every use" builds a check; the every-instance phrase says what it reads.
+CHECK_READS = re.compile(r"\b(?:check|checker|hook|linter|rule|test|gate|warning)s?\s+(?:that|which|for)\b", re.I)
+# A standing rule, as opposed to an order: "whenever you name a person, link every mention".
+STANDING = re.compile(r"\b(?:whenever|going\s+forward|from\s+now\s+on|always)\b", re.I)
 # A clause about PRs, CI or hooks is driving infrastructure, not editing content.
 INFRA = re.compile(r"\bPRs?\b|\bCI\b|\bpull\s+requests?\b|\bmerg\w*|\bhooks?\b|\bbranch(?:es)?\b", re.I)
 NEGATED = re.compile(r"\b(?:don'?t|do\s+not|never|no|not|stop|without|isn'?t|must\s+not)\b(?!-)", re.I)
@@ -217,8 +219,8 @@ def every_instance(text):
         for clause in CLAUSE.split(sentence):
             hit = live(clause, EVERY_INSTANCE)
             if hit and (EDIT_VERB.search(clause) or LINK_VERB.search(clause)) and not (
-                    OFFER.search(clause) or INFRA.search(clause)
-                    or RULE_WORK.search(clause) or recounts(clause)):
+                    OFFER.search(clause) or CHECK_READS.search(clause[:hit.start()])
+                    or recounts(clause)):
                 return hit.group(0)
     return None
 
@@ -239,7 +241,7 @@ def user_grants(text, typed):
                 kinds.update({"sweep", "scope", "instances"})
             elif live(clause, SCOPE):
                 kinds.update({"scope", "instances"})
-            elif live(clause, EVERY_INSTANCE) and not PATTERN_ASK.search(sentence):
+            elif live(clause, EVERY_INSTANCE) and not STANDING.search(sentence):
                 kinds.add("instances")
     return kinds
 

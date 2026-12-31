@@ -47,9 +47,9 @@ def descends_to(command, nested):
     return nested in shellcmd.shell_c_expansions(command)[1:]
 
 
-def subs(command):
+def subs(command, read=shellcmd.simple_commands):
     """The ordered git subcommands the splitter finds at command positions."""
-    cmds = shellcmd.simple_commands(command)
+    cmds = read(command)
     if cmds is None:
         return None
     out = []
@@ -76,6 +76,13 @@ check("a command with a $'...' string is read without it",
       [["git", "commit", "-m", "[...]"], ["git", "status"]])
 check("a readable command keeps its own words", shellcmd.read_commands("git commit -m $'a b'"),
       shellcmd.simple_commands("git commit -m $'a b'"))
+check("a later quote cannot hide the command after a $'...' string",
+      subs(r"git commit -m $'it\'s' && git push && echo \'ok", shellcmd.read_commands), ["commit", "push"])
+for name, text in (("single quotes", r"grep 'a$' f && git push && echo \'x 'b'"),
+                   ("double quotes", r"""grep "a$'" f && git push && echo \' "b" """),
+                   ("a comment", "ls # $'\ngit push && echo \\'x 'b'"),
+                   ("a heredoc", "cat <<EOF\n$'\nEOF\ngit push && echo \\'x 'b'")):
+    check(f"a $' in {name} opens no string", subs(text, shellcmd.read_commands), ["push"])
 check("nested quotes stay unreadable",
       shellcmd.read_commands("""git commit -m "$(echo "it's")" && git push"""), None)
 check("words in order are found past other text",

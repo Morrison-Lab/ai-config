@@ -488,21 +488,34 @@ def simple_commands(command):
     return [argv for _scope, argv in with_scope]
 
 
-# A `$'...'` string, which may hold `\'`; `shlex` knows no such quote.
-RX_ANSI_C_STRING = re.compile(r"\$'(?:[^'\\]|\\.)*'", re.DOTALL)
+# Every quoting form bash has outside a heredoc, so that a `$'...'` is found only
+# where bash would open one.
+RX_SHELL_QUOTING = re.compile(
+    r"""
+      \\ .                                      # an escaped character
+    | (?<! [^\s;&|()] ) \# [^\n]*               # a comment
+    | " (?: [^"\\] | \\ . )* "                  # a double-quoted string
+    | ' [^']* '                                 # a single-quoted string
+    | (?P<ansi_c> \$' (?: [^'\\] | \\ . )* ' )  # an ANSI-C string, which may hold \'
+    """,
+    re.DOTALL | re.VERBOSE)
+
+
+def _without_ansi_c_quote(match):
+    """The matched text, or `'[...]'` for a `$'...'` string that holds a `\'`."""
+    text = match.group()
+    return "'[...]'" if match.group("ansi_c") and r"\'" in text else text
 
 
 def read_commands(command):
-    """`simple_commands`, read again without its `$'...'` strings if it cannot be read.
+    """`simple_commands`, with each `$'...'` string that holds a `\\'` read as `[...]`.
 
-    Bash runs `git commit -m $'it\\'s done' && git push`, and `shlex` cannot
-    split it (ai-config#7037). Each such string becomes the word `[...]`.
-    Still `None` for a command that stays unreadable.
+    `shlex` ends such a string at the escaped quote. It then fails on
+    `git commit -m $'it\\'s done' && git push`, or takes the push for quoted
+    text when a later quote closes what it thinks is open (ai-config#7037).
+    `None` for a command that cannot be read, as with `simple_commands`.
     """
-    commands = simple_commands(command)
-    if commands is None:
-        commands = simple_commands(RX_ANSI_C_STRING.sub("'[...]'", command))
-    return commands
+    return simple_commands(RX_SHELL_QUOTING.sub(_without_ansi_c_quote, _heredoc_free(command)))
 
 
 def words_in_order(command, *words):

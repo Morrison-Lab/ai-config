@@ -83,10 +83,15 @@ MESSAGE = (
 )
 
 
+def words(text):
+    """The words of `text` in lower case, link addresses and punctuation dropped."""
+    return WORD.findall(URL.sub(" ", text.lower()))
+
+
 def runs(text):
-    """The set of four-word runs in `text`, links and punctuation dropped."""
-    words = WORD.findall(URL.sub(" ", text.lower()))
-    return {tuple(words[i:i + RUN]) for i in range(len(words) - RUN + 1)}
+    """The set of four-word runs in `text`."""
+    found = words(text)
+    return {tuple(found[i:i + RUN]) for i in range(len(found) - RUN + 1)}
 
 
 def share(new, old):
@@ -147,7 +152,7 @@ def respond(payload):
         return on_prompt(session, str(payload.get("prompt") or ""))
     if event == "Stop":
         text = payload.get("last_assistant_message")
-        if isinstance(text, str) and len(WORD.findall(text)) >= MIN_RECAP and not payload.get("stop_hook_active"):
+        if isinstance(text, str) and len(words(text)) >= MIN_RECAP and not payload.get("stop_hook_active"):
             _save(session + FINAL, _load(session + FINAL) + [text])
         return None
     text = (payload.get("tool_input") or {}).get("text")

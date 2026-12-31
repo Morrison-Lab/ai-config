@@ -123,7 +123,9 @@ class RepeatedReply(unittest.TestCase):
 
     def test_a_one_line_answer_does_not_hide_the_recaps(self):
         for text in (*RECAPS, "Still running.", "The parser agent is still running, and "
-                     "nothing has changed since the last notice."):
+                     "nothing has changed since the last notice.",
+                     "[a#4445](https://github.com/Morrison-Lab/ai-config/issues/4445) and "
+                     "[a#7728](https://github.com/Morrison-Lab/ai-config/pull/7728): both agents are still running."):
             self.stop(text)
         self.assertTrue(self.prompt(NOTICE))
 

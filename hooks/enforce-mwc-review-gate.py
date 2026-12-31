@@ -1682,10 +1682,10 @@ def maintainer_logins():
 
 
 def _words(line):
-    """The words of one line, so Markdown marks and an ellipsis do not matter.
+    """The words of one line, so Markdown marks, case and an ellipsis do not matter.
     A code-fence line holds none: "```suggestion" says nothing."""
     text = line.lstrip("> \t")
-    return "" if text.startswith("```") else " ".join(re.findall(r"\w+", text))
+    return "" if text.startswith("```") else " ".join(re.findall(r"\w+", text.lower()))
 
 
 def _own_lines(item):

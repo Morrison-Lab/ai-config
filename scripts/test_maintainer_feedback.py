@@ -174,6 +174,7 @@ class TestLibrary(unittest.TestCase):
             ("> I used the plug-in estimator.\n\nWhy not the MLE?",
              "> I used the plug-in estimator.", False, "Why not the MLE?"),
             ("> I used the plug-in estimator.\n\nWhy not the MLE?", "> Why not the MLE?", True, ""),
+            ("Why not the MLE?", "> why not the mle?", True, ""),
             ("> only a quotation", "> only a quotation", True, ""),
             ("- fix typo", "> fix typo", True, ""),
             ("**Why** this?", "> Why this?", True, ""),

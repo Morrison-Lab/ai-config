@@ -13147,6 +13147,37 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
                 u_ok, u_issues = checker.check_ci_runs("sha1234abc", TEST_REPO)
             check("--annotations-base auto with no base branch fails closed and says so",
                   not u_ok and any("base branch is unknown" in i for i in u_issues))
+            # ai-config#7887: another PR merged first, so the tip is still tested.
+            tip_sha = "c" * 40
+
+            def busy_tip_router(route, merge_base):
+                def busy(cmd):
+                    path = cmd[-1]
+                    if path.endswith("/commits/main"):
+                        return json.dumps({"sha": tip_sha})
+                    if f"/compare/{tip_sha}...sha1234abc" in path:
+                        return json.dumps({"merge_base_commit": {"sha": merge_base}})
+                    if f"/commits/{tip_sha}/check-runs" in path:
+                        return json.dumps({"total_count": 1, "check_runs": [
+                            {"id": 55, "name": "lint", "status": "queued", "conclusion": None}]})
+                    return route(cmd)
+                return busy
+            for name, route, merge_base, want in [
+                    ("an unfinished tip falls back to the merge base and names it",
+                     base_router(moved, same, rid=82), base_sha, True),
+                    ("an unfinished tip and merge base fail closed",
+                     base_router(moved, same, "in_progress", rid=83), base_sha, False),
+                    ("an unfinished tip that is the merge base fails closed",
+                     base_router(moved, same, rid=84), tip_sha, False),
+                    ("a merge base that is the head fails closed",
+                     base_router(moved, same, rid=85), "sha1234abc", False)]:
+                with patch.object(checker, "run_cmd", side_effect=busy_tip_router(route, merge_base)):
+                    t_ok, t_issues = checker.check_ci_runs(
+                        "sha1234abc", TEST_REPO, base_ref="main")
+                note = (f"match the base {base_sha[:7]} (the merge base" if want
+                        else "could not compare")
+                check(f"--annotations-base auto: {name} (ai-config#7887)",
+                      t_ok == want and any(note in i for i in t_issues))
             checker._ANNOTATIONS_BASE = base_sha
             with patch.object(checker, "run_cmd",
                               side_effect=base_router(moved, same, "in_progress")):

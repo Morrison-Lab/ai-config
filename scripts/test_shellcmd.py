@@ -71,6 +71,11 @@ check("backslash continuation is joined",
       subs("git commit \\\n  -m x\ngit push"), ["commit", "push"])
 check("subshell parens split", subs("(git commit -m x; git push)"),
       ["commit", "push"])
+check("words in order are found past other text",
+      shellcmd.words_in_order(r"git -C a commit -m $'it\'s' && git push", "git", "commit", "git", "push"), True)
+check("words in another order are not found",
+      shellcmd.words_in_order("git push && git commit", "git", "commit", "git", "push"), False)
+check("a longer word is no match", shellcmd.words_in_order("git push-all pre-push", "git", "push"), False)
 check("unbalanced quote is a parse error",
       shellcmd.simple_commands('git commit -m "unclosed'), None)
 # The heredoc pre-pass and the newline rewrite both run on RAW TEXT, ahead of

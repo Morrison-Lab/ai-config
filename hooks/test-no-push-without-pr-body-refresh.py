@@ -88,6 +88,8 @@ check("stop_hook_active never blocks again", [prompt(), PUSH, result()], False, 
 check("a body edit whose text mentions git push discharges the push",
       [prompt(), PUSH, GH_EDIT_MENTIONS_PUSH], False)
 check("a commit message mentioning git push is not a push", [prompt(), COMMIT_MENTIONS_PUSH], False)
+check("a push in a command whose quoting cannot be read blocks",
+      [prompt(), call("Bash", command=r"git tag -m $'it\'s done' v1 && git push"), result()], True)
 check("echo git push is not a push", [prompt(), ECHO_PUSH], False)
 check("a chained push then body edit is fine", [prompt(), CHAINED], False)
 check("a chained body edit then push blocks", [prompt(), CHAINED_REVERSED], True)

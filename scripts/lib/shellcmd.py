@@ -488,6 +488,23 @@ def simple_commands(command):
     return [argv for _scope, argv in with_scope]
 
 
+def words_in_order(command, *words):
+    """Whether `command` holds the whole words `words`, in that order.
+
+    A text search for a guard whose parser returned `None`, so that a command
+    it cannot read (`git commit -m $'it\\'s done' && git push`) is not taken
+    for one with nothing in it (ai-config#7037). It reads quoted text and
+    comments too, so ask it only after the parser has failed.
+    """
+    at = 0
+    for word in words:
+        found = re.compile(rf"(?<![\w-]){re.escape(word)}(?![\w-])").search(command, at)
+        if found is None:
+            return False
+        at = found.end()
+    return True
+
+
 def simple_commands_with_scope(command):
     """`simple_commands`, each argv paired with the SUBSHELL IT RUNS IN.
 

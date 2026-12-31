@@ -407,6 +407,11 @@ run("R2-13 a spent time budget is a visible fail-open", COMMIT, "ctx",
     env={"PR_CLAIM_TOTAL_BUDGET": "1", "FAKE_GH_SLEEP": "4"},
     check_in_ctx="could not verify")
 
+run("a commit whose quoting cannot be read is a visible fail-open",
+    r"git commit -m $'it\'s done'", "ctx", check_in_ctx="quoting cannot be read")
+run("an unreadable command with no commit or push is silent",
+    r"echo $'it\'s done'", None)
+
 # --- review round 3 --------------------------------------------------------
 gitbash = lambda top: ("/" + top[0].lower() + top[2:]
                        if re.match(r"[A-Za-z]:/", top) else top)

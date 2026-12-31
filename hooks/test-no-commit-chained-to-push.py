@@ -647,10 +647,15 @@ for bad in ({"tool_name": "Bash", "tool_input": "oops"},
     check(f"degenerate payload {bad} prints nothing to stdout",
           proc.stdout.strip(), "")
 
-# An unparseable command (an unbalanced quote) must fail open rather than
-# refuse. `shlex` raises ValueError, `simple_commands` returns None.
-check("unparseable command fails open", fires("git commit -m \"unclosed && git push"),
-      False)
+# `simple_commands` returns None for a command it cannot read. Bash runs the first of
+# these, so the text decides (ai-config#7037).
+check("an unreadable chain is refused", fires(r"git commit -m $'it\'s done' && git push"), True)
+check("an unclosed quote is refused too", fires("git commit -m \"unclosed && git push"), True)
+check("an unreadable commit alone passes", fires(r"git commit -m $'it\'s done'"), False)
+check("an unreadable push before the commit passes",
+      fires(r"git push && git commit -m $'it\'s done'"), False)
+check("the leading override clears an unreadable chain",
+      fires(r"export ALLOW_COMMIT_AND_PUSH=1; git commit -m $'it\'s done' && git push"), False)
 
 # ------------------------------------------------------------- the mutation
 #

@@ -570,6 +570,797 @@
             "why": "Denies an Agent launch that names Fable without a `Fable: <why>` line, or that omits `model` in a session whose own model is Fable (an inherited model is not a choice); warns on a Workflow launch in a Fable session, whose agent() calls inherit the session model unless each sets `model`, and whose script it cannot inspect. User directive 2026-12-24: use Fable without approval, judiciously, and explain it. 8 of 10 launches in one session once inherited Fable and the account hit its usage limit (ai-config#2927)."
           }
         ]
+      },
+      {
+        "matcher": "mcp__claude-code-remote__create_session|mcp__Claude_Code_Remote__create_session",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-implicit-session-environment.py",
+            "timeout": 10,
+            "script": "no-implicit-session-environment.py",
+            "why": "Denies a create_session call that omits `environment_id`, because the new session would silently inherit the caller's environment and an environment cannot be changed afterwards (ai-config#4819: five lds sessions landed in Default instead of R with ai-config, and could not render locally)."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__claude-code-remote__create_session|mcp__Claude_Code_Remote__create_session|mcp__claude-code-remote__send_message|mcp__Claude_Code_Remote__send_message",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-handoff-of-denied-action.py",
+            "timeout": 10,
+            "script": "no-handoff-of-denied-action.py",
+            "why": "ai-config#5914, 2026-11-18: a parent session saw the classifier deny a child session's `opencode run` and two merge calls in a list_events result, then started a second session whose opening prompt told it to make the same attempt. Denies a create_session prompt or send_message message that carries, verbatim, a command or tool input recorded as denied (a `permission_denials` entry, or the auto-mode classifier marker) in a read of another session, unless a later typed user message names the action and the session."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__claude-code-remote__send_message|mcp__Claude_Code_Remote__send_message|mcp__hearthbot__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" handoff-ask-needs-why.py",
+            "timeout": 10,
+            "script": "handoff-ask-needs-why.py",
+            "why": "ai-config#6068. Ezra, 2026-11-21: \"when you ask me to do something you were supposed to do yourself, you must tell me why no other way would work\", then \"and tell me all the ways you tried\". The coordinator had asked him to press merge on ai-config#6066 after a classifier blocked a thread's merge, naming neither the block nor the routes tried. (More: hook-notes.json.)"
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task|SendMessage",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-brief-premises.py",
+            "timeout": 10,
+            "script": "remind-brief-premises.py",
+            "why": "shared/workflow/challenge-the-assignment.md -- reminds when a brief asserts corpus state that nothing derived. Covers SendMessage as well as Agent/Task: a follow-up message to a running agent is where corrections and new premises land, so it is the higher-risk brief (ai-config#1795). Split from the Agent-matcher group so flag-unassigned-worktree.py, which is Agent-only by nature, is not widened with it. Injects rather than blocks."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__github__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-write-shrink.py",
+            "timeout": 60,
+            "script": "warn-write-shrink.py",
+            "why": "ai-config#4169 (from #4134): create_or_update_file and push_files replace a file's WHOLE content, so a stale or partial reconstruction is internally consistent yet far smaller than what is live; the size checks in memories/github-mcp-tools.md compare against the intended source and miss it. Looks up the live size via gh api and warns loudly (never blocks) when the new content shrinks the file by more than 50%, or by more than 20% above 10KB. Fails open with a visible note when the lookup fails; a new file is silent. The script ignores every other mcp__github__ tool."
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-full-url-lab-link.py",
+            "timeout": 10,
+            "script": "warn-full-url-lab-link.py",
+            "why": "ai-config#6856. Ezra, 2026-12-17: \"we have short forms for cross-repo hyperlinks now\". Warns, never blocks, when an edit to a `.qmd` adds a full URL to a label on a lab site, in a repository that tracks `cross-site-xrefs.lua`, and names the `@site:label` form. A warning, because the short form fails for a site with no `anchor-index.json` and the hook makes no network call. See shared/writing/definition-crossrefs.md. Fails open on any trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" require-psw-rules.py",
+            "timeout": 10,
+            "script": "require-psw-rules.py",
+            "why": "ai-config#5166. Ezra, 2026-11-09: content sessions and the Claude CI review must load the psw writing rules (the Classification thread missed psw rules the same day; the CLAUDE.md prose telling sessions to read psw first was already missed). DENIES a Write, Edit or MultiEdit on a .qmd under chapters/ or _subfiles/ until the transcript holds a read of psw's defining-terms, conciseness and grammar/relative-pronouns chapters and its summary checklist, ai-config#6465 (a Read, or a Bash/WebFetch naming them under psw); the deny reason lists the paths and URLs. Exempts hooks/, memories/, shared/ and outtakes/. No override variable. Fails open and silent on any parse or transcript trouble. The gha companion for the CI review prompt is a separate issue."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" require-guide-rules.py",
+            "timeout": 10,
+            "script": "require-guide-rules.py",
+            "why": "Ezra, 2026-12-01 (Machine Learning course project): \"does cai include instructions to follow vds?\" and \"what about psc?\". The companion of require-psw-rules for the lab's other two guides. DENIES a Write, Edit or MultiEdit on R, Python or Julia code (a source file, or a .qmd/.Rmd/.md edit that opens an executable chunk) until the transcript holds a read of psc's coding-style and coding-practices chapters, and on a figure (a fig-named file, or an edit adding a #fig- div, an ojs chunk, plotly, ggplot2, Observable Plot or matplotlib) until it holds a read of pdv's colors (Morrison-Lab/pdv, named vds until 2026-12-07), interactive-figures and legends chapters. Exempts memories/, shared/, outtakes/ and hooks/test-*.py. No override variable. Fails open and silent on any parse or transcript trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unexplained-analysis-choice.py",
+            "timeout": 10,
+            "script": "no-unexplained-analysis-choice.py",
+            "why": "Ezra's rule (2026-11-03, ai-config#4905): every arbitrary analysis choice is explained in detail in the prose; agents ignore a warning, so the rule is a blocking mechanism. Measured on Morrison-Lab/lds fig-logistic-regression, where age was cut into three-year bins with no stated reason. BLOCKS when an edit to a .qmd or .Rmd page adds a binning call (cut(), breaks=, bins=, binwidth=) and adds no prose line holding a reason word. Recognizes binning only, to keep false positives low; `check-unexplained-choices: allow` on the line is the escape hatch. Lexical, so it asks for a reason's existence, not its quality. The gha companion is check-unexplained-choices."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-delete-flagged-term.py",
+            "timeout": 60,
+            "script": "no-delete-flagged-term.py",
+            "why": "Ezra, 2026-11-20: \"never remove technical terms that get flagged as unlinked; always link to them to a definition instead, writing one if necessary\" (ai-config#6009). A session dropped 'finite' from an lds exercise (lds#3017) to quiet check-term-links, which then passed. DENIES a Write/Edit/MultiEdit of a .qmd or .md file, in a repository whose workflows call gha's check-term-links, that rewords lines (difflib ratio 0.5 or more) where the check flags a term as unlinked or undefined and leaves the file with fewer uses of that term. Pure deletions, wholesale rewrites and a term moved within the file pass. ALLOW_DELETE_FLAGGED_TERM=1 clears it. Fails open when there is no caller, no gha checkout, or the check errors."
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" block-project-memory-write.py",
+            "timeout": 10,
+            "script": "block-project-memory-write.py",
+            "why": "Ezra, 2026-11-03: 'cai: always save memories as tracked files in repos'. The rule existed (memories/project-memory-store.md, 2026-10-16) but the Stop hook no-memory-only-learning.py only reacted after the write and accepted 'memory only: <reason>', so a session wrote the memory and explained it away. BLOCKS a Write, Edit or MultiEdit inside the project memory store (a path containing /memory/team/), except the MEMORY.md index, and names the repo homes to use instead. Also a Bash command that writes there by a redirect, tee, sed -i, a cp/mv/install/rsync destination or a script given a store path (#5485); inline code is not read. Fails open on any parse trouble."
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|mcp__memory__memory_write|mcp__memory__memory_str_replace|mcp__memory__memory_append",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-standing-rule-outside-ai-config.py",
+            "timeout": 10,
+            "script": "no-standing-rule-outside-ai-config.py",
+            "why": "Ezra, 2026-12-04, 'the preview-link rule only went into lds's own instructions ... why?' and 'empty promise?': the PR-description preview-links rule reached only lds's CLAUDE.md (lds#3672), so mds#959 lacked the links; shared/workflow/global-by-default.md already said instructions are global and nothing enforced it. (More: hook-notes.json.)"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-stale-issue-edit.py",
+            "timeout": 10,
+            "script": "warn-stale-issue-edit.py",
+            "why": "skills/check-history/SKILL.md invokes its issue/PR checks at read time, and the omission is broken at the first Write/Edit, which leaves no artifact for review or tests to catch. Warns, never blocks."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" flag-unsourced-term-attribution.py",
+            "timeout": 10,
+            "script": "flag-unsourced-term-attribution.py",
+            "why": "A term and year pinned to a document (\"Autumn 2008\" beside a .pdf) is a claim that lives inside the document, and it is broken at composition time, so a rule cannot reach it. Measured on Morrison-Lab/mlg#20, where the year came from the files' mtimes and the PDF's own header said 2007. Warns, never blocks."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-raw-math-notation.py",
+            "timeout": 10,
+            "script": "warn-raw-math-notation.py",
+            "why": "User directive 2026-10-02: any LaTeX math, in any repo or format, uses the shared semantic macros (Morrison-Lab/macros) wherever a macro names the concept. Broken in a manuscript whose first equation spelled an expectation in raw LaTeX; the rule is broken at composition time inside a Write or Edit, which prose cannot reach. Warns, never blocks: a raw spelling can be deliberate. Patterns live in scripts/lib/raw_math.py, shared with the scripts/check-raw-math.py lint. Tracked as #4221."
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-new-line-breaks-on-edit.py",
+            "timeout": 10,
+            "script": "warn-new-line-breaks-on-edit.py",
+            "why": "The write-time counterpart of warn-new-line-breaks-on-push.py above: warns before a Write, or an Edit's new_string, composes Markdown lines that pack more than one sentence/clause, in a repo that vendors a local new-line-breaks checker, or whose workflows run gha's check, where the copy bundled here is used (ai-config#3747). The repo whose incident motivated the hook, Morrison-Lab/qbt (2026-09-14/15), is one of the second kind."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-example-without-figure.py",
+            "timeout": 10,
+            "script": "warn-example-without-figure.py",
+            "why": "ai-config#4851 follow-up. Ezra, 2026-10-23: nearly every #exm- div gets a figure, or a <!-- no-figure: reason --> comment. The strict rule sat in psw teaching.qmd, which agents do not load while drafting, and no notes repo called gha check-exm-figures, so agents wrote bare examples. WARNS, never blocks, when a Write or Edit of a .qmd under a notes repo (lds, mds, pds, sds, mcs, rme, acc under any of its names, itds, win, cie) adds an #exm- div holding no image, fig- label, @fig- reference, _fig include or no-figure comment. See shared/writing/visuals-everywhere.md. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-model-call-without-schema.py",
+            "timeout": 10,
+            "script": "warn-model-call-without-schema.py",
+            "why": "Ezra, 2026-12-17: prefer structured data over unstructured wherever possible; when code reads a model's reply, ask the API or CLI for a schema-checked reply (response_format json_schema, Gemini responseSchema, Claude Code --json-schema, Codex --output-schema, forced tool use) instead of parsing free text. The miss is made at composition time inside a Write or Edit. WARNS, never blocks, when a code or workflow file gains a model API endpoint, SDK call or headless agent CLI call and neither the edit nor the file holds a schema marker or a structured-output: none: <reason> comment. See shared/workflow/structured-data-in-structured-formats.md. Fails open on parse trouble."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" flag-cd-into-main-checkout.py",
+            "timeout": 10,
+            "script": "flag-cd-into-main-checkout.py",
+            "why": "Warns when a worktree-rooted session cd's into the MAIN checkout of its own repo -- a real path on a different branch, where every edit and every check silently succeeds against somebody else's tree."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-patch-comment-id.py",
+            "timeout": 10,
+            "script": "no-patch-comment-id.py",
+            "why": "ai-config#1152. On Morrison-Lab/ai-config#1151 `gh api -X PATCH repos/<o>/<r>/pulls/comments/<id>` was used to reply to five claude[bot] findings and overwrote all five; each call returned success and the REST surface has no edit-history read, so a restore cannot be diffed. DENIES a `gh api` command that asks for PATCH on a `pulls/comments/<id>` or `issues/comments/<id>` path, decidable from the command text alone (no network call), and names the `/replies` POST route. Clearable with an `ALLOW_COMMENT_PATCH=1` prefix for editing your own comment. Reads only segments whose command word is `gh api`, so quoting the command in a commit message never fires; fails open on parse trouble."
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-system-path-file-write.py",
+            "timeout": 10,
+            "script": "no-system-path-file-write.py",
+            "why": "ai-config#5479, part of #5317: CC Safety Net v2.7.12 denies a file tool that reads a secret and passes a Write of /etc/passwd, and no Bash guard sees a Write or an Edit. DENIES a file tool's write whose target, or the file it links to, is inside a system tree that scripts/lib/system_paths.py protects, or /proc or /sys. /usr/local and /usr/src pass. Only a person lifts it, with ALLOW_SYSTEM_FILE_WRITE=1 in the session's environment. Fails open on input it cannot parse."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-edit-main-checkout-from-worktree.py",
+            "timeout": 10,
+            "script": "no-edit-main-checkout-from-worktree.py",
+            "why": "ai-config#1765, third occurrence: a worktree session ran Edit on the bare main checkout's hooks/no-stale-pr-status.py because the prompt's additional-working-directories field lists that path. The checkout is on whatever branch another session left it on, so the edit lands there with no error. DENIES an Edit, Write, MultiEdit or NotebookEdit whose target resolves into the main checkout of the repository the session has a linked worktree for, naming the same file under the worktree; clearable with ALLOW_MAIN_CHECKOUT_EDIT=1 in the session environment. Reads .git entries only, no git process; fails open on any resolution trouble."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__github__update_issue_comment",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-mcp-overwrite-others-comment.py",
+            "timeout": 15,
+            "script": "no-mcp-overwrite-others-comment.py",
+            "why": "ai-config#5153, the MCP counterpart of no-patch-comment-id.py (#1152). `mcp__github__update_issue_comment` replaces a comment by id and never passes the Bash hook. DENIES the call when GitHub reports the comment's author as a different login from the authenticated account (for example a claude[bot] review), since the overwrite leaves no edit history to restore from. Editing your own comment is allowed. A comment the agent posted carries the account holder's login, so this separates yours from someone else's, not an agent's from a human's. Fails open when either lookup fails; `ALLOW_COMMENT_PATCH=1` clears it."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__github__issue_write|mcp__github__add_issue_comment|mcp__github__create_pull_request|mcp__github__update_pull_request|mcp__github__add_reply_to_pull_request_comment|mcp__github__pull_request_review_write|mcp__github__add_comment_to_pending_review|mcp__github__merge_pull_request",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-mcp-body-artifacts.py",
+            "timeout": 10,
+            "script": "warn-mcp-body-artifacts.py",
+            "why": "ai-config#1836: text composed elsewhere and pasted into a GitHub MCP write tool arrives damaged. An angle-bracket placeholder such as `<gha>` is stripped from the posted body even inside a code span or fence, and a heredoc terminator (`MSG`, `EOF`) left as the last line of a commit message is on the default branch for good after a merge. WARNS, never blocks, on a `body` or `commit_message` holding an opening-tag-shaped token with no closing partner, or ending in a bare 2-8 character capital line. HTML with a closer, void tags and autolinks pass. Adds context only; fails open on unreadable input."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-underived-required-check.py",
+            "timeout": 10,
+            "script": "no-underived-required-check.py",
+            "why": "Warns when a `gh api` command sets required status checks on a repository or organization ruleset, or on classic branch protection. A context string is matched against a check-run name exactly, so one no workflow emits sits as `Expected` forever and blocks every merge, silently. Detects lexical shapes only -- a write assembled across variables, or reached through a wrapper it does not know, is silent -- so its silence is never evidence that contexts were derived. Carries no discharge condition by design: every candidate was satisfiable by a pull request's own run, or by typing the string."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" flag-aborted-patch-script.py",
+            "timeout": 10,
+            "script": "flag-aborted-patch-script.py",
+            "why": "Warns before a commit when a file-writing script in the same window ended in a traceback: edits after the raise silently did not apply, and leave no trace for any later check to find."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-move-without-inbound-sweep.py",
+            "timeout": 15,
+            "script": "no-move-without-inbound-sweep.py",
+            "why": "Warns when a `git commit` stages a cross-file content move and no repo-wide search for the source file's basename ran this session, so the files citing the source for moved content get enumerated rather than assumed clean (ai-config#3501)."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-cross-drive-toolchain-move.py",
+            "timeout": 15,
+            "script": "warn-cross-drive-toolchain-move.py",
+            "why": "memories/storage-media-placement.md -- warns, never blocks, when a relocation verb moves a package library, depot or VM disk image across drive letters (the wsl --import/--move arm excepted: the verb supplies both the operation and the subject, so one drive letter and no recognised toolchain path still warn) and no media-type query (Get-PhysicalDisk, lsblk ROTA) appears earlier in the session. Toolchain data on a spinning disk is ~100x slower at random reads and NOTHING FAILS to say so. Narrowed four ways: silent for a cross-drive copy naming no toolchain path, for one naming a backup/archive location (an HDD is correct for both; on the wsl arm the SOURCE file is exempt from this test, so an export into a backup dir does not silence the import beside it), for a rehearsal (/L, -WhatIf, rsync -n), and for tokens belonging to a neighbouring command segment."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-kill-by-name.py",
+            "timeout": 10,
+            "script": "warn-kill-by-name.py",
+            "why": "ai-config#4267: on 2026-10-03 a session ran `taskkill //F //IM python3.exe` to stop one server it had started, on a machine where other sessions had python3 running. Warns, never denies, on killall, a pkill with none of -f, -P and -F, taskkill /IM and Stop-Process -Name, in Bash or PowerShell, and names the handle to use instead (memories/shell.md). Whether a name matches another session's process is not in the command."
+          }
+        ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-irreplaceable-under-cache-label.py",
+            "timeout": 15,
+            "script": "warn-irreplaceable-under-cache-label.py",
+            "why": "memories/preferences.md 'Partition a deletion choice by BLAST RADIUS' -- warns, never blocks, when an AskUserQuestion option's LABEL promises reversibility (cache/temp/regenerable/safe-to-delete) while the option names something irreplaceable (a VM or WSL disk image by extension, ext4, a named docker volume, pgdata, a home directory, or uncommitted work -- the one entry that is not storage). The label is what carries consent, so a bundle like that yields an uninformed approval. Keyed on disk-image extensions and volumes, never on the bare word docker, so 'clear the Docker build cache' stays silent; polarity is checked per sentence, so an option naming an item in order to say it is safe is silent too."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-binary-file-read.py",
+            "timeout": 10,
+            "script": "no-binary-file-read.py",
+            "why": "Warns when `cat`/`head`/`tail`/`less`/`more` is applied to a path that exists on disk and whose first ~8KB contain a NUL byte -- a whole-file read of a binary file, which dumps raw bytes into the conversation for no benefit (ai-config#3771). `strings` is deliberately not flagged, and `head -c N`/`tail -c N` are exempt as an already-bounded read."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-credential-file-read.py",
+            "timeout": 10,
+            "script": "no-credential-file-read.py",
+            "why": "ai-config#4780. Ezra, 2026-10-27: never print a credential file. Denies the Read tool, and a Bash reader (`cat`, `sed`, `head`, `grep`, `base64`, ...), on a known credential path under the home directory (`~/.netrc`, `~/.config/canvas/*`, `~/.config/gh/hosts.yml`, `*token*` under `~/.config`, private SSH keys, ...). A reader inside `$( ... )` stays allowed, since its output is passed on rather than printed. Override for an approved read: prefix the Bash command with ALLOW_CREDENTIAL_READ=1; the Read tool has none."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__claude-in-chrome__navigate|mcp__Claude_Browser__navigate|mcp__Claude_Browser__preview_start|mcp__computer-use__request_access|mcp__remote-devices__Claude_Browser__navigate|mcp__remote-devices__Claude_Browser__preview_start|mcp__remote-devices__.*request_access",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-browser-without-route-check.py",
+            "timeout": 10,
+            "script": "warn-browser-without-route-check.py",
+            "why": "Measured 2026-10-09 (ai-config#4461): an agent opened Claude in Chrome to change Google Analytics settings without first checking the Admin API or an MCP; the written rule (shared/workflow/browser-last-resort.md) existed and did not fire at the moment of the browser call. Warns, never blocks, on the first browser call since the last user message (mcp__claude-in-chrome__navigate, mcp__Claude_Browser__navigate, mcp__Claude_Browser__preview_start with a url, mcp__computer-use__request_access naming Chrome/Safari/Firefox/Arc/Edge) when the transcript since that message shows no route search (WebFetch, WebSearch, ToolSearch, or a Bash command containing `mcp list`, `command -v`, `which `, `--help`, or `gh api`). Navigation to localhost, 127.0.0.1, *.localhost, file:// and _site/ paths is exempt as a render check. The cloud-session twins under mcp__remote-devices__ are covered too. The message asks the agent to say in its next reply which CLI, MCP, or API route it checked, or why none fits."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__hearthbot__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-thread-model-claim-without-get-session.py",
+            "timeout": 10,
+            "script": "no-thread-model-claim-without-get-session.py",
+            "why": "2026-11-12, Machine Learning course project: the coordinator told the user every thread was off Fable while one was still on claude-fable-5-2, then said it could not see a thread's live model, which get_session returns. Denies the first reply in a turn (post_message and the other reply tools in scripts/lib/tool_names.py) whose paragraph names a thread or session together with a Claude model when no get_session call follows the last user message. A mention cannot be told from a claim, so the retry is allowed. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-bare-forge-reference.py",
+            "timeout": 10,
+            "script": "warn-bare-forge-reference.py",
+            "why": "ai-config#4224. The user asked for a link on every artifact a reply names ('always give me hyperlinks!', then 'how many times do I have to tell you that?', 2026-10-02) after the rule was already in memory and repo instructions; the miss happens at composition time, so the rule alone did not fire. Warns, never blocks, when a user-visible reply tool call carries a bare forge reference (#N, !N, owner/repo#N) outside Markdown links, URLs and code. Descriptions without a number ('the referee note') have no lexical marker and are out of scope. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-pr-without-thread-link.py",
+            "timeout": 10,
+            "script": "warn-pr-without-thread-link.py",
+            "why": "ai-config#4565. The user's rule (shared/writing/link-forge-artifacts.md, 'Link a PR's project thread too', 2026-10-14) is that a message naming a PR links the PR and the project thread that owns it. A coordinator post named a PR with no thread link and the user asked why (2026-10-16); the miss happens at composition time, so the rule alone did not fire. Warns, never blocks, when a user-visible reply tool call (mcp__hearthbot__reply, post_message, update_message) names a github.com/.../pull/N URL in a paragraph or list item that holds no thread link, `(#cmsg_...)` in the app or a URL with `thread=cmsg_...` outside it. Fenced code and inline code are ignored. A bare `#N` is out of scope because text cannot tell a PR from an issue or an ordinal. Cannot know whether a thread exists for the PR, so the note says to ignore it for one with none. ai-config#4562: also names a notes-repository PR when no post of the session links a `#section` of that site."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unlinked-thread-pointer.py",
+            "timeout": 10,
+            "script": "no-unlinked-thread-pointer.py",
+            "why": "ai-config#4590. On 2026-10-16 the coordinator listed merge words with 'each in its thread' and no thread links, and the user asked 'what threads are those? you're supposed to give them to me'. warn-pr-without-thread-link.py covers a PR URL with no thread link, not the phrase alone. Blocks (deny) when a user-visible reply tool call (mcp__hearthbot__reply, post_message, update_message) says 'in its thread', 'in that thread', 'in their threads', 'in each thread', 'in the relevant thread' and the like in a paragraph or list item that holds no thread link, `(#cmsg_...)` in the app or a URL with `thread=cmsg_...` outside it. 'In this thread' is not a pointer. Fenced code and inline code are ignored. Fails open on any parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unlinked-card-mention.py",
+            "timeout": 10,
+            "script": "no-unlinked-card-mention.py",
+            "why": "Ezra, 2026-12-24: 'always reprint cards or link to them', after a reply said 'Tap my card in this thread' about a card posted a day earlier. no-unlinked-thread-pointer.py exempts 'in this thread', so the phrase went out. DENIES a user-visible reply tool call (reply, post_message, update_message, edit_message) that names a decision card ('my card', 'the open card', 'both cards', 'a decision card') in a paragraph or list item with no link to a card, `(#cmsg_<thread>/cmsg_<card>)` in the app or a URL that names both the thread and the card outside it. Flash, credit, draft and other cards are exempt. Fenced and inline code are ignored. ALLOW_UNLINKED_CARD=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-view-ask-without-link.py",
+            "timeout": 10,
+            "script": "no-view-ask-without-link.py",
+            "why": "Ezra, 2026-12-03: the coordinator asked him to view a PR preview with no link (it was not published yet), and he asked 'why no hyperlink?', 'should you have said that explicitly?', then called the promise to link next time an empty promise. A promise is not a mechanism, and warn-bare-forge-reference.py only warns. DENIES a user-visible reply tool call (reply, post_message, update_message, edit_message) whose paragraph or list item asks the user to look at, view, open, check or review an artifact (preview, page, render, deck, PR, file and the like) with no URL or Markdown link in it and no statement that the artifact is not up yet (isn't up yet, queued, waiting on). Fenced and inline code are ignored. ALLOW_UNLINKED_VIEW_ASK=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unlinked-ci-job-mention.py",
+            "timeout": 10,
+            "script": "no-unlinked-ci-job-mention.py",
+            "why": "Ezra, 2026-12-15 (ai-config#6781): a thread said a PR was clean 'except for one `validate` job that is just finishing', with two validate jobs on that head and no link; Ezra: 'cai: always say which one and link to it'. link-forge-artifacts.md already asks for a link on every run and check, but nothing enforced it. DENIES a user-visible reply tool call (reply, post_message, update_message, edit_message) whose paragraph or list item names one CI job ('one `validate` job', 'the lint-markdown check') with no github.com link to that run or job (/actions/runs/N, /runs/N, ?check_run_id=N), or mentions CI jobs in general ('check runs', 'workflow run', 'CI jobs', 'all checks', a bare 'job' not after background/scheduled/nice) with neither that nor a PR or commit checks page. Fenced code is ignored. ALLOW_UNLINKED_CI_MENTION=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-self-thread-link.py",
+            "timeout": 10,
+            "script": "no-self-thread-link.py",
+            "why": "ai-config#4843. The link rules in shared/writing/link-forge-artifacts.md point the reader at another thread or session; threads applied them to themselves (a reply inside 'Qualify residual risk' linking 'Qualify residual risk') and the user asked why (2026-10-29). Blocks (deny) when a user-visible reply tool call (mcp__hearthbot__reply, post_message, update_message) in a thread session links that same thread, `(#cmsg_...)` or a URL with `thread=cmsg_...`. The thread's own id comes from the first `<thread ts>` in its transcript, which must say 'You are a Thread Session'; the coordinator and other sessions are never blocked. Links to other threads and fenced code are fine. Fails open on any parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unlinked-session-mention.py",
+            "timeout": 10,
+            "script": "no-unlinked-session-mention.py",
+            "why": "The user's standing rule (2026-10-16, reaffirmed 2026-10-22): anytime you mention a session, you must provide a link. warn-pr-without-thread-link.py and no-unlinked-thread-pointer.py cover PRs and 'in its thread'; neither covers a named session, so 'your Mac session' and 'the coordinator' went out unlinked. Blocks (deny) when a user-visible reply tool call (mcp__hearthbot__reply, post_message, update_message, edit_message) names a Remote Control, RC, Mac, Linux, cloud, local, device or coordinator session, or the coordinator, in a paragraph or list item with no claude.ai/code/session_ link, (#cmsg_...) or thread=cmsg_ URL. 'This session' is not a mention. Fenced and inline code are ignored. Fails open on any parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-packed-sentences-in-chat.py",
+            "timeout": 10,
+            "script": "no-packed-sentences-in-chat.py",
+            "why": "Ezra, 2026-12-02, Machine Learning course project: in chat replies, start each sentence on a new line (a single line break); paragraph breaks between paragraphs are still fine. Until ai-config#6332 the rule lived only in that project's memory index. DENIES an mcp__hearthbot__ post_message, reply, update_message or edit_message whose text has a prose line holding two or more sentences, split by the same vendored check-new-line-breaks splitter CI uses (scripts/lib/nlb_gate.py). Fenced code, headings, tables, rules, HTML comments, blockquotes, code spans, link targets, URLs and quoted text are not checked. ALLOW_PACKED_SENTENCES=1 overrides. See shared/writing/semantic-line-breaks.md#chat-replies. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-premature-needs-you-in-chat.py",
+            "timeout": 10,
+            "script": "no-premature-needs-you-in-chat.py",
+            "why": "Ezra, 2026-12-08, Machine Learning course project: \"why did you say it needed me?\", about a status post that listed sds#688 under \"Needs you\" while it was rerunning its checks. DENIES an mcp__hearthbot__ post_message, reply, update_message, edit_message, message_coordinator or message_thread when a line in a \"Needs you\" section (a heading, bold line or colon label saying needs you, waiting on you, your merge word and the like), or a line that itself says so, also says the item is still in flight (running, rerunning, pending, queued, in progress, once clean, after the checks finish, waiting on review, not yet clean). Fenced code and blockquotes are skipped. ALLOW_PREMATURE_NEEDS_YOU=1 overrides. See shared/workflow/status-requests-act.md#needs-you-means-actionable-now. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unplaced-rule-claim-in-chat.py",
+            "timeout": 10,
+            "script": "no-unplaced-rule-claim-in-chat.py",
+            "why": "Ezra, 2026-12-07, Machine Learning course project: \"always say where\", and, after the project chat reported two standing rules saved only to its memory index, \"why do you keep doing that?\" and \"stop making this mistake\". DENIES an mcp__hearthbot__ post_message, reply, update_message, edit_message, message_coordinator or message_thread with a sentence saying a rule, note, fix, lesson, hook, guidance, instruction or memory was added, saved, recorded, written, stored, noted, encoded, codified or captured when its paragraph names no place (repo#N, URL, link, file path or memory path), or saying a rule was recorded in project memory when its paragraph names no ai-config, psw or gha home. Blockquotes, fenced code and quotations are skipped. ALLOW_UNPLACED_RULE_CLAIM=1 overrides. See shared/workflow/global-by-default.md#say-where-you-recorded-it. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-trailing-prerequisite-in-chat.py",
+            "timeout": 10,
+            "script": "no-trailing-prerequisite-in-chat.py",
+            "why": "Ezra, 2026-12-07, Machine Learning course project: \"why didn't you put this paragraph before the previous one?\", about a reply that listed PRs to merge and then said \"merge mcs#242 first\" below the list. DENIES an mcp__hearthbot__ post_message, reply, update_message, edit_message, message_coordinator or message_thread whose prose after its last list item states a prerequisite (an action verb with a clause-ending \"first\", a line opening \"First,\", or \"before any of these\"). Fenced code and blockquotes are skipped. ALLOW_TRAILING_PREREQUISITE=1 overrides. See shared/writing/no-rug-pulls.md#put-a-prerequisite-before-the-steps-it-gates. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-idle-wait-on-stalled-ci.py",
+            "timeout": 10,
+            "script": "no-idle-wait-on-stalled-ci.py",
+            "why": "Ezra, 2026-12-02, Machine Learning course project: 'cai: when CI is offline or backlogged, run the checks yourself to continue making progress' (ai-config#6397). That day pull_request CI in lds and pds stalled for hours, and threads waited or reported the missing CI as a blocker while every check could run in their own containers. (More: hook-notes.json.)"
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-announced-work-in-post-message.py",
+            "timeout": 10,
+            "script": "no-announced-work-in-post-message.py",
+            "why": "ai-config#5053, layer 2 of the defense-in-depth rule (#5051). The Stop hook no-announced-start-without-starting.py fires after post_message has already sent the claim (#4830); this hook denies the post_message itself when its closing sentences unconditionally announce next work ('Next I'm opening the PR') while the latest update_progress_checklist still has an unstarted step, or every step is done so the announced work is on no checklist line (ai-config#6710). Reuses the Stop hook's matchers so the two cannot drift, runs with the Stop hook off, and requires the checklist because mid-turn 'I'm opening the PR' is often true and a deny on true narration gets switched off. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unchecked-status-claim-in-post.py",
+            "timeout": 20,
+            "script": "no-unchecked-status-claim-in-post.py",
+            "why": "ai-config#4830. In a project thread the reply goes out through post_message before the turn ends, so the Stop hooks that judge a PR-status claim fire after the user has read it. DENIES a post_message, edit_message, reply or update_message whose text no-incomplete-check-enumeration.py, no-stale-pr-status.py or no-announce-unconfirmed-merge.py would block, by running those hooks' own main() on a transcript that ends with the text, so the layers cannot drift. A hook that only warns lets the post through and hands the agent the warning. The same text is denied once, so a false alarm cannot stop a post forever. Fails open on trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-numbered-merge-word-ask.py",
+            "timeout": 10,
+            "script": "no-numbered-merge-word-ask.py",
+            "why": "ai-config#4698. Ezra, 2026-10-23: \"don't make me name each one; mwc them all!\" A bare mwc already covers every ready PR in the thread's scope, yet agents asked him to type 'mwc 4699'. Blocks (deny) a user-visible reply tool call (mcp__hearthbot__reply, post_message, update_message, edit_message) whose text asks for mwc followed by a number or a reference, and points at plain mwc. Inline code is not ignored: the ask sits in a code span. Fails open on any parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-bare-repo-ref.py",
+            "timeout": 10,
+            "script": "no-bare-repo-ref.py",
+            "why": "ai-config#5164. Ezra, 2026-11-09: 'why didn't you hyperlink those PR mentions?' Every repo#N, owner/repo#N, PR #N, issue #N or MR !N mention must be a markdown link to its GitHub URL (keyword forms: ai-config#6568). Denies a user-visible reply tool call (post_message, request_decision, reply, update_message, edit_message) in any session whose text holds such a token outside a markdown link, code span, fenced block or URL. A deny, not a reminder, because the failing shape is lexical and the CLAUDE.md prose rule was already missed (ai-config#4741). ALLOW_BARE_REPO_REF=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-missing-capability-workaround.py",
+            "timeout": 10,
+            "script": "no-missing-capability-workaround.py",
+            "why": "ai-config#6537. Ezra, 2026-12-07: 'why didn't you do this without me asking?' and 'haven't I told you to avoid workarounds?' A thread found equation-anchors had no review bot and posted a self-review plus a merge ask instead of adding gha's review callers. Denies a user-visible hearthbot message (post_message, reply, update_message, edit_message, request_decision, message_coordinator, message_thread) that says a repo has no reviewer, review bot, review workflow or CI, unless the same paragraph links a pull request and says it adds, wires, sets up or installs the missing piece. A deny, not a reminder, because the report is lexical and the AGENTS.md 'No cheap fixes' prose was already missed (ai-config#4741). ALLOW_MISSING_CAPABILITY_REPORT=1 overrides when no PR can add it. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-model-route-ask-before-subagent.py",
+            "timeout": 10,
+            "script": "no-model-route-ask-before-subagent.py",
+            "why": "ai-config#6938. Ezra, 2026-12-19: \"why not use claude as a big model?\", after a thread asked for an OpenRouter key and then credit. Denies asking the user for a model-provider key, credit or route when no `Agent` call set `model` in the session and the message gives no subagent reason. ALLOW_MODEL_ROUTE_ASK=1 overrides. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-stuck-without-ai-config-search.py",
+            "timeout": 10,
+            "script": "no-stuck-without-ai-config-search.py",
+            "why": "ai-config#6542. Ezra, 2026-12-07: 'have you checked ai-config for alternative routes?' and 'cai: always check ai-config before saying you're stuck'. A thread told him it could not tag equation-anchors and listed only routes tried in-session, while the slide-tag skill documents the cloud route. Denies a user-visible hearthbot message that says the session is stuck, lacks an access it may have (a token, a login, a view; #5526), or hands a step back to the user unless the transcript shows a search of ai-config (Grep or Glob on an ai-config or plugin-cache path, or a Bash grep, rg or gh api search/code that names one) since the user's last message. Also denies a message that says an API or a feature does not exist ('I know of no REST call for it') with no WebSearch, WebFetch, curl or --help since that message (#4917). ALLOW_STUCK_WITHOUT_AICONFIG_SEARCH=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-repo-not-in-thread-excuse.py",
+            "timeout": 10,
+            "script": "no-repo-not-in-thread-excuse.py",
+            "why": "Ezra, 2026-11-12: 'cai: never say a repo isn't in a thread; add it'. An mds thread told the coordinator 'ai-config isn't in this thread's repos, so could you route that as an issue?' when add_repo would have attached it. (More: hook-notes.json.)"
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-excuse-instead-of-fix.py",
+            "timeout": 10,
+            "script": "warn-excuse-instead-of-fix.py",
+            "why": "ai-config#6971, with #6968 and #6970. Ezra asked 'what other lame excuses should we block?' Warns, never blocks, when a post gives one of seven excuses (#6969 added the last) and neither its sentence nor the sentence on either side names a fix, an issue, a cause or a blocker. The last needs a reason to wait or a stack."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-merge-ask-in-post-message.py",
+            "timeout": 10,
+            "script": "no-merge-ask-in-post-message.py",
+            "why": "ai-config#5155. Ezra, 2026-11-09: owner threads never ask him for a merge or mwc; the coordinator puts a PR on his merge line after the agy review and the fully-clean checker pass. On 2026-11-07 the psc#100 thread told him it would ask for mwc and was corrected twice. Blocks (deny) a thread session's post_message or request_decision (also reply, update_message, edit_message) whose text, question or option asks the user to merge, to give mwc, or for permission to merge, and points at message_coordinator with the head SHA. The coordinator and other sessions are never blocked; a thread session is recognized as in no-self-thread-link.py. Inline code is not ignored. ALLOW_MERGE_ASK=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-merge-queue-claim-in-post-message.py",
+            "timeout": 10,
+            "script": "no-merge-queue-claim-in-post-message.py",
+            "why": "ai-config#5754. 2026-11-17: owner threads for lds#2687 and lds#2685 told Ezra a content PR had 'gone into the merge queue' when it only waited for his mwc line, which reads as if GitHub auto-merge were on; a project-memory note had recommended the phrase as a way past no-merge-ask-in-post-message. Blocks (deny) a thread session's post_message, reply, update_message, edit_message or request_decision that says 'merge queue' unless the transcript shows an enqueue (enable_pr_auto_merge, an auto_merge request or gh pr merge --auto), and suggests 'final head sent on; it waits on a merge in the runner'. The coordinator and other sessions are never blocked. ALLOW_MERGE_QUEUE_CLAIM=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-post-under-open-card.py",
+            "timeout": 10,
+            "script": "no-post-under-open-card.py",
+            "why": "ai-config#5969. Ezra, 2026-11-19: 'sometimes a card moves while I'm clicking and I click the wrong choice; can we avoid that?' and 'if you want to post something after a card, delete the card and repost it last'. A pds thread posted a message and checklist under a request_decision card; it shifted and he tapped the wrong option. Denies post_message, reply, update_message, edit_message, update_progress_checklist, post_widget and request_decision while the transcript holds an open card (a request_decision tool_result named its message_id and no close_decision or decision-chosen wake has closed it), and says to withdraw it with close_decision, post, then re-post the card last. A deny, not a reminder, because the state is decidable from the transcript (ai-config#4741). ALLOW_POST_UNDER_CARD=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-start-or-file-question.py",
+            "timeout": 10,
+            "script": "no-start-or-file-question.py",
+            "why": "Ezra, 2026-12-09, CSCI 201 project: 'instead of asking whether to file or start, say which one you choose, start doing it, and I'll tell you if I disagree.' Reverses the 2026-11-10 start-or-file ask (ai-config#5287); the coordinator had asked 'Want me to make that change now, or file it for later?' because the reminder told it to. DENIES a user-visible reply tool call (reply, post_message, update_message, edit_message), a relay (message_coordinator, message_thread) or a request_decision card that asks 'now or file/defer/later?' in a question sentence, or whose options are a start-now label and a file-for-later label. A statement of the choice passes. A deny, not a reminder, because the failing shape is lexical (ai-config#4741). ALLOW_START_OR_FILE_ASK=1 overrides. See shared/workflow/start-or-file.md. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-plain-text-choice.py",
+            "timeout": 10,
+            "script": "no-plain-text-choice.py",
+            "why": "ai-config#5826. Ezra, 2026-11-18: \"anytime you ask me a multiple choice question, can you use a multiple choice card?\" Denies a user-visible post_message, reply, update_message or edit_message in any session that holds a question plus two or more lettered or numbered option lines, or two Option labels (a 'start now or file' ask is denied by no-start-or-file-question.py instead), and says to post it with request_decision (one question, 2 to 4 options, one recommended). A deny, not a reminder, because the failing shape is lexical (ai-config#4741). Open-ended questions and fenced code are left alone. ALLOW_PLAIN_CHOICE=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-bare-for-now-limit.py",
+            "timeout": 10,
+            "script": "no-bare-for-now-limit.py",
+            "why": "ai-config#5160. Ezra, 2026-11-09: told 'used up for now', he asked to be told for how long. Denies a user-visible reply tool call (post_message, request_decision, reply, update_message, edit_message) in any session when one sentence pairs a limit word (used up, exhausted, paused, unavailable, quota, limit) with 'for now' and holds no duration, clock time, date, UTC, PST or reset in that sentence, and points at giving a reset time in PST or a duration. The denial text also says never to estimate a GitHub rate-limit reset: read the reset field of gh api rate_limit and quote it in PST (coordinator, 2026-11-09). A deny, not a reminder, because the failing shape is lexical (ai-config#4741). ALLOW_BARE_FOR_NOW=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-mwc-ask-in-other-thread-unread.py",
+            "timeout": 10,
+            "script": "no-mwc-ask-in-other-thread-unread.py",
+            "why": "ai-config#5013. On 2026-11-05 a thread asked Ezra twice to type mwc in another thread for lds#1868, a PR that thread owned; he had typed it there at 22:04Z. Whether the other thread already holds a merge word is answered by a read, so this denies a user-visible reply tool call that asks for a merge word in another thread (a #cmsg_ link or 'in the ... thread' in the same sentence) when no hearthbot thread read (read_thread, read_messages_by_id, read_project_chat, list_threads) ran since the last user turn. Fails open on any parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-final-head-unread-checks.py",
+            "timeout": 10,
+            "script": "no-final-head-unread-checks.py",
+            "why": "ai-config#5198. Coordinator, 2026-11-09: owners keep calling a head final while CI is still running (rme#1450 had build running; ai-config#5186 was reported before its CI was read). Denies a user-visible hearthbot reply (post_message, message_coordinator, message_thread, edit_message) that calls a head final ('final head', 'is final', 'now final') and cites a pull request when no check-runs read, or no merge-state read (mergeable_state, ai-config#5252), returned without error since the last user turn. A sentence that negates the claim is left alone. A deny, not a reminder, because the failing shape is lexical (ai-config#4741). ALLOW_FINAL_HEAD=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-mwc-ask-for-infra-pr.py",
+            "timeout": 10,
+            "script": "no-mwc-ask-for-infra-pr.py",
+            "why": "ai-config#5097, #6054. Ezra, 2026-11-07: \"it's infra and shouldn't need my word. why didn't you realize that\", and 2026-11-21: \"infra has permanent mwc in all repos\". Denies a reply, decision card or coordinator relay that asks for a merge word on a PR that is provably infrastructure, unless it says the PR merges under the infra grant. Fails open on any parse or lookup trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-uncited-merge-grant-relay.py",
+            "timeout": 10,
+            "script": "no-uncited-merge-grant-relay.py",
+            "why": "ai-config#5208. A coordinator relayed a general instruction from Ezra as an mwc (2026-11-09). Denies a message to another session that says, in a few exact forms, that the user granted a merge, when it attaches none of the user's messages by id."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-ask-to-slide-tag.py",
+            "timeout": 10,
+            "script": "no-ask-to-slide-tag.py",
+            "why": "ai-config#6052. Ezra, 2026-11-20: \"never ask me before sliding an infra tag; always just do it\". Threads had held the gha v3 slide for a runner thread and the coordinator asked him. Denies a hearthbot message (post_message, reply, update_message, edit_message, request_decision, message_coordinator, message_thread) when one sentence names a tag slide and asks leave or hands the slide to someone else (the runner thread, the user), and any decision card that names a slide. A hold on a gate that names no person is allowed. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-bundled-approval-ask.py",
+            "timeout": 10,
+            "script": "no-bundled-approval-ask.py",
+            "why": "ai-config#4875. Ezra, 2026-11-02: a message asked for extra CI runners and for use of the ssh key ~/.ssh/id_ed25519_condor; his bare yes was relayed as covering both, and he then asked what the key question was. A bare yes covers only the primary ask, and any use of a credential or key gets its own single-question ask. Blocks (deny) a user-visible reply or decision card carrying two or more approval asks, or a credential ask alongside any other, and a start_remote_control brief that cites one yes/approval for several actions or a credential. A message saying a bare yes covers only the first ask is exempt. Fails open on any parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-question-without-recommendation.py",
+            "timeout": 10,
+            "script": "no-question-without-recommendation.py",
+            "why": "ai-config#7762. Ezra, 2026-12-29, asked whether a check should flag a decision with no recommendation; none existed (remind-start-or-file-on-question.py only reminds, no-plain-text-choice.py checks the card format). AGENTS.md: every question or set of options put to the user for a genuine decision carries a specific recommendation. Blocks (deny) a request_decision card with a question and options but no recommended index, and warns (adds context, blocks nothing) on a post_message, reply, update_message or edit_message that asks a decision question (should I/we, do you want/prefer, would you like, want me to, which option) with no recommendation wording; the text path only warns because a wording check cannot tell a decision from an offer. Quoted text, code, blockquotes, fact-only questions and messages to other sessions are left alone. ALLOW_UNRECOMMENDED_ASK=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unfenced-typed-line-ask.py",
+            "timeout": 10,
+            "script": "no-unfenced-typed-line-ask.py",
+            "why": "ai-config#5667. Ezra, 2026-11-15, in a thread that had asked him to type an approval line: \"always give me the line with a copy button\". The Claude app shows a copy button only on a fenced code block. ai-config#5685 widened it after a coordinator post asked for merge 95 and 96 inline. Blocks (deny) a user-visible hearthbot call (any mcp__hearthbot__ tool with text, except message_thread and message_coordinator) that asks the user to type a line (mwc <repo> <pr> <sha>, approve push of ..., approve editing ..., retry <repo>#<n>, merge anyway <pr>, a plain merge word such as merge 95 and 96, or an inline-quoted line that is the object of an imperative type, paste, say, reply, respond or send) when that line is not also in a fenced code block. A negated ask and a report of a line already typed are left alone. ALLOW_UNFENCED_TYPED_LINE=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-manual-step-ask.py",
+            "timeout": 10,
+            "script": "no-manual-step-ask.py",
+            "why": "Ezra, 2026-10-29 (ai-config#4842): also denies a reply that tells the user to type or run a shell command (ask permission and run it yourself; a message naming a secret, token, password or credential is exempt). ai-config#4698. Ezra, 2026-10-23: \"don't make me intervene manually to prompt threads to 'go' if there's any other way\"; no merge buttons or manual steps. Blocks (deny) a user-visible reply tool call that asks the user to type go into a Remote Control session or to click a Merge button, or asks the user to paste or hand-add text into a file (Ezra, 2026-10-26: \"never ask me to paste anything into a file; always give me a script-based command to run that does it for me\"), and points at the substitutes (fresh session on an approved environment; plain mwc; an idempotent script run by one command). See shared/workflow/lab-operating-rules.md. Fails open on any parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-leftover-cleanup-ask.py",
+            "timeout": 10,
+            "script": "no-leftover-cleanup-ask.py",
+            "why": "ai-config#5843. Ezra, 2026-11-18: \"cai: always clean up after yourself after installs etc\". After installing ONLYOFFICE on a lab machine, a session left the 426 MB AppImage download in ~/.local/opt/onlyoffice-dl and told Ezra he could delete it. Blocks (deny) a user-visible reply tool call whose sentence names an install or setup leftover (download, installer, AppImage, archive, tarball, scratch or temp directory, package file) and hands its removal to the user (you can delete, safe to remove, can be deleted, I left ...). A sentence naming a secret or key, or saying the agent already removed it, is exempt. ALLOW_LEFTOVER_HANDOFF=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-answer-from-recall.py",
+            "timeout": 10,
+            "script": "no-answer-from-recall.py",
+            "why": "ai-config#4957. Ezra, 2026-11-04: \"cai: never use memory when you can check.\" A reply named the datasets ISL uses \"from my memory of the book, not checked against the text\" and then asked where the book lives; the library held it. Blocks (deny) a user-visible reply or relay tool call that says the answer is from memory or recall in the first person; points at checking the library, repos, docs or API and citing what was read. Fails open on any parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-waiver-without-live-probe.py",
+            "timeout": 10,
+            "script": "no-waiver-without-live-probe.py",
+            "why": "ai-config#5018. Ezra, 2026-11-06: 'agy is not exhausted, you cant rely on out of date notes'; 'cai: never rely on static notes to determine dynamic conditions'. A thread waived the cross-harness review on a project-memory note that said the agy and OpenCode quotas were exhausted; both were available. Blocks (deny) a reply or relay message that calls agy, OpenCode or a cross-harness reviewer exhausted, unavailable or waived unless this turn shows a live probe of both routes (a real agy or opencode call, a curl to opencode.ai, or a relayed Remote Control probe result); a version flag does not count. Fails open on any parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-single-computer-blocker.py",
+            "timeout": 10,
+            "script": "no-single-computer-blocker.py",
+            "why": "Ezra, 2026-12-04, \"cai: when one computer is unavailable try another\". A thread requested Remote Control on the MacBook with the app closed and waited while cf463-02 was online. Blocks (deny) a hearthbot reply, relay or card that says a device is offline, closed or unreachable and that work waits on it, unless this session's transcript shows start_remote_control aimed at two different devices; points at list_devices and cf463-02. See shared/workflow/lab-operating-rules.md. Fails open on any parse trouble, including a missing transcript."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-merge-list-without-conflict-check.py",
+            "timeout": 10,
+            "script": "no-merge-list-without-conflict-check.py",
+            "why": "Ezra, 2026-12-02: before listing a PR as ready for merge, check its conflicts with the PRs merging ahead of it (shared/workflow/surface-merge-order.md, ai-config#6330). no-unfetched-pr-state-claim.py checks each PR's own mergeable state, which compares it with main only. (More: hook-notes.json.)"
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-ready-before-preview.py",
+            "timeout": 30,
+            "script": "no-ready-before-preview.py",
+            "why": "Refuses a reply calling a named PR ready for review or merge when no tool result since the last user turn and the last push shows that PR's deployed preview (Ezra, 2026-11-23: don't call a PR ready before its preview finishes deploying)."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unenforced-promise.py",
+            "timeout": 10,
+            "script": "no-unenforced-promise.py",
+            "why": "Ezra, 2026-11-26 23:01 PST, 'why haven't you written a check': the coordinator had told him 'From now on, I'll check every PR for conflicts' and 'Until the hook lands, I'll get the conflict check from a thread', with nothing enforcing either; no-empty-promise.py runs only at Stop, after a hearthbot post has reached the person, and a memory write discharges it. (More: hook-notes.json.)"
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-plugin-update-handoff.py",
+            "timeout": 10,
+            "script": "no-plugin-update-handoff.py",
+            "why": "Ezra, 2026-12-08, after a thread gave him the plugin update command for his second computer: 'always do that instead of asking me to' (ai-config#6565). Denies a hearthbot post_message, reply, update_message, edit_message or message_coordinator call (not message_thread, which is delegation) that carries a claude plugin update, install, marketplace update or marketplace add command (or /plugin update or install) in a sentence where no word before the command reports what ran (ran, updated, installed ...) or discusses it (hook, rule, denies, issue, asked, said), or in a fenced block not introduced by a report. Released only when the person's latest typed prompt asks for the command. See shared/workflow/lab-operating-rules.md#remote-control. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-settings-handoff-after-403.py",
+            "timeout": 10,
+            "script": "no-settings-handoff-after-403.py",
+            "why": "Ezra, 2026-12-17, after a thread could not add a ruleset check from the cloud (403): 'do it for me, using local if needed', then 'remember this option' (ai-config#5408). Denies a hearthbot text post that names a refusal (403, forbidden, refused, not permitted, permission denied), mentions settings, and asks the reader to add, enable, set, change or configure something, unless the post mentions Remote Control. Run the step on his computer via Remote Control instead. See shared/workflow/lab-operating-rules.md#remote-control. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-macro-claim-without-definition.py",
+            "timeout": 10,
+            "script": "no-macro-claim-without-definition.py",
+            "why": "ai-config#6109, lds#3144, 2026-11-24. An agent told Ezra that a macro called vx \"prints a bold x\" (it prints x with an underset tilde) and that swapping Sigma for covmat would change a chapter's notation (covmat is defined as Sigma); both came from recall, not from reading macros.qmd. Denies a hearthbot reply tool call (reply, post_message, update_message, edit_message) whose sentence names a backslash macro and says what it prints, renders as, displays, typesets, looks like, is defined as or expands to, unless a Read, Grep, Bash or GitHub file-read result in the session shows that macro's definition (def, newcommand, renewcommand, providecommand). Backticks do not exempt it; built-in LaTeX commands and fenced code do. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unspecified-wait-on-user.py",
+            "timeout": 10,
+            "script": "no-unspecified-wait-on-user.py",
+            "why": "Ezra, 2026-12-04, cai: the coordinator posted 'waiting on you for mds#960 and pds#569' and he asked 'waiting on me to do what?'; another thread was said to wait on him when it did not. Denies a hearthbot reply, post_message, update_message, edit_message, message_thread or message_coordinator call whose paragraph says something is waiting on the user unless the paragraph names the action (a merge word, a decision card, a named question, a preview to check) or says nothing is waiting. Quoted text and code are skipped. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-thread-nudge-without-transcript-read.py",
+            "timeout": 10,
+            "script": "no-thread-nudge-without-transcript-read.py",
+            "why": "ai-config#6753 (Ezra, 2026-12-15: \"always look under the hood\"): three project threads sat nine hours in `blocked` with every tool call refused, and the coordinator nudged them twice from their thread posts alone; the cause showed only in each session's transcript. Denies a message_thread with no `Intake:` line unless a list_events call on the target thread's session (mapped from a list_threads result) appears since the last user message, and (ai-config#6910) a post_message or edit_message that links a thread a list_threads result showed `blocked` until list_events read that thread's session. Rule: shared/workflow/status-requests-act.md."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-empty-promise.py",
+            "timeout": 10,
+            "script": "no-empty-promise.py",
+            "why": "ai-config#6900, the PreToolUse binding of the Stop guard of the same name: on 2026-12-17 a project-thread post said a search was still owed and reached the user before Stop ran. Denies, once per promise, a post that owes an action when the turn has armed no timer, watcher or durable record. Passes when the transcript does not hold the turn."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Monitor|PowerShell|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unapproved-announcement.py",
+            "timeout": 10,
+            "script": "no-unapproved-announcement.py",
+            "why": "ai-config#4780. Ezra, 2026-10-27, said twice: never post a class announcement without his review and approval of its exact text. Denies a Canvas announcement create or edit (the CLI, `is_announcement`, a network command naming a discussion topic or announcement other than a single `curl` command with no write option such as `-X POST`, `--request PUT`, `-d`, `-F` or `-T`, or an MCP announcement write; a single plain `git`, `gh`, `grep`, `egrep` or `rg` command is never checked) unless the user's last message is only an approval such as `post the announcement`; a relay note or another agent's message does not count. Fails closed when the transcript cannot be read."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__github__update_pull_request_branch|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-update-branch-on-clean-pr.py",
+            "timeout": 10,
+            "script": "no-update-branch-on-clean-pr.py",
+            "why": "ai-config#5093, #5675. ids#47 lost its Clean verdict at head 98ed862a on 2026-11-07 when main was merged into it, and Ezra decided on 2026-11-14 that a PR behind only by other PRs' content merges on its current head. Denies update_pull_request_branch, gh api .../pulls/<N>/update-branch and gh pr update-branch <N> on a PR the transcript shows as FULLY CLEAN on its head, unless check-pr-fully-clean.py later reported that the branch needs the base (base drift adding a CI gate, a conflict, or a required up-to-date branch). A PR with no clean line in the transcript is untouched. Fails open on any parse trouble."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__github__update_pull_request_branch|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-routine-main-merge.py",
+            "timeout": 30,
+            "script": "no-routine-main-merge.py",
+            "why": "ai-config#5988. Ezra, 2026-11-20, chose \"Make it permanent\" on stopping main merges: each one re-runs a PR's CI and voids its review, and routine merges helped queue 499 lds runs on 2026-11-19 (lds#2992). Denies git merge / git pull of main into another branch, and update_pull_request_branch, gh pr update-branch and gh api .../update-branch, unless the branch conflicts with main (by git or by GitHub's mergeable field), main changed .github/workflows since the merge base (the checker's stale rule), or the command's MERGE_MAIN_FOR prefix gives a reason the hook can check: a fix on main the branch lacks (<sha|#PR>), a stacked base that merged and was deleted (base:<branch>), or a pushed head that started no pull_request run (no-pr-ci). No bare override. Fails open on parse or git trouble."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__github__create_pull_request|mcp__github__create_pull_request_with_copilot|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unnamed-repo-pr.py",
+            "timeout": 10,
+            "script": "no-unnamed-repo-pr.py",
+            "why": "ai-config#5780 (Ezra, 2026-11-17: an agent read 'we've done similar things in mlg and epi204' as a request and opened PRs in both). Denies a PR creation whose target repo no message the user wrote names and that is not the session's home checkout; fails open with a note when it cannot decide."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unexplained-removal-in-pr.py",
+            "timeout": 30,
+            "script": "no-unexplained-removal-in-pr.py",
+            "why": "ai-config#4717 (Ezra, 2026-10-23: never lose content or functionality, only move it, consolidate it, or extend it). Compares the branch with its merge base and lists deleted files, cross-reference ids and public top-level functions that nothing on the branch holds any more. On git push it adds a note; on a call that opens a PR it DENIES until the body names each item or says removed-content-ok: <reason>, so the refusal can always be met by writing one line. A move, a rename and a consolidation pass. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-overlapping-open-pr.py",
+            "timeout": 30,
+            "script": "warn-overlapping-open-pr.py",
+            "why": "ai-config#7439 and #7248: two threads opened PRs for the same change three times on 2026-12-24 and 2026-12-25, and neither second agent had listed the open PRs. On a call that opens a PR, WARNS, never denies, when an open PR of the repository shares at least 60% of the files that either one changes, and names it. In psw most such pairs are different rules on the same pages, so only a reader can tell. Quiet when the body names the other PR. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-second-pr-for-issue.py",
+            "timeout": 20,
+            "script": "no-second-pr-for-issue.py",
+            "why": "ai-config#5714: on 2026-11-16 a session opened teaching-tools#28 with 'Closes #13' while teaching-tools#14 was open for that issue, and read past a warning. On a call that opens a PR, DENIES when another open PR of the repository, on another branch, closes an issue the new body closes. A body that names that PR passes. Fails open."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__hearthbot__start_remote_control",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-rc-outside-runner.py",
+            "timeout": 10,
+            "script": "no-rc-outside-runner.py",
+            "why": "ai-config#5090. Ezra, 2026-11-07: threads never open their own device run, and only the runner thread merges. The ids owner thread tried to open its own Remote Control session to run the checker and merge, then withdrew. Denies start_remote_control in a project thread session whose id is not in hooks/rc-runner-threads.txt (or RC_RUNNER_THREAD_IDS); the coordinator and ordinary sessions have no own thread and are untouched. Fails open on any parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" flag-rc-device-mismatch.py",
+            "timeout": 10,
+            "script": "flag-rc-device-mismatch.py",
+            "why": "Ezra, 2026-12-09: a brief named his Mac, and Remote Control folder picks kept landing on cf463-02 because the Mac served no folder. PreToolUse denies start_remote_control when the brief names one computer and the folder path belongs to another (/Users/ is the Mac, /home/ a cf463 box); PostToolUse adds context when the answer names only computers the brief did not. See shared/workflow/lab-operating-rules.md#remote-control. Fails open on any parse trouble."
+          }
+        ]
       }
     ]
   }

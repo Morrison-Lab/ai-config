@@ -4141,9 +4141,10 @@ _COMPANION_RE = re.compile(
 _INLINE_LINK = re.compile(
     r"(?<!!)\[([^\[\]]*)\]\(([^()\s]*(?:\([^()\s]*\)[^()\s]*)*)(?:\s+\"[^\"]*\")?\)")
 # Only a target shaped like a link is unwrapped, so code such as `f[i](x)` that
-# the pattern also matches is compared as written.
+# the pattern also matches is compared as written. `@itds:thm-x` is the short
+# label of another course site (gha's check-cross-site-links; ai-config#7805).
 _LINK_TARGET_OK = re.compile(
-    r"#[\w:.-]+|https?://\S+|mailto:\S+|[\w./-]+\.(?:qmd|md|html|pdf)(?:#[\w:.-]+)?")
+    r"#[\w:.-]+|@[a-z][a-z0-9]*:[A-Za-z]+-[\w.-]*\w|https?://\S+|mailto:\S+|[\w./-]+\.(?:qmd|md|html|pdf)(?:#[\w:.-]+)?")
 _HUNK_HEADER = re.compile(r"@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 # A one-line HTML comment, which no page renders. One holding a shortcode
 # (`<!-- {{< include ... >}} -->`) is not stripped: Quarto expands a shortcode

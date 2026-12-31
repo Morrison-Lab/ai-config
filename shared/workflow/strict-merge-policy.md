@@ -412,6 +412,7 @@ apart from a page split's renamed headings and reworded overview, a changed word
   The guard passes a changed label (`{#def-x}`) when it follows a label rename the same PR makes, one to one.
   Swapping two labels or changing a label's type is content to the guard.
   Since Ezra's 2026-12-17 rule ("citations and references are infra"), a cross-reference (`@def-x`) or citation key added, dropped or repointed is infra wherever it points, as the reference-and-citation paragraph above describes.
+  A link to a label on another course site, `[text](@itds:thm-x)`, counts as a hyperlink ([ai-config#7805](https://github.com/Morrison-Lab/ai-config/issues/7805)).
   An image or a comment holding a shortcode is not unwrapped, so changing one is content too.
   So a hyperlink-only, crossref-fix or rewrap-only PR merges through the merge tool with its head SHA pinned and no override.
   The guard cannot yet see a new id or a render-identical LaTeX change, so read the diff to classify those.

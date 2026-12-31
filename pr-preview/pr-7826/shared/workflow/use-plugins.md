@@ -142,6 +142,30 @@ Before installing and enabling a plugin, verify:
    - Verify that required authentication tokens or environment variables are provided via dynamic launch wrappers
      rather than plain-text configs.
 
+## Use part of a plugin
+
+When a plugin has one skill, agent or hook that helps and the rest does not, take these in order
+([ai-config#2980](https://github.com/Morrison-Lab/ai-config/issues/2980)):
+
+1. **Install the whole plugin.**
+   Its fixes keep arriving, and nothing is copied.
+   In Claude Code, block a skill you don't want with a deny rule such as `Skill(<plugin>:<skill>)`,
+   since `skillOverrides` does not reach a skill of a marketplace plugin
+   ([documentation](https://code.claude.com/docs/en/skills), read 2026-12-30).
+   One hook cannot be turned off by itself ([documentation](https://code.claude.com/docs/en/hooks), read 2026-12-30).
+   Read its hooks first, and when one is unwanted, copy the part you need (step 3) instead of installing.
+2. **Depend on it**, when a plugin you maintain needs it.
+   Claude Code reads a `dependencies` array in `.claude-plugin/plugin.json`, and installs what it lists
+   ([documentation](https://code.claude.com/docs/en/plugin-dependencies), read 2026-12-30).
+   It installs one from another marketplace by itself only when your `marketplace.json` names that marketplace in `allowCrossMarketplaceDependenciesOn`.
+   That page covers Claude Code alone, so check that each other harness the plugin serves gets the content too.
+3. **Copy the part**, when you must change it, when the plugin has a hook you do not want, or when a harness cannot load the plugin.
+   Check the license first and credit the source ([`scout-peers`](../../skills/scout-peers/SKILL.md), steps 4 and 7),
+   and record the commit copied from, so a later reader can compare.
+
+- **Do:** offer a fix or an addition to the plugin's own repository when it would serve its other users too ([`sup`](../../skills/sup/SKILL.md)).
+- **Don't:** copy a skill in unchanged when installing the plugin would do.
+
 ## Verify installation and activation
 
 1. **Verify live registration:**

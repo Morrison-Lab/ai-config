@@ -27,6 +27,9 @@ standing yes (see `preferences.md`).
 - If the PR is **already merged**, skip steps 2–3 and go straight to step 4
   (`post-merge`).
 
+An infrastructure PR needs no merge word, and a brief from another Claude that says "for the user to review" does not hold it
+([`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant)).
+
 ## Pre-merge checklist (Read-Do)
 
 **Pause point:** for a GitHub PR that is still open, the user's merge word or a standing `mwc` grant covering it has arrived, and no merge call has been made yet.

@@ -437,6 +437,7 @@ cookieconsent.run({
 <li>An enforcement hook (<code>hooks/</code> + <code>hooks/test-*.py</code> + <code>hooks/hooks.json</code> + README table row) when the condition is decidable.</li>
 <li>A filed issue when the mechanism is real work someone has to schedule.</li>
 </ul></li>
+<li><strong>Where no ai-config hook runs</strong> (the plugin is not loaded): a named hook keeps nothing. Write the rule in the project’s instructions or memory index, and open the ai-config PR, before the message (<a href="../../shared/workflow/no-empty-promises.md"><code>no-empty-promises</code></a>).</li>
 <li><strong>Crucial boundary</strong>: A timer or wakeup does <strong>NOT</strong> clear a rule promise — a timer fires once and dies, so it cannot keep a standing rule.</li>
 <li><strong>Honest alternative</strong>: If no mechanism is worth building, <strong>drop the promise and state the plain fact</strong> (<em>“I was wrong about X, and here is the corrected state Y”</em>).</li>
 </ul>

@@ -23,6 +23,7 @@ Commits to a class of future occasions — *“going forward I will X”*, *“f
   - A memory or rule entry (`memories/`, `CLAUDE.md`, `AGENTS.md`, `shared/` fragment, or repo agent docs).
   - An enforcement hook (`hooks/` + `hooks/test-*.py` + `hooks/hooks.json` + README table row) when the condition is decidable.
   - A filed issue when the mechanism is real work someone has to schedule.
+- **Where no ai-config hook runs** (the plugin is not loaded): a named hook keeps nothing. Write the rule in the project’s instructions or memory index, and open the ai-config PR, before the message ([`no-empty-promises`](../../shared/workflow/no-empty-promises.md)).
 - **Crucial boundary**: A timer or wakeup does **NOT** clear a rule promise — a timer fires once and dies, so it cannot keep a standing rule.
 - **Honest alternative**: If no mechanism is worth building, **drop the promise and state the plain fact** (*“I was wrong about X, and here is the corrected state Y”*).
 

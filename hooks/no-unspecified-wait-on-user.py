@@ -72,12 +72,11 @@ RELAY_WAIT_RX = re.compile(r"""
 """, re.I | re.VERBOSE)
 # A negation counts only in the same clause, so any mark but emphasis ends its reach.
 NEGATION_RX = re.compile(r"""
-    (?: \bnot | n't | \bno\ longer | \bnever ) [\s*_]+    # "not", "isn't", "no longer"
-      (?: \w+ [\s*_]+ ){0,2} $                            # at most two words, then the wait
-  | \b (?: nothing | no\ one | none | nobody | no ) [\s*_]+    # a negative subject
-      (?: (?! (?: so|and|but|because|while|until|which|that|than|except ) \b )  # no new clause
-          [\w#'-]* \w [\s*_]+                             # a word, such as "follow-up"
-      ){0,5} $                                            # at most five, then the wait
+    (?: \bnot | n't | \bno\ longer | \bnever ) [\s*_]+ (?: \w+ [\s*_]+ ){0,2} $     # "isn't", at most two words
+  | \b (?: nothing | no\ one | none | nobody | no ) [\s*_]+                         # a negative subject
+      (?: (?! (?: so|and|but|because|while|until|which|that|than|except ) \b )      # no new clause
+          [\w#'-]* \w [\s*_]+                                                       # a word, such as "follow-up"
+      ){0,5} $                                                                      # at most five, then the wait
 """, re.I | re.VERBOSE)
 NEGATED_END_RX = re.compile(r"\bnot\s+(?:on|for)\s+\S+$", re.I)
 # An action is a verb with its object ("tap the decision card", "answer the question"),
@@ -87,32 +86,32 @@ NEGATED_END_RX = re.compile(r"\bnot\s+(?:on|for)\s+\S+$", re.I)
 # or follows "to" or the like, so "the return type is `str`" is not marked.
 TYPED = "\x00"
 TYPED_CODE_RX = re.compile(r"""
-    (                                                       # kept, and TYPED goes after it
-      (?: ^ | [^\w\s] | \b (?:to|please|and|then|just|by) ) # the start of a clause, or "to"
-      [ \t]* \b typ(?:e|ing) \b                             # the typing verb
-      [^.!?\n`]{0,60}?                                      # "this here", in one sentence
-    )
-    (?= : [ \t]* \n \s* (?: ``` | ~~~ )                     # a colon, then a fenced block
-      | ` (?! `` ) )                                        # or a code span
+    ( (?: ^ | [^\w\s] | \b (?:to|please|and|then|just|by) )   # the start of a clause, or "to"
+      [ \t]* \b typ(?:e|ing) \b [^.!?\n`]{0,60}? )            # "type this here", in one sentence
+    (?= : [ \t]* \n \s* (?: ``` | ~~~ )                       # a colon, then a fenced block
+      | ` (?! `` ) )                                          # or a code span
 """, re.I | re.M | re.VERBOSE)
-ACTION_RX = re.compile(r"""
-    \x00                                                    # TYPED: a verb and its code
-  | \b typ(?:e|ing) \b [^.!?\n]{0,40}                       # "type ... merge"
-      (?: \b merge \b
-        | \b in \s+ (?:that|its|the|this) \b .{0,30} \b thread \b )  # "type ... in its thread"
-  | \b merge \s+ (?:word|line) \b                           # "your merge word"
-  | \b merge \s+ `? [\w.-]+ \# \d+                          # "merge mds#960"
-  | \b no\ action \b                                        # "no action from you"
-  | \b (?: tap|tapping|click|pick|choose|select ) \b        # "tap the option"
+TYPE_ACTION = r"""
+    \x00                                                      # TYPED: a verb and its code
+  | \b typ(?:e|ing) \b [^.!?\n]{0,40} \b (?: merge \b         # "type ... merge"
+      | in \s+ (?:that|its|the|this) \b .{0,30} \b thread \b )   # "type ... in its thread"
+  | \b merge \s+ (?: (?:word|line) \b | `? [\w.-]+ \# \d+ )   # "your merge word", "merge mds#960"
+  | \b no\ action \b                                          # "no action from you"
+"""
+CHOICE_ACTION = r"""
+    \b (?: tap|tapping|click|pick|choose|select ) \b          # "tap the option"
       [^.!?\n]{0,40} \b (?:option|card|button) \b
-  | \b answer(?:ing)? \b [^.!?\n]{0,40}                     # "answer which", "answer the card"
+  | \b answer(?:ing)? \b [^.!?\n]{0,40}                       # "answer which", "answer the card"
       \b (?: question|card|whether|if|which|what|who|when|where|why|how ) \b
-  | \b answer(?:ing)? \s* : [^.!?\n]* \?                    # "answer: should we split it?"
-  | \b pr-preview/                                          # a preview's address
+  | \b answer(?:ing)? \s* : [^.!?\n]* \?                      # "answer: should we split it?"
+"""
+LOOK_ACTION = r"""
+    \b pr-preview/                                            # a preview's address
   | \b (?: look|check|view|open|review|see ) \b [^.!?\n]{0,60}   # "check the Home page"
       (?: \b preview \b | \b decision \s+ card \b | https?://
-        | (?<!\bthe\ ) (?<!\bthis\ ) (?<!\bthat\ ) (?<!\ba\ ) \b page \b )  # not "the page"
-""", re.I | re.VERBOSE)
+        | (?<!\bthe\ ) (?<!\bthis\ ) (?<!\bthat\ ) (?<!\ba\ ) \b page \b )   # not "the page"
+"""
+ACTION_RX = re.compile("|".join((TYPE_ACTION, CHOICE_ACTION, LOOK_ACTION)), re.I | re.VERBOSE)
 # The curly quotes are written as escapes: the repo keeps non-ASCII punctuation out of source.
 QUOTED_RX = re.compile(
     r'"[^"\n]*"|\N{LEFT DOUBLE QUOTATION MARK}[^\N{RIGHT DOUBLE QUOTATION MARK}\n]*'

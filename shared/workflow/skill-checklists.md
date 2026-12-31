@@ -266,11 +266,12 @@ When a list outgrows nine items, the usual cause is that it has started
 teaching -- move the explanation into the prose above it and leave the
 reminder behind.
 Move only the explanation.
-Each condition, action, object and place of posting stays in its item,
-and a reviewer compares the old and new items clause by clause,
-since an item can be ticked without reading the prose
-([ai-config#7912](https://github.com/Morrison-Lab/ai-config/pull/7912):
-the first one-line rewrite of `merge-it`'s list dropped "on the PR" from two items).
+Each condition, action, object, place of posting, timing and piece of evidence stays in its item,
+and a reviewer compares the old and new items phrase by phrase,
+since an item can be ticked without reading the prose.
+([Morrison-Lab/ai-config#7912](https://github.com/Morrison-Lab/ai-config/pull/7912), 2026-12-31:
+the first rewrite of `merge-it`'s list into one-line items dropped "on the PR" from two of them,
+and the pre-push review had it restored.)
 
 Reuse one canonical checklist per skill family; aliases should point at that
 location rather than copy it.
@@ -309,6 +310,7 @@ Flag these with the same weight as the other workflow rules:
 
 - A checklist with no stated pause point, so nothing triggers it.
 - A checklist item that cannot be confirmed mechanically, per condition 3.
+- A shortened item whose condition, action, object, place of posting, timing or evidence moved to the prose.
 - A Read-Do list whose items are independent, or a Do-Confirm list guarding
   an irreversible step.
 - A skill that reports a terminal state ("clean", "ready", "wrapped up")

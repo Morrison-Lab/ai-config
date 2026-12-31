@@ -57,7 +57,10 @@ def base_payload():
             "comments": [
                 {
                     "body": "**Claude finished review**\n\n### Verdict\n"
-                            f"**Ready for merge**\n\nReviewed commit: {HEAD}",
+                            f"**Ready for merge**\n\nReviewed commit: {HEAD}\n\n"
+                            '<!-- review-data:\n{"schema_version": "1.0", '
+                            f'"commit_sha": "{HEAD}", "verdict": "CLEAN", '
+                            '"findings": []}\n-->',
                     "author": {"login": "github-actions"},
                     "createdAt": "2026-08-30T01:05:00Z",
                     "authorAssociation": "NONE",

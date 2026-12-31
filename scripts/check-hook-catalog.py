@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Assert README's hook catalog and `hooks/hooks.json` describe the same hooks.
 
-`hooks/hooks.json` is what actually binds a hook to an event; README's
+`hooks/hooks.json`, with the `hooks/run-all.json` that one of its entries runs, is
+what actually binds a hook to an event; README's
 "Enforcement hooks" table is what a human reads to find out which guards exist.
 Nothing kept the two in step, and they drifted apart in both directions
 (ai-config#1206). The two directions fail differently, and the second is worse:

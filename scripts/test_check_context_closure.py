@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Regression tests for check-context-closure.py."""
+import contextlib
 import importlib.util
+import io
 import os
 import subprocess
 import sys
@@ -1513,6 +1515,21 @@ with tempfile.TemporaryDirectory() as tmp:
     git("checkout", "-q", "branch", cwd=repo)
     loose = ["--base", str(repo), "--budget", "100000000"]
     merged = ["--merge-result", "main"]
+    head = git("rev-parse", "--short=12", "HEAD", cwd=repo)
+    check("checkout state: a clean tree names its commit (#2356)",
+          ccc.checkout_state(repo) == f"commit {head}")
+    (repo / "extra.md").write_text("x\n", encoding="utf-8")
+    check("checkout state: an uncommitted file is reported (#2356)",
+          ccc.checkout_state(repo).startswith(f"commit {head} plus uncommitted changes"))
+    report = io.StringIO()
+    with contextlib.redirect_stdout(report):
+        ccc.main(loose)
+    check("checkout state: the report's first line carries it (#2356)",
+          "plus uncommitted changes" in report.getvalue().splitlines()[0])
+    (repo / "extra.md").unlink()
+    with tempfile.TemporaryDirectory() as bare:
+        check("checkout state: a folder outside git says so (#2356)",
+              ccc.checkout_state(Path(bare)) == "not a commit")
     gates = [
         ("the root character cap", ["--root-char-cap", "150"]),
         ("the fragment cap", ["--fragment-cap", "200"]),

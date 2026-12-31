@@ -210,6 +210,9 @@ committed pass.
      Whether or not a rule already states it, when the principle is not trivial to implement in this pass
      (for example, it needs a new hook, a sweep, a new fragment or a rewrite of several rules),
      file that work with [`defer-issue`](../defer-issue/SKILL.md) in the same pass.
+   - **Link a new rule file from a file that agents load**, such as `CLAUDE.md` or the skill or rule that needs it, in the PR that adds it.
+     An entry in `docs/topic-map.md` alone does not bring an agent to the rule
+     ([ai-config#7833](https://github.com/Morrison-Lab/ai-config/pull/7833)).
    - **Run `python3 scripts/check-memory-file-size.py` before writing the
      append, and read its warning band, not only its pass/fail line.**
      The band names every memory file near the cap and how many lines each
@@ -820,6 +823,6 @@ add a review gate for the cases that need one.
   has no accompanying learning or guard recorded.
 - **`no-mistake-without-a-hook.py`**: Stop guard and reminder that blocks after an admitted,
   mechanizable mistake until a hook (`hooks/<name>.py`), test (`hooks/test-<name>.py`),
-  and manifest binding (`hooks/hooks.json`) are authored.
+  and manifest binding (`hooks/run-all.json` for `PreToolUse`, `hooks/hooks.json` for another event) are authored.
   Keep the binding's `why` to 1,000 characters, and put a longer account in `hooks/hook-notes.json`:
   the size of `hooks.json` counts toward the hook list a cloud session takes ([#7648](https://github.com/Morrison-Lab/ai-config/issues/7648)).

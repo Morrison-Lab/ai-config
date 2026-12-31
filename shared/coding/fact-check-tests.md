@@ -973,3 +973,15 @@ The three shapes above account for three of the four occasions on that PR where 
 The fourth --- asserting a value is PRESENT on the failure path without asserting it ABSENT on the success path ---
 is the positive-fixture-without-negative-control case that "A predicate a fix adds needs mutation in both directions" above already covers,
 and is recorded as a recurrence of that entry rather than written again here.)
+
+### A test below the script runner never runs
+
+CI here runs each test file as a script.
+Its `if __name__ == "__main__":` block collects the tests that exist at that moment, so a test written below the block is skipped and the job stays green.
+`pytest` imports the whole file first and runs them all, so a local `pytest` run hides the slip.
+In [ai-config#7826](https://github.com/Morrison-Lab/ai-config/pull/7826) a file with 15 tests reported "12 passed" (2026-12-30).
+
+`scripts/check-test-suites-covered.py` fails on a test below the block in `scripts/test_*.py` and `hooks/test-*.py` ([ai-config#7835](https://github.com/Morrison-Lab/ai-config/issues/7835)).
+
+- **Do:** keep that block last in the file, and compare the count the script prints with the number of tests you wrote.
+- **Don't:** append a new test at the end of the file without looking for the block.

@@ -19,9 +19,8 @@ What is measured:
   the list that loaded, so the number of entries is the best explanation, with a
   cap above 335 and below 359 unless the host lowered its cap in between.
 
-So MAX_BYTES is the largest list measured to load, with nothing added: a
-cautious limit, not a measured cap. MAX_ENTRIES is too high to protect a
-session: a list that passes this check can still be refused.
+So MAX_ENTRIES and MAX_BYTES are the largest list measured to load, with
+nothing added: cautious limits, not a measured cap.
 The cap applies to the combined list of every hook source a session loads; this
 check guards only ai-config's own list, hooks/hooks.json: it fails above
 MAX_ENTRIES hook entries or MAX_BYTES bytes. Raise a budget only with evidence
@@ -57,11 +56,8 @@ LOADED = ROOT / "hooks" / "hooks.json"
 LISTED = ROOT / "hooks" / "run-all.json"
 
 # The largest list measured to load: 335 entries, 342,216 bytes (2026-12-16).
-# MAX_ENTRIES is about 8% above it, because main already held 347 entries when
-# the byte budget came down to the measured size (ai-config#7648). It is known to
-# be too high: 359 entries were refused on 2026-12-30. Lower it to 335 once the
-# PreToolUse entries move behind one entry (ai-config#2406).
-MAX_ENTRIES = 360
+# 359 entries were refused on 2026-12-30 (ai-config#7648).
+MAX_ENTRIES = 335
 MAX_BYTES = 342_216
 MAX_WHY = 1000
 

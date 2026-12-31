@@ -200,10 +200,9 @@ Isolate work in a dedicated `git worktree` so parallel sessions never clobber wo
 Never work in a primary branch checkout or share a dirty worktree across tasks.
 On Ezra's Mac, put each task's worktree at `~/Documents/GitHub/worktrees/<repo>/<task>`.
 `<repo>` is the repository's name, and `<task>` is a single path component, such as `fix-login-test`, that no other worktree under `~/Documents/GitHub/worktrees/<repo>/` uses.
-This one parent directory per repository replaces the several listed in [#3042](https://github.com/Morrison-Lab/ai-config/issues/3042) (Ezra, 2026-11-20).
 Worktrees still share the stash stack and other repository state: see [`shared-git-state`](shared/workflow/shared-git-state.md).
 A session in a worktree edits files under that worktree only, even when the prompt lists the main checkout as a working directory.
-`hooks/no-edit-main-checkout-from-worktree.py` denies an `Edit`, `Write`, `MultiEdit` or `NotebookEdit` aimed at the main checkout ([#1765](https://github.com/Morrison-Lab/ai-config/issues/1765)).
+`hooks/no-edit-main-checkout-from-worktree.py` denies an edit to the main checkout ([#1765](https://github.com/Morrison-Lab/ai-config/issues/1765)).
 
 ## No sweeps for new rules by default
 
@@ -350,8 +349,7 @@ Have your work reviewed independently before it ships or reaches a person, and k
 Verify every push first, and carry work worth keeping through to a PR ([#2889](https://github.com/Morrison-Lab/ai-config/issues/2889)).
 
 - **Commit, push, and PR any potentially-reusable work you produce:** commit work produced incidentally in any medium to an owning repository when reproducing it costs more than a moment **and** something durable cites it, or will ([`commit-reusable-work`](shared/workflow/commit-reusable-work.md), [`AGENTS.cases.md`](AGENTS.cases.md)).
-  [Port content by script](shared/workflow/port-by-script.md): when adapting any content, copy it first with a script and modify after;
-  when porting a source, also inventory it item by item, port every item, and report a coverage map plus a review of whether the source suggests a better structure for the destination.
+  [Port content by script](shared/workflow/port-by-script.md): copy it first with a script, modify it after, and account for every item of the source.
 - **Deliver completed implementation work:** when asked to implement or write up changes on a feature branch, complete the full delivery cycle: tracking issue, scoped commits, adversarial self-review to a clean verdict, push, open or update the PR, request AI review, and drive to clean.
   This grants no merge authority: the Strict Merge Control Policy still applies.
 - **Verify changes before pushing:** always run relevant local linters, tests, and formatting checks before pushing commits to a remote branch.
@@ -359,6 +357,8 @@ Verify every push first, and carry work worth keeping through to a PR ([#2889](h
   Parse changed data files: [rule](shared/workflow/parse-data-files.md).
 - **Check the remote immediately before every push:** run `git ls-remote --heads origin <branch>` **immediately** before every `git push`, and reconcile what it shows.
   Never force-push without `--force-with-lease --force-if-includes` ([`check-before-pushing`](shared/workflow/check-before-pushing.md)).
+- **Give each independent edit its own thread and PR**, even when the edits come from one PR preview;
+  in a call with two or more named arguments, put one argument per line ([`post-feedback-to-pr`](shared/workflow/post-feedback-to-pr.md)).
 
 ## Cursor Cloud specific instructions
 

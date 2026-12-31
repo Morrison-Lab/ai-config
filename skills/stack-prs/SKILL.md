@@ -25,6 +25,10 @@ does it directly when you already know you want to branch off another PR.
 - Substantive modification following a refactor: always refactor before modifying substance ([refactor-before-modifying-substance](../../shared/principles/refactor-before-modifying-substance.md)), stacking the substantive PR on top of the behavior-preserving refactor PR so reviewers see what actually changes.
 - The decision question itself — "should I stack this?", "does this need to
   stack on #N?" — routes here too: the gate below is the answer.
+- A follow-up depends on open PRs: open it now, stacked on them, instead of promising to open it after they merge.
+  A PR has one base, so for two open parents, chain them when one can stack on the other.
+  To put the follow-up off, give the reason it must wait
+  ([ai-config#6969](https://github.com/Morrison-Lab/ai-config/issues/6969)).
 - New work may need another open PR's code, or might conflict with it
   if branched from `main` in parallel — the gate below determines which.
 
@@ -165,6 +169,10 @@ Setting `base` to the base branch keeps this PR from merging into `main` early,
 but it does not stop anyone from merging it into the base branch after that branch has merged,
 and then its commits never reach `main` (the case is at the end of step 4).
 A draft does not start the review bot, so request each review yourself.
+
+If the base PR also points forward to the stacked one, write "Merge this before #<N>", never "Merge #<N> right after this one":
+the clean check reads the second form as a prerequisite and blocks the base PR
+([`surface-merge-order`](../../shared/workflow/surface-merge-order.md)).
 
 If the dependent work is being opened up front per
 [`pr-on-claim`](../../shared/workflow/pr-on-claim.md), open it from an empty

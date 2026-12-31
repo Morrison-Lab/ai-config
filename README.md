@@ -445,6 +445,8 @@ the rule is consulted when it is *read* and broken when a message is
 *composed*.
 `hooks/` ships the harness hooks that close those gaps.
 Claude Code loads them from [`hooks/hooks.json`](hooks/hooks.json).
+One entry there, [`hooks/_run_all.py`](hooks/_run_all.py), starts the `PreToolUse` hooks listed in [`hooks/run-all.json`](hooks/run-all.json) from a single process,
+since starting Python once per hook made each Bash call wait ([#2406](https://github.com/Morrison-Lab/ai-config/issues/2406)).
 Cursor Cloud loads that catalog through [`.cursor/hooks.json`](.cursor/hooks.json)
 and [`.cursor/hooks/adapt-claude-hooks.py`](.cursor/hooks/adapt-claude-hooks.py),
 which translates Cursor events, tool names, and transcript JSONL.
@@ -610,7 +612,7 @@ The payload gaps that remain and the per-guard status are in
 | `no-idle-wait-on-stalled-ci.py` | `PreToolUse` (mcp__hearthbot__.*) | denies a reply or a coordinator or thread message that says the work waits on CI that is stalled, queued, backlogged, offline or never started, when the transcript shows no local check run for the latest pushed head (none since the push before it); a refused run, a forge read or a program name in `echo` or a commit message does not count, and `<!-- no-local-checks: <reason> -->` passes (Ezra, 2026-12-02: when CI is offline or backlogged, run the checks yourself) (#6397) |
 | `no-announced-work-in-post-message.py` | `PreToolUse` (mcp__hearthbot__.*) | denies a `post_message` whose closing sentences unconditionally announce next work ("Next I'm opening the PR") while the latest progress checklist still has an unstarted step; runs at send time, independent of the Stop hook `no-announced-start-without-starting.py` (ai-config#5053, layer 2 of #5051) |
 | `no-unchecked-status-claim-in-post.py` | `PreToolUse` (mcp__hearthbot__.*) | denies a project thread's post or edit whose text `no-incomplete-check-enumeration.py`, `no-stale-pr-status.py` or `no-announce-unconfirmed-merge.py` would block at the end of the turn, by running those hooks on it before it is sent; a text they only warn about goes out with the warning, and the same text is denied once (ai-config#4830) |
-| `warn-pr-without-thread-link.py` | `PreToolUse` (mcp__hearthbot__.*) | warns, never blocks, when a user-visible reply (`mcp__hearthbot__reply`, `post_message`, `update_message`) names a PR by its `/pull/N` URL in a paragraph or list item with no project-thread link (`(#cmsg_...)`, or a URL with `thread=cmsg_...`): the user asked why a coordinator post linked a PR without its thread after the rule already existed (ai-config#4565). When the transcript can be read, it names only a PR that a wake or tool result showed beside a thread's id, so a PR no thread owns gets no warning (ai-config#6907) |
+| `warn-pr-without-thread-link.py` | `PreToolUse` (mcp__hearthbot__.*) | warns, never blocks, when a user-visible reply (`mcp__hearthbot__reply`, `post_message`, `update_message`) names a PR by its `/pull/N` URL in a paragraph or list item with no project-thread link (`(#cmsg_...)`, or a URL with `thread=cmsg_...`): the user asked why a coordinator post linked a PR without its thread after the rule already existed (ai-config#4565). When the transcript can be read, it names only a PR that a wake or tool result showed beside a thread's id, so a PR no thread owns gets no warning (ai-config#6907). It also names a notes-repository PR when the message, and each earlier post of the session, links no `#section` of that repository's rendered site (ai-config#4562) |
 | `remind-ums-after-error.py` | `UserPromptSubmit, Stop` | reminds when an admitted error (in assistant text or a reply tool's text) has no recorded learning after it; on Stop, blocks the turn's end once per turn, never while `stop_hook_active` is set |
 | `no-thread-nudge-without-transcript-read.py` | `PreToolUse` (mcp__hearthbot__.*) | denies a `message_thread` with no `Intake:` line unless a `list_events` call on the target thread's session (mapped from a `list_threads` result) follows the last user message -- Ezra 2026-12-15 (ai-config#6753); also denies a `post_message` or `edit_message` linking a thread last listed as `blocked` until that read -- Ezra 2026-12-14 (ai-config#6910); rule in `shared/workflow/status-requests-act.md` |
 | `no-thread-model-claim-without-get-session.py` | `PreToolUse` (mcp__hearthbot__.*) | denies the first reply in a turn that names a thread or session together with a Claude model when no `get_session` call follows the last user message; the retry is allowed |
@@ -726,7 +728,7 @@ The payload gaps that remain and the per-guard status are in
 | `no-oversized-pr-push.py` | `PreToolUse` (Bash) | denies a `git push` of a branch that changes more than 40 files or 1200 lines against the merge base with the remote default branch, or for a stacked branch against the branch it is stacked on (generated, lock, image and data paths, paths `.gitattributes` marks `linguist-generated`, pure renames, and lines moved between files not counted), so a sweep goes out as minimal batches; `ALLOW_LARGE_PR=1` clears it for a stacked branch whose parent is not on the server or a mechanical, content-identical PR ([ai-config#4698](https://github.com/Morrison-Lab/ai-config/issues/4698)); fails open on any git trouble |
 | `warn-example-without-figure.py` | `PreToolUse` (Write\|Edit) | warns, never blocks, when a Write or Edit of a notes-repo `.qmd` adds an `#exm-` div with no figure and no `no-figure` comment; nearly every example gets a figure ([ai-config#4851](https://github.com/Morrison-Lab/ai-config/pull/4851)) |
 | `warn-model-call-without-schema.py` | `PreToolUse` (Write\|Edit) | warns, never blocks, when a Write or Edit of a code or workflow file adds a model API, SDK or headless agent CLI call and the file asks for no schema-checked reply (`response_format`, `responseSchema`, `--json-schema`, `--output-schema`, forced tool use) and carries no `structured-output: none: <reason>` comment (`shared/workflow/structured-data-in-structured-formats.md`) |
-| `warn-excuse-instead-of-fix.py` | `PreToolUse` (mcp__hearthbot__.*) | warns, never blocks, when a message or a decision card gives one of six excuses (such as a push that would restart the checks, a "non-blocking" finding, or "no good reason") and neither that sentence nor the sentence before or after names a fix, an issue, a cause or a blocker (ai-config#6971) |
+| `warn-excuse-instead-of-fix.py` | `PreToolUse` (mcp__hearthbot__.*) | warns, never blocks, when a message or a decision card gives one of seven excuses (such as a push that would restart the checks, a "non-blocking" finding, or "no good reason") and neither that sentence nor the sentence before or after names a fix, an issue, a cause or a blocker (ai-config#6971); a pull request put off until another one merges needs a reason to wait or a stack instead (ai-config#6969) |
 | `warn-override-reversal.py` | `PreToolUse` (Bash) | warns, never blocks, when a command uses an override (`ALLOW_...=1`, or `--force` or `--no-verify` on `git push` or `git commit`) that the agent's latest reply naming it said it would not use; say the reversal and its reason, and give the user the choice ([ai-config#3817](https://github.com/Morrison-Lab/ai-config/issues/3817)) |
 | `warn-sweep-pr-without-ask.py` | `PreToolUse` (mcp__github__.*\|Bash) | warns, never blocks, when a PR is created with "sweep" in its title or a `sweep` label and no `Sweep authorized:` marker quotes Ezra's explicit ask; a new rule is fixed incrementally, not swept ([ai-config#4829](https://github.com/Morrison-Lab/ai-config/issues/4829)) |
 | `warn-ready-stacked-pr.py` | `PreToolUse` (mcp__github__.*\|Bash) | warns, never blocks, when a PR is opened ready, not as a draft, against a base other than `main`, `master` or the checkout's default branch, since a person can merge it into a branch that has already merged; see [`surface-merge-order`](shared/workflow/surface-merge-order.md) ([ai-config#7111](https://github.com/Morrison-Lab/ai-config/issues/7111)) |
@@ -948,7 +950,7 @@ returns those two stderr lines for a `PreToolUse` payload and the single
 `{"systemMessage": ...}` object for a `Stop` payload (measured 2026-09-04).
 Nothing enforces the gate, and several registered `PreToolUse` hooks do not
 yet carry it.
-That census is derived over `hooks/hooks.json` rather than recalled ---
+That census is derived over the hook list rather than recalled ---
 registered scripts whose source names both channels and never *gates* on
 `ANTIGRAVITY_AGENT`.
 It keys on the channels rather than on the event, so a `Stop` hook can appear
@@ -962,8 +964,10 @@ unrelated hook addition, and this one went stale twice in two days
 (output pasted below the snippet, measured 2026-09-04):
 
 ```python
-import json, pathlib
-d = json.load(open("hooks/hooks.json"))
+import pathlib, sys
+sys.path.insert(0, "scripts/lib")
+from hook_list import read_hook_list
+d = read_hook_list("hooks/hooks.json")
 s = {h["script"] for e in d["hooks"].values() for g in e for h in g["hooks"]}
 print(sorted(x for x in s if (pathlib.Path("hooks") / x).is_file()
              and all(k in (pathlib.Path("hooks") / x).read_text()
@@ -1118,7 +1122,8 @@ fails the runner rather than being noted.
 That runner compares hooks against their *tests*.
 `scripts/check-hook-catalog.py` compares them against their *bindings*:
 it asserts that the table above and
-[`hooks/hooks.json`](hooks/hooks.json) name the same hooks, and that each row's
+[`hooks/hooks.json`](hooks/hooks.json) with [`hooks/run-all.json`](hooks/run-all.json)
+name the same hooks, and that each row's
 stated event and matcher match what the manifest actually binds.
 It gates `validate` and pre-commit too.
 The two sets had drifted apart in both directions
@@ -1186,7 +1191,8 @@ Bindings live in [`hooks/hooks.json`](hooks/hooks.json), in the native Claude
 Code plugin-hooks schema (`hooks` keyed by event) --- a script cannot declare
 its own event, so the file names the event, matcher, and, as tolerated extra
 keys, the `script` and the rule each one enforces.
-The file is dual-purpose: the plugin loader reads it directly when the ai-config plugin is enabled, and `install-hooks.py` reads the same file to register the hooks into `~/.claude/settings.json` for a non-plugin install.
+The bindings of `PreToolUse` hooks live in [`hooks/run-all.json`](hooks/run-all.json), in the same schema.
+The file is dual-purpose: the plugin loader reads it directly when the ai-config plugin is enabled, and `install-hooks.py` reads both files to register the hooks into `~/.claude/settings.json` for a non-plugin install.
 
 **A hook that misfires is worse than a missing one**, since it trains everyone
 to work around the guard.
@@ -1200,7 +1206,7 @@ including a heredoc documenting one.
 Writing the script into `hooks/` and testing it is *authoring*, and needs no
 permission.
 There are two activation paths, and merge gates both.
-For a plugin install, the hook's entry in `hooks/hooks.json` activates it: the
+For a plugin install, the hook's entry in either file activates it: the
 plugin loader reads that entry wherever the ai-config plugin is enabled, so the
 hook reaches consumers as soon as the entry lands on `main`.
 For a non-plugin install, `install-hooks.py --fix` registers it in
@@ -1258,7 +1264,7 @@ same session.
 On the non-plugin path it runs `install-hooks.py --fix`, which is the call that
 registers what the gate had been holding back --- the bare invocation only
 reports.
-`--fix` binds only what is already in `hooks/hooks.json`.
+`--fix` binds only what is already in `hooks/hooks.json` and `hooks/run-all.json`.
 A hook still on the catalog allowlist of documented-but-inert hooks
 needs its registration PR first.
 That merge is when 3.75 can bind it.

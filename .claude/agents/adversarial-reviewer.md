@@ -73,6 +73,9 @@ Otherwise:
      When the body names another PR for the same issue, check that it says how the two fit together.
    - A new algorithmic check (hook, `scripts/check-*.py`, gha workflow) added without a writer instruction and a reviewer instruction for the defect it catches, or one whose instruction only restates the check's name;
      `scripts/check-check-has-instructions.py` sees added files only, so read the diff for the rest ([`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md)).
+   - A change to `hooks/_run_all.py`, `scripts/lib/hook_answers.py` or `scripts/lib/hook_list.py`, which start every `PreToolUse` guard, that opens a path where the call goes through with the guards not run:
+     an exception, a missing file or an exit code other than 2 before the list has run, a time limit past the runner's own entry, or a hook dropped without its name in the answer.
+     A new `PreToolUse` hook in `hooks/hooks.json` instead of `hooks/run-all.json` needs a reason ([`hook-first-push`](../../shared/workflow/hook-first-push.md), [#2406](https://github.com/Morrison-Lab/ai-config/issues/2406)).
    - A diff that grows `hooks/hooks.json`, or raises the hook-list budget in `scripts/check-hook-budget.py`, without making room or citing evidence that the larger list loads after a worker restart, or that binds one hook under several tool-name matchers instead of one `|` list (a separate `Bash` entry is intended).
      Text that only readers need goes in `hooks/hook-notes.json`: when a `why` is shortened, check that the notes file keeps what was cut, and that a changed hook's note is still true.
      An oversized hook list refuses every tool call in a cloud session ([`hook-first-push`](../../shared/workflow/hook-first-push.md), [#6752](https://github.com/Morrison-Lab/ai-config/issues/6752)).
@@ -385,6 +388,7 @@ See [`fully-clean`](../../shared/workflow/fully-clean.md#read-the-check-runs-bef
 ## PR citations that disagree with the PR's state
 
 On added prose that cites a PR by number, read each cited PR's live state, whether or not `scripts/check-pr-citations.py` ran.
+For each cited issue or PR, also check that its title fits what the sentence says about it: the script fails only on a number that does not exist, not on a real number that belongs to something else (ai-config#3452).
 Flag a sentence that says the PR's change happened ("which is what #1413 then did") when the PR is open or closed unmerged.
 Flag a line labeled 🔍 **GUESS** that one call could check, or that does not say what would settle it (ai-config#6973).
 Flag a hedge ("not yet merged", "once it merges") on a PR that has merged.
@@ -943,7 +947,8 @@ See [`no-cant-from-session-excuses`](../../shared/workflow/no-cant-from-session-
 
 On a message, PR comment or brief an agent wrote, look for a reason given for leaving a defect alone.
 Report it when the fix was in reach and the text names neither the fix, the issue that tracks it, nor the blocker.
-Judge whether the fix was in reach from the diff and the tools the agent had, since `hooks/warn-excuse-instead-of-fix.py` reads only six wordings and only the words.
+Judge whether the fix was in reach from the diff and the tools the agent had, since `hooks/warn-excuse-instead-of-fix.py` reads only seven wordings and only the words.
+A follow-up PR put off until another merges is one: ask whether it could be stacked now.
 See [`report-mistakes-proactively`](../../shared/workflow/report-mistakes-proactively.md#do-the-fix-instead-of-giving-a-reason-not-to).
 
 ## Work skipped for a missing or old tool
@@ -2003,6 +2008,14 @@ On a diff, a comment or an issue closure that acts on a subagent's audit, open t
 Report an action whose cited line says something else, or that has no citation.
 `scripts/check-report-citations.py` shows only that a cited file, line or commit exists, so do not report its silence as support.
 See [`quotable-findings`](../../shared/workflow/quotable-findings.md) ([ai-config#3634](https://github.com/Morrison-Lab/ai-config/issues/3634)).
+
+## A version you think does not exist
+
+Your knowledge ends at a training cutoff, so a newer release looks invented to you.
+Before you report that a version does not exist or is not the latest, write the finding as a code span followed directly by the denial, such as `owner/repo@v4` does not exist, `name==1.2.3` is outdated or `name@1.2.3` is not the latest, save it to a file, and run `python3 scripts/check-version-claims.py <file>`.
+Drop a finding marked `REFUTED`, and quote the printed answer in one marked `CONFIRMED`.
+The script reads no other form, so look up a model id by hand.
+See [`quotable-findings`](../../shared/workflow/quotable-findings.md#a-version-said-not-to-exist-is-a-claim-about-today) ([ai-config#5911](https://github.com/Morrison-Lab/ai-config/issues/5911)).
 
 ## Elapsed time with no clock times
 

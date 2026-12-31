@@ -14,6 +14,18 @@ altering behavior,
 adding features)
 into the same pull request.
 
+## Look for the split without being asked
+
+When a change makes you edit a file that holds two unrelated jobs, or work around how a repository is laid out,
+name the split before you go on ([ai-config#2904](https://github.com/Morrison-Lab/ai-config/issues/2904)).
+If the change needs the split, make it first, as its own pull request.
+If it does not, file an issue that lists what would move, and go on.
+The [`tidy`](../../skills/tidy/SKILL.md) skill, axis 6, says what counts as two jobs.
+For a whole repository, [`recommend-repo-refactoring`](../workflow/recommend-repo-refactoring.md) lists the signs and what to bring to Ezra.
+
+- **Do:** file "`utils.R` holds the date parsing and the plot themes, and the themes could move to `R/theme_lab.R`" when you met both while fixing one.
+- **Don't:** search the rest of the repository for more, since this asks for no sweep.
+
 ## The problem with commingling
 
 When a PR mixes structural reorganization with behavioral changes:

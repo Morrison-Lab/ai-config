@@ -80,6 +80,11 @@ Use the PR preview URL with the section's `#anchor`.
 If no preview exists yet, use the published URL with the anchor.
 If the change has no rendered section, such as an infrastructure change, the PR and thread links suffice.
 
+`hooks/warn-pr-without-thread-link.py` warns when a project-chat reply names a pull request of a notes repository
+and no post of the session has linked a `#section` of that repository's site
+([ai-config#4562](https://github.com/Morrison-Lab/ai-config/issues/4562)).
+It cannot tell a content change from an infrastructure change, so ignore it for the second.
+
 - **Do:** write `[PR](…/pull/N)`, then the thread link, then `[section](https://preview.example/page.html#sec-id)`.
 - **Don't:** report a content change with only the PR link and leave the user to find the section.
 

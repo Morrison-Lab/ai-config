@@ -112,7 +112,7 @@ _reply_text = getattr(_ums, "reply_text", lambda name, inp: "")
 # Writing or registering a hook. `hooks.json` counts because registration is
 # the second half of the work, per README's activation gate.
 HOOK_WORK = re.compile(
-    r"hooks/[\w.-]+\.py|hooks\.json|install-hooks\.py|PreToolUse|"
+    r"hooks/[\w.-]+\.py|(?:hooks|run-all)\.json|install-hooks\.py|PreToolUse|"
     r"UserPromptSubmit|\bStop\s+hook\b",
     re.I,
 )
@@ -300,7 +300,8 @@ def main() -> int:
         "for a message that is wrong to send, or on "
         "hooks/remind-ums-after-error.py for an obligation that follows a "
         "message which is right to send), add tests, mutation-check them, and "
-        "register it in hooks/hooks.json. Do NOT activate it before its PR "
+        "register it in hooks/run-all.json for PreToolUse or "
+        "hooks/hooks.json for another event. Do NOT activate it before its PR "
         "merges (README's activation gate). If the hook is built in another "
         "repository or by a subagent, cite it on a line of its own that "
         "starts \"Mechanism: <issue or PR URL>\"; that discharges this.\n"

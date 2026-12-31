@@ -6,6 +6,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parent / "check-pr-citations.py"
 spec = importlib.util.spec_from_file_location("check_pr_citations", SCRIPT)
@@ -143,6 +144,56 @@ def test_self_hedge_expires_on_merge(tmp_path):
     git(root, "add", "old.md")
     assert "old.md,line=1::expires-on-merge" in run(root, {}, "--self", "50")
     assert "expires-on-merge" not in run(root, {}, "--self", "51")
+
+
+def test_missing_number_fails(tmp_path):
+    root = make_repo(tmp_path, "See ai-config#3439 and [#8](https://github.com/o/r/issues/8).\n")
+    sf = tmp_path / "states.json"
+    sf.write_text(json.dumps({"Morrison-Lab/ai-config#3439": "missing", "o/r#8": "issue"}),
+                  encoding="utf-8")
+    out = subprocess.run(
+        [sys.executable, str(SCRIPT), "--root", str(root), "--base", "base",
+         "--states-file", str(sf)], capture_output=True, text=True, encoding="utf-8")
+    assert out.returncode == 1
+    assert "missing: Morrison-Lab/ai-config#3439" in out.stdout
+    assert "2 numbers looked up, 1 cited that do not exist" in out.stdout
+    assert "0 unresolved" in out.stdout  # the link is o/r#8, never the default repository's #8
+
+
+def test_cited_numbers_forms():
+    def got(text):
+        return mod.cited_numbers(text, "Morrison-Lab/ai-config")
+    assert got("ai-config#1, gha#2, UCD-SERG/x.y#3 and #4.") == {
+        ("Morrison-Lab/ai-config", 1), ("Morrison-Lab/gha", 2),
+        ("UCD-SERG/x.y", 3), ("Morrison-Lab/ai-config", 4)}
+    assert got("[gha#5](https://github.com/Morrison-Lab/gha/pull/5#issuecomment-9)") == {
+        ("Morrison-Lab/gha", 5)}
+    assert got("https://github.com/o/r/issues/6.") == {("o/r", 6)}
+    for link in ("[#7](<https://github.com/o/r/issues/7>)", "[#7]: https://github.com/o/r/issues/7",
+                 '[#7](https://github.com/o/r/issues/7 "title")'):
+        assert got(link) == {("o/r", 7)}, link
+    assert got("[#7][x], [#7] and [a section](#12)") == set()
+    assert got("`#226`, \"#227\", [a section](page.html#12) and &#39;") == set()
+
+
+def test_live_state():
+    def answer(table):
+        with mock.patch.object(mod, "gh_read", lambda path, jq: table[path]):
+            return mod.live_state("o/r", 1)
+    gone = ("", "gh: Not Found (HTTP 404)")
+    assert answer({"repos/o/r/issues/1": ("merged", "")}) == "merged"
+    assert answer({"repos/o/r/issues/1": gone, "repos/o/r": ("o/r", "")}) == "missing"
+    assert answer({"repos/o/r/issues/1": gone, "repos/o/r": gone}) == "issue"
+    deleted = ("", "gh: This issue was deleted (HTTP 410)")
+    disabled = ("", "gh: Issues has been disabled in this repository. (HTTP 410)")
+    assert answer({"repos/o/r/issues/1": deleted}) == "missing"
+    limited = ("", "gh: You have exceeded a secondary rate limit. (HTTP 403)")
+    for pull, expected in ((("merged", ""), "merged"), (gone, "issue"), (limited, "error")):
+        assert answer({"repos/o/r/issues/1": disabled, "repos/o/r/pulls/1": pull}) == expected
+    assert answer({"repos/o/r/issues/1": gone, "repos/o/r": limited}) == "error"
+    blocked = ("", "gh: Resource not accessible by integration (HTTP 403)")
+    assert answer({"repos/o/r/issues/1": gone, "repos/o/r": blocked}) == "issue"
+    assert answer({"repos/o/r/issues/1": ("", "secondary rate limit (HTTP 403)")}) == "error"
 
 
 if __name__ == "__main__":

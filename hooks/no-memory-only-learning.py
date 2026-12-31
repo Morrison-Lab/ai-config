@@ -54,7 +54,7 @@ from pr_create import creates_issue, creates_pr, pushes  # noqa: E402
 
 MEMORY_PATH = re.compile(r"(?:^|/)(?:memory/|MEMORY\.md$)", re.I)
 REPO_WORK = re.compile(
-    r"hooks/[\w-]+\.py|hooks\.json|shared/[\w/.-]+\.md|AGENTS\.md|CLAUDE\.md"
+    r"hooks/[\w-]+\.py|(?:hooks|run-all)\.json|shared/[\w/.-]+\.md|AGENTS\.md|CLAUDE\.md"
     r"|skills/[\w-]+/SKILL\.md|check-[\w-]+/|\.github/",
     re.I,
 )

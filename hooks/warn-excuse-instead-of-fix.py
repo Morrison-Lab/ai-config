@@ -46,7 +46,9 @@ FINDING = (r"(?:finding|issue|bug|defect|failure|error|warning|nit|problem|typo"
            r"|item|comment|point|suggestion|remark)s?")
 CHECK = r"(?:check|checker|hook|linter|guard|test|rule|gate)"
 MINOR = r"(?:non-?blocking|pre-?existing)"
-PR = r"(?:PRs?|pull\s+requests?|follow-?ups?)"
+# "follow-up" alone is a pull request, but "a follow-up issue" is not one.
+PR = (r"(?:PRs?|pull\s+requests?"
+      r"|follow-?ups?(?!\s+(?!(?:after|once|when|until|for|on|to|that|which|and|will)\b)\w))")
 
 DEFERRED_PR = "a pull request put off until another one merges"
 

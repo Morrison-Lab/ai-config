@@ -133,7 +133,7 @@ class Silent(unittest.TestCase):
                          "The root cause is a stale cache.", "The blocker is the runner.",
                          "It is blocked by the outage.", "It is in ai-config#12.",
                          "It is held by #12.", "(ai-config#12)", "#12 tracks it.",
-                         "See #6971.", "Issue #12 lists it.", 
+                         "See #6971.", "Issue #12 lists it.",
                          "It is [here](https://github.com/o/r/issues/12).",
                          "https://github.com/o/r/issues/12"):
                 with self.subTest(text=text, tail=tail):
@@ -149,6 +149,17 @@ class Silent(unittest.TestCase):
                          "Until then it will be stacked on #12."):
                 with self.subTest(text=text, tail=tail):
                     self.assertEqual([], excuse_hook.excuses(f"{text} {tail}"))
+
+    def test_a_follow_up_that_is_no_pull_request(self):
+        for noun in ("issue", "task", "comment", "discussion"):
+            text = f"After #12 merges, I will open a follow-up {noun}."
+            with self.subTest(text=text):
+                self.assertEqual([], excuse_hook.excuses(text))
+        for text in ("I will open a follow-up once #12 merges.",
+                     "After #12 merges, I will open a follow-up.",
+                     "After #12 merges, I will open a follow-up for the tests."):
+            with self.subTest(text=text):
+                self.assertTrue(excuse_hook.excuses(text))
 
     def test_a_denied_stack_answers_no_put_off_pull_request(self):
         text = "I will open the follow-up PR once #12 merges. It is not stacked on #12."

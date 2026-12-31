@@ -64,8 +64,11 @@ import copied_check_runs  # noqa: E402
 import crossref_drift  # noqa: E402
 import preview_deploy  # noqa: E402
 from ci_scripts import workflow_entries  # noqa: E402
+from workflows_tree import workflows_unchanged  # noqa: E402
 
 USER_AGENT = "ai-config-build-pr-payload"
+# The most files that GitHub's compare endpoint lists.
+COMPARE_FILE_CAP = 300
 
 
 class PayloadBuildError(Exception):
@@ -89,6 +92,10 @@ def _token() -> str:
     return token
 
 
+# Anchored on the endpoint, so a repository or owner named "contents" still pages.
+CONTENTS_ENDPOINT_RE = re.compile(r"/repos/[^/]+/[^/]+/contents(?:[/?]|$)")
+
+
 def rest_get(path: str, token: str, envelope: Optional[str] = None) -> Any:
     """GET a REST resource, paginating a list response to completion.
 
@@ -100,8 +107,11 @@ def rest_get(path: str, token: str, envelope: Optional[str] = None) -> Any:
     ``check_runs[]`` is indistinguishable from a complete one, which is the
     one error the fully-clean instrument exists to prevent (ai-config#2909
     review round 1). A single-object endpoint (the PR itself) returns its
-    dict on the first page.
+    dict on the first page. The contents endpoint lists a whole folder at once
+    and ignores ``page``, so a folder of 100 entries or more would be asked for
+    without end; it is read once (ai-config#7915 review).
     """
+    paged = not CONTENTS_ENDPOINT_RE.match(path)
     items: List[Any] = []
     page = 1
     while True:
@@ -131,7 +141,7 @@ def rest_get(path: str, token: str, envelope: Optional[str] = None) -> Any:
                 return items
         else:
             items.extend(data)
-            if len(data) < 100:
+            if len(data) < 100 or not paged:
                 return items
         page += 1
 
@@ -672,6 +682,15 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str, mwr: bool = False
         payload["base_compare"] = {"error": f"fetch failed: {exc}"}
     else:
         payload["base_compare"] = compact_compare(compare)
+        # A comparison of 300 files is cut off, so say whether it can hide a
+        # workflow change (ai-config#7910). A failed read says that it can.
+        if len(payload["base_compare"].get("files") or []) >= COMPARE_FILE_CAP:
+            try:
+                same = workflows_unchanged(compare, owner_repo, base_ref,
+                                           lambda path: rest_get(f"/{path}", token))
+            except Exception:  # noqa: BLE001
+                same = False
+            payload["base_compare"]["workflows_unchanged"] = same
     # Read by check-pr-fully-clean.py --mwr, which refuses to merge a PR that
     # edits `.github/` (ai-config#3946). A failed read is recorded, and the
     # checker then blocks the merge. rest_get paginates this list to

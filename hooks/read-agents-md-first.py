@@ -27,7 +27,8 @@ Silent for a subagent, whose brief carries what it needs, and where no
 AGENTS.md is on disk. Silent too outside an interactive Claude Code session:
 Codex and Cursor load the file themselves, the adapters for Antigravity and
 Aider cannot show this hook the read, and a `claude -p` run (`sdk-cli`), such
-as a CI review, follows a prompt of its own.
+as a CI review, follows a prompt of its own. Each adapter drops
+`CLAUDE_CODE_ENTRYPOINT`, which its program inherits when Claude Code starts it.
 
 The marker lives under `AI_CONFIG_RULES_READ_STATE`, else
 `~/.cache/ai-config/rules-read/`. When it cannot be written, the call passes.

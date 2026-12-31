@@ -12,6 +12,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# As when a Claude Code session starts Codex: the adapter must not pass this on (ai-config#5811).
+os.environ["CLAUDE_CODE_ENTRYPOINT"] = "cli"
 ADAPTER = ROOT / "plugins/ai-config/codex-hook-adapter.py"
 spec = importlib.util.spec_from_file_location("codex_hook_adapter", ADAPTER)
 assert spec and spec.loader

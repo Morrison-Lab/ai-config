@@ -453,6 +453,8 @@ def run_hook_command(
 ) -> tuple[int, str, str]:
     """Execute a single hook command with piped payload, returning (code, stdout, stderr)."""
     env = os.environ.copy()
+    # This program is not Claude Code, even when a Claude Code session started it.
+    env.pop("CLAUDE_CODE_ENTRYPOINT", None)
     if root:
         env.update({
             "AI_CONFIG_ROOT": str(root),

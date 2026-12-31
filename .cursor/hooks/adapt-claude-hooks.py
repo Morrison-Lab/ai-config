@@ -494,6 +494,8 @@ def run_script(
     if not path.is_file():
         return 2, "", f"missing {script}"
     env = os.environ.copy()
+    # This program is not Claude Code, even when a Claude Code session started it.
+    env.pop("CLAUDE_CODE_ENTRYPOINT", None)
     if extra_env:
         env.update(extra_env)
     try:

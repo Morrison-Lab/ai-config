@@ -58,7 +58,9 @@ def run_hook_command(cmd, claude_payload, cwd, timeout_val):
             cmd, 
             shell=True, 
             input=json.dumps(claude_payload), 
-            text=True, 
+            text=True,
+            encoding="utf-8",
+            errors="replace",
             capture_output=True,
             # Antigravity is not Claude Code, even when a Claude Code session started it.
             env={k: v for k, v in os.environ.items() if k != "CLAUDE_CODE_ENTRYPOINT"},

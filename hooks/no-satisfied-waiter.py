@@ -54,6 +54,10 @@ from shellcmd import (  # noqa: E402
 
 NAME = "no-satisfied-waiter"
 OVERRIDE = "ALLOW_SATISFIED_WAITER=1"
+REASON_FILE = os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "messages", f"{NAME}.md")
+REASON_FALLBACK = (f"[hook: {NAME}] Denied: this loop waits until `{{grep}}` matches, and it "
+                   "matches already. To run it anyway, start the command with `{override};`.")
 TOOLS = {"Bash", "Monitor"}
 GREPS = {"grep", "egrep", "fgrep"}
 # Commands that leave a watched file alone when they have no redirection.
@@ -209,16 +213,15 @@ def nested_wait(scripts, cwd, values, depth):
 
 
 def reason(grep):
-    return (
-        f"[hook: {NAME}] Denied: this loop waits until `{grep}` matches, and it matches "
-        "already. The loop would end at once and look as if the work had just finished. "
-        "If the file holds no secret, run the grep with -n to see the line. If that line is "
-        "the result, read it instead of waiting for it. Otherwise wait for "
-        "something that is false now: a marker file that the job writes when it ends, a "
-        "pattern that only the result can hold, or the harness's own notice that the task "
-        f"ended. To run the loop anyway, start the command with `{OVERRIDE};` and say why. "
-        "See memories/shell.md, \"A waiter's condition must be false when it starts\" "
-        "(ai-config#3880).")
+    """The denial for GREP, from REASON_FILE, or a short one if it cannot be read."""
+    try:
+        with open(REASON_FILE, encoding="utf-8") as handle:
+            text = handle.read().strip()
+    except OSError as exc:
+        print(f"{NAME}: cannot read {REASON_FILE} ({exc}); using the short message",
+              file=sys.stderr)
+        text = REASON_FALLBACK
+    return text.replace("{override}", OVERRIDE).replace("{grep}", grep)
 
 
 def main():

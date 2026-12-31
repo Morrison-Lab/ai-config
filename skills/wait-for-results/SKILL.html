@@ -418,6 +418,7 @@ cookieconsent.run({
 <section id="step-2-identify-what-to-wait-on-and-the-success-condition" class="level2">
 <h2 class="anchored" data-anchor-id="step-2-identify-what-to-wait-on-and-the-success-condition">Step 2 — Identify what to wait on and the success condition</h2>
 <p>Pin down, concretely: - <strong>What</strong> the jobs are — SLURM array IDs, background task IDs + output files, CI run, etc. - The <strong>done</strong> condition — <code>squeue</code> empty, expected output-file count reached, <code>gh run watch</code> exits, a sentinel file appears. - The <strong>follow-up step</strong> to run on success (e.g.&nbsp;<code>combine-slurm-results.R</code>), and what counts as failure (missing chunks, non-zero exit, error in logs).</p>
+<p>Run the done condition once now, and see it fail. A condition that is true already ends the wait at once and reads as success. <code>hooks/no-satisfied-waiter.py</code> checks only a plain <code>grep</code> on a named file (<a href="../../memories/shell.md#a-waiters-condition-must-be-false-when-it-starts"><code>memories/shell.md</code></a>, <a href="https://github.com/Morrison-Lab/ai-config/issues/3880">ai-config#3880</a>).</p>
 </section>
 <section id="step-3-poll-on-a-sensible-cadence" class="level2">
 <h2 class="anchored" data-anchor-id="step-3-poll-on-a-sensible-cadence">Step 3 — Poll on a sensible cadence</h2>

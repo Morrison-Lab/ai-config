@@ -17,6 +17,8 @@ Refresh the handoff (re-run it) if the situation materially changes during the w
 
 Pin down, concretely: - **What** the jobs are — SLURM array IDs, background task IDs + output files, CI run, etc. - The **done** condition — `squeue` empty, expected output-file count reached, `gh run watch` exits, a sentinel file appears. - The **follow-up step** to run on success (e.g. `combine-slurm-results.R`), and what counts as failure (missing chunks, non-zero exit, error in logs).
 
+Run the done condition once now, and see it fail. A condition that is true already ends the wait at once and reads as success. `hooks/no-satisfied-waiter.py` checks only a plain `grep` on a named file ([`memories/shell.md`](../../memories/shell.md#a-waiters-condition-must-be-false-when-it-starts), [ai-config#3880](https://github.com/Morrison-Lab/ai-config/issues/3880)).
+
 ## Step 3 — Poll on a sensible cadence
 
 Pick the waiting mechanism by whether the wait must survive the session ending or a context reset:

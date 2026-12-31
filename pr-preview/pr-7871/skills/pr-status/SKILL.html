@@ -86,9 +86,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-e352efe81a5c1f9fb6ec1d5c456e50cb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-e67d272f840b3375907c012a7faa47dd.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-e352efe81a5c1f9fb6ec1d5c456e50cb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-eda6d349c1577040fd99b649042f7ccb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-9e64b39255f63df88307ea218a11abe6.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-eda6d349c1577040fd99b649042f7ccb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -626,7 +626,7 @@ cookieconsent.run({
 </ul></li>
 </ul></li>
 </ul>
-<p>State, plainly: the latest review’s verdict, who/what posted it, and the list of any open findings (or “none”). If you read <code>null</code>, say the filter didn’t match a reviewer login — don’t report it as clean. A PR without a clean review verdict on the latest commit is not merge-ready. Do not describe it as merge-ready. Report it as blocked on review. Before offering a merge line over a red check, read whether that check is required: a typed line cannot merge past a required check (<a href="../../shared/workflow/review-verdict-pitfalls.md"><code>review-verdict-pitfalls</code></a>). When a report must quote an earlier status, use the past-tense form <code>The "fully clean" I reported earlier was about #N</code>, which <code>hooks/no-stale-pr-status.py</code> reads as a mention rather than a claim (ai-config#2016). Extended operational rationale and empirical measurement histories live in <a href="../pr-status-all/pr-status-all.rationale.md"><code>pr-status-all.rationale.md</code></a>.</p>
+<p>State, plainly: the latest review’s verdict, who/what posted it, and the list of any open findings (or “none”). If you read <code>null</code>, say the filter didn’t match a reviewer login — don’t report it as clean. A PR without a clean review verdict on the latest commit is not merge-ready. Do not describe it as merge-ready. Report it as blocked on review. Before offering a merge line, read the last <code>check-pr-fully-clean.py</code> result: while it says <code>NOT fully clean</code>, a plain line unlocks nothing (<a href="../../shared/workflow/strict-merge-policy.md#the-users-waiver-of-the-fully-clean-check"><code>strict-merge-policy</code></a>). Before offering a merge line over a red check, read whether that check is required: a typed line cannot merge past a required check (<a href="../../shared/workflow/review-verdict-pitfalls.md"><code>review-verdict-pitfalls</code></a>). When a report must quote an earlier status, use the past-tense form <code>The "fully clean" I reported earlier was about #N</code>, which <code>hooks/no-stale-pr-status.py</code> reads as a mention rather than a claim (ai-config#2016). Extended operational rationale and empirical measurement histories live in <a href="../pr-status-all/pr-status-all.rationale.md"><code>pr-status-all.rationale.md</code></a>.</p>
 
 
 </section>

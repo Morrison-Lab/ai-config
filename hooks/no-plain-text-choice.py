@@ -17,6 +17,14 @@ your OK", "I need you to approve X", "this would need your OK", "your call: A or
 thread: "why didn't you post a card?"). A deny is
 possible because the failing shape is lexical (ai-config#4741). An open-ended
 question with no fixed answers is left alone. Fenced code is ignored.
+
+The statements ("I need you to approve X", "this would need your OK", "your call:")
+are read in one place only: the start of a sentence, line, list item or table cell,
+or after a colon. They pass in a blockquote or after a quote mark, and in a message
+that also asks for a line to type. Known limits, left to the reviewer checklist in
+adversarial-reviewer.md: a statement after a comma or "and" ("Also, I need you to
+approve X") passes, and so does any wording not listed here.
+
 `ALLOW_PLAIN_CHOICE=1` overrides. Fails open on any parse trouble.
 """
 import json
@@ -34,21 +42,32 @@ OPTION_LINE = re.compile(
 OPTION_LABEL = re.compile(r"\boption\s+([A-D1-4])\b", re.I)
 QUOTE_OPEN = "\"'\u201c\u2018`*"
 QUOTE_CLOSE = "\"'\u201d\u2019`*"
-QUOTE_MARKS = "\"'\u201c\u2018`"
 APPROVAL_ASK = re.compile(
     rf"\breply\s+[{QUOTE_OPEN}]+[^{QUOTE_CLOSE}\n]{{1,30}}[{QUOTE_CLOSE}]+\s+and\s+I(?:'|\u2019)?ll\b"
     r"|\bsay\s+the\s+word\b"
     r"|\bI\s+need\s+your\s+(?:OK|okay|go-?ahead|approval|sign-?off)\b"
     r"|\b(?:give|send)\s+me\s+(?:the|a)\s+go-?ahead\b", re.I)
 # Read only where a sentence starts, so that "Nothing here would need your OK" and
-# "That was your call: A or B" pass. A line to type is asked for in the message
-# itself (shared/workflow/lab-operating-rules.md), so an ask with "by typing" in
-# its sentence passes too. Any marks may open the line, except a quote mark.
-APPROVAL_STATEMENT = re.compile(
-    rf"(?:^[^\w\n{QUOTE_MARKS}]*(?:\d+[.)] +)?|(?<=[.!?:|]) +)(?:so,? )?(?:"
-    r"I need you to (?:OK|okay|approve|sign off)\b(?![^.!?\n]*\bby typing\b)"
-    r"|(?:this|that|it)(?:'d|\u2019d| would) need your (?:OK|okay|go-?ahead|approval|sign-?off)\b"
-    r"|(?:it(?:'s|\u2019s| is) )?your call(?=[:.!]|[ \t]*$))", re.I | re.M)
+# "That was your call: A or B" pass.
+APPROVAL_STATEMENT = re.compile(r"""
+    (?: ^ [^\w\n>"'`\u201c\u2018]*          # any mark opens the line, except a quote mark
+          (?: \d+ [.)] [ ]+ )?              # a list number
+      | (?<= [.!?:] ) [ ]+                  # after a sentence or a lead-in's colon
+      | (?<= \| ) [ ]* )                    # a table cell
+    (?: so,? [ ] )?
+    (?: I [ ] need [ ] you [ ] to [ ] (?: OK|okay|approve|sign [ ] off ) \b
+      | (?: this|that|it ) (?: 'd|\u2019d|[ ]would )      # "this would need your OK"
+        [ ] need [ ] your [ ] (?: OK|okay|go-?ahead|approval|sign-?off ) \b
+      | (?: it (?: 's|\u2019s|[ ]is ) [ ] )?              # "your call:", "it's your call."
+        your [ ] call (?= [:.!] | [ \t]* $ )
+    )
+""", re.I | re.M | re.VERBOSE)
+# A line to type is asked for in the message itself (shared/workflow/lab-operating-rules.md).
+TYPED_LINE = re.compile(r"""
+    \b typ(?:e|ing) \b                      # "type", "by typing"
+    [^.!?\n]{0,40}
+    \b (?: line|below|here ) \b             # "the line below", "this here"
+""", re.I | re.VERBOSE)
 CHOICE_CUE = re.compile(
     r"\b(?:which|choose|pick|prefer|select)\b|\bor\b", re.I)
 
@@ -69,7 +88,8 @@ def user_text(tool_input: dict) -> str:
 
 def choice_shape(text: str):
     """Describe the plain-text multiple-choice shape found in the text, or None."""
-    if APPROVAL_ASK.search(text) or APPROVAL_STATEMENT.search(text):
+    statement = APPROVAL_STATEMENT.search(text) and not TYPED_LINE.search(text)
+    if APPROVAL_ASK.search(text) or statement:
         return "a request for a go-ahead"
     questions = [s for s in re.split(r"(?<=[?])\s+|\n+", text) if s.strip().endswith("?")]
     if not questions:

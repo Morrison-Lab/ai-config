@@ -94,7 +94,7 @@ gh issue list -R <owner>/<repo> --state open --search="label:P1 -label:file-only
 gh issue list -R <owner>/<repo> --state open --search="label:P2 -label:file-only" --limit 5   # SEARCH_ISSUES
 ```
 
-- These searches leave out each issue labeled `file-only`, which waits for the user to say start ([`start-or-file`](../../shared/workflow/start-or-file.md#file-it-means-file-only)).
+- These searches leave out each issue labeled `file-only`, which waits for the user to say start ([`start-or-file`](../../shared/workflow/start-or-file.md#file-it-means-file-only)). They cannot see a written hold, so read the issue, its comments and its parents before recommending it ([`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#a-written-hold-keeps-an-issue-out-of-the-backlog)).
 - Select the top P1 or P2 issue, summarize its scope, and recommend claiming and implementing it (`gi <number>`).
 - If no high-priority issues exist, check the plan, the trackers and project memory for other open items. Recommend wrapping up cleanly (`wrap-up`) only when none is open.
 

@@ -9,7 +9,8 @@ The hook looks at the first tool call of a session only:
 
   - a full read of the AGENTS.md of an ai-config plugin or checkout passes: the
     Read tool with no offset or limit, or a Bash command that is only
-    `cat <path>`;
+    `cat <path>` (outside a cloud session, `prefer-dedicated-tools-over-bash.py`
+    refuses that `cat` and names the Read tool);
   - any other call is refused one time, with the path to read.
 
 Every later call passes, read or not, so the hook costs at most one call and
@@ -22,9 +23,11 @@ Known limits:
   - a session that was already running when this hook arrived, or that moved to
     a new container, is refused once more.
 
-Silent for a subagent, whose brief carries what it needs, and wherever
-`inject-core-rules.py` is silent: no AGENTS.md on disk, or an ai-config checkout
-under Cursor, which reads the file itself.
+Silent for a subagent, whose brief carries what it needs, and where no
+AGENTS.md is on disk. Silent too outside an interactive Claude Code session:
+Codex and Cursor load the file themselves, the adapters for Antigravity and
+Aider cannot show this hook the read, and a `claude -p` run (`sdk-cli`), such
+as a CI review, follows a prompt of its own.
 
 The marker lives under `AI_CONFIG_RULES_READ_STATE`, else
 `~/.cache/ai-config/rules-read/`. When it cannot be written, the call passes.
@@ -57,14 +60,16 @@ REASON = (
 )
 
 
+def interactive_claude_code():
+    """Whether Claude Code runs this hook, in a session and not in a `claude -p` run."""
+    return (os.environ.get("CLAUDE_CODE_ENTRYPOINT") or "sdk-cli").strip() != "sdk-cli"
+
+
 def rules_file(payload, inject):
     """The AGENTS.md that the session was told to read, or None where there is none."""
     checkout = inject.ai_config_root(inject.project_dir(payload).resolve())
-    if checkout and os.environ.get("CURSOR_PROJECT_DIR"):
-        return None
-    root = checkout or inject.plugin_root()
-    agents = root / "AGENTS.md"
-    return agents if (root / ".claude-plugin").is_dir() and agents.is_file() else None
+    agents = (checkout or inject.plugin_root()) / "AGENTS.md"
+    return agents if agents.is_file() else None
 
 
 def path_read(payload):
@@ -81,13 +86,13 @@ def path_read(payload):
     return None
 
 
-def reads_rules(payload):
-    """Whether the call reads the AGENTS.md of any ai-config copy, which may differ from ours."""
+def reads_rules(payload, inject):
+    """Whether the call reads the AGENTS.md of an ai-config copy, which may not be ours."""
     path = path_read(payload)
     if not path:
         return False
     target = Path(str(payload.get("cwd") or ".")) / os.path.expanduser(str(path))
-    return target.name == "AGENTS.md" and (target.parent / ".claude-plugin").is_dir()
+    return target.name == "AGENTS.md" and inject.ai_config_root(target.parent) == target.parent
 
 
 def first_call(session):
@@ -111,11 +116,15 @@ def first_call(session):
 
 def denial(payload):
     session = str(payload.get("session_id") or "")
-    if not session or payload.get("agent_id") or not first_call(session) or reads_rules(payload):
+    if not session or payload.get("agent_id") or not interactive_claude_code():
+        return None
+    if not first_call(session):
         return None
     from sibling import load_sibling
 
     inject = load_sibling(__file__, "inject-core-rules.py", required=True)
+    if reads_rules(payload, inject):
+        return None
     agents = rules_file(payload, inject)
     return REASON.format(agents=agents) if agents else None
 

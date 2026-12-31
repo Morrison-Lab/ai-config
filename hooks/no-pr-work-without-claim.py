@@ -117,7 +117,9 @@ never ran (`shared/principles/fail-fast.md`).
 
 `ALLOW_UNCLAIMED_PR_WORK=1`, as an env prefix on the commit or push, as the
 call's leading `export`, or in the process environment. It is for a case this
-guard did not foresee; reaching for it means saying why.
+guard did not foresee; reaching for it means saying why. For a commit or push
+whose quoting cannot be read, a prefix is not seen, so it still gets the notice
+that nothing was checked (ai-config#7037).
 
 `PR_CLAIM_GH_CMD` replaces the `gh` executable (shlex-split) and
 `PR_CLAIM_TOTAL_BUDGET` sets the shared subprocess budget in seconds
@@ -177,12 +179,12 @@ try:
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
     from shellcmd import (GIT_VALUE_OPTS, env_value, resolve_cd_target,
-                          read_commands, shell_c_expansions, strip_env,
+                          simple_commands, shell_c_expansions, strip_env,
                           words_in_order)
 except Exception as _exc:  # broken install: fail open, and say so
     print(f"no-pr-work-without-claim: cannot load scripts/lib/shellcmd.py "
           f"({_exc}); not evaluating", file=sys.stderr)
-    env_value = read_commands = strip_env = resolve_cd_target = words_in_order = None
+    env_value = simple_commands = strip_env = resolve_cd_target = words_in_order = None
     shell_c_expansions = None
     GIT_VALUE_OPTS = frozenset()
 
@@ -456,7 +458,7 @@ def matched_command(command, start_dir):
 
 
 def _scan(command, start_dir):
-    cmds = read_commands(command)
+    cmds = simple_commands(command)
     if cmds is None and any(
             words_in_order(command, "git", verb) for verb in ("commit", "push")):
         raise Indeterminate("its quoting cannot be read")
@@ -584,7 +586,7 @@ def evaluate(payload):
     command = (payload.get("tool_input") or {}).get("command") or ""
     if not isinstance(command, str) or not command.strip():
         return None
-    if read_commands is None:
+    if simple_commands is None:
         # A broken install must not be a silent bypass; only commands that
         # mention git are worth a warning.
         if re.search(r"\bgit\b", command):

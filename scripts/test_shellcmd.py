@@ -47,9 +47,9 @@ def descends_to(command, nested):
     return nested in shellcmd.shell_c_expansions(command)[1:]
 
 
-def subs(command, read=shellcmd.simple_commands):
+def subs(command):
     """The ordered git subcommands the splitter finds at command positions."""
-    cmds = read(command)
+    cmds = shellcmd.simple_commands(command)
     if cmds is None:
         return None
     out = []
@@ -72,19 +72,25 @@ check("backslash continuation is joined",
 check("subshell parens split", subs("(git commit -m x; git push)"),
       ["commit", "push"])
 check("a command with a $'...' string is read without it",
-      shellcmd.read_commands(r"git commit -m $'it\'s; git push' && git status"),
+      shellcmd.simple_commands(r"git commit -m $'it\'s; git push' && git status"),
       [["git", "commit", "-m", "[...]"], ["git", "status"]])
-check("a readable command keeps its own words", shellcmd.read_commands("git commit -m $'a b'"),
-      shellcmd.simple_commands("git commit -m $'a b'"))
+check("a $'...' string with no escaped quote keeps its words", shellcmd.simple_commands("git commit -m $'a b'"),
+      [["git", "commit", "-m", "$a b"]])
 check("a later quote cannot hide the command after a $'...' string",
-      subs(r"git commit -m $'it\'s' && git push && echo \'ok", shellcmd.read_commands), ["commit", "push"])
+      subs(r"git commit -m $'it\'s' && git push && echo \'ok"), ["commit", "push"])
+check("a # that ends a $(...) word starts no comment before a $'...' string",
+      subs(r"echo $(true)#x; git commit -m $'it\'s' && git push && echo \'done"), ["commit", "push"])
+check("a heredoc opener with a word after it hides nothing",
+      subs("cat <<EOF file\nEOF\ngit commit -m a && git push"), ["commit", "push"])
+check("a comment scan that is not for shlex keeps the text of a $'...' string",
+      shellcmd._comment_free(r"echo $'it\'s # x' # y"), r"echo $'it\'s # x' ")
 for name, text in (("single quotes", r"grep 'a$' f && git push && echo \'x 'b'"),
                    ("double quotes", r"""grep "a$'" f && git push && echo \' "b" """),
                    ("a comment", "ls # $'\ngit push && echo \\'x 'b'"),
                    ("a heredoc", "cat <<EOF\n$'\nEOF\ngit push && echo \\'x 'b'")):
-    check(f"a $' in {name} opens no string", subs(text, shellcmd.read_commands), ["push"])
+    check(f"a $' in {name} opens no string", subs(text), ["push"])
 check("nested quotes stay unreadable",
-      shellcmd.read_commands("""git commit -m "$(echo "it's")" && git push"""), None)
+      shellcmd.simple_commands("""git commit -m "$(echo "it's")" && git push"""), None)
 check("words in order are found past other text",
       shellcmd.words_in_order(r"git -C a commit -m $'it\'s' && git push", "git", "commit", "git", "push"), True)
 for program in ("$GIT", "${GIT}", "/usr/bin/git", "git.exe"):

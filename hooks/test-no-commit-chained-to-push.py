@@ -713,12 +713,12 @@ def _mutate(label, patch, command, expect_mutant):
 #       against an `evaluate` gutted to `return None` -- the mutation was
 #       testing its own stand-in.
 def _drop_order(m):
-    real = m.read_commands
+    real = m.simple_commands
 
     def split(command):
         cmds = real(command)
         return None if cmds is None else list(reversed(cmds))
-    m.read_commands = split
+    m.simple_commands = split
 
 
 _mutate("dropping the order constraint fires on push-then-commit",
@@ -756,7 +756,7 @@ def _quoting_blind_split(m):
                 else:
                     i += 1
         return flat or out
-    m.read_commands = split
+    m.simple_commands = split
 
 
 _mutate("a quoting-blind split fires on a quoted commit message",
@@ -872,7 +872,7 @@ def _unscoped_override(m):
     real = m.evaluate
 
     def evaluate(command):
-        for argv in (m.read_commands(command) or []):
+        for argv in (m.simple_commands(command) or []):
             env, _rest = _shellcmd.strip_env(argv)
             if m.env_value(env, m.OVERRIDE) == "1":
                 return None
@@ -895,7 +895,7 @@ def _override_on_any_git(m):
     real = m.evaluate
 
     def evaluate(command):
-        for argv in (m.read_commands(command) or []):
+        for argv in (m.simple_commands(command) or []):
             parsed = m.git_subcommand(argv)
             if parsed and parsed[0] in ("commit", "push"):
                 if m.env_value(parsed[2], m.OVERRIDE) == "1":
@@ -916,7 +916,7 @@ _mutate("reading the override off any commit or push clears an unrelated one",
 #       incident shape, which is the regression this suite exists to hold.
 def _fuse_heredoc(m):
     import re as _re
-    real_split = m.read_commands
+    real_split = m.simple_commands
 
     def split(command):
         import shellcmd as sc
@@ -928,7 +928,7 @@ def _fuse_heredoc(m):
         patched = sc._heredoc_free(patched).replace(" << ", "<<")
         patched = patched.replace("\n", ";")
         return real_split(patched)
-    m.read_commands = split
+    m.simple_commands = split
 
 
 _mutate("fusing the heredoc marker with the separator goes silent",

@@ -43,7 +43,7 @@ if os.path.isdir(_LIB):
     sys.path.insert(0, os.path.realpath(_LIB))
 from agent_notice import stop_notice  # noqa: E402
 from transcript_meta import opens_stop_turn, transcript_readable  # noqa: E402
-from shellcmd import git_subcommand, read_commands, strip_env, words_in_order  # noqa: E402
+from shellcmd import git_subcommand, simple_commands, strip_env, words_in_order  # noqa: E402
 
 PUSH_TOOLS = ("push_files", "create_or_update_file", "delete_file")
 BODY_FLAGS = ("--title", "--body", "--body-file", "-t", "-b", "-F")
@@ -108,7 +108,7 @@ def classify(block):
     if name != "Bash":
         return []
     command = str(inputs.get("command", ""))
-    commands = read_commands(command)
+    commands = simple_commands(command)
     if commands is None:
         # Unreadable quoting: a `git push` anywhere in the text counts (ai-config#7037), even
         # in a quotation or before a body write in the same call. A wrong guess costs one

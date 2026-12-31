@@ -250,11 +250,11 @@ try:
         "scripts", "lib")
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
-    from shellcmd import env_value, git_subcommand, read_commands, words_in_order
+    from shellcmd import env_value, git_subcommand, simple_commands, words_in_order
 except Exception as _exc:  # broken install; fail open and say so
     print(f"no-commit-chained-to-push: cannot load scripts/lib/shellcmd.py "
           f"({_exc}); not evaluating", file=sys.stderr)
-    env_value = git_subcommand = read_commands = words_in_order = None
+    env_value = git_subcommand = simple_commands = words_in_order = None
 
 DENY = """\
 A `git commit` and a `git push` are in the SAME Bash call.
@@ -378,11 +378,11 @@ def _standalone_override(command):
 
 def evaluate(command):
     """`reason` when the call chains a commit into a later push, else `None`."""
-    if read_commands is None:
+    if simple_commands is None:
         return None
     if _standalone_override(command):
         return None
-    cmds = read_commands(command)
+    cmds = simple_commands(command)
     if cmds is None:
         chained = words_in_order(command, "git", "commit", "git", "push")
         return DENY_UNREADABLE if chained else None

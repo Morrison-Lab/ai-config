@@ -1631,6 +1631,7 @@ See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#asking-
 
 On a transcript where the agent handed the user a merge line (`merge mcs 275`, `mwc lds 25`, `merge anyway 94`), check that a `PREVIEW DEPLOYED`, `PREVIEW EXEMPT` or `FULLY CLEAN` result for each PR in it came after the last push and before the message.
 Report a merge line backed only by a preview URL or a preview comment, since that comment keeps its URL across pushes, and one given while the head's preview build or deploy was still running (ai-config#6603).
+Report one given while the last `check-pr-fully-clean.py` run on that PR said `NOT fully clean`, unless base drift was all that was left, or, outside a project thread, the user's waiver words stand in the line's own fence or sentence (ai-config#6662).
 `hooks/no-ready-before-preview.py` denies the fenced and asked-for forms; report a merge line it missed.
 
 ## Notes-repo PR descriptions without section links

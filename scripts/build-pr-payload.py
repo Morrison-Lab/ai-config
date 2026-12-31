@@ -59,6 +59,7 @@ from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
+from same_issue_prs import find_untold_prs  # noqa: E402
 import copied_check_runs  # noqa: E402
 import crossref_drift  # noqa: E402
 import preview_deploy  # noqa: E402
@@ -740,7 +741,8 @@ def fetch_preview_deploy(owner_repo: str, pr_number: int, token: str, head: Opti
 
 
 def fetch_merge_blockers(owner_repo: str, pr_number: int, token: str) -> Any:
-    """Open prerequisites for check_merge_blockers (ai-config#6398).
+    """What check_merge_blockers reads: open prerequisites (ai-config#6398) and
+    untold open PRs on an issue this one closes (ai-config#7863).
 
     A failed read is recorded as {"error": ...}, so the checker refuses the
     payload rather than reading an empty list as "no prerequisites".
@@ -750,7 +752,8 @@ def fetch_merge_blockers(owner_repo: str, pr_number: int, token: str) -> Any:
         return rest_get("/" + path.split("?", 1)[0], token)
 
     try:
-        return find_open_blockers(owner_repo, pr_number, get_json)
+        return (find_open_blockers(owner_repo, pr_number, get_json)
+                + find_untold_prs(owner_repo, pr_number, get_json))
     except MergeBlockersError as exc:
         return {"error": str(exc)}
 

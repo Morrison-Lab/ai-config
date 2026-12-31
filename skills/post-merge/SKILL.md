@@ -360,7 +360,10 @@ conflicting PR can sit in `UNKNOWN` and get missed if you filter for
    merge=$(git rev-parse HEAD)   # the merge commit you just confirmed
    git diff --name-status -M "$merge^1" "$merge" | grep -E '^(D|R)'
    ```
-   A conflicting path in neither set is drift --- skip it.
+   A conflicting path in neither set is drift only if the PR already conflicted before the merge:
+   `git merge-tree --write-tree "$merge^1" origin/<branch>` exits 0 when it did not, and the conflict is then yours.
+   Skip drift, and comment on each affected PR that another session drives, saying what it needs to change
+   ([`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md#look-for-the-prs-a-merge-will-affect-and-tell-them)).
    **One exception, and it is the conflict this merge most certainly caused:**
    a PR **stacked** on the branch you just merged conflicts on the paths that
    merge modified and added, never on the ones it deleted or renamed, so the

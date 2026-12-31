@@ -83,6 +83,33 @@ A conflict inside your own added lines is a real disagreement.
 - **Don't:** read `DIRTY` as "this PR is broken" --- most of the time it is a
   statement about `main`, not about the PR.
 
+## Look for the PRs a merge will affect, and tell them
+
+On 2026-12-30, [csci201#339](https://github.com/Morrison-Lab/csci201/pull/339) closed an issue and merged while three open PRs from another session worked on that issue.
+Nobody had looked for them.
+The session could not message the one that owned them, so it asked the user to pass the news on, and the user replied "why didn't you comment on those prs" ([ai-config#7863](https://github.com/Morrison-Lab/ai-config/issues/7863)).
+
+Before you start on an issue, and again before you merge, look for open PRs that your change affects:
+
+- a PR that names an issue yours closes;
+- a PR that edits a file yours edits (`python3 scripts/pr-overlap.py -R <owner>/<repo>`);
+- a PR that rests on a decision yours changes, which you find only by reading the ones above.
+
+When two PRs rest on different decisions, find the later decision before you merge either one.
+
+Then comment on each PR that your work affects and that another session or person is driving.
+Say what changed, with a link, and what that PR now needs to change.
+A PR comment reaches whoever picks the PR up next, even when you cannot message its session.
+Comment without asking first when the PR passes the [scope test](pr-scope.md), and every PR opened under the user's own login does, whichever session or project opened it.
+A PR that fails the test still gets a report to the user and no comment.
+
+`scripts/check-pr-fully-clean.py` fails while an open PR names an issue this PR closes, neither names the other, and no comment there names this one.
+It cannot see a shared decision with no shared issue, and it does not read what the comment says.
+
+- **Do:** comment on the affected PR in the same turn that you find the effect, before you report it to the user.
+- **Don't:** ask the user to relay the news to another session, or call the comment optional because you could not reach that session.
+- **Don't:** push to the other session's branch in place of the comment.
+
 ## Look for conflicts right after a merge
 
 GitHub sends no event when a pull request becomes conflicted, so look when a merge into its base is reported, whoever merged it.
@@ -120,7 +147,17 @@ branch that still references the old path:
 git diff --name-status -M "$merge^1" "$merge" | grep -E '^(D|R)'
 ```
 
-A conflicting path in neither set is drift.
+A conflicting path in neither set can still be yours, because two PRs that change the same lines conflict too.
+Compare the PR's head with the base before and after the merge:
+
+```bash
+git merge-tree --write-tree "$merge^1" <pr-head>   # exit 0: clean before the merge
+git merge-tree --write-tree "$merge" <pr-head>     # exit 1: conflicts after it
+```
+
+Clean before and conflicting after means that your merge caused it, whatever the paths say.
+[csci201#344](https://github.com/Morrison-Lab/csci201/pull/344), since closed, was such a case on 2026-12-30: the merge had only changed and added the files it conflicted on.
+A path in neither set, on a PR that already conflicted before the merge, is drift.
 The intersection subtracts as well as adds, which is the half a detector cannot
 supply: a PR conflicting on a *similarly named* file that some older commit
 deleted is exonerated outright, not merely deprioritized.

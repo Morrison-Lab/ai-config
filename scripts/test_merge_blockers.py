@@ -216,6 +216,7 @@ routes = {
     f"repos/{REPO}/pulls/100": {"body": pr_body},
     blocked_path(REPO, 100): [issue_item(9, "open")],
     blocked_path(REPO, 9): [issue_item(10, "open"), pr_item(11, "closed", merged=True)],
+    f"repos/{REPO}/pulls": [],  # scripts/test_same_issue_prs.py covers this read
     f"repos/{REPO}/issues/5": pr_item(5, "open"),
     "repos/Morrison-Lab/pds/issues/7": pr_item(7, "closed", merged=True, repo="Morrison-Lab/pds"),
 }

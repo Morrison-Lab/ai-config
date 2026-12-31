@@ -116,6 +116,24 @@ correction.
 An undischarged promise is wrong to send, and delivering it first buys nothing
 --- the mechanism was the whole point of the promise.
 
+## A session without the hooks
+
+The hooks above run only where the ai-config plugin is loaded.
+On 2026-12-31 a project's coordinator, asked why it had not commented on three PRs, replied "From now on I'll leave a comment on the pull request in cases like this", with nothing behind it.
+The user answered "empty promise?".
+`no-unenforced-promise.py` denies that exact text, but the plugin was off in that project ([ai-config#7648](https://github.com/Morrison-Lab/ai-config/issues/7648)), so nothing ran ([ai-config#7863](https://github.com/Morrison-Lab/ai-config/issues/7863)).
+
+There, naming a hook does not keep a promise either, since the hook will not run.
+What reaches the next session is text that it loads: the project's instructions or its memory index.
+So before you say that your behavior will change, write the change where the next session will read it, then report it in the past tense with a link.
+Open the ai-config PR too, since that text reaches only one project.
+
+- **Do:** write "I added this rule to the project's memory, and the check is in the linked PR, not merged yet".
+- **Do:** say only what went wrong and what you are doing now, when you have changed nothing yet.
+- **Don't:** write "from now on", "going forward" or "next time I'll" in a message sent before the change exists.
+- **Don't:** assume that a hook would have stopped you.
+  When no ai-config hook has fired in the session, check the message yourself.
+
 ## Going back on an override you ruled out
 
 Telling the user you will not use an override, such as `ALLOW_UNREVIEWED_PUSH=1` or `--force`, is a promise they rely on.

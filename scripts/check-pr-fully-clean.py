@@ -135,6 +135,7 @@ from pull_request import extract_request_names  # noqa: E402
 import section_links  # noqa: E402
 import preview_deploy  # noqa: E402
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
+from same_issue_prs import find_untold_prs  # noqa: E402
 from review_claims import Comment, open_claims  # noqa: E402
 from crossref_drift import base_clashes, id_changes  # noqa: E402
 from review_payload import (  # noqa: E402
@@ -2520,7 +2521,10 @@ def check_merge_blockers(pr) -> Tuple[bool, List[str]]:
 
     A prerequisite is a "blocked by" relationship of the PR or of an issue it
     closes, or a PR or issue that a merge-order `> [!IMPORTANT]` alert in its
-    body names (scripts/lib/merge_blockers.py). A read that fails exits 2,
+    body names (scripts/lib/merge_blockers.py). An open PR on an issue this one
+    closes that nobody has told about it fails too, since its owner learns of
+    the merge from nothing else (scripts/lib/same_issue_prs.py, ai-config#7863).
+    A read that fails exits 2,
     as a payload failure does, since a gate that cannot read its input has
     not checked it, and that is an environment failure rather than a verdict
     on the PR (fail-fast.md, ai-config#2441).
@@ -2533,12 +2537,13 @@ def check_merge_blockers(pr) -> Tuple[bool, List[str]]:
             die(f"Merge prerequisites could not be read (no PR number, got {number!r}), "
                 "so merge order is unchecked (ai-config#6398)")
         try:
-            issues = find_open_blockers(repo, int(number), _gh_api_json)
+            issues = (find_open_blockers(repo, int(number), _gh_api_json)
+                      + find_untold_prs(repo, int(number), _gh_api_json))
         except MergeBlockersError as exc:
             die(f"Merge prerequisites could not be read ({exc}), so merge "
                 "order is unchecked (ai-config#6398)")
     if not issues:
-        print("✓ No open prerequisite (blocked-by relationship or merge-first alert).")
+        print("✓ No open prerequisite, and no untold open PR on an issue this one closes.")
         return True, []
     return False, list(issues)
 

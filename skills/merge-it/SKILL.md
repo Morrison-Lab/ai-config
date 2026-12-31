@@ -42,21 +42,21 @@ When an item fails, apply the remedy those give for it (the render review done n
 On a restart where the head is unchanged, items 3 and 5 stand when their posts already name that head, and item 4 stands only when no check run has completed since its comment was posted.
 
 1. Read the PR fresh, and record its full head SHA and its base branch name.
-2. Read the base's branch rules, and stop and report if they require a merge queue.
-3. For a rendered document, view every page at that head, then post the evidence and an independent referee read.
-4. Fix or answer every check annotation and warn-only report, then post `Annotation dispositions for head <sha7>:`.
-5. Post a clean cross-harness verdict for that head, or the step 1.5 waiver with its evidence.
-6. Run step 2's base-currency check, and record the base tip it prints.
-7. **Killer item:** run `check-pr-fully-clean.py` alone and unpiped, confirm `FULLY CLEAN on HEAD <sha8>`, and settle any overlap it notes.
-8. **Killer item:** just before merging, confirm the live head, base name and base tip still match items 1 and 6, or ungated code ships.
-9. Merge with the head pinned, confirm the PR shows as merged, and run `post-merge`.
+2. Read the base's branch rules, and stop and report if they require a merge queue (step 2).
+3. If the PR changes a rendered document, view every page of the render at that head, and post the evidence and an independent referee read on the PR.
+4. Read every check annotation and warn-only report, fix each true positive, then post `Annotation dispositions for head <sha7>:` on the PR.
+5. Post on the PR a clean cross-harness verdict for that head, or the step 1.5 waiver with its evidence.
+6. Run step 2's base-currency check and record the base tip it prints, and do not merge if it cannot run.
+7. **Killer item:** run `check-pr-fully-clean.py` alone and unpiped to `FULLY CLEAN on HEAD <sha8>`, and settle every PR its `NOTE` names, or the gate refuses.
+8. **Killer item:** just before merging, re-read the live head SHA, base name and base tip, and match them to items 1 and 6, or ungated code ships.
+9. Merge with the head pinned, a commit title and any `Closes #N`, re-read the PR as merged, and run `post-merge`.
 
 ### Item notes
 
 **Item 4.**
 Post a PR comment beginning `Annotation dispositions for head <sha7>:` that covers every check run's annotations.
 Each disposition is fixed or false positive.
-Fix a true-positive warning, warn-only ones included, before this item, and never defer it to the maintainer ([`fully-clean`](../../shared/workflow/fully-clean.md)).
+Fix a true-positive warning, warn-only ones included, before posting that comment, and never defer it to the maintainer ([`fully-clean`](../../shared/workflow/fully-clean.md)).
 Read the warn-only checks' PR comments too, such as a slide-overflow report.
 For an item that stays, post a comment that opens with `Preview reports answered:` and gives the reason.
 The checker blocks on an unanswered report ([#7716](https://github.com/Morrison-Lab/ai-config/issues/7716)).

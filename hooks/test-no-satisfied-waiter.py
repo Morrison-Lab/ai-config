@@ -105,6 +105,7 @@ QUIET = [
     f"until grep -q exit log{LOOP} > log",  # emptied before the first `grep`
     f"until grep -q exit log{LOOP} > /dev/null.log",
     f"(until grep -q exit log{LOOP}) &> log",
+    f"until grep -q exit log{LOOP} < <(truncate -s0 log)",
     f"set -P; until grep -q exit log{LOOP}",
     f"cd -P; until grep -q deep log{LOOP}",
     f"cd missing; until grep -q exit log{LOOP}",

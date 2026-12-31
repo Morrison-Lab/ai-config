@@ -25,21 +25,22 @@ the hook reads one form and skips everything else:
     with a lowercase name and a value of PLAIN characters; `cd DIR` with a PLAIN
     folder, no `..` and no option; `echo` or `sleep` with no dollar
     sign or backtick
-  - or the loop is the whole script of `bash -c '...'`, with or without
-    `timeout N`, after the same commands, and that script holds no variable
+  - or, in the loop's place, `bash -c '...'`, with or without `timeout N`, whose
+    script has this same form and holds no variable
   - the condition is one `grep` with the options of OPTIONS, one pattern and at
     least one file. A variable in it is `$HOME` or one set as above
   - every file is there, and is not a folder, a pipe or a wildcard
-  - no redirection in the whole command writes to a file, since it could empty
-    the watched one. `/dev/null` and `2>&1` are fine
+  - the whole command has no `<` or `>`, since a redirection or a `<(...)` could
+    empty the watched file. Output to `/dev/null` and `2>&1` are fine
   - the command has no dollar sign that quotes or a backslash keep, as in
     `'$HOME'`, and no string in `$'...'`, since the words lose their quotes before
     the hook reads them
   - `grep` is the one on the hook's own `PATH`
 
-Because the quotes are lost, the hook misreads two things that the shell treats
-in another way when they have none: `"~/log"` is taken for a file in the home
-folder, and `x{1,2}` or a wildcard in the pattern for one word.
+Because the quotes are lost, the hook misreads what the shell treats in another
+way with and without them: `"~/log"` is taken for a file in the home folder,
+`x{1,2}` or a wildcard in the pattern for one word, and the `;` of `echo ";"` for
+the end of a command.
 
 `while grep ... FILE`, which waits for text to go away, is out of scope: a file
 without the text can mean that the work is over.
@@ -202,7 +203,7 @@ def folder_after(argv, cwd):
 
 def satisfied_wait(command, cwd, values):
     """The `grep` of a wait in COMMAND that is over already, else None."""
-    if ">" in NO_FILE.sub("", command) or has_literal_dollar(command):
+    if re.search("[<>]", NO_FILE.sub("", command)) or has_literal_dollar(command):
         return None
     commands = split_commands(shell_tokens(command) or [])
     for index, (argv, operator) in enumerate(commands):

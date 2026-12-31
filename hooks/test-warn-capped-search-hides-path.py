@@ -27,11 +27,11 @@ WARN = [
     # The 2026-09-18 command, with a smaller cap.
     ('grep -rn "x" shared/ memories/ skills/mwc/SKILL.md | head -5', SHARED,
      "memories, skills/mwc/SKILL.md"),
-    ("git grep -n x HEAD~1 -- shared memories | head -5",
-     lines("HEAD~1:shared/a.md:", 5), "memories"),
-    ("git grep -n x HEAD^ -- shared memories | head -5",
-     lines("HEAD^:shared/a.md:", 5), "memories"),
-    ("git grep -n x -- shared memories ':!shared/old' | head -5", SHARED, "memories"),
+    ("git grep -n x HEAD~1 -- shared skills | head -5",
+     lines("HEAD~1:shared/a.md:", 5), "skills"),
+    ("git grep -n x HEAD^ -- shared skills | head -5",
+     lines("HEAD^:shared/a.md:", 5), "skills"),
+    ("git grep -n x -- shared skills ':!shared/old' | head -5", SHARED, "skills"),
     ("grep -rn x shared memories | head --lines 5", SHARED, "memories"),
     ("grep -rn x shared memories | head -5 2>/dev/null", SHARED, "memories"),
     ("grep --recursive --line-number x shared memories | head -5", SHARED, "memories"),
@@ -54,18 +54,25 @@ WARN = [
     ("rg -M 80 x shared memories | head -5", SHARED, "memories"),
     ("grep -nE x shared/a.md memories/b.md | head -5", SHARED, "memories/b.md"),
     ("grep -nr x shared memories | head -5", SHARED, "memories"),
-    ("git grep -n x shared memories | head -5", SHARED, "memories"),
-    ("git -C repo grep -n x -- shared memories | head -5", SHARED, "memories"),
+    ("git grep -n x shared skills | head -5", SHARED, "skills"),
+    ("git -C repo grep -n x -- shared skills | head -5", SHARED, "skills"),
     ("grep -n x a.md b.md | head -5", lines("a.md:", 5), "b.md"),
     ("grep -nC 9 x a.md b.md | head -5", "".join(f"a.md-{n}-y\n" for n in range(1, 6)), "b.md"),
     ("rg -n -L x shared memories | head -5", SHARED, "memories"),
     # A folder whose name starts with another one's name.
-    ("grep -rn x shared shared-old | head -5", lines("shared-old/a.md:", 5), "shared"),
+    ("grep -rn x shared-old shared | head -5", lines("shared-old/a.md:", 5), "shared"),
+    # A sort can put a path that was read first after the others.
+    ("grep -rn x memories shared | sort -r | head -5", SHARED, "memories"),
+    # `rg` reads several paths at once.
+    ("rg -n x memories shared | head -5", SHARED, "memories"),
 ]
 QUIET = [
     ("grep -rn x shared memories | head -20", SHARED),  # not cut
     ("grep -rn x shared memories | head -2", "shared/a.md:1: x\nmemories/b.md:1: x\n"),
     ("grep -rn x shared | head -5", SHARED),
+    # `memories` was searched to its end before `shared` began.
+    ("grep -rn x memories shared | head -5", SHARED),
+    ("git grep -n x -- shared memories | head -5", SHARED),
     ("grep -rn x shared memories | head -1", lines("shared/a.md:", 1)),
     ("git grep -n x -- shared ':!shared/old' | head -5", SHARED),
     # The word after an unlisted long option can be its value.
@@ -114,7 +121,8 @@ def main():
 
     for command, output, missing in WARN:
         status, out, err = call(command, output)
-        shown = next(p for p in ("shared-old", "shared", "_quarto-website.yml", "a.md") if p in output)
+        names = ("shared-old", "shared", "_quarto-website.yml", "a.md")
+        shown = next(name for name in names if name in output)
         shown = "shared/a.md" if " shared/a.md " in command else shown
         want = f"The lines come from {shown}, and none come from {missing}. "
         check(f"warn {command!r} {out} {err}", status == 0 and want in out)

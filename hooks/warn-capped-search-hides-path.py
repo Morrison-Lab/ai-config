@@ -14,7 +14,9 @@ The condition is read from the command and its output. All of these must hold:
   - the output has exactly as many lines as `head` allows, so it may be cut.
     `head -1` is left alone, since it asks for one example
   - the search named two or more paths, and at least one path shows matches and
-    at least one shows none
+    at least one shows none. `grep` reads its paths in the order given and `git
+    grep` in sorted order, so a path before the last one shown was searched to its
+    end, and counts only when a stage between the two can change the order
 
 It stays quiet for `-l`, `-c` and the `-L` of `grep`, which list files or counts.
 It does not see a path written as a wildcard, a variable or a git pathspec with `:` first, a
@@ -23,7 +25,7 @@ search with a long option that is not in FLAGS and has no `=`, because the next
 word can be that option's value. It can miss a search with a value joined to a
 short option, as in `-tmd` or `-efoo`.
 
-Why not deny: it runs after the command, and cut output can be enough (https://github.com/Morrison-Lab/ai-config/issues/4804)
+Why not deny: it needs the output (https://github.com/Morrison-Lab/ai-config/issues/4804)
 Fails open.
 """
 import json
@@ -98,7 +100,8 @@ def named_paths(words, program):
             pattern = bool(GIVES_PATTERN.fullmatch(word))
             long = word.startswith("--") and "=" not in word
             follows_links = program == "rg" and word == "-L"
-            if (LISTS.fullmatch(word) and not follows_links) or (long and not pattern and not FLAGS.fullmatch(word)):
+            unread = long and not pattern and not FLAGS.fullmatch(word)
+            if (LISTS.fullmatch(word) and not follows_links) or unread:
                 return [], []
             has_pattern = has_pattern or pattern
             index += bool(takes_value.fullmatch(word)) or (long and pattern)
@@ -121,6 +124,11 @@ def shows(path, line, words):
                for text in [line, *after_ref])
 
 
+def after_last(names, shown):
+    """The NAMES that come after the last one of SHOWN."""
+    return names[max(map(names.index, shown)) + 1:]
+
+
 def hidden_paths(command, output):
     """`(limit, paths shown, paths not shown)` when `head` cut the search, else None."""
     pipelines = _pipelines(command)
@@ -138,6 +146,8 @@ def hidden_paths(command, output):
     names = [plain(path) for path in paths if not UNKNOWN.search(path) and plain(path) != "."]
     lines = [plain(line) for line in lines]
     shown = [name for name in names if any(shows(name, line, named) for line in lines)]
+    if shown and program != "rg" and len(stages) == 2:
+        names = after_last(sorted(names) if program == "git" else names, shown)
     missing = [name for name in names if name not in shown]
     return (limit, shown, missing) if shown and missing else None
 

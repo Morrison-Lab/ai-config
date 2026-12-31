@@ -330,6 +330,8 @@ Read the diff; do not report the output of `scripts/check-unowned-issues.py` as 
 On a reply or transcript, flag a thread or coordinator that ended a turn waiting on a merge line, decision, CI, outage or approval
 without taking or starting the next unowned issue, or saying why none can be worked (ai-config#6999).
 Also flag a coordinator that left a stopped thread with queued work unrestarted, unless an exception in [Owners stay active](../../shared/workflow/keep-agent-on-backlog.md#owners-stay-active) applies.
+Flag work started on an issue that carries a written hold, or sits under a parent issue that does, with no link to words that lift that hold:
+read the issue, its comments and its parents yourself, since the script knows only a few wordings ([ai-config#7876](https://github.com/Morrison-Lab/ai-config/issues/7876)).
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#the-rule).
 
 ## Deferred findings with no issue

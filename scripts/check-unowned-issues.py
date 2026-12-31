@@ -20,11 +20,18 @@ recent commit that names it, so P3 across every repo is left out of the default.
 An issue labeled `file-only` is left out: Ezra asked only to have it filed, so it
 waits for him to say start (ai-config#7767).
 
+An issue whose own text, or the text of an issue above it, carries a written hold
+("nothing here starts until Ezra says so") prints as an `on hold` line with the
+sentence, and does not change the exit code (ai-config#7876).  Only the wordings
+in `lib/hold_text.py` are read, so the caller still reads the issue and its
+parents before starting one.
+
 Data comes from `gh api`; tests inject it through `find_unowned(issues, ...)`.
 """
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import re
 import subprocess
@@ -36,6 +43,7 @@ from urllib.parse import quote
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from claim_text import (  # noqa: E402
     is_claim_text, is_person_claim, is_release, own_words, own_working)
+from hold_text import written_hold  # noqa: E402
 
 REPOS = ["lds", "mds", "pds", "sds", "mcs", "lads", "vcods", "psw", "ai-config", "gha", "macros",
          "mlg", "data571"]
@@ -128,10 +136,34 @@ def has_pr(path: str, branch: str, read) -> bool:
     return any(pull["head"]["sha"] == sha for pull in pulls)
 
 
-def split_held(found: list[dict]) -> tuple[list[dict], list[dict]]:
-    """(unowned, held) from what `find_unowned` returned."""
-    return ([i for i in found if not i.get("held_branch")],
-            [i for i in found if i.get("held_branch")])
+def split_by(found: list[dict], key: str) -> tuple[list[dict], list[dict]]:
+    """(items with no `key`, items with one) from what `find_unowned` returned."""
+    return [i for i in found if not i.get(key)], [i for i in found if i.get(key)]
+
+
+def hold_on(row: dict, comments: list[str], read_issue, read_comments) -> str:
+    """The written hold on `row` or on an issue above it, with where it is, or ''.
+
+    A hold on a plan issue covers each of its sub-issues, so every parent is read.
+    """
+    seen = set()
+    while True:
+        for text in [row.get("body"), *comments]:
+            sentence = written_hold(text)
+            if sentence:
+                return f"{row['html_url']}: {sentence}"
+        parent = row.get("parent_issue_url")
+        if not parent or parent in seen:
+            return ""
+        seen.add(parent)
+        path = parent.split("api.github.com/")[-1]
+        try:
+            row = read_issue(path)
+            comments = [c["body"] for c in read_comments(f"{path}/comments")]
+        except subprocess.CalledProcessError as err:
+            print(f"WARNING could not read {path}, so an issue under it may be on hold: "
+                  f"{(err.stderr or '').strip()[:200]}", file=sys.stderr)
+            return ""
 
 
 def find_unowned(issues: list[dict], now: datetime, grace_minutes: int = 60,
@@ -177,6 +209,13 @@ def fetch_page(path: str, page: int) -> list:
     return json.loads(done.stdout)
 
 
+@functools.lru_cache(maxsize=None)
+def fetch_issue(path: str) -> dict:
+    """One issue; cached, because a plan's sub-issues share their parent."""
+    done = subprocess.run(["gh", "api", path], capture_output=True, text=True, check=True)
+    return json.loads(done.stdout)
+
+
 def gh(path: str) -> list:
     rows, page = [], 1
     while True:
@@ -207,9 +246,11 @@ def load_repo(repo: str, include_p3: bool = False) -> list[dict]:
         bodies = [c["body"] for c in comments]
         owned = refs > 0 or is_claimed(bodies)
         held = "" if owned else held_branch(events, datetime.now(timezone.utc))
+        hold = "" if owned else hold_on(row, bodies, fetch_issue, gh)
         issues.append({"repo": repo, "number": row["number"], "title": row["title"],
                        "labels": label_names, "created_at": row["created_at"],
-                       "open_pr_refs": refs, "comments": bodies, "held_branch": held})
+                       "open_pr_refs": refs, "comments": bodies, "held_branch": held,
+                       "hold": hold})
     return issues
 
 
@@ -250,8 +291,9 @@ def main() -> int:
                         help="include P3 and exit 1 on any unowned P1, P2, P3 or owed issue")
     args = parser.parse_args()
     issues, failed = load(args.repo or REPOS, args.any)
-    found, held = split_held(find_unowned(issues, datetime.now(timezone.utc),
-                                          args.grace_minutes, args.any))
+    found, on_hold = split_by(find_unowned(issues, datetime.now(timezone.utc),
+                                           args.grace_minutes, args.any), "hold")
+    found, held = split_by(found, "held_branch")
     for item in found:
         flag = "OVERDUE" if item["overdue"] else "unowned"
         print(f"{flag} P{item['rank']} {ORG}/{item['repo']}#{item['number']} "
@@ -259,6 +301,9 @@ def main() -> int:
     for item in held:
         print(f"held P{item['rank']} {ORG}/{item['repo']}#{item['number']} "
               f"by branch {item['held_branch']}, which has no PR: {item['title']}")
+    for item in on_hold:
+        print(f"on hold P{item['rank']} {ORG}/{item['repo']}#{item['number']} "
+              f"{item['title']} -- {item['hold']}")
     if not found:
         print("No unowned issues in the priorities read.")
     # A finding in the repos that were read outranks an unread one (ai-config#5247).

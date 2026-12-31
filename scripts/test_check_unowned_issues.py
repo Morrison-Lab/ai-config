@@ -101,10 +101,53 @@ check("an unreadable commit is passed over",
 check("other events are not read",
       held([{"event": "referenced", "created_at": "2026-11-06T00:00:00Z", "commit_url": None},
             {"event": "labeled", "created_at": "2026-11-06T00:00:00Z"}], reader([BRANCH])) == "")
-unowned, held_items = cui.split_held(cui.find_unowned(
-    [{**issue(70, ["P1"]), "held_branch": BRANCH}, issue(71, ["P1"])], NOW))
+unowned, held_items = cui.split_by(cui.find_unowned(
+    [{**issue(70, ["P1"]), "held_branch": BRANCH}, issue(71, ["P1"])], NOW), "held_branch")
 check("a held issue is listed apart from the unowned ones",
       [i["number"] for i in unowned] == [71] and [i["number"] for i in held_items] == [70])
+
+# A written hold (ai-config#7876), in the wordings of sds#526, sds#592 and sds#594.
+for text in ["Not started, by Ezra's instruction (2026-11-03).",
+             "Part of the plan.\n\nA plan only: nothing here starts until Ezra says so.",
+             "Do not start until Ezra says so.", "Don\u2019t start this until the vote.",
+             "This issue is on hold.", "**Status:** on hold", "On hold: waiting for Ezra."]:
+    check(f"written hold: {text!r}", cui.written_hold(text) != "")
+for text in [None, "", "Not started yet.", "Work starts when someone takes it.",
+             "The queue is put on hold by a freeze.", "Do not start the server until the port is free.",
+             'The parent says "nothing here starts until Ezra says so".',
+             "> Do not start until Ezra says so.", "```\nOn hold\n```", "Print an `on hold` line."]:
+    check(f"no written hold: {text!r}", cui.written_hold(text) == "")
+
+API = "https://api.github.com/repos/Morrison-Lab/sds/issues/"
+WEB = "https://github.com/Morrison-Lab/sds/issues/"
+PLAN = {"body": "A plan only: nothing here starts until Ezra says so.", "html_url": WEB + "592"}
+MIDDLE = {"body": "Step.", "html_url": WEB + "593", "parent_issue_url": API + "592"}
+
+
+def hold(row, comments=(), rows=None, notes=None):
+    def read_issue(path):
+        if path.split("/")[-1] not in (rows or {}):
+            raise cui.subprocess.CalledProcessError(1, ["gh"], stderr="HTTP 403")
+        return rows[path.split("/")[-1]]
+    return cui.hold_on({"body": "", "html_url": WEB + "526", **row}, list(comments), read_issue,
+                       lambda path: (notes or {}).get(path.split("/")[-2], []))
+
+
+check("a hold in the issue's own body is found", hold({"body": "On hold."}) == WEB + "526: On hold.")
+check("a hold in a comment is found", "526" in hold({}, ["Do not start until Ezra says so."]))
+check("a hold on the parent covers the issue",
+      hold({"parent_issue_url": API + "592"}, rows={"592": PLAN}).startswith(WEB + "592: A plan only"))
+check("a hold two levels up covers the issue",
+      hold({"parent_issue_url": API + "593"}, rows={"592": PLAN, "593": MIDDLE}).startswith(WEB + "592"))
+check("a hold in a parent's comment covers the issue",
+      hold({"parent_issue_url": API + "593"}, rows={"592": {**PLAN, "body": ""}, "593": MIDDLE},
+           notes={"593": [{"body": "On hold."}]}).startswith(WEB + "593"))
+check("an issue with no hold anywhere is not held",
+      hold({"parent_issue_url": API + "592"}, rows={"592": {**PLAN, "body": "A plan."}}) == "")
+LOOP = {**MIDDLE, "parent_issue_url": API + "593"}
+check("a parent loop ends", hold({"parent_issue_url": API + "593"}, rows={"593": LOOP}) == "")
+check("an unreadable parent is reported",
+      "may be on hold" in stderr_of(lambda: hold({"parent_issue_url": API + "592"})))
 
 found = cui.find_unowned([issue(6, ["P2"])], NOW)
 check("old P2 is reported but never overdue", len(found) == 1 and not found[0]["overdue"])
@@ -184,6 +227,12 @@ cui.gh = fake_gh_held
 code, shown = run_main()
 check("a held P1 is printed as held and does not fail the run",
       code == 0 and f"held P1 Morrison-Lab/x#14 by branch {BRANCH}" in shown and "OVERDUE" not in shown)
+cui.gh = lambda path: ([{**row, "body": "On hold.", "html_url": WEB + "14"} for row in fake_gh(path)]
+                       if "issues?state=open" in path else fake_gh(path))
+code, shown = run_main()
+check("a P1 on hold is printed with its sentence and does not fail the run",
+      code == 0 and "on hold P1 Morrison-Lab/x#14" in shown and "14: On hold." in shown
+      and "OVERDUE" not in shown)
 cui.gh = real_gh
 
 full_page = [{"title": "a ][ b"}] * cui.PER_PAGE

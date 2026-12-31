@@ -39,6 +39,22 @@ The rule gives no merge authority, and it licenses no unrequested [sweep](no-swe
 Other wordings, and a turn that just ends quietly, get past it;
 the reviewer item [Open work left waiting for "next"](../../.claude/agents/adversarial-reviewer.md#open-work-left-waiting-for-next) covers both.
 
+## A written hold keeps an issue out of the backlog
+
+[ai-config#7876](https://github.com/Morrison-Lab/ai-config/issues/7876).
+On 2026-12-31 an hourly pickup passed [sds#526](https://github.com/Morrison-Lab/sds/issues/526) as ready to start.
+Its body said "Not started, by Ezra's instruction", and its parent, [sds#592](https://github.com/Morrison-Lab/sds/issues/592), said "nothing here starts until Ezra says so".
+The pickup had looked only for a claim, an open PR and an owner.
+
+A written hold works like the `file-only` label: the issue is not backlog until the hold is lifted.
+A hold on a plan issue covers every sub-issue under it.
+A general "pick up more" or "always be working on something" lifts no hold;
+only words that name the issue or its plan do.
+
+- **Do:** before starting an issue, read its whole body, its comments, and each parent (`gh api repos/<owner>/<repo>/issues/<N>/parent`), and skip it when any of them holds it.
+- **Do:** when Ezra lifts a hold, edit the holding sentence out of the issue and link his words in a comment, so the next pickup does not skip it.
+- **Don't:** treat no assignee, no claim and no open PR as proof that an issue is ready.
+
 ## A backlog thread keeps going
 
 The thread that takes the top issue does not stop after one issue or one batch while unowned backlog remains (coordinator correction, 2026-11-05: a backlog thread stopped after finishing one split and a few closes, and had to be told to continue).
@@ -79,6 +95,8 @@ Run `python3 scripts/check-unowned-issues.py` for the list.
 It reads open P1 and P2 issues, and any issue labeled `owed-followup`, in lds, mds, pds, sds, mcs, psw, ai-config, gha, macros, mlg and data571, and drops each one with a linked open PR, a claim comment or the label `file-only`.
 It prints a `held` line, not an unowned one, for an issue named by the last commit of a pushed branch that has no PR, for 14 days after that commit.
 Read that branch before doing the work again: open its PR, or finish it.
+It prints an `on hold` line, with the sentence, for an issue that carries a [written hold](#a-written-hold-keeps-an-issue-out-of-the-backlog) or sits under one that does.
+It knows only a few wordings, so read the issue and its parents yourself before starting it.
 Pass `--repo` to read a project's own repos, and `--any` to add P3 issues and exit 1 on any unowned one.
 A waiting thread picking its next issue passes both, since that issue can be a P3.
 It exits 1 when a P1 issue, or an issue labeled `owed-followup`, has been unowned for more than an hour.

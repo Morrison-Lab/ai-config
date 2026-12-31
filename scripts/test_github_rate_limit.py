@@ -154,6 +154,11 @@ def test_payload_reads():
     with opener(1, room, b"[]"):
         check("so does its review-thread read",
               attempt(builder._fetch_review_threads_ccr, "o/r", 1, "t"), ([], [7]))
+    threads = {"nodes": [], "pageInfo": {"hasNextPage": False}}
+    answer = json.dumps({"data": {"repository": {"pullRequest": {"reviewThreads": threads}}}}).encode()
+    with opener(1, room, answer):
+        check("so does its GraphQL review-thread read",
+              attempt(builder._fetch_review_threads_graphql, "o/r", 1, "t"), ([], [7]))
     with opener(99, {**room, "Retry-After": None}, b""):
         message, waits = attempt(builder.rest_get, "/repos/o/r/pulls/1", "t")
         check("a read refused every time states the quota",

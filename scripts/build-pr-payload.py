@@ -110,7 +110,7 @@ def _open(req: urllib.request.Request, what: str) -> Any:
                         and github_rate_limit.wait_to_retry(exc.headers.get("Retry-After"))):
                     continue
                 quota = github_rate_limit.header_quota(exc.headers)
-            raise PayloadBuildError(f"GET {what} failed: {exc.code} {body}{quota}", status=exc.code) from exc
+            raise PayloadBuildError(f"{req.get_method()} {what} failed: {exc.code} {body}{quota}", status=exc.code) from exc
 
 
 def rest_get(path: str, token: str, envelope: Optional[str] = None) -> Any:
@@ -484,16 +484,8 @@ def _fetch_review_threads_graphql(owner_repo: str, pr_number: int, token: str) -
             },
         )
         try:
-            with urllib.request.urlopen(req) as resp:
+            with _open(req, "graphql") as resp:
                 data = json.load(resp)
-        except urllib.error.HTTPError as exc:
-            err_body = exc.read().decode("utf-8", "replace")
-            print(
-                f"warning: GraphQL reviewThreads query failed ({exc.code} {err_body}); "
-                "trying the CCR review_threads route",
-                file=sys.stderr,
-            )
-            return None
         except Exception as exc:  # noqa: BLE001
             print(
                 f"warning: GraphQL reviewThreads query failed ({exc}); "

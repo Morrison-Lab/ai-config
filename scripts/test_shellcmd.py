@@ -71,6 +71,13 @@ check("backslash continuation is joined",
       subs("git commit \\\n  -m x\ngit push"), ["commit", "push"])
 check("subshell parens split", subs("(git commit -m x; git push)"),
       ["commit", "push"])
+check("a command with a $'...' string is read without it",
+      shellcmd.read_commands(r"git commit -m $'it\'s; git push' && git status"),
+      [["git", "commit", "-m", "ansi-c"], ["git", "status"]])
+check("a readable command keeps its own words", shellcmd.read_commands("git commit -m $'a b'"),
+      shellcmd.simple_commands("git commit -m $'a b'"))
+check("nested quotes stay unreadable",
+      shellcmd.read_commands("""git commit -m "$(echo "it's")" && git push"""), None)
 check("words in order are found past other text",
       shellcmd.words_in_order(r"git -C a commit -m $'it\'s' && git push", "git", "commit", "git", "push"), True)
 check("words in another order are not found",

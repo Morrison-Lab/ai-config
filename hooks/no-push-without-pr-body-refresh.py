@@ -43,7 +43,7 @@ if os.path.isdir(_LIB):
     sys.path.insert(0, os.path.realpath(_LIB))
 from agent_notice import stop_notice  # noqa: E402
 from transcript_meta import opens_stop_turn, transcript_readable  # noqa: E402
-from shellcmd import git_subcommand, simple_commands, strip_env, words_in_order  # noqa: E402
+from shellcmd import git_subcommand, read_commands, strip_env, words_in_order  # noqa: E402
 
 PUSH_TOOLS = ("push_files", "create_or_update_file", "delete_file")
 BODY_FLAGS = ("--title", "--body", "--body-file", "-t", "-b", "-F")
@@ -108,9 +108,12 @@ def classify(block):
     if name != "Bash":
         return []
     command = str(inputs.get("command", ""))
-    commands = simple_commands(command)
-    if commands is None:  # unreadable quoting: the text decides (ai-config#7037)
-        return ["push"] if words_in_order(command, "git", "push") else []
+    commands = read_commands(command)
+    if commands is None:
+        # Unreadable quoting: the text decides (ai-config#7037). A `gh` after the push may
+        # be the body write, so such a command does not count as a push.
+        pushed = words_in_order(command, "git", "push")
+        return ["push"] if pushed and not words_in_order(command, "git", "push", "gh") else []
     return [kind for kind in map(classify_argv, commands) if kind]
 
 

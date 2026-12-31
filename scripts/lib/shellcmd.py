@@ -488,12 +488,29 @@ def simple_commands(command):
     return [argv for _scope, argv in with_scope]
 
 
+# A `$'...'` string, which may hold `\'`; `shlex` knows no such quote.
+ANSI_C_STRING_RE = re.compile(r"\$'(?:[^'\\]|\\.)*'", re.DOTALL)
+
+
+def read_commands(command):
+    """`simple_commands`, read again without its `$'...'` strings if it cannot be read.
+
+    Bash runs `git commit -m $'it\\'s done' && git push`, and `shlex` cannot
+    split it (ai-config#7037). Each such string becomes the word `ansi-c`.
+    Still `None` for a command that stays unreadable.
+    """
+    commands = simple_commands(command)
+    if commands is None:
+        commands = simple_commands(ANSI_C_STRING_RE.sub("'ansi-c'", command))
+    return commands
+
+
 def words_in_order(command, *words):
     """Whether `command` holds the whole words `words`, in that order.
 
-    A text search for a guard whose parser returned `None`, so that a command
-    it cannot read (`git commit -m $'it\\'s done' && git push`) is not taken
-    for one with nothing in it (ai-config#7037). It reads quoted text and
+    A text search for a guard whose `read_commands` returned `None`, so that a
+    command it cannot read (`git commit -m "$(echo "it's")" && git push`) is not
+    taken for one with nothing in it (ai-config#7037). It reads quoted text and
     comments too, so ask it only after the parser has failed.
     """
     at = 0

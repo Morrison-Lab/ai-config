@@ -647,15 +647,19 @@ for bad in ({"tool_name": "Bash", "tool_input": "oops"},
     check(f"degenerate payload {bad} prints nothing to stdout",
           proc.stdout.strip(), "")
 
-# `simple_commands` returns None for a command it cannot read. Bash runs the first of
-# these, so the text decides (ai-config#7037).
-check("an unreadable chain is refused", fires(r"git commit -m $'it\'s done' && git push"), True)
+# `shlex` cannot split a `$'...'` string that holds an escaped quote (ai-config#7037).
+check("a chain past a $'...' message is refused", fires(r"git commit -m $'it\'s done' && git push"), True)
+check("a $'...' message that mentions a push passes", fires(r"git commit -m $'it\'s for git push'"), False)
+check("the override on the commit clears a chain past a $'...' message",
+      fires(r"ALLOW_COMMIT_AND_PUSH=1 git commit -m $'it\'s done' && git push"), False)
+# Quotes nested in "$(...)" stay unreadable, so the text decides.
+NESTED = """git commit -m "$(echo "it's")" """
+check("an unreadable chain is refused", fires(NESTED + "&& git push"), True)
+check("an override anywhere clears an unreadable chain",
+      fires("ALLOW_COMMIT_AND_PUSH=1 " + NESTED + "&& git push"), False)
 check("an unclosed quote is refused too", fires("git commit -m \"unclosed && git push"), True)
-check("an unreadable commit alone passes", fires(r"git commit -m $'it\'s done'"), False)
-check("an unreadable push before the commit passes",
-      fires(r"git push && git commit -m $'it\'s done'"), False)
-check("the leading override clears an unreadable chain",
-      fires(r"export ALLOW_COMMIT_AND_PUSH=1; git commit -m $'it\'s done' && git push"), False)
+check("an unreadable commit alone passes", fires(NESTED), False)
+check("an unreadable push before the commit passes", fires("git push && " + NESTED), False)
 
 # ------------------------------------------------------------- the mutation
 #
@@ -703,12 +707,12 @@ def _mutate(label, patch, command, expect_mutant):
 #       against an `evaluate` gutted to `return None` -- the mutation was
 #       testing its own stand-in.
 def _drop_order(m):
-    real = m.simple_commands
+    real = m.read_commands
 
     def split(command):
         cmds = real(command)
         return None if cmds is None else list(reversed(cmds))
-    m.simple_commands = split
+    m.read_commands = split
 
 
 _mutate("dropping the order constraint fires on push-then-commit",
@@ -746,7 +750,7 @@ def _quoting_blind_split(m):
                 else:
                     i += 1
         return flat or out
-    m.simple_commands = split
+    m.read_commands = split
 
 
 _mutate("a quoting-blind split fires on a quoted commit message",
@@ -862,7 +866,7 @@ def _unscoped_override(m):
     real = m.evaluate
 
     def evaluate(command):
-        for argv in (m.simple_commands(command) or []):
+        for argv in (m.read_commands(command) or []):
             env, _rest = _shellcmd.strip_env(argv)
             if m.env_value(env, m.OVERRIDE) == "1":
                 return None
@@ -885,7 +889,7 @@ def _override_on_any_git(m):
     real = m.evaluate
 
     def evaluate(command):
-        for argv in (m.simple_commands(command) or []):
+        for argv in (m.read_commands(command) or []):
             parsed = m.git_subcommand(argv)
             if parsed and parsed[0] in ("commit", "push"):
                 if m.env_value(parsed[2], m.OVERRIDE) == "1":
@@ -906,7 +910,7 @@ _mutate("reading the override off any commit or push clears an unrelated one",
 #       incident shape, which is the regression this suite exists to hold.
 def _fuse_heredoc(m):
     import re as _re
-    real_split = m.simple_commands
+    real_split = m.read_commands
 
     def split(command):
         import shellcmd as sc
@@ -918,7 +922,7 @@ def _fuse_heredoc(m):
         patched = sc._heredoc_free(patched).replace(" << ", "<<")
         patched = patched.replace("\n", ";")
         return real_split(patched)
-    m.simple_commands = split
+    m.read_commands = split
 
 
 _mutate("fusing the heredoc marker with the separator goes silent",

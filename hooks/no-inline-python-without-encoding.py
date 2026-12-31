@@ -49,6 +49,8 @@ UTF8_MODE = re.compile(r"""
     \bPYTHONUTF8\W+1\b       # the variable, set in Bash or PowerShell
     | -X\s*utf8(?!=0)        # the option, unless it turns the mode off
     """, re.X)
+# Up to the `-c` or `<<` of the first Python, or all of a command that shows neither.
+BEFORE_CODE = re.compile(r".*?\bpy(?:thon[\d.]*)?\b.*?(?=\s-[A-Za-z]*c\b|<<)|.*", re.S)
 MESSAGE = (
     "Refused: this inline Python opens a text file with no `encoding=`:\n\n    {line}\n\n"
     "On Windows, Python before 3.15 then reads and writes cp1252, so UTF-8 text comes back "
@@ -104,7 +106,9 @@ def first_problem(code, checker):
 
 def is_excused(command, code):
     """True when COMMAND names the override or UTF-8 mode before CODE starts."""
-    before = command.partition(code)[0]
+    before, found, _after = command.partition(code)
+    if not found:  # the shell removes escapes and tabs, so CODE can differ from the text
+        before = BEFORE_CODE.match(command).group()
     return OVERRIDE.search(before) or UTF8_MODE.search(before)
 
 

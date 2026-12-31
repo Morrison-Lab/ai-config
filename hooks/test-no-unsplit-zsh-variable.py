@@ -35,6 +35,10 @@ DENY = [
     "emulate sh -c 'true'; set -- $r",
     "set \\\n  -- $r",
     "set -a && parts='a b'; set -- $parts",
+    "typeset -a out && r='a b' && set -- $r",
+    "r='a b'; read -ra parts <<< $r; set -- $r",
+    "emulate -L zsh && bash x; set -- $r",
+    "unsetopt shwordsplit; set -- $r",
 ]
 QUIET = [
     'r="804 MERGED"; set -- ${=r}; echo "$2"',
@@ -61,6 +65,7 @@ QUIET = [
     'x="$1"; for f in $x; do echo $f; done',
     "setopt sh_word_split; set -- $r",
     "emulate sh; set -- $r",
+    "emulate -LR sh; set -- $r",
     "set -A parts a b; set -- $parts",
     "bash -c 'set -- $r'",
     "bash -s <<'EOF'\nset -- $r\nEOF",

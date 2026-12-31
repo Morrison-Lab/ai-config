@@ -52,8 +52,10 @@ WORD_LIST = re.compile(r"""
     """, re.M | re.X)
 VARIABLE = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})")
 # `emulate sh -c '...'` changes only the string it runs, so it does not count.
-SPLITTING_ON = re.compile(
-    r"\bemulate\b(?![^;\n]*\s-c\b)[^;\n]*\b(?:sh|bash|ksh)\b|\bsh_?word_?split\b", re.I)
+SPLITTING_ON = re.compile(r"""
+    \bemulate(?:[ \t]+-\w+)*[ \t]+(?:sh|bash|ksh)\b(?![^;&|\n]*\s-c\b)
+    | (?<!\bunsetopt[ ])\bsh_?word_?split\b
+    """, re.I | re.X)
 ZSH_ARRAYS = {"argv", "path", "fpath", "cdpath", "match", "reply", "pipestatus"}
 MESSAGE = (
     "Refused: `{form}` needs the shell to split `${name}` into words, and this session's "
@@ -77,7 +79,7 @@ def value_kind(name, text, masked, end):
     declared = re.compile(r"""
         \b(?:(?:typeset|declare|local|read)[ \t]+-\w*[aA]\w*  # such as -a or -rA
             |set[ \t]+-A)[ \t]    # `set -a` exports instead
-        [^;\n]*\b%s\b            # the name, among others
+        [^;&|<\n]*\b%s\b         # the name, among others
         """ % name, re.X)
     assigned = re.compile(r"""
         (?:^|[\s;&|({])%s\+?=     # `name=` or `name+=` as a word of its own

@@ -157,6 +157,9 @@ def judge(claim: re.Match, says_absent: bool) -> tuple[str, str]:
         version, listed, latest = look_up(claim)
     except LookupFailed as error:
         return "UNKNOWN", str(error)
+    except (AttributeError, TypeError, ValueError) as error:
+        # A crash would exit 1, which reads as "refuted".
+        return "UNKNOWN", f"the registry's answer has an unexpected shape: {error}"
     if version not in listed:
         return "CONFIRMED", f"not listed; the newest is {latest or 'unknown'}"
     if says_absent:

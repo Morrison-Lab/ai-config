@@ -114,6 +114,13 @@ class Claims(unittest.TestCase):
             found = list(subject.check("`tool==2.9.0` is outdated."))
         self.assertEqual("UNKNOWN", found[0][2])
 
+    def test_an_answer_of_another_shape_is_unknown(self):
+        for answer in (["x"], "oops", {"releases": 5}, {"info": [], "releases": {}}):
+            with self.subTest(answer=answer), \
+                    patch.object(subject, "fetch_json", return_value=answer):
+                found = list(subject.check("`tool==2.9.0` does not exist."))
+                self.assertEqual("UNKNOWN", found[0][2])
+
     def test_a_failed_lookup_is_unknown(self):
         failure = subprocess.CalledProcessError(128, "git", stderr="no route")
         with patch.object(subject.subprocess, "run", side_effect=failure):

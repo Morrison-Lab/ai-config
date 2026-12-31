@@ -316,7 +316,8 @@ The retry passes.
 A cloud project thread keeps no transcript on disk, so a hook that needs evidence from the turn found none.
 [`hooks/record-project-calls.py`](../hooks/record-project-calls.py) now writes each prompt and each finished Bash or MCP call to a file that [`scripts/lib/call_ledger.py`](../scripts/lib/call_ledger.py) manages ([#6772](https://github.com/Morrison-Lab/ai-config/issues/6772)).
 `UserPromptSubmit` fires in a project thread for the person's messages and for turns the harness starts (measured 2026-12-28).
-Two hooks read the record: `no-unfetched-pr-state-claim.py` and `no-merge-list-without-conflict-check.py`.
+Hooks that read the record include `no-unfetched-pr-state-claim.py` and `no-merge-list-without-conflict-check.py`.
+`no-unrequested-sweep-in-brief.py` and `no-unrequested-sweep-pr.py` read it too, only to choose between a warning and silence ([#7768](https://github.com/Morrison-Lab/ai-config/issues/7768)).
 
 - **Do:** take the path from `evidence_path(payload)` in a hook that asks which calls ran this turn, and print the missing-transcript notice when it returns `None`.
 - **Do:** check that the evidence a hook wants reaches the record, before making the hook deny on it.

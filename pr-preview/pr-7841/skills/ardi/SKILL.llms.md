@@ -186,7 +186,7 @@ The loop ends only at **fully clean**, which means **both**:
 
 **Pause point: before declaring “clean” or reporting the PR ready.** Do-Confirm; per [`shared/workflow/skill-checklists.md`](../../shared/workflow/skill-checklists.md).
 
-**Run automated clean check**: `python3 scripts/check-pr-fully-clean.py --quorum <number-of-reachable-providers> <pr-number>` returned exit code `0` (confirming all CI check runs completed with success AND clean review comments for current HEAD SHA have been posted).
+**Run automated clean check**: `python3 scripts/check-pr-fully-clean.py --quorum <number-of-reachable-providers> <pr-number>` returned exit code `0` (confirming all CI check runs completed with success AND clean review comments for current HEAD SHA have been posted, each agent review with its `review-data` payload).
 
 **No reviews in flight:** no review check runs are in progress and no review requests are pending; consensus clean verdicts have landed across all active reviewers with none still running (ai-config#3570).
 

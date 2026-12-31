@@ -409,6 +409,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-capped-search-hides-path.py",
+            "timeout": 10,
+            "script": "warn-capped-search-hides-path.py",
+            "why": "ai-config#4804: on 2026-10-28 `git grep ... -- chapters _quarto-website.yml | head -20` printed 20 lines, all from the second path, and the session concluded that no chapter matched. Adds context when head filled up and a path the search named shows no line. Warns only, since the cut output can be all the reader needs. Fails open."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-branch-near-size-cap.py",
             "timeout": 30,
             "script": "warn-branch-near-size-cap.py",

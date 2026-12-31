@@ -34,6 +34,7 @@ OPTION_LINE = re.compile(
 OPTION_LABEL = re.compile(r"\boption\s+([A-D1-4])\b", re.I)
 QUOTE_OPEN = "\"'\u201c\u2018`*"
 QUOTE_CLOSE = "\"'\u201d\u2019`*"
+QUOTE_MARKS = "\"'\u201c\u2018`"
 APPROVAL_ASK = re.compile(
     rf"\breply\s+[{QUOTE_OPEN}]+[^{QUOTE_CLOSE}\n]{{1,30}}[{QUOTE_CLOSE}]+\s+and\s+I(?:'|\u2019)?ll\b"
     r"|\bsay\s+the\s+word\b"
@@ -41,10 +42,11 @@ APPROVAL_ASK = re.compile(
     r"|\b(?:give|send)\s+me\s+(?:the|a)\s+go-?ahead\b", re.I)
 # Read only where a sentence starts, so that "Nothing here would need your OK" and
 # "That was your call: A or B" pass. A line to type is asked for in the message
-# itself (shared/workflow/lab-operating-rules.md), so that ask passes too.
+# itself (shared/workflow/lab-operating-rules.md), so an ask with "by typing" in
+# its sentence passes too. Any marks may open the line, except a quote mark.
 APPROVAL_STATEMENT = re.compile(
-    r"(?:^[ \t>*_-]*(?:\d+[.)] +)?|(?<=[.!?:]) +)(?:so,? )?(?:"
-    r"I need you to (?:OK|okay|approve|sign off)\b(?! it by typing\b)"
+    rf"(?:^[^\w\n{QUOTE_MARKS}]*(?:\d+[.)] +)?|(?<=[.!?:|]) +)(?:so,? )?(?:"
+    r"I need you to (?:OK|okay|approve|sign off)\b(?![^.!?\n]*\bby typing\b)"
     r"|(?:this|that|it)(?:'d|\u2019d| would) need your (?:OK|okay|go-?ahead|approval|sign-?off)\b"
     r"|(?:it(?:'s|\u2019s| is) )?your call(?=[:.!]|[ \t]*$))", re.I | re.M)
 CHOICE_CUE = re.compile(

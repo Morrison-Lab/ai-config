@@ -1764,7 +1764,8 @@ BRANCH_MERGE_LABELS = frozenset({
 # which read the target from gh's own flags, never apply to an HTTP client.
 #
 # Not closed here: ai-config#6802 (`\curl`, `eval`), #6805 (files, rc
-# files, redirects, other programs), #6800 (a quoted separator).
+# files, redirects, other programs), #6800 (a quoted separator,
+# except in _LITERAL_TEXT_COMMAND).
 HTTP_CLIENT_NAMES = (
     r"curl|curlie|wget|wget2|http|https|httpie|httpx|xh|xhs|hurl|aria2c|lwp-request"
 )
@@ -8349,7 +8350,32 @@ def _mwc_diagnosis(payload: dict | None = None) -> str:
             f"`ai-session.sh enable-mwc --id {sanitized}`.")
 
 
+# A whole command that only prints or searches for literal text: `echo`, `printf`
+# or `grep` with plain or fully quoted words, sent nowhere or to a `.md` or
+# `.txt` file, alone or joined by `;` or `&&` (ai-config#6924). The segment
+# split below cuts at a `;` or `(` inside such a quote and reads the rest of
+# the sentence as a command. The form is closed on purpose: a pipe, an
+# expansion, a second kind of command (`bash note.md`) or any other word falls
+# outside it and is read as before.
+#
+# `printf` can run code held in its operands: `printf -v 'a[$(cmd)]' x`, or in
+# zsh `printf %d 'path[$(cmd)]'`. So its first word may not start with `-`, and
+# no later word may hold a `[`.
+_LITERAL_WORD = r"""(?:'[^']*'|"[^"$`\\!]*"|[\w./:=,+%@-]+)"""
+_PRINTF_FORMAT = r"""(?![\"']*-)""" + _LITERAL_WORD
+_PRINTF_OPERAND = r"""(?:'[^'\[]*'|"[^"$`\\!\[]*"|[\w./:=,+%@-]+)"""
+_LITERAL_TEXT_STATEMENT = (
+    r"(?:(?:echo|grep)(?:[ ]+" + _LITERAL_WORD + r")+"
+    r"|printf[ ]+" + _PRINTF_FORMAT + r"(?:[ ]+" + _PRINTF_OPERAND + r")*)"
+    r"(?:[ ]*>>?[ ]*(?:~/)?[\w./-]+\.(?:md|txt)(?![\w./-]))?")
+_LITERAL_TEXT_COMMAND = re.compile(
+    r"\s*" + _LITERAL_TEXT_STATEMENT
+    + r"(?:[ ]*(?:;|&&)[ ]*" + _LITERAL_TEXT_STATEMENT + r")*\s*")
+
+
 def offending(command: str, payload: dict | None = None):
+    if _LITERAL_TEXT_COMMAND.fullmatch(command):
+        return None
     # 1. Normalize bash backslash-newline line continuations (matching bash semantics: remove backslash and newline without inserting a space)
     norm_command = re.sub(r"\\\n", "", command)
     # 2. Mask heredoc bodies BEFORE unquote_words, which would otherwise strip

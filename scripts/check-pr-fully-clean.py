@@ -8036,6 +8036,9 @@ def main():
             waived_too = f" and what the user waived ({'; '.join(_WAIVED)})" if _WAIVED else ""
             print(f"\n\u23f8\ufe0f {repo}#{pr_num} is CLEAN EXCEPT BASE DRIFT{waived_too} on HEAD {sha[:8]}: "
                   f"merge {base} into it only when it is next to merge (ai-config#6028)")
+        else:
+            # Last, so output cut by `| tail` still says which PR was refused.
+            print(f"\n\u274c {repo}#{pr_num} is NOT fully clean on HEAD {sha[:8]}")
         sys.exit(1)
 
     if mwr:

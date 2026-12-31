@@ -171,6 +171,8 @@ class TestLibrary(unittest.TestCase):
             ("```suggestion\ntheta <- 1\n```", "> ```suggestion", False, "theta <- 1"),
             ("```suggestion\ntheta <- 1\n```", "> theta <- 1", True, ""),
             ("~~~python\ntheta = 1\n~~~", "> ~~~python", False, "theta = 1"),
+            ("_Why_ this?", "> Why this?", True, ""),
+            ("Un**safe** now", "> Unsafe now", True, ""),
             # A quote shown as code still names the item it answers.
             ("Rename the helper.", "```\n> Rename the helper.\n```", True, ""),
             ("First.\n\n---\n\nSecond.", "> ---", False, "First."),

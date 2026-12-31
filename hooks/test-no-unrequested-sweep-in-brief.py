@@ -50,6 +50,7 @@ def denies(records, brief, tool=THREAD, field="text", path=None):
 
 
 DO_THAT = wake("do that")
+GENERALLY = wake("link this person's name. and name-drops generally?")
 CASES = [
     ("the 2026-11-20 brief denies", [DO_THAT], WIDE, True, {}),
     ("the asked step alone passes", [DO_THAT], NARROW, False, {}),
@@ -207,6 +208,23 @@ CASES = [
      "Replace the macro across the notes/repos/sites/index.qmd file.", False, {}),
     ("a folder with a scope word in it is a path", [DO_THAT],
      "Replace the macro across the notes/repos/lds folder.", False, {}),
+    # 2026-12-03: "and name-drops generally?" became a pass over every lds page (#6477).
+    ("a pattern question does not ask for every page", [GENERALLY],
+     "Link people's names on every lds page.", True, {}),
+    ("a pattern question does not ask for every page's edit", [GENERALLY],
+     "Add a link to every person's name on the page.", True, {}),
+    ("nor for the rest of a page", [GENERALLY], "Fix the link, then update the rest of the page.", True, {}),
+    ("the named instance alone passes", [GENERALLY], "Add a link to the name he pointed at.", False, {}),
+    ("a check that reads every use passes", [GENERALLY],
+     "Add a check that flags every use of a bare name on a changed line.", False, {}),
+    ("an offer of the rest passes", [GENERALLY], "Offer to edit the rest of the page.", False, {}),
+    ("every instance the user asked for passes",
+     [wake("whenever you see a hat, use the macro. replace every instance of the hat on this page")],
+     "Replace every instance of the hat on the page.", False, {}),
+    ("a whenever rule alone asks for no pass", [wake("whenever you name a person, link every mention of them")],
+     "Update every mention of a person in the chapter.", True, {}),
+    ("a user sweep word allows every instance", [wake("generally? yes, sweep the page")],
+     "Replace every instance of the hat on the page.", False, {}),
     ("another tool is not checked", [DO_THAT], WIDE, False, {"tool": "Bash", "field": "command"}),
 ]
 

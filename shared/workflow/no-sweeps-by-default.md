@@ -115,6 +115,7 @@ The no-sweep default above still holds for it: the gate or check reads changed l
 
 - `hooks/no-unrequested-sweep-in-brief.py` denies a brief (a subagent launch, `SendMessage`, a thread start, a thread or coordinator message, remote-control instructions) that says "sweep", pairs "all/every ... repos", "everywhere", "existing content", "across the notes/repos/sites", "throughout the notes/repos/sites" or "repo-wide" with a content-edit verb, or names three or more notes repos beside an edit verb, unless the user's own words since their latest message ask for that breadth.
   The phrase is read clause by clause (split at commas, semicolons and colons): a clause that is a question, offers the work ("offer it as a follow-up"), recounts past work (a word such as "summarize" with every edit verb in the past tense, never for "sweep") or negates the phrase passes, as does a phrase inside a path or file name, and an all-repos or named-repos phrase in a clause about PRs, CI, merges, hooks or branches passes too (the word "sweep" does not).
+  After a user message with a pattern word ("generally", "whenever", "going forward"), it also denies an edit of "every instance", "all mentions" or "the rest of the page", on one page as well as many, unless that message asks for it outside a question or a rule ([ai-config#6477](https://github.com/Morrison-Lab/ai-config/issues/6477)).
   A typed `gia`, `gii`, `gip`, `gmd` or `ardia` grants it, as for the PR guard.
   It catches the widening when the work is handed over, before `no-unrequested-sweep-pr.py` can see any PR.
 
@@ -130,6 +131,7 @@ The no-sweep default above still holds for it: the gate or check reads changed l
   A GitHub repository owned by Morrison-Lab passes unnamed: Ezra, 2026-11-20 09:16 PST, "i shouldn't need to approve opening PRs" ([ai-config#6072](https://github.com/Morrison-Lab/ai-config/issues/6072)).
   Merging stays gated as before.
 - `hooks/warn-sweep-pr-without-ask.py` warns when `gh pr create`, `gh api .../pulls` or `mcp__github__create_pull_request` has "sweep" in the title (or, for `gh pr create` only, a `sweep` label), or for the last two in the body, and no `Sweep authorized:` marker (followed by a message id or link).
+  In a notes repository it also warns on a title about every instance or page, such as "Link names on every page".
   The `gh api` path is how a cloud session opens a PR, and the 2026-12-02 `\mid` PRs went through it with "Mechanical sweep" in the body, unseen.
   It warns rather than blocks because a title containing the word is not always a sweep, and a hook cannot read Ezra's intent.
 - The reviewer layer for a sweep built on a review comment is "A review comment turned into a sweep" in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#a-review-comment-turned-into-a-sweep).

@@ -30,10 +30,19 @@ fourth review round), so a wrongly denied brief is reworded instead:
     to sweep mid"; a count such as "every bare" or "each instance" is not
     breadth, since a one-file brief says it too);
   - three or more notes repos named in one sentence with an edit verb and no
-    offer, negation or infra word (kind "scope").
+    offer, negation or infra word (kind "scope");
+  - "all|every|each|other|remaining|rest of ... instance|occurrence|mention|
+    use|name|page|chapter" beside a content-edit verb and no word about a check
+    or rule (kind "instances"), but only when the user's latest message holds a
+    pattern word ("generally", "whenever", "similarly", "going forward",
+    "from now on", "always"). Ezra asked "and name-drops generally?" and two PRs
+    linked names on every lds page; he then banned "even single-page sweeps"
+    (2026-12-03, ai-config#6477). Without a pattern word the same phrase
+    passes, since a one-file order he gave reads the same way.
 unless the user's own words since their latest message ask for that kind: a
 "sweep" clause or a typed gia/gii/gip/gmd/ardia grants both kinds, an
-all-repos/everywhere clause or three named repos grants "scope". Read with
+all-repos/everywhere clause or three named repos grants "scope", and either of
+those, or an every-instance clause that is not a question, grants "instances". Read with
 user_bodies() from remind-plain-english-merge-word.py, so a coordinator <note>
 never counts; a verified decision-card tap mentioning a sweep or all repos
 grants both. No agent-side bypass: brief the asked step and offer the rest.
@@ -48,6 +57,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 import card_answer  # noqa: E402
+from instance_breadth import EVERY_INSTANCE  # noqa: E402
 from notes_repos import NOTES_REPOS  # noqa: E402
 
 BRIEF_TOOLS = re.compile(
@@ -67,6 +77,13 @@ NOTES_REPO = re.compile(rf"\b(?:{'|'.join(sorted(NOTES_REPOS))})\b", re.I)
 EDIT_VERB = re.compile(
     r"\b(?:label|relabel|fix|convert|update|rewrite|apply|backfill|migrate|rename|replace"
     r"|roll|bring|edit|change|add|enable|install|wire|clean|sweep)\w*\b", re.I)
+# A question or a standing rule about a pattern: it names a kind of thing, not a pass over it.
+PATTERN_ASK = re.compile(
+    r"\b(?:generally|in\s+general|whenever|similarly|going\s+forward|from\s+now\s+on|always)\b", re.I)
+# The verb of the 2026-12-03 pass, which linked people's names.
+LINK_VERB = re.compile(r"\blink(?:s|ing)?\b", re.I)
+# A clause that builds or words a check or a rule edits no existing content.
+RULE_WORK = re.compile(r"\b(?:check|lint|flag|warn|den(?:y|ies)|test|rule|detect)\w*\b", re.I)
 # A clause about PRs, CI or hooks is driving infrastructure, not editing content.
 INFRA = re.compile(r"\bPRs?\b|\bCI\b|\bpull\s+requests?\b|\bmerg\w*|\bhooks?\b|\bbranch(?:es)?\b", re.I)
 NEGATED = re.compile(r"\b(?:don'?t|do\s+not|never|no|not|stop|without|isn'?t|must\s+not)\b(?!-)", re.I)
@@ -192,22 +209,38 @@ def widening(text):
     return None
 
 
+def every_instance(text):
+    """The first phrase in a brief that orders an edit of every instance, or None."""
+    for sentence in SENTENCE.findall(text):
+        if sentence.rstrip().endswith("?"):
+            continue
+        for clause in CLAUSE.split(sentence):
+            hit = live(clause, EVERY_INSTANCE)
+            if hit and (EDIT_VERB.search(clause) or LINK_VERB.search(clause)) and not (
+                    OFFER.search(clause) or INFRA.search(clause)
+                    or RULE_WORK.search(clause) or recounts(clause)):
+                return hit.group(0)
+    return None
+
+
 def user_grants(text, typed):
-    """The kinds of breadth the user's words ask for: a subset of {"sweep", "scope"}."""
+    """The kinds of breadth the user's words ask for: a subset of {"sweep", "scope", "instances"}."""
     text = typed(text)
     if BACKLOG_SKILL.search(text):
-        return {"sweep", "scope"}
+        return {"sweep", "scope", "instances"}
     kinds = set()
     for sentence in SENTENCE.findall(text):
         if sentence.rstrip().endswith("?"):
             continue
         if named_repos(sentence) and not outside_paths(sentence, NEGATED):
-            kinds.add("scope")
+            kinds.update({"scope", "instances"})
         for clause in CLAUSE.split(sentence):
             if live(clause, BROAD):
-                kinds.update({"sweep", "scope"})
+                kinds.update({"sweep", "scope", "instances"})
             elif live(clause, SCOPE):
-                kinds.add("scope")
+                kinds.update({"scope", "instances"})
+            elif live(clause, EVERY_INSTANCE) and not PATTERN_ASK.search(sentence):
+                kinds.add("instances")
     return kinds
 
 
@@ -223,7 +256,7 @@ def prompt_text(content):
 
 
 def granted(transcript_path, user_bodies, typed):
-    """The kinds of breadth the user's words since their latest message ask for."""
+    """The kinds of breadth the user's latest message asks for, plus "pattern" if it holds a pattern word."""
     cards_pending, cards, grant, seen = {}, {}, set(), set()
     with open(transcript_path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
@@ -248,8 +281,10 @@ def granted(transcript_path, user_bodies, typed):
                 continue
             seen.update(b.strip() for b in bodies)
             grant = set().union(*(user_grants(b, typed) for b in bodies))
+            if any(PATTERN_ASK.search(typed(b)) for b in bodies):
+                grant.add("pattern")
             if any(CARD_BROAD.search(t) for t in taps):
-                grant |= {"sweep", "scope"}
+                grant |= {"sweep", "scope", "instances"}
     return grant
 
 
@@ -260,17 +295,19 @@ def decide(payload):
     # A read-only reviewer edits nothing, so its brief cannot order a sweep (ai-config#6842).
     if isinstance(tool_input, dict) and tool_input.get("subagent_type") in REVIEWERS:
         return None
-    hit = widening("\n".join(strings(tool_input)))
-    if not hit:
+    text = "\n".join(strings(tool_input))
+    hit, instance = widening(text), every_instance(text)
+    if not hit and not instance:
         return None
     path = payload.get("transcript_path") or payload.get("transcriptPath")
     if not isinstance(path, str) or not os.path.isfile(path):
         return None
-    kind, phrase = hit
-    user_bodies, typed = load_helpers()
-    if kind in granted(path, user_bodies, typed):
-        return None
-    return REASON.format(hit=phrase)
+    grant = granted(path, *load_helpers())
+    if hit and hit[0] not in grant:
+        return REASON.format(hit=hit[1])
+    if instance and "pattern" in grant and "instances" not in grant:
+        return REASON.format(hit=instance)
+    return None
 
 
 def main():

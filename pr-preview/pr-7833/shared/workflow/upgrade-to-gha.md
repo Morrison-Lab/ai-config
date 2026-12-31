@@ -211,7 +211,8 @@ gha has four weekly workflows that look for work, each with a stub in [`examples
 Which to add:
 
 - **Do:** add the two that call no model when you set a repository up, where they apply.
-- **Do:** add the other two only to a repository under active work, set `competitor` to a real one, and run each once with `dry-run` first.
+- **Do:** add the other two only to a repository under active work, and run each once with `dry-run` first.
+  In `opposition-research.yml`, set `competitor` to a real one.
 - **Don't:** turn on a workflow that files issues where no one works through the backlog.
 
 ### The fastest route is copying a sibling repo's callers

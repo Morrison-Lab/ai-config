@@ -169,6 +169,7 @@ The rest are prose because no condition in the transcript can decide them.
   "Computer" means any machine that can run the step: a Remote Control device (the Mac, the XPS, cf463-01, cf463-02), a cloud session, a runner in another pool, or another cluster head.
   List the candidates live (`list_devices`, `list_start_targets`, the runner list), start the work on the next one that can do the step, and say which computer you moved to and why.
   Report a blocker only after every candidate has been tried, and name each one with its result.
+  `hooks/no-single-computer-blocker.py` denies a project post that parks work on one computer and names no other.
   `hooks/handoff-ask-needs-why.py` denies a reply or relay that calls a computer unreachable when nothing this turn looked ([ai-config#4918](https://github.com/Morrison-Lab/ai-config/issues/4918)).
 - When the computer the step needs serves no Remote Control folder, reach it through a device thread before asking Ezra anything
   (Ezra, 2026-12-09: "remember this solution in the future ... and try it before bothering me").

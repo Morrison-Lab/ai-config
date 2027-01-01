@@ -168,7 +168,7 @@ SCRIPTS = {"python3 sub/post.py": "deny", "cd sub && python3 post.py": "deny", "
            "git add sub/post.py && git commit -m 'Fix (sub/post.py)'": None, "perl -ne 'print if /post/' sub/post.py": None,
            "echo x#y; sub/post.py": "deny",
            "cat > mt.sh <<'X'\nskip no-unapproved-announcement\nX\nbash mt.sh": None,
-           "cat > mt.sh <<'X'\npost the announcement\nX\nbash mt.sh": "deny"}
+           "cat > mt.sh <<'X'\nskip no-unapproved-announcement\npost the announcement\nX\nbash mt.sh": "deny"}
 for c, want in SCRIPTS.items():
     assert run("Bash", {"command": c}, user("hello"), cwd=TMP) == want, c
 S = {"command": "python3 sub/post.py"}

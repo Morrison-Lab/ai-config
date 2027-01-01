@@ -969,6 +969,29 @@ def main():
           out.get("decision") == "deny" and "lint" in out.get("reason", ""))
     out = gate.evaluate("gh pr merge 123 --squash", pending_state, override=True)
     check("pending check with override allows", out.get("decision") == "allow")
+
+    # 6c. A finished job that GitHub still shows as running (ai-config#7904)
+    def with_lint(**fields):
+        """The decision on a clean PR that also has a `lint` job still shown as running."""
+        state = clean_pr_state()
+        state["statusCheckRollup"].append({"name": "lint", "status": "IN_PROGRESS", **fields})
+        return gate.evaluate("gh pr merge 123 --squash", state).get("decision")
+
+    ended = "2026-12-31T17:13:00Z"
+    for conclusion in ("SUCCESS", "NEUTRAL", "SKIPPED"):
+        check(f"a finished {conclusion} job with a stale status allows",
+              with_lint(conclusion=conclusion, completedAt=ended) == "allow")
+    for label, fields in (
+        ("a failure", {"conclusion": "FAILURE", "completedAt": ended}),
+        ("a cancelled job", {"conclusion": "CANCELLED", "completedAt": ended}),
+        ("an unknown conclusion", {"conclusion": "STALE", "completedAt": ended}),
+        ("no conclusion", {"conclusion": "", "completedAt": ended}),
+        ("no end time", {"conclusion": "SUCCESS", "completedAt": ""}),
+        ("no end time field", {"conclusion": "SUCCESS"}),
+        ("a year-1 end time", {"conclusion": "SUCCESS", "completedAt": "0001-01-01T00:00:00Z"}),
+    ):
+        check(f"a job shown as running with {label} denies", with_lint(**fields) == "deny")
+
     failing_state = clean_pr_state()
     failing_state["statusCheckRollup"].append(
         {"name": "lint", "status": "COMPLETED", "conclusion": "FAILURE"})

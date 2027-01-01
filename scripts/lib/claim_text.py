@@ -113,16 +113,23 @@ FIRST_SENTENCE = re.compile(r"[^.!?\n]*")
 RELEASES_IT = re.compile(
     r"(?:[,;:\u2013\u2014-]|\band|\bbut)\s*(?:(?:now|then|so)\s+)?(?:I(?:['\u2019]m| am)\s+)?"
     r"(?:releas(?:ed|ing)|unclaiming)\s+(?:my claim|this|it)\b", re.I)
-# A release must be the person's own: "I'm releasing this", "unclaiming".
+# A release is meant to be the person's own: "I'm releasing this", "unclaiming".
 # Read through claiming_sentences, so a question or a negated release ("I'm
 # not unclaiming this") releases nothing.
 # "Release" may only take "issue" after its object: "I'll release this one"
 # on a release-tracking issue means publishing. With no subject, only the
 # -ing or -ed form is a status ("Dropping this"); a bare verb is an
 # instruction to someone else ("Bob, drop this one").
-_REL_OBJ = (r" (?:my claim|myself|(?:this|it)(?: (?:one|issue|pr|task))?)"
+# Who or what a phrase is about is otherwise not judged, because a list
+# of exceptions would never end. So "Bob is no longer working on this", "no
+# longer taking this approach", "Released it" for publishing, and "feel free
+# to grab it" about a file all release. None of the newest 1,600 comments in
+# ai-config and gha on 2027-01-01 used one of these four (ai-config#6405).
+# A bare "unclaimed" releases too, as in "Point 2 stays unclaimed".
+_MY_CLAIM = r"my claim(?: (?:on|to) (?:this|it)(?: (?:one|issue|pr|task))?)?"
+_REL_OBJ = (r" (?:" + _MY_CLAIM + r"|myself|(?:this|it)(?: (?:one|issue|pr|task))?)"
             r"(?=\s*[.!]*\s*$)")
-_RELEASE_OBJ = (r" (?:my claim|myself|(?:this|it)(?: issue)?)"
+_RELEASE_OBJ = (r" (?:" + _MY_CLAIM + r"|myself|(?:this|it)(?: issue)?)"
                 r"(?=\s*[.!]*\s*$)")
 RELEASE = re.compile(
     r"\bunclaim(?:ed|ing)?\b"
@@ -139,7 +146,7 @@ RELEASE = re.compile(
     r"|\bnot (?:working on|taking) (?:this|it) any ?more(?=\s*[.!]*\s*$)"
     r"|\b(?:can(?:'|\u2019)?t|won(?:'|\u2019)?t|cannot) get to (?:this|it)"
     r"(?=\s*[.!]*\s*$)"
-    r"|\bfree to take (?:this|it)(?: over| on)?(?=\s*[.!]*\s*$)"
+    r"|\bfree to (?:take|grab) (?:this|it)(?: over| on)?(?=\s*[.!]*\s*$)"
     # Anchored, so "It's all yours to review first" and "The PR is free to
     # merge once CI passes" release nothing.
     r"|\b(?:it['\u2019]?s|it is|this is) all yours(?: now)?"

@@ -285,6 +285,11 @@ def output(content, command="gh api repos/o/r/issues/1/comments"):
                 {"type": "tool_result", "tool_use_id": "call_age", "content": content}]}}]
 
 
+def clock_read(content, command="TZ=America/Los_Angeles date '+%H:%M %Z'"):
+    """A clock command and what it printed (ai-config#3675)."""
+    return output(content, command)
+
+
 def agy_turn(command, result):
     """An Antigravity turn that runs `command`, then states AGE's claim."""
     return [
@@ -842,10 +847,47 @@ CASES = [
       {"type": "PLANNER_RESPONSE", "content": "Recap: 01:07 PDT", "step_index": 4}],
      True,
      "#4797: Antigravity GENERIC tool result from read_file quoting marker does not manufacture a clock reading"),
+    (clock_read("20:49 PDT\n") + [say("Recap: 21:04 PDT")], True,
+     "#3675: a stamp ahead of a `date` value printed earlier in the same turn fires"),
+    (clock_read("20:49 PDT\n") + [say("Recap: 20:51 PDT")], False,
+     "#3675: a stamp within tolerance of the printed value stays quiet"),
+    (clock_read("20:49 PDT\n") + clock_read("21:04 PDT\n") + [say("Recap: 21:04 PDT")], False,
+     "#3675: the latest printed value is the one compared"),
+    (clock_read("20:49 PDT\n") + clock_read("Fri Jan  1 05:04:00 UTC 2027\n", "date")
+     + [say("Recap: 21:04 PDT")], False,
+     "#3675: a later read with no Pacific value discharges by position"),
+    (clock_read("merged 18:02 PDT\n20:49 PDT\n") + [say("Recap: 21:04 PDT")], False,
+     "#3675: an output holding two times gives no value to compare"),
+    (clock_read("18:02 PDT\n", "TZ=America/Los_Angeles date -d @1789000000 '+%H:%M %Z'")
+     + [say("Recap: 21:04 PDT")], False,
+     "#3675: `date -d` prints another moment, which is no reading to compare with"),
+    (clock_read("20:49 PDT\n", "TZ=America/Los_Angeles date '+%H:%M %Z' && ls -d hooks")
+     + [say("Recap: 21:04 PDT")], True,
+     "#3675: an option of the next command does not make the read another moment's"),
+    (clock_read("20:49 PDT\n") + [NEXT_TURN, say("Recap: 20:49 PDT")], True,
+     "#3675: restating an earlier turn's printed value is still unmeasured"),
+]
+
+# (events, text the warning must hold, label)
+WORDING_CASES = [
+    (clock_read("20:49 PDT\n") + [NEXT_TURN, say("Recap: 21:04 PDT")],
+     "from an earlier turn, was 20:49",
+     "#3675: across turns, the warning quotes the last printed reading"),
+    ([hook_clock("20:49:00"), say("ok"), NEXT_TURN, say("Recap: 21:04 PDT")],
+     "from an earlier turn, was 20:49",
+     "#3675: across turns, the warning quotes the last injected reading"),
+    ([say("Recap: 21:04 PDT")], "no clock read appears",
+     "#3675: with no reading anywhere, the stamp is still reported as unmeasured"),
 ]
 
 
 def run(events):
+    """Whether the hook fires on a transcript of `events`."""
+    return bool(warning(events))
+
+
+def warning(events):
+    """What the hook prints for a transcript of `events`, or "" when it is quiet."""
     td = tempfile.mkdtemp()
     try:
         path = os.path.join(td, "transcript.jsonl")
@@ -859,7 +901,7 @@ def run(events):
             capture_output=True, text=True, env=env,
         ).stdout.strip()
         if not out:
-            return False
+            return ""
         # `bool(out)` alone would score any output as a fire, including output the
         # harness discards. A `Stop` hook's `reason` is read only alongside
         # `"decision": "block"`, so a warn-only hook emitting `reason` by itself is
@@ -877,7 +919,7 @@ def run(events):
             # early-abort failure the corpus warns about. The run still fails --
             # main() reports SHAPE_ERRORS -- and the remaining cases still report.
             SHAPE_ERRORS.append(sorted(payload))
-        return True
+        return out
     finally:
         shutil.rmtree(td, ignore_errors=True)
 
@@ -920,7 +962,12 @@ def main():
         if not ok:
             failures += 1
         print(f"{'ok  ' if ok else 'FAIL'}  fire={got!s:5} want={want!s:5}  {label}")
-    print(f"\n{len(CASES) - failures}/{len(CASES)} passed")
+    for events, want, label in WORDING_CASES:
+        ok = want in warning(events)
+        failures += not ok
+        print(f"{'ok  ' if ok else 'FAIL'}  {label}")
+    total = len(CASES) + len(WORDING_CASES)
+    print(f"\n{total - failures}/{total} passed")
     if SHAPE_ERRORS:
         print(f"FAIL  {len(SHAPE_ERRORS)} fire(s) emitted a payload the harness "
               f"would discard: {SHAPE_ERRORS[0]}")

@@ -47,4 +47,5 @@ Two hooks are this rule's mechanism, one per surface.
 `hooks/no-unmeasured-clock-claim.py` reads the reply at `Stop`.
 `hooks/flag-unmeasured-timestamp.py` reads a comment body at `PreToolUse`, on the `gh` comment and review commands and on the `mcp__github__` comment tools that `hooks/require-agent-disclosure.py` covers.
 Each warns, never blocks, when the text states a Pacific clock time and no clock read appears in the transcript since the turn began, naming the stamp and the command to run before restating it (ai-config#2903, filed on the same day the rule above was written and broken again).
+The `Stop` hook also warns when the stamp runs more than 5 minutes ahead of the last reading the transcript holds, even one from the same turn ([#3675](https://github.com/Morrison-Lab/ai-config/issues/3675)).
 

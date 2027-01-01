@@ -11,6 +11,7 @@ import tempfile
 import time
 from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).parent / "run-local-validation.py"
 spec = importlib.util.spec_from_file_location("run_local_validation", SCRIPT)
@@ -877,6 +878,18 @@ def test_changed_list_handoff():
                 os.environ["RLV_CHANGED_FILES"] = old
 
 
+def test_step_sees_the_runner_variable():
+    """ai-config#7921: a suite that fails only under GITHUB_ACTIONS must fail locally."""
+    with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ):
+        for name in ("GITHUB_ACTIONS", "RLV_LOCAL_RUN"):
+            os.environ.pop(name, None)
+        probe = 'test "$GITHUB_ACTIONS/$RLV_LOCAL_RUN" = '
+        step = rlv.Step(name="probe", command=probe + "true/1")
+        check("a step sees GITHUB_ACTIONS=true, and that the run is local", rlv.run_step(step, Path(tmp), 30) == 0)
+        step = rlv.Step(name="probe", command=probe + "/1", env={"GITHUB_ACTIONS": ""})
+        check("a step's own env wins", rlv.run_step(step, Path(tmp), 30) == 0)
+
+
 def test_bash_needs_a_shell_that_sees_this_checkout():
     """bash() keeps only a shell that sees the checkout's own paths (ai-config#3724).
 
@@ -1139,6 +1152,8 @@ def main():
     test_snapshot_steps_fetch_without_submodule_recursion()
     print('running test_changed_list_handoff()', flush=True)
     test_changed_list_handoff()
+    print('running test_step_sees_the_runner_variable()', flush=True)
+    test_step_sees_the_runner_variable()
     print('running test_snapshot_sees_untracked_files()', flush=True)
     test_snapshot_sees_untracked_files()
     print('running test_termination_removes_the_snapshot()', flush=True)

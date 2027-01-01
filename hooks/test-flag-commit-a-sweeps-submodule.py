@@ -1302,7 +1302,9 @@ MAY_FLIP = {"M_mode_160000": {"W38"}}
 NEEDS_REPO_PROGRAMS = {
     "M_optional_locks_off", "M_attr_source_empty", "M_fsmonitor_off"}
 untestable = set() if git_runs_repo_programs() else NEEDS_REPO_PROGRAMS
-if untestable and os.environ.get("GITHUB_ACTIONS"):
+# run-local-validation.py sets GITHUB_ACTIONS too (ai-config#7921); there the
+# skipped clauses are listed below instead.
+if untestable and os.environ.get("GITHUB_ACTIONS") and not os.environ.get("RLV_LOCAL_RUN"):
     sys.exit("FATAL: git on this CI runner does not run a repository's "
              "core.fsmonitor program, so "
              f"{', '.join(sorted(untestable))} would go untested")

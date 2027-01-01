@@ -876,6 +876,7 @@ The CARRIES line names the full head SHA it checked, and the merge pins exactly 
 A carried line does not make the new head mergeable: the head must still pass every gate on this page, a fresh agy run included where the policy needs one.
 So a CI-caller merge that makes waiting PRs merge main costs them a CI cycle, not a new line from Ezra.
 Quote the CARRIES output when you report the merge.
+A line pasted with its code fence counts only when the whole message is such merge lines; a fence inside a longer message, or around a bare `mwc`, grants nothing (Ezra, 2027-01-01, on a project decision card, [ai-config#7958](https://github.com/Morrison-Lab/ai-config/issues/7958)).
 
 - **Do:** run `check-mwc-carry.py` on a moved head, and merge under the line, pinned to the head it printed, when it carries and the head is fully clean.
 - **Don't:** ask Ezra for a new line only because a main merge changed the SHA, carry a line across a push the script calls VOID, or pin a head other than the one it checked.

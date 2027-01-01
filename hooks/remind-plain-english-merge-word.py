@@ -236,16 +236,56 @@ def merge_line_grants(text: str) -> set:
     return grants
 
 
+FENCE_LINE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*(?:(text)[ \t]*)?$")
+# A fenced line opens with the merge word and ends in a word, so a diff's "-",
+# a cross mark or a quotation mark at either end disqualifies it.
+BARE_MERGE_LINE = re.compile(r"/?(?:mwc|merge)\b.*\w", re.I)
+
+
+def _is_merge_line(line: str) -> bool:
+    """Whether `line` is one whole merge line that names its PRs, and nothing else."""
+    line = line.strip().rstrip(" .!")
+    return bool(BARE_MERGE_LINE.fullmatch(line)
+                and (MWC_LINE.match(line) or MWC_PR_LINE.match(line) or MERGE_LINE.match(line)
+                     or NAMED.fullmatch(line)))
+
+
+def fenced_merge_lines(body: str):
+    """The merge lines of a message that is nothing else, its fences removed, or None.
+
+    Posts hand the user each merge line in a fence, for the copy button, and a
+    paste can keep the fence, which typed() drops (ai-config#7958). Ezra,
+    2027-01-01: fenced merge lines count "only when that is the whole
+    message", since a fence in a longer message can quote text the user did
+    not mean as an instruction. So every line outside a blank or a fence
+    marker must be a merge line that names its PRs, and every fence must
+    close; a bare `mwc`, which grants every PR, never counts in a fence.
+    """
+    lines, fence = [], None
+    for line in REMINDER_BLOCK.sub("", body).splitlines():
+        marker = FENCE_LINE.match(line)
+        if marker and fence is None:
+            fence = marker.group(1)
+        elif marker and marker.group(1).startswith(fence) and not marker.group(2):
+            fence = None
+        elif line.strip():
+            if not _is_merge_line(line):
+                return None
+            lines.append(line)
+    return "\n".join(lines) if lines and fence is None else None
+
+
 def named_merge_grants(prompt: str) -> set:
     """{(repo or None, number)} for each PR the user's merge instruction names.
 
     Held to the strict test merge_word() applies for the guard: the
     instruction opens a clause and is not a question. `repo` is the bare
-    repository name, lowercased, or None when the user named none.
+    repository name, lowercased, or None when the user named none. A fence
+    counts only in a message of nothing but merge lines (fenced_merge_lines).
     """
     grants = set()
     for body in user_bodies(prompt):
-        text = typed(body)
+        text = typed(fenced_merge_lines(body) or body)
         if not text or QUESTION.search(text):
             continue
         for match in NAMED.finditer(text):

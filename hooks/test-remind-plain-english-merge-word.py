@@ -370,6 +370,50 @@ NAMED_CASES = [
     ("merge\nlds 25", set()),
     # The older named form still grants.
     ("merge lds#12", {("lds", 12)}),
+    # ai-config#7958: a fence counts when the whole message is merge lines.
+    ("```\nmerge lds 25\n```", {("lds", 25)}),
+    ("```text\nmwc lds 25 18b2b32f\n```\n", {("lds", 25)}),
+    ("~~~\nmwc pr 14\n~~~", {(None, 14)}),
+    ("```text  \nMerge lds 25.\n```  ", {("lds", 25)}),
+    ("```\nmerge PR 14\n```", {(None, 14)}),
+    ("```\nmerge lds 25\n```\n\n```\nmerge mcs 30\n```\n```\nmwc pds 5\n```\n```\nmerge rme#7\n```",
+     {("lds", 25), ("mcs", 30), ("pds", 5), ("rme", 7)}),
+    ("merge lds 25\n```\nmerge mcs 30\n```", {("lds", 25), ("mcs", 30)}),
+    (_WAKE.format("```\nmerge lds 25\n```"), {("lds", 25)}),
+    ("```\nmerge lds 25\n```\n<system-reminder>\nnote\n</system-reminder>", {("lds", 25)}),
+    # A fence inside a longer message, or around anything else, grants nothing.
+    ("The bot wrote:\n```\nmerge lds 25\n```", set()),
+    ("```\nmerge lds 25\n```\nIs this right?", set()),
+    ("```\nmerge lds 25\n```\nnot that one", set()),
+    ("```\nmerge lds 25\nsome log line\n```", set()),
+    ("```\n> merge lds 25\n```", set()),
+    ("> ```\n> merge lds 25\n> ```", set()),
+    ("```\n`mwc lds 25`\n```", set()),
+    ("```\n\"mwc lds 25\"\n```", set()),
+    ("```\nmerge lds 25?\n```", set()),
+    ("```\ndon't merge lds 25\n```", set()),
+    ("```\nmwc\n```", set()),
+    ("```\n```", set()),
+    ("merge mcs 30\nFrom the log:\n```\nmerge lds 25\n```", {("mcs", 30)}),
+    ("```do-not-run\nmwc lds 25\n```", set()),
+    ("```diff\n- mwc lds 25\n```", set()),
+    ("```\n- mwc lds 25\n```", set()),
+    ("```\nmwc lds 25 \u274c\n```", set()),
+    ("```\n\u274c mwc lds 25\n```", set()),
+    ("```\nmerge PR 14 tomorrow\n```", set()),
+    ("```\nI would merge PR 14\n```", set()),
+    ("```\nmerge lds 25\noverride the merge check\n```", set()),
+    # One line that is not a merge line voids the message, fences and all.
+    ("```\nmerge lds 25\n\"mwc mcs 30\"\n```", set()),
+    # A fence that never closes, or that a marker with an info string would
+    # close, is not read; what follows it is judged as before.
+    ("```\nmerge lds 25\n```\n~~~\n`mwc mcs 30`", set()),
+    ("```\nmerge lds 25\n```\n```", set()),
+    ("```\nmerge lds 25\n```text", set()),
+    # A closing fence shorter than its opener: still quoted text.
+    ("~~~~\nmerge lds 25\n~~~", set()),
+    ("````\nmerge lds 25\n```", set()),
+    ("<pasted_content id=\"x\">\n```\nmerge lds 25\n```\n</pasted_content>", set()),
 ]
 
 
@@ -387,10 +431,15 @@ def named_checks():
     print(("  ok      " if ok else "  FAIL    ") + "'mwc lds 3208' is no bare mwc")
     fails += 0 if ok else 1
     lists = ("mwc cie 170, 171", "mwc cie 170 and 171", "mwc pr 14, 15")
-    ok = not any(module.ledger_grant(_WAKE.format(line)) for line in lists)
-    print(("  ok      " if ok else "  FAIL    ") + "a list after mwc is no session-wide grant")
+    ok = not any(module.ledger_grant(_WAKE.format(line)) for line in lists + ("```\nmwc\n```",))
+    print(("  ok      " if ok else "  FAIL    ") + "a list after mwc, or a fenced bare mwc, is no session-wide grant")
     fails += 0 if ok else 1
-    return fails, len(NAMED_CASES) + 2
+    quoted = ("~~~~\nmwc\n~~~", "````\nmwc\n```", "The agent wrote:\n~~~~\nmerge them all\n~~~")
+    ok = not any(module.merge_word(text, strict=True) or module.ledger_grant(_WAKE.format(text))
+                 for text in quoted)
+    print(("  ok      " if ok else "  FAIL    ") + "a fence closed by a shorter one is no session-wide grant")
+    fails += 0 if ok else 1
+    return fails, len(NAMED_CASES) + 3
 
 
 def mwr_checks():

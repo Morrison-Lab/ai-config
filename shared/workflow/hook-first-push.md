@@ -4,7 +4,7 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
 
 - `hooks/<name>.py`, and `hooks/messages/<name>.md` when its message has eight lines or more.
 - `hooks/test-<name>.py`.
-- `hooks/run-all.json` for a `PreToolUse` or `Stop` hook, and `hooks/hooks.json` for any other.
+- `hooks/run-all.json` for a Python `PreToolUse`, `UserPromptSubmit` or `Stop` hook, and `hooks/hooks.json` for any other.
 - The hook's rows in `README.md` and in [`memories/hooks.md`](../../memories/hooks.md).
 - The writer rule, in a `shared/**/*.md` fragment, `AGENTS.md`, `CLAUDE.md` or a `skills/*/SKILL.md`.
 - `docs/topic-map.md`, when the writer rule is a new `shared/` file or changes the opening of one (`python3 scripts/gen-topic-map.py` writes it).
@@ -96,13 +96,13 @@ Changing an existing hook's event or matcher needs its catalog row updated, as a
 - **Don't:** treat a matcher change as a one-line edit to one of those files.
 
 Claude Code starts one Python process for each entry in `hooks/hooks.json` that matches a call, which was about 152 for a Bash call.
-`hooks/_run_all.py` is now one such entry for `PreToolUse` and one for `Stop`.
+`hooks/_run_all.py` is now one such entry for each of `PreToolUse`, `UserPromptSubmit` and `Stop`.
 It starts the hooks listed for that event in `hooks/run-all.json`, each in a forked copy of itself on Linux ([#2406](https://github.com/Morrison-Lab/ai-config/issues/2406), [#7843](https://github.com/Morrison-Lab/ai-config/issues/7843)).
 It joins their answers and names a hook that crashed or ran out of time.
-When it cannot run the list, it refuses a tool call, and it lets the turn end.
+When it cannot run the list, it refuses a tool call, and it lets a prompt through and a turn end.
 
-- **Do:** list a `PreToolUse` or `Stop` hook in `hooks/run-all.json`, with the plain `_live.py` command.
-- **Don't:** add a hook for either event to `hooks/hooks.json`, unless it needs an `if` condition, which only Claude Code reads.
+- **Do:** list a `PreToolUse`, `UserPromptSubmit` or `Stop` hook in `hooks/run-all.json`, with the plain `_live.py` command.
+- **Don't:** add a hook for one of these events to `hooks/hooks.json`, unless it is a shell script, which the runner cannot start, or needs an `if` condition, which only Claude Code reads.
   `hooks/test-_run_all.py` fails a new one.
 
 On Windows, Python reads a piped standard input in the system's ANSI code page, not UTF-8.

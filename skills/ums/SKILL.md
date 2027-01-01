@@ -827,6 +827,6 @@ add a review gate for the cases that need one.
   has no accompanying learning or guard recorded.
 - **`no-mistake-without-a-hook.py`**: Stop guard and reminder that blocks after an admitted,
   mechanizable mistake until a hook (`hooks/<name>.py`), test (`hooks/test-<name>.py`),
-  and manifest binding (`hooks/run-all.json` for `PreToolUse` and `Stop`, `hooks/hooks.json` for another event) are authored.
+  and manifest binding (`hooks/run-all.json` for `PreToolUse`, `UserPromptSubmit` and `Stop`, `hooks/hooks.json` for another event) are authored.
   Keep the binding's `why` to 1,000 characters, and put a longer account in `hooks/hook-notes.json`:
   the size of `hooks.json` counts toward the hook list a cloud session takes ([#7648](https://github.com/Morrison-Lab/ai-config/issues/7648)).

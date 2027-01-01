@@ -445,6 +445,7 @@ cookieconsent.run({
 <li>the link checks need <code>markdown-it-py</code>, so install the version that <code>validate.yml</code> pins before the first run;</li>
 <li>the step for the <code>skill-impact:</code> line reads the pull request’s description, so pass it as <code>PR_BODY="$(cat &lt;body file&gt;)"</code>.</li>
 </ul>
+<p>In a clone made from another local clone, run <code>git -C &lt;clone&gt; remote set-head origin main</code> before the first push, since several push hooks read <code>origin/HEAD</code> to find the default branch.</p>
 <p>Any non-zero row is a red CI job waiting to happen: fix it before pushing, per <a href="../../shared/workflow/fully-clean.md"><code>fully-clean</code></a>. (ai-config#1940, #1262.) <code>hooks/no-push-with-personal-identifiers.py</code> runs <code>scripts/check-personal-identifiers.py</code> on the push itself and denies it while a shared file names a lab machine, home path or maintainer account (ai-config#5187).</p>
 <ul>
 <li><strong>Do:</strong> read the run’s closing summary count, and account for every failed step by name before pushing (each step’s rc is in the run’s table).</li>

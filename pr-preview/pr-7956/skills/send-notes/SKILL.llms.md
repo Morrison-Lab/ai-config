@@ -87,8 +87,13 @@ git -C "$repo_path" worktree add "$wt" -b notes/<slug> origin/main
 # Make edits in $wt/...
 git -C "$wt" add <files>
 git -C "$wt" commit -m "docs(<topic>): <concise description of additions>"
-# Push and open PR: PUSH, CREATE_PR
-git -C "$wt" push -u origin notes/<slug>
+```
+
+Then, in a call of its own, push and open the PR (`<wt>` is the worktree’s path):
+
+``` bash
+# PUSH, CREATE_PR
+git -C <wt> push -u origin notes/<slug>
 gh pr create --repo Morrison-Lab/<repo> --base main --head notes/<slug> \
   --title "docs(<topic>): <concise description>" \
   --body "<summary of content added>"
@@ -108,6 +113,11 @@ git checkout -b notes/<slug>
 # Apply edits to the relevant .qmd file(s)
 git add <files>
 git commit -m "docs(<topic>): <concise description of additions>"
+```
+
+Then, in a call of its own, push and open the PR from that directory:
+
+``` bash
 git push -u origin notes/<slug>   # PUSH
 # CREATE_PR
 gh pr create --repo Morrison-Lab/<repo> --base main --head notes/<slug> \

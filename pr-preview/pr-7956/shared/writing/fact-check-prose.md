@@ -603,9 +603,9 @@ rather than by recollection --- see
 [`address-every-comment`](../workflow/address-every-comment.md)'s rule on
 deriving a finding's site list, since a superlative that got copied once tends
 to have been copied more than once.
-And name the denominator of whatever figure replaces it: a percentage
-**increase** and a **share of total** answer different questions, and the two
-are easy to swap without noticing.
+And name the denominator of whatever figure replaces it, since a percentage
+**increase** and a **share of total** are easy to swap without noticing.
+psw's [Say what each percentage is a percentage of](https://morrison-lab.github.io/psw/chapters/reporting-statistics.html#percentage-of-what) section says how to choose the denominator and how to name it.
 
 - **Do:** measure a superlative before restating it, whatever its source.
 - **Do:** treat a sibling repo's code comment as unverified input, exactly as

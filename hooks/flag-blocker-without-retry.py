@@ -158,27 +158,22 @@ def _fallback_last_texts(path):
     """Plain-text-block extraction: the final assistant text, or none."""
     text = ""
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                try:
-                    m = json.loads(line)
-                except Exception:
-                    continue
-                if m.get("isSidechain"):
-                    continue
-                role = m.get("type") or m.get("role")
-                if role != "assistant":
-                    continue
-                blocks = (m.get("message") or {}).get("content") or m.get("content") or []
-                if isinstance(blocks, list):
-                    joined = "".join(
-                        b.get("text", "") for b in blocks
-                        if isinstance(b, dict) and b.get("type") == "text"
-                    )
-                    if joined.strip():
-                        text = joined
-                elif isinstance(blocks, str) and blocks.strip():
-                    text = blocks
+        for m in transcript_records(path):
+            if m.get("isSidechain"):
+                continue
+            role = m.get("type") or m.get("role")
+            if role != "assistant":
+                continue
+            blocks = (m.get("message") or {}).get("content") or m.get("content") or []
+            if isinstance(blocks, list):
+                joined = "".join(
+                    b.get("text", "") for b in blocks
+                    if isinstance(b, dict) and b.get("type") == "text"
+                )
+                if joined.strip():
+                    text = joined
+            elif isinstance(blocks, str) and blocks.strip():
+                text = blocks
     except Exception:
         return []
     return [text] if text.strip() else []
@@ -406,7 +401,7 @@ def unretried_denials(path):
     raws = {}       # normalized_key -> first raw command seen
 
     for i, rec in enumerate(transcript_records(path)):
-        if not isinstance(rec, dict) or rec.get("isSidechain"):
+        if rec.get("isSidechain"):
             continue
         blocks = (rec.get("message") or {}).get("content") or rec.get("content")
         if not isinstance(blocks, list):

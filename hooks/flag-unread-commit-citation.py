@@ -74,8 +74,8 @@ different commits in one body, and reading commit A does not discharge a
 claim about commit B, so this guard needs the full set of read commands
 with their SHAs, not just "was anything read". That is genuinely new work,
 so `_collect_tool_uses()` below does its own single pass over the same
-transcript file, using the identical line-by-line index scheme `scan()`
-uses (one increment per JSONL line) so its indices compare directly against
+transcript file, using the identical index scheme `scan()` uses (one
+increment per record) so its indices compare directly against
 the imported `turn_start` with no re-derivation of the turn boundary itself.
 
 SHA DETECTION
@@ -265,10 +265,12 @@ _LIB = os.path.join(os.path.dirname(HERE), "scripts", "lib")
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
-    from tool_names import standard_lines  # ai-config#7004
-except ImportError as _exc:  # broken install: miss a renamed server's calls only
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 try:
     from call_ledger import evidence_path  # ai-config#6772
 except ImportError as _exc:
@@ -582,8 +584,7 @@ def _collect_tool_uses(path):
         if _iter_records is not None:
             records_iter = _iter_records(path)
         else:
-            with open(path, encoding="utf-8", errors="ignore") as fh:
-                records_iter = [(idx, json.loads(line)) for idx, line in enumerate(standard_lines(fh), 1) if line.strip()]
+            records_iter = enumerate(transcript_records(path), 1)
         for i, m in records_iter:
             if m.get("type") == "PLANNER_RESPONSE" and isinstance(m.get("tool_calls"), list):
                 for tc in m["tool_calls"]:

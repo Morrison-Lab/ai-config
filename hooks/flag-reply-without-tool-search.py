@@ -33,6 +33,13 @@ _LIB = os.path.join(
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 from agent_notice import stop_notice  # noqa: E402
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 REPLY_TOOL_RX = re.compile(r"(^|__)(reply|post_message|update_message|no_reply_needed)$", re.I)
 
@@ -47,32 +54,27 @@ def reply_only_turn(path):
     other = replied = False
     reply = ""
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                try:
-                    m = json.loads(line)
-                except Exception:
+        for m in transcript_records(path):
+            if m.get("type") == "user" or m.get("role") == "user":
+                content = _blocks(m)
+                if not any(isinstance(b, dict) and b.get("type") == "tool_result"
+                           for b in content):
+                    other = replied = False
+                    reply = ""
+                continue
+            if not (m.get("type") == "assistant" or m.get("role") == "assistant"):
+                continue
+            for b in _blocks(m):
+                if not isinstance(b, dict) or b.get("type") != "tool_use":
                     continue
-                if m.get("type") == "user" or m.get("role") == "user":
-                    content = _blocks(m)
-                    if not any(isinstance(b, dict) and b.get("type") == "tool_result"
-                               for b in content):
-                        other = replied = False
-                        reply = ""
-                    continue
-                if not (m.get("type") == "assistant" or m.get("role") == "assistant"):
-                    continue
-                for b in _blocks(m):
-                    if not isinstance(b, dict) or b.get("type") != "tool_use":
-                        continue
-                    if REPLY_TOOL_RX.search(b.get("name") or ""):
-                        replied = True
-                        inp = b.get("input")
-                        t = inp.get("text") if isinstance(inp, dict) else None
-                        if isinstance(t, str) and t.strip():
-                            reply = t
-                    else:
-                        other = True
+                if REPLY_TOOL_RX.search(b.get("name") or ""):
+                    replied = True
+                    inp = b.get("input")
+                    t = inp.get("text") if isinstance(inp, dict) else None
+                    if isinstance(t, str) and t.strip():
+                        reply = t
+                else:
+                    other = True
     except Exception:
         return False, ""
     return replied and not other, reply

@@ -33,6 +33,17 @@ import re
 import sys
 import tempfile
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+
 # Declarative filing-intent. Deliberately keyed on the ASSERTION, not on the
 # FLAG marker: most flags are legitimately not issue-shaped (a merge-order
 # note, a status heads-up), and a guard that fires on those gets switched off
@@ -115,54 +126,47 @@ def scan(path):
     last_file = -1
     last_say = -1
     text = ""
-    i = 0
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            i += 1
-            try:
-                m = json.loads(line)
-            except Exception:
-                continue
-            role = m.get("type") or m.get("role")
-            blocks = (m.get("message") or {}).get("content") or m.get("content") or []
-            
-            # Antigravity tool calls
-            if m.get("type") in {"PLANNER_RESPONSE", "GENERIC"} or m.get("source") == "MODEL" or "tool_calls" in m:
-                for tc in m.get("tool_calls") or []:
-                    if isinstance(tc, dict):
-                        blob = (tc.get("name") or "") + " " + json.dumps(tc.get("args") or tc.get("input") or {})
-                        if RX_FILE.search(blob):
-                            last_file = i
+    for i, m in enumerate(transcript_records(path), 1):
+        role = m.get("type") or m.get("role")
+        blocks = (m.get("message") or {}).get("content") or m.get("content") or []
+        
+        # Antigravity tool calls
+        if m.get("type") in {"PLANNER_RESPONSE", "GENERIC"} or m.get("source") == "MODEL" or "tool_calls" in m:
+            for tc in m.get("tool_calls") or []:
+                if isinstance(tc, dict):
+                    blob = (tc.get("name") or "") + " " + json.dumps(tc.get("args") or tc.get("input") or {})
+                    if RX_FILE.search(blob):
+                        last_file = i
 
-            # Antigravity text content
-            if m.get("type") == "PLANNER_RESPONSE":
-                raw_content = m.get("content")
-                if isinstance(raw_content, str) and raw_content.strip():
-                    text = raw_content
-                    last_say = i
-
-            if isinstance(blocks, list):
-                for b in blocks:
-                    if not isinstance(b, dict):
-                        continue
-                    if b.get("type") == "tool_use":
-                        blob = (b.get("name") or "") + " " + json.dumps(b.get("input") or {})
-                        if RX_FILE.search(blob):
-                            last_file = i
-                        # A Projects thread replies through post_message, not a
-                        # text block (ai-config#5050, #5075).
-                        posted = (b.get("input") or {}).get("text")
-                        if (re.search(r"(^|__)(reply|post_message|update_message)$", str(b.get("name") or ""), re.I)
-                                and isinstance(posted, str) and posted.strip()):
-                            text = posted
-                            last_say = i
-                    elif b.get("type") == "text" and role == "assistant":
-                        if b.get("text", "").strip():
-                            text = b["text"]
-                            last_say = i
-            elif isinstance(blocks, str) and role == "assistant" and blocks.strip():
-                text = blocks
+        # Antigravity text content
+        if m.get("type") == "PLANNER_RESPONSE":
+            raw_content = m.get("content")
+            if isinstance(raw_content, str) and raw_content.strip():
+                text = raw_content
                 last_say = i
+
+        if isinstance(blocks, list):
+            for b in blocks:
+                if not isinstance(b, dict):
+                    continue
+                if b.get("type") == "tool_use":
+                    blob = (b.get("name") or "") + " " + json.dumps(b.get("input") or {})
+                    if RX_FILE.search(blob):
+                        last_file = i
+                    # A Projects thread replies through post_message, not a
+                    # text block (ai-config#5050, #5075).
+                    posted = (b.get("input") or {}).get("text")
+                    if (re.search(r"(^|__)(reply|post_message|update_message)$", str(b.get("name") or ""), re.I)
+                            and isinstance(posted, str) and posted.strip()):
+                        text = posted
+                        last_say = i
+                elif b.get("type") == "text" and role == "assistant":
+                    if b.get("text", "").strip():
+                        text = b["text"]
+                        last_say = i
+        elif isinstance(blocks, str) and role == "assistant" and blocks.strip():
+            text = blocks
+            last_say = i
     return last_file, last_say, text
 
 

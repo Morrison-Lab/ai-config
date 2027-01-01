@@ -37,8 +37,16 @@ def say(text):
         {"type": "text", "text": text}]}}
 
 
+IDEA = {"uuid": "a", **say("\U0001F4A1 **OFFER** --- we could add a hook.")}
+FILED = {"uuid": "b", **ISSUE_CLI}
+
+
 # (events, should_warn, label)
 CASES = [
+    # A compaction writes earlier records again (ai-config#5307).
+    ([IDEA, FILED, IDEA, FILED], False, "a filed idea that a compaction repeats stays filed"),
+    ([FILED, IDEA, FILED], True, "a repeated older filing does not cover a newer idea"),
+
     # THE MEASURED INCIDENT'S OWN SHAPE: a FLAG proposing two ideas, filed
     # for neither.
     ([say(

@@ -139,6 +139,14 @@ check("""a quoted `"` in "${...}" stays unreadable""",
       shellcmd.simple_commands("""git commit -m "${x%'"'}" && git push"""), None)
 check("a quoted default loses its quotes, as before",
       shellcmd.simple_commands("""ls "${d:-"/usr"}" """), [["ls", "${d:-/usr}"]])
+check("a quoted value after a subscript loses its quotes",
+      shellcmd.simple_commands("""ls "${a[0]="/usr"}" """), [["ls", "${a[0]=/usr}"]])
+check("a quoted pattern keeps its quotes",
+      shellcmd.simple_commands("""echo "${x#"#"}" "${y/"-"/"+"}" && git push"""),
+      [["echo", '${x#"#"}', '${y/"-"/"+"}'], ["git", "push"]])
+check("one unclear expansion returns the whole command to flat quotes",
+      shellcmd.simple_commands("""echo "$(printf "a; git push b")" "${y:-it's}" """),
+      [["echo", "$(printf a"], ["git", "push", "b)", "${y:-it's}"]])
 check("words in order are found past other text",
       shellcmd.words_in_order(r"git -C a commit -m $'it\'s' && git push", "git", "commit", "git", "push"), True)
 for program in ("$GIT", "${GIT}", "/usr/bin/git", "git.exe"):

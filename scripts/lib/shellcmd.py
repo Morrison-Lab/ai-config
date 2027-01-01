@@ -333,6 +333,8 @@ MAX_EXPANSION_DEPTH = 50
 # Text inside `$(...)` after which a `)` or a quote may be no syntax: a `case`
 # statement's patterns, and a heredoc body that `_heredoc_free` left in place.
 RX_UNCLEAR = re.compile(r"(?<![^\s;|&(`])case\s|(?<!<)<<[ \t]*\$?['\"]")
+# A `${...}` that gives a default or another value: `${d:-x}`, `${a[0]=x}`.
+RX_VALUE_EXPANSION = re.compile(r"\$\{!?(?:\w+|[@*#?$!-])(?:\[[^]]*\])?:?[-=+?]")
 RX_TICK_STRING = re.compile(r"`(?:[^`\\]|\\.)*`", re.DOTALL)
 
 
@@ -400,11 +402,11 @@ def _escaped_for_shlex(text):
     """`text` with its continued lines joined, escaped so that `shlex` keeps it in one word.
 
     Inside double quotes `shlex` undoes exactly these two escapes, so the word
-    it returns holds `$(...)` and backticks as they were written. A `${...}`
-    loses its own double quotes, so that `"${d:-"/usr"}"` still reads as
+    it returns holds the expansion as it was written. Only a `${...}` with a
+    default loses its own double quotes, so that `"${d:-"/usr"}"` still reads as
     `${d:-/usr}` to a hook that looks up the default.
     """
-    if text.startswith("${"):
+    if RX_VALUE_EXPANSION.match(text):
         text = re.sub(r'(\\.)|"', lambda m: m.group(1) or "", text, flags=re.DOTALL)
     joined = re.sub(r"(\\\\)|\\\r?\n", lambda m: m.group(1) or " ", text)
     return re.sub(r'(["\\])', r"\\\1", joined)
@@ -426,7 +428,9 @@ def _comment_free(command, for_shlex=False, nested_quotes=True):
       the outer string: `"$(printf "%s" "fix; git push later")"` read as a push,
       and an apostrophe in there could hide the push after it (ai-config#7037).
       When the end of one is not clear, the whole command is read with its
-      quotes paired flat (`nested_quotes=False`).
+      quotes paired flat (`nested_quotes=False`), the clear expansions too. That
+      can show a push that bash does not run, and a guess from a part of the
+      command hid real ones.
 
     `simple_commands` turns a newline into `;` so a script's second line is
     seen as its own command. A `#` comment must therefore be removed BEFORE

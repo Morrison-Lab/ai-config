@@ -134,6 +134,7 @@ Before you open the pull request, ask these of each definition you added or edit
 4. Does the defining equation follow every rule in psw's [Writing the defining equation](https://morrison-lab.github.io/psw/chapters/defining-terms.html#writing-the-defining-equation) section,
    and does it state the [symbol's most direct, literal meaning](https://morrison-lab.github.io/psw/chapters/defining-terms.html#define-a-symbol-by-its-literal-meaning) rather than a formula derived from it?
    Read each rule there, not only the one that a comment or a question named.
+5. Does it agree with Wikipedia and at least one reference text, and does the pull request description record the comparison ([`informal-definitions`](informal-definitions.md#compare-each-definition-with-published-ones-and-record-the-comparison))?
 
 - **Do:** fix each "no" before the pull request opens, unless an exemption that you report covers it.
 - **Don't:** answer a "no" with an exemption comment that only the source shows.

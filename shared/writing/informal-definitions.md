@@ -389,6 +389,36 @@ Which form a name means is a judgment about language, not a pattern that a scrip
 - **Do:** state each other form as a result (theorem, lemma, corollary, or proposition) with its proof or a cited one.
 - **Don't:** pick the form that is shortest, or easiest to prove with, or that the current chapter happens to have the tools for, and leave the name's meaning to a remark.
 
+## Compare each definition with published ones, and record the comparison
+
+psw holds the rule: [Compare a definition with published ones before you settle it](https://morrison-lab.github.io/psw/chapters/defining-terms.html#compare-with-published-definitions).
+It covers a new definition, a change to what one requires, and a question such as "should this definition require X?".
+It does not cover an edit that leaves the meaning alone, such as a link, a label, or a move to another page.
+Ezra, 2026-12-31: "when you write definitions, do you consult reference texts and Wikipedia to make sure our version is reasonable".
+The answer was "not reliably": an agent had judged [the mcs definition of a proof](https://github.com/Morrison-Lab/mcs/issues/627) by its own reasoning.
+The definition cited Wikipedia, and it let a proof use assumptions that it never named.
+
+Open the sources in the same session, because a remembered definition is not a comparison ([`check-sources-over-recall`](../workflow/check-sources-over-recall.md)).
+Read Wikipedia and at least one textbook or reference text.
+When a source will not open, say so and read another.
+Put one line for each definition in the pull request description:
+
+```text
+Definition compared: <term>: <link>, <link>. Difference: <none, or what differs and why>.
+```
+
+Cite each source that shaped the wording on the page too, since readers never see the description.
+For a source that only confirmed it, put `source-credit-ok: <reason>` in the description ([`visible-attributions`](visible-attributions.md)).
+
+- **Do:** look for an object that fits one definition and not the other, and quote the sources beside the proposed wording when you answer a question about a definition.
+- **Do:** when no source defines the term, write `Definition compared: none: <the names you searched for>`.
+- **Don't:** treat a citation in the definition as the comparison.
+  It shows where the name came from, not that the conditions agree.
+- **Don't:** compare the old definitions on a page that you are not otherwise changing ([`no-sweeps-by-default`](../workflow/no-sweeps-by-default.md)).
+
+No check reads that line yet; [gha#3372](https://github.com/Morrison-Lab/gha/issues/3372) proposes one.
+The [reviewer](../../.claude/agents/adversarial-reviewer.md#definition-never-compared-with-published-ones) opens the sources and repeats the comparison.
+
 ## Worked before-and-after example: tightening definitions and extracting formal theorems
 
 psw says to [make a definition as concise as possible](https://morrison-lab.github.io/psw/chapters/defining-terms.html#make-a-definition-concise), and to [put only the defining equation in a definition](https://morrison-lab.github.io/psw/chapters/defining-terms.html#put-only-the-defining-equation-in-a-definition), with each equivalence stated as a result.

@@ -25,6 +25,17 @@ import shlex
 import sys
 import urllib.parse
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+
 TEXT_TOOL = re.compile(
     r"^mcp__hearthbot__(?:reply|post_message|update_message|edit_message|"
     r"message_coordinator|message_thread)$")
@@ -283,21 +294,15 @@ def text_of(block):
 
 def probes(path):
     """Set of routes ('agy', 'opencode') probed since the latest human turn."""
-    recs = []
-    with open(path, encoding="utf-8") as fh:
-        for line in fh:
-            try:
-                recs.append(json.loads(line))
-            except ValueError:
-                continue
+    recs = list(transcript_records(path))
     start = 0
     for i, rec in enumerate(recs):
-        if isinstance(rec, dict) and is_human_turn(rec):
+        if is_human_turn(rec):
             start = i
     found = set()
     names = {}
     for rec in recs[start:]:
-        if not isinstance(rec, dict) or rec.get("isSidechain"):
+        if rec.get("isSidechain"):
             continue
         for b in blocks(rec):
             if b.get("type") == "tool_use":

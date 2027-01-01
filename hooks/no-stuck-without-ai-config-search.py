@@ -142,18 +142,10 @@ def is_outside_search(block: dict) -> bool:
 
 
 def searched_since_last_user(transcript_path: str, is_search) -> bool:
+    from transcript import transcript_records  # ai-config#5307
     from transcript_meta import is_real_user_turn
 
-    entries = []
-    with open(transcript_path, encoding="utf-8") as handle:
-        for line in handle:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                entries.append(json.loads(line))
-            except ValueError:
-                continue
+    entries = list(transcript_records(transcript_path))
     last_user = max((i for i, e in enumerate(entries) if is_real_user_turn(e)), default=-1)
     for entry in entries[last_user + 1:]:
         content = (entry.get("message") or {}).get("content")

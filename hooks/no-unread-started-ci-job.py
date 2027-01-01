@@ -36,6 +36,7 @@ _LIB = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "scripts"
 if os.path.isdir(_LIB):
     sys.path.insert(0, os.path.realpath(_LIB))
 from agent_notice import stop_notice  # noqa: E402
+from transcript import transcript_records  # noqa: E402 -- ai-config#5307
 from transcript_meta import opens_stop_turn  # noqa: E402
 
 START_TOOLS = ("actions_run_trigger",)
@@ -68,20 +69,15 @@ def classify(block):
 
 def unread_start(path):
     events = []
-    with open(path, encoding="utf-8", errors="replace") as stream:
-        for line in stream:
-            try:
-                record = json.loads(line)
-            except ValueError:
-                continue
-            if opens_stop_turn(record):
-                events = []
-                continue
-            for block in blocks(record):
-                if block.get("type") == "tool_use":
-                    kind = classify(block)
-                    if kind:
-                        events.append(kind)
+    for record in transcript_records(path):
+        if opens_stop_turn(record):
+            events = []
+            continue
+        for block in blocks(record):
+            if block.get("type") == "tool_use":
+                kind = classify(block)
+                if kind:
+                    events.append(kind)
     last_start = max((i for i, kind in enumerate(events) if kind == "start"), default=None)
     return last_start is not None and "read" not in events[last_start + 1:]
 

@@ -46,6 +46,7 @@ _AGENT_NOTICE_LIB = os.path.join(
 if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
+from transcript import transcript_records  # noqa: E402 -- ai-config#5307
 
 # A reply sentence about a book that could not be had. The generic word needs
 # its own boundaries, or "MacBook" and "notebook" count as books (ai-config#7664).
@@ -94,31 +95,26 @@ def read_transcript(path):
     saw_reply_tool = False
     calls = []
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                try:
-                    m = json.loads(line)
-                except Exception:
+        for m in transcript_records(path):
+            if not (m.get("type") == "assistant" or m.get("role") == "assistant"):
+                continue
+            blocks = _blocks(m)
+            txt = "".join(
+                b.get("text", "") for b in blocks
+                if isinstance(b, dict) and b.get("type") == "text"
+            )
+            if txt.strip():
+                last_text = txt
+            for b in blocks:
+                if not isinstance(b, dict) or b.get("type") != "tool_use":
                     continue
-                if not (m.get("type") == "assistant" or m.get("role") == "assistant"):
-                    continue
-                blocks = _blocks(m)
-                txt = "".join(
-                    b.get("text", "") for b in blocks
-                    if isinstance(b, dict) and b.get("type") == "text"
-                )
-                if txt.strip():
-                    last_text = txt
-                for b in blocks:
-                    if not isinstance(b, dict) or b.get("type") != "tool_use":
-                        continue
-                    if REPLY_TOOL_RX.search(b.get("name") or ""):
-                        saw_reply_tool = True
-                        payload = _reply_payload(b)
-                        if payload.strip():
-                            last_reply = payload
-                    else:
-                        calls.append(json.dumps(b.get("input") or {}))
+                if REPLY_TOOL_RX.search(b.get("name") or ""):
+                    saw_reply_tool = True
+                    payload = _reply_payload(b)
+                    if payload.strip():
+                        last_reply = payload
+                else:
+                    calls.append(json.dumps(b.get("input") or {}))
     except Exception:
         return "", ""
     return (last_reply if saw_reply_tool else last_text), "\n".join(calls)

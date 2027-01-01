@@ -23,6 +23,7 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 from agent_notice import stop_notice  # noqa: E402
 from sibling import load_sibling  # noqa: E402
+from transcript import transcript_records  # noqa: E402 -- ai-config#5307
 
 
 def _sibling():
@@ -95,28 +96,23 @@ def turn_installs(path):
     """Install commands the agent ran since the last real user prompt."""
     found = []
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                try:
-                    m = json.loads(line)
-                except Exception:
-                    continue
-                content = (m.get("message") or {}).get("content") or m.get("content")
-                if m.get("type") == "user" or m.get("role") == "user":
-                    is_result = isinstance(content, list) and any(
-                        isinstance(b, dict) and b.get("type") == "tool_result"
-                        for b in content)
-                    if not is_result:
-                        found = []
-                    continue
-                if not isinstance(content, list):
-                    continue
-                for b in content:
-                    if (isinstance(b, dict) and b.get("type") == "tool_use"
-                            and b.get("name") == "Bash"):
-                        cmd = (b.get("input") or {}).get("command") or ""
-                        if INSTALL.search(cmd):
-                            found.append(cmd.strip().splitlines()[0][:100])
+        for m in transcript_records(path):
+            content = (m.get("message") or {}).get("content") or m.get("content")
+            if m.get("type") == "user" or m.get("role") == "user":
+                is_result = isinstance(content, list) and any(
+                    isinstance(b, dict) and b.get("type") == "tool_result"
+                    for b in content)
+                if not is_result:
+                    found = []
+                continue
+            if not isinstance(content, list):
+                continue
+            for b in content:
+                if (isinstance(b, dict) and b.get("type") == "tool_use"
+                        and b.get("name") == "Bash"):
+                    cmd = (b.get("input") or {}).get("command") or ""
+                    if INSTALL.search(cmd):
+                        found.append(cmd.strip().splitlines()[0][:100])
     except Exception:
         return []
     return found

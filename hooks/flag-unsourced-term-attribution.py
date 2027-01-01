@@ -86,6 +86,7 @@ _AGENT_NOTICE_LIB = os.path.join(
 if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import context_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
+from transcript import transcript_records  # noqa: E402 -- ai-config#5307
 
 # A term word bound to a year. `\s+` rather than `[ ]` so a line-wrapped
 # "Autumn\n2008" still matches; semantic line breaks put one there often.
@@ -141,21 +142,14 @@ def _transcript_text(path: str) -> str:
         return ""
     out = []
     try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            for line in fh:
-                if "command" not in line:
+        for rec in transcript_records(path):
+            msg = rec.get("message") or {}
+            for block in msg.get("content") or []:
+                if not isinstance(block, dict):
                     continue
-                try:
-                    rec = json.loads(line)
-                except Exception:
-                    continue
-                msg = rec.get("message") or {}
-                for block in msg.get("content") or []:
-                    if not isinstance(block, dict):
-                        continue
-                    ti = block.get("input") or {}
-                    if isinstance(ti, dict) and ti.get("command"):
-                        out.append(str(ti["command"]))
+                ti = block.get("input") or {}
+                if isinstance(ti, dict) and ti.get("command"):
+                    out.append(str(ti["command"]))
     except Exception:
         return ""
     return "\n".join(out)

@@ -70,6 +70,8 @@ check("gh pr checks after the rerun is fine",
 check("a read before the rerun does not count", [prompt(), READ, RERUN, result()], True)
 check("a rerun in an earlier turn is not this turn's", [prompt(), RERUN, result(), prompt("next")], False)
 check("no job started is silent", [prompt(), READ], False)
+check("a prompt that a compaction wrote a second time opens no turn (ai-config#4390)",
+      [dict(prompt(), uuid="a"), RERUN, result(), dict(prompt(), uuid="a")], True)
 check("stop_hook_active never blocks again", [prompt(), RERUN, result()], False, active=True)
 
 

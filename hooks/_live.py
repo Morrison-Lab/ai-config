@@ -19,10 +19,6 @@ any session uses it. A logic error on `main` is caught by neither. A hook that
 `main` no longer has also runs from here, and so do the ones in LOADED_ONLY.
 AI_CONFIG_SESSION_ROOT tells the hook which copy the session loaded.
 
-When a hook refuses a project post, `scripts/lib/join_refusals.py` adds what the
-other hooks on that post refuse, since the session is shown one refusal per call
-(ai-config#6839).
-
 In a GitHub Actions run it skips the hooks that `scripts/lib/ci_run.py` names,
 since the agent's answers to them would be posted (ai-config#7907), and a few
 more in gha's review job (ai-config#7913).
@@ -35,13 +31,11 @@ import json
 import os
 import re
 import sys
-import time
 import types
 
 # The first names files for the session to read later, and an old snapshot is
 # deleted. The second starts each of its hooks through this file.
 LOADED_ONLY = {"inject-core-rules.py", "forward-renamed-github-mcp.py"}
-A_POST = re.compile(rb'"tool_name"\s*:\s*"mcp__hearthbot__')
 A_STOP = re.compile(rb'"hook_event_name"\s*:\s*"Stop"')
 HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -101,24 +95,14 @@ def capture():
 
 
 def main():
-    started = time.monotonic()
-    payload, env, stdout = sys.stdin.buffer.read(), dict(os.environ), sys.stdout
+    payload = sys.stdin.buffer.read()
     if A_STOP.search(payload) and quiet_while_paused(payload):
         return
     if os.environ.get("GITHUB_ACTIONS") and quiet_in_ci(payload):
         return
     # As a direct start under `-X utf8` decodes it.
     sys.stdin = io.TextIOWrapper(io.BytesIO(payload), encoding="utf-8", errors="surrogateescape")
-    if "AI_CONFIG_JOINING_REFUSALS" in env or not A_POST.search(payload):
-        start(payload)
-        return
-    held = capture()
-    try:
-        start(payload)
-    finally:
-        stdout.buffer.write(with_other_refusals(payload, held.getvalue(), env, started))
-        stdout.flush()
-        sys.stdout = stdout  # last: the buffer closes with the stream it belongs to
+    start(payload)
 
 
 def quiet_while_paused(payload):
@@ -145,19 +129,6 @@ def quiet_in_ci(payload):
         return False
     finally:
         sys.path.pop(0)
-
-
-def with_other_refusals(payload, answer, env, started):
-    """ANSWER, with the other hooks' refusals of the same post when it is one."""
-    if b'"deny"' not in answer:
-        return answer
-    try:
-        sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
-        from join_refusals import joined
-        return joined(ROOT, os.path.basename(sys.argv[0]), payload, answer, env, started)
-    except Exception as exc:  # this hook's own refusal still stands
-        print(f"_live: other refusals not added ({type(exc).__name__}: {exc})", file=sys.stderr)
-        return answer
 
 
 def start(payload):

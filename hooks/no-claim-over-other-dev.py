@@ -23,6 +23,8 @@ Matches a claim comment, the observable start of work under `claim-pr`:
   * Bash `gh issue comment <N>` / `gh pr comment <N>` (an optional
     `-R/--repo owner/repo`; otherwise the checkout's `origin`), whose body
     is a `claim-pr` claim (below);
+  * Bash `gh api .../issues/<N>/comments` that posts such a body, the form
+    cloud sessions use (`scripts/lib/api_comment_post.py`, ai-config#7949);
   * `mcp__github__add_issue_comment` with such a body.
 
 It reads the target from the forge and DENIES when another developer holds
@@ -40,7 +42,8 @@ when:
   * a comment of theirs in the last CLAIM_DAYS days says they are taking it,
     with no later comment of theirs releasing it.
 
-What counts as a claim differs by author. The agent's own body needs
+What counts as a claim differs by author. The agent's own body opens as a
+claim ("Claimed: working on this now", `is_opening_claim`), or it holds
 `claim-pr`'s invariant: a working-on clause whose subject is absent, "I", or
 the agent named in capitalized words with an optional session label ("Claude
 Code CLI (local session) is working on this", not "Thanks for working on
@@ -70,7 +73,7 @@ since it may not be a claim.
 
 It does not see a person who is working without saying so on the forge (an
 unpushed branch, a chat message). It does not read GitLab. These pass
-silently: `gh api .../issues/<N>/comments` POSTs, the URL form of
+silently: a `gh api` POST whose issue number is a variable, the URL form of
 `gh issue comment`, `gh pr comment` with no number (the current branch's PR),
 `command gh`, `env VAR=1 gh`, `timeout 30 gh`, `xargs gh`, `bash -c '...'`
 or an absolute path to `gh`, a `gh ... comment` wrapped in `$(...)` or in a
@@ -148,7 +151,7 @@ def claim_parser():
 
 # The comment-text judgments: what claims an item and what releases it.
 from claim_text import (  # noqa: E402
-    is_claim_text, is_person_claim, is_release, own_words)
+    is_opening_claim, is_person_claim, is_release, own_words)
 
 OVERRIDE = "ALLOW_CLAIM_OVER_OTHER_DEV"
 BASH_TOOL_NAMES = ("Bash", "bash", "run_command", "execute_command",
@@ -577,6 +580,16 @@ def cat_heredocs(command):
             else m["text"] for m in CAT_HEREDOC.finditer(command)]
 
 
+def api_targets(command, cwd):
+    """The same triples for each comment posted through `gh api`."""
+    from api_comment_post import HINT, api_comment_posts
+    if not HINT.search(command):
+        return []
+    return [(target or origin_repo(cwd), number, body)
+            for argv, target, number, body in api_comment_posts(command, cwd)
+            if f"{OVERRIDE}=1" not in argv]
+
+
 def mcp_targets(ti):
     number = str(ti.get("issue_number") or ti.get("issueNumber") or "")
     if ti.get("owner") and ti.get("repo") and number.isdigit():
@@ -592,18 +605,20 @@ def collect_targets(payload):
     if tool in MCP_COMMENT_TOOLS:
         return mcp_targets(ti)
     command = ti.get("command") if tool in BASH_TOOL_NAMES else None
-    if not isinstance(command, str) or not RX_ANY_COMMENT.search(command):
+    if not isinstance(command, str) or OVERRIDE_EXPORT.search(command):
         return None
-    if OVERRIDE_EXPORT.search(command):
-        return None
-    if claim_parser() is None:
-        raise RuntimeError("the sibling claim parser could not be loaded")
-    return list(bash_targets(command, payload.get("cwd") or os.getcwd()))
+    cwd = payload.get("cwd") or os.getcwd()
+    found = api_targets(command, cwd)
+    if RX_ANY_COMMENT.search(command):
+        if claim_parser() is None:
+            raise RuntimeError("the sibling claim parser could not be loaded")
+        found += bash_targets(command, cwd)
+    return found
 
 
 def judge(target, number, body, me_cache):
     """('deny'|'warn'|'error'|None, text) for one comment post."""
-    if body is not None and not is_claim_text(own_words(body)):
+    if body is not None and not is_opening_claim(own_words(body)):
         return None, ""
     if target is None:
         return "error", f"cannot tell which repository #{number} is in"

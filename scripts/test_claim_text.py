@@ -17,7 +17,7 @@ LIB = sys.argv[1] if len(sys.argv) > 1 else str(
     Path(__file__).resolve().parent / "lib")
 sys.path.insert(0, LIB)
 from claim_text import (  # noqa: E402
-    is_claim_text, is_person_claim, is_release, own_words)
+    is_claim_text, is_opening_claim, is_person_claim, is_release, own_words)
 
 passed = 0
 failed = 0
@@ -209,6 +209,38 @@ for text in ("Thanks, looks good.", "Can we hold off on this until v2?",
              "Alice is working on it --- please hold off on merging "
              "until the review comment lands."):
     check(f"own coordination is no claim: {text[:40]}", not own_claim(text))
+
+# How sessions open a claim with no hold-off request, copied from ai-config,
+# gha and psw issues of 2026-12-30 and 2026-12-31 (ai-config#7949).
+for text in ("Claimed: working on this now.",
+             "Claimed. I am working on this now: stop at once.",
+             "Claimed for the last group only, \"Callers that read `None`\".",
+             "Claiming this issue; a pull request will follow.",
+             "Claiming the next slice of this issue: correct a wrong value.",
+             "Taking this one.",
+             "Taking this for six of the eight packages: rpt, gdl.",
+             "I am taking this, one pull request for each package.",
+             "I'm working on this issue now, one pull request per package.",
+             "Working on this in a Claude project thread.",
+             "Working on step 1, the `qwt` pull request.",
+             "Starting on this issue: a new rule.",
+             "Claude Code is working on step 2 now, with a likely cause.",
+             "**Claimed:** working on this now.",
+             "Intro line.\n\nPaws off until I'm done."):
+    check(f"opens as a claim: {text[:40]}", is_opening_claim(text))
+
+for text in (None, "", "Claimed by Alice on Tuesday.",
+             "Claiming that the check passes would be wrong.",
+             "Working on this showed a second bug.",
+             "Working on this?",
+             "Taking this to Ezra for a decision.",
+             "Alice is working on this.",
+             "Claude Code confirms Alice is working on this.",
+             "Releasing my claim: the other pull request does the work.",
+             "I release my claim on this issue.",
+             "**Correction: I am not taking this part.**",
+             "The fix is merged.\n\nWorking on this now is someone else."):
+    check(f"does not open as a claim: {str(text)[:40]}", not is_opening_claim(text))
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

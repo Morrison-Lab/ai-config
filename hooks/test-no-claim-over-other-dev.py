@@ -136,6 +136,33 @@ def run(name, payload, expect, *, issue=None, timeline=(), comments=(),
 
 
 def main():
+    # `gh api`, the form cloud sessions use (ai-config#7949).
+    api = f"gh api {BASE}/comments "
+    alice = item(assignees=["alice"])
+    run("gh api, readable body", bash(api + "-f body='Claimed: working on this now.'"),
+        "deny", issue=alice, needle="assigned to alice")
+    run("gh api, body file", bash(api + "-F body=@claim.md --jq .html_url"), "deny",
+        issue=alice, files={"claim.md": "Claimed: working on this now.\n"})
+    run("gh api, JSON input", bash(api + "-X POST --input in.json"), "deny", issue=alice,
+        files={"in.json": json.dumps({"body": "Taking this one."})})
+    run("gh api, placeholder repository",
+        bash("gh api repos/{owner}/{repo}/issues/5/comments -f body='Taking this one.'"),
+        "deny", issue=alice, origin="https://github.com/Morrison-Lab/test-repo.git")
+    run("gh api, after another command", bash("ls && " + api + "-f body='Taking this one.'"),
+        "deny", issue=alice)
+    run("gh api, body built at run time", bash(api + '-f body="$(cat x)"'), "ctx", issue=alice)
+    run("gh api, a literal @file under -f", bash(api + "-f body=@claim.md"), None,
+        issue=alice, files={"claim.md": "Claimed: working on this now.\n"})
+    run("gh api, no claim", bash(api + "-f body='The fix is merged.'"), None, issue=alice)
+    run("gh api, nobody holds it", bash(api + "-f body='Taking this one.'"), None)
+    run("gh api, a read", bash(api + "--jq length"), None, issue=alice)
+    run("gh api, a GET with fields", bash(api + "-X GET -f body='Taking this one.'"), None,
+        issue=alice)
+    run("gh api, quoted in another command",
+        bash(f"echo \"{api}-f body='Taking this one.'\""), None, issue=alice)
+    run("gh api, override in the prefix",
+        bash("ALLOW_CLAIM_OVER_OTHER_DEV=1 " + api + "-f body='Taking this one.'"), None,
+        issue=alice)
     # Denials: each signal of another developer.
     run("assigned to another dev", gh_claim(), "deny",
         issue=item(assignees=["alice"]), needle="assigned to alice")

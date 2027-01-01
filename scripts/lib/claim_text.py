@@ -7,6 +7,7 @@ a follow-up PR as `hooks/no-claim-over-other-dev.py`. It decides:
   clause plus a hold-off request;
 - whether another developer's comment does: a first-person "I'll take
   this", or another agent's claim that names its session;
+- whether a comment opens as a claim, with or without a hold-off request;
 - whether a later comment releases a claim.
 
 The comments above each pattern state its rules; the cases are in
@@ -82,6 +83,21 @@ CLAUSE_SPLIT = re.compile(r"[,;:()]|\s-{2,3}\s|\s-\s|\s*[\u2013\u2014]\s*")
 # A conditional sentence ("If nobody else does, I'll take this") is an offer.
 CONDITIONAL = re.compile(r"^(?:if|once(?!\s+(?:again|more))|when|unless)\b",
                          re.I)
+# How agent sessions open a claim in practice: "Claimed: working on this now",
+# "Claiming this issue; one pull request to follow", "Taking this one". Of the
+# newest 1,500 comments in ai-config, gha and psw on 2026-12-31, `is_claim_text`
+# read 8 as claims and this pattern 120, none of them a release (ai-config#7949).
+# Only the start of the comment counts, and the object must end the phrase, so
+# "Working on this showed a second bug" and "Claimed by Alice" are not claims.
+# The name in _SELF stays case-sensitive, as OWN_SUBJECT's comment says.
+OPENING_CLAIM = re.compile(
+    r"^\W*(?:(?i:claimed)(?=\s*[:.,;]|\s+(?:for|in|from|on)\b|\s*$)"
+    r"|(?i:I['\u2019]ll claim|I will claim|claiming)\s+(?!(?:that|to)\b)"
+    r"|(?:(?:" + _SELF + r")\s+)?(?i:(?:(?:still|now)\s+)?"
+    r"(?:working on|taking|starting on|picking up|grabbing)\s+"
+    r"(?:this|it|(?:step|part|item)\s+\d+)(?:\s+(?:one|issue|now|today))*"
+    r"(?=\s*(?:$|[.,:;(\u2013\u2014]|-{2,3})"
+    r"|\s+(?:in|on|from|for|with|together|next)\b)))")
 # A release must be the person's own: "I'm releasing this", "unclaiming".
 # Read through claiming_sentences, so a question or a negated release ("I'm
 # not unclaiming this") releases nothing.
@@ -152,6 +168,11 @@ def is_claim_text(body, subjects=OWN_SUBJECT):
     return (claiming_sentences(body, OWN_DONE)
             or (own_working(body, subjects)
                 and claiming_sentences(body, OWN_HOLD_OFF)))
+
+
+def is_opening_claim(body):
+    """An agent comment that claims the item, in `claim-pr`'s words or its own."""
+    return bool(OPENING_CLAIM.match(body or "")) or is_claim_text(body)
 
 
 def is_person_claim(body):

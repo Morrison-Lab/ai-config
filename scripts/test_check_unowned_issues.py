@@ -183,7 +183,9 @@ CLAIM_PR = ("Working on this --- please hold off until I'm done.\n\n"
             "_Posted by Claude Code (AI agent) --- not written by a human._")
 for body in ["Owner: alice", "Owner: @alice", "owner:bob", "Claimed by X", "**Claimed by** X",
              "Reproduced.\nClaimed by X", "Working on this.", "I'll take this one.", "I'll claim this.", CLAIM_PR,
-             "Claiming #5704 and #5503: fixing both", "Claiming [ai-config#6719](https://x.test/6719) now"]:
+             "Claiming #5704 and #5503: fixing both", "Claiming [ai-config#6719](https://x.test/6719) now",
+             "Claimed: working on this now.", "Claiming this issue; a pull request will follow.",
+             "Claude Code is working on this issue in a project thread."]:
     check(f"claim recognized: {body!r}",
           cui.find_unowned([issue(10, ["P1"], comments=[body])], NOW) == [])
 for bodies in [["No one is working on this yet."], ["Nobody has claimed this."],

@@ -35,8 +35,8 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
   `scripts/check-hook-test-argv.py` fails a test whose fakes all ignore their arguments ([#2458](https://github.com/Morrison-Lab/ai-config/issues/2458)).
 - **Do:** make a fake that replaces a function, such as `run_gh`, record the `timeout` it gets and obey each option, and assert both.
   Then remove each time limit and each option from the hook in turn, and see a test fail.
-  The fake in [#8004](https://github.com/Morrison-Lab/ai-config/pull/8004) accepted `timeout` and `binary` and used neither,
-  so its tests passed with the merge guard's time limits removed, and that cost two review rounds (2027-01-01).
+  The first fake in [#8004](https://github.com/Morrison-Lab/ai-config/pull/8004) ignored `timeout`, and returned the archive's bytes whatever `binary` was.
+  So its tests passed with the archive read's time limits removed, and that cost two review rounds (2027-01-01).
 - **Do:** pass `ignore=shutil.ignore_patterns("__pycache__")` to every `shutil.copytree` in a test or script.
   The suites run in parallel, and a copy fails when another process renames a `.pyc` file under it ([#7865](https://github.com/Morrison-Lab/ai-config/issues/7865)).
   `scripts/check-copytree-pycache.py` fails a call without it.

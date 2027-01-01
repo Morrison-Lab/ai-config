@@ -64,8 +64,8 @@ def read_answer(script, code, stdout, stderr, event="PreToolUse"):
 def not_run(event, why):
     """The answer in place of one from a hook that did not get to run, for the reason WHY."""
     if guards(event):
-        return {"decision": "block", "reason": f"{why}. Try the call again."}
-    return {"failed": why}
+        return {"decision": "block", "reason": f"{why}. Try the call again.", "not_run": True}
+    return {"failed": why, "not_run": True}
 
 
 def cut_short(script, event="PreToolUse"):
@@ -106,6 +106,12 @@ def run_hook(hook, root, text, cwd, deadline, started, event="PreToolUse"):
     return read_answer(script, proc.returncode, stdout, stderr, event)
 
 
+def timed(run, *args):
+    """The answer of RUN(*ARGS), with the time it took."""
+    began = time.monotonic()
+    return {**run(*args), "took_ms": (time.monotonic() - began) * 1000}
+
+
 def run_hooks(hooks, root, text, cwd, deadline, event="PreToolUse"):
     """The answers of HOOKS, in order, by the time.monotonic() DEADLINE.
 
@@ -125,7 +131,7 @@ def run_hooks(hooks, root, text, cwd, deadline, event="PreToolUse"):
     signal.signal(signal.SIGTERM, end)
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=min(len(hooks), PROCESSES_AT_ONCE))
     try:
-        runs = [pool.submit(run_hook, hook, root, text, cwd, deadline, started, event) for hook in hooks]
+        runs = [pool.submit(timed, run_hook, hook, root, text, cwd, deadline, started, event) for hook in hooks]
         done, _ = concurrent.futures.wait(runs, timeout=max(0, deadline - time.monotonic()) + LAST_WAIT_S)
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
@@ -150,16 +156,22 @@ def fit(notes):
                        for note in notes)[:FIELD_CAP - 1]
 
 
+def answer_parts(answer):
+    """(the inner part, the decision) of a hook's ANSWER. Another decision than RANK's is None."""
+    inner = answer.get("hookSpecificOutput")
+    inner = inner if isinstance(inner, dict) else {}
+    said = inner.get("permissionDecision") or answer.get("decision")
+    said = "deny" if said == "block" else said
+    return inner, said if isinstance(said, str) and said in RANK else None
+
+
 def combine(event, answers, allow=False):
     """One hook answer from many: the strictest decision, with every note joined."""
     decision, reasons, notes, messages, failed = None, {}, [], [], []
     merged = {}
     for answer in answers:
-        inner = answer.get("hookSpecificOutput")
-        inner = inner if isinstance(inner, dict) else {}
-        said = inner.get("permissionDecision") or answer.get("decision")
-        said = "deny" if said == "block" else said
-        if said in RANK and (allow or said != "allow"):
+        inner, said = answer_parts(answer)
+        if said and (allow or said != "allow"):
             reason = inner.get("permissionDecisionReason") or answer.get("reason")
             if reason:
                 reasons.setdefault(said, []).append(str(reason))

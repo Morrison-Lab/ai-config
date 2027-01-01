@@ -14,6 +14,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # As when a Claude Code session starts Codex: the adapter must not pass this on (ai-config#5811).
 os.environ["CLAUDE_CODE_ENTRYPOINT"] = "cli"
+# The hooks this starts must not write to this account's own records (ai-config#5307).
+RECORDS = tempfile.TemporaryDirectory()
+os.environ.update(AI_CONFIG_LEDGER_DIR=RECORDS.name, AI_CONFIG_HOOK_LOG=f"{RECORDS.name}/hook-log.jsonl")
 ADAPTER = ROOT / "plugins/ai-config/codex-hook-adapter.py"
 spec = importlib.util.spec_from_file_location("codex_hook_adapter", ADAPTER)
 assert spec and spec.loader

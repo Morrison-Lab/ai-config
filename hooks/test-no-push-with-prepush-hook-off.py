@@ -76,6 +76,10 @@ expect("the override covers only its own push",
 expect("an override of 0 does not count", run("ALLOW_PREPUSH_HOOK_OFF=0 git push", off), True)
 expect("an untracked hook is not the repository's", run("git push", make_repo(tracked=False)), False)
 expect("a missing directory fails open", run("git -C /no/such/dir push", off), False)
+# The session's checkout must not answer for a push from another one (ai-config#5340).
+expect("a `cd` to a variable fails open", run(f'D={plain}; cd "$D" && git push', off), False)
+expect("a `cd` to the session's own top level is checked",
+       run('cd "$(git rev-parse --show-toplevel)" && git push', off), True, off)
 expect("--git-dir fails open", run(f"git --git-dir={off}/.git push", plain), False)
 
 on = make_repo()

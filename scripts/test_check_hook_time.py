@@ -26,6 +26,15 @@ subprocess.run([sys.executable, "-c", "import time\\nwhile time.process_time() <
 """
 
 
+class Elsewhere(unittest.TestCase):
+    def test_it_loads_and_skips_on_windows(self):
+        with mock.patch.dict(sys.modules, {"resource": None}), mock.patch.object(sys, "platform", "win32"), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            spec.loader.exec_module(check)
+            self.assertEqual(check.main(), 0)
+        self.assertIn("skipped", out.getvalue())
+
+
 @unittest.skipUnless(sys.platform == "linux", "the check skips elsewhere")
 class HookTime(unittest.TestCase):
     def run_check(self, runner, budget=10):
@@ -82,12 +91,6 @@ class HookTime(unittest.TestCase):
     def test_both_kinds_of_call_have_a_budget(self):
         self.assertEqual([event for event, _, _ in check.BUDGETS], ["PreToolUse", "Stop"])
         self.assertEqual(check.BUDGETS[0][1]["tool_name"], "Bash")
-
-    def test_it_skips_where_hooks_are_started_one_by_one(self):
-        with mock.patch.object(check.sys, "platform", "darwin"):
-            code, out = self.run_check("import sys\nsys.exit('broken')\n")
-        self.assertEqual(code, 0, out)
-        self.assertIn("skipped", out)
 
 
 if __name__ == "__main__":

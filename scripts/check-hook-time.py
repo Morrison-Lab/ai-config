@@ -30,7 +30,6 @@ the last run, since a broken hook is quick.
 """
 import json
 import os
-import resource
 import statistics
 import subprocess
 import sys
@@ -49,6 +48,7 @@ BUDGETS = (
 
 def processor_time(run):
     """The seconds of processor time used by the programs that RUN starts and waits for."""
+    import resource  # Windows has no such module, and the check skips there.
     before = resource.getrusage(resource.RUSAGE_CHILDREN)
     run()
     after = resource.getrusage(resource.RUSAGE_CHILDREN)

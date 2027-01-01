@@ -117,6 +117,11 @@ Run at least the ones that match the edit, per each check’s `README` or `actio
 NLB_GLOBS='*.qmd' NLB_BASE_REF=origin/main python3 <gha-checkout>/check-new-line-breaks/check-new-line-breaks.py
 ```
 
+Use a `<gha-checkout>` at the tag that the site’s workflow pins, such as `v3`, fetched again just before the run. On 2026-12-31 a checkout older than `v3` rejected an input that `v3` accepts, and the same check passed from `v3` ([psc#315](https://github.com/Morrison-Lab/psc/pull/315)).
+
+- **Do:** when a local check rejects an input or a setting, fetch the pinned tag and rerun before you change the site.
+- **Don’t:** read a failure from an older checkout as a fault in the site’s settings.
+
 Commit before you run them, since a check that compares two commits, such as `check-removed-content`, cannot see uncommitted text. `hooks/no-push-with-failing-notes-checks.py` runs the checks that the repository’s workflows call before each push: the ones with a workflow of their own, and gha’s whole `content-checks.yml` bundle with the settings in `.github/content-checks.yml` ([ai-config#4760](https://github.com/Morrison-Lab/ai-config/issues/4760)).
 
 - **Do:** fix every finding it refuses the push for, then commit and push once.

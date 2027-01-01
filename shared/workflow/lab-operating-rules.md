@@ -133,16 +133,21 @@ The rest are prose because no condition in the transcript can decide them.
 
 A running, queued or cancelled check is never a step for a person
 ([ai-config#7988](https://github.com/Morrison-Lab/ai-config/issues/7988)).
-A session that waits on CI under a merge grant keeps the wait itself:
+A session that waits on CI under a merge grant keeps the wait itself,
+as the "Never make Ezra the trigger" bullet under Remote Control requires:
 
 - Read each job's state, and compare its age with recent run times of the same workflow and with that workflow's `timeout-minutes`.
-- Restart a run that timed out, or that was cancelled with no newer run in its place, within the [attempt limit](persistent-pr-loop.md#cap-every-unattended-loop-when-you-arm-it).
-- Arm another `send_later` while a check is pending.
-  A pending check is a reason to check in again that the tool's warning against endless check-ins allows.
-  After the no-change limit, check less often.
-- Merge when the PR is [fully clean](fully-clean.md), under the grant already given.
+- Restart a run on the PR's current head that timed out, or that was cancelled by accident with no newer run in its place.
+  [`cancel-superseded`](../../skills/cancel-superseded/SKILL.md) says which cancelled runs to leave alone.
+- Keep a wake armed under the [loop limits](persistent-pr-loop.md#cap-every-unattended-loop-when-you-arm-it),
+  or rely on Auto-fix where that file says to.
+  `send_later` warns against endless check-ins, and a pending check is still a good reason for another one.
+- Merge once the PR is [fully clean](fully-clean.md), under the grant already given,
+  or hand it to the project's runner thread where that thread owns merges.
 
-Only a decision, or a refusal by a guard, goes to the person, with the exact refusal quoted.
+A pending check alone sends nothing to the person to do.
+Reports that other rules require, such as a loop reaching its limit, still go to them,
+as do decisions and guard refusals, with the exact refusal quoted.
 
 On 2027-01-01 a cloud thread on lds#4507 scheduled a check-in marked "last attempt",
 then asked Ezra to press the merge button once the preview build finished, while Ezra was away.

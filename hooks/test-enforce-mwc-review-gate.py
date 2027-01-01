@@ -205,16 +205,19 @@ def mwr_transcript(tmp, steps):
 
 MAIN_BASE = "b" * 40
 DECOY_BASE = "d" * 40
+DEFAULT_TIP = "9" * 40
 
 
 def live_gh(head=HEAD, base=MAIN_BASE, reviews=None, compare=None, fail=(), workflow="",
-            truncated=False):
+            truncated=False, base_ref="main", default="main", default_workflow=""):
     """A `run_gh` stand-in for the gate's merge-time mwr reads (round 7).
 
     `compare` maps a base sha to the changed files of
     `compare/<base>...<head>`, as (filename, previous_filename) pairs. A path
     containing any string in `fail` answers non-zero. `workflow` is the text of
-    the base's only workflow file, and `truncated` cuts its file list short.
+    the base's only workflow file, and `truncated` cuts its file list short. A
+    PR whose `base_ref` is not `default` is also compared with that branch's
+    tip, DEFAULT_TIP, whose only workflow file holds `default_workflow`.
     """
     reviews = [] if reviews is None else reviews
     compare = {MAIN_BASE: [("src/a.py", None)], DECOY_BASE: [("src/a.py", None)]} \
@@ -225,7 +228,8 @@ def live_gh(head=HEAD, base=MAIN_BASE, reviews=None, compare=None, fail=(), work
         if any(f in path for f in fail):
             return SimpleNamespace(returncode=1, stdout="", stderr="HTTP 502")
         if path.endswith("/pulls/123"):
-            body = {"head": {"sha": head}, "base": {"sha": base, "ref": "main"}}
+            body = {"head": {"sha": head}, "base": {
+                "sha": base, "ref": base_ref, "repo": {"default_branch": default}}}
         elif "/pulls/123/reviews" in path:
             body = reviews
         elif "/compare/" in path:
@@ -235,6 +239,13 @@ def live_gh(head=HEAD, base=MAIN_BASE, reviews=None, compare=None, fail=(), work
                 return SimpleNamespace(returncode=1, stdout="", stderr="HTTP 404")
             body = {"files": [dict({"filename": n}, **({"previous_filename": p} if p else {}))
                               for n, p in compare[left]]}
+        elif path.endswith(f"/branches/{default}"):
+            body = {"commit": {"sha": DEFAULT_TIP}}
+        elif path.endswith(f"/git/trees/{DEFAULT_TIP}?recursive=1"):
+            body = {"truncated": False, "tree": [
+                {"type": "blob", "path": ".github/workflows/ci.yml", "sha": "8" * 40}]}
+        elif path.endswith("/git/blobs/" + "8" * 40):
+            body = {"content": base64.b64encode(default_workflow.encode()).decode()}
         elif path.endswith(f"/git/trees/{base}?recursive=1"):
             body = {"truncated": truncated, "tree": [
                 {"type": "blob", "path": ".github/workflows/ci.yml", "sha": "e" * 40},
@@ -520,7 +531,52 @@ def mwr_live_checks(ready):
           mwr_decision([("user", "mwc"), ("checker", "")], clean_pr_state(),
                        live=live_gh(fail=("/",))) == "allow")
     ci_script_checks(grant, ready)
+    retarget_checks(grant, ready)
     ordinary_allow_checks(grant, ready)
+
+
+def retarget_checks(grant, ready):
+    """A PR whose base is not the default branch is checked against both, since
+    its base can be changed between this read and the merge (ai-config#5983)."""
+    plain = [("src/a.py", None)]
+
+    def decision(on_default, **kw):
+        return mwr_decision([grant, ready], not_clean_pr_state(), live=live_gh(
+            base=DECOY_BASE, base_ref="decoy",
+            compare={DECOY_BASE: plain, **on_default}, **kw))
+
+    check("mwr retarget: nothing under .github/ against either branch allows (control)",
+          decision({DEFAULT_TIP: plain}) == "allow")
+    check("mwr retarget: a .github/ change that only the default branch lacks denies",
+          decision({DEFAULT_TIP: plain + [(".github/workflows/ci.yml", None)]}) == "deny")
+    check("mwr retarget: the root AGENTS.md changed against the default branch denies",
+          decision({DEFAULT_TIP: plain + [("AGENTS.md", None)]}) == "deny")
+    script = {DEFAULT_TIP: plain + [("scripts/check.py", None)]}
+    runs = "jobs:\n  a:\n    steps:\n      - run: python3 scripts/check.py\n"
+    check("mwr retarget: a script that only the default branch's workflows run denies",
+          decision(script, default_workflow=runs) == "deny")
+    check("mwr retarget: a script that only the PR's base runs, unchanged against it, "
+          "allows (control)", decision(script, workflow=runs) == "allow")
+    check("mwr retarget: an unreadable tip of the default branch denies",
+          decision({DEFAULT_TIP: plain}, fail=("/branches/",)) == "deny")
+    check("mwr retarget: an unreadable compare with the default branch denies",
+          decision({}) == "deny")
+    seen = {}
+    serve = live_gh(base=DECOY_BASE, base_ref="decoy",
+                    compare={DECOY_BASE: plain, DEFAULT_TIP: plain})
+
+    def recording(args, cwd, timeout=None):
+        seen[args[1]] = timeout
+        return serve(args, cwd)
+    mwr_decision([grant, ready], not_clean_pr_state(), live=recording)
+    limits = [t for path, t in seen.items() if "/compare/" in path or "/branches/" in path]
+    check("mwr retarget: both compares and the tip read have a time limit",
+          limits == [gate.MWR_WORKFLOW_CALL_SECONDS] * 3)
+    check("mwr retarget: an unknown default branch denies",
+          mwr_decision([grant, ready], not_clean_pr_state(), live=live_gh(default="")) == "deny")
+    check("mwr retarget: a base that is the default branch needs no second compare (control)",
+          mwr_decision([grant, ready], not_clean_pr_state(),
+                       live=live_gh(compare={MAIN_BASE: plain})) == "allow")
 
 
 def ci_script_checks(grant, ready):
@@ -549,13 +605,18 @@ def ci_script_checks(grant, ready):
     with patch.object(gate, "_ci_scripts", side_effect=OSError("missing")):
         check("mwr live: a missing ci_scripts module denies", decision() == "deny")
     live = {"headSha": HEAD, "baseSha": MAIN_BASE, "reviews": [], "files": [["src/a.py"]],
-            "repo": MWR_REPO, "workflows": {}}
+            "repo": MWR_REPO, "workflows": {}, "defaultBranch": None}
     check("mwr live: a complete live record passes (control)",
           gate.mwr_live_problem({"headRefOid": HEAD, "mwrLive": live}) == "")
     for key, value in (("workflows", None), ("workflows", {"a.yml": None}), ("repo", "")):
         check(f"mwr live: {key}={value!r} is a problem",
               "workflow files" in gate.mwr_live_problem(
                   {"headRefOid": HEAD, "mwrLive": dict(live, **{key: value})}))
+    unread = {k: v for k, v in live.items() if k != "defaultBranch"}
+    for desc, record in (("no default-branch record", unread),
+                         ("a malformed one", dict(live, defaultBranch="main"))):
+        check(f"mwr live: {desc} is a problem",
+              "default branch" in gate.mwr_live_problem({"headRefOid": HEAD, "mwrLive": record}))
 
 
 def stale_approved_state():

@@ -193,8 +193,6 @@ def keep_count(event, call, hooks, answers):
 def answer_for(event, payload):
     """The joined answer of every hook listed for EVENT on this call."""
     call = json.loads(payload)
-    # No nested runs: every refusal is joined here (hooks/_live.py).
-    os.environ["AI_CONFIG_JOINING_REFUSALS"] = "1"
     with open(os.path.join(HERE, "run-all.json"), encoding="utf-8") as f:
         groups = json.load(f)["hooks"][event]
     listed = [(group.get("matcher") or "", hook) for group in groups for hook in group["hooks"]]

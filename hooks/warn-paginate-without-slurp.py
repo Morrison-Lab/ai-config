@@ -38,8 +38,16 @@ than the lapse it prevents.
 import json
 import os
 import re
-import shlex
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+try:
+    from shellcmd import is_operator_token, shell_tokens
+except Exception as exc:  # broken install: fail open and say so
+    print(f"warn-paginate-without-slurp: cannot load scripts/lib/shellcmd.py ({exc}); nothing is checked", file=sys.stderr)
+
+    def shell_tokens(_command):
+        return None
 
 # Aggregating filters: those whose value depends on the WHOLE input, so one
 # per page is wrong. Deliberately a closed list -- a filter not named here
@@ -61,23 +69,29 @@ AGGREGATORS = (
     "to_entries",
 )
 AGG_RE = re.compile(
-    r"(?:^|[|\s(\[])(?:" + "|".join(AGGREGATORS) + r")(?:$|[\s|)\].(])"
+    r"(?:^|[|\s(\[])(?:" + "|".join(AGGREGATORS) + r")(?:$|[\s|)\].(;])"
 )
 
 
-def segments(command):
-    """Split a command line on the operators that start a new command."""
-    return re.split(r"(?:&&|\|\||;|\n)", command)
+def pipelines(command):
+    """The words of each pipeline in a command line, its `|` tokens included.
+
+    Parentheses stay too, so the words after a `$(...)` belong to the command
+    that holds it.
+    """
+    found = [[]]
+    for token in shell_tokens(command) or []:
+        if is_operator_token(token) and (";" in token or "&&" in token or "||" in token or token == "&"):
+            found.append([])
+        else:
+            found[-1].append(token)
+    return found
 
 
-def jq_filters(segment):
-    """Yield (filter_text, has_slurp) for each jq invocation in the segment,
+def jq_filters(parts):
+    """Return (filter_text, has_slurp) for each jq invocation in a pipeline's words,
     plus any `gh --jq` filter, which never slurps."""
     out = []
-    try:
-        parts = shlex.split(segment)
-    except ValueError:
-        return out
     i = 0
     while i < len(parts):
         token = parts[i]
@@ -89,7 +103,7 @@ def jq_filters(segment):
             # (ai-config#3557 review).
             rest = []
             for token_after in parts[i + 1:]:
-                if token_after == "|":
+                if is_operator_token(token_after) and "|" in token_after:
                     break
                 rest.append(token_after)
             has_slurp = any(
@@ -111,14 +125,15 @@ def jq_filters(segment):
 
 
 def offending(command):
-    for segment in segments(command):
-        if "gh api" not in segment or "--paginate" not in segment:
+    """The aggregating filter that a paginated `gh api` feeds without a slurp, or None."""
+    for parts in pipelines(command):
+        if ("gh", "api") not in zip(parts, parts[1:]) or "--paginate" not in parts:
             continue
-        for filter_text, has_slurp in jq_filters(segment):
+        for filter_text, has_slurp in jq_filters(parts):
             if has_slurp or filter_text is None:
                 continue
             if filter_text and AGG_RE.search(filter_text):
-                return segment.strip(), filter_text
+                return filter_text
     return None
 
 
@@ -135,12 +150,11 @@ def main():
     if not command:
         return 0
     try:
-        hit = offending(command)
+        filter_text = offending(command)
     except Exception:
         return 0
-    if not hit:
+    if not filter_text:
         return 0
-    segment, filter_text = hit
     out = {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",

@@ -28,14 +28,21 @@ message or a heredoc that merely quotes the command never fires. Fails open
 on any parse trouble.
 """
 import json
+import os
 import re
-import shlex
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+try:
+    from shellcmd import env_value, simple_commands, strip_env
+except Exception as exc:  # broken install: fail open and say so
+    print(f"no-patch-comment-id: cannot load scripts/lib/shellcmd.py ({exc}); nothing is checked", file=sys.stderr)
+
+    def simple_commands(_command):
+        return None
+
 OVERRIDE = "ALLOW_COMMENT_PATCH"
-SEGMENT_SPLIT = re.compile(r"&&|\|\||[;|\n]")
 COMMENT_PATH = re.compile(r"/?repos/[^/\s]+/[^/\s]+/(?:pulls|issues)/comments/\d+(?:$|[?#])")
-ENV_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
 REASON = """\
 [hook: no-patch-comment-id] `gh api -X PATCH` on a comment id OVERWRITES \
@@ -67,20 +74,12 @@ def patches(argv):
 
 def offending(command):
     """True when some segment is an un-overridden PATCH on a comment id."""
-    for segment in SEGMENT_SPLIT.split(command):
-        try:
-            argv = shlex.split(segment)
-        except ValueError:
-            continue
-        overridden = False
-        while argv and ENV_ASSIGN.match(argv[0]):
-            if argv[0] == OVERRIDE + "=1":
-                overridden = True
-            argv = argv[1:]
-        if len(argv) < 2 or argv[0] != "gh" or argv[1] != "api":
+    for words in simple_commands(command) or []:
+        env, argv = strip_env(words)
+        if argv[:2] != ["gh", "api"] or env_value(env, OVERRIDE) == "1":
             continue
         args = argv[2:]
-        if overridden or not patches(args):
+        if not patches(args):
             continue
         if any(COMMENT_PATH.search(a) for a in args):
             return True

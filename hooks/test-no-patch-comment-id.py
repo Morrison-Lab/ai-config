@@ -47,6 +47,13 @@ CASES = [
     ("gh but not the api subcommand", f"gh pr -X PATCH {PULL}", False),
     ("unbalanced quote fails open", "gh api -X PATCH 'repos/o/r/pulls/comments/1", False),
     ("empty command", "", False),
+    ("quoted ; before the path", f"gh api -X PATCH -f body='a; b | c' {PULL}", True),
+    ("inside a subshell", f"(gh api -X PATCH {PULL} -f body=x)", True),
+    ("after then", f"if true; then gh api -X PATCH {PULL} -f body=x; fi", True),
+    ("# inside a word on the line before", f"curl x#y\ngh api -X PATCH {PULL} -f body=x", True),
+    ("after a heredoc with an apostrophe", f"cat > f <<'EOF'\nit's\nEOF\ngh api -X PATCH {PULL} -F body=@f", True),
+    ("heredoc line holding the command", f"cat > f <<'EOF'\ngh api -X PATCH {PULL}\nEOF", False),
+    ("comment holding the command", f"ls # no\n# gh api -X PATCH {PULL}", False),
 ]
 
 

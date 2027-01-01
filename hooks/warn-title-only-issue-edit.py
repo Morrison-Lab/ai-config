@@ -102,7 +102,6 @@ import hashlib
 import json
 import os
 import re
-import shlex
 import sys
 import tempfile
 
@@ -114,11 +113,13 @@ if _AGENT_NOTICE_LIB not in sys.path:
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
 from sibling import load_sibling  # noqa: E402 -- ai-config#2018
 try:
-    from shell_segments import split_segments  # ai-config#2189
-except ImportError as _exc:
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/shell_segments.py "
-          f"({_exc}); reading each command as one segment", file=sys.stderr)
-    split_segments = None
+    from shellcmd import simple_commands, strip_env
+except Exception as _exc:  # broken install: the MCP calls are still read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/shellcmd.py "
+          f"({_exc}); no shell command is read", file=sys.stderr)
+
+    def simple_commands(_command):
+        return None
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 
@@ -132,7 +133,6 @@ _stale = _sibling("warn-stale-issue-edit.py", "_sib_title_only_stale")
 
 load_entries = getattr(_stale, "load_entries", None)
 _tool_uses = getattr(_stale, "_tool_uses", None)
-strip_heredocs = getattr(_stale, "strip_heredocs", None)
 
 BASH_TOOL_NAMES = ("Bash", "bash", "run_command", "execute_command", "terminal", "shell")
 MCP_ISSUE_WRITE_TOOLS = ("mcp__github__issue_write",)
@@ -166,7 +166,6 @@ VALUE_FLAGS = TITLE_FLAGS | BODY_FLAGS | DESC_FLAGS | REPO_FLAGS | frozenset({
 })
 
 RX_ISSUE_URL_NUMBER = re.compile(r"/issues/(\d+)\b")
-RX_ENV_PREFIX = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
 
 def _issue_number(token):
@@ -192,32 +191,21 @@ class EditCall:
         return f"{self.repo}#{self.number}" if self.repo else f"#{self.number}"
 
 
-def parse_edit_segment(segment):
-    """Return an `EditCall` for an edit invocation at the head of `segment`.
+def parse_edit_command(words):
+    """Return an `EditCall` when `words`, one simple command, is an edit invocation.
 
-    `segment` is one shell command already split on unquoted `;`/`&&`/`||`/
-    `|`/newline (see `split_segments`), so every flag token found here
-    belongs to the SAME invocation the stem matched -- an env-var prefix
-    (`GH_TOKEN=... gh issue edit ...`) is skipped, not mistaken for part of
-    the stem.
+    Every flag token found here belongs to the SAME invocation the stem
+    matched. An env-var prefix (`GH_TOKEN=... gh issue edit ...`) is skipped.
     """
-    try:
-        tokens = shlex.split(segment, posix=True)
-    except ValueError:
-        return None
-
-    i = 0
-    while i < len(tokens) and RX_ENV_PREFIX.match(tokens[i]):
-        i += 1
-
-    lowered = [t.lower() for t in tokens]
-    if lowered[i:i + 3] == list(STEM_GH):
+    tokens = strip_env(words)[1]
+    stem = tuple(t.lower() for t in tokens[:3])
+    if stem == STEM_GH:
         tool = "gh"
-    elif lowered[i:i + 3] == list(STEM_GLAB):
+    elif stem == STEM_GLAB:
         tool = "glab"
     else:
         return None
-    i += 3
+    i = 3
 
     number = None
     repo = None
@@ -314,10 +302,8 @@ def extract_edit_events(entries):
                 command = _bash_command(tool_input)
                 if not command:
                     continue
-                stripped = strip_heredocs(command) if strip_heredocs else command
-                segments = split_segments(stripped) if split_segments else [stripped]
-                for segment in segments:
-                    call = parse_edit_segment(segment)
+                for words in simple_commands(command) or []:
+                    call = parse_edit_command(words)
                     if call:
                         yield idx, call
             elif name in MCP_ISSUE_WRITE_TOOLS:

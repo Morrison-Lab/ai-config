@@ -45,6 +45,8 @@ It derives its step list from `.github/workflows/validate.yml` (so it cannot dri
 - the link checks need `markdown-it-py`, so install the version that `validate.yml` pins before the first run;
 - the step for the `skill-impact:` line reads the pull request’s description, so pass it as `PR_BODY="$(cat <body file>)"`.
 
+In a clone made from another local clone, run `git -C <clone> remote set-head origin main` before the first push, since several push hooks read `origin/HEAD` to find the default branch.
+
 Any non-zero row is a red CI job waiting to happen: fix it before pushing, per [`fully-clean`](../../shared/workflow/fully-clean.md). (ai-config#1940, \#1262.) `hooks/no-push-with-personal-identifiers.py` runs `scripts/check-personal-identifiers.py` on the push itself and denies it while a shared file names a lab machine, home path or maintainer account (ai-config#5187).
 
 - **Do:** read the run’s closing summary count, and account for every failed step by name before pushing (each step’s rc is in the run’s table).

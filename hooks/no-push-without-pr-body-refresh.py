@@ -42,6 +42,13 @@ _LIB = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "scripts"
 if os.path.isdir(_LIB):
     sys.path.insert(0, os.path.realpath(_LIB))
 from agent_notice import stop_notice  # noqa: E402
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 from transcript_meta import opens_stop_turn, transcript_readable  # noqa: E402
 from shellcmd import git_subcommand, simple_commands, strip_env, words_in_order  # noqa: E402
 
@@ -125,18 +132,13 @@ def ends_unrefreshed(events):
 
 def unrefreshed_push(path):
     events = []
-    with open(path, encoding="utf-8", errors="replace") as stream:
-        for line in stream:
-            try:
-                record = json.loads(line)
-            except ValueError:
-                continue
-            if opens_stop_turn(record):
-                events = []
-                continue
-            for block in blocks(record):
-                if block.get("type") == "tool_use":
-                    events.extend(classify(block))
+    for record in transcript_records(path):
+        if opens_stop_turn(record):
+            events = []
+            continue
+        for block in blocks(record):
+            if block.get("type") == "tool_use":
+                events.extend(classify(block))
     return ends_unrefreshed(events)
 
 

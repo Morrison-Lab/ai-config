@@ -34,6 +34,13 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 from call_ledger import evidence_path  # noqa: E402
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 from transcript_meta import missing_transcript_context  # noqa: E402
 
 HOOK = "no-guessed-pr-subscription"
@@ -72,16 +79,9 @@ def _texts(entry):
 def was_read(path, number):
     """Whether `number` stands as a whole number in a tool result or a user message."""
     whole = re.compile(r"(?<![\w.])" + re.escape(number) + r"(?![\w]|\.\d)")
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        for line in fh:
-            if number not in line:
-                continue
-            try:
-                entry = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(entry, dict) and any(whole.search(text) for text in _texts(entry)):
-                return True
+    for entry in transcript_records(path):
+        if any(whole.search(text) for text in _texts(entry)):
+            return True
     return False
 
 

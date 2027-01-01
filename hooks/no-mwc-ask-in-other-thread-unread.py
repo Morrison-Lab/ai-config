@@ -29,6 +29,13 @@ _LIB = os.path.join(
 )
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 REPLY_TOOL = re.compile(r"^mcp__hearthbot__(?:reply|post_message|update_message|edit_message)$")
 THREAD_READ_TOOL = re.compile(
@@ -68,24 +75,17 @@ def _is_user_turn(entry):
 def read_a_thread_this_turn(path):
     """True when a hearthbot thread read ran since the last real user turn."""
     seen = False
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                entry = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(entry, dict):
-                continue
-            if _is_user_turn(entry):
-                seen = False
-            blocks = (entry.get("message") or {}).get("content") or entry.get("content")
-            for block in blocks if isinstance(blocks, list) else []:
-                if (
-                    isinstance(block, dict)
-                    and block.get("type") == "tool_use"
-                    and THREAD_READ_TOOL.match(str(block.get("name") or ""))
-                ):
-                    seen = True
+    for entry in transcript_records(path):
+        if _is_user_turn(entry):
+            seen = False
+        blocks = (entry.get("message") or {}).get("content") or entry.get("content")
+        for block in blocks if isinstance(blocks, list) else []:
+            if (
+                isinstance(block, dict)
+                and block.get("type") == "tool_use"
+                and THREAD_READ_TOOL.match(str(block.get("name") or ""))
+            ):
+                seen = True
     return seen
 
 

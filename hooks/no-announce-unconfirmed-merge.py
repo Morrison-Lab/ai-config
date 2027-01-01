@@ -40,6 +40,7 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 try:
+    from transcript import transcript_records  # ai-config#5307
     from transcript_meta import is_real_user_turn as _is_user_turn  # ai-config#4983
     from sibling import load_sibling
 
@@ -47,7 +48,9 @@ try:
     last_assistant_text = _offer.last_assistant_text
     sentence_around = _offer.sentence_around
     strip_code = _offer.strip_code
-except Exception:
+except Exception as _exc:
+    print(f"no-announce-unconfirmed-merge: cannot load its helpers ({_exc}), so nothing is checked",
+          file=sys.stderr)
     sys.exit(0)
 
 ANNOUNCE_RX = re.compile(
@@ -169,28 +172,23 @@ def merge_confirmed(path):
     merge_ids, agent_ids = set(), set()
     confirmed = False
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                try:
-                    m = json.loads(line)
-                except Exception:
+        for m in transcript_records(path):
+            if _is_user_turn(m):
+                merge_ids, agent_ids, confirmed = set(), set(), False
+            for b in _blocks(m):
+                if not isinstance(b, dict):
                     continue
-                if _is_user_turn(m):
-                    merge_ids, agent_ids, confirmed = set(), set(), False
-                for b in _blocks(m):
-                    if not isinstance(b, dict):
-                        continue
-                    if b.get("type") == "tool_use" and _is_merge_call(b):
-                        merge_ids.add(b.get("id"))
-                    elif b.get("type") == "tool_use" and b.get("name") in AGENT_TOOLS:
-                        agent_ids.add(b.get("id"))
-                    elif (
-                        b.get("type") == "tool_result"
-                        and b.get("tool_use_id") in merge_ids | agent_ids
-                        and not b.get("is_error")
-                        and _reports_merge(_result_text(b), b.get("tool_use_id") in agent_ids)
-                    ):
-                        confirmed = True
+                if b.get("type") == "tool_use" and _is_merge_call(b):
+                    merge_ids.add(b.get("id"))
+                elif b.get("type") == "tool_use" and b.get("name") in AGENT_TOOLS:
+                    agent_ids.add(b.get("id"))
+                elif (
+                    b.get("type") == "tool_result"
+                    and b.get("tool_use_id") in merge_ids | agent_ids
+                    and not b.get("is_error")
+                    and _reports_merge(_result_text(b), b.get("tool_use_id") in agent_ids)
+                ):
+                    confirmed = True
     except Exception:
         return False
     return confirmed

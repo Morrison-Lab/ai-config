@@ -48,7 +48,7 @@ from hold_text import written_hold  # noqa: E402
 REPOS = ["lds", "mds", "pds", "sds", "mcs", "lads", "vcods", "psw", "ai-config", "gha", "macros",
          "mlg", "data571"]
 ORG = "Morrison-Lab"
-# A claim naming its holder or its issue, which claim_text.py does not read (ai-config#5248).
+# A claim naming its holder, or one that opens a later line, which claim_text.py does not read (ai-config#5248).
 NAMED_CLAIM = re.compile(
     r"^\W*(?:(?:claimed by\b|owner:)(?!\W*(?:nobody|no[ -]?one|none|unassigned|tbd)\b)"
     r"|I(?:'ll| will) claim\b|claiming\s+\[?[\w/.-]*#\d)", re.I | re.M)

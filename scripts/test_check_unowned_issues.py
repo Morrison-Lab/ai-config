@@ -193,6 +193,7 @@ for bodies in [["No one is working on this yet."], ["Nobody has claimed this."],
                ["Is anyone working on this?"], ["> Working on this."],
                ["The parser claims the file is empty."],
                ["Claimed by nobody."], ["**Owner:** unassigned"],
+               ["Claimed: working on this now.", "Claimed in error; releasing my claim."],
                [CLAIM_PR, "Done --- unclaiming this."]]:
     check(f"not a live claim: {bodies!r}",
           len(cui.find_unowned([issue(12, ["P1"], comments=bodies)], NOW)) == 1)

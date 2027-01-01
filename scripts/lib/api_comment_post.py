@@ -4,7 +4,8 @@ Cloud sessions post a claim with `gh api repos/<owner>/<repo>/issues/<N>/comment
 since GraphQL, which `gh issue comment` uses, is refused there (ai-config#7949).
 
 Not seen: an issue number held in a variable, and a command that
-`shellcmd.simple_commands` cannot split.
+`shellcmd.simple_commands` cannot split. A body read from stdin or built by the
+shell, a heredoc inside `$(cat ...)` included, is seen but not read.
 """
 import json
 import os
@@ -16,8 +17,12 @@ COMMENTS_ENDPOINT = re.compile(
     r"^/?(?:https://api\.github\.com/)?repos/" + REPO_PART + r"/issues/(?P<number>\d+)/comments/?$")
 # The cheap test before a command is split.
 HINT = re.compile(r"\bissues/\d+/comments\b")
-# The shell fills these in, so the text that the hook sees is not the text posted.
+# Outside single quotes the shell fills these in, so the text seen is not the text posted.
 UNREAD = re.compile(r"\$\(|`|\$\{?[A-Za-z_]")
+# The target of `repos/{owner}/{repo}/...`, which gh fills in from the checkout.
+HERE = "{owner}/{repo}"
+# `simple_commands` turns the blank line of a quoted body into `;;`.
+SPACING = re.compile(r"[\s;]+")
 
 
 def _file_text(path, cwd):
@@ -31,14 +36,28 @@ def _file_text(path, cwd):
         return None
 
 
-def _body(options, cwd):
+def _literal(text, command):
+    """Whether COMMAND holds TEXT, a `body=` value, in single quotes."""
+    seen, text = SPACING.sub("", command), SPACING.sub("", text)
+    return f"'{text}'" in seen or f"'body={text}'" in seen
+
+
+def _target(match):
+    """(owner, repo), HERE, or None when a variable names the repository."""
+    owner, repo = match["owner"], match["repo"]
+    if f"{owner}/{repo}" == HERE:
+        return HERE
+    return (owner, repo) if owner and not re.search(r"[{$`]", owner + repo) else None
+
+
+def _body(options, cwd, command):
     """The comment's text, or None when the call does not show it."""
     for name, value in options:
         key, _, text = value.partition("=")
         if name in ("-F", "--field") and key == "body" and text.startswith("@"):
             return _file_text(text[1:], cwd)
         if name in ("-f", "--raw-field", "-F", "--field") and key == "body":
-            return None if UNREAD.search(text) else text
+            return None if UNREAD.search(text) and not _literal(text, command) else text
         if name == "--input":
             try:
                 return json.loads(_file_text(value, cwd) or "")["body"]
@@ -48,9 +67,9 @@ def _body(options, cwd):
 
 
 def api_comment_posts(command, cwd):
-    """[(argv, (owner, repo) or None, number, body or None)] per comment posted.
+    """[(argv, (owner, repo), HERE or None, number, body or None)] per comment posted.
 
-    The repository is None when the endpoint holds a placeholder or a variable."""
+    The repository is None when a variable names it."""
     if not HINT.search(command):
         return []
     found = []
@@ -65,7 +84,8 @@ def api_comment_posts(command, cwd):
         match = COMMENTS_ENDPOINT.match(endpoint)
         if not match or (method or ("POST" if writes else "GET")).upper() != "POST":
             continue
-        owner = match["owner"]
-        target = (owner, match["repo"]) if owner and "{" not in owner + match["repo"] else None
-        found.append((argv, target, match["number"], _body(options, cwd)))
+        post = (argv, _target(match), match["number"], _body(options, cwd, command))
+        # `$(gh api ...)` is listed twice: with the command around it, and alone.
+        if all(post[1:] != other[1:] for other in found):
+            found.append(post)
     return found

@@ -65,7 +65,7 @@ working on it, don't merge yet" does.
 
 A body file and a single-quoted body are literal text. A double-quoted or bare
 body built from `$(...)`, backticks or a variable is unreadable, except exactly
-`"$(cat <<TAG ... TAG)"`, whose heredoc text is read. An unreadable body (also
+`"$(cat <<TAG ... TAG)"`, whose heredoc text is read (in `gh ... comment` only, not in `gh api`). An unreadable body (also
 a body file not yet on disk, or stdin) gets the same reads but only a warning,
 since it may not be a claim.
 
@@ -75,9 +75,9 @@ It does not see a person who is working without saying so on the forge (an
 unpushed branch, a chat message). It does not read GitLab. These pass
 silently: a `gh api` POST whose issue number is a variable, the URL form of
 `gh issue comment`, `gh pr comment` with no number (the current branch's PR),
-`command gh`, `env VAR=1 gh`, `timeout 30 gh`, `xargs gh`, `bash -c '...'`
-or an absolute path to `gh`, a `gh ... comment` wrapped in `$(...)` or in a
-`( ... )` subshell, and a claim posted from inside a script such as
+a `gh ... comment` (not a `gh api` POST) behind `command`, `env VAR=1`,
+`timeout 30`, `xargs`, `bash -c '...'` or an absolute path, or wrapped in
+`$(...)` or in a `( ... )` subshell, and a claim posted from inside a script such as
 `skills/pr-on-claim/pr-on-claim.sh`. Assigning the invoking user clears only
 the assignment and PR-author signals: a person's open closing PR or a recent claim comment
 still denies, since an assignment made by someone else does not say the
@@ -582,10 +582,10 @@ def cat_heredocs(command):
 
 def api_targets(command, cwd):
     """The same triples for each comment posted through `gh api`."""
-    from api_comment_post import HINT, api_comment_posts
+    from api_comment_post import HERE, HINT, api_comment_posts
     if not HINT.search(command):
         return []
-    return [(target or origin_repo(cwd), number, body)
+    return [(origin_repo(cwd) if target == HERE else target, number, body)
             for argv, target, number, body in api_comment_posts(command, cwd)
             if f"{OVERRIDE}=1" not in argv]
 

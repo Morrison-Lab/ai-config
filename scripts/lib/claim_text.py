@@ -87,20 +87,25 @@ CONDITIONAL = re.compile(r"^(?:if|once(?!\s+(?:again|more))|when|unless)\b",
 # "Claiming this issue; one pull request to follow", "Taking this one". Of the
 # newest 1,500 comments in ai-config, gha and psw on 2026-12-31, `is_claim_text`
 # read 8 as claims and this pattern 120, none of them a release (ai-config#7949).
-# Only the start of the comment counts, and the object must end the phrase, so
+# Only the start of the comment counts. The lookaheads leave out the ordinary
+# sentences that open with the same words, so
 # "Working on this showed a second bug", "Claimed: 40% faster" and "Claimed by
 # Alice" are not claims. "Claimed by session 12; working on it" is one.
 # The name in _SELF stays case-sensitive, as OWN_SUBJECT's comment says.
 OPENING_CLAIM = re.compile(
-    r"^\W*(?:(?i:claimed)(?=\W*$|\s*[:.,;\u2013\u2014-](?!\s*\d)|\s+(?:for|in|from|on)\b"
-    r"|\b[^.!?\n]*\bworking on (?:this|it)\b)"
-    r"|(?i:I['\u2019]ll claim|I will claim|claiming)\b(?!\W*(?:(?:that|to|credit)\b"
-    r"|(?:this|it)\s+(?:is|was|has|does|would|will|works|means)\b))"
+    r"(?m)^\W*(?:(?i:claimed(?:\s+(?:this|it)(?:\s+(?:one|issue))?)?)"
+    r"(?=\W*$|\s*[:.,;\u2013\u2014-](?!\s*(?:\d|nobody\b|no[ -]one\b))|\s+for\b"
+    r"|(?i:\b[^.!?\n]*\bworking on (?:this|it)\b))"
+    r"|(?i:I['\u2019]ll claim|I will claim|claiming)\b(?!\W*(?i:(?:that|to|credit|an?\s+\d+|was|is|would)\b"
+    r"|(?:this|it)(?:\s+(?:one|issue))?\s+(?:is|was|has|does|would|will|works|means)\b))"
     r"|(?:(?:" + _SELF + r")\s+)?(?i:(?:(?:still|now)\s+)?"
     r"(?:working on|taking|starting on|picking up|grabbing)\s+"
     r"(?:this|it|(?:step|part|item)\s+\d+)(?:\s+(?:one|issue|now|today))*"
     r"(?=\s*(?:$|[.,:;(\u2013\u2014]|-{2,3})"
-    r"|\s+(?:in|on|from|for|with|together|next)\b)))")
+    r"|\s+(?:in|on(?!\s+(?:is|was|would|will|may|could|should)\b)|from|for(?!\s+granted)"
+    r"|with|together\s+with|next)\b)))")
+FIRST_SENTENCE = re.compile(r"[^.!?\n]*")
+RELEASES_MINE = re.compile(r"\b(?<!not )releas(?:ed|ing) my claim\b", re.I)
 # A release must be the person's own: "I'm releasing this", "unclaiming".
 # Read through claiming_sentences, so a question or a negated release ("I'm
 # not unclaiming this") releases nothing.
@@ -174,8 +179,14 @@ def is_claim_text(body, subjects=OWN_SUBJECT):
 
 
 def is_opening_claim(body):
-    """An agent comment that claims the item, in `claim-pr`'s words or its own."""
-    return bool(OPENING_CLAIM.match(body or "")) or is_claim_text(body)
+    """An agent comment that claims the item, in `claim-pr`'s words or its own.
+
+    A release in the opening sentence ("Claimed in error; releasing my claim") wins.
+    """
+    if not OPENING_CLAIM.match(body or ""):
+        return bool(is_claim_text(body))
+    first = FIRST_SENTENCE.match(body).group()
+    return not (is_release(first) or RELEASES_MINE.search(first))
 
 
 def is_person_claim(body):

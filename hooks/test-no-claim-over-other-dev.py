@@ -148,6 +148,25 @@ def main():
     run("gh api, placeholder repository",
         bash("gh api repos/{owner}/{repo}/issues/5/comments -f body='Taking this one.'"),
         "deny", issue=alice, origin="https://github.com/Morrison-Lab/test-repo.git")
+    run("gh api, repository in a variable",
+        bash("gh api \"repos/$REPO/issues/5/comments\" -f body='Taking this one.'"),
+        "ctx", issue=alice, needle="cannot tell which repository",
+        origin="https://github.com/Morrison-Lab/test-repo.git")
+    run("gh api, owner in a variable",
+        bash("gh api \"repos/$O/psw/issues/5/comments\" -f body='Taking this one.'"),
+        "ctx", issue=alice, needle="cannot tell which repository",
+        origin="https://github.com/Morrison-Lab/test-repo.git")
+    run("gh api, single-quoted body with code",
+        bash(api + "-f body='Claimed: fixing `foo` in $HOME.\n\nOne pull request.'"), "deny", issue=alice)
+    run("gh api, single quotes around the field",
+        bash(api + "-f 'body=Claimed: fixing `foo`.'"), "deny", issue=alice)
+    run("gh api, double-quoted body with code",
+        bash(api + '-f body="Claimed: fixing `foo`."'), "ctx", issue=alice)
+    from api_comment_post import api_comment_posts
+    posts = api_comment_posts(f"url=$({api}-f body='Claimed.')", ".")
+    COUNT[0] += 1
+    if len(posts) != 1:
+        FAILURES.append(f"gh api in a substitution is listed once: {posts!r}")
     run("gh api, after another command", bash("ls && " + api + "-f body='Taking this one.'"),
         "deny", issue=alice)
     run("gh api, body built at run time", bash(api + '-f body="$(cat x)"'), "ctx", issue=alice)

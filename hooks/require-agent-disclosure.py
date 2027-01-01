@@ -405,19 +405,20 @@ def strip_heredocs(command):
     command consumes has to stay attached to THAT command, or a doc-writing
     heredoc quoting the marker vouches for a bare comment elsewhere in the call.
 
-    An opener whose terminator never comes is left as text, which covers most
-    shifts (`1<<n`) and quoted openers (`"<<EOF"`). Known limit: this does not
-    track quotes, so one of those is still read as a heredoc when `_heredoc_end`
-    finds its delimiter word on a later line, and a post in between is missed.
+    An opener whose terminator never comes is left as text, and so is a `<<` in
+    quotes, in a comment or in arithmetic (ai-config#7314). When a quote stays
+    open, `shellcmd` cannot tell those apart, and each `<<` counts as an opener.
     """
     out, bodies, pos = [], [], 0
+    text_openers = shellcmd.text_heredoc_openers(command)
     while pos < len(command):
         newline = command.find("\n", pos)
         end = len(command) if newline < 0 else newline
         line, next_line, slots = command[pos:end], end + 1, ""
         # One line can open several heredocs, whose bodies follow in order.
         for opener in shellcmd.RX_HEREDOC_OPEN.finditer(line):
-            close = _heredoc_end(opener, command, next_line)
+            quoted = pos + opener.start() in text_openers
+            close = None if quoted else _heredoc_end(opener, command, next_line)
             if close is None:
                 continue
             slots += " " + SLOT.format(len(bodies))

@@ -30,7 +30,9 @@ from xref_prefixes import XREF_PREFIXES
 SOURCE_SUFFIXES = (".qmd", ".rmd")
 
 _ID = "(?:" + "|".join(XREF_PREFIXES) + r")-[\w:.-]*\w"
-_ATTRIBUTE_ID_RE = re.compile(r"\{[^{}]*?#(" + _ID + ")")
+# The `#` opens an attribute block or follows a space in one. So a link in math, such as
+# \href{https://a.org/b.html#def-x}{...} or \href{#def-x}{...}, defines no id.
+_ATTRIBUTE_ID_RE = re.compile(r"(?<!\\href)\{(?:[^{}]*?\s)?#(" + _ID + ")")
 _ALIASES_RE = re.compile(r"\{[^{}]*?\baliases=[\"']([^\"']*)[\"']")
 _CHUNK_LABEL_RE = re.compile(r"^\s*(?:#\||%%\||//\|)\s*(?:lst-)?label:\s*[\"']?(" + _ID + ")")
 _CITATION_RE = re.compile(r"(?:(?<![\w@.\\/])@|\]\([\w./-]*#)(" + _ID + ")")

@@ -11,7 +11,6 @@
   "no-final-head-unread-checks.py": 1,
   "no-move-without-inbound-sweep.py": 2,
   "no-notes-blob-link.py": 1,
-  "no-patch-comment-id.py": 1,
   "no-pr-work-without-claim.py": 1,
   "no-push-with-failing-notes-checks.py": 1,
   "no-push-without-self-review.py": 2,
@@ -26,9 +25,7 @@
   "warn-deferred-closing-keyword.py": 1,
   "warn-duplicate-key-blind-verification.py": 1,
   "warn-merge-without-fully-clean.py": 1,
-  "warn-paginate-without-slurp.py": 1,
   "warn-permission-prefix-mismatch.py": 1,
   "warn-red-own-pr-at-stop.py": 1,
-  "warn-sweep-pr-without-ask.py": 2,
-  "warn-title-only-issue-edit.py": 1
+  "warn-sweep-pr-without-ask.py": 2
 }

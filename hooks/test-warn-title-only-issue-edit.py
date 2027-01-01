@@ -379,25 +379,42 @@ test_reoffense_after_resolution_warns_again()
 # Unit-level checks on the parser
 # ---------------------------------------------------------------------------
 
-call = subject.parse_edit_segment('gh issue edit 839 -R Morrison-Lab/gha --title "five stubs"')
-check("parse_edit_segment: number", call.number, "839")
-check("parse_edit_segment: repo", call.repo, "Morrison-Lab/gha")
-check("parse_edit_segment: has_title", call.has_title, True)
-check("parse_edit_segment: has_body", call.has_body, False)
+
+def parse_last(command):
+    """The `EditCall` of the last edit invocation in COMMAND, or None."""
+    calls = [subject.parse_edit_command(words) for words in subject.whole_commands(command)]
+    return next((call for call in reversed(calls) if call), None)
+
+
+call = parse_last('gh issue edit 839 -R Morrison-Lab/gha --title "five stubs"')
+check("parse_edit_command: number", call.number, "839")
+check("parse_edit_command: repo", call.repo, "Morrison-Lab/gha")
+check("parse_edit_command: has_title", call.has_title, True)
+check("parse_edit_command: has_body", call.has_body, False)
 
 check(
-    "parse_edit_segment: issue URL as positional",
-    subject.parse_edit_segment(
+    "parse_edit_command: issue URL as positional",
+    parse_last(
         'gh issue edit https://github.com/o/r/issues/42 --title "t"'
     ).number,
     "42",
 )
 
 check(
-    "parse_edit_segment: non-edit command returns None",
-    subject.parse_edit_segment('gh issue view 839'),
+    "parse_edit_command: non-edit command returns None",
+    parse_last('gh issue view 839'),
     None,
 )
+for name, command in (
+    ("after then", 'if true; then gh issue edit 5 --title "a; b"; fi'),
+    ("after a word with a # inside", 'curl x#y; gh issue edit 5 --title "t"'),
+    ("after a heredoc with an apostrophe", "cat > f <<'EOF'\nit's\nEOF\ngh issue edit 5 -t t"),
+    ("in a subshell", "(GH_TOKEN=x gh issue edit 5 --title t)"),
+):
+    call = parse_last(command)
+    check(f"parse_edit_command: {name}", (call.number, call.has_title, call.has_body), ("5", True, False))
+call = parse_last("gh issue edit 5 --title t -R $(cat f) --body b")
+check("parse_edit_command: --body after a $(...)", (call.number, call.has_title, call.has_body), ("5", True, True))
 
 check(
     "same_issue: same number, no repo info on either side",
@@ -423,7 +440,7 @@ check(
 # number, isolating the guard this test exists to pin.
 check(
     "_mcp_edit_call: method=create is excluded even with a number present",
-    subject.parse_edit_segment is not None and subject._mcp_edit_call(
+    subject._mcp_edit_call(
         {"method": "create", "issue_number": 7, "owner": "acme",
          "repo": "widgets", "title": "brand new"}
     ),

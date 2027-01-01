@@ -23,19 +23,28 @@ a local Bash call. A deliberate edit of your own comment is cleared with an
 `ALLOW_COMMENT_PATCH=1` prefix on that command.
 
 Scope: `pulls/comments/<id>` and `issues/comments/<id>`, both the same
-hazard. Only a segment whose command word is `gh api` is read, so a commit
-message or a heredoc that merely quotes the command never fires. Fails open
-on any parse trouble.
+hazard. Only a command whose program is `gh api` is read, so a commit
+message or a heredoc that merely quotes the command never fires. A command
+line that `bash -c` or a heredoc gives to a shell is read too. Not read:
+`eval`, `ssh`, a `"$(...)"` inside quotes, and a script written to a file.
+Fails open on any parse trouble.
 """
 import json
+import os
 import re
-import shlex
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+try:
+    from shellcmd import (
+        env_value, nested_shell_commands, stdin_shell_scripts, strip_env, whole_commands)
+except Exception as exc:  # broken install: fail open and say so
+    print(f"no-patch-comment-id: cannot load scripts/lib/shellcmd.py ({exc}); nothing is checked", file=sys.stderr)
+
+    whole_commands = None
+
 OVERRIDE = "ALLOW_COMMENT_PATCH"
-SEGMENT_SPLIT = re.compile(r"&&|\|\||[;|\n]")
 COMMENT_PATH = re.compile(r"/?repos/[^/\s]+/[^/\s]+/(?:pulls|issues)/comments/\d+(?:$|[?#])")
-ENV_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
 REASON = """\
 [hook: no-patch-comment-id] `gh api -X PATCH` on a comment id OVERWRITES \
@@ -65,22 +74,34 @@ def patches(argv):
     return False
 
 
-def offending(command):
-    """True when some segment is an un-overridden PATCH on a comment id."""
-    for segment in SEGMENT_SPLIT.split(command):
-        try:
-            argv = shlex.split(segment)
-        except ValueError:
+def overridden(words):
+    """True when the command `words` starts with the override."""
+    return env_value(strip_env(words)[0], OVERRIDE) == "1"
+
+
+def shell_scripts(command, levels=4):
+    """What the shells in `command` run, at each level, but for a shell that passes the override on."""
+    fed = [(shell, script) for script, shell in stdin_shell_scripts(command)]
+    fed += [(words, script) for words in whole_commands(command) or [] for script in nested_shell_commands(words)]
+    for shell, script in fed:
+        if overridden(shell):
             continue
-        overridden = False
-        while argv and ENV_ASSIGN.match(argv[0]):
-            if argv[0] == OVERRIDE + "=1":
-                overridden = True
-            argv = argv[1:]
-        if len(argv) < 2 or argv[0] != "gh" or argv[1] != "api":
+        yield script
+        if levels > 1:
+            yield from shell_scripts(script, levels - 1)
+
+
+def offending(command):
+    """True when some command is an un-overridden PATCH on a comment id."""
+    if whole_commands is None:
+        return False
+    texts = [command, *shell_scripts(command)]
+    for words in (words for text in texts for words in whole_commands(text) or []):
+        argv = strip_env(words)[1]
+        if argv[:2] != ["gh", "api"] or overridden(words):
             continue
         args = argv[2:]
-        if overridden or not patches(args):
+        if not patches(args):
             continue
         if any(COMMENT_PATH.search(a) for a in args):
             return True

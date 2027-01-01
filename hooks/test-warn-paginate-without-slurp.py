@@ -63,7 +63,19 @@ check(
 check("warns on length", warns("gh api x --paginate | jq '. | length'"))
 check("warns on max_by", warns("gh api x --paginate | jq '[.[]] | max_by(.n)'"))
 
+check("warns on a filter with a ; in it", warns("gh api x --paginate | jq '[limit(1; .[])] | last'"))
+check("warns on a filter over two lines", warns("gh api x --paginate | jq '[.[]]\n | last\n'"))
+check("warns on a path-qualified gh", warns("/usr/bin/gh api x --paginate | jq length"))
+check("warns inside backticks", warns("n=`gh api x --paginate | jq 'last | .id'`"))
+check("warns inside $(...)", warns("n=$(gh api x --paginate | jq length)"))
+check("warns when the path holds $(...)", warns("gh api repos/$(cat r)/pulls --paginate | jq length"))
+check("warns after a heredoc with an apostrophe", warns("cat > f <<'E'\nit's\nE\ngh api x --paginate | jq length"))
+
 # --- correct usages that must stay silent
+check("silent for a heredoc line", not warns("cat > f <<'E'\ngh api x --paginate | jq length\nE"))
+check("silent for a comment", not warns("ls # gh api x --paginate | jq length"))
+check("silent for jq in the next command", not warns("gh api x --paginate > f; jq length f"))
+check("silent for -s after a $(...)", not warns("gh api x --paginate | jq --arg a $(cat f) -s length"))
 check(
     "silent when -s is present",
     not warns("gh api repos/O/R/issues/1/comments --paginate | jq -s -r '[.[][]] | last'"),

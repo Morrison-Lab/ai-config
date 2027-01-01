@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests for scripts/lib/transcript.py (ai-config#5307)."""
+import ast
 import json
-import re
 import subprocess
 import sys
 import tempfile
@@ -54,10 +54,16 @@ class TranscriptRecords(unittest.TestCase):
         self.assertIn("cannot load scripts/lib/tool_names.py", done.stderr)
 
     def test_every_hook_guards_the_import(self):
-        """With a bare import, a hook stops with an error when the reader is missing."""
-        hooks = LIB.parent.parent / "hooks"
-        bare = [p.name for p in hooks.glob("*.py")
-                if re.search(r"^from transcript import ", p.read_text(encoding="utf-8"), re.M)]
+        """Outside a module-level `try`, a missing reader stops the hook or passes unreported."""
+        def imports(nodes):
+            return [n for top in nodes for n in ast.walk(top)
+                    if isinstance(n, ast.ImportFrom) and n.module == "transcript"]
+
+        bare = []
+        for path in (LIB.parent.parent / "hooks").glob("*.py"):
+            body = ast.parse(path.read_text(encoding="utf-8")).body
+            if imports(n for n in body if not isinstance(n, ast.Try)):
+                bare.append(path.name)
         self.assertEqual(bare, [])
 
 

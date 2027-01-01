@@ -50,6 +50,13 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
                                 "scripts", "lib"))
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 OVERRIDE = "ALLOW_STUCK_WITHOUT_AICONFIG_SEARCH"
 TOOL = re.compile(
@@ -142,7 +149,6 @@ def is_outside_search(block: dict) -> bool:
 
 
 def searched_since_last_user(transcript_path: str, is_search) -> bool:
-    from transcript import transcript_records  # ai-config#5307
     from transcript_meta import is_real_user_turn
 
     entries = list(transcript_records(transcript_path))

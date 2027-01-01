@@ -435,7 +435,9 @@ def _heredoc_free(command, marked=False):
         EOF
         git push
 
-    Two commands read as one. Adding `<` to `_SHELL_OPS` is the wrong repair:
+    Two commands read as one. `_comment_free` keeps those two operators
+    apart as well, for a caller that writes the text in its `for_shlex` form.
+    Adding `<` to `_SHELL_OPS` is the wrong repair:
     it would split `sort x > out` into two commands as well.
 
     THE TERMINATOR IS ANCHORED, and loosely matching it was a false-DENY
@@ -604,6 +606,20 @@ def _escaped_for_shlex(text):
     return re.sub(r'(["\\])', r"\\\1", joined)
 
 
+def _ends_operator(before, pair):
+    """True when PAIR starts a new operator after the operator character BEFORE.
+
+    PAIR is the next operator character and the one after it. A new operator
+    starts where a redirection meets a parenthesis or the end of a command, as
+    in `<(`, `)>`, `)&>` and `;<`.
+    """
+    if not before or before in "&|":
+        return False
+    if pair == "&>":
+        return before in "()\n"
+    return pair[0] not in "&|" and (before in "<>") != (pair[0] in "<>")
+
+
 def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
     """Drop unquoted `#` comments, keeping the newlines that terminate them.
 
@@ -624,6 +640,9 @@ def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
       can show a push that bash does not run, and a guess from a part of the
       command hid real ones.
       A clear expansion is text in its word.
+    - Two unquoted operators such as the `<` and `(` of `<(ls)` get a blank
+      between them. `shlex` joins them into one token, so the splitters saw
+      no subshell open there, or close at the `)>` of `(ls)>f` (ai-config#7995).
 
     With `lift` as well, the commands that bash runs inside such an expansion
     are also written as a subshell before the command that holds them, which
@@ -691,6 +710,7 @@ def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
     mark = 0  # where in `out` the text after the last operator starts
     pattern = False  # whether a `case` pattern follows: nothing is lifted to there
     run = None  # where in `command` the current run of operator characters starts
+    operator = ""  # the character just before this one, when it is an unquoted operator
     i = 0
     n = len(command)
 
@@ -719,6 +739,7 @@ def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
                     start = len(out)
                 mark = len(out)
             run = None
+        before_ch, operator = operator, ""
         joined = RX_CONTINUATION.match(command, i) if for_shlex else None
         if joined:
             out.append(" ")
@@ -776,7 +797,11 @@ def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
                 continue
         if lift and run is None and not (single or double) and ch in _PUNCTUATION:
             run = i
-        out.append(ch)
+        if for_shlex and not (single or double) and ch in _PUNCTUATION:
+            out.append(" " + ch if _ends_operator(before_ch, command[i:i + 2]) else ch)
+            operator = ch
+        else:
+            out.append(ch)
         i += 1
     return "".join(out)
 

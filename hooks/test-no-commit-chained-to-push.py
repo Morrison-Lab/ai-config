@@ -922,8 +922,11 @@ _mutate("reading the override off any commit or push clears an unrelated one",
 #       `<<` so it fuses with the newline-derived `;` into one `<<;` token the
 #       separator test does not recognize. Must go silent on the reported
 #       incident shape, which is the regression this suite exists to hold.
+#       `_comment_free` keeps the two apart too (ai-config#7995), so the mutation
+#       turns that off as well.
 def _fuse_heredoc(m):
     import re as _re
+    from unittest import mock
     real_split = m.simple_commands
 
     def split(command, lift=False):
@@ -935,7 +938,8 @@ def _fuse_heredoc(m):
         # when the heredoc scanner changes shape.
         patched = sc._heredoc_free(patched).replace(" << ", "<<")
         patched = patched.replace("\n", ";")
-        return real_split(patched, lift)
+        with mock.patch.object(sc, "_ends_operator", lambda before, pair: False):
+            return real_split(patched, lift)
     m.simple_commands = split
 
 

@@ -360,6 +360,12 @@ LEAD_WORDS = {"then", "do", "else", "elif", "!", "time", "sudo", "command",
 # shares an argv with the keyword and is declined separately in `evaluate`.
 BLOCK_OPEN = {"if", "while", "until", "for", "select", "case"}
 BLOCK_CLOSE = {"fi", "done", "esac"}
+# Words that can stand before a block's opening word: `coproc if`, `time -p if`,
+# `function f if` (ai-config#7995).
+BEFORE_BLOCK = {"coproc", "function", "time"}
+# The wrappers that run a shell builtin in the current shell. `time` does so only
+# as the first word, where it is a keyword.
+RUNS_BUILTINS = {"builtin", "command"}
 
 # The operator BEFORE a `cd` that means the pushing shell may never take its
 # effect: `||` runs its right side only when the left one failed, and `|` makes
@@ -570,8 +576,8 @@ def _simple_commands(cmd):
                     break
                 trailing = _next_sep(trailing, ch)
             if cur:
-                if not trailing and t[0] == "(" and cur[-1].endswith(("$", "=")):
-                    trailing = "("  # `$(` or `=(`: resolved below
+                if not trailing and t[0] == "(" and cur[-1].endswith(("$", "=", "<", ">")):
+                    trailing = "("  # `$(`, `=(` or `<(`: resolved below
                 cmds.append((scopes[-1], cur, sep, trailing))
                 _track_case(cases, cur, len(scopes))
                 cur = []
@@ -1147,6 +1153,8 @@ def evaluate(command, base_cwd=None, deny_only=False,
             region += 1
         elif head and head[0] in BLOCK_CLOSE:
             region = max(region - 1, 0)
+        elif _hides_block(argv, lead):
+            region += 1
         if head and head[0] in CD_WORDS:
             if region or sep in BRANCH_SEPS or after in FORK_SEPS:
                 dirs[scope] = None
@@ -1386,6 +1394,8 @@ def _commands_with_override(command):
             region += 1
         elif head and head[0] in BLOCK_CLOSE:
             region = max(region - 1, 0)
+        elif _hides_block(raw, lead):
+            region += 1
         braces = _brace_depth(raw, braces)
         _record_export(exported, scope, raw, sep, after, region + braces, forks_later)
 
@@ -1440,6 +1450,21 @@ def _scope_exported(scope, exported):
 _EXPORT_CONDITIONAL_SEPS = {"&&", "||", "|"}
 
 
+def _hides_block(argv, lead):
+    """True when ARGV may open a block behind a word such as `coproc`.
+
+    LEAD is how many words stand before the command, such as `then` or `!`.
+    Options and one word may come between, as in `time -p -- if` and
+    `function f if`. So `time make select` leaves a block open too, which costs a refused override,
+    and a warning when a `cd` and a push follow.
+    """
+    at = next((i for i, word in enumerate(argv[:lead + 1]) if word in BEFORE_BLOCK), None)
+    if at is None:
+        return False
+    words = [word for word in argv[at + 1:] if not word.startswith("-")]
+    return not BLOCK_OPEN.isdisjoint(words[:2])
+
+
 def _brace_depth(argv, depth):
     """How many `{ ... }` groups are open after ARGV, given DEPTH before it.
 
@@ -1491,13 +1516,18 @@ def _record_export(exported, scope, raw, sep, after, region=0, forks_later=False
     counts open `{ ... }` groups too: one can run in the background or a
     pipeline, or be a function body that nothing calls.
 
-    An unquoted `$(` or `=(` splits the export, and the operator read for it
+    An unquoted `$(`, `=(` or `<(` splits the export, and the operator read for it
     can then belong to a later command, as in
     `export ALLOW_FORCE_PUSH=1 A=$(date) & (true); <push>`. Such an export is
     not credited at all.
+
+    Nor is one behind a wrapper that starts a program, since `env export` and
+    `nohup export` fail in bash (ai-config#7995).
     """
-    argv = list(raw)
+    argv, runs_builtin = list(raw), True
     while argv and os.path.basename(argv[0]) in COMMAND_WRAPPERS:
+        runs_builtin = runs_builtin and (
+            argv[0] in RUNS_BUILTINS or argv[0] == "time" and len(argv) == len(raw))
         argv = argv[1:]
     if not argv:
         return
@@ -1514,13 +1544,13 @@ def _record_export(exported, scope, raw, sep, after, region=0, forks_later=False
     if _retires_override(argv):
         exported[:] = [done for done in exported if scope[:len(done)] != done]
         return
-    if os.path.basename(argv[0]) != "export":
+    if argv[0] != "export" or not runs_builtin:
         return
     if region or sep in _EXPORT_CONDITIONAL_SEPS or after in FORK_SEPS:
         return
     if forks_later and after != ";":
         return
-    if argv[-1].endswith(("$", "=")):
+    if argv[-1].endswith(("$", "=", "<", ">")):
         return
     # No value test here: `_retires_override` above returns True for EVERY
     # value other than `1`, so an `export ALLOW_FORCE_PUSH=<anything else>`

@@ -46,21 +46,20 @@ regex clause per quoting shape.
 
 THREE LIMITS, ALL INHERITED FROM THE EIGHT COPIES
 --------------------------------------------------
-The heredoc pre-pass and the newline rewrite run on RAW TEXT, ahead of `shlex`,
-so neither knows the quoting rules the paragraph above credits `shlex` with.
-State that here rather than letting the argv-split argument imply otherwise --
-this docstring is the contract ai-config#3178 migrates the copies onto,
-two of which can refuse.
+The heredoc pre-pass and the newline rewrite run on RAW TEXT, ahead of `shlex`.
+State what that costs here rather than letting the argv-split argument imply
+otherwise -- this docstring is the contract ai-config#3178 migrates the copies
+onto, two of which can refuse.
 
-  * `RX_HEREDOC_OPEN` is QUOTE-BLIND. A `<<` inside a quoted argument -- a commit
-    message that mentions a heredoc, say -- can be treated as a real operator,
-    and everything up to its delimiter is then blanked. Measured, writing LF
-    for a literal newline:
+  * A `<<` in quotes, in a comment or in one-line arithmetic opens no heredoc
+    (ai-config#7314). But `_live_heredocs` is no full parser: when a quote or a
+    bracket stays open, as in arithmetic over several lines, EVERY `<<` is taken
+    for a heredoc, and what follows it up to its delimiter is blanked. The same
+    is true of `let y=1<<2`, which bash reads as a heredoc too. Inside a `case`
+    in a quoted `$(...)`, a quoted `<<` can still be taken for a live one. A hook
+    that searches with `RX_HEREDOC_OPEN` itself has no quote state at all.
 
-        simple_commands("git commit -m 'fix a << b'" LF "b=1" LF "git push")
-        ->  [['git', 'commit', '-m', 'fix a  << ']]
-
-  * The NEWLINE REWRITE is quote-blind for the same reason, so a newline
+  * The NEWLINE REWRITE is quote-blind, so a newline
     INSIDE a quoted argument (a multi-line `-m` message) arrives in the token
     as `;`. The command boundaries are unaffected; the argument's TEXT is not,
     so a caller must never present a rejoined argv as the user's original,
@@ -116,10 +115,7 @@ two of which can refuse.
 
 The first two fail toward silence or toward a mangled argument. The third
 fails BOTH ways -- a phantom command and a hidden one -- and is stated
-separately for that reason. Fixing any of them
-means a quote-aware pre-scan, which is a real parser and out of scope for an
-extraction; ai-config#3178 is where that belongs, alongside migrating the
-remaining copies.
+separately for that reason.
 """
 from __future__ import annotations
 
@@ -151,10 +147,10 @@ import shlex
 # corrupts nothing --- and a mutation restoring `\s` kills no case. Read that
 # survivor as an unmotivated-by-a-bug change, not as missing coverage.
 #
-# The pattern has no quote state, so it also matches a `<<` inside a message.
-# Widening it to every delimiter spelling (`E"O"F`, `'E O'`) let it eat the
-# quote that ends the message in `-m 'fix <<'\''EOF'\'' x' && git push`, which
-# hid the push. So those spellings stay misread, and `heredoc_delimiter` only
+# The pattern has no quote state, so a search with it also finds a `<<` inside a
+# message; `_heredocs` leaves those out. Widening the pattern to every delimiter
+# spelling (`E"O"F`, `'E O'`) let it eat the quote that ends the message in
+# `-m 'fix <<'\''EOF'\'' x' && git push`, which hid the push. So those spellings stay misread, and `heredoc_delimiter` only
 # reinterprets what the pattern already matches (ai-config#3321).
 #
 # Group 4 is any carriage return directly after the word. Bash does not treat CR
@@ -237,6 +233,123 @@ def heredoc_terminator(opener):
     return re.compile("^" + indent + re.escape(word) + "$", re.M)
 
 
+# Text in which no character opens or closes anything for `_live_heredocs`.
+_RX_PLAIN = re.compile(r"""[^\\'"`$(){}#<\n]+""")
+# `((...))` on one line, with parentheses at most one deep inside. A `<<` in it
+# is a shift.
+_RX_ARITHMETIC = re.compile(r"\$?\(\((?:[^()\n]|\([^()\n]*\))*\)\)")
+
+
+def _bodies(command, openers, pos):
+    """`([(start, end) of each body], end of the last terminator line)`.
+
+    The bodies follow each other from `pos`, in the order of `openers`. One with
+    no terminator runs to the end of the input, as the shell reads it.
+    """
+    spans = []
+    for opener in openers:
+        hit = heredoc_terminator(opener).search(command, pos)
+        spans.append((pos, hit.start() if hit else len(command)))
+        pos = min(hit.end() + 1, len(command)) if hit else len(command)
+    return spans, pos
+
+
+def _live_heredocs(command):
+    """`_heredocs`, read with the shell's quoting; `None` when a quote or bracket stays open.
+
+    A `<<` opens no heredoc in quotes, in a comment or in `((...))`. A `$(...)`
+    or a backtick substitution inside double quotes starts unquoted text again,
+    as in `-m "$(cat <<EOF`. `nest` holds what is open, innermost last: `"`, a
+    backtick, `(`, or `{` for `${`.
+
+    The `)` of a `case` pattern inside `$(...)` is read as closing it.
+    """
+    found, openers, nest = [], [], []
+    i, n = 0, len(command)
+    while i < n:
+        plain = _RX_PLAIN.match(command, i)
+        if plain:
+            i = plain.end()
+            continue
+        ch, inner = command[i], nest[-1] if nest else ""
+        if ch == "\\":
+            i += 2
+            continue
+        if ch == "\n" and openers and inner != '"':
+            spans, end = _bodies(command, openers, i + 1)
+            found.append((openers, i, spans, end))
+            openers, i = [], end
+            continue
+        arithmetic = _RX_ARITHMETIC.match(command, i) if inner != '"' or ch == "$" else None
+        if arithmetic:
+            i = arithmetic.end()
+            continue
+        if ch == '"' or ch == "`":
+            if inner == ch:
+                nest.pop()
+            else:
+                nest.append(ch)
+        elif command.startswith("${", i):
+            nest.append("{")
+            i += 1
+        elif command.startswith("$(", i):
+            nest.append("(")
+            i += 1
+        elif ch == "}" and inner == "{":
+            nest.pop()
+        elif inner == '"':
+            pass
+        elif ch == "'":
+            ansi_c = RX_ANSI_C_STRING.match(command, i - 1) if i else None
+            i = ansi_c.end() - 1 if ansi_c else command.find("'", i + 1)
+            if i == -1:
+                return None
+        elif ch == "(":
+            nest.append("(")
+        elif ch == ")" and inner == "(":
+            nest.pop()
+        elif ch == "#" and inner != "{" and (i == 0 or command[i - 1] in " \t\r\n;&|(`"):
+            i = (RX_TICK_COMMENT_END if "`" in nest else RX_COMMENT_END).match(command, i).end()
+            continue
+        elif ch == "<" and inner != "{":
+            opener = RX_HEREDOC_OPEN.match(command, i)
+            if opener:
+                openers.append(opener)
+                i = opener.end()
+                continue
+        i += 1
+    if nest:
+        return None
+    if openers:
+        found.append((openers, n, [], n))
+    return found
+
+
+def _blind_heredocs(command):
+    """`_heredocs` with every `<<` taken for an opener, for text that `_live_heredocs` cannot read."""
+    found, pos = [], 0
+    while (opener := RX_HEREDOC_OPEN.search(command, pos)) is not None:
+        line_end = command.find("\n", opener.end())
+        line_end = len(command) if line_end == -1 else line_end
+        openers = []
+        while opener is not None and opener.start() < line_end:
+            openers.append(opener)
+            opener = RX_HEREDOC_OPEN.search(command, opener.end())
+        spans, pos = _bodies(command, openers, line_end + 1) if line_end < len(command) else ([], line_end)
+        found.append((openers, line_end, spans, pos))
+    return found
+
+
+def _heredocs(command):
+    """`(openers, end of their line, body spans, where the text goes on)` per line with heredocs.
+
+    ONE LINE MAY OPEN SEVERAL HEREDOCS: `cat <<A > f1 && cat <<B > f2` queues
+    two bodies, which follow back to back in the order of the openers.
+    """
+    live = _live_heredocs(command)
+    return _blind_heredocs(command) if live is None else live
+
+
 def _heredoc_free(command):
     """Blank heredoc BODIES, leaving the surrounding shell intact.
 
@@ -266,58 +379,19 @@ def _heredoc_free(command):
     An unterminated heredoc runs to the end of the input, as the shell reads
     it, so everything after the opener is body.
     """
-    out = []
-    pos = 0
-    while True:
-        m = RX_HEREDOC_OPEN.search(command, pos)
-        if m is None:
-            out.append(command[pos:])
-            return "".join(out)
-        # ONE LINE MAY OPEN SEVERAL HEREDOCS, and handling only the first
-        # was a false DENY. `cat <<A > f1 && cat <<B > f2` queues two bodies;
-        # emitting the rest of the opener line verbatim without re-scanning
-        # it left B unrecognized, so B's body stayed live text and a
-        # `git commit && git push` written inside it was refused. The shell
-        # reads the queued bodies back to back after the newline, in opener
-        # order, so collect the delimiters across the whole line first and
-        # consume the bodies in that order.
-        #
-        # This predates the opener-line fix below rather than following from
-        # it, though it is easy to read the other way round. Checked against
-        # `7b54d28`, whose version dropped the opener-line remainder and so
-        # lost B's opener with it: the same input leaks the same two commands
-        # as live text. Different route, same defect.
-        line_end = command.find("\n", m.end())
-        scan_end = len(command) if line_end == -1 else line_end
-        terminators = []
-        cursor = pos
-        while m is not None and m.start() < scan_end:
-            # THE REST OF THE OPENER'S LINE IS NOT BODY, and dropping it was
-            # a bypass. A heredoc redirection is one word of a command that
-            # can carry more after it --- `git commit -F - <<'EOF' && git
-            # push` runs the push, and discarding everything from the opener
-            # to the body's first newline discarded that push, so the guard
-            # went silent on a real chain. Keep it; only the BODY is blanked.
-            out.append(command[cursor:m.start()])
-            out.append(" << ")
-            terminators.append(heredoc_terminator(m))
-            cursor = m.end()
-            m = RX_HEREDOC_OPEN.search(command, cursor)
-        out.append(command[cursor:scan_end])
-        if line_end == -1:
-            return "".join(out)
-        out.append("\n")
-        pos = line_end + 1
-        for term in terminators:
-            hit = term.search(command, pos)
-            if hit is None:
-                return "".join(out)
-            pos = hit.end()
-        # Drop the terminator's newline: the opener's was kept, and a second
+    out, pos = [], 0
+    for openers, line_end, _, after in _heredocs(command):
+        # THE REST OF THE OPENER'S LINE IS NOT BODY, and dropping it was a
+        # bypass: `git commit -F - <<'EOF' && git push` runs the push.
+        for opener in openers:
+            out += [command[pos:opener.start()], " << "]
+            pos = opener.end()
+        # The opener line's newline is kept and the terminator's is not: a second
         # becomes `;;` once newlines are `;`, which ends a `case` arm
         # (ai-config#3178).
-        if command.startswith("\n", pos):
-            pos += 1
+        out.append(command[pos:line_end + 1])
+        pos = after
+    return "".join([*out, command[pos:]])
 
 
 RX_COMMENT_END = re.compile(r"[^\n]*")
@@ -1321,24 +1395,11 @@ def _pipelines(command):
 def _heredocs_by_line(command):
     """`(opening line, [body, ...])` for each line that opens a heredoc."""
     pos = 0
-    while True:
-        opener = RX_HEREDOC_OPEN.search(command, pos)
-        if opener is None:
-            return
-        line_start = max(command.rfind("\n", 0, opener.start()) + 1, pos)
-        line_end = command.find("\n", opener.end())
-        if line_end == -1:
-            return
-        openers = []
-        while opener is not None and opener.start() < line_end:
-            openers.append(opener)
-            opener = RX_HEREDOC_OPEN.search(command, opener.end())
-        pos, bodies = line_end + 1, []
-        for opener in openers:
-            end = heredoc_terminator(opener).search(command, pos)
-            bodies.append(command[pos:end.start() if end else len(command)])
-            pos = min(end.end() + 1, len(command)) if end else len(command)
-        yield command[line_start:line_end], bodies
+    for openers, line_end, spans, after in _heredocs(command):
+        line_start = max(command.rfind("\n", 0, openers[0].start()) + 1, pos)
+        pos = after
+        if spans:
+            yield command[line_start:line_end], [command[start:end] for start, end in spans]
 
 
 _ECHO_FLAG = re.compile(r"-[neE]+")

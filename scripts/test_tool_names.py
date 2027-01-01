@@ -187,7 +187,7 @@ check("a line whose uuid was already read becomes an empty line, so line numbers
       [FIRST, SECOND, "\n", "\n", renamed_line.replace("github-local", "github")])
 # These count, pair or list events, so each of their transcript loops goes through it.
 for hook, loops in (
-    ("no-push-without-self-review", 2), ("no-unrequested-sweep-pr", 1), ("no-unreviewed-pr", 1),
+    ("no-push-without-self-review", 2), ("no-unreviewed-pr", 1),
     ("remind-brief-premises", 1), ("require-stopping-point", 1),
 ):
     with open(os.path.join(HOOKS, hook + ".py"), encoding="utf-8") as fh:
@@ -372,8 +372,6 @@ EXEMPT = {
     "flag-unmeasured-timestamp": OWN_CALL,
     "forward-renamed-github-mcp": "standardizes each line of the copy it makes",
     "no-unauthorized-merge": OWN_CALL,
-    "no-undefined-claim-without-def-search": OWN_CALL,
-    "no-unnamed-repo-pr": OWN_CALL,
     "no-update-branch-on-clean-pr": OWN_CALL,
     "warn-merge-without-cross-harness-review": ELSEWHERE,
     "warn-title-only-issue-edit": ELSEWHERE,

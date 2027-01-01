@@ -30,6 +30,13 @@ except ImportError as exc:
     load_sibling = reply_text = None
     # scripts/test_notes_repos.py keeps this equal to the shared list.
     COURSE_NAMES = set("acc afl ccds cds cie dds dsa dsc ids ifp itds lads lds mcs mds pds rme sds vcods win".split())
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 TOOL = re.compile(
     r"^mcp__github__(?:add_issue_comment|update_issue_comment"
@@ -129,29 +136,22 @@ def searched_def_anchor(path: str) -> bool:
     `def-` anchor and a search verb. Fails open (True) when unreadable."""
     try:
         found = False
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                try:
-                    m = json.loads(line)
-                except ValueError:
+        for m in transcript_records(path):
+            raw = (m.get("message") or {}).get("content") or m.get("content")
+            if m.get("type") == "user" or m.get("role") == "user":
+                texts = raw if isinstance(raw, list) else [{"type": "text", "text": raw}]
+                if any(isinstance(b, dict) and b.get("type") == "text" and (b.get("text") or "").strip()
+                       for b in texts):
+                    found = False
+                continue
+            for b in _blocks(m):
+                if not isinstance(b, dict) or b.get("type") != "tool_use":
                     continue
-                if not isinstance(m, dict):
+                if POSTING.search(b.get("name") or ""):
                     continue
-                raw = (m.get("message") or {}).get("content") or m.get("content")
-                if m.get("type") == "user" or m.get("role") == "user":
-                    texts = raw if isinstance(raw, list) else [{"type": "text", "text": raw}]
-                    if any(isinstance(b, dict) and b.get("type") == "text" and (b.get("text") or "").strip()
-                           for b in texts):
-                        found = False
-                    continue
-                for b in _blocks(m):
-                    if not isinstance(b, dict) or b.get("type") != "tool_use":
-                        continue
-                    if POSTING.search(b.get("name") or ""):
-                        continue
-                    blob = json.dumps(b.get("input") or {})
-                    if ANCHOR.search(blob) and (SEARCH.search(blob) or SEARCH.search(b.get("name") or "")):
-                        found = True
+                blob = json.dumps(b.get("input") or {})
+                if ANCHOR.search(blob) and (SEARCH.search(blob) or SEARCH.search(b.get("name") or "")):
+                    found = True
         return found
     except OSError:
         return True

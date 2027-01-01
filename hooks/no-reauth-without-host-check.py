@@ -82,6 +82,13 @@ except Exception as _exc:  # broken install; fail open and say so
     print(f"no-reauth-without-host-check: cannot load scripts/lib "
           f"({_exc}); not evaluating", file=sys.stderr)
     strip_code = None
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 AUTH_CMD = r"(?:glab|gh)\s+auth\s+login\b[^\n`]*"
 RX_AUTH_CMD_ONLY = re.compile(r"^\s*\$?\s*" + AUTH_CMD + r"\s*$", re.I)
@@ -250,34 +257,29 @@ def scan(path):
     """(final_message_text, verified_since_last_prompt)."""
     text = ""
     verified = False
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                m = json.loads(line)
-            except Exception:
+    for m in transcript_records(path):
+        role = m.get("type")
+        if role == "user":
+            if is_skill_load_meta(m) or is_hook_feedback(m):
                 continue
-            role = m.get("type")
-            if role == "user":
-                if is_skill_load_meta(m) or is_hook_feedback(m):
-                    continue
-                if any(b.get("type") == "text" and b.get("text", "").strip()
-                       for b in _blocks(m)):
-                    verified = False  # a new real prompt starts a new turn
-                    text = ""  # and an earlier turn's message is not this turn's
-            elif role == "assistant":
-                for b in _blocks(m):
-                    btype = b.get("type")
-                    if btype == "text" and b.get("text", "").strip():
-                        text = b["text"]
-                    elif btype == "tool_use":
-                        inp = b.get("input") or {}
-                        if REPLY_TOOL_RX.search(b.get("name") or ""):
-                            payload = inp.get("text")
-                            if isinstance(payload, str) and payload.strip():
-                                text = payload
-                        command = inp.get("command")
-                        if isinstance(command, str) and command_verifies_host(command):
-                            verified = True
+            if any(b.get("type") == "text" and b.get("text", "").strip()
+                   for b in _blocks(m)):
+                verified = False  # a new real prompt starts a new turn
+                text = ""  # and an earlier turn's message is not this turn's
+        elif role == "assistant":
+            for b in _blocks(m):
+                btype = b.get("type")
+                if btype == "text" and b.get("text", "").strip():
+                    text = b["text"]
+                elif btype == "tool_use":
+                    inp = b.get("input") or {}
+                    if REPLY_TOOL_RX.search(b.get("name") or ""):
+                        payload = inp.get("text")
+                        if isinstance(payload, str) and payload.strip():
+                            text = payload
+                    command = inp.get("command")
+                    if isinstance(command, str) and command_verifies_host(command):
+                        verified = True
     return text, verified
 
 

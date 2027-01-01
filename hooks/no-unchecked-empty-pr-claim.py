@@ -91,13 +91,19 @@ if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
 try:
-    from tool_names import posted_text, standard_lines  # ai-config#7004, #5075
-except ImportError as _exc:  # broken install: miss a renamed server's calls only
+    from tool_names import posted_text  # ai-config#5075
+except ImportError as _exc:  # broken install: miss posted replies
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
 
     def posted_text(_block):
         return None
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 # How far a PR number may sit from the phrase for the phrase to be a claim
 # about that PR.
@@ -397,46 +403,38 @@ def scan(path: str):
     posts = False
     if not path or not os.path.isfile(path):
         return calls, text
-    with open(path, encoding="utf-8", errors="replace") as handle:
-        for line in standard_lines(handle):
-            line = line.strip()
-            if not line:
+    for record in transcript_records(path):
+        # A subagent's turns are not this session's own. Peer transcript
+        # readers all skip them; see memories/hooks.md.
+        if record.get("isSidechain"):
+            continue
+        message = record.get("message") or {}
+        role = message.get("role") or record.get("role") or ""
+        blocks = message.get("content")
+        if isinstance(blocks, str):
+            if role == "assistant" and blocks.strip() and not posts:
+                text = blocks
+            continue
+        if not isinstance(blocks, list):
+            continue
+        for block in blocks:
+            if not isinstance(block, dict):
                 continue
-            try:
-                record = json.loads(line)
-            except Exception:
-                continue
-            # A subagent's turns are not this session's own. Peer transcript
-            # readers all skip them; see memories/hooks.md.
-            if record.get("isSidechain"):
-                continue
-            message = record.get("message") or {}
-            role = message.get("role") or record.get("role") or ""
-            blocks = message.get("content")
-            if isinstance(blocks, str):
-                if role == "assistant" and blocks.strip() and not posts:
-                    text = blocks
-                continue
-            if not isinstance(blocks, list):
-                continue
-            for block in blocks:
-                if not isinstance(block, dict):
+            kind = block.get("type")
+            if kind == "tool_use":
+                posted = posted_text(block)
+                if posted is not None:
+                    if posted.strip() or not posts:  # an empty post hides nothing
+                        text = posted
+                    posts = True
                     continue
-                kind = block.get("type")
-                if kind == "tool_use":
-                    posted = posted_text(block)
-                    if posted is not None:
-                        if posted.strip() or not posts:  # an empty post hides nothing
-                            text = posted
-                        posts = True
-                        continue
-                    name = (block.get("name") or "")
-                    if not RX_QUERY_TOOL.match(name):
-                        continue
-                    calls.extend(query_lines(name, block.get("input")))
-                elif kind == "text" and role == "assistant" and not posts:
-                    if block.get("text", "").strip():
-                        text = block["text"]
+                name = (block.get("name") or "")
+                if not RX_QUERY_TOOL.match(name):
+                    continue
+                calls.extend(query_lines(name, block.get("input")))
+            elif kind == "text" and role == "assistant" and not posts:
+                if block.get("text", "").strip():
+                    text = block["text"]
     return calls, text
 
 

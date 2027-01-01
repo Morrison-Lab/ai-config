@@ -71,6 +71,13 @@ from call_ledger import evidence_path  # noqa: E402
 from instance_breadth import EVERY_INSTANCE  # noqa: E402
 from notes_repos import NOTES_REPOS  # noqa: E402
 from transcript_meta import transcript_readable  # noqa: E402
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 BRIEF_TOOLS = re.compile(
     r"^(?:Agent|Task|SendMessage|mcp__hearthbot__start_thread|mcp__hearthbot__message_thread"
@@ -283,33 +290,28 @@ def prompt_text(content):
 def granted(transcript_path, user_bodies, typed):
     """The kinds of breadth the user's latest message asks for, plus "pattern" if it holds a pattern word."""
     cards_pending, cards, grant, seen = {}, {}, set(), set()
-    with open(transcript_path, encoding="utf-8", errors="replace") as fh:
-        for line in fh:
-            try:
-                rec = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(rec, dict) or rec.get("isSidechain"):
-                continue
-            card_answer.track_cards(rec, cards_pending, cards)
-            queued = card_answer.queued_human_prompt(rec)  # sent while a turn was running
-            if (rec.get("type") != "user" and not queued) or rec.get("isMeta") or rec.get("isCompactSummary"):
-                continue
-            msg = rec.get("message")
-            text = queued or prompt_text(msg.get("content") if isinstance(msg, dict) else None)
-            if not text:
-                continue
-            taps = card_answer.answers_in_record(rec, cards)
-            relayed = "<coordinator-relay" in text
-            bodies = [b for b in user_bodies(text) if b.strip() and not (relayed and b.strip() in seen)]
-            if not bodies and not taps:
-                continue
-            seen.update(b.strip() for b in bodies)
-            grant = set().union(*(user_grants(b, typed) for b in bodies))
-            if any(PATTERN_ASK.search(typed(b)) for b in bodies):
-                grant.add("pattern")
-            if any(CARD_BROAD.search(t) for t in taps):
-                grant |= {"sweep", "scope"}
+    for rec in transcript_records(transcript_path):
+        if rec.get("isSidechain"):
+            continue
+        card_answer.track_cards(rec, cards_pending, cards)
+        queued = card_answer.queued_human_prompt(rec)  # sent while a turn was running
+        if (rec.get("type") != "user" and not queued) or rec.get("isMeta") or rec.get("isCompactSummary"):
+            continue
+        msg = rec.get("message")
+        text = queued or prompt_text(msg.get("content") if isinstance(msg, dict) else None)
+        if not text:
+            continue
+        taps = card_answer.answers_in_record(rec, cards)
+        relayed = "<coordinator-relay" in text
+        bodies = [b for b in user_bodies(text) if b.strip() and not (relayed and b.strip() in seen)]
+        if not bodies and not taps:
+            continue
+        seen.update(b.strip() for b in bodies)
+        grant = set().union(*(user_grants(b, typed) for b in bodies))
+        if any(PATTERN_ASK.search(typed(b)) for b in bodies):
+            grant.add("pattern")
+        if any(CARD_BROAD.search(t) for t in taps):
+            grant |= {"sweep", "scope"}
     return grant
 
 

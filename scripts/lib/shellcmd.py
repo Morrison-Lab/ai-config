@@ -1595,24 +1595,37 @@ _STDIN_OPERANDS = {"-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"}
 _DASH_S_FLAG = re.compile(r"\A-[A-Za-z]*s[A-Za-z]*\Z")
 
 
+def _after_shell_options(argv):
+    """(mode, words) for a shell in ARGV: what says where it reads commands from.
+
+    The mode is `c` or `s` for that flag, with the words after it. Otherwise it
+    is empty, and the words start at the script operand, or there are none.
+    Returns None when ARGV runs no shell.
+    """
+    argv = without_redirections(argv)
+    index = command_program(argv)
+    if index >= len(argv) or not SHELL_PROGRAM.match(argv[index]):
+        return None
+    rest = argv[index + 1:]
+    while rest and rest[0].startswith(("-", "+")) and rest[0] not in _STDIN_OPERANDS:
+        if rest[0] == "--":
+            return "", rest[1:]
+        if DASH_C_FLAG.match(rest[0]):
+            return "c", rest[1:]
+        if _DASH_S_FLAG.match(rest[0]):
+            return "s", rest[1:]
+        rest = rest[2 if _SHELL_VALUE_OPT.fullmatch(rest[0]) else 1:]
+    return "", rest
+
+
 def _runs_stdin_as_script(argv):
     """True when ARGV is a shell that reads its commands from stdin.
 
     `bash`, `bash -s`, `bash -x` and `bash /dev/stdin` do. `bash script.sh`
     and `bash -c "..."` run something else and leave stdin as data.
     """
-    argv = without_redirections(argv)
-    index = command_program(argv)
-    if index >= len(argv) or not SHELL_PROGRAM.match(argv[index]):
-        return False
-    rest = argv[index + 1:]
-    while rest and rest[0][:1] in "-+" and rest[0] not in _STDIN_OPERANDS:
-        if DASH_C_FLAG.match(rest[0]):
-            return False
-        if _DASH_S_FLAG.match(rest[0]):
-            return True
-        rest = rest[2 if _SHELL_VALUE_OPT.fullmatch(rest[0]) else 1:]
-    return not rest or rest[0] in _STDIN_OPERANDS
+    mode, rest = _after_shell_options(argv) or ("c", [])
+    return mode == "s" or not mode and (not rest or rest[0] in _STDIN_OPERANDS)
 
 
 def _pipelines(command):
@@ -1728,16 +1741,12 @@ def stdin_shell_scripts(command):
 
 
 def _command_string(argv):
-    """The word after `-c` when ARGV is a shell, as a list; `[]` for any other command.
+    """The word after a shell's own `-c` in ARGV, as a list; `[]` when it has none.
 
-    The options before `-c` are not modeled, for the reason that
-    `nested_shell_commands` gives, so a script's own `-c` is read too.
+    In `bash script.sh -c x`, the `-c` is the script's, and nothing runs `x`.
     """
-    index = command_program(argv)
-    if index >= len(argv) or not SHELL_PROGRAM.match(argv[index]):
-        return []
-    flag = next((i for i, word in enumerate(argv) if i > index and DASH_C_FLAG.match(word)), len(argv))
-    return argv[flag + 1:flag + 2]
+    mode, rest = _after_shell_options(argv) or ("", [])
+    return rest[:1] if mode == "c" else []
 
 
 def commands_run(command, levels=4):

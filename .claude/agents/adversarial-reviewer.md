@@ -1849,6 +1849,21 @@ Flag an added `def-lhs-ok` comment that the PR description does not name with it
 `check-definition-equations` accepts any `def-lhs-ok` comment, so its pass is not evidence here.
 See [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition) ([ai-config#7773](https://github.com/Morrison-Lab/ai-config/issues/7773), [ai-config#7800](https://github.com/Morrison-Lab/ai-config/issues/7800)).
 
+## Definition never compared with published ones
+
+On a notes-repo diff that adds a definition div, or changes what one requires, open the Wikipedia article and one textbook or reference text for the term, and compare them with the new wording yourself.
+When Wikipedia has no article on the term, open two other sources published outside the lab.
+Flag a condition that the sources share and the definition lacks, an object that fits one version and not the other, and an assumption that the definition allows without naming.
+Do not flag a difference that the pull request explains, unless the reason is wrong or no remark on the page tells readers about it.
+Flag a pull request whose description has no `Definition compared:` line for that definition, or whose line names a source that does not define the term or quotes words that the source does not have.
+A line of the form `Definition compared: <term>: none: <names searched>` is allowed when no source defines the term: repeat the search, and flag the line when you find one that does.
+Repeat it for `none other: <names searched>` too, which stands in for a second source.
+On a diff that only rewords a definition, compare the old and new wording instead of opening the sources.
+Flag an edit that changes what the definition requires, and a description with no `Definition compared: <term>, <term>: same meaning: <reason>` line, which may name one term or several.
+A citation inside the definition is not evidence that its conditions agree with the source.
+Skip a div that only moved, and an edit to links, labels, or citations alone.
+See [`informal-definitions`](../../shared/writing/informal-definitions.md#compare-each-definition-with-published-ones-and-record-the-comparison) ([ai-config#7927](https://github.com/Morrison-Lab/ai-config/issues/7927)).
+
 ## Definition in words only
 
 On a notes-repo diff that adds or edits a definition div for a term with a mathematical form, check that the div states the definition in a labeled display equation as well as in prose.

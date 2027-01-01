@@ -56,10 +56,12 @@ rather than by more wording patterns:
   each sentence that only reports a finished merge (`MERGE_REPORT`) is taken
   out, or a merge card, must also name an open PR the ask can be about. Without one, the ask is
   about a PR it does not name ("the fix for ai-config#6063 needs your mwc").
-  A PR of a notes repository counts as open when GitHub does not answer, since
-  many sessions cannot read those repositories and they hold no standing grant.
-- The whole clause "Nothing needs you" or "Nothing waits on your mwc", before a
-  stop, a colon or a semicolon (`NOTHING_NEEDED`, ai-config#6134).
+  That other PR also counts as open when GitHub does not answer for it and it is
+  in a notes repository. Many sessions cannot read those repositories, and their
+  content PRs hold no standing grant.
+- The whole clause "Nothing needs you" or "Nothing waits on your mwc". It must
+  start the text or follow a stop, colon or semicolon, and end at one or at the
+  end of the text (`NOTHING_NEEDED`, ai-config#6134).
 - `mwc` inside a URL, a file name or a hook name (ai-config#5595, #5777, #6574).
 - The "Waive the check" card of strict-merge-policy.md, recognized by
   block-merge-without-clean-checker.py's own matcher (ai-config#7033). Its
@@ -77,7 +79,10 @@ line without its own merge wording ("gha#1 merged on your mwc.", then "Same for
 the next one?") passes, as does "Then the rest of them." after an ask about a
 refused merge, and an unnamed infra PR passes when the
 same text names an open PR to ask about ("lds#7 and the fix for ai-config#6063
-need your mwc"): the ask is then taken to be about the open one.
+need your mwc"): the ask is then taken to be about the open one. The same holds
+for a notes PR that GitHub does not answer for, even one the text calls merged.
+An exception in a later clause ("Nothing waits on your mwc. Except gha#2.")
+passes too.
 """
 import functools
 import json
@@ -202,10 +207,11 @@ MERGE_NAME = re.compile(r"(?<![\w-])(?=[\w-]*merg)\w+(?:-\w+)+", re.I)
 MERGE_VERB_FORM = re.compile(r"(?:^|-)(?:auto|re)-merg|(?:^|-)merg\w*-(?:and|then|it|them)\b", re.I)
 
 
-# A clause that says nothing is asked. It must end there: "nothing waits on your
-# mwc except the follow-up" is an ask.
+# A whole clause that says nothing is asked. "I cannot say that nothing waits on
+# your mwc" and "nothing waits on your mwc except the follow-up" are not that.
 NOTHING_NEEDED = re.compile(
-    r"\bnothing\s+(?:needs|waits\s+(?:on|for))\s+(?:you|your\s+(?:`?mwc`?|word))\s*(?=[.:;!]|$)", re.I | re.M)
+    r"(?:\A|(?<=[.:;!?]\s))nothing\s+(?:needs|waits\s+(?:on|for))\s+(?:you|your\s+(?:`?mwc`?|word))"
+    r"(?=[.:;!]|\s*\Z)", re.I)
 
 
 def blank_nothing_needed(text):
@@ -487,7 +493,8 @@ def merge_state(owner, repo, number, deadline):
 
     The issues endpoint answers for both, in one read: an issue has no
     `pull_request` field, and a merged PR has a `merged_at` in it. Any doubt
-    (no `gh`, a failed read, no time left) is None, which keeps the denial.
+    (no `gh`, a failed read, no time left) is None. That keeps the denial of a PR
+    about to be denied; `may_be_open` says what it means for another PR.
     """
     key = (owner, repo, number)
     if key not in _STATE:

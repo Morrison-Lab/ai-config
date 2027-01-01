@@ -399,6 +399,9 @@ STATE_CASES = [
     ("nothing waits on your word", POST, "gha#2 is in review. Nothing waits on your `mwc`.", False),
     # The guard still refuses each real ask.
     ("nothing needs you, before an ask", POST, "Nothing needs you: gha#2 needs your mwc.", True),
+    ("nothing waits, then an exception on the next line", POST,
+     "gha#1 is merged.\nNothing waits on your mwc\nexcept gha#2.", True),
+    ("a negated nothing waits", POST, "gha#2 is clean. I cannot say that nothing waits on your mwc.", True),
     ("nothing needs you but one", POST, "Nothing needs you but to merge gha#2 with your mwc.", True),
     ("an unreadable notes PR beside an open infra PR", POST, "lds#404 and gha#2 need your mwc.", True),
     ("open infra PR", POST, "gha#2 needs your go-ahead to merge.", True),

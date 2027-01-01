@@ -655,20 +655,20 @@ check("the override on the commit clears a chain past a $'...' message",
 # Quotes nested in "$(...)" are read, so a push inside the message is text.
 check("a chain past a nested quote is refused", fires("""git commit -m "$(echo "it's")" && git push"""), True)
 check("a push named in a nested quote passes", fires("""git commit -m "$(printf "%s" "fix; git push later")" """), False)
-# A quoted `"` after `%` in "${...}" stays unreadable, so the text decides.
-NESTED = """git commit -m "it ${x%'"'}" """
-check("an unreadable chain is refused", fires(NESTED + "&& git push"), True)
+# A heredoc delimiter with a blank in it stays unreadable, so the text decides.
+UNREAD = """cat <<'E O'\nit's\nE O\ngit commit -m x """
+check("an unreadable chain is refused", fires(UNREAD + "&& git push"), True)
 check("an unreadable chain through $GIT is refused too",
-      fires(NESTED.replace("git", "$GIT") + "&& ${GIT} push"), True)
+      fires(UNREAD.replace("git", "$GIT") + "&& ${GIT} push"), True)
 check("an exported override clears an unreadable chain",
-      fires("export ALLOW_COMMIT_AND_PUSH=1; " + NESTED + "&& git push"), False)
+      fires("export ALLOW_COMMIT_AND_PUSH=1; " + UNREAD + "&& git push"), False)
 check("an override on one command of an unreadable chain clears nothing",
-      fires("ALLOW_COMMIT_AND_PUSH=1 true && " + NESTED + "&& git push"), True)
+      fires("ALLOW_COMMIT_AND_PUSH=1 true && " + UNREAD + "&& git push"), True)
 check("an override inside an unreadable message clears nothing",
-      fires(NESTED.replace("it $", "it ALLOW_COMMIT_AND_PUSH=1 $") + "&& git push"), True)
+      fires(UNREAD.replace("it's", "it's ALLOW_COMMIT_AND_PUSH=1") + "&& git push"), True)
 check("an unclosed quote is refused too", fires("git commit -m \"unclosed && git push"), True)
-check("an unreadable commit alone passes", fires(NESTED), False)
-check("an unreadable push before the commit passes", fires("git push && " + NESTED), False)
+check("an unreadable commit alone passes", fires(UNREAD), False)
+check("an unreadable push before the commit passes", fires("git push && " + UNREAD), False)
 
 # ------------------------------------------------------------- the mutation
 #

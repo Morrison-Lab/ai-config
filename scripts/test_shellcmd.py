@@ -105,7 +105,6 @@ for name, expansion in (
         ("an expansion in a string", """$(echo "$(echo "it's )")")"""),
         ("backticks", """`echo "it's"`"""),
         ("backticks in an expansion", """$(echo `# it's` "a b")"""),
-        ("a default value", """${x:-"it's }"}"""),
         ("an escaped quote", r"""$(echo \" "it's")""")):
     check(f"{name} inside a quoted expansion",
           shellcmd.simple_commands(f"""git commit -m "{expansion}" && git push && echo "that's" """),
@@ -120,8 +119,20 @@ check("a # in a quoted expansion starts no comment for a plain scan",
       shellcmd._comment_free("""echo "$(echo "a #b")" # c"""), """echo "$(echo "a #b")" """)
 check("an expansion that never closes is read flat", subs('echo "$(a" && git push'), ["push"])
 check("expansions nested past the limit return", shellcmd.simple_commands('echo "' + "$(" * 5000 + '"'), [["echo", "$(" * 5000]])
-check("""a quoted `"` after `%` in "${...}" stays unreadable""",
-      shellcmd.simple_commands("""git commit -m "${x%'"'}" && git push"""), None)
+for name, text, want in (
+        ("a quoted backtick in a pattern", """a="${x//'`'/}"; git push; b="${y//'`'/}" """, ["push"]),
+        ("a $'...' backtick in a pattern", """a="${x//$'`'/}"; git push; b="${y//$'`'/}" """, ["push"]),
+        ("a quoted brace in an unquoted pattern", """echo "$(echo ${x%'}'})" && git push && echo 'a)' "b" """, ["push"]),
+        ("a quoted brace in a nested pattern", """echo "${y:-${x%'}"'}}" && git push && echo "it's" """, ["push"]),
+        ("a quoted quote in a pattern", """git commit -m "${x%'"'}" && git push""", ["commit", "push"]),
+        ("a string in a default", """git commit -m "${x:-"it's }"}" && git push""", ["commit", "push"]),
+        ("an apostrophe in a default", """echo "${x:-it's}" && git push && echo 'x}'"b" """, ["push"]),
+        ("a quoted brace in an unquoted default", """echo "$(echo ${y:-${x:-'}'}})" && git push && echo 'a})' "b" """, ["push"]),
+        ("a case after if", """echo "$(if case a in a) true;; esac; then echo "it's"; fi)" && git push""", ["push"]),
+        ("a case after !", """echo "$(! case a in b) echo "it's";; esac)" && git push""", ["push"])):
+    check(f"{name} hides no push", subs(text), want)
+check("a quoted default loses its quotes, as before",
+      shellcmd.simple_commands("""ls "${d:-"/usr"}" """), [["ls", "${d:-/usr}"]])
 check("words in order are found past other text",
       shellcmd.words_in_order(r"git -C a commit -m $'it\'s' && git push", "git", "commit", "git", "push"), True)
 for program in ("$GIT", "${GIT}", "/usr/bin/git", "git.exe"):

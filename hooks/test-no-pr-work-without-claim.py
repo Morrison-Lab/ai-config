@@ -408,14 +408,14 @@ run("R2-13 a spent time budget is a visible fail-open", COMMIT, "ctx",
     check_in_ctx="could not verify")
 
 run("a commit whose quoting cannot be read is a visible fail-open",
-    """git commit -m "${x%'"'}" """, "ctx", check_in_ctx="quoting cannot be read")
+    """cat <<'E O'\nit's\nE O\ngit commit -m x""", "ctx", check_in_ctx="quoting cannot be read")
 run("the override clears a commit whose quoting cannot be read",
-    """export ALLOW_UNCLAIMED_PR_WORK=1; git commit -m "${x%'"'}" """, None)
+    """export ALLOW_UNCLAIMED_PR_WORK=1; cat <<'E O'\nit's\nE O\ngit commit -m x""", None)
 run("an override inside an unreadable message clears nothing",
-    """git commit -m "${x%'"'} ALLOW_UNCLAIMED_PR_WORK=1" """, "ctx",
+    """cat <<'E O'\nit's ALLOW_UNCLAIMED_PR_WORK=1\nE O\ngit commit -m x""", "ctx",
     check_in_ctx="quoting cannot be read")
 run("an unreadable command with no commit or push is silent",
-    """echo "${x%'"'}" """, None)
+    """cat <<'E O'\nit's\nE O\necho x""", None)
 
 # --- review round 3 --------------------------------------------------------
 gitbash = lambda top: ("/" + top[0].lower() + top[2:]

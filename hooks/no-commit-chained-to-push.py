@@ -170,8 +170,8 @@ Malformed stdin, a non-dict payload, a non-string command, and a failure to
 import `scripts/lib/shellcmd.py` all return 0 with nothing on stdout.
 A deny guard that cannot establish its own precondition must not refuse -- see
 `shared/principles/fail-fast.md` on bounding a fallback. The one exception is a
-command that the parser cannot read, such as one with a quoted quote in
-`"${x%...}"`: its text decides, and it is refused when `git ... commit` comes
+command that the parser cannot read, such as one with a heredoc whose
+delimiter is `'E O'`: its text decides, and it is refused when `git ... commit` comes
 before `git ... push` there, even inside a quotation (ai-config#7037). The
 import failure additionally prints to stderr, because a missing sibling module
 is a broken install rather than an ordinary condition, and ai-config#2981

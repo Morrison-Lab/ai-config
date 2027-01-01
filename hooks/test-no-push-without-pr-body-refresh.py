@@ -92,13 +92,13 @@ check("a push after a $'...' string blocks",
       [prompt(), call("Bash", command=r"git tag -m $'it\'s done' v1 && git push"), result()], True)
 check("a push and then a body write with a $'...' string allows",
       [prompt(), call("Bash", command=r"git push && gh pr edit 1 --body $'it\'s done'"), result()], False)
-NESTED = """git tag -m "${x%'"'}" v1 && git push"""
+UNREAD = """cat <<'E O'\nit's\nE O\ngit tag v1 && git push"""
 check("a push in a command whose quoting cannot be read blocks",
-      [prompt(), call("Bash", command=NESTED), result()], True)
+      [prompt(), call("Bash", command=UNREAD), result()], True)
 check("another gh call after an unreadable push does not hide it",
-      [prompt(), call("Bash", command=NESTED + " && gh pr view 1"), result()], True)
+      [prompt(), call("Bash", command=UNREAD + " && gh pr view 1"), result()], True)
 check("a body write in the next call clears an unreadable push",
-      [prompt(), call("Bash", command=NESTED), result(),
+      [prompt(), call("Bash", command=UNREAD), result(),
        call("Bash", command="gh pr edit 1 --body x"), result()], False)
 check("echo git push is not a push", [prompt(), ECHO_PUSH], False)
 check("a chained push then body edit is fine", [prompt(), CHAINED], False)

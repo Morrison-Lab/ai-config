@@ -38,10 +38,11 @@ QUOTED = re.compile(
 SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+|\n+")
 
 DEVICE = r"(?:MacBook(?: Pro)?|Mac|cf463-0\d|XPS(?:8950)?|desktop app)"
-DEVICE_CODE = re.compile(r"`(" + DEVICE + r")`", re.I)
+NAME_IN_CODE = re.compile(r"`([\w./-]+(?: [\w./-]+)?)`")  # one or two words: a name, not a quote
 DOWN = re.compile(
     r"\b" + DEVICE + r"(?: app)?(?:\s+is|'s|\u2019s)\s+(?:still\s+|currently\s+|now\s+)?"
     r"(?:offline|closed|asleep|down|unreachable|unavailable|not (?:connected|reachable|online|responding))\b"
+    r"|\b" + DEVICE + r"(?: app)?\s+isn['\u2019]t\s+(?:connected|reachable|available|online|responding)\b"
     r"|\b" + DEVICE + r"\s+(?:did not|didn['\u2019]t) pick up\b", re.I)
 PARKED = re.compile(
     r"\b(?<!nothing is )(?<!not )(?<!not a )(?:parked|blocked|blocker)\b"
@@ -83,9 +84,14 @@ def strings(value, depth=0):
             yield from strings(item, depth + 1)
 
 
+def own_words(text: str) -> str:
+    """TEXT without what it quotes, but with a short name in backticks kept."""
+    return QUOTED.sub(" ", NAME_IN_CODE.sub(r"\1", text))
+
+
 def parks_work(text: str) -> bool:
     """Whether TEXT says that a computer is down and that the work waits for it."""
-    sentences = [s for s in SENTENCE_BREAK.split(QUOTED.sub(" ", DEVICE_CODE.sub(r"\1", text))) if s.strip()]
+    sentences = [s for s in SENTENCE_BREAK.split(text) if s.strip()]
     return any(DOWN.search(sentence) and PARKED.search(" ".join(sentences[i:i + 2]))
                for i, sentence in enumerate(sentences))
 
@@ -101,7 +107,11 @@ def devices_started(path: str) -> set:
         for line in handle:
             if "start_remote_control" not in line:
                 continue
-            content = (json.loads(line).get("message") or {}).get("content")
+            try:
+                entry = json.loads(line)
+            except ValueError:  # one cut line does not hide the others
+                continue
+            content = (entry.get("message") or {}).get("content")
             for block in content if isinstance(content, list) else []:
                 if (isinstance(block, dict) and block.get("type") == "tool_use"
                         and str(block.get("name", "")).endswith("start_remote_control")):
@@ -112,7 +122,7 @@ def devices_started(path: str) -> set:
 def parked_on_one(payload) -> bool:
     if not TOOL.search(str(payload.get("tool_name") or "")):
         return False
-    texts = list(strings(payload.get("tool_input")))
+    texts = [own_words(text) for text in strings(payload.get("tool_input"))]
     if not any(parks_work(text) for text in texts):
         return False
     whole = "\n".join(texts)

@@ -76,11 +76,20 @@ missing command returns 0 silently.
 
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import re
-import shlex
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
+    os.path.realpath(__file__))), "scripts", "lib"))
+try:
+    from shellcmd import commands_with_heredocs, git_subcommand, strip_env
+except Exception as _exc:
+    print(f"warn-deferred-closing-keyword: shell commands go unchecked, since "
+          f"scripts/lib/shellcmd.py cannot load ({_exc})", file=sys.stderr)
+    commands_with_heredocs = None
 
 # GitHub's own keyword set, per its documentation on linking a pull request to
 # an issue. Matched case-insensitively, as GitHub matches it.
@@ -145,34 +154,16 @@ MCP_BODY_TOOLS = (
     "mcp__github__create_issue",
 )
 
-# `gh pr create`, `gh pr edit`, `gh issue create`, `gh issue edit`, `git commit`
-# and their glab counterparts, at a command position.
-RX_BODY_COMMAND = re.compile(
-    r"(?:^|[;&|\n({`])\s*"
-    r"(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*"
-    r"(?:gh\s+(?:pr|issue)\s+(?:create|edit)"
-    r"|glab\s+(?:mr|issue)\s+(?:create|update)"
-    r"|git\s+commit"
-    r"|gh\s+api\b)",
-    re.MULTILINE,
-)
+# The first three words of a command that writes a description.
+DESCRIPTION_COMMANDS = {
+    *itertools.product(("gh",), ("pr", "issue"), ("create", "edit")),
+    *itertools.product(("glab",), ("mr", "issue"), ("create", "update")),
+}
 
 # `gh api` reaches both descriptions and comments. Only the first is scanned
 # by GitHub, so a comments endpoint --- `.../issues/1/comments`, or a specific
 # comment at `.../issues/comments/5` --- is not this hook's business.
-RX_COMMENTS_ENDPOINT = re.compile(r"/comments(?:/\d+)?(?:[?\s'\"]|$)")
-
-RX_GH_API = re.compile(
-    r"(?:^|[;&|\n({`])\s*"
-    r"(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*gh\s+api\b",
-    re.MULTILINE,
-)
-
-RX_HEREDOC = re.compile(
-    r"<<-?\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?[^\n]*\n"
-    r"(.*?)\n[ \t]*\1\b",
-    re.DOTALL,
-)
+RX_COMMENTS_ENDPOINT = re.compile(r"\S*/comments(?:/\d+)?(?:\?\S*)?")
 
 NOTE_TEMPLATE = """\
 This body places a closing keyword next to an issue reference inside a sentence
@@ -286,17 +277,20 @@ def _read_file(path: str) -> str:
         return ""
 
 
-def bodies_from_command(command: str) -> list:
-    """Every body-shaped string a command carries: inline arguments, files it
-    names, and heredoc bodies."""
+def writes_description(argv: list) -> bool:
+    """Whether ARGV writes a text that GitHub scans for closing keywords."""
+    git = git_subcommand(argv)
+    if git:
+        return git[0] == "commit"
+    words = strip_env(argv)[1]
+    if words[:2] == ["gh", "api"]:
+        return not any(map(RX_COMMENTS_ENDPOINT.fullmatch, words))
+    return tuple(words[:3]) in DESCRIPTION_COMMANDS
+
+
+def bodies_from_command(tokens: list) -> list:
+    """Every body-shaped string a command's arguments carry, inline or in a file."""
     bodies = []
-    for match in RX_HEREDOC.finditer(command):
-        bodies.append(match.group(2))
-    without_heredocs = RX_HEREDOC.sub("", command)
-    try:
-        tokens = shlex.split(without_heredocs)
-    except ValueError:
-        return bodies
     for index, token in enumerate(tokens):
         following = tokens[index + 1] if index + 1 < len(tokens) else ""
         for flag in BODY_FLAGS:
@@ -327,30 +321,19 @@ def bodies_from_command(command: str) -> list:
     return bodies
 
 
-def targets_a_comment_endpoint(command: str) -> bool:
-    """True when the only body-carrying command here is a `gh api` call against
-    a comments endpoint, whose body GitHub never scans for closing keywords."""
-    if not RX_GH_API.search(command):
-        return False
-    if not RX_COMMENTS_ENDPOINT.search(command):
-        return False
-    # A compound command may also carry a real description write; only the
-    # pure-`gh api`-to-comments case is out of scope.
-    without_api = RX_GH_API.sub(" ", command)
-    return not RX_BODY_COMMAND.search(without_api)
-
-
 def evaluate_bash(command: str) -> str | None:
     """Return warning text when a body-carrying command holds a risky reference."""
-    if not command or not RX_BODY_COMMAND.search(command):
+    if commands_with_heredocs is None:
         return None
-    if targets_a_comment_endpoint(command):
+    commands = commands_with_heredocs(command, lift=True) or []
+    writers = [argv for argv, _ in commands if writes_description(argv)]
+    if not writers:
         return None
-    for body in bodies_from_command(command):
-        note = evaluate_body(body)
-        if note:
-            return note
-    return None
+    # Every heredoc counts, since `cat > body.md <<EOF` may write the file that
+    # a later `gh pr create --body-file body.md` sends.
+    bodies = [text for _, heredocs in commands for text in heredocs]
+    bodies += [body for argv in writers for body in bodies_from_command(argv)]
+    return next(filter(None, map(evaluate_body, bodies)), None)
 
 
 def evaluate_mcp(tool_name: str, tool_input: dict) -> str | None:

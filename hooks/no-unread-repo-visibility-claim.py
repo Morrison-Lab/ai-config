@@ -32,8 +32,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
 
 OVERRIDE = "ALLOW_REPO_PUBLIC_CLAIM"
-PREFIX = re.compile(rf"\s*(?:[A-Za-z_]\w*=[^\s;&|]*\s+)*{OVERRIDE}=1\s")
-CONTINUED = re.compile(r"\\\n")
 
 NAME = r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]*[A-Za-z0-9_-]"
 WHOLE_NAME = re.compile(NAME)
@@ -103,31 +101,11 @@ def claims(text):
     return out
 
 
-def commit_messages(command, cwd):
-    """The message of each `git commit` in the command that can be read."""
-    from git_cmd import COMMIT
-    from sibling import load_sibling
-    commits = load_sibling(__file__, "flag-positional-figure-in-commit-message.py", required=True)
-    posts = load_sibling(__file__, "no-unlinked-style-guide-citation.py", required=True)
-    command = CONTINUED.sub(" ", command)
-    for heredoc in posts.HEREDOC.finditer(command):
-        line = command[command.rfind("\n", 0, heredoc.start()) + 1:heredoc.start()]
-        if COMMIT.search("\n" + line):
-            yield heredoc[3]
-    for segment in commits.split_segments(command):
-        if COMMIT.search("\n" + segment):
-            yield commits.extract_message(segment, cwd) or ""
-
-
 def overridden(command):
     """Whether a command in the call starts with the override. A line of a message does not count."""
-    from sibling import load_sibling
-    if OVERRIDE not in command:
-        return False
-    commits = load_sibling(__file__, "flag-positional-figure-in-commit-message.py", required=True)
-    posts = load_sibling(__file__, "no-unlinked-style-guide-citation.py", required=True)
-    outside = posts.HEREDOC.sub("", command)
-    return any(PREFIX.match(segment) for segment in commits.split_segments(outside))
+    from shellcmd import env_value, strip_env, whole_commands
+    return OVERRIDE in command and any(
+        env_value(strip_env(argv)[0], OVERRIDE) == "1" for argv in whole_commands(command) or [])
 
 
 def texts(payload):
@@ -141,7 +119,8 @@ def texts(payload):
         command = shell_command(tool_input)
         if overridden(command):
             return
-        yield from commit_messages(command, str(payload.get("cwd") or os.getcwd()))
+        commits = load_sibling(__file__, "flag-positional-figure-in-commit-message.py", required=True)
+        yield from commits.commit_messages(command, str(payload.get("cwd") or os.getcwd()))
     else:
         yield from (tool_input[key] for key in MCP_COMMIT_TEXTS if isinstance(tool_input.get(key), str))
     yield from load_sibling(__file__, "warn-github-math-macro.py", required=True).bodies_of(payload)

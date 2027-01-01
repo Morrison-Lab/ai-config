@@ -50,6 +50,14 @@ def commit(message, quote='"'):
 # --- the measured shapes, from this repo's own history ----------------------
 CASES = [
     # (payload, should_fire, label)
+    (bash("git commit -F - <<'EOF'\nit's 13 lines above\nEOF"),
+     True, "a message on stdin from a heredoc warns"),
+    (bash("git commit -m \"$(cat <<'EOF'\nit's 13 lines above\nEOF\n)\""),
+     True, "a message from a heredoc in a substitution warns"),
+    (bash("cat > notes.md <<'EOF'\n13 lines above\nEOF\ngit commit -m ok"),
+     False, "a heredoc of another command is silent"),
+    (bash("sudo -u me git commit -m '13 lines above'"),
+     True, "a commit behind a wrapper warns"),
     (commit("fix(prose): the bullet restated an instruction 13 lines above"),
      True, "4e1dea144's shape: 'N lines above' warns"),
     (commit("docs: drop the pointer to its own sibling 39 lines below"),

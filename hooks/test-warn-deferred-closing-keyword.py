@@ -149,6 +149,32 @@ class CommandExtraction(unittest.TestCase):
         )
         self.assertIn("closes #923", run_hook(bash(command)))
 
+    def test_captured_command(self):
+        text = "a later PR closes #923"
+        for command in (f"url=\"$(gh pr create --body-file - <<'EOF'\n{text}\nEOF\n)\"",
+                        f"url=\"$(gh pr create --body \"$(cat <<'EOF'\n{text}\nEOF\n)\")\"",
+                        f"url=`gh pr create --body '{text}'`",
+                        f"GH_TOKEN=`cat t` gh pr create --body '{text}'"):
+            with self.subTest(command):
+                self.assertIn("closes #923", run_hook(bash(command)))
+
+    def test_heredoc_that_writes_the_body_file(self):
+        command = """cat > /nonexistent/b.md <<'EOF'
+Tables follow in a data PR that closes #923.
+EOF
+gh pr create --body-file /nonexistent/b.md"""
+        self.assertIn("closes #923", run_hook(bash(command)))
+
+    def test_description_after_a_comment(self):
+        command = """gh api repos/o/r/issues/5/comments -f body=done
+gh pr create --body 'a later PR that closes #923'"""
+        self.assertIn("closes #923", run_hook(bash(command)))
+
+    def test_command_named_in_a_quoted_word(self):
+        command = """echo '
+gh pr create' --body 'a later PR that closes #923'"""
+        self.assertFalse(run_hook(bash(command)))
+
     def test_body_file_is_read(self):
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".md", delete=False) as handle:
             handle.write("A separate PR will close #77 afterwards.\n")

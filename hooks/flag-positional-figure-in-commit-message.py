@@ -98,20 +98,14 @@ commonest commit invocations there is, and a token-equality test against
 `-m` sees none of it -- so the first draft of this guard was silently blind
 on a large fraction of real traffic while every test passed.
 
-The `COMMIT` pattern is IMPORTED from `scripts/lib/git_cmd.py`, which is
-also where `no-unshipped-commit.py` gets it, so the two guards cannot drift
-apart on what a `git commit` invocation looks like. An earlier revision
-copied the patterns instead, and that copy is exactly how this hook
-still carried catastrophic backtracking after the original had been fixed
-(ai-config#3172). Change git-command recognition in `scripts/lib/git_cmd.py`
-and both guards get it; do not reintroduce a local `_ENV` or `_GIT_FLAGS`
-here.
+A message that comes from a heredoc is read too, as `-F - <<EOF` or as
+`-m "$(cat <<EOF ...)"`.
 
-The command word is guarded with `(?![\\w-])`, not `\\b`, for the reason that
-file documents at length: a word boundary sits happily between `commit` and
-`-`, so `git\\s+commit\\b` matches `git commit-tree` and `git commit-graph
-write`, neither of which writes a commit message at all. Both are silent
-here.
+The command is split by `scripts/lib/shellcmd.py`, so this hook holds no
+pattern of its own for what a `git commit` looks like. It held a copy twice,
+and the copy kept a slow regex after the original was fixed (ai-config#3172).
+`git commit-tree` and `git commit-graph write` carry no such message, and both
+are silent here.
 
 FAILS SILENT ON EVERY PARSE FAILURE
 -----------------------------------
@@ -121,8 +115,8 @@ without output. A commit is the single worst thing for a hook to break, and
 the cost of a missed warning is one stale figure in one commit message.
 
 The heading is scoped rather than absolute because one path deliberately is
-not silent: if `scripts/lib/git_cmd.py` cannot be imported this exits 1 with
-a diagnostic on stderr, since a missing pattern would make the hook match
+not silent: if `scripts/lib/shellcmd.py` cannot be imported this exits 1 with
+a diagnostic on stderr, since without it the hook would match
 nothing while looking like a hook that simply found nothing to warn about.
 That is a broken install rather than a malformed command, and PreToolUse
 treats exit 1 as a non-blocking error, so no commit breaks either way.
@@ -144,35 +138,19 @@ import hashlib
 import json
 import os
 import re
-import shlex
 import sys
 import tempfile
 
-# Imported rather than copied. This hook originally carried its own transcript
-# of `no-unshipped-commit.py`'s patterns, and inherited the catastrophic
-# backtracking they had at the time (ai-config#3172): the `-C\s*\S+` arm and
-# the generic short-flag arm could each match `-Cx`, and that ambiguity under a
-# `*` grew exponentially in the number of flag-shaped tokens. Measured on the
-# pre-fix pattern with `-Cx ` repeated: roughly 0.0004s / 0.002s / 0.02s /
-# 0.1s at 10 / 12 / 16 / 18, quadrupling about every two tokens, so a few
-# tokens more is seconds. One significant figure deliberately -- repeated runs
-# on one machine spread by about 2x, and across machines by far more, so the
-# growth rate is the claim and the absolute times are not.
-# This runs in a PreToolUse guard, before every Bash call.
-#
-# #3172's fix made the arms disjoint and moved them to
-# `scripts/lib/git_cmd.py`, so importing is what keeps this hook from
-# re-acquiring a defect that has already been fixed once.
 try:
     _LIB = os.path.join(
         os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
         "scripts", "lib")
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
-    from git_cmd import COMMIT  # type: ignore[no-redef]
+    from shellcmd import commands_with_heredocs, git_subcommand
 except Exception as _exc:  # fail loudly rather than matching nothing
     print(f"flag-positional-figure-in-commit-message: cannot load "
-          f"scripts/lib/git_cmd.py ({_exc})", file=sys.stderr)
+          f"scripts/lib/shellcmd.py ({_exc})", file=sys.stderr)
     raise
 
 # The measured pattern. BOTH gaps are `\s+` rather than a literal space,
@@ -219,33 +197,10 @@ MESSAGE = (
 )
 
 
-def _blank_quotes(text):
-    """Replace the inside of quoted strings with spaces, keeping offsets."""
-    return re.sub(
-        r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'',
-        lambda m: m.group(0)[0] + " " * (len(m.group(0)) - 2) + m.group(0)[-1],
-        text,
-    )
-
-
-def split_segments(command):
-    """Split on shell separators OUTSIDE quotes, preserving each segment's text.
-
-    Quote-aware because a commit message routinely contains `;`, `|`, and
-    newlines, and a naive split would cut a message in half and judge the
-    fragments.
-    """
-    blanked = _blank_quotes(command)
-    cuts, pos = [], 0
-    for m in re.finditer(r"\|\||&&|[;&|\n]", blanked):
-        cuts.append(command[pos:m.start()])
-        pos = m.end()
-    cuts.append(command[pos:])
-    return [seg for seg in cuts if seg.strip()]
-
-
-def _read_file(path, cwd):
-    """File contents, or None when unreadable. Never raises."""
+def _read_file(path, cwd, heredocs=()):
+    """File contents, or None when unreadable. Never raises. `-` is the one heredoc."""
+    if path == "-" and len(heredocs) == 1:
+        return heredocs[0]
     if not path or path == "-":
         return None
     full = path if os.path.isabs(path) else os.path.join(cwd, path)
@@ -318,15 +273,12 @@ def short_flag_value(tok):
     return None
 
 
-def extract_message(segment, cwd):
-    """The commit message text this segment would commit, or None.
+def extract_message(tokens, cwd, heredocs=()):
+    """The message that the arguments TOKENS of a `git commit` give it, or None.
 
-    Returns None on any parse failure, per the fail-silent contract.
+    HEREDOCS are the texts of the command's heredocs. Returns None when a part
+    of the message cannot be read, per the fail-silent contract.
     """
-    try:
-        tokens = shlex.split(segment, comments=False, posix=True)
-    except ValueError:
-        return None
     parts, i = [], 0
     while i < len(tokens):
         tok = tokens[i]
@@ -337,7 +289,7 @@ def extract_message(segment, cwd):
             if tok == "--message":
                 parts.append(value)
             else:
-                text = _read_file(value, cwd)
+                text = _read_file(value, cwd, heredocs)
                 if text is None:
                     return None
                 parts.append(text)
@@ -348,7 +300,7 @@ def extract_message(segment, cwd):
             i += 1
             continue
         if tok.startswith("--file="):
-            text = _read_file(tok[len("--file="):], cwd)
+            text = _read_file(tok[len("--file="):], cwd, heredocs)
             if text is None:
                 return None
             parts.append(text)
@@ -366,26 +318,29 @@ def extract_message(segment, cwd):
             if letter == "m":
                 parts.append(value)
             else:
-                text = _read_file(value, cwd)
+                text = _read_file(value, cwd, heredocs)
                 if text is None:
                     return None
                 parts.append(text)
             i += step
             continue
         i += 1
+    parts += [text for text in heredocs if text not in parts]
     return "\n\n".join(parts) if parts else None
+
+
+def commit_messages(command, cwd):
+    """The message of each `git commit` in COMMAND that can be read."""
+    for argv, heredocs in commands_with_heredocs(command) or []:
+        subcommand, arguments, _ = git_subcommand(argv) or (None, None, None)
+        message = extract_message(arguments, cwd, heredocs) if subcommand == "commit" else None
+        if message:
+            yield message
 
 
 def positional_figure(command, cwd):
     """The first positional figure in a `git commit` message here, or None."""
-    for segment in split_segments(command):
-        # A segment begins where a separator ended, so prepend one to satisfy
-        # COMMIT's `(?:^|[;&|\n])` anchor without weakening it to a bare `\b`.
-        if not COMMIT.search("\n" + segment):
-            continue
-        message = extract_message(segment, cwd)
-        if not message:
-            continue
+    for message in commit_messages(command, cwd):
         hit = RX_POSITIONAL.search(message)
         if hit:
             return " ".join(hit.group(0).split())

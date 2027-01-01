@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Tests for scripts/lib/transcript.py (ai-config#5307)."""
+import ast
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+LIB = Path(__file__).resolve().parent / "lib"
+sys.path.insert(0, str(LIB))
 from transcript import transcript_records  # noqa: E402
 
 
@@ -39,6 +42,29 @@ class TranscriptRecords(unittest.TestCase):
     def test_an_unreadable_path_raises(self):
         with self.assertRaises(OSError):
             list(transcript_records("/nonexistent/s.jsonl"))
+
+    def test_without_tool_names_it_still_reads_and_says_so(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "s.jsonl").write_text('{"uuid": "a"}\n' * 2, encoding="utf-8")
+            code = ("import sys; sys.modules['tool_names'] = None; sys.path.insert(0, sys.argv[1]); "
+                    "from transcript import transcript_records; print(list(transcript_records(sys.argv[2])))")
+            done = subprocess.run([sys.executable, "-c", code, str(LIB), str(Path(tmp, "s.jsonl"))],
+                                  capture_output=True, encoding="utf-8", check=False)
+        self.assertEqual(done.stdout.strip(), "[{'uuid': 'a'}]")
+        self.assertIn("cannot load scripts/lib/tool_names.py", done.stderr)
+
+    def test_every_hook_guards_the_import(self):
+        """Outside a module-level `try`, a missing reader stops the hook or passes unreported."""
+        def imports(nodes):
+            return [n for top in nodes for n in ast.walk(top)
+                    if isinstance(n, ast.ImportFrom) and n.module == "transcript"]
+
+        bare = []
+        for path in (LIB.parent.parent / "hooks").glob("*.py"):
+            body = ast.parse(path.read_text(encoding="utf-8")).body
+            if imports(n for n in body if not isinstance(n, ast.Try)):
+                bare.append(path.name)
+        self.assertEqual(bare, [])
 
 
 if __name__ == "__main__":

@@ -57,6 +57,17 @@ import os
 import re
 import sys
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+
 INSTRUCTIONS = "wwu-cs-it-instructions.md"
 EDIT_TOOLS = {"Write", "Edit", "MultiEdit"}
 
@@ -97,21 +108,16 @@ REASON = (
 
 
 def tool_uses(transcript_path):
-    with open(transcript_path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                rec = json.loads(line)
-            except Exception:
-                continue
-            if not isinstance(rec, dict) or rec.get("isSidechain"):
-                continue
-            msg = rec.get("message") if isinstance(rec.get("message"), dict) else rec
-            blocks = msg.get("content")
-            if not isinstance(blocks, list):
-                continue
-            for block in blocks:
-                if isinstance(block, dict) and block.get("type") == "tool_use":
-                    yield block
+    for rec in transcript_records(transcript_path):
+        if rec.get("isSidechain"):
+            continue
+        msg = rec.get("message") if isinstance(rec.get("message"), dict) else rec
+        blocks = msg.get("content")
+        if not isinstance(blocks, list):
+            continue
+        for block in blocks:
+            if isinstance(block, dict) and block.get("type") == "tool_use":
+                yield block
 
 
 def has_read_instructions(transcript_path):

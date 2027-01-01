@@ -1,7 +1,14 @@
 """The one reader of a session transcript for the hooks (ai-config#5307)."""
 import json
+import sys
 
-from tool_names import standard_line
+try:
+    from tool_names import standard_line
+except ImportError as _exc:  # broken install: miss a renamed server's calls only
+    print(f"transcript.py: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+
+    def standard_line(line):
+        return line
 
 
 def transcript_records(path):

@@ -124,12 +124,14 @@ _LIB = os.path.join(
 )
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
+
 BROKEN = ""
 try:
     from agent_notice import stop_notice
     from transcript_meta import (is_real_user_turn, missing_transcript_context,
                                  strip_injected_text, transcript_readable)
     from tool_names import is_subagent_tool, subagent_brief
+    from transcript import transcript_records
 except Exception as _exc:  # broken install: fail open
     BROKEN = str(_exc)
     stop_notice = None
@@ -138,6 +140,7 @@ except Exception as _exc:  # broken install: fail open
     transcript_readable = None
     strip_injected_text = None
     is_subagent_tool = None
+    transcript_records = None
     subagent_brief = None
 try:
     from call_ledger import evidence_path
@@ -498,18 +501,13 @@ def person_words(entry: dict) -> str:
 
 def last_person_words(path: str) -> str:
     """What the person said in their last turn, or "" when the transcript does not show it."""
-    if not path or is_real_user_turn is None:
+    if not path or transcript_records is None:
         return ""
     words = ""
     try:
-        with open(path, encoding="utf-8", errors="ignore") as handle:
-            for line in handle:
-                try:
-                    entry = json.loads(line)
-                except ValueError:
-                    continue
-                if isinstance(entry, dict) and not entry.get("isSidechain") and person_turn(entry):
-                    words = person_words(entry)
+        for entry in transcript_records(path):
+            if not entry.get("isSidechain") and person_turn(entry):
+                words = person_words(entry)
     except OSError:
         return ""
     return words
@@ -545,38 +543,33 @@ def turn_tool_uses(path: str) -> list:
 
 def read_turn_tool_uses(path: str) -> list:
     """turn_tool_uses, read from the transcript at `path`."""
-    if not path or is_real_user_turn is None:
+    if not path or transcript_records is None:
         return []
     uses, failed, denied = [], set(), set()
     is_denial = classifier_denial_test()
     try:
-        with open(path, encoding="utf-8", errors="ignore") as handle:
-            for line in handle:
-                try:
-                    entry = json.loads(line)
-                except ValueError:
+        for entry in transcript_records(path):
+            if entry.get("isSidechain"):
+                continue
+            if person_turn(entry):
+                uses, failed, denied = [], set(), set()
+                continue
+            message = entry.get("message")
+            blocks = message.get("content") if isinstance(message, dict) else None
+            if not isinstance(blocks, list):
+                continue
+            for block in blocks:
+                if not isinstance(block, dict):
                     continue
-                if not isinstance(entry, dict) or entry.get("isSidechain"):
-                    continue
-                if person_turn(entry):
-                    uses, failed, denied = [], set(), set()
-                    continue
-                message = entry.get("message")
-                blocks = message.get("content") if isinstance(message, dict) else None
-                if not isinstance(blocks, list):
-                    continue
-                for block in blocks:
-                    if not isinstance(block, dict):
-                        continue
-                    if block.get("type") == "tool_use" and isinstance(block.get("input"), dict):
-                        uses.append((str(block.get("id") or ""), str(block.get("name") or ""),
-                                     block["input"]))
-                    elif block.get("type") == "tool_result":
-                        use_id = str(block.get("tool_use_id") or "")
-                        if block.get("is_error"):
-                            failed.add(use_id)
-                        if is_denial(entry, block):
-                            denied.add(use_id)
+                if block.get("type") == "tool_use" and isinstance(block.get("input"), dict):
+                    uses.append((str(block.get("id") or ""), str(block.get("name") or ""),
+                                 block["input"]))
+                elif block.get("type") == "tool_result":
+                    use_id = str(block.get("tool_use_id") or "")
+                    if block.get("is_error"):
+                        failed.add(use_id)
+                    if is_denial(entry, block):
+                        denied.add(use_id)
     except OSError:
         return []
     return [(name, tool_input, use_id in failed, use_id in denied)

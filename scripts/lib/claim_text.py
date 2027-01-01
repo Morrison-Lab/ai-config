@@ -65,6 +65,8 @@ OWN_SUBJECT = re.compile(r"^(?:(?:" + _SELF + r")" + _ADVERB + r")?$")
 AGENT_SUBJECT = re.compile(
     r"^(?:(?:" + _SELF + r"|[A-Z][\w.-]*(?: [A-Z0-9][\w.-]*)*" + _LABEL
     + r"\s+is)" + _ADVERB + r")?$")
+# No agent's name is longer. Without a limit, a text that repeats a claim took quadratic time.
+MAX_SUBJECT = 200
 OWN_VERB_END = re.compile(
     r"^(?:\s*[.!]*\s*$|\s*[,;:()\u2013\u2014]|\s+-{1,3}\s"
     r"|\s+(?:now|today|tomorrow|next|this week|for now)\b)", re.I)
@@ -78,6 +80,7 @@ NEGATION = re.compile(r"\bnot\b|n['\u2019]t\b|\bno longer\b|\banymore\b",
                       re.I)
 # A dot between two word characters ("Opus 5.5", "claude.ai") ends nothing.
 SENTENCE = re.compile(r"(?:[^.!?\n]|(?<=\w)\.(?=\w))+[.!?]?")
+SPACES = re.compile(r"[^\S\n]+")
 SPACE_AFTER_DOT = re.compile(r"(?<=[a-z])\.(?=[A-Z])")
 CLAUSE_SPLIT = re.compile(r"[,;:()]|\s-{2,3}\s|\s-\s|\s*[\u2013\u2014]\s*")
 # A conditional sentence ("If nobody else does, I'll take this") is an offer.
@@ -144,16 +147,24 @@ RELEASE = re.compile(
     r"|\bpr is free(?: to take| for anyone)?(?=\s*[.!]*\s*$)", re.I)
 
 
+def statements(body):
+    """Each sentence of BODY that is no question or condition, with single spaces.
+
+    The patterns take quadratic time on a long run of spaces (ai-config#7953).
+    """
+    for sentence in SENTENCE.findall(SPACES.sub(" ", body or "")):
+        text = sentence.strip()
+        if text and not text.endswith("?") and not CONDITIONAL.search(text):
+            yield text
+
+
 def claiming_sentences(body, pattern):
     """True when a statement (not a question) has an un-negated match.
 
     A negation cancels a match only in the same clause and before it, so
     "I'm working on it, don't merge yet" is still a claim.
     """
-    for sentence in SENTENCE.findall(body or ""):
-        text = sentence.strip()
-        if not text or text.endswith("?") or CONDITIONAL.search(text):
-            continue
+    for text in statements(body):
         for clause in CLAUSE_SPLIT.split(text):
             m = pattern.search(clause)
             if m and not NEGATION.search(clause[:m.start()]):
@@ -163,11 +174,10 @@ def claiming_sentences(body, pattern):
 
 def own_working(body, subjects=OWN_SUBJECT):
     """True when a statement says an agent of `subjects` is working on it."""
-    for sentence in SENTENCE.findall(body or ""):
-        text = sentence.strip()
-        if not text or text.endswith("?") or CONDITIONAL.search(text):
-            continue
+    for text in statements(body):
         for m in OWN_VERB.finditer(text):
+            if m.start() > MAX_SUBJECT:
+                break
             subject = text[:m.start()].strip()
             if (subjects.search(subject)
                     and OWN_VERB_END.search(text[m.end():])):
@@ -188,7 +198,7 @@ def is_opening_claim(body):
     A release in the opening sentence ("Claimed in error; releasing my claim") wins.
     """
     # `own_words` leaves a blank line where it drops a quoted one.
-    body = (body or "").lstrip()
+    body = SPACES.sub(" ", body or "").lstrip()
     if not OPENING_CLAIM.match(body):
         return bool(is_claim_text(body))
     return not RELEASES_IT.search(FIRST_SENTENCE.match(body).group())

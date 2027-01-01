@@ -395,6 +395,7 @@ psw holds the rule, "Compare a definition with published ones before you settle 
 It covers a new definition and a change to what one requires.
 Do the same comparison before you answer a question such as "should this definition require X?", which psw's section does not mention.
 It does not cover an edit that leaves the meaning alone, such as a link, a label, or a move to another page.
+A rewording needs only the `same meaning` line, which says why the comparison is not needed.
 Ezra, 2026-12-31: "when you write definitions, do you consult reference texts and Wikipedia to make sure our version is reasonable".
 Agents did not do it reliably: one had judged [the mcs definition of a proof](https://github.com/Morrison-Lab/mcs/issues/627) by its own reasoning.
 The definition cited Wikipedia, and it let a proof use assumptions that it never named.
@@ -404,7 +405,8 @@ Read the Wikipedia article and at least one textbook or reference text.
 When Wikipedia has no article on the term, read two other sources instead.
 Another lab site does not count as a source.
 When a source will not open, say so and read another.
-Put one line for each definition in the pull request description:
+Put one line for each definition in the pull request description.
+Only a `same meaning` line may name several terms:
 
 ```text
 Definition compared: <term>: <link> "<its defining words>", <link> "<its defining words>". Difference: <none, or what differs and why>.
@@ -425,7 +427,7 @@ That marker turns the check off for the whole pull request, so first confirm by 
   It shows where the name came from, not that the conditions agree.
 - **Don't:** compare existing definitions whose requirements you are not changing, even on a page that you edit ([`no-sweeps-by-default`](../workflow/no-sweeps-by-default.md)).
 
-gha's `check-definition-comparison` ([gha#3372](https://github.com/Morrison-Lab/gha/issues/3372)) fails a pull request without that line, in each site that calls it.
+gha's [`check-definition-comparison`](https://morrison-lab.github.io/gha/reference/check-definition-comparison.html) fails a pull request without that line, in each site that calls it.
 It sees only that sources are named and quoted.
 The [reviewer](../../.claude/agents/adversarial-reviewer.md#definition-never-compared-with-published-ones) opens the sources and repeats the comparison.
 

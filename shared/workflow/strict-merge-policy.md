@@ -407,7 +407,9 @@ apart from a page split's renamed headings and reworded overview, a changed word
   with blank lines beside it where they split no paragraph ([ai-config#6921](https://github.com/Morrison-Lab/ai-config/issues/6921), shaped on rme#1550).
   A block moved into a new subfile also passes when its old file takes such edits too, as long as each page, expanded through its includes, reads the same at base and head.
   The link's text may hold code spans and `$` math ([ai-config#7979](https://github.com/Morrison-Lab/ai-config/issues/7979)).
-  The guard still denies a link around a code span where unlinking it would put that span against another one or an attribute block (`{=html}`), or where a `$` on the line has no partner.
+  The guard still denies a link around a code span where unlinking it would put that span against another one or an attribute block (`{=html}`).
+  It also denies such a link where a code span separates a `$` from its partner, or the `$` has none.
+  A link whose address or title holds a code span or `$` math is compared as written.
   Code spans and `$` math are themselves compared as written, and a changed line inside a fenced code block or a `$$` display block denies.
   A changed line indented four spaces or more denies too, unless it is a link edit in a list:
   the line keeps its indentation, starts at the column where its list item's text starts, and only other in-place edits share the file

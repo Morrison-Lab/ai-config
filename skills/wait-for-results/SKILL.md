@@ -75,8 +75,9 @@ Give the wait a stop condition, an attempt limit and a limit on checks with no c
 ([`persistent-pr-loop`](../../shared/workflow/persistent-pr-loop.md#cap-every-unattended-loop-when-you-arm-it)).
 
 A pending CI check is never a person's step.
-Keep the wait yourself, restart a stuck run, and merge under the grant you hold
-([the rule](../../shared/workflow/lab-operating-rules.md#a-pending-check-is-never-a-persons-step)).
+Keep the wait yourself, and follow
+[the rule](../../shared/workflow/lab-operating-rules.md#a-pending-check-is-never-a-persons-step)
+for when to restart a run and when to merge.
 
 When the wait is for a red `main` to be fixed,
 poll the failing check on `main` and its tracking issue, not only the pull request you expect to fix it

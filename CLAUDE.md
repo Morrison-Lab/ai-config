@@ -1303,6 +1303,8 @@ A distinct, easy-to-miss gap: a concept stated with full definitional precision 
 Like `forward-references.md`, this has a dedicated actionable skill: `detect-informal-definitions`.
 Run it --- or apply its check inline --- wherever `ard`/`ardi` reviews a diff that introduces new technical content, alongside the other prose-review rules in this file.
 
+Before you write a definition, change what one requires, or answer whether one should require something, [compare it with at least two published ones](shared/writing/informal-definitions.md#compare-a-definition-with-published-ones-before-you-change-what-it-requires).
+
 ## Detect hypothetical examples where real data is already available
 
 A worked example can be a perfectly well-formed `{#exm-...}` div and still reach for invented, round-number quantities --- "suppose 20% of the exposed group..." --- when the document already loads a real dataset it uses elsewhere.

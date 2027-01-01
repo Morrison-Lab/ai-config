@@ -114,6 +114,7 @@ Follow the shared Morrison-Lab writing and technical standards:
   and check that the site runs the callout class ([`quarto-sites`](../../memories/quarto-sites.md)).
 - **Figures**: Add a figure to any passage you touch that a figure would make clearer.
   If a figure's source will not download, try drawing it in code, the linked computer's browser, and Remote Control before dropping it, and file an issue naming every route you tried ([`visuals-everywhere`](../../shared/writing/visuals-everywhere.md#try-hard-to-add-figures)).
+- **Published definitions**: Before you add a definition or change what one requires, compare it with at least two published ones, and put the comparison in the issue or PR ([`informal-definitions`](../../shared/writing/informal-definitions.md#compare-a-definition-with-published-ones-before-you-change-what-it-requires)).
 - **Misnomers**: Explain a misnomer in or right after its definition ([`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined)).
 - **Credit on the page**: When the content adapts an outside source, credit it on the page itself (a Source callout for adapted course material, and otherwise a citation at the end of the sentence it supports), not only in the PR description or commit message.
   Before pushing, check by hand that the page names every source the PR names ([`visible-attributions`](../../shared/writing/visible-attributions.md#a-source-the-pr-names-is-a-source-the-page-credits)).

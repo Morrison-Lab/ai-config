@@ -389,6 +389,30 @@ Which form a name means is a judgment about language, not a pattern that a scrip
 - **Do:** state each other form as a result (theorem, lemma, corollary, or proposition) with its proof or a cited one.
 - **Don't:** pick the form that is shortest, or easiest to prove with, or that the current chapter happens to have the tools for, and leave the name's meaning to a remark.
 
+## Compare a definition with published ones before you change what it requires
+
+Before you write a definition, change what one requires, or answer whether one should require something, read at least two published definitions of the term.
+A wording change that leaves the requirements alone needs no comparison.
+Put the comparison in the issue or pull request, or in the reply when the question came in chat:
+
+- the definition from each source, quoted or closely paraphrased, with a link or a full citation;
+- each condition that the sources have and ours lacks, or the reverse;
+- the wording you propose, and why it keeps or drops each of those conditions.
+
+Count sources that state the definition themselves, such as a textbook, a paper, or an open course.
+Two pages that copy one text count as one source.
+When fewer than two can be found, say where you looked.
+
+On 2026-12-31 Ezra asked whether [the mcs definition of proof](https://morrison-lab.github.io/mcs/chapters/direct-proof.html#def-proof) should require entailment.
+An agent answered from its own reasoning, and a thread started to reword the definition.
+Ezra then had to ask: "compare our definition to others in the literature?"
+The comparison settled the wording, because the Open Logic Project defines a proof *from* a set of assumptions, which is the part that ours lacked ([#7927](https://github.com/Morrison-Lab/ai-config/issues/7927)).
+
+- **Do:** quote the sources beside the proposed wording, and say which part of ours differs.
+- **Don't:** answer "should this definition require X?" from reasoning alone.
+
+No hook checks this, since whether an edit changes what a definition requires depends on its meaning.
+
 ## Worked before-and-after example: tightening definitions and extracting formal theorems
 
 psw says to [make a definition as concise as possible](https://morrison-lab.github.io/psw/chapters/defining-terms.html#make-a-definition-concise), and to [put only the defining equation in a definition](https://morrison-lab.github.io/psw/chapters/defining-terms.html#put-only-the-defining-equation-in-a-definition), with each equivalence stated as a result.

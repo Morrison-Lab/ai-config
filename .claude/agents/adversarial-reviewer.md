@@ -1848,6 +1848,15 @@ Flag an added `def-lhs-ok` comment that the PR description does not name with it
 `check-definition-equations` accepts any `def-lhs-ok` comment, so its pass is not evidence here.
 See [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition) ([ai-config#7773](https://github.com/Morrison-Lab/ai-config/issues/7773), [ai-config#7800](https://github.com/Morrison-Lab/ai-config/issues/7800)).
 
+## Definition changed with no comparison
+
+On a pull request that adds a definition, or changes what one requires, check that its description or its issue compares the definition with at least two published ones.
+Flag a comparison that names no source, or that does not say which conditions differ.
+Flag a reply that answers whether a definition should require something from reasoning alone.
+Open a source that you can reach, and check that it says what the comparison reports.
+A wording change that leaves the requirements alone needs no comparison.
+See [`informal-definitions`](../../shared/writing/informal-definitions.md#compare-a-definition-with-published-ones-before-you-change-what-it-requires) ([ai-config#7927](https://github.com/Morrison-Lab/ai-config/issues/7927)).
+
 ## Definition in words only
 
 On a notes-repo diff that adds or edits a definition div for a term with a mathematical form, check that the div states the definition in a labeled display equation as well as in prose.

@@ -349,11 +349,24 @@ CHAIN_CHARS = (";", "&", "|", "\n", "$(", "`", "(")
 BLOCKED_CI_CONCLUSIONS = {
     "FAILURE", "ACTION_REQUIRED", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE",
 }
+PASSED_CI_CONCLUSIONS = {"SUCCESS", "NEUTRAL", "SKIPPED"}
 PENDING_CI_STATUSES = {"IN_PROGRESS", "QUEUED", "PENDING", "WAITING", "REQUESTED"}
 BLOCKED_STATUS_STATES = {"FAILURE", "ERROR", "PENDING", "EXPECTED"}
 # The subset of BLOCKED_STATUS_STATES that means "not finished yet" rather
 # than "failed": the user's typed override lets a merge through these only.
 PENDING_STATUS_STATES = {"PENDING", "EXPECTED"}
+
+
+def finished_with_stale_status(check):
+    """Whether CHECK passed and ended, whatever its `status` says.
+
+    GitHub can leave a finished job's `status` at `in_progress` (ai-config#7904).
+    `check-pr-fully-clean.py` reads such a job as completed too (ai-config#5637).
+    The GitHub CLI prints year 1 for a job with no end time.
+    """
+    ended = check.get("completedAt") or ""
+    return ((check.get("conclusion") or "").upper() in PASSED_CI_CONCLUSIONS
+            and re.match(r"2\d{3}-\d\d-\d\dT", ended) is not None)
 
 
 def deny(reason):
@@ -2261,7 +2274,7 @@ def evaluate(cmd, pr_data, override=False, mwr=False):
             if is_superseded_cancelled:
                 continue
             failures.append(name)
-        elif status in PENDING_CI_STATUSES or st in PENDING_STATUS_STATES:
+        elif (status in PENDING_CI_STATUSES and not finished_with_stale_status(check)) or st in PENDING_STATUS_STATES:
             pending.append(name)
         elif st in BLOCKED_STATUS_STATES:
             failures.append(name)

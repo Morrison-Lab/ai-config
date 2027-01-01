@@ -508,6 +508,11 @@ cookieconsent.run({
 <li>text hygiene: <code>check-non-standard-chars</code>, <code>check-typos</code>, <code>check-links</code>.</li>
 </ul>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="va">NLB_GLOBS</span><span class="op">=</span><span class="st">'*.qmd'</span> <span class="va">NLB_BASE_REF</span><span class="op">=</span>origin/main <span class="ex">python3</span> <span class="op">&lt;</span>gha-checkout<span class="op">&gt;</span>/check-new-line-breaks/check-new-line-breaks.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Use a <code>&lt;gha-checkout&gt;</code> at the tag that the site’s workflow pins, such as <code>v3</code>, fetched again just before the run. On 2026-12-31 a checkout older than <code>v3</code> rejected an input that <code>v3</code> accepts, and the same check passed from <code>v3</code> (<a href="https://github.com/Morrison-Lab/psc/pull/315">psc#315</a>).</p>
+<ul>
+<li><strong>Do:</strong> when a local check rejects an input or a setting, fetch the pinned tag and rerun before you change the site.</li>
+<li><strong>Don’t:</strong> read a failure from an older checkout as a fault in the site’s settings.</li>
+</ul>
 <p>Commit before you run them, since a check that compares two commits, such as <code>check-removed-content</code>, cannot see uncommitted text. <code>hooks/no-push-with-failing-notes-checks.py</code> runs the checks that the repository’s workflows call before each push: the ones with a workflow of their own, and gha’s whole <code>content-checks.yml</code> bundle with the settings in <code>.github/content-checks.yml</code> (<a href="https://github.com/Morrison-Lab/ai-config/issues/4760">ai-config#4760</a>).</p>
 <ul>
 <li><strong>Do:</strong> fix every finding it refuses the push for, then commit and push once.</li>

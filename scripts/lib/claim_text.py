@@ -7,6 +7,7 @@ a follow-up PR as `hooks/no-claim-over-other-dev.py`. It decides:
   clause plus a hold-off request;
 - whether another developer's comment does: a first-person "I'll take
   this", or another agent's claim that names its session;
+- whether a comment opens as a claim, with or without a hold-off request;
 - whether a later comment releases a claim.
 
 The comments above each pattern state its rules; the cases are in
@@ -82,6 +83,33 @@ CLAUSE_SPLIT = re.compile(r"[,;:()]|\s-{2,3}\s|\s-\s|\s*[\u2013\u2014]\s*")
 # A conditional sentence ("If nobody else does, I'll take this") is an offer.
 CONDITIONAL = re.compile(r"^(?:if|once(?!\s+(?:again|more))|when|unless)\b",
                          re.I)
+# How agent sessions open a claim in practice: "Claimed: working on this now",
+# "Claiming this issue; one pull request to follow", "Taking this one". Of the
+# newest 1,500 comments in ai-config, gha and psw on 2026-12-31, `is_claim_text`
+# read 8 as claims and this pattern 120, none of them a release (ai-config#7949).
+# Only the start of the comment counts. The lookaheads leave out the ordinary
+# sentences that open with the same words, so
+# "Working on this showed a second bug", "Claimed: 40% faster" and "Claimed by
+# Alice" are not claims. "Claimed by session 12; working on it" is one.
+# The name in _SELF stays case-sensitive, as OWN_SUBJECT's comment says.
+OPENING_CLAIM = re.compile(
+    r"(?m)^\W*(?:(?i:claimed(?:\s+(?:this|it)(?:\s+(?:one|issue))?)?)"
+    r"(?=\W*$|\s*[:.,;\u2013\u2014-](?!\s*(?:\d|nobody\b|no[ -]one\b))|\s+(?:for|from)\b"
+    r"|\s+(?:in|on)\b(?!\s+(?:[#\d]|error\b))"
+    r"|(?i:\b[^.!?\n]*\bworking on (?:this|it)\b))"
+    r"|(?i:I['\u2019]ll claim|I will claim|claiming)\b(?!\W*(?i:(?:that|to|credit|was|is|would)\b|an?\s+\d+(?:%|x\b)"
+    r"|(?:this|it)(?:\s+(?:one|issue))?\s+(?:is|was|has|does|would|will|works|means)\b))"
+    r"|(?:(?:" + _SELF + r")\s+)?(?i:(?:(?:still|now)\s+)?"
+    r"(?:working on|taking|starting on|picking up|grabbing)\s+"
+    r"(?:this|it|(?:step|part|item)\s+\d+)(?:\s+(?:one|issue|now|today))*"
+    r"(?=\s*(?:$|[.,:;(\u2013\u2014]|-{2,3})"
+    r"|\s+(?:in|on(?!\s+(?:is|was|would|will|may|could|should)\b)|from|for(?!\s+granted)"
+    r"|with|together\s+with|next)\b)))")
+FIRST_SENTENCE = re.compile(r"[^.!?\n]*")
+# The author's own release in that sentence, and not "the unclaimed part".
+RELEASES_IT = re.compile(
+    r"(?:[,;:\u2013\u2014-]|\band|\bbut)\s*(?:(?:now|then|so)\s+)?(?:I(?:['\u2019]m| am)\s+)?"
+    r"(?:releas(?:ed|ing)|unclaiming)\s+(?:my claim|this|it)\b", re.I)
 # A release must be the person's own: "I'm releasing this", "unclaiming".
 # Read through claiming_sentences, so a question or a negated release ("I'm
 # not unclaiming this") releases nothing.
@@ -152,6 +180,18 @@ def is_claim_text(body, subjects=OWN_SUBJECT):
     return (claiming_sentences(body, OWN_DONE)
             or (own_working(body, subjects)
                 and claiming_sentences(body, OWN_HOLD_OFF)))
+
+
+def is_opening_claim(body):
+    """An agent comment that claims the item, in `claim-pr`'s words or its own.
+
+    A release in the opening sentence ("Claimed in error; releasing my claim") wins.
+    """
+    # `own_words` leaves a blank line where it drops a quoted one.
+    body = (body or "").lstrip()
+    if not OPENING_CLAIM.match(body):
+        return bool(is_claim_text(body))
+    return not RELEASES_IT.search(FIRST_SENTENCE.match(body).group())
 
 
 def is_person_claim(body):

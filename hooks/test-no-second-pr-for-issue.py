@@ -96,6 +96,7 @@ CASES = [
      "gh api repos/o/r/issues/7/comments -f body='Claimed: working on this now.'", OPEN, False),
     ("a claim that no open PR meets", CLAIM.format("Claimed."), table("Part of #13"), False),
     ("a comment that claims nothing", CLAIM.format("Releasing my claim."), OPEN, False),
+    ("a claim that takes the issue", CLAIM.format("Taking this one."), OPEN, True),
     ("a claim with a dash", CLAIM.format("Claimed - working on this now."), OPEN, True),
     ("a claim that names its session", CLAIM.format("Claimed by session x; working on it."), OPEN, True),
     ("a repository joined to its flag", "gh issue comment 13 --repo=o/r -b 'Claimed.'", OPEN, True),

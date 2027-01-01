@@ -154,7 +154,9 @@ A PR that only mentions the issue is not working on it, and the hook passes it.
 Read it anyway when its title says it is.
 If any of them names someone other than the user or a bot, leave the item and tell the user who holds it, or ask the user whether to coordinate with that person.
 A comment to that person is outward-facing, so it waits for the user's go-ahead.
-[`hooks/no-claim-over-other-dev.py`](../../hooks/no-claim-over-other-dev.py) denies the claim comment itself in those cases.
+[`hooks/no-claim-over-other-dev.py`](../../hooks/no-claim-over-other-dev.py) denies the claim comment itself in those cases, posted with `gh issue comment`, `gh pr comment`, `gh api` or the MCP tool.
+It reads a comment as a claim when it opens as one ("Claimed: ...", "Taking this one", "Working on this now") or asks others to hold off,
+so open a claim with those words, and never with a sentence about something else ([ai-config#7949](https://github.com/Morrison-Lab/ai-config/issues/7949)).
 It fires where work starts rather than at a push, per #4177.
 `ALLOW_CLAIM_OVER_OTHER_DEV=1` clears it when the user named the item for you or the other developer handed it over.
 

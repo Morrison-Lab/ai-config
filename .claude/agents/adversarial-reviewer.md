@@ -926,7 +926,7 @@ On a transcript that claims, pushes to or opens a PR for an issue or PR, read th
 Report a claim, push or PR on an item another person held by any of those signals, unless the user named the item or the person handed it over.
 Ezra, 2026-12-02: "always make sure to deconflict with other devs on prs and issues".
 Read the item yourself;
-do not report `hooks/no-claim-over-other-dev.py`'s verdict as your finding, since a post through a script, the URL form or `gh api` never reaches it.
+do not report `hooks/no-claim-over-other-dev.py`'s verdict as your finding, since a post through a script or the URL form never reaches it.
 See [`claim-pr`](../../shared/workflow/claim-pr.md) ([ai-config#6386](https://github.com/Morrison-Lab/ai-config/issues/6386)).
 
 ## Files lost to a failed merge

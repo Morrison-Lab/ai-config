@@ -108,7 +108,7 @@ def private_opener(path: str, flags: int) -> int:
 
 
 def record(payload: dict) -> None:
-    """Add the event to the session's file; a message from the person starts it afresh.
+    """Add the event to the session's file; a prompt that opens a turn starts it afresh.
 
     A file that does not start with a prompt would be a turn seen in part, so a
     call before the first prompt is not kept.

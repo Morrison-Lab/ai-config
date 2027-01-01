@@ -2136,7 +2136,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-guessed-pr-subscription.py",
             "timeout": 10,
             "script": "no-guessed-pr-subscription.py",
-            "why": "ai-config#5458. Three sessions subscribed to a pull request number they had guessed, twice in one parallel batch with the creation call (2026-11-12: 5455 for 5457; 2026-12-24: 111 for 115). The call succeeds, so the session watches another pull request and its own goes unwatched. Denies subscribe_pr_activity when no tool result and no user message in the transcript holds the number."
+            "why": "ai-config#5458. Three sessions subscribed to a pull request number they had guessed, twice in one parallel batch with the creation call (2026-11-12: 5455 for 5457; 2026-12-24: 111 for 115). The call succeeds, so the session watches another pull request and its own goes unwatched. Denies subscribe_pr_activity when no tool result and no user message on record holds the number."
           }
         ]
       },

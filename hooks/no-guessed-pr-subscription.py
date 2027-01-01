@@ -15,9 +15,12 @@ construction, because the creation result does not exist yet. The number
 counts wherever it stands as a whole number, so output such as
 `--jq .number` passes. The repository is not compared.
 
-When the transcript cannot be read, as in a claude.ai project thread that
-keeps none on disk, the call passes with a notice (ai-config#6755). Fails open
-on parse trouble. `ALLOW_GUESSED_PR_SUBSCRIPTION=1` in the environment
+A claude.ai project thread keeps no transcript, so there the hook reads the
+thread's own record of its calls (ai-config#6772). That record starts again at
+each message, event or timer that opens a turn, so a number read before it has
+to be read once more. With neither file, and for a subagent of such a thread,
+whose reads are not recorded, the call passes with a notice (ai-config#6755). Fails open on parse
+trouble. `ALLOW_GUESSED_PR_SUBSCRIPTION=1` in the environment
 overrides.
 """
 import json
@@ -30,15 +33,16 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
-from transcript_meta import missing_transcript_context, transcript_readable  # noqa: E402
+from call_ledger import evidence_path  # noqa: E402
+from transcript_meta import missing_transcript_context  # noqa: E402
 
 HOOK = "no-guessed-pr-subscription"
 TOOL = re.compile(r"^mcp__claude[-_]code[-_]remote__subscribe_pr_activity$", re.I)
 OVERRIDE = "ALLOW_GUESSED_PR_SUBSCRIPTION"
 
 REASON = (
-    "[hook: no-guessed-pr-subscription] No tool result or user message in this session names pull "
-    "request {number}, so the number is a guess, and a subscription to the wrong pull request succeeds "
+    "[hook: no-guessed-pr-subscription] No tool result or user message on record names pull "
+    "request {number}, so the number may be a guess, and a subscription to the wrong pull request succeeds "
     "without an error. Wait for the creation call to return, then subscribe in a later step with the "
     "number it gives. For an existing pull request, read it first "
     "(`gh api repos/<owner>/<repo>/pulls/{number} --jq '.number,.title'`). ai-config#5458."
@@ -92,11 +96,13 @@ def main() -> int:
         number = str(tool_input.get("pullNumber") or "") if isinstance(tool_input, dict) else ""
         if not number.isdigit():
             return 0
-        path = payload.get("transcript_path") or ""
-        if not transcript_readable(path):
+        path = evidence_path(payload)
+        if payload.get("agent_id") and path != payload.get("transcript_path"):
+            path = None
+        if not path:
             print(missing_transcript_context(
                 HOOK, "a read of the pull request's number",
-                "subscribe only with a number that a tool result gave you.", path))
+                "subscribe only with a number that a tool result gave you.", payload.get("transcript_path")))
             return 0
         if was_read(path, number):
             return 0

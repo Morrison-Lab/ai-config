@@ -30,7 +30,8 @@ from xref_prefixes import XREF_PREFIXES
 SOURCE_SUFFIXES = (".qmd", ".rmd")
 
 _ID = "(?:" + "|".join(XREF_PREFIXES) + r")-[\w:.-]*\w"
-_ATTRIBUTE_ID_RE = re.compile(r"\{[^{}]*?#(" + _ID + ")")
+_ATTRIBUTE_ID_RE = re.compile(r"\{(?:[^{}]*?\s)?#(" + _ID + ")")
+_HREF_RE = re.compile(r"\\href\{[^{}]*\}")
 _ALIASES_RE = re.compile(r"\{[^{}]*?\baliases=[\"']([^\"']*)[\"']")
 _CHUNK_LABEL_RE = re.compile(r"^\s*(?:#\||%%\||//\|)\s*(?:lst-)?label:\s*[\"']?(" + _ID + ")")
 _CITATION_RE = re.compile(r"(?:(?<![\w@.\\/])@|\]\([\w./-]*#)(" + _ID + ")")
@@ -60,9 +61,25 @@ def _label(text: str) -> Set[str]:
     return {label.group(1)} if label else set()
 
 
+def _without_math_links(text: str) -> str:
+    r"""*text* without its links in math: `\href{https://a.org/b.html#def-x}{text}` defines no id."""
+    kept, end = [], 0
+    for link in _HREF_RE.finditer(text):
+        if link.start() < end:
+            continue
+        kept.append(text[end:link.start()])
+        end, depth = link.end(), 0
+        while end < len(text) and (depth or text[end] == "{"):
+            depth += {"{": 1, "}": -1}.get(text[end], 0)
+            end += 1
+            if not depth:
+                break
+    return "".join(kept) + text[end:]
+
+
 def _defined(text: str) -> Set[str]:
     """The ids one line of prose defines."""
-    ids = _label(text) | set(_ATTRIBUTE_ID_RE.findall(text))
+    ids = _label(text) | set(_ATTRIBUTE_ID_RE.findall(_without_math_links(text)))
     for names in _ALIASES_RE.findall(text):
         ids.update(names.replace(",", " ").split())
     return ids

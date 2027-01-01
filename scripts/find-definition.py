@@ -76,10 +76,13 @@ def page_titles(site, pages, fetch):
     for page in pages:
         try:
             text = fetch(f"{BASE}/{site}/{page}")
-        except urllib.error.HTTPError as error:
-            print(f"{site}/{page}: HTTP {error.code}, so its definitions match by id only", file=sys.stderr)
+        except (OSError, http.client.HTTPException) as error:
+            print(f"{site}/{page}: {str(error) or type(error).__name__}, so its definitions match by id only", file=sys.stderr)
             continue
-        for ident, heading in TITLE.findall(text):
+        headings = TITLE.findall(text)
+        if not headings:
+            print(f"{site}/{page}: no titles found, so its definitions match by id only", file=sys.stderr)
+        for ident, heading in headings:
             titles[ident] = html.unescape(re.sub(r"<[^>]+>", "", heading))
     return titles
 

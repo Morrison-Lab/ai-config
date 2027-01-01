@@ -182,6 +182,7 @@ Before you explain notes content to Ezra with a technical term, check whether th
 python3 scripts/find-definition.py "plug-in estimator"
 ```
 
+Run it once for the term and once for the family, such as `"estimator"`.
 The script searches the definition blocks of every published notes site, so a site with no index or a term explained only in prose needs a look at the page.
 
 - If the notes define the term, link the definition.

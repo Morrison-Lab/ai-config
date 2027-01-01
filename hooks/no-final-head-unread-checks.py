@@ -48,11 +48,9 @@ except ImportError as _exc:  # broken install: miss a renamed server's calls onl
     standard_lines = iter
 try:
     from shellcmd import commands_run
-except Exception as _exc:  # broken install: say so; a run of the checker is not seen
+except Exception as _exc:  # broken install: say so; naming the checker then counts as a run
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/shellcmd.py ({_exc})", file=sys.stderr)
-
-    def commands_run(_command):
-        return []
+    commands_run = None
 
 REPORT_TOOL = re.compile(
     r"^mcp__hearthbot__(?:post_message|message_coordinator|message_thread|edit_message)$"
@@ -115,6 +113,8 @@ def _program(words):
 
 def _runs_checker(command):
     """True when COMMAND runs the checker, not when it only names the file."""
+    if commands_run is None:
+        return "check-pr-fully-clean" in command
     return any(_program(words) in ("check-pr-fully-clean.py", "check-pr-fully-clean")
                for words in commands_run(command))
 

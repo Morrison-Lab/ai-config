@@ -956,7 +956,12 @@ CASES = [
 ]
 
 
-def run(events):
+# Runs the hook as if scripts/lib/shellcmd.py were missing.
+NO_SPLITTER = [sys.executable, "-c", "import runpy, sys; sys.modules['shellcmd'] = None; "
+               "runpy.run_path(sys.argv[1], run_name='__main__')", HOOK]
+
+
+def run(events, hook=(sys.executable, HOOK)):
     td = tempfile.mkdtemp()
     try:
         path = os.path.join(td, "transcript.jsonl")
@@ -965,9 +970,9 @@ def run(events):
                 fh.write(json.dumps(e) + "\n")
         env = dict(os.environ, TMPDIR=td, TEMP=td, TMP=td)
         r = subprocess.run(
-            [sys.executable, HOOK],
+            hook,
             input=json.dumps({"transcript_path": path}),
-            capture_output=True, text=True, env=env,
+            capture_output=True, encoding="utf-8", env=env,
         )
         assert r.returncode == 0, f"must exit 0, got {r.returncode}"
         if not r.stdout.strip():
@@ -1122,6 +1127,17 @@ def main():
     else:
         print("PASS: every genuine arming shape still discharges")
         passes += 1
+
+    owed = say("I owe #1937 the ARDI loop.")
+    for name, events, blocked in (
+            ("a poller run", [owed, bash("python3 hooks/monitor-open-prs.py --monitor")], False),
+            ("no poller", [owed, bash("ls")], True)):
+        if run(events, hook=NO_SPLITTER) == blocked:
+            print(f"PASS: without the shared splitter, {name}")
+            passes += 1
+        else:
+            print(f"FAIL: without the shared splitter, {name}")
+            failures += 1
 
     # Malformed stdin must not crash the Stop event either.
     td_malformed = tempfile.mkdtemp()

@@ -91,7 +91,12 @@ CASES = [
 ]
 
 
-def run(tool, text, entries, env=None):
+# Runs the hook as if scripts/lib/shellcmd.py were missing.
+NO_SPLITTER = [sys.executable, "-c", "import runpy, sys; sys.modules['shellcmd'] = None; "
+               "runpy.run_path(sys.argv[1], run_name='__main__')", HOOK]
+
+
+def run(tool, text, entries, env=None, hook=(sys.executable, HOOK)):
     payload = {"tool_name": tool, "tool_input": {"text": text}}
     path = None
     if entries is not None:
@@ -100,8 +105,8 @@ def run(tool, text, entries, env=None):
             fh.write("".join(json.dumps(e) + "\n" for e in entries))
         payload["transcript_path"] = path
     try:
-        p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
-                           capture_output=True, text=True, env=env)
+        p = subprocess.run(hook, input=json.dumps(payload),
+                           capture_output=True, encoding="utf-8", env=env)
     finally:
         if path:
             os.unlink(path)
@@ -130,11 +135,16 @@ def main():
     ok = rc == 0 and not out
     print(("  ok      " if ok else "  FAIL    ") + "ALLOW_FINAL_HEAD=1 overrides")
     fails += 0 if ok else 1
+    for name, entries, denied in (("a checker run", [USER, FULLY, result()], False), ("no read", [USER], True)):
+        rc, out = run(COORD, FINAL_MSG, entries, hook=NO_SPLITTER)
+        ok = rc == 0 and bool(out) == denied
+        print(("  ok      " if ok else "  FAIL    ") + f"without the shared splitter, {name}")
+        fails += 0 if ok else 1
     p = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, text=True)
     ok = p.returncode == 0 and not p.stdout
     print(("  ok      " if ok else "  FAIL    ") + "fails open on garbage stdin")
     fails += 0 if ok else 1
-    total = len(CASES) + 5
+    total = len(CASES) + 7
     print(f"\n{total - fails}/{total} correct")
     return 1 if fails else 0
 

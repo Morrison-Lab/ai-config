@@ -507,6 +507,8 @@ def _poller_executed(command):
     """
     if not _POLLER_PATH.search(command):
         return False
+    if commands_run is None:
+        return True  # broken install: naming the poller is enough, so a run is never missed
     for words in commands_run(command):
         for index, token in enumerate(words):
             if not _POLLER_TOKEN.match(token):
@@ -533,13 +535,10 @@ WRITE_TOOLS = {
 try:
     from shellcmd import (COMMAND_WRAPPERS, ENV_ASSIGNMENT, SHELL_KEYWORDS,
                           commands_run, git_subcommand, simple_commands)
-except ImportError as _exc:  # broken install: say so, and discharge nothing
+except Exception as _exc:  # broken install: say so; a shell write discharges nothing
     print(f"no-empty-promise: no scripts/lib/shellcmd.py ({_exc})",
           file=sys.stderr)
-    simple_commands = None
-
-    def commands_run(_command):
-        return []
+    commands_run = simple_commands = None
 
 _REDIRECT_OUT = re.compile(r"^&?>>?\|?$")
 _REDIRECT_IN = re.compile(r"^<{1,3}$")

@@ -37,11 +37,11 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 try:
     from shellcmd import (
-        env_value, nested_shell_commands, shell_c_expansions, stdin_shell_scripts, strip_env, whole_commands)
+        env_value, nested_shell_commands, stdin_shell_scripts, strip_env, whole_commands)
 except Exception as exc:  # broken install: fail open and say so
     print(f"no-patch-comment-id: cannot load scripts/lib/shellcmd.py ({exc}); nothing is checked", file=sys.stderr)
 
-    shell_c_expansions = None
+    whole_commands = None
 
 OVERRIDE = "ALLOW_COMMENT_PATCH"
 COMMENT_PATH = re.compile(r"/?repos/[^/\s]+/[^/\s]+/(?:pulls|issues)/comments/\d+(?:$|[?#])")
@@ -79,19 +79,21 @@ def overridden(words):
     return env_value(strip_env(words)[0], OVERRIDE) == "1"
 
 
-def shell_scripts(command):
-    """What the shells in `command` run, but for a shell that passes the override on."""
-    for words in whole_commands(command) or []:
-        for script in [] if overridden(words) else nested_shell_commands(words):
-            yield from shell_c_expansions(script)
-    for script, shell in stdin_shell_scripts(command):
-        if not overridden(shell):
-            yield script
+def shell_scripts(command, levels=4):
+    """What the shells in `command` run, at each level, but for a shell that passes the override on."""
+    fed = [(shell, script) for script, shell in stdin_shell_scripts(command)]
+    fed += [(words, script) for words in whole_commands(command) or [] for script in nested_shell_commands(words)]
+    for shell, script in fed:
+        if overridden(shell):
+            continue
+        yield script
+        if levels > 1:
+            yield from shell_scripts(script, levels - 1)
 
 
 def offending(command):
     """True when some command is an un-overridden PATCH on a comment id."""
-    if shell_c_expansions is None:
+    if whole_commands is None:
         return False
     texts = [command, *shell_scripts(command)]
     for words in (words for text in texts for words in whole_commands(text) or []):

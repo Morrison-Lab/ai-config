@@ -274,6 +274,67 @@ def main():
     check("the same holds when the runs are listed newest first, as GitHub does",
           pd.check(REPO, N, lambda p: per_run(p, True), ok200).status == "missing")
 
+    # ai-config#7978: qbt#134's label runs skipped the build inside the called
+    # workflow, and ended `success` through the required `build-deploy` job.
+    qbt = ("on:\n  pull_request:\njobs:\n"
+           "  build:\n    uses: Morrison-Lab/gha/.github/workflows/preview.yml@v3\n"
+           "  build-deploy:\n    needs: build\n    if: always()\n    steps:\n      - run: echo ok\n")
+    part = lambda name, ended: {"id": 20, "name": name, "conclusion": ended, "steps": []}  # noqa: E731
+    did = [part("build / build", "success"), part("build / plan", "skipped"), report]
+    idle = [part("build / build", "skipped"), part("build / plan", "skipped"), report]
+    label_run = dict(run(started="2026-12-09T23:30:00Z", updated="2026-12-09T23:31:00Z"), id=98)
+
+    def label_check(first, last, text=qbt, built_run=run(), marks=(fresh,), last_run=label_run):
+        """A run that built, then a label event's run, each with its own jobs."""
+        def fetch(path):
+            if "/jobs?" in path:
+                return {"jobs": last if "/runs/98/" in path else first}
+            return fake(runs=[last_run, built_run], comments=marks, workflow_yaml=text)(path)
+        return pd.check(REPO, N, fetch, ok200)
+
+    check("ai-config#7978: a label run that passed with the build skipped does not hide the built preview",
+          label_check(did, idle).status == "deployed")
+    check("ai-config#7978: a caller job skipped whole is read the same way",
+          label_check(did, [part("build", "skipped"), report]).status == "deployed")
+    check("ai-config#7978: a later run that did build needs a newer comment",
+          label_check(did, did).status == "missing")
+    r = label_check(did, idle, marks=(stale,))
+    check("ai-config#7978: the run that built still needs its own comment",
+          r.status == "missing" and "23:10 UTC" in r.detail)
+    r = label_check(did, idle, built_run=run(status="in_progress", conclusion=None))
+    check("ai-config#7978: a build still running behind a label run is not deployed",
+          r.status == "missing" and "in_progress" in r.detail)
+    r = label_check(did, idle, built_run=run(conclusion="failure"))
+    check("ai-config#7978: a failed build behind a label run is not deployed",
+          r.status == "missing" and "failure" in r.detail)
+    r = label_check(did, idle, last_run=dict(label_run, conclusion="failure"))
+    check("ai-config#7978: a later run that failed still blocks, though it skipped the build",
+          r.status == "missing" and "run 98 ended failure" in r.detail)
+    check("ai-config#7978: when every run skipped the build, the gate stays closed",
+          label_check(idle, idle).status == "missing")
+    check("ai-config#7978: a label run that lists no preview job is not left out",
+          label_check(did, [report]).status == "missing")
+    check("ai-config#7978: a workflow with no job that makes a preview is not left out",
+          label_check(did, idle, text="on:\n  pull_request:\njobs:\n  build:\n    steps:\n      - run: make\n")
+          .status == "missing")
+    two = qbt + "  pages:\n    steps:\n      - uses: rossjrw/pr-preview-action@v1\n"
+    check("ai-config#7978: a run that skipped one of two preview jobs is not left out",
+          label_check(did, idle + [part("pages", "success")], text=two).status == "missing")
+    check("ai-config#7978: a run that skipped both preview jobs is left out",
+          label_check(did, idle + [part("pages", "skipped")], text=two,
+                      marks=(comment("2026-12-09T23:12:00Z"),)).status == "deployed")
+    tidy = ("  cleanup:\n    if: github.event.action == 'closed'\n"
+            "    uses: Morrison-Lab/gha/.github/workflows/cleanup-pr-previews.yml@v3\n")
+    unused = part("cleanup", "skipped")
+    by_hand = "on:\n  pull_request:\njobs:\n  build:\n    steps:\n      - run: make\n" + tidy
+    check("ai-config#7978: a skipped cleanup job alone does not leave out a run that built by hand",
+          label_check([report], [part("build", "success"), unused], text=by_hand, built_run=run(conclusion="failure"),
+                      marks=(comment("2026-12-09T23:32:00Z"),)).status == "deployed")
+    check("ai-config#7978: a cleanup job beside the preview job does not change the answer",
+          label_check(did + [unused], idle + [unused], text=qbt + tidy).status == "deployed")
+    seen_one = []
+    pd.check(REPO, N, fake(runs=[run()], comments=[fresh], workflow_yaml=qbt, jobs=did, seen=seen_one), ok200)
+    check("a head with one run costs no extra read of its jobs", not any("/jobs?" in p for p in seen_one))
 
     r = pd.check(REPO, N, fake(runs=[run(conclusion="skipped")]), ok200)
     check("a skipped head build is exempt", r.status == "exempt")

@@ -188,6 +188,8 @@ GIT_VARIABLE = re.compile(r"\A\$\{?GIT\}?\Z")
 # The programs that `strip_env` finds behind a wrapper or a path. `gh` and `glab`
 # are here because guards read posts and merges from them (ai-config#7314).
 UNWRAPPED_PROGRAMS = frozenset({"git", "gh", "glab"})
+# A wrapper's option whose value can read `git`: `sudo -u git`, `env -C ~/src/git`.
+RX_WRAPPER_VALUE_OPTION = re.compile(r"-[A-Za-z]*[ugCD]|--(?:user|group|chdir|unset)")
 
 # How far past a wrapper to look for one of those programs. Six covers
 # `sudo -u name -H git`, and bounds the scan so an unrelated command running
@@ -794,8 +796,24 @@ def simple_commands_with_scope(command):
 
 def _unwrapped_program(token):
     """The name in `UNWRAPPED_PROGRAMS` that `token` runs, or None."""
+    if token.startswith("-") or ENV_ASSIGNMENT.match(token):
+        return None
     name = "git" if GIT_VARIABLE.match(token) else os.path.basename(token)
     return name if name in UNWRAPPED_PROGRAMS else None
+
+
+def _wrapped_program_at(words, i):
+    """Whether `words[i]`, some way after a wrapper, is the program it runs.
+
+    Not when it is an option's value or stands right before such a program, as
+    both `git` and `/tmp/git` do in `sudo -u git flock /tmp/git git push`. For
+    `gh` and `glab` a subcommand or an option must follow, so that `sudo pkill gh`
+    and `sudo rm -r /srv/gh /srv/x` stay what they are.
+    """
+    name, following = _unwrapped_program(words[i]), " ".join(words[i + 1:i + 2])
+    if not name or RX_WRAPPER_VALUE_OPTION.fullmatch(words[i - 1]) or _unwrapped_program(following):
+        return False
+    return name == "git" or bool(re.match(r"-|[a-z-]+\Z", following))
 
 
 def strip_env(argv):
@@ -857,8 +875,8 @@ def strip_env(argv):
         # `nohup > log git push`, and no list of programs that run their
         # arguments is ever complete.
         if after_wrapper and not _unwrapped_program(tok):
-            window = rest[1:1 + WRAPPER_ARG_WINDOW]
-            hit = next((i for i, t in enumerate(window, start=1) if _unwrapped_program(t)), None)
+            window = range(1, min(1 + WRAPPER_ARG_WINDOW, len(rest)))
+            hit = next((i for i in window if _wrapped_program_at(rest, i)), None)
             if hit is not None:
                 rest = rest[hit:]
                 continue

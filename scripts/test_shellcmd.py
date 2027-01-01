@@ -507,6 +507,12 @@ for _argv in ("/usr/bin/gh pr merge 1", "timeout 60 gh pr merge 1", "sudo -u me 
               "env -i gh pr merge 1", "nice -n 5 /opt/bin/gh pr merge 1"):
     check(f"`{_argv}` runs gh", shellcmd.strip_env(_argv.split())[1], ["gh", "pr", "merge", "1"])
 check("glab behind a wrapper", shellcmd.strip_env(["sudo", "glab", "mr", "merge"])[1], ["glab", "mr", "merge"])
+for _argv in ("-u git git push", "-Hu git -n git push", "--user gh git push", "env -C /x/git git push",
+              "env --chdir=/x/git git push", "flock /x/git git push", "A=/x/git git push", "-n git push gh",
+              "-n git --git-dir=/x/git push"):
+    check(f"`sudo {_argv}` is a push", (shellcmd.git_subcommand(["sudo", *_argv.split()]) or [None])[0], "push")
+for _argv in ("pkill gh", "rm -r /srv/gh /srv/x"):
+    check(f"`sudo {_argv}` runs no gh", shellcmd.strip_env(["sudo", *_argv.split()])[1], _argv.split())
 for _argv in ("git add git", "gh repo clone git", "git commit gh"):
     check(f"a program's name among the arguments of `{_argv}` is no second program",
           shellcmd.strip_env(["sudo", *_argv.split()])[1], _argv.split())

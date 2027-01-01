@@ -17,6 +17,7 @@ import os
 import sys
 import tarfile
 import tempfile
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -630,6 +631,7 @@ def archive_checks():
     files = {f".github/workflows/w{i}.yml": b"run: %d\n" % i for i in range(gate.MWR_ARCHIVE_ABOVE + 1)}
     want = {path: body.decode() for path, body in files.items()}
     by_sha = {sha(body): body for body in files.values()}
+    limits = []
 
     def read(archived, listed=files, fail=(), cut=None):
         """The result, or the exception, and the paths that gh was asked for."""
@@ -644,6 +646,8 @@ def archive_checks():
         def run(args, cwd, timeout=None, binary=False):
             path = args[1]
             asked.append(path)
+            if "/tarball/" in path:
+                limits.append(timeout)
             if any(f in path for f in fail):
                 return SimpleNamespace(returncode=1, stdout=b"", stderr=b"HTTP 502" if binary else "HTTP 502")
             if "/tarball/" in path:
@@ -661,6 +665,27 @@ def archive_checks():
 
     found, asked = read(files)
     check("mwr archive: a long list is read in two calls", found == want and len(asked) == 2)
+    check("mwr archive: the download has the limit of one call",
+          limits == [gate.MWR_WORKFLOW_CALL_SECONDS])
+    with patch.object(gate, "MWR_WORKFLOW_SECONDS", 2):
+        read(files)
+    check("mwr archive: the download gets no more than the time left", 0 < limits[-1] <= 2)
+    library = gate._ci_scripts()
+    with patch.object(library, "archive_blobs", return_value={}) as unpack, \
+            patch.object(gate, "_ci_scripts", return_value=library):
+        start = time.monotonic()
+        read(files)
+        latest = time.monotonic() + gate.MWR_WORKFLOW_SECONDS
+    check("mwr archive: unpacking stops at the deadline of the whole read",
+          start < unpack.call_args.args[2] <= latest)
+    with patch.object(gate.subprocess, "run") as started:
+        gate.run_gh(["api", "x"], ".", timeout=3, binary=True)
+        gate.run_gh(["api", "x"], ".")
+    raw, plain = (call.kwargs for call in started.call_args_list)
+    check("run_gh: binary output is not decoded, and the time limit is passed on",
+          not {"text", "encoding"} & set(raw) and raw["timeout"] == 3)
+    check("run_gh: other output is UTF-8 text (control)",
+          plain["text"] is True and plain["encoding"] == "utf-8")
     changed = dict(files, **{".github/workflows/w0.yml": b"run: nothing\n"})
     found, asked = read(changed)
     check("mwr archive: a file that differs from the git tree is read by itself",

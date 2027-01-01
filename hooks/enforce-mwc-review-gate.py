@@ -1986,8 +1986,8 @@ MWR_AMWR_FILE = "agents.md"
 MWR_WORKFLOW_SECONDS = 12
 MWR_WORKFLOW_CALL_SECONDS = 5
 # With more workflow files than this, the files come from one download of the
-# repository's archive. gha's 254, read one call each, outlast the limit above
-# (ai-config#7987).
+# repository's archive. gha's 256 (2027-01-01), read one call each, took 10 to
+# 12 seconds, so they often outlasted the limit above (ai-config#7987).
 MWR_ARCHIVE_ABOVE = 50
 # GitHub's compare endpoint lists at most this many changed files.
 MWR_COMPARE_FILES_CAP = 300

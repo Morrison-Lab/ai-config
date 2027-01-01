@@ -11,6 +11,7 @@ Run: python3 scripts/test_claim_text.py [LIB_DIR]
 from __future__ import annotations
 
 import sys
+import time
 from pathlib import Path
 
 LIB = sys.argv[1] if len(sys.argv) > 1 else str(
@@ -274,6 +275,16 @@ for text in (None, "", "Claimed by Alice on Tuesday.",
              "**Correction: I am not taking this part.**",
              "The fix is merged.\n\nWorking on this now is someone else."):
     check(f"does not open as a claim: {str(text)[:40]}", not is_opening_claim(text))
+
+# Each input took quadratic time: 6 seconds or more for the readers that were slow on it (ai-config#7953).
+for name, text in (("a long run of spaces", "claiming" + " " * 40000 + "x"),
+                   ("a repeated claim", "Claude " + "Claiming It " * 5400)):
+    for reader in (is_claim_text, is_release, is_person_claim, is_opening_claim):
+        started = time.monotonic()
+        reader(text)
+        check(f"{reader.__name__} reads {name} quickly", time.monotonic() - started < 2)
+check("a claim with extra spaces", is_claim_text("Working  on \t this;  please   hold  off."))
+check("an opening claim with extra spaces", is_opening_claim("I will  claim this one."))
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

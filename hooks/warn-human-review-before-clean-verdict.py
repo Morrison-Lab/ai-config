@@ -28,16 +28,15 @@ Deliberate limits:
     request whose reviewers sit in a `--input` JSON file is not seen.
   - Only tool results count as a review result, so a verdict the agent
     wrote itself does not.
-  - When a command cannot be tokenised (an apostrophe in a heredoc body),
-    reviewer flags are found by a plain text scan, without splitting on
-    shell operators.
-  - Commands joined by a newline share one segment, so a DELETE on one
-    line can hide a request on the next.
+  - When a command cannot be tokenised (a quote that stays open), reviewer
+    flags are found by a plain text scan, without splitting on shell operators.
   - A verdict is not compared with the pushed head. One printed before the
     last push (the usual pre-push review) does not count, and one for an
     older commit printed after it does.
   - A push counts when a Bash command runs `git push` (also `git -C DIR
     push`) or an MCP file-write tool runs. Other ways of pushing are not seen.
+  - Commands that a heredoc feeds to a shell (`bash <<EOF`, `ssh host <<EOF`)
+    are not read, so a push or a reviewer request there is missed.
 """
 import json
 import os
@@ -55,7 +54,7 @@ except ImportError as _exc:  # broken install: miss a renamed server's calls onl
     standard_lines = iter
 try:
     from shellcmd import simple_commands
-except ImportError as _exc:  # broken install: the patterns below still read the whole line
+except Exception as _exc:  # broken install: the patterns below still read the whole line
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/shellcmd.py ({_exc})", file=sys.stderr)
 
     def simple_commands(_command):
@@ -72,7 +71,7 @@ COMMIT = re.compile(r"(Reviewed-Commit:|\"commit_sha\":)\s*\"?[0-9a-f]{40}", re.
 # subcommand; the bound keeps the match linear.
 PUSH = re.compile(
     r"(^|[\s;&|(])git(?:\s+-[cC]\s+\S+|\s+-\S+){0,6}\s+push\b")
-# Fallback when a command cannot be tokenised (an apostrophe in a heredoc).
+# Fallback when a command cannot be tokenised.
 REVIEWER_FLAG = re.compile(
     r"(?:--add-reviewer|--reviewer|-r)[ =]+([^\s\"']+)|reviewers\[\]=([^\s\"']+)")
 MCP_PUSH = re.compile(r"mcp__github__(push_files|create_or_update_file)")

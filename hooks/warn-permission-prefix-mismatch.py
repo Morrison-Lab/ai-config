@@ -27,6 +27,7 @@ Test hook: WARN_PREFIX_SETTINGS_FILES (os.pathsep-separated) replaces the
 default settings-file search.
 """
 import glob
+import itertools
 import json
 import os
 import re
@@ -37,7 +38,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
     os.path.realpath(__file__))), "scripts", "lib"))
 try:
     from shellcmd import GIT_VALUE_OPTS, shell_tokens
-except ImportError as exc:
+except Exception as exc:
     print(f"warn-permission-prefix-mismatch: cannot load scripts/lib/shellcmd.py "
           f"({exc}); nothing is checked", file=sys.stderr)
     shell_tokens = None
@@ -128,7 +129,8 @@ def matches(prefix, toks):
 
 def find_mismatch(command):
     toks = shell_tokens(command) if shell_tokens else None
-    parsed = parse(toks) if toks else None
+    # A blank line or a comment before the command leaves only `;` tokens.
+    parsed = parse(list(itertools.dropwhile(lambda t: not t.strip(";"), toks or [])))
     if not parsed:
         return None
     assigns, opts, rest = parsed

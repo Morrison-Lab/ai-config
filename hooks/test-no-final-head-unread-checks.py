@@ -55,12 +55,16 @@ CASES = [
     *((f"checker run counts: {run}", COORD, FINAL_MSG, [USER, call("Bash", {"command": run}), result()], False)
       for run in ("python3 -X utf8 scripts/check-pr-fully-clean.py 5",
                   "ALLOW_REPEAT_GITHUB_READ=1 python3 scripts/check-pr-fully-clean.py 5",
-                  "timeout 600 scripts/check-pr-fully-clean.py 5")),
+                  "timeout 600 scripts/check-pr-fully-clean.py 5",
+                   "bash -c 'cd /r && python3 scripts/check-pr-fully-clean.py 5'")),
     *((f"no checker run: {other}", COORD, FINAL_MSG, [USER, call("Bash", {"command": other}), result()], True)
       for other in ("nl scripts/check-pr-fully-clean.py",
                     "sudo cat scripts/check-pr-fully-clean.py",
                     "python3 -m py_compile scripts/check-pr-fully-clean.py",
-                    "python3 scripts/test_check-pr-fully-clean.py.bak")),
+                    "python3 scripts/test_check-pr-fully-clean.py.bak",
+                     "cat > f <<'E'\npython3 scripts/check-pr-fully-clean.py 5\nE",
+                     "bash -c 'head \"$1\"' _ scripts/check-pr-fully-clean.py",
+                     "files=(scripts/check-pr-fully-clean.py x.py); ruff check \"${files[@]}\"")),
     *((f"checker run: {run_form}", COORD, FINAL_MSG, [USER, call("Bash", {"command": run_form}), result()], False)
       for run_form in ("if ! python3 scripts/check-pr-fully-clean.py 5; then echo no; fi",
                        "time env A=1 uv run python scripts/check-pr-fully-clean.py 5",
@@ -87,7 +91,12 @@ CASES = [
 ]
 
 
-def run(tool, text, entries, env=None):
+# Runs the hook as if scripts/lib/shellcmd.py were missing.
+NO_SPLITTER = [sys.executable, "-c", "import runpy, sys; sys.modules['shellcmd'] = None; "
+               "runpy.run_path(sys.argv[1], run_name='__main__')", HOOK]
+
+
+def run(tool, text, entries, env=None, hook=(sys.executable, HOOK)):
     payload = {"tool_name": tool, "tool_input": {"text": text}}
     path = None
     if entries is not None:
@@ -96,8 +105,8 @@ def run(tool, text, entries, env=None):
             fh.write("".join(json.dumps(e) + "\n" for e in entries))
         payload["transcript_path"] = path
     try:
-        p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
-                           capture_output=True, text=True, env=env)
+        p = subprocess.run(hook, input=json.dumps(payload),
+                           capture_output=True, encoding="utf-8", env=env)
     finally:
         if path:
             os.unlink(path)
@@ -126,11 +135,16 @@ def main():
     ok = rc == 0 and not out
     print(("  ok      " if ok else "  FAIL    ") + "ALLOW_FINAL_HEAD=1 overrides")
     fails += 0 if ok else 1
+    for name, entries, denied in (("a checker run", [USER, FULLY, result()], False), ("no read", [USER], True)):
+        rc, out = run(COORD, FINAL_MSG, entries, hook=NO_SPLITTER)
+        ok = rc == 0 and bool(out) == denied
+        print(("  ok      " if ok else "  FAIL    ") + f"without the shared splitter, {name}")
+        fails += 0 if ok else 1
     p = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, text=True)
     ok = p.returncode == 0 and not p.stdout
     print(("  ok      " if ok else "  FAIL    ") + "fails open on garbage stdin")
     fails += 0 if ok else 1
-    total = len(CASES) + 5
+    total = len(CASES) + 7
     print(f"\n{total - fails}/{total} correct")
     return 1 if fails else 0
 

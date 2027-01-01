@@ -877,6 +877,7 @@ def whole_commands(command):
     `$((...))`, `<(...)`, `>(...)` and an array's `=(...)` are kept in the same
     way. What is inside comes back as commands of its own, before the command
     that holds it, so the last argv is the last command of the line.
+    An array's elements are no command, and are left out.
 
     Text right after a `)` is a word of its own: `$(pwd)/x` gives `$()`, `/x`.
     A `case` pattern's `)` inside a substitution ends that substitution early.
@@ -891,7 +892,8 @@ def whole_commands(command):
 
     def end_command():
         nonlocal words
-        if words:
+        in_array = outer and outer[-1] and outer[-1][-1][-1:] == "="
+        if words and not in_array:
             found.append(words)
         words = []
 
@@ -1715,9 +1717,32 @@ def without_redirections(argv):
 
 
 # Shell options whose value is the next word, so it is not a script operand.
-_SHELL_VALUE_OPTS = {"-o", "+o", "-O", "+O", "--rcfile", "--init-file"}
+_SHELL_VALUE_OPT = re.compile(r"[-+][A-Za-z]*[oO]|--rcfile|--init-file")
 _STDIN_OPERANDS = {"-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"}
 _DASH_S_FLAG = re.compile(r"\A-[A-Za-z]*s[A-Za-z]*\Z")
+
+
+def _after_shell_options(argv):
+    """(mode, words) for a shell in ARGV: what says where it reads commands from.
+
+    The mode is `c` or `s` for that flag, with the words after it. Otherwise it
+    is empty, and the words start at the script operand, or there are none.
+    Returns None when ARGV runs no shell.
+    """
+    argv = without_redirections(argv)
+    index = command_program(argv)
+    if index >= len(argv) or not SHELL_PROGRAM.match(argv[index]):
+        return None
+    rest = argv[index + 1:]
+    while rest and rest[0].startswith(("-", "+")) and rest[0] not in _STDIN_OPERANDS:
+        if rest[0] == "--":
+            return "", rest[1:]
+        if DASH_C_FLAG.match(rest[0]):
+            return "c", rest[1:]
+        if _DASH_S_FLAG.match(rest[0]):
+            return "s", rest[1:]
+        rest = rest[2 if _SHELL_VALUE_OPT.fullmatch(rest[0]) else 1:]
+    return "", rest
 
 
 def _runs_stdin_as_script(argv):
@@ -1726,18 +1751,8 @@ def _runs_stdin_as_script(argv):
     `bash`, `bash -s`, `bash -x` and `bash /dev/stdin` do. `bash script.sh`
     and `bash -c "..."` run something else and leave stdin as data.
     """
-    argv = without_redirections(argv)
-    index = command_program(argv)
-    if index >= len(argv) or not SHELL_PROGRAM.match(argv[index]):
-        return False
-    rest = argv[index + 1:]
-    while rest and rest[0][:1] in "-+" and rest[0] not in _STDIN_OPERANDS:
-        if DASH_C_FLAG.match(rest[0]):
-            return False
-        if _DASH_S_FLAG.match(rest[0]):
-            return True
-        rest = rest[2 if rest[0] in _SHELL_VALUE_OPTS else 1:]
-    return not rest or rest[0] in _STDIN_OPERANDS
+    mode, rest = _after_shell_options(argv) or ("c", [])
+    return mode == "s" or not mode and (not rest or rest[0] in _STDIN_OPERANDS)
 
 
 def _pipelines(command, lift=False):
@@ -1855,6 +1870,34 @@ def stdin_shell_scripts(command, lift=False):
             printed = _printed_text(argv)
             if printed and index < stages.index(shell):
                 found.append((printed, shell))
+    return found
+
+
+def _command_string(argv):
+    """The word after a shell's own `-c` in ARGV, as a list; `[]` when it has none.
+
+    In `bash script.sh -c x`, the `-c` is the script's, and nothing runs `x`.
+    """
+    mode, rest = _after_shell_options(argv) or ("", [])
+    return rest[:1] if mode == "c" else []
+
+
+def commands_run(command, levels=4):
+    """`whole_commands` of `command` and of each shell in it, `levels` shells deep.
+
+    A shell's text is its `-c` operand or what it reads on stdin.
+    A text that cannot be parsed adds nothing.
+
+    For a hook that CREDITS a command with having run, so it reads only the
+    word right after `-c`. A guard that refuses a command uses
+    `nested_shell_commands`, which reads every word that might be one.
+    """
+    found = whole_commands(command) or []
+    scripts = [script for words in found for script in _command_string(words)]
+    scripts += [script for script, _ in stdin_shell_scripts(command)]
+    if levels:
+        for script in scripts:
+            found += commands_run(script, levels - 1)
     return found
 
 

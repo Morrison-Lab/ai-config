@@ -34,7 +34,6 @@ ALLOW_FINAL_HEAD=1 overrides. Fails open on any parse trouble.
 import json
 import os
 import re
-import shlex
 import sys
 
 _LIB = os.path.join(
@@ -47,6 +46,11 @@ try:
 except ImportError as _exc:  # broken install: miss a renamed server's calls only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
     standard_lines = iter
+try:
+    from shellcmd import commands_run
+except Exception as _exc:  # broken install: say so; naming the checker then counts as a run
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/shellcmd.py ({_exc})", file=sys.stderr)
+    commands_run = None
 
 REPORT_TOOL = re.compile(
     r"^mcp__hearthbot__(?:post_message|message_coordinator|message_thread|edit_message)$"
@@ -90,7 +94,7 @@ def _is_user_turn(entry):
 def _program(words):
     """The program WORDS runs, past shell keywords, `timeout` and the Python running it."""
     while words:
-        word = words.pop(0).lstrip("({")
+        word = words.pop(0).lstrip("{")
         if not word or word in LEADERS or ASSIGNMENT.match(word):
             continue
         if word == "timeout":
@@ -108,15 +112,11 @@ def _program(words):
 
 
 def _runs_checker(command):
-    """True when a part of COMMAND runs the checker, not when it only names the file."""
-    for part in re.split(r"[;&|\n]", command):
-        try:
-            words = shlex.split(part)
-        except ValueError:  # a quote split across parts
-            continue
-        if _program(words) in ("check-pr-fully-clean.py", "check-pr-fully-clean"):
-            return True
-    return False
+    """True when COMMAND runs the checker, not when it only names the file."""
+    if commands_run is None:
+        return "check-pr-fully-clean" in command
+    return any(_program(words) in ("check-pr-fully-clean.py", "check-pr-fully-clean")
+               for words in commands_run(command))
 
 
 def _is_check_runs_read(block):

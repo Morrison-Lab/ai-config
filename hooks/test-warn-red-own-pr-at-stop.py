@@ -25,6 +25,10 @@ import tempfile
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(__file__), "warn-red-own-pr-at-stop.py")
 
+# Runs the hook as if scripts/lib/shellcmd.py were missing.
+NO_SPLITTER = [sys.executable, "-c", "import runpy, sys; sys.modules['shellcmd'] = None; "
+               "runpy.run_path(sys.argv[1], run_name='__main__')", HOOK]
+
 _ids = iter(range(1, 10000))
 
 
@@ -223,6 +227,20 @@ CASES = [
     ("in progress", created(7) + wake("tests", None, 7), [], None),
     ("in-progress listing", created(7) + listing(7, [run_of("tests", None)]), [], None),
     ("acted on by a push", created(7) + wake("tests", "failure", 7) + push(), [], None),
+    ("acted on by a push in a subshell", created(7) + wake("tests", "failure", 7)
+     + push("(cd /tmp/r && git push)"), [], None),
+    ("a later command's -n is not the push's", created(7) + wake("tests", "failure", 7)
+     + push("git push origin b && echo -n done"), [], None),
+    ("a push after a dry run is a push", created(7) + wake("tests", "failure", 7)
+     + push("git push --dry-run && git push"), [], None),
+    ("a close behind a wrapper drops the PR", created(7) + wake("tests", "failure", 7)
+     + call("Bash", {"command": "timeout 60 gh pr close 7"}, "ok"), [], None),
+    ("a close with its output in a file drops the PR", created(7) + wake("tests", "failure", 7)
+     + call("Bash", {"command": "gh pr close 7 > log 2>&1"}, "ok"), [], None),
+    ("2>&1 names no PR", created(2) + wake("tests", "failure", 2)
+     + call("Bash", {"command": "gh pr close --delete-branch 2>&1 | tail"}, "ok"), [2], "tests"),
+    ("echoed push words are not a push", created(7) + wake("tests", "failure", 7)
+     + push("echo git push origin b"), [7], "tests"),
     ("acted on by git -C push", created(7) + wake("tests", "failure", 7)
      + push("git -C /tmp/r push origin b"), [], None),
     ("acted on by an MCP file write", created(7) + wake("tests", "failure", 7)
@@ -461,6 +479,16 @@ def main():
     if proc.returncode != 0 or proc.stdout or len(proc.stderr.strip().splitlines()) != 1:
         failures += 1
         print(f"FAIL unreadable transcript: {proc.returncode} {proc.stdout!r} {proc.stderr!r}")
+    # Without the shared splitter no push or close can be seen, so nothing is warned about.
+    with tempfile.TemporaryDirectory() as root:
+        transcript = os.path.join(root, "t.jsonl")
+        with open(transcript, "w", encoding="utf-8") as handle:
+            handle.write(created(7) + wake("tests", "failure", 7))
+        proc = subprocess.run(NO_SPLITTER, input=json.dumps({"transcript_path": transcript}),
+                              capture_output=True, encoding="utf-8")
+    if proc.returncode != 0 or proc.stdout or "cannot load scripts/lib/shellcmd.py" not in proc.stderr:
+        failures += 1
+        print(f"FAIL missing splitter: {proc.returncode} {proc.stdout!r} {proc.stderr!r}")
     print("ok" if not failures else f"{failures} failure(s)")
     return 1 if failures else 0
 

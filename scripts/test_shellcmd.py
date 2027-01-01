@@ -244,7 +244,8 @@ for name, command, want in (
     ("$((...))", "a $((1+1)) b", [["1+1"], ["a", "$()", "b"]]),
     ("<(...)", "a --input <(b c) d", [["b", "c"], ["a", "--input", "<()", "d"]]),
     ("an assignment before the command", "X=1 Y=$(a b) c d", [["a", "b"], ["X=1", "Y=$()", "c", "d"]]),
-    ("an array", "x=(a b); c", [["a", "b"], ["x=()"], ["c"]]),
+    ("an array", "x=(a b); c", [["x=()"], ["c"]]),
+    ("an array over lines", "x=(\na b\n$(c d)\n)\ne", [["c", "d"], ["x=()"], ["e"]]),
     ("text after the )", "a $(pwd)/x", [["pwd"], ["a", "$()", "/x"]]),
     ("a subshell is no argument", "(a b) && (c)", [["a", "b"], ["c"]]),
     ("a subshell with a redirection", "(a b)>f; c", [["a", "b"], [">", "f"], ["c"]]),
@@ -256,6 +257,28 @@ for name, command, want in (
     ("a parse error", "a 'b", None),
 ):
     check(f"whole_commands: {name}", shellcmd.whole_commands(command), want)
+for name, command, want in (
+    ("bash -c", "bash -c 'a; b'", [["bash", "-c", "a; b"], ["a"], ["b"]]),
+    ("options before -c", "env A=1 bash -x -euo pipefail -c 'a b'",
+     [["env", "A=1", "bash", "-x", "-euo", "pipefail", "-c", "a b"], ["a", "b"]]),
+    ("a heredoc after clustered options", "bash -euo pipefail <<E\na b\nE",
+     [["bash", "-euo", "pipefail", "<<"], ["a", "b"]]),
+    ("operands after the -c string", "bash -c 'a \"$1\"' _ 'b c'",
+     [["bash", "-c", 'a "$1"', "_", "b c"], ["a", "$1"]]),
+    ("a script's own -c", "bash -x f.sh -c 'a b'", [["bash", "-x", "f.sh", "-c", "a b"]]),
+    ("a file named -c", "bash -- -c 'a b'", [["bash", "--", "-c", "a b"]]),
+    ("a redirection before -c", "bash 2>&1 -c 'a b'",
+     [["bash", "2", ">&", "1", "-c", "a b"], ["a", "b"]]),
+    ("a heredoc fed to a shell", "sh <<E\na b\nE", [["sh", "<<"], ["a", "b"]]),
+    ("a shell inside a shell", "sh <<E\nbash -c 'a b'\nE",
+     [["sh", "<<"], ["bash", "-c", "a b"], ["a", "b"]]),
+    ("a heredoc fed to no shell", "cat <<E\na b\nE", [["cat", "<<"]]),
+    ("a parse error inside", "bash -c 'a \"b'", [["bash", "-c", 'a "b']]),
+    ("a parse error", "a 'b", []),
+):
+    check(f"commands_run: {name}", shellcmd.commands_run(command), want)
+check("commands_run stops at `levels`",
+      shellcmd.commands_run("bash -c a", levels=0), [["bash", "-c", "a"]])
 check("a longer word is no match", shellcmd.words_in_order("git push-all pre-push", "git", "push"), False)
 check("unbalanced quote is a parse error",
       shellcmd.simple_commands('git commit -m "unclosed'), None)

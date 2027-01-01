@@ -421,7 +421,7 @@ That marker turns the check off for the whole pull request, so first confirm by 
 - **Do:** when you keep a difference on purpose, explain it in a remark on the page.
 - **Don't:** treat a citation in the definition as the comparison.
   It shows where the name came from, not that the conditions agree.
-- **Don't:** compare the old definitions on a page that you are not otherwise changing ([`no-sweeps-by-default`](../workflow/no-sweeps-by-default.md)).
+- **Don't:** compare existing definitions whose requirements you are not changing, even on a page that you edit ([`no-sweeps-by-default`](../workflow/no-sweeps-by-default.md)).
 
 No check reads that line yet; [gha#3372](https://github.com/Morrison-Lab/gha/issues/3372) proposes one.
 The [reviewer](../../.claude/agents/adversarial-reviewer.md#definition-never-compared-with-published-ones) opens the sources and repeats the comparison.

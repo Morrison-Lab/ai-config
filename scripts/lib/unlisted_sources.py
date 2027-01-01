@@ -67,12 +67,12 @@ def _ambiguous_ids(mine: IdChanges, gone: List[str], new: List[str], moved: bool
     one short patch, and otherwise two whole pages, by its own measure of
     likeness. The two can differ on which ids moved and on what is a code example.
 
-    *gone* and *new* hold the text of the deleted and added pages, and *moved*
-    says whether any file, page or not, was deleted. A cited id can clash only
-    when a deleted page named it, and a defined or removed id only when an added
-    page names it. Plain text decides both, so neither reading can hide one.
+    *gone* and *new* hold the text of the deleted files and added pages, and
+    *moved* says whether any file was deleted. A cited id can clash only when a
+    deleted file named it, and a defined or removed id only when an added page
+    names it. Plain text decides both, so neither reading can hide one.
     """
-    cited = {i for i in mine.cited if new and any(i in text for text in gone)}
+    cited = {i for i in mine.cited if any(i in text for text in gone)}
     defined = {i for i in mine.landed.keys() | mine.removed
                if moved and any(i in text for text in new)}
     return sorted(cited | defined)
@@ -100,18 +100,23 @@ def unlisted_sources(compare: Any, repo: str, base_ref: str, mine: IdChanges,
     _drop_pure_renames(before, after)
     changed = sorted(p for p in (before.keys() | after.keys()) - listed
                      if is_source(p) and before.get(p) != after.get(p))
-    reads = sum((p in before) + (p in after) for p in changed)
+    deleted = sorted(before.keys() - after.keys() - listed)
+    added = any(p not in before for p in changed)
+    # A deleted file of any kind may be what an added page was renamed from.
+    others = [p for p in deleted if not is_source(p)] if added and mine.cited else []
+    reads = sum((p in before) + (p in after) for p in changed) + len(others)
     if reads > MAX_BLOB_READS:
-        raise ValueError(f"{len(changed)} more pages changed, too many to read")
+        raise ValueError(f"{len(changed) + len(others)} more files changed, too many to read")
     found = [{"filename": p, "patch": _patch(_lines(repo, before.get(p, ""), get_json),
                                              _lines(repo, after.get(p, ""), get_json))}
              for p in changed]
     found = [e for e in found if e["patch"]]  # no patch: only the line endings changed
     unclear = _ambiguous_ids(
         mine,
-        gone=[e["patch"] for e in found if e["filename"] not in after],
+        gone=([e["patch"] for e in found if e["filename"] in deleted] if added else [])
+        + ["\n".join(_lines(repo, before[p], get_json)) for p in others],
         new=[e["patch"] for e in found if e["filename"] not in before],
-        moved=bool(before.keys() - after.keys() - listed))
+        moved=bool(deleted))
     if unclear:
         raise ValueError(f"{base_ref} may have renamed a page that names {', '.join(unclear)}")
     return found

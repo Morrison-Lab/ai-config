@@ -151,6 +151,18 @@ check("a removed id on an added page is not refused when no file was deleted",
       len(pages(Repo({}, {"b.qmd": OLD}), mine=REMOVES_ID)) == 1)
 check("a removed id on an added page is refused when a file that is no page was deleted",
       fails(Repo({"b.md": "x"}, {"b.qmd": OLD}), mine=REMOVES_ID))
+check("a cited id on a deleted file that is no page is refused when a page was added",
+      fails(Repo({"b.md": OLD}, {"b.qmd": "x"}), mine=CITES))
+check("a cited id on a deleted file that is no page is not refused with no page added",
+      pages(Repo({"b.md": OLD}, {}), mine=CITES) == [])
+check("a deleted file that is no page and does not name the cited id is not refused",
+      len(pages(Repo({"b.md": "y"}, {"b.qmd": "x"}), mine=CITES)) == 1)
+check("a file that is no page and that main kept is not taken for a renamed one",
+      len(pages(Repo({"b.md": OLD}, {"b.md": OLD, "b.qmd": "x"}), mine=CITES)) == 1)
+check("a deleted file that is no page counts toward the limit on reads",
+      fails(Repo({f"{n}.md": f"y{n}" for n in range(200)}, {"b.qmd": "x"}), mine=CITES))
+check("a deleted file that is no page is not read for a PR that cites nothing",
+      len(pages(Repo({f"{n}.md": f"y{n}" for n in range(200)}, {"b.qmd": "x"}), mine=ADDS_ID)) == 1)
 check("a deleted file that the comparison lists was not renamed",
       len(pages(Repo({"b.md": "x"}, {"b.qmd": OLD}), listed({"filename": "b.md"}), mine=REMOVES_ID)) == 1)
 check("an id that the PR and a deleted page both remove is not refused",

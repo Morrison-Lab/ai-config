@@ -2151,6 +2151,18 @@
             "why": "ai-config#5811. On 2026-11-17 a session skipped the AGENTS.md read that inject-core-rules.py orders, then broke a rule about shell scripts. Refuses a session's first tool call, one time, unless it reads AGENTS.md in full. Every later call passes, so it cannot lock a session out."
           }
         ]
+      },
+      {
+        "matcher": "mcp__hearthbot__post_message|mcp__hearthbot__edit_message|mcp__hearthbot__request_decision",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unchecked-proposed-wording.py",
+            "timeout": 120,
+            "script": "no-unchecked-proposed-wording.py",
+            "why": "ai-config#5585. Ezra, 2026-11-12: \"why didn't you catch that yourself?\", after a thread proposed wording that broke a psw rule gha's checks know. Runs seven of those checks on the wording that a post or a decision card proposes, and denies on a finding."
+          }
+        ]
       }
     ],
     "Stop": [

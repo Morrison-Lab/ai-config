@@ -670,6 +670,13 @@ Skip quoted words and lines whose format a tool reads.
 Report a pushed commit message as a note, not a finding, since only a force-push could reword it.
 Ezra, 2026-12-29 ([ai-config#7750](https://github.com/Morrison-Lab/ai-config/issues/7750)): "should we make it a rule to always follow psw guidance even in internal communications".
 
+## Proposed wording that no check has read
+
+On a message or decision card that proposes wording, check that the wording stands in the form that `hooks/no-unchecked-proposed-wording.py` reads:
+a block quote under "Proposed wording:" or "Proposed wording for <what>:", or a block quote in the card's `to_approve`.
+Check any other proposal against psw's rules by hand, and flag each broken rule.
+Ezra, 2026-11-12 ([ai-config#5585](https://github.com/Morrison-Lab/ai-config/issues/5585)): "why didn't you catch that yourself?"
+
 ## A proof nested in the result it proves
 
 Check that each theorem, lemma, corollary and proposition div in a changed notes page closes before its proof div opens.

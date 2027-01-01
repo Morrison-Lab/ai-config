@@ -85,6 +85,19 @@ No deterministic check can tell which of these words a reader will misparse, so 
 - **Do:** write "To compare the two models, we need data that neither model was trained on".
 - **Don't:** write "Comparing the two needs data that neither model was trained on", which reads "the two needs" as one noun phrase until "data".
 
+## Check proposed wording before you post it
+
+A wording that you propose in chat or on a decision card is prose that a person is about to approve.
+gha's prose checks read it only later, on the pull request.
+On 2026-11-12, a thread proposed "the expit" to Ezra without the word "function", although a check knows that rule.
+Ezra asked why the thread had not caught it ([#5585](https://github.com/Morrison-Lab/ai-config/issues/5585)).
+
+[`hooks/no-unchecked-proposed-wording.py`](../../hooks/no-unchecked-proposed-wording.py) runs the checks that can judge a passage by itself,
+on a block quote after a line that says "Proposed wording:" or "Proposed wording for the title:", and on each block quote in a card's `to_approve`.
+
+- **Do:** put proposed wording in a block quote under "Proposed wording:", in those words, since the hook reads no other lead-in.
+- **Don't:** copy older text of a page as a style model for the wording, since that text may break the rule too.
+
 ## Reviews and other posted text
 
 The rules cover every text that an agent posts, reviews and review comments included (Ezra, 2026-12-02, on a review comment on Morrison-Lab/lds#3507).

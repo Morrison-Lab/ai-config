@@ -94,6 +94,10 @@ Three causes stacked:
 - `pkill -f install.packages` killed the session's own shell and left a stale `/usr/local/lib/R/site-library/00LOCK-*` directory, so later installs died with "failed to lock directory".
 - The repo's `.Rprofile` loads renv, whose sandbox library hides the system site-library, so knitr and rmarkdown looked missing.
 - GitHub tarball URLs (codeload, API tarball, archive) return 403, so `renv::restore` and `remotes::install_github` die on GitHub-only packages.
+  That holds for repositories outside the session's GitHub scope.
+  For one inside it, `gh api repos/<owner>/<repo>/tarball/<sha>` works:
+  on 2027-01-01 it fetched psw, gha and ai-config in 2 seconds or less, while `r-lib/rlang` still gave 403.
+  One archive replaces hundreds of file reads ([#8004](https://github.com/Morrison-Lab/ai-config/pull/8004)).
 
 - **Do:** `rm -rf /usr/local/lib/R/site-library/00LOCK*`, run installs from `/tmp` with `Rscript --no-init-file`, and install CRAN dependencies with `install.packages(..., lib="/usr/local/lib/R/site-library")`.
 - **Do:** for a GitHub-only package, `git clone` it (git works through the proxy), check out the SHA pinned in DESCRIPTION `Remotes`, then `remotes::install_local()`.

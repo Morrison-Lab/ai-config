@@ -48,6 +48,9 @@ PARKED = re.compile(
     r"\b(?<!nothing is )(?<!not )(?<!not a )(?:parked|blocked|blocker)\b"
     r"|\bwait(?:ing)? (?:on|for|until) (?:it|you|the (?:computer|device|" + DEVICE + r"))\b"
     r"|\bso (?:I am|I'm|I\u2019m|this is) waiting\b"
+    r"|\b(?:can['\u2019]t|cannot) (?:continue|proceed)\b|\bbring (?:it|(?:the |your )?" + DEVICE + r") back\b"
+    r"|\b(?:until|once|when) (?:it(?: is|'s|\u2019s| comes)? (?:back|awake|reconnects)"
+    r"|(?:the |your )?" + DEVICE + r"(?: is|'s|\u2019s| comes)? (?:back|online|awake|open|reconnects))\b"
     r"|\bturn it (?:back )?on\b|\b(?:please|you) (?:open|start|wake|reconnect) it\b"
     r"|\b(?:open|start|wake|turn on|reconnect) (?:the (?:Claude |desktop )?app|(?:the |your )?" + DEVICE + r")\b", re.I)
 ELSEWHERE = re.compile(

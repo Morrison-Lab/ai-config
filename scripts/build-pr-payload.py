@@ -719,7 +719,7 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str, mwr: bool = False
         if payload["base_compare"].get("workflows_unchanged") and crossref_drift.may_clash(mine):
             try:
                 payload["base_compare"]["unlisted_sources"] = unlisted_sources(
-                    compare, owner_repo, base_ref, crossref_drift.touched_ids(mine),
+                    compare, owner_repo, base_ref, mine,
                     lambda path: rest_get(f"/{path}", token))
             except Exception as exc:  # noqa: BLE001
                 print(f"warning: could not read the pages past the comparison's cap ({exc})",

@@ -141,8 +141,7 @@ from unviewed_figures import unviewed_statement  # noqa: E402
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
 from review_claims import Comment, open_claims  # noqa: E402
 from same_issue_prs import same_issue_notes, unread_note  # noqa: E402
-from crossref_drift import (  # noqa: E402
-    base_clashes, id_changes, is_source, may_clash, touched_ids)
+from crossref_drift import base_clashes, id_changes, is_source, may_clash  # noqa: E402
 from unlisted_sources import unlisted_sources  # noqa: E402
 from workflows_tree import workflows_unchanged  # noqa: E402
 from review_payload import (  # noqa: E402
@@ -2066,7 +2065,7 @@ def capped_drift(pr, data: dict, quoted_base: str) -> Tuple[Optional[str], List[
         if not may_clash(mine):
             return None, []
         if _FETCHER is None:
-            return None, unlisted_sources(data, pr.repo, quoted_base, touched_ids(mine), get_json)
+            return None, unlisted_sources(data, pr.repo, quoted_base, mine, get_json)
     except (RuntimeError, PayloadError, ValueError) as exc:
         return f"{unknown} ({exc})", []
     recorded = data.get("unlisted_sources")

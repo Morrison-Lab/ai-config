@@ -128,14 +128,9 @@ def id_changes(entries: List[dict]) -> IdChanges:
     return IdChanges(after.keys() - before.keys(), before.keys() - after.keys(), cited, unread, landed)
 
 
-def touched_ids(mine: IdChanges) -> Set[str]:
-    """Every id that the diff adds, moves, removes, or newly cites."""
-    return mine.landed.keys() | mine.removed | mine.cited
-
-
 def may_clash(mine: IdChanges) -> bool:
     """False when the diff touches no id, so that nothing the base did can clash with it."""
-    return bool(touched_ids(mine) or mine.unread)
+    return bool(mine.landed or mine.removed or mine.cited or mine.unread)
 
 
 def base_clashes(theirs: IdChanges, mine: IdChanges, base: str) -> List[str]:

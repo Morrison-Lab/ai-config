@@ -76,13 +76,21 @@ def listed(*files):
     return {"ahead_by": 9, "merge_base_commit": {"sha": "mb"}, "files": [*files, *filler]}
 
 
-def pages(repo, compare=None, ids=frozenset()):
-    return us.unlisted_sources(compare or listed(), REPO, "main", ids, repo.get_json)
+def diff(*lines):
+    """What a pull request that changes *lines* does to ids."""
+    return cd.id_changes([{"filename": "m.qmd", "changes": 1, "patch": "\n".join(("@@ -1 +1 @@", *lines))}])
 
 
-def fails(repo, compare=None, ids=frozenset()):
+CITES, REMOVES_ID, ADDS_ID = diff("+By @def-old."), diff("-{#def-old}"), diff("+{#def-old}")
+
+
+def pages(repo, compare=None, mine=diff()):
+    return us.unlisted_sources(compare or listed(), REPO, "main", mine, repo.get_json)
+
+
+def fails(repo, compare=None, mine=diff()):
     try:
-        pages(repo, compare, ids)
+        pages(repo, compare, mine)
     except ValueError:
         return True
     return False
@@ -130,16 +138,25 @@ check("a page whose line endings alone changed is left out",
 
 # The base renamed a.qmd and edited it, or moved the div to a new page.
 MOVED = Repo({"a.qmd": OLD}, {"b.qmd": OLD + "More.\n", "c.qmd": "By @def-old."})
-check("an id that the PR touches, moved from a deleted page to an added one, is refused",
-      fails(MOVED, ids={"def-old"}))
-check("another PR is not refused for it",
-      [f["filename"] for f in pages(MOVED, ids={"def-x"})] == ["a.qmd", "b.qmd", "c.qmd"])
-check("an id on a deleted page is not refused when no page was added",
-      len(pages(Repo({"a.qmd": OLD}, {}), ids={"def-old"})) == 1)
-check("an id on an added page is not refused when no page was deleted",
-      len(pages(Repo({}, {"b.qmd": OLD}), ids={"def-old"})) == 1)
-check("an id on a page that kept its name is not refused",
-      len(pages(Repo({"a.qmd": "x", "c.qmd": OLD}, {"b.qmd": "y", "c.qmd": NEW}), ids={"def-old"})) == 3)
+for label, mine in (("cites", CITES), ("removes", REMOVES_ID), ("adds", ADDS_ID)):
+    check(f"a PR that {label} an id on a page that may have been renamed is refused",
+          fails(MOVED, mine=mine))
+    check(f"a PR that {label} an id is not refused for a page that kept its name",
+          len(pages(Repo({"a.qmd": "x", "c.qmd": OLD}, {"b.qmd": "y", "c.qmd": NEW}), mine=mine)) == 3)
+check("another PR is not refused for that page",
+      [f["filename"] for f in pages(MOVED, mine=diff("+By @def-x."))] == ["a.qmd", "b.qmd", "c.qmd"])
+check("a cited id on a deleted page is not refused when no page was added",
+      len(pages(Repo({"a.qmd": OLD}, {}), mine=CITES)) == 1)
+check("a removed id on an added page is not refused when no file was deleted",
+      len(pages(Repo({}, {"b.qmd": OLD}), mine=REMOVES_ID)) == 1)
+check("a removed id on an added page is refused when a file that is no page was deleted",
+      fails(Repo({"b.md": "x"}, {"b.qmd": OLD}), mine=REMOVES_ID))
+check("a deleted file that the comparison lists was not renamed",
+      len(pages(Repo({"b.md": "x"}, {"b.qmd": OLD}), listed({"filename": "b.md"}), mine=REMOVES_ID)) == 1)
+check("an id that the PR and a deleted page both remove is not refused",
+      len(pages(Repo({"a.qmd": OLD}, {"b.qmd": "y"}), mine=REMOVES_ID)) == 2)
+check("an id that the PR and an added page both only cite is not refused",
+      len(pages(Repo({"a.qmd": "x"}, {"b.qmd": "By @def-old."}), mine=CITES)) == 2)
 
 # -- When it cannot tell -----------------------------------------------------
 check("a cut-off tree is refused", fails(Repo({}, {}, truncated=True)))
@@ -147,7 +164,7 @@ check("a tree that does not say whether it is cut off is refused", fails(Repo({}
 for label, answer in (("an entry with no blob id", {"truncated": False, "tree": [
         {"path": "a.qmd", "type": "blob"}]}), ("a list", [])):
     try:
-        us.unlisted_sources(listed(), REPO, "main", set(), lambda path, answer=answer: answer)
+        us.unlisted_sources(listed(), REPO, "main", diff(), lambda path, answer=answer: answer)
         refused = False
     except ValueError:
         refused = True
@@ -208,7 +225,10 @@ check("a cut-off tree blocks and says why", not ok and "cut off)" in issues[0])
 REMOVES = {"filename": "a.qmd", "changes": 2, "patch": "@@ -1,4 +1,2 @@\n Text.\n \n-::: {#def-old}\n-:::"}
 ok, issues = gate(MOVED, REMOVES)
 check("a PR that removes an id from a page the base renamed, and that the base now cites, blocks",
-      not ok and "def-old is on a page that main either renamed" in issues[0])
+      not ok and "renamed a page that names def-old" in issues[0])
+ok, issues = gate(Repo({"b.md": stray}, {"b.qmd": stray + "By @def-x."}), {
+    "filename": "mine.qmd", "changes": 1, "patch": "@@ -1 +0,0 @@\n-{#def-x}"})
+check("a new citation on a page that may have been another kind of file blocks", not ok)
 # An unclosed fence hides the rest of a whole page, but not of GitHub's short patch.
 ok, issues = gate(Repo({"a.qmd": stray}, {"b.qmd": stray.replace("def-old", "def-new")}), CITE)
 check("a renamed id after a stray fence, on a page that also moved, blocks", not ok)

@@ -12,9 +12,9 @@ Each result has the shape of a file entry of the comparison, so
 
 import base64
 import difflib
-from typing import Any, Callable, Dict, List, Set
+from typing import Any, Callable, Dict, List
 
-from crossref_drift import is_source
+from crossref_drift import IdChanges, is_source
 
 GetJson = Callable[[str], Any]
 
@@ -22,20 +22,20 @@ GetJson = Callable[[str], Any]
 MAX_BLOB_READS = 200
 
 
-def _source_blobs(repo: str, ref: str, get_json: GetJson) -> Dict[str, str]:
-    """Each source page at *ref*, with its blob id."""
+def _blobs(repo: str, ref: str, get_json: GetJson) -> Dict[str, str]:
+    """Each file at *ref*, with its blob id."""
     data = get_json(f"repos/{repo}/git/trees/{ref}?recursive=1")
     tree = data.get("tree") if isinstance(data, dict) else None
     if not isinstance(tree, list) or data.get("truncated") is not False:
         raise ValueError(f"the file list of {ref} is missing or cut off")
-    pages = [e for e in tree if isinstance(e, dict) and e.get("type") == "blob" and is_source(e.get("path"))]
-    if not all(e.get("sha") for e in pages):
-        raise ValueError(f"the file list of {ref} names a page with no blob id")
-    return {e["path"]: e["sha"] for e in pages}
+    blobs = [e for e in tree if isinstance(e, dict) and e.get("type") == "blob"]
+    if not all(e.get("path") and e.get("sha") for e in blobs):
+        raise ValueError(f"the file list of {ref} has an entry with no path or blob id")
+    return {e["path"]: e["sha"] for e in blobs}
 
 
 def _drop_pure_renames(before: Dict[str, str], after: Dict[str, str]) -> None:
-    """Forget each page that only moved, as GitHub gives no patch for one."""
+    """Forget each file that only moved, as GitHub gives no patch for one."""
     gone = {before[p]: p for p in before.keys() - after.keys()}
     for path in sorted(after.keys() - before.keys()):
         old = gone.pop(after[path], None)
@@ -60,29 +60,31 @@ def _patch(before: List[str], after: List[str]) -> str:
     return "\n".join(list(diff)[2:])  # the first two lines name the files
 
 
-def _ambiguous_ids(entries: List[dict], ids: Set[str], before: Dict[str, str],
-                   after: Dict[str, str]) -> List[str]:
-    """Those of *ids* named on a deleted or added page, when there are pages of both kinds.
+def _ambiguous_ids(mine: IdChanges, gone: List[str], new: List[str], moved: bool) -> List[str]:
+    """The pull request's ids that a renamed and edited page could hide a clash on.
 
-    An added page may be a deleted one, renamed and edited. GitHub then shows one
-    short patch, and otherwise two whole pages, by its own measure of likeness.
-    The two can differ on which ids moved and on what is a code example. An id
-    that no such page names cannot clash either way, so this reads plain text.
+    An added page may be a deleted file, renamed and edited. GitHub then shows
+    one short patch, and otherwise two whole pages, by its own measure of
+    likeness. The two can differ on which ids moved and on what is a code example.
+
+    *gone* and *new* hold the text of the deleted and added pages, and *moved*
+    says whether any file, page or not, was deleted. A cited id can clash only
+    when a deleted page named it, and a defined or removed id only when an added
+    page names it. Plain text decides both, so neither reading can hide one.
     """
-    gone = [e["patch"] for e in entries if e["filename"] not in after]
-    new = [e["patch"] for e in entries if e["filename"] not in before]
-    if not gone or not new:
-        return []
-    return sorted(i for i in ids if any(i in patch for patch in gone + new))
+    cited = {i for i in mine.cited if new and any(i in text for text in gone)}
+    defined = {i for i in mine.landed.keys() | mine.removed
+               if moved and any(i in text for text in new)}
+    return sorted(cited | defined)
 
 
-def unlisted_sources(compare: Any, repo: str, base_ref: str, ids: Set[str],
+def unlisted_sources(compare: Any, repo: str, base_ref: str, mine: IdChanges,
                      get_json: GetJson) -> List[dict]:
     """An entry for each source page that changed and that *compare* does not list.
 
-    *base_ref* is the base branch's name, percent-encoded, and *ids* are the ids
-    that the pull request touches. Raises ValueError when the pages cannot all
-    be read, or when a page that names one of *ids* has two readings
+    *base_ref* is the base branch's name, percent-encoded, and *mine* is what the
+    pull request does to ids. Raises ValueError when the pages cannot all be
+    read, or when a page that bears on *mine* has two readings
     (`_ambiguous_ids`). Errors of *get_json* propagate.
     """
     merge_base = compare.get("merge_base_commit") if isinstance(compare, dict) else None
@@ -93,11 +95,11 @@ def unlisted_sources(compare: Any, repo: str, base_ref: str, ids: Set[str],
     listed = {f.get("filename") for f in entries}
     # A copied file's source is still there, and may have changed on its own.
     listed |= {f.get("previous_filename") for f in entries if f.get("status") == "renamed"}
-    before = _source_blobs(repo, sha, get_json)
-    after = _source_blobs(repo, base_ref, get_json)
+    before = _blobs(repo, sha, get_json)
+    after = _blobs(repo, base_ref, get_json)
     _drop_pure_renames(before, after)
     changed = sorted(p for p in (before.keys() | after.keys()) - listed
-                     if before.get(p) != after.get(p))
+                     if is_source(p) and before.get(p) != after.get(p))
     reads = sum((p in before) + (p in after) for p in changed)
     if reads > MAX_BLOB_READS:
         raise ValueError(f"{len(changed)} more pages changed, too many to read")
@@ -105,8 +107,11 @@ def unlisted_sources(compare: Any, repo: str, base_ref: str, ids: Set[str],
                                              _lines(repo, after.get(p, ""), get_json))}
              for p in changed]
     found = [e for e in found if e["patch"]]  # no patch: only the line endings changed
-    unclear = _ambiguous_ids(found, ids, before, after)
+    unclear = _ambiguous_ids(
+        mine,
+        gone=[e["patch"] for e in found if e["filename"] not in after],
+        new=[e["patch"] for e in found if e["filename"] not in before],
+        moved=bool(before.keys() - after.keys() - listed))
     if unclear:
-        raise ValueError(f"{', '.join(unclear)} is on a page that {base_ref} either renamed "
-                         "or deleted and replaced")
+        raise ValueError(f"{base_ref} may have renamed a page that names {', '.join(unclear)}")
     return found

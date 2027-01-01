@@ -76,7 +76,8 @@ elif "/git/trees/" in path:
 elif "/git/blobs/" in path:
     body = {"content": base64.b64encode(cfg.get("workflow", "").encode()).decode()}
 elif "/pulls/" in path:
-    body = {"head": {"sha": cfg["head"]}, "base": {"sha": cfg["base"]}}
+    body = {"head": {"sha": cfg["head"]}, "base": {
+        "sha": cfg["base"], "ref": "main", "repo": {"default_branch": "main"}}}
 else:
     sys.exit(1)
 print(json.dumps(body))

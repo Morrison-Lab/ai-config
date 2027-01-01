@@ -83,6 +83,7 @@ without asking confirmation before every merge.
   It denies when any review on the PR, not only each reviewer's latest, is DISMISSED, CHANGES_REQUESTED or REJECTED.
   It denies when the files changed between the PR's live base sha and the pinned head (`compare/<base>...<head>`, renames' old names included) include anything under `.github/` or the root `AGENTS.md`, so retargeting the base after the checker run does not help.
   It denies when one of those changed files is one that the live base's workflows run or read, such as a script a workflow calls.
+  When the PR is not based on the default branch, it applies both file rules against the default branch too, with that branch's own workflows (ai-config#5983).
   It denies when the live head sha is not the pinned sha.
   Any of this data that cannot be read denies too.
   The checker's own `.github/`, CI-script and dismissed-review checks stay as a second layer.

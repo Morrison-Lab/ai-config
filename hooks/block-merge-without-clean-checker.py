@@ -100,7 +100,8 @@ A merge credited by the MERGE-READY line, not a FULLY CLEAN line, also
 passes the live re-checks of `enforce-mwc-review-gate.py`
 (`fetch_mwr_live`, `mwr_live_problem`; round 8), read in this hook call,
 whatever the review gate decided: no DISMISSED, CHANGES_REQUESTED or
-REJECTED review, nothing under `.github/` in the live base...head compare,
+REJECTED review, nothing under `.github/` in the live base...head compare
+or, for another base, in the default branch...head compare (ai-config#5983),
 and a live head equal to the pinned sha. A problem or a failed read denies.
 
 Under an mwr grant with no other user-given authority (`mwr_only_grant`,

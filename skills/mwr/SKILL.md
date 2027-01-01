@@ -46,6 +46,9 @@ It also suspends `amwr` for the rest of the session: after it, only a later type
 
 Merge those under `mwc`, with a clean review.
 
+When a PR is not based on the default branch, the file rules in this list also apply to what it changes against the default branch.
+Its base can be changed just before the merge ([ai-config#5983](https://github.com/Morrison-Lab/ai-config/issues/5983)).
+
 ## Procedure
 
 1. Run the plugin root's checker alone in its Bash command:

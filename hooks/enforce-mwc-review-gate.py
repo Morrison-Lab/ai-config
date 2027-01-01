@@ -61,7 +61,9 @@ checked again (`fetch_mwr_live`, `mwr_live_problem`; round 7): no review in
 any state DISMISSED, CHANGES_REQUESTED or REJECTED, no change under
 `.github/`, or to a file the live base's workflows run (ai-config#5981),
 between the live base and the pinned head, and a live head equal
-to the pinned sha. Any unreadable field denies. These re-checks also run
+to the pinned sha. When the live base is not the default branch, the same
+file checks also run against the default branch, since the base can be
+changed after the read (ai-config#5983). Any unreadable field denies. These re-checks also run
 when the ordinary gate allows (a stale formal APPROVED, a trusted verdict)
 but the merge rests on the MERGE-READY line, not a FULLY CLEAN line (round
 8); `block-merge-without-clean-checker.py` runs the same functions. Under an
@@ -2032,16 +2034,36 @@ def mwr_live_problem(pr_data):
             return (f"the PR has a {state} review from {who}; mwr never merges past "
                     "a dismissed or objecting review. Ask the user to type `mwc` "
                     "for it; do not create an mwc grant yourself.")
+    problem = _mwr_files_problem(live, live.get("repo"), "live base")
+    if problem:
+        return problem
+    # `defaultBranch` is None when the live base is the default branch.
+    if "defaultBranch" not in live:
+        return "the comparison with the default branch was not read."
+    default = live["defaultBranch"]
+    if default is None:
+        return ""
+    if not isinstance(default, dict):
+        return "the comparison with the default branch could not be read."
+    return _mwr_files_problem(default, live.get("repo"), "default branch")
+
+
+def _mwr_files_problem(read, repo, base_name):
+    """The reason the files that READ holds rule out an mwr merge, or "".
+
+    READ is one `_fetch_mwr_base` result, and BASE_NAME says in the message
+    which branch the pinned head was compared with.
+    """
     # One entry per compare file object: its path, then a rename's previous
     # path. The cap counts entries, so a rename counts once, and both of its
     # names are checked against .github/.
-    files = live.get("files")
+    files = read.get("files")
     if not isinstance(files, list) or not all(
             isinstance(f, list) and f and all(isinstance(n, str) and n for n in f)
             for f in files):
-        return "the changed files between the live base and the pinned head could not be read."
+        return f"the changed files between the {base_name} and the pinned head could not be read."
     if not files:
-        return "no changed files were read between the live base and the pinned head."
+        return f"no changed files were read between the {base_name} and the pinned head."
     if len(files) >= MWR_COMPARE_FILES_CAP:
         return (f"the compare file list reached the endpoint's cap ({MWR_COMPARE_FILES_CAP}), "
                 f"so a change under {MWR_CI_DIR} cannot be ruled out.")
@@ -2050,25 +2072,25 @@ def mwr_live_problem(pr_data):
                     if n.lower() == ci_root or n.lower().startswith(MWR_CI_DIR)})
     if edits:
         shown = ", ".join(edits[:5]) + (" ..." if len(edits) > 5 else "")
-        return (f"against the live base, the PR changes {shown}; mwr never merges a PR "
+        return (f"against the {base_name}, the PR changes {shown}; mwr never merges a PR "
                 "that edits CI. Ask the user to type `mwc` for it, which still needs "
                 "a clean review; do not create an mwc grant yourself.")
     marker_edits = sorted({n for f in files for n in f if n.lower() == MWR_AMWR_FILE})
     if marker_edits:
-        return (f"against the live base, the PR changes the root {marker_edits[0]}, "
+        return (f"against the {base_name}, the PR changes the root {marker_edits[0]}, "
                 "which holds the repository's amwr marker; mwr never merges that. "
                 "Ask the user to type `mwc` for it, which still needs a clean "
                 "review; do not create an mwc grant yourself.")
-    return _mwr_ci_script_problem(live, {n for f in files for n in f})
+    return _mwr_ci_script_problem(read.get("workflows"), repo, base_name,
+                                  {n for f in files for n in f})
 
 
-def _mwr_ci_script_problem(live, names):
-    """The reason the changed NAMES rule out an mwr merge because the live
-    base's workflows run one of them, or "" (ai-config#5981)."""
-    workflows, repo = live.get("workflows"), live.get("repo")
+def _mwr_ci_script_problem(workflows, repo, base_name, names):
+    """The reason the changed NAMES rule out an mwr merge because WORKFLOWS,
+    the ones of the branch BASE_NAME, run one of them, or "" (ai-config#5981)."""
     if not isinstance(repo, str) or not repo or not isinstance(workflows, dict) or not all(
             isinstance(text, str) for text in workflows.values()):
-        return "the live base's workflow files could not be read."
+        return f"the {base_name}'s workflow files could not be read."
     try:
         edits = _ci_scripts().ci_files(names, workflows, repo)
     except Exception as exc:  # fail closed
@@ -2076,7 +2098,7 @@ def _mwr_ci_script_problem(live, names):
     if not edits:
         return ""
     shown = ", ".join(edits[:5]) + (" ..." if len(edits) > 5 else "")
-    return (f"the PR changes {shown}, which the base branch's own CI runs or reads; "
+    return (f"the PR changes {shown}, which the {base_name}'s own CI runs or reads; "
             "mwr never merges a PR that can change its own checks. Ask the user to "
             "type `mwc` for it, which still needs a clean review; do not create an "
             "mwc grant yourself.")
@@ -2106,16 +2128,64 @@ def fetch_mwr_workflows(repo, base, cwd):
             for e, b in zip(entries, blobs)}
 
 
+def _fetch_mwr_base(repo, base, pinned, cwd):
+    """What PINNED changes against the commit BASE, and BASE's workflows.
+
+    `files` holds one list per file object of `compare/<base>...<pinned>` (its
+    path, then a rename's previous path), and `workflows` is the result of
+    `fetch_mwr_workflows`. Raises on any failed or malformed read.
+    """
+    # On the compare route `per_page` pages the commits, not the files:
+    # GitHub returns the whole file list on the first page, "up to 300
+    # changed files for the entire comparison" (REST docs, "Compare two
+    # commits", 2026-11-20). So one page is enough, and a list that
+    # reaches 300 may be cut short, which `_mwr_files_problem` refuses
+    # (MWR_COMPARE_FILES_CAP). The read has a limit of its own, since a hook
+    # that runs out of time does not block.
+    compare, error = _gh_rest_json(
+        f"repos/{repo}/compare/{base}...{pinned}?per_page=1", cwd,
+        timeout=MWR_WORKFLOW_CALL_SECONDS)
+    if error:
+        raise RuntimeError(error)
+    raw_files = compare.get("files") if isinstance(compare, dict) else None
+    if not isinstance(raw_files, list):
+        raise RuntimeError("the compare route returned no file list")
+    files = []
+    for f in raw_files:
+        if not isinstance(f, dict) or not isinstance(f.get("filename"), str):
+            raise RuntimeError("a compare file entry has no filename")
+        names = [f["filename"]]
+        if f.get("previous_filename"):
+            names.append(str(f["previous_filename"]))
+        files.append(names)
+    return {"files": files, "workflows": fetch_mwr_workflows(repo, base, cwd)}
+
+
+def _branch_tip(repo, branch, cwd):
+    """The sha at the tip of BRANCH; raises when it cannot be read. A bare name
+    in the compare route could also be read as a tag of the same name."""
+    from urllib.parse import quote
+    body, error = _gh_rest_json(f"repos/{repo}/branches/{quote(branch, safe='')}", cwd,
+                                timeout=MWR_WORKFLOW_CALL_SECONDS)
+    if error:
+        raise RuntimeError(error)
+    sha = str(body["commit"]["sha"]).lower()
+    if not SHA40_RE.match(sha):
+        raise RuntimeError(f"the tip of {branch} is not a sha")
+    return sha
+
+
 def fetch_mwr_live(pr_data, cwd):
     """Read, at merge time, the live data `mwr_live_problem` checks.
 
     Returns a dict with `headSha` and `baseSha` (from `pulls/N`), `reviews`
     (every review, not only each reviewer's latest, with its state),
-    `files` (one list per file object of
-    `compare/<live base>...<pinned head>`: its path, then a rename's
-    previous path), and `repo` with `workflows` (`fetch_mwr_workflows`). Any failed or malformed read
-    gives {"error": reason}; never a partial dict read as clean.
+    `repo`, and `files` and `workflows` for the live base (`_fetch_mwr_base`).
+    `defaultBranch` holds the same two for the repository's default branch, or
+    None when that is the live base. Any failed or malformed read gives
+    {"error": reason}; never a partial dict read as clean.
     """
+    from concurrent.futures import ThreadPoolExecutor
     try:
         url_match = PR_URL_RE.search((pr_data or {}).get("url", "") or "")
         pinned = ((pr_data or {}).get("headRefOid") or "").strip().lower()
@@ -2145,31 +2215,21 @@ def fetch_mwr_live(pr_data, cwd):
             return {"error": "the live base sha is missing"}
         # The base is read here, in the hook, and the merge call does not pin
         # it: GitHub merges into whatever base the PR has when the merge
-        # lands. A timed background `gh pr edit --base` between this read and
-        # the merge could race it (a base-retarget race, ai-config#5983).
-        # On the compare route `per_page` pages the commits, not the files:
-        # GitHub returns the whole file list on the first page, "up to 300
-        # changed files for the entire comparison" (REST docs, "Compare two
-        # commits", 2026-11-20). So one page is enough, and a list that
-        # reaches 300 may be cut short, which `mwr_live_problem` refuses
-        # (MWR_COMPARE_FILES_CAP).
-        compare, error = _gh_rest_json(
-            f"repos/{repo}/compare/{base}...{pinned}?per_page=1", cwd)
-        if error:
-            return {"error": error}
-        raw_files = compare.get("files") if isinstance(compare, dict) else None
-        if not isinstance(raw_files, list):
-            return {"error": "the compare route returned no file list"}
-        files = []
-        for f in raw_files:
-            if not isinstance(f, dict) or not isinstance(f.get("filename"), str):
-                return {"error": "a compare file entry has no filename"}
-            names = [f["filename"]]
-            if f.get("previous_filename"):
-                names.append(str(f["previous_filename"]))
-            files.append(names)
-        return {"headSha": head, "baseSha": base, "reviews": reviews, "files": files,
-                "repo": repo, "workflows": fetch_mwr_workflows(repo, base, cwd)}
+        # lands. So a background `gh pr edit --base main` could move the PR
+        # off a decoy base between this read and the merge, and land a CI
+        # change that the decoy already held (ai-config#5983). The default
+        # branch is therefore compared as well whenever it is not the base. A
+        # later move to a third branch is not covered.
+        base_ref = (pr.get("base") or {}).get("ref")
+        default = ((pr.get("base") or {}).get("repo") or {}).get("default_branch")
+        if not (isinstance(base_ref, str) and base_ref and isinstance(default, str) and default):
+            return {"error": "the PR's base branch or the default branch is unknown"}
+        bases = [base] if base_ref == default else [base, _branch_tip(repo, default, cwd)]
+        # In parallel, so that the second base adds little time.
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            reads = list(pool.map(lambda b: _fetch_mwr_base(repo, b, pinned, cwd), bases))
+        return {"headSha": head, "baseSha": base, "reviews": reviews, "repo": repo,
+                **reads[0], "defaultBranch": reads[1] if len(reads) > 1 else None}
     except Exception as exc:  # fail closed
         return {"error": f"exception while reading live state: {exc}"}
 

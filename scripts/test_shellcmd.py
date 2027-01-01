@@ -167,7 +167,8 @@ for name, command, want in (
     ("$((...))", "a $((1+1)) b", [["1+1"], ["a", "$()", "b"]]),
     ("<(...)", "a --input <(b c) d", [["b", "c"], ["a", "--input", "<()", "d"]]),
     ("an assignment before the command", "X=1 Y=$(a b) c d", [["a", "b"], ["X=1", "Y=$()", "c", "d"]]),
-    ("an array", "x=(a b); c", [["a", "b"], ["x=()"], ["c"]]),
+    ("an array", "x=(a b); c", [["x=()"], ["c"]]),
+    ("an array over lines", "x=(\na b\n$(c d)\n)\ne", [["c", "d"], ["x=()"], ["e"]]),
     ("text after the )", "a $(pwd)/x", [["pwd"], ["a", "$()", "/x"]]),
     ("a subshell is no argument", "(a b) && (c)", [["a", "b"], ["c"]]),
     ("a subshell with a redirection", "(a b)>f; c", [["a", "b"], [">", "f"], ["c"]]),
@@ -181,6 +182,11 @@ for name, command, want in (
     check(f"whole_commands: {name}", shellcmd.whole_commands(command), want)
 for name, command, want in (
     ("bash -c", "bash -c 'a; b'", [["bash", "-c", "a; b"], ["a"], ["b"]]),
+    ("options before -c", "env A=1 bash -x -o pipefail -ec 'a b'",
+     [["env", "A=1", "bash", "-x", "-o", "pipefail", "-ec", "a b"], ["a", "b"]]),
+    ("operands after the -c string", "bash -c 'a \"$1\"' _ 'b c'",
+     [["bash", "-c", 'a "$1"', "_", "b c"], ["a", "$1"]]),
+    ("a script's own -c", "bash f -c 'a b'", [["bash", "f", "-c", "a b"]]),
     ("a heredoc fed to a shell", "sh <<E\na b\nE", [["sh", "<<"], ["a", "b"]]),
     ("a shell inside a shell", "sh <<E\nbash -c 'a b'\nE",
      [["sh", "<<"], ["bash", "-c", "a b"], ["a", "b"]]),

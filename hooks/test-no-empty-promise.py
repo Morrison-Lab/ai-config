@@ -819,6 +819,12 @@ CASES = [
     ([say("I owe #1937 the ARDI loop."),
       bash("cat > notes.md <<'EOF'\npython3 hooks/monitor-open-prs.py\nEOF")],
      True, "the poller's command line in a heredoc's text does NOT discharge"),
+    ([say("I owe #1937 the ARDI loop."),
+      bash("bash -c 'cat \"$0\"' hooks/monitor-open-prs.py")],
+     True, "the poller as an operand of `bash -c` does NOT discharge"),
+    ([say("I owe #1937 the ARDI loop."),
+      bash("files=(hooks/monitor-open-prs.py b.py); ruff check \"${files[@]}\"")],
+     True, "the poller in an array does NOT discharge"),
     # A token that merely ENDS with the path must still be rejected.
     ([say("I owe #1937 the ARDI loop."),
       bash("cat hooks/monitor-open-prs.py; echo done")],

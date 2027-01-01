@@ -62,7 +62,9 @@ CASES = [
                     "sudo cat scripts/check-pr-fully-clean.py",
                     "python3 -m py_compile scripts/check-pr-fully-clean.py",
                     "python3 scripts/test_check-pr-fully-clean.py.bak",
-                     "cat > f <<'E'\npython3 scripts/check-pr-fully-clean.py 5\nE")),
+                     "cat > f <<'E'\npython3 scripts/check-pr-fully-clean.py 5\nE",
+                     "bash -c 'head \"$1\"' _ scripts/check-pr-fully-clean.py",
+                     "files=(scripts/check-pr-fully-clean.py x.py); ruff check \"${files[@]}\"")),
     *((f"checker run: {run_form}", COORD, FINAL_MSG, [USER, call("Bash", {"command": run_form}), result()], False)
       for run_form in ("if ! python3 scripts/check-pr-fully-clean.py 5; then echo no; fi",
                        "time env A=1 uv run python scripts/check-pr-fully-clean.py 5",

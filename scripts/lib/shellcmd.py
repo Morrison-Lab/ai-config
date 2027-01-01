@@ -753,6 +753,7 @@ def whole_commands(command):
     `$((...))`, `<(...)`, `>(...)` and an array's `=(...)` are kept in the same
     way. What is inside comes back as commands of its own, before the command
     that holds it, so the last argv is the last command of the line.
+    An array's elements are no command, and are left out.
 
     Text right after a `)` is a word of its own: `$(pwd)/x` gives `$()`, `/x`.
     A `case` pattern's `)` inside a substitution ends that substitution early.
@@ -767,7 +768,8 @@ def whole_commands(command):
 
     def end_command():
         nonlocal words
-        if words:
+        in_array = outer and outer[-1] and outer[-1][-1][-1:] == "="
+        if words and not in_array:
             found.append(words)
         words = []
 
@@ -1725,14 +1727,29 @@ def stdin_shell_scripts(command):
     return found
 
 
+def _command_string(argv):
+    """The operand of `-c` when ARGV is a shell, as a list; `[]` for any other command."""
+    index = command_program(argv)
+    rest = argv[index + 1:] if index < len(argv) and SHELL_PROGRAM.match(argv[index]) else []
+    while rest and rest[0].startswith(("-", "+")):
+        if DASH_C_FLAG.match(rest[0]):
+            return rest[1:2]
+        rest = rest[2 if rest[0] in _SHELL_VALUE_OPTS else 1:]
+    return []
+
+
 def commands_run(command, levels=4):
     """`whole_commands` of `command` and of each shell in it, `levels` shells deep.
 
     A shell's text is its `-c` operand or what it reads on stdin.
     A text that cannot be parsed adds nothing.
+
+    For a hook that CREDITS a command with having run, so it reads only the
+    word right after `-c`. A guard that refuses a command uses
+    `nested_shell_commands`, which reads every word that might be one.
     """
     found = whole_commands(command) or []
-    scripts = [script for words in found for script in nested_shell_commands(words)]
+    scripts = [script for words in found for script in _command_string(words)]
     scripts += [script for script, _ in stdin_shell_scripts(command)]
     if levels:
         for script in scripts:

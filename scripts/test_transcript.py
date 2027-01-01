@@ -112,8 +112,11 @@ class TranscriptRecords(unittest.TestCase):
             with ThreadPoolExecutor(8) as pool:
                 results = list(pool.map(run, cases))
             for (name, (tool, _)), done in zip(cases, results):
+                # This one refuses a resolve that it cannot check, whatever the reason (ai-config#6224).
+                refuses = name == "no-resolve-with-open-pr.py" and tool.endswith("set_thread_resolved")
                 with self.subTest(hook=name, tool=tool):
-                    self.assertEqual((done.returncode, done.stdout.count('"deny"')), (0, 0))
+                    self.assertEqual((done.returncode, done.stdout.count('"deny"')), (0, int(refuses)))
+                    self.assertEqual("transcript.py is missing" in done.stdout, refuses)
                     self.assertIn(f"{name[:-3]}: cannot load ", done.stderr.replace(".py: ", ": "))
 
 

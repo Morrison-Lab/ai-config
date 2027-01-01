@@ -303,6 +303,13 @@ try:
     assert subject.pending_commit(multiline_pushed) is None
     assert subject.pending_commit(malformed_path) == "git commit -m x"
     assert subject.last_assistant_text(text_path) == "Done with task."
+    for path in (unshipped, text_path):  # a line that is JSON but no record (ai-config#5307)
+        with open(path, encoding="utf-8") as fh:
+            lines = fh.read()
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("null\n" + lines)
+    assert subject.pending_commit(unshipped) == "git commit -m hook"
+    assert subject.last_assistant_text(text_path) == "Done with task."
     assert subject.last_assistant_text(reply_path) == "delivered reply text"
     assert subject.pending_commit(quoted_example) is None, "a quoted example must not arm"
     assert subject.pending_commit(executed_heredoc) is not None, "an executed heredoc must still arm"

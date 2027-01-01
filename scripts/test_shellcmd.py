@@ -89,8 +89,39 @@ for name, text in (("single quotes", r"grep 'a$' f && git push && echo \'x 'b'")
                    ("a comment", "ls # $'\ngit push && echo \\'x 'b'"),
                    ("a heredoc", "cat <<EOF\n$'\nEOF\ngit push && echo \\'x 'b'")):
     check(f"a $' in {name} opens no string", subs(text), ["push"])
-check("nested quotes stay unreadable",
-      shellcmd.simple_commands("""git commit -m "$(echo "it's")" && git push"""), None)
+# Quotes inside an expansion in double quotes are its own (ai-config#7037). bash
+# runs a commit, a push and an echo for each of these, and the message is one word.
+for name, expansion in (
+        ("an apostrophe", """$(echo "it's")"""),
+        ("a push named in a string", """$(printf "%s" "fix; git push later")"""),
+        ("a parenthesis in double quotes", """$(echo "a)" "it's")"""),
+        ("a parenthesis in single quotes", """$(echo ')' "it's")"""),
+        ("a parenthesis in a $'...' string", r"""$(echo $'\')' "it's")"""),
+        ("a subshell", """$( (echo "a b"); echo "it's")"""),
+        ("a case pattern", """$(case x in x) echo "it's";; esac; echo "a b")"""),
+        ("the word case as text", """$(echo case "it's")"""),
+        ("a comment", """$(echo "a" # it's :)\n echo "it's")"""),
+        ("an expansion in an expansion", """$(echo $(echo ")") "it's")"""),
+        ("an expansion in a string", """$(echo "$(echo "it's )")")"""),
+        ("backticks", """`echo "it's"`"""),
+        ("backticks in an expansion", """$(echo `# it's` "a b")"""),
+        ("a default value", """${x:-"it's }"}"""),
+        ("an escaped quote", r"""$(echo \" "it's")""")):
+    check(f"{name} inside a quoted expansion",
+          shellcmd.simple_commands(f"""git commit -m "{expansion}" && git push && echo "that's" """),
+          [["git", "commit", "-m", expansion.replace("\n", ";")], ["git", "push"], ["echo", "that's"]])
+check("a push named inside a quoted expansion is text",
+      subs("""git commit -m "$(printf "%s" "fix; git push later")" """), ["commit"])
+check("a quoted expansion stays one word, as written",
+      shellcmd.simple_commands(r"""echo "$(printf "%s\n" "x y")" z"""), [["echo", r'$(printf "%s\n" "x y")', "z"]])
+check("a continued line inside a quoted expansion is joined",
+      shellcmd.simple_commands('echo "$(ls \\\n "a b")"'), [["echo", '$(ls   "a b")']])
+check("a # in a quoted expansion starts no comment for a plain scan",
+      shellcmd._comment_free("""echo "$(echo "a #b")" # c"""), """echo "$(echo "a #b")" """)
+check("an expansion that never closes is read flat", subs('echo "$(a" && git push'), ["push"])
+check("expansions nested past the limit return", shellcmd.simple_commands('echo "' + "$(" * 5000 + '"'), [["echo", "$(" * 5000]])
+check("""a quoted `"` after `%` in "${...}" stays unreadable""",
+      shellcmd.simple_commands("""git commit -m "${x%'"'}" && git push"""), None)
 check("words in order are found past other text",
       shellcmd.words_in_order(r"git -C a commit -m $'it\'s' && git push", "git", "commit", "git", "push"), True)
 for program in ("$GIT", "${GIT}", "/usr/bin/git", "git.exe"):

@@ -328,6 +328,75 @@ RX_CONTINUATION = re.compile(r"\\\r?\n")
 # A `$'...'` string, which may hold an escaped quote.
 RX_ANSI_C_STRING = re.compile(r"\$'(?:[^'\\]|\\.)*'", re.DOTALL)
 
+# How deep `_expansion_end` follows one expansion into the next.
+MAX_EXPANSION_DEPTH = 50
+# What may stand between the start of a command and a `case` that opens one.
+RX_COMMAND_START = re.compile(r"(?:^|[\n;&|({`]|\b(?:then|do|else)\s)[ \t]*\Z")
+RX_CASE_WORD = re.compile(r"(?:case|esac)\b")
+RX_TICK_STRING = re.compile(r"`(?:[^`\\]|\\.)*`", re.DOTALL)
+
+
+def _expansion_end(text, start, close, depth=0):
+    """Index just past the `close` of what opened before `start`; `None` if it never closes.
+
+    `close` is `)` for `$(...)` or a subshell, `}` for `${...}`, and `"` for a
+    double-quoted string. Each holds the others, and each reads quotes afresh,
+    as bash does: the inner quotes of `"$(echo "it's")"` do not end the outer
+    string. A `)` that ends a `case` pattern, or stands in a comment, closes
+    nothing.
+    """
+    if depth > MAX_EXPANSION_DEPTH:
+        return None
+    i, cases = start, 0
+    while i is not None and i < len(text):
+        ch = text[i]
+        if ch == close and not (ch == ")" and cases):
+            return i + 1
+        ansi_c = RX_ANSI_C_STRING.match(text, i) if close == ")" else None
+        if ch == "\\":
+            i += 2
+        elif ansi_c:
+            i = ansi_c.end()
+        elif ch == "'" and close == ")":
+            i = text.find("'", i + 1) + 1 or None
+        elif ch == "`":
+            tick = RX_TICK_STRING.match(text, i)
+            i = tick.end() if tick else None
+        elif ch == '"':
+            i = _expansion_end(text, i + 1, '"', depth + 1)
+        elif text.startswith(("$(", "${"), i):
+            i = _expansion_end(text, i + 2, ")" if text[i + 1] == "(" else "}", depth + 1)
+        elif close != ")":
+            i += 1
+        elif ch == "(":
+            i = _expansion_end(text, i + 1, ")", depth + 1)
+        elif ch == "#" and (i == start or text[i - 1].isspace() or text[i - 1] in _SHELL_OPS):
+            i = RX_COMMENT_END.match(text, i).end()
+        else:
+            word = RX_CASE_WORD.match(text, i)
+            if word and RX_COMMAND_START.search(text[max(start, i - 80):i]):
+                cases = cases + 1 if ch == "c" else max(cases - 1, 0)
+            i = word.end() if word else i + 1
+    return None
+
+
+def _quoted_expansion_end(command, i):
+    """Index just past the `$(...)`, `${...}` or backtick expansion at `i`, inside double quotes."""
+    if command[i] == "`":
+        tick = RX_TICK_STRING.match(command, i)
+        return tick.end() if tick else None
+    return _expansion_end(command, i + 2, ")" if command[i + 1] == "(" else "}")
+
+
+def _escaped_for_shlex(text):
+    """`text` with its continued lines joined, escaped so that `shlex` keeps it in one word.
+
+    Inside double quotes `shlex` undoes exactly these two escapes, so the word
+    it returns holds the expansion as it was written.
+    """
+    joined = re.sub(r"(\\\\)|\\\r?\n", lambda m: m.group(1) or " ", text)
+    return re.sub(r'(["\\])', r"\\\1", joined)
+
 
 def _comment_free(command, for_shlex=False):
     """Drop unquoted `#` comments, keeping the newlines that terminate them.
@@ -340,6 +409,10 @@ def _comment_free(command, for_shlex=False):
     - A `$'...'` string that holds a `\\'` is written as `'[...]'`. `shlex` ends
       it at the escaped quote, and then fails, or takes the next command for
       quoted text when a later quote closes what it thinks is open (ai-config#7037).
+    - An expansion inside double quotes (`"$(...)"`, `"${...}"` or backticks) has
+      its own quotes escaped. `shlex` pairs quotes flat, so an inner `"` ended
+      the outer string: `"$(printf "%s" "fix; git push later")"` read as a push,
+      and an apostrophe in there could hide the push after it (ai-config#7037).
 
     `simple_commands` turns a newline into `;` so a script's second line is
     seen as its own command. A `#` comment must therefore be removed BEFORE
@@ -389,6 +462,7 @@ def _comment_free(command, for_shlex=False):
     single = double = tick = False
     parens = []  # one entry per open unquoted `(`: True when it is `$(`
     word_end = True  # whether a token may start at the next character
+    closes = True  # False once an expansion never closes: read the rest flat
     out = []
     i = 0
     n = len(command)
@@ -413,6 +487,14 @@ def _comment_free(command, for_shlex=False):
             out.append("'[...]'" if for_shlex and r"\'" in text else text)
             i = ansi_c.end()
             continue
+        if double and closes and (ch == "`" or command.startswith(("$(", "${"), i)):
+            end = _quoted_expansion_end(command, i)
+            closes = end is not None
+            if closes:
+                text = command[i:end]
+                out.append(_escaped_for_shlex(text) if for_shlex else text)
+                i = end
+                continue
         if ch == "'" and not double:
             single = not single
         elif ch == '"' and not single:
@@ -505,7 +587,7 @@ def words_in_order(command, *words):
     """Whether `command` holds the whole words `words`, in that order and in any case.
 
     A text search for a guard whose `simple_commands` returned `None`, so that a
-    command it cannot read (`git commit -m "$(echo "it's")" && git push`) is not
+    command it cannot read (`git commit -m "${x%'"'}" && git push`) is not
     taken for one with nothing in it (ai-config#7037). It reads quoted text and
     comments too, so ask it only after the parser has failed. Any case, so that
     `git` finds each program word `git_subcommand` knows, `$GIT` and `${GIT}` too.

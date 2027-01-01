@@ -92,7 +92,7 @@ check("a push after a $'...' string blocks",
       [prompt(), call("Bash", command=r"git tag -m $'it\'s done' v1 && git push"), result()], True)
 check("a push and then a body write with a $'...' string allows",
       [prompt(), call("Bash", command=r"git push && gh pr edit 1 --body $'it\'s done'"), result()], False)
-NESTED = """git tag -m "$(echo "it's")" v1 && git push"""
+NESTED = """git tag -m "${x%'"'}" v1 && git push"""
 check("a push in a command whose quoting cannot be read blocks",
       [prompt(), call("Bash", command=NESTED), result()], True)
 check("another gh call after an unreadable push does not hide it",

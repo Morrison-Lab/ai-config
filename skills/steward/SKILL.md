@@ -87,6 +87,10 @@ read the linked file before acting on that point.
   A malformed token secret or a usage limit is a repository or account problem:
   say so once on the PR,
   and don't treat the PR as reviewed.
+- **An outside blocker does not excuse a missing review.**
+  When a check that is red on `main` too holds the PR, and the current head has no review verdict,
+  start a new review now instead of at the next push.
+  See [`red-main`](../../shared/workflow/red-main.md#get-a-missing-review-while-you-wait).
 
 ## Merging
 

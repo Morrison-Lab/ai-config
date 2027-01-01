@@ -158,6 +158,7 @@ So decide by the re-run's outcome rather than by the number: stop after a second
 
 - **Do:** read the denial count to classify which failure family you are in, then let the re-run's outcome decide what to do next.
 - **Do:** stop re-triggering after the second no-verdict attempt, and get the external verdict from a cross-vendor reviewer.
+  One more try is worth it while an outside blocker holds the PR anyway ([`red-main`](red-main.md#get-a-missing-review-while-you-wait)).
 - **Do:** download the execution artifact when you need to know which tools were denied, rather than inferring it from the count.
 - **Don't:** call a high-denial run non-recovering --- one at 72 posted a real verdict the same day.
 - **Don't:** read the workflow's refusal to mark a run retryable as advice against the manual re-run, which is a different retry.

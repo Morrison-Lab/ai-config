@@ -32,3 +32,24 @@ Another pull request can carry the same fix first.
 - **Don't:** watch only the pull request you expect to fix it.
   On 2026-12-22, [ai-config#6994](https://github.com/Morrison-Lab/ai-config/pull/6994) sat blocked for about four hours after [ai-config#7005](https://github.com/Morrison-Lab/ai-config/pull/7005) had fixed `main`,
   because its session watched only [ai-config#6992](https://github.com/Morrison-Lab/ai-config/pull/6992).
+
+## Get a missing review while you wait
+
+A check that is red on `main` too, or any other blocker outside your pull request, does not excuse a missing review.
+If the review of the current head gave no verdict, start a new one now, not at the next branch update.
+Then only the outside blocker is left, and you find out early about anything the review flags.
+
+- **Do:** read why the last review gave no verdict, as [`self-review-fallback`](self-review-fallback.md) describes, and check that no review run of this head is unfinished.
+- **Do:** start the review workflow with its `workflow_dispatch` trigger, which needs no push:
+  `gh workflow run <review-workflow>.yml -R <owner>/<repo> --ref <PR-branch> -f pr_number=<N>`.
+- **Do:** after two runs with no verdict, post a fresh `adversarial-reviewer` report and ask another vendor's reviewer, and use the wait for one more try of the review that failed.
+- **Don't:** write "the review will run with the next update" while a run could start now.
+- **Don't:** start a review when your next step is a push, such as a merge of `main` that carries the fix.
+  The push starts one, and a review of the old head does not count.
+
+On 2027-01-01, lds#4543 waited on a check that was red on `main` too, and its Claude review had twice given no verdict.
+Its agent put the review off until the next branch update.
+Another session asked for it at once, and the run it started came back clean ([ai-config#8025](https://github.com/Morrison-Lab/ai-config/issues/8025)).
+
+`scripts/check-pr-fully-clean.py` says when every review check on the head has finished and no usable review came of it.
+**Reviewer instruction:** flag a status report that names an outside blocker as the only one while the current head has no review verdict.

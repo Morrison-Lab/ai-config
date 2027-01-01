@@ -210,13 +210,13 @@ MERGE_VERB_FORM = re.compile(r"(?:^|-)(?:auto|re)-merg|(?:^|-)merg\w*-(?:and|the
 # A whole clause that says nothing is asked. "I cannot say that nothing waits on
 # your mwc" and "nothing waits on your mwc except the follow-up" are not that.
 NOTHING_NEEDED = re.compile(
-    r"(?:\A|(?<=[.:;!?]\s))nothing\s+(?:needs|waits\s+(?:on|for))\s+(?:you|your\s+(?:`?mwc`?|word))"
+    r"(\A|[.:;!?]\s+)(nothing\s+(?:needs|waits\s+(?:on|for))\s+(?:you|your\s+(?:`?mwc`?|word)))"
     r"(?=[.:;!]|\s*\Z)", re.I)
 
 
 def blank_nothing_needed(text):
     """*text* with each `NOTHING_NEEDED` clause blanked to filler of the same length."""
-    return NOTHING_NEEDED.sub(lambda m: "x" * len(m.group()), text)
+    return NOTHING_NEEDED.sub(lambda m: m[1] + "x" * len(m[2]), text)
 
 
 def blank_merge_names(text):

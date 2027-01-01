@@ -397,6 +397,7 @@ STATE_CASES = [
     ("nothing needs you, before a count of merged PRs", POST,
      "Nothing needs you: three more PRs have merged, and ai-config#6008 is in review.", False),
     ("nothing waits on your word", POST, "gha#2 is in review. Nothing waits on your `mwc`.", False),
+    ("nothing waits, in its own paragraph", POST, "gha#2 is in review.\n\nNothing waits on your mwc.", False),
     # The guard still refuses each real ask.
     ("nothing needs you, before an ask", POST, "Nothing needs you: gha#2 needs your mwc.", True),
     ("nothing waits, then an exception on the next line", POST,

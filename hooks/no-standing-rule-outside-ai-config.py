@@ -95,7 +95,7 @@ def added_text(tool, inp):
     return "\n".join(e.get("new_string") or "" for e in edits if isinstance(e, dict))
 
 
-def _recent(line, today):
+def recent(line, today):
     """True when the line carries a date within RECENT_DAYS of today."""
     for stamp in DATE_RX.findall(line):
         try:
@@ -117,7 +117,7 @@ def memory_rule_lines(tool, inp, today=None):
         lines = (inp.get("content") or "").splitlines()
     if kind == "write":
         today = today or datetime.date.today()
-        lines = [ln for ln in lines if _recent(ln, today)]
+        lines = [ln for ln in lines if recent(ln, today)]
     return [ln for ln in lines
             if MEMORY_RULE_RX.search(ln) and not MEMORY_POINTER_RX.search(ln)]
 
@@ -153,15 +153,15 @@ FALLBACK = ("[hook: no-standing-rule-outside-ai-config] A standing rule from Ezr
             "project memory.")
 
 
-def reason(path=MESSAGE, lines=()) -> str:
+def reason(path=MESSAGE, lines=(), fallback=FALLBACK, heading="Lines with no home named:") -> str:
     try:
         with open(path, encoding="utf-8") as handle:
             text = handle.read().strip()
     except OSError:
-        text = FALLBACK
+        text = fallback
     if lines:
         shown = "\n".join(f"  {ln.strip()[:200]}" for ln in lines[:5])
-        text += "\n\nLines with no home named:\n" + shown
+        text += f"\n\n{heading}\n{shown}"
     return text
 
 

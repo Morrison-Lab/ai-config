@@ -696,6 +696,18 @@
         ]
       },
       {
+        "matcher": "mcp__memory__memory_write|mcp__memory__memory_str_replace|mcp__memory__memory_append",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-procedure-only-in-memory.py",
+            "timeout": 10,
+            "script": "no-procedure-only-in-memory.py",
+            "why": "Ezra, 2026-12-03: 'every time you or any agent figures out how to do something, they must immediately must write it into at least one skill' (ai-config#6434). DENIES a project-memory write that adds a command to run and names no skill (ai-config#6435)."
+          }
+        ]
+      },
+      {
         "matcher": "Write|Edit|NotebookEdit",
         "hooks": [
           {

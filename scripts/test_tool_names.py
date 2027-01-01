@@ -166,6 +166,11 @@ for tool, want in (
     ("mcp__plugin_github_github__issue_read", "mcp__github__issue_read"),
     ("mcp__GitHub__issue_read", "mcp__github__issue_read"),
     ("mcp__0f3a__merge_pull_request", "mcp__github__merge_pull_request"),
+    # Split at the last `__` (ai-config#7038).
+    ("mcp__my__github__merge_pull_request", "mcp__github__merge_pull_request"),
+    ("mcp__reports__v2__merge_pull_request", "mcp__github__merge_pull_request"),
+    ("mcp__other__github__status", "mcp__github__status"),
+    ("mcp__github-local__a__b", "mcp__github__b"),
     ("mcp__github__issue_read", None), ("mcp__slack__post", None),
     ("mcp__github-local", None), ("Bash", None), (None, None),
 ):
@@ -223,8 +228,13 @@ for label, records, want in (
 check("a text block posts nothing", tool_names.posted_text({"type": "text", "text": "hi"}), None)
 check("a name quoted in text is left alone", tool_names.standard_line(quoted), quoted)
 antigravity = '{"name": "call_mcp_tool", "args": {"ServerName": "github-local"}}'
-check("Antigravity's server name is standardized", tool_names.standard_line(antigravity),
-      antigravity.replace("github-local", "github"))
+for server, want in (("github-local", "github"), ("github.local", "github"), ("My.GitHub 2", "github"),
+                     ("slack.local", "slack.local"), ("https://github.com/o/r.git", "https://github.com/o/r.git")):
+    for line in (antigravity, antigravity.replace('"github-local"', '"\\"github-local\\""')):
+        check(f"Antigravity's server name {server} is standardized in {line}",
+              tool_names.standard_line(line.replace("github-local", server)), line.replace("github-local", want))
+both = '{"name": "call_mcp_tool", "args": {"ServerName": "slack", "text": "github"}}'
+check("github in a later field does not name the server", tool_names.standard_line(both), both)
 
 import pr_create  # noqa: E402
 

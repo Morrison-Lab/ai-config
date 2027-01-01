@@ -1988,13 +1988,27 @@ def cd_tracking_cases() -> tuple[int, int]:
         ('cd "$D" && git -C /dir1 push', ["/dir1"]),
         # A subshell keeps its own unknown directory to itself.
         ('(cd "$D" && git push); git push', [unplaced, None]),
-        # The structural read gives up on the apostrophe in the heredoc body.
-        ("cd /dir1 && git commit -F - <<E\ndon't\nE\ngit push", [unplaced]),
-        ("git commit -F - <<E\ndon't\nE\ngit push", [None]),
+        # Heredoc bodies and comments are not commands.
+        ("cat > run.sh <<'E'\ncd \"$(dirname \"$0\")\"\nE\ngit push", [None]),
+        ("git commit -F - <<'E'\npopd is refused\nE\ngit push", [None]),
+        ("cd /dir1 && git commit -F - <<E\ndon't\nE\ngit push",
+         [os.path.normpath("/dir1")]),
+        ("(cd sub && make)\ngit commit -F - <<E\ndon't\nE\ngit push", [None]),
+        ('cd "$D" && git commit -F - <<E\ndon\'t\nE\ngit push', [unplaced]),
+        ("cd /dir1 # don't stay\ngit push", [os.path.normpath("/dir1")]),
+        # The structural read misreads the escaped quote of `$'...'` and finds
+        # no push, so any move in the command leaves the push unplaced.
+        (r"cd /dir1 && git commit -m $'don\'t' && git push", [unplaced]),
+        (r"popd && git commit -m $'don\'t' && git push", [unplaced]),
+        (r"pushd /dir1 && git commit -m $'don\'t' && git push", [unplaced]),
+        (r"git commit -m $'don\'t' && git push", [None]),
         # The top of the same checkout is not a move to another one.
         (f'cd "{toplevel}" && git push', [None]),
         (f"cd {toplevel}; git push", [None]),
         ("cd `git rev-parse --show-toplevel` && git push", [None]),
+        ('cd "$(git rev-parse --show-toplevel 2>/dev/null)" && git push', [None]),
+        ("cd $(git rev-parse --show-toplevel 2>/dev/null) && git push", [None]),
+        (f"cd {toplevel}/../other && git push", [unplaced]),
         (f'cd /dir1 && cd "{toplevel}" && git push', [os.path.normpath("/dir1")]),
         (f'cd "{toplevel}/../other" && git push', [unplaced]),
         ("cd sub && cd .. && git push", [None]),

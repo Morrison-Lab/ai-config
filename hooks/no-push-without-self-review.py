@@ -854,7 +854,8 @@ except Exception:
 
 
 def _load_shellcmd():
-    """`scripts/lib/shellcmd.py`'s `native_path` and `resolve_cd_target`.
+    """`scripts/lib/shellcmd.py`'s `native_path`, `resolve_cd_target` and a
+    function that drops heredoc bodies and comments from a command.
 
     The Bash tool on Windows is Git Bash, so a `-C` or `cd` target arrives as
     `/c/Users/...`, which native `git.exe` cannot open ("cannot change to
@@ -871,13 +872,16 @@ def _load_shellcmd():
     try:
         if lib_dir not in sys.path:
             sys.path.insert(0, lib_dir)
-        from shellcmd import native_path, resolve_cd_target
-        return native_path, resolve_cd_target
+        from shellcmd import (_comment_free, _heredoc_free, native_path,
+                              resolve_cd_target)
+        return (native_path, resolve_cd_target,
+                lambda command: _comment_free(_heredoc_free(command)))
     except Exception:
-        return (lambda path, is_windows=None: path), (lambda rest, cur_dir: None)
+        return ((lambda path, is_windows=None: path), (lambda rest, cur_dir: None),
+                (lambda command: command))
 
 
-_native_path, _resolve_cd_target = _load_shellcmd()
+_native_path, _resolve_cd_target, _live_text = _load_shellcmd()
 
 
 ENV_ASSIGNMENT = re.compile(r"\A[A-Za-z_][A-Za-z0-9_]*=")
@@ -1103,8 +1107,10 @@ REDIRECTED = _Unplaced()
 # A `cd` to the top of the checkout the shell is already in, which changes no
 # answer about that checkout, so it is read as `cd .`.
 CD_TO_TOPLEVEL = re.compile(
-    r"""\bcd\s+("?)(?:\$\(git\ rev-parse\ --show-toplevel\)
-                    |`git\ rev-parse\ --show-toplevel`)\1(?=[\s;&|)]|\Z)""",
+    r"""\bcd\s+("?)
+        (?:\$\(git\ rev-parse\ --show-toplevel(?:\ 2>/dev/null)?\s*\)
+          |`git\ rev-parse\ --show-toplevel(?:\ 2>/dev/null)?\s*`)
+        \1(?=[\s;&|)]|\Z)""",
     re.VERBOSE)
 
 
@@ -1130,10 +1136,13 @@ def _hints_by_position(command: str) -> list:
     A hint is the directory of the last `cd`/`pushd` at or above the push's own
     paren depth, in the three forms `_move_hint` returns. Entering a subshell
     inherits the enclosing hint; leaving it discards whatever was set inside.
+    Heredoc bodies and comments are dropped first, as the sibling drops them,
+    so a `cd` in a script or message written by the command is not a move.
     """
+    command = CD_TO_TOPLEVEL.sub("cd .", _live_text(command))
     hints: list = []
     stack: list = [None]
-    for depth, text in _depth_segments(CD_TO_TOPLEVEL.sub("cd .", command)):
+    for depth, text in _depth_segments(command):
         while len(stack) <= depth:
             stack.append(stack[-1])
         del stack[depth + 1:]

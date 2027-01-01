@@ -513,6 +513,9 @@ for _argv in ("-u git git push", "-Hu git -n git push", "--user gh git push", "e
     check(f"`sudo {_argv}` is a push", (shellcmd.git_subcommand(["sudo", *_argv.split()]) or [None])[0], "push")
 for _argv in ("pkill gh", "rm -r /srv/gh /srv/x"):
     check(f"`sudo {_argv}` runs no gh", shellcmd.strip_env(["sudo", *_argv.split()])[1], _argv.split())
+for _option in ("-ug", "-uC", "-nug", "-ugit"):
+    check(f"strip_env: {_option} holds its own value",
+          shellcmd.strip_env(["sudo", _option, "gh", "pr", "view"])[1], ["gh", "pr", "view"])
 for _argv in ("git add git", "gh repo view git", "git commit gh"):
     check(f"a program's name among the arguments of `{_argv}` is no second program",
           shellcmd.strip_env(["sudo", *_argv.split()])[1], _argv.split())

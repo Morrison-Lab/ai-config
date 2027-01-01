@@ -189,7 +189,8 @@ GIT_VARIABLE = re.compile(r"\A\$\{?GIT\}?\Z")
 # are here because guards read posts and merges from them (ai-config#7314).
 UNWRAPPED_PROGRAMS = frozenset({"git", "gh", "glab"})
 # A wrapper's option whose value can read `git`: `sudo -u git`, `env -C ~/src/git`.
-RX_WRAPPER_VALUE_OPTION = re.compile(r"-[A-Za-z]*[ugCD]|--(?:user|group|chdir|unset)")
+# In `-ug` the value is attached (user `g`), so the next word is no value.
+RX_WRAPPER_VALUE_OPTION = re.compile(r"-[^-=ugCD]*[ugCD]|--(?:user|group|chdir|unset)")
 
 # How far past a wrapper to look for one of those programs. Six covers
 # `sudo -u name -H git`, and bounds the scan so an unrelated command running

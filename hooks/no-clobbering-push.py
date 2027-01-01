@@ -493,6 +493,8 @@ def _simple_commands(cmd):
     blanks heredoc bodies, joins backslash-continued lines, drops comments and
     turns unquoted newlines into `;` before `shlex` splits and dequotes
     (ai-config#3178).
+    With `lift`, a command inside `"$(...)"` or backticks is a command here
+    too, in a subshell before the one that holds it (ai-config#7972).
 
     The subshell path is this file's own addition, and it costs no second
     parser because `shlex` has already decided which parentheses are
@@ -539,7 +541,7 @@ def _simple_commands(cmd):
     """
     if shell_tokens is None:
         return None
-    toks = shell_tokens(cmd)
+    toks = shell_tokens(cmd, lift=True)
     if toks is None:
         return None
     cmds, cur, scopes, opened, sep = [], [], [()], 0, ""
@@ -600,11 +602,15 @@ def _simple_commands(cmd):
     # The trailing operator is therefore propagated backwards across `&&` and
     # `||` inside one subshell: without it that push was read in `elsewhere`,
     # which is ai-config#2451's wrong-repository warning (measured
-    # 2026-09-04).
-    for i in range(len(cmds) - 1, 0, -1):
-        prev, here = cmds[i - 1], cmds[i]
-        if here[3] == "&" and prev[3] in ("&&", "||") and prev[0] == here[0]:
-            cmds[i - 1] = (prev[0], prev[1], prev[2], "&")
+    # 2026-09-04). A substitution's subshell between two of them is stepped
+    # over, as in `cd elsewhere && make -j"$(nproc)" &` (ai-config#7972).
+    following = {}  # the next command in each subshell
+    for i in reversed(range(len(cmds))):
+        scope, argv, sep, trailing = cmds[i]
+        here = following.get(scope)
+        if here and here[3] == "&" and {trailing, here[2]} <= {"&&", "||"}:
+            cmds[i] = (scope, argv, sep, "&")
+        following[scope] = cmds[i]
     return cmds
 
 
@@ -1540,9 +1546,9 @@ def _stdin_pieces(command, _depth=0):
     # operand is searched too. A heredoc inside one is not seen: the splitter
     # reads `<<` without knowing it is quoted.
     carried = _override_by_piece(command)
-    for outer in shell_c_expansions(command):
+    for outer in shell_c_expansions(command, lift=True):
         commands = list(_commands_with_override(outer))
-        for script, shell in stdin_shell_scripts(outer):
+        for script, shell in stdin_shell_scripts(outer, lift=True):
             readings = [reached for argv, reached in commands if argv == shell]
             reaches = carried.get(outer, False) or (
                 bool(readings) and all(readings))
@@ -1613,7 +1619,7 @@ def evaluate_every_shell(command, base_cwd=None):
     pieces, from_stdin = [], {}
     if shell_c_expansions is not None:
         try:
-            pieces = shell_c_expansions(command)[1:]
+            pieces = shell_c_expansions(command, lift=True)[1:]
             from_stdin = _stdin_pieces(command)
         except Exception as exc:  # never let the descent break the base guard
             print(f"no-clobbering-push: could not expand nested shells ({exc}); "

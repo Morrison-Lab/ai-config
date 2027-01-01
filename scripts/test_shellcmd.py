@@ -15,6 +15,7 @@ Run:  python3 scripts/test_shellcmd.py
 """
 import os
 import py_compile
+import re
 import sys
 import tempfile
 import time
@@ -47,9 +48,9 @@ def descends_to(command, nested):
     return nested in shellcmd.shell_c_expansions(command)[1:]
 
 
-def subs(command):
+def subs(command, lift=False):
     """The ordered git subcommands the splitter finds at command positions."""
-    cmds = shellcmd.simple_commands(command)
+    cmds = shellcmd.simple_commands(command, lift)
     if cmds is None:
         return None
     out = []
@@ -112,9 +113,10 @@ for name, expansion in (
 check("a push named inside a quoted expansion is text",
       subs("""git commit -m "$(printf "%s" "fix; git push later")" """), ["commit"])
 check("a quoted expansion stays one word, as written",
-      shellcmd.simple_commands(r"""echo "$(printf "%s\n" "x y")" z"""), [["echo", r'$(printf "%s\n" "x y")', "z"]])
+      shellcmd.simple_commands(r"""echo "$(printf "%s\n" "x y")" z""", lift=True),
+      [["printf", r"%s\n", "x y"], ["echo", r'$(printf "%s\n" "x y")', "z"]])
 check("a continued line inside a quoted expansion is joined",
-      shellcmd.simple_commands('echo "$(ls \\\n "a b")"'), [["echo", '$(ls   "a b")']])
+      shellcmd.simple_commands('echo "$(ls \\\n "a b")"', lift=True), [["ls", "a b"], ["echo", '$(ls   "a b")']])
 check("a # in a quoted expansion starts no comment for a plain scan",
       shellcmd._comment_free("""echo "$(echo "a #b")" # c"""), """echo "$(echo "a #b")" """)
 check("an expansion that never closes is read flat", subs('echo "$(a" && git push'), ["push"])
@@ -142,9 +144,84 @@ check("a quoted default loses its quotes, as before",
 check("an escaped quote or backslash in a default loses its escape",
       shellcmd.simple_commands(r'''bash -c "ls ${d:-\"/usr\"} ${d:-\\/usr} ${d:-\$x}" '''),
       [["bash", "-c", r'ls ${d:-"/usr"} ${d:-\/usr} ${d:-\$x}']])
-for text in ("$(git push)", '$(printf "%s" "$(git push)")'):
-    check(f"a push inside a quoted substitution is not reported: {text}",
-          shellcmd.simple_commands(f'echo "{text}"'), [["echo", text]])
+# A command that bash runs inside `"$(...)"` or backticks comes before its holder (ai-config#7972).
+PUSH = ["git", "push"]
+for name, text, want in (
+        ("a quoted substitution", 'echo "$(git push)"', [PUSH, ["echo", "$(git push)"]]),
+        ("one in an assignment", 'x="$(git push)" ls', [PUSH, ["x=$(git push)", "ls"]]),
+        ("one inside another", 'echo "$(ls "$(git push)")"',
+         [PUSH, ["ls", "$(git push)"], ["echo", '$(ls "$(git push)")']]),
+        ("one in an unquoted one", 'echo $(ls "$(git push)")', [["echo", "$"], PUSH, ["ls", "$(git push)"]]),
+        ("one in a default", 'echo "${x:-"$(git push)"}"', [PUSH, ["echo", "${x:-$(git push)}"]]),
+        ("one in arithmetic", 'echo "$(( $(git push) + 1 ))"', [PUSH, ["echo", "$(( $(git push) + 1 ))"]]),
+        ("one that starts with a subshell", 'echo "$((git push); (ls))"',
+         [PUSH, ["ls"], ["echo", "$((git push); (ls))"]]),
+        ("quoted backticks", 'echo "`git push`"', [PUSH, ["echo", "`git push`"]]),
+        ("backticks in quoted backticks", r'echo "`ls \`git push\``"',
+         [PUSH, ["ls", "`git push`"], ["echo", r"`ls \`git push\``"]]),
+        ("an escaped quote in quoted backticks", r'echo "`ls \"a b\"`"', [["ls", "a b"], ["echo", r'`ls \"a b\"`']]),
+        ("unquoted backticks", "x=`git push`; ls", [PUSH, ["x=`git push`"], ["ls"]]),
+        ("unquoted backticks that hold a list", "x=`ls; git push`a b", [["ls"], PUSH, ["x=`ls; git push`a", "b"]]),
+        ("an escaped quote in unquoted backticks", r'echo `ls \"`', [["ls", '"'], ["echo", r'`ls \"`']]),
+        ("backticks after empty ones", "echo ``; ls `date`", [["echo", "``"], ["date"], ["ls", "`date`"]]),
+        ("backticks before a `#` in their word", "echo `date`#b; ls", [["date"], ["echo", "`date`#b"], ["ls"]]),
+        ("one after the word `in`", 'echo in; ls "$(date)"', [["echo", "in"], ["date"], ["ls", "$(date)"]]),
+        ("one after the word `case`", 'echo case; ls "$(date)"', [["echo", "case"], ["date"], ["ls", "$(date)"]]),
+        ("two in one command", 'echo "$(ls)" "$(git push)"', [["ls"], PUSH, ["echo", "$(ls)", "$(git push)"]]),
+        ("one after a redirection", 'ls 2>&1 "$(git push)"', [PUSH, ["ls", "2", ">&", "1", "$(git push)"]]),
+        ("one after a quoted semicolon", 'echo "a; $(git push)"', [PUSH, ["echo", "a; $(git push)"]]),
+        ("two pairs of backticks", "echo `ls`; pwd; echo `git push`",
+         [["ls"], ["echo", "`ls`"], ["pwd"], PUSH, ["echo", "`git push`"]]),
+        ("one after a comment that it holds", 'echo "$(ls # it\'s\ngit push)"',
+         [["ls"], PUSH, ["echo", "$(ls # it's;git push)"]]),
+        ("a nested shell in one", 'x="$(bash -c "cd /x; git push")"',
+         [["bash", "-c", "cd /x; git push"], ['x=$(bash -c "cd /x; git push")']]),
+        ("a `$(<file)`", 'echo "$(<f)"', [["<", "f"], ["echo", "$(<f)"]])):
+    check(f"{name} runs its commands first", shellcmd.simple_commands(text, lift=True), want)
+for name, text in (("single quotes", "echo '$(git push)' '`git push`'"), ("an escaped dollar", r'echo "\$(git push)"'),
+                   ("an escaped dollar in a default", r'echo "${x:-\$(git push)}"'),
+                   ("escaped backticks", r'echo "\`git push\`" \`git push\`'), ("arithmetic", 'echo "$((git push))"'),
+                   ("a heredoc in a message", "echo \"$(cat <<'EOF'\ngit push\nEOF\n)\"")):
+    check(f"a push in {name} is not run", subs(text, lift=True), [])
+check("a substitution in a command whose quotes are unclear stays text",
+      shellcmd.simple_commands("""echo "$(git push)" "${y:-it's}" """, lift=True), [["echo", "$(git push)", "${y:-it's}"]])
+check("a substitution that cannot be read hides no later command", subs("""echo "`ls 'a`"; git push""", lift=True), ["push"])
+check("without `lift`, a substitution stays in its word",
+      shellcmd.simple_commands('echo "$(git push)" `ls`'), [["echo", "$(git push)", "`ls`"]])
+check("shell_tokens leaves a substitution in its word", shellcmd.shell_tokens('echo "$(git push)"'),
+      ["echo", "$(git push)"])
+check("a substitution runs where its command does, in a subshell of its own",
+      shellcmd.simple_commands_with_scope('cd /a && (ls; x="$(cd /b; git push)") && pwd', lift=True),
+      [((0,), ["cd", "/a"]), ((0, 1), ["ls"]), ((0, 1, 2), ["cd", "/b"]), ((0, 1, 2), PUSH),
+       ((0, 1), ["x=$(cd /b; git push)"]), ((0,), ["pwd"])])
+for paren in "()":
+    check(f"a quoted {paren} inside a substitution leaves the scope around it alone",
+          shellcmd.simple_commands_with_scope(f'(ls "$(echo "{paren}")"; git push); pwd', lift=True)[-3:],
+          [((0, 1), ["ls", f'$(echo "{paren}")']), ((0, 1), PUSH), ((0,), ["pwd"])])
+for given, ops in (("ls || x {}", ["||", "||"]), ("ls &&\nx {}", ["&&;", "&&"]), ("ls && \nx {}", ["&&", ";", "&&"]), ("ls | x {}", ["|", "|"]), ("(ls)||x {}", ["||", "||"]),
+                   ("ls & x {}", ["&", ";"]), ("ls\nx {}", [";", ";"]), ("ls || x; y {}", ["||", ";", ";"])):
+    got = [t.strip("()") for t in shellcmd.shell_tokens(given.format('"$(pwd)"'), lift=True) if set(t) <= set("|&;()")]
+    check(f"the command that holds a substitution follows the same operator in {given!r}", [t for t in got if t], ops)
+for given in ('case x in "$(pwd)") ls;; esac', 'case x in\n"$(pwd)") ls;; esac', 'case x in a) ls;; \n "$(pwd)") ls;; esac',
+              'case x in a) ls;; b|"$(pwd)") ls;; esac'):
+    lifted = shellcmd.live_text(given, lift=True)
+    check(f"nothing is written at the pattern in {given!r}", re.search(r"(;;|\bin|\|)\s*\( pwd", lifted), None)
+    check(f"the command in the pattern is listed in {given!r}", "( pwd ) ;" in lifted, True)
+check("a command after `esac` is where it was", shellcmd.live_text('case x in a) ls;; esac; y "$(pwd)"', lift=True),
+      'case x in a) ls;; esac; ( pwd ) ;  y "$(pwd)"')
+check("a script piped to a shell inside a substitution is read",
+      shellcmd.stdin_shell_scripts('x="$(echo "git push" | bash)"', lift=True), [("git push", ["bash"])])
+check("a shell's `-c` line inside a substitution is found with `lift`",
+      [shellcmd.shell_c_expansions('x="$(bash -c "git push")"', lift=lift)[1:] for lift in (True, False)], [["git push"], []])
+check("a substitution in a later stage leaves the pipeline readable",
+      shellcmd.stdin_shell_scripts('echo "git push" | X="$(ls)" bash', lift=True), [("git push", ["X=$(ls)", "bash"])])
+deep = "ls"
+for _ in range(24):
+    deep = f'echo "$({deep})"'
+began = time.monotonic()
+shellcmd.live_text("echo " + "case " * 20000 + "; " + "case in; " * 2000 + 'ls "$(ls)"', lift=True)
+check("substitutions nested 24 deep are all read", len(shellcmd.simple_commands(deep, lift=True)), 25)
+check("and quickly", time.monotonic() - began < 5, True)
 check("a quoted value after a subscript loses its quotes",
       shellcmd.simple_commands("""ls "${a[0]="/usr"}" """), [["ls", "${a[0]=/usr}"]])
 check("a quoted pattern keeps its quotes",

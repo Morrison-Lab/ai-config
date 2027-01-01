@@ -30,9 +30,9 @@ from xref_prefixes import XREF_PREFIXES
 SOURCE_SUFFIXES = (".qmd", ".rmd")
 
 _ID = "(?:" + "|".join(XREF_PREFIXES) + r")-[\w:.-]*\w"
-# The `#` opens an attribute block or follows a space in one. So a link in math, such as
-# \href{https://a.org/b.html#def-x}{...} or \href{#def-x}{...}, defines no id.
-_ATTRIBUTE_ID_RE = re.compile(r"(?<!\\href)\{(?:[^{}]*?\s)?#(" + _ID + ")")
+_ATTRIBUTE_ID_RE = re.compile(r"\{(?:[^{}]*?\s)?#(" + _ID + ")")
+# A link in math, such as \href{https://a.org/b.html#def-x}{text}, defines no id.
+_HREF_RE = re.compile(r"\\href\{[^{}]*\}(?:\{[^{}]*\})?")
 _ALIASES_RE = re.compile(r"\{[^{}]*?\baliases=[\"']([^\"']*)[\"']")
 _CHUNK_LABEL_RE = re.compile(r"^\s*(?:#\||%%\||//\|)\s*(?:lst-)?label:\s*[\"']?(" + _ID + ")")
 _CITATION_RE = re.compile(r"(?:(?<![\w@.\\/])@|\]\([\w./-]*#)(" + _ID + ")")
@@ -64,7 +64,7 @@ def _label(text: str) -> Set[str]:
 
 def _defined(text: str) -> Set[str]:
     """The ids one line of prose defines."""
-    ids = _label(text) | set(_ATTRIBUTE_ID_RE.findall(text))
+    ids = _label(text) | set(_ATTRIBUTE_ID_RE.findall(_HREF_RE.sub("", text)))
     for names in _ALIASES_RE.findall(text):
         ids.update(names.replace(",", " ").split())
     return ids

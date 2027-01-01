@@ -89,7 +89,7 @@ got = cd.id_changes([entry("+Write `@thm-a` for `{#thm-a}`, @mds:def-x, or me@fi
 check("code, other sites, email, context and deleted lines are not citations",
       not got.cited and not got.added and not got.removed)
 got = cd.id_changes([entry(r"+&& \text{(\href{https://a.org/b.html#def-x}{definition})}",
-                           r"+&& \text{(\href{#def-y}{definition})} {#eq-z}")])
+                           r"+&& \text{(\href{#def-y}{see #def-w})} {#eq-z}")])
 check("a link in math defines no id, and the equation's label does", got.added == {"eq-z"})
 got = cd.id_changes([entry("+::: {#def-x} @def-y", name="NOTES.md")])
 check("a .md file is not read", not got.added and not got.cited)

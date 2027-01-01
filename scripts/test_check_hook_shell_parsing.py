@@ -52,7 +52,7 @@ class Baseline(unittest.TestCase):
         code, out, _ = self.run_check({"a.py": ONE}, {})
         self.assertEqual(code, 1)
         self.assertIn("file=hooks/a.py", out)
-        self.assertIn("shellcmd.py instead (shlex is called on lines [2])", out)
+        self.assertIn("shellcmd.py instead (lines [2])", out)
 
     def test_a_removed_call_or_hook_makes_the_baseline_stale(self):
         for hooks in ({"a.py": "pass\n"}, {}):

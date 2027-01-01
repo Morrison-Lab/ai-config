@@ -1128,6 +1128,12 @@ jobs:
         run: |
           python3 scripts/check-hook-shell-parsing.py
           python3 scripts/test_check_hook_shell_parsing.py
+      - name: Check that no more hooks parse a transcript on their own
+        # ai-config#5307: scripts/lib/transcript.py is the one reader.
+        run: |
+          python3 scripts/check-hook-transcript-reading.py
+          python3 scripts/test_check_hook_transcript_reading.py
+          python3 scripts/test_transcript.py
       - name: Run check-personal-identifiers tests
         run: python3 scripts/test_check_personal_identifiers.py
       - name: Check Do/Don't bullet ordering in the blocks this branch touches

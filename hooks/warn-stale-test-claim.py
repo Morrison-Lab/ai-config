@@ -95,6 +95,7 @@ _AGENT_NOTICE_LIB = os.path.join(
 if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
+from transcript import transcript_records  # noqa: E402 -- ai-config#5307
 
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 BASH_TOOLS = {"Bash", "bash", "run_command", "execute_command", "terminal", "shell"}
@@ -332,18 +333,6 @@ def visible_prose(text):
     return TICKED.sub(" ", text)
 
 
-def records(path):
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                yield json.loads(line)
-            except Exception:
-                continue
-
-
 def _extract(m):
     """Return (text_blocks, tool_calls) for one transcript record.
 
@@ -421,7 +410,7 @@ def scan(path):
     last_test_at = -1
     tool_idx = 0
 
-    for m in records(path):
+    for m in transcript_records(path):
         if m.get("isSidechain"):
             continue
 

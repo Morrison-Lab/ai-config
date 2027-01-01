@@ -21,11 +21,11 @@ a star import, and a call moved into another module of scripts/lib.
 Run with --update-baseline after moving a hook to shellcmd.
 Exit 0 when every count equals the baseline, 1 otherwise.
 """
-import argparse
 import ast
-import json
 import sys
 from pathlib import Path
+
+from lib.hook_baseline import run_baseline_check
 
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = "scripts/hook-shell-parsing-baseline.json"
@@ -53,25 +53,8 @@ def is_splitter(func, modules, names):
 
 
 def main(argv=None, root=ROOT):
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--update-baseline", action="store_true", help="rewrite the baseline from the current tree")
-    args = parser.parse_args(argv)
-    hooks = [path for path in sorted((root / "hooks").glob("*.py")) if not path.name.startswith("test-")]
-    lines = {path.name: own_splits(path.read_text(encoding="utf-8")) for path in hooks}
-    counts = {name: len(found) for name, found in lines.items() if found}
-    if args.update_baseline:
-        (root / BASELINE).write_text(json.dumps(counts, indent=2) + "\n", encoding="utf-8")
-        print(f"baseline written: {sum(counts.values())} call(s) in {len(counts)} hook(s)")
-        return 0
-    baseline = json.loads((root / BASELINE).read_text(encoding="utf-8"))
-    wrong = [name for name in sorted({*counts, *baseline}) if counts.get(name, 0) != baseline.get(name, 0)]
-    for name in wrong:
-        now, before = counts.get(name, 0), baseline.get(name, 0)
-        advice = (f"split the command with scripts/lib/shellcmd.py instead (shlex is called on lines {lines[name]})"
-                  if now > before else "run this check with --update-baseline and commit the result")
-        print(f"::error file=hooks/{name}::{now} own split(s) of a shell command, baseline {before}: {advice}")
-    print(f"examined {len(hooks)} hook(s): {sum(counts.values())} own split(s) in {len(counts)} hook(s)")
-    return 1 if wrong else 0
+    return run_baseline_check(argv, root, BASELINE, own_splits, "own command split",
+                              "split the command with scripts/lib/shellcmd.py instead")
 
 
 if __name__ == "__main__":

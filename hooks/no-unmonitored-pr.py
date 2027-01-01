@@ -43,6 +43,15 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: no record is read
+    print(f"no-unmonitored-pr: cannot load scripts/lib/transcript.py ({_exc}); "
+          "no transcript is read", file=sys.stderr)
+
+    def transcript_records(path):
+        return ()
+
+try:
     from pr_view import gh_pr_view
     from start_retry import run_retrying_start
 except Exception as _exc:  # broken install: no PR can be read
@@ -96,13 +105,8 @@ def opens_pr(name, args):
 
 def records(path):
     try:
-        with open(path, encoding="utf-8", errors="ignore") as stream:
-            for line in stream:
-                try:
-                    yield json.loads(line)
-                except Exception:
-                    continue
-    except Exception:
+        yield from transcript_records(path)
+    except OSError:
         return
 
 

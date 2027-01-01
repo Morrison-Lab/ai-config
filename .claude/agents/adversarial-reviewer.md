@@ -1240,8 +1240,9 @@ See [`advisor`](../../skills/advisor/SKILL.md#4-never-fall-back-to-the-callers-f
 
 On a diff that adds or edits a hook on GitHub MCP tools, check that its matcher and script use the standard `mcp__github__...` names and that its command is the plain `python3` form, since `hooks/forward-renamed-github-mcp.py` runs only such hooks for a server registered under another name.
 Flag a second server name (`mcp__github-local__`) spelled out in a matcher or a script.
-Also flag a hook that looks in the transcript for GitHub calls, accepts only `mcp__github__...` there, and does not read it through `standard_lines` in `scripts/lib/tool_names.py`, itself or in the hook whose reader it uses, since the forwarder does not standardize names for a hook on another event, such as `Stop`.
-Flag a hook that counts, pairs or lists transcript events from raw lines too: after a compaction the file repeats its earlier lines, and only `standard_lines` gives each one once.
+Also flag a hook that looks in the transcript for GitHub calls, accepts only `mcp__github__...` there, and does not read it through `transcript_records` in `scripts/lib/transcript.py` or `standard_lines` in `scripts/lib/tool_names.py`, itself or in the hook whose reader it uses, since the forwarder does not standardize names for a hook on another event, such as `Stop`.
+Flag a hook that counts, pairs or lists transcript events from raw lines too: after a compaction the file repeats its earlier lines, and only those two give each one once.
+Flag a raised count in `scripts/hook-transcript-reading-baseline.json`, or a new loop over the lines in `scripts/lib`, where `transcript_records` would do ([#5307](https://github.com/Morrison-Lab/ai-config/issues/5307)).
 For each hook the diff adds to `EXEMPT` in `scripts/test_tool_names.py`, check that the reason given is true of its script.
 Read the matcher and the script yourself;
 do not report the output of `hooks/test-forward-renamed-github-mcp.py` or `scripts/test_tool_names.py` as your finding.

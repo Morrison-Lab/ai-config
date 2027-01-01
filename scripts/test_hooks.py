@@ -68,10 +68,9 @@ HOOKS = os.path.join(ROOT, "hooks")
 # in 390s (2026-12-24), 103 cases plus 57 rounds in 543s,
 # 104 cases plus 57 rounds in 470s (both 2026-12-24, on a machine
 # running other tests too), 114 cases plus 57 rounds in 266s,
-# 118 cases plus 60 rounds in 278s (both 2027-01-01), and
-# 127 cases plus 65 rounds in 345s (2027-01-01). Unit: a test CASE, not a repo:
-# every case
-# builds a working repo AND a bare origin, and several build a clone or a
+# 118 cases plus 60 rounds in 278s, 127 cases plus 65 rounds in 345s, and
+# 142 cases plus 70 rounds in 350s (all 2027-01-01). Unit: a test CASE, not
+# a repo: every case builds a working repo AND a bare origin, and several build a clone or a
 # worktree on top, so the repositories outnumber the cases at least two to
 # one. Reading the derived number as a repository count made a per-repo cost
 # look more than twice what it is (ai-config#2451).

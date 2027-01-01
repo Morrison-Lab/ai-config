@@ -16,10 +16,8 @@ a replacement both do that, and it shows that the other PR was read.
 It also denies a claim comment on such an issue, unless the claim names the PR.
 On 2026-12-31 a session claimed ai-config#7928, and wrote and tested a fix, two
 hours after another session had opened a PR for it (ai-config#7945). Only the
-check above caught that, once the work was done. A claim is a comment whose first
-line is only "Claimed" or "Claiming this", or opens with "Claimed" or "Claiming"
-and says "working on this" or "working on it" in that sentence, or one that
-`claim_text.is_claim_text` accepts.
+check above caught that, once the work was done. A claim is a comment that
+`claim_text.is_opening_claim` accepts ("Claimed: ...", "Taking this one").
 
 Deliberate limits:
   - Only closing keywords outside code count, as `merge_blockers.closing_refs`
@@ -47,9 +45,6 @@ MESSAGES = os.path.join(ROOT, "hooks", "messages")
 COMMENTS_PATH = re.compile(r"/?repos/([^/\s]+/[^/\s]+)/issues/(\d+)/comments")
 ISSUE = re.compile(r"(?:https://github\.com/([^/\s]+/[^/\s]+)/issues/|#)?(\d+)")
 VALUE_FLAGS = ("-b", "--body", "-F", "--body-file", "-R", "--repo")
-# `simple_commands` turns the blank line of a quoted body into `;;`.
-CLAIM = re.compile(
-    r"\W*claim(?:ed|ing)(?:(?:\W+this)?\W*?(?:$|;;)|\b[^.!?\n]*\bworking on (?:this|it)\b)", re.IGNORECASE | re.MULTILINE)
 sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
 
 
@@ -85,9 +80,8 @@ def rivals(pulls, repo, head, body, ours):
 
 def claims_it(body):
     """Whether BODY, a comment, claims the issue it is posted on."""
-    from claim_text import is_claim_text, own_words
-    said = own_words(body)
-    return CLAIM.match(said) is not None or is_claim_text(said)
+    from claim_text import is_opening_claim, own_words
+    return is_opening_claim(own_words(body))
 
 
 def target(args, value):

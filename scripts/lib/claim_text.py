@@ -88,11 +88,14 @@ CONDITIONAL = re.compile(r"^(?:if|once(?!\s+(?:again|more))|when|unless)\b",
 # newest 1,500 comments in ai-config, gha and psw on 2026-12-31, `is_claim_text`
 # read 8 as claims and this pattern 120, none of them a release (ai-config#7949).
 # Only the start of the comment counts, and the object must end the phrase, so
-# "Working on this showed a second bug" and "Claimed by Alice" are not claims.
+# "Working on this showed a second bug", "Claimed: 40% faster" and "Claimed by
+# Alice" are not claims. "Claimed by session 12; working on it" is one.
 # The name in _SELF stays case-sensitive, as OWN_SUBJECT's comment says.
 OPENING_CLAIM = re.compile(
-    r"^\W*(?:(?i:claimed)(?=\s*[:.,;]|\s+(?:for|in|from|on)\b|\s*$)"
-    r"|(?i:I['\u2019]ll claim|I will claim|claiming)\s+(?!(?:that|to)\b)"
+    r"^\W*(?:(?i:claimed)(?=\W*$|\s*[:.,;\u2013\u2014-](?!\s*\d)|\s+(?:for|in|from|on)\b"
+    r"|\b[^.!?\n]*\bworking on (?:this|it)\b)"
+    r"|(?i:I['\u2019]ll claim|I will claim|claiming)\b(?!\W*(?:(?:that|to|credit)\b"
+    r"|(?:this|it)\s+(?:is|was|has|does|would|will|works|means)\b))"
     r"|(?:(?:" + _SELF + r")\s+)?(?i:(?:(?:still|now)\s+)?"
     r"(?:working on|taking|starting on|picking up|grabbing)\s+"
     r"(?:this|it|(?:step|part|item)\s+\d+)(?:\s+(?:one|issue|now|today))*"

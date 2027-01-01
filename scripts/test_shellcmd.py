@@ -257,6 +257,29 @@ for name, command, want in (
     ("a parse error", "a 'b", None),
 ):
     check(f"whole_commands: {name}", shellcmd.whole_commands(command), want)
+    with_texts = shellcmd.commands_with_heredocs(command)
+    check(f"commands_with_heredocs, no heredoc: {name}",
+          with_texts and [argv for argv, texts in with_texts if not texts], want)
+for name, command, want in (
+    ("one for each of two commands", "cat > f <<A && gh x <<B\na\nA\nb; c\nB\nd",
+     [(["cat", ">", "f", "<<"], ["a\n"]), (["gh", "x", "<<"], ["b; c\n"]), (["d"], [])]),
+    ("two for one command", "a <<A <<-'B' b\n1\nA\n\t2\n\tB",
+     [(["a", "<<", "<<", "b"], ["1\n", "\t2\n"])]),
+    ("in a quoted substitution", "a \"$(cat <<'A'\nit's \"b\"; c\nA\n)\" && d",
+     [(["a", "$(cat  << \n)"], ["it's \"b\"; c\n"]), (["d"], [])]),
+    ("in an unquoted substitution", "a $(cat <<A\nb\nA\n) c",
+     [(["cat", "<<"], ["b\n"]), (["a", "$()", "c"], [])]),
+    ("in a pipe", "cat <<A | b\n1\nA", [(["cat", "<<"], ["1\n"]), (["b"], [])]),
+    ("quoted << opens none", "echo '<<A' <<B\n1\nB", [(["echo", "<<A", "<<"], ["1\n"])]),
+    ("no terminator", "a <<A\nb", [(["a", "<<"], ["b"])]),
+    ("no body", "a <<A", [(["a", "<<"], [])]),
+    ("a quoted newline stays", "a 'b\nc'\nd", [(["a", "b\nc"], []), (["d"], [])]),
+    ("a parse error", "a 'b", None),
+):
+    check(f"commands_with_heredocs: {name}", shellcmd.commands_with_heredocs(command), want)
+check("commands_with_heredocs, lifted: the text is the inner command's and the holder's",
+      shellcmd.commands_with_heredocs('u="$(a - <<A\nb\nA\n)"; c', lift=True),
+      [(["a", "-", "<<"], ["b\n"]), (["u=$(a -  << \n)"], ["b\n"]), (["c"], [])])
 for name, command, want in (
     ("bash -c", "bash -c 'a; b'", [["bash", "-c", "a; b"], ["a"], ["b"]]),
     ("options before -c", "env A=1 bash -x -euo pipefail -c 'a b'",

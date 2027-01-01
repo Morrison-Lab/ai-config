@@ -411,8 +411,16 @@ def text_heredoc_openers(command):
                      if m.start() not in openers and not any(a <= m.start() < b for a, b in bodies))
 
 
-def _heredoc_free(command):
+# Stands for the Nth heredoc of a command, in private-use characters that no
+# command holds.
+_HEREDOC_MARK = "\ue000{}\ue001 "
+_RX_HEREDOC_MARK = re.compile("\ue000([0-9]+)\ue001 ?")
+
+
+def _heredoc_free(command, marked=False):
     """Blank heredoc BODIES, leaving the surrounding shell intact.
+
+    With `marked`, each opener is followed by a `_HEREDOC_MARK` that numbers it.
 
     The substitution is `" << "`, with the spaces, and they are load-bearing.
     Substituting a bare `"<<"` -- what the eight former copies of it did --
@@ -440,12 +448,15 @@ def _heredoc_free(command):
     An unterminated heredoc runs to the end of the input, as the shell reads
     it, so everything after the opener is body.
     """
-    out, pos = [], 0
+    out, pos, number = [], 0, 0
     for openers, line_end, _, after in _heredocs(command):
         # THE REST OF THE OPENER'S LINE IS NOT BODY, and dropping it was a
         # bypass: `git commit -F - <<'EOF' && git push` runs the push.
         for opener in openers:
             out += [command[pos:opener.start()], " << "]
+            if marked:
+                out.append(_HEREDOC_MARK.format(number))
+            number += 1
             pos = opener.end()
         # The opener line's newline is kept and the terminator's is not: a second
         # becomes `;;` once newlines are `;`, which ends a `case` arm
@@ -808,16 +819,25 @@ def live_text(command, lift=False):
     return _comment_free(command, for_shlex=True, lift=lift)
 
 
-def tokens_of(text):
-    """The `shlex` tokens of `live_text` output; `None` on a parse error."""
+def tokens_of(text, quoted_newlines=False):
+    """The `shlex` tokens of `live_text` output; `None` on a parse error.
+
+    Each newline becomes a `;`, also in a quoted word, unless `quoted_newlines`
+    keeps those in words, for a caller that reads a word's text.
+    """
     try:
-        lex = shlex.shlex(text.replace("\n", ";"), posix=True, punctuation_chars=True)
+        if quoted_newlines:
+            lex = shlex.shlex(text, posix=True, punctuation_chars="();<>|&\n")
+            lex.whitespace = " \t\r"
+        else:
+            lex = shlex.shlex(text.replace("\n", ";"), posix=True, punctuation_chars=True)
         lex.whitespace_split = True
         # `_comment_free` removed every comment above; left to shlex, a `#`
         # inside a word (`i.sh#v2`, `s#a#b#`, `$#`, `${#A}`) would end the
         # command there and hide everything after it.
         lex.commenters = ""
-        return list(lex)
+        return [token.replace("\n", ";") if set(token) <= _SHELL_OPS | set("<>\n") else token
+                for token in lex]
     except ValueError:
         return None
 
@@ -886,8 +906,11 @@ def whole_commands(command):
     `None` on a parse error.
     """
     tokens = shell_tokens(command)
-    if tokens is None:
-        return None
+    return None if tokens is None else _whole_commands(tokens)
+
+
+def _whole_commands(tokens):
+    """`whole_commands` of a command that is already split into TOKENS."""
     found, outer, words = [], [], []
 
     def end_command():
@@ -920,6 +943,38 @@ def whole_commands(command):
     while outer:
         words = outer.pop()
         end_command()
+    return found
+
+
+def commands_with_heredocs(command, lift=False):
+    """`whole_commands`, each as `(argv, texts)` with the heredocs it holds.
+
+    For a hook that reads what a command posts or commits: in
+    `cat > f <<A && gh pr comment 5 --body-file - <<B`, only the second text
+    belongs to `gh`. A heredoc in a quoted substitution belongs to the command
+    that holds the quotes, as in `gh pr comment 5 --body "$(cat <<A ...)"`, and
+    one in an unquoted `$(...)` or an earlier pipe stage to the command in there.
+
+    A heredoc for a group, as in `(gh ...) <<A`, belongs to no command.
+
+    `lift` is `simple_commands`'s: the `gh` of `url="$(gh pr create <<A ...)"`
+    is then a command too, and the text belongs to it and to the holder. A
+    caller that follows `cd` or an override leaves it off, since a lifted
+    command reads as one that runs in the same shell.
+    A text is as written, so the tabs that `<<-` strips are still in it.
+    `None` on a parse error.
+    """
+    texts = [body for _, bodies in _heredocs_by_line(command) for body in bodies]
+    tokens = tokens_of(_comment_free(_heredoc_free(command, marked=True), for_shlex=True, lift=lift),
+                       quoted_newlines=True)
+    if tokens is None:
+        return None
+    found = []
+    for words in _whole_commands(tokens):
+        numbers = [int(n) for word in words for n in _RX_HEREDOC_MARK.findall(word)]
+        argv = [_RX_HEREDOC_MARK.sub("", word) for word in words
+                if not _RX_HEREDOC_MARK.fullmatch(word)]
+        found.append((argv, [texts[n] for n in numbers if n < len(texts)]))
     return found
 
 

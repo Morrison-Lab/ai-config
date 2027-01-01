@@ -157,6 +157,11 @@ def main() -> int:
         f"git commit -m 'x\ngh y' -F - <<'EOF'\n{bad}\nEOF\ngh pr comment 5 --body hi"))
     check("issue word does not excuse a citation",
           bash("gh pr comment 1 --body 'psc style rule: this issue is a violation'"))
+    check("the second of two posts on a line, each with a heredoc", bash(
+        "gh pr comment 5 --body-file - <<'A'; gh pr comment 6 --body-file - <<'B'\n"
+        f"looks good\nA\n{bad}\nB"))
+    check("the post on the line of another command's heredoc", bash(
+        f"cat > f <<'EOF' && gh pr comment 5 --body '{bad}'\nx\nEOF"))
     check("heredoc on a non-posting command passes",
           not bash(f"cat <<'EOF' > notes.md\n{bad}\nEOF"))
     allow = f"{hook.OVERRIDE}=1 "

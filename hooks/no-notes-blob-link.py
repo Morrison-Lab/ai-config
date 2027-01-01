@@ -14,18 +14,25 @@ SHA-pinned link (an open PR's undeployed content), an unrendered path
 (`tools/`, `.github/`, `outtakes/`, ...), a `#L<n>` or `?plain=1` source view,
 a URL in a code span or fence, and a line saying the content is not deployed
 yet or that it means the source lines, text or file (the writer states
-whether the deploy is current; no text shows it). In Bash, only the --body/--title values of a gh issue/pr post are read (ai-config#5706).
+whether the deploy is current; no text shows it). In Bash, only the
+--body/--title values and the heredocs of a gh issue/pr post are read (ai-config#5706).
 Writer rule: shared/writing/hyperlink-liberally.md; reviewer: adversarial-reviewer.
 `ALLOW_NOTES_BLOB_LINK=1` overrides. Fails open on any parse trouble.
 """
 import json
 import os
 import re
-import shlex
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from notes_repos import NOTES_REPOS  # noqa: E402
+
+try:
+    from shellcmd import commands_with_heredocs, words_from
+except Exception as _exc:
+    print(f"no-notes-blob-link: shell commands go unchecked, since "
+          f"scripts/lib/shellcmd.py cannot load ({_exc})", file=sys.stderr)
+    commands_with_heredocs = None
 
 OVERRIDE = "ALLOW_NOTES_BLOB_LINK"
 TOOL = re.compile(
@@ -88,28 +95,17 @@ def gh_flag_values(tokens: list) -> list:
 
 
 def bash_text(command: str) -> str:
-    """The --body and --title values of each gh issue/pr post; a --body-file is not read."""
-    command = command.replace("\\\n", " ")
-    if not GH_POST.search(command):
+    """The --body and --title values and the heredocs of each gh issue/pr post.
+
+    A --body-file is not read.
+    """
+    if commands_with_heredocs is None:
         return ""
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|\n")
-    lexer.whitespace = " \t\r"
-    lexer.whitespace_split = True
-    try:
-        tokens = list(lexer)
-    except ValueError:
-        return ""
-    values, segment = [], []
-    for token in tokens + [";"]:
-        if token and set(token) <= set(";&|\n"):
-            words = [w.lstrip("$(") for w in segment]
-            starts = [i for i, w in enumerate(words) if w == "gh"
-                      and GH_POST.match(" ".join(words[i:i + 5]))]
-            if starts:
-                values += gh_flag_values(segment[starts[0]:])
-            segment = []
-        else:
-            segment.append(token)
+    values = []
+    for argv, heredocs in commands_with_heredocs(command) or []:
+        words = ["gh", *words_from(argv, "gh")[1:]]
+        if GH_POST.match(" ".join(words[:5])):
+            values += gh_flag_values(words) + heredocs
     return "\n".join(values)
 
 

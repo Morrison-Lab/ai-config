@@ -6,11 +6,9 @@
   "flag-stale-branch-mutation.py": 1,
   "grant-personal-permissions.py": 2,
   "no-claim-over-other-dev.py": 1,
-  "no-notes-blob-link.py": 1,
   "no-pr-work-without-claim.py": 1,
   "no-push-with-failing-notes-checks.py": 1,
   "no-push-without-self-review.py": 2,
-  "no-stale-pin-macro-excuse.py": 1,
   "no-unapproved-announcement.py": 1,
   "no-unauthorized-merge.py": 4,
   "no-underived-required-check.py": 1,
@@ -19,6 +17,5 @@
   "remind-ums-on-trigger-events.py": 1,
   "warn-duplicate-key-blind-verification.py": 1,
   "warn-merge-without-fully-clean.py": 1,
-  "warn-permission-prefix-mismatch.py": 1,
-  "warn-sweep-pr-without-ask.py": 2
+  "warn-permission-prefix-mismatch.py": 1
 }

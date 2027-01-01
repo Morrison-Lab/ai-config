@@ -197,6 +197,8 @@ def cli_bodies(argv, cwd, heredocs):
     for token in argv:
         if token.startswith("--body="):
             bodies.append(token.split("=", 1)[1])
+        elif token.startswith("--body-file="):
+            bodies.append(read_file(token.split("=", 1)[1], cwd, heredocs) or "")
         elif token.startswith("-b") and len(token) > 2 and not token.startswith("--"):
             bodies.append(token[2:])
     return bodies

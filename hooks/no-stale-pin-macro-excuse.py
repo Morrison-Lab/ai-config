@@ -19,18 +19,19 @@ left, skipped, stays, raw, until, for now, spelled out; "kept the macro" does
 not count). A window that moves the pin (bumped, advanced, synced, updated the
 submodule, stacked) with no negation or deferral (not, n't, never, will, 'll,
 later) passes, as does a quote of the rule ("no excuse", "never skip").
-A heredoc `-F -` message is not read.
-Reuses strings(), bash_text() and TOOL from hooks/no-notes-blob-link.py.
+Reuses strings(), bash_text() and TOOL from hooks/no-notes-blob-link.py,
+commit_messages() from hooks/flag-positional-figure-in-commit-message.py and
+bodies_of() from hooks/warn-github-math-macro.py.
 ALLOW_STALE_PIN_MACRO=1 overrides for a sentence quoting someone else.
 Fails open on parse trouble or a missing helper.
 """
-import importlib.util
 import json
 import os
 import re
-import shlex
 import sys
-from pathlib import Path
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
+    os.path.realpath(__file__))), "scripts", "lib"))
 
 OVERRIDE = "ALLOW_STALE_PIN_MACRO"
 SENTENCE = re.compile(r"[^.!?\n]+[.!?]*")
@@ -62,8 +63,6 @@ RULE_QUOTE = re.compile(
 # check, neither the check's name nor the submodule's counts as naming a macro.
 CHECK_NAME = re.compile(r"\bcheck-[\w-]+")
 SUBMODULE_NAME = re.compile(r"\b(?:latex-)?macros\s+(?:submodule|copy|pin|checkout|clone)\b|\blatex-macros\b", re.I)
-GIT_COMMIT = re.compile(r"\bgit\s+(?:-[cC]\s+\S+\s+)*commit\b")
-FILE_FLAGS = ("-F", "--file", "--body-file")
 
 REASON = (
     "[hook: no-stale-pin-macro-excuse] \"{sentence}\" keeps a raw expression because a repo's "
@@ -74,45 +73,9 @@ REASON = (
 )
 
 
-def load_blob_link():
-    path = Path(__file__).resolve().parent / "no-notes-blob-link.py"
-    spec = importlib.util.spec_from_file_location("_nspme_blob_link", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def read_small(path):
-    """A message file's text (a commit -F or gh --body-file), or "" for stdin or trouble."""
-    if path in ("", "-") or not os.path.isfile(path) or os.path.getsize(path) > 200_000:
-        return ""
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        return fh.read()
-
-
-def is_message_flag(token):
-    """-m, --message, or a short-flag cluster ending in m (-am)."""
-    return token in ("-m", "--message") or (len(token) > 2 and token[0] == "-"
-                                             and token[1] != "-" and token.endswith("m"))
-
-
-def commit_messages(command, cwd):
-    if not GIT_COMMIT.search(command) and "--body-file" not in command:
-        return ""
-    try:
-        tokens = shlex.split(command)
-    except ValueError:
-        return ""
-    out = []
-    for prev, t in zip([""] + tokens, tokens):
-        if is_message_flag(prev):
-            out.append(t)
-        elif prev in FILE_FLAGS:
-            out.append(read_small(os.path.join(cwd, t)))
-        elif t.startswith(("--message=", "--file=", "--body-file=")):
-            value = t.split("=", 1)[1]
-            out.append(value if t.startswith("--message=") else read_small(os.path.join(cwd, value)))
-    return "\n".join(out)
+def load_hook(name):
+    from sibling import load_sibling
+    return load_sibling(__file__, name, required=True)
 
 
 def names_macro(window):
@@ -141,11 +104,13 @@ def denial(payload):
     tool_input = payload.get("tool_input")
     if not isinstance(tool_input, dict):
         return None
-    blob = load_blob_link()
+    blob = load_hook("no-notes-blob-link.py")
     if tool == "Bash":
         command = str(tool_input.get("command") or "")
         cwd = str(payload.get("cwd") or os.getcwd())
-        text = blob.bash_text(command) + "\n" + commit_messages(command, cwd)
+        commits = load_hook("flag-positional-figure-in-commit-message.py").commit_messages(command, cwd)
+        bodies = load_hook("warn-github-math-macro.py").bodies_of(payload)
+        text = "\n".join([blob.bash_text(command), *commits, *bodies])
     elif blob.TOOL.search(tool):
         text = "\n".join(blob.strings(tool_input))
     else:
@@ -158,7 +123,8 @@ def main():
     try:
         payload = json.load(sys.stdin)
         reason = denial(payload)
-    except Exception:
+    except Exception as exc:
+        print(f"no-stale-pin-macro-excuse: passed unchecked ({exc!r})", file=sys.stderr)
         return 0
     if reason:
         print(json.dumps({"hookSpecificOutput": {

@@ -1155,6 +1155,16 @@ def env_value(env_tokens, name):
     return value
 
 
+def words_from(argv, program):
+    """ARGV from the word that names PROGRAM on, or `[]`.
+
+    For a hook that only reads text: it also finds the program behind a wrapper
+    that `strip_env` does not know, as in `xargs gh pr comment`, and in
+    `echo gh`, which runs nothing.
+    """
+    return next((argv[i:] for i, word in enumerate(argv) if os.path.basename(word) == program), [])
+
+
 def git_subcommand(argv):
     """`(subcommand, rest, env)` when `argv` is a `git` invocation, else `None`.
 

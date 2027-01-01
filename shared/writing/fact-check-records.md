@@ -560,13 +560,15 @@ Specifically verify and state each of these four dimensions:
 
 ## Correct wrong data instead of putting a warning beside it
 
-A document's table gave `apiMode: openai` for all 37 models, and the same commit found that six of them need `openai-responses`.
-The commit added a warning to a checklist further down and left the table wrong ([ai-config#2399](https://github.com/Morrison-Lab/ai-config/issues/2399)).
-Readers copy the table and never see the warning, and the warning makes the error look handled.
+psw's [Correct a wrong value instead of warning about it](https://morrison-lab.github.io/psw/chapters/supporting-claims.html#correct-the-value) section states the rule.
+It also says which values and files to leave as they are, and what to do when you do not know the right value.
+Agents also do the following.
 
-The test is whether a reader who followed the data and skipped the text around it would be wrong.
-If so, change the data.
-
-- **Do:** correct the value, the row or the command itself, in the commit that finds it wrong.
-- **Do:** keep a warning for data that is right but incomplete, or right only under a condition you name.
+- **Do:** correct a wrong value, row, or command in the commit that finds the error.
+- **Do:** ask whether a reader who followed the data and skipped the text around it would be wrong.
+  If so, change the data, unless psw's section says to keep it.
 - **Don't:** leave a value you know is wrong because a sentence nearby says so.
+
+(Case: [ai-config#2399](https://github.com/Morrison-Lab/ai-config/issues/2399).
+A document's table gave `apiMode: openai` for all 37 models, and the same commit found that six of them need `openai-responses`.
+The commit added a warning to a checklist further down and left the table wrong.)

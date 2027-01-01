@@ -35,7 +35,7 @@ class HookTime(unittest.TestCase):
             (Path(root) / "hooks").mkdir()
             (Path(root) / "hooks" / "_run_all.py").write_text(runner, encoding="utf-8")
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), \
-                    mock.patch.multiple(check, RUNS=1, BARE_RUNS=3):
+                    mock.patch.object(check, "RUNS", 1):
                 try:
                     code = check.main(Path(root), (("Stop", {}, budget),))
                 except SystemExit as exc:
@@ -71,9 +71,13 @@ class HookTime(unittest.TestCase):
             log.write_text('{"said": {"first.py": "deny"}}\n{"slow": {}, "said": {}}\n', encoding="utf-8")
             env = {"HOME": home, "AI_CONFIG_HOOK_LOG": str(log)}
             # One quick and one slow start in each set, which a median leaves out.
-            times = [1, 2, 9, 2, 2] + [0.25] + [0.5] * 13 + [3]
+            times = [1, 2, 9, 2, 2] + [0.5 * check.AT_ONCE * n for n in (0.5, 1, 9, 1, 1)]
             with mock.patch.object(check, "processor_time", side_effect=times):
                 self.assertEqual(check.cost(ROOT, "Stop", {}, env), (4, {}))
+
+    def test_as_many_bare_starts_at_once_as_hooks(self):
+        runner = (ROOT / "hooks" / "_run_all.py").read_text(encoding="utf-8")
+        self.assertIn(f"\nAT_ONCE = {check.AT_ONCE}\n", runner)
 
     def test_both_kinds_of_call_have_a_budget(self):
         self.assertEqual([event for event, _, _ in check.BUDGETS], ["PreToolUse", "Stop"])

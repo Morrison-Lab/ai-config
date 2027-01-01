@@ -6,8 +6,10 @@ Every tool call and every end of a turn waits for its hooks. This check runs
 hooks/_run_all.py on a plain call of each kind in BUDGETS, and measures the
 processor time of the runner and every hook it starts.
 
-The unit is one start of a bare Python, measured in the same run, so that a slow
-or busy machine changes both numbers and hardly the result. On 2026-12-31 a Bash
+The unit is one start of a bare Python, measured in the same run and with as many
+at once as the runner starts hooks, so that a slow or busy machine changes both
+numbers and hardly the result. Two starts that share one processor core, as on
+GitHub's machines, each use more processor time than one alone. On 2026-12-31 a Bash
 call used 171 to 195 starts on Python 3.13 and 211 to 233 on Python 3.12, which
 CI uses, and the end of a turn 71 to 84 and 88 to 99. Each budget is one and a
 half times the largest.
@@ -36,7 +38,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RUNS, BARE_RUNS = 5, 15
+# AT_ONCE is the same number as in hooks/_run_all.py.
+RUNS, AT_ONCE = 5, 32
 # (event, the rest of the call, the most starts of a bare Python it may cost)
 BUDGETS = (
     ("PreToolUse", {"tool_name": "Bash", "tool_input": {"command": "ls"}}, 350),
@@ -44,24 +47,34 @@ BUDGETS = (
 )
 
 
-def processor_time(argv, text, env):
-    """The seconds of processor time that ARGV and all it waits for use."""
+def processor_time(run):
+    """The seconds of processor time used by the programs that RUN starts and waits for."""
     before = resource.getrusage(resource.RUSAGE_CHILDREN)
+    run()
+    after = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return after.ru_utime + after.ru_stime - before.ru_utime - before.ru_stime
+
+
+def run_hooks(argv, text, env):
     done = subprocess.run(argv, input=text, capture_output=True, text=True, encoding="utf-8",
                           env=env, cwd=env["HOME"], check=False)
-    after = resource.getrusage(resource.RUSAGE_CHILDREN)
     if done.returncode:
         print(f"{' '.join(argv)} exited {done.returncode}: {done.stderr.strip()}", file=sys.stderr)
         sys.exit(2)
-    return after.ru_utime + after.ru_stime - before.ru_utime - before.ru_stime
+
+
+def start_bare_pythons():
+    started = [subprocess.Popen([sys.executable, "-c", "pass"]) for _ in range(AT_ONCE)]
+    for program in started:
+        program.wait()
 
 
 def cost(root, event, call, env):
     """(starts of a bare Python that the hooks of this call cost, its slowest hooks)."""
     text = json.dumps({"hook_event_name": event, "session_id": "hook-time", "cwd": env["HOME"], **call})
     runner = [sys.executable, "-X", "utf8", str(root / "hooks" / "_run_all.py"), event]
-    used = statistics.median(processor_time(runner, text, env) for _ in range(RUNS))
-    bare = statistics.median(processor_time([sys.executable, "-c", "pass"], "", env) for _ in range(BARE_RUNS))
+    used = statistics.median(processor_time(lambda: run_hooks(runner, text, env)) for _ in range(RUNS))
+    bare = statistics.median(processor_time(start_bare_pythons) for _ in range(RUNS)) / AT_ONCE
     # Only the last run is judged: read-agents-md-first.py refuses the first call of a session by design.
     last = json.loads(Path(env["AI_CONFIG_HOOK_LOG"]).read_text(encoding="utf-8").splitlines()[-1])
     broken = {script: did for script, did in last["said"].items() if did in ("failed", "not run", "deny")}

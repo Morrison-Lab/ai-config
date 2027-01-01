@@ -254,6 +254,7 @@ The steps were:
 
 1. Run `check-pr-fully-clean.py` on a `build-pr-payload.py` payload.
 2. Post a PR comment that starts `Annotation dispositions for head <sha7>:`, and rerun the checker with `--annotations-read` set to the ids that `batch-read-annotations.py` printed.
+   That comment also needs a `Should fail CI: <answer>` line ([`fully-clean`](../shared/workflow/fully-clean.md)).
 3. Run five `command -v` probes, each as its own command.
 4. Make one opencode curl attempt (the classifier denied it, which counts as the attempt), and post a waiver note on the PR.
 5. Merge through MCP with `allow_merge` and `expectedHeadSha`.

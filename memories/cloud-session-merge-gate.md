@@ -194,6 +194,7 @@ Learned on [ai-config#5023](https://github.com/Morrison-Lab/ai-config/pull/5023)
   Ask for it in parallel with the fully-clean checker, not after, because Ezra must approve the card.
 - Run `check-pr-fully-clean.py` as its own Bash call, with no `&&` and no pipe.
   Pass `--annotations-read=all` after `-R` only once you have read every listed annotation and posted a comment beginning `Annotation dispositions for head <sha7>:`, which the checker requires (ai-config#4893).
+  It also needs a `Should fail CI: <answer>` line ([`fully-clean`](../shared/workflow/fully-clean.md)).
   The merge hook does not credit a compound or piped run, or one whose output is redirected to a file (ai-config#6186, 2026-11-28).
   After posting the dispositions comment, rerun the checker.
   A bare `-R` run in a cloud container builds a fresh payload itself.
@@ -298,6 +299,7 @@ Learned on [ai-config#6442](https://github.com/Morrison-Lab/ai-config/pull/6442)
   A space-separated list failed with "unrecognized arguments".
 - The checker credits only a comment that begins `Annotation dispositions for head <sha7>:`.
   A comment that opened with other words, and listed the same items, was not credited.
+  A credited comment also needs a `Should fail CI: <answer>` line ([`fully-clean`](../shared/workflow/fully-clean.md)).
 - Two probes of the wrong Ollama route did not show that Ollama Cloud was unreachable.
   `https://ollama.com/api/tags` (the apex host) answered a proxy CONNECT 403, and a `GET https://api.ollama.com/api/tags` was denied once by the classifier.
   Neither is the documented review route, which is a `POST` to `https://api.ollama.com/api/chat` ([`delegate-to-opencode`](../skills/delegate-to-opencode/SKILL.md), "Ollama Cloud").

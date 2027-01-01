@@ -1058,6 +1058,13 @@ jobs:
       - name: List Do/Don't pairs that render as part of the list above (advisory)
         # ai-config#4282. Always exits 0: the corpus held 53 on 2026-12-25.
         run: python3 scripts/check-merged-lists.py
+      - name: Fail on a merged Do/Don't pair that this branch adds or edits
+        # ai-config#7932. The listing above passes, so a new pair went unread.
+        # Needs history to diff, so it fetches the base.
+        run: |
+          git fetch --quiet --unshallow origin || true
+          bash scripts/fetch-ci-base.sh "${{ github.base_ref || github.event.repository.default_branch }}"
+          python3 scripts/check-merged-lists.py --base-ref FETCH_HEAD
       - name: Run check-merged-lists tests
         run: python3 scripts/test_check_merged_lists.py
       - name: Check bare repo#N references on added prose lines (advisory)

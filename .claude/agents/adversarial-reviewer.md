@@ -1893,7 +1893,7 @@ See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defa
 ## Do bullet placed after a Don't
 
 Flag a new Do/Don't pair that only a blank line separates from a bullet list above it, since the two render as one list.
-`python3 scripts/check-merged-lists.py <file>...` names each one ([ai-config#4282](https://github.com/Morrison-Lab/ai-config/issues/4282)).
+`python3 scripts/check-merged-lists.py --base-ref origin/main` names each one that the branch adds or edits, and CI runs it ([ai-config#7932](https://github.com/Morrison-Lab/ai-config/issues/7932)).
 
 Flag a new `- **Do:**` bullet that comes after a `- **Don't:**` bullet in the same block.
 The usual cause is a rule appended at the end of an existing list.

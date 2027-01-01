@@ -94,9 +94,10 @@ CONDITIONAL = re.compile(r"^(?:if|once(?!\s+(?:again|more))|when|unless)\b",
 # The name in _SELF stays case-sensitive, as OWN_SUBJECT's comment says.
 OPENING_CLAIM = re.compile(
     r"(?m)^\W*(?:(?i:claimed(?:\s+(?:this|it)(?:\s+(?:one|issue))?)?)"
-    r"(?=\W*$|\s*[:.,;\u2013\u2014-](?!\s*(?:\d|nobody\b|no[ -]one\b))|\s+for\b"
+    r"(?=\W*$|\s*[:.,;\u2013\u2014-](?!\s*(?:\d|nobody\b|no[ -]one\b))|\s+(?:for|from)\b"
+    r"|\s+(?:in|on)\b(?!\s+(?:[#\d]|error\b))"
     r"|(?i:\b[^.!?\n]*\bworking on (?:this|it)\b))"
-    r"|(?i:I['\u2019]ll claim|I will claim|claiming)\b(?!\W*(?i:(?:that|to|credit|an?\s+\d+|was|is|would)\b"
+    r"|(?i:I['\u2019]ll claim|I will claim|claiming)\b(?!\W*(?i:(?:that|to|credit|was|is|would)\b|an?\s+\d+(?:%|x\b)"
     r"|(?:this|it)(?:\s+(?:one|issue))?\s+(?:is|was|has|does|would|will|works|means)\b))"
     r"|(?:(?:" + _SELF + r")\s+)?(?i:(?:(?:still|now)\s+)?"
     r"(?:working on|taking|starting on|picking up|grabbing)\s+"
@@ -105,7 +106,10 @@ OPENING_CLAIM = re.compile(
     r"|\s+(?:in|on(?!\s+(?:is|was|would|will|may|could|should)\b)|from|for(?!\s+granted)"
     r"|with|together\s+with|next)\b)))")
 FIRST_SENTENCE = re.compile(r"[^.!?\n]*")
-RELEASES_MINE = re.compile(r"\b(?<!not )releas(?:ed|ing) my claim\b", re.I)
+# The author's own release in that sentence, and not "the unclaimed part".
+RELEASES_IT = re.compile(
+    r"(?:[,;:\u2013\u2014-]|\band|\bbut)\s*(?:(?:now|then|so)\s+)?(?:I(?:['\u2019]m| am)\s+)?"
+    r"(?:releas(?:ed|ing)|unclaiming)\s+(?:my claim|this|it)\b", re.I)
 # A release must be the person's own: "I'm releasing this", "unclaiming".
 # Read through claiming_sentences, so a question or a negated release ("I'm
 # not unclaiming this") releases nothing.
@@ -183,10 +187,11 @@ def is_opening_claim(body):
 
     A release in the opening sentence ("Claimed in error; releasing my claim") wins.
     """
-    if not OPENING_CLAIM.match(body or ""):
+    # `own_words` leaves a blank line where it drops a quoted one.
+    body = (body or "").lstrip()
+    if not OPENING_CLAIM.match(body):
         return bool(is_claim_text(body))
-    first = FIRST_SENTENCE.match(body).group()
-    return not (is_release(first) or RELEASES_MINE.search(first))
+    return not RELEASES_IT.search(FIRST_SENTENCE.match(body).group())
 
 
 def is_person_claim(body):

@@ -67,9 +67,11 @@ def _body(options, cwd, command):
 
 
 def api_comment_posts(command, cwd):
-    """[(argv, (owner, repo), HERE or None, number, body or None)] per comment posted.
+    """[(argv, target, number, body)] per comment that COMMAND posts.
 
-    The repository is None when a variable names it."""
+    The target is (owner, repo), HERE, or None when a variable names it. The
+    body is None when the command does not show it.
+    """
     if not HINT.search(command):
         return []
     found = []

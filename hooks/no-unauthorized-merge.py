@@ -4333,38 +4333,75 @@ def _drop_citations(text: str) -> str:
     return re.sub(r"[ \t]*" + _CITE_MARK, "", t)
 
 
+# A code span that stands for itself while links are unwrapped, and one that
+# touches another code span or an attribute block (`{=html}`, `{.r}`).
+_CODE_MARK = re.compile(r"(\x00c\d+\x00)")
+_TOUCHING_CODE = re.compile(r"\x00c\d+\x00(?=\x00c|\{)")
+
+
+def _unwrap_links_over_code(pieces: list, open_math: bool) -> list:
+    """`pieces`, [(is_prose, text), ...] of one line, with every link-shaped
+    inline link unwrapped, also one whose text holds a code span, as in
+    `[`ridge()`](#exm-ridge)` (ai-config#7979).
+
+    Such a link stays as written when unwrapping it would make a code span
+    touch another one or an attribute block, which can change what the code
+    renders as, or when a `$` is unpaired between code spans (`open_math`),
+    since then math may run through the code span."""
+    alone = [(prose, _unwrap_links(text) if prose else text) for prose, text in pieces]
+    if open_math or all(prose for prose, _ in pieces):
+        return alone
+    joined = "".join(text if prose else f"\x00c{i}\x00" for i, (prose, text) in enumerate(pieces))
+    unwrapped = _unwrap_links(joined)
+    if len(_TOUCHING_CODE.findall(unwrapped)) > len(_TOUCHING_CODE.findall(joined)):
+        return alone
+    return [(False, pieces[int(part[2:-1])][1]) if _CODE_MARK.fullmatch(part) else (True, part)
+            for part in _CODE_MARK.split(unwrapped)]
+
+
 def visible_text(line: str, drop_citations: bool = False) -> str:
     """A changed line's reader-visible text (ai-config#6063): outside code spans
     and `$` math, one-line HTML comments dropped, link-shaped inline links
-    unwrapped to their text and runs of whitespace collapsed. Leading
+    unwrapped to their text, which may hold code spans and math, and runs of
+    whitespace collapsed. A line holding a NUL, the character that marks the
+    held-out spans, is returned as written. Leading
     indentation is kept exactly, and trailing whitespace dropped, except that
     two or more trailing spaces (a Markdown hard break) leave a marker. With
     `drop_citations`, citations and cross-references outside code spans and
     math are dropped too (ai-config#6916); the line's head position must still
     be checked against fenced code, where `@` starts a decorator or a macro."""
+    if "\x00" in line:
+        return line
     body = line.lstrip()
     lead = line[:len(line) - len(body)]
-    parts = []
+    # Each `$` math span becomes a placeholder before links are unwrapped,
+    # so a link whose text holds math (`[mean of $Y$](#def-x)`) unwraps,
+    # while a bracket inside math is never read as a link (ai-config#6228).
+    maths = []
+    pieces = []
+    open_math = False
     for prose, seg in _split_code_spans(body):
-        if not prose:
-            parts.append(seg)
-            continue
-        # Each `$` math span becomes a placeholder before links are unwrapped,
-        # so a link whose text holds math (`[mean of $Y$](#def-x)`) unwraps,
-        # while a bracket inside math is never read as a link (ai-config#6228).
-        maths = []
-        masked = []
-        for prose2, piece in _split_math(seg):
-            if prose2:
-                masked.append(piece)
-            else:
-                masked.append(f"\x00{len(maths)}\x00")
-                maths.append(piece)
-        text = _unwrap_links(strip_comments("".join(masked)))
-        if drop_citations:
-            text = _drop_citations(text)
-        text = re.sub(r"\s+", " ", text)
-        parts.append(re.sub(r"\x00(\d+)\x00", lambda m: maths[int(m.group(1))], text))
+        if prose:
+            masked = []
+            split = _split_math(seg)
+            # An even count means that a `$` with no partner ended the split.
+            open_math = open_math or len(split) % 2 == 0
+            for prose2, piece in split:
+                if prose2:
+                    masked.append(piece)
+                else:
+                    masked.append(f"\x00{len(maths)}\x00")
+                    maths.append(piece)
+            seg = strip_comments("".join(masked))
+        pieces.append((prose, seg))
+    parts = []
+    for prose, text in _unwrap_links_over_code(pieces, open_math):
+        if prose:
+            if drop_citations:
+                text = _drop_citations(text)
+            text = re.sub(r"\s+", " ", text)
+            text = re.sub(r"\x00(\d+)\x00", lambda m: maths[int(m.group(1))], text)
+        parts.append(text)
     hard_break = "  <hard break>" if line.endswith("  ") and line.strip() else ""
     return (lead + "".join(parts)).rstrip() + hard_break
 

@@ -3821,6 +3821,42 @@ _link_case("a link around math that also changes the math is not infra", "BLOCK"
 _link_case("a link-shaped span inside math is compared as written", "BLOCK",
            [r"the set $\{x\}$ here."],
            [r"the set $[x](#def-x)$ here."])
+# A link whose text holds a code span unwraps too (ai-config#7979, from lds#4518).
+_link_case("links around code spans are infra", "allow",
+           ["- Both tabs reuse `natural_basis()`, `natural_penalty()` and `penalized_fit()` from the earlier examples,"],
+           ["- Both tabs reuse [`natural_basis()`](#exm-natural-spline), "
+            "[`natural_penalty()`](#exm-smoothing-spline) and "
+            "[`penalized_fit()`](#exm-smoothing-spline) from the earlier examples,"])
+_link_case("a link around words, code and math, removed, is infra", "allow",
+           ["See [the `s()` term of $f$](gam.qmd#exm-gam) here."],
+           ["See the `s()` term of $f$ here."])
+_link_case("a repointed link around a code span is infra", "allow",
+           ["Run [`lm()`](#exm-old)."], ["Run [`lm()`](#exm-new)."])
+_link_case("a link around a code span added beside a citation is infra", "allow",
+           ["Run `lm()` to fit it."], ["Run [`lm()`](#exm-lm) to fit it [@james2021islr]."])
+_link_case("a link around a code span that also changes the code is not infra", "BLOCK",
+           ["Run `lm()` here."], ["Run [`glm()`](#exm-lm) here."])
+_link_case("a link around a code span that also adds words is not infra", "BLOCK",
+           ["Run `lm()` here."], ["Run [the `lm()` function](#exm-lm) here."])
+_link_case("code marks dropped inside a new link are not infra", "BLOCK",
+           ["Run `lm()` here."], ["Run [lm()](#exm-lm) here."])
+_link_case("a link whose target is a code span is compared as written", "BLOCK",
+           ["Run `lm()` here."], ["Run [`lm()`](`x.qmd`) here."])
+_link_case("a link around a code span inside a longer code span is compared as written", "BLOCK",
+           ["Write ``a `b` c`` here."], ["Write ``a [`b`](#def-b) c`` here."])
+_link_case("a link removed in front of an attribute block is not infra", "BLOCK",
+           ["Here [`<b>`](#def-b){=html} ends."], ["Here `<b>`{=html} ends."])
+_link_case("a link that splits one code span into two is not infra", "BLOCK",
+           ["Here `a``b` ends."], ["Here `a`[`b`](#def-b) ends."])
+_link_case("a link-shaped span in math that holds backticks is not infra", "BLOCK",
+           ["So $y `x` z$ holds."], ["So $y [`x`](#def-x) z$ holds."])
+# Pandoc reads `$y ... $` as math here, so the brackets are not a link.
+_link_case("a bracket before math that runs over a code span is not a link", "BLOCK",
+           ["So $y `x` z$ holds."], ["So [$y `x` z](#def-x)$ holds."])
+_link_case("a link around a code span inside fenced code is not infra", "BLOCK",
+           ["f `x`"], ["f [`x`](#def-x)"], file_text=_CODE, start=5)
+_link_case("a NUL cannot stand in for a held-out span", "BLOCK",
+           ["Run `lm()` and \x00c1\x00."], ["Run `lm()` and `lm()`."])
 # A labeled equation on one line closes on that line (shaped on itds#262).
 _LABELED = "---\ntitle: x\n---\n" + r"$$\entropyf{X} \le \log k,$$ {#eq-bound}" + "\n\n" + "prose\n" * 6
 _link_case("a repointed link below a one-line labeled equation is infra", "allow",

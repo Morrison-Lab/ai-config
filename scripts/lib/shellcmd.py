@@ -427,7 +427,7 @@ def _heredoc_free(command, marked=False):
     leaves `<<` flush against the newline that the caller then rewrites to `;`.
     `shlex` with `punctuation_chars=True` emits that run as the SINGLE token
     `<<;`, whose character set is not a subset of `_SHELL_OPS` (which has no
-    `<`), so the separator is swallowed and the following command is absorbed
+    `<`), so the separator was swallowed and the following command is absorbed
     into the previous one's argv:
 
         git commit -F - <<'EOF'      ->  [['git','commit','-F','-',
@@ -435,7 +435,9 @@ def _heredoc_free(command, marked=False):
         EOF
         git push
 
-    Two commands read as one. Adding `<` to `_SHELL_OPS` is the wrong repair:
+    Two commands read as one. `_comment_free` now keeps those two operators
+    apart as well, for a caller that writes the text in its `for_shlex` form.
+    Adding `<` to `_SHELL_OPS` is the wrong repair:
     it would split `sort x > out` into two commands as well.
 
     THE TERMINATOR IS ANCHORED, and loosely matching it was a false-DENY
@@ -604,6 +606,15 @@ def _escaped_for_shlex(text):
     return re.sub(r'(["\\])', r"\\\1", joined)
 
 
+def _ends_operator(before, ch):
+    """True when CH starts a new operator after the operator character BEFORE.
+
+    That is where a redirection meets a parenthesis or the end of a command,
+    as in `<(`, `)>` and `;<`.
+    """
+    return bool(before) and (before in "<>") != (ch in "<>") and not {before, ch} & set("&|")
+
+
 def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
     """Drop unquoted `#` comments, keeping the newlines that terminate them.
 
@@ -624,6 +635,9 @@ def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
       can show a push that bash does not run, and a guess from a part of the
       command hid real ones.
       A clear expansion is text in its word.
+    - Two unquoted operators such as the `<` and `(` of `<(ls)` get a blank
+      between them. `shlex` joins them into one token, so the splitters saw
+      no subshell open there, or close at the `)>` of `(ls)>f` (ai-config#7995).
 
     With `lift` as well, the commands that bash runs inside such an expansion
     are also written as a subshell before the command that holds them, which
@@ -691,6 +705,7 @@ def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
     mark = 0  # where in `out` the text after the last operator starts
     pattern = False  # whether a `case` pattern follows: nothing is lifted to there
     run = None  # where in `command` the current run of operator characters starts
+    operator = ""  # the character just before this one, when it is an unquoted operator
     i = 0
     n = len(command)
 
@@ -719,6 +734,7 @@ def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
                     start = len(out)
                 mark = len(out)
             run = None
+        before_ch, operator = operator, ""
         joined = RX_CONTINUATION.match(command, i) if for_shlex else None
         if joined:
             out.append(" ")
@@ -776,7 +792,11 @@ def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
                 continue
         if lift and run is None and not (single or double) and ch in _PUNCTUATION:
             run = i
-        out.append(ch)
+        if for_shlex and not (single or double) and ch in _PUNCTUATION:
+            out.append(" " + ch if _ends_operator(before_ch, ch) else ch)
+            operator = ch
+        else:
+            out.append(ch)
         i += 1
     return "".join(out)
 
@@ -819,23 +839,11 @@ def live_text(command, lift=False):
     return _comment_free(command, for_shlex=True, lift=lift)
 
 
-# A redirection, one parenthesis, or a run of other operators, in a token that
-# `shlex` made of operator characters alone: `)>&`, `<(`, `)&&(`.
-_RX_OPERATOR_PART = re.compile(r"""
-    [<>&|]*[<>][<>&|]*   # a redirection, with the & or | of `2>&1`, `&>` and `>|`
-    | [()]               # one parenthesis
-    | [;&|]+             # what ends a command
-""", re.VERBOSE)
-
-
 def tokens_of(text, quoted_newlines=False):
     """The `shlex` tokens of `live_text` output; `None` on a parse error.
 
     Each newline becomes a `;`, also in a quoted word, unless `quoted_newlines`
     keeps those in words, for a caller that reads a word's text.
-
-    A run such as `<(` or `)>` becomes one token per operator, so that each
-    parenthesis of `<(ls)` and `(ls)>f` is an operator token (ai-config#7995).
     """
     try:
         if quoted_newlines:
@@ -848,12 +856,10 @@ def tokens_of(text, quoted_newlines=False):
         # inside a word (`i.sh#v2`, `s#a#b#`, `$#`, `${#A}`) would end the
         # command there and hide everything after it.
         lex.commenters = ""
-        tokens = [token.replace("\n", ";") if set(token) <= _PUNCTUATION else token for token in lex]
+        return [token.replace("\n", ";") if set(token) <= _SHELL_OPS | set("<>\n") else token
+                for token in lex]
     except ValueError:
         return None
-    return [part for token in tokens
-            for part in (_RX_OPERATOR_PART.findall(token) if set(token) <= _PUNCTUATION and set(token) & set("<>")
-                         else [token])]
 
 
 def is_operator_token(token):
@@ -891,6 +897,15 @@ def simple_commands(command, lift=False):
     if with_scope is None:
         return None
     return [argv for _scope, argv in with_scope]
+
+
+# A redirection, one parenthesis, or a run of other operators, in a token that
+# `shlex` made of operator characters alone: `)>&`, `<(`, `)&&(`.
+_RX_OPERATOR_PART = re.compile(r"""
+    [<>&|]*[<>][<>&|]*   # a redirection, with the & or | of `2>&1`, `&>` and `>|`
+    | [()]               # one parenthesis
+    | [;&|]+             # what ends a command
+""", re.VERBOSE)
 
 
 def whole_commands(command):

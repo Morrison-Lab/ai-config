@@ -818,6 +818,26 @@ def export_after_a_timed_if_case(path, bare):
     return 'time -p if true; then true; fi; export ALLOW_FORCE_PUSH=1; git push --force origin HEAD'
 
 
+def command_time_export_case(path, bare):
+    """ai-config#7995: After `command`, `time` is a program."""
+    return 'command time export ALLOW_FORCE_PUSH=1; git push --force origin HEAD'
+
+
+def timed_if_in_a_body_case(path, bare):
+    """ai-config#7995: The inner `fi` does not close the outer `if`."""
+    return 'if false; then time -p if true; then true; fi; export ALLOW_FORCE_PUSH=1; fi; git push --force origin HEAD'
+
+
+def quoted_operators_in_a_subshell_case(path, bare):
+    """ai-config#7995: Quoted operators end no subshell."""
+    return "(echo ')>'; export ALLOW_FORCE_PUSH=1); git push --force origin HEAD"
+
+
+def quoted_operators_before_force_case(path, bare):
+    """ai-config#7995: a quoted `(>` is an option's value, and starts no command."""
+    return "git push -o '(>' --force origin HEAD"
+
+
 def export_after_a_group_case(path, bare):
     """The `}` closes the group, so the export after it holds."""
     return '{ true; }; export ALLOW_FORCE_PUSH=1; git push --force origin HEAD'
@@ -1525,6 +1545,14 @@ SHOULD_DENY = [
      "nor does one in a `time -p if`"),
     ("D7995h", function_if_case,
      "nor does one in a `function f if`"),
+    ("D7995i", command_time_export_case,
+     "nor does one behind `command time`"),
+    ("D7995j", timed_if_in_a_body_case,
+     "nor does one after a `time -p if` inside a block"),
+    ("D7995k", quoted_operators_in_a_subshell_case,
+     "a quoted `)>` leaves the subshell around the export open"),
+    ("D7995l", quoted_operators_before_force_case,
+     "a quoted `(>` before `--force` ends no command"),
     ("D7989e", export_in_an_uncalled_function_case,
      "nor does one in a function body, for a wrapped push"),
     ("D7989f", export_piped_onward_case,
@@ -2006,7 +2034,7 @@ MUTATIONS = {
         # A background `&` has its own clause, `chained_export_before_a_fork`,
         # which refuses D7972f, D7982a and D7982b too.
         {"D1973j", "D1973n", "D7972d", "D7972e", "D7989d", "D7989e", "D7989f",
-         "D7995f", "D7995g", "D7995h"},
+         "D7995f", "D7995g", "D7995h", "D7995j"},
     ),
     "chained_export_before_a_fork": (
         "an `export` that `&&` or `||` joins to what follows does not count "
@@ -2027,17 +2055,27 @@ MUTATIONS = {
     "export_behind_a_program": (
         "an `export` behind a wrapper that starts a program does not count",
         [('if argv[0] != "export" or not runs_builtin:', 'if argv[0] != "export":')],
-        {"D7995d", "D7995e"},
+        {"D7995d", "D7995e", "D7995i"},
     ),
     "export_behind_a_builtin_wrapper": (
-        "`command`, `builtin` and `time` run the `export` in this shell",
-        [('RUNS_BUILTINS = {"builtin", "command", "time"}', "RUNS_BUILTINS = set()")],
+        "`command` and `builtin` run the `export` in this shell",
+        [('RUNS_BUILTINS = {"builtin", "command"}', "RUNS_BUILTINS = set()")],
         {"S7995a"},
+    ),
+    "time_keyword_comes_first": (
+        "`time` runs the `export` in this shell only as the first word",
+        [(' or argv[0] == "time" and len(argv) == len(raw))', ' or argv[0] == "time")')],
+        {"D7995i"},
+    ),
+    "hidden_block_after_a_lead_word": (
+        "`then` can stand before the `time` of a `time -p if`",
+        [("argv[:lead + 1]", "argv[:1]")],
+        {"D7995j"},
     ),
     "hidden_block": (
         "`coproc`, `function` and `time` can stand before an `if`",
         [('BEFORE_BLOCK = {"coproc", "function", "time"}', "BEFORE_BLOCK = set()")],
-        {"D7995f", "D7995g", "D7995h"},
+        {"D7995f", "D7995g", "D7995h", "D7995j"},
     ),
     "export_in_a_brace_group": (
         "an `export` in an open `{ ...; }` group does not count",
@@ -2054,7 +2092,7 @@ MUTATIONS = {
         "a sibling subshell's",
         [("    return any(scope[:len(done)] == done for done in exported)",
           "    return bool(exported)")],
-        {"D1973i", "D1890e", "D7995a"},
+        {"D1973i", "D1890e", "D7995a", "D7995k"},
     ),
     # `_env_split_string`'s wrapper window is NOT declared here, and cannot
     # be: `verdict` puts the real `scripts/lib` on PYTHONPATH so a one-file
@@ -2068,7 +2106,7 @@ MUTATIONS = {
         [("    if region or sep in _EXPORT_CONDITIONAL_SEPS "
           "or after in FORK_SEPS:",
           "    if sep in _EXPORT_CONDITIONAL_SEPS or after in FORK_SEPS:")],
-        {"D1973n", "D7989d", "D7989e", "D7995f", "D7995g", "D7995h"},
+        {"D1973n", "D7989d", "D7989e", "D7995f", "D7995g", "D7995h", "D7995j"},
     ),
     "wrapper_arm_tracks_the_region": (
         "`_override_before_wrapper` counts the region too, rather than "
@@ -2121,7 +2159,7 @@ MUTATIONS = {
          "D7972a", "D7972b", "D7972c", "D7972d", "D7972e", "D7972f", "D7982a", "D7982b",
          "D7989a", "D7989b", "D7989c", "D7989d", "D7989e", "D7989f", "D7989g",
          "D7995a", "D7995b", "D7995c", "D7995d", "D7995e", "D7995f", "D7995g", "D7995h",
-         "D1973m", "D1973n", "D1973o", "D1973p", "D1973q",
+         "D7995i", "D7995j", "D7995k", "D7995l", "D1973m", "D1973n", "D1973o", "D1973p", "D1973q",
          "D1890a", "D1890b", "D1890c", "D1890d", "D1890e"},
     ),
     "force_ignores_lease": (
@@ -2490,7 +2528,7 @@ MUTATIONS = {
         # by the same parentheses tracking, so losing the scope lets it reach
         # a push outside the subshell.
         {"S21", "S22", "S39", "D1973i", "D1890e", "S7982a", "S7982b",
-         "D7995a"},
+         "D7995a", "D7995k"},
     ),
     "subshells_have_identities": (
         "a subshell is identified, not merely counted, so a `cd` in one does "

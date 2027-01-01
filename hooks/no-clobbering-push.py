@@ -363,8 +363,9 @@ BLOCK_CLOSE = {"fi", "done", "esac"}
 # Words that can stand before a block's opening word: `coproc if`, `time -p if`,
 # `function f if` (ai-config#7995).
 BEFORE_BLOCK = {"coproc", "function", "time"}
-# The wrappers that run a shell builtin in the current shell.
-RUNS_BUILTINS = {"builtin", "command", "time"}
+# The wrappers that run a shell builtin in the current shell. `time` does so only
+# as the first word, where it is a keyword.
+RUNS_BUILTINS = {"builtin", "command"}
 
 # The operator BEFORE a `cd` that means the pushing shell may never take its
 # effect: `||` runs its right side only when the left one failed, and `|` makes
@@ -1152,7 +1153,7 @@ def evaluate(command, base_cwd=None, deny_only=False,
             region += 1
         elif head and head[0] in BLOCK_CLOSE:
             region = max(region - 1, 0)
-        elif _hides_block(argv):
+        elif _hides_block(argv, lead):
             region += 1
         if head and head[0] in CD_WORDS:
             if region or sep in BRANCH_SEPS or after in FORK_SEPS:
@@ -1393,7 +1394,7 @@ def _commands_with_override(command):
             region += 1
         elif head and head[0] in BLOCK_CLOSE:
             region = max(region - 1, 0)
-        elif _hides_block(raw):
+        elif _hides_block(raw, lead):
             region += 1
         braces = _brace_depth(raw, braces)
         _record_export(exported, scope, raw, sep, after, region + braces, forks_later)
@@ -1449,13 +1450,16 @@ def _scope_exported(scope, exported):
 _EXPORT_CONDITIONAL_SEPS = {"&&", "||", "|"}
 
 
-def _hides_block(argv):
+def _hides_block(argv, lead):
     """True when ARGV may open a block behind a word such as `coproc`.
 
-    Any later word of `BLOCK_OPEN` counts, so `time ls for` leaves a block open.
-    That costs a refused override.
+    LEAD is how many words stand before the command, such as `then` or `!`.
+    One word may come between, such as the name in `function f if`. So
+    `time make select` leaves a block open too, which costs a refused override,
+    and a warning when a `cd` and a push follow.
     """
-    return argv[0] in BEFORE_BLOCK and not BLOCK_OPEN.isdisjoint(argv[1:])
+    at = next((i for i, word in enumerate(argv[:lead + 1]) if word in BEFORE_BLOCK), None)
+    return at is not None and not BLOCK_OPEN.isdisjoint(argv[at + 1:at + 3])
 
 
 def _brace_depth(argv, depth):
@@ -1519,7 +1523,8 @@ def _record_export(exported, scope, raw, sep, after, region=0, forks_later=False
     """
     argv, runs_builtin = list(raw), True
     while argv and os.path.basename(argv[0]) in COMMAND_WRAPPERS:
-        runs_builtin = runs_builtin and argv[0] in RUNS_BUILTINS
+        runs_builtin = runs_builtin and (
+            argv[0] in RUNS_BUILTINS or argv[0] == "time" and len(argv) == len(raw))
         argv = argv[1:]
     if not argv:
         return

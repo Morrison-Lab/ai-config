@@ -88,7 +88,9 @@ as nothing, since either can be answered by running the call.
 Merge recognition reuses `_gh_merge` and push recognition reuses `_events`,
 `_push_before_merge` and `MCP_PUSH_TOOLS` from
 `warn-merge-without-fully-clean.py`, so the two merge warnings cannot disagree
-about what a merge or a push is. The sibling's strict `check && merge` chain
+about what a merge or a push is. A merge or a push that bash runs inside a
+quoted `"$(...)"` or backticks counts (ai-config#7982). A review there clears
+nothing, because the command that holds it hides its exit code. The sibling's strict `check && merge` chain
 discharge is deliberately NOT reused: passing the fully-clean instrument says
 nothing about who reviewed.
 
@@ -344,10 +346,14 @@ def own_harnesses(path="", recs=None):
     return frozenset({"claude"})
 
 
+def _argvs_as_written(sib, command, lift=False):
+    """Each command's argv; with LIFT, those inside `"$(...)"` and backticks too."""
+    for line in sib.shell_c_expansions(command, lift=lift):
+        yield from sib.simple_commands(line, lift=lift) or []
+
+
 def _argvs(sib, command):
-    for line in sib.shell_c_expansions(command):
-        for argv in sib.simple_commands(line) or []:
-            yield sib.strip_env(argv)[1]
+    return (sib.strip_env(argv)[1] for argv in _argvs_as_written(sib, command, lift=True))
 
 
 def _peel_wrappers(rest):
@@ -563,7 +569,8 @@ def _shell_events(sib, command, clis):
     `piece` numbers the expansion the event came from: 0 for the command
     itself, then each nested `bash -c` operand. Events within one piece are
     in text order; events in different pieces are not ordered at all, since
-    the expansions are listed outer-first rather than in execution order.
+    the expansions are listed outer-first rather than in execution order. A
+    push inside `"$(...)"` or backticks is in a piece of its own, None.
     """
     events = []
     for piece, line in enumerate(sib.shell_c_expansions(command)):
@@ -579,6 +586,10 @@ def _shell_events(sib, command, clis):
             if (_review_route(sib.strip_env(argv)[1], clis)
                     or _review_route(raw, clis)):
                 events.append(("review", piece))
+    subcommands = [sib.git_subcommand(a) for a in _argvs_as_written(sib, command, lift=True)]
+    pushes = sum(bool(found and found[0] == "push") for found in subcommands)
+    if pushes > sum(kind == "push" for kind, _p in events):
+        events.append(("push", None))
     return events
 
 
@@ -597,10 +608,12 @@ def _fresh(events):
     return all(p == last_piece and i < last_i for i, p in pushes)
 
 
-def _route_calls(sib, command, clis):
-    """(routes attempted, names presence-probed) in *command*, any order."""
+def _route_calls(sib, command, clis, lift=False):
+    """(routes attempted, names presence-probed) in *command*, any order.
+
+    With LIFT, a call inside `"$(...)"` or backticks is read too."""
     attempts, probes = set(), []
-    argvs = [a for ln in sib.shell_c_expansions(command) for a in sib.simple_commands(ln) or []]
+    argvs = list(_argvs_as_written(sib, command, lift))
     for argv in argvs:
         raw = list(argv)
         while raw and ENV_ASSIGNMENT.match(raw[0]):
@@ -731,7 +744,7 @@ def _is_completion_notice(rec):
 
 def _runs_review(sib, command, scripts, clis):
     """True when *command* runs a reviewer, directly or through a script in *scripts*."""
-    if any(kind == "review" for kind, _p in _shell_events(sib, command, clis)):
+    if _route_calls(sib, command, clis, lift=True)[0]:
         return True
     return any(os.path.basename(path) in command and RX_SCRIPT_REVIEW.search(text)
                for path, text in scripts.items())

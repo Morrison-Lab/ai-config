@@ -132,7 +132,8 @@ repos/o/r/pulls/N/merge`; `curl -X PUT .../repos/o/r/pulls/N/merge`; and a
 `gh api graphql` call naming `mergePullRequest`, which cannot be tied to a
 PR and is denied outright (use `gh pr merge`). Command position comes from
 `scripts/lib/shellcmd.py`, so an echoed, grepped or heredoc-quoted merge is
-inert.
+inert, and one that bash runs inside `"$(...)"` or backticks is not
+(ai-config#7982).
 
 LIMITS
 ------
@@ -751,8 +752,8 @@ def merge_targets(tool, tool_input):
     if command is None:
         return []
     out = []
-    for line in shell_c_expansions(command):
-        for argv in simple_commands(line) or []:
+    for line in shell_c_expansions(command, lift=True):
+        for argv in simple_commands(line, lift=True) or []:
             hit = _argv_merge(strip_env(argv)[1])
             if hit:
                 out.append(hit)

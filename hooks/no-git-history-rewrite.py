@@ -7,11 +7,13 @@ deletes the `origin` remote. CC Safety Net v2.7.12, the base guard, passes
 both (ai-config#5477, part of #5317).
 
 DENIES `git filter-branch`, `git filter-repo` and the `git-filter-repo`
-program, directly, under a wrapper such as `sudo`, or inside `sh -c`.
+program, directly, under a wrapper such as `sudo`, inside `sh -c`, or inside
+`"$(...)"` or backticks, quoted or not.
 
 ALLOWS the forms that rewrite nothing (`--help`, `-h`, `--version`, and
 filter-repo's `--analyze` and `--dry-run`), and any command that starts with
-`ALLOW_HISTORY_REWRITE=1`, which the reply must justify.
+`ALLOW_HISTORY_REWRITE=1`, which the reply must justify. It goes before the
+`git` itself, so inside the quotes of a `sh -c` or the parentheses of a `$(...)`.
 
 NOT READ, by choice: a rewrite hidden behind a git alias, a shell variable or
 a script file. Fails open on input it cannot parse.
@@ -74,8 +76,8 @@ def _rewriter(argv):
 
 def _hit(command):
     """The first history-rewriting command in COMMAND, or None."""
-    for line in shell_c_expansions(command):
-        for argv in simple_commands(line) or []:
+    for line in shell_c_expansions(command, lift=True):
+        for argv in simple_commands(line, lift=True) or []:
             name = _rewriter(argv)
             if name:
                 return name

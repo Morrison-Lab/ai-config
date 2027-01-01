@@ -376,6 +376,21 @@ def main():
           run(MERGE, [step("bash -c 'codex exec review' && git push origin b")])[0])
     check("warns when the push and review sit in different expansions",
           run(MERGE, [step("bash -c 'git push origin b' && codex exec review")])[0])
+    # ai-config#7982: bash runs what a quoted `$(...)` holds, before its holder.
+    check("denies a merge in a quoted substitution", run('out="$(' + MERGE + ')"', [])[0])
+    check("denies a merge in backticks", run("out=`" + MERGE + "`", [])[0])
+    check("silent on a merge named in a single-quoted substitution",
+          not run("echo '$(" + MERGE + ")'", [])[0])
+    check("denies after a failed review that a quoted substitution hides",
+          run(MERGE, [step('out="$(codex exec review 2>&1)"; echo "$out"', "ERROR: usage limit")])[0])
+    check("credits a review whose prompt comes from a quoted substitution",
+          not run(MERGE, [step('codex exec "$(cat prompt.md)"')])[0])
+    check("denies when the review's own words push",
+          run(MERGE, [step('codex exec "$(git push origin b)"')])[0])
+    check("warns when a push in a quoted substitution follows the review",
+          run(MERGE, [CODEX, step('out="$(git push origin b 2>&1)"')])[0])
+    check("warns when the merge's own words push first",
+          run(MERGE + ' --body "$(git push origin b)"', [CODEX])[0])
     check("warns when a subcommand only printed its help",
           run(MERGE, [step("codex exec --help")])[0])
     check("warns on a PowerShell-keyed merge that pushes first",

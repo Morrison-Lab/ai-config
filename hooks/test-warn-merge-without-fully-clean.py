@@ -241,6 +241,22 @@ def main():
           P2("bash -c 'git push origin b' && " + INSTR))
     check("silent when one command in nested bash -c pushes then runs",
           not P2("bash -c 'git push origin b && " + INSTR + "'"))
+    # ai-config#7982: bash runs what a quoted `$(...)` holds, before its holder.
+    check("silent: a run in a quoted substitution is credited",
+          not P2('out="$(' + INSTR + ')"; echo "$out"'))
+    check("warns: a push in a quoted substitution after the run stales it",
+          P2(INSTR + ' && out="$(git push origin b 2>&1)"'))
+    check("warns: a run named in a single-quoted substitution is text",
+          P2("echo '$(" + INSTR + ")'"))
+    check("warns: a merge in a quoted substitution", run('out="$(' + MERGE + ')"', [])[0])
+    check("warns: a merge in backticks", run("out=`" + MERGE + "`", [])[0])
+    check("silent: a harmless quoted substitution", not run('echo "$(gh pr view 12)"', [])[0])
+    check("silent: the strict chain with a harmless substitution in the merge",
+          not run(INSTR + " && " + MERGE + ' --body "$(cat b.md)"', [])[0])
+    check("warns: the strict chain with a second merge in a substitution",
+          run(INSTR + " && " + MERGE + ' --body "$(gh pr merge 13)"', [])[0])
+    check("warns: the strict chain with a push in a substitution",
+          run(INSTR + " && " + MERGE + ' --body "$(git push origin b)"', [])[0])
 
     # --- round 3 -----------------------------------------------------------
     IC = "python3 scripts/check-pr-fully-clean.py "

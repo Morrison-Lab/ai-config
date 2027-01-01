@@ -33,6 +33,13 @@ class HookList(unittest.TestCase):
         self.assertEqual(read_hook_list(self.hooks_json),
                          {"_comment": "hooks.json", "hooks": {"Stop": stop, "PreToolUse": [*together, own]}})
 
+    def test_the_started_hooks_keep_the_place_of_the_runner_entry(self):
+        before, after = group("before.sh"), group("after.sh")
+        self.write("hooks.json", {"UserPromptSubmit": [before, group("_run_all.py"), after]})
+        self.write("run-all.json", {"UserPromptSubmit": [group("a.py")]})
+        self.assertEqual(read_hook_list(self.hooks_json)["hooks"],
+                         {"UserPromptSubmit": [before, group("a.py"), after]})
+
     def test_hooks_that_no_entry_starts_are_not_listed(self):
         self.write("hooks.json", {"Stop": [group("s.py")]})
         self.write("run-all.json", {"Stop": [group("never.py")]})

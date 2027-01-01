@@ -19,9 +19,9 @@ A claude.ai project thread keeps no transcript, so there the hook reads the
 thread's own record of its calls (ai-config#6772). That record starts again at
 each message, event or timer that opens a turn, so a number read before it has
 to be read once more. With neither file, and for a subagent of such a thread,
-whose reads are not recorded, the call passes with a notice (ai-config#6755). Fails open on parse
-trouble. `ALLOW_GUESSED_PR_SUBSCRIPTION=1` in the environment
-overrides.
+whose reads are not recorded, the call passes with a notice (ai-config#6755).
+Fails open on parse trouble. `ALLOW_GUESSED_PR_SUBSCRIPTION=1` in the
+environment overrides.
 """
 import json
 import os

@@ -149,5 +149,5 @@ def evidence_path(payload: dict) -> str | None:
     path = str(payload.get("transcript_path") or "")
     if transcript_readable(path):
         return path
-    ledger = ledger_path(payload)
+    ledger = ledger_path(payload) if is_project_session() else ""
     return ledger if ledger and os.path.exists(ledger) else None

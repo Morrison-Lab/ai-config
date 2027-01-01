@@ -56,7 +56,7 @@ def run(entries, number, tool=SUBSCRIBE, env=None, raw=None, in_thread=False, **
                 fh.write("".join(json.dumps(e) + "\n" for e in entries))
         env = {"AI_CONFIG_LEDGER_DIR": tmp if in_thread else os.path.join(tmp, "none"), **(env or {})}
         if in_thread:
-            env["CLAUDE_CODE_PROJECTS_SESSION"] = "1"
+            env.setdefault("CLAUDE_CODE_PROJECTS_SESSION", "1")
         payload = {"tool_name": tool, "transcript_path": "" if in_thread else path, "session_id": "t",
                    "tool_input": {"owner": "o", "repo": "r", "pullNumber": number}, **fields}
         p = subprocess.run([sys.executable, HOOK], input=raw or json.dumps(payload), capture_output=True,
@@ -83,6 +83,8 @@ def main():
         ("a subagent, whose reads are not recorded, gets a notice",
          run(batch, 5455, in_thread=True, agent_id="a1"), "notice"),
         ("a project thread with no record gets a notice", run(None, 5455, in_thread=True), "notice"),
+        ("a record is not read outside a project thread",
+         run(batch, 5455, in_thread=True, env={"CLAUDE_CODE_PROJECTS_SESSION": "0"}), "notice"),
     ]
     failed = 0
     for name, got, want in checks:

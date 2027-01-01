@@ -162,24 +162,11 @@ check("words in another order are not found",
 check("a longer word is no match", shellcmd.words_in_order("git push-all pre-push", "git", "push"), False)
 check("unbalanced quote is a parse error",
       shellcmd.simple_commands('git commit -m "unclosed'), None)
-# The heredoc pre-pass and the newline rewrite both run on RAW TEXT, ahead of
-# `shlex`, so neither knows the quoting rules. Both limits are documented in
-# the module docstring and both fail toward `None` or toward a mangled
-# ARGUMENT rather than toward a wrong command boundary. Pinned so a later
-# quote-aware rewrite is a visible change rather than a silent one.
-# The SYMPTOM here changed when `_heredoc_free` stopped discarding the rest of
-# the opener's line, and this case exists to make that visible rather than
-# silent. It used to swallow the closing quote too, so `shlex` raised and the
-# result was `None`; now the quote survives, the argument parses, and what is
-# lost is the text after the unterminated pseudo-heredoc. The DIRECTION is
-# unchanged and is the property that matters: both spellings fail OPEN, and
-# the hook allows this call either way. Re-pinned rather than restored,
-# because restoring it would mean re-introducing the bypass that dropping the
-# opener's line caused for a REAL heredoc.
-check("a `<<` inside a quoted argument still fails open, now as a mangled "
-      "argument rather than a parse error",
+check("a `<<` inside a quoted argument opens no heredoc",
       shellcmd.simple_commands("git commit -m 'fix a << b'\nb=1\ngit push"),
-      [["git", "commit", "-m", "fix a  << "]])
+      [["git", "commit", "-m", "fix a << b"], ["b=1"], ["git", "push"]])
+# The newline rewrite runs on RAW TEXT, ahead of `shlex`, so it does not know the
+# quoting rules. The module docstring states that limit.
 check("a newline inside a quoted argument arrives in the token as a semicolon",
       shellcmd.simple_commands("git commit -m 'line1\nline2'"),
       [["git", "commit", "-m", "line1;line2"]])
@@ -264,8 +251,7 @@ check("mutation: without heredoc blanking the body's push is a command",
                                 "", HEREDOC_CASE) or []),
       True)
 check("mutation: keeping the terminator's newline reintroduces `;;`",
-      ";;" in (_mutant_tokens('        if command.startswith("\\n", pos):\n'
-                              "            pos += 1\n", "",
+      ";;" in (_mutant_tokens("min(hit.end() + 1, len(command))", "hit.end()",
                               HEREDOC_CASE) or []),
       True)
 # A CRLF terminator closes its heredoc (ai-config#5371).
@@ -297,6 +283,39 @@ for _cmd in (r"git commit -m 'fix <<'\''EOF'\'' x' && git push",
           subs(_cmd), ["commit", "push"])
 check("a quoted `<<` does not open a heredoc that hides a later push",
       subs("git commit -m 'a << b' && git push -o 'c'\nls"), ["commit", "push"])
+
+# Which `<<` opens a heredoc depends on the quoting around it (ai-config#7314).
+# In each text only the last line's push runs, which `bash` confirms.
+BODY = "\nit's \"one\ngit commit\nEOF"
+for _text in (
+        "x 'a <<EOF'", 'x "a\nb << c\nd"', "x $'a\\' <<EOF'", 'x "\\" <<EOF"',
+        "x $((1<<2))", 'x "$((1<<2))"', "(( y = ((1+2)*3) << 1 ))", "(( y = 1 +\n 1<<2 ))", "((x)# don't\nx <<EOF" + BODY + "\n# don't\n)", "x # it's <<EOF",
+        "x `true # it's <<EOF`", "x ${y:-'<<EOF'}", 'x ${y:-"a}b <<EOF"}', "x ${y:-a #b} '<<EOF'", 'x "${y:-<<EOF}"', "x ${y:-<<EOF}",
+        "x $(echo a)#b '<<EOF'", "x <<<EOF", "[[ a =~ ^(a|b)$ ]] && x '<<EOF'",
+        "x <<EOF # it's <<A" + BODY, 'x <<EOF "two\nlines"' + BODY, "x <<EOF \\\n  y" + BODY,
+        'x -m "$(cat <<\'EOF\'' + BODY + '\n)"', 'x "`cat <<EOF' + BODY + '\n`"',
+        'x "$( (x); cat <<EOF' + BODY + '\n)"', "x <(cat <<EOF" + BODY + "\n)", "x ${#y} $# <<EOF" + BODY, "x \\' <<EOF" + BODY,
+        "case a in a) x <<EOF" + BODY + "\n;; esac",
+        # Where a word starts, and so whether a `#` opens a comment there.
+        *(_word + "# don't\nx <<EOF" + BODY + "\n# don't"
+          for _word in ("x\n", "x;", "(x)", "((y=1))", "x \\\n", "f()\n{ x; }\n")),
+        *(_word + "#1 <<EOF\nsay <<X" + BODY
+          for _word in ("x a\\ ", "x `echo`", "x $(echo)", "x $((1))", "x <(echo)", "x ''", "x a\\\n")),
+        "x `# it's`; x $(# it's\n) <<EOF" + BODY,
+        "(# don't\nx <<EOF" + BODY + "\n# don't\n)",
+        "case a in a)# don't\nx;; esac; x <<EOF" + BODY + "\n# don't",
+        # A `$` that opens no `$'...'`.
+        "x \\$'a\\' <<EOF" + BODY + "\n# don't", "x $$'a\\' <<EOF" + BODY + "\n# don't"):
+    check(f"the push after {_text!r} is the only git command", subs(_text + "\ngit push"), ["push"])
+    check(f"{_text!r} is read without the fallback", shellcmd._live_heredocs(_text) is not None, True)
+check("a long run of open brackets is not read as arithmetic", shellcmd._arithmetic_end("(" * 11 + ")" * 11, 0), None)
+check("a `case` in a quoted `$(...)` is left to the fallback",
+      subs('x "$(case a in a) cat <<EOF' + BODY + '\n;; esac)"\ngit push'), ["push"])
+check("an opener line that holds a quoted newline is given from its last physical line",
+      list(shellcmd._heredocs_by_line('x "a\nb" <<E && y "c\nd"\nbody\nE\nz <<F')), [('b" <<E && y "c\nd"', ["body\n"])])
+for _quote in "'\"":
+    check(f"text with an open {_quote} is read with every `<<` as a heredoc",
+          shellcmd._heredoc_free(f"cat <<A {_quote}b <<C\nx\nA\nC\nls"), f"cat  <<  {_quote}b  << \nls")
 
 # A comment inside backticks ends at the closing backtick (ai-config#6334).
 check("a push after a backtick comment is seen",

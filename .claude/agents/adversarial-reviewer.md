@@ -69,7 +69,7 @@ Otherwise:
      `hooks/no-unexplained-removal-in-pr.py` checks only that the body names a deleted file, id or public function, never that the claim is true ([`prefer-optionality-over-removal`](../../shared/principles/prefer-optionality-over-removal.md#in-review)).
    - Another open PR that makes the same change: list the repository's open PRs and compare titles and files.
      `hooks/warn-overlapping-open-pr.py` names one that shares most of the files, but only when an agent opens the PR, and it cannot tell a duplicate from a second edit of the same pages ([`pr-on-claim`](../../shared/workflow/pr-on-claim.md)).
-     `hooks/no-second-pr-for-issue.py` denies a second PR that closes the same issue, but it does not see a closing line added later, a PR opened by a script or from a fork, or a PR that only says "Part of".
+     `hooks/no-second-pr-for-issue.py` denies a second PR that closes the same issue, and a claim on that issue, but it does not see a closing line added later, a PR opened by a script or from a fork, or a PR that only says "Part of".
      When the body names another PR for the same issue, check that it says how the two fit together.
    - A new algorithmic check (hook, `scripts/check-*.py`, gha workflow) added without a writer instruction and a reviewer instruction for the defect it catches, or one whose instruction only restates the check's name;
      `scripts/check-check-has-instructions.py` sees added files only, so read the diff for the rest ([`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md)).

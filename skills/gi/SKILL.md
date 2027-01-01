@@ -158,7 +158,7 @@ gh api --paginate repos/<owner>/<repo>/issues/<N>/timeline \
 
 If an open PR already exists for the issue:
 - **Don't open a competing PR.** The issue is already being worked.
-  `hooks/no-second-pr-for-issue.py` denies one that closes the same issue, unless its body names the open PR.
+  `hooks/no-second-pr-for-issue.py` denies one that closes the same issue, and a claim on that issue, unless the text names the open PR.
 - Skip it and grab the next unblocked issue instead.
 - Or, if the existing PR is stalled/abandoned and it passes
   `memories/reviewing-prs.md`'s scope test (opened by or assigned to the

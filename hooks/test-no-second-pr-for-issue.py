@@ -33,6 +33,7 @@ def table(body, ref="other", source="o/r"):
          "head": {"ref": ref, "repo": source and {"full_name": source}}}]}
 
 
+CLAIM = "gh api repos/o/r/issues/13/comments -f body='{}'"
 API = "gh api repos/o/r/pulls -f title=T -f head=mine -f base=main -f body='{}'"
 OPEN = table("Closes #13")
 
@@ -80,6 +81,39 @@ CASES = [
     ("a read that fails", API.format("Closes #13"), {}, False),
     ("a command that opens no PR", "gh api repos/o/r/pulls", OPEN, False),
     ("a comment", "gh api repos/o/r/issues/7/comments -f body='Closes #13'", OPEN, False),
+    # Claims (ai-config#7945).
+    ("a claim on the issue", CLAIM.format("Claimed: working on this now."), OPEN, True),
+    ("a claim in claim-pr's words", CLAIM.format(
+        "Claude Code CLI (local session) is working on this. Please hold off until I am done."), OPEN, True),
+    ("a bold claim with a method", "ALLOW_X=1 " + CLAIM.format("**Claiming** this.") + " -X POST", OPEN, True),
+    ("a claim after another command", "echo x && " + CLAIM.format("Claimed."), OPEN, True),
+    ("a claim by gh issue comment", "gh issue comment 13 -R o/r -b 'Claimed.'", OPEN, True),
+    ("a claim with the repository first", "gh issue comment -R o/r 13 -b 'Claimed.'", OPEN, True),
+    ("a claim by address", "gh issue comment https://github.com/o/r/issues/13 -b 'Claimed.'", OPEN, True),
+    ("a claim in a checkout", "gh issue comment 13 -b 'Claimed.'", OPEN, True),
+    ("a claim that names the PR", CLAIM.format("Claimed: working on this, to finish #14."), OPEN, False),
+    ("a claim on another issue",
+     "gh api repos/o/r/issues/7/comments -f body='Claimed: working on this now.'", OPEN, False),
+    ("a claim that no open PR meets", CLAIM.format("Claimed."), table("Part of #13"), False),
+    ("a comment that claims nothing", CLAIM.format("Releasing my claim."), OPEN, False),
+    ("a claim with a dash", CLAIM.format("Claimed - working on this now."), OPEN, True),
+    ("a claim that names its session", CLAIM.format("Claimed by session x; working on it."), OPEN, True),
+    ("a repository joined to its flag", "gh issue comment 13 --repo=o/r -b 'Claimed.'", OPEN, True),
+    ("another repository joined to its flag", "gh issue comment 13 --repo=a/b -b 'Claimed.'", OPEN, False),
+    ("another repository joined to -R", "gh issue comment 13 -Ra/b -b 'Claimed.'", OPEN, False),
+    ("another repository in GH_REPO", "GH_REPO=a/b gh issue comment 13 -b 'Claimed.'", OPEN, False),
+    ("another folder", "cd ../b && gh issue comment 13 -b 'Claimed.'", OPEN, False),
+    ("a comment about a claimed result", CLAIM.format("Claimed savings do not hold up."), OPEN, False),
+    ("a joined flag before the number", "gh issue comment --repo=o/r 13 -b 'Claimed.'", OPEN, True),
+    ("a claim whose text says cd", "gh issue comment 13 -b 'Claimed.\n\nSession worktree: /w/no-cd-x'", OPEN, True),
+    ("a number that is the body", "gh issue comment -R o/r -b 'Claimed.' --body 13 7", OPEN, False),
+    ("a claimed fix that fails", CLAIM.format("Claimed fix is not working on Windows."), OPEN, False),
+    ("a claimed fix", CLAIM.format("Claiming this is fixed is premature: the test fails."), OPEN, False),
+    ("a claimed figure", CLAIM.format("Claimed: 40% faster. Measured: 5%."), OPEN, False),
+    ("a quoted claim", CLAIM.format("> Claimed: working on this now."), OPEN, False),
+    ("a claim on one issue beside a comment on another", "gh api repos/o/r/issues/7/comments "
+     "-f body='Claimed.' && " + CLAIM.format("See the log."), OPEN, False),
+    ("a read of the comments", "gh api repos/o/r/issues/13/comments --jq length", OPEN, False),
 ]
 
 
@@ -106,8 +140,13 @@ def main():
         body = os.path.join(tmp, "body.md")
         with open(body, "w", encoding="utf-8") as fh:
             fh.write("Closes #13\n")
+        claim = os.path.join(tmp, "claim.md")
+        with open(claim, "w", encoding="utf-8") as fh:
+            fh.write("Claimed: working on this now.\n")
         cases = CASES + [("a body file", f"gh api repos/o/r/pulls -f title=T -f head=mine "
-                          f"-f base=main -F body=@{sh_path(body)}", OPEN, True)]
+                          f"-f base=main -F body=@{sh_path(body)}", OPEN, True),
+                         ("a claim in a file", "gh api repos/o/r/issues/13/comments "
+                          f"-F body=@{sh_path(claim)}", OPEN, True)]
         results = [(name, run(tmp, answers, "Bash", {"command": command})[0]
                     .get("permissionDecision") == "deny", want)
                    for name, command, answers, want in cases]
@@ -116,7 +155,13 @@ def main():
         out, _ = run(tmp, OPEN, "mcp__github__create_pull_request", mcp)
         text = out.get("permissionDecisionReason", "")
         _, unread = run(tmp, {}, "mcp__github__create_pull_request", mcp)
+        said, _ = run(tmp, OPEN, "mcp__github__add_issue_comment",
+                      {"owner": "o", "repo": "r", "issue_number": 13, "body": "Claimed."})
+        told = said.get("permissionDecisionReason", "")
         results += [
+            ("a claim by the MCP tool", said.get("permissionDecision") == "deny", True),
+            ("its message names the PR, and says what to do about a claim",
+             "pull/14 closes o/r#13" in told and "name it by number in the claim" in told, True),
             ("the MCP tool", out.get("permissionDecision") == "deny", True),
             ("the message names the PR, the issue and the title",
              "https://github.com/o/r/pull/14 closes o/r#13: Fix the grader" in text, True),

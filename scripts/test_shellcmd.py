@@ -233,11 +233,22 @@ for _text in (
         "x <<EOF # it's <<A" + BODY, 'x <<EOF "two\nlines"' + BODY, "x <<EOF \\\n  y" + BODY,
         'x -m "$(cat <<\'EOF\'' + BODY + '\n)"', 'x "`cat <<EOF' + BODY + '\n`"',
         'x "$( (x); cat <<EOF' + BODY + '\n)"', "x <(cat <<EOF" + BODY + "\n)", "x ${#y} $# <<EOF" + BODY, "x \\' <<EOF" + BODY,
-        "case a in a) x <<EOF" + BODY + "\n;; esac"):
+        "case a in a) x <<EOF" + BODY + "\n;; esac",
+        # Where a word starts, and so whether a `#` opens a comment there.
+        *(_word + "# don't\nx <<EOF" + BODY + "\n# don't"
+          for _word in ("x\n", "x;", "(x)", "((y=1))", "x \\\n", "f()\n{ x; }\n")),
+        *(_word + "#1 <<EOF\nsay <<X" + BODY
+          for _word in ("x a\\ ", "x `echo`", "x $(echo)", "x $((1))", "x <(echo)", "x ''", "x a\\\n")),
+        "x `# it's`; x $(# it's\n) <<EOF" + BODY,
+        "(# don't\nx <<EOF" + BODY + "\n# don't\n)",
+        # A `$` that opens no `$'...'`.
+        "x \\$'a\\' <<EOF" + BODY + "\n# don't", "x $$'a\\' <<EOF" + BODY + "\n# don't"):
     check(f"the push after {_text!r} is the only git command", subs(_text + "\ngit push"), ["push"])
     check(f"{_text!r} is read without the fallback", shellcmd._live_heredocs(_text) is not None, True)
 check("a `case` in a quoted `$(...)` is left to the fallback",
       subs('x "$(case a in a) cat <<EOF' + BODY + '\n;; esac)"\ngit push'), ["push"])
+check("an opener line that holds a quoted newline is given from its last physical line",
+      list(shellcmd._heredocs_by_line('x "a\nb" <<E && y "c\nd"\nbody\nE\nz <<F')), [('b" <<E && y "c\nd"', ["body\n"])])
 for _quote in "'\"":
     check(f"text with an open {_quote} is read with every `<<` as a heredoc",
           shellcmd._heredoc_free(f"cat <<A {_quote}b <<C\nx\nA\nC\nls"), f"cat  <<  {_quote}b  << \nls")

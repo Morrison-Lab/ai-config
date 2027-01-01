@@ -51,11 +51,12 @@ State what that costs here rather than letting the argv-split argument imply
 otherwise -- this docstring is the contract ai-config#3178 migrates the copies
 onto, two of which can refuse.
 
-  * A `<<` in quotes, in a comment or in one-line arithmetic opens no heredoc
-    (ai-config#7314). But `_live_heredocs` is no full parser: when a quote or a
-    bracket stays open, as in arithmetic over several lines, EVERY `<<` is taken
-    for a heredoc, and what follows it up to its delimiter is blanked. The same
-    is true of `let y=1<<2`, which bash reads as a heredoc too. Inside a `case`
+  * A `<<` in quotes, in a comment or in arithmetic opens no heredoc
+    (ai-config#7314). But `_live_heredocs` is no full parser. It takes `((...))`
+    for arithmetic only on one line, with parentheses at most one deep inside,
+    and it reads `let y=1<<2` as a heredoc, as bash does. When a quote or a
+    bracket stays open, EVERY `<<` is taken for a heredoc. What follows such a
+    `<<`, up to its delimiter, is blanked. Inside a `case`
     in a quoted `$(...)`, a quoted `<<` can still be taken for a live one. A hook
     that searches with `RX_HEREDOC_OPEN` itself has no quote state at all.
 
@@ -150,8 +151,9 @@ import shlex
 # The pattern has no quote state, so a search with it also finds a `<<` inside a
 # message; `_heredocs` leaves those out. Widening the pattern to every delimiter
 # spelling (`E"O"F`, `'E O'`) let it eat the quote that ends the message in
-# `-m 'fix <<'\''EOF'\'' x' && git push`, which hid the push. So those spellings stay misread, and `heredoc_delimiter` only
-# reinterprets what the pattern already matches (ai-config#3321).
+# `-m 'fix <<'\''EOF'\'' x' && git push`, which hid the push. So those spellings
+# stay misread, and `heredoc_delimiter` only reinterprets what the pattern
+# already matches (ai-config#3321).
 #
 # Group 4 is any carriage return directly after the word. Bash does not treat CR
 # as a blank, so in a command with CRLF line endings the delimiter IS `EOF\r`
@@ -260,55 +262,72 @@ def _live_heredocs(command):
     A `<<` opens no heredoc in quotes, in a comment or in `((...))`. A `$(...)`
     or a backtick substitution inside double quotes starts unquoted text again,
     as in `-m "$(cat <<EOF`. `nest` holds what is open, innermost last: `"`, a
-    backtick, `(`, or `{` for `${`.
+    backtick, `{` for `${`, `(` for a subshell, or `$(` for a `(` inside a word,
+    whose `)` does not end the word. A `#` starts a comment only at `word_start`.
 
     The `)` of a `case` pattern inside `$(...)` is read as closing it.
     """
     found, openers, nest = [], [], []
-    i, n = 0, len(command)
+    i, n, word_start = 0, len(command), 0
     while i < n:
         plain = _RX_PLAIN.match(command, i)
         if plain:
             i = plain.end()
+            if command[i - 1] in " \t;&|":
+                word_start = i
             continue
         ch, inner = command[i], nest[-1] if nest else ""
         if ch == "\\":
+            if word_start == i and command.startswith("\n", i + 1):
+                word_start = i + 2
             i += 2
             continue
         if ch == "\n" and openers and inner != '"':
             spans, end = _bodies(command, openers, i + 1)
             found.append((openers, i, spans, end))
-            openers, i = [], end
+            openers, i, word_start = [], end, end
             continue
         arithmetic = _RX_ARITHMETIC.match(command, i) if inner != '"' or ch == "$" else None
         if arithmetic:
             i = arithmetic.end()
+            if ch == "(":
+                word_start = i
             continue
         if ch == '"' or ch == "`":
             if inner == ch:
                 nest.pop()
             else:
                 nest.append(ch)
+                word_start = i + 1
+        elif command.startswith("$$", i):
+            i += 1
         elif command.startswith("${", i):
             nest.append("{")
             i += 1
         elif command.startswith("$(", i):
-            nest.append("(")
+            nest.append("$(")
             i += 1
+            word_start = i + 1
         elif ch == "}" and inner == "{":
             nest.pop()
         elif inner == '"':
             pass
+        elif ansi_c := RX_ANSI_C_STRING.match(command, i):
+            i = ansi_c.end()
+            continue
         elif ch == "'":
-            ansi_c = RX_ANSI_C_STRING.match(command, i - 1) if i else None
-            i = ansi_c.end() - 1 if ansi_c else command.find("'", i + 1)
+            i = command.find("'", i + 1)
             if i == -1:
                 return None
         elif ch == "(":
-            nest.append("(")
-        elif ch == ")" and inner == "(":
-            nest.pop()
-        elif ch == "#" and inner != "{" and (i == 0 or command[i - 1] in " \t\r\n;&|(`"):
+            nest.append("$(" if i and command[i - 1] in "<>=?*+@!" else "(")
+            word_start = i + 1
+        elif ch == ")" and inner in ("(", "$("):
+            if nest.pop() == "(":
+                word_start = i + 1
+        elif ch == "\n":
+            word_start = i + 1
+        elif ch == "#" and inner != "{" and i == word_start:
             i = (RX_TICK_COMMENT_END if "`" in nest else RX_COMMENT_END).match(command, i).end()
             continue
         elif ch == "<" and inner != "{":
@@ -1394,11 +1413,9 @@ def _pipelines(command):
 
 def _heredocs_by_line(command):
     """`(opening line, [body, ...])` for each line that opens a heredoc."""
-    pos = 0
-    for openers, line_end, spans, after in _heredocs(command):
-        line_start = max(command.rfind("\n", 0, openers[0].start()) + 1, pos)
-        pos = after
+    for openers, line_end, spans, _ in _heredocs(command):
         if spans:
+            line_start = command.rfind("\n", 0, openers[0].start()) + 1
             yield command[line_start:line_end], [command[start:end] for start, end in spans]
 
 

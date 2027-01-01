@@ -32,7 +32,8 @@ SOURCE_SUFFIXES = (".qmd", ".rmd")
 _ID = "(?:" + "|".join(XREF_PREFIXES) + r")-[\w:.-]*\w"
 _ATTRIBUTE_ID_RE = re.compile(r"\{(?:[^{}]*?\s)?#(" + _ID + ")")
 # A link in math, such as \href{https://a.org/b.html#def-x}{text}, defines no id.
-_HREF_RE = re.compile(r"\\href\{[^{}]*\}(?:\{[^{}]*\})?")
+# Its text may hold one more level of braces, as in \href{...}{\text{definition}}.
+_HREF_RE = re.compile(r"\\href\{[^{}]*\}(?:\{(?:[^{}]|\{[^{}]*\})*\})?")
 _ALIASES_RE = re.compile(r"\{[^{}]*?\baliases=[\"']([^\"']*)[\"']")
 _CHUNK_LABEL_RE = re.compile(r"^\s*(?:#\||%%\||//\|)\s*(?:lst-)?label:\s*[\"']?(" + _ID + ")")
 _CITATION_RE = re.compile(r"(?:(?<![\w@.\\/])@|\]\([\w./-]*#)(" + _ID + ")")

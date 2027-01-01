@@ -489,8 +489,11 @@ def _split_commands(cmd):
     if shell_tokens is None:
         return None
     toks = shell_tokens(cmd)
-    if toks is None:
-        return None                       # unbalanced quotes, etc.
+    return None if toks is None else split_tokens(toks)   # None: unbalanced quotes, etc.
+
+
+def split_tokens(toks):
+    """`_split_commands` for a token stream the caller has read itself."""
     cmds, cur, ops = [], [], []
     for t in toks:
         if is_operator_token(t):          # a control-operator run (||, |, ;, &)

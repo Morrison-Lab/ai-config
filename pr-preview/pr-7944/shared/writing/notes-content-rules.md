@@ -135,6 +135,7 @@ Before you open the pull request, ask these of each definition you added or edit
    and does it state the [symbol's most direct, literal meaning](https://morrison-lab.github.io/psw/chapters/defining-terms.html#define-a-symbol-by-its-literal-meaning) rather than a formula derived from it?
    Read each rule there, not only the one that a comment or a question named.
 5. If you added the definition or changed what it requires, did you compare it with Wikipedia and a reference text, does a remark explain each difference you kept, and does the pull request description record the comparison ([`informal-definitions`](informal-definitions.md#compare-each-definition-with-published-ones-and-record-the-comparison))?
+   If you only reworded the definition, does the description have its `same meaning` line?
 
 - **Do:** fix each "no" before the pull request opens, unless an exemption that you report covers it.
 - **Don't:** answer a "no" with an exemption comment that only the source shows.

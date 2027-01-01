@@ -211,6 +211,14 @@ except Exception:  # pragma: no cover - only where the shared library is absent
     strip_code = None
 
 try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+
+try:
     from tool_names import posted_text  # ai-config#5075
 except ImportError as _exc:  # broken install: read text blocks only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
@@ -538,19 +546,11 @@ def tool_uses(transcript_path):
     if not transcript_path or not os.path.exists(transcript_path):
         return None
     try:
-        with open(transcript_path, "r", encoding="utf-8", errors="replace") as fh:
-            for line in fh:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    rec = json.loads(line)
-                except Exception:
-                    continue
-                if _tool_uses is None:
-                    return None
-                for name, payload in _tool_uses(rec):
-                    out.append((name, payload))
+        for rec in transcript_records(transcript_path):
+            if _tool_uses is None:
+                return None
+            for name, payload in _tool_uses(rec):
+                out.append((name, payload))
     except Exception:
         return None
     return out
@@ -594,30 +594,22 @@ def last_assistant_text(transcript_path):
     if not transcript_path or not os.path.exists(transcript_path):
         return text
     try:
-        with open(transcript_path, "r", encoding="utf-8", errors="replace") as fh:
-            for line in fh:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    rec = json.loads(line)
-                except Exception:
-                    continue
-                role = rec.get("type") or rec.get("role")
-                blocks = (rec.get("message") or {}).get("content") or rec.get("content") or []
-                if isinstance(blocks, list):
-                    for b in blocks:
-                        posted = posted_text(b) if role == "assistant" else None
-                        if posted is not None:
-                            if posted.strip() or not posts:  # an empty post hides nothing
-                                text = posted
-                            posts = True
-                        elif (not posts and isinstance(b, dict) and b.get("type") == "text"
-                                and role == "assistant" and (b.get("text") or "").strip()):
-                            text = b["text"]
-                elif (isinstance(blocks, str) and role == "assistant"
-                        and blocks.strip() and not posts):
-                    text = blocks
+        for rec in transcript_records(transcript_path):
+            role = rec.get("type") or rec.get("role")
+            blocks = (rec.get("message") or {}).get("content") or rec.get("content") or []
+            if isinstance(blocks, list):
+                for b in blocks:
+                    posted = posted_text(b) if role == "assistant" else None
+                    if posted is not None:
+                        if posted.strip() or not posts:  # an empty post hides nothing
+                            text = posted
+                        posts = True
+                    elif (not posts and isinstance(b, dict) and b.get("type") == "text"
+                            and role == "assistant" and (b.get("text") or "").strip()):
+                        text = b["text"]
+            elif (isinstance(blocks, str) and role == "assistant"
+                    and blocks.strip() and not posts):
+                text = blocks
     except Exception:
         return ""
     return text

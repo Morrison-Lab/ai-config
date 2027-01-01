@@ -151,6 +151,13 @@ except Exception as _exc:  # broken install; fail open and say so
           f"({_exc}); not evaluating", file=sys.stderr)
     git_subcommand = simple_commands = None
     COMMAND_WRAPPERS = SHELL_KEYWORDS = frozenset()
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 
 def is_commit(command):
@@ -498,71 +505,63 @@ def scan(path):
     # Map a tool_use id to its command, so a tool_result can be attributed.
     cmd_by_id = {}
 
-    with open(path, "r", encoding="utf-8", errors="replace") as fh:
-        for i, line in enumerate(fh):
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                rec = json.loads(line)
-            except Exception:
-                continue
-            msg = rec.get("message")
-            if not isinstance(msg, dict):
-                continue
-            content = msg.get("content")
-            if not isinstance(content, list):
-                continue
+    for i, rec in enumerate(transcript_records(path)):
+        msg = rec.get("message")
+        if not isinstance(msg, dict):
+            continue
+        content = msg.get("content")
+        if not isinstance(content, list):
+            continue
 
-            for block in content:
-                if not isinstance(block, dict):
+        for block in content:
+            if not isinstance(block, dict):
+                continue
+            btype = block.get("type")
+
+            if btype == "tool_use":
+                cmd = _command(block)
+                if not cmd:
                     continue
-                btype = block.get("type")
+                cmd_by_id[block.get("id")] = cmd
+                # A commit CLOSES the window. Whatever was pending was
+                # that commit's problem and was warned about then, so it
+                # must not re-warn on the next one -- otherwise a single
+                # traceback follows the session for every later commit.
+                # Substring prefilter before the shlex parse. `is_commit`
+                # requires the literal word, so this cannot change the
+                # answer -- and it is what keeps a long session's repeated
+                # full-transcript walk off this hook's 10s timeout, since
+                # `simple_commands` dominated that cost at roughly 70%.
+                if "commit" in cmd and is_commit(cmd):
+                    # Recorded, not cleared: the window only closes if
+                    # the commit SUCCEEDS. A commit rejected by a
+                    # pre-commit hook or a lint gate leaves the partial
+                    # patch just as unresolved as before, and the retry
+                    # is exactly where this guard is worth most (F3).
+                    commit_pending_id = block.get("id")
 
-                if btype == "tool_use":
-                    cmd = _command(block)
-                    if not cmd:
-                        continue
-                    cmd_by_id[block.get("id")] = cmd
-                    # A commit CLOSES the window. Whatever was pending was
-                    # that commit's problem and was warned about then, so it
-                    # must not re-warn on the next one -- otherwise a single
-                    # traceback follows the session for every later commit.
-                    # Substring prefilter before the shlex parse. `is_commit`
-                    # requires the literal word, so this cannot change the
-                    # answer -- and it is what keeps a long session's repeated
-                    # full-transcript walk off this hook's 10s timeout, since
-                    # `simple_commands` dominated that cost at roughly 70%.
-                    if "commit" in cmd and is_commit(cmd):
-                        # Recorded, not cleared: the window only closes if
-                        # the commit SUCCEEDS. A commit rejected by a
-                        # pre-commit hook or a lint gate leaves the partial
-                        # patch just as unresolved as before, and the retry
-                        # is exactly where this guard is worth most (F3).
-                        commit_pending_id = block.get("id")
-
-                elif btype == "tool_result":
-                    out = _text(block)
-                    cmd = cmd_by_id.get(block.get("tool_use_id"), "")
-                    if not cmd:
-                        continue
-                    if block.get("tool_use_id") == commit_pending_id:
-                        commit_pending_id = None
-                        if not _failed(block, out):
-                            # A commit that landed closes the window.
-                            pending = []
-                        continue
-                    raised = TRACEBACK in out
-                    if (raised or pending) and writes(cmd):
-                        # A later writing command that completed cleanly: treat
-                        # each partial patch it covers as re-applied. Weak by
-                        # design -- see the module docstring's M4. One that
-                        # raised takes the place of what it covers.
-                        if pending:
-                            got = _writing_paths(cmd)
-                            pending = [p for p in pending if not _covers(got, p[2])]
-                        if raised:
-                            pending.append((cmd, i, _paths(cmd)))
+            elif btype == "tool_result":
+                out = _text(block)
+                cmd = cmd_by_id.get(block.get("tool_use_id"), "")
+                if not cmd:
+                    continue
+                if block.get("tool_use_id") == commit_pending_id:
+                    commit_pending_id = None
+                    if not _failed(block, out):
+                        # A commit that landed closes the window.
+                        pending = []
+                    continue
+                raised = TRACEBACK in out
+                if (raised or pending) and writes(cmd):
+                    # A later writing command that completed cleanly: treat
+                    # each partial patch it covers as re-applied. Weak by
+                    # design -- see the module docstring's M4. One that
+                    # raised takes the place of what it covers.
+                    if pending:
+                        got = _writing_paths(cmd)
+                        pending = [p for p in pending if not _covers(got, p[2])]
+                    if raised:
+                        pending.append((cmd, i, _paths(cmd)))
 
     # Whatever is still pending at end-of-transcript belongs to the commit
     # now being attempted, which has not been recorded yet.

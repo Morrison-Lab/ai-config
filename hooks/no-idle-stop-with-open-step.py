@@ -57,6 +57,13 @@ _LIB = os.path.join(
     os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 try:
     from agent_notice import stop_notice
@@ -135,13 +142,7 @@ def open_steps(checklist):
 
 def scan(path):
     """(open steps of the latest checklist, whether a wake or a wait covers the stop)."""
-    entries = []
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                entries.append(json.loads(line))
-            except ValueError:
-                continue
+    entries = list(transcript_records(path))
     turn_start = max((i for i, e in enumerate(entries) if is_prompt(e)), default=0)
     uses = []      # (index, id, name, input, timestamp)
     errors = {}    # tool_use id -> is_error

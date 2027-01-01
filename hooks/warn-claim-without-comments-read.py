@@ -159,6 +159,13 @@ _LIB = os.path.join(os.path.dirname(HERE), "scripts", "lib")
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+try:
     from sibling import load_sibling
 except ImportError as _exc:
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/sibling.py "
@@ -603,20 +610,13 @@ def transcript_has_comments_read(transcript_path, number):
     if _tool_uses is None or _payload_commands is None:
         return True
     try:
-        with open(transcript_path, encoding="utf-8", errors="replace") as fh:
-            for line in fh:
-                if not line.strip():
-                    continue
-                try:
-                    entry = json.loads(line)
-                except ValueError:
-                    continue
-                for name, payload in _tool_uses(entry):
-                    if mcp_reads_comments(name, payload, number):
+        for entry in transcript_records(transcript_path):
+            for name, payload in _tool_uses(entry):
+                if mcp_reads_comments(name, payload, number):
+                    return True
+                for text in _payload_commands(payload):
+                    if command_reads_comments(text, number):
                         return True
-                    for text in _payload_commands(payload):
-                        if command_reads_comments(text, number):
-                            return True
     except OSError:
         return True
     return False

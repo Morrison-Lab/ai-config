@@ -110,6 +110,18 @@ import os
 import re
 import sys
 
+_LIB = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+
 # ---------------------------------------------------------------------------
 # Command-position relocation verbs.
 #
@@ -466,13 +478,6 @@ def find_risky_move(command):
 
 def _tool_uses(entry):
     """Yield (name, payload_dict) for each tool_use in a transcript entry."""
-    # A transcript line can be valid JSON and not an object. Without this
-    # guard one such line raised out of the whole scan, `main`'s blanket
-    # handler swallowed it, and every later media check went unseen -- a
-    # silent wrong answer rather than a loud one (adversarial review of
-    # a331d675, finding 4a).
-    if not isinstance(entry, dict):
-        return
     message = entry.get("message")
     content = (message.get("content") if isinstance(message, dict)
                else entry.get("content"))
@@ -507,18 +512,11 @@ def transcript_has_media_check(transcript_path):
     if not transcript_path or not os.path.isfile(transcript_path):
         return True
     try:
-        with open(transcript_path, encoding="utf-8", errors="replace") as fh:
-            for line in fh:
-                if not line.strip():
-                    continue
-                try:
-                    entry = json.loads(line)
-                except ValueError:
-                    continue
-                for _, payload in _tool_uses(entry):
-                    for key in ("command", "cmd", "CommandLine"):
-                        if command_is_media_check(payload.get(key)):
-                            return True
+        for entry in transcript_records(transcript_path):
+            for _, payload in _tool_uses(entry):
+                for key in ("command", "cmd", "CommandLine"):
+                    if command_is_media_check(payload.get(key)):
+                        return True
     except Exception:
         # Widened from OSError: an unexpected record shape must not decide
         # the obligation either way by raising. Fail open, as documented.

@@ -330,9 +330,9 @@ RX_ANSI_C_STRING = re.compile(r"\$'(?:[^'\\]|\\.)*'", re.DOTALL)
 
 # How deep `_expansion_end` follows one expansion into the next.
 MAX_EXPANSION_DEPTH = 50
-# What may stand between the start of a command and a `case` that opens one.
-RX_COMMAND_START = re.compile(r"(?:^|[\n;&|({`!]|\b(?:if|elif|then|else|while|until|do)\s)[ \t]*\Z")
-RX_CASE_WORD = re.compile(r"(?:case|esac)\b")
+# Text inside `$(...)` after which a `)` or a quote may be no syntax: a `case`
+# statement's patterns, and a heredoc body that `_heredoc_free` left in place.
+RX_UNCLEAR = re.compile(r"(?<![^\s;|&(`])case\s|(?<!<)<<[ \t]*\$?['\"]")
 RX_TICK_STRING = re.compile(r"`(?:[^`\\]|\\.)*`", re.DOTALL)
 
 
@@ -342,20 +342,19 @@ def _expansion_end(text, start, close, in_string=False, depth=0):
     `close` is `)` for `$(...)` or a subshell, `}` for `${...}`, and `"` for a
     double-quoted string. Each holds the others, and each has its own double
     quotes, as in bash: the inner ones of `"$(echo "it's")"` do not end the
-    outer string. A `)` that ends a `case` pattern, or stands in a comment,
-    closes nothing.
+    outer string. A `)` in a comment closes nothing.
 
-    Shells disagree about an apostrophe in a `${...}` that is itself in double
-    quotes (`in_string`): in `"${x:-it's}"` bash pairs it, and `bash --posix`
-    and dash take it as text. The answer there is `None`.
+    The answer is also `None`, rather than a guess, at `RX_UNCLEAR`, and at an
+    apostrophe in a `${...}` that is itself in double quotes (`in_string`): in
+    `"${x:-it's}"` bash pairs it, and `bash --posix` and dash take it as text.
     """
     if depth > MAX_EXPANSION_DEPTH:
         return None
-    i, cases = start, 0
+    i = start
     single_quotes = close != '"' and not in_string
     while i is not None and i < len(text):
         ch = text[i]
-        if ch == close and not (ch == ")" and cases):
+        if ch == close:
             return i + 1
         ansi_c = RX_ANSI_C_STRING.match(text, i) if single_quotes else None
         if ch == "\\":
@@ -380,11 +379,10 @@ def _expansion_end(text, start, close, in_string=False, depth=0):
             i = _expansion_end(text, i + 1, ")", depth=depth + 1)
         elif ch == "#" and (i == start or text[i - 1].isspace() or text[i - 1] in _SHELL_OPS):
             i = RX_COMMENT_END.match(text, i).end()
+        elif RX_UNCLEAR.match(text, i):
+            return None
         else:
-            word = RX_CASE_WORD.match(text, i)
-            if word and RX_COMMAND_START.search(text[max(start, i - 80):i]):
-                cases = cases + 1 if ch == "c" else max(cases - 1, 0)
-            i = word.end() if word else i + 1
+            i += 1
     return None
 
 

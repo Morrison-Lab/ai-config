@@ -98,8 +98,8 @@ for name, expansion in (
         ("a parenthesis in single quotes", """$(echo ')' "it's")"""),
         ("a parenthesis in a $'...' string", r"""$(echo $'\')' "it's")"""),
         ("a subshell", """$( (echo "a b"); echo "it's")"""),
-        ("a case pattern", """$(case x in x) echo "it's";; esac; echo "a b")"""),
-        ("the word case as text", """$(echo case "it's")"""),
+        ("a here-string", """$(grep a <<<"it's")"""),
+        ("a word that ends in case", """$(echo lowercase "it's")"""),
         ("a comment", """$(echo "a" # it's :)\n echo "it's")"""),
         ("an expansion in an expansion", """$(echo $(echo ")") "it's")"""),
         ("an expansion in a string", """$(echo "$(echo "it's )")")"""),
@@ -130,8 +130,10 @@ for name, text, want in (
         ("an apostrophe that a POSIX shell takes as text", """echo "${x:-it's}" && git push && echo 'x}'"b" """, ["push"]),
         ("the same in a nested default", """echo "${x:-${y:-it's}}" && git push && echo 'x}}'"b" """, ["push"]),
         ("a quoted brace in an unquoted default", """echo "$(echo ${y:-${x:-'}'}})" && git push && echo 'a})' "b" """, ["push"]),
-        ("a case after if", """echo "$(if case a in a) true;; esac; then echo "it's"; fi)" && git push""", ["push"]),
-        ("a case after !", """echo "$(! case a in b) echo "it's";; esac)" && git push""", ["push"])):
+        ("the word case before a later esac", """echo "$(echo if case )"; git push; echo "x; esac)" """, ["push"]),
+        ("a case pattern", """echo "$(case x in x) echo a;; esac)" && git push""", ["push"]),
+        ("a case pattern between two apostrophes", """echo "$(case "it's" in x) echo "that's";; esac)" && git push""", ["push"]),
+        ("a heredoc whose delimiter has a blank", """echo "$(cat <<'E O'\nit's\nE O\n)" && git push && echo 'b)' "c" """, ["push"])):
     check(f"{name} hides no push", subs(text), want)
 check("""a quoted `"` in "${...}" stays unreadable""",
       shellcmd.simple_commands("""git commit -m "${x%'"'}" && git push"""), None)

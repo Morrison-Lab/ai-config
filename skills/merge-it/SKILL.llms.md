@@ -17,7 +17,7 @@ An infrastructure PR needs no merge word, and a brief from another Claude that s
 1.  Read the PR fresh, and record its full head SHA and its base branch name.
 2.  Read the base’s branch rules, and stop and report if they require a merge queue (step 2).
 3.  If the PR changes a rendered document, view every page of the render at that head, and post the evidence and an independent referee read on the PR.
-4.  Read every check annotation and warn-only report, fix each true positive, then post `Annotation dispositions for head <sha7>:` on the PR.
+4.  Read every check annotation and warn-only report, fix each true positive, then post `Annotation dispositions for head <sha7>:` on the PR, with a `Should fail CI:` line that names anything CI let pass that should fail it, or says none and why ([`fully-clean`](../../shared/workflow/fully-clean.md)).
 5.  Post on the PR a clean cross-harness verdict for that head, or the step 1.5 waiver with its evidence.
 6.  Run step 2’s base-currency check and record the base tip it prints, and do not merge if it cannot run.
 7.  **Killer item:** run `check-pr-fully-clean.py` alone and unpiped to `FULLY CLEAN on HEAD <sha8>` or the gate refuses, then settle every PR the checker’s `NOTE` names, which the gate does not check.
@@ -26,7 +26,7 @@ An infrastructure PR needs no merge word, and a brief from another Claude that s
 
 ### Item notes
 
-**Item 4.** Post a PR comment beginning `Annotation dispositions for head <sha7>:` that covers every check run’s annotations. Each disposition is fixed or false positive. Fix a true-positive warning, warn-only ones included, before posting that comment, and never defer it to the maintainer ([`fully-clean`](../../shared/workflow/fully-clean.md)). Read the warn-only checks’ PR comments too, such as a slide-overflow report. For an item that stays, post a comment that opens with `Preview reports answered:` and gives the reason. The checker blocks on an unanswered report ([\#7716](https://github.com/Morrison-Lab/ai-config/issues/7716)). A regression the PR newly causes is fixed in this PR or one it stacks on, not filed as a follow-up.
+**Item 4.** Post a PR comment beginning `Annotation dispositions for head <sha7>:` that covers every check run’s annotations. Each disposition is fixed or false positive. That comment also needs a `Should fail CI: <answer>` line ([`fully-clean`](../../shared/workflow/fully-clean.md)). Fix a true-positive warning, warn-only ones included, before posting that comment, and never defer it to the maintainer ([`fully-clean`](../../shared/workflow/fully-clean.md)). Read the warn-only checks’ PR comments too, such as a slide-overflow report. For an item that stays, post a comment that opens with `Preview reports answered:` and gives the reason. The checker blocks on an unanswered report ([\#7716](https://github.com/Morrison-Lab/ai-config/issues/7716)). A regression the PR newly causes is fixed in this PR or one it stacks on, not filed as a follow-up.
 
 **Item 5.** The waiver is the one in step 1.5. It needs every route’s probe result and the waiver note posted on the PR, alongside a clean Claude review and green CI.
 

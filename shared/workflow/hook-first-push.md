@@ -110,6 +110,11 @@ When it cannot run the list, it refuses a tool call, and it lets the turn end.
 - **Do:** run that report before you retire a hook, merge two, or change a refusal to a warning, and give its counts and dates in the pull request.
 - **Don't:** retire a hook only because the report shows it silent: a guard against a rare disaster is silent when all is well.
 
+Each tool call waits for its hooks, so `scripts/check-hook-time.py` fails `validate` when the hooks of `hooks/run-all.json` use too much processor time on a plain Bash call or at the end of a turn ([#5307](https://github.com/Morrison-Lab/ai-config/issues/5307)).
+
+- **Do:** have a hook leave before its costly imports and reads when the call is not one it judges, and run `python3 scripts/check-hook-time.py` after adding a hook.
+- **Don't:** raise a budget in that check to make room for a slow hook.
+
 On Windows, Python reads a piped standard input in the system's ANSI code page, not UTF-8.
 A right double curly quote in a prompt then stops the hook's JSON parse, and the hook fails open ([#5468](https://github.com/Morrison-Lab/ai-config/issues/5468)).
 

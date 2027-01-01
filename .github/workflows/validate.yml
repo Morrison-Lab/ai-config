@@ -584,6 +584,11 @@ jobs:
         run: |
           python3 scripts/check-hook-budget.py
           python3 scripts/test_check_hook_budget.py
+      - name: Check that the hooks on one call stay within their time budget
+        # ai-config#5307: every tool call waits for its hooks.
+        run: |
+          python3 scripts/check-hook-time.py
+          python3 scripts/test_check_hook_time.py
       - name: Check that all scripts/test_*.py test suites are gated
         # ai-config#2540: verify every test suite in scripts/ is gated in CI.
         run: python3 scripts/check-test-suites-covered.py

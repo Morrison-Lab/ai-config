@@ -114,6 +114,15 @@ _LIB = os.path.join(os.path.dirname(HERE), "scripts", "lib")
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: no record is read
+    print(f"no-empty-promise: cannot load scripts/lib/transcript.py ({_exc}); "
+          "no transcript is read", file=sys.stderr)
+
+    def transcript_records(path):
+        return ()
+
 # The shared sibling loader (ai-config#2018). A broken install that lacks it
 # loads no sibling, and the hook runs without it; say so on stderr.
 try:
@@ -700,15 +709,6 @@ def _shell_writes_rule_surface(command, depth=0):
     return any(_argv_writes_rule_surface(argv, depth) for argv in argvs)
 
 
-def records(path):
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                yield json.loads(line)
-            except Exception:
-                continue
-
-
 def own_words(text):
     """TEXT without code, blockquotes and quoted words."""
     return QUOTED_RX.sub(" ", visible_prose(text))
@@ -743,7 +743,7 @@ def scan(path):
     pending = {"durable": set(), "scheduled": set(), "monitored": set()}
     failed = set()
 
-    for m in records(path):
+    for m in transcript_records(path):
         kind = m.get("type")
         blocks = (m.get("message") or {}).get("content") or []
 

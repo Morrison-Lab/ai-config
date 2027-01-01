@@ -191,6 +191,19 @@ import re
 import sys
 import tempfile
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: no record is read
+    print(f"remind-deserialize-before-binary-claim: cannot load scripts/lib/transcript.py ({_exc}); "
+          "no transcript is read", file=sys.stderr)
+
+    def transcript_records(path):
+        return ()
+
 # Escalation signal. The boxed markers come from CLAUDE.md's chat-output
 # tagging convention -- the categories reserved for "output a user is waiting
 # on", matched by their emoji or their bold label. QUESTION, BLOCKER, and
@@ -287,15 +300,6 @@ def visible_prose(text):
     return TICKED.sub(" ", text)
 
 
-def records(path):
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                yield json.loads(line)
-            except Exception:
-                continue
-
-
 def tool_blob(name, inp):
     """The text of a tool call in which a deserialization could appear.
 
@@ -362,7 +366,7 @@ def scan(path):
     """
     escalated, blobs = [], []
 
-    for i, m in enumerate(records(path)):
+    for i, m in enumerate(transcript_records(path)):
         # A subagent's own turns are not my outgoing message.
         if m.get("isSidechain"):
             continue

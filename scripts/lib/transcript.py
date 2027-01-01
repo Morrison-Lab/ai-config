@@ -1,0 +1,26 @@
+"""The one reader of a session transcript for the hooks (ai-config#5307)."""
+import json
+
+from tool_names import standard_line
+
+
+def transcript_records(path):
+    """Each record of the JSONL transcript at PATH once, with standard GitHub tool names.
+
+    Skips a line that is no JSON object, and a record whose `uuid` was already
+    given, since a compaction can write the earlier lines again (ai-config#4390).
+    Raises OSError when PATH cannot be read.
+    """
+    seen = set()
+    with open(path, encoding="utf-8", errors="ignore") as fh:
+        for line in fh:
+            try:
+                record = json.loads(standard_line(line))
+            except (ValueError, RecursionError):
+                continue
+            uuid = record.get("uuid") if isinstance(record, dict) else None
+            if not isinstance(record, dict) or (isinstance(uuid, str) and uuid in seen):
+                continue
+            if isinstance(uuid, str) and uuid:
+                seen.add(uuid)
+            yield record

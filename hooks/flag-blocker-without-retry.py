@@ -122,6 +122,7 @@ _AGENT_NOTICE_LIB = os.path.join(
 if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
+from transcript import transcript_records  # noqa: E402 -- ai-config#5307
 from sibling import load_sibling  # noqa: E402 -- ai-config#2018
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -380,15 +381,6 @@ def _bash_identity(name, inp):
     return norm, raw
 
 
-def records(path):
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                yield json.loads(line)
-            except Exception:
-                continue
-
-
 def unretried_denials(path):
     """Return [(key, raw_command)] for denials with no later same-shape attempt.
 
@@ -407,7 +399,7 @@ def unretried_denials(path):
     denied = {}     # normalized_key -> [record_index, ...]
     raws = {}       # normalized_key -> first raw command seen
 
-    for i, rec in enumerate(records(path)):
+    for i, rec in enumerate(transcript_records(path)):
         if not isinstance(rec, dict) or rec.get("isSidechain"):
             continue
         blocks = (rec.get("message") or {}).get("content") or rec.get("content")

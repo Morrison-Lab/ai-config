@@ -127,6 +127,15 @@ except Exception as _exc:  # broken install: degrade silently, never block
           file=sys.stderr)
     push = None
 
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: no record is read
+    print(f"warn-partial-validation-before-push: cannot load scripts/lib/transcript.py ({_exc}); "
+          "no transcript is read", file=sys.stderr)
+
+    def transcript_records(path):
+        return ()
+
 DERIVED = "run-local-validation.py"
 
 
@@ -280,15 +289,6 @@ def _pushed_root(command, cwd):
     return push.git(os.path.join(cwd, where), "rev-parse", "--show-toplevel")
 
 
-def records(path):
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                yield json.loads(line)
-            except Exception:
-                continue
-
-
 def _commands(record):
     """Yield every shell command string in one transcript record.
 
@@ -331,7 +331,7 @@ def _commands(record):
 def scan(path):
     """The basenames of the checkers this session ran by hand."""
     checkers = set()
-    for rec in records(path):
+    for rec in transcript_records(path):
         # A subagent's own commands are not this session's validation habit.
         if rec.get("isSidechain"):
             continue

@@ -529,8 +529,8 @@ MUTATIONS = {
         "a turn that hands over a command and then makes one more tool call "
         "ends with a short record, so taking only the LAST assistant message "
         "made the directive invisible",
-        [("    turn = []\n    for entry in _records(transcript_path):",
-          "    turn = []\n    for entry in list(_records(transcript_path))[-1:]:")],
+        [("    turn = []\n    for entry in transcript_records(transcript_path):",
+          "    turn = []\n    for entry in list(transcript_records(transcript_path))[-1:]:")],
         {"W10"},
     ),
     "M17_attachment_list_of_dicts": (

@@ -361,7 +361,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("broken install: require-psw-rules still denies", (rc, '"deny"' in out), (0, True))
 
 # A hook that names a GitHub tool and reads a transcript goes through
-# `standard_lines`, or is listed here with the reason it need not.
+# `standard_lines` or `transcript_records`, or is listed here with the reason it need not.
 OWN_CALL = "compares the name with the call it runs on, which the forwarder standardizes"
 TEXT_ONLY = "names the tool in a message only"
 ELSEWHERE = "reads the transcript through a hook that standardizes it"
@@ -385,7 +385,7 @@ EXEMPT = {
     "warn-unmeasured-capability-claim": OWN_CALL,
 }
 # Not seen: a name put together from parts or imported, and a second, raw read in a
-# hook that also uses `standard_lines`. The reviewer rule covers those.
+# hook that also uses either. The reviewer rule covers those.
 GITHUB_NAME = re.compile(r"mcp__[(?:|\w-]*github")
 
 
@@ -398,10 +398,10 @@ def names_github_tool(tree):
 
 
 def raw_reader(source):
-    """True when a hook's source names a GitHub tool and reads a transcript without `standard_lines`."""
+    """True when a hook's source names a GitHub tool and reads a transcript without a shared reader."""
     tree = ast.parse(source)
     called = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
-    return "transcript" in source and "standard_lines" not in called and names_github_tool(tree)
+    return "transcript" in source and not called & {"standard_lines", "transcript_records"} and names_github_tool(tree)
 
 
 check("the audit sees a raw reader", raw_reader('T = r"^mcp__(?:github|x)__a"\nopen(transcript)'), True)
@@ -412,13 +412,15 @@ check("the audit is not satisfied by a comment",
       raw_reader('T = "mcp__github__a"\nopen(transcript)  # TODO standard_lines(fh)'), True)
 check("the audit passes a standard_lines reader",
       raw_reader('T = "mcp__github__a"\nstandard_lines(open(transcript))'), False)
+check("the audit passes a transcript_records reader",
+      raw_reader('T = "mcp__github__a"\ntranscript_records(transcript)'), False)
 raw = set()
 for file in sorted(os.listdir(HOOKS)):
     if file.endswith(".py") and not file.startswith("test-"):
         with open(os.path.join(HOOKS, file), encoding="utf-8") as fh:
             if raw_reader(fh.read()):
                 raw.add(file[:-3])
-check("every hook that looks for GitHub calls in a transcript uses standard_lines "
+check("every hook that looks for GitHub calls in a transcript uses a shared reader "
       "(shared/workflow/hook-first-push.md), and EXEMPT is current", raw, set(EXEMPT))
 
 if failures:

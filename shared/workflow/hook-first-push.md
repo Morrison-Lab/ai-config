@@ -137,10 +137,13 @@ A GitHub MCP server can be registered under a name other than `github`, and its 
 
 The forwarder does not run for a hook on another tool or event, such as `Bash` or `Stop`, so that hook's transcript still has the other names ([#7004](https://github.com/Morrison-Lab/ai-config/issues/7004)).
 
-- **Do:** read the transcript through `standard_lines` in `scripts/lib/tool_names.py` (`for line in standard_lines(fh):`) in any hook that looks there for a GitHub MCP call, and add the hook to `READERS` in `scripts/test_tool_names.py`.
-- **Do:** read the transcript the same way in any hook that counts, pairs or lists its events.
-  After a compaction the file can repeat its earlier lines under the same `uuid`, and `standard_lines` gives each line once ([#4390](https://github.com/Morrison-Lab/ai-config/issues/4390)).
-- **Do:** when a hook gains an import from `scripts/lib`, keep what it did before when that one file is missing, and say on stderr that the file is missing, as the hooks in `READERS` do.
+- **Do:** read the transcript with `for record in transcript_records(path):` from [`scripts/lib/transcript.py`](../../scripts/lib/transcript.py) in every new hook.
+  After a compaction the file can repeat its earlier lines under the same `uuid`, and `transcript_records` gives each record once ([#4390](https://github.com/Morrison-Lab/ai-config/issues/4390)).
+  `scripts/check-hook-transcript-reading.py` fails `validate` when a hook gains a loop of the one form that the check counts ([#5307](https://github.com/Morrison-Lab/ai-config/issues/5307)).
+  When the import fails, fall back to no records and say so on stderr, as `no-empty-promise.py` does, instead of a second copy of the reader.
+- **Do:** use `standard_lines` in `scripts/lib/tool_names.py` (`for line in standard_lines(fh):`) only where a hook needs the line number or the raw text.
+  Raise its count in the baseline, give that reason in the pull request, and add a hook that looks there for a GitHub MCP call to `READERS` in `scripts/test_tool_names.py`.
+- **Do:** when a hook gains any other import from `scripts/lib`, keep what it did before when that one file is missing, and say on stderr that the file is missing, as the hooks in `READERS` do.
 - **Do:** test that fallback with a fresh import: delete the module from `sys.modules`, block the library, and import again.
   Then run the hook's own reader on a transcript in that state.
   `scripts/test_tool_names.py` has a working example of both.
@@ -148,7 +151,7 @@ The forwarder does not run for a hook on another tool or event, such as `Bash` o
   A reload keeps the module's old names, so the test passes with the fallback missing ([#7031](https://github.com/Morrison-Lab/ai-config/pull/7031)).
 - **Don't:** count a raw transcript line, or keep a hook's own set of seen `uuid`s.
 - **Don't:** compare a name from a raw transcript line with `mcp__github__...`.
-  `scripts/test_tool_names.py` fails on a hook that writes such a name in a string and reads a transcript with no `standard_lines` call, unless `EXEMPT` there gives the reason.
+  `scripts/test_tool_names.py` fails on a hook that writes such a name in a string and reads a transcript with neither call, unless `EXEMPT` there gives the reason.
   It does not see a name put together from parts, or a second, raw read beside a standardized one.
 
 A cloud session refuses every tool call when its hook list is over the host's unpublished cap, and two copies of ai-config's hooks are over it ([#6752](https://github.com/Morrison-Lab/ai-config/issues/6752)).

@@ -183,6 +183,7 @@ _AGENT_NOTICE_LIB = os.path.join(
 if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
+from transcript import transcript_records  # noqa: E402 -- ai-config#5307
 from sibling import load_sibling  # noqa: E402
 
 try:
@@ -482,18 +483,6 @@ RX_PR_REF = re.compile(r"#(\d{1,6})\b")
 _MIN_BODY_LEN = 40
 
 
-def records(path):
-    if _rums is not None:
-        yield from _rums.records(path)
-        return
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                yield json.loads(line)
-            except Exception:
-                continue
-
-
 def _blocks(m):
     if _rums is not None:
         return _rums._blocks(m)
@@ -575,7 +564,7 @@ def scan(path):
     if _cpfc is None:
         return hazards, last_text
 
-    for i, m in enumerate(records(path)):
+    for i, m in enumerate(transcript_records(path)):
         if m.get("isSidechain"):
             continue
 
@@ -688,7 +677,7 @@ def _discharged_after(path, since_index, pr_refs):
     if _hrp is None:
         return False
     try:
-        tail = [m for i, m in enumerate(records(path)) if i > since_index]
+        tail = [m for i, m in enumerate(transcript_records(path)) if i > since_index]
     except Exception:
         return False
     if not tail:

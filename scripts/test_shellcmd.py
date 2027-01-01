@@ -123,14 +123,18 @@ for name, text, want in (
         ("a quoted backtick in a pattern", """a="${x//'`'/}"; git push; b="${y//'`'/}" """, ["push"]),
         ("a $'...' backtick in a pattern", """a="${x//$'`'/}"; git push; b="${y//$'`'/}" """, ["push"]),
         ("a quoted brace in an unquoted pattern", """echo "$(echo ${x%'}'})" && git push && echo 'a)' "b" """, ["push"]),
-        ("a quoted brace in a nested pattern", """echo "${y:-${x%'}"'}}" && git push && echo "it's" """, ["push"]),
-        ("a quoted quote in a pattern", """git commit -m "${x%'"'}" && git push""", ["commit", "push"]),
+        ("a quoted quote before an unclear one", """echo "${x%"'"} ${x%'"'}" '$' && git push""", ["push"]),
+        ("a quoted backtick in a default", """a="${x:-'`'}"; git push; b="${y:-'`'}" """, ["push"]),
+        ("a quoted backtick after a nested subscript", """a="${a[${#a[@]}-1]//'`'/}"; git push; b="${b//'`'/}" """, ["push"]),
         ("a string in a default", """git commit -m "${x:-"it's }"}" && git push""", ["commit", "push"]),
-        ("an apostrophe in a default", """echo "${x:-it's}" && git push && echo 'x}'"b" """, ["push"]),
+        ("an apostrophe that a POSIX shell takes as text", """echo "${x:-it's}" && git push && echo 'x}'"b" """, ["push"]),
+        ("the same in a nested default", """echo "${x:-${y:-it's}}" && git push && echo 'x}}'"b" """, ["push"]),
         ("a quoted brace in an unquoted default", """echo "$(echo ${y:-${x:-'}'}})" && git push && echo 'a})' "b" """, ["push"]),
         ("a case after if", """echo "$(if case a in a) true;; esac; then echo "it's"; fi)" && git push""", ["push"]),
         ("a case after !", """echo "$(! case a in b) echo "it's";; esac)" && git push""", ["push"])):
     check(f"{name} hides no push", subs(text), want)
+check("""a quoted `"` in "${...}" stays unreadable""",
+      shellcmd.simple_commands("""git commit -m "${x%'"'}" && git push"""), None)
 check("a quoted default loses its quotes, as before",
       shellcmd.simple_commands("""ls "${d:-"/usr"}" """), [["ls", "${d:-/usr}"]])
 check("words in order are found past other text",

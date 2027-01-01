@@ -333,26 +333,26 @@ MAX_EXPANSION_DEPTH = 50
 # What may stand between the start of a command and a `case` that opens one.
 RX_COMMAND_START = re.compile(r"(?:^|[\n;&|({`!]|\b(?:if|elif|then|else|while|until|do)\s)[ \t]*\Z")
 RX_CASE_WORD = re.compile(r"(?:case|esac)\b")
-# The start of a `${...}` whose operator takes a pattern: `#`, `%`, `/`, `^` or `,`.
-RX_PATTERN_OPERATOR = re.compile(r"!?(?:\w+|[@*#?$!-])(?:\[[^]]*\])?[#%/^,]")
 RX_TICK_STRING = re.compile(r"`(?:[^`\\]|\\.)*`", re.DOTALL)
 
 
 def _expansion_end(text, start, close, in_string=False, depth=0):
-    """Index just past the `close` of what opened before `start`; `None` if it never closes.
+    """Index just past the `close` of what opened before `start`; `None` if that is not clear.
 
     `close` is `)` for `$(...)` or a subshell, `}` for `${...}`, and `"` for a
     double-quoted string. Each holds the others, and each has its own double
     quotes, as in bash: the inner ones of `"$(echo "it's")"` do not end the
-    outer string. Single quotes quote inside `$(...)`, and inside a `${...}`
-    that is not itself in double quotes (`in_string`) or whose operator takes a
-    pattern (`"${x%'}'}"`); in `"${x:-it's}"` the apostrophe is text. A `)`
-    that ends a `case` pattern, or stands in a comment, closes nothing.
+    outer string. A `)` that ends a `case` pattern, or stands in a comment,
+    closes nothing.
+
+    Shells disagree about an apostrophe in a `${...}` that is itself in double
+    quotes (`in_string`): in `"${x:-it's}"` bash pairs it, and `bash --posix`
+    and dash take it as text. The answer there is `None`.
     """
     if depth > MAX_EXPANSION_DEPTH:
         return None
     i, cases = start, 0
-    single_quotes = close != '"' and (not in_string or bool(RX_PATTERN_OPERATOR.match(text, start)))
+    single_quotes = close != '"' and not in_string
     while i is not None and i < len(text):
         ch = text[i]
         if ch == close and not (ch == ")" and cases):
@@ -364,6 +364,8 @@ def _expansion_end(text, start, close, in_string=False, depth=0):
             i = ansi_c.end()
         elif ch == "'" and single_quotes:
             i = text.find("'", i + 1) + 1 or None
+        elif ch == "'" and in_string:
+            return None
         elif ch == "`":
             tick = RX_TICK_STRING.match(text, i)
             i = tick.end() if tick else None
@@ -410,7 +412,7 @@ def _escaped_for_shlex(text):
     return re.sub(r'(["\\])', r"\\\1", joined)
 
 
-def _comment_free(command, for_shlex=False):
+def _comment_free(command, for_shlex=False, nested_quotes=True):
     """Drop unquoted `#` comments, keeping the newlines that terminate them.
 
     With `for_shlex`, the text is also put in a form that `shlex` can read:
@@ -425,6 +427,8 @@ def _comment_free(command, for_shlex=False):
       its own quotes escaped. `shlex` pairs quotes flat, so an inner `"` ended
       the outer string: `"$(printf "%s" "fix; git push later")"` read as a push,
       and an apostrophe in there could hide the push after it (ai-config#7037).
+      When the end of one is not clear, the whole command is read with its
+      quotes paired flat (`nested_quotes=False`).
 
     `simple_commands` turns a newline into `;` so a script's second line is
     seen as its own command. A `#` comment must therefore be removed BEFORE
@@ -474,7 +478,6 @@ def _comment_free(command, for_shlex=False):
     single = double = tick = False
     parens = []  # one entry per open unquoted `(`: True when it is `$(`
     word_end = True  # whether a token may start at the next character
-    closes = True  # False once an expansion never closes: read the rest flat
     out = []
     i = 0
     n = len(command)
@@ -499,14 +502,14 @@ def _comment_free(command, for_shlex=False):
             out.append("'[...]'" if for_shlex and r"\'" in text else text)
             i = ansi_c.end()
             continue
-        if double and closes and (ch == "`" or command.startswith(("$(", "${"), i)):
+        if double and nested_quotes and (ch == "`" or command.startswith(("$(", "${"), i)):
             end = _quoted_expansion_end(command, i)
-            closes = end is not None
-            if closes:
-                text = command[i:end]
-                out.append(_escaped_for_shlex(text) if for_shlex else text)
-                i = end
-                continue
+            if end is None:
+                return _comment_free(command, for_shlex, nested_quotes=False)
+            text = command[i:end]
+            out.append(_escaped_for_shlex(text) if for_shlex else text)
+            i = end
+            continue
         if ch == "'" and not double:
             single = not single
         elif ch == '"' and not single:

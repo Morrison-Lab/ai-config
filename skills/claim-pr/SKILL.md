@@ -47,6 +47,9 @@ still live** (under 2 hours since the most recent push or comment on the
 thread --- see "Claim expiration" below), **skip** re-posting.
 Past 2 hours the claim has expired; re-post it before resuming.
 
+Before you claim an issue, search the text of the open PRs for its number, and read any PR that closes it.
+`hooks/no-second-pr-for-issue.py` denies the claim when there is one that the claim does not name ([`pr-on-claim`](../../shared/workflow/pr-on-claim.md)).
+
 ### GitHub
 
 ```bash

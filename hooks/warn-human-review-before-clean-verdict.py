@@ -42,7 +42,6 @@ Deliberate limits:
 import json
 import os
 import re
-import shlex
 import sys
 
 _LIB = os.path.join(
@@ -54,6 +53,13 @@ try:
 except ImportError as _exc:  # broken install: miss a renamed server's calls only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
     standard_lines = iter
+try:
+    from shellcmd import simple_commands
+except ImportError as _exc:  # broken install: the patterns below still read the whole line
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/shellcmd.py ({_exc})", file=sys.stderr)
+
+    def simple_commands(_command):
+        return None
 
 BOT = re.compile(r"bot|copilot|claude", re.I)
 # A clean review result: a verdict line or payload AND the commit it covers.
@@ -86,9 +92,6 @@ def humans(names):
     return [n for n in names if n and not BOT.search(n)]
 
 
-OPERATORS = {";", "&&", "||", "|", "&", "(", ")", ";;"}
-
-
 def reviewers_from_words(words):
     names = []
     for i, word in enumerate(words):
@@ -107,31 +110,9 @@ def reviewers_from_words(words):
     return []
 
 
-def segments(command):
-    """Word lists of the simple commands in a compound line, or None.
-
-    The whole command is tokenised first, so quotes (a multi-line `--body`)
-    stay intact, and then split on the shell operator tokens.
-    """
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
-    try:
-        words = list(lexer)
-    except ValueError:
-        return None
-    found, segment = [], []
-    for word in words + [";"]:
-        if word in OPERATORS:
-            found.append(segment)
-            segment = []
-        else:
-            segment.append(word)
-    return found
-
-
 def is_push(command):
     """True when the line runs `git [options] push` outside any quotes."""
-    parts = segments(command)
+    parts = simple_commands(command)
     if parts is None:
         return bool(PUSH.search(command))
     for words in parts:
@@ -148,7 +129,7 @@ def is_push(command):
 
 def reviewers_from_bash(command):
     """Reviewer logins requested by any simple command in a compound line."""
-    parts = segments(command)
+    parts = simple_commands(command)
     if parts is None:
         if DELETE.search(command) or not re.search(
                 r"gh pr (create|edit)|requested_reviewers", command):

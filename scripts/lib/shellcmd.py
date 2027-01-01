@@ -1725,6 +1725,21 @@ def stdin_shell_scripts(command):
     return found
 
 
+def commands_run(command, levels=4):
+    """`whole_commands` of `command` and of each shell in it, `levels` shells deep.
+
+    A shell's text is its `-c` operand or what it reads on stdin.
+    A text that cannot be parsed adds nothing.
+    """
+    found = whole_commands(command) or []
+    scripts = [script for words in found for script in nested_shell_commands(words)]
+    scripts += [script for script, _ in stdin_shell_scripts(command)]
+    if levels:
+        for script in scripts:
+            found += commands_run(script, levels - 1)
+    return found
+
+
 # `/c/...` (Git Bash / MSYS) or `/cygdrive/c/...` (Cygwin): a drive letter as
 # the first path segment. Group 1 is the letter, group 2 the remainder.
 _RX_POSIX_DRIVE = re.compile(r"\A/(?:cygdrive/)?([A-Za-z])(?=/|\Z)(.*)\Z", re.S)

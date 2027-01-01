@@ -57,10 +57,8 @@ a silent commit as an all-clear:
   - A move SPLIT ACROSS TWO COMMITS -- deleted from the source in one, added to
     the destination in another. Each commit's staged diff is all this guard
     sees, and neither half is a move on its own.
-  - A commit issued through a nested shell (`sh -c "git commit ..."`) or
-    `xargs`. `is_commit` parses the statement it is given and does not descend
-    into a quoted command line, which is a lot of machinery for a shape that
-    is rare in practice.
+  - A commit issued through `xargs`, `ssh` or `eval`, or on a line that the
+    shared splitter cannot parse.
 """
 
 from __future__ import annotations
@@ -74,13 +72,13 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
     os.path.realpath(__file__))), "scripts", "lib"))
 try:
-    from shellcmd import git_subcommand, strip_env, whole_commands
+    from shellcmd import commands_run, git_subcommand, strip_env
 except Exception as exc:  # broken install: fail open and say so
     print(f"no-move-without-inbound-sweep: cannot load scripts/lib/shellcmd.py "
           f"({exc}); nothing is checked", file=sys.stderr)
 
-    def whole_commands(_command):
-        return None
+    def commands_run(_command):
+        return []
 
 # A move has to be substantial before it is worth a warning. Calibrated by
 # running `moves()` against the two diffs that prompted this guard, rather than
@@ -135,7 +133,7 @@ def is_sweep(command: str, basename: str) -> bool:
     accepts `grep -n x -report.md` (a dash-prefixed FILENAME read as a
     recursion flag). Both were found by adversarial review of this guard.
     """
-    for command_words in whole_commands(command) or []:
+    for command_words in commands_run(command):
         words = strip_env(command_words)[1]
         if not words:
             continue
@@ -396,7 +394,7 @@ def is_commit(command: str) -> bool:
     `git` must be the PROGRAM of a command rather than a word in one:
     `echo 'run git commit later'` runs no git.
     """
-    found = [git_subcommand(words) for words in whole_commands(command) or []]
+    found = [git_subcommand(words) for words in commands_run(command)]
     return any(call and call[0] == "commit" for call in found)
 
 

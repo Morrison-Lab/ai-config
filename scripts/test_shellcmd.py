@@ -179,6 +179,18 @@ for name, command, want in (
     ("a parse error", "a 'b", None),
 ):
     check(f"whole_commands: {name}", shellcmd.whole_commands(command), want)
+for name, command, want in (
+    ("bash -c", "bash -c 'a; b'", [["bash", "-c", "a; b"], ["a"], ["b"]]),
+    ("a heredoc fed to a shell", "sh <<E\na b\nE", [["sh", "<<"], ["a", "b"]]),
+    ("a shell inside a shell", "sh <<E\nbash -c 'a b'\nE",
+     [["sh", "<<"], ["bash", "-c", "a b"], ["a", "b"]]),
+    ("a heredoc fed to no shell", "cat <<E\na b\nE", [["cat", "<<"]]),
+    ("a parse error inside", "bash -c 'a \"b'", [["bash", "-c", 'a "b']]),
+    ("a parse error", "a 'b", []),
+):
+    check(f"commands_run: {name}", shellcmd.commands_run(command), want)
+check("commands_run stops at `levels`",
+      shellcmd.commands_run("bash -c a", levels=0), [["bash", "-c", "a"]])
 check("a longer word is no match", shellcmd.words_in_order("git push-all pre-push", "git", "push"), False)
 check("unbalanced quote is a parse error",
       shellcmd.simple_commands('git commit -m "unclosed'), None)

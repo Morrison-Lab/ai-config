@@ -72,7 +72,13 @@ _AGENT_NOTICE_LIB = os.path.join(
 if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
-from shellcmd import git_subcommand, strip_env, whole_commands  # noqa: E402
+try:
+    from shellcmd import commands_run, git_subcommand, without_redirections  # noqa: E402
+except Exception as exc:  # broken install: fail open and say so
+    print(f"warn-red-own-pr-at-stop: cannot load scripts/lib/shellcmd.py ({exc}); no command is read", file=sys.stderr)
+
+    def commands_run(_command):
+        return []
 
 FAILING = {"failure", "timed_out", "startup_failure"}
 BOT_REVIEW = re.compile(r"claude-review|require-review|require-clean-verdict", re.I)
@@ -210,33 +216,39 @@ def issue_number(tool_input):
     return None
 
 
-def gh_pr_number(commands, verb):
+def calls(command):
+    """Each `git` or `gh` call, from its program on, whatever stands before it (`xargs`, `timeout 60`)."""
+    return [words[i:] for words in commands_run(command) if words[0] not in ("echo", "printf")
+            for i, word in enumerate(words) if os.path.basename(word) in ("git", "gh")]
+
+
+def gh_pr_number(argvs, verb):
     """PR number of `gh pr <verb> N-or-URL`, or None when there is no such call."""
-    for words in commands:
-        argv = strip_env(words)[1]
-        for word in argv[3:] if argv[:3] == ["gh", "pr", verb] else []:
+    for argv in argvs:
+        if argv[1:3] != ["pr", verb]:
+            continue
+        # A descriptor is 0 to 2 here: in `gh pr close 7 > log` the 7 is the PR.
+        kept = without_redirections([w if w in ("0", "1", "2") else f"#{w}" if w.isdigit() else w for w in argv[3:]])
+        for word in kept:
             if PR_URL.search(word):
                 return int(PR_URL.search(word).group(1))
-            number = ascii_number(word)
+            number = ascii_number(word.lstrip("#"))
             if number is not None:
                 return number
     return None
 
 
-def is_push(commands):
+def is_push(argvs):
     """A `git [options] push` that can update a branch of this repository."""
-    for call in map(git_subcommand, commands):
+    for call in map(git_subcommand, argvs):
         if not call or call[0] != "push":
             continue
         args = call[1]
-        if any(w in ("--dry-run", "-n", "--delete", "-d") for w in args):
-            return False
         positional = [w for w in args if not w.startswith("-")]
-        if any(w.startswith(":") for w in positional):
-            return False
-        if positional and URL_REMOTE.search(positional[0]):
-            return False
-        return True
+        if not (any(w in ("--dry-run", "-n", "--delete", "-d") for w in args)
+                or any(w.startswith(":") for w in positional)
+                or positional and URL_REMOTE.search(positional[0])):
+            return True
     return False
 
 
@@ -371,15 +383,15 @@ def effects_of(name, tool_input, index):
         command = tool_input.get("command")
         if not isinstance(command, str):
             return effects
-        commands = whole_commands(command) or []
+        argvs = calls(command)
         for verb in ("merge", "close"):
-            pr = gh_pr_number(commands, verb)
+            pr = gh_pr_number(argvs, verb)
             if pr is not None:
                 effects.append(("drop", pr, index))
-        pr = gh_pr_number(commands, "comment")
+        pr = gh_pr_number(argvs, "comment")
         if pr is not None:
             effects.append(("action", pr, index))
-        if is_push(commands):
+        if is_push(argvs):
             effects.append(("push", None, index))
     elif MCP_PUSH.search(name):
         effects.append(("push", None, index))

@@ -113,6 +113,7 @@ def test_is_commit():
     check("a commit after a semicolon is one",
           guard.is_commit("cd /repo; git commit -F f"))
     check("a commit in a subshell is one", guard.is_commit("(cd /repo && git commit -F f)"))
+    check("a commit in bash -c is one", guard.is_commit("bash -c 'cd /r && git commit -m x'"))
     check("a commit after `then` is one", guard.is_commit("if true; then git commit -F f; fi"))
     check("a commit line in a heredoc's text is not one",
           not guard.is_commit("cat > notes <<'EOF'\ngit commit -m x\nEOF"))

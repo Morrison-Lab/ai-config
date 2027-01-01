@@ -227,6 +227,14 @@ CASES = [
      + push("(cd /tmp/r && git push)"), [], None),
     ("a later command's -n is not the push's", created(7) + wake("tests", "failure", 7)
      + push("git push origin b && echo -n done"), [], None),
+    ("a push after a dry run is a push", created(7) + wake("tests", "failure", 7)
+     + push("git push --dry-run && git push"), [], None),
+    ("a close behind a wrapper drops the PR", created(7) + wake("tests", "failure", 7)
+     + call("Bash", {"command": "timeout 60 gh pr close 7"}, "ok"), [], None),
+    ("a close with its output in a file drops the PR", created(7) + wake("tests", "failure", 7)
+     + call("Bash", {"command": "gh pr close 7 > log 2>&1"}, "ok"), [], None),
+    ("2>&1 names no PR", created(2) + wake("tests", "failure", 2)
+     + call("Bash", {"command": "gh pr close --delete-branch 2>&1 | tail"}, "ok"), [2], "tests"),
     ("echoed push words are not a push", created(7) + wake("tests", "failure", 7)
      + push("echo git push origin b"), [7], "tests"),
     ("acted on by git -C push", created(7) + wake("tests", "failure", 7)

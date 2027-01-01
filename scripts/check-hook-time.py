@@ -8,11 +8,10 @@ processor time of the runner and every hook it starts.
 
 The unit is one start of a bare Python, measured in the same run and with as many
 at once as the runner starts hooks, so that a slow or busy machine changes both
-numbers and hardly the result. Two starts that share one processor core, as on
-GitHub's machines, each use more processor time than one alone. On 2026-12-31 a Bash
-call used 171 to 195 starts on Python 3.13 and 211 to 233 on Python 3.12, which
-CI uses, and the end of a turn 71 to 84 and 88 to 99. Each budget is one and a
-half times the largest.
+numbers and hardly the result. Two starts that share one processor core can each
+use more processor time than one alone. On 2026-12-31, with Python 3.12 in a
+cloud container, a Bash call used 205 to 214 starts and the end of a turn 86 to
+95. Each budget is about 1.6 times that.
 
 Not counted: time that a hook only waits (such as for the network), a process
 that a hook leaves running, the hooks that hooks/hooks.json starts on their own,
@@ -63,10 +62,11 @@ def run_hooks(argv, text, env):
         sys.exit(2)
 
 
-def start_bare_pythons():
-    started = [subprocess.Popen([sys.executable, "-c", "pass"]) for _ in range(AT_ONCE)]
-    for program in started:
-        program.wait()
+def start_bare_pythons(env):
+    bare = [sys.executable, "-c", "pass"]
+    started = [subprocess.Popen(bare, env=env, cwd=env["HOME"]) for _ in range(AT_ONCE)]
+    if any([program.wait() for program in started]):
+        sys.exit(2)
 
 
 def cost(root, event, call, env):
@@ -74,7 +74,7 @@ def cost(root, event, call, env):
     text = json.dumps({"hook_event_name": event, "session_id": "hook-time", "cwd": env["HOME"], **call})
     runner = [sys.executable, "-X", "utf8", str(root / "hooks" / "_run_all.py"), event]
     used = statistics.median(processor_time(lambda: run_hooks(runner, text, env)) for _ in range(RUNS))
-    bare = statistics.median(processor_time(start_bare_pythons) for _ in range(RUNS)) / AT_ONCE
+    bare = statistics.median(processor_time(lambda: start_bare_pythons(env)) for _ in range(RUNS)) / AT_ONCE
     # Only the last run is judged: read-agents-md-first.py refuses the first call of a session by design.
     last = json.loads(Path(env["AI_CONFIG_HOOK_LOG"]).read_text(encoding="utf-8").splitlines()[-1])
     broken = {script: did for script, did in last["said"].items() if did in ("failed", "not run", "deny")}

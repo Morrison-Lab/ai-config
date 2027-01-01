@@ -27,12 +27,14 @@ subprocess.run([sys.executable, "-c", "import time\\nwhile time.process_time() <
 
 
 class Elsewhere(unittest.TestCase):
-    def test_it_loads_and_skips_on_windows(self):
-        with mock.patch.dict(sys.modules, {"resource": None}), mock.patch.object(sys, "platform", "win32"), \
-                contextlib.redirect_stdout(io.StringIO()) as out:
-            spec.loader.exec_module(check)
-            self.assertEqual(check.main(), 0)
-        self.assertIn("skipped", out.getvalue())
+    def test_it_loads_and_skips(self):
+        # Windows has no `resource` module.
+        for platform, missing in (("win32", {"resource": None}), ("darwin", {})):
+            with mock.patch.dict(sys.modules, missing), mock.patch.object(sys, "platform", platform), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                spec.loader.exec_module(check)
+                self.assertEqual(check.main(), 0)
+            self.assertIn("skipped", out.getvalue())
 
 
 @unittest.skipUnless(sys.platform == "linux", "the check skips elsewhere")
@@ -83,6 +85,24 @@ class HookTime(unittest.TestCase):
             times = [1, 2, 9, 2, 2] + [0.5 * check.AT_ONCE * n for n in (0.5, 1, 9, 1, 1)]
             with mock.patch.object(check, "processor_time", side_effect=times):
                 self.assertEqual(check.cost(ROOT, "Stop", {}, env), (4, {}))
+
+    def test_bare_pythons_run_together_where_the_hooks_run(self):
+        did = []
+
+        class Program:
+            def __init__(self, _argv, env, cwd):
+                did.append(("start", env["HOME"], cwd))
+
+            def wait(self):
+                did.append("wait")
+                return len(did) == failing
+
+        for failing in (0, 2 * check.AT_ONCE):
+            did.clear()
+            with mock.patch.object(check.subprocess, "Popen", Program), \
+                    (self.assertRaises(SystemExit) if failing else contextlib.nullcontext()):
+                check.start_bare_pythons({"HOME": "/h"})
+            self.assertEqual(did, [("start", "/h", "/h")] * check.AT_ONCE + ["wait"] * check.AT_ONCE)
 
     def test_as_many_bare_starts_at_once_as_hooks(self):
         runner = (ROOT / "hooks" / "_run_all.py").read_text(encoding="utf-8")

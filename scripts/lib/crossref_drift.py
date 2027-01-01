@@ -30,7 +30,8 @@ from xref_prefixes import XREF_PREFIXES
 SOURCE_SUFFIXES = (".qmd", ".rmd")
 
 _ID = "(?:" + "|".join(XREF_PREFIXES) + r")-[\w:.-]*\w"
-_ATTRIBUTE_ID_RE = re.compile(r"\{[^{}]*?#(" + _ID + ")")
+_ATTRIBUTE_ID_RE = re.compile(r"\{(?:[^{}]*?\s)?#(" + _ID + ")")
+_HREF_RE = re.compile(r"\\href\{[^{}]*\}")
 _ALIASES_RE = re.compile(r"\{[^{}]*?\baliases=[\"']([^\"']*)[\"']")
 _CHUNK_LABEL_RE = re.compile(r"^\s*(?:#\||%%\||//\|)\s*(?:lst-)?label:\s*[\"']?(" + _ID + ")")
 _CITATION_RE = re.compile(r"(?:(?<![\w@.\\/])@|\]\([\w./-]*#)(" + _ID + ")")
@@ -60,9 +61,25 @@ def _label(text: str) -> Set[str]:
     return {label.group(1)} if label else set()
 
 
+def _without_math_links(text: str) -> str:
+    r"""*text* without its links in math: `\href{https://a.org/b.html#def-x}{text}` defines no id."""
+    kept, end = [], 0
+    for link in _HREF_RE.finditer(text):
+        if link.start() < end:
+            continue
+        kept.append(text[end:link.start()])
+        end, depth = link.end(), 0
+        while end < len(text) and (depth or text[end] == "{"):
+            depth += {"{": 1, "}": -1}.get(text[end], 0)
+            end += 1
+            if not depth:
+                break
+    return "".join(kept) + text[end:]
+
+
 def _defined(text: str) -> Set[str]:
     """The ids one line of prose defines."""
-    ids = _label(text) | set(_ATTRIBUTE_ID_RE.findall(text))
+    ids = _label(text) | set(_ATTRIBUTE_ID_RE.findall(_without_math_links(text)))
     for names in _ALIASES_RE.findall(text):
         ids.update(names.replace(",", " ").split())
     return ids
@@ -126,6 +143,11 @@ def id_changes(entries: List[dict]) -> IdChanges:
     landed = {i: files - before.get(i, set()) for i, files in after.items()}
     landed = {i: files for i, files in landed.items() if files}
     return IdChanges(after.keys() - before.keys(), before.keys() - after.keys(), cited, unread, landed)
+
+
+def may_clash(mine: IdChanges) -> bool:
+    """False when the diff touches no id, so that nothing the base did can clash with it."""
+    return bool(mine.landed or mine.removed or mine.cited or mine.unread)
 
 
 def base_clashes(theirs: IdChanges, mine: IdChanges, base: str) -> List[str]:

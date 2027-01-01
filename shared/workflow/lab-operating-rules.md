@@ -145,7 +145,7 @@ as the "Never make Ezra the trigger" bullet under Remote Control requires:
 - Merge once the PR is [fully clean](fully-clean.md), under the grant already given,
   or hand it to the project's runner thread where that thread owns merges.
 
-A pending check alone sends nothing to the person to do.
+A pending check alone gives the person nothing to do.
 Reports that other rules require, such as a loop reaching its limit, still go to them,
 as do decisions and guard refusals, with the exact refusal quoted.
 

@@ -6773,23 +6773,33 @@ _HEAD_CLEAN_OPEN_RE = re.compile(
 _REVIEW_WORD_RE = re.compile(r"\breview\b", re.IGNORECASE)
 
 
-def _no_review_coming(pr) -> str:
-    """Say so, for the end of a missing-review message, when no review is on its way.
+def _start_a_review_hint(pr) -> str:
+    """The end of a missing-review message when the head's review checks are over.
 
     That is when the head has review checks and every one of them has finished:
     skipped (ai-config#3658), or ended with no verdict (ai-config#8025). Returns
-    "" while one is unfinished, or when there are none to read.
+    "" while one is unfinished, when there are none to read, and on a draft,
+    where the review workflow does not run.
+
+    It does not claim that no review is coming: a run dispatched without --ref
+    records its checks on the default branch, and a job that waits for an
+    earlier one has no check run yet.
 
     Reads the cache on purpose: main() runs check_ci_runs first, and a caller
     that skipped it gets the plain message rather than a new network call here.
     """
+    if getattr(pr, "is_draft", False):
+        return ""
     runs = [cr for cr in getattr(pr, "_check_runs", None) or []
-            if _REVIEW_WORD_RE.search(cr.name)]
+            if _REVIEW_WORD_RE.search(cr.name)
+            and "dependency" not in cr.name.lower()]
     if not runs or any(cr.status != "completed" for cr in runs):
         return ""
     how = "was SKIPPED" if all(cr.conclusion == "skipped" for cr in runs) else "has finished"
-    return (f", and every review check on its head {how}, so no review is on its way. "
-            "Start one now, also when another check blocks the PR "
+    return (f", and every review check on its head {how}. "
+            "Read why they gave no usable review, and look for an unfinished review run of this PR "
+            "in the Actions tab, since a run started without --ref shows on the default "
+            "branch. If there is none, start one now, also when another check blocks the PR "
             "(red-main.md, \"Get a missing review while you wait\").")
 
 
@@ -7399,7 +7409,7 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
             )
         else:
             issues.append(f"No automated review comments or reviews found on PR #{pr_num}"
-                          + _no_review_coming(pr))
+                          + _start_a_review_hint(pr))
         return False, issues
 
     def _lazy_rcs():
@@ -7493,7 +7503,7 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
 
     if not matching_items:
         issues.append(f"No review comment has been posted evaluating HEAD SHA {sha[:8]} yet"
-                      + _no_review_coming(pr))
+                      + _start_a_review_hint(pr))
         return False, issues
 
     dated_matching = sorted(matching_items, key=lambda it: it[1] or "")
@@ -7575,7 +7585,7 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
                     "self-review-verdict-mechanics.md, \"Structured review data\").")
             if len(unique_authors) == 0 and quorum > 0:
                 issues.append(f"No valid clean review found for HEAD SHA {sha[:8]}"
-                              + (_no_review_coming(pr) or "."))
+                              + (_start_a_review_hint(pr) or "."))
             elif quorum > 0:
                 issues.append(f"Multi-provider quorum not met. Expected {quorum} distinct providers, found {len(unique_authors)} ({', '.join(unique_authors)}).")
         else:

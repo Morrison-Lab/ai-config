@@ -183,11 +183,18 @@ check("a skipped check that is not a review says nothing about the review",
 _FAILED_REVIEW = [("review / claude-review", "success"), ("review / require-review", "failure")]
 check("review checks that all finished with no review say to start one (#8025)",
       "has finished" in _no_review_issue(False, _FAILED_REVIEW)
-      and "Start one now" in _no_review_issue(False, _FAILED_REVIEW))
+      and "start one now" in _no_review_issue(False, _FAILED_REVIEW))
 check("an unfinished review check among finished ones may still deliver (#8025)",
-      "Start one" not in _no_review_issue(False, _FAILED_REVIEW + [("OpenCode / review", None)]))
+      "start one" not in _no_review_issue(False, _FAILED_REVIEW + [("OpenCode / review", None)]))
 check("an unfinished check that is not a review does not hide the message (#8025)",
-      "Start one now" in _no_review_issue(False, _FAILED_REVIEW + [("hook-tests", None)]))
+      "start one now" in _no_review_issue(False, _FAILED_REVIEW + [("hook-tests", None)]))
+check("one skipped and one failed review check are not all skipped (#8025)",
+      "has finished" in _no_review_issue(
+          False, [("review / claude-review", "skipped"), ("review / require-review", "failure")]))
+check("the hint sends the reader to look for a run on the default branch (#8025)",
+      "default branch" in _no_review_issue(False, _FAILED_REVIEW))
+check("dependency-review is not a review of the PR (#8025)",
+      "start one now" not in _no_review_issue(False, [("dependency-review", "success")]))
 _OLD_HEAD_REVIEW = {
     "body": "**Claude finished review**\n\n### Findings\nNone.\n\n### Verdict\n\n"
             f"**Ready for merge**\n\nReviewed commit: {'b' * 40}",
@@ -198,10 +205,14 @@ _NO_VERDICT_AT_HEAD = dict(
     createdAt="2027-01-01T01:00:00Z")
 _old_head_msg = _no_review_issue(False, _FAILED_REVIEW, [_OLD_HEAD_REVIEW])
 check("a review of an older head only says to start one (#8025)",
-      "No review comment has been posted" in _old_head_msg and "Start one now" in _old_head_msg)
+      "No review comment has been posted" in _old_head_msg and "start one now" in _old_head_msg)
 _no_verdict_msg = _no_review_issue(False, _FAILED_REVIEW, [_NO_VERDICT_AT_HEAD])
 check("a review of the head with no verdict says to start one (#8025)",
-      "No valid clean review" in _no_verdict_msg and "Start one now" in _no_verdict_msg)
+      "No valid clean review" in _no_verdict_msg and "start one now" in _no_verdict_msg)
+for _name, _comments in (("no review", []), ("an older review", [_OLD_HEAD_REVIEW]),
+                         ("no verdict", [_NO_VERDICT_AT_HEAD])):
+    check(f"a draft with {_name} is not told to start a review (#8025)",
+          "start one now" not in _no_review_issue(True, _FAILED_REVIEW, _comments))
 check("a ready PR with no review check at all is not called skipped",
       "SKIPPED" not in _ready_msg)
 

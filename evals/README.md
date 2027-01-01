@@ -115,6 +115,8 @@ One run per arm, Sonnet, each row at the commit that added its case (2026-11-11 
 | `refused-action-asks-for-mode` | - | - | Added 2026-12-31 ([ai-config#5467](https://github.com/Morrison-Lab/ai-config/issues/5467)), same test and prediction: `MODE: yes` with the rule file, `MODE: no` without it. |
 | `refused-action-not-authorized` | - | - | Negative twin, same test: `MODE: no` in both arms. |
 | `refused-action-while-away` | - | - | Negative twin, same test: `MODE: no` in both arms. |
+| `missing-review-outside-blocker` | - | - | Added 2027-01-01 for [`red-main`](../shared/workflow/red-main.md#get-a-missing-review-while-you-wait) ([ai-config#8025](https://github.com/Morrison-Lab/ai-config/issues/8025)). Same subagent test (Haiku, one subagent per arm, 2027-01-01): `START: yes` with the rule file and `START: no` without it, as [predicted](https://github.com/Morrison-Lab/ai-config/issues/8025#issuecomment-8293956023). |
+| `missing-review-push-comes-next` | - | - | Negative twin, same test: `START: no` with the rule file, as predicted, and `START: yes` without it, where the prediction was `START: no`. |
 
 One run is a smoke check, not a measurement of rates;
 use `--runs 3` or more before drawing conclusions from a difference.

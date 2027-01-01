@@ -129,6 +129,32 @@ The rest are prose because no condition in the transcript can decide them.
   See [`live-state-over-notes`](live-state-over-notes.md).
   Enforced by `hooks/no-waiver-without-live-probe.py`.
 
+## A pending check is never a person's step
+
+A running, queued or cancelled check is never a step for a person
+([ai-config#7988](https://github.com/Morrison-Lab/ai-config/issues/7988)).
+A session that waits on CI under a merge grant keeps the wait itself,
+as the "Never make Ezra the trigger" bullet under Remote Control requires:
+
+- Read each job's state, and compare its age with recent run times of the same workflow and with that workflow's `timeout-minutes`.
+- Restart a run on the PR's current head that timed out, or that was cancelled by accident with no newer run in its place.
+  [`cancel-superseded`](../../skills/cancel-superseded/SKILL.md) says which cancelled runs to leave alone.
+- Keep a wake armed under the [loop limits](persistent-pr-loop.md#cap-every-unattended-loop-when-you-arm-it),
+  or rely on Auto-fix where that file says to.
+  `send_later` warns against endless check-ins, and a pending check is still a good reason for another one.
+- Merge once the PR is [fully clean](fully-clean.md), under the grant already given,
+  or hand it to the project's runner thread where that thread owns merges.
+
+A pending check alone gives the person nothing to do.
+Reports that other rules require, such as a loop reaching its limit, still go to them,
+as do decisions and guard refusals, with the exact refusal quoted.
+
+On 2027-01-01 a cloud thread on lds#4507 scheduled a check-in marked "last attempt",
+then asked Ezra to press the merge button once the preview build finished, while Ezra was away.
+
+- **Do:** write "the preview build is still running, so I check again at 08:22 PT and merge when it is green".
+- **Don't:** schedule a "last attempt" and ask the person to merge when the build finishes.
+
 ## Remote Control
 
 - Never ask Ezra to type "go" in a Remote Control session.

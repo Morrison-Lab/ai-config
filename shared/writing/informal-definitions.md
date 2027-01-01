@@ -395,6 +395,7 @@ psw holds the rule, "Compare a definition with published ones before you settle 
 It covers a new definition and a change to what one requires.
 Do the same comparison before you answer a question such as "should this definition require X?", which psw's section does not mention.
 It does not cover an edit that leaves the meaning alone, such as a link, a label, or a move to another page.
+A rewording needs only the `same meaning` line, which says why the comparison is not needed.
 Ezra, 2026-12-31: "when you write definitions, do you consult reference texts and Wikipedia to make sure our version is reasonable".
 Agents did not do it reliably: one had judged [the mcs definition of a proof](https://github.com/Morrison-Lab/mcs/issues/627) by its own reasoning.
 The definition cited Wikipedia, and it let a proof use assumptions that it never named.

@@ -1590,7 +1590,7 @@ def without_redirections(argv):
 
 
 # Shell options whose value is the next word, so it is not a script operand.
-_SHELL_VALUE_OPTS = {"-o", "+o", "-O", "+O", "--rcfile", "--init-file"}
+_SHELL_VALUE_OPT = re.compile(r"[-+][A-Za-z]*[oO]|--rcfile|--init-file")
 _STDIN_OPERANDS = {"-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"}
 _DASH_S_FLAG = re.compile(r"\A-[A-Za-z]*s[A-Za-z]*\Z")
 
@@ -1611,7 +1611,7 @@ def _runs_stdin_as_script(argv):
             return False
         if _DASH_S_FLAG.match(rest[0]):
             return True
-        rest = rest[2 if rest[0] in _SHELL_VALUE_OPTS else 1:]
+        rest = rest[2 if _SHELL_VALUE_OPT.fullmatch(rest[0]) else 1:]
     return not rest or rest[0] in _STDIN_OPERANDS
 
 
@@ -1728,14 +1728,16 @@ def stdin_shell_scripts(command):
 
 
 def _command_string(argv):
-    """The operand of `-c` when ARGV is a shell, as a list; `[]` for any other command."""
+    """The word after `-c` when ARGV is a shell, as a list; `[]` for any other command.
+
+    The options before `-c` are not modeled, for the reason that
+    `nested_shell_commands` gives, so a script's own `-c` is read too.
+    """
     index = command_program(argv)
-    rest = argv[index + 1:] if index < len(argv) and SHELL_PROGRAM.match(argv[index]) else []
-    while rest and rest[0].startswith(("-", "+")):
-        if DASH_C_FLAG.match(rest[0]):
-            return rest[1:2]
-        rest = rest[2 if rest[0] in _SHELL_VALUE_OPTS else 1:]
-    return []
+    if index >= len(argv) or not SHELL_PROGRAM.match(argv[index]):
+        return []
+    flag = next((i for i, word in enumerate(argv) if i > index and DASH_C_FLAG.match(word)), len(argv))
+    return argv[flag + 1:flag + 2]
 
 
 def commands_run(command, levels=4):

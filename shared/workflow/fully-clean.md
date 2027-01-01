@@ -302,6 +302,10 @@ That covers a missing or wrong-typed top-level key, a `pr` missing
 `headRefOid`, malformed JSON, and --- while `--from-json` is active --- any
 other exception, since none of them can be a statement about the PR.
 A live read that GitHub refuses, such as a 403 on check runs, exits 2 as well and says `Not verifiable` (ai-config#6810).
+When the refusal is a rate limit, the checker first waits and tries again, for up to three minutes of waiting in all, and then reports the hourly quota beside the error (ai-config#7926).
+
+- **Do:** treat exit 2 as no verdict, and read the pull request's `state` and `merged_at` again after any wait, before trying to merge.
+- **Don't:** take a healthy `rate_limit` count as proof that reads will succeed, since GitHub also limits how fast an account may ask.
 
 Note what the rationale is *not*: an absent `check_runs` read as `[]` does not
 score clean.
@@ -1109,6 +1113,18 @@ A session claims a review with `scripts/review-claim.py`, and the claim ends whe
 - **Don't:** merge on your own clean review while the checker names another review as running.
 - **Don't:** end a claim that another session made;
   wait for its result or for the time that the checker prints.
+
+## A hold label blocks
+
+`scripts/check-pr-fully-clean.py` fails while the PR carries a label named `hold`, `on hold`, `do not merge`, `don't merge`, `dont merge`, `blocked` or `WIP`, in any case and with spaces or hyphens ([ai-config#5582](https://github.com/Morrison-Lab/ai-config/issues/5582)).
+A maintainer's comment stops blocking once an agent answers it, so a comment cannot keep a PR back.
+The label can: no push, reply or clean review clears it.
+
+- **Do:** put the `hold` label on a PR when its maintainer says to hold it, or raises a point that only they can settle, and say so in a comment that links their words.
+  Create the label first in a repository that has none.
+- **Do:** take the label off only when the person who asked for the hold says to.
+- **Don't:** take the label off because the point looks settled, or because the PR is otherwise clean.
+  No hook stops that, so reviewers look for it.
 
 ## An open prerequisite blocks
 

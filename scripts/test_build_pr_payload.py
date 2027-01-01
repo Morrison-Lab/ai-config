@@ -270,6 +270,44 @@ def test_rest_get_paginates_enveloped_check_runs():
         urllib.request.urlopen = real
 
 
+def test_rest_get_reads_a_folder_listing_once():
+    """The contents endpoint ignores `page`, so a long listing is not asked for again."""
+    import io
+    import urllib.request
+
+    calls = []
+
+    def fake_urlopen(req):
+        calls.append(req.full_url)
+        if len(calls) > 3:
+            raise RuntimeError("the same listing was asked for again")
+        return io.BytesIO(json.dumps([{"path": f".github/f{i}"} for i in range(120)]).encode())
+
+    with patch.object(urllib.request, "urlopen", fake_urlopen):
+        try:
+            got = build_pr_payload.rest_get("/repos/o/r/contents/.github?ref=main", "t")
+        except RuntimeError as exc:
+            got = [str(exc)]
+    check("a folder listing of 120 entries is read once and kept whole",
+          len(got) == 120 and len(calls) == 1)
+
+
+def test_rest_get_pages_a_repository_named_contents():
+    """Only the contents endpoint is read once, not every path with that word."""
+    import io
+    import urllib.request
+
+    for path in ("/repos/o/contents/pulls/1/files", "/repos/contents/r/pulls/1/files"):
+        pages = [[{"n": i} for i in range(100)], [{"n": 100}]]
+
+        def fake_urlopen(req, pages=pages):
+            return io.BytesIO(json.dumps(pages.pop(0)).encode())
+
+        with patch.object(urllib.request, "urlopen", fake_urlopen):
+            got = build_pr_payload.rest_get(path, "t")
+        check(f"{path} is read to its second page", len(got) == 101)
+
+
 def test_run_ids_from_check_runs():
     runs = [
         {"html_url": "https://github.com/o/r/actions/runs/33570074739/job/100061971212"},
@@ -702,6 +740,28 @@ def test_fetch_payload_integration():
                           {"context": "ci/x", "state": "pending", "target_url": None}]
                       and status_calls[-1][0].endswith(f"/commits/{head}/status")
                       and status_calls[-1][1] == "statuses")
+                capped_files = [{"filename": f"f{i}.md"} for i in range(300)]
+                for label, trees, want in (
+                        ("the same workflow tree", {"mb": "t1", "main": "t1"}, True),
+                        ("a changed workflow tree", {"mb": "t1", "main": "t2"}, False),
+                        ("an unreadable workflow tree", {"mb": "t1"}, False)):
+                    def capped_rest_get(endpoint, token=None, envelope=None, trees=trees):
+                        if "/compare/" in endpoint:
+                            return {"ahead_by": 9, "merge_base_commit": {"sha": "mb"},
+                                    "files": capped_files}
+                        if "/contents/.github?ref=" in endpoint:
+                            ref = endpoint.rsplit("=", 1)[1]
+                            if ref not in trees:
+                                raise RuntimeError("HTTP 502")
+                            return [{"path": ".github/workflows", "type": "dir",
+                                     "sha": trees[ref]}]
+                        return fake_rest_get(endpoint, token, envelope)
+
+                    with patch.object(build_pr_payload, "rest_get", side_effect=capped_rest_get):
+                        capped = build_pr_payload.fetch_payload(
+                            "example-org/example-repo", 123, "token")
+                    check(f"a comparison cut off at the cap records {label} (ai-config#7910)",
+                          capped["base_compare"].get("workflows_unchanged") is want)
                 compare_fail.append(True)
                 payload = build_pr_payload.fetch_payload("example-org/example-repo", 123, "token")
                 check("a failed commit-status read is recorded, not omitted (ai-config#3106)",
@@ -908,6 +968,8 @@ def main():
     test_comments_mapped()
     test_check_runs_bare_list_accepted_by_payload_fetcher()
     test_rest_get_paginates_enveloped_check_runs()
+    test_rest_get_reads_a_folder_listing_once()
+    test_rest_get_pages_a_repository_named_contents()
     test_main_fails_fast_with_no_token()
     test_failed_job_steps_reach_the_checker_through_the_payload()
     test_lost_opencode_gate_is_recognised_through_the_payload()

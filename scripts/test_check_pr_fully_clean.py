@@ -787,10 +787,15 @@ def _test_preview_live_branch():
         check(f"live preview branch: {status} gives ok={want}", ok is want and bool(issues) is not want)
     check("live preview branch reads the checker's own head",
           seen == {"repo": "o/r", "number": "7", "head": "abc1234def"})
-    with patch.object(checker, "_FETCHER", None), patch.object(pd, "check", broken):
-        ok, issues = checker.check_preview_deployed(pr)
-    check("live preview branch blocks on a failed read",
-          not ok and "could not be read" in issues[0])
+    err, code = io.StringIO(), None
+    with patch.object(checker, "_FETCHER", None), patch.object(pd, "check", broken), \
+            contextlib.redirect_stderr(err):
+        try:
+            checker.check_preview_deployed(pr)
+        except SystemExit as exc:
+            code = exc.code
+    check("live preview branch exits 2 on a failed read (ai-config#7931)",
+          code == 2 and "could not be read" in err.getvalue())
 
 
 def _test_stale_in_progress_check_run():
@@ -7167,7 +7172,7 @@ def main() -> int:
     # Guarding one sibling path and leaving the others is the partial guard
     # fail-fast.md describes, so this asserts the guard where it was absent
     # rather than where it already existed.
-    with patch.object(checker, "subprocess") as fake_sub:
+    with patch.object(checker.github_rate_limit, "subprocess") as fake_sub:
         fake_sub.run.side_effect = FileNotFoundError(2, "No such file or directory", "gh")
         check("a missing gh exits 2 from get_pr_info, not 1 ('not clean')",
               exit_code_of(lambda: checker.get_pr_info("445", TEST_REPO)) == 2)
@@ -7180,7 +7185,7 @@ def main() -> int:
     # but never reached would still fail.
     def stderr_of_missing_binary(argv):
         buf = io.StringIO()
-        with patch.object(checker, "subprocess") as missing:
+        with patch.object(checker.github_rate_limit, "subprocess") as missing:
             missing.run.side_effect = FileNotFoundError(
                 2, "No such file or directory", argv[0]
             )
@@ -7200,7 +7205,7 @@ def main() -> int:
     # with the same recipe, never exit 1 "not clean" (ai-config#4220, #4722).
     def stderr_of_graphql_refusal():
         buf = io.StringIO()
-        with patch.object(checker, "subprocess") as refused:
+        with patch.object(checker.github_rate_limit, "subprocess") as refused:
             refused.run.return_value = types.SimpleNamespace(
                 returncode=1, stdout="",
                 stderr="HTTP 403: GitHub GraphQL is not available from Claude Code sessions",
@@ -7223,7 +7228,7 @@ def main() -> int:
                 return exit_code_of(checker.run_main), buf.getvalue()
 
     def refused_check_runs():
-        with patch.object(checker, "subprocess") as refused:
+        with patch.object(checker.github_rate_limit, "subprocess") as refused:
             refused.run.return_value = types.SimpleNamespace(
                 returncode=1, stdout="",
                 stderr="gh: Resource not accessible by integration (HTTP 403)",
@@ -12708,6 +12713,66 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         {"filename": f"f{i}.md"} for i in range(checker.COMPARE_FILE_CAP)]})
     check("check_base_drift: a capped file list blocks rather than passing (#2982)",
           not ok and issues and "cap" in issues[0])
+
+    # ai-config#7910: past the cap, the workflow folder's tree ids decide.
+    def capped_drift(trees, pr_files, in_payload=None, last="z.md"):
+        compare = {"ahead_by": 9, "merge_base_commit": {"sha": "mb"},
+                   "files": [{"filename": f"f{i}.md"}
+                             for i in range(checker.COMPARE_FILE_CAP - 1)] + [{"filename": last}]}
+        if in_payload is not None:
+            compare["workflows_unchanged"] = in_payload
+        pr = SimpleNamespace(state="OPEN", base_ref="main", head_sha="sha123",
+                             repo=TEST_REPO, pr_num=7)
+
+        def fake_fetch(cmd):
+            path = cmd[2]
+            if "/compare/" in path:
+                return json.dumps(compare)
+            if path.startswith(f"repos/{TEST_REPO}/contents/.github?ref="):
+                ref = path.rsplit("=", 1)[1]
+                if ref not in trees:
+                    raise RuntimeError("HTTP 404")
+                return json.dumps([{"path": ".github/workflows", "type": "dir",
+                                    "sha": trees[ref]},
+                                   {"path": ".github/x", "type": "dir", "sha": "other"}])
+            if path.endswith("/pulls/7/files") and pr_files is None:
+                raise RuntimeError("HTTP 502")
+            if path.endswith("/pulls/7/files"):
+                return "\n".join(pr_files)
+            raise AssertionError(path)
+
+        with patch.object(checker, "fetch", side_effect=fake_fetch), \
+                patch.object(checker, "shared_file_notes", return_value=[]), \
+                patch.object(checker, "crossref_drift_issues", return_value=[]):
+            return checker.check_base_drift(pr)
+
+    same = {"mb": "t1", "main": "t1"}
+    ok, issues = capped_drift(same, ["a.yml"])
+    check("check_base_drift: past the cap, an unchanged workflow folder is a NOTE (#7910)",
+          ok and issues and issues[0].startswith("NOTE"))
+    for label, trees, pr_files, words in (
+            ("a changed workflow folder", {"mb": "t1", "main": "t2"}, ["a.yml"], "workflows"),
+            ("an unreadable merge base", {"main": "t1"}, ["a.yml"], "workflows"),
+            ("an unreadable base branch", {"mb": "t1"}, ["a.yml"], "workflows"),
+            ("a PR that changes a page", same, ["a.yml", "b.qmd"], "cross-reference"),
+            ("a PR that renames a page", same, ["b.txt\tb.qmd"], "cross-reference"),
+            ("an unreadable PR file list", same, None, "cross-reference"),
+            ("an empty PR file list", same, [], "cross-reference"),
+            ("a PR file list at its own cap", same,
+             [f"g{i}.yml" for i in range(checker.PR_FILES_CAP)], "cross-reference")):
+        ok, issues = capped_drift(trees, pr_files)
+        check(f"check_base_drift: past the cap, {label} blocks (#7910)",
+              not ok and words in issues[0])
+    ok, issues = capped_drift(
+        same, [f"new{i}.yml\told{i}.yml" for i in range(checker.PR_FILES_CAP // 2)])
+    check("check_base_drift: past the cap, a rename counts once toward the PR's cap (#7910)", ok)
+    ok, issues = capped_drift(same, ["a.yml"], last=".github/workflows/new.yml")
+    check("check_base_drift: past the cap, a listed workflow change still blocks (#7910)", not ok)
+    with patch.object(checker, "_FETCHER", object()):
+        for recorded, want in ((True, True), (False, False), (None, False), ("yes", False)):
+            ok, issues = capped_drift(same, ["a.yml"], in_payload=recorded)
+            check(f"check_base_drift: a capped payload with workflows_unchanged={recorded!r} "
+                  f"{'is a NOTE' if want else 'blocks'} (#7910)", ok is want)
     ok, issues, _ = drift({"ahead_by": 9, "files": [
         {"filename": f"f{i}.md"} for i in range(checker.COMPARE_FILE_CAP - 1)]})
     check("check_base_drift: one file under the cap is a NOTE", ok)

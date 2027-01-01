@@ -152,6 +152,45 @@ with tempfile.TemporaryDirectory(prefix="hook-runner-") as tmp:
           repr(stdout))
 
 
+# ai-config#7901: a suite's error names the failed command, and the output the
+# suite captured says why it failed.
+QUIET_FAILURE = """import subprocess, sys
+def failing(**how):
+    subprocess.run([sys.executable, "-c",
+                    "import sys; print('some progress'); sys.exit('the disk is full')"],
+                   check=True, capture_output=True, **how)
+"""
+IN_UNITTEST = """
+import unittest
+class T(unittest.TestCase):
+    def test_it(self):
+        failing()
+unittest.main(argv=sys.argv[:1])
+"""
+SAME_AS_DIRECT = """import os, subprocess, sys
+assert "disk" not in str(subprocess.CalledProcessError(1, "x", None, "disk"))
+assert __name__ == "__main__" and sys.modules["__main__"].__file__ == __file__
+assert sys.argv[0] == __file__ and len(sys.argv) == 2, sys.argv
+assert sys.path[0] == os.path.dirname(__file__), sys.path
+print("same")
+"""
+with tempfile.TemporaryDirectory(prefix="hook-runner-") as tmp:
+    for stem, rest in (("bytes", "failing()"), ("in_unittest", IN_UNITTEST),
+                       ("text", "failing(encoding='utf-8', errors='replace')"),
+                       ("timeout", "raise subprocess.TimeoutExpired('x', 1, b'some progress', b'the disk is full')")):
+        quiet_test, quiet_subj = _write_pair(Path(tmp), stem, QUIET_FAILURE + rest)
+        rc, _, stderr = _capture(
+            lambda: th.run_one_suite(quiet_test, quiet_subj, timeout=30))
+        check(f"a failed command's captured output is shown ({stem})",
+              rc == 1 and ("TimeoutExpired" if stem == "timeout" else "CalledProcessError") in stderr
+              and "The command's stderr:\nthe disk is full\n" in stderr
+              and "The command's stdout:\nsome progress\n" in stderr, repr(stderr))
+    same_test, same_subj = _write_pair(Path(tmp), "same", SAME_AS_DIRECT)
+    rc, stdout, stderr = _capture(lambda: th.run_one_suite(same_test, same_subj, timeout=30))
+    check("a suite sees the name, arguments, import path and error messages of a direct run",
+          rc == 0, stdout + stderr)
+
+
 # --- 4. HOOK_TEST_SUITE_TIMEOUT parsing ----------------------------------
 
 with patch.dict(os.environ):

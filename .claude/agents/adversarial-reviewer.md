@@ -613,6 +613,8 @@ Flag a Yes that does not say what was changed, how it will act (a session reads 
 Open its link, and flag a Yes whose link does not add or strengthen something that raises the general question at the right moment, such as a pull request that only edits content.
 A review that a GitHub Actions job posts owes no such check: flag one that holds it, or a remark on the reviewer's own mistakes or UMS pass.
 Flag a new hook that asks only for such a remark and is missing from `QUIET_IN_CI` in `scripts/lib/ci_run.py` ([ai-config#7907](https://github.com/Morrison-Lab/ai-config/issues/7907)).
+Flag a new hook whose request does not fit a review, or that reads the prompt as the user's own words, when it is missing from `QUIET_IN_REVIEW` there ([ai-config#7913](https://github.com/Morrison-Lab/ai-config/issues/7913)).
+Flag either list when it names a hook that checks whether the reply is true, or that refuses a command.
 The hook passes a pull request by its file names alone, so read what it changed.
 Flag an answer posted as `update_type: progress` that no later reply completes with the check.
 Flag also a message that reports a refusal, failure, delay or mistake, in any wording, without its cause, why it was not prevented and what prevents it now.
@@ -2358,3 +2360,8 @@ On a transcript, report or instruction that opens the user's own browser, flag a
 The one exception is a tab that the user offered and opened themselves, read by computer use and never by the plugin ([`reddit-access`](../../memories/reddit-access.md)).
 `hooks/no-claude-in-chrome.py` refuses the Claude in Chrome tools, so look for the routes it does not see: computer use pointed at Chrome, and a skill or brief that tells an agent to use the plugin.
 A headless browser in the agent's own container is not a finding.
+
+## Hold label taken off without the holder's word
+
+On a PR whose timeline shows a hold label removed (the labels in `HOLD_LABELS`, `scripts/lib/merge_blockers.py`), find the words of the person who asked for the hold that release it, and flag a removal with none ([`fully-clean`](../../shared/workflow/fully-clean.md#a-hold-label-blocks)).
+Read `gh api --paginate "repos/<owner>/<repo>/issues/<N>/timeline?per_page=100"`, since one page holds only the oldest events and `scripts/check-pr-fully-clean.py` sees only the labels a PR has now.

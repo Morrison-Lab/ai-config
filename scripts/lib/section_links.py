@@ -30,7 +30,6 @@ import io
 import json
 import os
 import re
-import subprocess
 import tarfile
 import tempfile
 import unicodedata
@@ -38,6 +37,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
 
+from github_rate_limit import run_gh
 from notes_repos import NOTES_REPOS
 
 try:
@@ -607,7 +607,7 @@ Fetch = Callable[[str], bytes]
 def gh_api(path: str) -> bytes:
     """`gh api <path>`, raw bytes; raises SectionLinksError on failure."""
     try:
-        proc = subprocess.run(["gh", "api", path], capture_output=True)
+        proc = run_gh(["gh", "api", path])
     except OSError as exc:
         raise SectionLinksError(f"could not run gh: {exc}") from exc
     if proc.returncode != 0:

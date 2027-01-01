@@ -482,7 +482,11 @@ A clean scorer exit is not the hold-off, and neither is a standing merge grant.)
 These repositories carry the grant **standing**, with no session step at all: PRs targeting `Morrison-Lab/ai-config` (ai-config#1352), PRs targeting the shared math-macros repo, `Morrison-Lab/macros` (formerly `d-morrison/macros`, which redirects to it;
 user directive, 2026-10-02), PRs targeting `Morrison-Lab/gha` (user directive, 2026-10-16),
 PRs targeting the lab's template repositories, `Morrison-Lab/qwt`, `qbt`, `qmt`, `qet`, `rpt`, `grt` and `slidebreak` (Ezra, 2026-12-08: "all template repos count as infra"),
-and PRs targeting the lab's Quarto extension repositories, `Morrison-Lab/answer-space`, `rainbow-parens`, `div-anchors`, `quarto-callouty-theorem`, `authors-block`, `racket-doc-links`, `qwx` (Ezra, 2026-12-17: swapping in or bumping it is infra) and `d-morrison/code-language-labels` (Ezra, 2026-12-10: "quarto extensions count as infra";
+and PRs targeting the lab's Quarto extension repositories, `Morrison-Lab/answer-space`, `rainbow-parens`, `div-anchors`, `quarto-callouty-theorem`, `authors-block`, `racket-doc-links`,
+`equation-anchors` (also as `d-morrison/equation-anchors`, its old name)
+(Ezra, 2026-12-31, [ai-config#7862](https://github.com/Morrison-Lab/ai-config/issues/7862)),
+`qwx` (Ezra, 2026-12-17: swapping in or bumping it is infra)
+and `d-morrison/code-language-labels` (Ezra, 2026-12-10: "quarto extensions count as infra";
 [ai-config#6623](https://github.com/Morrison-Lab/ai-config/issues/6623)).
 A new template or extension repository joins this list in the same PR that creates it or marks it as one.
 `scripts/merge-infra-pr` and `hooks/no-mwc-ask-for-infra-pr.py` read this same set, `STANDING_MERGE_GRANT_REPOS`, so the three cannot drift apart.
@@ -598,7 +602,7 @@ A session working *in* the ai-config checkout has the least reason to name the r
 A second standing grant covers **infra PRs** in any `Morrison-Lab/*` repository.
 An infra PR is one where every changed path is tooling or agent configuration
 (user directive, 2026-09-28: "let's create a standing infra-PR mwc grant in ai-config").
-`INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py` is the operative list:
+`INFRA_PATH_PATTERNS` and `is_infra_path_in` in `hooks/no-unauthorized-merge.py` are the operative list:
 
 - `.github/**`: CI workflows, reusable actions and their scripts, dependabot,
   and Copilot's instructions
@@ -608,6 +612,9 @@ An infra PR is one where every changed path is tooling or agent configuration
 - `tools/check_*`, `tools/check-*` and `tools/tests/**`
 - `tools/run_local_checks.py`, which starts the checks that CI runs, and `tools/test_check_*.py`, the unit tests of the check scripts (Ezra, 2026-12-30;
   [ai-config#7714](https://github.com/Morrison-Lab/ai-config/issues/7714), [ai-config#6817](https://github.com/Morrison-Lab/ai-config/issues/6817))
+- a root `.gitlab-ci.yml` and `.gitlab/ci/**`, in every repository except mlg, whose CI publishes a private site (Ezra, 2026-12-31;
+  [ai-config#7006](https://github.com/Morrison-Lab/ai-config/issues/7006)).
+  `is_infra_path_in` decides these, since the answer depends on the repository
 - preview and CI helpers under `tools/`, by name (`skip-pdf-in-previews`, `rerun_timed_out`): each changes only what a PR preview or a CI run does, never the published site (ai-config#5293)
 - a Quarto project's root `filters/*.lua` (ai-config#6309)
 - the root `latex-macros` submodule pin (Ezra, 2026-12-01: "count a macros pin bump as infra";

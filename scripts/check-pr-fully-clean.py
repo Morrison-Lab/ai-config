@@ -127,6 +127,7 @@ from fences import (  # noqa: E402
     strip_code_spans,
 )
 from payload_fetcher import PayloadError, PayloadFetcher  # noqa: E402
+import github_rate_limit  # noqa: E402
 from copilot_suppressed import suppressed_block_labels  # noqa: E402
 from review_suggestions import suggestion_labels  # noqa: E402
 from preview_reports import reporting_check  # noqa: E402
@@ -140,7 +141,8 @@ from unviewed_figures import unviewed_statement  # noqa: E402
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
 from review_claims import Comment, open_claims  # noqa: E402
 from same_issue_prs import same_issue_notes, unread_note  # noqa: E402
-from crossref_drift import base_clashes, id_changes  # noqa: E402
+from crossref_drift import base_clashes, id_changes, is_source  # noqa: E402
+from workflows_tree import workflows_unchanged  # noqa: E402
 from review_payload import (  # noqa: E402
     extract_structured_review,
     payload_findings,
@@ -226,7 +228,7 @@ def run_cmd(cmd: List[str]) -> str:
         # text, encoding, errors or universal_newlines", so `encoding` already
         # selects it and naming both invites the reader to think one of them is
         # doing separate work.
-        res = subprocess.run(cmd, capture_output=True, encoding="utf-8", check=False)
+        res = github_rate_limit.run_gh(cmd, encoding="utf-8", check=False)
     except FileNotFoundError:
         # A missing binary is an ENVIRONMENT failure, and it must not surface as
         # exit 1 -- that is this script's "not clean" code, so an uninstalled
@@ -1849,9 +1851,8 @@ BATCH_READ_CMD = "scripts/batch-read-annotations.py --repo {repo} --sha {sha}"
 def _core_budget_note(unread: int, repo: str, sha: str) -> str:
     """A NOTE with the core budget from GET /rate_limit (free); a failed read is stated."""
     try:
-        core = json.loads(fetch(["gh", "api", "rate_limit"]))["resources"]["core"]
-        reset = datetime.fromtimestamp(core["reset"], tz=timezone.utc)
-        budget = f"has {core['remaining']} request(s) left until {reset.strftime('%H:%M UTC')}"
+        budget = github_rate_limit.core_budget(
+            json.loads(fetch(["gh", "api", "rate_limit"]))["resources"]["core"])
     except (RuntimeError, PayloadError, ValueError, KeyError, TypeError) as exc:
         budget = f"could not be read ({type(exc).__name__}: {exc})"
     return (f"NOTE: {unread} run(s) carry unread annotations, and the GitHub core budget every "
@@ -2029,6 +2030,34 @@ def crossref_drift_issues(pr, base_entries: List[dict]) -> List[str]:
     return issues
 
 
+def capped_drift_issue(pr, data: dict, quoted_base: str) -> Optional[str]:
+    """Why a comparison cut off at COMPARE_FILE_CAP files must block, or None.
+
+    Two things can hide past the cap: a workflow change, which the tree ids of
+    `.github/workflows` rule out, and a renamed cross-reference id, which
+    matters only to a PR that changes a file with cross-references
+    (ai-config#7910).
+    """
+    same = data.get("workflows_unchanged")
+    if same is None and _FETCHER is None:
+        try:
+            same = workflows_unchanged(data, pr.repo, quoted_base,
+                                       lambda path: json.loads(fetch(["gh", "api", path])))
+        except (RuntimeError, ValueError):
+            same = False
+    if same is not True:
+        return f"so a {WORKFLOW_DIR} change cannot be ruled out"
+    try:
+        changed = pr_file_entries(pr)
+    except (RuntimeError, PayloadError):
+        changed = []
+    if (not changed or len(changed) >= PR_FILES_CAP
+            or any(is_source(n) for names in changed for n in names)):
+        return ("so a renamed cross-reference id that this PR cites cannot be "
+                "ruled out")
+    return None
+
+
 def check_base_drift(pr) -> Tuple[bool, List[str]]:
     """Refuse a head the base branch has added a CI gate behind.
 
@@ -2049,7 +2078,8 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
     not have run on this PR (`new_workflow_skips`, ai-config#7049).
 
     A cross-reference id that one side renamed and the other cites blocks too
-    (`crossref_drift_issues`, gha#3230).
+    (`crossref_drift_issues`, gha#3230). `capped_drift_issue` decides when the
+    comparison is too long to list every file.
     """
     if pr.state and pr.state != "OPEN":
         return True, []
@@ -2099,11 +2129,13 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
         gates = [g for g in gates if g not in skipped]
     if not gates:
         if len(files) >= COMPARE_FILE_CAP:
-            return False, [
-                f"{base} gained {behind} commit(s) since this head's merge base "
-                f"and the comparison lists {len(files)} files, the endpoint's "
-                f"cap, so a {WORKFLOW_DIR} change cannot be ruled out. Merge "
-                f"{base} into the branch and let CI re-run (ai-config#2982)"]
+            capped = capped_drift_issue(pr, data, quoted)
+            if capped:
+                return False, [
+                    f"{base} gained {behind} commit(s) since this head's merge base "
+                    f"and the comparison lists {len(files)} files, the endpoint's "
+                    f"cap, {capped}. Merge {base} into the branch and let CI "
+                    "re-run (ai-config#2982)"]
         notes = []
         if skipped:
             notes.append(f"NOTE: head is {behind} commit(s) behind {base}; the new "
@@ -2441,8 +2473,8 @@ def check_section_links(pr) -> Tuple[bool, List[str]]:
     The links are derived from the diff and the head's source by
     scripts/lib/section_links.py, which reads the PR through REST on its own:
     a --from-json payload carries neither the patches nor the source tree.
-    A failure to derive them blocks rather than passes, since a merge gate
-    that cannot read its input has not checked it (fail-fast.md).
+    A failure to derive them exits 2, since a gate that cannot read its input
+    has not checked it and has no verdict on the PR (fail-fast.md, ai-config#7931).
     """
     repo = getattr(pr, "repo", "") or ""
     if not section_links.is_notes_repo(repo):
@@ -2451,10 +2483,9 @@ def check_section_links(pr) -> Tuple[bool, List[str]]:
     try:
         reqs, gaps, _notes, site, exempt = section_links.check_pr(repo, number)
     except section_links.SectionLinksError as exc:
-        return False, [
-            f"Preview section links could not be derived ({exc}); run "
+        die(f"Preview section links could not be derived ({exc}); run "
             f"`python3 scripts/check-pr-section-links.py {number} -R {repo}` "
-            "(ai-config#6291)"]
+            "(ai-config#6291)")
     if not gaps:
         print(f"✓ {len(reqs)} changed preview section(s) linked in the description.")
         return True, []
@@ -2476,7 +2507,7 @@ def check_preview_deployed(pr) -> Tuple[bool, List[str]]:
     or whose paths filter skips the diff, passes as exempt. The state is read
     through REST by scripts/lib/preview_deploy.py, or in --from-json mode from
     the payload's preview_deploy key, which build-pr-payload.py records with
-    the same module; a failed read blocks (fail-fast.md).
+    the same module; a failed read exits 2 (fail-fast.md, ai-config#7931).
     """
     repo = getattr(pr, "repo", "") or ""
     number = str(getattr(pr, "pr_num", "") or "")
@@ -2500,9 +2531,8 @@ def check_preview_deployed(pr) -> Tuple[bool, List[str]]:
         # describe the same commit even if a push lands in between.
         result = preview_deploy.check(repo, number, head=getattr(pr, "head_sha", None) or None)
     except (preview_deploy.PreviewError, AttributeError, KeyError, TypeError, ValueError) as exc:
-        return False, [
-            f"Preview deploy state could not be read ({exc}); run "
-            f"`python3 scripts/check-preview-deployed.py {number} -R {repo}` (ai-config#6603)"]
+        die(f"Preview deploy state could not be read ({exc}); run "
+            f"`python3 scripts/check-preview-deployed.py {number} -R {repo}` (ai-config#6603)")
     print(result.stamp())
     if result.status != "missing":
         return True, []
@@ -2565,9 +2595,11 @@ def check_interactive_viewed(pr) -> Tuple[bool, List[str]]:
 
 
 def check_merge_blockers(pr) -> Tuple[bool, List[str]]:
-    """Fail while a prerequisite the PR names has not landed (ai-config#6398).
+    """Fail while a label holds the PR, or a prerequisite it names has not landed.
 
-    A prerequisite is a "blocked by" relationship of the PR or of an issue it
+    The labels are `HOLD_LABELS` in scripts/lib/merge_blockers.py (ai-config#5582).
+
+    A prerequisite (ai-config#6398) is a "blocked by" relationship of the PR or of an issue it
     closes, or a PR or issue that a merge-order `> [!IMPORTANT]` alert in its
     body names (scripts/lib/merge_blockers.py). A read that fails exits 2,
     as a payload failure does, since a gate that cannot read its input has
@@ -2587,7 +2619,7 @@ def check_merge_blockers(pr) -> Tuple[bool, List[str]]:
             die(f"Merge prerequisites could not be read ({exc}), so merge "
                 "order is unchecked (ai-config#6398)")
     if not issues:
-        print("✓ No open prerequisite (blocked-by relationship or merge-first alert).")
+        print("✓ No hold label and no open prerequisite (blocked-by relationship or merge-first alert).")
         return True, []
     return False, list(issues)
 

@@ -5,8 +5,7 @@ A claude.ai project thread keeps no transcript on disk, so a hook that asks
 whether a pull request was read this turn could only print a notice and let the
 message through (ai-config#6755). This hook writes each prompt and each finished
 Bash or MCP call to the session's ledger, `scripts/lib/call_ledger.py`, which
-`no-unfetched-pr-state-claim.py` and `no-merge-list-without-conflict-check.py`
-read there instead (ai-config#6772).
+the hooks that call its `evidence_path` read there instead (ai-config#6772).
 
 Why not deny: it keeps a record and has nothing to refuse (ai-config#6772).
 

@@ -12,7 +12,8 @@ import tempfile
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-guessed-pr-subscription.py")
 SUBSCRIBE = "mcp__claude-code-remote__subscribe_pr_activity"
-ENV = {k: v for k, v in os.environ.items() if k != "ALLOW_GUESSED_PR_SUBSCRIPTION"}
+ENV = {k: v for k, v in os.environ.items()
+       if k not in ("ALLOW_GUESSED_PR_SUBSCRIPTION", "CLAUDE_CODE_PROJECTS_SESSION", "CLAUDE_CODE_ENTRYPOINT")}
 
 
 def user(text):
@@ -46,16 +47,20 @@ CASES = [
 ]
 
 
-def run(entries, number, tool=SUBSCRIBE, env=None, raw=None):
+def run(entries, number, tool=SUBSCRIBE, env=None, raw=None, in_thread=False, **fields):
+    """The hook's answer with ENTRIES in the transcript, or in a project thread's own record."""
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "t.jsonl")
         if entries is not None:
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write("".join(json.dumps(e) + "\n" for e in entries))
-        payload = {"tool_name": tool, "transcript_path": path,
-                   "tool_input": {"owner": "o", "repo": "r", "pullNumber": number}}
+        env = {"AI_CONFIG_LEDGER_DIR": tmp if in_thread else os.path.join(tmp, "none"), **(env or {})}
+        if in_thread:
+            env.setdefault("CLAUDE_CODE_PROJECTS_SESSION", "1")
+        payload = {"tool_name": tool, "transcript_path": "" if in_thread else path, "session_id": "t",
+                   "tool_input": {"owner": "o", "repo": "r", "pullNumber": number}, **fields}
         p = subprocess.run([sys.executable, HOOK], input=raw or json.dumps(payload), capture_output=True,
-                           text=True, encoding="utf-8", errors="replace", env={**ENV, **(env or {})})
+                           text=True, encoding="utf-8", errors="replace", env={**ENV, **env})
     assert p.returncode == 0, p.stderr
     if not p.stdout.strip():
         return "silent"
@@ -67,13 +72,19 @@ def main():
     batch = CASES[0][1]
     checks = [(name, run(entries, number), "deny" if denied else "silent")
               for name, entries, number, denied in CASES]
+    checks += [(f"{name}, in a project thread", run(entries, number, in_thread=True), "deny" if denied else "silent")
+               for name, entries, number, denied in CASES]
     checks += [
         ("unsubscribing is not checked", run(batch, 5455, tool=SUBSCRIBE.replace("subscribe", "unsubscribe")), "silent"),
         ("the override passes", run(batch, 5455, env={"ALLOW_GUESSED_PR_SUBSCRIPTION": "1"}), "silent"),
         ("a call with no number passes", run(batch, None), "silent"),
         ("bad input fails open", run(batch, 1, raw="not json"), "silent"),
-        ("a project thread with no transcript gets a notice",
-         run(None, 5455, env={"CLAUDE_CODE_PROJECTS_SESSION": "1"}), "notice"),
+        ("a subagent is checked where there is a transcript", run(batch, 5455, agent_id="a1"), "deny"),
+        ("a subagent, whose reads are not recorded, gets a notice",
+         run(batch, 5455, in_thread=True, agent_id="a1"), "notice"),
+        ("a project thread with no record gets a notice", run(None, 5455, in_thread=True), "notice"),
+        ("a record is not read outside a project thread",
+         run(batch, 5455, in_thread=True, env={"CLAUDE_CODE_PROJECTS_SESSION": "0"}), "notice"),
     ]
     failed = 0
     for name, got, want in checks:

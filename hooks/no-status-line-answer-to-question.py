@@ -44,6 +44,13 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 _LIB = os.path.join(os.path.dirname(HERE), "scripts", "lib")
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 OVERRIDE = "ALLOW_STATUS_FIRST_REPLY"
 POST = "mcp__hearthbot__post_message"
@@ -122,26 +129,21 @@ def post_text(block):
 def owed(path, human_text, typed_text):
     """True when the latest human message asks a question and no post has replied yet."""
     pending = False
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                m = json.loads(line)
-            except Exception:
-                continue
-            if not isinstance(m, dict) or m.get("isSidechain"):
-                continue
-            role = m.get("type") or m.get("role")
-            if role == "user":
-                raw = human_text(m)
-                if raw is not None and raw.strip():
-                    words = human_words(raw, typed_text)
-                    if words.strip():
-                        pending = asks_question(words)
-            elif role == "assistant" and pending:
-                blocks = (m.get("message") or {}).get("content") or []
-                for b in blocks if isinstance(blocks, list) else []:
-                    if post_text(b) is not None:
-                        pending = False
+    for m in transcript_records(path):
+        if m.get("isSidechain"):
+            continue
+        role = m.get("type") or m.get("role")
+        if role == "user":
+            raw = human_text(m)
+            if raw is not None and raw.strip():
+                words = human_words(raw, typed_text)
+                if words.strip():
+                    pending = asks_question(words)
+        elif role == "assistant" and pending:
+            blocks = (m.get("message") or {}).get("content") or []
+            for b in blocks if isinstance(blocks, list) else []:
+                if post_text(b) is not None:
+                    pending = False
     return pending
 
 

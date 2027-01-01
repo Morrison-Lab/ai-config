@@ -16,6 +16,7 @@ def transcript_records(path):
 
     Skips a line that is no JSON object, and a record whose `uuid` was already
     given, since a compaction can write the earlier lines again (ai-config#4390).
+    Leaves out a `message` that is no object, since the hooks read fields of it.
     Raises OSError when PATH cannot be read.
     """
     seen = set()
@@ -30,4 +31,6 @@ def transcript_records(path):
                 continue
             if isinstance(uuid, str) and uuid:
                 seen.add(uuid)
+            if not isinstance(record.get("message", {}), dict):
+                del record["message"]
             yield record

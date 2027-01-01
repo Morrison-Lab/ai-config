@@ -271,7 +271,19 @@ def main():
                        text=True, env=env).stdout
         for _ in range(2)
     ]
+    # Without the transcript reader it cannot see a merge, so it must not block.
+    no_reader = subprocess.run(
+        [sys.executable, "-c", "import runpy, sys; sys.modules['transcript'] = None; "
+         "runpy.run_path(sys.argv[1], run_name='__main__')", HOOK],
+        input=payload, capture_output=True, encoding="utf-8",
+        env=dict(os.environ, TMPDIR=tempfile.mkdtemp()))
     os.unlink(path)
+    if no_reader.returncode == 0 and not no_reader.stdout and "transcript" in no_reader.stderr:
+        print("PASS: a missing transcript reader fails open")
+        passes += 1
+    else:
+        print("FAIL: a missing transcript reader fails open")
+        failures += 1
     if "block" in outs[0] and "block" not in outs[1]:
         print("PASS: sentinel stops repeating block on same message")
         passes += 1
@@ -296,7 +308,7 @@ def main():
             dst.write(src.read())
         orphan = subprocess.run([sys.executable, lone], input="{}",
                                 capture_output=True, text=True)
-    if orphan.returncode == 0 and not orphan.stderr.strip():
+    if orphan.returncode == 0 and not orphan.stdout and "Traceback" not in orphan.stderr:
         print("PASS: missing sibling module fails open")
         passes += 1
     else:

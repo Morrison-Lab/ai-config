@@ -34,6 +34,11 @@ class TranscriptRecords(unittest.TestCase):
             self.assertEqual(self.read(line + '\n{"n": 1}\n'), [{"n": 1}], line[:20])
         self.assertEqual(self.read(b'\xff\n{"n": 1}\n'), [{"n": 1}])
 
+    def test_a_message_that_is_no_object_is_left_out(self):
+        for message in ("API error", ["a"], 3, None):
+            self.assertEqual(self.read(json.dumps({"n": 1, "message": message})), [{"n": 1}])
+        self.assertEqual(self.read('{"message": {}}'), [{"message": {}}])
+
     def test_a_renamed_github_server_gets_the_standard_name(self):
         line = json.dumps({"message": {"content": [{"type": "tool_use", "name": "mcp__github-local__push_files"}]}})
         block = self.read(line)[0]["message"]["content"][0]

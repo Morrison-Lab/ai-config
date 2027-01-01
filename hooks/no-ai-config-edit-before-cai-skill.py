@@ -31,14 +31,19 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 _LIB = os.path.join(os.path.dirname(HERE), "scripts", "lib")
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 OVERRIDE = "ALLOW_EDIT_BEFORE_CAI_SKILL"
 FILE_TOOLS = frozenset({"Write", "Edit", "MultiEdit"})
 SKILL_NAME = re.compile(r"(?:^|:)(?:config-ai|cai|ca)$")
 SKILL_FILE = re.compile(r"(?:^|/)skills/(?:config-ai|cai|ca)/SKILL\.md$")
 SLASH = re.compile(r"<command-name>/(?:[\w-]+:)?(?:config-ai|cai|ca)</command-name>")
-# The only lines worth parsing: parsing a whole long transcript on each edit is slow.
-WORTH_PARSING = re.compile(r"cai?\s*:|config-ai|/cai?\b|\"cai?\"", re.I)
 
 REASON = (
     "[hook: no-ai-config-edit-before-cai-skill] The user sent a `cai:` message, and this session "
@@ -71,26 +76,19 @@ def skill_owed(path):
     human_text = _load("no-user-correction-without-mechanism.py").human_text
     typed_text = _load("remind-encode-user-correction.py").typed_text
     owed = False
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            if not WORTH_PARSING.search(line):
-                continue
-            try:
-                m = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(m, dict) or m.get("isSidechain"):
-                continue
-            role = m.get("type") or m.get("role")
-            if role == "user":
-                text = human_text(m) or ""
-                if SLASH.search(text):
-                    owed = False
-                elif routing.CAI.search(typed_text(text)):
-                    owed = True
-            elif role == "assistant" and owed:
-                blocks = (m.get("message") or {}).get("content")
-                owed = not any(map(loads_skill, blocks if isinstance(blocks, list) else []))
+    for m in transcript_records(path):
+        if m.get("isSidechain"):
+            continue
+        role = m.get("type") or m.get("role")
+        if role == "user":
+            text = human_text(m) or ""
+            if SLASH.search(text):
+                owed = False
+            elif routing.CAI.search(typed_text(text)):
+                owed = True
+        elif role == "assistant" and owed:
+            blocks = (m.get("message") or {}).get("content")
+            owed = not any(map(loads_skill, blocks if isinstance(blocks, list) else []))
     return owed
 
 

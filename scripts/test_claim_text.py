@@ -123,7 +123,11 @@ for text in ("I will drop this.", "I will unassign myself.",
              "Dropped this PR.", "Unclaiming this.", "It's all yours now.",
              "Hold-off released.", "Feel free to take this over.",
              "It's all yours!", "It is all yours.",
-             "The PR is free to take."):
+             "The PR is free to take.", "Feel free to grab it.",
+             "Releasing my claim on this.",
+             "I'm releasing my claim on this issue.",
+             "Claude Code CLI (local session) is no longer working on "
+             "this."):
     check(f"release: {text}", not holds(CLAIMED, text))
 check("a quote of the claim after a release holds nothing",
       not holds(CLAIMED, "Releasing this, no longer working on it",
@@ -146,6 +150,8 @@ for text in ("Can't get to this today, will finish it tomorrow.",
              "I will release this PR.", "Bob, drop this one.",
              "Bob, release this PR.", "Release it.",
              "It's all yours to review first.",
+             "Releasing my claim on this branch's cache.",
+             "Feel free to grab it from the cache.",
              "I'm releasing this branch's cache first."):
     check(f"not a release: {text[:40]}", holds(CLAIMED, text))
 

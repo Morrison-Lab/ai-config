@@ -1849,6 +1849,8 @@ Flag a condition that the sources share and the definition lacks, an object that
 Do not flag a difference that the pull request explains, unless the reason is wrong or no remark on the page tells readers about it.
 Flag a pull request whose description has no `Definition compared:` line for that definition, or whose line names a source that does not define the term or quotes words that the source does not have.
 A line of the form `Definition compared: <term>: none: <names searched>` is allowed when no source defines the term: repeat the search, and flag the line when you find one that does.
+Repeat it for `none other: <names searched>` too, which stands in for a second source.
+For `Definition compared: <term>: same meaning: <reason>`, compare the old and new wording, and flag an edit that changes what the definition requires.
 A citation inside the definition is not evidence that its conditions agree with the source.
 Skip a div that only moved, and an edit to links, labels, or citations alone.
 See [`informal-definitions`](../../shared/writing/informal-definitions.md#compare-each-definition-with-published-ones-and-record-the-comparison) ([ai-config#7927](https://github.com/Morrison-Lab/ai-config/issues/7927)).

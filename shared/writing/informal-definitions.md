@@ -411,19 +411,22 @@ Definition compared: <term>: <link> "<its defining words>", <link> "<its definin
 ```
 
 Cite each source that shaped the wording on the page too, since readers never see the description,
-and cite the Wikipedia article there in any case, as psw's [Cite Wikipedia, beside the primary source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-wikipedia-beside-the-primary-source) section asks.
+and cite the Wikipedia article there whenever there is one, as psw's [Cite Wikipedia, beside the primary source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-wikipedia-beside-the-primary-source) section asks.
 gha's `check-source-credits` asks for every other source that the description links.
 When one of those only confirmed the wording, put `source-credit-ok: <reason>` in the description ([`visible-attributions`](visible-attributions.md)).
 That marker turns the check off for the whole pull request, so first confirm by hand that the page credits every source that shaped it.
 
 - **Do:** look for an object that fits one definition and not the other, and quote the sources beside the proposed wording when you answer a question about a definition.
-- **Do:** when no source defines the term, write `Definition compared: <term>: none: <the names you searched for>`.
+- **Do:** when only one source defines the term, write `none other: <the names you searched for>` in place of the second source.
+  When no source does, write `Definition compared: <term>: none: <the names you searched for>`.
+- **Do:** when an edit rewords definitions and changes nothing that they require, write `Definition compared: <term>, <term>: same meaning: <reason>`.
 - **Do:** when you keep a difference on purpose, explain it in a remark on the page.
 - **Don't:** treat a citation in the definition as the comparison.
   It shows where the name came from, not that the conditions agree.
 - **Don't:** compare existing definitions whose requirements you are not changing, even on a page that you edit ([`no-sweeps-by-default`](../workflow/no-sweeps-by-default.md)).
 
-No check reads that line yet; [gha#3372](https://github.com/Morrison-Lab/gha/issues/3372) proposes one.
+gha's `check-definition-comparison` ([gha#3372](https://github.com/Morrison-Lab/gha/issues/3372)) fails a pull request without that line, in each site that calls it.
+It sees only that sources are named and quoted.
 The [reviewer](../../.claude/agents/adversarial-reviewer.md#definition-never-compared-with-published-ones) opens the sources and repeats the comparison.
 
 ## Worked before-and-after example: tightening definitions and extracting formal theorems

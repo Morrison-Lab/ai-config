@@ -644,6 +644,16 @@ def blind_cases() -> int:
         if denied(done.stdout) or "tool_names" not in done.stderr:
             failures += 1
             print(f"FAIL broken install: no tool_names.py: {done.stdout!r}, {done.stderr!r}")
+        # Without the reader, a quote of the person's words finds nothing instead of crashing.
+        os.remove(os.path.join(lib, "transcript.py"))
+        done = subprocess.run(
+            [sys.executable, copy], capture_output=True, encoding="utf-8", check=False,
+            input=json.dumps({"hook_event_name": "PreToolUse", "tool_name": POST,
+                              "transcript_path": os.path.join(tmp, "s.jsonl"),
+                              "tool_input": {"text": MENU}}))
+        if done.returncode or not denied(done.stdout):
+            failures += 1
+            print(f"FAIL broken install: no transcript.py: {done.stdout!r}, {done.stderr!r}")
     # Outside a project thread a missing transcript is a fault, not the known gap: still strict.
     out = run({"hook_event_name": "PreToolUse", "tool_name": DECIDE, "tool_input": merge_card,
                "transcript_path": gone})

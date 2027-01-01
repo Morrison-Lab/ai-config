@@ -501,7 +501,7 @@ def person_words(entry: dict) -> str:
 
 def last_person_words(path: str) -> str:
     """What the person said in their last turn, or "" when the transcript does not show it."""
-    if not path or is_real_user_turn is None:
+    if not path or transcript_records is None:
         return ""
     words = ""
     try:
@@ -543,7 +543,7 @@ def turn_tool_uses(path: str) -> list:
 
 def read_turn_tool_uses(path: str) -> list:
     """turn_tool_uses, read from the transcript at `path`."""
-    if not path or is_real_user_turn is None:
+    if not path or transcript_records is None:
         return []
     uses, failed, denied = [], set(), set()
     is_denial = classifier_denial_test()

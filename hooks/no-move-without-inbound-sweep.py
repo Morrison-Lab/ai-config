@@ -79,6 +79,13 @@ except Exception as exc:  # broken install: fail open and say so
 
     def commands_run(_command):
         return []
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 # A move has to be substantial before it is worth a warning. Calibrated by
 # running `moves()` against the two diffs that prompted this guard, rather than
@@ -350,21 +357,10 @@ def swept(transcript: str, basename: str) -> bool:
         return True
 
     try:
-        fh = open(transcript, encoding="utf-8", errors="ignore")
+        return any(is_sweep(cmd, basename)
+                   for rec in transcript_records(transcript) for cmd in commands(rec))
     except OSError:
         return True
-    with fh:
-        for line in fh:
-            if basename not in line:
-                continue
-            try:
-                rec = json.loads(line)
-            except (ValueError, RecursionError):
-                continue
-            for cmd in commands(rec):
-                if is_sweep(cmd, basename):
-                    return True
-    return False
 
 
 def commands(rec) -> list:
@@ -404,7 +400,7 @@ def main() -> int:
     except (ValueError, RecursionError):
         # `RecursionError` is a `RuntimeError`, not a `ValueError`, so deeply
         # nested JSON slips past a catch written for malformed input. Named at
-        # all three parse sites.
+        # both parse sites.
         #
         # The depth required is NOT the Python recursion limit. `json` uses the
         # C-accelerated scanner by default, which recurses on the C stack, so

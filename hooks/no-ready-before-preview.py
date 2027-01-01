@@ -83,10 +83,10 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 try:
-    from tool_names import standard_lines  # ai-config#7004
-except ImportError as _exc:  # broken install: miss a renamed server's calls only
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: nothing to judge by, so nothing is refused
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+    transcript_records = None
 
 try:
     from transcript_meta import is_real_user_turn as _is_user_turn
@@ -218,50 +218,43 @@ def turn_state(path):
     stamp_calls, fetched = set(), {}
     turn = 0
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for idx, line in enumerate(standard_lines(fh)):
-                try:
-                    m = json.loads(line)
-                except Exception:
+        for idx, m in enumerate(transcript_records(path)):
+            if _is_user_turn(m):
+                deployed, stamped, replies, errored, pushes = set(), set(), set(), set(), set()
+                turn = idx
+            for b in _blocks(m):
+                if not isinstance(b, dict):
                     continue
-                if not isinstance(m, dict):
-                    continue
-                if _is_user_turn(m):
-                    deployed, stamped, replies, errored, pushes = set(), set(), set(), set(), set()
-                    turn = idx
-                for b in _blocks(m):
-                    if not isinstance(b, dict):
+                if b.get("type") == "tool_use":
+                    if REPLY_TOOL_RX.match(str(b.get("name") or "")):
+                        replies.add(b.get("id"))
+                    elif _is_push(b):
+                        pushes.add(b.get("id"))
+                    else:
+                        inp = b.get("input") if isinstance(b.get("input"), dict) else {}
+                        command = str(inp.get("command") or "")
+                        if STAMP_CMD_RX.search(command):
+                            stamp_calls.add(b.get("id"))
+                        if CURL_RX.search(command):
+                            fetched[b.get("id")] = _preview_numbers(command)
+                elif b.get("type") == "tool_result":
+                    tid = b.get("tool_use_id")
+                    if b.get("is_error"):
+                        errored.add(tid)
                         continue
-                    if b.get("type") == "tool_use":
-                        if REPLY_TOOL_RX.match(str(b.get("name") or "")):
-                            replies.add(b.get("id"))
-                        elif _is_push(b):
-                            pushes.add(b.get("id"))
-                        else:
-                            inp = b.get("input") if isinstance(b.get("input"), dict) else {}
-                            command = str(inp.get("command") or "")
-                            if STAMP_CMD_RX.search(command):
-                                stamp_calls.add(b.get("id"))
-                            if CURL_RX.search(command):
-                                fetched[b.get("id")] = _preview_numbers(command)
-                    elif b.get("type") == "tool_result":
-                        tid = b.get("tool_use_id")
-                        if b.get("is_error"):
-                            errored.add(tid)
-                            continue
-                        if tid in pushes:
-                            deployed, stamped = set(), set()
-                            continue
-                        text = _result_text(b)
-                        deployed |= _preview_numbers(text)
-                        # One status cannot say which of two URLs answered.
-                        if len(fetched.get(tid, ())) == 1 and FETCHED_OK_RX.search(text):
-                            deployed |= fetched[tid]
-                        if tid not in stamp_calls:
-                            continue
-                        for u in STAMP_RX.finditer(text):
-                            repo = (u.group("r1") or u.group("r2")).lower()
-                            stamped.add((repo, u.group("n1") or u.group("n2")))
+                    if tid in pushes:
+                        deployed, stamped = set(), set()
+                        continue
+                    text = _result_text(b)
+                    deployed |= _preview_numbers(text)
+                    # One status cannot say which of two URLs answered.
+                    if len(fetched.get(tid, ())) == 1 and FETCHED_OK_RX.search(text):
+                        deployed |= fetched[tid]
+                    if tid not in stamp_calls:
+                        continue
+                    for u in STAMP_RX.finditer(text):
+                        repo = (u.group("r1") or u.group("r2")).lower()
+                        stamped.add((repo, u.group("n1") or u.group("n2")))
     except Exception:
         pass
     replied = any(r not in errored for r in replies)
@@ -329,20 +322,15 @@ def refused_prs(path):
     """{(owner/name, number)} whose last fully-clean check in the transcript said no."""
     refused, commands = set(), {}
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in standard_lines(fh):
-                try:
-                    blocks = _blocks(json.loads(line))
-                except Exception:
+        for record in transcript_records(path):
+            for b in _blocks(record):
+                if not isinstance(b, dict):
                     continue
-                for b in blocks:
-                    if not isinstance(b, dict):
-                        continue
-                    if b.get("type") == "tool_use" and isinstance(b.get("input"), dict):
-                        commands[b.get("id")] = str(b["input"].get("command") or "")
-                    elif b.get("type") == "tool_result":
-                        # The checker exits 1 on a refusal, so an errored result counts.
-                        update_refused(refused, commands.pop(b.get("tool_use_id"), ""), _result_text(b))
+                if b.get("type") == "tool_use" and isinstance(b.get("input"), dict):
+                    commands[b.get("id")] = str(b["input"].get("command") or "")
+                elif b.get("type") == "tool_result":
+                    # The checker exits 1 on a refusal, so an errored result counts.
+                    update_refused(refused, commands.pop(b.get("tool_use_id"), ""), _result_text(b))
     except OSError:
         pass  # no transcript: nothing to judge by
     return refused
@@ -612,7 +600,7 @@ def main() -> int:
         payload = json.load(sys.stdin)
     except Exception:
         return 0
-    if not isinstance(payload, dict):
+    if transcript_records is None or not isinstance(payload, dict):
         return 0
     path = payload.get("transcript_path") or ""
     tool_name = payload.get("tool_name")

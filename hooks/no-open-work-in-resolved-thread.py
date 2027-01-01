@@ -55,6 +55,13 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 from pr_create import creates_pr, pushes  # noqa: E402
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 RESOLVE_TOOL = "set_thread_resolved"
 POST_TOOL = "mcp__hearthbot__post_message"
@@ -122,43 +129,36 @@ def read_state(path):
     path = session_transcript(path)
     if not isinstance(path, str) or not os.path.isfile(path):
         return own, resolved, not_clean
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                entry = json.loads(line)
-            except ValueError:
+    for entry in transcript_records(path):
+        for block in _blocks(entry):
+            if not isinstance(block, dict):
                 continue
-            if not isinstance(entry, dict):
+            kind = block.get("type")
+            if kind == "tool_use":
+                tool = str(block.get("name") or "")
+                args = block.get("input") if isinstance(block.get("input"), dict) else {}
+                if tool.endswith(RESOLVE_TOOL) and isinstance(args.get("resolved"), bool):
+                    pending[block.get("id")] = ("resolve", args.get("thread_id"), args["resolved"])
+                elif tool == POST_TOOL:
+                    pending[block.get("id")] = ("post", None, bool(NOT_CLEAN.search(str(args.get("text") or ""))))
                 continue
-            for block in _blocks(entry):
-                if not isinstance(block, dict):
+            if kind == "tool_result" and block.get("tool_use_id") in pending:
+                what, target, value = pending.pop(block.get("tool_use_id"))
+                if block.get("is_error"):
                     continue
-                kind = block.get("type")
-                if kind == "tool_use":
-                    tool = str(block.get("name") or "")
-                    args = block.get("input") if isinstance(block.get("input"), dict) else {}
-                    if tool.endswith(RESOLVE_TOOL) and isinstance(args.get("resolved"), bool):
-                        pending[block.get("id")] = ("resolve", args.get("thread_id"), args["resolved"])
-                    elif tool == POST_TOOL:
-                        pending[block.get("id")] = ("post", None, bool(NOT_CLEAN.search(str(args.get("text") or ""))))
-                    continue
-                if kind == "tool_result" and block.get("tool_use_id") in pending:
-                    what, target, value = pending.pop(block.get("tool_use_id"))
-                    if block.get("is_error"):
-                        continue
-                    if what == "post":
-                        not_clean = value
-                    elif own and (not target or target == own):
-                        resolved = value
-                    continue
-                # The spawn wake is a user turn; a tool result that quotes
-                # another thread's wake must not make that thread ours.
-                if own is None and kind == "text" and entry.get("type") == "user":
-                    text = _text(block)
-                    if THREAD_SESSION_MARK in text:
-                        m = OWN_THREAD.search(text)
-                        if m:
-                            own = m.group(1)
+                if what == "post":
+                    not_clean = value
+                elif own and (not target or target == own):
+                    resolved = value
+                continue
+            # The spawn wake is a user turn; a tool result that quotes
+            # another thread's wake must not make that thread ours.
+            if own is None and kind == "text" and entry.get("type") == "user":
+                text = _text(block)
+                if THREAD_SESSION_MARK in text:
+                    m = OWN_THREAD.search(text)
+                    if m:
+                        own = m.group(1)
     return own, resolved, not_clean
 
 

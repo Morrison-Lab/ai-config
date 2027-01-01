@@ -62,6 +62,8 @@ def narrate_and_reply(narration, text):
 
 
 CASES = [
+    # JSON, but no record (ai-config#5307).
+    ([None, say("Want me to file an issue?")], True, "a null line does not hide the reply after it"),
     # True positives: direct offers in prose
     ([TOOL, say("Want me to file an issue for this?")], True, "want me to file blocks"),
     ([TOOL, say("Should I record this learning?")], True, "should I record blocks"),

@@ -39,16 +39,22 @@ _LIB = os.path.join(
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
-    from tool_names import posted_text, posts_replies, standard_lines  # ai-config#7004, #5075
-except ImportError as _exc:  # broken install: miss a renamed server's calls only
+    from tool_names import posted_text, posts_replies  # ai-config#5075
+except ImportError as _exc:  # broken install: read text blocks only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
 
     def posted_text(_block):
         return None
 
     def posts_replies(_records):
         return False
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 from pr_create import creates_issue, creates_pr, pushes  # noqa: E402
 
@@ -126,15 +132,7 @@ def failed_calls(records):
 
 def owed(path):
     """Return a key when the current turn wrote memory and reached no repo."""
-    records = []
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in standard_lines(fh):
-            try:
-                m = json.loads(line)
-            except Exception:
-                continue
-            if isinstance(m, dict) and not m.get("isSidechain"):
-                records.append(m)
+    records = [m for m in transcript_records(path) if not m.get("isSidechain")]
     turn_start = 0
     for i, m in enumerate(records):
         text = human_text(m)

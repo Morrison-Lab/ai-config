@@ -46,10 +46,10 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 try:
-    from tool_names import standard_lines  # ai-config#7004
-except ImportError as _exc:  # broken install: miss a renamed server's calls only
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: nothing to judge by, so nothing is refused
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+    transcript_records = None
 
 try:
     from sibling import load_sibling
@@ -131,23 +131,16 @@ def defined_names(path):
     """Names whose definition appears in a Read/Grep/Bash result of the session."""
     reads, names = set(), set()
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in standard_lines(fh):
-                try:
-                    m = json.loads(line)
-                except Exception:
+        for m in transcript_records(path):
+            for b in _blocks(m):
+                if not isinstance(b, dict):
                     continue
-                if not isinstance(m, dict):
-                    continue
-                for b in _blocks(m):
-                    if not isinstance(b, dict):
-                        continue
-                    if b.get("type") == "tool_use":
-                        if READ_TOOL_RX.match(str(b.get("name") or "")):
-                            reads.add(b.get("id"))
-                    elif (b.get("type") == "tool_result" and not b.get("is_error")
-                          and b.get("tool_use_id") in reads):
-                        names.update(DEF_NAME_RX.findall(_result_text(b)))
+                if b.get("type") == "tool_use":
+                    if READ_TOOL_RX.match(str(b.get("name") or "")):
+                        reads.add(b.get("id"))
+                elif (b.get("type") == "tool_result" and not b.get("is_error")
+                      and b.get("tool_use_id") in reads):
+                    names.update(DEF_NAME_RX.findall(_result_text(b)))
     except Exception:
         pass
     return names
@@ -195,7 +188,7 @@ def main() -> int:
         payload = json.load(sys.stdin)
     except Exception:
         return 0
-    if not isinstance(payload, dict):
+    if transcript_records is None or not isinstance(payload, dict):
         return 0
     if not REPLY_TOOL_RX.match(str(payload.get("tool_name") or "")):
         return 0

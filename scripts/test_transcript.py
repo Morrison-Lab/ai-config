@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 LIB = Path(__file__).resolve().parent / "lib"
@@ -86,15 +87,26 @@ class TranscriptRecords(unittest.TestCase):
             Path(tmp, "scripts", "lib", "transcript.py").unlink()
             log = Path(tmp, "s.jsonl")
             log.write_text('{"type": "user", "message": {"role": "user", "content": "go"}}\n', encoding="utf-8")
-            calls = [  # each makes one hook that denies without evidence read the transcript
+            url = "https://github.com/Morrison-Lab/mds/pull/"
+            claims = (f"These are ready to merge:\n\n- [#11]({url}11)\n- [#12]({url}12)\n\n"
+                      f"[#11]({url}11) is ready for your review. The macro `\\vbeta` expands to a bold beta.")
+            calls = [  # each makes a hook that denies without evidence read the transcript, the last one three
                 ("Write", {"file_path": "C:/x/lds/chapters/foo.qmd", "content": "::: {#def-foo}\nA foo.\n:::\n"}),
                 ("Write", {"file_path": "C:/x/gha/scripts/foo.py", "content": "def foo():\n    return 1\n"}),
                 ("mcp__hearthbot__set_thread_resolved", {"resolved": True}),
+                ("mcp__hearthbot__post_message", {"text": claims}),
             ]
-            for name, (tool, tool_input) in itertools.product(names, calls):
+
+            def run(case):
+                name, (tool, tool_input) = case
                 call = {"tool_name": tool, "transcript_path": str(log), "tool_input": tool_input}
-                done = subprocess.run([sys.executable, str(Path(tmp, "hooks", name))], input=json.dumps(call),
+                return subprocess.run([sys.executable, str(Path(tmp, "hooks", name))], input=json.dumps(call),
                                       capture_output=True, encoding="utf-8", check=False, cwd=tmp)
+
+            cases = list(itertools.product(names, calls))
+            with ThreadPoolExecutor(8) as pool:
+                results = list(pool.map(run, cases))
+            for (name, (tool, _)), done in zip(cases, results):
                 with self.subTest(hook=name, tool=tool):
                     self.assertEqual((done.returncode, done.stdout.count('"deny"')), (0, 0))
                     self.assertIn(f"{name[:-3]}: cannot load ", done.stderr.replace(".py: ", ": "))

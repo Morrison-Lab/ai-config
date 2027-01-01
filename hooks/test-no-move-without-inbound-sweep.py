@@ -112,6 +112,10 @@ def test_is_commit():
           guard.is_commit("git add -u && git commit --quiet"))
     check("a commit after a semicolon is one",
           guard.is_commit("cd /repo; git commit -F f"))
+    check("a commit in a subshell is one", guard.is_commit("(cd /repo && git commit -F f)"))
+    check("a commit after `then` is one", guard.is_commit("if true; then git commit -F f; fi"))
+    check("a commit line in a heredoc's text is not one",
+          not guard.is_commit("cat > notes <<'EOF'\ngit commit -m x\nEOF"))
     check("git status is not one", not guard.is_commit("git status --short"))
     check("git log is not one", not guard.is_commit("git log --oneline -3"))
     # The words appearing inside an unrelated argument must not match. This is
@@ -533,9 +537,9 @@ MUTATIONS = [
     ("removals credited to the + side",
      'removed.setdefault(old_path, set()).add(line[1:])',
      'removed.setdefault(new_path, set()).add(line[1:])'),
-    ("git pre-subcommand options not skipped",
-     "    while i < len(words) and words[i].startswith(\"-\"):",
-     "    while False:"),
+    ("a commit named in an argument read as one",
+     "any(call and call[0] == \"commit\" for call in found)",
+     "\"git commit\" in command"),
     # Anchored with its following lines: the catch clause alone appears three
     # times now, so the anchor carries what makes this one the swept() loop.
     ("a bad record clears the transcript",

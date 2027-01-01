@@ -223,6 +223,12 @@ CASES = [
     ("in progress", created(7) + wake("tests", None, 7), [], None),
     ("in-progress listing", created(7) + listing(7, [run_of("tests", None)]), [], None),
     ("acted on by a push", created(7) + wake("tests", "failure", 7) + push(), [], None),
+    ("acted on by a push in a subshell", created(7) + wake("tests", "failure", 7)
+     + push("(cd /tmp/r && git push)"), [], None),
+    ("a later command's -n is not the push's", created(7) + wake("tests", "failure", 7)
+     + push("git push origin b && echo -n done"), [], None),
+    ("echoed push words are not a push", created(7) + wake("tests", "failure", 7)
+     + push("echo git push origin b"), [7], "tests"),
     ("acted on by git -C push", created(7) + wake("tests", "failure", 7)
      + push("git -C /tmp/r push origin b"), [], None),
     ("acted on by an MCP file write", created(7) + wake("tests", "failure", 7)

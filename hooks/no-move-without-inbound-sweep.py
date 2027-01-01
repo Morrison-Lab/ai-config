@@ -68,19 +68,19 @@ from __future__ import annotations
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
     os.path.realpath(__file__))), "scripts", "lib"))
 try:
-    from shellcmd import GIT_VALUE_OPTS
-except ImportError as exc:
+    from shellcmd import git_subcommand, strip_env, whole_commands
+except Exception as exc:  # broken install: fail open and say so
     print(f"no-move-without-inbound-sweep: cannot load scripts/lib/shellcmd.py "
-          f"({exc}); a command after a git option such as -C is not read",
-          file=sys.stderr)
-    GIT_VALUE_OPTS = frozenset()
+          f"({exc}); nothing is checked", file=sys.stderr)
+
+    def whole_commands(_command):
+        return None
 
 # A move has to be substantial before it is worth a warning. Calibrated by
 # running `moves()` against the two diffs that prompted this guard, rather than
@@ -126,21 +126,6 @@ RECURSIVE_BY_DEFAULT = {"rg", "ag", "ack"}
 GREP_RECURSIVE_LONG = {"--recursive", "--dereference-recursive"}
 
 
-def skip_git_options(words: list, i: int) -> int:
-    """Index of the subcommand, stepping over git's pre-subcommand options.
-
-    The options in `GIT_VALUE_OPTS` take a separate value, so the value
-    has to be skipped too -- otherwise `git -C /repo commit` reads as
-    `git /repo`.
-    """
-    while i < len(words) and words[i].startswith("-"):
-        takes_value = words[i] in GIT_VALUE_OPTS
-        i += 1
-        if takes_value and i < len(words):
-            i += 1
-    return i
-
-
 def is_sweep(command: str, basename: str) -> bool:
     """Is this command a repo-wide search naming `basename`?
 
@@ -150,31 +135,22 @@ def is_sweep(command: str, basename: str) -> bool:
     accepts `grep -n x -report.md` (a dash-prefixed FILENAME read as a
     recursion flag). Both were found by adversarial review of this guard.
     """
-    for part in re.split(r"(?:&&|\|\||[;|\n])", command or ""):
-        try:
-            words = shlex.split(part, comments=False)
-        except ValueError:
-            words = part.split()
+    for command_words in whole_commands(command) or []:
+        words = strip_env(command_words)[1]
         if not words:
             continue
 
-        if os.path.basename(words[0]) == "git":
-            # `git -C <path> grep` is an ordinary shape when working across a
-            # worktree, and it is the same pre-subcommand option handling
-            # `is_commit` needs, so both call one helper.
-            j = skip_git_options(words, 1)
-            if j < len(words) and words[j] == "grep":
-                program, i = "git grep", j + 1
-            else:
-                continue
+        call = git_subcommand(words)
+        if call and call[0] == "grep":
+            program, args = "git grep", call[1]
         else:
-            program, i = os.path.basename(words[0]), 1
+            program, args = os.path.basename(words[0]), words[1:]
 
         if program in RECURSIVE_BY_DEFAULT or program == "git grep":
             recursive = True
         elif program == "grep":
             recursive = False
-            for w in words[i:]:
+            for w in args:
                 if w == "--":
                     break
                 if w in GREP_RECURSIVE_LONG:
@@ -191,7 +167,7 @@ def is_sweep(command: str, basename: str) -> bool:
 
         if not recursive:
             continue
-        if any(names_file(w, basename) for w in words[i:]):
+        if any(names_file(w, basename) for w in args):
             return True
     return False
 
@@ -417,33 +393,11 @@ def commands(rec) -> list:
 def is_commit(command: str) -> bool:
     """Does this command run `git commit`?
 
-    Split on the shell's own statement separators first, so a `git commit`
-    buried in a chain is still seen. Then require `git` to be the PROGRAM of
-    that statement rather than merely a word in it -- otherwise
-    `echo 'run git commit later'` matches, since shlex strips the quotes and
-    leaves the words looking exactly like the real thing.
+    `git` must be the PROGRAM of a command rather than a word in one:
+    `echo 'run git commit later'` runs no git.
     """
-    for part in re.split(r"(?:&&|\|\||[;|\n])", command or ""):
-        try:
-            words = shlex.split(part, comments=False)
-        except ValueError:
-            words = part.split()
-        if not words:
-            continue
-        # Step over a leading `env FOO=bar` or an inline assignment.
-        i = 0
-        while i < len(words) and ("=" in words[i] and not words[i].startswith("-")):
-            i += 1
-        if i < len(words) and os.path.basename(words[i]) == "env":
-            i += 1
-            while i < len(words) and "=" in words[i]:
-                i += 1
-        if i >= len(words) or os.path.basename(words[i]) != "git":
-            continue
-        i = skip_git_options(words, i + 1)
-        if i < len(words) and words[i] == "commit":
-            return True
-    return False
+    found = [git_subcommand(words) for words in whole_commands(command) or []]
+    return any(call and call[0] == "commit" for call in found)
 
 
 def main() -> int:

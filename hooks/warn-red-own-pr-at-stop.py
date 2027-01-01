@@ -64,7 +64,6 @@ Deliberate limits:
 import json
 import os
 import re
-import shlex
 import sys
 
 _AGENT_NOTICE_LIB = os.path.join(
@@ -73,6 +72,7 @@ _AGENT_NOTICE_LIB = os.path.join(
 if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
+from shellcmd import git_subcommand, strip_env, whole_commands  # noqa: E402
 
 FAILING = {"failure", "timed_out", "startup_failure"}
 BOT_REVIEW = re.compile(r"claude-review|require-review|require-clean-verdict", re.I)
@@ -210,38 +210,25 @@ def issue_number(tool_input):
     return None
 
 
-def bash_words(command):
-    try:
-        return shlex.split(command, posix=True)
-    except ValueError:
-        return command.split()
-
-
-def gh_pr_number(words, verb):
-    """PR number of `gh pr <verb> N-or-URL`, or None when the line has no such call."""
-    for i in range(len(words) - 2):
-        if words[i:i + 3] == ["gh", "pr", verb]:
-            for word in words[i + 3:]:
-                if PR_URL.search(word):
-                    return int(PR_URL.search(word).group(1))
-                number = ascii_number(word)
-                if number is not None:
-                    return number
+def gh_pr_number(commands, verb):
+    """PR number of `gh pr <verb> N-or-URL`, or None when there is no such call."""
+    for words in commands:
+        argv = strip_env(words)[1]
+        for word in argv[3:] if argv[:3] == ["gh", "pr", verb] else []:
+            if PR_URL.search(word):
+                return int(PR_URL.search(word).group(1))
+            number = ascii_number(word)
+            if number is not None:
+                return number
     return None
 
 
-def is_push(command):
+def is_push(commands):
     """A `git [options] push` that can update a branch of this repository."""
-    words = bash_words(command)
-    for i, word in enumerate(words):
-        if word != "git":
+    for call in map(git_subcommand, commands):
+        if not call or call[0] != "push":
             continue
-        rest = words[i + 1:]
-        while rest and rest[0].startswith("-"):
-            rest = rest[2:] if rest[0] in ("-C", "-c") else rest[1:]
-        if not rest or rest[0] != "push":
-            continue
-        args = rest[1:]
+        args = call[1]
         if any(w in ("--dry-run", "-n", "--delete", "-d") for w in args):
             return False
         positional = [w for w in args if not w.startswith("-")]
@@ -384,15 +371,15 @@ def effects_of(name, tool_input, index):
         command = tool_input.get("command")
         if not isinstance(command, str):
             return effects
-        words = bash_words(command)
+        commands = whole_commands(command) or []
         for verb in ("merge", "close"):
-            pr = gh_pr_number(words, verb)
+            pr = gh_pr_number(commands, verb)
             if pr is not None:
                 effects.append(("drop", pr, index))
-        pr = gh_pr_number(words, "comment")
+        pr = gh_pr_number(commands, "comment")
         if pr is not None:
             effects.append(("action", pr, index))
-        if is_push(command):
+        if is_push(commands):
             effects.append(("push", None, index))
     elif MCP_PUSH.search(name):
         effects.append(("push", None, index))

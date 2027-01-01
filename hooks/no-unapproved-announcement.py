@@ -23,6 +23,8 @@ CLI = re.compile(r"\bcanvas\s+announcements?\s+(create|post|update|edit|publish)
 CODE = re.compile(r"\b(python3?|node|ruby|perl|Rscript)\b\s+(-c|-e|-\s)|<<")
 QUOTED = re.compile(r"'[^']*'|\"(\\.|[^\"\\$`])*\"")  # a double-quoted span with $ or ` stays
 TOPIC = re.compile(r"discussion(_|%5f)?topic|announcement", re.I)
+# This hook's name, alone or with `test-` or `.py`, is no topic. A longer name that holds it is.
+OWN_NAME = re.compile(r"(?<![\w-])(?:test-)?no-unapproved-announcement(?![\w-])")
 ANNOUNCE = re.compile(r"is_announcement|get_announcements.*\.(edit|update)\(", re.I | re.S)
 NET = re.compile(r"\b(curl|wget|requests(\.\w+|\s+import)|urllib\.request|httpx\.\w+|httr::\w+|http\.client|aiohttp|canvasapi|canvas\s+api|Invoke-\w+)\b|"
                  r"(https?://|/api/v1/).*(['\"](?i:put|post)['\"]|\.(put|post)\()", re.I | re.S)
@@ -157,7 +159,7 @@ def script_writes(cmd, cwd):
                 code = fh.read(1 << 20)
         except (IndexError, OSError):
             own = os.path.basename(name) in SELF  # this hook or its tests, run elsewhere
-            topic = TOPIC.search(cmd.replace("no-unapproved-announcement", ""))  # the hook's name is no topic
+            topic = TOPIC.search(OWN_NAME.sub("", cmd))
             if topic and name not in imported and not own:
                 return True
             continue

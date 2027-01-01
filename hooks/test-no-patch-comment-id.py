@@ -66,7 +66,7 @@ CASES = [
      f"ALLOW_COMMENT_PATCH=1 gh api -X PATCH {ISSUE} -f body=x && bash <<EOF\ngh api -X PATCH {PULL}\nEOF", True),
     ("in a heredoc fed to bash", f"bash <<EOF\ngh api -X PATCH {PULL} -f body=x\nEOF", True),
     ("bash -c inside a heredoc fed to bash", f"bash <<'EOF'\nbash -c 'gh api -X PATCH {PULL}'\nEOF", True),
-    ("heredoc fed to bash inside bash -c", f"bash -c 'bash <<E\ngh api -X PATCH {PULL}\nE'", True),
+    ("heredoc fed to bash inside another", f"bash <<A\nbash <<B\ngh api -X PATCH {PULL}\nB\nA", True),
     ("override on the inner shell only", f"bash <<'EOF'\nALLOW_COMMENT_PATCH=1 bash -c 'gh api -X PATCH {PULL}'\nEOF", False),
     ("heredoc line holding the command", f"cat > f <<'EOF'\ngh api -X PATCH {PULL}\nEOF", False),
     ("comment holding the command", f"ls # no\n# gh api -X PATCH {PULL}", False),

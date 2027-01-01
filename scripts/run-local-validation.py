@@ -554,6 +554,9 @@ def run_step(step: Step, root: Path, timeout: Optional[float], tmpdir: Optional[
     if tmpdir:
         for name in ("TMPDIR", "TEMP", "TMP"):
             env[name] = tmpdir
+        # Hooks that a test starts must not write to this account's own records (ai-config#5307).
+        env.update(AI_CONFIG_HOOK_LOG=os.path.join(tmpdir, "hook-log.jsonl"),
+                   AI_CONFIG_LEDGER_DIR=os.path.join(tmpdir, "ledger"))
     # A step's git must reach only the tree the step runs in.
     drop_caller_checkout(env, tmpdir or tempfile.gettempdir())
     # --changed hands its file list to suites that select their own cases

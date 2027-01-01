@@ -448,6 +448,9 @@ Claude Code loads them from [`hooks/hooks.json`](hooks/hooks.json).
 Two entries there, one for `PreToolUse` and one for `Stop`, run [`hooks/_run_all.py`](hooks/_run_all.py).
 It starts that event's hooks, listed in [`hooks/run-all.json`](hooks/run-all.json), from a single process,
 since starting Python once per hook made each Bash call and each end of a turn wait ([#2406](https://github.com/Morrison-Lab/ai-config/issues/2406), [#7843](https://github.com/Morrison-Lab/ai-config/issues/7843)).
+The runner also counts, on your own computer, what each hook does, in `~/.claude/ai-config-hook-log.jsonl`.
+The count holds tool names, hook names, times and the names of `ALLOW_...=` overrides that a command starts with, and no other part of a command or a message.
+[`scripts/report-hook-activity.py`](scripts/report-hook-activity.py) lists how often each hook refused or warned, and the hooks that never did ([#5307](https://github.com/Morrison-Lab/ai-config/issues/5307)).
 Cursor Cloud loads that catalog through [`.cursor/hooks.json`](.cursor/hooks.json)
 and [`.cursor/hooks/adapt-claude-hooks.py`](.cursor/hooks/adapt-claude-hooks.py),
 which translates Cursor events, tool names, and transcript JSONL.

@@ -310,6 +310,8 @@ jobs:
         run: python3 scripts/test_install_hooks.py
       - name: Run hook-list tests
         run: python3 scripts/test_hook_list.py
+      - name: Run report-hook-activity tests
+        run: python3 scripts/test_report_hook_activity.py
       - name: Run wire-user-config tests
         # ai-config#4206: bootstrap.sh wires Claude Code, Codex, Gemini CLI and
         # opencode user config; these pin that it never overrides a user choice.

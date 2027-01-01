@@ -37,6 +37,7 @@ The full detection heuristic, confirmation checklist, and fix menu live in [`sha
     - Never remove the bold or italics instead: the definition stays hidden in the other div ([`no-cheap-fixes`](../../shared/principles/no-cheap-fixes.md)).
     - Move commentary, examples and usage rules out of the div into a remark, an example div or a callout (fix step 5).
     - Give a second quantity defined in a display its own div (fix step 6), and correct a display that shows something other than the defined object (fix step 7), keeping any quantity the old display defined in a div of its own.
+    - Compare each definition that you add, or whose requirements you change, with Wikipedia and a reference text, and record the comparison in the PR description, where a definition that you only reword gets a `same meaning` line: [`informal-definitions`](../../shared/writing/informal-definitions.md#compare-each-definition-with-published-ones-and-record-the-comparison).
     - For each definition div whose term is a misnomer, check that the div or a remark right after it explains the name: [`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined).
     - For each concept with several equivalent definitions, check that the div uses the form the name means and that each other form is a result: [`informal-definitions`](../../shared/writing/informal-definitions.md#among-equivalent-definitions-the-definition-is-the-one-the-name-means).
 

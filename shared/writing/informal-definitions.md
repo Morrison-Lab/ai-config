@@ -389,6 +389,48 @@ Which form a name means is a judgment about language, not a pattern that a scrip
 - **Do:** state each other form as a result (theorem, lemma, corollary, or proposition) with its proof or a cited one.
 - **Don't:** pick the form that is shortest, or easiest to prove with, or that the current chapter happens to have the tools for, and leave the name's meaning to a remark.
 
+## Compare each definition with published ones, and record the comparison
+
+psw holds the rule, "Compare a definition with published ones before you settle it", in its [Defining Terms chapter](https://morrison-lab.github.io/psw/chapters/defining-terms.html).
+It covers a new definition and a change to what one requires.
+Do the same comparison before you answer a question such as "should this definition require X?", which psw's section does not mention.
+It does not cover an edit that leaves the meaning alone, such as a link, a label, or a move to another page.
+A rewording needs only the `same meaning` line, which says why the comparison is not needed.
+Ezra, 2026-12-31: "when you write definitions, do you consult reference texts and Wikipedia to make sure our version is reasonable".
+Agents did not do it reliably: one had judged [the mcs definition of a proof](https://github.com/Morrison-Lab/mcs/issues/627) by its own reasoning.
+The definition cited Wikipedia, and it let a proof use assumptions that it never named.
+
+Open the sources in the same session, because a remembered definition is not a comparison ([`check-sources-over-recall`](../workflow/check-sources-over-recall.md)).
+Read the Wikipedia article and at least one textbook or reference text.
+When Wikipedia has no article on the term, read two other sources instead.
+Another lab site does not count as a source.
+When a source will not open, say so and read another.
+Put one line for each definition in the pull request description.
+Only a `same meaning` line may name several terms:
+
+```text
+Definition compared: <term>: <link> "<its defining words>", <link> "<its defining words>". Difference: <none, or what differs and why>.
+```
+
+Cite each source that shaped the wording on the page too, since readers never see the description,
+and cite the Wikipedia article there whenever there is one, as psw's [Cite Wikipedia, beside the primary source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-wikipedia-beside-the-primary-source) section asks.
+gha's `check-source-credits` asks for every other source that the description links.
+When one of those only confirmed the wording, put `source-credit-ok: <reason>` in the description ([`visible-attributions`](visible-attributions.md)).
+That marker turns the check off for the whole pull request, so first confirm by hand that the page credits every source that shaped it.
+
+- **Do:** look for an object that fits one definition and not the other, and quote the sources beside the proposed wording when you answer a question about a definition.
+- **Do:** when only one source defines the term, write `none other: <the names you searched for>` in place of the second source.
+  When no source does, write `Definition compared: <term>: none: <the names you searched for>`.
+- **Do:** when an edit rewords definitions and changes nothing that they require, write `Definition compared: <term>, <term>: same meaning: <reason>`.
+- **Do:** when you keep a difference on purpose, explain it in a remark on the page.
+- **Don't:** treat a citation in the definition as the comparison.
+  It shows where the name came from, not that the conditions agree.
+- **Don't:** compare existing definitions whose requirements you are not changing, even on a page that you edit ([`no-sweeps-by-default`](../workflow/no-sweeps-by-default.md)).
+
+gha's [`check-definition-comparison`](https://morrison-lab.github.io/gha/reference/check-definition-comparison.html) fails a pull request without that line, in each site that calls it.
+It sees only that sources are named and quoted.
+The [reviewer](../../.claude/agents/adversarial-reviewer.md#definition-never-compared-with-published-ones) opens the sources and repeats the comparison.
+
 ## Worked before-and-after example: tightening definitions and extracting formal theorems
 
 psw says to [make a definition as concise as possible](https://morrison-lab.github.io/psw/chapters/defining-terms.html#make-a-definition-concise), and to [put only the defining equation in a definition](https://morrison-lab.github.io/psw/chapters/defining-terms.html#put-only-the-defining-equation-in-a-definition), with each equivalence stated as a result.

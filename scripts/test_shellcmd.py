@@ -227,7 +227,7 @@ check("a quoted `<<` does not open a heredoc that hides a later push",
 BODY = "\nit's \"one\ngit commit\nEOF"
 for _text in (
         "x 'a <<EOF'", 'x "a\nb << c\nd"', "x $'a\\' <<EOF'", 'x "\\" <<EOF"',
-        "x $((1<<2))", 'x "$((1<<2))"', "(( y = (1+2) << 3 ))", "x # it's <<EOF",
+        "x $((1<<2))", 'x "$((1<<2))"', "(( y = ((1+2)*3) << 1 ))", "(( y = 1 +\n 1<<2 ))", "((x)# don't\nx <<EOF" + BODY + "\n# don't\n)", "x # it's <<EOF",
         "x `true # it's <<EOF`", "x ${y:-'<<EOF'}", 'x ${y:-"a}b <<EOF"}', "x ${y:-a #b} '<<EOF'", 'x "${y:-<<EOF}"', "x ${y:-<<EOF}",
         "x $(echo a)#b '<<EOF'", "x <<<EOF", "[[ a =~ ^(a|b)$ ]] && x '<<EOF'",
         "x <<EOF # it's <<A" + BODY, 'x <<EOF "two\nlines"' + BODY, "x <<EOF \\\n  y" + BODY,
@@ -246,6 +246,7 @@ for _text in (
         "x \\$'a\\' <<EOF" + BODY + "\n# don't", "x $$'a\\' <<EOF" + BODY + "\n# don't"):
     check(f"the push after {_text!r} is the only git command", subs(_text + "\ngit push"), ["push"])
     check(f"{_text!r} is read without the fallback", shellcmd._live_heredocs(_text) is not None, True)
+check("a long run of open brackets is not read as arithmetic", shellcmd._arithmetic_end("(" * 11 + ")" * 11, 0), None)
 check("a `case` in a quoted `$(...)` is left to the fallback",
       subs('x "$(case a in a) cat <<EOF' + BODY + '\n;; esac)"\ngit push'), ["push"])
 check("an opener line that holds a quoted newline is given from its last physical line",

@@ -52,13 +52,12 @@ otherwise -- this docstring is the contract ai-config#3178 migrates the copies
 onto, two of which can refuse.
 
   * A `<<` in quotes, in a comment or in arithmetic opens no heredoc
-    (ai-config#7314). But `_live_heredocs` is no full parser. It takes `((...))`
-    for arithmetic only on one line, with parentheses at most one deep inside,
-    and it reads `let y=1<<2` as a heredoc, as bash does. When a quote or a
+    (ai-config#7314). But `_live_heredocs` is no full parser. It reads
+    `let y=1<<2` as a heredoc, as bash does. Inside a `case` in a quoted
+    `$(...)`, a quoted `<<` can still be taken for a live one. When a quote or a
     bracket stays open, EVERY `<<` is taken for a heredoc. What follows such a
-    `<<`, up to its delimiter, is blanked. Inside a `case`
-    in a quoted `$(...)`, a quoted `<<` can still be taken for a live one. A hook
-    that searches with `RX_HEREDOC_OPEN` itself has no quote state at all.
+    `<<`, up to its delimiter, is blanked. A hook that searches with
+    `RX_HEREDOC_OPEN` itself has no quote state at all.
 
   * The NEWLINE REWRITE is quote-blind, so a newline
     INSIDE a quoted argument (a multi-line `-m` message) arrives in the token
@@ -237,9 +236,25 @@ def heredoc_terminator(opener):
 
 # Text in which no character opens or closes anything for `_live_heredocs`.
 _RX_PLAIN = re.compile(r"""[^\\'"`$(){}#<\n]+""")
-# `((...))` on one line, with parentheses at most one deep inside. A `<<` in it
-# is a shift.
-_RX_ARITHMETIC = re.compile(r"\$?\(\((?:[^()\n]|\([^()\n]*\))*\)\)")
+_RX_BRACKET = re.compile(r"[()]")
+
+
+def _arithmetic_end(command, start):
+    """Where the `((...))` or `$((...))` at `start` ends, or `None` when none is there.
+
+    A `<<` in it is a shift. Only nine brackets deep are read, so that a long
+    run of brackets costs little. `((a) | b)` is a subshell.
+    """
+    if not command.startswith(("((", "$(("), start):
+        return None
+    depth = 0
+    for mark in _RX_BRACKET.finditer(command, start):
+        if depth > 9:
+            return None
+        depth += 1 if mark[0] == "(" else -1
+        if depth == 1 and mark[0] == ")":
+            return mark.end() + 1 if command.startswith(")", mark.end()) else None
+    return None
 
 
 def _bodies(command, openers, pos):
@@ -287,9 +302,9 @@ def _live_heredocs(command):
             found.append((openers, i, spans, end))
             openers, i, word_start = [], end, end
             continue
-        arithmetic = _RX_ARITHMETIC.match(command, i) if inner != '"' or ch == "$" else None
+        arithmetic = _arithmetic_end(command, i) if inner != '"' or ch == "$" else None
         if arithmetic:
-            i = arithmetic.end()
+            i = arithmetic
             if ch == "(":
                 word_start = i
             continue

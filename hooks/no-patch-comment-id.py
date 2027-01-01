@@ -26,8 +26,8 @@ Scope: `pulls/comments/<id>` and `issues/comments/<id>`, both the same
 hazard. Only a command whose program is `gh api` is read, so a commit
 message or a heredoc that merely quotes the command never fires. A command
 line that `bash -c` or a heredoc gives to a shell is read too. Not read:
-`eval`, `ssh`, and a `"$(...)"` inside quotes. Fails open on any parse
-trouble.
+`eval`, `ssh`, a `"$(...)"` inside quotes, and a script written to a file.
+Fails open on any parse trouble.
 """
 import json
 import os
@@ -77,9 +77,13 @@ def offending(command):
     """True when some command is an un-overridden PATCH on a comment id."""
     if shell_c_expansions is None:
         return False
-    texts = shell_c_expansions(command) + [script for script, _shell in stdin_shell_scripts(command)]
-    for words in (words for text in texts for words in whole_commands(text) or []):
-        env, argv = strip_env(words)
+    outer = [strip_env(words) for words in whole_commands(command) or []]
+    inner = []
+    # A shell started with the override passes it on to what it runs.
+    if not any(env_value(env, OVERRIDE) == "1" for env, _argv in outer):
+        scripts = shell_c_expansions(command)[1:] + [script for script, _shell in stdin_shell_scripts(command)]
+        inner = [strip_env(words) for script in scripts for words in whole_commands(script) or []]
+    for env, argv in outer + inner:
         if argv[:2] != ["gh", "api"] or env_value(env, OVERRIDE) == "1":
             continue
         args = argv[2:]

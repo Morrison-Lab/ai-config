@@ -734,6 +734,8 @@ def whole_commands(command):
 
     Text right after a `)` is a word of its own: `$(pwd)/x` gives `$()`, `/x`.
     A `case` pattern's `)` inside a substitution ends that substitution early.
+    As in every split here, a quoted word of operator characters alone
+    (`--title ';'`) is taken for the operator.
     `None` on a parse error.
     """
     tokens = shell_tokens(command)
@@ -748,7 +750,7 @@ def whole_commands(command):
         words = []
 
     for token in tokens:
-        if not set(token) <= _SHELL_OPS | {"<", ">"}:
+        if not token or not set(token) <= _SHELL_OPS | {"<", ">"}:
             words.append(token)
             continue
         for part in _RX_OPERATOR_PART.findall(token):

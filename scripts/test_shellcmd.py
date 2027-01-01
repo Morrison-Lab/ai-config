@@ -173,6 +173,7 @@ for name, command, want in (
     ("a subshell with a redirection", "(a b)>f; c", [["a", "b"], [">", "f"], ["c"]]),
     ("2>&1 and &> end nothing", "a 2>&1 b &>c", [["a", "2", ">&", "1", "b", "&>", "c"]]),
     ("a function", "f() { a; }; b", [["f"], ["{", "a"], ["}"], ["b"]]),
+    ("an empty argument", "a '' b", [["a", "", "b"]]),
     ("an open (", "a $(b", [["b"], ["a", "$"]]),
     ("a stray )", "a) b", [["a"], ["b"]]),
     ("a parse error", "a 'b", None),

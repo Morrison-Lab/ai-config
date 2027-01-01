@@ -59,6 +59,8 @@ CASES = [
     ("override before an assignment with $(...)",
      f"ALLOW_COMMENT_PATCH=1 GH_TOKEN=$(gh auth token) gh api -X PATCH {PULL} -f body=x", False),
     ("inside bash -c", f"bash -c 'cd x; gh api -X PATCH {PULL} -f body=x; true'", True),
+    ("override before bash -c", f"ALLOW_COMMENT_PATCH=1 bash -c 'gh api -X PATCH {PULL}'", False),
+    ("override before a heredoc fed to bash", f"ALLOW_COMMENT_PATCH=1 bash <<EOF\ngh api -X PATCH {PULL}\nEOF", False),
     ("in a heredoc fed to bash", f"bash <<EOF\ngh api -X PATCH {PULL} -f body=x\nEOF", True),
     ("heredoc line holding the command", f"cat > f <<'EOF'\ngh api -X PATCH {PULL}\nEOF", False),
     ("comment holding the command", f"ls # no\n# gh api -X PATCH {PULL}", False),

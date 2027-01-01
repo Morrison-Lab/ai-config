@@ -14,6 +14,8 @@ It does **NOT** fire for read-only inspection that will not post — “show me 
 
 First check whether you’ve already claimed it — if your (Claude’s) most recent comment on the thread already says you’re working on it **and the claim is still live** (under 2 hours since the most recent push or comment on the thread — see “Claim expiration” below), **skip** re-posting. Past 2 hours the claim has expired; re-post it before resuming.
 
+Before you claim an issue, search the text of the open PRs for its number, and read any PR that closes it. `hooks/no-second-pr-for-issue.py` denies the claim when there is one that the claim does not name ([`pr-on-claim`](../../shared/workflow/pr-on-claim.md)).
+
 ### GitHub
 
 ``` bash

@@ -36,7 +36,8 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 try:
-    from shellcmd import env_value, shell_c_expansions, stdin_shell_scripts, strip_env, whole_commands
+    from shellcmd import (
+        env_value, nested_shell_commands, shell_c_expansions, stdin_shell_scripts, strip_env, whole_commands)
 except Exception as exc:  # broken install: fail open and say so
     print(f"no-patch-comment-id: cannot load scripts/lib/shellcmd.py ({exc}); nothing is checked", file=sys.stderr)
 
@@ -73,18 +74,29 @@ def patches(argv):
     return False
 
 
+def overridden(words):
+    """True when the command `words` starts with the override."""
+    return env_value(strip_env(words)[0], OVERRIDE) == "1"
+
+
+def shell_scripts(command):
+    """What the shells in `command` run, but for a shell that passes the override on."""
+    for words in whole_commands(command) or []:
+        for script in [] if overridden(words) else nested_shell_commands(words):
+            yield from shell_c_expansions(script)
+    for script, shell in stdin_shell_scripts(command):
+        if not overridden(shell):
+            yield script
+
+
 def offending(command):
     """True when some command is an un-overridden PATCH on a comment id."""
     if shell_c_expansions is None:
         return False
-    outer = [strip_env(words) for words in whole_commands(command) or []]
-    inner = []
-    # A shell started with the override passes it on to what it runs.
-    if not any(env_value(env, OVERRIDE) == "1" for env, _argv in outer):
-        scripts = shell_c_expansions(command)[1:] + [script for script, _shell in stdin_shell_scripts(command)]
-        inner = [strip_env(words) for script in scripts for words in whole_commands(script) or []]
-    for env, argv in outer + inner:
-        if argv[:2] != ["gh", "api"] or env_value(env, OVERRIDE) == "1":
+    texts = [command, *shell_scripts(command)]
+    for words in (words for text in texts for words in whole_commands(text) or []):
+        argv = strip_env(words)[1]
+        if argv[:2] != ["gh", "api"] or overridden(words):
             continue
         args = argv[2:]
         if not patches(args):

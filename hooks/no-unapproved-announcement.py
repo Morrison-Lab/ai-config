@@ -157,7 +157,8 @@ def script_writes(cmd, cwd):
                 code = fh.read(1 << 20)
         except (IndexError, OSError):
             own = os.path.basename(name) in SELF  # this hook or its tests, run elsewhere
-            if TOPIC.search(cmd) and name not in imported and not own:
+            topic = TOPIC.search(cmd.replace("no-unapproved-announcement", ""))  # the hook's name is no topic
+            if topic and name not in imported and not own:
                 return True
             continue
         if any(all(re.search(p, code, re.M) for p in pair) for pair in COPY):  # a copy of this hook or its tests

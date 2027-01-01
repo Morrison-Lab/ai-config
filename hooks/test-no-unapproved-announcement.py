@@ -166,7 +166,9 @@ SCRIPTS = {"python3 sub/post.py": "deny", "cd sub && python3 post.py": "deny", "
            "awk '{print $1}' sub/post.py": None, "sed -n '/post/{p}' sub/post.py": None, "bash -c 'sub/post.py'": "deny",
            "python3 -c \"print(open('sub/post.py').read())\"": None, "Rscript -e 'lintr::lint(\"p.R\")'": None,
            "git add sub/post.py && git commit -m 'Fix (sub/post.py)'": None, "perl -ne 'print if /post/' sub/post.py": None,
-           "echo x#y; sub/post.py": "deny"}
+           "echo x#y; sub/post.py": "deny",
+           "cat > mt.sh <<'X'\nskip no-unapproved-announcement\nX\nbash mt.sh": None,
+           "cat > mt.sh <<'X'\npost the announcement\nX\nbash mt.sh": "deny"}
 for c, want in SCRIPTS.items():
     assert run("Bash", {"command": c}, user("hello"), cwd=TMP) == want, c
 S = {"command": "python3 sub/post.py"}

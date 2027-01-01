@@ -328,8 +328,93 @@ RX_CONTINUATION = re.compile(r"\\\r?\n")
 # A `$'...'` string, which may hold an escaped quote.
 RX_ANSI_C_STRING = re.compile(r"\$'(?:[^'\\]|\\.)*'", re.DOTALL)
 
+# How deep `_expansion_end` follows one expansion into the next.
+MAX_EXPANSION_DEPTH = 50
+# Text inside `$(...)` after which a `)` or a quote may be no syntax: a `case`
+# statement's patterns, and a heredoc body that `_heredoc_free` left in place.
+RX_UNCLEAR = re.compile(r"(?<![^\s;|&(`])case\s|(?<!<)<<[ \t]*\$?['\"]")
+# A `${...}` that gives a default or another value: `${d:-x}`, `${a[0]=x}`.
+RX_VALUE_EXPANSION = re.compile(r"\$\{!?(?:\w+|[@*#?$!-])(?:\[[^]]*\])?:?[-=+?]")
+RX_TICK_STRING = re.compile(r"`(?:[^`\\]|\\.)*`", re.DOTALL)
 
-def _comment_free(command, for_shlex=False):
+
+def _expansion_end(text, start, close, in_string=False, depth=0):
+    """Index just past the `close` of what opened before `start`; `None` if that is not clear.
+
+    `close` is `)` for `$(...)` or a subshell, `}` for `${...}`, and `"` for a
+    double-quoted string. Each holds the others, and each has its own double
+    quotes, as in bash: the inner ones of `"$(echo "it's")"` do not end the
+    outer string. A `)` in a comment closes nothing.
+
+    The answer is also `None`, rather than a guess, at `RX_UNCLEAR`, and at an
+    apostrophe in a `${...}` that is itself in double quotes (`in_string`): in
+    `"${x:-it's}"` bash pairs it, and `bash --posix` and dash take it as text.
+    """
+    if depth > MAX_EXPANSION_DEPTH:
+        return None
+    i = start
+    single_quotes = close != '"' and not in_string
+    while i is not None and i < len(text):
+        ch = text[i]
+        if ch == close:
+            return i + 1
+        ansi_c = RX_ANSI_C_STRING.match(text, i) if single_quotes else None
+        if ch == "\\":
+            i += 2
+        elif ansi_c:
+            i = ansi_c.end()
+        elif ch == "'" and single_quotes:
+            i = text.find("'", i + 1) + 1 or None
+        elif ch == "'" and in_string:
+            return None
+        elif ch == "`":
+            tick = RX_TICK_STRING.match(text, i)
+            i = tick.end() if tick else None
+        elif ch == '"':
+            i = _expansion_end(text, i + 1, '"', depth=depth + 1)
+        elif text.startswith(("$(", "${"), i):
+            i = (_expansion_end(text, i + 2, ")", depth=depth + 1) if text[i + 1] == "("
+                 else _expansion_end(text, i + 2, "}", not single_quotes, depth + 1))
+        elif close != ")":
+            i += 1
+        elif ch == "(":
+            i = _expansion_end(text, i + 1, ")", depth=depth + 1)
+        elif ch == "#" and (i == start or text[i - 1].isspace() or text[i - 1] in _SHELL_OPS):
+            i = RX_COMMENT_END.match(text, i).end()
+        elif RX_UNCLEAR.match(text, i):
+            return None
+        else:
+            i += 1
+    return None
+
+
+def _quoted_expansion_end(command, i):
+    """Index just past the `$(...)`, `${...}` or backtick expansion at `i`, inside double quotes."""
+    if command[i] == "`":
+        tick = RX_TICK_STRING.match(command, i)
+        return tick.end() if tick else None
+    if command[i + 1] == "(":
+        return _expansion_end(command, i + 2, ")")
+    return _expansion_end(command, i + 2, "}", in_string=True)
+
+
+def _escaped_for_shlex(text):
+    """`text` with its continued lines joined, escaped so that `shlex` keeps it in one word.
+
+    Inside double quotes `shlex` undoes exactly these two escapes, so the word
+    it returns holds the expansion as it was written. Only a `${...}` with a
+    default loses its own double quotes, so that `"${d:-"/usr"}"` still reads as
+    `${d:-/usr}` to a hook that looks up the default. An escaped quote
+    or backslash loses its escape there, as in bash, so a second reading of
+    `bash -c "chown me ${d:-\\"/usr\\"}"` finds the path.
+    """
+    if RX_VALUE_EXPANSION.match(text):
+        text = re.sub(r'\\(["\\])|(\\.)|"', lambda m: m.group(1) or m.group(2) or "", text, flags=re.DOTALL)
+    joined = re.sub(r"(\\\\)|\\\r?\n", lambda m: m.group(1) or " ", text)
+    return re.sub(r'(["\\])', r"\\\1", joined)
+
+
+def _comment_free(command, for_shlex=False, nested_quotes=True):
     """Drop unquoted `#` comments, keeping the newlines that terminate them.
 
     With `for_shlex`, the text is also put in a form that `shlex` can read:
@@ -340,6 +425,16 @@ def _comment_free(command, for_shlex=False):
     - A `$'...'` string that holds a `\\'` is written as `'[...]'`. `shlex` ends
       it at the escaped quote, and then fails, or takes the next command for
       quoted text when a later quote closes what it thinks is open (ai-config#7037).
+    - An expansion inside double quotes (`"$(...)"`, `"${...}"` or backticks) has
+      its own quotes escaped. `shlex` pairs quotes flat, so an inner `"` ended
+      the outer string: `"$(printf "%s" "fix; git push later")"` read as a push,
+      and an apostrophe in there could hide the push after it (ai-config#7037).
+      When the end of one is not clear, the whole command is read with its
+      quotes paired flat (`nested_quotes=False`), the clear expansions too. That
+      can show a push that bash does not run, and a guess from a part of the
+      command hid real ones.
+      A clear expansion is text in its word: a command that bash runs inside
+      `"$(...)"` is not one of this command's own, at any depth (ai-config#7972).
 
     `simple_commands` turns a newline into `;` so a script's second line is
     seen as its own command. A `#` comment must therefore be removed BEFORE
@@ -412,6 +507,14 @@ def _comment_free(command, for_shlex=False):
             text = ansi_c.group()
             out.append("'[...]'" if for_shlex and r"\'" in text else text)
             i = ansi_c.end()
+            continue
+        if double and nested_quotes and (ch == "`" or command.startswith(("$(", "${"), i)):
+            end = _quoted_expansion_end(command, i)
+            if end is None:
+                return _comment_free(command, for_shlex, nested_quotes=False)
+            text = command[i:end]
+            out.append(_escaped_for_shlex(text) if for_shlex else text)
+            i = end
             continue
         if ch == "'" and not double:
             single = not single
@@ -505,7 +608,7 @@ def words_in_order(command, *words):
     """Whether `command` holds the whole words `words`, in that order and in any case.
 
     A text search for a guard whose `simple_commands` returned `None`, so that a
-    command it cannot read (`git commit -m "$(echo "it's")" && git push`) is not
+    command it cannot read (a heredoc whose delimiter is `'E O'`) is not
     taken for one with nothing in it (ai-config#7037). It reads quoted text and
     comments too, so ask it only after the parser has failed. Any case, so that
     `git` finds each program word `git_subcommand` knows, `$GIT` and `${GIT}` too.

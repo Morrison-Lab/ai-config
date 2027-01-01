@@ -89,8 +89,70 @@ for name, text in (("single quotes", r"grep 'a$' f && git push && echo \'x 'b'")
                    ("a comment", "ls # $'\ngit push && echo \\'x 'b'"),
                    ("a heredoc", "cat <<EOF\n$'\nEOF\ngit push && echo \\'x 'b'")):
     check(f"a $' in {name} opens no string", subs(text), ["push"])
-check("nested quotes stay unreadable",
-      shellcmd.simple_commands("""git commit -m "$(echo "it's")" && git push"""), None)
+# Quotes inside an expansion in double quotes are its own (ai-config#7037). bash
+# runs a commit, a push and an echo for each of these, and the message is one word.
+for name, expansion in (
+        ("an apostrophe", """$(echo "it's")"""),
+        ("a push named in a string", """$(printf "%s" "fix; git push later")"""),
+        ("a parenthesis in double quotes", """$(echo "a)" "it's")"""),
+        ("a parenthesis in single quotes", """$(echo ')' "it's")"""),
+        ("a parenthesis in a $'...' string", r"""$(echo $'\')' "it's")"""),
+        ("a subshell", """$( (echo "a b"); echo "it's")"""),
+        ("a here-string", """$(grep a <<<"it's")"""),
+        ("a word that ends in case", """$(echo lowercase "it's")"""),
+        ("a comment", """$(echo "a" # it's :)\n echo "it's")"""),
+        ("an expansion in an expansion", """$(echo $(echo ")") "it's")"""),
+        ("an expansion in a string", """$(echo "$(echo "it's )")")"""),
+        ("backticks", """`echo "it's"`"""),
+        ("backticks in an expansion", """$(echo `# it's` "a b")"""),
+        ("an escaped quote", r"""$(echo \" "it's")""")):
+    check(f"{name} inside a quoted expansion",
+          shellcmd.simple_commands(f"""git commit -m "{expansion}" && git push && echo "that's" """),
+          [["git", "commit", "-m", expansion.replace("\n", ";")], ["git", "push"], ["echo", "that's"]])
+check("a push named inside a quoted expansion is text",
+      subs("""git commit -m "$(printf "%s" "fix; git push later")" """), ["commit"])
+check("a quoted expansion stays one word, as written",
+      shellcmd.simple_commands(r"""echo "$(printf "%s\n" "x y")" z"""), [["echo", r'$(printf "%s\n" "x y")', "z"]])
+check("a continued line inside a quoted expansion is joined",
+      shellcmd.simple_commands('echo "$(ls \\\n "a b")"'), [["echo", '$(ls   "a b")']])
+check("a # in a quoted expansion starts no comment for a plain scan",
+      shellcmd._comment_free("""echo "$(echo "a #b")" # c"""), """echo "$(echo "a #b")" """)
+check("an expansion that never closes is read flat", subs('echo "$(a" && git push'), ["push"])
+check("expansions nested past the limit return", shellcmd.simple_commands('echo "' + "$(" * 5000 + '"'), [["echo", "$(" * 5000]])
+for name, text, want in (
+        ("a quoted backtick in a pattern", """a="${x//'`'/}"; git push; b="${y//'`'/}" """, ["push"]),
+        ("a $'...' backtick in a pattern", """a="${x//$'`'/}"; git push; b="${y//$'`'/}" """, ["push"]),
+        ("a quoted brace in an unquoted pattern", """echo "$(echo ${x%'}'})" && git push && echo 'a)' "b" """, ["push"]),
+        ("a quoted quote before an unclear one", """echo "${x%"'"} ${x%'"'}" '$' && git push""", ["push"]),
+        ("a quoted backtick in a default", """a="${x:-'`'}"; git push; b="${y:-'`'}" """, ["push"]),
+        ("a quoted backtick after a nested subscript", """a="${a[${#a[@]}-1]//'`'/}"; git push; b="${b//'`'/}" """, ["push"]),
+        ("a string in a default", """git commit -m "${x:-"it's }"}" && git push""", ["commit", "push"]),
+        ("an apostrophe that a POSIX shell takes as text", """echo "${x:-it's}" && git push && echo 'x}'"b" """, ["push"]),
+        ("the same in a nested default", """echo "${x:-${y:-it's}}" && git push && echo 'x}}'"b" """, ["push"]),
+        ("a quoted brace in an unquoted default", """echo "$(echo ${y:-${x:-'}'}})" && git push && echo 'a})' "b" """, ["push"]),
+        ("the word case before a later esac", """echo "$(echo if case )"; git push; echo "x; esac)" """, ["push"]),
+        ("a case pattern", """echo "$(case x in x) echo a;; esac)" && git push""", ["push"]),
+        ("a case pattern between two apostrophes", """echo "$(case "it's" in x) echo "that's";; esac)" && git push""", ["push"]),
+        ("a heredoc whose delimiter has a blank", """echo "$(cat <<'E O'\nit's\nE O\n)" && git push && echo 'b)' "c" """, ["push"])):
+    check(f"{name} hides no push", subs(text), want)
+check("""a quoted `"` in "${...}" stays unreadable""",
+      shellcmd.simple_commands("""git commit -m "${x%'"'}" && git push"""), None)
+check("a quoted default loses its quotes, as before",
+      shellcmd.simple_commands("""ls "${d:-"/usr"}" """), [["ls", "${d:-/usr}"]])
+check("an escaped quote or backslash in a default loses its escape",
+      shellcmd.simple_commands(r'''bash -c "ls ${d:-\"/usr\"} ${d:-\\/usr} ${d:-\$x}" '''),
+      [["bash", "-c", r'ls ${d:-"/usr"} ${d:-\/usr} ${d:-\$x}']])
+for text in ("$(git push)", '$(printf "%s" "$(git push)")'):
+    check(f"a push inside a quoted substitution is not reported: {text}",
+          shellcmd.simple_commands(f'echo "{text}"'), [["echo", text]])
+check("a quoted value after a subscript loses its quotes",
+      shellcmd.simple_commands("""ls "${a[0]="/usr"}" """), [["ls", "${a[0]=/usr}"]])
+check("a quoted pattern keeps its quotes",
+      shellcmd.simple_commands("""echo "${x#"#"}" "${y/"-"/"+"}" && git push"""),
+      [["echo", '${x#"#"}', '${y/"-"/"+"}'], ["git", "push"]])
+check("one unclear expansion returns the whole command to flat quotes",
+      shellcmd.simple_commands("""echo "$(printf "a; git push b")" "${y:-it's}" """),
+      [["echo", "$(printf a"], ["git", "push", "b)", "${y:-it's}"]])
 check("words in order are found past other text",
       shellcmd.words_in_order(r"git -C a commit -m $'it\'s' && git push", "git", "commit", "git", "push"), True)
 for program in ("$GIT", "${GIT}", "/usr/bin/git", "git.exe"):

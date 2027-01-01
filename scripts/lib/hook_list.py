@@ -48,10 +48,12 @@ def load(path):
 
 def replace_runner(groups, event, started):
     """GROUPS of one EVENT, with the hooks STARTED for it in place of the runner's entry."""
-    own = [group for group in groups
-           if [hook.get("script") for hook in group.get("hooks", [])] != [RUNNER]]
-    if own == groups:
-        return groups
-    if event not in started:
-        raise ValueError(f"run-all.json lists no {event} hooks for {RUNNER} to start")
-    return started[event] + own
+    replaced = []
+    for group in groups:
+        if [hook.get("script") for hook in group.get("hooks", [])] != [RUNNER]:
+            replaced.append(group)
+        elif event in started:
+            replaced.extend(started[event])
+        else:
+            raise ValueError(f"run-all.json lists no {event} hooks for {RUNNER} to start")
+    return replaced

@@ -445,9 +445,9 @@ the rule is consulted when it is *read* and broken when a message is
 *composed*.
 `hooks/` ships the harness hooks that close those gaps.
 Claude Code loads them from [`hooks/hooks.json`](hooks/hooks.json).
-Two entries there, one for `PreToolUse` and one for `Stop`, run [`hooks/_run_all.py`](hooks/_run_all.py).
+Three entries there, one each for `PreToolUse`, `UserPromptSubmit` and `Stop`, run [`hooks/_run_all.py`](hooks/_run_all.py).
 It starts that event's hooks, listed in [`hooks/run-all.json`](hooks/run-all.json), from a single process,
-since starting Python once per hook made each Bash call and each end of a turn wait ([#2406](https://github.com/Morrison-Lab/ai-config/issues/2406), [#7843](https://github.com/Morrison-Lab/ai-config/issues/7843)).
+since starting Python once per hook made each Bash call, each prompt and each end of a turn wait ([#2406](https://github.com/Morrison-Lab/ai-config/issues/2406), [#7843](https://github.com/Morrison-Lab/ai-config/issues/7843)).
 The runner also counts, on your own computer, what each hook does, in `~/.claude/ai-config-hook-log.jsonl`.
 The count holds tool names, hook names, times and the names of `ALLOW_...=` overrides that a command starts with, and no other part of a command or a message.
 [`scripts/report-hook-activity.py`](scripts/report-hook-activity.py) lists how often each hook refused or warned, and the hooks that never did ([#5307](https://github.com/Morrison-Lab/ai-config/issues/5307)).
@@ -1205,7 +1205,7 @@ Bindings live in [`hooks/hooks.json`](hooks/hooks.json), in the native Claude
 Code plugin-hooks schema (`hooks` keyed by event) --- a script cannot declare
 its own event, so the file names the event, matcher, and, as tolerated extra
 keys, the `script` and the rule each one enforces.
-The bindings of `PreToolUse` and `Stop` hooks live in [`hooks/run-all.json`](hooks/run-all.json), in the same schema.
+The bindings of `PreToolUse`, `UserPromptSubmit` and `Stop` hooks written in Python live in [`hooks/run-all.json`](hooks/run-all.json), in the same schema.
 The file is dual-purpose: the plugin loader reads it directly when the ai-config plugin is enabled, and `install-hooks.py` reads both files to register the hooks into `~/.claude/settings.json` for a non-plugin install.
 
 **A hook that misfires is worse than a missing one**, since it trains everyone

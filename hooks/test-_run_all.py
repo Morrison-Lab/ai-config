@@ -531,7 +531,7 @@ class ThisRepository(unittest.TestCase):
     def test_the_runner_has_one_entry_that_outlasts_the_hooks_it_starts(self):
         margin = re.search(r"^OWN_MARGIN_S, ENTRY_MARGIN_S = 10, (\d+)$",
                            (ROOT / "hooks" / RUNNER).read_text(encoding="utf-8"), re.MULTILINE)
-        self.assertEqual(set(self.together), {"PreToolUse", "Stop"})
+        self.assertEqual(set(self.together), {"PreToolUse", "UserPromptSubmit", "Stop"})
         for event, groups in self.together.items():
             with self.subTest(event):
                 entry = {"hooks": [hook for hook in self.hooks(self.loaded[event]) if hook["script"] == RUNNER]}
@@ -557,7 +557,7 @@ class ThisRepository(unittest.TestCase):
     def test_a_hook_with_a_process_of_its_own_needs_it(self):
         for event in self.together:
             for hook in self.hooks(self.loaded[event]):
-                self.assertTrue(hook["script"] == RUNNER or "if" in hook,
+                self.assertTrue(hook["script"] == RUNNER or "if" in hook or hook["script"].endswith(".sh"),
                                 f"{hook['script']}: list it in hooks/run-all.json (ai-config#2406)")
 
     def test_a_matcher_for_one_name_of_the_agent_tool_has_the_other(self):

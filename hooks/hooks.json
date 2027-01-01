@@ -17,8 +17,9 @@
     "size a cloud session takes. Longer text goes in hooks/hook-notes.json,",
     "and scripts/check-hook-budget.py fails on a longer `why`.",
     "",
-    "A new PreToolUse hook goes in hooks/run-all.json, whose hooks the",
-    "_run_all.py entry starts from one process (ai-config#2406)."
+    "A new PreToolUse, UserPromptSubmit or Stop hook goes in",
+    "hooks/run-all.json. The _run_all.py entries start those hooks from",
+    "one process per event (ai-config#2406, #7843)."
   ],
   "hooks": {
     "SessionStart": [
@@ -113,199 +114,21 @@
           },
           {
             "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" refresh-live-ai-config.py",
-            "timeout": 10,
-            "script": "refresh-live-ai-config.py",
-            "why": "ai-config#6401: as at SessionStart, so a merge reaches a long-lived thread within a turn or two."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" record-project-calls.py",
-            "timeout": 10,
-            "script": "record-project-calls.py",
-            "why": "ai-config#6772: a project thread keeps no transcript, so the hooks that ask whether a pull request was read this turn could not tell. Starts the session's record afresh at each prompt that opens a turn. Project threads only; prints nothing."
-          },
-          {
-            "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/warn-python3-cannot-read-hooks.sh\"",
             "timeout": 20,
             "script": "warn-python3-cannot-read-hooks.sh",
             "why": "ai-config#3624 -- names the interpreter when `python3` cannot read the plugin root. A PreToolUse hook that fails to launch DENIES the call, so that condition blocks Bash, Edit, Write and Agent at once while every denial names a hook rather than the interpreter. Shell rather than Python because in the failure this hook reports, no Python hook can run."
-          },
+          }
+        ]
+      },
+      {
+        "hooks": [
           {
             "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-overdue-scheduled-wake.py",
-            "timeout": 10,
-            "script": "warn-overdue-scheduled-wake.py",
-            "why": "ai-config#4873 -- a one-time scheduled task (send_later / create_trigger) can be skipped by the dispatcher with no error and no last_run, so the session that armed it waits forever. Warn-only: on the next prompt, names any task this session armed that is more than 15 minutes past due with no later get_trigger / list_triggers call and no scheduled continuation, and tells the agent to call get_trigger and delete the dead task. Once per task per session."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" ensure-open-pr-monitor.py",
-            "timeout": 10,
-            "script": "ensure-open-pr-monitor.py",
-            "why": "Ensures one detached timer continuously reconciles every open GitHub PR and GitLab merge request authored by the authenticated user, including ones opened outside this session."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" inject-pr-monitor-status.py",
-            "timeout": 10,
-            "script": "inject-pr-monitor-status.py",
-            "why": "Surfaces changed state from the detached pollers on the next prompt: the per-PR watchers no-unmonitored-pr.py starts (GitHub only) and the all-open-PR monitor, which also polls GitLab merge requests. A poller observes while the session is absent but cannot wake a terminated model."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-generalize-maintainer-pr-comment.py",
-            "timeout": 10,
-            "script": "remind-generalize-maintainer-pr-comment.py",
-            "why": "Ezra 2026-10-17 'learn from every comment I make on every PR, as soon as I make it'. A maintainer's PR comment arrives as a GitHub event, which no chat-prose hook reads. Injects, never blocks, on a GitHub comment or review event authored by the maintainer: sweep the class across the PR and record the rule or check in its global home in the same turn."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-treat-wording-as-draft.py",
-            "timeout": 10,
-            "script": "remind-treat-wording-as-draft.py",
-            "why": "Ezra 2026-10-28 (ai-config#4813): 'something like' and similar hedges mean he is open to suggestions, and no instruction of his is to be followed blindly. AGENTS.md 'Don't take anyone's word for it' and 'Proactively suggest better alternatives' are the rules; this injects, never blocks, a reminder that hedged or example wording is a draft to improve on, not text to copy or relay verbatim."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-find-linked-text.py",
-            "timeout": 10,
-            "script": "remind-find-linked-text.py",
-            "why": "ai-config#6104 (lds#3146): a `:~:text=` link names words on the rendered page, which can be printed output that the source does not hold, so a source search finds a neighbour. Injects, never blocks, on a prompt with such a link: the link's decoded text part and the scripts/find-text-fragment.py command that finds them on the page."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-start-or-file-on-question.py",
-            "timeout": 10,
-            "script": "remind-start-or-file-on-question.py",
-            "why": "Ezra 2026-11-10 (ai-config#5287), reversed 2026-12-09: a whether-or-how question gets a recommendation, then the agent chooses start-now or file-for-later itself, says which, and acts; it never asks. Injects, never blocks, on question-form prompts: question versus instruction is a reading of intent, so no deny can decide it; the ask itself is denied by no-start-or-file-question.py (shared/workflow/start-or-file.md)."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" require-self-question-check.py",
-            "timeout": 10,
-            "script": "require-self-question-check.py",
-            "why": "Ezra 2026-12-28 (ai-config#7723): an answer to his question says whether the agent should have asked it itself, and how it will from now on. Prints the rule and the line's form when the prompt asks a question, and the thought-of form after a correction the remind-encode-user-correction matcher catches (ai-config#7775); the PreToolUse entry denies the reply that leaves it out (shared/workflow/ask-it-yourself-first.md)."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-extend-open-list.py",
-            "timeout": 10,
-            "script": "remind-extend-open-list.py",
-            "why": "Ezra 2026-12-10 (ai-config#6632): a non-exhaustive list ('including', 'such as', 'etc.') is a prompt to propose additions. Injects, never blocks: whether additions were considered is a judgment no deny can read off a reply (shared/workflow/read-instructions-fully.md)."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-record-standing-guidance.py",
-            "timeout": 10,
-            "script": "remind-record-standing-guidance.py",
-            "why": "AGENTS.md 'Generalize instructions to every AI agent by default': a standing rule is recorded in its global home (ai-config for agent rules, psw for prose rules, gha for checks) in the same turn it is given, and followed from then on. Injects, never blocks, when the new prompt or the previous user message reads as standing guidance and no ai-config or psw write or dispatch followed it. Project memory is allowed but not enough alone."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-ums-after-error.py",
-            "timeout": 10,
-            "script": "remind-ums-after-error.py",
-            "why": "CLAUDE.md 'Run UMS proactively' -- discovering you were wrong is a trigger with no artifact, so nothing else prompts the pass; this injects a reminder naming the admitted error when no memory/skill write followed it."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-mistake-without-a-hook.py",
-            "timeout": 10,
-            "script": "no-mistake-without-a-hook.py",
-            "why": "cai 2026-08-02 'every time you make a mistake, write a hook to prevent it recurring', extended 2026-09-22: recognizing redundant prose/content is evidence that prior prose was insufficient, so it also owes an explicit hook or algorithmic-check decision. Injects rather than blocks, because an error admission is RIGHT to send -- only the follow-up is owed. Complements remind-ums-after-error.py: that one wants a recorded learning, this one wants a mechanism."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-deserialize-before-binary-claim.py",
-            "timeout": 10,
-            "script": "remind-deserialize-before-binary-claim.py",
-            "why": "ucdavis/bcs#579, 2026-08-05: `gh pr diff --name-only` listed three .rds artifacts, that path list was read as a claim about their CONTENTS, and a boxed BLOCKER asked the maintainer to authorize ~1.5h of serial compute plus a 500-task SLURM array -- from the path list alone. Measured afterward against d1dd05e3^, two of the three carried values equal to their predecessors and differed only in freshly stamped provenance, while msm-validation-accuracy-results.rds had genuinely moved (bias 121%, rmse 18%). The escalation was not baseless; it was unmeasured, and nothing in the path list separated the one real change from the two re-serializations. Injects rather than blocks: an escalation about a binary artifact's size, path, or tracking is right to send, and a guard that misfires on those gets switched off."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-repeated-reply.py",
-            "timeout": 10,
-            "script": "remind-repeated-reply.py",
-            "why": "ai-config#3883, the other binding of the PreToolUse reminder of the same name: a prompt that holds the user's own message clears its record of replies sent."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-placeholder-reply.py",
-            "timeout": 10,
-            "script": "no-placeholder-reply.py",
-            "why": "ai-config#3074: a Stop hook does not run on a turn the user interrupts, so the same test runs over the last reply when the next prompt arrives and asks for the report the user did not get."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-conflicts-after-merge.py",
-            "timeout": 10,
-            "script": "remind-conflicts-after-merge.py",
-            "why": "ai-config#7441: Ezra merged a batch on 2026-12-25 and twice had to ask for the conflicts it caused, since GitHub sends no event when a pull request becomes conflicted. Injects, never blocks: when a prompt carries a notice that a watched pull request merged, asks for the mergeable_state of the session's other open pull requests there."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-learn-from-review.py",
-            "timeout": 10,
-            "script": "remind-learn-from-review.py",
-            "why": "ai-config#1065 'any time a reviewer brings up valid concerns, learn from that'. Injects, never blocks, when an accepted reviewer finding has no recorded learning or mechanism after it -- the external-correction sibling of remind-ums-after-error.py, which fires only on first-person admissions."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-ums-on-scrutiny.py",
-            "timeout": 10,
-            "script": "remind-ums-on-scrutiny.py",
-            "why": "ai-config#2261 'run UMS when work is scrutinized'. Injects, never blocks, when a review of your work was read, or a questioned claim was then corrected, with no explicit UMS after it -- the scrutiny sibling of remind-ums-after-error.py (first-person admission) and remind-learn-from-review.py (accepted finding)."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-retry-before-declaring-blocked.py",
-            "timeout": 10,
-            "script": "remind-retry-before-declaring-blocked.py",
-            "why": "ai-config#2994, measured 2026-09-02: an `ALLOW_UNREVIEWED_PUSH=1 git push`, and the attempt to grant it a permission rule, were denied by the auto-mode permission classifier three times over; the session reported the path as permanently closed -- to the user, in a memory entry, and on this repo's own tracker -- and the byte-identical command then succeeded, with no settings change and no permission rule added. (#2994 is not self-consistent about how many of those three denials were the push itself rather than the `update-config` edit that followed it, so every claim here is worded to hold under both readings; Ezra settled the rule on #3008 as one identical retry, then stop and hand the user the decision.) Injects, never blocks, when a classifier denial has no later re-attempt of the same command."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-both-sides-from-git.py",
-            "timeout": 10,
-            "script": "remind-both-sides-from-git.py",
-            "why": "ai-config#1185, an incident of 2026-08-05. A ucdavis/bcs session ran `git show d1dd05e3^:inst/extdata/ett-validation-true-effects.rds > /tmp/te-old.rds` and compared it against the WORKING TREE copy of that same path. The branch did not contain the merge in question, so both operands were the same blob, `identical()` returned TRUE, and the session concluded the opposite of the truth -- then published it to an issue, retracted a correct earlier finding on it, and closed a second issue as invalid. All three had to be corrected. Only one operand of that comparison names a revision; the other is whatever the checkout happens to hold."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-ci-crosscheck-sim-verdict.py",
-            "timeout": 10,
-            "script": "remind-ci-crosscheck-sim-verdict.py",
-            "why": "Lacaedemon/sparta incident of 2026-08-22 -- a local simulation run reading FAIL was used to publish a decision, while CI transcript on the same clip/seed read PASS. Injects a reminder on the prompt following a local sim/transcript check when used to assert a verdict, prompting a CI-side reading."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-encode-user-correction.py",
-            "timeout": 10,
-            "script": "remind-encode-user-correction.py",
-            "why": "ai-config#4208 -- the user had to repeat a correction across sessions and projects. The UMS reminders key on the agent's own admission or an accepted review finding, so a correction from the user triggered none of them, and the natural landing place outside ai-config was host memory no other project reads. Injects, never blocks, the procedure that commits the general rule in the same turn to the repo that owns it, ai-config for anything beyond one repo."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" require-ums-before-resolve.py",
-            "timeout": 10,
-            "script": "require-ums-before-resolve.py",
-            "why": "AGENTS.md 'Leave every pause honest and resumable' (Run UMS before every pause): a merged-PR event reminds the thread to run its wrap-up (post-merge, including UMS) before resolving. Injects, never blocks."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-ums-on-trigger-events.py",
-            "timeout": 10,
-            "script": "remind-ums-on-trigger-events.py",
-            "why": "A coordinator note that steers a thread, or a user reply that is only a grant ('daytb', 'yes, do it'), owes a UMS pass. Injects, never blocks (ai-config#4480)."
-          },
-          {
-            "type": "command",
-            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" remind-plain-english-merge-word.py",
-            "timeout": 10,
-            "script": "remind-plain-english-merge-word.py",
-            "why": "ai-config#4698. Ezra, 2026-10-23: a typed 'merge when ready' was not recognized as a merge word and he had to retype 'mwc'. skills/mwc/SKILL.md listed fixed phrases and a model does not generalize a list. (More: hook-notes.json.)"
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_run_all.py\" UserPromptSubmit",
+            "timeout": 30,
+            "script": "_run_all.py",
+            "why": "As for PreToolUse: one process starts every UserPromptSubmit hook in hooks/run-all.json (ai-config#7843). The two .sh hooks above start on their own, since the runner starts only Python."
           }
         ]
       }

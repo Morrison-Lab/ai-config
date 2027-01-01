@@ -38,6 +38,13 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 from agent_notice import stop_notice  # noqa: E402
 from transcript_meta import is_real_user_turn  # noqa: E402
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 WRITE_TOOL = re.compile(r"issue_write|create_pull_request|update_pull_request")
 # A relationship call: MCP sub-issue tool, the REST endpoints, or the gh flags.
@@ -95,29 +102,24 @@ def first_cue(body: str, is_pr: bool) -> str | None:
 def scan(path: str):
     """Return (cue phrase of the first unlinked write this turn, or None)."""
     pending = None
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                m = json.loads(line)
-            except Exception:
+    for m in transcript_records(path):
+        if is_real_user_turn(m):
+            pending = None  # a new human turn, string or block content
+            continue
+        blocks = (m.get("message") or {}).get("content") or []
+        if not isinstance(blocks, list) or (m.get("type") or m.get("role")) == "user":
+            continue
+        for b in blocks:
+            if not (isinstance(b, dict) and b.get("type") == "tool_use"):
                 continue
-            if is_real_user_turn(m):
-                pending = None  # a new human turn, string or block content
+            inp = b.get("input") or {}
+            blob = (b.get("name") or "") + " " + json.dumps(inp)
+            if LINK.search(blob):
+                pending = None
                 continue
-            blocks = (m.get("message") or {}).get("content") or []
-            if not isinstance(blocks, list) or (m.get("type") or m.get("role")) == "user":
-                continue
-            for b in blocks:
-                if not (isinstance(b, dict) and b.get("type") == "tool_use"):
-                    continue
-                inp = b.get("input") or {}
-                blob = (b.get("name") or "") + " " + json.dumps(inp)
-                if LINK.search(blob):
-                    pending = None
-                    continue
-                for written in body_of(b.get("name") or "", inp):
-                    if pending is None:
-                        pending = first_cue(*written)
+            for written in body_of(b.get("name") or "", inp):
+                if pending is None:
+                    pending = first_cue(*written)
     return pending
 
 

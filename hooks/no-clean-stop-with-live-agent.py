@@ -170,6 +170,13 @@ except ImportError as _exc:  # broken install: read text blocks only
 
     def shell_command(inp):
         return str(inp.get("command") or "") if isinstance(inp, dict) else ""
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 
 def is_liveness_command(command):
@@ -310,7 +317,8 @@ def scan(path):
     specifically: a replayed liveness check from BEFORE the dispatch would land
     below a genuine notification in file order and discharge the guard, which
     fails silently because every record parses and the reader simply holds the
-    wrong one.
+    wrong one. `transcript_records` drops a repeat that has a `uuid`, so this
+    ordering is for a replayed record without one.
 
     So events sort by timestamp, then by file position. A few records in a real
     transcript carry no stamp. Treating the whole order as unknown when one did
@@ -335,109 +343,100 @@ def scan(path):
     # A project thread replies through `post_message` calls; once one is posted,
     # plain text is narration nobody sees (ai-config#5075).
     posts = False
-    events = []  # (stamp or None, latest stamp so far, file_position, kind)
-    position = 0
+    events = []  # (stamp or None, latest stamp so far, position among the records, kind)
     first = latest = NO_STAMP
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            position += 1
-            try:
-                event = json.loads(line)
-            except Exception:
+    for position, event in enumerate(transcript_records(path), 1):
+        # Each RECORD is walked under its own guard. `main()` fails open on
+        # any exception, so without this a single record of an unexpected
+        # shape -- a tool_use whose `input` is a string, a null `text` --
+        # would abort the scan and silently disable the guard for the WHOLE
+        # session, with no output. That is the discharging direction, reached by exactly the
+        # malformed input this hook is most likely to meet: the Antigravity
+        # adapter already handles a subagent argument arriving as a JSON
+        # string (plugins/ai-config/claude-hook-adapter.py). Aborting the
+        # scan loses the guard.
+        #
+        # The per-block work has its OWN guard below, so a raising block
+        # costs that block alone. A single record-level try wrapping the
+        # block loop was measurably worse than it reads: a record holding
+        # a malformed text block followed by two dispatches lost BOTH
+        # dispatches, so "at most one event" was false. An argv-array
+        # `command` is an ordinary schema for the foreign shell tools
+        # `is_shell_tool` deliberately covers, so this is not a contrived
+        # shape (ai-config#3692 review).
+        try:
+            stamp = timestamp_key(event)
+            latest = max(latest, stamp or NO_STAMP)
+            if first == NO_STAMP:
+                first = latest
+            role = event.get("type") or event.get("role")
+            blocks = (event.get("message") or {}).get("content") or event.get(
+                "content"
+            ) or []
+
+            # Decided once per RECORD, from structured metadata, so no
+            # block's text can manufacture one.
+            if is_task_notification(event) and role != "assistant":
+                events.append((stamp, latest, position, "notification"))
+
+            if isinstance(blocks, str):
+                if role == "assistant" and blocks.strip() and not posts:
+                    last_text = blocks
                 continue
 
-            # Each RECORD is walked under its own guard. `main()` fails open on
-            # any exception, so without this a single record of an unexpected
-            # shape -- a string-valued `message`, a bare JSON list, a tool_use
-            # whose `input` is a string, a null `text` -- would abort the scan
-            # and silently disable the guard for the WHOLE session, with no
-            # output. That is the discharging direction, reached by exactly the
-            # malformed input this hook is most likely to meet: the Antigravity
-            # adapter already handles a subagent argument arriving as a JSON
-            # string (plugins/ai-config/claude-hook-adapter.py). Aborting the
-            # scan loses the guard.
+            if not isinstance(blocks, list):
+                continue
+
+            # Collected per record, then joined with a NEWLINE. Keeping
+            # only the LAST non-empty block dropped a declaration followed
+            # by any further text in the same message ("... Clean stopping
+            # point reached", then "Let me know if anything else"), which
+            # discharged the guard on a message that plainly declared.
             #
-            # The per-block work has its OWN guard below, so a raising block
-            # costs that block alone. A single record-level try wrapping the
-            # block loop was measurably worse than it reads: a record holding
-            # a malformed text block followed by two dispatches lost BOTH
-            # dispatches, so "at most one event" was false. An argv-array
-            # `command` is an ordinary schema for the foreign shell tools
-            # `is_shell_tool` deliberately covers, so this is not a contrived
-            # shape (ai-config#3692 review).
-            try:
-                stamp = timestamp_key(event)
-                latest = max(latest, stamp or NO_STAMP)
-                if first == NO_STAMP:
-                    first = latest
-                role = event.get("type") or event.get("role")
-                blocks = (event.get("message") or {}).get("content") or event.get(
-                    "content"
-                ) or []
-
-                # Decided once per RECORD, from structured metadata, so no
-                # block's text can manufacture one.
-                if is_task_notification(event) and role != "assistant":
-                    events.append((stamp, latest, position, "notification"))
-
-                if isinstance(blocks, str):
-                    if role == "assistant" and blocks.strip() and not posts:
-                        last_text = blocks
-                    continue
-
-                if not isinstance(blocks, list):
-                    continue
-
-                # Collected per record, then joined with a NEWLINE. Keeping
-                # only the LAST non-empty block dropped a declaration followed
-                # by any further text in the same message ("... Clean stopping
-                # point reached", then "Let me know if anything else"), which
-                # discharged the guard on a message that plainly declared.
-                #
-                # The separator is a deliberate choice with a cost on each
-                # side, not a free one, and a test pins it either way. `""`
-                # would concatenate as rendered and miss a declaration split
-                # across two blocks. `"\n"` introduces a line boundary the
-                # rendered message does not have, so two blocks reading
-                # "Do not write " / "**Stopping Point**: Clean ..., ever."
-                # arm the guard although the sentence is a prohibition. That
-                # is the arming direction on a `Stop` guard, discharged by one
-                # tool call, whereas the `""` miss is the incident itself.
-                texts = []
-                for b in blocks:
-                    try:
-                        if not isinstance(b, dict):
-                            continue
-                        kind = b.get("type")
-
-                        posted = posted_text(b) if role == "assistant" else None
-                        if posted is not None:
-                            if posted.strip() or not posts:  # an empty post hides nothing
-                                last_text = posted
-                            posts = True
-                        elif kind == "tool_use":
-                            name = (b.get("name") or "").lower()
-                            if name in DISPATCH_TOOLS:
-                                events.append((stamp, latest, position, "dispatch"))
-                            elif name in LIVENESS_TOOLS or (
-                                is_shell_tool(name)
-                                and is_liveness_command(
-                                    shell_command(b.get("input"))
-                                )
-                            ):
-                                events.append((stamp, latest, position, "liveness"))
-
-                        elif kind == "text":
-                            piece = b.get("text")
-                            if isinstance(piece, str) and piece.strip():
-                                texts.append(piece)
-                    except Exception:
+            # The separator is a deliberate choice with a cost on each
+            # side, not a free one, and a test pins it either way. `""`
+            # would concatenate as rendered and miss a declaration split
+            # across two blocks. `"\n"` introduces a line boundary the
+            # rendered message does not have, so two blocks reading
+            # "Do not write " / "**Stopping Point**: Clean ..., ever."
+            # arm the guard although the sentence is a prohibition. That
+            # is the arming direction on a `Stop` guard, discharged by one
+            # tool call, whereas the `""` miss is the incident itself.
+            texts = []
+            for b in blocks:
+                try:
+                    if not isinstance(b, dict):
                         continue
+                    kind = b.get("type")
 
-                if role == "assistant" and texts and not posts:
-                    last_text = "\n".join(texts)
-            except Exception:
-                continue
+                    posted = posted_text(b) if role == "assistant" else None
+                    if posted is not None:
+                        if posted.strip() or not posts:  # an empty post hides nothing
+                            last_text = posted
+                        posts = True
+                    elif kind == "tool_use":
+                        name = (b.get("name") or "").lower()
+                        if name in DISPATCH_TOOLS:
+                            events.append((stamp, latest, position, "dispatch"))
+                        elif name in LIVENESS_TOOLS or (
+                            is_shell_tool(name)
+                            and is_liveness_command(
+                                shell_command(b.get("input"))
+                            )
+                        ):
+                            events.append((stamp, latest, position, "liveness"))
+
+                    elif kind == "text":
+                        piece = b.get("text")
+                        if isinstance(piece, str) and piece.strip():
+                            texts.append(piece)
+                except Exception:
+                    continue
+
+            if role == "assistant" and texts and not posts:
+                last_text = "\n".join(texts)
+        except Exception:
+            continue
 
     def order(event):
         stamp, latest_above, position, kind = event

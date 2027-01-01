@@ -50,6 +50,13 @@ _AGENT_NOTICE_LIB = os.path.join(
 if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 from sibling import load_sibling  # noqa: E402 -- ai-config#2018
 from transcript_meta import is_real_user_turn as _is_user_turn  # noqa: E402 -- ai-config#4983
 
@@ -218,46 +225,41 @@ def last_visible_texts(path):
     last_reply = ""
     saw_reply_tool = False
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                try:
-                    m = json.loads(line)
-                except Exception:
-                    continue
-                if m.get("type") == "assistant" or m.get("role") == "assistant":
-                    blocks = _blocks(m)
-                    if blocks:
-                        txt = "".join(
-                            b.get("text", "") for b in blocks
-                            if isinstance(b, dict) and b.get("type") == "text"
-                        )
-                        if txt.strip():
-                            last_text = txt
-                        for b in blocks:
-                            if isinstance(b, dict) and b.get(
-                                "type"
-                            ) == "tool_use" and REPLY_TOOL_RX.search(
-                                b.get("name") or ""
-                            ):
-                                saw_reply_tool = True
-                            payload = _reply_payload(b)
-                            if payload.strip():
-                                last_reply = payload
-                    else:
-                        raw = (m.get("message") or {}).get("content") or m.get("content")
-                        if isinstance(raw, str) and raw.strip():
-                            last_text = raw
-                elif m.get("type") == "PLANNER_RESPONSE":
-                    content = m.get("content")
-                    if isinstance(content, str) and content.strip():
-                        last_text = content
-                    elif isinstance(content, list):
-                        txt = "".join(
-                            (b.get("text", "") if isinstance(b, dict) else str(b))
-                            for b in content
-                        )
-                        if txt.strip():
-                            last_text = txt
+        for m in transcript_records(path):
+            if m.get("type") == "assistant" or m.get("role") == "assistant":
+                blocks = _blocks(m)
+                if blocks:
+                    txt = "".join(
+                        b.get("text", "") for b in blocks
+                        if isinstance(b, dict) and b.get("type") == "text"
+                    )
+                    if txt.strip():
+                        last_text = txt
+                    for b in blocks:
+                        if isinstance(b, dict) and b.get(
+                            "type"
+                        ) == "tool_use" and REPLY_TOOL_RX.search(
+                            b.get("name") or ""
+                        ):
+                            saw_reply_tool = True
+                        payload = _reply_payload(b)
+                        if payload.strip():
+                            last_reply = payload
+                else:
+                    raw = (m.get("message") or {}).get("content") or m.get("content")
+                    if isinstance(raw, str) and raw.strip():
+                        last_text = raw
+            elif m.get("type") == "PLANNER_RESPONSE":
+                content = m.get("content")
+                if isinstance(content, str) and content.strip():
+                    last_text = content
+                elif isinstance(content, list):
+                    txt = "".join(
+                        (b.get("text", "") if isinstance(b, dict) else str(b))
+                        for b in content
+                    )
+                    if txt.strip():
+                        last_text = txt
     except Exception:
         return []
     # The reply tool having been *called* is what identifies the harness, not
@@ -349,21 +351,16 @@ def filed_issue_this_turn(path, reply_text):
         return True
     filed = False
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                try:
-                    m = json.loads(line)
-                except Exception:
+        for m in transcript_records(path):
+            if _is_user_turn(m):
+                filed = False
+                continue
+            for b in _blocks(m):
+                if not isinstance(b, dict) or b.get("type") != "tool_use":
                     continue
-                if _is_user_turn(m):
-                    filed = False
-                    continue
-                for b in _blocks(m):
-                    if not isinstance(b, dict) or b.get("type") != "tool_use":
-                        continue
-                    blob = (b.get("name") or "") + " " + json.dumps(b.get("input") or {})
-                    if RX_CREATE.search(blob):
-                        filed = True
+                blob = (b.get("name") or "") + " " + json.dumps(b.get("input") or {})
+                if RX_CREATE.search(blob):
+                    filed = True
     except Exception:
         return True  # fail open: an unreadable transcript is not evidence of a slip
     return filed

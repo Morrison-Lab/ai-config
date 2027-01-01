@@ -105,6 +105,13 @@ _AGENT_NOTICE_LIB = os.path.join(
 if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 from sibling import load_sibling  # noqa: E402 -- ai-config#2018
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -173,15 +180,11 @@ def uses_repository(path):
     """True when a tool call in the transcript ran git, gh or glab, or used a
     GitHub server. An unreadable transcript counts as True, so the note stays."""
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            lines = fh.readlines()
+        records = list(transcript_records(path))
     except OSError:
         return True
-    for line in lines:
-        try:
-            content = (json.loads(line).get("message") or {}).get("content")
-        except (ValueError, AttributeError):
-            continue
+    for record in records:
+        content = (record.get("message") or {}).get("content")
         for block in content if isinstance(content, list) else ():
             if not isinstance(block, dict) or block.get("type") != "tool_use":
                 continue

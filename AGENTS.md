@@ -64,6 +64,7 @@ What you say about the state you stop in must be true, and any work that remains
 - **No empty promises:** a commitment about your own future behaviour ships an implemented mechanism in the same turn, or is not made,
   and a claim that automation will finish later states its live status or arms a monitor ([`no-empty-promises`](shared/workflow/no-empty-promises.md)).
 - **Resume every non-clean pause:** whenever work remains, arm a timer or equivalent wake that will resume the next step, and report what fires and its clock time ([`flag-session-boundaries`](shared/workflow/flag-session-boundaries.md)).
+  A pending check is never a person's step ([rule](shared/workflow/lab-operating-rules.md)).
 - **Say whether the session is done when reporting stopping point status**, confirming UMS ran (or no new learnings accumulated) and noticed follow-ups are filed;
   never say done with uncommitted, unpushed, or un-PRed changes, or open PRs the session authored.
 - **Never idle:** if your next step is blocked, take the next unowned issue, never a `file-only` one ([how](shared/workflow/keep-agent-on-backlog.md)).

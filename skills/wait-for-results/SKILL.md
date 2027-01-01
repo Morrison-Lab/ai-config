@@ -74,6 +74,10 @@ Answer a notice that a job or an agent is still running in one line, not with th
 Give the wait a stop condition, an attempt limit and a limit on checks with no change
 ([`persistent-pr-loop`](../../shared/workflow/persistent-pr-loop.md#cap-every-unattended-loop-when-you-arm-it)).
 
+A pending CI check is never a person's step.
+Keep the wait yourself, restart a stuck run, and merge under the grant you hold
+([the rule](../../shared/workflow/lab-operating-rules.md#a-pending-check-is-never-a-persons-step)).
+
 When the wait is for a red `main` to be fixed,
 poll the failing check on `main` and its tracking issue, not only the pull request you expect to fix it
 ([`red-main`](../../shared/workflow/red-main.md#when-your-pull-request-waits-on-a-red-main)).

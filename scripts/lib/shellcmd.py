@@ -819,11 +819,23 @@ def live_text(command, lift=False):
     return _comment_free(command, for_shlex=True, lift=lift)
 
 
+# A redirection, one parenthesis, or a run of other operators, in a token that
+# `shlex` made of operator characters alone: `)>&`, `<(`, `)&&(`.
+_RX_OPERATOR_PART = re.compile(r"""
+    [<>&|]*[<>][<>&|]*   # a redirection, with the & or | of `2>&1`, `&>` and `>|`
+    | [()]               # one parenthesis
+    | [;&|]+             # what ends a command
+""", re.VERBOSE)
+
+
 def tokens_of(text, quoted_newlines=False):
     """The `shlex` tokens of `live_text` output; `None` on a parse error.
 
     Each newline becomes a `;`, also in a quoted word, unless `quoted_newlines`
     keeps those in words, for a caller that reads a word's text.
+
+    A run such as `<(` or `)>` becomes one token per operator, so that each
+    parenthesis of `<(ls)` and `(ls)>f` is an operator token (ai-config#7995).
     """
     try:
         if quoted_newlines:
@@ -836,10 +848,12 @@ def tokens_of(text, quoted_newlines=False):
         # inside a word (`i.sh#v2`, `s#a#b#`, `$#`, `${#A}`) would end the
         # command there and hide everything after it.
         lex.commenters = ""
-        return [token.replace("\n", ";") if set(token) <= _SHELL_OPS | set("<>\n") else token
-                for token in lex]
+        tokens = [token.replace("\n", ";") if set(token) <= _PUNCTUATION else token for token in lex]
     except ValueError:
         return None
+    return [part for token in tokens
+            for part in (_RX_OPERATOR_PART.findall(token) if set(token) <= _PUNCTUATION and set(token) & set("<>")
+                         else [token])]
 
 
 def is_operator_token(token):
@@ -877,15 +891,6 @@ def simple_commands(command, lift=False):
     if with_scope is None:
         return None
     return [argv for _scope, argv in with_scope]
-
-
-# A redirection, one parenthesis, or a run of other operators, in a token that
-# `shlex` made of operator characters alone: `)>&`, `<(`, `)&&(`.
-_RX_OPERATOR_PART = re.compile(r"""
-    [<>&|]*[<>][<>&|]*   # a redirection, with the & or | of `2>&1`, `&>` and `>|`
-    | [()]               # one parenthesis
-    | [;&|]+             # what ends a command
-""", re.VERBOSE)
 
 
 def whole_commands(command):

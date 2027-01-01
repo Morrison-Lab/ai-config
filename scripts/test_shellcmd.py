@@ -810,6 +810,15 @@ check("a cd outside the parens stays in the caller's shell",
       shellcmd.simple_commands_with_scope("cd /r && (cd /a && ls) && git commit"),
       [((0,), ["cd", "/r"]), ((0, 1), ["cd", "/a"]), ((0, 1), ["ls"]),
        ((0,), ["git", "commit"])])
+# ai-config#7995: a parenthesis counts beside a `<` or `>` too.
+check("a process substitution is a subshell of its own",
+      shellcmd.simple_commands_with_scope("(cat <(cd /b); cd /a); git push"),
+      [((0, 1), ["cat", "<"]), ((0, 1, 2), ["cd", "/b"]), ((0, 1), ["cd", "/a"]), ((0,), ["git", "push"])])
+check("a redirected subshell closes",
+      shellcmd.simple_commands_with_scope("(cd /a)>&2; git push"),
+      [((0, 1), ["cd", "/a"]), ((0,), [">&", "2"]), ((0,), ["git", "push"])])
+check("a redirection stays one token", shellcmd.shell_tokens("a 2>&1 &>b <<<c >|d"),
+      ["a", "2", ">&", "1", "&>", "b", "<<<", "c", ">|", "d"])
 # `{ ... }` runs in the CURRENT shell, so a `cd` inside one does move the
 # caller and must not be counted as nesting.
 check("brace grouping is not subshell nesting",

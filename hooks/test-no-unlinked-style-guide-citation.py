@@ -121,6 +121,7 @@ def main() -> int:
             fh.write(SERO_323)
         check("-F body=@file", bash(f"{api}/reviews -F body=@body.md -f event=COMMENT", cwd=tmp))
         check("--body-file", bash("gh pr comment 5 --body-file body.md", cwd=tmp))
+        check("--body-file= attached", bash("gh pr comment 5 --body-file=body.md", cwd=tmp))
         check("unreadable file passes", not bash(f"{api}/reviews -F body=@missing.md", cwd=tmp))
     heredoc = f"{api}/reviews --input - <<'EOF'\n" + json.dumps({"body": bad}) + "\nEOF"
     check("--input - from a heredoc", bash(heredoc))

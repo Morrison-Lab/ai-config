@@ -12,6 +12,8 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 spec = importlib.util.spec_from_file_location("hook", os.path.join(HERE, "no-notes-blob-link.py"))
 hook = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hook)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
+from shell_fixtures import run_without  # noqa: E402
 
 POST = "mcp__hearthbot__post_message"
 GH = "https://github.com/Morrison-Lab"
@@ -72,6 +74,12 @@ def main() -> int:
     check("continued --body", bash(f"gh pr create \\\n  --body '{link}'"))
     check("-R before subcommand", bash(f"gh -R o/r pr comment 5 -b '{link}'"))
     check("--repo= before subcommand", bash(f"gh --repo=o/r issue create -b '{link}'"))
+    check("an apostrophe in an earlier heredoc", bash(
+        f"cat > f.md <<'EOF'\nit's\nEOF\ngh pr comment 5 --body '{link}'"))
+    check("behind a wrapper", bash(f"flock /tmp/l gh pr comment 5 --body '{link}'"))
+    check("heredoc on stdin", bash(f"gh pr comment 5 --body-file - <<'EOF'\n{link}\nEOF"))
+    check("another command's heredoc ignored", not bash(
+        f"cat > f.md <<'EOF' && gh pr comment 5 --body x\n{link}\nEOF"))
     check("heredoc body", bash(f"gh pr comment 5 --body \"$(cat <<'EOF'\n{link}\nEOF\n)\""))
     check("unbalanced quote fails open", not bash(f"gh pr comment 1 --body '{link}"))
     check("PR title", denied(link, tool="mcp__github__create_pull_request", key="title"))
@@ -97,6 +105,11 @@ def main() -> int:
     os.environ[hook.OVERRIDE] = "1"
     check("override allows", hook.denial({"tool_name": POST, "tool_input": {"text": link}}) is None)
     os.environ.pop(hook.OVERRIDE)
+    for tool, tool_input, want in (("Bash", {"command": f"gh pr comment 5 --body '{link}'"}, False),
+                                   (POST, {"text": link}, True)):
+        p = run_without(hook.__file__, "shellcmd.py", {"tool_name": tool, "tool_input": tool_input})
+        check(f"no shellcmd.py: {tool}", p.returncode == 0 and "cannot load" in p.stderr
+              and ('"deny"' in p.stdout) == want)
     check("malformed payload fails open", hook.denial("not a dict") is None)
     print(f"\n{'all passed' if not wrong else 'FAILED'}: {wrong} wrong")
     return 1 if wrong else 0

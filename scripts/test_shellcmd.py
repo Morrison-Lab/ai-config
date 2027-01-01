@@ -277,6 +277,10 @@ for name, command, want in (
     ("a parse error", "a 'b", None),
 ):
     check(f"commands_with_heredocs: {name}", shellcmd.commands_with_heredocs(command), want)
+check("words_from finds a program behind any wrapper",
+      shellcmd.words_from(["flock", "/tmp/l", "/usr/bin/gh", "pr", "comment"], "gh"),
+      ["/usr/bin/gh", "pr", "comment"])
+check("words_from without the program", shellcmd.words_from(["git", "push"], "gh"), [])
 check("commands_with_heredocs, lifted: the text is the inner command's and the holder's",
       shellcmd.commands_with_heredocs('u="$(a - <<A\nb\nA\n)"; c', lift=True),
       [(["a", "-", "<<"], ["b\n"]), (["u=$(a -  << \n)"], ["b\n"]), (["c"], [])])

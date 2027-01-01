@@ -106,7 +106,8 @@ A SHA is excluded from consideration when:
     Commit:", "Reviewed-Commit:", "HEAD=", "head commit:"), or by one of a
     broader set of position-report PHRASINGS this corpus's own session
     notebooks and PR-status recaps use constantly: "at head `X`", "MERGED
-    (squash, `X`)", "pushed at `X`", "Committed `X`", "checked out `X`".
+    (squash, `X`)", "pushed at `X`", "Committed `X`", "checked out `X`",
+    "Annotation dispositions for head `X`:".
     Adversarial review sampled ~500 real citations across two live session
     notebooks and found the large majority were exactly this shape --
     reporting the artifact's OWN current position, not asserting a fact
@@ -232,6 +233,11 @@ write interrupts work for a check that cannot tell "verified" from
 "relayed" by the artifact alone. So the warning names the SHA and the
 command that would settle it, leaving the decision with the author.
 
+In a project thread, which keeps no transcript, the reads come from the
+thread's own record of its calls (`evidence_path`, ai-config#6772).
+Without that record, and for a subagent, whose calls the record leaves out,
+the hook says nothing, since it could see no read.
+
 Fails open on any exception, per every hook in this directory. Fires once
 per distinct (transcript, body, SHA) via a `/tmp` sentinel.
 
@@ -263,6 +269,14 @@ try:
 except ImportError as _exc:  # broken install: miss a renamed server's calls only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
     standard_lines = iter
+try:
+    from call_ledger import evidence_path  # ai-config#6772
+except ImportError as _exc:
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/call_ledger.py ({_exc}); "
+          "reading the transcript only", file=sys.stderr)
+
+    def evidence_path(payload):
+        return payload.get("transcript_path") or ""
 try:
     from sibling import load_sibling
 except ImportError as _exc:
@@ -335,7 +349,9 @@ RX_REPORTING_LABEL = re.compile(
 RX_REPORTING_CONTEXT = re.compile(
     r"\b(?:at\s+head|head\s+is\s+now\s+at|squash(?:-merged)?\s*,?|"
     r"pushed(?:\s+(?:at|to))?|merged\s*\(?|clean\s+at(?:\s+head)?|"
-    r"checked\s+out|committed|now\s+at)"
+    r"checked\s+out|committed|now\s+at|"
+    # The note check-pr-fully-clean.py requires on each head (ai-config#7993).
+    r"annotation\s+dispositions\s+for\s+head)"
     # No trailing \b: several alternatives above end in punctuation
     # (",", "(") rather than a word character, so a \b there would require
     # a word/non-word transition that does not exist -- e.g. "squash," is
@@ -469,10 +485,13 @@ def find_citations(text):
 # Discharge: what in the transcript would settle a cited SHA
 # --------------------------------------------------------------------------
 
-RX_GIT_SHOW = re.compile(r"\bgit\s+show\b([^\n;&|]*)", re.I)
-RX_GIT_DIFF = re.compile(r"\bgit\s+diff\b([^\n;&|]*)", re.I)
-RX_GIT_CATFILE = re.compile(r"\bgit\s+cat-file\b([^\n;&|]*)", re.I)
-RX_GIT_LOG = re.compile(r"\bgit\s+log\b([^\n;&|]*)", re.I)
+# `git -C <dir> show`, the form assign-subagent-worktrees.md asks for, reads too.
+# The directory is one shell word: quoted, escaped and plain parts, joined.
+_GIT = r"\bgit\s+(?:-C\s+(?:\"[^\"\n]*\"|'[^'\n]*'|\\.|[^\s\"'\\])+\s+)*"
+RX_GIT_SHOW = re.compile(_GIT + r"show\b([^\n;&|]*)", re.I)
+RX_GIT_DIFF = re.compile(_GIT + r"diff\b([^\n;&|]*)", re.I)
+RX_GIT_CATFILE = re.compile(_GIT + r"cat-file\b([^\n;&|]*)", re.I)
+RX_GIT_LOG = re.compile(_GIT + r"log\b([^\n;&|]*)", re.I)
 RX_PATCH_FLAG = re.compile(r"(?:^|\s)(?:-p\b|--patch\b)", re.I)
 # `-s`/`--no-patch`/`--stat`/`--name-only`/`--name-status`/`--oneline`/
 # `--quiet` suppress the patch on `git show`/`git diff` unconditionally --
@@ -838,7 +857,11 @@ def main() -> int:
     if not isinstance(tool_input, dict):
         return 0
     cwd = payload.get("cwd") or os.getcwd()
-    raw_tpath = payload.get("transcript_path") or ""
+    raw_tpath = evidence_path(payload)
+    if raw_tpath is None:
+        return 0  # a project thread with no record of its calls: no read could be seen
+    if payload.get("agent_id") and raw_tpath != (payload.get("transcript_path") or ""):
+        return 0  # a subagent there: the record holds the thread's calls, not the subagent's
     tpath = _resolve_transcript_path(raw_tpath) if _resolve_transcript_path else raw_tpath
 
     try:

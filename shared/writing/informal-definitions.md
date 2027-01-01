@@ -426,7 +426,7 @@ That marker turns the check off for the whole pull request, so first confirm by 
   It shows where the name came from, not that the conditions agree.
 - **Don't:** compare existing definitions whose requirements you are not changing, even on a page that you edit ([`no-sweeps-by-default`](../workflow/no-sweeps-by-default.md)).
 
-gha's `check-definition-comparison` ([gha#3372](https://github.com/Morrison-Lab/gha/issues/3372)) fails a pull request without that line, in each site that calls it.
+gha's [`check-definition-comparison`](https://morrison-lab.github.io/gha/reference/check-definition-comparison.html) fails a pull request without that line, in each site that calls it.
 It sees only that sources are named and quoted.
 The [reviewer](../../.claude/agents/adversarial-reviewer.md#definition-never-compared-with-published-ones) opens the sources and repeats the comparison.
 

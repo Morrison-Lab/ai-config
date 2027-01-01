@@ -392,26 +392,33 @@ Which form a name means is a judgment about language, not a pattern that a scrip
 ## Compare each definition with published ones, and record the comparison
 
 psw holds the rule: [Compare a definition with published ones before you settle it](https://morrison-lab.github.io/psw/chapters/defining-terms.html#compare-with-published-definitions).
-It covers a new definition, a change to what one requires, and a question such as "should this definition require X?".
+It covers a new definition and a change to what one requires.
+Do the same comparison before you answer a question such as "should this definition require X?", which psw's section does not mention.
 It does not cover an edit that leaves the meaning alone, such as a link, a label, or a move to another page.
 Ezra, 2026-12-31: "when you write definitions, do you consult reference texts and Wikipedia to make sure our version is reasonable".
-The answer was "not reliably": an agent had judged [the mcs definition of a proof](https://github.com/Morrison-Lab/mcs/issues/627) by its own reasoning.
+Agents did not do it reliably: one had judged [the mcs definition of a proof](https://github.com/Morrison-Lab/mcs/issues/627) by its own reasoning.
 The definition cited Wikipedia, and it let a proof use assumptions that it never named.
 
 Open the sources in the same session, because a remembered definition is not a comparison ([`check-sources-over-recall`](../workflow/check-sources-over-recall.md)).
-Read Wikipedia and at least one textbook or reference text.
+Read the Wikipedia article and at least one textbook or reference text.
+When Wikipedia has no article on the term, read two other sources instead.
+Another lab site does not count as a source.
 When a source will not open, say so and read another.
 Put one line for each definition in the pull request description:
 
 ```text
-Definition compared: <term>: <link>, <link>. Difference: <none, or what differs and why>.
+Definition compared: <term>: <link> "<its defining words>", <link> "<its defining words>". Difference: <none, or what differs and why>.
 ```
 
-Cite each source that shaped the wording on the page too, since readers never see the description.
-For a source that only confirmed it, put `source-credit-ok: <reason>` in the description ([`visible-attributions`](visible-attributions.md)).
+Cite each source that shaped the wording on the page too, since readers never see the description,
+and cite the Wikipedia article there in any case, as psw's [Cite Wikipedia, beside the primary source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-wikipedia-beside-the-primary-source) section asks.
+gha's `check-source-credits` asks for every other source that the description links.
+When one of those only confirmed the wording, put `source-credit-ok: <reason>` in the description ([`visible-attributions`](visible-attributions.md)).
+That marker turns the check off for the whole pull request, so first confirm by hand that the page credits every source that shaped it.
 
 - **Do:** look for an object that fits one definition and not the other, and quote the sources beside the proposed wording when you answer a question about a definition.
-- **Do:** when no source defines the term, write `Definition compared: none: <the names you searched for>`.
+- **Do:** when no source defines the term, write `Definition compared: <term>: none: <the names you searched for>`.
+- **Do:** when you keep a difference on purpose, explain it in a remark on the page.
 - **Don't:** treat a citation in the definition as the comparison.
   It shows where the name came from, not that the conditions agree.
 - **Don't:** compare the old definitions on a page that you are not otherwise changing ([`no-sweeps-by-default`](../workflow/no-sweeps-by-default.md)).

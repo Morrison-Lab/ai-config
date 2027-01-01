@@ -1843,10 +1843,12 @@ See [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-the-
 
 ## Definition never compared with published ones
 
-On a notes-repo diff that adds a definition div, or changes what one requires, open Wikipedia and one textbook or reference text for the term, and compare them with the new wording yourself.
+On a notes-repo diff that adds a definition div, or changes what one requires, open the Wikipedia article and one textbook or reference text for the term, and compare them with the new wording yourself.
+When Wikipedia has no article on the term, open two other sources published outside the lab.
 Flag a condition that the sources share and the definition lacks, an object that fits one version and not the other, and an assumption that the definition allows without naming.
 Do not flag a difference that the pull request explains, unless the reason is wrong or no remark on the page tells readers about it.
-Flag a pull request whose description has no `Definition compared:` line for that definition, or whose line names a source that does not define the term.
+Flag a pull request whose description has no `Definition compared:` line for that definition, or whose line names a source that does not define the term or quotes words that the source does not have.
+A line of the form `Definition compared: <term>: none: <names searched>` is allowed when no source defines the term: repeat the search, and flag the line when you find one that does.
 A citation inside the definition is not evidence that its conditions agree with the source.
 Skip a div that only moved, and an edit to links, labels, or citations alone.
 See [`informal-definitions`](../../shared/writing/informal-definitions.md#compare-each-definition-with-published-ones-and-record-the-comparison) ([ai-config#7927](https://github.com/Morrison-Lab/ai-config/issues/7927)).

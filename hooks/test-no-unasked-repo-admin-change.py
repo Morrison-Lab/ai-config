@@ -104,6 +104,11 @@ class Denies(unittest.TestCase):
             ("x=`gh api -X DELETE repos/o/r`", "deletes a repository"),
             ("x=$(gh repo delete o/r)", "deletes a repository"),
             ('echo "$(gh repo delete o/r)"', "deletes a repository"),
+            # ai-config#7982: the apostrophe is in a comment, so it opens no quote.
+            # The two after it were refused before that fix, and must stay so.
+            ('x="$(date # it\'s now\ngh repo delete o/r)"; echo "$x"', "deletes a repository"),
+            ('x="$(date # it\'s now\n)"; echo "$(gh repo delete o/r)"', "deletes a repository"),
+            ('x="$(gh repo delete o/r; case a in b) ;; esac)"', "deletes a repository"),
             ("echo o/r | xargs gh repo delete --yes", "deletes a repository"),
             ("echo x | xargs -n1 gh api -X DELETE repos/o/r", "deletes a repository"),
             ("echo o/r | xargs -I {} sh -c 'gh repo delete {}'", "deletes a repository"),

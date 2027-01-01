@@ -105,7 +105,6 @@ import hashlib
 import json
 import os
 import re
-import shlex
 import sys
 import tempfile
 
@@ -114,6 +113,15 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 _LIB = os.path.join(os.path.dirname(HERE), "scripts", "lib")
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
+
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: no record is read
+    print(f"no-empty-promise: cannot load scripts/lib/transcript.py ({_exc}); "
+          "no transcript is read", file=sys.stderr)
+
+    def transcript_records(path):
+        return ()
 
 # The shared sibling loader (ai-config#2018). A broken install that lacks it
 # loads no sibling, and the hook runs without it; say so on stderr.
@@ -432,7 +440,7 @@ SCHEDULER_SKILLS = {"schedule", "loop", "workaround-watcher"}
 # because "is this token being EXECUTED?" is a fact about shell grammar and
 # not about character adjacency. Per
 # shared/coding/least-flexible-tool.md, the least-flexible construct that does
-# this job is a shell lexer, so `shlex` replaces the regex rather than gaining
+# this job is a shell lexer, so `shellcmd` replaces the regex rather than gaining
 # a fourth lookahead.
 #
 # `_poller_executed()` below asks the grammatical question directly: is a
@@ -465,10 +473,6 @@ _INTERPRETER = re.compile(
     r"^(?:[\w.@/-]*/)?(?:python[\d.]*|bash|sh|zsh|dash|ksh)$", re.I)
 
 # A SHELL specifically, which is a narrower question than "an interpreter".
-# Only a shell's `-c` takes a nested COMMAND LINE; `python -c` takes Python
-# SOURCE, so a bare path after it is an expression (`hooks / monitor - open -
-# prs.py`) that raises NameError rather than running anything. Re-testing a
-# Python `-c` argument under shell semantics read that as an execution.
 _SHELL = re.compile(r"^(?:[\w.@/-]*/)?(?:bash|sh|zsh|dash|ksh)$", re.I)
 
 # `VAR=value` prefixes a command without changing what runs.
@@ -504,42 +508,23 @@ def _command_head(tokens, index):
     return (tokens[previous] if previous >= 0 else "", via_dash_c)
 
 
-def _poller_executed(command, depth=0):
-    """True when COMMAND actually runs one of the poller scripts."""
-    if depth > 2 or not _POLLER_PATH.search(command):
-        return False
-    try:
-        tokens = shlex.split(command, comments=False)
-    except ValueError:
-        return False  # unbalanced quotes: unparseable, so do not discharge
+def _poller_executed(command):
+    """True when COMMAND actually runs one of the poller scripts.
 
-    for index, token in enumerate(tokens):
-        # A SHELL's `-c` argument is a nested command line, so re-test it on
-        # its own terms. A Python interpreter's `-c` argument is source code,
-        # where a bare path is an expression rather than an execution -- so it
-        # is not re-tested, and nothing in it can discharge by looking like a
-        # command head.
-        if _DASH_C_FLAG.match(token) and index + 1 < len(tokens):
-            head, _ = _command_head(tokens, index)
-            if _SHELL.match(head) and _poller_executed(tokens[index + 1],
-                                                       depth + 1):
+    `commands_run` reads the command line that a shell's `-c` or stdin holds.
+    A Python `-c` argument is source code, so nothing in it discharges.
+    """
+    if not _POLLER_PATH.search(command):
+        return False
+    if commands_run is None:
+        return True  # broken install: naming the poller is enough, so a run is never missed
+    for words in commands_run(command):
+        for index, token in enumerate(words):
+            if not _POLLER_TOKEN.match(token):
+                continue
+            head, via_dash_c = _command_head(words, index)
+            if index == 0 or _INTERPRETER.match(head) and not via_dash_c:
                 return True
-            continue
-        # `shlex` splits on whitespace and quoting, NOT on shell operators, so
-        # `python3 hooks/monitor-open-prs.py; echo done` yields the token
-        # `hooks/monitor-open-prs.py;` and the anchored match below rejects it.
-        # Strip a trailing operator run rather than dropping the `$` anchor,
-        # which is what keeps `cat hooks/monitor-open-prs.py` from matching a
-        # token that merely ENDS with the path.
-        if not _POLLER_TOKEN.match(token.rstrip(";&|")):
-            continue
-        if index == 0:
-            return True  # `./hooks/monitor-open-prs.py`
-        head, via_dash_c = _command_head(tokens, index)
-        if via_dash_c:
-            continue  # an argument to `-c`, not a script operand
-        if _INTERPRETER.match(head):
-            return True
     return False
 
 
@@ -558,11 +543,11 @@ WRITE_TOOLS = {
 # -am`, an unlisted value option, a variable path, unparseable shell.
 try:
     from shellcmd import (COMMAND_WRAPPERS, ENV_ASSIGNMENT, SHELL_KEYWORDS,
-                          git_subcommand, simple_commands)
-except ImportError as _exc:  # broken install: say so, and discharge nothing
+                          commands_run, git_subcommand, simple_commands)
+except Exception as _exc:  # broken install: say so; a shell write discharges nothing
     print(f"no-empty-promise: no scripts/lib/shellcmd.py ({_exc})",
           file=sys.stderr)
-    simple_commands = None
+    commands_run = simple_commands = None
 
 _REDIRECT_OUT = re.compile(r"^&?>>?\|?$")
 _REDIRECT_IN = re.compile(r"^<{1,3}$")
@@ -724,15 +709,6 @@ def _shell_writes_rule_surface(command, depth=0):
     return any(_argv_writes_rule_surface(argv, depth) for argv in argvs)
 
 
-def records(path):
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                yield json.loads(line)
-            except Exception:
-                continue
-
-
 def own_words(text):
     """TEXT without code, blockquotes and quoted words."""
     return QUOTED_RX.sub(" ", visible_prose(text))
@@ -767,7 +743,7 @@ def scan(path):
     pending = {"durable": set(), "scheduled": set(), "monitored": set()}
     failed = set()
 
-    for m in records(path):
+    for m in transcript_records(path):
         kind = m.get("type")
         blocks = (m.get("message") or {}).get("content") or []
 

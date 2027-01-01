@@ -28,11 +28,12 @@ Reads: `gh api` posts to `pulls/<n>/reviews`, `pulls/<n>/comments`,
 the `--body`/`--body-file` of `gh pr comment|review` and `gh issue comment`;
 and the GitHub MCP comment and review tools.
 Every heredoc of a posting command is judged as a body too, which covers
-`--body "$(cat <<'EOF' ... EOF)"`; a `cd` earlier in the command moves the
+`--body "$(cat <<'EOF' ... EOF)"`, but not one in an unquoted `$(...)` or for a
+group, `(gh ...) <<EOF`; a `cd` earlier in the command moves the
 directory a relative body file is read from.
 A body it cannot read (stdin from a pipe, an editor, a file not yet written)
 passes, and so do GraphQL mutations (`gh api graphql`) and posts made through
-`curl` or a script: the lexical check cannot see those.
+`curl` or a script, and a post inside a quoted `"$(...)"`.
 One deep link vouches for the whole body, so a comment citing two rules with
 one link passes; the writer rule asks for a link per rule.
 A link to psc's `lms/`, `R/` or `tests/` names a linter, not a rule, so it is
@@ -55,8 +56,16 @@ import itertools
 import json
 import os
 import re
-import shlex
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
+    os.path.realpath(__file__))), "scripts", "lib"))
+try:
+    from shellcmd import commands_with_heredocs
+except Exception as _exc:
+    print(f"no-unlinked-style-guide-citation: shell commands go unchecked, since "
+          f"scripts/lib/shellcmd.py cannot load ({_exc})", file=sys.stderr)
+    commands_with_heredocs = None
 
 OVERRIDE = "ALLOW_UNLINKED_STYLE_CITATION"
 
@@ -74,8 +83,6 @@ API_PATH = re.compile(
 BODY_KEY = re.compile(r"^(?:body|comments\[\]\[body\]|comments\[\d*\]\.body)$")
 GH_POST = {("pr", "comment"), ("pr", "review"), ("issue", "comment")}
 
-HEREDOC = re.compile(
-    r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n(.*?)\n[ \t]*\2\b", re.S)
 CODE = re.compile(r"^\s*(`{3,}|~{3,}).*?^\s*\1|`[^`\n]*`", re.S | re.M)
 
 GUIDE_REPOS = r"(?:psc|psw|vds)"
@@ -156,10 +163,8 @@ def is_post_path(word, more_paths):
         pattern.search(path) for pattern in (API_PATH, more_paths) if pattern)
 
 
-def api_bodies(argv, cwd, heredocs, more_paths=None):
+def api_bodies(argv, cwd, heredocs):
     """Bodies a `gh api` call to a comment or review endpoint would post."""
-    if not any(is_post_path(a, more_paths) for a in argv[2:]):
-        return []
     bodies = []
     for flag, value in zip(argv, argv[1:]):
         if flag in {"-f", "--raw-field", "-F", "--field"} and "=" in value:
@@ -192,6 +197,8 @@ def cli_bodies(argv, cwd, heredocs):
     for token in argv:
         if token.startswith("--body="):
             bodies.append(token.split("=", 1)[1])
+        elif token.startswith("--body-file="):
+            bodies.append(read_file(token.split("=", 1)[1], cwd, heredocs) or "")
         elif token.startswith("-b") and len(token) > 2 and not token.startswith("--"):
             bodies.append(token[2:])
     return bodies
@@ -220,57 +227,7 @@ def gh_words(words):
     return out
 
 
-def feeds_gh(command, at):
-    """True when the simple command that opens the heredoc at `at` is `gh`.
-
-    The command starts after the last `;`, `&`, `|` or unescaped newline
-    before `at`, so a backslash-continued `gh pr comment 5 \\` keeps its
-    heredoc, and `echo gh; git commit -F - <<EOF` does not get one.
-    """
-    head = HEREDOC.sub(" ", re.sub(r"\\\r?\n", " ", command[:at]))
-    words = segment_words(head[last_separator(head):])
-    while words and (re.match(r"^[A-Za-z_]\w*=", words[0]) or words[0] in PREFIX_WORDS
-                     or words[0].startswith("<")):
-        words = words[1:]
-    return bool(words) and os.path.basename(words[0]) == "gh"
-
-
 PREFIX_WORDS = {"command", "time", "exec", "then", "do", "else", "{", "!", "sudo", "nohup"}
-
-
-def last_separator(text):
-    """Index just after the last `;`, `&`, `|`, newline or subshell `(`
-    outside quotes and outside a `$(...)`, so a quoted "a; b" is no break."""
-    quote, depth, start, i = None, 0, 0, 0
-    while i < len(text):
-        ch = text[i]
-        if quote == "'":
-            quote = None if ch == "'" else quote
-        elif ch == "\\":
-            i += 1
-        elif quote == '"' and ch == '"':
-            quote = None
-        elif ch == "$" and text[i + 1:i + 2] == "(":
-            depth += 1
-            i += 1
-        elif ch == ")" and depth:
-            depth -= 1
-        elif quote is None and ch in "'\"":
-            quote = ch
-        elif quote is None and depth == 0 and ch in ";&|\n(":
-            start = i + 1
-        i += 1
-    return start
-
-
-def segment_words(segment):
-    """The shell words of one simple command's start, tolerating an open quote."""
-    for tail in ("", '"', "'"):
-        try:
-            return shlex.split(segment + tail)
-        except ValueError:
-            continue
-    return segment.split()
 
 
 def leading_assignments(argv):
@@ -289,37 +246,21 @@ def bash_bodies(command, cwd, more_verbs=frozenset(), more_paths=None, override=
     (`--body "$(cat <<'EOF' ... EOF)"`) cannot be read from the argv, so
     every heredoc of a posting command is judged as a body too.
     """
-    # Only a heredoc that opens on a gh command's line feeds a post; one fed
-    # to `git commit -F -` or `cat > file` earlier in the chain is not a body.
-    heredocs = [m.group(3) for m in HEREDOC.finditer(command)
-                if feeds_gh(command, m.start())]
-    stripped = HEREDOC.sub(" ", command).replace("\\\n", " ")
-    lexer = shlex.shlex(stripped, posix=True, punctuation_chars=";&|\n()")
-    lexer.whitespace = " \t\r"
-    lexer.whitespace_split = True
-    lexer.commenters = ""
-    tokens = list(lexer)
-    bodies, argv, posts = [], [], False
-    for token in tokens + [";"]:
-        if token and set(token) <= set(";&|\n()"):
-            if override and f"{override}=1" in leading_assignments(argv):
-                argv = []
-                continue
-            words = gh_words([w.lstrip("$") for w in argv])
-            if words[:1] == ["cd"] and len(words) > 1:
-                cwd = os.path.join(cwd, os.path.expanduser(words[1]))
-            elif words[:2] == ["gh", "api"]:
-                found = api_bodies(words, cwd, heredocs, more_paths)
-                posts = posts or any(is_post_path(w, more_paths) for w in words[2:])
-                bodies += found
-            elif words[:1] == ["gh"] and tuple(words[1:3]) in GH_POST | more_verbs:
-                bodies += cli_bodies(words, cwd, heredocs)
-                posts = True
-            argv = []
-        else:
-            argv.append(token)
-    if posts:
-        bodies += [h for h in heredocs if h not in bodies]
+    if commands_with_heredocs is None:
+        return []
+    bodies = []
+    for argv, heredocs in commands_with_heredocs(command) or []:
+        if override and f"{override}=1" in leading_assignments(argv):
+            continue
+        words = gh_words(argv)
+        found = []
+        if words[:1] == ["cd"] and len(words) > 1:
+            cwd = os.path.join(cwd, os.path.expanduser(words[1]))
+        elif words[:2] == ["gh", "api"] and any(is_post_path(w, more_paths) for w in words[2:]):
+            found = api_bodies(words, cwd, heredocs) + heredocs
+        elif words[:1] == ["gh"] and tuple(words[1:3]) in GH_POST | more_verbs:
+            found = cli_bodies(words, cwd, heredocs) + heredocs
+        bodies += dict.fromkeys(found)
     return bodies
 
 
@@ -353,8 +294,6 @@ def suggestion(link):
     if not m:
         return ""
     try:
-        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
-            os.path.realpath(__file__))), "scripts", "lib"))
         from sibling import load_sibling
         blob = load_sibling(__file__, "no-notes-blob-link.py", "_nusgc_blob")
         url = rendered_section(blob, m.group(1), m.group(2)) if blob else ""

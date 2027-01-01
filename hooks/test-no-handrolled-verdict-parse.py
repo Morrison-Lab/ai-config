@@ -396,6 +396,9 @@ def mutate():
     original = open(HOOK, encoding="utf-8").read()
     failures = 0
     print("\nmutation checks (each must flip its own isolating case):")
+    # A mutant runs outside the repo, so name the library it imports.
+    os.environ["PYTHONPATH"] = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
     for label, old, new, command, events, before_want, after_want in MUTANTS:
         # The Bash-only gate's isolating case is a non-Bash call, which the
         # normal path ignores by design.

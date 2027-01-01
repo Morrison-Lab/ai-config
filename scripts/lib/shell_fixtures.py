@@ -15,12 +15,14 @@ builds for entry points) that runs the script with the interpreter its first
 line names. The script itself stays beside it for Git Bash, which does read
 that line.
 """
+import json
 import os
 import shlex
 import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 try:
@@ -37,6 +39,19 @@ def sh_path(path):
     testing a command that names no such directory.
     """
     return Path(path).as_posix()
+
+
+def run_without(hook, missing, payload):
+    """The finished run of HOOK on PAYLOAD in a copy of the plugin that lacks
+    `scripts/lib/<missing>`, as on a broken install."""
+    hooks = Path(hook).resolve().parent
+    with tempfile.TemporaryDirectory() as tmp:
+        for folder in (hooks, hooks.parent / "scripts" / "lib"):
+            shutil.copytree(folder, Path(tmp, folder.relative_to(hooks.parent)),
+                            ignore=shutil.ignore_patterns("__pycache__", missing))
+        return subprocess.run([sys.executable, str(Path(tmp, "hooks", Path(hook).name))],
+                              input=json.dumps(payload), capture_output=True, encoding="utf-8",
+                              check=False, timeout=20)
 
 
 def system_env():

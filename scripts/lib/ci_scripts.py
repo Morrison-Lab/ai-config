@@ -25,7 +25,12 @@ itself, such as `devtools::test()`.
 """
 from __future__ import annotations
 
+import gzip
+import hashlib
+import io
 import re
+import tarfile
+import time
 from typing import Dict, Iterable, List, Set
 
 PATH_WORD = re.compile(r"[\w.${}*/-]+")
@@ -49,6 +54,41 @@ def workflow_entries(tree: dict) -> List[dict]:
         raise ValueError("the repository's file list is incomplete")
     return [e for e in tree["tree"] if e.get("type") == "blob"
             and re.fullmatch(r"\.github/workflows/[^/]+\.ya?ml", e.get("path", ""))]
+
+
+class _Timed:
+    """A gzip stream that stops with TimeoutError once DEADLINE has passed, so
+    an archive that unpacks to a huge size cannot hold up its reader."""
+
+    def __init__(self, raw: bytes, deadline: float):
+        self.stream = gzip.GzipFile(fileobj=io.BytesIO(raw))
+        self.deadline = deadline
+
+    def read(self, size: int) -> bytes:
+        if time.monotonic() > self.deadline:
+            raise TimeoutError("unpacking the repository archive took too long")
+        return self.stream.read(size)
+
+
+def archive_blobs(raw: bytes, entries: List[dict], deadline: float) -> Dict[str, bytes]:
+    """Path to content for the ENTRIES found unchanged in RAW, a `tarball` download.
+
+    Git attributes can leave a file out of an archive or rewrite it, so a file
+    counts only when its content hashes to the blob sha in the git tree. The
+    caller reads the others by themselves. DEADLINE is a `time.monotonic()` value.
+    """
+    shas = {e["path"]: e["sha"] for e in entries}
+    found = {}
+    with tarfile.open(fileobj=_Timed(raw, deadline), mode="r|", bufsize=1 << 16) as archive:
+        for member in archive:
+            path = member.name.partition("/")[2]  # drop the `owner-repo-sha` folder
+            if path not in shas or not member.isfile():
+                continue
+            content = archive.extractfile(member).read()
+            blob = b"blob %d\0" % len(content) + content
+            if hashlib.sha1(blob).hexdigest() == shas[path]:
+                found[path] = content
+    return found
 
 
 def _live(text: str) -> str:

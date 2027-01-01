@@ -131,7 +131,7 @@ Follow the shared Morrison-Lab writing and technical standards:
   [lds#1493](https://github.com/Morrison-Lab/lds/pull/1493) trusted "first three questions" in the move's description, which used an older numbering, and kept two exercises and an example that mds already had ([ai-config#4779](https://github.com/Morrison-Lab/ai-config/issues/4779)).
 - **New example placement**: Insert a new example directly after the div it illustrates, before any later div, never after the block's existing examples ([`lecture-conventions`](../../shared/writing/lecture-conventions.md)).
 - **Allow pragmas on edited lines**: When an edit changes a line carrying a `check-term-links: allow` pragma, reread the pragma's reason and link any term it no longer excuses ([`definition-crossrefs`](../../shared/writing/definition-crossrefs.md)).
-- **Definitions**: Before the PR opens, ask [the reader's questions](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition) of each definition you added or edited: its symbol, the symbol's later use, the exact kind of thing it is, and whether its equation follows every psw rule on defining equations.
+- **Definitions**: Before the PR opens, ask [the reader's questions](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition) of each definition you added or edited: its symbol, the symbol's later use, the exact kind of thing it is, whether its equation follows every psw rule on defining equations, and, if it is new or requires something different, how it compares with Wikipedia and a reference text (a `same meaning` line in the PR description is enough for a rewording).
 - **Pre-review pass**: Before the PR goes to a person, run the checklist in [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md) with a separate subagent, and answer every review comment by sweeping its whole class, not the commented line.
 
 ### 4. Deliver on a Dedicated Branch and PR
@@ -150,8 +150,13 @@ git -C "$repo_path" worktree add "$wt" -b notes/<slug> origin/main
 # Make edits in $wt/...
 git -C "$wt" add <files>
 git -C "$wt" commit -m "docs(<topic>): <concise description of additions>"
-# Push and open PR: PUSH, CREATE_PR
-git -C "$wt" push -u origin notes/<slug>
+```
+
+Then, in a call of its own, push and open the PR (`<wt>` is the worktree's path):
+
+```bash
+# PUSH, CREATE_PR
+git -C <wt> push -u origin notes/<slug>
 gh pr create --repo Morrison-Lab/<repo> --base main --head notes/<slug> \
   --title "docs(<topic>): <concise description>" \
   --body "<summary of content added>"
@@ -169,6 +174,11 @@ git checkout -b notes/<slug>
 # Apply edits to the relevant .qmd file(s)
 git add <files>
 git commit -m "docs(<topic>): <concise description of additions>"
+```
+
+Then, in a call of its own, push and open the PR from that directory:
+
+```bash
 git push -u origin notes/<slug>   # PUSH
 # CREATE_PR
 gh pr create --repo Morrison-Lab/<repo> --base main --head notes/<slug> \

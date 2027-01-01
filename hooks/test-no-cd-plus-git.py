@@ -53,6 +53,7 @@ ALLOW = [
     "cd /tmp/wt && ALLOW_CD_GIT=1 git status",
     "cd /tmp/wt && gitk",
     "cd /tmp/wt && git-lfs status",
+    'cd "$(git rev-parse --show-toplevel)" && ls',
     "",
 ]
 

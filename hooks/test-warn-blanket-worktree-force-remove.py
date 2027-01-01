@@ -69,6 +69,10 @@ SHOULD_WARN = [
       'for p in "${DEAD[@]}"; do ' + GWR + ' --force "$p"; done'),
      "a SECOND loop reopens depth after the first one's `done` closed "
      "it -- the forced removal in the second loop must still be seen"),
+    ("W10",
+     'echo a#b; ' + GWR + ' "$p" || ' + GWR + ' --force "$p"',
+     "a `#` inside a word starts no comment, so the removals after it are "
+     "still read"),
     ("W8",
      ('for p in a b; do time while true; do break; done; '
       + GWR + ' --force "$p"; done'),
@@ -220,19 +224,19 @@ MUTATIONS = {
     "M1_forced_flag_detection": (
         "`-f`/`--force` on the worktree-remove argv must both count as "
         "forced -- dropping `--force` from the check misses every case "
-        "whose forced side spells it that way (W1, W3 to W8)",
+        "whose forced side spells it that way (W1, W3 to W8, W10)",
         [('return "--force" in rest[1:] or "-f" in rest[1:]',
           'return "-f" in rest[1:]')],
-        {"W1", "W3", "W4", "W5", "W6", "W7", "W8"},
+        {"W1", "W3", "W4", "W5", "W6", "W7", "W8", "W10"},
     ),
     "M2_pipe_operator_detection": (
         "the segment scan must recognize a `||`-containing preceding op "
         "-- checking for `&&` instead misses every `||`-fallback case "
-        "(W1, W2, W5) AND wrongly starts firing on S12's `&&`-chained "
+        "(W1, W2, W5, W10) AND wrongly starts firing on S12's `&&`-chained "
         "pair instead",
         [('if not op or "||" not in op:',
           'if not op or "&&" not in op:')],
-        {"W1", "W2", "W5", "S12"},
+        {"W1", "W2", "W5", "W10", "S12"},
     ),
     "M3_loop_keyword_detection": (
         "a loop keyword opening a segment must be recognized -- an empty "
@@ -248,7 +252,7 @@ MUTATIONS = {
         "a worktree named `remove`",
         [("if subcommand != \"worktree\" or not rest or rest[0] != \"remove\":",
           "if subcommand != \"worktree\" or not rest or rest[0] != \"list\":")],
-        {"W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8"},
+        {"W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W10"},
     ),
     "M6_body_openers_are_peeled": (
         "a loop keyword behind `do` must still count as an opening -- "

@@ -56,8 +56,6 @@ Fails OPEN on any parse trouble.
 """
 import json
 import os
-import re
-import shlex
 import sys
 
 try:
@@ -66,41 +64,18 @@ try:
         "scripts", "lib")
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
-    from shellcmd import git_subcommand, _comment_free, _heredoc_free
+    from shellcmd import git_subcommand, is_operator_token, shell_tokens
 except Exception as _exc:  # broken install; fail open and say so
     print(f"warn-blanket-worktree-force-remove: cannot load "
           f"scripts/lib/shellcmd.py ({_exc}); not evaluating",
           file=sys.stderr)
     git_subcommand = None
-    _comment_free = _heredoc_free = None
 
 _LOOP_KEYWORDS = {"for", "while", "until"}
 # Words that open a body and share a segment with its first command: in
 # `do while true; do ...` no operator separates the outer `do` from the inner
 # `while`, so the loop keyword sits at argv[1] (ai-config#3525).
 _BODY_OPENERS = {"do", "then", "else", "elif", "if", "{", "!", "time"}
-# Same literal set `scripts/lib/shellcmd.py`'s `_SHELL_OPS` uses -- an
-# operator token is one whose characters are ALL drawn from here (which
-# includes `;`, despite the name suggesting only parens/pipe/ampersand).
-_OP_CHARS = set("();|&")
-
-
-def _raw_tokens(command):
-    """Tokenize COMMAND (heredoc/comment stripped), operator tokens kept.
-
-    Mirrors the preprocessing half of `shellcmd.simple_commands_with_scope`
-    (heredoc-free, continuation-joined, comment-free, newlines to `;`, then
-    `shlex` with `punctuation_chars=True`) but stops short of that
-    function's own split, which DISCARDS the operator tokens (`;`, `&&`,
-    `||`) this hook needs to see adjacency across a `||`.
-    """
-    cmd = _heredoc_free(command)
-    cmd = re.sub(r"\\\r?\n", " ", cmd)
-    cmd = _comment_free(cmd)
-    cmd = cmd.replace("\n", ";")
-    lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
-    lex.whitespace_split = True
-    return list(lex)
 
 
 def _segments(command):
@@ -115,7 +90,8 @@ def _segments(command):
     `simple_commands`'s own flattening -- this hook does not need scope,
     only segment order and the operator between adjacent segments.
     """
-    tokens = _raw_tokens(command)
+    # `simple_commands` drops the operators (`;`, `||`) that this hook compares.
+    tokens = shell_tokens(command)
     if tokens is None:
         return None
     segments = []
@@ -123,7 +99,7 @@ def _segments(command):
     cur_op = None       # the operator that precedes `cur`
     pending_op = ""      # operator text seen since the last segment closed
     for tok in tokens:
-        if tok and set(tok) <= _OP_CHARS:
+        if is_operator_token(tok):
             if cur:
                 segments.append((cur_op, cur))
                 cur = []

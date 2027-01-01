@@ -34,7 +34,9 @@ there is no preview to wait for.
 
 Only the preview action's own comment counts, and a run the build skipped
 (a label event starts one on the same head) is ignored while a real one
-exists.
+exists. Such a run can still end `success`, when a required check reports in
+it beside the skipped build (qbt#134, 2027-01-01, ai-config#7978), so its jobs
+are read when a head has more than one run.
 
 A rebuild whose output did not change writes no preview commit, so step 3
 finds none since the build. For a private site, where step 4 cannot look,
@@ -43,6 +45,9 @@ logged pr-preview-action's `deployment_status: skipped` for a deploy (no
 change to publish), or the matching line of gha's own `preview-deploy.yml`
 (ai-config#7054), and a successful Pages deployment published that commit
 (ai-config#6627). A split build/deploy pair is not read this way.
+Some workflows also leave their comment alone after such a rebuild (rmb#31,
+2027-01-01, ai-config#7954). The same log line then lets the older comment
+count, on a public site too, and step 3 must hold for the older commit.
 
 Residual gap, stated rather than hidden: an older head's deploy that was
 queued behind the gh-pages lock could finish after the head build and still
@@ -187,7 +192,7 @@ NO_PAGES_DETAIL = "the repo has no Pages site, so the preview build publishes no
 
 def pages_disabled(repo: str, run_id, fetch: Fetch, fetch_text: Callable[[str], str]) -> bool:
     """True when a successful job of the build run logged that Pages is off."""
-    jobs = (fetch(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100") or {}).get("jobs", [])
+    jobs = _run_jobs(repo, run_id, fetch)
     for job in jobs:
         if job.get("conclusion") != "success":
             continue
@@ -220,7 +225,7 @@ def render_bypassed(repo: str, run_id, fetch: Fetch) -> bool:
     ever comes (rme#1532, 2026-12-14). Any other successful step that renders,
     deploys or publishes means a real build ran, and the run is not exempt.
     """
-    jobs = (fetch(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100") or {}).get("jobs", [])
+    jobs = _run_jobs(repo, run_id, fetch)
     steps = [s for j in jobs if j.get("conclusion") == "success" for s in j.get("steps") or []
              if s.get("conclusion") == "success"]
     bypass = [s for s in steps if BYPASS_STEP_RX.search(s.get("name", ""))]
@@ -236,15 +241,8 @@ PREVIEW_ACTION_RX = re.compile(r"^Morrison-Lab/gha/preview@", re.I)
 FILTER_IF_RX = re.compile(r"^\s*(?:\$\{\{)?\s*needs\.([\w-]+)\.outputs\.[\w-]+\s*==\s*'true'\s*(?:\}\})?\s*$")
 
 
-def filtered_preview_jobs(text: str) -> "dict[str, str]":
-    """{display name of a preview job: display name of the job that filters it}.
-
-    A preview job is one that `uses:` what CONTENT_RX or PREVIEW_ACTION_RX
-    names, itself or in a step. Returns {} unless every such job has exactly
-    the FILTER_IF_RX condition and needs only that filter job, so any other
-    shape leaves the gate closed. A second needed job could skip the preview
-    job by being skipped itself, whatever the filter said.
-    """
+def _workflow_jobs(text: str) -> "dict[str, dict]":
+    """The workflow's `jobs:`; {} when it does not parse as a map of jobs."""
     try:
         import yaml  # type: ignore
     except ImportError as exc:
@@ -256,10 +254,53 @@ def filtered_preview_jobs(text: str) -> "dict[str, str]":
     jobs = doc.get("jobs") if isinstance(doc, dict) else None
     if not isinstance(jobs, dict) or not all(isinstance(j, dict) for j in jobs.values()):
         return {}
+    return jobs
+
+
+def _makes_preview(job: dict) -> bool:
+    """Whether the job, or a step of it, `uses:` what builds or deploys a preview."""
+    used = [job.get("uses")] + [s.get("uses") for s in job.get("steps") or [] if isinstance(s, dict)]
+    return any(CONTENT_RX.search(f"uses: {u}") or PREVIEW_ACTION_RX.match(str(u)) for u in used if u)
+
+
+def _run_jobs(repo: str, run_id, fetch: Fetch) -> List[dict]:
+    return (fetch(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100") or {}).get("jobs", [])
+
+
+def built_nothing(repo: str, run: dict, path: str, ref: str, fetch: Fetch) -> bool:
+    """True when a successful run skipped every job that makes the preview.
+
+    A skipped job that calls a workflow is listed as `build`, and one whose
+    called workflow skipped inside as `build / <job>`, so both are read. A
+    preview job the run does not list under its name leaves the answer False.
+    A job that calls a cleanup workflow makes no preview, so its skip says
+    nothing about the build.
+    """
+    if run.get("conclusion") != "success":
+        return False
+    names = [str(job.get("name") or key)
+             for key, job in _workflow_jobs(_workflow_text(repo, path, fetch, ref)).items()
+             if _makes_preview(job) and not NOT_PREVIEW_RX.search(str(job.get("uses") or ""))]
+    if not names:
+        return False
+    jobs = _run_jobs(repo, run.get("id"), fetch)
+    return all({j.get("conclusion") for j in jobs
+                if j.get("name") == name or str(j.get("name")).startswith(f"{name} / ")} == {"skipped"}
+               for name in names)
+
+
+def filtered_preview_jobs(text: str) -> "dict[str, str]":
+    """{display name of a preview job: display name of the job that filters it}.
+
+    A preview job is one that _makes_preview names. Returns {} unless every such job has exactly
+    the FILTER_IF_RX condition and needs only that filter job, so any other
+    shape leaves the gate closed. A second needed job could skip the preview
+    job by being skipped itself, whatever the filter said.
+    """
+    jobs = _workflow_jobs(text)
     out = {}
     for key, job in jobs.items():
-        used = [job.get("uses")] + [s.get("uses") for s in job.get("steps") or [] if isinstance(s, dict)]
-        if not any(CONTENT_RX.search(f"uses: {u}") or PREVIEW_ACTION_RX.match(str(u)) for u in used if u):
+        if not _makes_preview(job):
             continue
         cond = FILTER_IF_RX.match(str(job.get("if", "")))
         if cond is None or cond.group(1) not in jobs or job.get("needs") not in (cond.group(1), [cond.group(1)]):
@@ -283,7 +324,7 @@ def preview_jobs_skipped(repo: str, runs: List[dict], paths: "dict[object, str]"
         if run.get("conclusion") != "success":
             return False
         pairs = filtered_preview_jobs(_workflow_text(repo, paths.get(run.get("workflow_id"), ""), fetch, ref))
-        jobs = (fetch(f"repos/{repo}/actions/runs/{run.get('id')}/jobs?per_page=100") or {}).get("jobs", [])
+        jobs = _run_jobs(repo, run.get("id"), fetch)
         # Every job listed under a name must agree, since two jobs may share one.
         ended = lambda name: {j.get("conclusion") for j in jobs if j.get("name") == name}  # noqa: E731
         if not pairs or any(ended(job) != {"skipped"} or ended(filt) != {"success"}
@@ -296,7 +337,7 @@ def deploy_unchanged(repo: str, run_id, number: str, fetch: Fetch,
                      fetch_text: Callable[[str], str]) -> bool:
     """True when a successful job of the build run deployed nothing new."""
     gha_rx = re.compile(GHA_UNCHANGED.format(n=re.escape(number)), re.M)
-    jobs = (fetch(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100") or {}).get("jobs", [])
+    jobs = _run_jobs(repo, run_id, fetch)
     for job in jobs:
         if job.get("conclusion") != "success":
             continue
@@ -692,7 +733,13 @@ def _check_head(repo: str, name: str, number: str, fetch: Fetch, probe: Probe, h
     # Opening a PR with a label starts two builds in the same second, and one
     # cancels the other. The one that went on to build speaks for the head
     # (pds#733, 2026-12-28).
-    run = max(real, key=lambda r: (r.get("created_at") or "", r.get("conclusion") != "cancelled"))
+    newest = sorted(real, key=lambda r: (r.get("created_at") or "", r.get("conclusion") != "cancelled"), reverse=True)
+    paths = {w["id"]: w.get("path", "") for w in flows}
+    # Newest first, stop at the first run that did not pass with its preview
+    # jobs all skipped. When every run did, the newest speaks for the head, as
+    # it does when it is the only one.
+    run = newest[0] if len(newest) == 1 else next(
+        (r for r in newest if not built_nothing(repo, r, paths.get(r.get("workflow_id"), ""), head, fetch)), newest[0])
     if run.get("status") != "completed":
         return Result("missing", repo, number, head,
                       f"preview build run {run.get('id')} is {run.get('status')}")
@@ -716,14 +763,19 @@ def _check_head(repo: str, name: str, number: str, fetch: Fetch, probe: Probe, h
         if SELF_DEPLOY_RX.search(_workflow_text(repo, path, fetch, head)):
             split, since = False, started
             fresh = [c for c in marks if updated[id(c)] >= since]
+    unchanged = False
     if not fresh:
         # Read the jobs only here, so a deployed head costs no extra call.
         if render_bypassed(repo, run.get("id"), fetch):
             return Result("exempt", repo, number, head,
                           "the preview build took its infra-only bypass and rendered nothing")
-        if preview_jobs_skipped(repo, real, {w["id"]: w.get("path", "") for w in flows}, head, fetch):
+        if preview_jobs_skipped(repo, real, paths, head, fetch):
             return Result("exempt", repo, number, head,
                           "the preview workflow's own filter skipped the build for this head")
+        unchanged = (not split and bool(marks) and fetch_text is not None
+                     and deploy_unchanged(repo, run.get("id"), number, fetch, fetch_text))
+        fresh = marks if unchanged else []
+    if not fresh:
         return Result("missing", repo, number, head,
                       f"no preview comment updated since {since.strftime('%Y-%m-%d %H:%M UTC')}; "
                       "the deploy for this head has not finished")
@@ -735,7 +787,14 @@ def _check_head(repo: str, name: str, number: str, fetch: Fetch, probe: Probe, h
     found = re.search(r"https?://[^\s)\]>\"'?&=]*" + COMMENT_RX.format(n=re.escape(number)),
                       latest.get("body") or "", re.I)
     url = found.group(0) if found else site_url(name) + f"pr-preview/pr-{number}/"
-    state, why = pages_deploy(repo, number, latest.get("body") or "", since, fetch)
+    if unchanged and pages_deploy(repo, number, latest.get("body") or "", since, fetch)[0] != "unknown":
+        # A commit newer than this build came from another push's run.
+        return Result("missing", repo, number, head, "another run wrote this preview after this build started", url)
+    # With nothing to publish, this head's preview is the newest commit, whatever its date.
+    floor = datetime.min.replace(tzinfo=since.tzinfo)
+    state, why = pages_deploy(repo, number, latest.get("body") or "", floor if unchanged else since, fetch)
+    if unchanged and state == "unknown":
+        return Result("missing", repo, number, head, why, url)
     if state == "missing":
         if not has_pages(repo, fetch):
             # A private repo with Pages off never runs a Pages deployment, so
@@ -749,7 +808,6 @@ def _check_head(repo: str, name: str, number: str, fetch: Fetch, probe: Probe, h
             and deploy_unchanged(repo, run.get("id"), number, fetch, fetch_text)):
         # The head's build changed nothing, so the newest preview commit, from
         # before it, is this head's preview if Pages published it.
-        floor = datetime.min.replace(tzinfo=since.tzinfo)
         state, why = pages_deploy(repo, number, latest.get("body") or "", floor, fetch)
         if state == "deployed":
             return Result("deployed", repo, number, head,

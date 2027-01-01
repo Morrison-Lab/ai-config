@@ -70,10 +70,12 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 try:
-    from tool_names import standard_lines  # ai-config#7004
-except ImportError as _exc:  # broken install: miss a renamed server's calls only
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 try:
     from agent_notice import stop_notice
@@ -133,12 +135,7 @@ def is_prompt(entry):
 
 def scan(path):
     """Owned PRs, per-PR FINAL state, and whether a wake or card covers this turn."""
-    entries = []
-    for line in standard_lines(open(path, encoding="utf-8")):
-        try:
-            entries.append(json.loads(line))
-        except ValueError:
-            continue
+    entries = list(transcript_records(path))
     turn_start = max((i for i, e in enumerate(entries) if is_prompt(e)), default=0)
     uses = {}      # tool_use id -> (index, name, input, timestamp)
     results = {}   # tool_use id -> (is_error, text)

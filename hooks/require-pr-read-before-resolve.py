@@ -47,10 +47,12 @@ if _LIB not in sys.path:
 from thread_rows import thread_rows  # noqa: E402
 
 try:
-    from tool_names import standard_lines  # ai-config#7004
-except ImportError as _exc:  # broken install: miss a renamed server's calls only
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 RESOLVE_TOOL = "set_thread_resolved"
 LIST_TOOL = re.compile(r"^mcp__hearthbot__list_threads$")
@@ -140,35 +142,28 @@ def list_reads_this_turn(path):
     """
     ids, texts, ran = set(), [], False
     pr_lists, full_list, one_pr = {}, False, False
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in standard_lines(fh):
-            try:
-                entry = json.loads(line)
-            except ValueError:
+    for entry in transcript_records(path):
+        if _is_user_turn(entry):
+            ids, texts, ran = set(), [], False
+            pr_lists, full_list, one_pr = {}, False, False
+            continue
+        for block in _blocks(entry):
+            if not isinstance(block, dict):
                 continue
-            if not isinstance(entry, dict):
-                continue
-            if _is_user_turn(entry):
-                ids, texts, ran = set(), [], False
-                pr_lists, full_list, one_pr = {}, False, False
-                continue
-            for block in _blocks(entry):
-                if not isinstance(block, dict):
-                    continue
-                if block.get("type") == "tool_use" and LIST_PRS_TOOL.match(str(block.get("name") or "")):
-                    ran = True
-                    pr_lists[block.get("id")] = False
-                elif block.get("type") == "tool_use" and LIST_TOOL.match(str(block.get("name") or "")):
-                    args = block.get("input") or {}
-                    if isinstance(args, dict) and args.get("include_pull_requests"):
-                        ran = full_list = True
-                        ids.add(block.get("id"))
-                elif block.get("type") == "tool_result" and block.get("tool_use_id") in ids:
-                    texts.append(_result_text(block))
-                elif block.get("type") == "tool_result" and block.get("tool_use_id") in pr_lists:
-                    pr_lists[block.get("tool_use_id")] = bool(TRUNCATED.search(_result_text(block)))
-                elif block.get("type") == "tool_use" and reads_one_pr(block):
-                    one_pr = True
+            if block.get("type") == "tool_use" and LIST_PRS_TOOL.match(str(block.get("name") or "")):
+                ran = True
+                pr_lists[block.get("id")] = False
+            elif block.get("type") == "tool_use" and LIST_TOOL.match(str(block.get("name") or "")):
+                args = block.get("input") or {}
+                if isinstance(args, dict) and args.get("include_pull_requests"):
+                    ran = full_list = True
+                    ids.add(block.get("id"))
+            elif block.get("type") == "tool_result" and block.get("tool_use_id") in ids:
+                texts.append(_result_text(block))
+            elif block.get("type") == "tool_result" and block.get("tool_use_id") in pr_lists:
+                pr_lists[block.get("tool_use_id")] = bool(TRUNCATED.search(_result_text(block)))
+            elif block.get("type") == "tool_use" and reads_one_pr(block):
+                one_pr = True
     cut = bool(pr_lists) and all(pr_lists.values()) and not full_list and not one_pr
     return ran, texts, cut
 

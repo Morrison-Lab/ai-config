@@ -652,20 +652,28 @@ check("a chain past a $'...' message is refused", fires(r"git commit -m $'it\'s 
 check("a $'...' message that mentions a push passes", fires(r"git commit -m $'it\'s for git push'"), False)
 check("the override on the commit clears a chain past a $'...' message",
       fires(r"ALLOW_COMMIT_AND_PUSH=1 git commit -m $'it\'s done' && git push"), False)
-# Quotes nested in "$(...)" stay unreadable, so the text decides.
-NESTED = """git commit -m "$(echo "it's")" """
-check("an unreadable chain is refused", fires(NESTED + "&& git push"), True)
+# Quotes nested in "$(...)" are read, so a push inside the message is text.
+check("a chain past a nested quote is refused", fires("""git commit -m "$(echo "it's")" && git push"""), True)
+check("a push named in a nested quote passes", fires("""git commit -m "$(printf "%s" "fix; git push later")" """), False)
+check("a chain inside a quoted $(...) is refused", fires("""echo "${y:-"$(git commit -m x && git push)"}" """), True)
+check("a push in a quoted $(...) after a commit is refused", fires("""git commit -m x && out="$(git push 2>&1)" """), True)
+check("a push that runs before its commit passes", fires("""git commit -m "$(git push)" """), False)
+check("a push that runs before its commit in backticks passes", fires("x=`ls; git push; git commit -m a`"), False)
+check("a push in a single-quoted message passes", fires("""git commit -m '$(git push)'"""), False)
+# A heredoc delimiter with a blank in it stays unreadable, so the text decides.
+UNREAD = """cat <<'E O'\nit's\nE O\ngit commit -m x """
+check("an unreadable chain is refused", fires(UNREAD + "&& git push"), True)
 check("an unreadable chain through $GIT is refused too",
-      fires(NESTED.replace("git", "$GIT") + "&& ${GIT} push"), True)
+      fires(UNREAD.replace("git", "$GIT") + "&& ${GIT} push"), True)
 check("an exported override clears an unreadable chain",
-      fires("export ALLOW_COMMIT_AND_PUSH=1; " + NESTED + "&& git push"), False)
+      fires("export ALLOW_COMMIT_AND_PUSH=1; " + UNREAD + "&& git push"), False)
 check("an override on one command of an unreadable chain clears nothing",
-      fires("ALLOW_COMMIT_AND_PUSH=1 true && " + NESTED + "&& git push"), True)
+      fires("ALLOW_COMMIT_AND_PUSH=1 true && " + UNREAD + "&& git push"), True)
 check("an override inside an unreadable message clears nothing",
-      fires(NESTED.replace("it's", "it's ALLOW_COMMIT_AND_PUSH=1") + "&& git push"), True)
+      fires(UNREAD.replace("it's", "it's ALLOW_COMMIT_AND_PUSH=1") + "&& git push"), True)
 check("an unclosed quote is refused too", fires("git commit -m \"unclosed && git push"), True)
-check("an unreadable commit alone passes", fires(NESTED), False)
-check("an unreadable push before the commit passes", fires("git push && " + NESTED), False)
+check("an unreadable commit alone passes", fires(UNREAD), False)
+check("an unreadable push before the commit passes", fires("git push && " + UNREAD), False)
 
 # ------------------------------------------------------------- the mutation
 #
@@ -715,8 +723,8 @@ def _mutate(label, patch, command, expect_mutant):
 def _drop_order(m):
     real = m.simple_commands
 
-    def split(command):
-        cmds = real(command)
+    def split(command, lift=False):
+        cmds = real(command, lift)
         return None if cmds is None else list(reversed(cmds))
     m.simple_commands = split
 
@@ -730,7 +738,7 @@ _mutate("dropping the order constraint fires on push-then-commit",
 #       every whitespace-separated word becomes its own one-token command, so
 #       `git push` inside a commit message reads as a command position.
 def _quoting_blind_split(m):
-    def split(command):
+    def split(command, lift=False):
         out, cur = [], []
         for word in command.replace("&&", ";").replace("\n", ";").split():
             if word == ";":
@@ -914,11 +922,14 @@ _mutate("reading the override off any commit or push clears an unrelated one",
 #       `<<` so it fuses with the newline-derived `;` into one `<<;` token the
 #       separator test does not recognize. Must go silent on the reported
 #       incident shape, which is the regression this suite exists to hold.
+#       `_comment_free` keeps the two apart too (ai-config#7995), so the mutation
+#       turns that off as well.
 def _fuse_heredoc(m):
     import re as _re
+    from unittest import mock
     real_split = m.simple_commands
 
-    def split(command):
+    def split(command, lift=False):
         import shellcmd as sc
         patched = _re.sub(r"\\\r?\n", " ", command)
         # `_heredoc_free` emits `" << "`; collapsing the spaces is exactly the
@@ -927,7 +938,8 @@ def _fuse_heredoc(m):
         # when the heredoc scanner changes shape.
         patched = sc._heredoc_free(patched).replace(" << ", "<<")
         patched = patched.replace("\n", ";")
-        return real_split(patched)
+        with mock.patch.object(sc, "_ends_operator", lambda before, pair: False):
+            return real_split(patched, lift)
     m.simple_commands = split
 
 

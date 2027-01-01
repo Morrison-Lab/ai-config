@@ -100,7 +100,8 @@ A merge credited by the MERGE-READY line, not a FULLY CLEAN line, also
 passes the live re-checks of `enforce-mwc-review-gate.py`
 (`fetch_mwr_live`, `mwr_live_problem`; round 8), read in this hook call,
 whatever the review gate decided: no DISMISSED, CHANGES_REQUESTED or
-REJECTED review, nothing under `.github/` in the live base...head compare,
+REJECTED review, nothing under `.github/` in the live base...head compare
+or, for another base, in the default branch...head compare (ai-config#5983),
 and a live head equal to the pinned sha. A problem or a failed read denies.
 
 Under an mwr grant with no other user-given authority (`mwr_only_grant`,
@@ -132,7 +133,8 @@ repos/o/r/pulls/N/merge`; `curl -X PUT .../repos/o/r/pulls/N/merge`; and a
 `gh api graphql` call naming `mergePullRequest`, which cannot be tied to a
 PR and is denied outright (use `gh pr merge`). Command position comes from
 `scripts/lib/shellcmd.py`, so an echoed, grepped or heredoc-quoted merge is
-inert.
+inert, and one that bash runs inside `"$(...)"` or backticks is not
+(ai-config#7982).
 
 LIMITS
 ------
@@ -217,7 +219,7 @@ try:
 except Exception:  # no live copy: only this root's checker is trusted
     newer_than = None
 try:
-    from shellcmd import simple_commands, strip_env, shell_c_expansions
+    from shellcmd import COMMAND_WRAPPERS, ENV_ASSIGNMENT, SHELL_KEYWORDS, shell_c_expansions, simple_commands, strip_env
 except Exception as _exc:  # broken install: degrade, never block
     print(f"block-merge-without-clean-checker: cannot load "
           f"scripts/lib/shellcmd.py ({_exc}); no gate will run", file=sys.stderr)
@@ -751,8 +753,8 @@ def merge_targets(tool, tool_input):
     if command is None:
         return []
     out = []
-    for line in shell_c_expansions(command):
-        for argv in simple_commands(line) or []:
+    for line in shell_c_expansions(command, lift=True):
+        for argv in simple_commands(line, lift=True) or []:
             hit = _argv_merge(strip_env(argv)[1])
             if hit:
                 out.append(hit)
@@ -1584,11 +1586,14 @@ RX_UNSAFE_VALUE = re.compile(r"[$`\\{}*?\[\]\n]|^-")
 def _gh_merge_kept_tokens(argv):
     """The tokens of `argv` left once a `gh pr merge`'s free-text values go.
 
-    Any other command keeps every token. A value is dropped only when it is
+    Any other command keeps every token, and so does one whose wrapper has
+    arguments of its own (`timeout 60 gh`). A value is dropped only when it is
     safe (`RX_UNSAFE_VALUE`), so an ambiguous one stays and is tested.
     """
     rest = strip_env(argv)[1]
-    if not rest or _basename(rest[0]) != "gh":
+    before = argv[:len(argv) - len(rest)]
+    plain = all(ENV_ASSIGNMENT.match(t) or _basename(t) in COMMAND_WRAPPERS or t in SHELL_KEYWORDS for t in before)
+    if not rest or _basename(rest[0]) != "gh" or not plain:
         return list(argv)
     i = 1
     while i < len(rest) and rest[i].startswith("-"):

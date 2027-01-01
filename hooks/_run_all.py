@@ -29,6 +29,9 @@ discard the user's prompt or keep the session from ending, so there the hooks
 that did run decide, and the user is told which did not (`guards` in
 scripts/lib/hook_answers.py).
 
+Each call adds a line to a local count of what the hooks did, which
+scripts/report-hook-activity.py reads (ai-config#5307).
+
 It ends before the timeout of its own entry in hooks.json (ENTRY_MARGIN_S past
 the longest one in the list), because the harness lets a call through when a
 hook times out.
@@ -74,7 +77,8 @@ class Running:
     def __init__(self, hook, payload, event):
         self.hook, self.script, self.event = hook, hook["script"], event
         self.out, self.err = os.memfd_create("out"), os.memfd_create("err")
-        self.ends = time.monotonic() + hook.get("timeout", 60)
+        self.began = time.monotonic()
+        self.ends = self.began + hook.get("timeout", 60)
         self.pid = os.fork()
         if self.pid == 0:
             try:
@@ -162,7 +166,7 @@ def fork_hooks(hooks, payload, deadline, event):
             for place, hook in list(running.items()):
                 answer = hook.answer(deadline)
                 if answer is not None:
-                    answers[place] = answer
+                    answers[place] = {**answer, "took_ms": (time.monotonic() - hook.began) * 1000}
                     del running[place]
             time.sleep(PAUSE_S)
     except InHook:
@@ -172,6 +176,18 @@ def fork_hooks(hooks, payload, deadline, event):
         for hook in running.values():
             hook.stop()
     return [answers[place] for place in sorted(answers)]
+
+
+def keep_count(event, call, hooks, answers):
+    """Add this call to the local count of what each hook does (ai-config#5307).
+
+    A count that cannot be kept is reported, and does not change the answer.
+    """
+    try:
+        from hook_log import add
+        add(event, call, hooks, answers, (time.monotonic() - START) * 1000)
+    except Exception as exc:
+        print(f"ai-config could not count this call ({type(exc).__name__}: {exc}).", file=sys.stderr)
 
 
 def answer_for(event, payload):
@@ -194,6 +210,7 @@ def answer_for(event, payload):
         answers = fork_hooks(hooks, payload, deadline, event)
     else:
         answers = run_hooks(hooks, ROOT, payload.decode("utf-8", "surrogateescape"), None, deadline, event)
+    keep_count(event, call, hooks, answers)
     return combine(event, answers, allow=True)
 
 

@@ -34,6 +34,17 @@ import os
 import sys
 from pathlib import Path
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+
 SPAWN_MARK = 'reason="spawn"'
 HERE = Path(__file__).resolve().parent
 
@@ -69,23 +80,16 @@ def read_transcript(path):
     """(opening user text, latest assistant model or None)."""
     opening, model, seen_assistant = [], None, False
     try:
-        with open(path, encoding="utf-8") as fh:
-            for line in fh:
-                try:
-                    rec = json.loads(line)
-                except ValueError:
-                    continue
-                if not isinstance(rec, dict):
-                    continue
-                kind = rec.get("type")
-                msg = rec.get("message")
-                msg = msg if isinstance(msg, dict) else {}
-                if kind == "assistant":
-                    seen_assistant = True
-                    if isinstance(msg.get("model"), str) and msg["model"]:
-                        model = msg["model"]
-                elif kind == "user" and not seen_assistant:
-                    opening.append(_text(msg.get("content")))
+        for rec in transcript_records(path):
+            kind = rec.get("type")
+            msg = rec.get("message")
+            msg = msg if isinstance(msg, dict) else {}
+            if kind == "assistant":
+                seen_assistant = True
+                if isinstance(msg.get("model"), str) and msg["model"]:
+                    model = msg["model"]
+            elif kind == "user" and not seen_assistant:
+                opening.append(_text(msg.get("content")))
     except OSError:
         return "", None
     return "\n".join(opening), model

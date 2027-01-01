@@ -77,6 +77,8 @@ Otherwise:
      an exception, a missing file or an exit code other than 2 before the list has run, a time limit past the runner's own entry, or a hook dropped without its name in the answer.
      Report the reverse for the other two: a hook that crashed, hung or could not start must not discard the prompt or keep the turn going, so its failure belongs in `systemMessage` alone, and exit 2 is for a hook that chose to block ([#7843](https://github.com/Morrison-Lab/ai-config/issues/7843)).
      A new hook for one of these events in `hooks/hooks.json` instead of `hooks/run-all.json` needs a reason ([`hook-first-push`](../../shared/workflow/hook-first-push.md), [#2406](https://github.com/Morrison-Lab/ai-config/issues/2406)).
+   - A diff that raises a time budget in `scripts/check-hook-time.py` without naming what else was tried, or a hook that reads files or runs a program before it knows that it judges the call ([#5307](https://github.com/Morrison-Lab/ai-config/issues/5307)).
+   - A hook that splits a shell command with a regular expression or `str.split`, or through a new `shlex` call in another `scripts/lib` module, or a raised count in `scripts/hook-shell-parsing-baseline.json`, where `scripts/lib/shellcmd.py` could do it or be taught to ([#5307](https://github.com/Morrison-Lab/ai-config/issues/5307)).
    - A diff that grows `hooks/hooks.json`, or raises the hook-list budget in `scripts/check-hook-budget.py`, without making room or citing evidence that the larger list loads after a worker restart, or that binds one hook under several tool-name matchers instead of one `|` list (a separate `Bash` entry is intended).
      Text that only readers need goes in `hooks/hook-notes.json`: when a `why` is shortened, check that the notes file keeps what was cut, and that a changed hook's note is still true.
      An oversized hook list refuses every tool call in a cloud session ([`hook-first-push`](../../shared/workflow/hook-first-push.md), [#6752](https://github.com/Morrison-Lab/ai-config/issues/6752)).
@@ -670,6 +672,13 @@ Skip quoted words and lines whose format a tool reads.
 Report a pushed commit message as a note, not a finding, since only a force-push could reword it.
 Ezra, 2026-12-29 ([ai-config#7750](https://github.com/Morrison-Lab/ai-config/issues/7750)): "should we make it a rule to always follow psw guidance even in internal communications".
 
+## Proposed wording that no check has read
+
+On a message or decision card that proposes wording, check that the wording stands in the form that `hooks/no-unchecked-proposed-wording.py` reads:
+a block quote under "Proposed wording:" or "Proposed wording for <what>:", or a block quote in the card's `to_approve`.
+Check any other proposal against psw's rules by hand, and flag each broken rule.
+Ezra, 2026-11-12 ([ai-config#5585](https://github.com/Morrison-Lab/ai-config/issues/5585)): "why didn't you catch that yourself?"
+
 ## A proof nested in the result it proves
 
 Check that each theorem, lemma, corollary and proposition div in a changed notes page closes before its proof div opens.
@@ -1231,8 +1240,9 @@ See [`advisor`](../../skills/advisor/SKILL.md#4-never-fall-back-to-the-callers-f
 
 On a diff that adds or edits a hook on GitHub MCP tools, check that its matcher and script use the standard `mcp__github__...` names and that its command is the plain `python3` form, since `hooks/forward-renamed-github-mcp.py` runs only such hooks for a server registered under another name.
 Flag a second server name (`mcp__github-local__`) spelled out in a matcher or a script.
-Also flag a hook that looks in the transcript for GitHub calls, accepts only `mcp__github__...` there, and does not read it through `standard_lines` in `scripts/lib/tool_names.py`, itself or in the hook whose reader it uses, since the forwarder does not standardize names for a hook on another event, such as `Stop`.
-Flag a hook that counts, pairs or lists transcript events from raw lines too: after a compaction the file repeats its earlier lines, and only `standard_lines` gives each one once.
+Also flag a hook that looks in the transcript for GitHub calls, accepts only `mcp__github__...` there, and does not read it through `transcript_records` in `scripts/lib/transcript.py` or `standard_lines` in `scripts/lib/tool_names.py`, itself or in the hook whose reader it uses, since the forwarder does not standardize names for a hook on another event, such as `Stop`.
+Flag a hook that counts, pairs or lists transcript events from raw lines too: after a compaction the file repeats its earlier lines, and only those two give each one once.
+Flag a raised count in `scripts/hook-transcript-reading-baseline.json`, or a new loop over the lines in `scripts/lib`, where `transcript_records` would do ([#5307](https://github.com/Morrison-Lab/ai-config/issues/5307)).
 For each hook the diff adds to `EXEMPT` in `scripts/test_tool_names.py`, check that the reason given is true of its script.
 Read the matcher and the script yourself;
 do not report the output of `hooks/test-forward-renamed-github-mcp.py` or `scripts/test_tool_names.py` as your finding.
@@ -1712,6 +1722,7 @@ See [`use-math-macros`](../../skills/use-math-macros/SKILL.md) step 6 ([ai-confi
 On a transcript, reply or PR whose author reports working out how to do something (a command, call form, step order or workaround that worked), check that the same turn wrote it into a skill (`skills/<name>/SKILL.md`, or a repo's `.claude/skills/` or `.github/skills/`), or, after a denied push, filed an issue in the skill's repository holding the exact replacement text for the named skill file, linked on a `Skill:` line.
 Flag a procedure that reached no skill, wherever else it was left (memory, a fragment no skill links, a PR description, a chat reply, or an issue filed without a push attempt);
 a `memory only:` line does not excuse it.
+Open the skill that a memory line, a `Skill:` line or a `no skill: <reason>` line relies on: flag a named skill that lacks the step, and a reason that does not hold, since `hooks/no-procedure-only-in-memory.py` checks only that one is there.
 See [`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md) ([ai-config#6434](https://github.com/Morrison-Lab/ai-config/issues/6434)).
 
 ## Rule or check changed with no skill updated
@@ -1848,6 +1859,21 @@ Flag "distribution" where "probability distribution" is meant.
 Flag an added `def-lhs-ok` comment that the PR description does not name with its reason.
 `check-definition-equations` accepts any `def-lhs-ok` comment, so its pass is not evidence here.
 See [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition) ([ai-config#7773](https://github.com/Morrison-Lab/ai-config/issues/7773), [ai-config#7800](https://github.com/Morrison-Lab/ai-config/issues/7800)).
+
+## Definition never compared with published ones
+
+On a notes-repo diff that adds a definition div, or changes what one requires, open the Wikipedia article and one textbook or reference text for the term, and compare them with the new wording yourself.
+When Wikipedia has no article on the term, open two other sources published outside the lab.
+Flag a condition that the sources share and the definition lacks, an object that fits one version and not the other, and an assumption that the definition allows without naming.
+Do not flag a difference that the pull request explains, unless the reason is wrong or no remark on the page tells readers about it.
+Flag a pull request whose description has no `Definition compared:` line for that definition, or whose line names a source that does not define the term or quotes words that the source does not have.
+A line of the form `Definition compared: <term>: none: <names searched>` is allowed when no source defines the term: repeat the search, and flag the line when you find one that does.
+Repeat it for `none other: <names searched>` too, which stands in for a second source.
+On a diff that only rewords a definition, compare the old and new wording instead of opening the sources.
+Flag an edit that changes what the definition requires, and a description with no `Definition compared: <term>, <term>: same meaning: <reason>` line, which may name one term or several.
+A citation inside the definition is not evidence that its conditions agree with the source.
+Skip a div that only moved, and an edit to links, labels, or citations alone.
+See [`informal-definitions`](../../shared/writing/informal-definitions.md#compare-each-definition-with-published-ones-and-record-the-comparison) ([ai-config#7927](https://github.com/Morrison-Lab/ai-config/issues/7927)).
 
 ## Definition in words only
 

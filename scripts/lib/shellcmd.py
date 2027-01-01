@@ -46,21 +46,20 @@ regex clause per quoting shape.
 
 THREE LIMITS, ALL INHERITED FROM THE EIGHT COPIES
 --------------------------------------------------
-The heredoc pre-pass and the newline rewrite run on RAW TEXT, ahead of `shlex`,
-so neither knows the quoting rules the paragraph above credits `shlex` with.
-State that here rather than letting the argv-split argument imply otherwise --
-this docstring is the contract ai-config#3178 migrates the copies onto,
-two of which can refuse.
+The heredoc pre-pass and the newline rewrite run on RAW TEXT, ahead of `shlex`.
+State what that costs here rather than letting the argv-split argument imply
+otherwise -- this docstring is the contract ai-config#3178 migrates the copies
+onto, two of which can refuse.
 
-  * `RX_HEREDOC_OPEN` is QUOTE-BLIND. A `<<` inside a quoted argument -- a commit
-    message that mentions a heredoc, say -- can be treated as a real operator,
-    and everything up to its delimiter is then blanked. Measured, writing LF
-    for a literal newline:
+  * A `<<` in quotes, in a comment or in arithmetic opens no heredoc
+    (ai-config#7314). But `_live_heredocs` is no full parser. It reads
+    `let y=1<<2` as a heredoc, as bash does. Inside a `case` in a quoted
+    `$(...)`, a quoted `<<` can still be taken for a live one. When a quote or a
+    bracket stays open, EVERY `<<` is taken for a heredoc. What follows such a
+    `<<`, up to its delimiter, is blanked. A hook that searches with
+    `RX_HEREDOC_OPEN` itself has no quote state at all.
 
-        simple_commands("git commit -m 'fix a << b'" LF "b=1" LF "git push")
-        ->  [['git', 'commit', '-m', 'fix a  << ']]
-
-  * The NEWLINE REWRITE is quote-blind for the same reason, so a newline
+  * The NEWLINE REWRITE is quote-blind, so a newline
     INSIDE a quoted argument (a multi-line `-m` message) arrives in the token
     as `;`. The command boundaries are unaffected; the argument's TEXT is not,
     so a caller must never present a rejoined argv as the user's original,
@@ -116,10 +115,7 @@ two of which can refuse.
 
 The first two fail toward silence or toward a mangled argument. The third
 fails BOTH ways -- a phantom command and a hidden one -- and is stated
-separately for that reason. Fixing any of them
-means a quote-aware pre-scan, which is a real parser and out of scope for an
-extraction; ai-config#3178 is where that belongs, alongside migrating the
-remaining copies.
+separately for that reason.
 """
 from __future__ import annotations
 
@@ -151,11 +147,12 @@ import shlex
 # corrupts nothing --- and a mutation restoring `\s` kills no case. Read that
 # survivor as an unmotivated-by-a-bug change, not as missing coverage.
 #
-# The pattern has no quote state, so it also matches a `<<` inside a message.
-# Widening it to every delimiter spelling (`E"O"F`, `'E O'`) let it eat the
-# quote that ends the message in `-m 'fix <<'\''EOF'\'' x' && git push`, which
-# hid the push. So those spellings stay misread, and `heredoc_delimiter` only
-# reinterprets what the pattern already matches (ai-config#3321).
+# The pattern has no quote state, so a search with it also finds a `<<` inside a
+# message; `_heredocs` leaves those out. Widening the pattern to every delimiter
+# spelling (`E"O"F`, `'E O'`) let it eat the quote that ends the message in
+# `-m 'fix <<'\''EOF'\'' x' && git push`, which hid the push. So those spellings
+# stay misread, and `heredoc_delimiter` only reinterprets what the pattern
+# already matches (ai-config#3321).
 #
 # Group 4 is any carriage return directly after the word. Bash does not treat CR
 # as a blank, so in a command with CRLF line endings the delimiter IS `EOF\r`
@@ -188,12 +185,23 @@ SHELL_KEYWORDS = {"!", "{", "}", "(", ")", "if", "then", "elif", "else", "fi",
 # An unexpanded `$GIT` / `${GIT}` program token; shlex leaves it literal.
 GIT_VARIABLE = re.compile(r"\A\$\{?GIT\}?\Z")
 
-# How far past a wrapper to look for the git token. Six covers
+# The programs that `strip_env` finds behind a wrapper or a path. `gh` and `glab`
+# are here because guards read posts and merges from them (ai-config#7314).
+UNWRAPPED_PROGRAMS = frozenset({"git", "gh", "glab"})
+# A wrapper's option whose value can read `git`: `sudo -u git`, `env -C ~/src/git`.
+# In `-ug` the value is attached (user `g`), so the next word is no value.
+RX_WRAPPER_VALUE_OPTION = re.compile(r"-[^-=ugCD]*[ugCD]|--(?:user|group|chdir|unset)")
+
+# How far past a wrapper to look for one of those programs. Six covers
 # `sudo -u name -H git`, and bounds the scan so an unrelated command running
 # git much later on the line is not mistaken for a wrapped one.
 WRAPPER_ARG_WINDOW = 6
 
 _SHELL_OPS = set("();|&")
+# What `shlex` joins into one token with `punctuation_chars`, and a newline.
+_PUNCTUATION = _SHELL_OPS | set("<>\n")
+# `&&`, `||` or a pipe at the end of a run of operator characters.
+_RX_JOINER = re.compile(r"(&&|\|[|&]?)\s*\Z")
 
 # `git`'s own global options that consume the FOLLOWING token, skipped before
 # the subcommand is read so `git -C /repo commit` classifies as `commit`. The
@@ -237,8 +245,182 @@ def heredoc_terminator(opener):
     return re.compile("^" + indent + re.escape(word) + "$", re.M)
 
 
-def _heredoc_free(command):
+# Text in which no character opens or closes anything for `_live_heredocs`.
+_RX_PLAIN = re.compile(r"""[^\\'"`$(){}#<\n]+""")
+_RX_BRACKET = re.compile(r"[()]")
+
+
+def _arithmetic_end(command, start):
+    """Where the `((...))` or `$((...))` at `start` ends, or `None` when none is there.
+
+    A `<<` in it is a shift. Only nine brackets deep are read, so that a long
+    run of brackets costs little. `((a) | b)` is a subshell.
+    """
+    if not command.startswith(("((", "$(("), start):
+        return None
+    depth = 0
+    for mark in _RX_BRACKET.finditer(command, start):
+        if depth > 9:
+            return None
+        depth += 1 if mark[0] == "(" else -1
+        if depth == 1 and mark[0] == ")":
+            return mark.end() + 1 if command.startswith(")", mark.end()) else None
+    return None
+
+
+def _bodies(command, openers, pos):
+    """`([(start, end) of each body], end of the last terminator line)`.
+
+    The bodies follow each other from `pos`, in the order of `openers`. One with
+    no terminator runs to the end of the input, as the shell reads it.
+    """
+    spans = []
+    for opener in openers:
+        hit = heredoc_terminator(opener).search(command, pos)
+        spans.append((pos, hit.start() if hit else len(command)))
+        pos = min(hit.end() + 1, len(command)) if hit else len(command)
+    return spans, pos
+
+
+def _live_heredocs(command):
+    """`_heredocs`, read with the shell's quoting; `None` when a quote or bracket stays open.
+
+    A `<<` opens no heredoc in quotes, in a comment or in `((...))`. A `$(...)`
+    or a backtick substitution inside double quotes starts unquoted text again,
+    as in `-m "$(cat <<EOF`. `nest` holds what is open, innermost last: `"`, a
+    backtick, `{` for `${`, `(` for a subshell, or `$(` for a `(` inside a word,
+    whose `)` does not end the word. A `#` starts a comment only at `word_start`.
+
+    The `)` of a `case` pattern inside `$(...)` is read as closing it.
+    """
+    found, openers, nest = [], [], []
+    i, n, word_start = 0, len(command), 0
+    while i < n:
+        plain = _RX_PLAIN.match(command, i)
+        if plain:
+            i = plain.end()
+            if command[i - 1] in " \t;&|":
+                word_start = i
+            continue
+        ch, inner = command[i], nest[-1] if nest else ""
+        if ch == "\\":
+            if word_start == i and command.startswith("\n", i + 1):
+                word_start = i + 2
+            i += 2
+            continue
+        if ch == "\n" and openers and inner != '"':
+            spans, end = _bodies(command, openers, i + 1)
+            found.append((openers, i, spans, end))
+            openers, i, word_start = [], end, end
+            continue
+        arithmetic = _arithmetic_end(command, i) if inner != '"' or ch == "$" else None
+        if arithmetic:
+            i = arithmetic
+            if ch == "(":
+                word_start = i
+            continue
+        if ch == '"' or ch == "`":
+            if inner == ch:
+                nest.pop()
+            else:
+                nest.append(ch)
+                word_start = i + 1
+        elif command.startswith("$$", i):
+            i += 1
+        elif command.startswith("${", i):
+            nest.append("{")
+            i += 1
+        elif command.startswith("$(", i):
+            nest.append("$(")
+            i += 1
+            word_start = i + 1
+        elif ch == "}" and inner == "{":
+            nest.pop()
+        elif inner == '"':
+            pass
+        elif ansi_c := RX_ANSI_C_STRING.match(command, i):
+            i = ansi_c.end()
+            continue
+        elif ch == "'":
+            i = command.find("'", i + 1)
+            if i == -1:
+                return None
+        elif ch == "(":
+            nest.append("$(" if i and command[i - 1] in "<>=?*+@!" else "(")
+            word_start = i + 1
+        elif ch == ")":
+            # With no bracket open, it ends a `case` pattern.
+            if inner not in ("(", "$(") or nest.pop() == "(":
+                word_start = i + 1
+        elif ch == "\n":
+            word_start = i + 1
+        elif ch == "#" and inner != "{" and i == word_start:
+            i = (RX_TICK_COMMENT_END if "`" in nest else RX_COMMENT_END).match(command, i).end()
+            continue
+        elif ch == "<" and inner != "{":
+            opener = RX_HEREDOC_OPEN.match(command, i)
+            if opener:
+                openers.append(opener)
+                i = opener.end()
+                continue
+        i += 1
+    if nest:
+        return None
+    if openers:
+        found.append((openers, n, [], n))
+    return found
+
+
+def _blind_heredocs(command):
+    """`_heredocs` with every `<<` taken for an opener, for text that `_live_heredocs` cannot read."""
+    found, pos = [], 0
+    while (opener := RX_HEREDOC_OPEN.search(command, pos)) is not None:
+        line_end = command.find("\n", opener.end())
+        line_end = len(command) if line_end == -1 else line_end
+        openers = []
+        while opener is not None and opener.start() < line_end:
+            openers.append(opener)
+            opener = RX_HEREDOC_OPEN.search(command, opener.end())
+        spans, pos = _bodies(command, openers, line_end + 1) if line_end < len(command) else ([], line_end)
+        found.append((openers, line_end, spans, pos))
+    return found
+
+
+def _heredocs(command):
+    """`(openers, end of their line, body spans, where the text goes on)` per line with heredocs.
+
+    ONE LINE MAY OPEN SEVERAL HEREDOCS: `cat <<A > f1 && cat <<B > f2` queues
+    two bodies, which follow back to back in the order of the openers.
+    """
+    live = _live_heredocs(command)
+    return _blind_heredocs(command) if live is None else live
+
+
+def text_heredoc_openers(command):
+    """Where the `<<` that open no heredoc start: quoted ones, comments and shifts.
+
+    For a hook that searches with `RX_HEREDOC_OPEN` itself. Those in a heredoc
+    body are left out, and so are all of them when the quoting cannot be read.
+    """
+    live = _live_heredocs(command)
+    if live is None:
+        return frozenset()
+    openers = {opener.start() for line in live for opener in line[0]}
+    bodies = [span for line in live for span in line[2]]
+    return frozenset(m.start() for m in RX_HEREDOC_OPEN.finditer(command)
+                     if m.start() not in openers and not any(a <= m.start() < b for a, b in bodies))
+
+
+# Stands for the Nth heredoc of a command, in private-use characters that no
+# command holds.
+_HEREDOC_MARK = "\ue000{}\ue001 "
+_RX_HEREDOC_MARK = re.compile("\ue000([0-9]+)\ue001 ?")
+
+
+def _heredoc_free(command, marked=False):
     """Blank heredoc BODIES, leaving the surrounding shell intact.
+
+    With `marked`, each opener is followed by a `_HEREDOC_MARK` that numbers it.
 
     The substitution is `" << "`, with the spaces, and they are load-bearing.
     Substituting a bare `"<<"` -- what the eight former copies of it did --
@@ -253,7 +435,9 @@ def _heredoc_free(command):
         EOF
         git push
 
-    Two commands read as one. Adding `<` to `_SHELL_OPS` is the wrong repair:
+    Two commands read as one. `_comment_free` keeps those two operators
+    apart as well, for a caller that writes the text in its `for_shlex` form.
+    Adding `<` to `_SHELL_OPS` is the wrong repair:
     it would split `sort x > out` into two commands as well.
 
     THE TERMINATOR IS ANCHORED, and loosely matching it was a false-DENY
@@ -266,58 +450,22 @@ def _heredoc_free(command):
     An unterminated heredoc runs to the end of the input, as the shell reads
     it, so everything after the opener is body.
     """
-    out = []
-    pos = 0
-    while True:
-        m = RX_HEREDOC_OPEN.search(command, pos)
-        if m is None:
-            out.append(command[pos:])
-            return "".join(out)
-        # ONE LINE MAY OPEN SEVERAL HEREDOCS, and handling only the first
-        # was a false DENY. `cat <<A > f1 && cat <<B > f2` queues two bodies;
-        # emitting the rest of the opener line verbatim without re-scanning
-        # it left B unrecognized, so B's body stayed live text and a
-        # `git commit && git push` written inside it was refused. The shell
-        # reads the queued bodies back to back after the newline, in opener
-        # order, so collect the delimiters across the whole line first and
-        # consume the bodies in that order.
-        #
-        # This predates the opener-line fix below rather than following from
-        # it, though it is easy to read the other way round. Checked against
-        # `7b54d28`, whose version dropped the opener-line remainder and so
-        # lost B's opener with it: the same input leaks the same two commands
-        # as live text. Different route, same defect.
-        line_end = command.find("\n", m.end())
-        scan_end = len(command) if line_end == -1 else line_end
-        terminators = []
-        cursor = pos
-        while m is not None and m.start() < scan_end:
-            # THE REST OF THE OPENER'S LINE IS NOT BODY, and dropping it was
-            # a bypass. A heredoc redirection is one word of a command that
-            # can carry more after it --- `git commit -F - <<'EOF' && git
-            # push` runs the push, and discarding everything from the opener
-            # to the body's first newline discarded that push, so the guard
-            # went silent on a real chain. Keep it; only the BODY is blanked.
-            out.append(command[cursor:m.start()])
-            out.append(" << ")
-            terminators.append(heredoc_terminator(m))
-            cursor = m.end()
-            m = RX_HEREDOC_OPEN.search(command, cursor)
-        out.append(command[cursor:scan_end])
-        if line_end == -1:
-            return "".join(out)
-        out.append("\n")
-        pos = line_end + 1
-        for term in terminators:
-            hit = term.search(command, pos)
-            if hit is None:
-                return "".join(out)
-            pos = hit.end()
-        # Drop the terminator's newline: the opener's was kept, and a second
+    out, pos, number = [], 0, 0
+    for openers, line_end, _, after in _heredocs(command):
+        # THE REST OF THE OPENER'S LINE IS NOT BODY, and dropping it was a
+        # bypass: `git commit -F - <<'EOF' && git push` runs the push.
+        for opener in openers:
+            out += [command[pos:opener.start()], " << "]
+            if marked:
+                out.append(_HEREDOC_MARK.format(number))
+            number += 1
+            pos = opener.end()
+        # The opener line's newline is kept and the terminator's is not: a second
         # becomes `;;` once newlines are `;`, which ends a `case` arm
         # (ai-config#3178).
-        if command.startswith("\n", pos):
-            pos += 1
+        out.append(command[pos:line_end + 1])
+        pos = after
+    return "".join([*out, command[pos:]])
 
 
 RX_COMMENT_END = re.compile(r"[^\n]*")
@@ -328,8 +476,151 @@ RX_CONTINUATION = re.compile(r"\\\r?\n")
 # A `$'...'` string, which may hold an escaped quote.
 RX_ANSI_C_STRING = re.compile(r"\$'(?:[^'\\]|\\.)*'", re.DOTALL)
 
+# How deep `_expansion_end` follows one expansion into the next.
+MAX_EXPANSION_DEPTH = 50
+# Text inside `$(...)` after which a `)` or a quote may be no syntax: a `case`
+# statement's patterns, and a heredoc body that `_heredoc_free` left in place.
+RX_UNCLEAR = re.compile(r"(?<![^\s;|&(`])case\s|(?<!<)<<[ \t]*\$?['\"]")
+# A `${...}` that gives a default or another value: `${d:-x}`, `${a[0]=x}`.
+RX_VALUE_EXPANSION = re.compile(r"\$\{!?(?:\w+|[@*#?$!-])(?:\[[^]]*\])?:?[-=+?]")
+RX_TICK_STRING = re.compile(r"`(?:[^`\\]|\\.)*`", re.DOTALL)
 
-def _comment_free(command, for_shlex=False):
+
+def _expansion_end(text, start, close, in_string=False, depth=0):
+    """Index just past the `close` of what opened before `start`; `None` if that is not clear.
+
+    `close` is `)` for `$(...)` or a subshell, `}` for `${...}`, and `"` for a
+    double-quoted string. Each holds the others, and each has its own double
+    quotes, as in bash: the inner ones of `"$(echo "it's")"` do not end the
+    outer string. A `)` in a comment closes nothing.
+
+    The answer is also `None`, rather than a guess, at `RX_UNCLEAR`, and at an
+    apostrophe in a `${...}` that is itself in double quotes (`in_string`): in
+    `"${x:-it's}"` bash pairs it, and `bash --posix` and dash take it as text.
+    """
+    if depth > MAX_EXPANSION_DEPTH:
+        return None
+    i = start
+    single_quotes = close != '"' and not in_string
+    while i is not None and i < len(text):
+        ch = text[i]
+        if ch == close:
+            return i + 1
+        ansi_c = RX_ANSI_C_STRING.match(text, i) if single_quotes else None
+        if ch == "\\":
+            i += 2
+        elif ansi_c:
+            i = ansi_c.end()
+        elif ch == "'" and single_quotes:
+            i = text.find("'", i + 1) + 1 or None
+        elif ch == "'" and in_string:
+            return None
+        elif ch == "`":
+            tick = RX_TICK_STRING.match(text, i)
+            i = tick.end() if tick else None
+        elif ch == '"':
+            i = _expansion_end(text, i + 1, '"', depth=depth + 1)
+        elif text.startswith(("$(", "${"), i):
+            i = (_expansion_end(text, i + 2, ")", depth=depth + 1) if text[i + 1] == "("
+                 else _expansion_end(text, i + 2, "}", not single_quotes, depth + 1))
+        elif close != ")":
+            i += 1
+        elif ch == "(":
+            i = _expansion_end(text, i + 1, ")", depth=depth + 1)
+        elif ch == "#" and (i == start or text[i - 1].isspace() or text[i - 1] in _SHELL_OPS):
+            i = RX_COMMENT_END.match(text, i).end()
+        elif RX_UNCLEAR.match(text, i):
+            return None
+        else:
+            i += 1
+    return None
+
+
+def _quoted_expansion_end(command, i):
+    """Index just past the `$(...)`, `${...}` or backtick expansion at `i`, inside double quotes."""
+    if command[i] == "`":
+        tick = RX_TICK_STRING.match(command, i)
+        return tick.end() if tick else None
+    if command[i + 1] == "(":
+        return _expansion_end(command, i + 2, ")")
+    return _expansion_end(command, i + 2, "}", in_string=True)
+
+
+def _is_arithmetic(text):
+    """Whether the `$(...)` expansion `text` is arithmetic, `$((...))`, which runs no command."""
+    return text.startswith("$((") and _expansion_end(text, 3, ")") == len(text) - 1
+
+
+def _substitution_bodies(text, quoted=True):
+    """The commands that the expansion `text` runs, in order: one for `$(...)` or backticks.
+
+    A `${...}` or an arithmetic expansion runs the ones written inside it. A
+    substitution inside a returned body is left there, for a reading of that body.
+    """
+    if text[0] == "`":
+        return [re.sub(r'\\([\\`$"])' if quoted else r"\\([\\`$])", r"\1", text[1:-1])]
+    if text[1] == "(" and not _is_arithmetic(text):
+        return [text[2:-1]]
+    bodies, i = [], 2
+    while i < len(text):
+        if text[i] == "`" or text.startswith("$(", i):
+            end = _quoted_expansion_end(text, i) or len(text)
+            bodies += _substitution_bodies(text[i:end])
+            i = end
+        else:
+            i += 2 if text[i] == "\\" else 1
+    return bodies
+
+
+def _as_subshell(body):
+    """`body` as a ` ( ... ) ` that `shlex` can read, or nothing when it cannot read it.
+
+    A quoted `")"` in `body` reads as an operator (the third limit in the
+    module docstring). Parentheses are added to match each such one, so that it
+    does not close a subshell of the command around `body`.
+    """
+    commands = _comment_free(body, for_shlex=True, lift=True)
+    tokens = tokens_of(commands)
+    if not tokens:
+        return ""
+    depth = lowest = 0
+    for ch in "".join(filter(is_operator_token, tokens)):
+        depth += {"(": 1, ")": -1}.get(ch, 0)
+        lowest = min(lowest, depth)
+    return f" {'( ' * (1 - lowest)}{commands}{' )' * (1 - lowest + depth)} "
+
+
+def _escaped_for_shlex(text):
+    """`text` with its continued lines joined, escaped so that `shlex` keeps it in one word.
+
+    Inside double quotes `shlex` undoes exactly these two escapes, so the word
+    it returns holds the expansion as it was written. Only a `${...}` with a
+    default loses its own double quotes, so that `"${d:-"/usr"}"` still reads as
+    `${d:-/usr}` to a hook that looks up the default. An escaped quote
+    or backslash loses its escape there, as in bash, so a second reading of
+    `bash -c "chown me ${d:-\\"/usr\\"}"` finds the path.
+    """
+    if RX_VALUE_EXPANSION.match(text):
+        text = re.sub(r'\\(["\\])|(\\.)|"', lambda m: m.group(1) or m.group(2) or "", text, flags=re.DOTALL)
+    joined = re.sub(r"(\\\\)|\\\r?\n", lambda m: m.group(1) or " ", text)
+    return re.sub(r'(["\\])', r"\\\1", joined)
+
+
+def _ends_operator(before, pair):
+    """True when PAIR starts a new operator after the operator character BEFORE.
+
+    PAIR is the next operator character and the one after it. A new operator
+    starts where a redirection meets a parenthesis or the end of a command, as
+    in `<(`, `)>`, `)&>` and `;<`.
+    """
+    if not before or before in "&|":
+        return False
+    if pair == "&>":
+        return before in "()\n"
+    return pair[0] not in "&|" and (before in "<>") != (pair[0] in "<>")
+
+
+def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
     """Drop unquoted `#` comments, keeping the newlines that terminate them.
 
     With `for_shlex`, the text is also put in a form that `shlex` can read:
@@ -340,6 +631,30 @@ def _comment_free(command, for_shlex=False):
     - A `$'...'` string that holds a `\\'` is written as `'[...]'`. `shlex` ends
       it at the escaped quote, and then fails, or takes the next command for
       quoted text when a later quote closes what it thinks is open (ai-config#7037).
+    - An expansion inside double quotes (`"$(...)"`, `"${...}"` or backticks) has
+      its own quotes escaped. `shlex` pairs quotes flat, so an inner `"` ended
+      the outer string: `"$(printf "%s" "fix; git push later")"` read as a push,
+      and an apostrophe in there could hide the push after it (ai-config#7037).
+      When the end of one is not clear, the whole command is read with its
+      quotes paired flat (`nested_quotes=False`), the clear expansions too. That
+      can show a push that bash does not run, and a guess from a part of the
+      command hid real ones.
+      A clear expansion is text in its word.
+    - Two unquoted operators such as the `<` and `(` of `<(ls)` get a blank
+      between them. `shlex` joins them into one token, so the splitters saw
+      no subshell open there, or close at the `)>` of `(ls)>f` (ai-config#7995).
+
+    With `lift` as well, the commands that bash runs inside such an expansion
+    are also written as a subshell before the command that holds them, which
+    is when bash runs them: `cd a && x="$(git push)"` becomes
+    `cd a && (git push) && x="$(git push)"` (ai-config#7972). The operator is
+    written again, so the holder still follows the one it followed. That holds
+    for `|` too: after a `;`, an `export` in a pipeline would seem to reach the
+    commands after it. `stdin_shell_scripts`, which needs the pipelines as
+    written, reads the command without `lift` as well. Those in
+    unquoted backticks are copied too, and the holder's own copy is quoted so
+    that an operator in it splits nothing. Unquoted `$(...)` needs no such
+    copy, because its parentheses already split it.
 
     `simple_commands` turns a newline into `;` so a script's second line is
     seen as its own command. A `#` comment must therefore be removed BEFORE
@@ -390,10 +705,41 @@ def _comment_free(command, for_shlex=False):
     parens = []  # one entry per open unquoted `(`: True when it is `$(`
     word_end = True  # whether a token may start at the next character
     out = []
+    start = 0  # where in `out` the current simple command starts
+    joiner = ";"  # the operator before it
+    mark = 0  # where in `out` the text after the last operator starts
+    pattern = False  # whether a `case` pattern follows: nothing is lifted to there
+    run = None  # where in `command` the current run of operator characters starts
+    operator = ""  # the character just before this one, when it is an unquoted operator
     i = 0
     n = len(command)
+
+    def lift_before(text, quoted):
+        """Write what the expansion `text` runs before the current command; how many were written."""
+        nonlocal start, mark
+        bodies = filter(None, map(_as_subshell, _substitution_bodies(text, quoted)))
+        out[start:start] = lifted = [body + joiner + " " for body in bodies]
+        start, mark = start + len(lifted), mark + len(lifted)
+        return len(lifted)
+
     while i < n:
         ch = command[i]
+        if run is not None and ch not in _PUNCTUATION:
+            # `>&` and `<(` are runs that `shell_tokens` keeps inside a command.
+            ops = command[run:i]
+            if not set("<>") & set(ops):
+                before = "".join(out[mark:-len(ops)]).strip()
+                words = before.split()
+                pattern = (";;" in ops or ";&" in ops or words[-1:] == ["in"] and "case" in words
+                           or pattern and (not before or ops == "|" and before != "esac"))
+                if not pattern:
+                    if before or ops.strip():
+                        joined_by = _RX_JOINER.search(ops)
+                        joiner = joined_by[1] if joined_by else ";"
+                    start = len(out)
+                mark = len(out)
+            run = None
+        before_ch, operator = operator, ""
         joined = RX_CONTINUATION.match(command, i) if for_shlex else None
         if joined:
             out.append(" ")
@@ -413,6 +759,16 @@ def _comment_free(command, for_shlex=False):
             out.append("'[...]'" if for_shlex and r"\'" in text else text)
             i = ansi_c.end()
             continue
+        if double and nested_quotes and (ch == "`" or command.startswith(("$(", "${"), i)):
+            end = _quoted_expansion_end(command, i)
+            if end is None:
+                return _comment_free(command, for_shlex, nested_quotes=False)
+            text = command[i:end]
+            if lift:
+                lift_before(text, quoted=True)
+            out.append(_escaped_for_shlex(text) if for_shlex else text)
+            i = end
+            continue
         if ch == "'" and not double:
             single = not single
         elif ch == '"' and not single:
@@ -420,6 +776,11 @@ def _comment_free(command, for_shlex=False):
         elif single or double:
             pass
         elif ch == "`":
+            closed = None if tick or not lift else RX_TICK_STRING.match(command, i)
+            if closed and lift_before(closed.group(), quoted=False):
+                out.append(f'"{_escaped_for_shlex(closed.group())}"')
+                i, word_end = closed.end(), False
+                continue
             tick = not tick
             word_end = tick
         elif ch == "(":
@@ -434,12 +795,18 @@ def _comment_free(command, for_shlex=False):
                 end = RX_TICK_COMMENT_END if tick else RX_COMMENT_END
                 i = end.match(command, i).end()
                 continue
-        out.append(ch)
+        if lift and run is None and not (single or double) and ch in _PUNCTUATION:
+            run = i
+        if for_shlex and not (single or double) and ch in _PUNCTUATION:
+            out.append(" " + ch if _ends_operator(before_ch, command[i:i + 2]) else ch)
+            operator = ch
+        else:
+            out.append(ch)
         i += 1
     return "".join(out)
 
 
-def shell_tokens(command):
+def shell_tokens(command, lift=False):
     """The dequoted `shlex` token stream of `command`; `None` on a parse error.
 
     This is the shared front half of every split here: heredoc bodies
@@ -450,6 +817,20 @@ def shell_tokens(command):
     per command (the operator before or after each one, the subshell it runs
     in, a `case` pattern's `)`) walks these tokens itself rather than
     repeating the preprocessing (ai-config#3178).
+
+    A command inside `"$(...)"` or backticks is text in its word here. With
+    `lift`, it also appears in a subshell before the command that holds it
+    (see `_comment_free`).
+    """
+    return tokens_of(live_text(command, lift))
+
+
+def live_text(command, lift=False):
+    """`command` without heredoc bodies and comments, in a form `shlex` can read.
+
+    `shell_tokens` splits this text. A caller that needs the text and the
+    tokens of one reading splits the text with `tokens_of`, since a second
+    pass over a blanked heredoc would take the next word for its delimiter.
     """
     # ORDER MATTERS, and the natural order is wrong. Joining continuations
     # first lets a heredoc BODY line ending in a backslash eat its own
@@ -460,16 +841,28 @@ def shell_tokens(command):
     # backslash in it continues nothing, so it must be removed BEFORE the
     # continuation join runs over what remains.
     command = _heredoc_free(command)
-    command = _comment_free(command, for_shlex=True)
-    command = command.replace("\n", ";")
+    return _comment_free(command, for_shlex=True, lift=lift)
+
+
+def tokens_of(text, quoted_newlines=False):
+    """The `shlex` tokens of `live_text` output; `None` on a parse error.
+
+    Each newline becomes a `;`, also in a quoted word, unless `quoted_newlines`
+    keeps those in words, for a caller that reads a word's text.
+    """
     try:
-        lex = shlex.shlex(command, posix=True, punctuation_chars=True)
+        if quoted_newlines:
+            lex = shlex.shlex(text, posix=True, punctuation_chars="();<>|&\n")
+            lex.whitespace = " \t\r"
+        else:
+            lex = shlex.shlex(text.replace("\n", ";"), posix=True, punctuation_chars=True)
         lex.whitespace_split = True
         # `_comment_free` removed every comment above; left to shlex, a `#`
         # inside a word (`i.sh#v2`, `s#a#b#`, `$#`, `${#A}`) would end the
         # command there and hide everything after it.
         lex.commenters = ""
-        return list(lex)
+        return [token.replace("\n", ";") if set(token) <= _SHELL_OPS | set("<>\n") else token
+                for token in lex]
     except ValueError:
         return None
 
@@ -479,13 +872,23 @@ def is_operator_token(token):
     return bool(token) and set(token) <= _SHELL_OPS
 
 
-def simple_commands(command):
+def simple_commands(command, lift=False):
     """Split `command` into simple-command argv lists; `None` on a parse error.
 
     Join backslash-continued lines, blank heredoc bodies, turn unquoted
     newlines into `;`, then let `shlex` split and dequote. The tokens come back
     DEQUOTED, so a quoted `"git push"` arrives as one token inside some other
     command's argv rather than as its own simple command.
+
+    With `lift`, a command that bash runs inside `"$(...)"` or backticks is in the
+    list too, before the command that holds it, and the holder's word still shows
+    it as written (ai-config#7972). So `git commit -m "$(git push)"` is a push and
+    then a commit, and `git commit -m '$(git push)'` is only a commit. Not seen:
+    one in an unquoted heredoc's body, and one in a command whose quotes are not
+    clear (see `_comment_free`).
+    It is off by default because it can mislead a caller that carries something
+    from one command to the next: an assignment in a substitution does not reach
+    the commands after it. Such a caller needs `simple_commands_with_scope`.
 
     Subshell nesting is FLATTENED here: `(cd /a && ls)` comes back as two
     argv lists indistinguishable from `cd /a && ls`, because the `(` and `)`
@@ -495,17 +898,116 @@ def simple_commands(command):
     `simple_commands_with_scope` is the same split with each argv paired with
     the subshell it runs in.
     """
-    with_scope = simple_commands_with_scope(command)
+    with_scope = simple_commands_with_scope(command, lift)
     if with_scope is None:
         return None
     return [argv for _scope, argv in with_scope]
+
+
+# A redirection, one parenthesis, or a run of other operators, in a token that
+# `shlex` made of operator characters alone: `)>&`, `<(`, `)&&(`.
+_RX_OPERATOR_PART = re.compile(r"""
+    [<>&|]*[<>][<>&|]*   # a redirection, with the & or | of `2>&1`, `&>` and `>|`
+    | [()]               # one parenthesis
+    | [;&|]+             # what ends a command
+""", re.VERBOSE)
+
+
+def whole_commands(command):
+    """`simple_commands`, with each unquoted substitution kept inside its command.
+
+    `simple_commands` splits at every parenthesis, so of `gh api -F b=$(cat f) x`
+    it makes `gh api -F b=$`, `cat f` and `x`. A caller that reads a command's
+    ARGUMENTS needs this split instead: `cat f`, then `gh api -F b=$() x`.
+    `$((...))`, `<(...)`, `>(...)` and an array's `=(...)` are kept in the same
+    way. What is inside comes back as commands of its own, before the command
+    that holds it, so the last argv is the last command of the line.
+    An array's elements are no command, and are left out.
+
+    Text right after a `)` is a word of its own: `$(pwd)/x` gives `$()`, `/x`.
+    A `case` pattern's `)` inside a substitution ends that substitution early.
+    As in every split here, a quoted word of operator characters alone
+    (`--title ';'`) is taken for the operator.
+    `None` on a parse error.
+    """
+    tokens = shell_tokens(command)
+    return None if tokens is None else _whole_commands(tokens)
+
+
+def _whole_commands(tokens):
+    """`whole_commands` of a command that is already split into TOKENS."""
+    found, outer, words = [], [], []
+
+    def end_command():
+        nonlocal words
+        in_array = outer and outer[-1] and outer[-1][-1][-1:] == "="
+        if words and not in_array:
+            found.append(words)
+        words = []
+
+    for token in tokens:
+        if not token or not set(token) <= _SHELL_OPS | {"<", ">"}:
+            words.append(token)
+            continue
+        for part in _RX_OPERATOR_PART.findall(token):
+            if part == "(":
+                if not words or words[-1][-1:] not in ("$", "<", ">", "="):
+                    end_command()
+                outer.append(words)
+                words = []
+            elif part == ")":
+                end_command()
+                words = outer.pop() if outer else []
+                if words:
+                    words[-1] += "()"
+            elif part[0] in ";&|" and not set(part) & {"<", ">"}:
+                end_command()
+            else:
+                words.append(part)
+    end_command()
+    while outer:
+        words = outer.pop()
+        end_command()
+    return found
+
+
+def commands_with_heredocs(command, lift=False):
+    """`whole_commands`, each as `(argv, texts)` with the heredocs it holds.
+
+    For a hook that reads what a command posts or commits: in
+    `cat > f <<A && gh pr comment 5 --body-file - <<B`, only the second text
+    belongs to `gh`. A heredoc in a quoted substitution belongs to the command
+    that holds the quotes, as in `gh pr comment 5 --body "$(cat <<A ...)"`, and
+    one in an unquoted `$(...)` or an earlier pipe stage to the command in there.
+
+    A heredoc for a group, as in `(gh ...) <<A`, belongs to no command.
+
+    `lift` is `simple_commands`'s: the `gh` of `url="$(gh pr create <<A ...)"`
+    is then a command too, and the text belongs to it and to the holder. A
+    caller that follows `cd` or an override leaves it off, since a lifted
+    command reads as one that runs in the same shell.
+    A text is as written, so the tabs that `<<-` strips are still in it.
+    `None` on a parse error.
+    """
+    texts = [body for _, bodies in _heredocs_by_line(command) for body in bodies]
+    tokens = tokens_of(_comment_free(_heredoc_free(command, marked=True), for_shlex=True, lift=lift),
+                       quoted_newlines=True)
+    if tokens is None:
+        return None
+    found = []
+    for words in _whole_commands(tokens):
+        numbers = [int(n) for word in words for n in _RX_HEREDOC_MARK.findall(word)]
+        argv = [_RX_HEREDOC_MARK.sub("", word) for word in words
+                if not _RX_HEREDOC_MARK.fullmatch(word)]
+        found.append((argv, [texts[n] for n in numbers if n < len(texts)]))
+    return found
 
 
 def words_in_order(command, *words):
     """Whether `command` holds the whole words `words`, in that order and in any case.
 
     A text search for a guard whose `simple_commands` returned `None`, so that a
-    command it cannot read (`git commit -m "$(echo "it's")" && git push`) is not
+    command it cannot read (a heredoc whose delimiter is `'E O'`) is not
     taken for one with nothing in it (ai-config#7037). It reads quoted text and
     comments too, so ask it only after the parser has failed. Any case, so that
     `git` finds each program word `git_subcommand` knows, `$GIT` and `${GIT}` too.
@@ -519,7 +1021,7 @@ def words_in_order(command, *words):
     return True
 
 
-def simple_commands_with_scope(command):
+def simple_commands_with_scope(command, lift=False):
     """`simple_commands`, each argv paired with the SUBSHELL IT RUNS IN.
 
     A scope is the tuple of subshell ids from the caller's own shell down to
@@ -537,7 +1039,7 @@ def simple_commands_with_scope(command):
     `{ ... }` grouping is NOT nesting for this purpose and is not counted: it
     runs in the current shell, so a `cd` inside one does move the caller.
     """
-    toks = shell_tokens(command)
+    toks = shell_tokens(command, lift)
     if toks is None:
         return None
     cmds, cur, scope, cur_scope, opened = [], [], [0], (0,), 0
@@ -561,15 +1063,38 @@ def simple_commands_with_scope(command):
     return cmds
 
 
+def _unwrapped_program(token):
+    """The name in `UNWRAPPED_PROGRAMS` that `token` runs, or None."""
+    if token.startswith("-") or ENV_ASSIGNMENT.match(token):
+        return None
+    name = "git" if GIT_VARIABLE.match(token) else os.path.basename(token)
+    return name if name in UNWRAPPED_PROGRAMS else None
+
+
+def _wrapped_program_at(words, i):
+    """Whether `words[i]`, some way after a wrapper, is the program it runs.
+
+    Not when it is an option's value or stands right before such a program, as
+    both `git` and `/tmp/git` do in `sudo -u git flock /tmp/git git push`. For
+    `gh` and `glab` a subcommand or an option must follow, so that `sudo pkill gh`
+    and `sudo rm -r /srv/gh /srv/x` stay what they are.
+    """
+    name, following = _unwrapped_program(words[i]), " ".join(words[i + 1:i + 2])
+    if not name or RX_WRAPPER_VALUE_OPTION.fullmatch(words[i - 1]) or _unwrapped_program(following):
+        return False
+    return name == "git" or bool(re.match(r"-|[a-z-]+\Z", following))
+
+
 def strip_env(argv):
-    """`(env, argv_with_git_first)` for one simple command.
+    """`(env, argv_with_program_first)` for one simple command.
 
     Adapted from `hooks/no-push-without-self-review.py`'s `_strip_env`, which is
     the tested in-repo implementation. Leading env assignments, command
     wrappers, and shell keywords are peeled off, and the program token is
     normalized to its basename -- so `/usr/bin/git push`, `timeout 60 git push`,
     `{ git commit -m x; }`, and `sudo -u me git push` all resolve to a `git`
-    first token, as they do for the guard this one is paired against.
+    first token, as they do for the guard this one is paired against. `gh` and
+    `glab` are found the same way.
 
     `env` is the list of assignment TOKENS, in order, and never contains an
     `export` word --- a caller trusting otherwise would strip a prefix that
@@ -611,25 +1136,22 @@ def strip_env(argv):
         # A wrapper's own arguments, so `env -i`, `timeout 5` and `sudo -u me`
         # do not stop the scan before `git`. Enumerating each wrapper's option
         # grammar would be its own parser, so instead look ahead a bounded
-        # distance for the git token and drop what precedes it. Nothing is
-        # consumed unless git is actually found, so a wrapper running something
+        # distance for a known program and drop what precedes it. Nothing is
+        # consumed unless one is actually found, so a wrapper running something
         # else is left alone. `nice mycommand git push` therefore reads as a
         # push (ai-config#3321), and that is kept: stopping at the first bare
         # word instead missed the real pushes in `nohup setsid git push` and
         # `nohup > log git push`, and no list of programs that run their
         # arguments is ever complete.
-        if after_wrapper:
-            window = rest[1:1 + WRAPPER_ARG_WINDOW]
-            hit = next((i for i, t in enumerate(window, start=1)
-                        if GIT_VARIABLE.match(t) or os.path.basename(t) == "git"),
-                       None)
+        if after_wrapper and not _unwrapped_program(tok):
+            window = range(1, min(1 + WRAPPER_ARG_WINDOW, len(rest)))
+            hit = next((i for i in window if _wrapped_program_at(rest, i)), None)
             if hit is not None:
                 rest = rest[hit:]
                 continue
         break
-    if rest and (GIT_VARIABLE.match(rest[0]) or os.path.basename(rest[0]) == "git"):
-        rest = ["git"] + rest[1:]
-    return env, rest
+    program = _unwrapped_program(rest[0]) if rest else None
+    return env, [program, *rest[1:]] if program else rest
 
 
 def env_value(env_tokens, name):
@@ -656,6 +1178,16 @@ def env_value(env_tokens, name):
         if sep and key == name:
             value = val
     return value
+
+
+def words_from(argv, program):
+    """ARGV from the word that names PROGRAM on, or `[]`.
+
+    For a hook that only reads text: it also finds the program behind a wrapper
+    that `strip_env` does not know, as in `xargs gh pr comment`, and in
+    `echo gh`, which runs nothing.
+    """
+    return next((argv[i:] for i, word in enumerate(argv) if os.path.basename(word) == program), [])
 
 
 def git_subcommand(argv):
@@ -1131,7 +1663,7 @@ def _env_split_string(argv):
     return out
 
 
-def shell_c_expansions(command, max_depth=3):
+def shell_c_expansions(command, max_depth=3, lift=False):
     """`command` first, then every command line reachable via a shell's `-c`.
 
     WHY THIS EXISTS
@@ -1161,6 +1693,9 @@ def shell_c_expansions(command, max_depth=3):
     piece, and evaluating one anyway fabricated a warning quoting an unrelated
     repository's commits. Use nested pieces only for verdicts decidable from
     the command TEXT.
+
+    With `lift`, a shell inside `"$(...)"` or backticks is found too (see
+    `simple_commands`).
 
     THE FAILURE DIRECTION INVERTS WHEN THIS IS COPIED INTO A GUARD
     --------------------------------------------------------------
@@ -1227,7 +1762,7 @@ def shell_c_expansions(command, max_depth=3):
         text, depth = frontier.pop(0)
         if depth >= max_depth:
             continue
-        argvs = simple_commands(text)
+        argvs = simple_commands(text, lift)
         if argvs is None:
             continue  # unparseable: no children, and the rest still stands
         for argv in argvs:
@@ -1272,9 +1807,32 @@ def without_redirections(argv):
 
 
 # Shell options whose value is the next word, so it is not a script operand.
-_SHELL_VALUE_OPTS = {"-o", "+o", "-O", "+O", "--rcfile", "--init-file"}
+_SHELL_VALUE_OPT = re.compile(r"[-+][A-Za-z]*[oO]|--rcfile|--init-file")
 _STDIN_OPERANDS = {"-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"}
 _DASH_S_FLAG = re.compile(r"\A-[A-Za-z]*s[A-Za-z]*\Z")
+
+
+def _after_shell_options(argv):
+    """(mode, words) for a shell in ARGV: what says where it reads commands from.
+
+    The mode is `c` or `s` for that flag, with the words after it. Otherwise it
+    is empty, and the words start at the script operand, or there are none.
+    Returns None when ARGV runs no shell.
+    """
+    argv = without_redirections(argv)
+    index = command_program(argv)
+    if index >= len(argv) or not SHELL_PROGRAM.match(argv[index]):
+        return None
+    rest = argv[index + 1:]
+    while rest and rest[0].startswith(("-", "+")) and rest[0] not in _STDIN_OPERANDS:
+        if rest[0] == "--":
+            return "", rest[1:]
+        if DASH_C_FLAG.match(rest[0]):
+            return "c", rest[1:]
+        if _DASH_S_FLAG.match(rest[0]):
+            return "s", rest[1:]
+        rest = rest[2 if _SHELL_VALUE_OPT.fullmatch(rest[0]) else 1:]
+    return "", rest
 
 
 def _runs_stdin_as_script(argv):
@@ -1283,24 +1841,18 @@ def _runs_stdin_as_script(argv):
     `bash`, `bash -s`, `bash -x` and `bash /dev/stdin` do. `bash script.sh`
     and `bash -c "..."` run something else and leave stdin as data.
     """
-    argv = without_redirections(argv)
-    index = command_program(argv)
-    if index >= len(argv) or not SHELL_PROGRAM.match(argv[index]):
-        return False
-    rest = argv[index + 1:]
-    while rest and rest[0][:1] in "-+" and rest[0] not in _STDIN_OPERANDS:
-        if DASH_C_FLAG.match(rest[0]):
-            return False
-        if _DASH_S_FLAG.match(rest[0]):
-            return True
-        rest = rest[2 if rest[0] in _SHELL_VALUE_OPTS else 1:]
-    return not rest or rest[0] in _STDIN_OPERANDS
+    mode, rest = _after_shell_options(argv) or ("c", [])
+    return mode == "s" or not mode and (not rest or rest[0] in _STDIN_OPERANDS)
 
 
-def _pipelines(command):
-    """The pipelines of COMMAND, each a list of argv; `[]` on a parse error."""
+def _pipelines(command, lift=False):
+    """The pipelines of COMMAND, each a list of argv; `[]` on a parse error.
+
+    `lift` is `shell_tokens`'s. A substitution copied out of a later stage
+    splits its pipeline in two, so a caller that needs both reads both.
+    """
     pipelines, stages, cur = [], [], []
-    for tok in shell_tokens(command) or []:
+    for tok in shell_tokens(command, lift) or []:
         if not is_operator_token(tok):
             cur.append(tok)
             continue
@@ -1320,25 +1872,10 @@ def _pipelines(command):
 
 def _heredocs_by_line(command):
     """`(opening line, [body, ...])` for each line that opens a heredoc."""
-    pos = 0
-    while True:
-        opener = RX_HEREDOC_OPEN.search(command, pos)
-        if opener is None:
-            return
-        line_start = max(command.rfind("\n", 0, opener.start()) + 1, pos)
-        line_end = command.find("\n", opener.end())
-        if line_end == -1:
-            return
-        openers = []
-        while opener is not None and opener.start() < line_end:
-            openers.append(opener)
-            opener = RX_HEREDOC_OPEN.search(command, opener.end())
-        pos, bodies = line_end + 1, []
-        for opener in openers:
-            end = heredoc_terminator(opener).search(command, pos)
-            bodies.append(command[pos:end.start() if end else len(command)])
-            pos = min(end.end() + 1, len(command)) if end else len(command)
-        yield command[line_start:line_end], bodies
+    for openers, line_end, spans, _ in _heredocs(command):
+        if spans:
+            line_start = command.rfind("\n", 0, openers[0].start()) + 1
+            yield command[line_start:line_end], [command[start:end] for start, end in spans]
 
 
 _ECHO_FLAG = re.compile(r"-[neE]+")
@@ -1377,7 +1914,7 @@ def _printf_text(words):
     return text
 
 
-def stdin_shell_scripts(command):
+def stdin_shell_scripts(command, lift=False):
     """`(script, shell argv)` for each script COMMAND feeds a shell on stdin.
 
     `shell_c_expansions` reads a shell's `-c` operand. The same command also
@@ -1411,7 +1948,9 @@ def stdin_shell_scripts(command):
                 if shell and body is not None:
                     found.append((body, shell))
 
-    for stages in _pipelines(command):
+    plain = _pipelines(command)
+    lifted = [stages for stages in _pipelines(command, lift=True) if stages not in plain] if lift else []
+    for stages in plain + lifted:
         shell = shell_in(stages)
         if shell is None:
             continue
@@ -1421,6 +1960,34 @@ def stdin_shell_scripts(command):
             printed = _printed_text(argv)
             if printed and index < stages.index(shell):
                 found.append((printed, shell))
+    return found
+
+
+def _command_string(argv):
+    """The word after a shell's own `-c` in ARGV, as a list; `[]` when it has none.
+
+    In `bash script.sh -c x`, the `-c` is the script's, and nothing runs `x`.
+    """
+    mode, rest = _after_shell_options(argv) or ("", [])
+    return rest[:1] if mode == "c" else []
+
+
+def commands_run(command, levels=4):
+    """`whole_commands` of `command` and of each shell in it, `levels` shells deep.
+
+    A shell's text is its `-c` operand or what it reads on stdin.
+    A text that cannot be parsed adds nothing.
+
+    For a hook that CREDITS a command with having run, so it reads only the
+    word right after `-c`. A guard that refuses a command uses
+    `nested_shell_commands`, which reads every word that might be one.
+    """
+    found = whole_commands(command) or []
+    scripts = [script for words in found for script in _command_string(words)]
+    scripts += [script for script, _ in stdin_shell_scripts(command)]
+    if levels:
+        for script in scripts:
+            found += commands_run(script, levels - 1)
     return found
 
 

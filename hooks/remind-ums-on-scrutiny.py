@@ -64,6 +64,15 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 _LIB = os.path.join(os.path.dirname(HERE), "scripts", "lib")
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
+
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: no record is read
+    print(f"remind-ums-on-scrutiny: cannot load scripts/lib/transcript.py ({_exc}); "
+          "no transcript is read", file=sys.stderr)
+
+    def transcript_records(path):
+        return ()
 try:
     from transcript_meta import is_skill_load_meta
 except Exception as _exc:  # broken install: degrade, do not fail open silently
@@ -150,15 +159,6 @@ CORRECTION_EXTRA = re.compile(
 )
 
 
-def records(path):
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                yield json.loads(line)
-            except Exception:
-                continue
-
-
 def _blocks(m):
     content = (m.get("message") or {}).get("content") or m.get("content")
     blocks = []
@@ -225,7 +225,7 @@ def scan(path):
     last_correction_txt = ""
     last_assistant_at = -1
 
-    for i, m in enumerate(records(path)):
+    for i, m in enumerate(transcript_records(path)):
         if m.get("isSidechain"):
             continue
         if is_skill_load_meta(m):

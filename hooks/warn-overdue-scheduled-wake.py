@@ -35,6 +35,17 @@ import sys
 import tempfile
 from datetime import datetime, timedelta, timezone
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+
 OVERDUE_MINUTES = 15
 CHECK_TOOLS = ("get_trigger", "update_trigger", "delete_trigger", "fire_trigger")
 LIST_TOOL = "list_triggers"
@@ -73,41 +84,36 @@ def scan(path):
     checks is a list of (time, id or None); deliveries is a list of times."""
     armed, checks, deliveries = {}, [], []
     tool_names = {}
-    with open(path, encoding="utf-8", errors="replace") as stream:
-        for line in stream:
-            try:
-                record = json.loads(line)
-            except ValueError:
-                continue
-            when = parse_time(record.get("timestamp")) or datetime.min.replace(tzinfo=timezone.utc)
-            if record.get("isMeta") and record.get("promptSource") == "sdk":
-                deliveries.append(when)
-            for block in blocks(record):
-                if block.get("type") == "tool_result":
-                    if not tool_names.get(block.get("tool_use_id"), "").endswith(ARM_TOOLS):
-                        continue
-                    text = result_text(block)
-                    found = []
-                    match = RX_SEND_LATER.search(text)
-                    if match:
-                        found.append((match.group(2), match.group(1)))
-                    match = RX_SEND_LATER_REV.search(text)
-                    if match:
-                        found.append((match.group(1), match.group(2)))
-                    match = RX_CREATED.search(text)
-                    if match:
-                        found.append((match.group(1), match.group(2)))
-                    for trigger_id, due in found:
-                        due_time = parse_time(due)
-                        if due_time:
-                            armed[trigger_id] = due_time
-                elif block.get("type") == "tool_use":
-                    name = str(block.get("name", ""))
-                    tool_names[block.get("id")] = name
-                    if name.endswith(LIST_TOOL):
-                        checks.append((when, None))
-                    elif name.endswith(CHECK_TOOLS):
-                        checks.append((when, (block.get("input") or {}).get("trigger_id")))
+    for record in transcript_records(path):
+        when = parse_time(record.get("timestamp")) or datetime.min.replace(tzinfo=timezone.utc)
+        if record.get("isMeta") and record.get("promptSource") == "sdk":
+            deliveries.append(when)
+        for block in blocks(record):
+            if block.get("type") == "tool_result":
+                if not tool_names.get(block.get("tool_use_id"), "").endswith(ARM_TOOLS):
+                    continue
+                text = result_text(block)
+                found = []
+                match = RX_SEND_LATER.search(text)
+                if match:
+                    found.append((match.group(2), match.group(1)))
+                match = RX_SEND_LATER_REV.search(text)
+                if match:
+                    found.append((match.group(1), match.group(2)))
+                match = RX_CREATED.search(text)
+                if match:
+                    found.append((match.group(1), match.group(2)))
+                for trigger_id, due in found:
+                    due_time = parse_time(due)
+                    if due_time:
+                        armed[trigger_id] = due_time
+            elif block.get("type") == "tool_use":
+                name = str(block.get("name", ""))
+                tool_names[block.get("id")] = name
+                if name.endswith(LIST_TOOL):
+                    checks.append((when, None))
+                elif name.endswith(CHECK_TOOLS):
+                    checks.append((when, (block.get("input") or {}).get("trigger_id")))
     return armed, checks, deliveries
 
 

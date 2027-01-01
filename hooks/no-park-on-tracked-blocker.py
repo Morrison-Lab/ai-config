@@ -83,6 +83,14 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+
+try:
     from agent_notice import stop_notice
 except Exception:  # pragma: no cover - library missing in an odd install
     def stop_notice(payload, message, hook):  # noqa: D103
@@ -379,40 +387,33 @@ def turn_outputs(path):
     """
     outs = []
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                try:
-                    m = json.loads(line)
-                except Exception:
-                    continue
-                if not isinstance(m, dict):
-                    continue
-                # Antigravity transcripts: USER_INPUT starts a turn and a
-                # PLANNER_RESPONSE's content is the visible reply.
-                if m.get("type") == "USER_INPUT":
-                    outs = []
-                    continue
-                if m.get("type") == "PLANNER_RESPONSE":
-                    txt = m.get("content")
-                    if isinstance(txt, str) and txt.strip():
-                        outs.append(txt)
-                    continue
-                if opens_stop_turn(m):
-                    outs = []
-                    continue
-                if not (m.get("type") == "assistant" or m.get("role") == "assistant"):
-                    continue
-                blocks = _blocks(m)
-                if isinstance(blocks, str):
-                    if blocks.strip():
-                        outs.append(blocks)
-                    continue
-                if not isinstance(blocks, list):
-                    continue
-                for b in blocks:
-                    txt = _block_output(b)
-                    if txt:
-                        outs.append(txt)
+        for m in transcript_records(path):
+            # Antigravity transcripts: USER_INPUT starts a turn and a
+            # PLANNER_RESPONSE's content is the visible reply.
+            if m.get("type") == "USER_INPUT":
+                outs = []
+                continue
+            if m.get("type") == "PLANNER_RESPONSE":
+                txt = m.get("content")
+                if isinstance(txt, str) and txt.strip():
+                    outs.append(txt)
+                continue
+            if opens_stop_turn(m):
+                outs = []
+                continue
+            if not (m.get("type") == "assistant" or m.get("role") == "assistant"):
+                continue
+            blocks = _blocks(m)
+            if isinstance(blocks, str):
+                if blocks.strip():
+                    outs.append(blocks)
+                continue
+            if not isinstance(blocks, list):
+                continue
+            for b in blocks:
+                txt = _block_output(b)
+                if txt:
+                    outs.append(txt)
     except OSError:
         return []
     return outs

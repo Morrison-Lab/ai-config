@@ -187,10 +187,8 @@ check("a line whose uuid was already read becomes an empty line, so line numbers
       [FIRST, SECOND, "\n", "\n", renamed_line.replace("github-local", "github")])
 # These count, pair or list events, so each of their transcript loops goes through it.
 for hook, loops in (
-    ("no-idle-wait-on-stalled-ci", 1), ("no-push-without-self-review", 2), ("no-stall-with-work-in-flight", 1),
-    ("no-unrequested-sweep-pr", 1), ("no-unreviewed-pr", 1), ("remind-both-sides-from-git", 1),
-    ("remind-brief-premises", 1), ("remind-ci-crosscheck-sim-verdict", 1),
-    ("remind-retry-before-declaring-blocked", 1), ("require-stopping-point", 1),
+    ("no-push-without-self-review", 2), ("no-unrequested-sweep-pr", 1), ("no-unreviewed-pr", 1),
+    ("remind-brief-premises", 1), ("require-stopping-point", 1),
 ):
     with open(os.path.join(HOOKS, hook + ".py"), encoding="utf-8") as fh:
         check(f"{hook} reads each transcript record once", len(re.findall(r"^ *for line in standard_lines\(", fh.read(), re.M)), loops)
@@ -307,7 +305,8 @@ READERS = [
     ("no-unfetched-pr-state-claim", lambda m, p: m.turn_reads(p), "pull_request_read", PULL, "ok", []),
     ("no-unreviewed-pr", lambda m, p: m.scan(p), "create_pull_request", dict(PULL, title="x"), PR_URL, []),
     ("remind-mergeability-on-status", lambda m, p: m.scan(p), "pull_request_read", dict(PULL, method="get"), "ok", []),
-    ("remind-ums-after-error", lambda m, p: names_of(m.records(p)), "push_files", {}, "ok", []),
+    ("remind-ums-after-error", lambda m, p: m.scan(p), "push_files",
+     {"files": [{"path": "memories/x.md", "content": "x"}]}, "ok", []),
     ("require-guide-rules", lambda m, p: m.chapters_read(p, ["psc"]), "get_file_contents",
      {"owner": "Morrison-Lab", "repo": "psc", "path": "chapters/coding-style/_naming.qmd"}, "ok", []),
     ("require-psw-rules", lambda m, p: m.chapters_read(p), "get_file_contents",
@@ -350,8 +349,10 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copytree(os.path.join(HERE, "lib"), lib, ignore=shutil.ignore_patterns("tool_names.py", "__pycache__"))
     for hook in sorted({row[0] for row in READERS}):
         rc, out, err = run_hook(hooks, hook + ".py", {})
+        with open(os.path.join(hooks, hook + ".py"), encoding="utf-8") as fh:
+            reporter = hook if "from tool_names import" in fh.read() else "transcript"
         check(f"broken install: {hook} still runs and names the missing module",
-              (rc, f"{hook}.py: cannot load scripts/lib/tool_names.py" in err), (0, True))
+              (rc, f"{reporter}.py: cannot load scripts/lib/tool_names.py" in err), (0, True))
     transcript = os.path.join(tmp, "t.jsonl")
     with open(transcript, "w", encoding="utf-8") as fh:
         fh.write(json.dumps(PROMPT) + "\n")
@@ -361,31 +362,26 @@ with tempfile.TemporaryDirectory() as tmp:
     check("broken install: require-psw-rules still denies", (rc, '"deny"' in out), (0, True))
 
 # A hook that names a GitHub tool and reads a transcript goes through
-# `standard_lines`, or is listed here with the reason it need not.
+# `standard_lines` or `transcript_records`, or is listed here with the reason it need not.
 OWN_CALL = "compares the name with the call it runs on, which the forwarder standardizes"
-TEXT_ONLY = "names the tool in a message only"
 ELSEWHERE = "reads the transcript through a hook that standardizes it"
 EXEMPT = {
     "block-merge-without-clean-checker": ELSEWHERE,
     "block-redo-denied-write-via-other-tool": ELSEWHERE,
     "flag-self-authored-verdict-echo": OWN_CALL,
-    "flag-unfiled-issue": TEXT_ONLY,
     "flag-unmeasured-timestamp": OWN_CALL,
     "forward-renamed-github-mcp": "standardizes each line of the copy it makes",
-    "handoff-ask-needs-why": TEXT_ONLY,
     "no-merge-list-without-conflict-check": OWN_CALL,
     "no-unauthorized-merge": OWN_CALL,
     "no-undefined-claim-without-def-search": OWN_CALL,
-    "no-unfiled-finding": "matches the action without its server prefix",
     "no-unnamed-repo-pr": OWN_CALL,
     "no-update-branch-on-clean-pr": OWN_CALL,
-    "warn-claim-without-comments-read": "matches the action without its server prefix",
     "warn-merge-without-cross-harness-review": ELSEWHERE,
     "warn-title-only-issue-edit": ELSEWHERE,
     "warn-unmeasured-capability-claim": OWN_CALL,
 }
 # Not seen: a name put together from parts or imported, and a second, raw read in a
-# hook that also uses `standard_lines`. The reviewer rule covers those.
+# hook that also uses either. The reviewer rule covers those.
 GITHUB_NAME = re.compile(r"mcp__[(?:|\w-]*github")
 
 
@@ -398,10 +394,10 @@ def names_github_tool(tree):
 
 
 def raw_reader(source):
-    """True when a hook's source names a GitHub tool and reads a transcript without `standard_lines`."""
+    """True when a hook's source names a GitHub tool and reads a transcript without a shared reader."""
     tree = ast.parse(source)
     called = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
-    return "transcript" in source and "standard_lines" not in called and names_github_tool(tree)
+    return "transcript" in source and not called & {"standard_lines", "transcript_records"} and names_github_tool(tree)
 
 
 check("the audit sees a raw reader", raw_reader('T = r"^mcp__(?:github|x)__a"\nopen(transcript)'), True)
@@ -412,13 +408,15 @@ check("the audit is not satisfied by a comment",
       raw_reader('T = "mcp__github__a"\nopen(transcript)  # TODO standard_lines(fh)'), True)
 check("the audit passes a standard_lines reader",
       raw_reader('T = "mcp__github__a"\nstandard_lines(open(transcript))'), False)
+check("the audit passes a transcript_records reader",
+      raw_reader('T = "mcp__github__a"\ntranscript_records(transcript)'), False)
 raw = set()
 for file in sorted(os.listdir(HOOKS)):
     if file.endswith(".py") and not file.startswith("test-"):
         with open(os.path.join(HOOKS, file), encoding="utf-8") as fh:
             if raw_reader(fh.read()):
                 raw.add(file[:-3])
-check("every hook that looks for GitHub calls in a transcript uses standard_lines "
+check("every hook that looks for GitHub calls in a transcript uses a shared reader "
       "(shared/workflow/hook-first-push.md), and EXEMPT is current", raw, set(EXEMPT))
 
 if failures:

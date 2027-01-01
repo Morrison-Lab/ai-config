@@ -33,6 +33,10 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
 - **Do:** make a test's fake `gh`, `glab` or other program exit 1 on a call it does not expect, so a hook that asks the wrong question fails its test.
   A reviewer asks which argument the fake would reject.
   `scripts/check-hook-test-argv.py` fails a test whose fakes all ignore their arguments ([#2458](https://github.com/Morrison-Lab/ai-config/issues/2458)).
+- **Do:** make a fake that replaces a function, such as `run_gh`, record the `timeout` it gets and obey each option, and assert both.
+  Then remove each time limit and each option from the hook in turn, and see a test fail.
+  The first fake in [#8004](https://github.com/Morrison-Lab/ai-config/pull/8004) ignored `timeout`, and returned the archive's bytes whatever `binary` was.
+  So its tests passed with the archive read's time limits removed, and that cost two review rounds (2027-01-01).
 - **Do:** pass `ignore=shutil.ignore_patterns("__pycache__")` to every `shutil.copytree` in a test or script.
   The suites run in parallel, and a copy fails when another process renames a `.pyc` file under it ([#7865](https://github.com/Morrison-Lab/ai-config/issues/7865)).
   `scripts/check-copytree-pycache.py` fails a call without it.
@@ -105,6 +109,16 @@ When it cannot run the list, it refuses a tool call, and it lets a prompt throug
 - **Don't:** add a hook for one of these events to `hooks/hooks.json`, unless it is a shell script, which the runner cannot start, or needs an `if` condition, which only Claude Code reads.
   `hooks/test-_run_all.py` fails a new one.
 
+`hooks/_run_all.py` counts what each hook does on this computer, and `python3 scripts/report-hook-activity.py` reports it ([#5307](https://github.com/Morrison-Lab/ai-config/issues/5307)).
+
+- **Do:** run that report before you retire a hook, merge two, or change a refusal to a warning, and give its counts and dates in the pull request.
+- **Don't:** retire a hook only because the report shows it silent: a guard against a rare disaster is silent when all is well.
+
+Each tool call waits for its hooks, so `scripts/check-hook-time.py` fails `validate` when the hooks of `hooks/run-all.json` use too much processor time on a plain Bash call or at the end of a turn ([#5307](https://github.com/Morrison-Lab/ai-config/issues/5307)).
+
+- **Do:** have a hook leave before its costly imports and reads when the call is not one it judges, and run `python3 scripts/check-hook-time.py` after adding a hook.
+- **Don't:** raise a budget in that check to make room for a slow hook.
+
 On Windows, Python reads a piped standard input in the system's ANSI code page, not UTF-8.
 A right double curly quote in a prompt then stops the hook's JSON parse, and the hook fails open ([#5468](https://github.com/Morrison-Lab/ai-config/issues/5468)).
 
@@ -127,10 +141,13 @@ A GitHub MCP server can be registered under a name other than `github`, and its 
 
 The forwarder does not run for a hook on another tool or event, such as `Bash` or `Stop`, so that hook's transcript still has the other names ([#7004](https://github.com/Morrison-Lab/ai-config/issues/7004)).
 
-- **Do:** read the transcript through `standard_lines` in `scripts/lib/tool_names.py` (`for line in standard_lines(fh):`) in any hook that looks there for a GitHub MCP call, and add the hook to `READERS` in `scripts/test_tool_names.py`.
-- **Do:** read the transcript the same way in any hook that counts, pairs or lists its events.
-  After a compaction the file can repeat its earlier lines under the same `uuid`, and `standard_lines` gives each line once ([#4390](https://github.com/Morrison-Lab/ai-config/issues/4390)).
-- **Do:** when a hook gains an import from `scripts/lib`, keep what it did before when that one file is missing, and say on stderr that the file is missing, as the hooks in `READERS` do.
+- **Do:** read the transcript with `for record in transcript_records(path):` from [`scripts/lib/transcript.py`](../../scripts/lib/transcript.py) in every new hook.
+  After a compaction the file can repeat its earlier lines under the same `uuid`, and `transcript_records` gives each record once ([#4390](https://github.com/Morrison-Lab/ai-config/issues/4390)).
+  `scripts/check-hook-transcript-reading.py` fails `validate` when a hook gains a loop of the one form that the check counts ([#5307](https://github.com/Morrison-Lab/ai-config/issues/5307)).
+  When the import fails, fall back to no records and say so on stderr, as `no-empty-promise.py` does, instead of a second copy of the reader.
+- **Do:** use `standard_lines` in `scripts/lib/tool_names.py` (`for line in standard_lines(fh):`) only where a hook needs the line number or the raw text.
+  Raise its count in the baseline, give that reason in the pull request, and add a hook that looks there for a GitHub MCP call to `READERS` in `scripts/test_tool_names.py`.
+- **Do:** when a hook gains any other import from `scripts/lib`, keep what it did before when that one file is missing, and say on stderr that the file is missing, as the hooks in `READERS` do.
 - **Do:** test that fallback with a fresh import: delete the module from `sys.modules`, block the library, and import again.
   Then run the hook's own reader on a transcript in that state.
   `scripts/test_tool_names.py` has a working example of both.
@@ -138,7 +155,7 @@ The forwarder does not run for a hook on another tool or event, such as `Bash` o
   A reload keeps the module's old names, so the test passes with the fallback missing ([#7031](https://github.com/Morrison-Lab/ai-config/pull/7031)).
 - **Don't:** count a raw transcript line, or keep a hook's own set of seen `uuid`s.
 - **Don't:** compare a name from a raw transcript line with `mcp__github__...`.
-  `scripts/test_tool_names.py` fails on a hook that writes such a name in a string and reads a transcript with no `standard_lines` call, unless `EXEMPT` there gives the reason.
+  `scripts/test_tool_names.py` fails on a hook that writes such a name in a string and reads a transcript with neither call, unless `EXEMPT` there gives the reason.
   It does not see a name put together from parts, or a second, raw read beside a standardized one.
 
 A cloud session refuses every tool call when its hook list is over the host's unpublished cap, and two copies of ai-config's hooks are over it ([#6752](https://github.com/Morrison-Lab/ai-config/issues/6752)).
@@ -156,7 +173,9 @@ Since [#2406](https://github.com/Morrison-Lab/ai-config/issues/2406) a new `PreT
 - **Don't:** count on moving text to `hooks/hook-notes.json` to make room, since it cuts bytes and no entries.
 - **Don't:** raise `MAX_ENTRIES` or `MAX_BYTES` without evidence that the larger list loads in a cloud session resumed after a worker restart.
 
-- **Do:** split a shell command into stages with `shlex` (`punctuation_chars=";&|\n"`), as [`least-flexible-tool`](../coding/least-flexible-tool.md) says, and test a quoted operator, a trailing operator and an unbalanced quote.
+- **Do:** split a shell command with [`scripts/lib/shellcmd.py`](../../scripts/lib/shellcmd.py) (`simple_commands`, or `simple_commands_with_scope` when a subshell matters), which knows heredocs and comments, and test a quoted operator, a trailing operator and an unbalanced quote.
+  It returns `None` for a command it cannot read, and its docstrings list what it still misreads.
+  `scripts/check-hook-shell-parsing.py` fails `validate` when a hook calls `shlex.split` or `shlex.shlex` itself and its count in the baseline does not cover the call ([#5307](https://github.com/Morrison-Lab/ai-config/issues/5307)).
 - **Don't:** split on `&&`, `|` or `;` with a regex that cannot see quoting, as #5631 first did and broke on `rg "a|b" f` and `grep x f;`.
 
 - **Do:** when a shell reader misses a kind of quoting (`$'...'`, a heredoc, a `#` inside a word), teach the one scan that already tracks quotes about it, and run each helper that may run twice on its own output in a test.

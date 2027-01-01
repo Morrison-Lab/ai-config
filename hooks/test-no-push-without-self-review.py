@@ -601,10 +601,10 @@ CASES = [
     # --- which directory, once a subshell or a return is involved ---
     (f"(cd {OTHER} && git log -1) && git push origin main", reviewed(), False,
      "a `cd` confined to a subshell does not move the push"),
-    (f"cd {OTHER} && cd - && git push origin main", reviewed(), False,
-     "`cd -` clears the hint rather than leaving a stale one"),
+    (f"cd {OTHER} && cd - && git push origin main", reviewed(), True,
+     "a push after `cd -` is refused, since its checkout is unknown"),
     (f"pushd {OTHER} >/dev/null && popd >/dev/null && git push origin main",
-     reviewed(), False, "`popd` clears the hint"),
+     reviewed(), True, "a push after `popd` is refused, since its checkout is unknown"),
 
     # --- option parsing ---
     (f"git -C {REPO} push --branches origin", reviewed(), True,
@@ -1971,10 +1971,57 @@ def cd_tracking_cases() -> tuple[int, int]:
     check("cd -P -- target resolves correctly",
           len(p) == 1 and p[0][2] == os.path.normpath("/dir1"))
 
-    # cd - clears hint
-    p = list(mod.iter_pushes("cd /dir1 && cd - && git push origin main"))
-    check("cd - clears directory hint",
-          len(p) == 1 and p[0][2] is None)
+    # A move whose target the command does not spell out leaves the push
+    # unplaced, never in the hook's own cwd (ai-config#5340).
+    unplaced = mod.REDIRECTED
+    toplevel = "$(git rev-parse --show-toplevel)"
+    for command, expected in (
+        ("cd /dir1 && cd - && git push", [unplaced]),
+        ("pushd /dir1 && popd && git push", [unplaced]),
+        ("cd $UNKNOWN_VAR/foo && git push", [unplaced]),
+        ('cd "$(mktemp -d)" && git push', [unplaced]),
+        ('if cd "$D"; then git push; fi', [unplaced]),
+        ('cd "$D" && cd sub && git push', [unplaced]),
+        ('cd "$D" && git -C sub push', [unplaced]),
+        # An absolute directory after the unknown one places the push again.
+        ('cd "$D" && cd /dir1 && git push', [os.path.normpath("/dir1")]),
+        ('cd "$D" && git -C /dir1 push', ["/dir1"]),
+        # A subshell keeps its own unknown directory to itself.
+        ('(cd "$D" && git push); git push', [unplaced, None]),
+        # Heredoc bodies and comments are not commands.
+        ("cat > run.sh <<'E'\ncd \"$(dirname \"$0\")\"\nE\ngit push", [None]),
+        ("git commit -F - <<'E'\npopd is refused\nE\ngit push", [None]),
+        ("cd /dir1 && git commit -F - <<E\ndon't\nE\ngit push",
+         [os.path.normpath("/dir1")]),
+        ("(cd sub && make)\ngit commit -F - <<E\ndon't\nE\ngit push", [None]),
+        ('cd "$D" && git commit -F - <<E\ndon\'t\nE\ngit push', [unplaced]),
+        ("cd /dir1 # don't stay\ngit push", [os.path.normpath("/dir1")]),
+        # Both reads take the same text, in which a `$'...'` string is readable.
+        (r"cd /dir1 && git commit -m $'don\'t' && git push", [os.path.normpath("/dir1")]),
+        (r"popd && git commit -m $'don\'t' && git push", [unplaced]),
+        (r"pushd /dir1 && git commit -m $'don\'t' && git push", [os.path.normpath("/dir1")]),
+        (r"git commit -m $'don\'t' && git push", [None]),
+        # The top of the same checkout is not a move to another one.
+        (f'cd "{toplevel}" && git push', [None]),
+        (f"cd {toplevel}; git push", [None]),
+        ("cd `git rev-parse --show-toplevel` && git push", [None]),
+        ('cd "$(git rev-parse --show-toplevel 2>/dev/null)" && git push', [None]),
+        ("cd $(git rev-parse --show-toplevel 2>/dev/null) && git push", [None]),
+        (f"cd {toplevel}/../other && git push", [unplaced]),
+        (f'cd /dir1 && cd "{toplevel}" && git push', [os.path.normpath("/dir1")]),
+        (f'cd "{toplevel}/../other" && git push', [unplaced]),
+        ("cd sub && cd .. && git push", [None]),
+        # A push inside a quoted substitution runs where its command does (ai-config#7972).
+        ('cd /dir1 && out="$(git push 2>&1)"', [os.path.normpath("/dir1")]),
+        ('out="$(cd /dir1 && git push)"; git push', [os.path.normpath("/dir1"), None]),
+        ('cd "$D" && echo "$(printf "%s" "$(git push)")"', [unplaced]),
+        ('here="$(cd "$(dirname "$0")" && pwd)"; git push', [None]),
+        ("cat <<E file\nE\nout=`git push`", [None]),
+        ("git commit -m '$(git push)'", []),
+        ("""git commit -m "$(printf "%s" "fix; git push later")" """, []),
+    ):
+        check(f"directory of {command!r}",
+              [where for _env, _argv, where in mod.iter_pushes(command)], expected)
 
     # bare cd goes to HOME
     p = list(mod.iter_pushes("cd && git push origin main"))
@@ -1985,11 +2032,6 @@ def cd_tracking_cases() -> tuple[int, int]:
     p = list(mod.iter_pushes("cd $HOME/foo && git push origin main"))
     check("cd with $HOME resolves home prefix",
           len(p) == 1 and p[0][2] == os.path.normpath(os.path.expanduser("~/foo")))
-
-    # cd with unresolvable variable
-    p = list(mod.iter_pushes("cd $UNKNOWN_VAR/foo && git push origin main"))
-    check("cd with unknown variable sets hint to None",
-          len(p) == 1 and p[0][2] is None)
 
     # pushd -n does not change hint
     p = list(mod.iter_pushes("pushd -n /other && git push origin main"))

@@ -61,7 +61,9 @@ checked again (`fetch_mwr_live`, `mwr_live_problem`; round 7): no review in
 any state DISMISSED, CHANGES_REQUESTED or REJECTED, no change under
 `.github/`, or to a file the live base's workflows run (ai-config#5981),
 between the live base and the pinned head, and a live head equal
-to the pinned sha. Any unreadable field denies. These re-checks also run
+to the pinned sha. When the live base is not the default branch, the same
+file checks also run against the default branch, since the base can be
+changed after the read (ai-config#5983). Any unreadable field denies. These re-checks also run
 when the ordinary gate allows (a stale formal APPROVED, a trusted verdict)
 but the merge rests on the MERGE-READY line, not a FULLY CLEAN line (round
 8); `block-merge-without-clean-checker.py` runs the same functions. Under an
@@ -349,11 +351,24 @@ CHAIN_CHARS = (";", "&", "|", "\n", "$(", "`", "(")
 BLOCKED_CI_CONCLUSIONS = {
     "FAILURE", "ACTION_REQUIRED", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE",
 }
+PASSED_CI_CONCLUSIONS = {"SUCCESS", "NEUTRAL", "SKIPPED"}
 PENDING_CI_STATUSES = {"IN_PROGRESS", "QUEUED", "PENDING", "WAITING", "REQUESTED"}
 BLOCKED_STATUS_STATES = {"FAILURE", "ERROR", "PENDING", "EXPECTED"}
 # The subset of BLOCKED_STATUS_STATES that means "not finished yet" rather
 # than "failed": the user's typed override lets a merge through these only.
 PENDING_STATUS_STATES = {"PENDING", "EXPECTED"}
+
+
+def finished_with_stale_status(check):
+    """Whether CHECK passed and ended, whatever its `status` says.
+
+    GitHub can leave a finished job's `status` at `in_progress` (ai-config#7904).
+    `check-pr-fully-clean.py` reads such a job as completed too (ai-config#5637).
+    The GitHub CLI prints year 1 for a job with no end time.
+    """
+    ended = check.get("completedAt") or ""
+    return ((check.get("conclusion") or "").upper() in PASSED_CI_CONCLUSIONS
+            and re.match(r"2\d{3}-\d\d-\d\dT", ended) is not None)
 
 
 def deny(reason):
@@ -1970,6 +1985,10 @@ MWR_AMWR_FILE = "agents.md"
 # not block. The workflow reads stop well before that, which denies.
 MWR_WORKFLOW_SECONDS = 12
 MWR_WORKFLOW_CALL_SECONDS = 5
+# With more workflow files than this, the files come from one download of the
+# repository's archive. gha's 256 (2027-01-01), read one call each, took 10 to
+# 12 seconds, so they often outlasted the limit above (ai-config#7987).
+MWR_ARCHIVE_ABOVE = 50
 # GitHub's compare endpoint lists at most this many changed files.
 MWR_COMPARE_FILES_CAP = 300
 SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -2019,16 +2038,36 @@ def mwr_live_problem(pr_data):
             return (f"the PR has a {state} review from {who}; mwr never merges past "
                     "a dismissed or objecting review. Ask the user to type `mwc` "
                     "for it; do not create an mwc grant yourself.")
+    problem = _mwr_files_problem(live, live.get("repo"), "live base")
+    if problem:
+        return problem
+    # `defaultBranch` is None when the live base is the default branch.
+    if "defaultBranch" not in live:
+        return "the comparison with the default branch was not read."
+    default = live["defaultBranch"]
+    if default is None:
+        return ""
+    if not isinstance(default, dict):
+        return "the comparison with the default branch could not be read."
+    return _mwr_files_problem(default, live.get("repo"), "default branch")
+
+
+def _mwr_files_problem(read, repo, base_name):
+    """The reason the files that READ holds rule out an mwr merge, or "".
+
+    READ is one `_fetch_mwr_base` result, and BASE_NAME says in the message
+    which branch the pinned head was compared with.
+    """
     # One entry per compare file object: its path, then a rename's previous
     # path. The cap counts entries, so a rename counts once, and both of its
     # names are checked against .github/.
-    files = live.get("files")
+    files = read.get("files")
     if not isinstance(files, list) or not all(
             isinstance(f, list) and f and all(isinstance(n, str) and n for n in f)
             for f in files):
-        return "the changed files between the live base and the pinned head could not be read."
+        return f"the changed files between the {base_name} and the pinned head could not be read."
     if not files:
-        return "no changed files were read between the live base and the pinned head."
+        return f"no changed files were read between the {base_name} and the pinned head."
     if len(files) >= MWR_COMPARE_FILES_CAP:
         return (f"the compare file list reached the endpoint's cap ({MWR_COMPARE_FILES_CAP}), "
                 f"so a change under {MWR_CI_DIR} cannot be ruled out.")
@@ -2037,25 +2076,25 @@ def mwr_live_problem(pr_data):
                     if n.lower() == ci_root or n.lower().startswith(MWR_CI_DIR)})
     if edits:
         shown = ", ".join(edits[:5]) + (" ..." if len(edits) > 5 else "")
-        return (f"against the live base, the PR changes {shown}; mwr never merges a PR "
+        return (f"against the {base_name}, the PR changes {shown}; mwr never merges a PR "
                 "that edits CI. Ask the user to type `mwc` for it, which still needs "
                 "a clean review; do not create an mwc grant yourself.")
     marker_edits = sorted({n for f in files for n in f if n.lower() == MWR_AMWR_FILE})
     if marker_edits:
-        return (f"against the live base, the PR changes the root {marker_edits[0]}, "
+        return (f"against the {base_name}, the PR changes the root {marker_edits[0]}, "
                 "which holds the repository's amwr marker; mwr never merges that. "
                 "Ask the user to type `mwc` for it, which still needs a clean "
                 "review; do not create an mwc grant yourself.")
-    return _mwr_ci_script_problem(live, {n for f in files for n in f})
+    return _mwr_ci_script_problem(read.get("workflows"), repo, base_name,
+                                  {n for f in files for n in f})
 
 
-def _mwr_ci_script_problem(live, names):
-    """The reason the changed NAMES rule out an mwr merge because the live
-    base's workflows run one of them, or "" (ai-config#5981)."""
-    workflows, repo = live.get("workflows"), live.get("repo")
+def _mwr_ci_script_problem(workflows, repo, base_name, names):
+    """The reason the changed NAMES rule out an mwr merge because WORKFLOWS,
+    the ones of the branch BASE_NAME, run one of them, or "" (ai-config#5981)."""
     if not isinstance(repo, str) or not repo or not isinstance(workflows, dict) or not all(
             isinstance(text, str) for text in workflows.values()):
-        return "the live base's workflow files could not be read."
+        return f"the {base_name}'s workflow files could not be read."
     try:
         edits = _ci_scripts().ci_files(names, workflows, repo)
     except Exception as exc:  # fail closed
@@ -2063,7 +2102,7 @@ def _mwr_ci_script_problem(live, names):
     if not edits:
         return ""
     shown = ", ".join(edits[:5]) + (" ..." if len(edits) > 5 else "")
-    return (f"the PR changes {shown}, which the base branch's own CI runs or reads; "
+    return (f"the PR changes {shown}, which the {base_name}'s own CI runs or reads; "
             "mwr never merges a PR that can change its own checks. Ask the user to "
             "type `mwc` for it, which still needs a clean review; do not create an "
             "mwc grant yourself.")
@@ -2071,7 +2110,11 @@ def _mwr_ci_script_problem(live, names):
 
 def fetch_mwr_workflows(repo, base, cwd):
     """BASE's workflow files as path to text. Raises on any failed, partial
-    or late read."""
+    or late read.
+
+    A long list comes from one archive download. A file that the archive does
+    not hold unchanged, or every file when the download fails, is read by its
+    own call, within the same time limit."""
     import base64
     import time
     from concurrent.futures import ThreadPoolExecutor
@@ -2087,10 +2130,79 @@ def fetch_mwr_workflows(repo, base, cwd):
         return body
 
     entries = _ci_scripts().workflow_entries(read(f"repos/{repo}/git/trees/{base}?recursive=1"))
+    found = {}
+    if len(entries) > MWR_ARCHIVE_ABOVE:
+        found = _archive_workflows(repo, base, entries, deadline, cwd)
+    rest = [e for e in entries if e["path"] not in found]
     with ThreadPoolExecutor(max_workers=8) as pool:
-        blobs = list(pool.map(lambda e: read(f"repos/{repo}/git/blobs/{e['sha']}"), entries))
-    return {e["path"]: base64.b64decode(b["content"]).decode("utf-8", "replace")
-            for e, b in zip(entries, blobs)}
+        blobs = list(pool.map(lambda e: read(f"repos/{repo}/git/blobs/{e['sha']}"), rest))
+    found.update((e["path"], base64.b64decode(b["content"])) for e, b in zip(rest, blobs))
+    return {path: content.decode("utf-8", "replace") for path, content in found.items()}
+
+
+def _archive_workflows(repo, base, entries, deadline, cwd):
+    """The workflow ENTRIES that one archive download of BASE holds unchanged,
+    as path to bytes. A failed download gives {}, and the caller then reads
+    each file by its own call, so no file is skipped."""
+    import time
+    try:
+        result = run_gh(["api", f"repos/{repo}/tarball/{base}"], cwd,
+                        timeout=min(max(deadline - time.monotonic(), 0), MWR_WORKFLOW_CALL_SECONDS),
+                        binary=True)
+        if result.returncode != 0:
+            raise RuntimeError(result.stderr.decode("utf-8", "replace"))
+        return _ci_scripts().archive_blobs(result.stdout, entries, deadline)
+    except Exception as exc:
+        print(f"enforce-mwc-review-gate: cannot use the archive of {repo} ({exc}); "
+              "reading each workflow file by itself", file=sys.stderr)
+        return {}
+
+
+def _fetch_mwr_base(repo, base, pinned, cwd):
+    """What PINNED changes against the commit BASE, and BASE's workflows.
+
+    `files` holds one list per file object of `compare/<base>...<pinned>` (its
+    path, then a rename's previous path), and `workflows` is the result of
+    `fetch_mwr_workflows`. Raises on any failed or malformed read.
+    """
+    # On the compare route `per_page` pages the commits, not the files:
+    # GitHub returns the whole file list on the first page, "up to 300
+    # changed files for the entire comparison" (REST docs, "Compare two
+    # commits", 2026-11-20). So one page is enough, and a list that
+    # reaches 300 may be cut short, which `_mwr_files_problem` refuses
+    # (MWR_COMPARE_FILES_CAP). The read has a limit of its own, since a hook
+    # that runs out of time does not block.
+    compare, error = _gh_rest_json(
+        f"repos/{repo}/compare/{base}...{pinned}?per_page=1", cwd,
+        timeout=MWR_WORKFLOW_CALL_SECONDS)
+    if error:
+        raise RuntimeError(error)
+    raw_files = compare.get("files") if isinstance(compare, dict) else None
+    if not isinstance(raw_files, list):
+        raise RuntimeError("the compare route returned no file list")
+    files = []
+    for f in raw_files:
+        if not isinstance(f, dict) or not isinstance(f.get("filename"), str):
+            raise RuntimeError("a compare file entry has no filename")
+        names = [f["filename"]]
+        if f.get("previous_filename"):
+            names.append(str(f["previous_filename"]))
+        files.append(names)
+    return {"files": files, "workflows": fetch_mwr_workflows(repo, base, cwd)}
+
+
+def _branch_tip(repo, branch, cwd):
+    """The sha at the tip of BRANCH; raises when it cannot be read. A bare name
+    in the compare route could also be read as a tag of the same name."""
+    from urllib.parse import quote
+    body, error = _gh_rest_json(f"repos/{repo}/branches/{quote(branch, safe='')}", cwd,
+                                timeout=MWR_WORKFLOW_CALL_SECONDS)
+    if error:
+        raise RuntimeError(error)
+    sha = str(body["commit"]["sha"]).lower()
+    if not SHA40_RE.match(sha):
+        raise RuntimeError(f"the tip of {branch} is not a sha")
+    return sha
 
 
 def fetch_mwr_live(pr_data, cwd):
@@ -2098,11 +2210,12 @@ def fetch_mwr_live(pr_data, cwd):
 
     Returns a dict with `headSha` and `baseSha` (from `pulls/N`), `reviews`
     (every review, not only each reviewer's latest, with its state),
-    `files` (one list per file object of
-    `compare/<live base>...<pinned head>`: its path, then a rename's
-    previous path), and `repo` with `workflows` (`fetch_mwr_workflows`). Any failed or malformed read
-    gives {"error": reason}; never a partial dict read as clean.
+    `repo`, and `files` and `workflows` for the live base (`_fetch_mwr_base`).
+    `defaultBranch` holds the same two for the repository's default branch, or
+    None when that is the live base. Any failed or malformed read gives
+    {"error": reason}; never a partial dict read as clean.
     """
+    from concurrent.futures import ThreadPoolExecutor
     try:
         url_match = PR_URL_RE.search((pr_data or {}).get("url", "") or "")
         pinned = ((pr_data or {}).get("headRefOid") or "").strip().lower()
@@ -2132,31 +2245,21 @@ def fetch_mwr_live(pr_data, cwd):
             return {"error": "the live base sha is missing"}
         # The base is read here, in the hook, and the merge call does not pin
         # it: GitHub merges into whatever base the PR has when the merge
-        # lands. A timed background `gh pr edit --base` between this read and
-        # the merge could race it (a base-retarget race, ai-config#5983).
-        # On the compare route `per_page` pages the commits, not the files:
-        # GitHub returns the whole file list on the first page, "up to 300
-        # changed files for the entire comparison" (REST docs, "Compare two
-        # commits", 2026-11-20). So one page is enough, and a list that
-        # reaches 300 may be cut short, which `mwr_live_problem` refuses
-        # (MWR_COMPARE_FILES_CAP).
-        compare, error = _gh_rest_json(
-            f"repos/{repo}/compare/{base}...{pinned}?per_page=1", cwd)
-        if error:
-            return {"error": error}
-        raw_files = compare.get("files") if isinstance(compare, dict) else None
-        if not isinstance(raw_files, list):
-            return {"error": "the compare route returned no file list"}
-        files = []
-        for f in raw_files:
-            if not isinstance(f, dict) or not isinstance(f.get("filename"), str):
-                return {"error": "a compare file entry has no filename"}
-            names = [f["filename"]]
-            if f.get("previous_filename"):
-                names.append(str(f["previous_filename"]))
-            files.append(names)
-        return {"headSha": head, "baseSha": base, "reviews": reviews, "files": files,
-                "repo": repo, "workflows": fetch_mwr_workflows(repo, base, cwd)}
+        # lands. So a background `gh pr edit --base main` could move the PR
+        # off a decoy base between this read and the merge, and land a CI
+        # change that the decoy already held (ai-config#5983). The default
+        # branch is therefore compared as well whenever it is not the base. A
+        # later move to a third branch is not covered.
+        base_ref = (pr.get("base") or {}).get("ref")
+        default = ((pr.get("base") or {}).get("repo") or {}).get("default_branch")
+        if not (isinstance(base_ref, str) and base_ref and isinstance(default, str) and default):
+            return {"error": "the PR's base branch or the default branch is unknown"}
+        bases = [base] if base_ref == default else [base, _branch_tip(repo, default, cwd)]
+        # In parallel, so that the second base adds little time.
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            reads = list(pool.map(lambda b: _fetch_mwr_base(repo, b, pinned, cwd), bases))
+        return {"headSha": head, "baseSha": base, "reviews": reviews, "repo": repo,
+                **reads[0], "defaultBranch": reads[1] if len(reads) > 1 else None}
     except Exception as exc:  # fail closed
         return {"error": f"exception while reading live state: {exc}"}
 
@@ -2261,7 +2364,7 @@ def evaluate(cmd, pr_data, override=False, mwr=False):
             if is_superseded_cancelled:
                 continue
             failures.append(name)
-        elif status in PENDING_CI_STATUSES or st in PENDING_STATUS_STATES:
+        elif (status in PENDING_CI_STATUSES and not finished_with_stale_status(check)) or st in PENDING_STATUS_STATES:
             pending.append(name)
         elif st in BLOCKED_STATUS_STATES:
             failures.append(name)
@@ -2569,11 +2672,9 @@ def parse_gh_pr_merge(cmd):
         return False, ""
     return True, positionals[1] if len(positionals) > 1 else ""
 
-def run_gh(args, cwd, timeout=None):
-    return subprocess.run(
-        ["gh"] + args, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
-        timeout=timeout,
-    )
+def run_gh(args, cwd, timeout=None, binary=False):
+    text = {} if binary else {"text": True, "encoding": "utf-8"}
+    return subprocess.run(["gh"] + args, cwd=cwd, capture_output=True, timeout=timeout, **text)
 
 
 def _merge_paginated_json(text, decoder=None):

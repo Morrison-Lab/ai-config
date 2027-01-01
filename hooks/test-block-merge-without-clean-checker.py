@@ -76,7 +76,8 @@ elif "/git/trees/" in path:
 elif "/git/blobs/" in path:
     body = {"content": base64.b64encode(cfg.get("workflow", "").encode()).decode()}
 elif "/pulls/" in path:
-    body = {"head": {"sha": cfg["head"]}, "base": {"sha": cfg["base"]}}
+    body = {"head": {"sha": cfg["head"]}, "base": {
+        "sha": cfg["base"], "ref": "main", "repo": {"default_branch": "main"}}}
 else:
     sys.exit(1)
 print(json.dumps(body))
@@ -874,6 +875,13 @@ def main():
              + GH_OK, [])[0])
     check("denies a merge hidden in a `bash -c` string",
           gh(f"bash -c '{GH_OK}'", [])[0])
+    # ai-config#7982: bash runs what a quoted `$(...)` or backticks hold.
+    for form in ('out="$({})"', 'echo "${{x:-$({})}}"', "out=`{}`"):
+        check(f"denies a merge in {form}", gh(form.format(GH_OK), [])[0])
+        check(f"allows a merge in {form} with evidence", not gh(form.format(GH_OK), [checker()])[0])
+    check("allows text that names a merge in a single-quoted substitution",
+          not gh(f"echo '$({GH_OK})'", [])[0])
+    check("allows a harmless quoted substitution", not gh('echo "$(gh pr view 354)"', [])[0])
     api = (f"gh api -X PUT repos/{REPO}/pulls/354/merge -f sha={SHA}")
     check("denies `gh api -X PUT .../merge` with no evidence", gh(api, [])[0])
     check("allows `gh api -X PUT .../merge -f sha=` with evidence",
@@ -1609,8 +1617,8 @@ def main():
              {"command": "gh issue create -t 'auto-merge'"}, True),
             ("an env-prefixed gh pr merge's subject", "Bash",
              {"command": "GH_PROMPT_DISABLED=1 " + merge + " -t 'auto-merge'"}, False),
-            # A wrapper with arguments (`timeout 60`) leaves `gh` unfound, so
-            # every token is tested: fail closed.
+            # A wrapper with arguments (`timeout 60`) has every token tested:
+            # fail closed.
             ("a timeout-wrapped gh pr merge's subject, read whole", "Bash",
              {"command": "timeout 60 " + merge + " -t 'auto-merge'"}, True),
             ("a wrapped gh pr merge --auto", "Bash",

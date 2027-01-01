@@ -57,6 +57,13 @@ _LIB = os.path.join(os.path.dirname(HERE), "scripts", "lib")
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+try:
     from transcript_meta import is_real_user_turn
 except Exception as _exc:  # broken install: degrade loudly, not silently
     print(f"warn-browser-without-route-check: cannot load "
@@ -209,29 +216,19 @@ def turn_state(transcript_path):
     searched = False
     browser_ids = set()
     result_ids = set()
-    with open(transcript_path, "r", encoding="utf-8", errors="replace") as fh:
-        for line in fh:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                rec = json.loads(line)
-            except Exception:
-                continue
-            if not isinstance(rec, dict):
-                continue
-            if is_real_user_turn(rec):
-                searched = False
-                browser_ids = set()
-                result_ids = set()
-                continue
-            _collect_result_ids(rec, result_ids)
-            for tool_id, name, tool_input in _tool_uses(rec):
-                if is_route_search(name, tool_input):
-                    searched = True
-                is_browser, exempt = browser_target(name, tool_input)
-                if is_browser and not exempt and tool_id:
-                    browser_ids.add(tool_id)
+    for rec in transcript_records(transcript_path):
+        if is_real_user_turn(rec):
+            searched = False
+            browser_ids = set()
+            result_ids = set()
+            continue
+        _collect_result_ids(rec, result_ids)
+        for tool_id, name, tool_input in _tool_uses(rec):
+            if is_route_search(name, tool_input):
+                searched = True
+            is_browser, exempt = browser_target(name, tool_input)
+            if is_browser and not exempt and tool_id:
+                browser_ids.add(tool_id)
     # The call under evaluation is already in the transcript when PreToolUse
     # runs but has no result yet, so only answered browser calls are "prior".
     return searched, bool(browser_ids & result_ids)

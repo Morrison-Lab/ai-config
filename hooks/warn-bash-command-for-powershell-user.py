@@ -114,6 +114,13 @@ _AGENT_NOTICE_LIB = os.path.join(
 if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 _HERE = os.path.dirname(os.path.realpath(__file__))
 _LIB = os.path.join(os.path.dirname(_HERE), "scripts", "lib")
@@ -336,19 +343,6 @@ def find_wrong_shell_blocks(text):
     return found
 
 
-def _records(path):
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        for line in fh:
-            if not line.strip():
-                continue
-            try:
-                entry = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(entry, dict):
-                yield entry
-
-
 def _attachment_text(entry):
     """Yield the prose of an attachment record, however it is shaped."""
     for key in ("rendered", "attachment"):
@@ -380,7 +374,7 @@ def user_shell_is_powershell(transcript_path):
     if not os.path.isfile(transcript_path):
         return False
     try:
-        for entry in _records(transcript_path):
+        for entry in transcript_records(transcript_path):
             if entry.get("type") != "attachment":
                 continue
             for text in _attachment_text(entry):
@@ -438,7 +432,7 @@ def last_assistant_text(transcript_path):
     saw_reply_tool = False
     turn_replies = []
     turn = []
-    for entry in _records(transcript_path):
+    for entry in transcript_records(transcript_path):
         etype = entry.get("type") or entry.get("role")
         if is_skill_load_meta(entry):
             continue

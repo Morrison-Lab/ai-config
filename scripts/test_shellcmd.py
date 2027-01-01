@@ -15,6 +15,7 @@ Run:  python3 scripts/test_shellcmd.py
 """
 import os
 import py_compile
+import re
 import sys
 import tempfile
 import time
@@ -47,9 +48,9 @@ def descends_to(command, nested):
     return nested in shellcmd.shell_c_expansions(command)[1:]
 
 
-def subs(command):
+def subs(command, lift=False):
     """The ordered git subcommands the splitter finds at command positions."""
-    cmds = shellcmd.simple_commands(command)
+    cmds = shellcmd.simple_commands(command, lift)
     if cmds is None:
         return None
     out = []
@@ -89,35 +90,230 @@ for name, text in (("single quotes", r"grep 'a$' f && git push && echo \'x 'b'")
                    ("a comment", "ls # $'\ngit push && echo \\'x 'b'"),
                    ("a heredoc", "cat <<EOF\n$'\nEOF\ngit push && echo \\'x 'b'")):
     check(f"a $' in {name} opens no string", subs(text), ["push"])
-check("nested quotes stay unreadable",
-      shellcmd.simple_commands("""git commit -m "$(echo "it's")" && git push"""), None)
+# Quotes inside an expansion in double quotes are its own (ai-config#7037). bash
+# runs a commit, a push and an echo for each of these, and the message is one word.
+for name, expansion in (
+        ("an apostrophe", """$(echo "it's")"""),
+        ("a push named in a string", """$(printf "%s" "fix; git push later")"""),
+        ("a parenthesis in double quotes", """$(echo "a)" "it's")"""),
+        ("a parenthesis in single quotes", """$(echo ')' "it's")"""),
+        ("a parenthesis in a $'...' string", r"""$(echo $'\')' "it's")"""),
+        ("a subshell", """$( (echo "a b"); echo "it's")"""),
+        ("a here-string", """$(grep a <<<"it's")"""),
+        ("a word that ends in case", """$(echo lowercase "it's")"""),
+        ("a comment", """$(echo "a" # it's :)\n echo "it's")"""),
+        ("an expansion in an expansion", """$(echo $(echo ")") "it's")"""),
+        ("an expansion in a string", """$(echo "$(echo "it's )")")"""),
+        ("backticks", """`echo "it's"`"""),
+        ("backticks in an expansion", """$(echo `# it's` "a b")"""),
+        ("an escaped quote", r"""$(echo \" "it's")""")):
+    check(f"{name} inside a quoted expansion",
+          shellcmd.simple_commands(f"""git commit -m "{expansion}" && git push && echo "that's" """),
+          [["git", "commit", "-m", expansion.replace("\n", ";")], ["git", "push"], ["echo", "that's"]])
+check("a push named inside a quoted expansion is text",
+      subs("""git commit -m "$(printf "%s" "fix; git push later")" """), ["commit"])
+check("a quoted expansion stays one word, as written",
+      shellcmd.simple_commands(r"""echo "$(printf "%s\n" "x y")" z""", lift=True),
+      [["printf", r"%s\n", "x y"], ["echo", r'$(printf "%s\n" "x y")', "z"]])
+check("a continued line inside a quoted expansion is joined",
+      shellcmd.simple_commands('echo "$(ls \\\n "a b")"', lift=True), [["ls", "a b"], ["echo", '$(ls   "a b")']])
+check("a # in a quoted expansion starts no comment for a plain scan",
+      shellcmd._comment_free("""echo "$(echo "a #b")" # c"""), """echo "$(echo "a #b")" """)
+check("an expansion that never closes is read flat", subs('echo "$(a" && git push'), ["push"])
+check("expansions nested past the limit return", shellcmd.simple_commands('echo "' + "$(" * 5000 + '"'), [["echo", "$(" * 5000]])
+for name, text, want in (
+        ("a quoted backtick in a pattern", """a="${x//'`'/}"; git push; b="${y//'`'/}" """, ["push"]),
+        ("a $'...' backtick in a pattern", """a="${x//$'`'/}"; git push; b="${y//$'`'/}" """, ["push"]),
+        ("a quoted brace in an unquoted pattern", """echo "$(echo ${x%'}'})" && git push && echo 'a)' "b" """, ["push"]),
+        ("a quoted quote before an unclear one", """echo "${x%"'"} ${x%'"'}" '$' && git push""", ["push"]),
+        ("a quoted backtick in a default", """a="${x:-'`'}"; git push; b="${y:-'`'}" """, ["push"]),
+        ("a quoted backtick after a nested subscript", """a="${a[${#a[@]}-1]//'`'/}"; git push; b="${b//'`'/}" """, ["push"]),
+        ("a string in a default", """git commit -m "${x:-"it's }"}" && git push""", ["commit", "push"]),
+        ("an apostrophe that a POSIX shell takes as text", """echo "${x:-it's}" && git push && echo 'x}'"b" """, ["push"]),
+        ("the same in a nested default", """echo "${x:-${y:-it's}}" && git push && echo 'x}}'"b" """, ["push"]),
+        ("a quoted brace in an unquoted default", """echo "$(echo ${y:-${x:-'}'}})" && git push && echo 'a})' "b" """, ["push"]),
+        ("the word case before a later esac", """echo "$(echo if case )"; git push; echo "x; esac)" """, ["push"]),
+        ("a case pattern", """echo "$(case x in x) echo a;; esac)" && git push""", ["push"]),
+        ("a case pattern between two apostrophes", """echo "$(case "it's" in x) echo "that's";; esac)" && git push""", ["push"]),
+        ("a heredoc whose delimiter has a blank", """echo "$(cat <<'E O'\nit's\nE O\n)" && git push && echo 'b)' "c" """, ["push"])):
+    check(f"{name} hides no push", subs(text), want)
+check("""a quoted `"` in "${...}" stays unreadable""",
+      shellcmd.simple_commands("""git commit -m "${x%'"'}" && git push"""), None)
+check("a quoted default loses its quotes, as before",
+      shellcmd.simple_commands("""ls "${d:-"/usr"}" """), [["ls", "${d:-/usr}"]])
+check("an escaped quote or backslash in a default loses its escape",
+      shellcmd.simple_commands(r'''bash -c "ls ${d:-\"/usr\"} ${d:-\\/usr} ${d:-\$x}" '''),
+      [["bash", "-c", r'ls ${d:-"/usr"} ${d:-\/usr} ${d:-\$x}']])
+# A command that bash runs inside `"$(...)"` or backticks comes before its holder (ai-config#7972).
+PUSH = ["git", "push"]
+for name, text, want in (
+        ("a quoted substitution", 'echo "$(git push)"', [PUSH, ["echo", "$(git push)"]]),
+        ("one in an assignment", 'x="$(git push)" ls', [PUSH, ["x=$(git push)", "ls"]]),
+        ("one inside another", 'echo "$(ls "$(git push)")"',
+         [PUSH, ["ls", "$(git push)"], ["echo", '$(ls "$(git push)")']]),
+        ("one in an unquoted one", 'echo $(ls "$(git push)")', [["echo", "$"], PUSH, ["ls", "$(git push)"]]),
+        ("one in a default", 'echo "${x:-"$(git push)"}"', [PUSH, ["echo", "${x:-$(git push)}"]]),
+        ("one in arithmetic", 'echo "$(( $(git push) + 1 ))"', [PUSH, ["echo", "$(( $(git push) + 1 ))"]]),
+        ("one that starts with a subshell", 'echo "$((git push); (ls))"',
+         [PUSH, ["ls"], ["echo", "$((git push); (ls))"]]),
+        ("quoted backticks", 'echo "`git push`"', [PUSH, ["echo", "`git push`"]]),
+        ("backticks in quoted backticks", r'echo "`ls \`git push\``"',
+         [PUSH, ["ls", "`git push`"], ["echo", r"`ls \`git push\``"]]),
+        ("an escaped quote in quoted backticks", r'echo "`ls \"a b\"`"', [["ls", "a b"], ["echo", r'`ls \"a b\"`']]),
+        ("unquoted backticks", "x=`git push`; ls", [PUSH, ["x=`git push`"], ["ls"]]),
+        ("unquoted backticks that hold a list", "x=`ls; git push`a b", [["ls"], PUSH, ["x=`ls; git push`a", "b"]]),
+        ("an escaped quote in unquoted backticks", r'echo `ls \"`', [["ls", '"'], ["echo", r'`ls \"`']]),
+        ("backticks after empty ones", "echo ``; ls `date`", [["echo", "``"], ["date"], ["ls", "`date`"]]),
+        ("backticks before a `#` in their word", "echo `date`#b; ls", [["date"], ["echo", "`date`#b"], ["ls"]]),
+        ("one after the word `in`", 'echo in; ls "$(date)"', [["echo", "in"], ["date"], ["ls", "$(date)"]]),
+        ("one after the word `case`", 'echo case; ls "$(date)"', [["echo", "case"], ["date"], ["ls", "$(date)"]]),
+        ("two in one command", 'echo "$(ls)" "$(git push)"', [["ls"], PUSH, ["echo", "$(ls)", "$(git push)"]]),
+        ("one after a redirection", 'ls 2>&1 "$(git push)"', [PUSH, ["ls", "2", ">&", "1", "$(git push)"]]),
+        ("one after a quoted semicolon", 'echo "a; $(git push)"', [PUSH, ["echo", "a; $(git push)"]]),
+        ("two pairs of backticks", "echo `ls`; pwd; echo `git push`",
+         [["ls"], ["echo", "`ls`"], ["pwd"], PUSH, ["echo", "`git push`"]]),
+        ("one after a comment that it holds", 'echo "$(ls # it\'s\ngit push)"',
+         [["ls"], PUSH, ["echo", "$(ls # it's;git push)"]]),
+        ("a nested shell in one", 'x="$(bash -c "cd /x; git push")"',
+         [["bash", "-c", "cd /x; git push"], ['x=$(bash -c "cd /x; git push")']]),
+        ("a `$(<file)`", 'echo "$(<f)"', [["<", "f"], ["echo", "$(<f)"]])):
+    check(f"{name} runs its commands first", shellcmd.simple_commands(text, lift=True), want)
+for name, text in (("single quotes", "echo '$(git push)' '`git push`'"), ("an escaped dollar", r'echo "\$(git push)"'),
+                   ("an escaped dollar in a default", r'echo "${x:-\$(git push)}"'),
+                   ("escaped backticks", r'echo "\`git push\`" \`git push\`'), ("arithmetic", 'echo "$((git push))"'),
+                   ("a heredoc in a message", "echo \"$(cat <<'EOF'\ngit push\nEOF\n)\"")):
+    check(f"a push in {name} is not run", subs(text, lift=True), [])
+check("a substitution in a command whose quotes are unclear stays text",
+      shellcmd.simple_commands("""echo "$(git push)" "${y:-it's}" """, lift=True), [["echo", "$(git push)", "${y:-it's}"]])
+check("a substitution that cannot be read hides no later command", subs("""echo "`ls 'a`"; git push""", lift=True), ["push"])
+check("without `lift`, a substitution stays in its word",
+      shellcmd.simple_commands('echo "$(git push)" `ls`'), [["echo", "$(git push)", "`ls`"]])
+check("shell_tokens leaves a substitution in its word", shellcmd.shell_tokens('echo "$(git push)"'),
+      ["echo", "$(git push)"])
+check("a substitution runs where its command does, in a subshell of its own",
+      shellcmd.simple_commands_with_scope('cd /a && (ls; x="$(cd /b; git push)") && pwd', lift=True),
+      [((0,), ["cd", "/a"]), ((0, 1), ["ls"]), ((0, 1, 2), ["cd", "/b"]), ((0, 1, 2), PUSH),
+       ((0, 1), ["x=$(cd /b; git push)"]), ((0,), ["pwd"])])
+for paren in "()":
+    check(f"a quoted {paren} inside a substitution leaves the scope around it alone",
+          shellcmd.simple_commands_with_scope(f'(ls "$(echo "{paren}")"; git push); pwd', lift=True)[-3:],
+          [((0, 1), ["ls", f'$(echo "{paren}")']), ((0, 1), PUSH), ((0,), ["pwd"])])
+for given, ops in (("ls || x {}", ["||", "||"]), ("ls &&\nx {}", ["&&;", "&&"]), ("ls && \nx {}", ["&&", ";", "&&"]), ("ls | x {}", ["|", "|"]), ("(ls)||x {}", ["||", "||"]),
+                   ("ls & x {}", ["&", ";"]), ("ls\nx {}", [";", ";"]), ("ls || x; y {}", ["||", ";", ";"])):
+    got = [t.strip("()") for t in shellcmd.shell_tokens(given.format('"$(pwd)"'), lift=True) if set(t) <= set("|&;()")]
+    check(f"the command that holds a substitution follows the same operator in {given!r}", [t for t in got if t], ops)
+for given in ('case x in "$(pwd)") ls;; esac', 'case x in\n"$(pwd)") ls;; esac', 'case x in a) ls;; \n "$(pwd)") ls;; esac',
+              'case x in a) ls;; b|"$(pwd)") ls;; esac'):
+    lifted = shellcmd.live_text(given, lift=True)
+    check(f"nothing is written at the pattern in {given!r}", re.search(r"(;;|\bin|\|)\s*\( pwd", lifted), None)
+    check(f"the command in the pattern is listed in {given!r}", "( pwd ) ;" in lifted, True)
+check("a command after `esac` is where it was", shellcmd.live_text('case x in a) ls;; esac; y "$(pwd)"', lift=True),
+      'case x in a) ls;; esac; ( pwd ) ;  y "$(pwd)"')
+check("a script piped to a shell inside a substitution is read",
+      shellcmd.stdin_shell_scripts('x="$(echo "git push" | bash)"', lift=True), [("git push", ["bash"])])
+check("a shell's `-c` line inside a substitution is found with `lift`",
+      [shellcmd.shell_c_expansions('x="$(bash -c "git push")"', lift=lift)[1:] for lift in (True, False)], [["git push"], []])
+check("a substitution in a later stage leaves the pipeline readable",
+      shellcmd.stdin_shell_scripts('echo "git push" | X="$(ls)" bash', lift=True), [("git push", ["X=$(ls)", "bash"])])
+deep = "ls"
+for _ in range(24):
+    deep = f'echo "$({deep})"'
+began = time.monotonic()
+shellcmd.live_text("echo " + "case " * 20000 + "; " + "case in; " * 2000 + 'ls "$(ls)"', lift=True)
+check("substitutions nested 24 deep are all read", len(shellcmd.simple_commands(deep, lift=True)), 25)
+check("and quickly", time.monotonic() - began < 5, True)
+check("a quoted value after a subscript loses its quotes",
+      shellcmd.simple_commands("""ls "${a[0]="/usr"}" """), [["ls", "${a[0]=/usr}"]])
+check("a quoted pattern keeps its quotes",
+      shellcmd.simple_commands("""echo "${x#"#"}" "${y/"-"/"+"}" && git push"""),
+      [["echo", '${x#"#"}', '${y/"-"/"+"}'], ["git", "push"]])
+check("one unclear expansion returns the whole command to flat quotes",
+      shellcmd.simple_commands("""echo "$(printf "a; git push b")" "${y:-it's}" """),
+      [["echo", "$(printf a"], ["git", "push", "b)", "${y:-it's}"]])
 check("words in order are found past other text",
       shellcmd.words_in_order(r"git -C a commit -m $'it\'s' && git push", "git", "commit", "git", "push"), True)
 for program in ("$GIT", "${GIT}", "/usr/bin/git", "git.exe"):
     check(f"{program} counts as git", shellcmd.words_in_order(f"{program} push", "git", "push"), True)
 check("words in another order are not found",
       shellcmd.words_in_order("git push && git commit", "git", "commit", "git", "push"), False)
+for name, command, want in (
+    ("plain commands", "a b && c | d; e", [["a", "b"], ["c"], ["d"], ["e"]]),
+    ("$(...) stays in its command", "gh api -F b=$(cat f) x", [["cat", "f"], ["gh", "api", "-F", "b=$()", "x"]]),
+    ("two commands in a $(...)", "a $(b; c | d) e", [["b"], ["c"], ["d"], ["a", "$()", "e"]]),
+    ("nested $(...)", "a $(b $(c) d) e", [["c"], ["b", "$()", "d"], ["a", "$()", "e"]]),
+    ("$((...))", "a $((1+1)) b", [["1+1"], ["a", "$()", "b"]]),
+    ("<(...)", "a --input <(b c) d", [["b", "c"], ["a", "--input", "<()", "d"]]),
+    ("an assignment before the command", "X=1 Y=$(a b) c d", [["a", "b"], ["X=1", "Y=$()", "c", "d"]]),
+    ("an array", "x=(a b); c", [["x=()"], ["c"]]),
+    ("an array over lines", "x=(\na b\n$(c d)\n)\ne", [["c", "d"], ["x=()"], ["e"]]),
+    ("text after the )", "a $(pwd)/x", [["pwd"], ["a", "$()", "/x"]]),
+    ("a subshell is no argument", "(a b) && (c)", [["a", "b"], ["c"]]),
+    ("a subshell with a redirection", "(a b)>f; c", [["a", "b"], [">", "f"], ["c"]]),
+    ("2>&1 and &> end nothing", "a 2>&1 b &>c", [["a", "2", ">&", "1", "b", "&>", "c"]]),
+    ("a function", "f() { a; }; b", [["f"], ["{", "a"], ["}"], ["b"]]),
+    ("an empty argument", "a '' b", [["a", "", "b"]]),
+    ("an open (", "a $(b", [["b"], ["a", "$"]]),
+    ("a stray )", "a) b", [["a"], ["b"]]),
+    ("a parse error", "a 'b", None),
+):
+    check(f"whole_commands: {name}", shellcmd.whole_commands(command), want)
+    with_texts = shellcmd.commands_with_heredocs(command)
+    check(f"commands_with_heredocs, no heredoc: {name}",
+          with_texts and [argv for argv, texts in with_texts if not texts], want)
+for name, command, want in (
+    ("one for each of two commands", "cat > f <<A && gh x <<B\na\nA\nb; c\nB\nd",
+     [(["cat", ">", "f", "<<"], ["a\n"]), (["gh", "x", "<<"], ["b; c\n"]), (["d"], [])]),
+    ("two for one command", "a <<A <<-'B' b\n1\nA\n\t2\n\tB",
+     [(["a", "<<", "<<", "b"], ["1\n", "\t2\n"])]),
+    ("in a quoted substitution", "a \"$(cat <<'A'\nit's \"b\"; c\nA\n)\" && d",
+     [(["a", "$(cat  << \n)"], ["it's \"b\"; c\n"]), (["d"], [])]),
+    ("in an unquoted substitution", "a $(cat <<A\nb\nA\n) c",
+     [(["cat", "<<"], ["b\n"]), (["a", "$()", "c"], [])]),
+    ("in a pipe", "cat <<A | b\n1\nA", [(["cat", "<<"], ["1\n"]), (["b"], [])]),
+    ("quoted << opens none", "echo '<<A' <<B\n1\nB", [(["echo", "<<A", "<<"], ["1\n"])]),
+    ("no terminator", "a <<A\nb", [(["a", "<<"], ["b"])]),
+    ("no body", "a <<A", [(["a", "<<"], [])]),
+    ("a quoted newline stays", "a 'b\nc'\nd", [(["a", "b\nc"], []), (["d"], [])]),
+    ("a parse error", "a 'b", None),
+):
+    check(f"commands_with_heredocs: {name}", shellcmd.commands_with_heredocs(command), want)
+check("words_from finds a program behind any wrapper",
+      shellcmd.words_from(["flock", "/tmp/l", "/usr/bin/gh", "pr", "comment"], "gh"),
+      ["/usr/bin/gh", "pr", "comment"])
+check("words_from without the program", shellcmd.words_from(["git", "push"], "gh"), [])
+check("commands_with_heredocs, lifted: the text is the inner command's and the holder's",
+      shellcmd.commands_with_heredocs('u="$(a - <<A\nb\nA\n)"; c', lift=True),
+      [(["a", "-", "<<"], ["b\n"]), (["u=$(a -  << \n)"], ["b\n"]), (["c"], [])])
+for name, command, want in (
+    ("bash -c", "bash -c 'a; b'", [["bash", "-c", "a; b"], ["a"], ["b"]]),
+    ("options before -c", "env A=1 bash -x -euo pipefail -c 'a b'",
+     [["env", "A=1", "bash", "-x", "-euo", "pipefail", "-c", "a b"], ["a", "b"]]),
+    ("a heredoc after clustered options", "bash -euo pipefail <<E\na b\nE",
+     [["bash", "-euo", "pipefail", "<<"], ["a", "b"]]),
+    ("operands after the -c string", "bash -c 'a \"$1\"' _ 'b c'",
+     [["bash", "-c", 'a "$1"', "_", "b c"], ["a", "$1"]]),
+    ("a script's own -c", "bash -x f.sh -c 'a b'", [["bash", "-x", "f.sh", "-c", "a b"]]),
+    ("a file named -c", "bash -- -c 'a b'", [["bash", "--", "-c", "a b"]]),
+    ("a redirection before -c", "bash 2>&1 -c 'a b'",
+     [["bash", "2", ">&", "1", "-c", "a b"], ["a", "b"]]),
+    ("a heredoc fed to a shell", "sh <<E\na b\nE", [["sh", "<<"], ["a", "b"]]),
+    ("a shell inside a shell", "sh <<E\nbash -c 'a b'\nE",
+     [["sh", "<<"], ["bash", "-c", "a b"], ["a", "b"]]),
+    ("a heredoc fed to no shell", "cat <<E\na b\nE", [["cat", "<<"]]),
+    ("a parse error inside", "bash -c 'a \"b'", [["bash", "-c", 'a "b']]),
+    ("a parse error", "a 'b", []),
+):
+    check(f"commands_run: {name}", shellcmd.commands_run(command), want)
+check("commands_run stops at `levels`",
+      shellcmd.commands_run("bash -c a", levels=0), [["bash", "-c", "a"]])
 check("a longer word is no match", shellcmd.words_in_order("git push-all pre-push", "git", "push"), False)
 check("unbalanced quote is a parse error",
       shellcmd.simple_commands('git commit -m "unclosed'), None)
-# The heredoc pre-pass and the newline rewrite both run on RAW TEXT, ahead of
-# `shlex`, so neither knows the quoting rules. Both limits are documented in
-# the module docstring and both fail toward `None` or toward a mangled
-# ARGUMENT rather than toward a wrong command boundary. Pinned so a later
-# quote-aware rewrite is a visible change rather than a silent one.
-# The SYMPTOM here changed when `_heredoc_free` stopped discarding the rest of
-# the opener's line, and this case exists to make that visible rather than
-# silent. It used to swallow the closing quote too, so `shlex` raised and the
-# result was `None`; now the quote survives, the argument parses, and what is
-# lost is the text after the unterminated pseudo-heredoc. The DIRECTION is
-# unchanged and is the property that matters: both spellings fail OPEN, and
-# the hook allows this call either way. Re-pinned rather than restored,
-# because restoring it would mean re-introducing the bypass that dropping the
-# opener's line caused for a REAL heredoc.
-check("a `<<` inside a quoted argument still fails open, now as a mangled "
-      "argument rather than a parse error",
+check("a `<<` inside a quoted argument opens no heredoc",
       shellcmd.simple_commands("git commit -m 'fix a << b'\nb=1\ngit push"),
-      [["git", "commit", "-m", "fix a  << "]])
+      [["git", "commit", "-m", "fix a << b"], ["b=1"], ["git", "push"]])
+# The newline rewrite runs on RAW TEXT, ahead of `shlex`, so it does not know the
+# quoting rules. The module docstring states that limit.
 check("a newline inside a quoted argument arrives in the token as a semicolon",
       shellcmd.simple_commands("git commit -m 'line1\nline2'"),
       [["git", "commit", "-m", "line1;line2"]])
@@ -202,8 +398,7 @@ check("mutation: without heredoc blanking the body's push is a command",
                                 "", HEREDOC_CASE) or []),
       True)
 check("mutation: keeping the terminator's newline reintroduces `;;`",
-      ";;" in (_mutant_tokens('        if command.startswith("\\n", pos):\n'
-                              "            pos += 1\n", "",
+      ";;" in (_mutant_tokens("min(hit.end() + 1, len(command))", "hit.end()",
                               HEREDOC_CASE) or []),
       True)
 # A CRLF terminator closes its heredoc (ai-config#5371).
@@ -235,6 +430,39 @@ for _cmd in (r"git commit -m 'fix <<'\''EOF'\'' x' && git push",
           subs(_cmd), ["commit", "push"])
 check("a quoted `<<` does not open a heredoc that hides a later push",
       subs("git commit -m 'a << b' && git push -o 'c'\nls"), ["commit", "push"])
+
+# Which `<<` opens a heredoc depends on the quoting around it (ai-config#7314).
+# In each text only the last line's push runs, which `bash` confirms.
+BODY = "\nit's \"one\ngit commit\nEOF"
+for _text in (
+        "x 'a <<EOF'", 'x "a\nb << c\nd"', "x $'a\\' <<EOF'", 'x "\\" <<EOF"',
+        "x $((1<<2))", 'x "$((1<<2))"', "(( y = ((1+2)*3) << 1 ))", "(( y = 1 +\n 1<<2 ))", "((x)# don't\nx <<EOF" + BODY + "\n# don't\n)", "x # it's <<EOF",
+        "x `true # it's <<EOF`", "x ${y:-'<<EOF'}", 'x ${y:-"a}b <<EOF"}', "x ${y:-a #b} '<<EOF'", 'x "${y:-<<EOF}"', "x ${y:-<<EOF}",
+        "x $(echo a)#b '<<EOF'", "x <<<EOF", "[[ a =~ ^(a|b)$ ]] && x '<<EOF'",
+        "x <<EOF # it's <<A" + BODY, 'x <<EOF "two\nlines"' + BODY, "x <<EOF \\\n  y" + BODY,
+        'x -m "$(cat <<\'EOF\'' + BODY + '\n)"', 'x "`cat <<EOF' + BODY + '\n`"',
+        'x "$( (x); cat <<EOF' + BODY + '\n)"', "x <(cat <<EOF" + BODY + "\n)", "x ${#y} $# <<EOF" + BODY, "x \\' <<EOF" + BODY,
+        "case a in a) x <<EOF" + BODY + "\n;; esac",
+        # Where a word starts, and so whether a `#` opens a comment there.
+        *(_word + "# don't\nx <<EOF" + BODY + "\n# don't"
+          for _word in ("x\n", "x;", "(x)", "((y=1))", "x \\\n", "f()\n{ x; }\n")),
+        *(_word + "#1 <<EOF\nsay <<X" + BODY
+          for _word in ("x a\\ ", "x `echo`", "x $(echo)", "x $((1))", "x <(echo)", "x ''", "x a\\\n")),
+        "x `# it's`; x $(# it's\n) <<EOF" + BODY,
+        "(# don't\nx <<EOF" + BODY + "\n# don't\n)",
+        "case a in a)# don't\nx;; esac; x <<EOF" + BODY + "\n# don't",
+        # A `$` that opens no `$'...'`.
+        "x \\$'a\\' <<EOF" + BODY + "\n# don't", "x $$'a\\' <<EOF" + BODY + "\n# don't"):
+    check(f"the push after {_text!r} is the only git command", subs(_text + "\ngit push"), ["push"])
+    check(f"{_text!r} is read without the fallback", shellcmd._live_heredocs(_text) is not None, True)
+check("a long run of open brackets is not read as arithmetic", shellcmd._arithmetic_end("(" * 11 + ")" * 11, 0), None)
+check("a `case` in a quoted `$(...)` is left to the fallback",
+      subs('x "$(case a in a) cat <<EOF' + BODY + '\n;; esac)"\ngit push'), ["push"])
+check("an opener line that holds a quoted newline is given from its last physical line",
+      list(shellcmd._heredocs_by_line('x "a\nb" <<E && y "c\nd"\nbody\nE\nz <<F')), [('b" <<E && y "c\nd"', ["body\n"])])
+for _quote in "'\"":
+    check(f"text with an open {_quote} is read with every `<<` as a heredoc",
+          shellcmd._heredoc_free(f"cat <<A {_quote}b <<C\nx\nA\nC\nls"), f"cat  <<  {_quote}b  << \nls")
 
 # A comment inside backticks ends at the closing backtick (ai-config#6334).
 check("a push after a backtick comment is seen",
@@ -421,6 +649,26 @@ for _argv in ("sudo -u me -H git push", "timeout 60 git push",
               "stdbuf -oL git push", "ionice -c 3 nice git push"):
     check(f"`{_argv}` is a push",
           (shellcmd.git_subcommand(_argv.split()) or [None])[0], "push")
+# `gh` and `glab` are found behind the same wrappers (ai-config#7314).
+for _argv in ("/usr/bin/gh pr merge 1", "timeout 60 gh pr merge 1", "sudo -u me gh pr merge 1",
+              "env -i gh pr merge 1", "nice -n 5 /opt/bin/gh pr merge 1"):
+    check(f"`{_argv}` runs gh", shellcmd.strip_env(_argv.split())[1], ["gh", "pr", "merge", "1"])
+check("glab behind a wrapper", shellcmd.strip_env(["sudo", "glab", "mr", "merge"])[1], ["glab", "mr", "merge"])
+for _argv in ("-u git git push", "-Hu git -n git push", "--user gh git push", "env -C /x/git git push",
+              "env --chdir=/x/git git push", "flock /x/git git push", "A=/x/git git push", "-n git push gh",
+              "-n git --git-dir=/x/git push"):
+    check(f"`sudo {_argv}` is a push", (shellcmd.git_subcommand(["sudo", *_argv.split()]) or [None])[0], "push")
+for _argv in ("pkill gh", "rm -r /srv/gh /srv/x"):
+    check(f"`sudo {_argv}` runs no gh", shellcmd.strip_env(["sudo", *_argv.split()])[1], _argv.split())
+for _option in ("-ug", "-uC", "-nug", "-ugit"):
+    check(f"strip_env: {_option} holds its own value",
+          shellcmd.strip_env(["sudo", _option, "gh", "pr", "view"])[1], ["gh", "pr", "view"])
+for _argv in ("git add git", "gh repo view git", "git commit gh"):
+    check(f"a program's name among the arguments of `{_argv}` is no second program",
+          shellcmd.strip_env(["sudo", *_argv.split()])[1], _argv.split())
+check("a `<<` that opens no heredoc is listed, and one in a body is not",
+      shellcmd.text_heredoc_openers("x 'a <<A' <<B $((1<<2))\nc <<C\nB\n# <<D"), frozenset({5, 18, 34}))
+check("no `<<` is listed when a quote stays open", shellcmd.text_heredoc_openers("x '<<A' 'b"), frozenset())
 check("a non-git command", shellcmd.git_subcommand(["echo", "git", "push"]),
       None)
 # The reason the subcommand is returned verbatim for an `==` comparison:
@@ -562,6 +810,22 @@ check("a cd outside the parens stays in the caller's shell",
       shellcmd.simple_commands_with_scope("cd /r && (cd /a && ls) && git commit"),
       [((0,), ["cd", "/r"]), ((0, 1), ["cd", "/a"]), ((0, 1), ["ls"]),
        ((0,), ["git", "commit"])])
+# ai-config#7995: a parenthesis counts beside a `<` or `>` too.
+check("a process substitution is a subshell of its own",
+      shellcmd.simple_commands_with_scope("(cat <(cd /b); cd /a); git push"),
+      [((0, 1), ["cat", "<"]), ((0, 1, 2), ["cd", "/b"]), ((0, 1), ["cd", "/a"]), ((0,), ["git", "push"])])
+check("a redirected subshell closes",
+      shellcmd.simple_commands_with_scope("(cd /a)>&2; git push"),
+      [((0, 1), ["cd", "/a"]), ((0,), [">&", "2"]), ((0,), ["git", "push"])])
+for tail in (")&>f", ")&>>f", ")\n&>f"):
+    check(f"`{tail!r}` closes its subshell too",
+          shellcmd.simple_commands_with_scope(f"(cd /a{tail}; git push")[-1], ((0,), ["git", "push"]))
+check("`&&` after a parenthesis stays whole", shellcmd.shell_tokens("(a)&&b"), ["(", "a", ")&&", "b"])
+check("quoted operators split no word",
+      shellcmd.simple_commands_with_scope("git commit -m '>&)' y; (echo ')>'; ls)")[1:],
+      [((0, 1), ["echo", ")>"]), ((0, 1), ["ls"])])
+check("a redirection stays one token", shellcmd.shell_tokens("a 2>&1 &>b <<<c >|d"),
+      ["a", "2", ">&", "1", "&>", "b", "<<<", "c", ">|", "d"])
 # `{ ... }` runs in the CURRENT shell, so a `cd` inside one does move the
 # caller and must not be counted as nesting.
 check("brace grouping is not subshell nesting",

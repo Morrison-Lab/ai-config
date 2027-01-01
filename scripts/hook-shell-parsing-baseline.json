@@ -1,0 +1,21 @@
+{
+  "block-redo-denied-write-via-other-tool.py": 1,
+  "enforce-mwc-review-gate.py": 1,
+  "flag-config-deletion-without-ref-check.py": 1,
+  "flag-conflict-with-base.py": 1,
+  "flag-stale-branch-mutation.py": 1,
+  "grant-personal-permissions.py": 2,
+  "no-claim-over-other-dev.py": 1,
+  "no-pr-work-without-claim.py": 1,
+  "no-push-with-failing-notes-checks.py": 1,
+  "no-push-without-self-review.py": 2,
+  "no-unapproved-announcement.py": 1,
+  "no-unauthorized-merge.py": 4,
+  "no-underived-required-check.py": 1,
+  "no-unreviewed-pr.py": 1,
+  "no-waiver-without-live-probe.py": 1,
+  "remind-ums-on-trigger-events.py": 1,
+  "warn-duplicate-key-blind-verification.py": 1,
+  "warn-merge-without-fully-clean.py": 1,
+  "warn-permission-prefix-mismatch.py": 1
+}

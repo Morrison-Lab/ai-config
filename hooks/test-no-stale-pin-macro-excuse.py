@@ -5,6 +5,9 @@ import os
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import run_without  # noqa: E402
+
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-stale-pin-macro-excuse.py")
 POST = "mcp__hearthbot__post_message"
@@ -47,6 +50,14 @@ CASES = [
      {"text": f"Used {BS}tp{{X}} X since the lds macros submodule doesn't have {BS}ccprod yet."}, True, {}),
     ("an excuse split over two sentences denies", POST,
      {"text": f"Kept raw. The pin lacks {BS}ccprod."}, True, {}),
+    ("a gh pr title denies", "Bash",
+     {"command": f"gh pr create --body x --title {json.dumps(EXCUSE)}"}, True, {}),
+    ("commit message on stdin", "Bash",
+     {"command": "git commit -F - <<'EOF'\nit's fixed\n\nKeep the raw transpose: the latex-macros pin lacks the macro\nEOF"},
+     True, {}),
+    ("comment from a file on stdin", "Bash",
+     {"command": "gh api repos/o/r/issues/5/comments -F body=@- <<'EOF'\n"
+                 "I kept the raw transpose, since the latex-macros pin lacks the macro.\nEOF"}, True, {}),
     ("a commit -am denies", "Bash",
      {"command": "git commit -am 'Keep the raw transpose: the latex-macros pin lacks the macro'"}, True, {}),
     ("git -c then commit denies", "Bash",
@@ -86,7 +97,12 @@ def main():
     if p.returncode != 0 or p.stdout.strip():
         failed += 1
         print("FAIL: bad input must fail open")
-    total = len(CASES) + 1
+    p = run_without(HOOK, "shellcmd.py", {"tool_name": "Bash", "tool_input": {
+        "command": f"gh pr comment 5 --body {json.dumps(EXCUSE)}"}})
+    if p.returncode != 0 or p.stdout.strip() or "passed unchecked" not in p.stderr:
+        failed += 1
+        print(f"FAIL: no shellcmd.py must pass and say so: {p.stdout!r}, {p.stderr!r}")
+    total = len(CASES) + 2
     print(f"{total - failed}/{total} passed")
     return 1 if failed else 0
 

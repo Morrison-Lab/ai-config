@@ -49,11 +49,12 @@ class Fixture(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
-        for name in COPIED + ("scripts/lib/session_pause.py",):
+        for name in COPIED + ("scripts/lib/session_pause.py", "scripts/lib/hook_log.py"):
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / name, self.root / name)
         self.env = dict(os.environ, CLAUDE_PLUGIN_ROOT=str(self.root), AI_CONFIG_NO_LIVE_COPY="1",
-                        GITHUB_ACTIONS="")  # the fixture has no scripts/lib/ci_run.py
+                        GITHUB_ACTIONS="",  # the fixture has no scripts/lib/ci_run.py
+                        AI_CONFIG_HOOK_LOG=str(self.root / "log.jsonl"))
 
     def list(self, *hooks, matcher=None):
         """List HOOKS, as (code, extra entry keys) or code, under names a.py, b.py, ..."""
@@ -142,6 +143,25 @@ class Runner(Fixture):
         self.assertEqual(inner["permissionDecision"], "deny")
         self.assertEqual(inner["permissionDecisionReason"], f"first\n\n{SEVERAL}\n\nsecond")
         self.assertEqual(inner["additionalContext"], "a note")
+
+    def test_each_call_is_counted(self):
+        """Started in either way (ai-config#5307)."""
+        self.list(denies("no"), "import time\ntime.sleep(0.2)\n", says(additionalContext="a note"))
+        for source in (None, self.without_fork()):
+            self.run_all(source=source)
+            *_, line = (self.root / "log.jsonl").read_text(encoding="utf-8").splitlines()
+            line = json.loads(line)
+            self.assertEqual(line["said"], {"a.py": "deny", "c.py": "note"})
+            self.assertEqual(set(line["slow"]), {"a.py", "b.py", "c.py"})
+            self.assertGreaterEqual(line["slow"]["b.py"], 200)
+            self.assertGreaterEqual(line["ms"], line["slow"]["b.py"])
+
+    def test_a_count_that_cannot_be_kept_changes_no_answer(self):
+        self.list(denies("no"))
+        self.env["AI_CONFIG_HOOK_LOG"] = str(self.root)
+        answer, code, stderr = self.run_all()
+        self.assertEqual((answer["hookSpecificOutput"]["permissionDecision"], code), ("deny", 0))
+        self.assertIn("could not count this call", stderr)
 
     def test_an_allow_and_an_ask_reach_the_harness(self):
         allow = says(permissionDecision="allow", permissionDecisionReason="fine")

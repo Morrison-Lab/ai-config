@@ -183,6 +183,13 @@ _LIB = os.path.join(os.path.dirname(HERE), "scripts", "lib")
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+try:
     from sibling import load_sibling
 except ImportError as _exc:
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/sibling.py "
@@ -399,57 +406,49 @@ def _transcript_hex(transcript_path):
         return None
     resolved = _resolve_transcript_path(transcript_path)
     try:
-        with open(resolved, "r", encoding="utf-8", errors="replace") as fh:
-            for line in fh:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    rec = json.loads(line)
-                except Exception:
-                    continue
-                role = (rec.get("type") or rec.get("role") or "")
-                # In Claude Code transcripts, a tool result arrives as a `user`
-                # record whose message.content holds a block of type
-                # "tool_result", alongside `toolUseResult`. In Antigravity
-                # transcripts:
-                # - `USER_INPUT` holds user messages (strip any appended
-                #   `<SYSTEM_MESSAGE>` block before scanning user text).
-                # - `GENERIC` / `TOOL_RESPONSE` with status != "ERROR" holds
-                #   synchronous tool output (`status == "ERROR"` is skipped so
-                #   a pre-tool hook denial quoting an unmeasured SHA does not
-                #   launder it on retry).
-                # - Background task completions (`Task id "..." finished with
-                #   result:`) arrive inside `SYSTEM_MESSAGE`, `EPHEMERAL_MESSAGE`,
-                #   `GENERIC`, or `USER_INPUT`; only the task's result body is
-                #   scanned so `EPHEMERAL_MESSAGE` hook warnings (`Warning from
-                #   flag-unmeasured-digest.py: ...`) never launder the SHA they
-                #   just warned about.
-                if role == "user":
-                    for s in _iter_strings(rec.get("message", "")):
+        for rec in transcript_records(resolved):
+            role = (rec.get("type") or rec.get("role") or "")
+            # In Claude Code transcripts, a tool result arrives as a `user`
+            # record whose message.content holds a block of type
+            # "tool_result", alongside `toolUseResult`. In Antigravity
+            # transcripts:
+            # - `USER_INPUT` holds user messages (strip any appended
+            #   `<SYSTEM_MESSAGE>` block before scanning user text).
+            # - `GENERIC` / `TOOL_RESPONSE` with status != "ERROR" holds
+            #   synchronous tool output (`status == "ERROR"` is skipped so
+            #   a pre-tool hook denial quoting an unmeasured SHA does not
+            #   launder it on retry).
+            # - Background task completions (`Task id "..." finished with
+            #   result:`) arrive inside `SYSTEM_MESSAGE`, `EPHEMERAL_MESSAGE`,
+            #   `GENERIC`, or `USER_INPUT`; only the task's result body is
+            #   scanned so `EPHEMERAL_MESSAGE` hook warnings (`Warning from
+            #   flag-unmeasured-digest.py: ...`) never launder the SHA they
+            #   just warned about.
+            if role == "user":
+                for s in _iter_strings(rec.get("message", "")):
+                    seen |= hex_tokens_in(s)
+                for s in _iter_strings(rec.get("toolUseResult", "")):
+                    seen |= hex_tokens_in(s)
+                continue
+            content = rec.get("content")
+            if not isinstance(content, str):
+                continue
+            if role in ("GENERIC", "TOOL_RESPONSE") and rec.get("status") == "ERROR":
+                continue
+            primary = (content.split(AGY_SYS_MSG_SEP, 1)[0]
+                       if AGY_SYS_MSG_SEP in content else content)
+            if role == "USER_INPUT" and not primary.lstrip().startswith(
+                    "<SYSTEM_MESSAGE>"):
+                for s in _iter_strings(primary):
+                    seen |= hex_tokens_in(s)
+            elif role in ("GENERIC", "TOOL_RESPONSE"):
+                for s in _iter_strings(primary):
+                    seen |= hex_tokens_in(s)
+            if role in ("SYSTEM_MESSAGE", "EPHEMERAL_MESSAGE", "GENERIC",
+                        "TOOL_RESPONSE", "USER_INPUT") and 'Task id "' in content:
+                for m_bg in RX_AGY_BG_FINISHED.finditer(content):
+                    for s in _iter_strings(m_bg.group(1)):
                         seen |= hex_tokens_in(s)
-                    for s in _iter_strings(rec.get("toolUseResult", "")):
-                        seen |= hex_tokens_in(s)
-                    continue
-                content = rec.get("content")
-                if not isinstance(content, str):
-                    continue
-                if role in ("GENERIC", "TOOL_RESPONSE") and rec.get("status") == "ERROR":
-                    continue
-                primary = (content.split(AGY_SYS_MSG_SEP, 1)[0]
-                           if AGY_SYS_MSG_SEP in content else content)
-                if role == "USER_INPUT" and not primary.lstrip().startswith(
-                        "<SYSTEM_MESSAGE>"):
-                    for s in _iter_strings(primary):
-                        seen |= hex_tokens_in(s)
-                elif role in ("GENERIC", "TOOL_RESPONSE"):
-                    for s in _iter_strings(primary):
-                        seen |= hex_tokens_in(s)
-                if role in ("SYSTEM_MESSAGE", "EPHEMERAL_MESSAGE", "GENERIC",
-                            "TOOL_RESPONSE", "USER_INPUT") and 'Task id "' in content:
-                    for m_bg in RX_AGY_BG_FINISHED.finditer(content):
-                        for s in _iter_strings(m_bg.group(1)):
-                            seen |= hex_tokens_in(s)
     except Exception:
         return None
     return seen

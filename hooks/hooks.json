@@ -180,7 +180,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" record-project-calls.py",
             "timeout": 10,
             "script": "record-project-calls.py",
-            "why": "ai-config#6772: adds the finished call to that record, which no-unfetched-pr-state-claim.py and no-merge-list-without-conflict-check.py read where there is no transcript. Never blocks."
+            "why": "ai-config#6772: adds the finished call to that record, which the hooks that call evidence_path read where there is no transcript. Never blocks."
           }
         ]
       },

@@ -32,6 +32,13 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 _LIB = os.path.join(os.path.dirname(HERE), "scripts", "lib")
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 OVERRIDE = "ALLOW_CAI_REPLY_WITHOUT_ROUTING"
 POST = "mcp__hearthbot__post_message"
@@ -65,25 +72,20 @@ def post_text(block):
 def owed(path, human_text, typed_text):
     """True when the latest human message has `cai:` and no post since named the routing."""
     pending = False
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                m = json.loads(line)
-            except Exception:
-                continue
-            if not isinstance(m, dict) or m.get("isSidechain"):
-                continue
-            role = m.get("type") or m.get("role")
-            if role == "user":
-                text = human_text(m)
-                if text is not None and text.strip():
-                    pending = bool(CAI.search(typed_text(text)))
-            elif role == "assistant" and pending:
-                blocks = (m.get("message") or {}).get("content") or []
-                for b in blocks if isinstance(blocks, list) else []:
-                    text = post_text(b) if isinstance(b, dict) else None
-                    if text is not None and ROUTED.search(typed_text(text)):
-                        pending = False
+    for m in transcript_records(path):
+        if m.get("isSidechain"):
+            continue
+        role = m.get("type") or m.get("role")
+        if role == "user":
+            text = human_text(m)
+            if text is not None and text.strip():
+                pending = bool(CAI.search(typed_text(text)))
+        elif role == "assistant" and pending:
+            blocks = (m.get("message") or {}).get("content") or []
+            for b in blocks if isinstance(blocks, list) else []:
+                text = post_text(b) if isinstance(b, dict) else None
+                if text is not None and ROUTED.search(typed_text(text)):
+                    pending = False
     return pending
 
 

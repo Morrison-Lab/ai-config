@@ -402,6 +402,6 @@ On a guard for `gh` commands, two patterns for "is this `#` inside quotes?" and 
 Each then failed on the next command a reviewer tried ([ai-config#3816](https://github.com/Morrison-Lab/ai-config/issues/3816)).
 Splitting the command into words the way the shell does was what fixed it.
 
-- **Do:** when the answer depends on unbounded text to the left, read the text from left to right with the state you need, or use a parser that exists (`shlex`, `ast`, a YAML loader, `scripts/lib/shellcmd.py` here).
+- **Do:** when the answer depends on unbounded text to the left, read the text from left to right with the state you need, or use a parser that exists (`ast`, a YAML loader, `shlex`, or for a hook here `scripts/lib/shellcmd.py`).
 - **Do:** change the approach after the second pattern that fails this way.
 - **Don't:** take a longer pattern and a green suite as progress, since the suite holds only the shapes someone thought of.

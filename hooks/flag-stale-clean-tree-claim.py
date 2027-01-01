@@ -37,6 +37,13 @@ _AGENT_NOTICE_LIB = os.path.join(
 if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
@@ -157,66 +164,58 @@ def scan_transcript(path: str):
     last_path_write_cmd = ""
     last_status_read_idx = -1
     text = ""
-    i = 0
 
     if not path or not os.path.exists(path):
         return last_path_write_idx, last_path_write_cmd, last_status_read_idx, text
 
-    with open(path, "r", encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            i += 1
-            try:
-                m = json.loads(line)
-            except Exception:
-                continue
+    for i, m in enumerate(transcript_records(path), 1):
+        role = m.get("type") or m.get("role")
+        blocks = (m.get("message") or {}).get("content")
+        if blocks is None:
+            blocks = m.get("content") or []
 
-            role = m.get("type") or m.get("role")
-            blocks = (m.get("message") or {}).get("content")
-            if blocks is None:
-                blocks = m.get("content") or []
+        # Antigravity tool calls
+        if m.get("type") in {"PLANNER_RESPONSE", "GENERIC"} or m.get("source") == "MODEL" or "tool_calls" in m:
+            for tc in m.get("tool_calls") or []:
+                if isinstance(tc, dict):
+                    args = tc.get("args") or tc.get("input") or (tc.get("function") or {}).get("arguments") or {}
+                    cmd = str(args.get("CommandLine") or args.get("command") or args.get("cmd") or args.get("script") or "")
+                    if is_path_writing_git_cmd(cmd):
+                        last_path_write_idx = i
+                        last_path_write_cmd = cmd
+                    if RX_STATUS_QUERY.search(cmd):
+                        last_status_read_idx = i
 
-            # Antigravity tool calls
-            if m.get("type") in {"PLANNER_RESPONSE", "GENERIC"} or m.get("source") == "MODEL" or "tool_calls" in m:
-                for tc in m.get("tool_calls") or []:
-                    if isinstance(tc, dict):
-                        args = tc.get("args") or tc.get("input") or (tc.get("function") or {}).get("arguments") or {}
-                        cmd = str(args.get("CommandLine") or args.get("command") or args.get("cmd") or args.get("script") or "")
-                        if is_path_writing_git_cmd(cmd):
-                            last_path_write_idx = i
-                            last_path_write_cmd = cmd
-                        if RX_STATUS_QUERY.search(cmd):
-                            last_status_read_idx = i
+        # Antigravity text content
+        if m.get("type") == "PLANNER_RESPONSE":
+            raw_content = m.get("content")
+            if isinstance(raw_content, str) and raw_content.strip():
+                text = raw_content
 
-            # Antigravity text content
-            if m.get("type") == "PLANNER_RESPONSE":
-                raw_content = m.get("content")
-                if isinstance(raw_content, str) and raw_content.strip():
-                    text = raw_content
-
-            # Claude Code blocks
-            if isinstance(blocks, list):
-                for b in blocks:
-                    if not isinstance(b, dict):
-                        continue
-                    if b.get("type") == "tool_use":
-                        inp = b.get("input") or {}
-                        cmd = str(inp.get("command") or inp.get("CommandLine") or inp.get("cmd") or inp.get("script") or "")
-                        if is_path_writing_git_cmd(cmd):
-                            last_path_write_idx = i
-                            last_path_write_cmd = cmd
-                        if RX_STATUS_QUERY.search(cmd):
-                            last_status_read_idx = i
-                        # A Projects thread replies through post_message, not a
-                        # text block (ai-config#5050, #5075).
-                        posted = inp.get("text")
-                        if (re.search(r"(^|__)(reply|post_message|update_message)$", str(b.get("name") or ""), re.I)
-                                and isinstance(posted, str) and posted.strip()):
-                            text = posted
-                    elif b.get("type") == "text" and role == "assistant":
-                        if b.get("text", "").strip():
-                            text = b["text"]
-            elif isinstance(blocks, str) and role == "assistant" and blocks.strip():
-                text = blocks
+        # Claude Code blocks
+        if isinstance(blocks, list):
+            for b in blocks:
+                if not isinstance(b, dict):
+                    continue
+                if b.get("type") == "tool_use":
+                    inp = b.get("input") or {}
+                    cmd = str(inp.get("command") or inp.get("CommandLine") or inp.get("cmd") or inp.get("script") or "")
+                    if is_path_writing_git_cmd(cmd):
+                        last_path_write_idx = i
+                        last_path_write_cmd = cmd
+                    if RX_STATUS_QUERY.search(cmd):
+                        last_status_read_idx = i
+                    # A Projects thread replies through post_message, not a
+                    # text block (ai-config#5050, #5075).
+                    posted = inp.get("text")
+                    if (re.search(r"(^|__)(reply|post_message|update_message)$", str(b.get("name") or ""), re.I)
+                            and isinstance(posted, str) and posted.strip()):
+                        text = posted
+                elif b.get("type") == "text" and role == "assistant":
+                    if b.get("text", "").strip():
+                        text = b["text"]
+        elif isinstance(blocks, str) and role == "assistant" and blocks.strip():
+            text = blocks
 
     return last_path_write_idx, last_path_write_cmd, last_status_read_idx, text
 

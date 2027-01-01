@@ -766,6 +766,9 @@ commands (to attribute an exit status, to find a trailing `echo`, to scope a
 matcher), `shlex` gets two things wrong that both fail silently by merging
 commands that should stay separate.
 
+A hook here calls `scripts/lib/shellcmd.py` instead, which handles the first two cases below, and `scripts/check-hook-shell-parsing.py` fails a new hook that calls `shlex` itself ([#5307](https://github.com/Morrison-Lab/ai-config/issues/5307)).
+They matter when you change that module, or write a guard in another repository.
+
 **`shlex` treats a newline as ordinary whitespace and drops it.**
 An unquoted newline is not emitted as a token, so two commands written on two
 lines merge into one:

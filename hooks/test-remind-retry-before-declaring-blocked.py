@@ -38,6 +38,8 @@ import tempfile
 if len(sys.argv) < 2:
     sys.exit(f"Usage: python3 {sys.argv[0]} <path-to-hook>")
 HOOK = sys.argv[1]
+os.environ["PYTHONPATH"] = os.path.join(  # a copy of the hook runs outside the repo
+    os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
 
 if not os.path.isfile(HOOK):
     sys.exit(

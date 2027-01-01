@@ -35,9 +35,6 @@ Deliberate limits:
   - A `gh api` create sent with `--input FILE` or through `gh api graphql`
     is not seen, and a relative `body=@path` is read against the hook's
     working directory, not the shell's after a `cd`.
-  - Two `gh api` calls on separate lines of one command are read as one,
-    since shlex drops the newline, so the later call's body is read as the
-    PR's; a body sent from a heredoc (`-F body=@-`) is read as empty.
   - A body that says "sweep" only after a negation ("not a sweep", "no
     sweep") does not count; the title and labels are read as before.
   - Fails open on any parse trouble.
@@ -45,21 +42,24 @@ Deliberate limits:
 import json
 import os
 import re
-import shlex
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from instance_breadth import EVERY_INSTANCE  # noqa: E402
 from notes_repos import NOTES_REPOS  # noqa: E402
 
+try:
+    from shellcmd import commands_with_heredocs, words_from
+except Exception as _exc:
+    print(f"warn-sweep-pr-without-ask: shell commands go unchecked, since "
+          f"scripts/lib/shellcmd.py cannot load ({_exc})", file=sys.stderr)
+    commands_with_heredocs = None
+
 SWEEP = re.compile(r"\bsweep(?:s|ing|ed)?\b", re.I)
 AUTHORIZED = re.compile(r"\bSweep authorized:\s*\S.{8,}", re.I)
-CREATE = re.compile(r"\bgh\s+pr\s+create\b")
-API_PULLS = re.compile(r"\bgh\s+api\b[^\n|;&]*?\brepos/[^/\s]+/[^/\s]+/pulls(?:[\s'\"]|$)")
 PULLS_PATH = re.compile(r"^(?:https://api\.github\.com)?/?repos/[^/\s]+/[^/\s]+/pulls$")
 NEGATED_BEFORE = re.compile(r"\b(?:not|no|never|isn'?t|without)\s+(?:an?\s+)?$", re.I)
 REPO_ARG = re.compile(r"\brepos/[^/\s]+/([\w.-]+)/pulls\b|(?:\s-R|--repo)[ =]?['\"]?[^/\s]+/([\w.-]+)")
-OPERATORS = ("&&", "||", ";", "|")
 
 NOTE = (
     "This PR reads as a sweep (the word itself, or a title about every instance or page), and nothing in it cites an explicit "
@@ -81,31 +81,24 @@ def read_file(path):
         return ""
 
 
-def pr_create_words(words):
-    """The words of the `gh pr create` invocation: after `create`, up to the next operator word.
-
-    Cut on tokens, not on the raw text, so a newline or `;` inside a quoted
-    body (a heredoc) does not truncate the command.
-    """
-    for i in range(len(words) - 2):
-        if words[i:i + 3] == ["gh", "pr", "create"]:
-            rest = words[i + 3:]
-            for j, w in enumerate(rest):
-                if w in ("&&", "||", ";", "|"):
-                    return rest[:j]
-            return rest
-    return words
+def gh_calls(command):
+    """`(words, heredocs)` of each `gh` command, its words from `gh` on."""
+    if commands_with_heredocs is None:
+        return
+    commands = commands_with_heredocs(command, lift=True)
+    if commands is None:  # a quote stays open: read the line as plain words
+        commands = [(command.split(), [])]
+    for argv, heredocs in commands:
+        words = words_from(argv, "gh")
+        if words:
+            yield words, heredocs
 
 
 def bash_fields(command):
     """Return (title, labels, body-ish text) of a `gh pr create` command, or None."""
-    if not CREATE.search(command):
+    words = next((words for words, _ in gh_calls(command) if words[1:3] == ["pr", "create"]), None)
+    if words is None:
         return None
-    try:
-        words = shlex.split(command, comments=False)
-    except ValueError:
-        words = command.split()
-    words = pr_create_words(words)
     title, labels, text = "", [], command
     for i, w in enumerate(words):
         nxt = words[i + 1] if i + 1 < len(words) else ""
@@ -128,27 +121,6 @@ def bash_fields(command):
     return title, labels, text
 
 
-def api_pulls_words(words):
-    """The words of the `gh api` call whose path is `repos/O/R/pulls`, cut at operators, or None.
-
-    The call may follow a prefix in its segment (`GH_REPO=O/R gh api ...`,
-    `timeout 30 gh api ...`); the words from `gh api` on are returned.
-    """
-    segment = []
-    for w in list(words) + [";"]:
-        if w not in OPERATORS:
-            segment.append(w)
-            continue
-        for i in range(len(segment) - 1):
-            if segment[i:i + 2] == ["gh", "api"]:
-                call = segment[i:]
-                if any(PULLS_PATH.match(x) for x in call):
-                    return call
-                break
-        segment = []
-    return None
-
-
 def field_pairs(words):
     """(flag, "key=value") for each -f/-F/--field/--raw-field, in either spelling."""
     for i, w in enumerate(words):
@@ -162,17 +134,14 @@ def field_pairs(words):
 def api_fields(command):
     """Return (title, body) of a `gh api .../pulls` create command, or None.
 
-    Only the words of that one `gh api` call are read, so a chained second
-    call neither supplies its body nor hides the create with its `-X`.
-    A `-F body=@path` field is read from the file, as gh does.
+    The create is the first call to a `repos/O/R/pulls` path, so a call after it
+    neither supplies its body nor hides it with its `-X`.
+    A `-F body=@path` field is read from the file, as gh does, and a heredoc of
+    the call counts as its body, as in `-f body="$(cat <<EOF ...)"`.
     """
-    if not API_PULLS.search(command):
-        return None
-    try:
-        words = shlex.split(command, comments=False)
-    except ValueError:
-        words = command.split()
-    words = api_pulls_words(words)
+    words, heredocs = next((call for call in gh_calls(command)
+                            if call[0][1:2] == ["api"] and any(map(PULLS_PATH.match, call[0]))),
+                           (None, None))
     if words is None:
         return None
     if any(w in ("-X", "--method") and i + 1 < len(words) and words[i + 1].upper() != "POST"
@@ -191,7 +160,7 @@ def api_fields(command):
             body = value
     if not title:
         return None
-    return title, body
+    return title, "\n".join([body, *heredocs])
 
 
 def says_sweep(text):

@@ -854,7 +854,8 @@ except Exception:
 
 
 def _load_shellcmd():
-    """`scripts/lib/shellcmd.py`'s `native_path` and `resolve_cd_target`.
+    """`scripts/lib/shellcmd.py`'s `native_path`, `resolve_cd_target`, `live_text`
+    and `tokens_of`.
 
     The Bash tool on Windows is Git Bash, so a `-C` or `cd` target arrives as
     `/c/Users/...`, which native `git.exe` cannot open ("cannot change to
@@ -871,13 +872,14 @@ def _load_shellcmd():
     try:
         if lib_dir not in sys.path:
             sys.path.insert(0, lib_dir)
-        from shellcmd import native_path, resolve_cd_target
-        return native_path, resolve_cd_target
+        from shellcmd import live_text, native_path, resolve_cd_target, tokens_of
+        return native_path, resolve_cd_target, live_text, tokens_of
     except Exception:
-        return (lambda path, is_windows=None: path), (lambda rest, cur_dir: None)
+        return ((lambda path, is_windows=None: path), (lambda rest, cur_dir: None),
+                (lambda command, lift=False: command), (lambda text: None))
 
 
-_native_path, _resolve_cd_target = _load_shellcmd()
+_native_path, _resolve_cd_target, _live_text, _tokens_of = _load_shellcmd()
 
 
 ENV_ASSIGNMENT = re.compile(r"\A[A-Za-z_][A-Za-z0-9_]*=")
@@ -1089,15 +1091,55 @@ def _blank_shell_redirections(command: str) -> str:
     return "".join(chars)
 
 
-def _hints_by_position(command: str) -> list[str | None]:
+class _Unplaced:
+    """The type of REDIRECTED; hooks print the marker when they skip a push."""
+
+    def __repr__(self):
+        return "<a directory the command does not spell out>"
+
+
+# The directory of a push this guard cannot place. Distinct from None, which
+# means "the hook's own cwd" and is a real answer.
+REDIRECTED = _Unplaced()
+
+# A `cd` to the top of the checkout the shell is already in, which changes no
+# answer about that checkout, so it is read as `cd .`.
+CD_TO_TOPLEVEL = re.compile(
+    r"""\bcd\s+("?)
+        (?:\$\(git\ rev-parse\ --show-toplevel(?:\ 2>/dev/null)?\s*\)
+          |`git\ rev-parse\ --show-toplevel(?:\ 2>/dev/null)?\s*`)
+        \1(?=[\s;&|)]|\Z)""",
+    re.VERBOSE)
+
+
+def _move_hint(rest: list[str], hint):
+    """The hint after the `cd`, `pushd` or `popd` argv `rest`.
+
+    `hint` and the result are a directory, None for the hook's own cwd, or
+    REDIRECTED for a directory that cannot be read off the command, such as
+    `cd "$DIR"` or `cd -`. Answering None there judged a push from another
+    checkout by the session's own (ai-config#5340).
+    """
+    # "." stands for the hook's own cwd, because `_resolve_cd_target` returns
+    # None for a target it cannot read.
+    target = _resolve_cd_target(rest, "." if hint in (None, REDIRECTED) else hint)
+    if target is None or (hint is REDIRECTED and not os.path.isabs(target)):
+        return REDIRECTED
+    return None if target == "." else target
+
+
+def _hints_by_position(command: str) -> list:
     """One directory hint per push, in order, or [] when structure is unclear.
 
     A hint is the directory of the last `cd`/`pushd` at or above the push's own
-    paren depth. Entering a subshell inherits the enclosing hint; leaving it
-    discards whatever was set inside.
+    paren depth, in the three forms `_move_hint` returns. Entering a subshell
+    inherits the enclosing hint; leaving it discards whatever was set inside.
+    `command` is `_live_text` output, which has no heredoc bodies or comments,
+    so a `cd` in a script or message written by the command is not a move.
     """
-    hints: list[str | None] = []
-    stack: list[str | None] = [None]
+    command = CD_TO_TOPLEVEL.sub("cd .", command)
+    hints: list = []
+    stack: list = [None]
     for depth, text in _depth_segments(command):
         while len(stack) <= depth:
             stack.append(stack[-1])
@@ -1115,7 +1157,7 @@ def _hints_by_position(command: str) -> list[str | None]:
         # so it is reachable by ordinary use rather than only adversarially.
         _, rest = _strip_env(argv)
         if rest and rest[0] in ("cd", "pushd", "popd"):
-            stack[depth] = _resolve_cd_target(rest, stack[depth])
+            stack[depth] = _move_hint(rest, stack[depth])
             continue
         if rest and _SIBLING and _SIBLING._argv_push(rest):
             hints.append(stack[depth])
@@ -1127,9 +1169,6 @@ def _hints_by_position(command: str) -> list[str | None]:
 # precedence, so the guard refuses instead -- see `iter_pushes`.
 REPO_REDIRECT_OPTS = {"--git-dir", "--work-tree", "--namespace"}
 REDIRECTS_REPO = re.compile(r"\A(?:GIT_DIR|GIT_WORK_TREE|GIT_NAMESPACE)=")
-
-# Distinct from None, which means "the hook's own cwd" and is a real answer.
-REDIRECTED = object()
 
 # A git alias whose expansion this guard could not read. The alias may well
 # push, so `main` refuses rather than guessing (ai-config#1993). The sentinel,
@@ -1290,10 +1329,13 @@ def iter_pushes(command: str, resolve_aliases: bool = False):
     The sibling stays authoritative on WHETHER a command is a push. The
     positional hint list is used only when it agrees with the sibling on how
     many pushes there are; disagreement means this module's structural read and
-    the sibling's parse have diverged, and a wrong directory is worse than none.
+    the sibling's parse have diverged, and a wrong directory is worse than none,
+    so a command that also moves the shell then yields REDIRECTED.
 
     `directory` is the sentinel REDIRECTED when the command points git at a
-    repository this scan will not resolve. `--git-dir`/`--work-tree`, and their
+    repository this scan will not resolve, or when a `cd`/`pushd`/`popd` before
+    the push goes somewhere the command does not spell out (`cd "$DIR"`) and
+    the push has no absolute `-C` of its own. `--git-dir`/`--work-tree`, and their
     `GIT_DIR`/`GIT_WORK_TREE` environment forms, all send the push to another
     repository while leaving nothing for a `-C` scan to find, so the guard
     resolved HEAD in its OWN cwd and graded the wrong repo. Measured against
@@ -1312,7 +1354,11 @@ def iter_pushes(command: str, resolve_aliases: bool = False):
     the first one is not the answer when several appear (ai-config#1977).
 
     Windows drive paths are rewritten to forward slashes before either parser
-    runs, so `_simple_commands` and `_hints_by_position` see the same command.
+    runs, so the command split and `_hints_by_position` see the same command.
+
+    A push inside `"$(...)"` or backticks counts too (ai-config#7972): `_live_text`
+    writes it as a subshell before the command that holds it, and both
+    parsers read that text.
     """
     if _SIBLING is None:
         return
@@ -1323,14 +1369,14 @@ def iter_pushes(command: str, resolve_aliases: bool = False):
     # plus CRLF plus `push origin main` yielded zero pushes after posixize
     # and one push (mangled directory, fail-closed) without it. `\r` is also
     # excluded from the path class so a stray CR cannot extend the match even
-    # if this join were skipped. The sibling's `_simple_commands` runs the
-    # identical `re.sub` again on its own copy of the command; that second
+    # if this join were skipped. `_live_text` joins lines too; that second
     # pass is a no-op once this one has already run, not a second parser to
     # keep in sync, so there is nothing left here for a future change to miss.
     command = re.sub(r"\\\r?\n", " ", command)
     command = _posixize_windows_paths(command)
-    command = _blank_shell_redirections(command)
-    cmds = _SIBLING._simple_commands(command)
+    command = _blank_shell_redirections(_live_text(command, lift=True))
+    # A command that does not parse has no pushes here, as with `_simple_commands`.
+    cmds = [argv for _ops, argv in _SIBLING.split_tokens(_tokens_of(command) or [])]
     if not cmds:
         return
     pushes = []
@@ -1376,13 +1422,16 @@ def iter_pushes(command: str, resolve_aliases: bool = False):
 
     hints = _hints_by_position(command)
     if len(hints) != len(pushes):
-        hints = [None] * len(pushes)
+        moves = any(rest and rest[0] in ("cd", "pushd", "popd")
+                    for _, rest in map(_strip_env, cmds))
+        hints = [REDIRECTED if moves else None] * len(pushes)
     for (env, rest, directory), hint in zip(pushes, hints):
         effective_dir = directory
         if effective_dir is REDIRECTED or effective_dir is UNRESOLVED_ALIAS:
             yield env, rest, effective_dir
             continue
-        if effective_dir is None:
+        if effective_dir is None or (
+                hint is REDIRECTED and not os.path.isabs(effective_dir)):
             effective_dir = hint
         elif hint is not None and not os.path.isabs(effective_dir):
             # When -C is relative and an in-command cd/pushd established a working
@@ -3579,6 +3628,7 @@ def main() -> int:
             if directory is REDIRECTED:
                 deny("this push points git at another repository "
                      "(`--git-dir`/`--work-tree`/`GIT_DIR`/`GIT_WORK_TREE`), "
+                     "or follows a `cd` whose target the command does not spell out, "
                      "so a verdict naming a commit in this one cannot cover it")
                 return 0
             if push_is_exempt(directory, argv, env, cmd):

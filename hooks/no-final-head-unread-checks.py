@@ -34,7 +34,6 @@ ALLOW_FINAL_HEAD=1 overrides. Fails open on any parse trouble.
 import json
 import os
 import re
-import shlex
 import sys
 
 _LIB = os.path.join(
@@ -43,10 +42,17 @@ _LIB = os.path.join(
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
-    from tool_names import standard_lines  # ai-config#7004
-except ImportError as _exc:  # broken install: miss a renamed server's calls only
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+try:
+    from shellcmd import commands_run
+except Exception as _exc:  # broken install: say so; naming the checker then counts as a run
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/shellcmd.py ({_exc})", file=sys.stderr)
+    commands_run = None
 
 REPORT_TOOL = re.compile(
     r"^mcp__hearthbot__(?:post_message|message_coordinator|message_thread|edit_message)$"
@@ -90,7 +96,7 @@ def _is_user_turn(entry):
 def _program(words):
     """The program WORDS runs, past shell keywords, `timeout` and the Python running it."""
     while words:
-        word = words.pop(0).lstrip("({")
+        word = words.pop(0).lstrip("{")
         if not word or word in LEADERS or ASSIGNMENT.match(word):
             continue
         if word == "timeout":
@@ -108,15 +114,11 @@ def _program(words):
 
 
 def _runs_checker(command):
-    """True when a part of COMMAND runs the checker, not when it only names the file."""
-    for part in re.split(r"[;&|\n]", command):
-        try:
-            words = shlex.split(part)
-        except ValueError:  # a quote split across parts
-            continue
-        if _program(words) in ("check-pr-fully-clean.py", "check-pr-fully-clean"):
-            return True
-    return False
+    """True when COMMAND runs the checker, not when it only names the file."""
+    if commands_run is None:
+        return "check-pr-fully-clean" in command
+    return any(_program(words) in ("check-pr-fully-clean.py", "check-pr-fully-clean")
+               for words in commands_run(command))
 
 
 def _is_check_runs_read(block):
@@ -175,35 +177,28 @@ def reads_this_turn(path):
     """
     pending = {}
     checks = merge = False
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in standard_lines(fh):
-            try:
-                entry = json.loads(line)
-            except ValueError:
+    for entry in transcript_records(path):
+        if _is_user_turn(entry):
+            checks = merge = False
+            pending = {}
+            continue
+        blocks = (entry.get("message") or {}).get("content") or entry.get("content")
+        for block in blocks if isinstance(blocks, list) else []:
+            if not isinstance(block, dict):
                 continue
-            if not isinstance(entry, dict):
-                continue
-            if _is_user_turn(entry):
-                checks = merge = False
-                pending = {}
-                continue
-            blocks = (entry.get("message") or {}).get("content") or entry.get("content")
-            for block in blocks if isinstance(blocks, list) else []:
-                if not isinstance(block, dict):
+            if block.get("type") == "tool_use":
+                reads = (_is_check_runs_read(block), _merge_state_read(block))
+                if reads != (False, False):
+                    pending[block.get("id")] = reads
+            elif block.get("type") == "tool_result" and block.get("tool_use_id") in pending:
+                is_checks, is_merge = pending.pop(block.get("tool_use_id"))
+                result = _result_text(block)
+                if block.get("is_error") or FAILED_RESULT.search(result):
                     continue
-                if block.get("type") == "tool_use":
-                    reads = (_is_check_runs_read(block), _merge_state_read(block))
-                    if reads != (False, False):
-                        pending[block.get("id")] = reads
-                elif block.get("type") == "tool_result" and block.get("tool_use_id") in pending:
-                    is_checks, is_merge = pending.pop(block.get("tool_use_id"))
-                    result = _result_text(block)
-                    if block.get("is_error") or FAILED_RESULT.search(result):
-                        continue
-                    if is_merge is None:
-                        is_merge = bool(MERGE_STATE.search(result))
-                    checks = checks or is_checks
-                    merge = merge or is_merge
+                if is_merge is None:
+                    is_merge = bool(MERGE_STATE.search(result))
+                checks = checks or is_checks
+                merge = merge or is_merge
     return checks, merge
 
 

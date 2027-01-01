@@ -85,6 +85,15 @@ _LIB = os.path.join(os.path.dirname(HERE), "scripts", "lib")
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: no record is read
+    print(f"remind-learn-from-review: cannot load scripts/lib/transcript.py ({_exc}); "
+          "no transcript is read", file=sys.stderr)
+
+    def transcript_records(path):
+        return ()
+
 # The shared sibling loader (ai-config#2018). A broken install that lacks it
 # loads no sibling, and the hook runs without it; say so on stderr.
 try:
@@ -206,15 +215,6 @@ NOT_ENCODABLE = re.compile(
 )
 
 
-def records(path):
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                yield json.loads(line)
-            except Exception:
-                continue
-
-
 def scan(path):
     """Return (accept_text, accept_at, discharge_at).
 
@@ -225,7 +225,7 @@ def scan(path):
     accept_txt, accept_at, discharge_at = None, -1, -1
     last_review_at = -10 ** 9  # far in the past, so nothing is "near" it yet
 
-    for i, m in enumerate(records(path)):
+    for i, m in enumerate(transcript_records(path)):
         # A subagent's own turns are not my outgoing message; skip them the way
         # the sibling does.
         if m.get("isSidechain"):

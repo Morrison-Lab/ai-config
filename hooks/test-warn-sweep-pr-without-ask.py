@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
-from shell_fixtures import sh_path  # noqa: E402
+from shell_fixtures import run_without, sh_path  # noqa: E402
 
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "warn-sweep-pr-without-ask.py")
@@ -91,6 +91,18 @@ CASES = [
     ("mcp: the same title", {"tool_name": "mcp__github__create_pull_request", "tool_input": {
         "owner": "O", "repo": "lds", "title": "Fix all remaining instances of the hat", "body": "x"}}, True),
     ("mcp: sweep in the body only", mcp("Replace bare mid", "Mechanical sweep of bare mid"), True),
+    ("gh api: sweep in a heredoc body", bash(
+        "gh api repos/o/r/pulls -f title=Replace -F body=@- <<'EOF'\nit's a mechanical sweep\nEOF"), True),
+    ("gh api: sweep in a substituted heredoc body", bash(
+        "gh api repos/o/r/pulls -f title=Replace -f body=\"$(cat <<'EOF'\nit's a mechanical sweep\nEOF\n)\""), True),
+    ("gh api: a create that is captured", bash(
+        "n=\"$(gh api repos/o/r/pulls -f title='Sweep lds' -f body=x --jq .number)\""), True),
+    ("gh api: a comment on the next line is not the body", bash(
+        "gh api repos/o/r/pulls -f title=Fix -f body=x\n"
+        "gh api repos/o/r/issues/5/comments -f body='a sweep'"), False),
+    ("gh pr create behind a wrapper", bash("xargs gh pr create --title 'Sweep lds'"), True),
+    ("gh pr create that a comment quotes", bash(
+        "gh pr comment 5 --body 'use gh pr create --title sweep'"), False),
     ("gh api: an explicit -X POST is a create", bash(
         "gh api -X POST repos/O/R/pulls -f title='Fix def' -f head=b -f base=main "
         "-f body='Mechanical sweep'"), True),
@@ -142,6 +154,12 @@ def main():
     ok = p.returncode == 0 and not p.stdout.strip()
     print(("ok  " if ok else "FAIL"), "bad stdin fails open")
     bad += not ok
+    for name, payload, warns in (("Bash", bash("gh pr create --title 'Sweep lds'"), False),
+                                 ("MCP", mcp("Sweep lds"), True)):
+        p = run_without(HOOK, "shellcmd.py", payload)
+        ok = p.returncode == 0 and "cannot load" in p.stderr and bool(p.stdout.strip()) == warns
+        print(("ok  " if ok else "FAIL"), f"no shellcmd.py: {name}")
+        bad += not ok
     return 1 if bad else 0
 
 

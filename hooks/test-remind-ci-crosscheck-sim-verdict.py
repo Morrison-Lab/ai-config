@@ -76,6 +76,7 @@ QUOTED_CI = bash(
 )
 
 REMIND = [
+    ([None, LOCAL, CLAIM], "a null record does not silence the rest of the transcript"),
     ([LOCAL, CLAIM], "dump-state then a worst= figure, no CI read"),
     ([ANALYZE, CLAIM], "analyze_transcript then a worst= figure"),
     ([bash("GODOT_BIN=godot website/tools/dump-demo-states.sh /tmp/tx"),

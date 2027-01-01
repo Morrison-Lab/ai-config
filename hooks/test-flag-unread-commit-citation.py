@@ -21,6 +21,9 @@ import sys
 import tempfile
 
 HOOK = sys.argv[1]
+# Run from a project thread, the suite must not read that thread's own state.
+os.environ.pop("CLAUDE_CODE_PROJECTS_SESSION", None)
+os.environ.pop("CLAUDE_CODE_ENTRYPOINT", None)
 
 MARKER = "_Posted by Claude Code (AI agent) --- not written by a human._"
 
@@ -30,7 +33,8 @@ CITED_BOTH = (
     "`2d37c48` added `pkg::fn()` support and `08f5a73` narrowed it after a "
     "hand-traced case."
 )
-CITED_ONE = "Fixed by `2d37c48a1b2c3d4e5f6789012345678901234ab` per the diff."
+FULL = "2d37c48a1b2c3d4e5f6789012345678901234ab"
+CITED_ONE = f"Fixed by `{FULL}` per the diff."
 
 
 def bash(command):
@@ -329,6 +333,18 @@ CASES = [
       "tool_input": {"Path": "memory/rampp-cases.md", "Replacement": CITED_BOTH}},
      True,
      "#4797: Antigravity USER_INPUT advances turn_start so prior-turn git show does not discharge"),
+    # --- ai-config#7993 ---------------------------------------------------------
+    ([PROMPT], bash(f'gh pr comment 9 --body "Annotation dispositions for head {FULL}:"'), False,
+     "the annotation note names its head and claims nothing about it"),
+    ([PROMPT], bash(f'gh pr comment 9 --body "Annotation dispositions for head {FULL}: it deletes the guard."'),
+     True, "a claim on the same line as the note's head is still judged"),
+    *(([PROMPT, tool_use("Bash", command=f"git -C /tmp/x {verb} {FULL}")],
+       bash(f'gh pr comment 9 --body "{CITED_ONE}"'), want, f"git -C <dir> {verb}")
+      for verb, want in (("show", False), ("diff", False), ("cat-file -p", False),
+                         ("log -p -1", False), ("log --oneline", True))),
+    *(([PROMPT, tool_use("Bash", command=f"git -C {folder} show {FULL}")],
+       bash(f'gh pr comment 9 --body "{CITED_ONE}"'), False, f"git -C {folder} show")
+      for folder in ('"/a b/r"', "'/a b'", '"$HOME"/r', '~/"My Repos"/x', r"/a\ b")),
 ]
 
 
@@ -428,6 +444,28 @@ def check_unreadable_sentinel_distinguishes_calls():
     return 0 if ok else 1
 
 
+def check_project_thread():
+    """A project thread has no transcript: reads come from its call record."""
+    results = []
+    for events, agent, want in (([PROMPT, ONELINE], {}, True), ([PROMPT, *SHOW_BOTH], {}, False),
+                                (None, {}, False), ([PROMPT, ONELINE], {"agent_id": "a1"}, False)):
+        with tempfile.TemporaryDirectory() as folder:
+            if events:
+                os.rename(write_transcript(events), os.path.join(folder, "s1.jsonl"))
+            env = dict(os.environ, TMPDIR=folder, AI_CONFIG_LEDGER_DIR=folder,
+                       CLAUDE_CODE_PROJECTS_SESSION="1")
+            env.pop("ANTIGRAVITY_AGENT", None)
+            payload = dict(bash(f'gh issue comment 96 --body "{CITED_BOTH}"'), session_id="s1",
+                           **agent, transcript_path=os.path.join(folder, "none.jsonl"), cwd=os.getcwd())
+            out = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
+                                 capture_output=True, encoding="utf-8", env=env)
+            results.append(("systemMessage" in out.stdout) == want and not out.stderr)
+    ok = all(results)
+    print(f"{'ok  ' if ok else 'FAIL'}  a project thread is judged by its call record, "
+          f"and not at all without one or in a subagent {results}")
+    return 0 if ok else 1
+
+
 def check_malformed_stdin():
     r = subprocess.run([sys.executable, HOOK], input="not json",
                        capture_output=True, text=True)
@@ -454,6 +492,7 @@ def main():
     failures += check_dry_run()
     failures += check_sentinel()
     failures += check_unreadable_sentinel_distinguishes_calls()
+    failures += check_project_thread()
     failures += check_malformed_stdin()
     case_failures = 0
     for events, payload, want, label in CASES:

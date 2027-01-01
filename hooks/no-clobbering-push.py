@@ -285,9 +285,12 @@ simple command refused a wrapped push with no way to comply
 (ai-config#1973 review). An `export ALLOW_FORCE_PUSH=1` in an EARLIER simple
 command is honoured too, since an export really does reach every later command
 in the same shell; one written after the push is not, since bash has not run
-it yet. Deny deliberately does NOT look at `--force-with-lease`, for the
-reason given above: `--force` disables the lease check, so the pair is a plain
-force push.
+it yet. Nor is one in a `{ ... }` group, or one joined to what follows by `&&`
+or `||` with a `&` anywhere later, since bash may run either in the background
+(ai-config#7989). Nor is one with an unquoted `$(...)` or array among its own
+words. Deny deliberately does NOT look at `--force-with-lease`, for the reason
+given above: `--force` disables the lease check, so the pair is a plain force
+push.
 
   M5  a command line nested in a shell's `-c` argument is matched too, via
       `scripts/lib/shellcmd.py`'s `shell_c_expansions`, and `env -S`'s single
@@ -357,6 +360,12 @@ LEAD_WORDS = {"then", "do", "else", "elif", "!", "time", "sudo", "command",
 # shares an argv with the keyword and is declined separately in `evaluate`.
 BLOCK_OPEN = {"if", "while", "until", "for", "select", "case"}
 BLOCK_CLOSE = {"fi", "done", "esac"}
+# Words that can stand before a block's opening word: `coproc if`, `time -p if`,
+# `function f if` (ai-config#7995).
+BEFORE_BLOCK = {"coproc", "function", "time"}
+# The wrappers that run a shell builtin in the current shell. `time` does so only
+# as the first word, where it is a keyword.
+RUNS_BUILTINS = {"builtin", "command"}
 
 # The operator BEFORE a `cd` that means the pushing shell may never take its
 # effect: `||` runs its right side only when the left one failed, and `|` makes
@@ -367,6 +376,9 @@ BRANCH_SEPS = {"||", "|"}
 # The operator AFTER a `cd` that forks it into a subshell of its own. A fork is
 # invisible from the operator before, so both directions are read.
 FORK_SEPS = {"&", "|"}
+
+# A `&` that puts a list in the background, in a run of operator characters.
+RX_BACKGROUND = re.compile(r"(?<![&|])&(?!&)")
 
 # `ALLOW_FORCE_PUSH=1` counts only as a real env assignment at the start of
 # the same simple command, never as a mention of the string elsewhere. Same
@@ -486,13 +498,15 @@ def _track_case(cases, argv, depth):
 
 
 def _simple_commands(cmd):
-    """Split a shell command into `(subshell path, argv, separator)` triples;
-    None on error.
+    """Split a shell command into `(subshell path, argv, operator before,
+    operator after, whether a background `&` comes later)` tuples; None on error.
 
     The tokens come from `scripts/lib/shellcmd.py`'s `shell_tokens`, which
     blanks heredoc bodies, joins backslash-continued lines, drops comments and
     turns unquoted newlines into `;` before `shlex` splits and dequotes
     (ai-config#3178).
+    With `lift`, a command inside `"$(...)"` or backticks is a command here
+    too, in a subshell before the one that holds it (ai-config#7972).
 
     The subshell path is this file's own addition, and it costs no second
     parser because `shlex` has already decided which parentheses are
@@ -539,7 +553,7 @@ def _simple_commands(cmd):
     """
     if shell_tokens is None:
         return None
-    toks = shell_tokens(cmd)
+    toks = shell_tokens(cmd, lift=True)
     if toks is None:
         return None
     cmds, cur, scopes, opened, sep = [], [], [()], 0, ""
@@ -548,6 +562,7 @@ def _simple_commands(cmd):
     # `(cd wt && case a in a) git push;; esac)` popped the parentheses at the
     # pattern and read the push in the session's own repository.
     cases = []
+    forked = 0  # how many commands come before the last background `&`
     for t in toks:
         if is_operator_token(t):
             trailing = ""
@@ -561,10 +576,14 @@ def _simple_commands(cmd):
                     break
                 trailing = _next_sep(trailing, ch)
             if cur:
+                if not trailing and t[0] == "(" and cur[-1].endswith(("$", "=", "<", ">")):
+                    trailing = "("  # `$(`, `=(` or `<(`: resolved below
                 cmds.append((scopes[-1], cur, sep, trailing))
                 _track_case(cases, cur, len(scopes))
                 cur = []
                 sep = ""
+            if RX_BACKGROUND.search(t):
+                forked = len(cmds)
             frozen, prev = False, ""
             for ch in t:
                 # A `)` closes a case PATTERN, rather than a subshell, only
@@ -600,12 +619,22 @@ def _simple_commands(cmd):
     # The trailing operator is therefore propagated backwards across `&&` and
     # `||` inside one subshell: without it that push was read in `elsewhere`,
     # which is ai-config#2451's wrong-repository warning (measured
-    # 2026-09-04).
-    for i in range(len(cmds) - 1, 0, -1):
-        prev, here = cmds[i - 1], cmds[i]
-        if here[3] == "&" and prev[3] in ("&&", "||") and prev[0] == here[0]:
-            cmds[i - 1] = (prev[0], prev[1], prev[2], "&")
-    return cmds
+    # 2026-09-04). A substitution's subshell between two of them is stepped
+    # over, as in `cd elsewhere && make -j"$(nproc)" &` (ai-config#7972).
+    # An unquoted `$(` or `=(` splits its command, so the words before it get
+    # the operator that follows the whole command, as in `make -j$(nproc) &`
+    # (ai-config#7982).
+    following = {}  # the next command in each subshell
+    for i in reversed(range(len(cmds))):
+        scope, argv, sep, trailing = cmds[i]
+        here = following.get(scope)
+        if trailing == "(":
+            trailing = (here[2] or here[3]) if here else ""
+            cmds[i] = (scope, argv, sep, trailing)
+        if here and here[3] == "&" and {trailing, here[2]} <= {"&&", "||"}:
+            cmds[i] = (scope, argv, sep, "&")
+        following[scope] = cmds[i]
+    return [(*cmd, i < forked) for i, cmd in enumerate(cmds)]
 
 
 def _lead_prefix(argv):
@@ -958,8 +987,9 @@ DENY = (
     "push is the fix (or `git fetch --prune` and a retry).\n\n"
     "`ALLOW_FORCE_PUSH=1` (a real env assignment, not a mention) is an escape "
     "valve for a case this guard did not foresee, not a shortcut for a known "
-    "one. If you reach for it, say what the lease refused and why forcing is "
-    "right -- and if the answer is `stale info`, it is not."
+    "one. If you reach for it, write it in front of the push itself, and say "
+    "what the lease refused and why forcing is right -- and if the answer is "
+    "`stale info`, it is not."
 )
 
 WARN_HEAD = (
@@ -1101,8 +1131,9 @@ def evaluate(command, base_cwd=None, deny_only=False,
     # How many compound-statement bodies enclose the command being read. The
     # count is flat rather than per-subshell because these regions nest
     # lexically, in the order the split hands them back.
-    region = 0
-    for scope, argv, sep, after in cmds:
+    region = braces = 0
+    for scope, argv, sep, after, forks_later in cmds:
+        braces = _brace_depth(argv, braces)
         for n in range(1, len(scope) + 1):
             dirs.setdefault(scope[:n], dirs[scope[:n - 1]])
         lead, _override, _redirected = _lead_prefix(argv)
@@ -1122,13 +1153,15 @@ def evaluate(command, base_cwd=None, deny_only=False,
             region += 1
         elif head and head[0] in BLOCK_CLOSE:
             region = max(region - 1, 0)
+        elif _hides_block(argv, lead):
+            region += 1
         if head and head[0] in CD_WORDS:
             if region or sep in BRANCH_SEPS or after in FORK_SEPS:
                 dirs[scope] = None
             else:
                 dirs[scope] = _resolve_cd(head, dirs[scope])
             continue
-        _record_export(exported, scope, argv, sep, after, region)
+        _record_export(exported, scope, argv, sep, after, region + braces, forks_later)
         rest, override, cdirs = _push_argv(argv)
         if rest is None:
             continue
@@ -1347,8 +1380,8 @@ def _commands_with_override(command):
     # run. Leaving it out relied on the body's keyword still heading the argv,
     # which holds only while the export is the body's FIRST command -- one
     # `echo` in front detaches it (ai-config#3645 self-review, finding 1).
-    region = 0
-    for scope, raw, sep, after in _simple_commands(command) or []:
+    region = braces = 0
+    for scope, raw, sep, after, forks_later in _simple_commands(command) or []:
         # `env VAR=1 bash -c "<push>"` really does set the variable for the
         # inner `git`, and was refused with no way to comply (round 4 finding
         # 8). `_heads_with_override` skips a leading wrapper run so the
@@ -1361,7 +1394,10 @@ def _commands_with_override(command):
             region += 1
         elif head and head[0] in BLOCK_CLOSE:
             region = max(region - 1, 0)
-        _record_export(exported, scope, raw, sep, after, region)
+        elif _hides_block(raw, lead):
+            region += 1
+        braces = _brace_depth(raw, braces)
+        _record_export(exported, scope, raw, sep, after, region + braces, forks_later)
 
 
 # Matches `shell_c_expansions`' own `max_depth`, since the two walks have to
@@ -1414,7 +1450,31 @@ def _scope_exported(scope, exported):
 _EXPORT_CONDITIONAL_SEPS = {"&&", "||", "|"}
 
 
-def _record_export(exported, scope, raw, sep, after, region=0):
+def _hides_block(argv, lead):
+    """True when ARGV may open a block behind a word such as `coproc`.
+
+    LEAD is how many words stand before the command, such as `then` or `!`.
+    Options and one word may come between, as in `time -p -- if` and
+    `function f if`. So `time make select` leaves a block open too, which costs a refused override,
+    and a warning when a `cd` and a push follow.
+    """
+    at = next((i for i, word in enumerate(argv[:lead + 1]) if word in BEFORE_BLOCK), None)
+    if at is None:
+        return False
+    words = [word for word in argv[at + 1:] if not word.startswith("-")]
+    return not BLOCK_OPEN.isdisjoint(words[:2])
+
+
+def _brace_depth(argv, depth):
+    """How many `{ ... }` groups are open after ARGV, given DEPTH before it.
+
+    Any `{` word opens one, as in `f() {` and `coproc {`; only a leading `}`
+    closes one. A miscount leaves a group open, which costs a refused override.
+    """
+    return max(depth + argv.count("{") - (argv[0] == "}"), 0)
+
+
+def _record_export(exported, scope, raw, sep, after, region=0, forks_later=False):
     """Append SCOPE to EXPORTED when RAW really exports the override there.
 
     RAW is the unstripped argv, and the wrapper strip happens HERE so both
@@ -1446,9 +1506,28 @@ def _record_export(exported, scope, raw, sep, after, region=0):
 
     So an export counts only when it is UNCONDITIONALLY REACHED, and it then
     covers its own subshell path and everything nested under it.
+
+    `forks_later` says that a background `&` comes somewhere after the export.
+    The `&` takes the whole AND-OR list with it, as in
+    `export ALLOW_FORCE_PUSH=1 && (make) & <push>`. Finding where that list
+    ends takes a full parser for `(...)`, `{ ...; }`, `if`, `case`, `<(...)` and
+    the rest, so a chained export is not credited with ANY later `&`, and one
+    that a `;` or a newline ends is unaffected (ai-config#7989). `region`
+    counts open `{ ... }` groups too: one can run in the background or a
+    pipeline, or be a function body that nothing calls.
+
+    An unquoted `$(`, `=(` or `<(` splits the export, and the operator read for it
+    can then belong to a later command, as in
+    `export ALLOW_FORCE_PUSH=1 A=$(date) & (true); <push>`. Such an export is
+    not credited at all.
+
+    Nor is one behind a wrapper that starts a program, since `env export` and
+    `nohup export` fail in bash (ai-config#7995).
     """
-    argv = list(raw)
+    argv, runs_builtin = list(raw), True
     while argv and os.path.basename(argv[0]) in COMMAND_WRAPPERS:
+        runs_builtin = runs_builtin and (
+            argv[0] in RUNS_BUILTINS or argv[0] == "time" and len(argv) == len(raw))
         argv = argv[1:]
     if not argv:
         return
@@ -1465,9 +1544,13 @@ def _record_export(exported, scope, raw, sep, after, region=0):
     if _retires_override(argv):
         exported[:] = [done for done in exported if scope[:len(done)] != done]
         return
-    if os.path.basename(argv[0]) != "export":
+    if argv[0] != "export" or not runs_builtin:
         return
     if region or sep in _EXPORT_CONDITIONAL_SEPS or after in FORK_SEPS:
+        return
+    if forks_later and after != ";":
+        return
+    if argv[-1].endswith(("$", "=", "<", ">")):
         return
     # No value test here: `_retires_override` above returns True for EVERY
     # value other than `1`, so an `export ALLOW_FORCE_PUSH=<anything else>`
@@ -1540,9 +1623,9 @@ def _stdin_pieces(command, _depth=0):
     # operand is searched too. A heredoc inside one is not seen: the splitter
     # reads `<<` without knowing it is quoted.
     carried = _override_by_piece(command)
-    for outer in shell_c_expansions(command):
+    for outer in shell_c_expansions(command, lift=True):
         commands = list(_commands_with_override(outer))
-        for script, shell in stdin_shell_scripts(outer):
+        for script, shell in stdin_shell_scripts(outer, lift=True):
             readings = [reached for argv, reached in commands if argv == shell]
             reaches = carried.get(outer, False) or (
                 bool(readings) and all(readings))
@@ -1613,7 +1696,7 @@ def evaluate_every_shell(command, base_cwd=None):
     pieces, from_stdin = [], {}
     if shell_c_expansions is not None:
         try:
-            pieces = shell_c_expansions(command)[1:]
+            pieces = shell_c_expansions(command, lift=True)[1:]
             from_stdin = _stdin_pieces(command)
         except Exception as exc:  # never let the descent break the base guard
             print(f"no-clobbering-push: could not expand nested shells ({exc}); "

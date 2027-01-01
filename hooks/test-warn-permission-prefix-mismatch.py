@@ -31,6 +31,7 @@ WARN = [
     ("W8", P + "git -C /r pull", RULES, "space-star rule form"),
     ("W6", P + "git -C /r push && echo done", RULES, "chained after"),
     ("W9", P + "git -C /a -C b push", RULES, "repeated -C composes paths"),
+    ("W11", "# push it\n\n" + P + "git -C /r push", RULES, "a comment and a blank line come first"),
     ("W10", P + "git --config-env user.name=ME push", RULES, "--config-env k=ENV"),
 ]
 SILENT = [
@@ -50,7 +51,7 @@ SILENT = [
     ("S7", P + "git --weird-opt push", RULES, "unknown option, no guess"),
 ]
 CASES = {c[0]: c for c in WARN + SILENT}
-C_ONLY = {"W1", "W6", "W7", "W8"}  # warn cases whose only option is -C
+C_ONLY = {"W1", "W11", "W6", "W7", "W8"}  # warn cases whose only option is -C
 EXPECTED = {c[0]: "WARN" for c in WARN} | {c[0]: "silent" for c in SILENT}
 
 

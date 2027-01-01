@@ -49,10 +49,12 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
-    from tool_names import standard_lines  # ai-config#7004, #4390
-except ImportError as _exc:  # broken install: a repeated line counts twice
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 TOOL_RX = re.compile(
     r"^mcp__hearthbot__(reply|post_message|update_message|edit_message"
@@ -365,26 +367,20 @@ def transcript_events(path):
     """[[kinds, ran]] for each Bash call with a push or check segment, in order."""
     pending = {}
     events = []
-    with open(path, encoding="utf-8") as fh:
-        for line in standard_lines(fh):
-            try:
-                entry = json.loads(line)
-            except ValueError:
+    for entry in transcript_records(path):
+        blocks = (entry.get("message") or {}).get("content")
+        for block in blocks if isinstance(blocks, list) else []:
+            if not isinstance(block, dict):
                 continue
-            msg = entry.get("message")
-            blocks = msg.get("content") if isinstance(msg, dict) else None
-            for block in blocks if isinstance(blocks, list) else []:
-                if not isinstance(block, dict):
-                    continue
-                if block.get("type") == "tool_use" and block.get("name") in BASH_TOOLS:
-                    kinds = classify(str((block.get("input") or {}).get("command") or ""))
-                    if kinds:
-                        pending[block.get("id")] = len(events)
-                        events.append([kinds, True])
-                elif block.get("type") == "tool_result":
-                    idx = pending.pop(block.get("tool_use_id"), None)
-                    if idx is not None and refused(block):
-                        events[idx][1] = False
+            if block.get("type") == "tool_use" and block.get("name") in BASH_TOOLS:
+                kinds = classify(str((block.get("input") or {}).get("command") or ""))
+                if kinds:
+                    pending[block.get("id")] = len(events)
+                    events.append([kinds, True])
+            elif block.get("type") == "tool_result":
+                idx = pending.pop(block.get("tool_use_id"), None)
+                if idx is not None and refused(block):
+                    events[idx][1] = False
     return events
 
 

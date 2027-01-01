@@ -42,10 +42,13 @@ except ImportError as _exc:  # broken install: miss a renamed server's calls onl
         return None
 
 try:  # the splitter's own pre-pass; private, so a rename must not crash callers
-    from shellcmd import _heredoc_free
+    from shellcmd import _expansion_end, _heredoc_free
 except ImportError:  # pragma: no cover
     def _heredoc_free(command):
         return command
+
+    def _expansion_end(text, start, close):
+        return None
 
 # Both match the standard name, which `standard_github_name` gives a tool of a
 # GitHub server registered under another name (ai-config#7004).
@@ -190,6 +193,13 @@ def _substitutions(text):
             i = end + 1
             continue
         elif ch == "$" and text[i + 1:i + 2] == "(" and text[i + 2:i + 3] != "(":
+            # The shared reader knows comments, so the apostrophe in `# it's` opens
+            # nothing (ai-config#7982). It gives None when an end is not clear.
+            closed = _expansion_end(text, i + 2, ")")
+            if closed is not None:
+                out.append(text[i + 2:closed - 1])
+                i = closed
+                continue
             depth, end, inner_quote = 1, i + 2, None
             while end < n and depth:
                 c = text[end]

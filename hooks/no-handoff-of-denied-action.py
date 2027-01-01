@@ -52,6 +52,17 @@ import os
 import re
 import sys
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+
 READ_TOOLS = re.compile(
     r"claude[-_]code[-_]remote__(?:list_events|get_event|get_session)$",
     re.IGNORECASE)
@@ -195,42 +206,37 @@ def scan(path):
     """Return (reads, users): reads [(index, session ids, denials)], users
     [(index, text)] of user-role typed text."""
     reads, users, calls = [], [], {}
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for i, line in enumerate(fh):
-            try:
-                rec = json.loads(line)
-            except Exception:
+    for i, rec in enumerate(transcript_records(path)):
+        if rec.get("isSidechain"):
+            continue
+        role = rec.get("type") or (rec.get("message") or {}).get("role")
+        msg = rec.get("message") if isinstance(rec.get("message"),
+                                               dict) else {}
+        content = msg.get("content", rec.get("content"))
+        if role in ("user", "USER_INPUT") and isinstance(content, str):
+            users.append((i, RX_STRIP.sub(" ", content)))
+            continue
+        for b in _blocks(rec):
+            if not isinstance(b, dict):
                 continue
-            if not isinstance(rec, dict) or rec.get("isSidechain"):
-                continue
-            role = rec.get("type") or (rec.get("message") or {}).get("role")
-            msg = rec.get("message") if isinstance(rec.get("message"),
-                                                   dict) else {}
-            content = msg.get("content", rec.get("content"))
-            if role in ("user", "USER_INPUT") and isinstance(content, str):
-                users.append((i, RX_STRIP.sub(" ", content)))
-                continue
-            for b in _blocks(rec):
-                if not isinstance(b, dict):
+            kind = b.get("type")
+            if kind == "tool_use" and READ_TOOLS.search(b.get("name") or ""):
+                calls[b.get("id")] = b.get("input") or {}
+            elif kind == "tool_result" and b.get("tool_use_id") in calls:
+                text = _text_of(b.get("content"))
+                payload = _json_of(text)
+                if payload is None:
                     continue
-                kind = b.get("type")
-                if kind == "tool_use" and READ_TOOLS.search(b.get("name") or ""):
-                    calls[b.get("id")] = b.get("input") or {}
-                elif kind == "tool_result" and b.get("tool_use_id") in calls:
-                    text = _text_of(b.get("content"))
-                    payload = _json_of(text)
-                    if payload is None:
-                        continue
-                    found = denials_in(payload)
-                    if not found:
-                        continue
-                    arg = calls[b.get("tool_use_id")]
-                    sids = {str(arg.get("session_id") or "")} - {""}
-                    sids |= {m for m in RX_SESSION.findall(text)} \
-                        if not sids else set()
-                    reads.append((i, sids, found))
-                elif kind == "text" and role in ("user", "USER_INPUT"):
-                    users.append((i, RX_STRIP.sub(" ", b.get("text") or "")))
+                found = denials_in(payload)
+                if not found:
+                    continue
+                arg = calls[b.get("tool_use_id")]
+                sids = {str(arg.get("session_id") or "")} - {""}
+                sids |= {m for m in RX_SESSION.findall(text)} \
+                    if not sids else set()
+                reads.append((i, sids, found))
+            elif kind == "text" and role in ("user", "USER_INPUT"):
+                users.append((i, RX_STRIP.sub(" ", b.get("text") or "")))
     return reads, users
 
 

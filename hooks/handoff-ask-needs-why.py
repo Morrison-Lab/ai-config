@@ -101,6 +101,10 @@ subagent ran; an earlier message gave the why and the tries) saw an empty turn
 and refused every card, however many checks had run. In a project thread
 whose `transcript_path` names no readable file, those two checks let the call through with a notice
 naming what they could not see (transcript_meta.missing_transcript_context).
+The message check reads the thread's own record of its calls instead, where
+there is one (scripts/lib/call_ledger.py, ai-config#6772). The subagent check
+does not: the record holds Bash and MCP calls alone, so a subagent that ran
+would look as if none had.
 The text-only checks still run.
 
 ai-config#7150 (2026-12-25): a session started from a project over Remote Control
@@ -120,19 +124,28 @@ _LIB = os.path.join(
 )
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
+
+BROKEN = ""
 try:
     from agent_notice import stop_notice
     from transcript_meta import (is_real_user_turn, missing_transcript_context,
                                  strip_injected_text, transcript_readable)
     from tool_names import is_subagent_tool, subagent_brief
-except Exception:  # broken install: fail open
+    from transcript import transcript_records
+except Exception as _exc:  # broken install: fail open
+    BROKEN = str(_exc)
     stop_notice = None
     is_real_user_turn = None
     missing_transcript_context = None
     transcript_readable = None
     strip_injected_text = None
     is_subagent_tool = None
+    transcript_records = None
     subagent_brief = None
+try:
+    from call_ledger import evidence_path
+except Exception:
+    evidence_path = None
 try:
     from fences import strip_fences
 except Exception:
@@ -488,18 +501,13 @@ def person_words(entry: dict) -> str:
 
 def last_person_words(path: str) -> str:
     """What the person said in their last turn, or "" when the transcript does not show it."""
-    if not path or is_real_user_turn is None:
+    if not path or transcript_records is None:
         return ""
     words = ""
     try:
-        with open(path, encoding="utf-8", errors="ignore") as handle:
-            for line in handle:
-                try:
-                    entry = json.loads(line)
-                except ValueError:
-                    continue
-                if isinstance(entry, dict) and not entry.get("isSidechain") and person_turn(entry):
-                    words = person_words(entry)
+        for entry in transcript_records(path):
+            if not entry.get("isSidechain") and person_turn(entry):
+                words = person_words(entry)
     except OSError:
         return ""
     return words
@@ -535,38 +543,33 @@ def turn_tool_uses(path: str) -> list:
 
 def read_turn_tool_uses(path: str) -> list:
     """turn_tool_uses, read from the transcript at `path`."""
-    if not path or is_real_user_turn is None:
+    if not path or transcript_records is None:
         return []
     uses, failed, denied = [], set(), set()
     is_denial = classifier_denial_test()
     try:
-        with open(path, encoding="utf-8", errors="ignore") as handle:
-            for line in handle:
-                try:
-                    entry = json.loads(line)
-                except ValueError:
+        for entry in transcript_records(path):
+            if entry.get("isSidechain"):
+                continue
+            if person_turn(entry):
+                uses, failed, denied = [], set(), set()
+                continue
+            message = entry.get("message")
+            blocks = message.get("content") if isinstance(message, dict) else None
+            if not isinstance(blocks, list):
+                continue
+            for block in blocks:
+                if not isinstance(block, dict):
                     continue
-                if not isinstance(entry, dict) or entry.get("isSidechain"):
-                    continue
-                if person_turn(entry):
-                    uses, failed, denied = [], set(), set()
-                    continue
-                message = entry.get("message")
-                blocks = message.get("content") if isinstance(message, dict) else None
-                if not isinstance(blocks, list):
-                    continue
-                for block in blocks:
-                    if not isinstance(block, dict):
-                        continue
-                    if block.get("type") == "tool_use" and isinstance(block.get("input"), dict):
-                        uses.append((str(block.get("id") or ""), str(block.get("name") or ""),
-                                     block["input"]))
-                    elif block.get("type") == "tool_result":
-                        use_id = str(block.get("tool_use_id") or "")
-                        if block.get("is_error"):
-                            failed.add(use_id)
-                        if is_denial(entry, block):
-                            denied.add(use_id)
+                if block.get("type") == "tool_use" and isinstance(block.get("input"), dict):
+                    uses.append((str(block.get("id") or ""), str(block.get("name") or ""),
+                                 block["input"]))
+                elif block.get("type") == "tool_result":
+                    use_id = str(block.get("tool_use_id") or "")
+                    if block.get("is_error"):
+                        failed.add(use_id)
+                    if is_denial(entry, block):
+                        denied.add(use_id)
     except OSError:
         return []
     return [(name, tool_input, use_id in failed, use_id in denied)
@@ -755,6 +758,15 @@ def device_reason(text: str, path: str) -> str:
     return ""
 
 
+def tell_blind(check: str, rule: str, path: str) -> None:
+    """Say that a check was skipped because the turn's calls cannot be read."""
+    if missing_transcript_context is None:
+        print(f"handoff-ask-needs-why: cannot load its helpers ({BROKEN}), so nothing "
+              f"looked for {check}", file=sys.stderr)
+    else:
+        print(missing_transcript_context("handoff-ask-needs-why", check, rule, path))
+
+
 def main() -> int:
     if os.environ.get("ALLOW_HANDOFF_WITHOUT_WHY") == "1":
         return 0
@@ -789,27 +801,29 @@ def main() -> int:
     path = str(payload.get("transcript_path") or "")
     # With no transcript the turn's evidence is invisible, so the two checks
     # that read it would refuse every attempt (ai-config#6755, #6760).
-    blind = transcript_readable is not None and not transcript_readable(path)
+    # So would a broken install, which cannot read one (ai-config#6772).
+    blind = transcript_readable is None or not transcript_readable(path)
     reason = ""
     menu = requested_menu(text, tool, path)
     if TOOL.search(tool) and not menu:
         reason = handoff_reason(text)
         if reason and tool.endswith("request_decision"):
-            if blind:
-                print(missing_transcript_context(
-                    "handoff-ask-needs-why", "a message earlier this turn gave the why and the tries",
-                    "post why no other way works and every way you tried before this card.", path))
+            posts = evidence_path(payload) if evidence_path and not BROKEN else None
+            if blind and not posts:
+                tell_blind(
+                    "a message earlier this turn gave the why and the tries",
+                    "post why no other way works and every way you tried before this card.", path)
                 return 0
-            if explained_earlier_this_turn(path):
+            if explained_earlier_this_turn(posts or path):
                 reason = ""
     if not reason and not tool.endswith("request_decision"):
         reason = claim_reason(text) or ("" if blind else device_reason(text, path))
     if not reason and not menu:
         if blind and input_claim(text, tool):
-            print(missing_transcript_context(
-                "handoff-ask-needs-why", "an adversarially briefed subagent",
+            tell_blind(
+                "an adversarially briefed subagent",
                 "a claim that the user's input is needed must survive a subagent briefed to refute "
-                "it adversarially by finding a route without the user; say what it checked.", path))
+                "it adversarially by finding a route without the user; say what it checked.", path)
             return 0
         reason = input_claim_reason(text, tool, path, tool_input)
     if reason:

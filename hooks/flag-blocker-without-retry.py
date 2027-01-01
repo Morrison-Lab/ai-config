@@ -122,6 +122,13 @@ _AGENT_NOTICE_LIB = os.path.join(
 if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 from sibling import load_sibling  # noqa: E402 -- ai-config#2018
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -151,27 +158,22 @@ def _fallback_last_texts(path):
     """Plain-text-block extraction: the final assistant text, or none."""
     text = ""
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                try:
-                    m = json.loads(line)
-                except Exception:
-                    continue
-                if m.get("isSidechain"):
-                    continue
-                role = m.get("type") or m.get("role")
-                if role != "assistant":
-                    continue
-                blocks = (m.get("message") or {}).get("content") or m.get("content") or []
-                if isinstance(blocks, list):
-                    joined = "".join(
-                        b.get("text", "") for b in blocks
-                        if isinstance(b, dict) and b.get("type") == "text"
-                    )
-                    if joined.strip():
-                        text = joined
-                elif isinstance(blocks, str) and blocks.strip():
-                    text = blocks
+        for m in transcript_records(path):
+            if m.get("isSidechain"):
+                continue
+            role = m.get("type") or m.get("role")
+            if role != "assistant":
+                continue
+            blocks = (m.get("message") or {}).get("content") or m.get("content") or []
+            if isinstance(blocks, list):
+                joined = "".join(
+                    b.get("text", "") for b in blocks
+                    if isinstance(b, dict) and b.get("type") == "text"
+                )
+                if joined.strip():
+                    text = joined
+            elif isinstance(blocks, str) and blocks.strip():
+                text = blocks
     except Exception:
         return []
     return [text] if text.strip() else []
@@ -380,15 +382,6 @@ def _bash_identity(name, inp):
     return norm, raw
 
 
-def records(path):
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                yield json.loads(line)
-            except Exception:
-                continue
-
-
 def unretried_denials(path):
     """Return [(key, raw_command)] for denials with no later same-shape attempt.
 
@@ -407,8 +400,8 @@ def unretried_denials(path):
     denied = {}     # normalized_key -> [record_index, ...]
     raws = {}       # normalized_key -> first raw command seen
 
-    for i, rec in enumerate(records(path)):
-        if not isinstance(rec, dict) or rec.get("isSidechain"):
+    for i, rec in enumerate(transcript_records(path)):
+        if rec.get("isSidechain"):
             continue
         blocks = (rec.get("message") or {}).get("content") or rec.get("content")
         if not isinstance(blocks, list):

@@ -180,6 +180,13 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 from review_verdict import is_review_verdict  # noqa: E402
 from sibling import load_sibling  # noqa: E402
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 # "#5 is not fully clean" and "I said #5 was fully clean; I never ran the
 # checker" are the honest reports this guard asks for (ai-config#3053). The
@@ -490,72 +497,65 @@ def scan(path):
     partial_events = []
     push_events = []
     text = ""
-    i = 0
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            i += 1
-            try:
-                m = json.loads(line)
-            except Exception:
-                continue
-            role = m.get("type") or m.get("role")
-            blocks = (m.get("message") or {}).get("content")
-            if blocks is None:
-                blocks = m.get("content") or []
+    for i, m in enumerate(transcript_records(path), start=1):
+        role = m.get("type") or m.get("role")
+        blocks = (m.get("message") or {}).get("content")
+        if blocks is None:
+            blocks = m.get("content") or []
 
-            # Antigravity tool calls
-            if m.get("type") in {"PLANNER_RESPONSE", "GENERIC"} or m.get("source") == "MODEL" or "tool_calls" in m:
-                for tc in m.get("tool_calls") or []:
-                    if isinstance(tc, dict):
-                        blob = (tc.get("name") or "") + " " + json.dumps(tc.get("args") or tc.get("input") or {})
-                        if RX_PUSH.search(blob):
-                            last_push = i
-                            push_events.append((i, _push_refs(blob)))
-                        if RX_COMPLETE.search(blob):
-                            last_complete = i
-                            complete_events.append((i, _complete_refs(blob)))
-                        elif RX_PARTIAL.search(blob):
-                            last_partial = i
-                            partial_events.append((i, _partial_refs(blob)))
+        # Antigravity tool calls
+        if m.get("type") in {"PLANNER_RESPONSE", "GENERIC"} or m.get("source") == "MODEL" or "tool_calls" in m:
+            for tc in m.get("tool_calls") or []:
+                if isinstance(tc, dict):
+                    blob = (tc.get("name") or "") + " " + json.dumps(tc.get("args") or tc.get("input") or {})
+                    if RX_PUSH.search(blob):
+                        last_push = i
+                        push_events.append((i, _push_refs(blob)))
+                    if RX_COMPLETE.search(blob):
+                        last_complete = i
+                        complete_events.append((i, _complete_refs(blob)))
+                    elif RX_PARTIAL.search(blob):
+                        last_partial = i
+                        partial_events.append((i, _partial_refs(blob)))
 
-            # Antigravity text content
-            if m.get("type") == "PLANNER_RESPONSE":
-                raw_content = m.get("content")
-                if isinstance(raw_content, str) and raw_content.strip():
-                    text = raw_content
+        # Antigravity text content
+        if m.get("type") == "PLANNER_RESPONSE":
+            raw_content = m.get("content")
+            if isinstance(raw_content, str) and raw_content.strip():
+                text = raw_content
 
-            if isinstance(blocks, list):
-                for b in blocks:
-                    if not isinstance(b, dict):
-                        continue
-                    if b.get("type") == "tool_use":
-                        bname = b.get("name") or ""
-                        blob = bname + " " + json.dumps(b.get("input") or {})
-                        if RX_PUSH.search(blob):
-                            last_push = i
-                            push_events.append((i, _push_refs(blob)))
-                        if RX_COMPLETE.search(blob):
-                            last_complete = i
-                            complete_events.append((i, _complete_refs(blob)))
-                        elif RX_PARTIAL.search(blob):
-                            last_partial = i
-                            partial_events.append((i, _partial_refs(blob)))
-                        if bname in AGENT_TOOLS:
-                            tid = b.get("id")
-                            if tid:
-                                agent_pr_refs[tid] = set(RX_PR_REF.findall(blob))
-                    elif b.get("type") == "tool_result":
-                        tid = b.get("tool_use_id") or b.get("id")
-                        if tid and tid in agent_pr_refs:
-                            content = b.get("content")
-                            content_text = content if isinstance(content, str) else json.dumps(content or "")
-                            pr_refs = agent_pr_refs[tid] | set(RX_PR_REF.findall(content_text))
-                            subagent_events.append((i, pr_refs))
-                    elif b.get("type") == "text" and role == "assistant":
-                        if b.get("text", "").strip():
-                            text = b["text"]
-            elif isinstance(blocks, str) and role == "assistant" and blocks.strip():
-                text = blocks
+        if isinstance(blocks, list):
+            for b in blocks:
+                if not isinstance(b, dict):
+                    continue
+                if b.get("type") == "tool_use":
+                    bname = b.get("name") or ""
+                    blob = bname + " " + json.dumps(b.get("input") or {})
+                    if RX_PUSH.search(blob):
+                        last_push = i
+                        push_events.append((i, _push_refs(blob)))
+                    if RX_COMPLETE.search(blob):
+                        last_complete = i
+                        complete_events.append((i, _complete_refs(blob)))
+                    elif RX_PARTIAL.search(blob):
+                        last_partial = i
+                        partial_events.append((i, _partial_refs(blob)))
+                    if bname in AGENT_TOOLS:
+                        tid = b.get("id")
+                        if tid:
+                            agent_pr_refs[tid] = set(RX_PR_REF.findall(blob))
+                elif b.get("type") == "tool_result":
+                    tid = b.get("tool_use_id") or b.get("id")
+                    if tid and tid in agent_pr_refs:
+                        content = b.get("content")
+                        content_text = content if isinstance(content, str) else json.dumps(content or "")
+                        pr_refs = agent_pr_refs[tid] | set(RX_PR_REF.findall(content_text))
+                        subagent_events.append((i, pr_refs))
+                elif b.get("type") == "text" and role == "assistant":
+                    if b.get("text", "").strip():
+                        text = b["text"]
+        elif isinstance(blocks, str) and role == "assistant" and blocks.strip():
+            text = blocks
     return (last_push, last_partial, last_complete, complete_events,
             subagent_events, partial_events, push_events, text)
 

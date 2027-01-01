@@ -10,6 +10,18 @@ import os
 import re
 import sys
 
+_LIB = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+
 # `untested.py` is the hook that scripts/test_test_hooks.py plants to check this very line, so every run of
 # that suite prints it, in CI too (ai-config#2988). `tmp_mut_*.py` is a mutated copy that a mutation run
 # leaves for a moment, so no test is owed for it (ai-config#6273).
@@ -20,28 +32,23 @@ def scan(path):
     required = set()
     repaired = set()
     try:
-        with open(path, encoding="utf-8", errors="ignore") as stream:
-            for line in stream:
-                try:
-                    record = json.loads(line)
-                except Exception:
+        for record in transcript_records(path):
+            blocks = (record.get("message") or {}).get("content") or []
+            for block in blocks:
+                if not isinstance(block, dict):
                     continue
-                blocks = (record.get("message") or {}).get("content") or []
-                for block in blocks:
-                    if not isinstance(block, dict):
-                        continue
-                    if block.get("type") == "tool_result":
-                        text = json.dumps(block.get("content") or block.get("text") or "")
-                        required.update(MISSING.findall(text))
-                    if block.get("type") != "tool_use":
-                        continue
-                    payload = block.get("input") or {}
-                    blob = json.dumps(payload)
-                    if block.get("name") in {"Write", "Edit", "NotebookEdit"}:
-                        blob = str(payload.get("file_path") or "")
-                    for name in required:
-                        if name in blob:
-                            repaired.add(name)
+                if block.get("type") == "tool_result":
+                    text = json.dumps(block.get("content") or block.get("text") or "")
+                    required.update(MISSING.findall(text))
+                if block.get("type") != "tool_use":
+                    continue
+                payload = block.get("input") or {}
+                blob = json.dumps(payload)
+                if block.get("name") in {"Write", "Edit", "NotebookEdit"}:
+                    blob = str(payload.get("file_path") or "")
+                for name in required:
+                    if name in blob:
+                        repaired.add(name)
     except Exception:
         return set()
     return required - repaired

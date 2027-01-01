@@ -9,12 +9,15 @@ and handles GitLab merges, GraphQL mutations, chained merges, and auto-merge too
 from __future__ import annotations
 
 import base64
+import hashlib
 import importlib.util
 import io
 import json
 import os
 import sys
+import tarfile
 import tempfile
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -205,16 +208,19 @@ def mwr_transcript(tmp, steps):
 
 MAIN_BASE = "b" * 40
 DECOY_BASE = "d" * 40
+DEFAULT_TIP = "9" * 40
 
 
 def live_gh(head=HEAD, base=MAIN_BASE, reviews=None, compare=None, fail=(), workflow="",
-            truncated=False):
+            truncated=False, base_ref="main", default="main", default_workflow=""):
     """A `run_gh` stand-in for the gate's merge-time mwr reads (round 7).
 
     `compare` maps a base sha to the changed files of
     `compare/<base>...<head>`, as (filename, previous_filename) pairs. A path
     containing any string in `fail` answers non-zero. `workflow` is the text of
-    the base's only workflow file, and `truncated` cuts its file list short.
+    the base's only workflow file, and `truncated` cuts its file list short. A
+    PR whose `base_ref` is not `default` is also compared with that branch's
+    tip, DEFAULT_TIP, whose only workflow file holds `default_workflow`.
     """
     reviews = [] if reviews is None else reviews
     compare = {MAIN_BASE: [("src/a.py", None)], DECOY_BASE: [("src/a.py", None)]} \
@@ -225,7 +231,8 @@ def live_gh(head=HEAD, base=MAIN_BASE, reviews=None, compare=None, fail=(), work
         if any(f in path for f in fail):
             return SimpleNamespace(returncode=1, stdout="", stderr="HTTP 502")
         if path.endswith("/pulls/123"):
-            body = {"head": {"sha": head}, "base": {"sha": base, "ref": "main"}}
+            body = {"head": {"sha": head}, "base": {
+                "sha": base, "ref": base_ref, "repo": {"default_branch": default}}}
         elif "/pulls/123/reviews" in path:
             body = reviews
         elif "/compare/" in path:
@@ -235,6 +242,13 @@ def live_gh(head=HEAD, base=MAIN_BASE, reviews=None, compare=None, fail=(), work
                 return SimpleNamespace(returncode=1, stdout="", stderr="HTTP 404")
             body = {"files": [dict({"filename": n}, **({"previous_filename": p} if p else {}))
                               for n, p in compare[left]]}
+        elif path.endswith(f"/branches/{default}"):
+            body = {"commit": {"sha": DEFAULT_TIP}}
+        elif path.endswith(f"/git/trees/{DEFAULT_TIP}?recursive=1"):
+            body = {"truncated": False, "tree": [
+                {"type": "blob", "path": ".github/workflows/ci.yml", "sha": "8" * 40}]}
+        elif path.endswith("/git/blobs/" + "8" * 40):
+            body = {"content": base64.b64encode(default_workflow.encode()).decode()}
         elif path.endswith(f"/git/trees/{base}?recursive=1"):
             body = {"truncated": truncated, "tree": [
                 {"type": "blob", "path": ".github/workflows/ci.yml", "sha": "e" * 40},
@@ -520,7 +534,53 @@ def mwr_live_checks(ready):
           mwr_decision([("user", "mwc"), ("checker", "")], clean_pr_state(),
                        live=live_gh(fail=("/",))) == "allow")
     ci_script_checks(grant, ready)
+    archive_checks()
+    retarget_checks(grant, ready)
     ordinary_allow_checks(grant, ready)
+
+
+def retarget_checks(grant, ready):
+    """A PR whose base is not the default branch is checked against both, since
+    its base can be changed between this read and the merge (ai-config#5983)."""
+    plain = [("src/a.py", None)]
+
+    def decision(on_default, **kw):
+        return mwr_decision([grant, ready], not_clean_pr_state(), live=live_gh(
+            base=DECOY_BASE, base_ref="decoy",
+            compare={DECOY_BASE: plain, **on_default}, **kw))
+
+    check("mwr retarget: nothing under .github/ against either branch allows (control)",
+          decision({DEFAULT_TIP: plain}) == "allow")
+    check("mwr retarget: a .github/ change that only the default branch lacks denies",
+          decision({DEFAULT_TIP: plain + [(".github/workflows/ci.yml", None)]}) == "deny")
+    check("mwr retarget: the root AGENTS.md changed against the default branch denies",
+          decision({DEFAULT_TIP: plain + [("AGENTS.md", None)]}) == "deny")
+    script = {DEFAULT_TIP: plain + [("scripts/check.py", None)]}
+    runs = "jobs:\n  a:\n    steps:\n      - run: python3 scripts/check.py\n"
+    check("mwr retarget: a script that only the default branch's workflows run denies",
+          decision(script, default_workflow=runs) == "deny")
+    check("mwr retarget: a script that only the PR's base runs, unchanged against it, "
+          "allows (control)", decision(script, workflow=runs) == "allow")
+    check("mwr retarget: an unreadable tip of the default branch denies",
+          decision({DEFAULT_TIP: plain}, fail=("/branches/",)) == "deny")
+    check("mwr retarget: an unreadable compare with the default branch denies",
+          decision({}) == "deny")
+    seen = {}
+    serve = live_gh(base=DECOY_BASE, base_ref="decoy",
+                    compare={DECOY_BASE: plain, DEFAULT_TIP: plain})
+
+    def recording(args, cwd, timeout=None):
+        seen[args[1]] = timeout
+        return serve(args, cwd)
+    mwr_decision([grant, ready], not_clean_pr_state(), live=recording)
+    limits = [t for path, t in seen.items() if "/compare/" in path or "/branches/" in path]
+    check("mwr retarget: both compares and the tip read have a time limit",
+          limits == [gate.MWR_WORKFLOW_CALL_SECONDS] * 3)
+    check("mwr retarget: an unknown default branch denies",
+          mwr_decision([grant, ready], not_clean_pr_state(), live=live_gh(default="")) == "deny")
+    check("mwr retarget: a base that is the default branch needs no second compare (control)",
+          mwr_decision([grant, ready], not_clean_pr_state(),
+                       live=live_gh(compare={MAIN_BASE: plain})) == "allow")
 
 
 def ci_script_checks(grant, ready):
@@ -549,13 +609,104 @@ def ci_script_checks(grant, ready):
     with patch.object(gate, "_ci_scripts", side_effect=OSError("missing")):
         check("mwr live: a missing ci_scripts module denies", decision() == "deny")
     live = {"headSha": HEAD, "baseSha": MAIN_BASE, "reviews": [], "files": [["src/a.py"]],
-            "repo": MWR_REPO, "workflows": {}}
+            "repo": MWR_REPO, "workflows": {}, "defaultBranch": None}
     check("mwr live: a complete live record passes (control)",
           gate.mwr_live_problem({"headRefOid": HEAD, "mwrLive": live}) == "")
     for key, value in (("workflows", None), ("workflows", {"a.yml": None}), ("repo", "")):
         check(f"mwr live: {key}={value!r} is a problem",
               "workflow files" in gate.mwr_live_problem(
                   {"headRefOid": HEAD, "mwrLive": dict(live, **{key: value})}))
+    unread = {k: v for k, v in live.items() if k != "defaultBranch"}
+    for desc, record in (("no default-branch record", unread),
+                         ("a malformed one", dict(live, defaultBranch="main"))):
+        check(f"mwr live: {desc} is a problem",
+              "default branch" in gate.mwr_live_problem({"headRefOid": HEAD, "mwrLive": record}))
+
+
+def archive_checks():
+    """A long list of workflow files is read from one archive (ai-config#7987)."""
+    def sha(body):
+        return hashlib.sha1(b"blob %d\0" % len(body) + body).hexdigest()
+
+    files = {f".github/workflows/w{i}.yml": b"run: %d\n" % i for i in range(gate.MWR_ARCHIVE_ABOVE + 1)}
+    want = {path: body.decode() for path, body in files.items()}
+    by_sha = {sha(body): body for body in files.values()}
+    limits = []
+
+    def read(archived, listed=files, fail=(), cut=None):
+        """The result, or the exception, and the paths that gh was asked for."""
+        asked = []
+        out = io.BytesIO()
+        with tarfile.open(fileobj=out, mode="w:gz") as archive:
+            for path, body in archived.items():
+                member = tarfile.TarInfo(f"o-r-abc/{path}")
+                member.size = len(body)
+                archive.addfile(member, io.BytesIO(body))
+
+        def run(args, cwd, timeout=None, binary=False):
+            path = args[1]
+            asked.append(path)
+            if "/tarball/" in path:
+                limits.append(timeout)
+            if any(f in path for f in fail):
+                return SimpleNamespace(returncode=1, stdout=b"", stderr=b"HTTP 502" if binary else "HTTP 502")
+            if "/tarball/" in path:
+                raw = out.getvalue()[:cut]
+                # As with the real gh, gzip bytes read as text fail to decode.
+                return SimpleNamespace(returncode=0, stdout=raw if binary else raw.decode("utf-8"),
+                                       stderr=b"")
+            body = {"content": base64.b64encode(by_sha[path.rsplit("/", 1)[1]]).decode()} \
+                if "/git/blobs/" in path else {"truncated": False, "tree": [
+                    {"type": "blob", "path": p, "sha": sha(b)} for p, b in listed.items()]}
+            return SimpleNamespace(returncode=0, stdout=json.dumps(body), stderr="")
+
+        with patch.object(gate, "run_gh", side_effect=run):
+            try:
+                return gate.fetch_mwr_workflows(MWR_REPO, MAIN_BASE, "."), asked
+            except Exception as exc:
+                return exc, asked
+
+    found, asked = read(files)
+    check("mwr archive: a long list is read in two calls", found == want and len(asked) == 2)
+    check("mwr archive: the download has the limit of one call",
+          limits == [gate.MWR_WORKFLOW_CALL_SECONDS])
+    with patch.object(gate, "MWR_WORKFLOW_SECONDS", 2):
+        read(files)
+    check("mwr archive: the download gets no more than the time left", 0 < limits[-1] <= 2)
+    library = gate._ci_scripts()
+    with patch.object(library, "archive_blobs", return_value={}) as unpack, \
+            patch.object(gate, "_ci_scripts", return_value=library):
+        start = time.monotonic()
+        read(files)
+        latest = time.monotonic() + gate.MWR_WORKFLOW_SECONDS
+    check("mwr archive: unpacking stops at the deadline of the whole read",
+          start < unpack.call_args.args[2] <= latest)
+    with patch.object(gate.subprocess, "run") as started:
+        gate.run_gh(["api", "x"], ".", timeout=3, binary=True)
+        gate.run_gh(["api", "x"], ".")
+    raw, plain = (call.kwargs for call in started.call_args_list)
+    check("run_gh: binary output is not decoded, and the time limit is passed on",
+          not {"text", "encoding"} & set(raw) and raw["timeout"] == 3)
+    check("run_gh: other output is UTF-8 text (control)",
+          plain["text"] is True and plain["encoding"] == "utf-8")
+    changed = dict(files, **{".github/workflows/w0.yml": b"run: nothing\n"})
+    found, asked = read(changed)
+    check("mwr archive: a file that differs from the git tree is read by itself",
+          found == want and len(asked) == 3)
+    missing = {p: b for p, b in files.items() if not p.endswith("/w1.yml")}
+    found, asked = read(missing)
+    check("mwr archive: a file the archive leaves out is read by itself",
+          found == want and len(asked) == 3)
+    found, _ = read(missing, fail=("/git/blobs/",))
+    check("mwr archive: a left-out file that cannot be read raises", isinstance(found, RuntimeError))
+    for desc, kw in (("failed", {"fail": ("/tarball/",)}), ("cut", {"cut": 40})):
+        found, asked = read(files, **kw)
+        check(f"mwr archive: after a {desc} download every file is read by itself",
+              found == want and len(asked) == len(files) + 2)
+    few = dict(list(files.items())[:-1])
+    found, asked = read(files, listed=few)
+    check("mwr archive: a shorter list needs no archive (control)",
+          len(found) == len(few) and not any("/tarball/" in p for p in asked))
 
 
 def stale_approved_state():
@@ -969,6 +1120,29 @@ def main():
           out.get("decision") == "deny" and "lint" in out.get("reason", ""))
     out = gate.evaluate("gh pr merge 123 --squash", pending_state, override=True)
     check("pending check with override allows", out.get("decision") == "allow")
+
+    # 6c. A finished job that GitHub still shows as running (ai-config#7904)
+    def with_lint(**fields):
+        """The decision on a clean PR that also has a `lint` job still shown as running."""
+        state = clean_pr_state()
+        state["statusCheckRollup"].append({"name": "lint", "status": "IN_PROGRESS", **fields})
+        return gate.evaluate("gh pr merge 123 --squash", state).get("decision")
+
+    ended = "2026-12-31T17:13:00Z"
+    for conclusion in ("SUCCESS", "NEUTRAL", "SKIPPED"):
+        check(f"a finished {conclusion} job with a stale status allows",
+              with_lint(conclusion=conclusion, completedAt=ended) == "allow")
+    for label, fields in (
+        ("a failure", {"conclusion": "FAILURE", "completedAt": ended}),
+        ("a cancelled job", {"conclusion": "CANCELLED", "completedAt": ended}),
+        ("an unknown conclusion", {"conclusion": "STALE", "completedAt": ended}),
+        ("no conclusion", {"conclusion": "", "completedAt": ended}),
+        ("no end time", {"conclusion": "SUCCESS", "completedAt": ""}),
+        ("no end time field", {"conclusion": "SUCCESS"}),
+        ("a year-1 end time", {"conclusion": "SUCCESS", "completedAt": "0001-01-01T00:00:00Z"}),
+    ):
+        check(f"a job shown as running with {label} denies", with_lint(**fields) == "deny")
+
     failing_state = clean_pr_state()
     failing_state["statusCheckRollup"].append(
         {"name": "lint", "status": "COMPLETED", "conclusion": "FAILURE"})

@@ -42,6 +42,11 @@ class Denies(unittest.TestCase):
             "if true; then git filter-repo --force; fi",
             "bash -c 'git filter-branch HEAD'",
             "ALLOW_HISTORY_REWRITE=0 git filter-branch HEAD",
+            # ai-config#7982: bash runs what a quoted substitution holds.
+            'out="$(git filter-repo --force 2>&1)"',
+            'echo "$(bash -c "git filter-branch HEAD")"',
+            'echo "`git filter-branch HEAD`"',
+            'ALLOW_HISTORY_REWRITE=1 echo "$(git filter-branch HEAD)"',
         ):
             with self.subTest(command=command):
                 self.assertIn("ALLOW_HISTORY_REWRITE", run(command))
@@ -74,6 +79,10 @@ class Allows(unittest.TestCase):
             "ALLOW_HISTORY_REWRITE=1 git filter-branch HEAD",
             "ALLOW_HISTORY_REWRITE=1 git filter-repo --path a",
             "ALLOW_HISTORY_REWRITE=1 git-filter-repo --path a",
+            'out="$(ALLOW_HISTORY_REWRITE=1 git filter-repo --path a)"',
+            'echo "$(git log --grep filter-branch)"',
+            "git commit -m 'explain $(git filter-branch HEAD)'",
+            'git commit -m "explain \\$(git filter-branch HEAD)"',
         ):
             with self.subTest(command=command):
                 self.assertEqual(run(command), "")

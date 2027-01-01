@@ -42,6 +42,9 @@ those forms — this skill is what it hands off to once memory is the answer.
 
 1. **Parse** the fact/preference from the user's message.
 2. **Choose scope by relevance**:
+   - **A step to repeat** (a command, call form or order of steps that worked) → the skill for that task, by PR.
+     A project-memory line may hold it too when it names that skill;
+     `hooks/no-procedure-only-in-memory.py` denies one that names none.
    - **Project-specific, a repo we own** — a fact, convention, or gotcha tied
      to ONE specific repo we own ("renders with renv via `R_LIBS_USER`") →
      commit it to **that project's own repo** via a PR (its `CLAUDE.md`,

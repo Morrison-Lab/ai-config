@@ -42,6 +42,13 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+try:
     from sibling import load_sibling
 except ImportError as _exc:
     print(f"no-announced-work-in-post-message: cannot load scripts/lib/sibling.py "
@@ -60,24 +67,19 @@ def last_checklist(path):
     """Text of the latest update_progress_checklist call in the transcript, or None."""
     found = None
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                try:
-                    m = json.loads(line)
-                except Exception:
-                    continue
-                blocks = (m.get("message") or {}).get("content") or []
-                if not isinstance(blocks, list):
-                    continue
-                for b in blocks:
-                    if (
-                        isinstance(b, dict)
-                        and b.get("type") == "tool_use"
-                        and str(b.get("name") or "").endswith("update_progress_checklist")
-                    ):
-                        text = (b.get("input") or {}).get("text")
-                        if isinstance(text, str):
-                            found = text
+        for m in transcript_records(path):
+            blocks = (m.get("message") or {}).get("content") or []
+            if not isinstance(blocks, list):
+                continue
+            for b in blocks:
+                if (
+                    isinstance(b, dict)
+                    and b.get("type") == "tool_use"
+                    and str(b.get("name") or "").endswith("update_progress_checklist")
+                ):
+                    text = (b.get("input") or {}).get("text")
+                    if isinstance(text, str):
+                        found = text
     except Exception:
         return None
     return found

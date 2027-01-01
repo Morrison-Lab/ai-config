@@ -119,6 +119,8 @@ Two such causes are common in a fresh container:
 - the link checks need `markdown-it-py`, so install the version that `validate.yml` pins before the first run;
 - the step for the `skill-impact:` line reads the pull request's description, so pass it as `PR_BODY="$(cat <body file>)"`.
 
+In a clone made from another local clone, run `git -C <clone> remote set-head origin main` before the first push, since several push hooks read `origin/HEAD` to find the default branch.
+
 Any non-zero row is a red CI job waiting to happen: fix it before pushing,
 per [`fully-clean`](../../shared/workflow/fully-clean.md).
 (ai-config#1940, #1262.)

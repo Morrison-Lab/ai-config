@@ -57,7 +57,8 @@ intended to be promoted to a deny once its false-positive rate is measured.
 
 The merge is recognised only as the command word of a simple command (via
 `scripts/lib/shellcmd.py`), so `echo "gh pr merge 5"`, a commit message, or a
-heredoc body that merely names the command is inert. A PRIOR run counts (via
+heredoc body that merely names the command is inert. A merge, a push or a run
+that bash runs inside `"$(...)"` or backticks counts (ai-config#7982). A PRIOR run counts (via
 the transcript) only when `check-pr-fully-clean.py` is the command word or an
 interpreter's first operand and its result shows the FULLY CLEAN line; a
 `grep`, `cat` or `echo` that names it is not a run. A run and a `git push` in
@@ -530,8 +531,8 @@ def _events(command):
     the expansions are listed outer-first rather than in execution order.
     """
     events = []
-    for piece, line in enumerate(shell_c_expansions(command)):
-        for argv in simple_commands(line) or []:
+    for piece, line in enumerate(shell_c_expansions(command, lift=True)):
+        for argv in simple_commands(line, lift=True) or []:
             _env, rest = strip_env(argv)
             parsed = git_subcommand(argv)
             if parsed and parsed[0] == "push":
@@ -596,8 +597,8 @@ def _push_before_merge(command):
     stales earlier runs.
     """
     events = []
-    for piece, line in enumerate(shell_c_expansions(command)):
-        for argv in simple_commands(line) or []:
+    for piece, line in enumerate(shell_c_expansions(command, lift=True)):
+        for argv in simple_commands(line, lift=True) or []:
             parsed = git_subcommand(argv)
             if parsed and parsed[0] == "push":
                 events.append(("push", piece))
@@ -674,15 +675,19 @@ def _strict_chain_discharged(command):
 
 def _bash_merge_targets(command):
     """[(number|None, repo|None)] merges in a shell command, unless the whole
-    command is the strict instrument-then-merge form."""
-    if _strict_chain_discharged(command):
-        return []
+    command is the strict instrument-then-merge form.
+
+    That form is read from the words alone, so a second merge, or a push, inside
+    a quoted `$(...)` in one of them keeps it from discharging anything."""
     targets = []
-    for line in shell_c_expansions(command):
-        for argv in simple_commands(line) or []:
+    for line in shell_c_expansions(command, lift=True):
+        for argv in simple_commands(line, lift=True) or []:
             hit = _gh_merge(strip_env(argv)[1])
             if hit:
                 targets.append(hit)
+    if (len(targets) == 1 and _strict_chain_discharged(command)
+            and not _push_before_merge(command)):
+        return []
     return targets
 
 

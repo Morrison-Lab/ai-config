@@ -696,6 +696,18 @@
         ]
       },
       {
+        "matcher": "mcp__memory__memory_write|mcp__memory__memory_str_replace|mcp__memory__memory_append",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-procedure-only-in-memory.py",
+            "timeout": 10,
+            "script": "no-procedure-only-in-memory.py",
+            "why": "Ezra, 2026-12-03: 'every time you or any agent figures out how to do something, they must immediately must write it into at least one skill' (ai-config#6434). DENIES a project-memory write that adds a command to run and names no skill (ai-config#6435)."
+          }
+        ]
+      },
+      {
         "matcher": "Write|Edit|NotebookEdit",
         "hooks": [
           {
@@ -1650,7 +1662,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-notes-blob-link.py",
             "timeout": 10,
             "script": "no-notes-blob-link.py",
-            "why": "ai-config#5705. Ezra, 2026-11-16: 'when you hyperlink to content in the notes, can you prefer hyperlinking to the rendered github pages site (when the relevant content is up to date there)?' Denies a user-visible post, a forge comment, issue or PR body, or the --body/--title of a gh issue/pr post in Bash (ai-config#5706), that links github.com/Morrison-Lab/<notes repo>/blob/main/<path>.qmd, and suggests the rendered URL (a subfile maps to the page that includes it plus its first div id, read from a local checkout). Passes a link pinned to a branch or SHA, a non-.qmd or unrendered path (tools/, .github/, _extensions/, filters/, outtakes/), a #L or ?plain=1 source view, a URL in a code span or fence, and a line that says the content is not deployed yet or that the link points at source lines, text or file. A deny, not a reminder, because the failing shape is lexical (ai-config#4741). ALLOW_NOTES_BLOB_LINK=1 overrides. Fails open on parse trouble."
+            "why": "ai-config#5705. Ezra, 2026-11-16: 'when you hyperlink to content in the notes, can you prefer hyperlinking to the rendered github pages site (when the relevant content is up to date there)?' Denies a user-visible post, a forge comment, issue or PR body, or the --body/--title or a heredoc of a gh issue/pr post in Bash (ai-config#5706), that links github.com/Morrison-Lab/<notes repo>/blob/main/<path>.qmd, and suggests the rendered URL (a subfile maps to the page that includes it plus its first div id, read from a local checkout). Passes a link pinned to a branch or SHA, a non-.qmd or unrendered path (tools/, .github/, _extensions/, filters/, outtakes/), a #L or ?plain=1 source view, a URL in a code span or fence, and a line that says the content is not deployed yet or that the link points at source lines, text or file. A deny, not a reminder, because the failing shape is lexical (ai-config#4741). ALLOW_NOTES_BLOB_LINK=1 overrides. Fails open on parse trouble."
           },
           {
             "type": "command",
@@ -2136,7 +2148,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-guessed-pr-subscription.py",
             "timeout": 10,
             "script": "no-guessed-pr-subscription.py",
-            "why": "ai-config#5458. Three sessions subscribed to a pull request number they had guessed, twice in one parallel batch with the creation call (2026-11-12: 5455 for 5457; 2026-12-24: 111 for 115). The call succeeds, so the session watches another pull request and its own goes unwatched. Denies subscribe_pr_activity when no tool result and no user message in the transcript holds the number."
+            "why": "ai-config#5458. Three sessions subscribed to a pull request number they had guessed, twice in one parallel batch with the creation call (2026-11-12: 5455 for 5457; 2026-12-24: 111 for 115). The call succeeds, so the session watches another pull request and its own goes unwatched. Denies subscribe_pr_activity when no tool result and no user message on record holds the number."
           }
         ]
       },
@@ -2149,6 +2161,18 @@
             "timeout": 10,
             "script": "read-agents-md-first.py",
             "why": "ai-config#5811. On 2026-11-17 a session skipped the AGENTS.md read that inject-core-rules.py orders, then broke a rule about shell scripts. Refuses a session's first tool call, one time, unless it reads AGENTS.md in full. Every later call passes, so it cannot lock a session out."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__hearthbot__post_message|mcp__hearthbot__edit_message|mcp__hearthbot__request_decision",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unchecked-proposed-wording.py",
+            "timeout": 120,
+            "script": "no-unchecked-proposed-wording.py",
+            "why": "ai-config#5585. Ezra, 2026-11-12: \"why didn't you catch that yourself?\", after a thread proposed wording that broke a psw rule gha's checks know. Runs seven of those checks on the wording that a post or a decision card proposes, and denies on a finding."
           }
         ]
       }
@@ -2552,7 +2576,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" record-project-calls.py",
             "timeout": 10,
             "script": "record-project-calls.py",
-            "why": "ai-config#6772: a project thread keeps no transcript, so the hooks that ask whether a pull request was read this turn could not tell. Starts the session's record afresh at each message from the person. Project threads only; prints nothing."
+            "why": "ai-config#6772: a project thread keeps no transcript, so the hooks that ask whether a pull request was read this turn could not tell. Starts the session's record afresh at each prompt that opens a turn. Project threads only; prints nothing."
           },
           {
             "type": "command",

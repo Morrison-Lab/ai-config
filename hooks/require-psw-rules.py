@@ -74,10 +74,12 @@ _LIB = os.path.join(
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
-    from tool_names import standard_lines  # ai-config#7004
-except ImportError as _exc:  # broken install: miss a renamed server's calls only
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 try:
     from subagent_transcript import own_subagent_transcript
 except ImportError as _exc:  # broken install: a subagent's own reads are missed
@@ -128,21 +130,16 @@ REASON = (
 
 def tool_uses(transcript_path, own=False):
     """The tool calls in a transcript. A subagent's `own` file marks every record as a sidechain."""
-    with open(transcript_path, encoding="utf-8", errors="ignore") as fh:
-        for line in standard_lines(fh):
-            try:
-                rec = json.loads(line)
-            except Exception:
-                continue
-            if not isinstance(rec, dict) or (rec.get("isSidechain") and not own):
-                continue
-            msg = rec.get("message") if isinstance(rec.get("message"), dict) else rec
-            blocks = msg.get("content")
-            if not isinstance(blocks, list):
-                continue
-            for block in blocks:
-                if isinstance(block, dict) and block.get("type") == "tool_use":
-                    yield block
+    for rec in transcript_records(transcript_path):
+        if rec.get("isSidechain") and not own:
+            continue
+        msg = rec.get("message") if isinstance(rec.get("message"), dict) else rec
+        blocks = msg.get("content")
+        if not isinstance(blocks, list):
+            continue
+        for block in blocks:
+            if isinstance(block, dict) and block.get("type") == "tool_use":
+                yield block
 
 
 def read_re(name):

@@ -88,6 +88,19 @@ import subprocess
 import sys
 from urllib.parse import urlparse
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: no record is read
+    print(f"flag-uncited-rebuttal: cannot load scripts/lib/transcript.py ({_exc}); "
+          "no transcript is read", file=sys.stderr)
+
+    def transcript_records(path):
+        return ()
+
 # --------------------------------------------------------------------------
 # Clause 1: is this command posting a PR/issue comment or reply with a body?
 # --------------------------------------------------------------------------
@@ -568,18 +581,6 @@ def urls_were_fetched(records, urls):
     return False
 
 
-def read_records(path):
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        for line in fh:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                yield json.loads(line)
-            except ValueError:
-                continue
-
-
 NOTE = """\
 This rebuttal disputes a finding, and the source the finding cited was never \
 fetched in this transcript:
@@ -663,7 +664,7 @@ def main() -> int:
         transcript_path = payload.get("transcript_path") or ""
         if not transcript_path or not os.path.isfile(transcript_path):
             return 0
-        records = list(read_records(transcript_path))
+        records = list(transcript_records(transcript_path))
 
         urls = find_cited_urls(records, owner, repo, number)
         if not urls:

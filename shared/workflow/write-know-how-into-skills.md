@@ -73,6 +73,15 @@ The rule is still unmet until that text lands in the skill, so the issue is a ha
 
 ## Enforcement
 
-[ai-config#6435](https://github.com/Morrison-Lab/ai-config/issues/6435) tracks a `Stop` hook that blocks a turn that reports a worked-out procedure and writes no skill.
+`hooks/no-procedure-only-in-memory.py` denies a project-memory write that adds a command to run and names no skill ([ai-config#6435](https://github.com/Morrison-Lab/ai-config/issues/6435)).
+It knows a fixed list of programs, and when a write replaces an existing file it counts only lines dated within two days,
+so a write that passes can still owe a skill.
+
+- **Do:** write the step into the skill first, then name it in the same block of the memory text, as `skills/<name>/SKILL.md` or `Skill: <path or PR URL>`.
+- **Do:** add `no skill: <reason>` when the line is a fact and not a step to repeat.
+- **Don't:** reword the line to drop the backticks or the verb, which hides the step and leaves it in no skill.
+
+The hook reads memory writes only.
+A procedure kept in a chat reply, an issue or a PR description is the reviewer's to find.
 `hooks/no-memory-only-learning.py` counts a `SKILL.md` write as repo work, so following this rule satisfies that hook too.
 The adversarial reviewer's "Procedures reported as working with no skill write" section is the audit.

@@ -32,6 +32,8 @@ Answer a notice that a job or an agent is still running in one line, not with th
 
 Give the wait a stop condition, an attempt limit and a limit on checks with no change ([`persistent-pr-loop`](../../shared/workflow/persistent-pr-loop.md#cap-every-unattended-loop-when-you-arm-it)).
 
+A pending CI check is never a person’s step. Keep the wait yourself, and follow [the rule](../../shared/workflow/lab-operating-rules.md#a-pending-check-is-never-a-persons-step) for when to restart a run and when to merge.
+
 When the wait is for a red `main` to be fixed, poll the failing check on `main` and its tracking issue, not only the pull request you expect to fix it ([`red-main`](../../shared/workflow/red-main.md#when-your-pull-request-waits-on-a-red-main)).
 
 When the wait is on CI that is offline, backlogged, queued for long or never started, don’t just wait: run the same checks locally now, fix what they find, and keep working on what the missing CI does not block ([`run-checks-when-ci-stalls`](../../shared/workflow/run-checks-when-ci-stalls.md)). `hooks/no-idle-wait-on-stalled-ci.py` denies a “waiting on CI” report with no local run for the latest pushed head. Local results unblock iteration only, and the merge gate still needs the CI itself.

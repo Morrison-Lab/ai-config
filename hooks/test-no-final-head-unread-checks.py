@@ -55,12 +55,14 @@ CASES = [
     *((f"checker run counts: {run}", COORD, FINAL_MSG, [USER, call("Bash", {"command": run}), result()], False)
       for run in ("python3 -X utf8 scripts/check-pr-fully-clean.py 5",
                   "ALLOW_REPEAT_GITHUB_READ=1 python3 scripts/check-pr-fully-clean.py 5",
-                  "timeout 600 scripts/check-pr-fully-clean.py 5")),
+                  "timeout 600 scripts/check-pr-fully-clean.py 5",
+                   "bash -c 'cd /r && python3 scripts/check-pr-fully-clean.py 5'")),
     *((f"no checker run: {other}", COORD, FINAL_MSG, [USER, call("Bash", {"command": other}), result()], True)
       for other in ("nl scripts/check-pr-fully-clean.py",
                     "sudo cat scripts/check-pr-fully-clean.py",
                     "python3 -m py_compile scripts/check-pr-fully-clean.py",
-                    "python3 scripts/test_check-pr-fully-clean.py.bak")),
+                    "python3 scripts/test_check-pr-fully-clean.py.bak",
+                     "cat > f <<'E'\npython3 scripts/check-pr-fully-clean.py 5\nE")),
     *((f"checker run: {run_form}", COORD, FINAL_MSG, [USER, call("Bash", {"command": run_form}), result()], False)
       for run_form in ("if ! python3 scripts/check-pr-fully-clean.py 5; then echo no; fi",
                        "time env A=1 uv run python scripts/check-pr-fully-clean.py 5",

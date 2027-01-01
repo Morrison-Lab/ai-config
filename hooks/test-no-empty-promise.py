@@ -753,7 +753,7 @@ CASES = [
     # each silently discharged a debt with nothing armed.
     #
     # The fix is not a fourth lookahead: `POLLER_CMD` is gone and
-    # `_poller_executed()` tokenizes with `shlex` instead, because "is this
+    # `_poller_executed()` tokenizes with a shell lexer instead, because "is this
     # token being executed?" is a fact about shell grammar rather than about
     # character adjacency.
     ([say("I owe #1937 the ARDI loop."),
@@ -813,8 +813,13 @@ CASES = [
     ([say("I owe #1937 the ARDI loop."),
       bash("python3 hooks/monitor-open-prs.py&")],
      False, "a trailing `&` with no space still discharges"),
-    # The anchor is stripped, not dropped: a token that merely ENDS with the
-    # path must still be rejected, which is what the `$` was protecting.
+    ([say("I owe #1937 the ARDI loop."),
+      bash("cd /r && ./hooks/monitor-open-prs.py --monitor")],
+     False, "the poller run as the program after `cd` discharges"),
+    ([say("I owe #1937 the ARDI loop."),
+      bash("cat > notes.md <<'EOF'\npython3 hooks/monitor-open-prs.py\nEOF")],
+     True, "the poller's command line in a heredoc's text does NOT discharge"),
+    # A token that merely ENDS with the path must still be rejected.
     ([say("I owe #1937 the ARDI loop."),
       bash("cat hooks/monitor-open-prs.py; echo done")],
      True, "stripping the separator does NOT reopen the read bypass (#1947 r4)"),

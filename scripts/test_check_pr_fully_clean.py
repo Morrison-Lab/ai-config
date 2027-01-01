@@ -13076,7 +13076,8 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         # ai-config#4893: marking runs read is not enough; a PR comment newer
         # than the head commit must record the dispositions.
         head_date = "2026-11-12T22:00:00Z"
-        dispo = [{"body": "Annotation dispositions for head sha1234:\n- lint: false positive",
+        dispo = [{"body": "Annotation dispositions for head sha1234:\n- lint: false positive"
+                          "\nShould fail CI: none; the gate already fails each one",
                   "createdAt": "2026-11-12T22:05:00Z", "author": {"login": "a"}}]
         checker._ANNOTATIONS_READ.add(77)
         bare_ok, bare_issues = checker.check_ci_runs("sha1234abc", TEST_REPO)
@@ -13091,11 +13092,11 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         stale_ok, _ = checker.check_ci_runs(
             "sha1234abc", TEST_REPO, comments=stale, commit_date=head_date)
         check("a disposition comment older than the head commit does not count", not stale_ok)
-        other = [dict(dispo[0], body="Annotation dispositions for head 0000000: ok")]
+        other = [dict(dispo[0], body="Annotation dispositions for head 0000000: ok\nShould fail CI: none")]
         other_ok, _ = checker.check_ci_runs(
             "sha1234abc", TEST_REPO, comments=other, commit_date=head_date)
         check("a disposition comment for another head does not count", not other_ok)
-        quoted = [dict(dispo[0], body="The checker asks for `Annotation dispositions for head sha1234:`")]
+        quoted = [dict(dispo[0], body="The checker asks for `Annotation dispositions for head sha1234:`\nShould fail CI: none")]
         quoted_ok, _ = checker.check_ci_runs(
             "sha1234abc", TEST_REPO, comments=quoted, commit_date=head_date)
         check("a comment that only quotes the marker mid-text does not count", not quoted_ok)
@@ -13103,17 +13104,25 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         same_ok, _ = checker.check_ci_runs(
             "sha1234abc", TEST_REPO, comments=same, commit_date=head_date)
         check("a disposition comment stamped with the head's own time does not count", not same_ok)
+        for label, line in (("no", ""), ("an empty", "\nShould fail CI:  \n"),
+                            ("a placeholder", "\nShould fail CI: <what, or none and why>"),
+                            ("a bulleted", "\n- Should fail CI: none")):
+            unasked = [dict(dispo[0], body="Annotation dispositions for head sha1234: ok" + line)]
+            unasked_ok, _ = checker.check_ci_runs(
+                "sha1234abc", TEST_REPO, comments=unasked, commit_date=head_date)
+            check(f"a disposition comment with {label} `Should fail CI:` answer does not count",
+                  not unasked_ok)
         undated_ok, _ = checker.check_ci_runs("sha1234abc", TEST_REPO, comments=dispo)
         check("with no head commit date, no disposition comment counts (fail closed)", not undated_ok)
-        ticked = [dict(dispo[0], body="Annotation dispositions for head `sha1234`: ok")]
+        ticked = [dict(dispo[0], body="Annotation dispositions for head `sha1234`: ok\nShould fail CI: none")]
         ticked_ok, _ = checker.check_ci_runs(
             "sha1234abc", TEST_REPO, comments=ticked, commit_date=head_date)
         check("a sha in backticks counts (ai-config#6407)", ticked_ok)
-        ticked_other = [dict(dispo[0], body="Annotation dispositions for head `0000000`: ok")]
+        ticked_other = [dict(dispo[0], body="Annotation dispositions for head `0000000`: ok\nShould fail CI: none")]
         ticked_other_ok, _ = checker.check_ci_runs(
             "sha1234abc", TEST_REPO, comments=ticked_other, commit_date=head_date)
         check("another head in backticks does not count", not ticked_other_ok)
-        glued = [dict(dispo[0], body="Annotation dispositions for headsha1234: ok")]
+        glued = [dict(dispo[0], body="Annotation dispositions for headsha1234: ok\nShould fail CI: none")]
         glued_ok, _ = checker.check_ci_runs(
             "sha1234abc", TEST_REPO, comments=glued, commit_date=head_date)
         check("the sha must follow the marker after one space", not glued_ok)

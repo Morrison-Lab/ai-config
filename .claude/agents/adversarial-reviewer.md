@@ -2358,3 +2358,11 @@ A headless browser in the agent's own container is not a finding.
 
 On a PR whose timeline shows a hold label removed (the labels in `HOLD_LABELS`, `scripts/lib/merge_blockers.py`), find the words of the person who asked for the hold that release it, and flag a removal with none ([`fully-clean`](../../shared/workflow/fully-clean.md#a-hold-label-blocks)).
 Read `gh api --paginate "repos/<owner>/<repo>/issues/<N>/timeline?per_page=100"`, since one page holds only the oldest events and `scripts/check-pr-fully-clean.py` sees only the labels a PR has now.
+
+## Annotations read without asking what should fail CI
+
+On a transcript or PR comment that reports a head's annotations, look for the answer to Ezra's question (2026-12-31): should anything that CI let pass fail it?
+Flag a `Should fail CI:` answer of none that gives no reason,
+and one posted after reading only the runs that already fail.
+Flag an annotation, allowlist entry or warn-only report on that head that hides a real defect while the answer names no change to CI.
+On a yes, flag an answer with no PR or issue that makes CI fail.

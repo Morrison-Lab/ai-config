@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for scripts/lib/transcript.py (ai-config#5307)."""
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -51,6 +52,13 @@ class TranscriptRecords(unittest.TestCase):
                                   capture_output=True, encoding="utf-8", check=False)
         self.assertEqual(done.stdout.strip(), "[{'uuid': 'a'}]")
         self.assertIn("cannot load scripts/lib/tool_names.py", done.stderr)
+
+    def test_every_hook_guards_the_import(self):
+        """With a bare import, a hook stops with an error when the reader is missing."""
+        hooks = LIB.parent.parent / "hooks"
+        bare = [p.name for p in hooks.glob("*.py")
+                if re.search(r"^from transcript import ", p.read_text(encoding="utf-8"), re.M)]
+        self.assertEqual(bare, [])
 
 
 if __name__ == "__main__":

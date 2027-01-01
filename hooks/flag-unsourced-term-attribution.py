@@ -86,7 +86,13 @@ _AGENT_NOTICE_LIB = os.path.join(
 if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import context_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
-from transcript import transcript_records  # noqa: E402 -- ai-config#5307
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 # A term word bound to a year. `\s+` rather than `[ ]` so a line-wrapped
 # "Autumn\n2008" still matches; semantic line breaks put one there often.

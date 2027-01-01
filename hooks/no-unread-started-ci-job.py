@@ -36,7 +36,13 @@ _LIB = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "scripts"
 if os.path.isdir(_LIB):
     sys.path.insert(0, os.path.realpath(_LIB))
 from agent_notice import stop_notice  # noqa: E402
-from transcript import transcript_records  # noqa: E402 -- ai-config#5307
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 from transcript_meta import opens_stop_turn  # noqa: E402
 
 START_TOOLS = ("actions_run_trigger",)

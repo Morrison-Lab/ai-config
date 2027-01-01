@@ -65,6 +65,8 @@ check("warns on max_by", warns("gh api x --paginate | jq '[.[]] | max_by(.n)'"))
 
 check("warns on a filter with a ; in it", warns("gh api x --paginate | jq '[limit(1; .[])] | last'"))
 check("warns on a filter over two lines", warns("gh api x --paginate | jq '[.[]]\n | last\n'"))
+check("warns on a path-qualified gh", warns("/usr/bin/gh api x --paginate | jq length"))
+check("warns inside backticks", warns("n=`gh api x --paginate | jq 'last | .id'`"))
 check("warns inside $(...)", warns("n=$(gh api x --paginate | jq length)"))
 check("warns when the path holds $(...)", warns("gh api repos/$(cat r)/pulls --paginate | jq length"))
 check("warns after a heredoc with an apostrophe", warns("cat > f <<'E'\nit's\nE\ngh api x --paginate | jq length"))

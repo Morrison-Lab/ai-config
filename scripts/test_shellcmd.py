@@ -159,6 +159,25 @@ for program in ("$GIT", "${GIT}", "/usr/bin/git", "git.exe"):
     check(f"{program} counts as git", shellcmd.words_in_order(f"{program} push", "git", "push"), True)
 check("words in another order are not found",
       shellcmd.words_in_order("git push && git commit", "git", "commit", "git", "push"), False)
+for name, command, want in (
+    ("plain commands", "a b && c | d; e", [["a", "b"], ["c"], ["d"], ["e"]]),
+    ("$(...) stays in its command", "gh api -F b=$(cat f) x", [["cat", "f"], ["gh", "api", "-F", "b=$()", "x"]]),
+    ("two commands in a $(...)", "a $(b; c | d) e", [["b"], ["c"], ["d"], ["a", "$()", "e"]]),
+    ("nested $(...)", "a $(b $(c) d) e", [["c"], ["b", "$()", "d"], ["a", "$()", "e"]]),
+    ("$((...))", "a $((1+1)) b", [["1+1"], ["a", "$()", "b"]]),
+    ("<(...)", "a --input <(b c) d", [["b", "c"], ["a", "--input", "<()", "d"]]),
+    ("an assignment before the command", "X=1 Y=$(a b) c d", [["a", "b"], ["X=1", "Y=$()", "c", "d"]]),
+    ("an array", "x=(a b); c", [["a", "b"], ["x=()"], ["c"]]),
+    ("text after the )", "a $(pwd)/x", [["pwd"], ["a", "$()", "/x"]]),
+    ("a subshell is no argument", "(a b) && (c)", [["a", "b"], ["c"]]),
+    ("a subshell with a redirection", "(a b)>f; c", [["a", "b"], [">", "f"], ["c"]]),
+    ("2>&1 and &> end nothing", "a 2>&1 b &>c", [["a", "2", ">&", "1", "b", "&>", "c"]]),
+    ("a function", "f() { a; }; b", [["f"], ["{", "a"], ["}"], ["b"]]),
+    ("an open (", "a $(b", [["b"], ["a", "$"]]),
+    ("a stray )", "a) b", [["a"], ["b"]]),
+    ("a parse error", "a 'b", None),
+):
+    check(f"whole_commands: {name}", shellcmd.whole_commands(command), want)
 check("a longer word is no match", shellcmd.words_in_order("git push-all pre-push", "git", "push"), False)
 check("unbalanced quote is a parse error",
       shellcmd.simple_commands('git commit -m "unclosed'), None)

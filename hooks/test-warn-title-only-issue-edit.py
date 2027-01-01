@@ -382,7 +382,7 @@ test_reoffense_after_resolution_warns_again()
 
 def parse_last(command):
     """The `EditCall` of the last edit invocation in COMMAND, or None."""
-    calls = [subject.parse_edit_command(words) for words in subject.simple_commands(command)]
+    calls = [subject.parse_edit_command(words) for words in subject.whole_commands(command)]
     return next((call for call in reversed(calls) if call), None)
 
 
@@ -413,6 +413,8 @@ for name, command in (
 ):
     call = parse_last(command)
     check(f"parse_edit_command: {name}", (call.number, call.has_title, call.has_body), ("5", True, False))
+call = parse_last("gh issue edit 5 --title t -R $(cat f) --body b")
+check("parse_edit_command: --body after a $(...)", (call.number, call.has_title, call.has_body), ("5", True, True))
 
 check(
     "same_issue: same number, no repo info on either side",

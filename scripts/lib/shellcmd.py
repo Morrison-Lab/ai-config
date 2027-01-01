@@ -713,6 +713,66 @@ def simple_commands(command):
     return [argv for _scope, argv in with_scope]
 
 
+# A redirection, one parenthesis, or a run of other operators, in a token that
+# `shlex` made of operator characters alone: `)>&`, `<(`, `)&&(`.
+_RX_OPERATOR_PART = re.compile(r"""
+    [<>&|]*[<>][<>&|]*   # a redirection, with the & or | of `2>&1`, `&>` and `>|`
+    | [()]               # one parenthesis
+    | [;&|]+             # what ends a command
+""", re.VERBOSE)
+
+
+def whole_commands(command):
+    """`simple_commands`, with each unquoted substitution kept inside its command.
+
+    `simple_commands` splits at every parenthesis, so of `gh api -F b=$(cat f) x`
+    it makes `gh api -F b=$`, `cat f` and `x`. A caller that reads a command's
+    ARGUMENTS needs this split instead: `cat f`, then `gh api -F b=$() x`.
+    `$((...))`, `<(...)`, `>(...)` and an array's `=(...)` are kept in the same
+    way. What is inside comes back as commands of its own, before the command
+    that holds it, so the last argv is the last command of the line.
+
+    Text right after a `)` is a word of its own: `$(pwd)/x` gives `$()`, `/x`.
+    A `case` pattern's `)` inside a substitution ends that substitution early.
+    `None` on a parse error.
+    """
+    tokens = shell_tokens(command)
+    if tokens is None:
+        return None
+    found, outer, words = [], [], []
+
+    def end_command():
+        nonlocal words
+        if words:
+            found.append(words)
+        words = []
+
+    for token in tokens:
+        if not set(token) <= _SHELL_OPS | {"<", ">"}:
+            words.append(token)
+            continue
+        for part in _RX_OPERATOR_PART.findall(token):
+            if part == "(":
+                if not words or words[-1][-1:] not in ("$", "<", ">", "="):
+                    end_command()
+                outer.append(words)
+                words = []
+            elif part == ")":
+                end_command()
+                words = outer.pop() if outer else []
+                if words:
+                    words[-1] += "()"
+            elif part[0] in ";&|" and not set(part) & {"<", ">"}:
+                end_command()
+            else:
+                words.append(part)
+    end_command()
+    while outer:
+        words = outer.pop()
+        end_command()
+    return found
+
+
 def words_in_order(command, *words):
     """Whether `command` holds the whole words `words`, in that order and in any case.
 

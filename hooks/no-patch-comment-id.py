@@ -23,9 +23,11 @@ a local Bash call. A deliberate edit of your own comment is cleared with an
 `ALLOW_COMMENT_PATCH=1` prefix on that command.
 
 Scope: `pulls/comments/<id>` and `issues/comments/<id>`, both the same
-hazard. Only a segment whose command word is `gh api` is read, so a commit
-message or a heredoc that merely quotes the command never fires. Fails open
-on any parse trouble.
+hazard. Only a command whose program is `gh api` is read, so a commit
+message or a heredoc that merely quotes the command never fires. A command
+line that `bash -c` or a heredoc gives to a shell is read too. Not read:
+`eval`, `ssh`, and a `"$(...)"` inside quotes. Fails open on any parse
+trouble.
 """
 import json
 import os
@@ -34,12 +36,11 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 try:
-    from shellcmd import env_value, simple_commands, strip_env
+    from shellcmd import env_value, shell_c_expansions, stdin_shell_scripts, strip_env, whole_commands
 except Exception as exc:  # broken install: fail open and say so
     print(f"no-patch-comment-id: cannot load scripts/lib/shellcmd.py ({exc}); nothing is checked", file=sys.stderr)
 
-    def simple_commands(_command):
-        return None
+    shell_c_expansions = None
 
 OVERRIDE = "ALLOW_COMMENT_PATCH"
 COMMENT_PATH = re.compile(r"/?repos/[^/\s]+/[^/\s]+/(?:pulls|issues)/comments/\d+(?:$|[?#])")
@@ -73,8 +74,11 @@ def patches(argv):
 
 
 def offending(command):
-    """True when some segment is an un-overridden PATCH on a comment id."""
-    for words in simple_commands(command) or []:
+    """True when some command is an un-overridden PATCH on a comment id."""
+    if shell_c_expansions is None:
+        return False
+    texts = shell_c_expansions(command) + [script for script, _shell in stdin_shell_scripts(command)]
+    for words in (words for text in texts for words in whole_commands(text) or []):
         env, argv = strip_env(words)
         if argv[:2] != ["gh", "api"] or env_value(env, OVERRIDE) == "1":
             continue

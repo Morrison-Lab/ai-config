@@ -127,7 +127,8 @@ def jq_filters(parts):
 def offending(command):
     """The aggregating filter that a paginated `gh api` feeds without a slurp, or None."""
     for parts in pipelines(command):
-        if ("gh", "api") not in zip(parts, parts[1:]) or "--paginate" not in parts:
+        programs = [os.path.basename(part.split("`")[-1]) for part in parts]
+        if ("gh", "api") not in zip(programs, parts[1:]) or "--paginate" not in parts:
             continue
         for filter_text, has_slurp in jq_filters(parts):
             if has_slurp or filter_text is None:

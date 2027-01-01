@@ -113,12 +113,12 @@ if _AGENT_NOTICE_LIB not in sys.path:
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
 from sibling import load_sibling  # noqa: E402 -- ai-config#2018
 try:
-    from shellcmd import simple_commands, strip_env
+    from shellcmd import whole_commands, strip_env
 except Exception as _exc:  # broken install: the MCP calls are still read
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/shellcmd.py "
           f"({_exc}); no shell command is read", file=sys.stderr)
 
-    def simple_commands(_command):
+    def whole_commands(_command):
         return None
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -302,7 +302,7 @@ def extract_edit_events(entries):
                 command = _bash_command(tool_input)
                 if not command:
                     continue
-                for words in simple_commands(command) or []:
+                for words in whole_commands(command) or []:
                     call = parse_edit_command(words)
                     if call:
                         yield idx, call

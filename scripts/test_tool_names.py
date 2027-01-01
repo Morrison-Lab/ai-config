@@ -378,7 +378,6 @@ EXEMPT = {
     "no-unfiled-finding": "matches the action without its server prefix",
     "no-unnamed-repo-pr": OWN_CALL,
     "no-update-branch-on-clean-pr": OWN_CALL,
-    "warn-claim-without-comments-read": "matches the action without its server prefix",
     "warn-merge-without-cross-harness-review": ELSEWHERE,
     "warn-title-only-issue-edit": ELSEWHERE,
     "warn-unmeasured-capability-claim": OWN_CALL,

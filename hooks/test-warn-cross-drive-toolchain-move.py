@@ -88,10 +88,8 @@ UNCHECKED = _write("unchecked.jsonl", [
 ])
 
 # A transcript whose SECOND line is valid JSON but not an object, with the
-# media check on the third. Without the `isinstance(entry, dict)` guard the
-# bare string raised out of the whole scan, `main`'s blanket handler swallowed
-# it, and the media check on line 3 was never reached -- a silently wrong
-# answer rather than a loud one (round-1 finding 4a, untested until round 2).
+# media check on the third. The shared reader skips the bare string, so the
+# scan reaches line 3 (round-1 finding 4a).
 def _write_malformed(name, last_command):
     path = os.path.join(TMP, name)
     with open(path, "w", encoding="utf-8") as fh:
@@ -115,12 +113,9 @@ def _write_malformed(name, last_command):
 
 MALFORMED = _write_malformed(
     "malformed.jsonl", "Get-PhysicalDisk | Format-Table MediaType")
-# The same shape with NO media check. This is the case that ISOLATES the
-# `isinstance` guard: with it, the scan reaches line 3, finds nothing, and the
-# hook warns. Without it the bare string raises, the (correctly) widened
-# `except` fails open, and the hook goes silent -- which is indistinguishable
-# from the discharged outcome, so MALFORMED alone could not tell the two
-# apart.
+# The same shape with NO media check. The hook must still warn: a scan that
+# stopped at the bare string would fail open and go silent, which looks the
+# same as MALFORMED's discharged outcome.
 MALFORMED_UNCHECKED = _write_malformed(
     "malformed-unchecked.jsonl", "git log --oneline -5")
 
@@ -261,7 +256,7 @@ CASES = {
     # object, so reaching it at all is the test.
     "S26": bash(rf"robocopy {J} D:\julia /E", transcript=MALFORMED),
     # ... and the same transcript with NO media check must still WARN, which
-    # is what isolates the guard from the widened `except` behind it.
+    # shows that the scan did not stop there and fail open.
     "W22": bash(rf"robocopy {J} D:\julia /E", transcript=MALFORMED_UNCHECKED),
     # R-3 across verb families: the wsl arm was an `if not candidates`
     # fallback, so ANY ordinary relocator in the command suppressed it.
@@ -658,17 +653,6 @@ MUTATIONS = {
           r'    r"backups?|bkp|archiv|snapshot|cold[-_ ]?storage|vault|restore"')],
         {"W18", "W19"},
     ),
-    "M22_transcript_entry_isinstance": (
-        "a transcript line can be valid JSON and not an object; without the "
-        "guard one such line raised out of the whole scan and every later "
-        "media check went unseen, so the hook fell open in silence",
-        [("    if not isinstance(entry, dict):\n        return",
-          "    if False:\n        return")],
-        # W22, not S26: S26's transcript IS discharged, so the broken guard's
-        # fail-open produces the same silence the correct code produces.
-        # Only a malformed transcript with NO media check separates them.
-        {"W22"},
-    ),
     "M9_shell_tool_gate": (
         "a non-shell tool carrying a `command` key must never be evaluated",
         [('SHELL_TOOLS = ("Bash", "bash", "PowerShell", "powershell", '
@@ -683,6 +667,7 @@ MUTATIONS = {
 
 print("\nmutation tests (break one clause, see which cases flip):")
 mutation_wrong = 0
+os.environ["PYTHONPATH"] = os.path.join(os.path.dirname(HERE), "scripts", "lib")  # a mutant runs outside the repo
 for clause, (statement, edits, expected_flips) in MUTATIONS.items():
     mutated = SOURCE
     for find, replace in edits:
@@ -697,9 +682,8 @@ for clause, (statement, edits, expected_flips) in MUTATIONS.items():
     # NOT `dir=HERE`: `scripts/test_hooks.py` globs `hooks/*.py` for subjects
     # and requires a `test-<stem>.py` for each, so a mutant left behind by an
     # interrupted run -- or merely present during a concurrent one -- reads as
-    # a hook with no test and fails CI. This hook imports nothing relative to
-    # its own location, so the system temp directory is safe for it
-    # (adversarial review of a331d675, finding 3d).
+    # a hook with no test and fails CI (adversarial review of a331d675, finding 3d).
+    # The mutant finds scripts/lib through PYTHONPATH.
     fd, path = tempfile.mkstemp(suffix=".py")
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(mutated)

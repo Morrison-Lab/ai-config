@@ -44,6 +44,13 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 _LIB = os.path.join(os.path.dirname(HERE), "scripts", "lib")
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 # The shared sibling loader (ai-config#2018). A broken install that lacks it
 # loads no sibling, and the hook runs without it; say so on stderr.
@@ -97,14 +104,9 @@ def human_text(record):
 def owed(path):
     """Return (quote, key) when the latest correction has no mechanism after it."""
     records = []
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                m = json.loads(line)
-            except Exception:
-                continue
-            if isinstance(m, dict) and not m.get("isSidechain"):
-                records.append(m)
+    for m in transcript_records(path):
+        if not m.get("isSidechain"):
+            records.append(m)
 
     # A correction stays owed until a later assistant record discharges it.
     # Any human-side record counts, including a GitHub review comment that

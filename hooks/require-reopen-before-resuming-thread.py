@@ -45,6 +45,13 @@ _LIB = os.path.join(
 )
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 from thread_rows import thread_rows  # noqa: E402
 
@@ -116,32 +123,25 @@ def last_state(path, thread_id):
     """Newest evidence for thread_id: True resolved, False open, None unknown."""
     state = None
     list_ids = set()
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                entry = json.loads(line)
-            except ValueError:
+    for entry in transcript_records(path):
+        for block in _blocks(entry):
+            if not isinstance(block, dict):
                 continue
-            if not isinstance(entry, dict):
-                continue
-            for block in _blocks(entry):
-                if not isinstance(block, dict):
-                    continue
-                kind = block.get("type")
-                name = str(block.get("name") or "")
-                if kind == "tool_use" and name.endswith(RESOLVE_TOOL):
-                    args = block.get("input") or {}
-                    if isinstance(args, dict) and args.get("thread_id") == thread_id:
-                        if args.get("resolved") is True:
-                            state = True
-                        elif args.get("resolved") is False:
-                            state = False
-                elif kind == "tool_use" and name.endswith(LIST_TOOL):
-                    list_ids.add(block.get("id"))
-                elif kind == "tool_result" and block.get("tool_use_id") in list_ids:
-                    seen = row_state(_result_text(block), thread_id)
-                    if seen is not None:
-                        state = seen
+            kind = block.get("type")
+            name = str(block.get("name") or "")
+            if kind == "tool_use" and name.endswith(RESOLVE_TOOL):
+                args = block.get("input") or {}
+                if isinstance(args, dict) and args.get("thread_id") == thread_id:
+                    if args.get("resolved") is True:
+                        state = True
+                    elif args.get("resolved") is False:
+                        state = False
+            elif kind == "tool_use" and name.endswith(LIST_TOOL):
+                list_ids.add(block.get("id"))
+            elif kind == "tool_result" and block.get("tool_use_id") in list_ids:
+                seen = row_state(_result_text(block), thread_id)
+                if seen is not None:
+                    state = seen
     return state
 
 

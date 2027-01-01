@@ -59,6 +59,14 @@ except Exception as _exc:  # broken install: degrade, never block
     tool_names = None
 
 try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+
+try:
     from sibling import load_sibling
 except ImportError as _exc:
     print(f"require-ums-before-resolve: cannot load scripts/lib/sibling.py "
@@ -111,65 +119,60 @@ def text_of(record):
 
 
 def last_user_and_ums(path, ums_word):
-    """Line numbers of the last text-bearing user record and the last UMS tool call, -1 for none."""
+    """Record positions of the last text-bearing user record and the last UMS tool call, -1 for none."""
     last_user, evidence = -1, -1
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for i, line in enumerate(fh):
-            try:
-                rec = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(rec, dict) or rec.get("isSidechain"):
-                continue
-            role = rec.get("type") or rec.get("role")
-            if rec.get("source") == "USER_EXPLICIT" or role == "USER_INPUT" or role == "user":
-                role = "user"
-            elif role == "PLANNER_RESPONSE" or role == "assistant" or rec.get("role") == "assistant":
-                role = "assistant"
+    for i, rec in enumerate(transcript_records(path)):
+        if rec.get("isSidechain"):
+            continue
+        role = rec.get("type") or rec.get("role")
+        if rec.get("source") == "USER_EXPLICIT" or role == "USER_INPUT" or role == "user":
+            role = "user"
+        elif role == "PLANNER_RESPONSE" or role == "assistant" or rec.get("role") == "assistant":
+            role = "assistant"
 
-            if role == "user":
-                # A skill's injected body is an isMeta user record carrying
-                # sourceToolUseID; it is not a user message (ai-config#6039).
-                # A scheduled continuation is isMeta too, but is a real turn.
-                if not is_skill_load_meta(rec) and (text_of(rec) or "").strip():
-                    last_user = i
-                continue
-            if role != "assistant":
-                continue
-            tool_calls = []
-            blocks = (rec.get("message") or {}).get("content") or rec.get("content") or []
-            for b in blocks if isinstance(blocks, list) else []:
-                if isinstance(b, dict) and b.get("type") == "tool_use":
-                    tool_calls.append((b.get("name") or "", b.get("input") or {}))
-            if rec.get("type") == "PLANNER_RESPONSE" or "tool_calls" in rec:
-                for tc in rec.get("tool_calls") or []:
-                    if isinstance(tc, dict):
-                        tname = tc.get("name") or (tc.get("function") or {}).get("name") or ""
-                        targs = tc.get("args") or tc.get("input") or (tc.get("function") or {}).get("arguments") or {}
-                        if isinstance(targs, str):
-                            try:
-                                targs = json.loads(targs)
-                            except Exception:
-                                targs = {"command": targs}
-                        tool_calls.append((tname, targs if isinstance(targs, dict) else {}))
+        if role == "user":
+            # A skill's injected body is an isMeta user record carrying
+            # sourceToolUseID; it is not a user message (ai-config#6039).
+            # A scheduled continuation is isMeta too, but is a real turn.
+            if not is_skill_load_meta(rec) and (text_of(rec) or "").strip():
+                last_user = i
+            continue
+        if role != "assistant":
+            continue
+        tool_calls = []
+        blocks = (rec.get("message") or {}).get("content") or rec.get("content") or []
+        for b in blocks if isinstance(blocks, list) else []:
+            if isinstance(b, dict) and b.get("type") == "tool_use":
+                tool_calls.append((b.get("name") or "", b.get("input") or {}))
+        if rec.get("type") == "PLANNER_RESPONSE" or "tool_calls" in rec:
+            for tc in rec.get("tool_calls") or []:
+                if isinstance(tc, dict):
+                    tname = tc.get("name") or (tc.get("function") or {}).get("name") or ""
+                    targs = tc.get("args") or tc.get("input") or (tc.get("function") or {}).get("arguments") or {}
+                    if isinstance(targs, str):
+                        try:
+                            targs = json.loads(targs)
+                        except Exception:
+                            targs = {"command": targs}
+                    tool_calls.append((tname, targs if isinstance(targs, dict) else {}))
 
-            for name, inp in tool_calls:
-                name_low = (name or "").lower()
-                if not isinstance(inp, dict):
-                    inp = {}
-                if tool_names.is_write_tool(name_low):
-                    if UMS_PATH.search(tool_names.write_target(inp)):
-                        evidence = i
-                    continue
-                blob = ""
-                if tool_names.is_subagent_tool(name_low):
-                    blob = tool_names.subagent_brief(inp)
-                elif tool_names.is_shell_tool(name_low):
-                    blob = tool_names.shell_command(inp)
-                elif name_low == "skill":
-                    blob = str(inp.get("skill") or "") + " " + str(inp.get("args") or "")
-                if blob and ums_word.search(blob):
+        for name, inp in tool_calls:
+            name_low = (name or "").lower()
+            if not isinstance(inp, dict):
+                inp = {}
+            if tool_names.is_write_tool(name_low):
+                if UMS_PATH.search(tool_names.write_target(inp)):
                     evidence = i
+                continue
+            blob = ""
+            if tool_names.is_subagent_tool(name_low):
+                blob = tool_names.subagent_brief(inp)
+            elif tool_names.is_shell_tool(name_low):
+                blob = tool_names.shell_command(inp)
+            elif name_low == "skill":
+                blob = str(inp.get("skill") or "") + " " + str(inp.get("args") or "")
+            if blob and ums_word.search(blob):
+                evidence = i
     return last_user, evidence
 
 
@@ -222,30 +225,25 @@ def thread_reported_ums(path, thread_id):
     newest reply carrying a UMS_REPORT line. Claude transcript shape only: an Antigravity
     transcript has no hearthbot tools, and there it fails closed."""
     last_user, evidence, reads = -1, -1, set()
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for i, line in enumerate(fh):
-            try:
-                rec = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(rec, dict) or rec.get("isSidechain"):
-                continue
-            blocks = (rec.get("message") or {}).get("content")
-            blocks = [b for b in blocks if isinstance(b, dict)] if isinstance(blocks, list) else []
-            role = rec.get("type") or rec.get("role")
-            if role == "assistant":
-                for b in blocks:
-                    inp = b.get("input")
-                    if (b.get("type") == "tool_use" and str(b.get("name") or "").endswith("read_thread")
-                            and isinstance(inp, dict) and inp.get("thread_id") == thread_id):
-                        reads.add(b.get("id"))
-            elif role == "user":
-                if not is_skill_load_meta(rec) and (text_of(rec) or "").strip():
-                    last_user = i
-                for b in blocks:
-                    if (b.get("type") == "tool_result" and b.get("tool_use_id") in reads
-                            and UMS_REPORT.search(latest_report(result_text(b)))):
-                        evidence = i
+    for i, rec in enumerate(transcript_records(path)):
+        if rec.get("isSidechain"):
+            continue
+        blocks = (rec.get("message") or {}).get("content")
+        blocks = [b for b in blocks if isinstance(b, dict)] if isinstance(blocks, list) else []
+        role = rec.get("type") or rec.get("role")
+        if role == "assistant":
+            for b in blocks:
+                inp = b.get("input")
+                if (b.get("type") == "tool_use" and str(b.get("name") or "").endswith("read_thread")
+                        and isinstance(inp, dict) and inp.get("thread_id") == thread_id):
+                    reads.add(b.get("id"))
+        elif role == "user":
+            if not is_skill_load_meta(rec) and (text_of(rec) or "").strip():
+                last_user = i
+            for b in blocks:
+                if (b.get("type") == "tool_result" and b.get("tool_use_id") in reads
+                        and UMS_REPORT.search(latest_report(result_text(b)))):
+                    evidence = i
     return evidence > last_user
 
 

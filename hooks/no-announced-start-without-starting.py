@@ -248,6 +248,14 @@ except Exception:
         """Strip fenced code blocks and inline backtick code spans."""
         return _CODE_SPAN_RE.sub(" ", _FENCE_RE.sub(" ", text))
 
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+
 
 REPLY_TOOL_RX = re.compile(r"(^|__)(reply|post_message|update_message)$", re.I)
 
@@ -290,43 +298,38 @@ def last_assistant_text(path):
     last_text = ""
     last_posted = ""
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                try:
-                    m = json.loads(line)
-                except Exception:
-                    continue
-                # Claude Code transcript format: type == "assistant" or role == "assistant"
-                if m.get("type") == "assistant" or m.get("role") == "assistant":
-                    blocks = (m.get("message") or {}).get("content") or m.get("content") or []
-                    if isinstance(blocks, list):
-                        parts = []
-                        for b in blocks:
-                            posted = _post_message_text(b)
-                            if posted:
-                                last_posted = posted
-                            elif _is_work_call(b):
-                                last_text, last_posted, parts = "", "", []
-                            elif isinstance(b, dict) and b.get("type") == "text":
-                                parts.append(b.get("text", ""))
-                        txt = "".join(parts)
-                        if txt.strip():
-                            last_text = txt
-                    elif isinstance(blocks, str) and blocks.strip():
-                        last_text = blocks
-                # Google Antigravity transcript format: source == "MODEL" and type == "PLANNER_RESPONSE"
-                elif m.get("source") == "MODEL" and m.get("type") == "PLANNER_RESPONSE":
-                    content = m.get("content")
-                    if isinstance(content, str) and content.strip():
-                        last_text = content
-                    elif isinstance(content, list):
-                        txt = "".join(
-                            b.get("text", "")
-                            for b in content
-                            if isinstance(b, dict) and b.get("type") == "text"
-                        )
-                        if txt.strip():
-                            last_text = txt
+        for m in transcript_records(path):
+            # Claude Code transcript format: type == "assistant" or role == "assistant"
+            if m.get("type") == "assistant" or m.get("role") == "assistant":
+                blocks = (m.get("message") or {}).get("content") or m.get("content") or []
+                if isinstance(blocks, list):
+                    parts = []
+                    for b in blocks:
+                        posted = _post_message_text(b)
+                        if posted:
+                            last_posted = posted
+                        elif _is_work_call(b):
+                            last_text, last_posted, parts = "", "", []
+                        elif isinstance(b, dict) and b.get("type") == "text":
+                            parts.append(b.get("text", ""))
+                    txt = "".join(parts)
+                    if txt.strip():
+                        last_text = txt
+                elif isinstance(blocks, str) and blocks.strip():
+                    last_text = blocks
+            # Google Antigravity transcript format: source == "MODEL" and type == "PLANNER_RESPONSE"
+            elif m.get("source") == "MODEL" and m.get("type") == "PLANNER_RESPONSE":
+                content = m.get("content")
+                if isinstance(content, str) and content.strip():
+                    last_text = content
+                elif isinstance(content, list):
+                    txt = "".join(
+                        b.get("text", "")
+                        for b in content
+                        if isinstance(b, dict) and b.get("type") == "text"
+                    )
+                    if txt.strip():
+                        last_text = txt
     except Exception:
         return ""
     return last_posted or last_text

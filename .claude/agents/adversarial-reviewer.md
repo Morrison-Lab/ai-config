@@ -1847,7 +1847,7 @@ On a notes-repo diff that adds a definition div, or changes what one requires, o
 When Wikipedia has no article on the term, open two other sources published outside the lab.
 Flag a condition that the sources share and the definition lacks, an object that fits one version and not the other, and an assumption that the definition allows without naming.
 Do not flag a difference that the pull request explains, unless the reason is wrong or no remark on the page tells readers about it.
-Flag a pull request whose description has no `Definition compared:` line for that definition, or whose line names a source that does not define the term or quotes words that the source does not have.
+Flag a pull request whose description has no `Definition compared:` line for a definition that it adds, changes, or only rewords, or whose line names a source that does not define the term or quotes words that the source does not have.
 A line of the form `Definition compared: <term>: none: <names searched>` is allowed when no source defines the term: repeat the search, and flag the line when you find one that does.
 Repeat it for `none other: <names searched>` too, which stands in for a second source.
 For `Definition compared: <term>, <term>: same meaning: <reason>`, which may name one term or several, compare the old and new wording, and flag an edit that changes what the definition requires.

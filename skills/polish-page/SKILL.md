@@ -197,6 +197,7 @@ Do not sweep other pages (AGENTS.md, "No sweeps for new rules by default").
 Before the PR opens, confirm:
 
 - [ ] For each definition I added or edited: does each quantity have a symbol, do later definitions use it, is its kind named exactly and linked, does its equation follow every psw rule on defining equations, and, if it is new or requires something different, does the PR description compare it with Wikipedia and a reference text?
+  If I only reworded it, does the description have its `same meaning` line?
   Report any exemption: [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition).
 
 ### 7. Ship

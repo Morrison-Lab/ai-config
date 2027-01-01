@@ -1985,6 +1985,10 @@ MWR_AMWR_FILE = "agents.md"
 # not block. The workflow reads stop well before that, which denies.
 MWR_WORKFLOW_SECONDS = 12
 MWR_WORKFLOW_CALL_SECONDS = 5
+# With more workflow files than this, the files come from one download of the
+# repository's archive. gha's 256 (2027-01-01), read one call each, took 10 to
+# 12 seconds, so they often outlasted the limit above (ai-config#7987).
+MWR_ARCHIVE_ABOVE = 50
 # GitHub's compare endpoint lists at most this many changed files.
 MWR_COMPARE_FILES_CAP = 300
 SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -2106,7 +2110,11 @@ def _mwr_ci_script_problem(workflows, repo, base_name, names):
 
 def fetch_mwr_workflows(repo, base, cwd):
     """BASE's workflow files as path to text. Raises on any failed, partial
-    or late read."""
+    or late read.
+
+    A long list comes from one archive download. A file that the archive does
+    not hold unchanged, or every file when the download fails, is read by its
+    own call, within the same time limit."""
     import base64
     import time
     from concurrent.futures import ThreadPoolExecutor
@@ -2122,10 +2130,32 @@ def fetch_mwr_workflows(repo, base, cwd):
         return body
 
     entries = _ci_scripts().workflow_entries(read(f"repos/{repo}/git/trees/{base}?recursive=1"))
+    found = {}
+    if len(entries) > MWR_ARCHIVE_ABOVE:
+        found = _archive_workflows(repo, base, entries, deadline, cwd)
+    rest = [e for e in entries if e["path"] not in found]
     with ThreadPoolExecutor(max_workers=8) as pool:
-        blobs = list(pool.map(lambda e: read(f"repos/{repo}/git/blobs/{e['sha']}"), entries))
-    return {e["path"]: base64.b64decode(b["content"]).decode("utf-8", "replace")
-            for e, b in zip(entries, blobs)}
+        blobs = list(pool.map(lambda e: read(f"repos/{repo}/git/blobs/{e['sha']}"), rest))
+    found.update((e["path"], base64.b64decode(b["content"])) for e, b in zip(rest, blobs))
+    return {path: content.decode("utf-8", "replace") for path, content in found.items()}
+
+
+def _archive_workflows(repo, base, entries, deadline, cwd):
+    """The workflow ENTRIES that one archive download of BASE holds unchanged,
+    as path to bytes. A failed download gives {}, and the caller then reads
+    each file by its own call, so no file is skipped."""
+    import time
+    try:
+        result = run_gh(["api", f"repos/{repo}/tarball/{base}"], cwd,
+                        timeout=min(max(deadline - time.monotonic(), 0), MWR_WORKFLOW_CALL_SECONDS),
+                        binary=True)
+        if result.returncode != 0:
+            raise RuntimeError(result.stderr.decode("utf-8", "replace"))
+        return _ci_scripts().archive_blobs(result.stdout, entries, deadline)
+    except Exception as exc:
+        print(f"enforce-mwc-review-gate: cannot use the archive of {repo} ({exc}); "
+              "reading each workflow file by itself", file=sys.stderr)
+        return {}
 
 
 def _fetch_mwr_base(repo, base, pinned, cwd):
@@ -2642,11 +2672,9 @@ def parse_gh_pr_merge(cmd):
         return False, ""
     return True, positionals[1] if len(positionals) > 1 else ""
 
-def run_gh(args, cwd, timeout=None):
-    return subprocess.run(
-        ["gh"] + args, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
-        timeout=timeout,
-    )
+def run_gh(args, cwd, timeout=None, binary=False):
+    text = {} if binary else {"text": True, "encoding": "utf-8"}
+    return subprocess.run(["gh"] + args, cwd=cwd, capture_output=True, timeout=timeout, **text)
 
 
 def _merge_paginated_json(text, decoder=None):

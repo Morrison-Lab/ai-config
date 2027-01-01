@@ -107,6 +107,11 @@ tool calls, so a deny is decidable and costs at most the waiver's probe pass.
   attempted", which is the question both recorded misses failed;
   `check-pr-fully-clean.py` and `warn-merge-without-fully-clean.py` own
   the verdict.
+* A review that FAILED is credited when the rest of its command hides the exit
+  code: `codex exec review; echo done`, `... | tail`, `... || true`, or
+  `out=$(codex exec review); echo "$out"`. Refusing the unquoted `$(...)` alone
+  would leave the commoner forms, and refusing all of them would also refuse
+  reviews that worked (ai-config#7989).
 * A multi-backend harness (`opencode`, `cursor-agent`) qualifies only when
   its configured model also differs. The model is a config file away, not on
   the command line, so the hook takes the harness as the signal.

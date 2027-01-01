@@ -18,6 +18,7 @@ has to be close. Replace the fixture with a real sample once one is captured.
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -475,6 +476,20 @@ def main():
     if proc.returncode != 0 or proc.stdout or len(proc.stderr.strip().splitlines()) != 1:
         failures += 1
         print(f"FAIL unreadable transcript: {proc.returncode} {proc.stdout!r} {proc.stderr!r}")
+    # Without the shared splitter no push or close can be seen, so nothing is warned about.
+    with tempfile.TemporaryDirectory() as root:
+        lib = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(HOOK))), "scripts", "lib")
+        shutil.copytree(lib, os.path.join(root, "scripts", "lib"), ignore=shutil.ignore_patterns("shellcmd.py", "__pycache__"))
+        os.mkdir(os.path.join(root, "hooks"))
+        broken = shutil.copy(HOOK, os.path.join(root, "hooks"))
+        transcript = os.path.join(root, "t.jsonl")
+        with open(transcript, "w", encoding="utf-8") as handle:
+            handle.write(created(7) + wake("tests", "failure", 7))
+        proc = subprocess.run([sys.executable, broken], input=json.dumps({"transcript_path": transcript}),
+                              capture_output=True, text=True)
+    if proc.returncode != 0 or proc.stdout or "cannot load scripts/lib/shellcmd.py" not in proc.stderr:
+        failures += 1
+        print(f"FAIL missing splitter: {proc.returncode} {proc.stdout!r} {proc.stderr!r}")
     print("ok" if not failures else f"{failures} failure(s)")
     return 1 if failures else 0
 

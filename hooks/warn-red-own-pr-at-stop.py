@@ -75,10 +75,8 @@ from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-conf
 try:
     from shellcmd import commands_run, git_subcommand, without_redirections  # noqa: E402
 except Exception as exc:  # broken install: fail open and say so
-    print(f"warn-red-own-pr-at-stop: cannot load scripts/lib/shellcmd.py ({exc}); no command is read", file=sys.stderr)
-
-    def commands_run(_command):
-        return []
+    print(f"warn-red-own-pr-at-stop: cannot load scripts/lib/shellcmd.py ({exc}); nothing is checked", file=sys.stderr)
+    commands_run = None
 
 FAILING = {"failure", "timed_out", "startup_failure"}
 BOT_REVIEW = re.compile(r"claude-review|require-review|require-clean-verdict", re.I)
@@ -481,6 +479,8 @@ def note_wake(state, text, index):
 
 
 def main():
+    if commands_run is None:
+        return 0
     skipped = 0
     try:
         try:

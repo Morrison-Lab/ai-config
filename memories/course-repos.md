@@ -123,6 +123,7 @@ just don't leak solutions ACCIDENTALLY.";
 "the stanford cs229 materials are particularly useless to protect, since they're available online".
 
 - **Do:** check new notes content against the items this course grades, and decide what to hold back on the merits.
+- **Do:** run that check yourself: when `mlg` is not attached, attach it with `add_repo` and read its `exercises/`, `Homework/` and `Exams/` before you open the notes PR.
 - **Don't:** treat another class's problem sets or keys as ruling content out of the notes, or present such a check as a gate.
 
 ## Where the book PDFs for a course's reading shelf come from

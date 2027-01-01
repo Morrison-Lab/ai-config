@@ -54,7 +54,12 @@ CASES = [
     ("session access limited", COORD, "This session's access is limited to lds.", True),
     ("I can only", POST, "I can only access lds from this thread.", True),
     ("only has access", POST, "This thread only has access to the lds repo.", True),
+    ("the 2026-12-31 message", POST, "Before merging, please check that its two exercises don't match a graded question in `mlg`, which I can't read.", True),
+    ("can't read, no place", POST, "I can't read mlg, so the exercises are unchecked.", True),
+    ("unable to access", COORD, "I'm unable to access Morrison-Lab/mlg.", True),
     # Passes.
+    ("can't read, with cause or fix", POST, "I can't read mlg because GitHub is down. I can't read mlg until the clone finishes. I couldn't read mlg, so I attached it and checked the exercises.", False),
+    ("can't read something else", POST, "I can't read the scanned page. I can't see lds#4467's preview yet. I can't open lds/chapters/metrics.qmd until the render ends. Students can't read mlg. The rename affects mlg, which students can't read. I can't see mlg using this question.", False),
     ("only-scope with attach", POST, "This thread could only reach lds, so I attached ai-config and pushed the hook.", False),
     ("inaccessible, then attached", POST, "mlg was inaccessible from this session, so I attached it and pushed the fix.", False),
     ("out of scope work", POST, "The mlg rename is out of scope for this session. The page is inaccessible from this session.", False),

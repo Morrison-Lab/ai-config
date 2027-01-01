@@ -1,12 +1,13 @@
 """Run several hooks on one call and join their answers into one.
 
-Shared by hooks/_run_all.py, which starts every PreToolUse hook (ai-config#2406),
+Shared by hooks/_run_all.py, which starts the hooks of an event (ai-config#2406),
 and hooks/forward-renamed-github-mcp.py, which runs the GitHub guards for a
 server under another name (ai-config#6986).
 """
 import concurrent.futures
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -23,10 +24,24 @@ PROCESSES_AT_ONCE = 16
 # How long run_hooks waits past its deadline for hooks that it ended to be gone.
 LAST_WAIT_S = 2
 SEVERAL = "Other checks refuse this call too. Fix every finding, here and above, before you retry."
+SEVERAL_AT_STOP = "Other checks found more. Act on every finding, here and above, before you stop again."
 UNDECIDED = "These ai-config checks did not finish, so they decided nothing about this call:"
+UNDECIDED_ELSEWHERE = "These ai-config checks did not finish, so they decided nothing:"
+# Where Claude Code gives the model what a hook prints as plain text.
+PLAIN_TEXT_EVENTS = {"UserPromptSubmit", "SessionStart"}
 
 
-def read_answer(script, code, stdout, stderr):
+def guards(event):
+    """Whether an EVENT that some hook never saw must be refused.
+
+    A tool call must be: a guard could have refused it. Elsewhere a refusal costs
+    more than a missed check. It would discard the user's prompt, or keep a
+    session from ending.
+    """
+    return event == "PreToolUse"
+
+
+def read_answer(script, code, stdout, stderr, event="PreToolUse"):
     """What hook SCRIPT said, as a dict: {} for nothing, {"failed": why} for a crash."""
     if code == 2:
         return {"decision": "block", "reason": stderr.strip() or f"{script} refused this call."}
@@ -37,6 +52,8 @@ def read_answer(script, code, stdout, stderr):
         return {"failed": f"{script} exited {code}: {last}"}
     if not stdout.strip():
         return {}
+    if event in PLAIN_TEXT_EVENTS and not stdout.lstrip().startswith("{"):
+        return {"hookSpecificOutput": {"additionalContext": stdout.strip()}}
     try:
         answer = json.loads(stdout)
     except ValueError as exc:
@@ -44,28 +61,39 @@ def read_answer(script, code, stdout, stderr):
     return answer if isinstance(answer, dict) else {}
 
 
-def cut_short(script):
-    """The refusal in place of SCRIPT's answer, when it was stopped before its own timeout."""
-    return {"decision": "block", "reason": f"{script} did not get its full time, since other ai-config "
-                                           "hooks took too long. Try the call again."}
+def not_run(event, why):
+    """The answer in place of one from a hook that did not get to run, for the reason WHY."""
+    if guards(event):
+        return {"decision": "block", "reason": f"{why}. Try the call again."}
+    return {"failed": why}
 
 
-def run_hook(hook, root, text, cwd, deadline, started):
+def cut_short(script, event="PreToolUse"):
+    """The answer in place of SCRIPT's, when it was stopped before its own timeout."""
+    return not_run(event, f"{script} did not get its full time, since other ai-config hooks took too long")
+
+
+def variables(hook):
+    """The variables that HOOK's entry sets for it, as in `NAME=value python3 ...`."""
+    return dict(word.split("=", 1) for word in re.match(r"(?:\w+=\S* )*", hook.get("command", "")).group().split())
+
+
+def run_hook(hook, root, text, cwd, deadline, started, event="PreToolUse"):
     """The answer of one HOOK entry of the copy at ROOT, run as its own process.
 
     The process joins the list STARTED, and is ended at the DEADLINE.
     """
     script, limit, left = hook["script"], hook.get("timeout", 60), deadline - time.monotonic()
     if left <= 0:
-        return cut_short(script)
+        return cut_short(script, event)
     argv = [sys.executable, "-X", "utf8", os.path.join(root, "hooks", "_live.py"), script]
-    env = dict(os.environ, CLAUDE_PLUGIN_ROOT=root)
+    env = dict(os.environ, CLAUDE_PLUGIN_ROOT=root, **variables(hook))
     try:
         proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, text=True, encoding="utf-8",
                                 errors="replace", cwd=cwd, env=env)
     except OSError as exc:
-        return {"decision": "block", "reason": f"{script} could not be started ({exc}). Try the call again."}
+        return not_run(event, f"{script} could not be started ({exc})")
     started.append(proc)
     try:
         stdout, stderr = proc.communicate(text, timeout=min(limit, left))
@@ -74,11 +102,11 @@ def run_hook(hook, root, text, cwd, deadline, started):
         proc.kill()
         proc.wait()
         started.remove(proc)  # the last lasting reference, so its pipes close now
-        return cut_short(script) if left < limit else {"failed": f"{script} did not finish in its {limit} s"}
-    return read_answer(script, proc.returncode, stdout, stderr)
+        return cut_short(script, event) if left < limit else {"failed": f"{script} did not finish in its {limit} s"}
+    return read_answer(script, proc.returncode, stdout, stderr, event)
 
 
-def run_hooks(hooks, root, text, cwd, deadline):
+def run_hooks(hooks, root, text, cwd, deadline, event="PreToolUse"):
     """The answers of HOOKS, in order, by the time.monotonic() DEADLINE.
 
     No hook's process outlives this function, but a thread can, so the caller
@@ -92,17 +120,17 @@ def run_hooks(hooks, root, text, cwd, deadline):
 
     def end(*_):
         end_all()
-        os._exit(2)
+        os._exit(2 if guards(event) else 1)
 
     signal.signal(signal.SIGTERM, end)
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=min(len(hooks), PROCESSES_AT_ONCE))
     try:
-        runs = [pool.submit(run_hook, hook, root, text, cwd, deadline, started) for hook in hooks]
+        runs = [pool.submit(run_hook, hook, root, text, cwd, deadline, started, event) for hook in hooks]
         done, _ = concurrent.futures.wait(runs, timeout=max(0, deadline - time.monotonic()) + LAST_WAIT_S)
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
         end_all()
-    return [run.result() if run in done else cut_short(hook["script"]) for run, hook in zip(runs, hooks)]
+    return [run.result() if run in done else cut_short(hook["script"], event) for run, hook in zip(runs, hooks)]
 
 
 def fit(notes):
@@ -148,13 +176,15 @@ def combine(event, answers, allow=False):
         if answer.get("continue") is False:
             merged["stop"] = str(answer.get("stopReason") or "")
     if failed:
-        report = "\n- ".join([UNDECIDED, *failed])
-        notes.append(report)
+        report = "\n- ".join([UNDECIDED if guards(event) else UNDECIDED_ELSEWHERE, *failed])
+        if guards(event):  # at a Stop, a note for the model keeps the turn going
+            notes.append(report)
         messages.append(report)
     out = {}
     inner = {"hookEventName": event}
     first, *others = dict.fromkeys(reasons.get(decision, [])) or [""]
-    reason = "\n\n".join([first, SEVERAL, *others] if others and decision == "deny" else [first, *others])
+    several = SEVERAL_AT_STOP if event == "Stop" else SEVERAL
+    reason = "\n\n".join([first, several, *others] if others and decision == "deny" else [first, *others])
     if decision and event == "PreToolUse":
         inner["permissionDecision"] = decision
         inner["permissionDecisionReason"] = reason

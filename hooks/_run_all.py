@@ -3,6 +3,9 @@
 
     python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_run_all.py" PreToolUse
 
+The other events in hooks/run-all.json start the same way, by their own name
+(ai-config#7843).
+
 Claude Code starts one process per entry in hooks/hooks.json. A Bash call matched
 about 152 of them, and starting Python 152 times took most of the 2.4 s each
 command waited. This file is one entry in their place. It reads their list in
@@ -20,6 +23,12 @@ the harness starts it, and the answer names it. One that this file stops before
 its `timeout`, or never starts, since others took too long, refuses the call.
 When this file cannot run the list at all, it refuses the call (exit 2), since
 no guard would have seen it.
+
+Only a tool call is refused for such reasons. On any other event a refusal would
+discard the user's prompt or keep the session from ending, so there the hooks
+that did run decide, and the user is told which did not (`guards` in
+scripts/lib/hook_answers.py).
+
 It ends before the timeout of its own entry in hooks.json (ENTRY_MARGIN_S past
 the longest one in the list), because the harness lets a call through when a
 hook times out.
@@ -62,17 +71,17 @@ class Running:
     open.
     """
 
-    def __init__(self, hook, payload):
-        self.hook, self.script = hook, hook["script"]
+    def __init__(self, hook, payload, event):
+        self.hook, self.script, self.event = hook, hook["script"], event
         self.out, self.err = os.memfd_create("out"), os.memfd_create("err")
         self.ends = time.monotonic() + hook.get("timeout", 60)
         self.pid = os.fork()
         if self.pid == 0:
             try:
-                become(self.script, payload, self.out, self.err)
+                become(hook, payload, self.out, self.err)
             except BaseException as exc:  # must not reach the parent's cleanup, which ends the other hooks
                 os.write(self.err, f"{self.script} could not be started ({exc!r}). Try the call again.".encode())
-                os._exit(2)
+                os._exit(2 if guards(event) else 1)
             raise InHook
 
     def answer(self, deadline):
@@ -81,13 +90,13 @@ class Running:
         if pid:
             self.pid = None
             code = os.waitstatus_to_exitcode(status)
-            return read_answer(self.script, code, self.text(self.out), self.text(self.err))
+            return read_answer(self.script, code, self.text(self.out), self.text(self.err), self.event)
         if time.monotonic() < min(self.ends, deadline):
             return None
         early = time.monotonic() < self.ends
         self.stop()
         if early:
-            return cut_short(self.script)
+            return cut_short(self.script, self.event)
         return {"failed": f"{self.script} was still running after its {self.hook.get('timeout', 60)} s"}
 
     def stop(self):
@@ -112,10 +121,11 @@ class Running:
         return data.decode("utf-8", "replace")
 
 
-def become(script, payload, out, err):
-    """Make this forked copy look like a process started for SCRIPT."""
+def become(hook, payload, out, err):
+    """Make this forked copy look like a process started for HOOK."""
     import io
     import signal
+    os.environ.update(variables(hook))
     signal.signal(signal.SIGTERM, signal.SIG_DFL)
     os.setpgid(0, 0)
     # The hook may come from a newer copy, with its own versions of these.
@@ -127,10 +137,10 @@ def become(script, payload, out, err):
     os.dup2(out, 1)
     os.dup2(err, 2)
     sys.stdin = io.TextIOWrapper(io.BytesIO(payload), encoding="utf-8", errors="surrogateescape")
-    sys.argv = [os.path.join(HERE, "_live.py"), script]
+    sys.argv = [os.path.join(HERE, "_live.py"), hook["script"]]
 
 
-def fork_hooks(hooks, payload, deadline):
+def fork_hooks(hooks, payload, deadline, event):
     """The answers of HOOKS, in order. In each forked copy, raises InHook instead."""
     import importlib
     import signal
@@ -142,13 +152,13 @@ def fork_hooks(hooks, payload, deadline):
     try:
         while waiting or running:
             if told_to_end:
-                sys.exit(2)  # `finally` ends the hooks, and the call is refused
+                sys.exit(2 if guards(event) else 1)  # `finally` ends the hooks
             while waiting and len(running) < AT_ONCE:
                 place, hook = waiting.pop()
                 if time.monotonic() < deadline:
-                    running[place] = Running(hook, payload)
+                    running[place] = Running(hook, payload, event)
                 else:
-                    answers[place] = cut_short(hook["script"])
+                    answers[place] = cut_short(hook["script"], event)
             for place, hook in list(running.items()):
                 answer = hook.answer(deadline)
                 if answer is not None:
@@ -176,13 +186,14 @@ def answer_for(event, payload):
         if HARNESS_KEYS & set(hook):
             raise ValueError(f"{hook['script']} is in run-all.json with a key only Claude Code reads")
     deadline = START + max(hook.get("timeout", 60) for _, hook in listed) + OWN_MARGIN_S
-    hooks = [hook for matcher, hook in listed if matcher_matches(call["tool_name"], matcher, event)]
+    tool = call["tool_name"] if guards(event) else call.get("tool_name", "")
+    hooks = [hook for matcher, hook in listed if matcher_matches(tool, matcher, event)]
     if not hooks:
         return {}
     if FORKS:
-        answers = fork_hooks(hooks, payload, deadline)
+        answers = fork_hooks(hooks, payload, deadline, event)
     else:
-        answers = run_hooks(hooks, ROOT, payload.decode("utf-8", "surrogateescape"), None, deadline)
+        answers = run_hooks(hooks, ROOT, payload.decode("utf-8", "surrogateescape"), None, deadline, event)
     return combine(event, answers, allow=True)
 
 
@@ -217,16 +228,19 @@ def finish_as_hook():
 
 
 def main():
+    event = sys.argv[1]
     try:
-        answer = answer_for(sys.argv[1], sys.stdin.buffer.read())
+        answer = answer_for(event, sys.stdin.buffer.read())
     except InHook:
         answer = None
     except Exception as exc:
-        print(f"ai-config could not run its checks on this call, so it is refused "
-              f"({type(exc).__name__}: {exc}). Try the call once more. If it is refused again, "
-              f"the plugin copy at {ROOT} is broken: tell the user, who can update or disable "
-              "the ai-config plugin and start a new session.", file=sys.stderr, flush=True)
-        os._exit(2)  # sys.exit would wait for the threads of run_hooks
+        outcome = ("so it is refused. Try the call once more. If it is refused again," if guards(event)
+                   else f"so the {event} went ahead without them. If this comes back,")
+        print(f"ai-config could not run its checks on this {'call' if guards(event) else event} "
+              f"({type(exc).__name__}: {exc}), {outcome} the plugin copy at {ROOT} is broken: tell "
+              "the user, who can update or disable the ai-config plugin and start a new session.",
+              file=sys.stderr, flush=True)
+        os._exit(2 if guards(event) else 1)  # sys.exit would wait for the threads of run_hooks
     if answer is None:
         finish_as_hook()
     if answer:
@@ -243,11 +257,14 @@ if __name__ == "__main__":
         import json
 
         import _live
-        from hook_answers import combine, cut_short, read_answer, run_hooks
+        from hook_answers import combine, cut_short, guards, read_answer, run_hooks, variables
         from hook_matcher import matcher_matches
     except Exception as problem:
-        print(f"ai-config could not load its hook runner, so this call is refused "
+        # As `guards` in hook_answers.py says, which may be what cannot be loaded.
+        code = 2 if sys.argv[1] == "PreToolUse" else 1
+        print(f"ai-config could not load its hook runner, so this {sys.argv[1]} "
+              f"{'is refused' if code == 2 else 'went ahead without its checks'} "
               f"({type(problem).__name__}: {problem}). Tell the user that the plugin copy at "
               f"{ROOT} is broken.", file=sys.stderr)
-        sys.exit(2)
+        sys.exit(code)
     main()

@@ -14,7 +14,7 @@ import base64
 import difflib
 from typing import Any, Callable, Dict, List, Set
 
-from crossref_drift import id_changes, is_source
+from crossref_drift import is_source
 
 GetJson = Callable[[str], Any]
 
@@ -60,16 +60,20 @@ def _patch(before: List[str], after: List[str]) -> str:
     return "\n".join(list(diff)[2:])  # the first two lines name the files
 
 
-def _moved_ids(entries: List[dict], before: Dict[str, str], after: Dict[str, str]) -> Set[str]:
-    """The ids that a deleted page and an added page both define.
+def _ambiguous_ids(entries: List[dict], ids: Set[str], before: Dict[str, str],
+                   after: Dict[str, str]) -> List[str]:
+    """Those of *ids* named on a deleted or added page, when there are pages of both kinds.
 
-    When the added page is the deleted one renamed and edited, GitHub shows such
-    an id as unchanged. When it is a new page, GitHub shows the id as moved.
-    Which of the two GitHub would say rests on its own measure of likeness.
+    An added page may be a deleted one, renamed and edited. GitHub then shows one
+    short patch, and otherwise two whole pages, by its own measure of likeness.
+    The two can differ on which ids moved and on what is a code example. An id
+    that no such page names cannot clash either way, so this reads plain text.
     """
-    gone = id_changes([e for e in entries if e["filename"] not in after])
-    new = id_changes([e for e in entries if e["filename"] not in before])
-    return gone.removed & new.added
+    gone = [e["patch"] for e in entries if e["filename"] not in after]
+    new = [e["patch"] for e in entries if e["filename"] not in before]
+    if not gone or not new:
+        return []
+    return sorted(i for i in ids if any(i in patch for patch in gone + new))
 
 
 def unlisted_sources(compare: Any, repo: str, base_ref: str, ids: Set[str],
@@ -78,8 +82,8 @@ def unlisted_sources(compare: Any, repo: str, base_ref: str, ids: Set[str],
 
     *base_ref* is the base branch's name, percent-encoded, and *ids* are the ids
     that the pull request touches. Raises ValueError when the pages cannot all
-    be read, or when one of *ids* moved between pages in a way that has two
-    readings (`_moved_ids`). Errors of *get_json* propagate.
+    be read, or when a page that names one of *ids* has two readings
+    (`_ambiguous_ids`). Errors of *get_json* propagate.
     """
     merge_base = compare.get("merge_base_commit") if isinstance(compare, dict) else None
     sha = merge_base.get("sha") if isinstance(merge_base, dict) else None
@@ -101,7 +105,8 @@ def unlisted_sources(compare: Any, repo: str, base_ref: str, ids: Set[str],
                                              _lines(repo, after.get(p, ""), get_json))}
              for p in changed]
     found = [e for e in found if e["patch"]]  # no patch: only the line endings changed
-    moved = sorted(_moved_ids(found, before, after) & ids)
-    if moved:
-        raise ValueError(f"{', '.join(moved)} moved from a deleted page to an added one")
+    unclear = _ambiguous_ids(found, ids, before, after)
+    if unclear:
+        raise ValueError(f"{', '.join(unclear)} is on a page that {base_ref} either renamed "
+                         "or deleted and replaced")
     return found

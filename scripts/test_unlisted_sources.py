@@ -134,10 +134,12 @@ check("an id that the PR touches, moved from a deleted page to an added one, is 
       fails(MOVED, ids={"def-old"}))
 check("another PR is not refused for it",
       [f["filename"] for f in pages(MOVED, ids={"def-x"})] == ["a.qmd", "b.qmd", "c.qmd"])
-check("an id that only a deleted page defines is not refused, since both readings agree",
-      len(pages(Repo({"a.qmd": OLD}, {"b.qmd": "Text."}), ids={"def-old"})) == 2)
-check("nor is an id that only an added page defines",
-      len(pages(Repo({"a.qmd": "Text."}, {"b.qmd": OLD}), ids={"def-old"})) == 2)
+check("an id on a deleted page is not refused when no page was added",
+      len(pages(Repo({"a.qmd": OLD}, {}), ids={"def-old"})) == 1)
+check("an id on an added page is not refused when no page was deleted",
+      len(pages(Repo({}, {"b.qmd": OLD}), ids={"def-old"})) == 1)
+check("an id on a page that kept its name is not refused",
+      len(pages(Repo({"a.qmd": "x", "c.qmd": OLD}, {"b.qmd": "y", "c.qmd": NEW}), ids={"def-old"})) == 3)
 
 # -- When it cannot tell -----------------------------------------------------
 check("a cut-off tree is refused", fails(Repo({}, {}, truncated=True)))
@@ -206,7 +208,13 @@ check("a cut-off tree blocks and says why", not ok and "cut off)" in issues[0])
 REMOVES = {"filename": "a.qmd", "changes": 2, "patch": "@@ -1,4 +1,2 @@\n Text.\n \n-::: {#def-old}\n-:::"}
 ok, issues = gate(MOVED, REMOVES)
 check("a PR that removes an id from a page the base renamed, and that the base now cites, blocks",
-      not ok and "def-old moved" in issues[0])
+      not ok and "def-old is on a page that main either renamed" in issues[0])
+# An unclosed fence hides the rest of a whole page, but not of GitHub's short patch.
+ok, issues = gate(Repo({"a.qmd": stray}, {"b.qmd": stray.replace("def-old", "def-new")}), CITE)
+check("a renamed id after a stray fence, on a page that also moved, blocks", not ok)
+ok, issues = gate(Repo({"a.qmd": stray}, {"b.qmd": stray + "By @def-x."}), {
+    "filename": "mine.qmd", "changes": 1, "patch": "@@ -1 +0,0 @@\n-{#def-x}"})
+check("a new citation after a stray fence, on a page that moved, blocks", not ok)
 listed_rename = {"filename": "a.qmd", "changes": 2, "patch": "@@ -1 +1 @@\n-{#def-old}\n+{#def-new}"}
 ok, issues = gate(RENAMED, CITE, listed(listed_rename))
 check("a listed rename still blocks", not ok and any("`def-old`" in i for i in issues))

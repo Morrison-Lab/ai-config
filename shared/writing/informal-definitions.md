@@ -405,7 +405,8 @@ Read the Wikipedia article and at least one textbook or reference text.
 When Wikipedia has no article on the term, read two other sources instead.
 Another lab site does not count as a source.
 When a source will not open, say so and read another.
-Put one line for each definition in the pull request description:
+Put one line for each definition in the pull request description.
+Only a `same meaning` line may name several terms:
 
 ```text
 Definition compared: <term>: <link> "<its defining words>", <link> "<its defining words>". Difference: <none, or what differs and why>.

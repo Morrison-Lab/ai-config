@@ -672,6 +672,61 @@ def echo_piped_to_shell_case(path, bare):
     return "echo 'git push --force origin HEAD' | sh"
 
 
+def quoted_substitution_case(path, bare):
+    """ai-config#7972: bash runs the push inside `"$(...)"`, at any depth."""
+    _local_advances(path)
+    return 'out="$(printf "%s" "$(git push --force origin HEAD 2>&1)")"'
+
+
+def shell_c_in_quoted_substitution_case(path, bare):
+    """ai-config#7972: a `-c` operand inside a quoted substitution."""
+    _local_advances(path)
+    return 'out="$(timeout 60 bash -c "cd /x; git push --force origin HEAD")"'
+
+
+def backtick_substitution_case(path, bare):
+    """ai-config#7972: unquoted backticks run their command too."""
+    _local_advances(path)
+    return "out=`git push --force origin HEAD`"
+
+
+def substitution_override_case(path, bare):
+    """The override heads the push inside the substitution."""
+    return 'out="$(ALLOW_FORCE_PUSH=1 git push --force origin HEAD)"'
+
+
+def conditional_export_with_substitution_case(path, bare):
+    """The export runs only if `git diff` fails, whatever its words hold."""
+    return 'git diff --quiet || export ALLOW_FORCE_PUSH=1 WHY="$(date)"; git push --force origin HEAD'
+
+
+def backgrounded_export_with_substitution_case(path, bare):
+    """The `&` puts the export in the background too, so it does not reach the push."""
+    return 'export ALLOW_FORCE_PUSH=1 && echo "$(date)" & git push --force origin HEAD'
+
+
+def export_before_a_backgrounded_command_case(path, bare):
+    """The `;` ends the list that the `&` puts in the background, so the export holds."""
+    return 'export ALLOW_FORCE_PUSH=1 && (true); sleep 0 & git push --force origin HEAD'
+
+
+def piped_export_with_substitution_case(path, bare):
+    """A pipeline's stages are subshells, so the export does not reach the push."""
+    return 'echo x | export ALLOW_FORCE_PUSH=1 WHY="$(date)"; git push --force origin HEAD'
+
+
+def substitution_in_case_pattern_case(path, bare):
+    """The substitution in the pattern leaves the subshell, and its export, open."""
+    return ('(export ALLOW_FORCE_PUSH=1; case "$x" in a) ls;; "$(pwd)") '
+            'git push --force origin HEAD;; esac)')
+
+
+def single_quoted_substitution_case(path, bare):
+    """Single quotes make a substitution plain text, so no push runs."""
+    _local_advances(path)
+    return "git commit --allow-empty -m '$(git push --force origin HEAD)'"
+
+
 def stdin_override_on_a_sibling_case(path, bare):
     """An override heading one shell does not reach the next one's script."""
     _local_advances(path)
@@ -1296,6 +1351,18 @@ SHOULD_DENY = [
      "an `unset` retires the override for an unwrapped push too"),
     ("D1973q", override_does_not_reach_a_sibling_wrapper_case,
      "a prefix override authorizes only its own wrapper, not a sibling one"),
+    ("D7972a", quoted_substitution_case,
+     "a force push inside nested quoted substitutions"),
+    ("D7972b", shell_c_in_quoted_substitution_case,
+     "a force push in a `-c` operand inside a quoted substitution"),
+    ("D7972c", backtick_substitution_case,
+     "a force push inside unquoted backticks"),
+    ("D7972d", conditional_export_with_substitution_case,
+     "a conditional export whose words hold a substitution clears nothing"),
+    ("D7972e", piped_export_with_substitution_case,
+     "a piped export whose words hold a substitution clears nothing"),
+    ("D7972f", backgrounded_export_with_substitution_case,
+     "an export in the background clears nothing past a quoted substitution"),
     ("D1890a", heredoc_into_shell_case,
      "a force push in a heredoc that a shell reads as its script"),
     ("D1890b", heredoc_piped_to_shell_case,
@@ -1386,6 +1453,14 @@ SHOULD_STAY_SILENT = [
      "an `export` really does reach a later wrapper, unlike a prefix"),
     ("S1973f", exported_override_case,
      "an `export` in an earlier simple command carries onto the wrapper"),
+    ("S7972a", single_quoted_substitution_case,
+     "a force push named in a single-quoted message is text"),
+    ("S7972b", substitution_override_case,
+     "an override heading the push inside a quoted substitution clears it"),
+    ("S7972c", substitution_in_case_pattern_case,
+     "a substitution in a `case` pattern keeps the push in its subshell"),
+    ("S7972d", export_before_a_backgrounded_command_case,
+     "an export before a `;` is not in the background"),
     ("S1890a", stdin_override_case,
      "an override heading the shell reaches the script it reads"),
     ("S1890c", stdin_export_case,
@@ -1744,7 +1819,7 @@ MUTATIONS = {
         # it here would hide that this clause rests on the branch case alone.
         # D1973n rides on it because this anchor reverts the whole guard,
         # region included; `export_region_guard` reverts only that term.
-        {"D1973j", "D1973n"},
+        {"D1973j", "D1973n", "D7972d", "D7972e", "D7972f"},
     ),
     "export_scope_is_a_prefix": (
         "an `export` reaches its own shell and the subshells under it, not "
@@ -1804,7 +1879,7 @@ MUTATIONS = {
         "an exported override exempts an unwrapped push too",
         [("        override = override or _scope_exported(scope, exported)",
           "        pass")],
-        {"S1973h"},
+        {"S1973h", "S7972c", "S7972d"},
     ),
     "force_deny": (
         "a force push is refused",
@@ -1815,6 +1890,7 @@ MUTATIONS = {
         {"D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9",
          "D1973a", "D1973b", "D1973c", "D1973d", "D1973e", "D1973f",
          "D1973g", "D1973h", "D1973i", "D1973j", "D1973k", "D1973l",
+         "D7972a", "D7972b", "D7972c", "D7972d", "D7972e", "D7972f",
          "D1973m", "D1973n", "D1973o", "D1973p", "D1973q",
          "D1890a", "D1890b", "D1890c", "D1890d", "D1890e"},
     ),
@@ -1901,7 +1977,7 @@ MUTATIONS = {
         # S1973h rides on this clause too: its override arrives from an
         # earlier `export` rather than from a prefix, and both feed the same
         # `not override` conjunct in the refusal.
-        {"S2", "S1973h"},
+        {"S2", "S1973h", "S7972b", "S7972c", "S7972d"},
     ),
     "out_of_scope_gate": (
         "dry-run, delete, ref-set, and unparsed pushes get no reading",
@@ -2033,7 +2109,7 @@ MUTATIONS = {
         # S34 and S35 are the same decline reached by two shapes whose `&`
         # this clause could not see until it was recovered: one written at the
         # end of a line, and one backgrounding the whole AND-OR list.
-        {"S29", "S30", "S34", "S35"},
+        {"S29", "S30", "S34", "S35", "D7972f"},
     ),
     "separator_is_tracked": (
         "each simple command carries the operator before it, which is what "
@@ -2045,7 +2121,8 @@ MUTATIONS = {
         # D1973j rides on this clause: an `export` on the dead side of a
         # short-circuit is recognized from its LEADING separator, so losing
         # the separator makes it count and the refusal disappears.
-        {"S24", "S31", "S36", "S37", "D1973j"},
+        {"S24", "S31", "S36", "S37", "D1973j", "D7972d", "D7972e", "D7972f",
+         "S35"},
     ),
     "separator_reads_the_first_operator": (
         "the leading punctuation run reports the operator it STARTS with, so "
@@ -2069,7 +2146,7 @@ MUTATIONS = {
         # pair would revert two clauses at once.
         [("                trailing = _next_sep(trailing, ch)",
           "                pass")],
-        {"S29", "S30", "S34", "S35"},
+        {"S29", "S30", "S34", "S35", "D7972f"},
     ),
     "trailing_separator_reads_the_first_operator": (
         "a punctuation run reports the operator it STARTS with, so the `;` a "
@@ -2083,12 +2160,8 @@ MUTATIONS = {
     "background_forks_the_whole_list": (
         "a `&` backgrounds the AND-OR list before it, so the trailing "
         "operator propagates backwards across `&&` and `||`",
-        [("        prev, here = cmds[i - 1], cmds[i]\n"
-          '        if here[3] == "&" and prev[3] in ("&&", "||") '
-          "and prev[0] == here[0]:\n"
-          '            cmds[i - 1] = (prev[0], prev[1], prev[2], "&")',
-          "        pass")],
-        {"S35"},
+        [('            cmds[i] = (scope, argv, sep, "&")', "            pass")],
+        {"S35", "D7972f"},
     ),
     "condition_cd_declines": (
         "a `cd` in a compound statement's own condition is declined, though "
@@ -2168,7 +2241,7 @@ MUTATIONS = {
         # D1973i and D1890e ride on this clause: an `export` is scoped to its subshell
         # by the same parentheses tracking, so losing the scope lets it reach
         # a push outside the subshell.
-        {"S21", "S22", "S39", "D1973i", "D1890e"},
+        {"S21", "S22", "S39", "D1973i", "D1890e", "D7972f"},
     ),
     "subshells_have_identities": (
         "a subshell is identified, not merely counted, so a `cd` in one does "
@@ -2187,7 +2260,7 @@ MUTATIONS = {
           "                    cases[-1][1] = False\n"
           '                elif ch == ")" and len(scopes) > 1:',
           '                elif ch == ")" and len(scopes) > 1:')],
-        {"W14", "W15", "W16", "S38"},
+        {"W14", "W15", "W16", "S38", "S7972c"},
     ),
     "case_terminator_restores_pattern_position": (
         "a `;;` returns the case to pattern position, so every clause's `)` "
@@ -2199,7 +2272,7 @@ MUTATIONS = {
           "                    cases[-1][1] = True")],
         # Only a case of MORE than one clause can see this: W14's push sits in
         # the first clause, whose pattern position comes from the `in`.
-        {"W15"},
+        {"W15", "S7972c"},
     ),
     "case_pattern_begins_at_in": (
         "pattern position begins at the case's `in`, so parentheses in the "

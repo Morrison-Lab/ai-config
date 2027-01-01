@@ -1996,11 +1996,10 @@ def cd_tracking_cases() -> tuple[int, int]:
         ("(cd sub && make)\ngit commit -F - <<E\ndon't\nE\ngit push", [None]),
         ('cd "$D" && git commit -F - <<E\ndon\'t\nE\ngit push', [unplaced]),
         ("cd /dir1 # don't stay\ngit push", [os.path.normpath("/dir1")]),
-        # The structural read misreads the escaped quote of `$'...'` and finds
-        # no push, so any move in the command leaves the push unplaced.
-        (r"cd /dir1 && git commit -m $'don\'t' && git push", [unplaced]),
+        # Both reads take the same text, in which a `$'...'` string is readable.
+        (r"cd /dir1 && git commit -m $'don\'t' && git push", [os.path.normpath("/dir1")]),
         (r"popd && git commit -m $'don\'t' && git push", [unplaced]),
-        (r"pushd /dir1 && git commit -m $'don\'t' && git push", [unplaced]),
+        (r"pushd /dir1 && git commit -m $'don\'t' && git push", [os.path.normpath("/dir1")]),
         (r"git commit -m $'don\'t' && git push", [None]),
         # The top of the same checkout is not a move to another one.
         (f'cd "{toplevel}" && git push', [None]),
@@ -2012,6 +2011,14 @@ def cd_tracking_cases() -> tuple[int, int]:
         (f'cd /dir1 && cd "{toplevel}" && git push', [os.path.normpath("/dir1")]),
         (f'cd "{toplevel}/../other" && git push', [unplaced]),
         ("cd sub && cd .. && git push", [None]),
+        # A push inside a quoted substitution runs where its command does (ai-config#7972).
+        ('cd /dir1 && out="$(git push 2>&1)"', [os.path.normpath("/dir1")]),
+        ('out="$(cd /dir1 && git push)"; git push', [os.path.normpath("/dir1"), None]),
+        ('cd "$D" && echo "$(printf "%s" "$(git push)")"', [unplaced]),
+        ('here="$(cd "$(dirname "$0")" && pwd)"; git push', [None]),
+        ("cat <<E file\nE\nout=`git push`", [None]),
+        ("git commit -m '$(git push)'", []),
+        ("""git commit -m "$(printf "%s" "fix; git push later")" """, []),
     ):
         check(f"directory of {command!r}",
               [where for _env, _argv, where in mod.iter_pushes(command)], expected)

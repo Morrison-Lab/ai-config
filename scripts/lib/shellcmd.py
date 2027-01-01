@@ -198,6 +198,10 @@ RX_WRAPPER_VALUE_OPTION = re.compile(r"-[^-=ugCD]*[ugCD]|--(?:user|group|chdir|u
 WRAPPER_ARG_WINDOW = 6
 
 _SHELL_OPS = set("();|&")
+# What `shlex` joins into one token with `punctuation_chars`, and a newline.
+_PUNCTUATION = _SHELL_OPS | set("<>\n")
+# `&&`, `||` or a pipe at the end of a run of operator characters.
+_RX_JOINER = re.compile(r"(&&|\|[|&]?)\s*\Z")
 
 # `git`'s own global options that consume the FOLLOWING token, skipped before
 # the subcommand is read so `git -C /repo commit` classifies as `commit`. The
@@ -529,6 +533,50 @@ def _quoted_expansion_end(command, i):
     return _expansion_end(command, i + 2, "}", in_string=True)
 
 
+def _is_arithmetic(text):
+    """Whether the `$(...)` expansion `text` is arithmetic, `$((...))`, which runs no command."""
+    return text.startswith("$((") and _expansion_end(text, 3, ")") == len(text) - 1
+
+
+def _substitution_bodies(text, quoted=True):
+    """The commands that the expansion `text` runs, in order: one for `$(...)` or backticks.
+
+    A `${...}` or an arithmetic expansion runs the ones written inside it. A
+    substitution inside a returned body is left there, for a reading of that body.
+    """
+    if text[0] == "`":
+        return [re.sub(r'\\([\\`$"])' if quoted else r"\\([\\`$])", r"\1", text[1:-1])]
+    if text[1] == "(" and not _is_arithmetic(text):
+        return [text[2:-1]]
+    bodies, i = [], 2
+    while i < len(text):
+        if text[i] == "`" or text.startswith("$(", i):
+            end = _quoted_expansion_end(text, i) or len(text)
+            bodies += _substitution_bodies(text[i:end])
+            i = end
+        else:
+            i += 2 if text[i] == "\\" else 1
+    return bodies
+
+
+def _as_subshell(body):
+    """`body` as a ` ( ... ) ` that `shlex` can read, or nothing when it cannot read it.
+
+    A quoted `")"` in `body` reads as an operator (the third limit in the
+    module docstring). Parentheses are added to match each such one, so that it
+    does not close a subshell of the command around `body`.
+    """
+    commands = _comment_free(body, for_shlex=True, lift=True)
+    tokens = tokens_of(commands)
+    if not tokens:
+        return ""
+    depth = lowest = 0
+    for ch in "".join(filter(is_operator_token, tokens)):
+        depth += {"(": 1, ")": -1}.get(ch, 0)
+        lowest = min(lowest, depth)
+    return f" {'( ' * (1 - lowest)}{commands}{' )' * (1 - lowest + depth)} "
+
+
 def _escaped_for_shlex(text):
     """`text` with its continued lines joined, escaped so that `shlex` keeps it in one word.
 
@@ -545,7 +593,7 @@ def _escaped_for_shlex(text):
     return re.sub(r'(["\\])', r"\\\1", joined)
 
 
-def _comment_free(command, for_shlex=False, nested_quotes=True):
+def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
     """Drop unquoted `#` comments, keeping the newlines that terminate them.
 
     With `for_shlex`, the text is also put in a form that `shlex` can read:
@@ -564,8 +612,19 @@ def _comment_free(command, for_shlex=False, nested_quotes=True):
       quotes paired flat (`nested_quotes=False`), the clear expansions too. That
       can show a push that bash does not run, and a guess from a part of the
       command hid real ones.
-      A clear expansion is text in its word: a command that bash runs inside
-      `"$(...)"` is not one of this command's own, at any depth (ai-config#7972).
+      A clear expansion is text in its word.
+
+    With `lift` as well, the commands that bash runs inside such an expansion
+    are also written as a subshell before the command that holds them, which
+    is when bash runs them: `cd a && x="$(git push)"` becomes
+    `cd a && (git push) && x="$(git push)"` (ai-config#7972). The operator is
+    written again, so the holder still follows the one it followed. That holds
+    for `|` too: after a `;`, an `export` in a pipeline would seem to reach the
+    commands after it. `stdin_shell_scripts`, which needs the pipelines as
+    written, reads the command without `lift` as well. Those in
+    unquoted backticks are copied too, and the holder's own copy is quoted so
+    that an operator in it splits nothing. Unquoted `$(...)` needs no such
+    copy, because its parentheses already split it.
 
     `simple_commands` turns a newline into `;` so a script's second line is
     seen as its own command. A `#` comment must therefore be removed BEFORE
@@ -616,10 +675,39 @@ def _comment_free(command, for_shlex=False, nested_quotes=True):
     parens = []  # one entry per open unquoted `(`: True when it is `$(`
     word_end = True  # whether a token may start at the next character
     out = []
+    start = 0  # where in `out` the current simple command starts
+    joiner = ";"  # the operator before it
+    mark = 0  # where in `out` the text after the last operator starts
+    pattern = False  # whether a `case` pattern follows: nothing is lifted to there
+    run = None  # where in `command` the current run of operator characters starts
     i = 0
     n = len(command)
+
+    def lift_before(text, quoted):
+        """Write what the expansion `text` runs before the current command; how many were written."""
+        nonlocal start, mark
+        bodies = filter(None, map(_as_subshell, _substitution_bodies(text, quoted)))
+        out[start:start] = lifted = [body + joiner + " " for body in bodies]
+        start, mark = start + len(lifted), mark + len(lifted)
+        return len(lifted)
+
     while i < n:
         ch = command[i]
+        if run is not None and ch not in _PUNCTUATION:
+            # `>&` and `<(` are runs that `shell_tokens` keeps inside a command.
+            ops = command[run:i]
+            if not set("<>") & set(ops):
+                before = "".join(out[mark:-len(ops)]).strip()
+                words = before.split()
+                pattern = (";;" in ops or ";&" in ops or words[-1:] == ["in"] and "case" in words
+                           or pattern and (not before or ops == "|" and before != "esac"))
+                if not pattern:
+                    if before or ops.strip():
+                        joined_by = _RX_JOINER.search(ops)
+                        joiner = joined_by[1] if joined_by else ";"
+                    start = len(out)
+                mark = len(out)
+            run = None
         joined = RX_CONTINUATION.match(command, i) if for_shlex else None
         if joined:
             out.append(" ")
@@ -644,6 +732,8 @@ def _comment_free(command, for_shlex=False, nested_quotes=True):
             if end is None:
                 return _comment_free(command, for_shlex, nested_quotes=False)
             text = command[i:end]
+            if lift:
+                lift_before(text, quoted=True)
             out.append(_escaped_for_shlex(text) if for_shlex else text)
             i = end
             continue
@@ -654,6 +744,11 @@ def _comment_free(command, for_shlex=False, nested_quotes=True):
         elif single or double:
             pass
         elif ch == "`":
+            closed = None if tick or not lift else RX_TICK_STRING.match(command, i)
+            if closed and lift_before(closed.group(), quoted=False):
+                out.append(f'"{_escaped_for_shlex(closed.group())}"')
+                i, word_end = closed.end(), False
+                continue
             tick = not tick
             word_end = tick
         elif ch == "(":
@@ -668,12 +763,14 @@ def _comment_free(command, for_shlex=False, nested_quotes=True):
                 end = RX_TICK_COMMENT_END if tick else RX_COMMENT_END
                 i = end.match(command, i).end()
                 continue
+        if lift and run is None and not (single or double) and ch in _PUNCTUATION:
+            run = i
         out.append(ch)
         i += 1
     return "".join(out)
 
 
-def shell_tokens(command):
+def shell_tokens(command, lift=False):
     """The dequoted `shlex` token stream of `command`; `None` on a parse error.
 
     This is the shared front half of every split here: heredoc bodies
@@ -684,6 +781,20 @@ def shell_tokens(command):
     per command (the operator before or after each one, the subshell it runs
     in, a `case` pattern's `)`) walks these tokens itself rather than
     repeating the preprocessing (ai-config#3178).
+
+    A command inside `"$(...)"` or backticks is text in its word here. With
+    `lift`, it also appears in a subshell before the command that holds it
+    (see `_comment_free`).
+    """
+    return tokens_of(live_text(command, lift))
+
+
+def live_text(command, lift=False):
+    """`command` without heredoc bodies and comments, in a form `shlex` can read.
+
+    `shell_tokens` splits this text. A caller that needs the text and the
+    tokens of one reading splits the text with `tokens_of`, since a second
+    pass over a blanked heredoc would take the next word for its delimiter.
     """
     # ORDER MATTERS, and the natural order is wrong. Joining continuations
     # first lets a heredoc BODY line ending in a backslash eat its own
@@ -694,10 +805,13 @@ def shell_tokens(command):
     # backslash in it continues nothing, so it must be removed BEFORE the
     # continuation join runs over what remains.
     command = _heredoc_free(command)
-    command = _comment_free(command, for_shlex=True)
-    command = command.replace("\n", ";")
+    return _comment_free(command, for_shlex=True, lift=lift)
+
+
+def tokens_of(text):
+    """The `shlex` tokens of `live_text` output; `None` on a parse error."""
     try:
-        lex = shlex.shlex(command, posix=True, punctuation_chars=True)
+        lex = shlex.shlex(text.replace("\n", ";"), posix=True, punctuation_chars=True)
         lex.whitespace_split = True
         # `_comment_free` removed every comment above; left to shlex, a `#`
         # inside a word (`i.sh#v2`, `s#a#b#`, `$#`, `${#A}`) would end the
@@ -713,13 +827,23 @@ def is_operator_token(token):
     return bool(token) and set(token) <= _SHELL_OPS
 
 
-def simple_commands(command):
+def simple_commands(command, lift=False):
     """Split `command` into simple-command argv lists; `None` on a parse error.
 
     Join backslash-continued lines, blank heredoc bodies, turn unquoted
     newlines into `;`, then let `shlex` split and dequote. The tokens come back
     DEQUOTED, so a quoted `"git push"` arrives as one token inside some other
     command's argv rather than as its own simple command.
+
+    With `lift`, a command that bash runs inside `"$(...)"` or backticks is in the
+    list too, before the command that holds it, and the holder's word still shows
+    it as written (ai-config#7972). So `git commit -m "$(git push)"` is a push and
+    then a commit, and `git commit -m '$(git push)'` is only a commit. Not seen:
+    one in an unquoted heredoc's body, and one in a command whose quotes are not
+    clear (see `_comment_free`).
+    It is off by default because it can mislead a caller that carries something
+    from one command to the next: an assignment in a substitution does not reach
+    the commands after it. Such a caller needs `simple_commands_with_scope`.
 
     Subshell nesting is FLATTENED here: `(cd /a && ls)` comes back as two
     argv lists indistinguishable from `cd /a && ls`, because the `(` and `)`
@@ -729,7 +853,7 @@ def simple_commands(command):
     `simple_commands_with_scope` is the same split with each argv paired with
     the subshell it runs in.
     """
-    with_scope = simple_commands_with_scope(command)
+    with_scope = simple_commands_with_scope(command, lift)
     if with_scope is None:
         return None
     return [argv for _scope, argv in with_scope]
@@ -815,7 +939,7 @@ def words_in_order(command, *words):
     return True
 
 
-def simple_commands_with_scope(command):
+def simple_commands_with_scope(command, lift=False):
     """`simple_commands`, each argv paired with the SUBSHELL IT RUNS IN.
 
     A scope is the tuple of subshell ids from the caller's own shell down to
@@ -833,7 +957,7 @@ def simple_commands_with_scope(command):
     `{ ... }` grouping is NOT nesting for this purpose and is not counted: it
     runs in the current shell, so a `cd` inside one does move the caller.
     """
-    toks = shell_tokens(command)
+    toks = shell_tokens(command, lift)
     if toks is None:
         return None
     cmds, cur, scope, cur_scope, opened = [], [], [0], (0,), 0
@@ -1447,7 +1571,7 @@ def _env_split_string(argv):
     return out
 
 
-def shell_c_expansions(command, max_depth=3):
+def shell_c_expansions(command, max_depth=3, lift=False):
     """`command` first, then every command line reachable via a shell's `-c`.
 
     WHY THIS EXISTS
@@ -1477,6 +1601,9 @@ def shell_c_expansions(command, max_depth=3):
     piece, and evaluating one anyway fabricated a warning quoting an unrelated
     repository's commits. Use nested pieces only for verdicts decidable from
     the command TEXT.
+
+    With `lift`, a shell inside `"$(...)"` or backticks is found too (see
+    `simple_commands`).
 
     THE FAILURE DIRECTION INVERTS WHEN THIS IS COPIED INTO A GUARD
     --------------------------------------------------------------
@@ -1543,7 +1670,7 @@ def shell_c_expansions(command, max_depth=3):
         text, depth = frontier.pop(0)
         if depth >= max_depth:
             continue
-        argvs = simple_commands(text)
+        argvs = simple_commands(text, lift)
         if argvs is None:
             continue  # unparseable: no children, and the rest still stands
         for argv in argvs:
@@ -1613,10 +1740,14 @@ def _runs_stdin_as_script(argv):
     return not rest or rest[0] in _STDIN_OPERANDS
 
 
-def _pipelines(command):
-    """The pipelines of COMMAND, each a list of argv; `[]` on a parse error."""
+def _pipelines(command, lift=False):
+    """The pipelines of COMMAND, each a list of argv; `[]` on a parse error.
+
+    `lift` is `shell_tokens`'s. A substitution copied out of a later stage
+    splits its pipeline in two, so a caller that needs both reads both.
+    """
     pipelines, stages, cur = [], [], []
-    for tok in shell_tokens(command) or []:
+    for tok in shell_tokens(command, lift) or []:
         if not is_operator_token(tok):
             cur.append(tok)
             continue
@@ -1678,7 +1809,7 @@ def _printf_text(words):
     return text
 
 
-def stdin_shell_scripts(command):
+def stdin_shell_scripts(command, lift=False):
     """`(script, shell argv)` for each script COMMAND feeds a shell on stdin.
 
     `shell_c_expansions` reads a shell's `-c` operand. The same command also
@@ -1712,7 +1843,9 @@ def stdin_shell_scripts(command):
                 if shell and body is not None:
                     found.append((body, shell))
 
-    for stages in _pipelines(command):
+    plain = _pipelines(command)
+    lifted = [stages for stages in _pipelines(command, lift=True) if stages not in plain] if lift else []
+    for stages in plain + lifted:
         shell = shell_in(stages)
         if shell is None:
             continue

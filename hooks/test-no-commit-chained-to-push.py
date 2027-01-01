@@ -655,6 +655,11 @@ check("the override on the commit clears a chain past a $'...' message",
 # Quotes nested in "$(...)" are read, so a push inside the message is text.
 check("a chain past a nested quote is refused", fires("""git commit -m "$(echo "it's")" && git push"""), True)
 check("a push named in a nested quote passes", fires("""git commit -m "$(printf "%s" "fix; git push later")" """), False)
+check("a chain inside a quoted $(...) is refused", fires("""echo "${y:-"$(git commit -m x && git push)"}" """), True)
+check("a push in a quoted $(...) after a commit is refused", fires("""git commit -m x && out="$(git push 2>&1)" """), True)
+check("a push that runs before its commit passes", fires("""git commit -m "$(git push)" """), False)
+check("a push that runs before its commit in backticks passes", fires("x=`ls; git push; git commit -m a`"), False)
+check("a push in a single-quoted message passes", fires("""git commit -m '$(git push)'"""), False)
 # A heredoc delimiter with a blank in it stays unreadable, so the text decides.
 UNREAD = """cat <<'E O'\nit's\nE O\ngit commit -m x """
 check("an unreadable chain is refused", fires(UNREAD + "&& git push"), True)
@@ -718,8 +723,8 @@ def _mutate(label, patch, command, expect_mutant):
 def _drop_order(m):
     real = m.simple_commands
 
-    def split(command):
-        cmds = real(command)
+    def split(command, lift=False):
+        cmds = real(command, lift)
         return None if cmds is None else list(reversed(cmds))
     m.simple_commands = split
 
@@ -733,7 +738,7 @@ _mutate("dropping the order constraint fires on push-then-commit",
 #       every whitespace-separated word becomes its own one-token command, so
 #       `git push` inside a commit message reads as a command position.
 def _quoting_blind_split(m):
-    def split(command):
+    def split(command, lift=False):
         out, cur = [], []
         for word in command.replace("&&", ";").replace("\n", ";").split():
             if word == ";":
@@ -921,7 +926,7 @@ def _fuse_heredoc(m):
     import re as _re
     real_split = m.simple_commands
 
-    def split(command):
+    def split(command, lift=False):
         import shellcmd as sc
         patched = _re.sub(r"\\\r?\n", " ", command)
         # `_heredoc_free` emits `" << "`; collapsing the spaces is exactly the
@@ -930,7 +935,7 @@ def _fuse_heredoc(m):
         # when the heredoc scanner changes shape.
         patched = sc._heredoc_free(patched).replace(" << ", "<<")
         patched = patched.replace("\n", ";")
-        return real_split(patched)
+        return real_split(patched, lift)
     m.simple_commands = split
 
 

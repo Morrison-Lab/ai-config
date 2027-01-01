@@ -854,8 +854,8 @@ except Exception:
 
 
 def _load_shellcmd():
-    """`scripts/lib/shellcmd.py`'s `native_path`, `resolve_cd_target` and a
-    function that drops heredoc bodies and comments from a command.
+    """`scripts/lib/shellcmd.py`'s `native_path`, `resolve_cd_target`, `live_text`
+    and `tokens_of`.
 
     The Bash tool on Windows is Git Bash, so a `-C` or `cd` target arrives as
     `/c/Users/...`, which native `git.exe` cannot open ("cannot change to
@@ -872,16 +872,14 @@ def _load_shellcmd():
     try:
         if lib_dir not in sys.path:
             sys.path.insert(0, lib_dir)
-        from shellcmd import (_comment_free, _heredoc_free, native_path,
-                              resolve_cd_target)
-        return (native_path, resolve_cd_target,
-                lambda command: _comment_free(_heredoc_free(command)))
+        from shellcmd import live_text, native_path, resolve_cd_target, tokens_of
+        return native_path, resolve_cd_target, live_text, tokens_of
     except Exception:
         return ((lambda path, is_windows=None: path), (lambda rest, cur_dir: None),
-                (lambda command: command))
+                (lambda command, lift=False: command), (lambda text: None))
 
 
-_native_path, _resolve_cd_target, _live_text = _load_shellcmd()
+_native_path, _resolve_cd_target, _live_text, _tokens_of = _load_shellcmd()
 
 
 ENV_ASSIGNMENT = re.compile(r"\A[A-Za-z_][A-Za-z0-9_]*=")
@@ -1136,10 +1134,10 @@ def _hints_by_position(command: str) -> list:
     A hint is the directory of the last `cd`/`pushd` at or above the push's own
     paren depth, in the three forms `_move_hint` returns. Entering a subshell
     inherits the enclosing hint; leaving it discards whatever was set inside.
-    Heredoc bodies and comments are dropped first, as the sibling drops them,
+    `command` is `_live_text` output, which has no heredoc bodies or comments,
     so a `cd` in a script or message written by the command is not a move.
     """
-    command = CD_TO_TOPLEVEL.sub("cd .", _live_text(command))
+    command = CD_TO_TOPLEVEL.sub("cd .", command)
     hints: list = []
     stack: list = [None]
     for depth, text in _depth_segments(command):
@@ -1356,7 +1354,11 @@ def iter_pushes(command: str, resolve_aliases: bool = False):
     the first one is not the answer when several appear (ai-config#1977).
 
     Windows drive paths are rewritten to forward slashes before either parser
-    runs, so `_simple_commands` and `_hints_by_position` see the same command.
+    runs, so the command split and `_hints_by_position` see the same command.
+
+    A push inside `"$(...)"` or backticks counts too (ai-config#7972): `_live_text`
+    writes it as a subshell before the command that holds it, and both
+    parsers read that text.
     """
     if _SIBLING is None:
         return
@@ -1367,14 +1369,14 @@ def iter_pushes(command: str, resolve_aliases: bool = False):
     # plus CRLF plus `push origin main` yielded zero pushes after posixize
     # and one push (mangled directory, fail-closed) without it. `\r` is also
     # excluded from the path class so a stray CR cannot extend the match even
-    # if this join were skipped. The sibling's `_simple_commands` runs the
-    # identical `re.sub` again on its own copy of the command; that second
+    # if this join were skipped. `_live_text` joins lines too; that second
     # pass is a no-op once this one has already run, not a second parser to
     # keep in sync, so there is nothing left here for a future change to miss.
     command = re.sub(r"\\\r?\n", " ", command)
     command = _posixize_windows_paths(command)
-    command = _blank_shell_redirections(command)
-    cmds = _SIBLING._simple_commands(command)
+    command = _blank_shell_redirections(_live_text(command, lift=True))
+    # A command that does not parse has no pushes here, as with `_simple_commands`.
+    cmds = [argv for _ops, argv in _SIBLING.split_tokens(_tokens_of(command) or [])]
     if not cmds:
         return
     pushes = []

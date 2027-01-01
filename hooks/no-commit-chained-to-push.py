@@ -382,7 +382,7 @@ def evaluate(command):
         return None
     if _standalone_override(command):
         return None
-    cmds = simple_commands(command)
+    cmds = simple_commands(command, lift=True)
     if cmds is None:
         chained = words_in_order(command, "git", "commit", "git", "push")
         return DENY_UNREADABLE if chained else None

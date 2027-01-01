@@ -101,9 +101,8 @@ stops an ordinary mistake and leaves the rest to the daily run named below.
   `.github/workflows/org-rulesets.yml` run is the backstop for those, but it
   sees private repositories only once the `RULESET_AUDIT_TOKEN` secret is set,
   and then only the ones that token can see.
-* A create inside a quoted `"$(...)"` or backticks, or behind a wrapper that
-  takes its own arguments (`timeout 60 gh ...`), is not seen. An applier there is
-  not seen either, so its create is denied: run the applier directly.
+* An applier behind a wrapper that takes its own arguments (`timeout 60 bash ...`)
+  is not seen, so its create is denied: run the applier directly.
 * A create in `eval`, or in a heredoc fed to a shell (`bash <<EOF`), is not seen.
 * In the PowerShell tool, a create in `Invoke-Expression`, a nested `pwsh -Command`,
   `cmd /c`, or a `$(...)` inside a double-quoted string is not seen.
@@ -153,7 +152,7 @@ RX_API_CREATE = re.compile(
     API_ROOT +
     r"(?:orgs/[^/\s]+/repos|user/repos|repos/[^/\s]+(?:/[^/\s]+)?/generate)"
     r"/?(?:\?.*)?")
-RX_EXPANSION_OR_SLASH = re.compile(r"\$\{[^{}]*\}|\$\([^()]*\)|/")
+RX_EXPANSION_OR_SLASH = re.compile(r"\$\{[^{}]*\}|\$\([^()]*\)|`[^`]*`|/")
 RX_GRAPHQL = re.compile(API_ROOT + r"graphql/?(?:\?.*)?")
 RX_GRAPHQL_CREATE = re.compile(r"\b(?:createRepository|cloneTemplateRepository)\s*\(")
 RX_GRAPHQL_STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.DOTALL)
@@ -315,7 +314,7 @@ def _create_target(args):
 
 
 def _split_path(path):
-    """Splits on slashes, except inside `${...}` or `$(...)`."""
+    """Splits on slashes, except inside `${...}`, `$(...)` or backticks."""
     cuts = [m.start() for m in RX_EXPANSION_OR_SLASH.finditer(path) if m[0] == "/"]
     return [path[a + 1:b] for a, b in zip([-1, *cuts], [*cuts, len(path)])]
 
@@ -442,8 +441,8 @@ def _scan_bash(command):
     # every command line reachable through a shell's -c is parsed too
     # (review on ai-config#5764). The discharge may sit in any of them.
     parsed = []
-    for line in shell_c_expansions(command):
-        cmds = simple_commands(line)
+    for line in shell_c_expansions(command, lift=True):
+        cmds = simple_commands(line, lift=True)
         if cmds is None:
             print("require-ruleset-on-repo-create: cannot parse the command; not checked",
                   file=sys.stderr)

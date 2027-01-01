@@ -563,6 +563,8 @@ def _simple_commands(cmd):
                     break
                 trailing = _next_sep(trailing, ch)
             if cur:
+                if not trailing and t[0] == "(" and cur[-1].endswith(("$", "=")):
+                    trailing = "("  # `$(` or `=(`: resolved below
                 cmds.append((scopes[-1], cur, sep, trailing))
                 _track_case(cases, cur, len(scopes))
                 cur = []
@@ -604,10 +606,16 @@ def _simple_commands(cmd):
     # which is ai-config#2451's wrong-repository warning (measured
     # 2026-09-04). A substitution's subshell between two of them is stepped
     # over, as in `cd elsewhere && make -j"$(nproc)" &` (ai-config#7972).
+    # An unquoted `$(` or `=(` splits its command, so the words before it get
+    # the operator that follows the whole command, as in `make -j$(nproc) &`
+    # (ai-config#7982).
     following = {}  # the next command in each subshell
     for i in reversed(range(len(cmds))):
         scope, argv, sep, trailing = cmds[i]
         here = following.get(scope)
+        if trailing == "(":
+            trailing = (here[2] or here[3]) if here else ""
+            cmds[i] = (scope, argv, sep, trailing)
         if here and here[3] == "&" and {trailing, here[2]} <= {"&&", "||"}:
             cmds[i] = (scope, argv, sep, "&")
         following[scope] = cmds[i]

@@ -114,6 +114,10 @@ BLOCK = [
      "extension template, which publishes an example page, no Pages (ai-config#7388)"),
     (C + " Morrison-Lab/x --template Morrison-Lab/qmt && " + APPLY + " --apply x",
      "manuscript template, no Pages (ai-config#7388)"),
+    ('url="$(' + C + ' Morrison-Lab/x --private)"', "create in a quoted substitution (ai-config#7982)"),
+    ("url=`" + C + " Morrison-Lab/x`", "create in backticks (ai-config#7982)"),
+    ('out="$(' + ORG + ' -f name=x)"', "API create in a quoted substitution (ai-config#7982)"),
+    ("timeout 60 " + C + " Morrison-Lab/x", "create behind a wrapper with an argument"),
 ]
 
 ALLOW = [
@@ -189,6 +193,13 @@ ALLOW = [
     (ORG + " -X GET -f per_page=100", "listing with a query field"),
     ("gh api repos/Morrison-Lab/x/issues -f title=repos", "another API write"),
     ("echo '" + ORG + " -f name=x'", "API create quoted in echo"),
+    ('url="$(' + C + ' Morrison-Lab/x)" && ' + APPLY + " --apply x",
+     "applier after a create in a quoted substitution (ai-config#7982)"),
+    (C + ' Morrison-Lab/x && out="$(' + APPLY + ' --apply x)"',
+     "applier in a quoted substitution (ai-config#7982)"),
+    (C + " Morrison-Lab/`basename ~/x` && " + APPLY + " --apply `basename ~/x`",
+     "name from backticks that hold a slash"),
+    ("echo 'x $(" + C + " Morrison-Lab/x)'", "create in a single-quoted substitution is text"),
 ]
 
 

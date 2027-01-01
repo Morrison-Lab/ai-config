@@ -874,6 +874,13 @@ def main():
              + GH_OK, [])[0])
     check("denies a merge hidden in a `bash -c` string",
           gh(f"bash -c '{GH_OK}'", [])[0])
+    # ai-config#7982: bash runs what a quoted `$(...)` or backticks hold.
+    for form in ('out="$({})"', 'echo "${{x:-$({})}}"', "out=`{}`"):
+        check(f"denies a merge in {form}", gh(form.format(GH_OK), [])[0])
+        check(f"allows a merge in {form} with evidence", not gh(form.format(GH_OK), [checker()])[0])
+    check("allows text that names a merge in a single-quoted substitution",
+          not gh(f"echo '$({GH_OK})'", [])[0])
+    check("allows a harmless quoted substitution", not gh('echo "$(gh pr view 354)"', [])[0])
     api = (f"gh api -X PUT repos/{REPO}/pulls/354/merge -f sha={SHA}")
     check("denies `gh api -X PUT .../merge` with no evidence", gh(api, [])[0])
     check("allows `gh api -X PUT .../merge -f sha=` with evidence",

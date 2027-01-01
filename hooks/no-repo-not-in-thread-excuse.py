@@ -69,6 +69,14 @@ ONLY = re.compile(
 def only_scope(sentence: str) -> bool:
     """A sentence that limits this thread or its access to one named repo ("the repo" alone names none)."""
     return any(NAMED.fullmatch(m.group(1)) for m in ONLY.finditer(sentence))
+# "mlg, which I can't read" and "I can't read mlg" name no thread, but call a lab repo out of reach all the same
+# (Ezra, 2027-01-01: "why can't you read mlg", "why do you keep forgetting that"). Reading verbs only.
+READ = r"(?:read|open|access|see|reach|clone|look\s+(?:in|at|into)|check(?:\s+(?:in|against))?)"
+CANT_READ = re.compile(
+    rf"(?:{NAMED.pattern})(?:\s+(?:repo|repository))?,?\s+(?:which|that)\s+(?:I|we|this\s+(?:thread|session))\s+{MODAL}\s+{READ}"
+    r"(?=\s*(?:[.,;:!?)]|$|from\s+here\b|here\b|so\b|and\b|but\b|yet\b))"
+    rf"|\b(?:I|we|this\s+(?:thread|session))(?:\s+(?:am|are|is|was|were)|{APOS}m|{APOS}re)?\s+{MODAL}\s+{READ}\s+(?:the\s+)?(?:{NAMED.pattern})"
+    r"(?:\s+(?:repo|repository))?(?=\s*(?:[.,;:!?)](?=\s|$)|$|from\s+here\b|here\b|so\b|and\b|but\b|yet\b))", re.I)
 OUTAGE = re.compile(r"\b(?:down|outage|offline|proxy|network|disk|quota|rate.limit\w*|timed?\s*out|DNS|SSL|TLS|[45]\d\d|[45]\d\ds)\b", re.I)
 OTHER_CAUSE = re.compile(rf"[^.;]{{0,200}}?\b(?:because|since|due\s+to|until|while)\b(?![^.;]{{0,300}}(?:\b(?:attach\w*|add_repo)\b"
                          rf"|\b{PLACE}\b))", re.I)  # "because it isn't in this thread's repos" is the excuse again
@@ -126,8 +134,14 @@ def attaches(sentence: str) -> bool:
         or not NOT_YET.search(sentence[max(0, m.start() - 40):m.start()]) for m in ATTACH_VERB.finditer(sentence)))
 
 
+def cant_read(sentence: str) -> bool:
+    """A first-person "can't read <lab repo>", unless the sentence gives an outage or another cause."""
+    m = CANT_READ.search(sentence)
+    return bool(m) and not (OTHER_CAUSE.match(sentence, m.end()) or OUTAGE.search(sentence))
+
+
 def is_excuse(sentence: str) -> bool:
-    return (not attaches(sentence) and (only_scope(sentence) or (bool(LOC.search(sentence)) and names_repo(sentence)))  # R's attached package, ai-config's plugin
+    return (not attaches(sentence) and (only_scope(sentence) or cant_read(sentence) or (bool(LOC.search(sentence)) and names_repo(sentence)))  # R's attached package, ai-config's plugin
             and not re.search(r"\b(?:library|require)\(|\bR\s+session\b|\b(?:chunk|render\w*|knit\w*|package|plugin|marketplace)\b",
                               sentence, re.I))
 

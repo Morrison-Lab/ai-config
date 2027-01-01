@@ -26,8 +26,17 @@ An mds thread had asked the coordinator to file in ai-config because "ai-config 
   Ezra, 2026-11-21: "that's still wrong; you can clone any repo".
   He then added "never forget that again".
 
+The excuse needs no mention of a thread.
+On 2026-12-31 an lds thread asked Ezra to compare two new exercises with the graded questions in `mlg`, "which I can't read".
+It had never tried to attach mlg, and one `add_repo` call the next day worked.
+Ezra, 2027-01-01: "why can't you read mlg", then "why do you keep forgetting that".
+
+- **Do:** before you write "I can't read", "couldn't check" or "please check" about a repository, call `add_repo` for it in that same turn.
+- **Don't:** hand Ezra a check that needs a private repository, such as comparing notes with `mlg`, before `add_repo` has refused it.
+
 If `add_repo` refuses or is blocked, say so in that sentence or the next and give its reason, quoted where it returned text.
 `hooks/no-repo-not-in-thread-excuse.py` denies a sentence saying a repository is not in, not attached to, not configured for, inaccessible from or outside the thread, the session or its repo list, or that the thread can't reach it.
+It denies "I can't read mlg" and "mlg, which I can't read" too, with no thread or session named, unless the sentence gives another cause.
 It also denies a sentence that limits the thread, the session or its access to a named repository ("can only reach lds", "access is scoped to lds").
 It passes a sentence when it or the sentence before or after it reports an attach or a refused attach, and it leaves push, write-access and edit blockers alone.
 [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#a-repository-called-out-of-the-threads-reach) looks for the same excuse in what it reviews.

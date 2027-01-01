@@ -188,9 +188,11 @@ MERGE_TOOLS = frozenset({"merge_pull_request", "enable_pr_auto_merge"})
 # quotes around it inside the JSON line, so it is left alone.
 _NAME_FIELD = re.compile(r'("name"\s*:\s*")(mcp__[A-Za-z0-9_-]+)(")')
 # Antigravity records the server apart from the tool, in a call_mcp_tool record,
-# and its short transcript puts escaped quotes around the value.
+# and its short transcript puts escaped quotes around the value. Claude Code turns
+# a dot or a space in a server name into `_`, but Antigravity's record may keep
+# them, so both can stand beside `github`. A URL cannot, since it names no server.
 _SERVER_FIELD = re.compile(r'("(?:ServerName|serverName|server)"\s*:\s*(?P<open>"(?:\\")?))'
-                           r'[\w -]{0,80}(?i:github)[\w -]{0,80}(?P<close>(?:\\")?")')
+                           r'[\w .-]{0,80}(?i:github)[\w .-]{0,80}(?P<close>(?:\\")?")')
 
 
 def standard_github_name(tool):
@@ -198,6 +200,12 @@ def standard_github_name(tool):
 
     A GitHub tool is one whose server name contains `github` in any case, or a
     merge tool on any server (ai-config#6986).
+
+    The tool is what follows the last `__`, since a server name can hold `__`
+    itself. A split at the first one would miss the merge in
+    `mcp__my__github__merge_pull_request`. A tool with `__` in its own name loses
+    the part before it, which is safe: no GitHub tool has such a name
+    (ai-config#7038).
     """
     if not isinstance(tool, str) or not tool.startswith("mcp__") or tool.startswith(GITHUB_PREFIX):
         return None

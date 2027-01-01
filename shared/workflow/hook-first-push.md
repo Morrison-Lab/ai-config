@@ -166,7 +166,9 @@ Since [#2406](https://github.com/Morrison-Lab/ai-config/issues/2406) a new `PreT
 - **Don't:** count on moving text to `hooks/hook-notes.json` to make room, since it cuts bytes and no entries.
 - **Don't:** raise `MAX_ENTRIES` or `MAX_BYTES` without evidence that the larger list loads in a cloud session resumed after a worker restart.
 
-- **Do:** split a shell command into stages with `shlex` (`punctuation_chars=";&|\n"`), as [`least-flexible-tool`](../coding/least-flexible-tool.md) says, and test a quoted operator, a trailing operator and an unbalanced quote.
+- **Do:** split a shell command with [`scripts/lib/shellcmd.py`](../../scripts/lib/shellcmd.py) (`simple_commands`, or `simple_commands_with_scope` when a subshell matters), which knows heredocs and comments, and test a quoted operator, a trailing operator and an unbalanced quote.
+  It returns `None` for a command it cannot read, and its docstrings list what it still misreads.
+  `scripts/check-hook-shell-parsing.py` fails `validate` when a hook calls `shlex.split` or `shlex.shlex` itself and its count in the baseline does not cover the call ([#5307](https://github.com/Morrison-Lab/ai-config/issues/5307)).
 - **Don't:** split on `&&`, `|` or `;` with a regex that cannot see quoting, as #5631 first did and broke on `rg "a|b" f` and `grep x f;`.
 
 - **Do:** when a shell reader misses a kind of quoting (`$'...'`, a heredoc, a `#` inside a word), teach the one scan that already tracks quotes about it, and run each helper that may run twice on its own output in a test.

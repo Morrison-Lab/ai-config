@@ -1123,6 +1123,11 @@ jobs:
         # keeps the count from growing meanwhile. Fails only above the
         # per-file baseline in scripts/personal-identifiers-baseline.json.
         run: python3 scripts/check-personal-identifiers.py
+      - name: Check that no more hooks split shell commands on their own
+        # ai-config#5307: scripts/lib/shellcmd.py is the one splitter.
+        run: |
+          python3 scripts/check-hook-shell-parsing.py
+          python3 scripts/test_check_hook_shell_parsing.py
       - name: Run check-personal-identifiers tests
         run: python3 scripts/test_check_personal_identifiers.py
       - name: Check Do/Don't bullet ordering in the blocks this branch touches

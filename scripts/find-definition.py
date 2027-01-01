@@ -76,7 +76,8 @@ def page_titles(site, pages, fetch):
     for page in pages:
         try:
             text = fetch(f"{BASE}/{site}/{page}")
-        except (OSError, http.client.HTTPException) as error:
+        # No connection or an HTTP error, a cut-off reply, and a bad address or text that is not UTF-8.
+        except (OSError, http.client.HTTPException, ValueError) as error:
             print(f"{site}/{page}: {str(error) or type(error).__name__}, so its definitions match by id only", file=sys.stderr)
             continue
         headings = TITLE.findall(text)

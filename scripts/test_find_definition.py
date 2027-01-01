@@ -91,9 +91,11 @@ expect("no readable site exits 2", run("--site", "win", "standard error")[0], 2)
 del FILES["rme/causal.html"]
 code, output = run("--site", "rme", "bare")
 expect("a missing page costs only its titles", (code, "rme/causal.html: HTTP Error 404" in output), (0, True))
-FILES["rme/causal.html"] = TimeoutError()
-code, output = run("--site", "rme", "bare")
-expect("a page that times out costs only its titles", (code, "rme/causal.html: TimeoutError" in output), (0, True))
+for error, named in ((TimeoutError(), "TimeoutError"), (http.client.IncompleteRead(b""), "IncompleteRead"),
+                     (UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"), "'utf-8' codec")):
+    FILES["rme/causal.html"] = error
+    code, output = run("--site", "rme", "bare")
+    expect(f"{named} on a page costs only its titles", (code, f"rme/causal.html: {named}" in output), (0, True))
 FILES["rme/causal.html"] = "<p>No titles here</p>"
 code, output = run("--site", "rme", "bare")
 expect("a page with no titles is named", (code, "rme/causal.html: no titles found" in output), (0, True))

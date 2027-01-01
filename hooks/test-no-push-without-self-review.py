@@ -3716,6 +3716,30 @@ def codex_cases() -> tuple[int, int]:
     check(f"verify_review(None) denies rather than raising into the fail-open "
           f"[got: {reason}]", ok)
 
+    #     A line too deep to parse may hold a later verdict, so it refuses (ai-config#5307).
+    with tempfile.TemporaryDirectory() as tmp:
+        deep = os.path.join(tmp, "t.jsonl")
+        with open(deep, "w", encoding="utf-8") as fh:
+            fh.write('{"x": ' + "[" * 100000 + "\n")
+        is_clean, reason = mod.verify_review(deep, None, ["git", "push"], [])
+        try:
+            handback = mod._last_subagent_handback_message(deep)
+        except RecursionError:
+            handback = "raised"
+    check("a hand-back transcript with such a line raises too, for verify_review to refuse", handback == "raised")
+    check(f"verify_review denies at a line nested too deeply [got: {reason[:60]}]",
+          not is_clean and "Failed reading transcript" in reason)
+
+    #     With transcript.py missing (ai-config#5307), no verdict can be read.
+    sys.modules["transcript"] = None
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        del sys.modules["transcript"]
+    is_clean, reason = mod.verify_review(HOOK, None, ["git", "push"], [])
+    check(f"verify_review denies when the transcript reader is missing [got: {reason}]",
+          not is_clean and "transcript.py is missing" in reason)
+
     # 22. A non-`str` `transcript_path` in the PAYLOAD denies, through the hook
     #     binary. This is the reachable counterpart of case 21, and the one
     #     that was actually failing open: `payload.get(...) or ""` rescues only

@@ -146,6 +146,14 @@ except Exception as _exc:  # broken install; fall back to the lexical path
     RX_HEREDOC_OPEN = heredoc_terminator = None
     _heredoc_free = None
 
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"flag-config-deletion-without-ref-check: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+
 # Configuration roots whose files are typically referenced by a manifest rather
 # than discovered by scanning. Deleting one here unregisters behaviour.
 CONFIG_ROOTS = (
@@ -838,21 +846,6 @@ def argv_read_roots(command):
     return found
 
 
-def transcript_records(path):
-    try:
-        with open(path, encoding="utf-8", errors="ignore") as stream:
-            for line in stream:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    yield json.loads(line)
-                except (json.JSONDecodeError, ValueError):
-                    continue
-    except OSError:
-        return
-
-
 def roots_in(text):
     """The config-root names a string mentions, as a set."""
     return {m.group(1) for m in RX_ROOT_NAME.finditer(text or "")}
@@ -1242,10 +1235,13 @@ def main():
     path = payload.get("transcript_path") or ""
     if not isinstance(path, str) or not path:
         return
-    text = last_assistant_text(path)
-    if not text or not RX_DESTRUCTIVE.search(text):
-        return
-    if ref_check_ran(path, targeted_roots(text)):
+    try:
+        text = last_assistant_text(path)
+        if not text or not RX_DESTRUCTIVE.search(text):
+            return
+        if ref_check_ran(path, targeted_roots(text)):
+            return
+    except OSError:
         return
     key = hashlib.sha256(text.encode()).hexdigest()[:16]
     sentinel = os.path.join(

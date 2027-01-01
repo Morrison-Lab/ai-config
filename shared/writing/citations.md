@@ -4,7 +4,7 @@ Cite each claim to its primary or authoritative source, thoroughly and by defaul
 This applies to chat explanations and to any content added to docs, READMEs, or manuals, such as lab-manual chapters.
 psw's *Citations and evidence* and *Quoting and crediting sources* chapters hold the rules, their reasons, and their examples:
 
-- **Choosing a source:** [Match the source to the claim](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#match-the-source-to-the-claim), [Cite Wikipedia, beside the primary source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-wikipedia-beside-the-primary-source), [Cite the original for named results](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#cite-the-original-for-named-results), and [Quote the original](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#quote-the-original)
+- **Choosing a source:** [Match the source to the claim](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#match-the-source-to-the-claim), [Cite Wikipedia, beside the primary source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-wikipedia-beside-the-primary-source), [Cite the original for named results](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#cite-the-original-for-named-results), [Quote the original](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#quote-the-original), and [Mark each cut in a quotation](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#mark-each-cut)
 - **Placing a citation:** [Link liberally](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-liberally), [Place a citation right after the claim it supports](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#place-citation-after-claim), [Cite a source once per passage](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#cite-once-per-passage), [Link the words, not a trailing citation](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-the-words), [Let the citation name the source](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#let-citation-name-source), and [Put the content first](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#put-the-content-first)
 - **Keeping a citation exact:** [Keep the unit that the source counted](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#keep-the-sources-unit), [Find the pages again after you split a cited sentence](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#recheck-split-citations), [Verify each bibliography entry](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#verify-each-bibliography-entry), and [Name outside results](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#name-outside-results)
 - **Other people's material and your own:** [Adapting another course's material](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#adapting-another-courses-material) and [Material from your own work](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#material-from-your-own-work), with [`visible-attributions`](visible-attributions.md) for where the credit goes
@@ -134,14 +134,16 @@ the source never wrote.
 Reading the two side by side is what fails, because a spliced quote is
 *designed* to scan as fluent --- the elision is invisible precisely when the
 splice is clean.
-So run the check rather than re-reading, and mark any cut you do want with an
-ellipsis.
+So run the check rather than re-reading.
+psw's [Mark each cut in a quotation](https://morrison-lab.github.io/psw/chapters/quoting-and-crediting.html#mark-each-cut) section says how to mark a cut that you do want, and when a marked cut still misleads readers.
 
 - **Do:** substring-test a quotation against its fetched source, with
   whitespace **and inline markup** normalized on both sides, before pushing
   it.
-- **Do:** mark a deliberate cut with an ellipsis, so the quote stops claiming
-  a contiguity it does not have.
+- **Do:** split a quotation at each ellipsis, and run the same test on each
+  part, since a quotation with a marked cut never matches as a whole.
+- **Do:** read the words that a marked cut drops, since the substring test
+  cannot tell whether they limited the claim.
 - **Don't:** settle a quotation's fidelity by reading it against the source; a
   clean splice is exactly the case that survives that.
 - **Don't:** normalize whitespace alone and call it done --- the worked

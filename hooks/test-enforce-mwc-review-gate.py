@@ -9,11 +9,13 @@ and handles GitLab merges, GraphQL mutations, chained merges, and auto-merge too
 from __future__ import annotations
 
 import base64
+import hashlib
 import importlib.util
 import io
 import json
 import os
 import sys
+import tarfile
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -531,6 +533,7 @@ def mwr_live_checks(ready):
           mwr_decision([("user", "mwc"), ("checker", "")], clean_pr_state(),
                        live=live_gh(fail=("/",))) == "allow")
     ci_script_checks(grant, ready)
+    archive_checks()
     retarget_checks(grant, ready)
     ordinary_allow_checks(grant, ready)
 
@@ -617,6 +620,65 @@ def ci_script_checks(grant, ready):
                          ("a malformed one", dict(live, defaultBranch="main"))):
         check(f"mwr live: {desc} is a problem",
               "default branch" in gate.mwr_live_problem({"headRefOid": HEAD, "mwrLive": record}))
+
+
+def archive_checks():
+    """A long list of workflow files is read from one archive (ai-config#7987)."""
+    def sha(body):
+        return hashlib.sha1(b"blob %d\0" % len(body) + body).hexdigest()
+
+    files = {f".github/workflows/w{i}.yml": b"run: %d\n" % i for i in range(gate.MWR_ARCHIVE_ABOVE + 1)}
+    want = {path: body.decode() for path, body in files.items()}
+    by_sha = {sha(body): body for body in files.values()}
+
+    def read(archived, listed=files, fail=(), cut=None):
+        """The result, or the exception, and the paths that gh was asked for."""
+        asked = []
+        out = io.BytesIO()
+        with tarfile.open(fileobj=out, mode="w:gz") as archive:
+            for path, body in archived.items():
+                member = tarfile.TarInfo(f"o-r-abc/{path}")
+                member.size = len(body)
+                archive.addfile(member, io.BytesIO(body))
+
+        def run(args, cwd, timeout=None, binary=False):
+            path = args[1]
+            asked.append(path)
+            if any(f in path for f in fail):
+                return SimpleNamespace(returncode=1, stdout=b"", stderr=b"HTTP 502" if binary else "HTTP 502")
+            if "/tarball/" in path:
+                return SimpleNamespace(returncode=0, stdout=out.getvalue()[:cut], stderr=b"")
+            body = {"content": base64.b64encode(by_sha[path.rsplit("/", 1)[1]]).decode()} \
+                if "/git/blobs/" in path else {"truncated": False, "tree": [
+                    {"type": "blob", "path": p, "sha": sha(b)} for p, b in listed.items()]}
+            return SimpleNamespace(returncode=0, stdout=json.dumps(body), stderr="")
+
+        with patch.object(gate, "run_gh", side_effect=run):
+            try:
+                return gate.fetch_mwr_workflows(MWR_REPO, MAIN_BASE, "."), asked
+            except Exception as exc:
+                return exc, asked
+
+    found, asked = read(files)
+    check("mwr archive: a long list is read in two calls", found == want and len(asked) == 2)
+    changed = dict(files, **{".github/workflows/w0.yml": b"run: nothing\n"})
+    found, asked = read(changed)
+    check("mwr archive: a file that differs from the git tree is read by itself",
+          found == want and len(asked) == 3)
+    missing = {p: b for p, b in files.items() if not p.endswith("/w1.yml")}
+    found, asked = read(missing)
+    check("mwr archive: a file the archive leaves out is read by itself",
+          found == want and len(asked) == 3)
+    found, _ = read(missing, fail=("/git/blobs/",))
+    check("mwr archive: a left-out file that cannot be read raises", isinstance(found, RuntimeError))
+    for desc, kw in (("failed", {"fail": ("/tarball/",)}), ("cut", {"cut": 40})):
+        found, asked = read(files, **kw)
+        check(f"mwr archive: after a {desc} download every file is read by itself",
+              found == want and len(asked) == len(files) + 2)
+    few = dict(list(files.items())[:-1])
+    found, asked = read(files, listed=few)
+    check("mwr archive: a shorter list needs no archive (control)",
+          len(found) == len(few) and not any("/tarball/" in p for p in asked))
 
 
 def stale_approved_state():

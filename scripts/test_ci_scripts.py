@@ -3,12 +3,16 @@
 
 Run:  python3 scripts/test_ci_scripts.py
 """
+import hashlib
+import io
 import os
 import sys
+import tarfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
-from ci_scripts import ci_files, script_folders, workflow_entries  # noqa: E402
+from ci_scripts import archive_blobs, ci_files, script_folders, workflow_entries  # noqa: E402
 
 
 def hit(name, *lines, repo="o/r"):
@@ -78,6 +82,52 @@ class TestWorkflowEntries(unittest.TestCase):
         for tree in ({"tree": [], "truncated": True}, {}):
             with self.assertRaises(ValueError):
                 workflow_entries(tree)
+
+
+def entry(path, content):
+    return {"path": path, "sha": hashlib.sha1(b"blob %d\0" % len(content) + content).hexdigest()}
+
+
+def tarball(files):
+    """A gzipped archive laid out as GitHub's: every path under one top folder."""
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w:gz") as archive:
+        for path, content in files.items():
+            member = tarfile.TarInfo(f"o-r-abc/{path}")
+            member.size = len(content)
+            archive.addfile(member, io.BytesIO(content))
+    return out.getvalue()
+
+
+class TestArchiveBlobs(unittest.TestCase):
+    A, B = ".github/workflows/a.yml", ".github/workflows/b.yml"
+
+    def read(self, files, entries, seconds=30):
+        return archive_blobs(tarball(files), entries, time.monotonic() + seconds)
+
+    def test_reads_the_listed_files_only(self):
+        files = {self.A: b"a\xff\n", "src/x.py": b"x"}
+        self.assertEqual(self.read(files, [entry(self.A, b"a\xff\n")]), {self.A: b"a\xff\n"})
+
+    def test_leaves_out_a_rewritten_or_missing_file(self):
+        found = self.read({self.A: b"a\r\n"}, [entry(self.A, b"a\n"), entry(self.B, b"b\n")])
+        self.assertEqual(found, {})
+
+    def test_stops_at_the_deadline(self):
+        with self.assertRaises(TimeoutError):
+            self.read({self.A: b"a"}, [entry(self.A, b"a")], seconds=-1)
+
+    def test_a_huge_file_is_skipped_within_the_deadline(self):
+        big = tarball({"big.bin": bytes(200_000_000), self.A: b"a"})
+        start = time.monotonic()
+        with self.assertRaises(TimeoutError):
+            archive_blobs(big, [entry(self.A, b"a")], start + 0.02)
+        self.assertLess(time.monotonic() - start, 5)
+
+    def test_a_cut_archive_is_an_error(self):
+        whole = tarball({self.A: os.urandom(50_000)})
+        with self.assertRaises((EOFError, tarfile.TarError)):
+            archive_blobs(whole[:20_000], [entry(self.A, b"a")], time.monotonic() + 30)
 
 
 if __name__ == "__main__":

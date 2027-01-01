@@ -938,7 +938,7 @@ def _fuse_heredoc(m):
         # when the heredoc scanner changes shape.
         patched = sc._heredoc_free(patched).replace(" << ", "<<")
         patched = patched.replace("\n", ";")
-        with mock.patch.object(sc, "_ends_operator", lambda before, ch: False):
+        with mock.patch.object(sc, "_ends_operator", lambda before, pair: False):
             return real_split(patched, lift)
     m.simple_commands = split
 

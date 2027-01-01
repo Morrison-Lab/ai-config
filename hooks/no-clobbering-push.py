@@ -1454,12 +1454,15 @@ def _hides_block(argv, lead):
     """True when ARGV may open a block behind a word such as `coproc`.
 
     LEAD is how many words stand before the command, such as `then` or `!`.
-    One word may come between, such as the name in `function f if`. So
-    `time make select` leaves a block open too, which costs a refused override,
+    Options and one word may come between, as in `time -p -- if` and
+    `function f if`. So `time make select` leaves a block open too, which costs a refused override,
     and a warning when a `cd` and a push follow.
     """
     at = next((i for i, word in enumerate(argv[:lead + 1]) if word in BEFORE_BLOCK), None)
-    return at is not None and not BLOCK_OPEN.isdisjoint(argv[at + 1:at + 3])
+    if at is None:
+        return False
+    words = [word for word in argv[at + 1:] if not word.startswith("-")]
+    return not BLOCK_OPEN.isdisjoint(words[:2])
 
 
 def _brace_depth(argv, depth):

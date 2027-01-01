@@ -795,7 +795,7 @@ def coproc_if_case(path, bare):
 
 def timed_if_case(path, bare):
     """ai-config#7995: So does `time -p`."""
-    return 'time -p if false; then true; export ALLOW_FORCE_PUSH=1; fi; git push --force origin HEAD'
+    return 'time -p -- if false; then true; export ALLOW_FORCE_PUSH=1; fi; git push --force origin HEAD'
 
 
 def function_if_case(path, bare):

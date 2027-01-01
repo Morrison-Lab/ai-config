@@ -817,6 +817,10 @@ check("a process substitution is a subshell of its own",
 check("a redirected subshell closes",
       shellcmd.simple_commands_with_scope("(cd /a)>&2; git push"),
       [((0, 1), ["cd", "/a"]), ((0,), [">&", "2"]), ((0,), ["git", "push"])])
+for tail in (")&>f", ")&>>f", ")\n&>f"):
+    check(f"`{tail!r}` closes its subshell too",
+          shellcmd.simple_commands_with_scope(f"(cd /a{tail}; git push")[-1], ((0,), ["git", "push"]))
+check("`&&` after a parenthesis stays whole", shellcmd.shell_tokens("(a)&&b"), ["(", "a", ")&&", "b"])
 check("quoted operators split no word",
       shellcmd.simple_commands_with_scope("git commit -m '>&)' y; (echo ')>'; ls)")[1:],
       [((0, 1), ["echo", ")>"]), ((0, 1), ["ls"])])

@@ -427,7 +427,7 @@ def _heredoc_free(command, marked=False):
     leaves `<<` flush against the newline that the caller then rewrites to `;`.
     `shlex` with `punctuation_chars=True` emits that run as the SINGLE token
     `<<;`, whose character set is not a subset of `_SHELL_OPS` (which has no
-    `<`), so the separator was swallowed and the following command is absorbed
+    `<`), so the separator is swallowed and the following command is absorbed
     into the previous one's argv:
 
         git commit -F - <<'EOF'      ->  [['git','commit','-F','-',
@@ -435,7 +435,7 @@ def _heredoc_free(command, marked=False):
         EOF
         git push
 
-    Two commands read as one. `_comment_free` now keeps those two operators
+    Two commands read as one. `_comment_free` keeps those two operators
     apart as well, for a caller that writes the text in its `for_shlex` form.
     Adding `<` to `_SHELL_OPS` is the wrong repair:
     it would split `sort x > out` into two commands as well.
@@ -606,13 +606,18 @@ def _escaped_for_shlex(text):
     return re.sub(r'(["\\])', r"\\\1", joined)
 
 
-def _ends_operator(before, ch):
-    """True when CH starts a new operator after the operator character BEFORE.
+def _ends_operator(before, pair):
+    """True when PAIR starts a new operator after the operator character BEFORE.
 
-    That is where a redirection meets a parenthesis or the end of a command,
-    as in `<(`, `)>` and `;<`.
+    PAIR is the next operator character and the one after it. A new operator
+    starts where a redirection meets a parenthesis or the end of a command, as
+    in `<(`, `)>`, `)&>` and `;<`.
     """
-    return bool(before) and (before in "<>") != (ch in "<>") and not {before, ch} & set("&|")
+    if not before or before in "&|":
+        return False
+    if pair == "&>":
+        return before in "()\n"
+    return pair[0] not in "&|" and (before in "<>") != (pair[0] in "<>")
 
 
 def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
@@ -793,7 +798,7 @@ def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
         if lift and run is None and not (single or double) and ch in _PUNCTUATION:
             run = i
         if for_shlex and not (single or double) and ch in _PUNCTUATION:
-            out.append(" " + ch if _ends_operator(before_ch, ch) else ch)
+            out.append(" " + ch if _ends_operator(before_ch, command[i:i + 2]) else ch)
             operator = ch
         else:
             out.append(ch)

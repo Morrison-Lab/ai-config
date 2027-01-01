@@ -404,11 +404,12 @@ def _escaped_for_shlex(text):
     Inside double quotes `shlex` undoes exactly these two escapes, so the word
     it returns holds the expansion as it was written. Only a `${...}` with a
     default loses its own double quotes, so that `"${d:-"/usr"}"` still reads as
-    `${d:-/usr}` to a hook that looks up the default. An escaped one is the text
-    `"` there, as in bash, so `bash -c "chown me ${d:-\\"/usr\\"}"` shows its path.
+    `${d:-/usr}` to a hook that looks up the default. An escaped quote
+    or backslash loses its escape there, as in bash, so a second reading of
+    `bash -c "chown me ${d:-\\"/usr\\"}"` finds the path.
     """
     if RX_VALUE_EXPANSION.match(text):
-        text = re.sub(r'\\(")|(\\.)|"', lambda m: m.group(1) or m.group(2) or "", text, flags=re.DOTALL)
+        text = re.sub(r'\\(["\\])|(\\.)|"', lambda m: m.group(1) or m.group(2) or "", text, flags=re.DOTALL)
     joined = re.sub(r"(\\\\)|\\\r?\n", lambda m: m.group(1) or " ", text)
     return re.sub(r'(["\\])', r"\\\1", joined)
 

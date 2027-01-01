@@ -139,9 +139,9 @@ check("""a quoted `"` in "${...}" stays unreadable""",
       shellcmd.simple_commands("""git commit -m "${x%'"'}" && git push"""), None)
 check("a quoted default loses its quotes, as before",
       shellcmd.simple_commands("""ls "${d:-"/usr"}" """), [["ls", "${d:-/usr}"]])
-check("an escaped quote in a default is a plain one",
-      shellcmd.simple_commands(r'''bash -c "ls ${d:-\"/usr\"}" '''),
-      [["bash", "-c", 'ls ${d:-"/usr"}']])
+check("an escaped quote or backslash in a default loses its escape",
+      shellcmd.simple_commands(r'''bash -c "ls ${d:-\"/usr\"} ${d:-\\/usr} ${d:-\$x}" '''),
+      [["bash", "-c", r'ls ${d:-"/usr"} ${d:-\/usr} ${d:-\$x}']])
 for text in ("$(git push)", '$(printf "%s" "$(git push)")'):
     check(f"a push inside a quoted substitution is not reported: {text}",
           shellcmd.simple_commands(f'echo "{text}"'), [["echo", text]])

@@ -100,6 +100,13 @@ An idle thread is any unresolved thread, not only one in `review_ready` or `bloc
 - **Don't:** take a `list_prs` listing that does not name the thread's PRs as evidence that none is open.
 - **Mechanism:** `hooks/no-resolve-with-open-pr.py` denies `set_thread_resolved(true)` when a live GitHub read finds an open PR whose attribution block links the thread, or one this session created that is still open, and it denies when that read fails ([ai-config#6224](https://github.com/Morrison-Lab/ai-config/issues/6224)).
   Ezra's message of 2026-11-29 at 17:07 PST read "don't let this happen again", after mlg#336 sat open in a resolved thread for twelve days.
+- **Do:** to resolve your own thread, read its id from `read_thread` with no arguments, then pass it as `thread_id` beside `resolved: true`, though the tool's schema may list only `resolved`.
+  A thread with no transcript was denied without it on 2026-12-31, because the hook could not tell which thread it was ([ai-config#7934](https://github.com/Morrison-Lab/ai-config/issues/7934)).
+  If the tool refuses the argument, leave the thread open and tell the user that it is ready to resolve.
+- **Don't:** call it with `resolved` alone, or type the id from memory.
+
+A resolved thread that gets new work is reopened first:
+
 - **Do:** reopen a resolved thread with `set_thread_resolved` (`thread_id`, `resolved: false`) in the same turn you send it new work (Ezra, 2026-11-29, after lds#3241 stalled in a resolved thread).
 - **Don't:** send work to a resolved thread and leave it resolved, where the hourly backlog check cannot see it.
 - **Mechanism:** `hooks/require-reopen-before-resuming-thread.py`; see [`keep-agent-on-backlog`](../shared/workflow/keep-agent-on-backlog.md#reopen-a-resolved-thread-before-sending-it-new-work).

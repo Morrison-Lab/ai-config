@@ -1375,6 +1375,7 @@ def iter_pushes(command: str, resolve_aliases: bool = False):
     command = re.sub(r"\\\r?\n", " ", command)
     command = _posixize_windows_paths(command)
     command = _blank_shell_redirections(_live_text(command, lift=True))
+    # A command that does not parse has no pushes here, as with `_simple_commands`.
     cmds = [argv for _ops, argv in _SIBLING.split_tokens(_tokens_of(command) or [])]
     if not cmds:
         return

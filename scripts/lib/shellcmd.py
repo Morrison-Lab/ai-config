@@ -618,7 +618,10 @@ def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
     are also written as a subshell before the command that holds them, which
     is when bash runs them: `cd a && x="$(git push)"` becomes
     `cd a && (git push) && x="$(git push)"` (ai-config#7972). The operator is
-    written again, so the holder still follows the one it followed. Those in
+    written again, so the holder still follows the one it followed. That holds
+    for `|` too: after a `;`, an `export` in a pipeline would seem to reach the
+    commands after it. `stdin_shell_scripts`, which needs the pipelines as
+    written, reads the command without `lift` as well. Those in
     unquoted backticks are copied too, and the holder's own copy is quoted so
     that an operator in it splits nothing. Unquoted `$(...)` needs no such
     copy, because its parentheses already split it.

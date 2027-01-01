@@ -69,7 +69,7 @@ HOOKS = os.path.join(ROOT, "hooks")
 # 104 cases plus 57 rounds in 470s (both 2026-12-24, on a machine
 # running other tests too), 114 cases plus 57 rounds in 266s,
 # 118 cases plus 60 rounds in 278s (both 2027-01-01), and
-# 126 cases plus 64 rounds in 326s (2027-01-01). Unit: a test CASE, not a repo:
+# 127 cases plus 65 rounds in 345s (2027-01-01). Unit: a test CASE, not a repo:
 # every case
 # builds a working repo AND a bare origin, and several build a clone or a
 # worktree on top, so the repositories outnumber the cases at least two to

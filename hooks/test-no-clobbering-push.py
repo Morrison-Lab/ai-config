@@ -733,6 +733,12 @@ def backgrounded_export_with_process_substitution_case(path, bare):
             'sh -c "git push --force origin HEAD"')
 
 
+def backgrounded_export_holding_a_substitution_case(path, bare):
+    """ai-config#7989: the push's own `;` is not the export's operator."""
+    return ('export ALLOW_FORCE_PUSH=1 A=$(date) & (true); '
+            'git push --force origin HEAD')
+
+
 def export_in_a_backgrounded_group_case(path, bare):
     """ai-config#7989: the `{ ...; }` runs in the background, and its export with it.
 
@@ -1452,6 +1458,8 @@ SHOULD_DENY = [
      "nor does one in a function body, for a wrapped push"),
     ("D7989f", export_piped_onward_case,
      "an export piped onward clears nothing"),
+    ("D7989g", backgrounded_export_holding_a_substitution_case,
+     "an export with an unquoted substitution among its words clears nothing"),
     ("D1890a", heredoc_into_shell_case,
      "a force push in a heredoc that a shell reads as its script"),
     ("D1890b", heredoc_piped_to_shell_case,
@@ -1933,6 +1941,11 @@ MUTATIONS = {
         [('    if forks_later and after != ";":', "    if forks_later:")],
         {"S7972d"},
     ),
+    "export_holding_a_substitution": (
+        "an `export` that an unquoted `$(` or `=(` splits does not count",
+        [('    if argv[-1].endswith(("$", "=")):', "    if False:")],
+        {"D7989g"},
+    ),
     "export_in_a_brace_group": (
         "an `export` in an open `{ ...; }` group does not count",
         [('argv.count("{")', "0")],
@@ -2013,7 +2026,7 @@ MUTATIONS = {
          "D1973a", "D1973b", "D1973c", "D1973d", "D1973e", "D1973f",
          "D1973g", "D1973h", "D1973i", "D1973j", "D1973k", "D1973l",
          "D7972a", "D7972b", "D7972c", "D7972d", "D7972e", "D7972f", "D7982a", "D7982b",
-         "D7989a", "D7989b", "D7989c", "D7989d", "D7989e", "D7989f",
+         "D7989a", "D7989b", "D7989c", "D7989d", "D7989e", "D7989f", "D7989g",
          "D1973m", "D1973n", "D1973o", "D1973p", "D1973q",
          "D1890a", "D1890b", "D1890c", "D1890d", "D1890e"},
     ),

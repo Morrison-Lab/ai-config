@@ -287,9 +287,10 @@ command is honoured too, since an export really does reach every later command
 in the same shell; one written after the push is not, since bash has not run
 it yet. Nor is one in a `{ ... }` group, or one joined to what follows by `&&`
 or `||` with a `&` anywhere later, since bash may run either in the background
-(ai-config#7989). Deny deliberately does NOT look at `--force-with-lease`, for the
-reason given above: `--force` disables the lease check, so the pair is a plain
-force push.
+(ai-config#7989). Nor is one with an unquoted `$(...)` or array among its own
+words. Deny deliberately does NOT look at `--force-with-lease`, for the reason
+given above: `--force` disables the lease check, so the pair is a plain force
+push.
 
   M5  a command line nested in a shell's `-c` argument is matched too, via
       `scripts/lib/shellcmd.py`'s `shell_c_expansions`, and `env -S`'s single
@@ -1489,6 +1490,11 @@ def _record_export(exported, scope, raw, sep, after, region=0, forks_later=False
     that a `;` or a newline ends is unaffected (ai-config#7989). `region`
     counts open `{ ... }` groups too: one can run in the background or a
     pipeline, or be a function body that nothing calls.
+
+    An unquoted `$(` or `=(` splits the export, and the operator read for it
+    can then belong to a later command, as in
+    `export ALLOW_FORCE_PUSH=1 A=$(date) & (true); <push>`. Such an export is
+    not credited at all.
     """
     argv = list(raw)
     while argv and os.path.basename(argv[0]) in COMMAND_WRAPPERS:
@@ -1513,6 +1519,8 @@ def _record_export(exported, scope, raw, sep, after, region=0, forks_later=False
     if region or sep in _EXPORT_CONDITIONAL_SEPS or after in FORK_SEPS:
         return
     if forks_later and after != ";":
+        return
+    if argv[-1].endswith(("$", "=")):
         return
     # No value test here: `_retires_override` above returns True for EVERY
     # value other than `1`, so an `export ALLOW_FORCE_PUSH=<anything else>`

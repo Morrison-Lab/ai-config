@@ -90,7 +90,8 @@ Merge recognition reuses `_gh_merge` and push recognition reuses `_events`,
 `warn-merge-without-fully-clean.py`, so the two merge warnings cannot disagree
 about what a merge or a push is. A merge or a push that bash runs inside a
 quoted `"$(...)"` or backticks counts (ai-config#7982). A review there clears
-nothing, because the command that holds it hides its exit code. The sibling's strict `check && merge` chain
+nothing, because the command that holds it hides its exit code ("What it
+cannot see" lists the forms that still count). The sibling's strict `check && merge` chain
 discharge is deliberately NOT reused: passing the fully-clean instrument says
 nothing about who reviewed.
 

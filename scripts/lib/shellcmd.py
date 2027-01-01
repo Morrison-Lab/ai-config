@@ -404,10 +404,11 @@ def _escaped_for_shlex(text):
     Inside double quotes `shlex` undoes exactly these two escapes, so the word
     it returns holds the expansion as it was written. Only a `${...}` with a
     default loses its own double quotes, so that `"${d:-"/usr"}"` still reads as
-    `${d:-/usr}` to a hook that looks up the default.
+    `${d:-/usr}` to a hook that looks up the default. An escaped one is the text
+    `"` there, as in bash, so `bash -c "chown me ${d:-\\"/usr\\"}"` shows its path.
     """
     if RX_VALUE_EXPANSION.match(text):
-        text = re.sub(r'(\\.)|"', lambda m: m.group(1) or "", text, flags=re.DOTALL)
+        text = re.sub(r'\\(")|(\\.)|"', lambda m: m.group(1) or m.group(2) or "", text, flags=re.DOTALL)
     joined = re.sub(r"(\\\\)|\\\r?\n", lambda m: m.group(1) or " ", text)
     return re.sub(r'(["\\])', r"\\\1", joined)
 
@@ -431,6 +432,8 @@ def _comment_free(command, for_shlex=False, nested_quotes=True):
       quotes paired flat (`nested_quotes=False`), the clear expansions too. That
       can show a push that bash does not run, and a guess from a part of the
       command hid real ones.
+      A clear expansion is text in its word: a command that bash runs inside
+      `"$(...)"` is not one of this command's own, at any depth (ai-config#7972).
 
     `simple_commands` turns a newline into `;` so a script's second line is
     seen as its own command. A `#` comment must therefore be removed BEFORE

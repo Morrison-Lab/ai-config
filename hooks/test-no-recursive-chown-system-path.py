@@ -108,6 +108,7 @@ class Denies(unittest.TestCase):
         self.assert_denied('d=/etc; chown -R me "$d"')
         self.assert_denied('chown -R me "${PREFIX:-/usr}"')
         self.assert_denied('chown -R me "${PREFIX:-"/usr"}"')
+        self.assert_denied(r'bash -c "chown -R me ${PREFIX:-\"/usr\"}"')
 
     def test_command_substitution_unquoted(self):
         self.assert_denied("sudo chown -R $USER:$(id -gn) /usr")

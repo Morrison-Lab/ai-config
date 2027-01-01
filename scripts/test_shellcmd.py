@@ -241,6 +241,7 @@ for _text in (
           for _word in ("x a\\ ", "x `echo`", "x $(echo)", "x $((1))", "x <(echo)", "x ''", "x a\\\n")),
         "x `# it's`; x $(# it's\n) <<EOF" + BODY,
         "(# don't\nx <<EOF" + BODY + "\n# don't\n)",
+        "case a in a)# don't\nx;; esac; x <<EOF" + BODY + "\n# don't",
         # A `$` that opens no `$'...'`.
         "x \\$'a\\' <<EOF" + BODY + "\n# don't", "x $$'a\\' <<EOF" + BODY + "\n# don't"):
     check(f"the push after {_text!r} is the only git command", subs(_text + "\ngit push"), ["push"])

@@ -322,8 +322,9 @@ def _live_heredocs(command):
         elif ch == "(":
             nest.append("$(" if i and command[i - 1] in "<>=?*+@!" else "(")
             word_start = i + 1
-        elif ch == ")" and inner in ("(", "$("):
-            if nest.pop() == "(":
+        elif ch == ")":
+            # With no bracket open, it ends a `case` pattern.
+            if inner not in ("(", "$(") or nest.pop() == "(":
                 word_start = i + 1
         elif ch == "\n":
             word_start = i + 1

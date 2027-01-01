@@ -27,6 +27,7 @@ Test hook: WARN_PREFIX_SETTINGS_FILES (os.pathsep-separated) replaces the
 default settings-file search.
 """
 import glob
+import itertools
 import json
 import os
 import re
@@ -36,12 +37,11 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
     os.path.realpath(__file__))), "scripts", "lib"))
 try:
-    from shellcmd import GIT_VALUE_OPTS
-except ImportError as exc:
+    from shellcmd import GIT_VALUE_OPTS, shell_tokens
+except Exception as exc:
     print(f"warn-permission-prefix-mismatch: cannot load scripts/lib/shellcmd.py "
-          f"({exc}); a command after a git option such as -C is not read",
-          file=sys.stderr)
-    GIT_VALUE_OPTS = frozenset()
+          f"({exc}); nothing is checked", file=sys.stderr)
+    shell_tokens = None
 
 _ASSIGN = re.compile(r"\A[A-Za-z_][A-Za-z0-9_]*=")
 _FLAG_OPTS = {"--no-pager", "-P", "-p", "--paginate", "--bare",
@@ -65,12 +65,6 @@ REMEDY_C = ("Drop `-C <dir>` so the command starts with `{rule}`, and run it "
 REMEDY_OTHER = ("Dropping this option would change what git does, so do not "
                 "just delete it: keep the command as-is and expect a prompt, "
                 "or confirm with the user that the rule should cover it.")
-
-
-def split_command(command):
-    lex = shlex.shlex(command, posix=True, punctuation_chars=True)
-    lex.whitespace_split = True
-    return list(lex)
 
 
 def parse(toks):
@@ -134,7 +128,9 @@ def matches(prefix, toks):
 
 
 def find_mismatch(command):
-    parsed = parse(split_command(command))
+    toks = shell_tokens(command) if shell_tokens else None
+    # A blank line or a comment before the command leaves only `;` tokens.
+    parsed = parse(list(itertools.dropwhile(lambda t: not t.strip(";"), toks or [])))
     if not parsed:
         return None
     assigns, opts, rest = parsed

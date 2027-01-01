@@ -391,7 +391,7 @@ Which form a name means is a judgment about language, not a pattern that a scrip
 
 ## Compare each definition with published ones, and record the comparison
 
-psw holds the rule: [Compare a definition with published ones before you settle it](https://morrison-lab.github.io/psw/chapters/defining-terms.html#compare-with-published-definitions).
+psw holds the rule, "Compare a definition with published ones before you settle it", in its [Defining Terms chapter](https://morrison-lab.github.io/psw/chapters/defining-terms.html).
 It covers a new definition and a change to what one requires.
 Do the same comparison before you answer a question such as "should this definition require X?", which psw's section does not mention.
 It does not cover an edit that leaves the meaning alone, such as a link, a label, or a move to another page.

@@ -185,7 +185,14 @@ SHELL_KEYWORDS = {"!", "{", "}", "(", ")", "if", "then", "elif", "else", "fi",
 # An unexpanded `$GIT` / `${GIT}` program token; shlex leaves it literal.
 GIT_VARIABLE = re.compile(r"\A\$\{?GIT\}?\Z")
 
-# How far past a wrapper to look for the git token. Six covers
+# The programs that `strip_env` finds behind a wrapper or a path. `gh` and `glab`
+# are here because guards read posts and merges from them (ai-config#7314).
+UNWRAPPED_PROGRAMS = frozenset({"git", "gh", "glab"})
+# A wrapper's option whose value can read `git`: `sudo -u git`, `env -C ~/src/git`.
+# In `-ug` the value is attached (user `g`), so the next word is no value.
+RX_WRAPPER_VALUE_OPTION = re.compile(r"-[^-=ugCD]*[ugCD]|--(?:user|group|chdir|unset)")
+
+# How far past a wrapper to look for one of those programs. Six covers
 # `sudo -u name -H git`, and bounds the scan so an unrelated command running
 # git much later on the line is not mistaken for a wrapped one.
 WRAPPER_ARG_WINDOW = 6
@@ -383,6 +390,21 @@ def _heredocs(command):
     """
     live = _live_heredocs(command)
     return _blind_heredocs(command) if live is None else live
+
+
+def text_heredoc_openers(command):
+    """Where the `<<` that open no heredoc start: quoted ones, comments and shifts.
+
+    For a hook that searches with `RX_HEREDOC_OPEN` itself. Those in a heredoc
+    body are left out, and so are all of them when the quoting cannot be read.
+    """
+    live = _live_heredocs(command)
+    if live is None:
+        return frozenset()
+    openers = {opener.start() for line in live for opener in line[0]}
+    bodies = [span for line in live for span in line[2]]
+    return frozenset(m.start() for m in RX_HEREDOC_OPEN.finditer(command)
+                     if m.start() not in openers and not any(a <= m.start() < b for a, b in bodies))
 
 
 def _heredoc_free(command):
@@ -773,15 +795,38 @@ def simple_commands_with_scope(command):
     return cmds
 
 
+def _unwrapped_program(token):
+    """The name in `UNWRAPPED_PROGRAMS` that `token` runs, or None."""
+    if token.startswith("-") or ENV_ASSIGNMENT.match(token):
+        return None
+    name = "git" if GIT_VARIABLE.match(token) else os.path.basename(token)
+    return name if name in UNWRAPPED_PROGRAMS else None
+
+
+def _wrapped_program_at(words, i):
+    """Whether `words[i]`, some way after a wrapper, is the program it runs.
+
+    Not when it is an option's value or stands right before such a program, as
+    both `git` and `/tmp/git` do in `sudo -u git flock /tmp/git git push`. For
+    `gh` and `glab` a subcommand or an option must follow, so that `sudo pkill gh`
+    and `sudo rm -r /srv/gh /srv/x` stay what they are.
+    """
+    name, following = _unwrapped_program(words[i]), " ".join(words[i + 1:i + 2])
+    if not name or RX_WRAPPER_VALUE_OPTION.fullmatch(words[i - 1]) or _unwrapped_program(following):
+        return False
+    return name == "git" or bool(re.match(r"-|[a-z-]+\Z", following))
+
+
 def strip_env(argv):
-    """`(env, argv_with_git_first)` for one simple command.
+    """`(env, argv_with_program_first)` for one simple command.
 
     Adapted from `hooks/no-push-without-self-review.py`'s `_strip_env`, which is
     the tested in-repo implementation. Leading env assignments, command
     wrappers, and shell keywords are peeled off, and the program token is
     normalized to its basename -- so `/usr/bin/git push`, `timeout 60 git push`,
     `{ git commit -m x; }`, and `sudo -u me git push` all resolve to a `git`
-    first token, as they do for the guard this one is paired against.
+    first token, as they do for the guard this one is paired against. `gh` and
+    `glab` are found the same way.
 
     `env` is the list of assignment TOKENS, in order, and never contains an
     `export` word --- a caller trusting otherwise would strip a prefix that
@@ -823,25 +868,22 @@ def strip_env(argv):
         # A wrapper's own arguments, so `env -i`, `timeout 5` and `sudo -u me`
         # do not stop the scan before `git`. Enumerating each wrapper's option
         # grammar would be its own parser, so instead look ahead a bounded
-        # distance for the git token and drop what precedes it. Nothing is
-        # consumed unless git is actually found, so a wrapper running something
+        # distance for a known program and drop what precedes it. Nothing is
+        # consumed unless one is actually found, so a wrapper running something
         # else is left alone. `nice mycommand git push` therefore reads as a
         # push (ai-config#3321), and that is kept: stopping at the first bare
         # word instead missed the real pushes in `nohup setsid git push` and
         # `nohup > log git push`, and no list of programs that run their
         # arguments is ever complete.
-        if after_wrapper:
-            window = rest[1:1 + WRAPPER_ARG_WINDOW]
-            hit = next((i for i, t in enumerate(window, start=1)
-                        if GIT_VARIABLE.match(t) or os.path.basename(t) == "git"),
-                       None)
+        if after_wrapper and not _unwrapped_program(tok):
+            window = range(1, min(1 + WRAPPER_ARG_WINDOW, len(rest)))
+            hit = next((i for i in window if _wrapped_program_at(rest, i)), None)
             if hit is not None:
                 rest = rest[hit:]
                 continue
         break
-    if rest and (GIT_VARIABLE.match(rest[0]) or os.path.basename(rest[0]) == "git"):
-        rest = ["git"] + rest[1:]
-    return env, rest
+    program = _unwrapped_program(rest[0]) if rest else None
+    return env, [program, *rest[1:]] if program else rest
 
 
 def env_value(env_tokens, name):

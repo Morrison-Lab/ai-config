@@ -217,7 +217,7 @@ try:
 except Exception:  # no live copy: only this root's checker is trusted
     newer_than = None
 try:
-    from shellcmd import simple_commands, strip_env, shell_c_expansions
+    from shellcmd import COMMAND_WRAPPERS, ENV_ASSIGNMENT, SHELL_KEYWORDS, shell_c_expansions, simple_commands, strip_env
 except Exception as _exc:  # broken install: degrade, never block
     print(f"block-merge-without-clean-checker: cannot load "
           f"scripts/lib/shellcmd.py ({_exc}); no gate will run", file=sys.stderr)
@@ -1584,11 +1584,14 @@ RX_UNSAFE_VALUE = re.compile(r"[$`\\{}*?\[\]\n]|^-")
 def _gh_merge_kept_tokens(argv):
     """The tokens of `argv` left once a `gh pr merge`'s free-text values go.
 
-    Any other command keeps every token. A value is dropped only when it is
+    Any other command keeps every token, and so does one whose wrapper has
+    arguments of its own (`timeout 60 gh`). A value is dropped only when it is
     safe (`RX_UNSAFE_VALUE`), so an ambiguous one stays and is tested.
     """
     rest = strip_env(argv)[1]
-    if not rest or _basename(rest[0]) != "gh":
+    before = argv[:len(argv) - len(rest)]
+    plain = all(ENV_ASSIGNMENT.match(t) or _basename(t) in COMMAND_WRAPPERS or t in SHELL_KEYWORDS for t in before)
+    if not rest or _basename(rest[0]) != "gh" or not plain:
         return list(argv)
     i = 1
     while i < len(rest) and rest[i].startswith("-"):

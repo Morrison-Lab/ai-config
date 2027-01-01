@@ -1609,8 +1609,8 @@ def main():
              {"command": "gh issue create -t 'auto-merge'"}, True),
             ("an env-prefixed gh pr merge's subject", "Bash",
              {"command": "GH_PROMPT_DISABLED=1 " + merge + " -t 'auto-merge'"}, False),
-            # A wrapper with arguments (`timeout 60`) leaves `gh` unfound, so
-            # every token is tested: fail closed.
+            # A wrapper with arguments (`timeout 60`) has every token tested:
+            # fail closed.
             ("a timeout-wrapped gh pr merge's subject, read whole", "Bash",
              {"command": "timeout 60 " + merge + " -t 'auto-merge'"}, True),
             ("a wrapped gh pr merge --auto", "Bash",

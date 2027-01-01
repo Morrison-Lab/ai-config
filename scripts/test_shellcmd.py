@@ -502,6 +502,26 @@ for _argv in ("sudo -u me -H git push", "timeout 60 git push",
               "stdbuf -oL git push", "ionice -c 3 nice git push"):
     check(f"`{_argv}` is a push",
           (shellcmd.git_subcommand(_argv.split()) or [None])[0], "push")
+# `gh` and `glab` are found behind the same wrappers (ai-config#7314).
+for _argv in ("/usr/bin/gh pr merge 1", "timeout 60 gh pr merge 1", "sudo -u me gh pr merge 1",
+              "env -i gh pr merge 1", "nice -n 5 /opt/bin/gh pr merge 1"):
+    check(f"`{_argv}` runs gh", shellcmd.strip_env(_argv.split())[1], ["gh", "pr", "merge", "1"])
+check("glab behind a wrapper", shellcmd.strip_env(["sudo", "glab", "mr", "merge"])[1], ["glab", "mr", "merge"])
+for _argv in ("-u git git push", "-Hu git -n git push", "--user gh git push", "env -C /x/git git push",
+              "env --chdir=/x/git git push", "flock /x/git git push", "A=/x/git git push", "-n git push gh",
+              "-n git --git-dir=/x/git push"):
+    check(f"`sudo {_argv}` is a push", (shellcmd.git_subcommand(["sudo", *_argv.split()]) or [None])[0], "push")
+for _argv in ("pkill gh", "rm -r /srv/gh /srv/x"):
+    check(f"`sudo {_argv}` runs no gh", shellcmd.strip_env(["sudo", *_argv.split()])[1], _argv.split())
+for _option in ("-ug", "-uC", "-nug", "-ugit"):
+    check(f"strip_env: {_option} holds its own value",
+          shellcmd.strip_env(["sudo", _option, "gh", "pr", "view"])[1], ["gh", "pr", "view"])
+for _argv in ("git add git", "gh repo view git", "git commit gh"):
+    check(f"a program's name among the arguments of `{_argv}` is no second program",
+          shellcmd.strip_env(["sudo", *_argv.split()])[1], _argv.split())
+check("a `<<` that opens no heredoc is listed, and one in a body is not",
+      shellcmd.text_heredoc_openers("x 'a <<A' <<B $((1<<2))\nc <<C\nB\n# <<D"), frozenset({5, 18, 34}))
+check("no `<<` is listed when a quote stays open", shellcmd.text_heredoc_openers("x '<<A' 'b"), frozenset())
 check("a non-git command", shellcmd.git_subcommand(["echo", "git", "push"]),
       None)
 # The reason the subcommand is returned verbatim for an `==` comparison:

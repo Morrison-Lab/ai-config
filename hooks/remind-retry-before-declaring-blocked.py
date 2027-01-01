@@ -205,10 +205,12 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
-    from tool_names import standard_lines  # ai-config#7004, #4390
-except ImportError as _exc:  # broken install: a repeated line counts twice
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 # The classifier's own denial, as it appears in the tool result.
 #
@@ -349,22 +351,6 @@ def permitted(record, block):
     return True
 
 
-def records(path):
-    """Yield each transcript record once.
-
-    `standard_lines` drops a line whose `uuid` was already read. Counting a
-    repeat here would be worse than merely wrong: one denial would read as
-    two, so the reminder would say "you have already used the one retry" when
-    nothing was re-run, and tell the session to report double the true count.
-    """
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in standard_lines(fh):
-            try:
-                yield json.loads(line)
-            except Exception:
-                continue
-
-
 def read_transcript(path):
     """Return (attempts, denied, ran, labels).
 
@@ -379,17 +365,12 @@ def read_transcript(path):
     ran = {}
     labels = {}
 
-    for i, rec in enumerate(records(path)):
+    # Each record comes once. A repeated denial would read as two, and the
+    # reminder would say that the one retry was already used.
+    for i, rec in enumerate(transcript_records(path)):
         # A subagent's denial is not this session's to retry, and its
         # transcript is a separate file anyway. Same guard, and same reasoning,
         # as remind-ums-after-error.py's.
-        # `null`, `[]` and `5` are valid JSON lines with no `.get`. Without
-        # this guard one of them raises, `main`'s blanket except swallows it,
-        # and the whole scan is lost -- silently, for the rest of the session.
-        # Same defect class as the stdin guard in `main`, on the surface that
-        # carries thousands of lines instead of one.
-        if not isinstance(rec, dict):
-            continue
         if rec.get("isSidechain"):
             continue
         blocks = (rec.get("message") or {}).get("content") or rec.get("content")

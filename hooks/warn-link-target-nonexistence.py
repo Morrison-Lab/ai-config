@@ -35,6 +35,13 @@ import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 # The note's text lives in hooks/messages/ (shared/coding/prose-in-files.md).
 MESSAGE = os.path.join(HERE, "messages", "warn-link-target-nonexistence.md")
@@ -111,21 +118,17 @@ def lookups(path):
     """(commands that search Git history for a string, calls that ask the forge for a commit)."""
     if not path or not os.path.isfile(path):
         return [], []
-    from tool_names import standard_lines
     searches, asked = [], []
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        for line in standard_lines(fh):
-            if '"tool_use"' not in line:
+    for entry in transcript_records(path):
+        content = (entry.get("message") or {}).get("content")
+        for block in content if isinstance(content, list) else []:
+            if not isinstance(block, dict) or block.get("type") != "tool_use":
                 continue
-            content = (json.loads(line).get("message") or {}).get("content")
-            for block in content if isinstance(content, list) else []:
-                if not isinstance(block, dict) or block.get("type") != "tool_use":
-                    continue
-                tool_input = block.get("input") or {}
-                command = tool_input.get("command")
-                if isinstance(command, str) and HISTORY_SEARCH.search(command):
-                    searches.append(command)
-                asked.append(forge_lookup(str(block.get("name") or ""), tool_input))
+            tool_input = block.get("input") or {}
+            command = tool_input.get("command")
+            if isinstance(command, str) and HISTORY_SEARCH.search(command):
+                searches.append(command)
+            asked.append(forge_lookup(str(block.get("name") or ""), tool_input))
     return searches, [text for text in asked if text]
 
 

@@ -53,10 +53,12 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 try:
-    from tool_names import standard_lines  # ai-config#7004, #4390
-except ImportError as _exc:  # broken install: a repeated line counts twice
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 try:
     from agent_notice import stop_notice
@@ -102,17 +104,6 @@ def load_sibling():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-def read_entries(path):
-    entries = []
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in standard_lines(fh):
-            try:
-                entries.append(json.loads(line))
-            except ValueError:
-                continue
-    return entries
 
 
 def result_text(block):
@@ -215,7 +206,7 @@ def main():
         sibling = load_sibling()
         override = os.environ.get("NO_IDLE_STEP_NOW")
         clock = sibling.parse_ts(override) if override else datetime.datetime.now(datetime.timezone.utc)
-        uses, results, last_text = collect(read_entries(path))
+        uses, results, last_text = collect(transcript_records(path))
         launches = in_flight(uses, results, clock, sibling)
         if not launches or not ends_on_question(closing_message(uses, last_text)):
             return 0

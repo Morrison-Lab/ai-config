@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Tests for scripts/lib/transcript.py (ai-config#5307)."""
 import ast
+import itertools
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -70,6 +72,32 @@ class TranscriptRecords(unittest.TestCase):
             if imports(n for n in body if not isinstance(n, ast.Try)):
                 bare.append(path.name)
         self.assertEqual(bare, [])
+
+    def test_without_the_reader_every_hook_runs_and_says_so(self):
+        source = LIB.parent.parent
+        names = [p.name for p in (source / "hooks").glob("*.py") if not p.name.startswith("test-")
+                 and "from transcript import" in p.read_text(encoding="utf-8")]
+        names.remove("handoff-ask-needs-why.py")  # says so once it has a hand-off to check; its suite covers that
+        self.assertTrue(names)
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copytree(source / "hooks", Path(tmp, "hooks"),
+                            ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copytree(LIB, Path(tmp, "scripts", "lib"), ignore=shutil.ignore_patterns("__pycache__"))
+            Path(tmp, "scripts", "lib", "transcript.py").unlink()
+            log = Path(tmp, "s.jsonl")
+            log.write_text('{"type": "user", "message": {"role": "user", "content": "go"}}\n', encoding="utf-8")
+            calls = [  # each makes one hook that denies without evidence read the transcript
+                ("Write", {"file_path": "C:/x/lds/chapters/foo.qmd", "content": "::: {#def-foo}\nA foo.\n:::\n"}),
+                ("Write", {"file_path": "C:/x/gha/scripts/foo.py", "content": "def foo():\n    return 1\n"}),
+                ("mcp__hearthbot__set_thread_resolved", {"resolved": True}),
+            ]
+            for name, (tool, tool_input) in itertools.product(names, calls):
+                call = {"tool_name": tool, "transcript_path": str(log), "tool_input": tool_input}
+                done = subprocess.run([sys.executable, str(Path(tmp, "hooks", name))], input=json.dumps(call),
+                                      capture_output=True, encoding="utf-8", check=False, cwd=tmp)
+                with self.subTest(hook=name, tool=tool):
+                    self.assertEqual((done.returncode, done.stdout.count('"deny"')), (0, 0))
+                    self.assertIn(f"{name[:-3]}: cannot load ", done.stderr.replace(".py: ", ": "))
 
 
 if __name__ == "__main__":

@@ -84,13 +84,19 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
-    from tool_names import reply_text, standard_lines
-except Exception as _exc:  # broken install: read text blocks only, miss a renamed server's calls
+    from tool_names import reply_text
+except Exception as _exc:  # broken install: read text blocks only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
 
     def reply_text(name, inp):  # noqa: D103
         return ""
-    standard_lines = iter
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 try:
     from agent_notice import stop_notice
 except Exception:
@@ -489,15 +495,6 @@ def _names(paths):
 GITHUB_FILE_WRITES = ("mcp__github__create_or_update_file", "mcp__github__push_files")
 
 
-def records(path):
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in standard_lines(fh):
-            try:
-                yield json.loads(line)
-            except Exception:
-                continue
-
-
 def scan(path):
     """Return (admission_text, admitted_at, recorded_at).
 
@@ -509,7 +506,7 @@ def scan(path):
     user_at, admit_turn, cites_pass = -1, -1, False
     turn_names = set()  # file names of UMS writes since the last real user turn
 
-    for i, m in enumerate(records(path)):
+    for i, m in enumerate(transcript_records(path)):
         # A subagent's own turns are not my outgoing message.
         #
         # Field name measured, not assumed: across 138 real transcripts under

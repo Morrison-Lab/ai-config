@@ -43,6 +43,9 @@ logged pr-preview-action's `deployment_status: skipped` for a deploy (no
 change to publish), or the matching line of gha's own `preview-deploy.yml`
 (ai-config#7054), and a successful Pages deployment published that commit
 (ai-config#6627). A split build/deploy pair is not read this way.
+Some workflows also leave their comment alone after such a rebuild (rmb#31,
+2027-01-01, ai-config#7954). The same log line then lets the older comment
+count, on a public site too, and step 3 must hold for the older commit.
 
 Residual gap, stated rather than hidden: an older head's deploy that was
 queued behind the gh-pages lock could finish after the head build and still
@@ -716,6 +719,7 @@ def _check_head(repo: str, name: str, number: str, fetch: Fetch, probe: Probe, h
         if SELF_DEPLOY_RX.search(_workflow_text(repo, path, fetch, head)):
             split, since = False, started
             fresh = [c for c in marks if updated[id(c)] >= since]
+    unchanged = False
     if not fresh:
         # Read the jobs only here, so a deployed head costs no extra call.
         if render_bypassed(repo, run.get("id"), fetch):
@@ -724,6 +728,10 @@ def _check_head(repo: str, name: str, number: str, fetch: Fetch, probe: Probe, h
         if preview_jobs_skipped(repo, real, {w["id"]: w.get("path", "") for w in flows}, head, fetch):
             return Result("exempt", repo, number, head,
                           "the preview workflow's own filter skipped the build for this head")
+        unchanged = (not split and bool(marks) and fetch_text is not None
+                     and deploy_unchanged(repo, run.get("id"), number, fetch, fetch_text))
+        fresh = marks if unchanged else []
+    if not fresh:
         return Result("missing", repo, number, head,
                       f"no preview comment updated since {since.strftime('%Y-%m-%d %H:%M UTC')}; "
                       "the deploy for this head has not finished")
@@ -735,7 +743,14 @@ def _check_head(repo: str, name: str, number: str, fetch: Fetch, probe: Probe, h
     found = re.search(r"https?://[^\s)\]>\"'?&=]*" + COMMENT_RX.format(n=re.escape(number)),
                       latest.get("body") or "", re.I)
     url = found.group(0) if found else site_url(name) + f"pr-preview/pr-{number}/"
-    state, why = pages_deploy(repo, number, latest.get("body") or "", since, fetch)
+    if unchanged and pages_deploy(repo, number, latest.get("body") or "", since, fetch)[0] != "unknown":
+        # A commit newer than this build came from another push's run.
+        return Result("missing", repo, number, head, "another run wrote this preview after this build started", url)
+    # With nothing to publish, this head's preview is the newest commit, whatever its date.
+    floor = datetime.min.replace(tzinfo=since.tzinfo)
+    state, why = pages_deploy(repo, number, latest.get("body") or "", floor if unchanged else since, fetch)
+    if unchanged and state == "unknown":
+        return Result("missing", repo, number, head, why, url)
     if state == "missing":
         if not has_pages(repo, fetch):
             # A private repo with Pages off never runs a Pages deployment, so
@@ -749,7 +764,6 @@ def _check_head(repo: str, name: str, number: str, fetch: Fetch, probe: Probe, h
             and deploy_unchanged(repo, run.get("id"), number, fetch, fetch_text)):
         # The head's build changed nothing, so the newest preview commit, from
         # before it, is this head's preview if Pages published it.
-        floor = datetime.min.replace(tzinfo=since.tzinfo)
         state, why = pages_deploy(repo, number, latest.get("body") or "", floor, fetch)
         if state == "deployed":
             return Result("deployed", repo, number, head,

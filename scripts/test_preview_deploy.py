@@ -485,6 +485,33 @@ def main():
                  fetch_text=lambda path: noop)
     check("ai-config#7011: a proxy-refused no-change rebuild that Pages never published says how to restore "
           "the probe", r.status == "missing" and "request access" in r.detail)
+    # ai-config#7954: a workflow that leaves its comment alone after a no-change rebuild (rmb#31).
+    stale = dict(priv, updated_at="2026-12-09T22:01:00Z")
+    gone = comment("2026-12-09T22:01:00Z", "[PR Preview Action] Preview removed because the pull request was closed.")
+    for label, probe, log, marks, commits, pages, want in (
+            ("on a public site is deployed", ok200, noop, [stale], old, old_ok, "deployed"),
+            ("on a private site is deployed", login, noop, [stale], old, old_ok, "deployed"),
+            ("behind a proxy is deployed", lambda url: pd.PROXY_BLOCKED, noop, [stale], old, old_ok, "deployed"),
+            ("whose log says it published is not deployed", ok200, done, [stale], old, old_ok, "missing"),
+            ("that Pages never published is not deployed", ok200, noop, [stale], old, [], "missing"),
+            ("with no preview commit is not deployed", ok200, noop, [stale], [], old_ok, "missing"),
+            ("with no earlier comment is not deployed", ok200, noop, [], old, old_ok, "missing"),
+            ("whose preview was removed is not deployed", ok200, noop, [gone], old, old_ok, "missing"),
+            ("whose URL answers 404 is not deployed", lambda url: 404, noop, [stale], old, old_ok, "missing")):
+        r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=marks,
+                                   pages_commits=commits, pages_runs=pages, jobs=job), probe,
+                     fetch_text=lambda path, log=log: log)
+        check(f"ai-config#7954: a no-change rebuild with an old comment {label}", r.status == want)
+    newer = [{"sha": "a", "commit": {"committer": {"date": "2026-12-09T23:05:00Z"}}}]
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[stale],
+                               pages_commits=newer, pages_runs=old_ok, jobs=job), ok200,
+                 fetch_text=lambda path: noop)
+    check("ai-config#7954: a preview that another run wrote after this no-change build started is not deployed",
+          r.status == "missing" and "another run" in r.detail)
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[comment("2026-12-09T22:01:00Z")],
+                               pages_commits=old, pages_runs=old_ok, jobs=job), ok200,
+                 fetch_text=lambda path: noop)
+    check("ai-config#7954: a split build's no-change log does not make an old comment count", r.status == "missing")
     # grt, a template with Pages off: its guard logs a warning, the build
     # succeeds and no preview comment ever comes (grt#21, 2026-12-10).
     off = f"{stamp}##[warning]GitHub Pages is not enabled for this repository, so nothing was published.\n"

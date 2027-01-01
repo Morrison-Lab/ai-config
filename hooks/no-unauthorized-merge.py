@@ -4294,12 +4294,24 @@ _XREF = re.compile(
     r"|sol|rem|eq|sec|alg|dat)-[\w:.-]*\w")
 
 
+# While links are unwrapped, a math span is held out as `\x00N\x00` and a code
+# span as `\x02N\x03`. The two use different characters, so that text between
+# two math spans never reads as a code span.
+_HELD_OUT = re.compile(r"[\x00\x02\x03]")
+
+
 def _unwrap_links(text: str) -> str:
     def words(m):
         # A cross-site label with no link text may render as the label's own
         # name, which a reader sees, so it is compared as written.
         empty_label = m.group(2).startswith("@") and not m.group(1).strip()
-        return m.group(1) if _LINK_TARGET_OK.fullmatch(m.group(2)) and not empty_label else m.group(0)
+        # Pandoc ends a link at the first `)` that fits, even inside backticks
+        # or dollar signs, so a target or title holding a held-out span may
+        # hide words that follow the link (ai-config#7979).
+        held_out = _HELD_OUT.search(m.group(0), m.end(1) - m.start())
+        if held_out or empty_label or not _LINK_TARGET_OK.fullmatch(m.group(2)):
+            return m.group(0)
+        return m.group(1)
 
     return _INLINE_LINK.sub(words, text)
 
@@ -4333,10 +4345,10 @@ def _drop_citations(text: str) -> str:
     return re.sub(r"[ \t]*" + _CITE_MARK, "", t)
 
 
-# A code span that stands for itself while links are unwrapped, and one that
-# touches another code span or an attribute block (`{=html}`, `{.r}`).
-_CODE_MARK = re.compile(r"(\x00c\d+\x00)")
-_TOUCHING_CODE = re.compile(r"\x00c\d+\x00(?=\x00c|\{)")
+# A held-out code span, and the end of one that touches another code span or an
+# attribute block (`{=html}`, `{.r}`).
+_CODE_MARK = re.compile(r"(\x02\d+\x03)")
+_TOUCHING_CODE = re.compile(r"\x03[\x02{]")
 
 
 def _unwrap_links_over_code(pieces: list, open_math: bool) -> list:
@@ -4344,18 +4356,18 @@ def _unwrap_links_over_code(pieces: list, open_math: bool) -> list:
     inline link unwrapped, also one whose text holds a code span, as in
     `[`ridge()`](#exm-ridge)` (ai-config#7979).
 
-    Such a link stays as written when unwrapping it would make a code span
-    touch another one or an attribute block, which can change what the code
-    renders as, or when a `$` is unpaired between code spans (`open_math`),
-    since then math may run through the code span."""
+    Every link over a code span on the line stays as written when unwrapping
+    them would make a code span touch another one or an attribute block, which
+    can change what the code renders as, or when a `$` is unpaired between code
+    spans (`open_math`), since then math may run through a code span."""
     alone = [(prose, _unwrap_links(text) if prose else text) for prose, text in pieces]
     if open_math or all(prose for prose, _ in pieces):
         return alone
-    joined = "".join(text if prose else f"\x00c{i}\x00" for i, (prose, text) in enumerate(pieces))
+    joined = "".join(text if prose else f"\x02{i}\x03" for i, (prose, text) in enumerate(pieces))
     unwrapped = _unwrap_links(joined)
     if len(_TOUCHING_CODE.findall(unwrapped)) > len(_TOUCHING_CODE.findall(joined)):
         return alone
-    return [(False, pieces[int(part[2:-1])][1]) if _CODE_MARK.fullmatch(part) else (True, part)
+    return [(False, pieces[int(part[1:-1])][1]) if _CODE_MARK.fullmatch(part) else (True, part)
             for part in _CODE_MARK.split(unwrapped)]
 
 
@@ -4363,14 +4375,14 @@ def visible_text(line: str, drop_citations: bool = False) -> str:
     """A changed line's reader-visible text (ai-config#6063): outside code spans
     and `$` math, one-line HTML comments dropped, link-shaped inline links
     unwrapped to their text, which may hold code spans and math, and runs of
-    whitespace collapsed. A line holding a NUL, the character that marks the
-    held-out spans, is returned as written. Leading
+    whitespace collapsed. A line holding one of the characters that mark the
+    held-out spans is returned as written. Leading
     indentation is kept exactly, and trailing whitespace dropped, except that
     two or more trailing spaces (a Markdown hard break) leave a marker. With
     `drop_citations`, citations and cross-references outside code spans and
     math are dropped too (ai-config#6916); the line's head position must still
     be checked against fenced code, where `@` starts a decorator or a macro."""
-    if "\x00" in line:
+    if _HELD_OUT.search(line):
         return line
     body = line.lstrip()
     lead = line[:len(line) - len(body)]

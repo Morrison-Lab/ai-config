@@ -3855,8 +3855,20 @@ _link_case("a bracket before math that runs over a code span is not a link", "BL
            ["So $y `x` z$ holds."], ["So [$y `x` z](#def-x)$ holds."])
 _link_case("a link around a code span inside fenced code is not infra", "BLOCK",
            ["f `x`"], ["f [`x`](#def-x)"], file_text=_CODE, start=5)
-_link_case("a NUL cannot stand in for a held-out span", "BLOCK",
-           ["Run `lm()` and \x00c1\x00."], ["Run `lm()` and `lm()`."])
+_link_case("control characters cannot stand in for a held-out code span", "BLOCK",
+           ["Run `lm()` and \x021\x03."], ["Run `lm()` and `lm()`."])
+_link_case("an open `$` before an earlier code span still counts", "BLOCK",
+           ["So $y `x` z$ holds `w`."], ["So [$y `x` z](#def-x)$ holds `w`."])
+_link_case("a link added beside code that already has an attribute block is infra", "allow",
+           ["Use `x`{.r} and `w` here."], ["Use `x`{.r} and [`w`](#def-w) here."])
+_link_case("a formula changed around letters that look like a marker is not infra", "BLOCK",
+           ["Run `q` with $a$c0$b$ here."], ["Run `q` with $z$c0$b$ here."])
+_link_case("words hidden behind code in a link's address are not infra", "BLOCK",
+           ["See t here.`"], ["See [t](https://x.org/`a) new words`) here.`"])
+_link_case("words hidden behind code in a link's title are not infra", "BLOCK",
+           ["See t here."], ['See [t](#def-t "x `y") new words` z") here.'])
+_link_case("words hidden behind math in a link's address are not infra", "BLOCK",
+           ["See t here."], ["See [t](https://x.org/$a)new$) here."])
 # A labeled equation on one line closes on that line (shaped on itds#262).
 _LABELED = "---\ntitle: x\n---\n" + r"$$\entropyf{X} \le \log k,$$ {#eq-bound}" + "\n\n" + "prose\n" * 6
 _link_case("a repointed link below a one-line labeled equation is infra", "allow",

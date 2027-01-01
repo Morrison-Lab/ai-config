@@ -5,6 +5,7 @@ Run: python3 hooks/test-handoff-ask-needs-why.py [hooks/handoff-ask-needs-why.py
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,6 +29,9 @@ EXPLAINED = (
     "press the button past it. What I tried: I retried the identical merge call, then the REST merge "
     "endpoint, and both were denied."
 )
+
+EXPLAINED_POST = {"type": "assistant", "message": {"role": "assistant", "content": [
+    {"type": "tool_use", "name": POST, "input": {"text": "Please press merge on #6066." + EXPLAINED}}]}}
 
 # (name, tool, tool_input, should_deny)
 CASES = [
@@ -596,6 +600,50 @@ def blind_cases() -> int:
         if out.strip() and json.loads(out).get("decision") == "block":
             failures += 1
             print(f"FAIL blind: stop needs-input claim blocked: {out!r}")
+    # The thread's own record shows the earlier messages (ai-config#6772).
+    with tempfile.TemporaryDirectory() as tmp:
+        session = uuid.uuid4().hex
+        for name, entries, want_denied in (
+                ("no message yet", [USER], True),
+                ("the why in an earlier message", [USER, EXPLAINED_POST], False),
+                ("the why in the last turn", [EXPLAINED_POST, USER], True)):
+            with open(os.path.join(tmp, session + ".jsonl"), "w", encoding="utf-8") as fh:
+                fh.write("".join(json.dumps(entry) + "\n" for entry in entries))
+            out = run({"hook_event_name": "PreToolUse", "tool_name": DECIDE, "tool_input": handoff_card,
+                       "session_id": session, "transcript_path": gone},
+                      dict(PROJECT_ENV, AI_CONFIG_LEDGER_DIR=tmp))
+            if denied(out) != want_denied:
+                failures += 1
+                print(f"FAIL record, hand-off card: {name}: {out!r}, want denied={want_denied}")
+    # A broken install, where the helpers cannot load, refuses only on the text (ai-config#6772).
+    with tempfile.TemporaryDirectory() as tmp:
+        os.mkdir(os.path.join(tmp, "hooks"))
+        copy = shutil.copy(HOOK, os.path.join(tmp, "hooks"))
+        for name, tool, tool_input, want_denied in (
+                ("needs-input card", DECIDE, merge_card, False),
+                ("hand-off card", DECIDE, handoff_card, False),
+                ("hand-off without why", POST, {"text": "Please press merge on #6066."}, True)):
+            payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input}
+            done = subprocess.run([sys.executable, copy], input=json.dumps(payload),
+                                  capture_output=True, encoding="utf-8", check=False)
+            if denied(done.stdout) != want_denied or ("cannot load" in done.stderr) == want_denied:
+                failures += 1
+                print(f"FAIL broken install: {name}: {done.stdout!r}, {done.stderr!r}")
+        # One missing helper is enough, also where the record could be read.
+        lib = os.path.join(tmp, "scripts", "lib")
+        shutil.copytree(os.path.join(os.path.dirname(os.path.dirname(HOOK)), "scripts", "lib"), lib,
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        os.remove(os.path.join(lib, "tool_names.py"))
+        with open(os.path.join(tmp, "s.jsonl"), "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(USER) + "\n")
+        done = subprocess.run(
+            [sys.executable, copy], capture_output=True, encoding="utf-8", check=False,
+            input=json.dumps({"hook_event_name": "PreToolUse", "tool_name": DECIDE, "session_id": "s",
+                              "tool_input": handoff_card}),
+            env=dict(PROJECT_ENV, AI_CONFIG_LEDGER_DIR=tmp))
+        if denied(done.stdout) or "tool_names" not in done.stderr:
+            failures += 1
+            print(f"FAIL broken install: no tool_names.py: {done.stdout!r}, {done.stderr!r}")
     # Outside a project thread a missing transcript is a fault, not the known gap: still strict.
     out = run({"hook_event_name": "PreToolUse", "tool_name": DECIDE, "tool_input": merge_card,
                "transcript_path": gone})
@@ -624,11 +672,9 @@ def main() -> int:
             "options": [{"label": "Done", "consequence": "The thread goes on."},
                         {"label": "Leave it", "consequence": "It stays open."}]}
     user = USER
-    explained = {"type": "assistant", "message": {"role": "assistant", "content": [
-        {"type": "tool_use", "name": POST, "input": {"text": "Please press merge on #6066." + EXPLAINED}}]}}
     for name, entries, want in (
-            ("card after explaining message this turn", [user] + check_entries() + [explained], False),
-            ("card after explaining message last turn", check_entries() + [explained, user], True)):
+            ("card after explaining message this turn", [user] + check_entries() + [EXPLAINED_POST], False),
+            ("card after explaining message last turn", check_entries() + [EXPLAINED_POST, user], True)):
         path = transcript(entries)
         try:
             got = denied(run({"hook_event_name": "PreToolUse", "tool_name": DECIDE,

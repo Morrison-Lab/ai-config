@@ -14,8 +14,9 @@ edit_message) whose text mentions `mwc`, or asks for a typed merge line such as
 infrastructure: every PR in a repository of no-unauthorized-merge.py's
 STANDING_MERGE_GRANT_REPOS (gha, macros, ai-config, the templates, the Quarto
 extensions and the rest), or any Morrison-Lab PR
-whose changed paths all match no-unauthorized-merge.py's INFRA_PATH_PATTERNS
-(the single source of truth for "infra path"), or that besides those changes only
+whose changed paths all pass no-unauthorized-merge.py's is_infra_path_in
+(the single source of truth for "infra path": INFRA_PATH_PATTERNS, and GitLab
+CI files outside mlg), or that besides those changes only
 filter lists in a root `_quarto*.yml` (its `quarto_filters_applies`) or only Python
 docstrings (its `docstring_only_applies`) or only drops local `theme_bw()`
 layers from R chunks (its `figure_theme_applies`). A message that says the PR merges
@@ -436,7 +437,7 @@ def classify(owner, repo, number, deadline):
     if not res:
         return None
     paths = res[0] if isinstance(res, tuple) else res
-    if paths and all(mod.is_infra_path(p) for p in paths):
+    if paths and all(mod.is_infra_path_in(f"{owner}/{repo}", p) for p in paths):
         return f"all {len(paths)} changed paths are CI, tooling or agent configuration"
     # The grant covers a filter-list PR (psw#1107) and a docstring-only PR
     # (ai-config#6630) too. Each check returns before any fetch when the paths

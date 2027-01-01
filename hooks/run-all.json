@@ -920,14 +920,26 @@
         ]
       },
       {
-        "matcher": "mcp__claude-in-chrome__navigate|mcp__Claude_Browser__navigate|mcp__Claude_Browser__preview_start|mcp__computer-use__request_access|mcp__remote-devices__Claude_Browser__navigate|mcp__remote-devices__Claude_Browser__preview_start|mcp__remote-devices__.*request_access",
+        "matcher": ".*claude-in-chrome.*|.*claude_in_chrome.*|.*Claude-in-Chrome.*|.*Claude_in_Chrome.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-claude-in-chrome.py",
+            "timeout": 10,
+            "script": "no-claude-in-chrome.py",
+            "why": "ai-config#5608. Ezra, 2026-10-22: \"no chrome ever\". The browser reminder only warns, and a session read past it. Denies every tool of the claude-in-chrome server by its name."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__Claude_Browser__navigate|mcp__Claude_Browser__preview_start|mcp__computer-use__request_access|mcp__remote-devices__Claude_Browser__navigate|mcp__remote-devices__Claude_Browser__preview_start|mcp__remote-devices__.*request_access",
         "hooks": [
           {
             "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-browser-without-route-check.py",
             "timeout": 10,
             "script": "warn-browser-without-route-check.py",
-            "why": "Measured 2026-10-09 (ai-config#4461): an agent opened Claude in Chrome to change Google Analytics settings without first checking the Admin API or an MCP; the written rule (shared/workflow/browser-last-resort.md) existed and did not fire at the moment of the browser call. Warns, never blocks, on the first browser call since the last user message (mcp__claude-in-chrome__navigate, mcp__Claude_Browser__navigate, mcp__Claude_Browser__preview_start with a url, mcp__computer-use__request_access naming Chrome/Safari/Firefox/Arc/Edge) when the transcript since that message shows no route search (WebFetch, WebSearch, ToolSearch, or a Bash command containing `mcp list`, `command -v`, `which `, `--help`, or `gh api`). Navigation to localhost, 127.0.0.1, *.localhost, file:// and _site/ paths is exempt as a render check. The cloud-session twins under mcp__remote-devices__ are covered too. The message asks the agent to say in its next reply which CLI, MCP, or API route it checked, or why none fits."
+            "why": "Measured 2026-10-09 (ai-config#4461): an agent opened Claude in Chrome to change Google Analytics settings without first checking the Admin API or an MCP; the written rule (shared/workflow/browser-last-resort.md) existed and did not fire at the moment of the browser call. Warns, never blocks, on the first browser call since the last user message (mcp__Claude_Browser__navigate, mcp__Claude_Browser__preview_start with a url, mcp__computer-use__request_access naming Chrome/Safari/Firefox/Arc/Edge) when the transcript since that message shows no route search (WebFetch, WebSearch, ToolSearch, or a Bash command containing `mcp list`, `command -v`, `which `, `--help`, or `gh api`). Navigation to localhost, 127.0.0.1, *.localhost, file:// and _site/ paths is exempt as a render check. The cloud-session twins under mcp__remote-devices__ are covered too. The message asks the agent to say in its next reply which CLI, MCP, or API route it checked, or why none fits."
           }
         ]
       },

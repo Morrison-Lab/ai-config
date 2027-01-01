@@ -10,6 +10,7 @@ Run: python3 scripts/test_preview_deploy.py
 """
 import base64
 import os
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
@@ -559,16 +560,16 @@ def main():
         calls.append(argv)
         return Proc(0, out=b"log text\n")
 
-    real_run = pd.subprocess.run
+    real_run = subprocess.run
     try:
-        pd.subprocess.run = refusing_gh
+        subprocess.run = refusing_gh
         text = pd.gh_text("repos/o/r/actions/jobs/9/logs")
         retried = list(calls)
         calls.clear()
-        pd.subprocess.run = plain_gh
+        subprocess.run = plain_gh
         plain = pd.gh_text("repos/o/r/actions/jobs/9/logs")
     finally:
-        pd.subprocess.run = real_run
+        subprocess.run = real_run
     check("gh_text retries with --allow-escape-sequences when gh refuses a coloured log",
           "deployment_status: skipped" in text and len(retried) == 2
           and retried[1] == ["gh", "api", pd.ESCAPE_REFUSAL, "repos/o/r/actions/jobs/9/logs"])

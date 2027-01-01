@@ -52,7 +52,8 @@ class Fixture(unittest.TestCase):
         for name in COPIED + ("scripts/lib/session_pause.py",):
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / name, self.root / name)
-        self.env = dict(os.environ, CLAUDE_PLUGIN_ROOT=str(self.root), AI_CONFIG_NO_LIVE_COPY="1")
+        self.env = dict(os.environ, CLAUDE_PLUGIN_ROOT=str(self.root), AI_CONFIG_NO_LIVE_COPY="1",
+                        GITHUB_ACTIONS="")  # the fixture has no scripts/lib/ci_run.py
 
     def list(self, *hooks, matcher=None):
         """List HOOKS, as (code, extra entry keys) or code, under names a.py, b.py, ..."""

@@ -23,6 +23,10 @@ When a hook refuses a project post, `scripts/lib/join_refusals.py` adds what the
 other hooks on that post refuse, since the session is shown one refusal per call
 (ai-config#6839).
 
+In a GitHub Actions run it skips the hooks that `scripts/lib/ci_run.py` names,
+since the agent's answers to them would be posted (ai-config#7907), and a few
+more in gha's review job (ai-config#7913).
+
 It runs once per hook, so this file imports only what every
 run needs and reads the note itself instead of importing live_copy.
 """
@@ -101,6 +105,8 @@ def main():
     payload, env, stdout = sys.stdin.buffer.read(), dict(os.environ), sys.stdout
     if A_STOP.search(payload) and quiet_while_paused(payload):
         return
+    if os.environ.get("GITHUB_ACTIONS") and quiet_in_ci(payload):
+        return
     # As a direct start under `-X utf8` decodes it.
     sys.stdin = io.TextIOWrapper(io.BytesIO(payload), encoding="utf-8", errors="surrogateescape")
     if "AI_CONFIG_JOINING_REFUSALS" in env or not A_POST.search(payload):
@@ -123,6 +129,19 @@ def quiet_while_paused(payload):
         return skips(os.path.basename(sys.argv[1]), payload)
     except Exception as exc:  # the hook runs as in an unpaused session
         print(f"_live: pause not read ({type(exc).__name__}: {exc})", file=sys.stderr)
+        return False
+    finally:
+        sys.path.pop(0)
+
+
+def quiet_in_ci(payload):
+    """True in a GitHub Actions run when scripts/lib/ci_run.py lists this hook for the event."""
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
+        from ci_run import skips
+        return skips(os.path.basename(sys.argv[1]), payload)
+    except Exception as exc:  # the hook runs as it does outside Actions
+        print(f"_live: CI list not read ({type(exc).__name__}: {exc})", file=sys.stderr)
         return False
     finally:
         sys.path.pop(0)

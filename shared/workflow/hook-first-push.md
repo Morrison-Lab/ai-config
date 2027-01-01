@@ -37,6 +37,10 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
   The suites run in parallel, and a copy fails when another process renames a `.pyc` file under it ([#7865](https://github.com/Morrison-Lab/ai-config/issues/7865)).
   `scripts/check-copytree-pycache.py` fails a call without it.
 - **Do:** block a Stop through `stop_notice` in `scripts/lib/agent_notice.py`, which blocks once per turn, keeps the temp sentinel out of the project, and shows the user the message.
+- **Do:** add a hook to `QUIET_IN_CI` in `scripts/lib/ci_run.py` when all it asks for is a remark about the agent's own mistakes or learnings.
+  Such a hook also runs in gha's review jobs, where the prompt is the workflow's template and the remark is posted on the pull request ([#7907](https://github.com/Morrison-Lab/ai-config/issues/7907)).
+- **Do:** add a hook to `QUIET_IN_REVIEW` in the same file when its request does not fit a review, or when it reads the prompt as the user's own words.
+  The `@claude` bot keeps such a hook, since it can carry a person's request ([#7913](https://github.com/Morrison-Lab/ai-config/issues/7913)).
 - **Do:** run `python3 scripts/check-ascii-punctuation.py <hook>` too.
   Write a curly quote in a regex as the escape `\u201c`, which `re` reads inside a raw string.
   [#5686](https://github.com/Morrison-Lab/ai-config/pull/5686) went red on its first push because the glyph itself landed in the file (2026-11-15).
@@ -50,6 +54,7 @@ A pull request that adds a hook changes all of these files ([#5834](https://gith
   A Write or Edit call can turn it into the glyph, so print the line back with `cat -A`.
 - **Don't:** assert a block by searching stdout for the word, or take state from `tool_use` blocks alone.
 - **Don't:** keep a block-once marker beside the transcript.
+- **Don't:** list a hook in `QUIET_IN_CI` or `QUIET_IN_REVIEW` that checks whether the reply is true, or that refuses a command.
 
 Read the nearest sibling hook before writing the new one, since the reviewer will compare them.
 
@@ -153,6 +158,13 @@ Since [#2406](https://github.com/Morrison-Lab/ai-config/issues/2406) a new `PreT
 
 - **Do:** split a shell command into stages with `shlex` (`punctuation_chars=";&|\n"`), as [`least-flexible-tool`](../coding/least-flexible-tool.md) says, and test a quoted operator, a trailing operator and an unbalanced quote.
 - **Don't:** split on `&&`, `|` or `;` with a regex that cannot see quoting, as #5631 first did and broke on `rg "a|b" f` and `grep x f;`.
+
+- **Do:** when a shell reader misses a kind of quoting (`$'...'`, a heredoc, a `#` inside a word), teach the one scan that already tracks quotes about it, and run each helper that may run twice on its own output in a test.
+- **Don't:** add a second pass over the text for the new case, since the two passes disagree about where a quote opens (six review rounds on [#7894](https://github.com/Morrison-Lab/ai-config/pull/7894), 2026-12-31).
+
+- **Do:** when a hook reads a command from the transcript, join lines that end in a backslash once, where the command is first read.
+- **Don't:** join them in one of the functions that read it, which let `--help` on a second line count as a real run in [#7905](https://github.com/Morrison-Lab/ai-config/pull/7905).
+
 - **Do:** when a hook judges a git command by reading local refs, test each command that fetches before it acts (`git pull`, `git fetch ... && git merge FETCH_HEAD`) on a repo that has not fetched the new commits, since there the local ref is stale.
 - **Don't:** fetch in every test before running the case, which hid exactly that gap in #5990 until agy's second round.
 - **Do:** when a hook runs a check script on the repository a `git push` command targets, decline the command if it sets `--git-dir`, `--work-tree`, `GIT_DIR=` or `GIT_WORK_TREE=`, as [`no-clobbering-push.py`](../../hooks/no-clobbering-push.py) does.

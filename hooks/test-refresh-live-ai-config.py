@@ -71,7 +71,8 @@ class Fixture(unittest.TestCase):
         self.env = dict(os.environ, AI_CONFIG_LIVE_DIR=str(self.live),
                         AI_CONFIG_LIVE_URL=str(self.origin), CLAUDE_CODE_REMOTE="true",
                         AI_CONFIG_PLUGINS_DIR=str(self.base / "plugins"))
-        for name in ("AI_CONFIG_NO_LIVE_COPY", "AI_CONFIG_LIVE_RERUN"):
+        # The loaded copy built here has no scripts/lib/ci_run.py for hooks/_live.py to read.
+        for name in ("AI_CONFIG_NO_LIVE_COPY", "AI_CONFIG_LIVE_RERUN", "GITHUB_ACTIONS"):
             self.env.pop(name, None)
 
     def commit(self, message):

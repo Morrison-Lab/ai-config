@@ -16,7 +16,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -510,12 +510,14 @@ class FullyCleanGate(unittest.TestCase):
                 with mock.patch.object(fully_clean.section_links, "check_pr", return_value=result):
                     self.assertEqual(fully_clean.check_section_links(self.pr("Morrison-Lab/mds")), (True, []))
 
-    def test_fetch_failure_blocks(self):
+    def test_fetch_failure_exits_2(self):
+        err = io.StringIO()
         with mock.patch.object(fully_clean.section_links, "check_pr",
-                               side_effect=sl.SectionLinksError("HTTP 403")):
-            ok, issues = fully_clean.check_section_links(self.pr("Morrison-Lab/lds"))
-        self.assertFalse(ok)
-        self.assertIn("could not be derived", issues[0])
+                               side_effect=sl.SectionLinksError("HTTP 403")), \
+                redirect_stderr(err), self.assertRaises(SystemExit) as stop:
+            fully_clean.check_section_links(self.pr("Morrison-Lab/lds"))
+        self.assertEqual(stop.exception.code, 2)
+        self.assertIn("could not be derived", err.getvalue())
 
 
 if __name__ == "__main__":

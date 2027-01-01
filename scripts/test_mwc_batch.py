@@ -71,6 +71,13 @@ def test_scope_canvas_wins_even_in_infra_repo(patterns):
     assert mwc_batch.scope("gha", ["canvas/sync.py"], {"gha"}, patterns) == "canvas"
 
 
+def test_scope_gitlab_ci_is_infra_except_in_mlg(patterns):
+    # Ezra, 2026-12-31 (ai-config#7006).
+    files = [".gitlab-ci.yml", "CLAUDE.md"]
+    assert mwc_batch.scope("pds", files, {"gha"}, patterns) == "infra"
+    assert mwc_batch.scope("mlg", files, {"gha"}, patterns) == "content"
+
+
 def test_scope_no_files_is_content(patterns):
     assert mwc_batch.scope("lds", [], {"gha"}, patterns) == "content"
 

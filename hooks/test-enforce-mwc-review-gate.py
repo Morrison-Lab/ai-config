@@ -651,7 +651,10 @@ def archive_checks():
             if any(f in path for f in fail):
                 return SimpleNamespace(returncode=1, stdout=b"", stderr=b"HTTP 502" if binary else "HTTP 502")
             if "/tarball/" in path:
-                return SimpleNamespace(returncode=0, stdout=out.getvalue()[:cut], stderr=b"")
+                raw = out.getvalue()[:cut]
+                # As with the real gh, gzip bytes read as text fail to decode.
+                return SimpleNamespace(returncode=0, stdout=raw if binary else raw.decode("utf-8"),
+                                       stderr=b"")
             body = {"content": base64.b64encode(by_sha[path.rsplit("/", 1)[1]]).decode()} \
                 if "/git/blobs/" in path else {"truncated": False, "tree": [
                     {"type": "blob", "path": p, "sha": sha(b)} for p, b in listed.items()]}

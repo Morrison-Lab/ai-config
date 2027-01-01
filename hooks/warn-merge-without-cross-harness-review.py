@@ -90,7 +90,8 @@ Merge recognition reuses `_gh_merge` and push recognition reuses `_events`,
 `warn-merge-without-fully-clean.py`, so the two merge warnings cannot disagree
 about what a merge or a push is. A merge or a push that bash runs inside a
 quoted `"$(...)"` or backticks counts (ai-config#7982). A review there clears
-nothing, because the command that holds it hides its exit code. The sibling's strict `check && merge` chain
+nothing, because the command that holds it hides its exit code ("What it
+cannot see" lists the forms that still count). The sibling's strict `check && merge` chain
 discharge is deliberately NOT reused: passing the fully-clean instrument says
 nothing about who reviewed.
 
@@ -107,6 +108,11 @@ tool calls, so a deny is decidable and costs at most the waiver's probe pass.
   attempted", which is the question both recorded misses failed;
   `check-pr-fully-clean.py` and `warn-merge-without-fully-clean.py` own
   the verdict.
+* A review that FAILED is credited when the rest of its command hides the exit
+  code: `codex exec review; echo done`, `... | tail`, `... || true`, or
+  `out=$(codex exec review); echo "$out"`. Refusing the unquoted `$(...)` alone
+  would leave the commoner forms, and refusing all of them would also refuse
+  reviews that worked (ai-config#7989).
 * A multi-backend harness (`opencode`, `cursor-agent`) qualifies only when
   its configured model also differs. The model is a config file away, not on
   the command line, so the hook takes the harness as the signal.

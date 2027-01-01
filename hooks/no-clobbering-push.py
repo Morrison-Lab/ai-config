@@ -285,9 +285,12 @@ simple command refused a wrapped push with no way to comply
 (ai-config#1973 review). An `export ALLOW_FORCE_PUSH=1` in an EARLIER simple
 command is honoured too, since an export really does reach every later command
 in the same shell; one written after the push is not, since bash has not run
-it yet. Deny deliberately does NOT look at `--force-with-lease`, for the
-reason given above: `--force` disables the lease check, so the pair is a plain
-force push.
+it yet. Nor is one in a `{ ... }` group, or one joined to what follows by `&&`
+or `||` with a `&` anywhere later, since bash may run either in the background
+(ai-config#7989). Nor is one with an unquoted `$(...)` or array among its own
+words. Deny deliberately does NOT look at `--force-with-lease`, for the reason
+given above: `--force` disables the lease check, so the pair is a plain force
+push.
 
   M5  a command line nested in a shell's `-c` argument is matched too, via
       `scripts/lib/shellcmd.py`'s `shell_c_expansions`, and `env -S`'s single
@@ -367,6 +370,9 @@ BRANCH_SEPS = {"||", "|"}
 # The operator AFTER a `cd` that forks it into a subshell of its own. A fork is
 # invisible from the operator before, so both directions are read.
 FORK_SEPS = {"&", "|"}
+
+# A `&` that puts a list in the background, in a run of operator characters.
+RX_BACKGROUND = re.compile(r"(?<![&|])&(?!&)")
 
 # `ALLOW_FORCE_PUSH=1` counts only as a real env assignment at the start of
 # the same simple command, never as a mention of the string elsewhere. Same
@@ -486,8 +492,8 @@ def _track_case(cases, argv, depth):
 
 
 def _simple_commands(cmd):
-    """Split a shell command into `(subshell path, argv, separator)` triples;
-    None on error.
+    """Split a shell command into `(subshell path, argv, operator before,
+    operator after, whether a background `&` comes later)` tuples; None on error.
 
     The tokens come from `scripts/lib/shellcmd.py`'s `shell_tokens`, which
     blanks heredoc bodies, joins backslash-continued lines, drops comments and
@@ -550,6 +556,7 @@ def _simple_commands(cmd):
     # `(cd wt && case a in a) git push;; esac)` popped the parentheses at the
     # pattern and read the push in the session's own repository.
     cases = []
+    forked = 0  # how many commands come before the last background `&`
     for t in toks:
         if is_operator_token(t):
             trailing = ""
@@ -569,6 +576,8 @@ def _simple_commands(cmd):
                 _track_case(cases, cur, len(scopes))
                 cur = []
                 sep = ""
+            if RX_BACKGROUND.search(t):
+                forked = len(cmds)
             frozen, prev = False, ""
             for ch in t:
                 # A `)` closes a case PATTERN, rather than a subshell, only
@@ -619,7 +628,7 @@ def _simple_commands(cmd):
         if here and here[3] == "&" and {trailing, here[2]} <= {"&&", "||"}:
             cmds[i] = (scope, argv, sep, "&")
         following[scope] = cmds[i]
-    return cmds
+    return [(*cmd, i < forked) for i, cmd in enumerate(cmds)]
 
 
 def _lead_prefix(argv):
@@ -972,8 +981,9 @@ DENY = (
     "push is the fix (or `git fetch --prune` and a retry).\n\n"
     "`ALLOW_FORCE_PUSH=1` (a real env assignment, not a mention) is an escape "
     "valve for a case this guard did not foresee, not a shortcut for a known "
-    "one. If you reach for it, say what the lease refused and why forcing is "
-    "right -- and if the answer is `stale info`, it is not."
+    "one. If you reach for it, write it in front of the push itself, and say "
+    "what the lease refused and why forcing is right -- and if the answer is "
+    "`stale info`, it is not."
 )
 
 WARN_HEAD = (
@@ -1115,8 +1125,9 @@ def evaluate(command, base_cwd=None, deny_only=False,
     # How many compound-statement bodies enclose the command being read. The
     # count is flat rather than per-subshell because these regions nest
     # lexically, in the order the split hands them back.
-    region = 0
-    for scope, argv, sep, after in cmds:
+    region = braces = 0
+    for scope, argv, sep, after, forks_later in cmds:
+        braces = _brace_depth(argv, braces)
         for n in range(1, len(scope) + 1):
             dirs.setdefault(scope[:n], dirs[scope[:n - 1]])
         lead, _override, _redirected = _lead_prefix(argv)
@@ -1142,7 +1153,7 @@ def evaluate(command, base_cwd=None, deny_only=False,
             else:
                 dirs[scope] = _resolve_cd(head, dirs[scope])
             continue
-        _record_export(exported, scope, argv, sep, after, region)
+        _record_export(exported, scope, argv, sep, after, region + braces, forks_later)
         rest, override, cdirs = _push_argv(argv)
         if rest is None:
             continue
@@ -1361,8 +1372,8 @@ def _commands_with_override(command):
     # run. Leaving it out relied on the body's keyword still heading the argv,
     # which holds only while the export is the body's FIRST command -- one
     # `echo` in front detaches it (ai-config#3645 self-review, finding 1).
-    region = 0
-    for scope, raw, sep, after in _simple_commands(command) or []:
+    region = braces = 0
+    for scope, raw, sep, after, forks_later in _simple_commands(command) or []:
         # `env VAR=1 bash -c "<push>"` really does set the variable for the
         # inner `git`, and was refused with no way to comply (round 4 finding
         # 8). `_heads_with_override` skips a leading wrapper run so the
@@ -1375,7 +1386,8 @@ def _commands_with_override(command):
             region += 1
         elif head and head[0] in BLOCK_CLOSE:
             region = max(region - 1, 0)
-        _record_export(exported, scope, raw, sep, after, region)
+        braces = _brace_depth(raw, braces)
+        _record_export(exported, scope, raw, sep, after, region + braces, forks_later)
 
 
 # Matches `shell_c_expansions`' own `max_depth`, since the two walks have to
@@ -1428,7 +1440,16 @@ def _scope_exported(scope, exported):
 _EXPORT_CONDITIONAL_SEPS = {"&&", "||", "|"}
 
 
-def _record_export(exported, scope, raw, sep, after, region=0):
+def _brace_depth(argv, depth):
+    """How many `{ ... }` groups are open after ARGV, given DEPTH before it.
+
+    Any `{` word opens one, as in `f() {` and `coproc {`; only a leading `}`
+    closes one. A miscount leaves a group open, which costs a refused override.
+    """
+    return max(depth + argv.count("{") - (argv[0] == "}"), 0)
+
+
+def _record_export(exported, scope, raw, sep, after, region=0, forks_later=False):
     """Append SCOPE to EXPORTED when RAW really exports the override there.
 
     RAW is the unstripped argv, and the wrapper strip happens HERE so both
@@ -1460,6 +1481,20 @@ def _record_export(exported, scope, raw, sep, after, region=0):
 
     So an export counts only when it is UNCONDITIONALLY REACHED, and it then
     covers its own subshell path and everything nested under it.
+
+    `forks_later` says that a background `&` comes somewhere after the export.
+    The `&` takes the whole AND-OR list with it, as in
+    `export ALLOW_FORCE_PUSH=1 && (make) & <push>`. Finding where that list
+    ends takes a full parser for `(...)`, `{ ...; }`, `if`, `case`, `<(...)` and
+    the rest, so a chained export is not credited with ANY later `&`, and one
+    that a `;` or a newline ends is unaffected (ai-config#7989). `region`
+    counts open `{ ... }` groups too: one can run in the background or a
+    pipeline, or be a function body that nothing calls.
+
+    An unquoted `$(` or `=(` splits the export, and the operator read for it
+    can then belong to a later command, as in
+    `export ALLOW_FORCE_PUSH=1 A=$(date) & (true); <push>`. Such an export is
+    not credited at all.
     """
     argv = list(raw)
     while argv and os.path.basename(argv[0]) in COMMAND_WRAPPERS:
@@ -1482,6 +1517,10 @@ def _record_export(exported, scope, raw, sep, after, region=0):
     if os.path.basename(argv[0]) != "export":
         return
     if region or sep in _EXPORT_CONDITIONAL_SEPS or after in FORK_SEPS:
+        return
+    if forks_later and after != ";":
+        return
+    if argv[-1].endswith(("$", "=")):
         return
     # No value test here: `_retires_override` above returns True for EVERY
     # value other than `1`, so an `export ALLOW_FORCE_PUSH=<anything else>`

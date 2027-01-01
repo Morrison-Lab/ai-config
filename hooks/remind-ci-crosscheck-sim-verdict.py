@@ -84,10 +84,12 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
-    from tool_names import standard_lines  # ai-config#7004, #4390
-except ImportError as _exc:  # broken install: a repeated line counts twice
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
@@ -236,15 +238,6 @@ def classify(cmd):
     return local, ci
 
 
-def records(path):
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in standard_lines(fh):
-            try:
-                yield json.loads(line)
-            except Exception:
-                continue
-
-
 def scan(path):
     """Return (claim_text, claim_at, local_at_claim, ci_at_claim).
 
@@ -255,7 +248,7 @@ def scan(path):
     claim_local, claim_ci = -1, -1
     local_at, ci_at = -1, -1
 
-    for i, m in enumerate(records(path)):
+    for i, m in enumerate(transcript_records(path)):
         # A subagent's own turns are not my outgoing message.
         if m.get("isSidechain"):
             continue

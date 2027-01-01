@@ -42,10 +42,12 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
-    from tool_names import standard_lines  # ai-config#7004
-except ImportError as _exc:  # broken install: miss a renamed server's calls only
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 try:
     from shellcmd import _heredoc_free
@@ -72,17 +74,8 @@ NOTE = (
 )
 
 
-def _events(path: str):
-    with open(path, encoding="utf-8") as fh:
-        for line in standard_lines(fh):
-            try:
-                yield json.loads(line)
-            except ValueError:
-                continue
-
-
 def has_query(path: str) -> bool:
-    for ev in _events(path):
+    for ev in transcript_records(path):
         msg = ev.get("message") or {}
         content = msg.get("content")
         if ev.get("type") != "assistant" or not isinstance(content, list):

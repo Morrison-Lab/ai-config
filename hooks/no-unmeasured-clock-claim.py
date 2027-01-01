@@ -100,13 +100,19 @@ if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
 try:
-    from tool_names import posted_text, standard_lines  # ai-config#5075, #7004
-except ImportError as _exc:  # broken install: miss a renamed server's calls only
+    from tool_names import posted_text  # ai-config#5075
+except ImportError as _exc:  # broken install: a thread's posts are not read
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
 
     def posted_text(_block):
         return None
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
 if _LIB not in sys.path:
@@ -803,18 +809,10 @@ def _agy_unwrap_args(raw_args):
 def _iter_records(path):
     """Yield (index, record) from JSONL `path`, sorted by `step_index` when present."""
     path = _resolve_transcript_path(path)
-    raw_recs = []
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line_no, line in enumerate(standard_lines(fh), 1):
-            try:
-                m = json.loads(line)
-            except Exception:
-                continue
-            if isinstance(m, dict):
-                raw_recs.append((line_no, m))
+    raw_recs = list(enumerate(transcript_records(path), 1))
     if any(isinstance(r.get("step_index"), int) for _, r in raw_recs):
         raw_recs.sort(key=lambda it: (it[1]["step_index"] if isinstance(it[1].get("step_index"), int) else it[0], it[0]))
-    for idx, (_line_no, m) in enumerate(raw_recs, 1):
+    for idx, (_position, m) in enumerate(raw_recs, 1):
         yield idx, m
 
 

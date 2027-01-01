@@ -719,6 +719,8 @@ for got, want, desc in seq:
 # REMIND under the mutant; one that stays silent under both patterns pins
 # nothing, which is the inert-control failure #1889's review found.
 print("\nrevert mutation (#1898 anchors removed -- each control must fire):")
+os.environ["PYTHONPATH"] = os.path.join(  # a mutant runs outside the repo
+    os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
 B = chr(92)
 with open(HOOK, encoding="utf-8") as fh:
     source = fh.read()

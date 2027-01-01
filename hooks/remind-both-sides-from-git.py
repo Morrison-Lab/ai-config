@@ -165,10 +165,12 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
-    from tool_names import standard_lines  # ai-config#7004, #4390
-except ImportError as _exc:  # broken install: a repeated line counts twice
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 # A revision-qualified extraction of a path: `<rev>:<path>` as the argument to
 # a command that prints a blob. `[^\s:]+` for the revision so `origin/main:p`
@@ -367,15 +369,6 @@ def tool_blob(name, inp):
         return ""
 
 
-def records(path):
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in standard_lines(fh):
-            try:
-                yield json.loads(line)
-            except Exception:
-                continue
-
-
 def scan(transcript):
     """Return (extractions, blobs).
 
@@ -387,7 +380,7 @@ def scan(transcript):
     """
     extractions, blobs = [], []
 
-    for i, m in enumerate(records(transcript)):
+    for i, m in enumerate(transcript_records(transcript)):
         tool_calls = []
         if m.get("type") == "assistant" or m.get("role") == "assistant":
             content = (m.get("message") or {}).get("content") or m.get("content") or []

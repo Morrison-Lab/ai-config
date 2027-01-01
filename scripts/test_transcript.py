@@ -90,11 +90,16 @@ class TranscriptRecords(unittest.TestCase):
             url = "https://github.com/Morrison-Lab/mds/pull/"
             claims = (f"These are ready to merge:\n\n- [#11]({url}11)\n- [#12]({url}12)\n\n"
                       f"[#11]({url}11) is ready for your review. The macro `\\vbeta` expands to a bold beta.")
+            excuses = ("The agent proxy refused stanford.edu with a 403. acm.org is blocking cloud sessions. "
+                       "cf463-02 is unreachable. I will wait until it reconnects.\n\n"
+                       "For the big-model baseline, please add an OpenRouter key to this environment.\n\n"
+                       "Please run `claude plugin update ai-config@Morrison-Lab`.")
             calls = [  # each makes a hook that denies without evidence read the transcript, a post several
                 ("Write", {"file_path": "C:/x/lds/chapters/foo.qmd", "content": "::: {#def-foo}\nA foo.\n:::\n"}),
                 ("Write", {"file_path": "C:/x/gha/scripts/foo.py", "content": "def foo():\n    return 1\n"}),
                 ("mcp__hearthbot__set_thread_resolved", {"resolved": True}),
                 ("mcp__hearthbot__post_message", {"text": claims}),
+                ("mcp__hearthbot__post_message", {"text": excuses}),
             ]
 
             def run(case):

@@ -85,6 +85,10 @@ class Warns(unittest.TestCase):
         summary = says("agent ruled out ALLOW_UNREVIEWED_PUSH=1", "user", isCompactSummary=True)
         self.assertTrue(run(PUSH, says(REFUSAL), summary))
 
+    def test_a_record_of_an_odd_shape_does_not_hide_the_refusal(self):
+        odd = {"type": "assistant", "message": {"content": 5}}
+        self.assertTrue(run("git push --force", says("I will not use --force."), odd))
+
     def test_other_text_in_between_does_not_settle_it(self):
         self.assertTrue(run(PUSH, says(REFUSAL), says("go on", "user"),
                             says("The review is still running.")))

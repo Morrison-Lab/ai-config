@@ -29,6 +29,13 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from call_ledger import evidence_path  # noqa: E402
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 TOOL = re.compile(
     r"^mcp__hearthbot__(?:post_message|edit_message|message_thread|message_coordinator|request_decision|post_widget)$")
@@ -106,19 +113,12 @@ def devices_in(text: str) -> set:
 def devices_started(path: str) -> set:
     """The computers that start_remote_control calls in the record at PATH aimed at."""
     seen = set()
-    with open(path, encoding="utf-8") as handle:
-        for line in handle:
-            if "start_remote_control" not in line:
-                continue
-            try:
-                entry = json.loads(line)
-            except ValueError:  # one cut line does not hide the others
-                continue
-            content = (entry.get("message") or {}).get("content")
-            for block in content if isinstance(content, list) else []:
-                if (isinstance(block, dict) and block.get("type") == "tool_use"
-                        and str(block.get("name", "")).endswith("start_remote_control")):
-                    seen |= devices_in(json.dumps(block.get("input") or {}))
+    for entry in transcript_records(path):
+        content = (entry.get("message") or {}).get("content")
+        for block in content if isinstance(content, list) else []:
+            if (isinstance(block, dict) and block.get("type") == "tool_use"
+                    and str(block.get("name", "")).endswith("start_remote_control")):
+                seen |= devices_in(json.dumps(block.get("input") or {}))
     return seen
 
 

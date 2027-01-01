@@ -114,13 +114,26 @@ try:
              "input": {"prompt": "Record this rule in ai-config."}}]}}) + "\n")
 
     rc, out, err = run_hook(tmp, "remind-record-standing-guidance.py",
-                            {"prompt": "thanks, carry on with the next step",
+                            {"prompt": "From now on always link every PR in tables.",
                              "transcript_path": transcript})
     check("broken install: remind-record exits 0", rc, 0)
     check("broken install: remind-record names the missing module",
           "tool_names.py" in err, True)
-    check("broken install: remind-record still reminds (no call counts as recording)",
+    check("broken install: remind-record still judges the new message",
           "Standing-guidance reminder" in out, True)
+
+    # With the reader but without this module, the earlier message is read and
+    # no call counts as recording, so the `Agent` call above settles nothing.
+    partial = os.path.join(tmp, "partial")
+    os.makedirs(os.path.join(partial, "scripts", "lib"))
+    os.mkdir(os.path.join(partial, "hooks"))
+    shutil.copy(os.path.join(HOOKS, "remind-record-standing-guidance.py"), os.path.join(partial, "hooks"))
+    shutil.copy(os.path.join(HERE, "lib", "transcript.py"), os.path.join(partial, "scripts", "lib"))
+    rc, out, err = run_hook(os.path.join(partial, "hooks"), "remind-record-standing-guidance.py",
+                            {"prompt": "thanks, carry on with the next step",
+                             "transcript_path": transcript})
+    check("no tool_names.py: remind-record still reminds (no call counts as recording)",
+          (rc, "Standing-guidance reminder" in out), (0, True))
 
     # A transcript with no tool call, which a working install denies: only
     # the hook's own guard, not a swallowed exception, keeps it from denying.
@@ -188,7 +201,6 @@ check("a line whose uuid was already read becomes an empty line, so line numbers
 # These count, pair or list events, so each of their transcript loops goes through it.
 for hook, loops in (
     ("no-push-without-self-review", 2), ("no-unreviewed-pr", 1),
-    ("remind-brief-premises", 1), ("require-stopping-point", 1),
 ):
     with open(os.path.join(HOOKS, hook + ".py"), encoding="utf-8") as fh:
         check(f"{hook} reads each transcript record once", len(re.findall(r"^ *for line in standard_lines\(", fh.read(), re.M)), loops)

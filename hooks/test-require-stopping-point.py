@@ -1502,5 +1502,11 @@ if not run("", raw_lines=raw_ag_missing):
 else:
     print("PASS: Antigravity PLANNER_RESPONSE without stopping point warns")
 
-raise SystemExit(bool(failed))
+# JSON, but no record (ai-config#5307).
+if not run("", raw_lines=["null", *raw_ag_missing]):
+    print("FAIL: a null line hid the reply after it")
+    failed += 1
+else:
+    print("PASS: a null line does not hide the reply after it")
 
+raise SystemExit(bool(failed))

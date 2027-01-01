@@ -185,10 +185,12 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 try:
-    from tool_names import standard_lines  # ai-config#7004, #4390
-except ImportError as _exc:  # broken install: a repeated line counts twice
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 try:
     from review_payload import extract_review_payload
@@ -1070,16 +1072,7 @@ def transcript_derivations(path):
     agent_ids = set()
     pending = {}
     try:
-        fh = open(path, encoding="utf-8", errors="ignore")
-    except Exception:
-        return any_p, count_p, (agg_vals, False)
-
-    with fh:
-        for line in standard_lines(fh):
-            try:
-                m = json.loads(line)
-            except Exception:
-                continue
+        for m in transcript_records(path):
             blocks = (m.get("message") or {}).get("content") or m.get("content") or []
             if isinstance(blocks, str):
                 blocks = [{"type": "text", "text": blocks}]
@@ -1160,6 +1153,8 @@ def transcript_derivations(path):
                         if counts:
                             count_p.add(k)
                         any_p.add(k)
+    except OSError:
+        return set(), set(), ([], False)
 
     return any_p, count_p, (agg_vals, agg_derived_at == len(agg_vals))
 

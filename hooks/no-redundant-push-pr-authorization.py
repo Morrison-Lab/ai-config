@@ -40,6 +40,13 @@ except ImportError as _exc:
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/sibling.py "
           f"({_exc}); running without its sibling hooks", file=sys.stderr)
     load_sibling = None
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 
 def _sibling(name):
@@ -74,18 +81,14 @@ DENIED_REPO = re.compile(r"`([\w.-]+/[\w.-]+)` \(")
 def scope_denied_repos(path):
     """Repositories a failed tool call says `no-unnamed-repo-pr.py` refused, lower case."""
     repos = set()
-    with open(path, encoding="utf-8", errors="replace") as stream:
-        for line in stream:
-            if SCOPE_DENY not in line:
-                continue
-            try:
-                content = (json.loads(line).get("message") or {}).get("content")
-            except (ValueError, AttributeError):
-                continue
-            for block in content if isinstance(content, list) else []:
-                if isinstance(block, dict) and block.get("type") == "tool_result" and block.get("is_error"):
-                    targets = json.dumps(block.get("content")).split(SCOPE_DENY)[-1].split("home repo:")[0]
-                    repos.update(name.lower() for name in DENIED_REPO.findall(targets))
+    for record in transcript_records(path):
+        content = (record.get("message") or {}).get("content")
+        for block in content if isinstance(content, list) else []:
+            result = (json.dumps(block.get("content")) if isinstance(block, dict)
+                      and block.get("type") == "tool_result" and block.get("is_error") else "")
+            if SCOPE_DENY in result:
+                targets = result.split(SCOPE_DENY)[-1].split("home repo:")[0]
+                repos.update(name.lower() for name in DENIED_REPO.findall(targets))
     return repos
 
 

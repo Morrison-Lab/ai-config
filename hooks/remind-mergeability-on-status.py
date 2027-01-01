@@ -43,13 +43,19 @@ if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
 try:
-    from tool_names import posted_text, standard_lines  # ai-config#7004, #5075
-except ImportError as _exc:  # broken install: miss a renamed server's calls only
+    from tool_names import posted_text  # ai-config#5075
+except ImportError as _exc:  # broken install: miss posted replies
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
 
     def posted_text(_block):
         return None
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 _LIB = os.path.join(
     os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
@@ -142,46 +148,41 @@ def scan(path):
     text = ""
     posts = False
     queried = False
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in standard_lines(fh):
-            try:
-                entry = json.loads(line)
-            except Exception:
+    for entry in transcript_records(path):
+        if _is_real_prompt(entry):
+            text, queried = "", False
+            continue
+        if entry.get("type") != "assistant" or entry.get("isSidechain"):
+            continue
+        content = _blocks(entry)
+        if isinstance(content, str):
+            text = text if posts else content
+            continue
+        if not isinstance(content, list):
+            continue
+        for block in content:
+            if not isinstance(block, dict):
                 continue
-            if _is_real_prompt(entry):
-                text, queried = "", False
-                continue
-            if entry.get("type") != "assistant" or entry.get("isSidechain"):
-                continue
-            content = _blocks(entry)
-            if isinstance(content, str):
-                text = text if posts else content
-                continue
-            if not isinstance(content, list):
-                continue
-            for block in content:
-                if not isinstance(block, dict):
-                    continue
-                posted = posted_text(block)
-                if posted is not None:
-                    if posted.strip() or not posts:  # an empty post hides nothing
-                        text = posted
-                    posts = True
-                elif block.get("type") == "text":
-                    text = text if posts else block.get("text") or ""
-                elif block.get("type") == "tool_use":
-                    inp = block.get("input") or {}
-                    cmd = inp.get("command") if isinstance(inp, dict) else None
-                    if (isinstance(cmd, str) and RX_FORGE_CLIENT.search(cmd)
-                            and RX_MERGEABILITY_QUERY.search(cmd)):
+            posted = posted_text(block)
+            if posted is not None:
+                if posted.strip() or not posts:  # an empty post hides nothing
+                    text = posted
+                posts = True
+            elif block.get("type") == "text":
+                text = text if posts else block.get("text") or ""
+            elif block.get("type") == "tool_use":
+                inp = block.get("input") or {}
+                cmd = inp.get("command") if isinstance(inp, dict) else None
+                if (isinstance(cmd, str) and RX_FORGE_CLIENT.search(cmd)
+                        and RX_MERGEABILITY_QUERY.search(cmd)):
+                    queried = True
+                elif RX_MCP_MERGEABILITY_TOOL.search(block.get("name") or ""):
+                    name = block.get("name") or ""
+                    method = inp.get("method") if isinstance(inp, dict) else None
+                    if not name.lower().endswith("__pull_request_read"):
                         queried = True
-                    elif RX_MCP_MERGEABILITY_TOOL.search(block.get("name") or ""):
-                        name = block.get("name") or ""
-                        method = inp.get("method") if isinstance(inp, dict) else None
-                        if not name.lower().endswith("__pull_request_read"):
-                            queried = True
-                        elif method is None or method in MCP_MERGEABILITY_METHODS:
-                            queried = True
+                    elif method is None or method in MCP_MERGEABILITY_METHODS:
+                        queried = True
     return text, queried
 
 

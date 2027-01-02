@@ -189,11 +189,13 @@ Do not enable session-wide `/mwc` for it.
 
 Hyperlink changes and id changes count as infrastructure too, in any repo and in content files (Ezra, 2026-11-21).
 A hyperlink change adds, fixes, repoints or removes a link while the words a reader sees stay the same.
-The one exception is the psw book: a change to links in a chapter or another book page there needs Ezra's merge word
-(Ezra, 2027-01-01, tapping "Yes, psw needs my word" on a card about psw chapter pull requests that only add links).
-`hooks/no-unauthorized-merge.py` refuses it (`links_need_word`), along with any other edit in place to a book page,
-such as a rewrap, a list reformat or a repointed citation, and a moved line whose links changed.
-A move that keeps each line as written still passes, and so does a link change in a psw file that is not a book page, such as its README.
+The psw book is the exception to this and to every kind of content-file change that this section calls infrastructure, such as moves, citations and formatting:
+a pull request that changes a page of it needs Ezra's merge word, whatever the change.
+Ezra chose that for links on 2027-01-01, tapping "Yes, psw needs my word" on a card about psw chapter pull requests that only add links,
+and his psw project's instructions say that "PRs that change psw book content always need Ezra's go-ahead".
+`hooks/no-unauthorized-merge.py` (`book_needs_word`) refuses such a pull request by its paths: any file under `chapters/` and any `.qmd` file in psw except `references.qmd`.
+Do not clear that refusal with `ALLOW_MERGE=1` or `allow_merge`; ask Ezra for the merge.
+A psw pull request that changes only other files follows the same rules as in any repo.
 Fixing a cross-reference is infrastructure too (Ezra, 2026-11-28: "fixing hyperlinks and/or crossrefs counts as infra").
 An id change adds, renames or deduplicates an anchor or cross-reference id (`{#def-...}`, `{#sec-...}`, `{#eq-...}`),
 together with the references that follow it.

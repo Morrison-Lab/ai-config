@@ -2924,6 +2924,27 @@ def is_infra_path_in(target: str, path: str) -> bool:
     return is_infra_path(path)
 
 
+# Every PR that changes a page of the psw book needs Ezra's word, even where
+# its edits would count as infra in another repo. Ezra chose that for links on
+# 2027-01-01, tapping "Yes, psw needs my word" on "Should psw chapter pull
+# requests that only add links need your word?" (ai-config#7979), and his psw
+# project's instructions say it of all book content. The rule reads the paths
+# and no diff, so no odd diff shape can pass it. Matched on the name alone,
+# since GitHub also answers a repo's old owner.
+BOOK_NEEDS_WORD_REPOS = frozenset({"psw"})
+_BOOK_PAGE = re.compile(r"chapters/.+|.+\.qmd")
+
+
+def book_needs_word(target: str, paths) -> bool:
+    """True when `paths` hold a page of a book that Ezra merges himself. A
+    page that is infra by its path, such as `references.qmd`, is not one."""
+    name = target.split("/", 1)[-1].lower()
+    # A spelling GitHub may read as another name (`%70sw`, `psw/`) fails closed.
+    if PLAIN_REPO.fullmatch(target.lower()) and name not in BOOK_NEEDS_WORD_REPOS:
+        return False
+    return any(_BOOK_PAGE.fullmatch(p) and not is_infra_path_in(target, p) for p in paths)
+
+
 _PR_WORD = re.compile(r"\bpr\s+")
 _MERGE_TOKEN = re.compile(r"(?<!\S)merge\b")
 
@@ -3176,6 +3197,8 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
         return False
     if all(is_infra_path_in(target, p) for p in paths):
         return True
+    if book_needs_word(target, paths):
+        return False
     # The merge pins `pinned_sha`, so a diff read after a newer push describes
     # a head the merge will refuse; the diff read here is the one merged.
     # A crash or a timeout in the hook does not deny, so the pure-move check
@@ -7060,33 +7083,6 @@ def links_outside_code(target: str, links: dict, sha: str, deadline: float,
 _OTHER_BREAK = re.compile("[\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]")
 
 
-# Links in the psw book need Ezra's word, in place of the any-repo hyperlink
-# grant (Ezra, 2027-01-01, tapping "Yes, psw needs my word" on "Should psw
-# chapter pull requests that only add links need your word?"; ai-config#7979).
-# Matched on the name alone, since GitHub also answers a repo's old owner.
-WORD_FOR_LINKS_REPOS = frozenset({"psw"})
-_BOOK_PAGE = re.compile(r"chapters/.+|.+\.qmd")
-
-
-def links_need_word(target: str, text: str, links: dict) -> bool:
-    """True when a PR diff edits the links of a book page in a repo whose
-    links Ezra merges himself. `links` is diff_lines' in-place edits, so a
-    rewrap or a citation edit counts too; a moved line counts only when it
-    reads the same as a deleted line but is not written the same."""
-    name = target.split("/", 1)[-1].lower()
-    # A spelling GitHub may read as another name (`%70sw`, `psw/`) fails closed.
-    if PLAIN_REPO.fullmatch(target.lower()) and name not in WORD_FOR_LINKS_REPOS:
-        return False
-    if any(_BOOK_PAGE.fullmatch(p) for p in links):
-        return True
-    runs = [run for p, rs in change_runs(text).items() if _BOOK_PAGE.fullmatch(p) for run in rs]
-    deleted = [old.strip() for minus, _plus in runs for old in minus if old.strip()]
-    written = set(deleted)
-    read = {visible_text(old, drop_citations=True) for old in deleted}
-    return any(new.strip() not in written and visible_text(new.strip(), drop_citations=True) in read
-               for _minus, plus in runs for _no, new in plus if new.strip())
-
-
 PREFETCH_WORKERS = 8
 
 
@@ -7689,8 +7685,6 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
     if res is None:
         return False
     own, own_links = res
-    if links_need_word(target, own_text, own_links):
-        return False
     # The diff must cover every path the file list named (renames' old paths too).
     seen = set()
     for line in own_text.splitlines():

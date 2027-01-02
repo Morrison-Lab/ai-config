@@ -141,6 +141,34 @@ def main():
                                        "gitCommitSha": shas[2]}), project)
         check("4b current pin in another folder is silent", rc == 0 and ctx == "", ctx)
 
+        # ai-config#6742: only a repository's first pin is used.
+        worktree = project / ".claude" / "worktrees" / "w1"
+        meta = project / ".git" / "worktrees" / "w1"
+        worktree.mkdir(parents=True)
+        meta.mkdir(parents=True)
+        (worktree / ".git").write_text(f"gitdir: {meta}\n", encoding="utf-8")
+        (meta / "commondir").write_text("../..\n", encoding="utf-8")
+        main_pin = {"scope": "project", "projectPath": str(project), "gitCommitSha": shas[2]}
+        tree_pin = {"scope": "project", "projectPath": str(worktree), "gitCommitSha": shas[0]}
+        for name, where in (("its own folder", worktree), ("another folder", other)):
+            rc, ctx, _ = run(root, record(main_pin, tree_pin), where)
+            check(f"4d unused worktree pin is silent in {name}", rc == 0 and ctx == "", ctx)
+            rc, ctx, _ = run(root, record(tree_pin), where)
+            check(f"4d worktree pin with no main record warns in {name}", str(worktree) in ctx, ctx)
+            rc, ctx, _ = run(root, record(tree_pin, main_pin), where)
+            check(f"4d worktree pin listed first warns in {name}", str(worktree) in ctx, ctx)
+        rc, ctx, _ = run(root, record({**main_pin, "gitCommitSha": shas[1]}, tree_pin), worktree)
+        check("4d the main checkout's stale pin warns in the worktree",
+              f"({project})" in ctx and str(worktree) not in ctx, ctx)
+
+        outside = tmp / "outside"
+        (outside / "sub").mkdir(parents=True)
+        (outside / ".git").write_text(f"gitdir: {meta}\n", encoding="utf-8")
+        out_pin = {**tree_pin, "projectPath": str(outside)}
+        rc, ctx, _ = run(root, record({**main_pin, "gitCommitSha": shas[1]}, out_pin), outside / "sub")
+        check("4d the main checkout's stale pin is this session's in a worktree elsewhere",
+              "STALE PLUGIN PIN (" in ctx and "IN OTHER FOLDERS" not in ctx, ctx)
+
         rc, ctx, _ = run(root, record({"scope": "project", "projectPath": str(tmp / "gone"),
                                        "gitCommitSha": shas[0]}), project)
         check("4c missing folder is named as gone", "folder gone" in ctx, ctx)

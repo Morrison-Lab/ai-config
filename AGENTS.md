@@ -174,7 +174,6 @@ On moving to native agent plugins, [remove submodules that duplicated them](shar
 
 ## A freeze stops new work, not issue filing
 
-"a freeze shouldn't prevent you from filing issues" (Ezra, 2026-11-12).
 A scope freeze, `finish-wave` or any other freeze stops grabbing and working issues, never filing them: file in the same turn and leave the issue unclaimed, unless it is urgent and you filed it yourself, which you may work ([`freezes-allow-filing`](shared/workflow/freezes-allow-filing.md)).
 
 ## Canonical sources vs generated output
@@ -244,7 +243,7 @@ Follow [`file-formatting-and-links`](shared/writing/file-formatting-and-links.md
 Name the model on every dispatch, cheaper tiers for mechanical work.
 Always consider Fable, and launch on it without asking when the task needs it, never for bounded or mechanical work.
 Explain the choice in the launch and to Ezra.
-Choose each thread's model with reasons for its task (Ezra, 2026-12-02: "what can ensure you actually choose explicitly and consciously each time?").
+Choose each thread's model explicitly, with reasons for its task.
 See [`fable-subagents`](shared/workflow/fable-subagents.md) and [`select-model`](skills/select-model/SKILL.md).
 
 ## Work iteratively with editor agents on drafting
@@ -261,7 +260,7 @@ See [`GEMINI.md`](GEMINI.md) and [`memories/antigravity.md`](memories/antigravit
 Before opening a browser, look for a CLI, MCP, or API that can do the task, and say what you found.
 Use a browser only if none can (or could be set up), or the task is visual.
 Never use the Claude in Chrome plugin (`mcp__claude-in-chrome__*`), or drive the user's own Chrome by any other route (Ezra, 2026-10-22: "no chrome ever").
-A headless browser in your own environment (Playwright, Chromium) is fine for checking renders (Ezra, 2026-11-19: "i meant the claude in browser plugin").
+A headless browser in your own environment (Playwright, Chromium) is fine for checking renders.
 See [`browser-last-resort`](shared/workflow/browser-last-resort.md) and [`gh-pages`](shared/workflow/read-published-html-from-gh-pages.md).
 
 ## Cloud sessions use MCP tools, not Bash, wherever one exists
@@ -271,9 +270,6 @@ Everywhere, before a step that would ask the user for approval, take any idiomat
 Do file work with Read, Grep, Glob, Edit and Write, and run each step as its own short command.
 After a classifier denial, retry the identical command, never a rephrasing that gets around the denial.
 The commands the hooks deny and the reviewer's item are in [`avoid-approval-prompts`](shared/workflow/avoid-approval-prompts.md).
-
-- **Do:** check the tool list before reaching for Bash, and edit with the Edit tool, then commit and run checks as separate commands.
-- **Don't:** chain `sed -i` edits, `git commit` and check scripts into one Bash command that raises a prompt the separate steps would not.
 
 ## Draft communications in Ezra's voice
 

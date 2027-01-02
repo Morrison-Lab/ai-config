@@ -263,7 +263,7 @@ git branch -d <merged-branch>     # now succeeds
 
 **Worktree containing a submodule:** `git worktree remove <path>` refuses with `fatal: working trees containing submodules cannot be moved or removed` even when the tree is perfectly clean (`git status --short` empty) — this is a different refusal than the dirty-tree one above, triggered by the mere presence of a submodule, not by uncommitted state. Confirm clean with `git status --short` first (as always), then `git worktree remove --force <path>` is the correct move here, not a sign of misclassification.
 
-**Running from within the worktree:** if post-merge fires while the shell is inside the worktree being tidied, `git checkout main` is blocked (worktrees are locked to their branch). Removing the folder the session stands in makes every later tool call fail ([\#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)), and `hooks/no-remove-working-folder.py` refuses it. Read both paths, then leave in a call of its own, then remove:
+**Running from within the worktree:** if post-merge fires while the shell is inside the worktree being tidied, `git checkout main` is blocked (worktrees are locked to their branch). Removing the folder the session stands in makes every later tool call fail until [a lone `pwd`](../../shared/workflow/shared-git-state.md#the-sessions-own-working-folder) moves the shell ([\#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)), and `hooks/no-remove-working-folder.py` refuses it. Read both paths, then leave in a call of its own, then remove:
 
 ``` bash
 git worktree list   # the first path is the main checkout

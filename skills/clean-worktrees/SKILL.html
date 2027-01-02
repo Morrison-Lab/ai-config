@@ -644,7 +644,7 @@ Proceed? (or pick specific worktrees)</code></pre>
 <h2 class="anchored" data-anchor-id="safety-rules">Safety rules</h2>
 <ul>
 <li><strong>Never remove the main working tree</strong> (<code>git worktree remove</code> refuses anyway).</li>
-<li><strong>Never remove the folder this session stands in</strong>, or one that holds it: every later tool call is then refused. Run <code>cd</code> to another folder in a call of its own first (<code>hooks/no-remove-working-folder.py</code>). Leave the folder the session started in where it is, even after a <code>cd</code>.</li>
+<li><strong>Never remove the folder this session stands in</strong>, or one that holds it: every later tool call is then refused, until <a href="../../shared/workflow/shared-git-state.md#the-sessions-own-working-folder">a lone <code>pwd</code></a> moves the shell. Run <code>cd</code> to another folder in a call of its own first (<code>hooks/no-remove-working-folder.py</code>). Leave the folder the session started in where it is, even after a <code>cd</code>.</li>
 <li><strong>Never remove the current worktree</strong> — the one you’re running in (<code>git rev-parse --show-toplevel</code>).</li>
 <li><strong>Never <code>--force</code> a dirty worktree without explicit confirmation</strong> — uncommitted or unpushed work exists nowhere else.</li>
 <li><strong>Never remove a worktree with a live <code>session-lock</code> session</strong> — another agent is working there.</li>

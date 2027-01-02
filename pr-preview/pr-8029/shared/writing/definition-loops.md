@@ -2,6 +2,8 @@
 
 A loop of definitions is two or more definitions, on one site or on several, whose links lead back to where they started.
 A reader who follows the links never reaches a definition that stands on its own.
+It is a [circular definition](https://morrison-lab.github.io/psw/chapters/defining-terms.html#common-pitfalls-to-avoid), which psw rules out, spread over several definitions.
+This page holds the steps for fixing one in the notes sites.
 
 Ezra, 2027-01-01:
 "don't use external links to avoid loops; solve them properly".

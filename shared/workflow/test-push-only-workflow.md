@@ -14,13 +14,12 @@ These checks apply to both ways of starting it, a temporary trigger and a manual
 
 - **The workflow deploys, publishes, tags, pushes, or comments:** do not run it from your branch unless each of those steps is limited to `main` by its own `if:`.
   Otherwise your branch's version goes live.
-- **Another workflow starts when this one finishes:** search `.github/workflows/` for `workflow_run` triggers that name this workflow.
-  Such a workflow [can read secrets and write to the repository](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run),
-  and it always runs on the default branch, so an `if:` on `github.ref` does not stop it.
-  If it, or any workflow that its own run starts in turn, has an effect named in the first check, do not run the test
-  unless the `branches:` filter of the first of these workflows, or an `if:` on `github.event.workflow_run.head_branch` in it, leaves your branch out.
-  Only the first one sees your branch's name;
-  the later ones see the default branch.
+- **Another workflow names this one in a `workflow_run` trigger:** do not run the test
+  unless that trigger's `branches:` filter leaves your branch out,
+  or neither that workflow nor any workflow that follows it has an effect named in the first check.
+  An `if:` in that workflow is not enough.
+  The workflow [runs on the default branch, with access to secrets](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run),
+  and it can start the next one even when its own jobs are skipped.
 - **A job has `if: github.ref == 'refs/heads/main'` or similar:** the job is skipped on your branch, and the run still looks green.
   The test says nothing about that job.
 - **`concurrency:` names a fixed group:** your run can cancel another run in that group, or replace one that waits.

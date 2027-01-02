@@ -135,6 +135,8 @@ Before the PR opens, confirm:
 
 For each definition I added or edited: does each quantity have a symbol, do later definitions use it, is its kind named exactly and linked, does its equation follow every psw rule on defining equations, and, if it is new or requires something different, does the PR description compare it with Wikipedia and a reference text? If I only reworded it, does the description have its `same meaning` line? Report any exemption: [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition).
 
+For each example I added or edited: does it illustrate one definition or result only, and does its title name what it shows, without the word “example” or the kind of example it is ([`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-two-questions-of-each-example))?
+
 ### 7. Ship
 
 - Small PRs: at most 40 files and 1200 lines. A pure movement PR is exempt. Content and infrastructure never share one. Split a large page into stacked PRs (`stack-prs`).

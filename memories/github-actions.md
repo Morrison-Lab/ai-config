@@ -757,7 +757,7 @@ which is the reason to handle both forms rather than pick one.)
 Editing a workflow's `on:` block has different reach depending on which event
 you are adding or removing, and the asymmetry is easy to state backwards.
 
-- **`pull_request` runs from the PR's own head ref.**
+- **`pull_request` runs from the PR's merge commit, which holds the PR's own copy of the file.**
   So *removing* a `pull_request` trigger takes effect on that branch
   immediately: the workflow simply stops running on the PR that removes it.
 - **`issue_comment` and `schedule` run from the default branch.**
@@ -785,7 +785,7 @@ of a run for the new event is the addition being inert rather than broken.
 at the empty claim commit predating the change, and none for the
 `ready_for_review` event the old file would have fired on.)
 
-**The same head-ref rule governs the `uses:` line, not just the `on:` block,
+**The same rule governs the `uses:` line, not just the `on:` block,
 so a pin-bump PR self-tests before it merges.**
 A `pull_request`-triggered run reads the **caller** workflow file from the PR
 branch, and that file is where the `uses: .../<workflow>.yml@<ref>` line

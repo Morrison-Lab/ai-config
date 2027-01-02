@@ -6,7 +6,8 @@ a full or PDF render, a deploy, a publish step ---
 so a PR-preview workflow can stay narrower than what actually ships.
 `fully-clean.md`'s criteria are scoped to the PR's own head;
 nothing in them looks at the commit the merge produces on the base branch.
-When the PR changes such a workflow, [test it from the branch before the merge](test-push-only-workflow.md) as well.
+When the PR changes a push-only workflow, also [test it from the branch before the merge](test-push-only-workflow.md),
+unless that page's safety checks rule the test out, as they do for most deploys.
 
 **The required state is that every workflow run triggered on the merge
 commit itself concluded successfully.**

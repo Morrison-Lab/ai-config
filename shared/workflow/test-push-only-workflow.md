@@ -5,23 +5,35 @@ so its first real run comes after the merge.
 You can run it earlier, on the runners that `main` uses, by letting your branch trigger it for one push.
 
 This works because a `push` event uses the workflow file in the pushed commit,
-[whether or not that file is on the default branch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#push).
+[not the one on the default branch](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflows).
 
 ## Before you start: read what the workflow does
 
 The test is a real run with the workflow's real permissions and secrets.
+These checks apply to both ways of starting it, a temporary trigger and a manual run.
 
-- **The workflow deploys, publishes, tags, pushes, or comments:** do not use this test unless each of those steps is limited to `main` by its own `if:`.
+- **The workflow deploys, publishes, tags, pushes, or comments:** do not run it from your branch unless each of those steps is limited to `main` by its own `if:`.
   Otherwise your branch's version goes live.
+- **Another workflow starts when this one finishes:** search `.github/workflows/` for `workflow_run` triggers that name this workflow.
+  Such a workflow [can read secrets and write to the repository](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run),
+  so apply the first check to it too, unless its `branches:` filter or its `if:` excludes your branch.
 - **A job has `if: github.ref == 'refs/heads/main'` or similar:** the job is skipped on your branch, and the run still looks green.
   The test says nothing about that job.
-- **`concurrency:` names a fixed group:** your run can cancel a run on `main`, or replace one that waits.
-  Wait until no run on `main` is active.
-- **The workflow already has `workflow_dispatch` on the default branch:** run `gh workflow run <file>.yml --ref <branch>` instead, and skip the steps below.
-  The run uses your branch's file.
-  Use the steps below only when a step depends on the event being `push`.
+- **`concurrency:` names a fixed group:** your run can cancel another run in that group, or replace one that waits.
+  Other workflows can use the same group, so wait until no run in it is active.
+  After your run, check that it canceled no run on `main`.
 
-## Steps
+If a check rules the test out, say in the pull request which one, and rely on the check after the merge.
+
+## Choose how to start it
+
+- **The workflow on the default branch already has `workflow_dispatch`:** run `gh workflow run <file>.yml --ref <branch>`.
+  The run uses your branch's file.
+  Read its log as step 4 says, and link the run in the pull request.
+  Use a temporary trigger instead when a step depends on the event being `push`.
+- **It has no `workflow_dispatch`:** use a temporary trigger.
+
+## Steps for a temporary trigger
 
 1. Add your branch to the workflow's `on.push.branches`, by its exact name, in the commit that changes the workflow:
 
@@ -49,14 +61,15 @@ The test is a real run with the workflow's real permissions and secrets.
 6. Check that `git diff origin/main...HEAD -- .github/workflows/` shows no temporary line.
 7. Link the run in the pull request's description, and say that the trigger was temporary.
 
-If you change the workflow again after step 5, the run no longer covers what will merge, so repeat the test.
+If you later change the workflow, or a script, action or submodule that it runs,
+the run no longer covers what will merge, so repeat the test.
 
 The test does not replace the check after the merge:
 [read the runs on the merge commit](verify-merge-commit-ci.md) too.
 
 - **Do:** test on the branch, link the run, and remove the trigger before you ask for a merge.
 - **Don't:** add a trigger for every branch, such as `claude/**`, or leave the line in for later.
-- **Don't:** write that a push-only workflow cannot be tested before the merge.
+- **Don't:** write that a push-only workflow cannot be tested before the merge, unless you name the check that rules the test out.
 
 ## Example
 

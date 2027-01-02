@@ -403,6 +403,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/label-agent-filed-issues.md` | The rule lives in `issue-first`'s "Label an agent-filed issue with its authorship and its model" section. This fragment carries the mechanics. Each creating... |  |
 | `shared/workflow/layer-every-correction.md` | Ezra, 2026-12-02: "why aren't you practicing defense in depth consistently?" |  |
 | `shared/workflow/learn-from-review-findings.md` | A reviewer's valid finding is a mistake that reached the reviewer, so treat every one you accept as a first-push miss to learn from --- not merely an item to... |  |
+| `shared/workflow/list-files-in-paths-filter.md` | A `paths` filter starts a workflow only when a commit or pull request changes a file it lists. A change to a file that the steps read but the filter leaves o... |  |
 | `shared/workflow/live-state-over-notes.md` | A note records what was true when someone wrote it. Quota, availability, runner state, outages, CI state and a PR's state change. Decide such a condition fro... |  |
 | `shared/workflow/manage-quota.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/measure-cpu-not-wall-clock.md` | A timing assertion is a claim about work done. These rules cover measuring CPU time rather than wall clock, choosing ratios that cancel noise, and telling a... |  |

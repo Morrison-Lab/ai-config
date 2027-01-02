@@ -82,6 +82,10 @@ read it before running this skill; the steps below are the short version.
      [psw exempts](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#avoid-forward-references):
      an overview of a group of items, a figure or table placed beside its mention,
      or an exercise that asks before the definition answers.
+
+   When definitions link back to each other, no order fixes them:
+   follow [`definition-loops`](../../shared/writing/definition-loops.md) instead,
+   and never point the link at an external page.
 5. **Re-scan** the touched section after editing to confirm no new forward
    reference was introduced by the reordering itself (e.g., a paragraph
    that used to follow the moved content and referenced it backward now

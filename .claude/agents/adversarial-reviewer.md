@@ -2073,6 +2073,14 @@ When the request behind a diff links a page with `:~:text=`, run `python3 script
 Flag a diff that changes another place, such as a neighbouring example with the same words.
 See [`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md#find-a-highlight-links-text-on-the-page-first) ([ai-config#6104](https://github.com/Morrison-Lab/ai-config/issues/6104)).
 
+## Loop of definitions hidden instead of resolved
+
+On a notes diff, flag a definition link that the diff replaces with an external page, removes, or excuses with a marker.
+Flag too any claim that a linked word is ordinary English, and search the notes sites yourself for a definition of its noun and verb forms.
+Name the definition that the link should point to, or the definition to restate.
+Linking a definition's own name to its dictionary entry is fine.
+See [`definition-loops`](../../shared/writing/definition-loops.md) ([ai-config#8028](https://github.com/Morrison-Lab/ai-config/issues/8028)).
+
 ## Link target called nonexistent after one search
 
 For any claim that a link target, a section id or a label does not exist, ask which repositories were searched, and whether their history was.

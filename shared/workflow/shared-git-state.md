@@ -42,14 +42,20 @@ the original entry stays the real record of the work.
 In the main session, a successful `cd` outside a subshell into a working directory moves the session,
 alone or ahead of another command:
 later commands start there.
-When that folder is then removed or moved, CC Safety Net (`cwd.session-unusable`) refuses every Bash, Read and Write call, the `mkdir` that would repair it included, and a restart comes back to the same deleted folder.
+When that folder is then removed or moved, CC Safety Net (`cwd.session-unusable`) refuses every Bash, Read and Write call, and a restart comes back to the same deleted folder.
 A cloud session locked itself out this way after a lone `cd` into a temporary worktree, with finished, unpushed branches in the container ([ai-config#7643](https://github.com/Morrison-Lab/ai-config/issues/7643), 2026-12-27).
 
 - **Do:** work in a worktree with `git -C <tree>` and absolute paths, or, for a command that is not git, in a subshell, `(cd <tree> && <command>)`.
 - **Do:** run `pwd` on its own before removing or moving a folder, and `cd` out in a separate call when it is inside that folder.
   Leave the folder the session started in where it is, since a `cd` elsewhere does not make its removal safe.
 - **Do:** push a finished branch as soon as it is finished, not when its turn to merge comes.
+- **Do:** when the folder is already gone, run `pwd` as a Bash call of its own.
+  `hooks/run-cc-safety-net.py` lets only that call through,
+  and in the main session Claude Code answers it by moving the shell to a folder that exists.
+  A subagent isolated in the deleted worktree is not moved, so it reports to the agent that started it.
+  Creating the folder again from outside unlocked one such subagent (2027-01-02, in a folder that was not a git worktree).
 - **Don't:** `cd` into a temporary worktree, or any folder you will remove later, outside a subshell.
+- **Don't:** ask the user to restart the session, or try another command, before that `pwd`.
 
 `hooks/no-remove-working-folder.py` denies `git worktree remove` or `move`, a recursive `rm`, `rmdir` and `mv` when the target is, or contains, the session's working folder or the folder it started in.
 It does not read `find`, `xargs`, PowerShell, an interpreter's delete call, a script file,
@@ -91,7 +97,7 @@ A `git checkout -B <branch>` run from the wrong directory left the main checkout
 
 - **Do:** give each branch its own worktree (`git worktree add <dir> <branch>`) and run its git commands there, with `git -C <dir>` or after `cd <dir>`.
 - **Do:** after a `cd <dir>`, `cd` back to the main checkout in a call of its own before the worktree is removed.
-  Once the folder a session stands in is gone, every later tool call fails ([#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)).
+  Once the folder a session stands in is gone, every later tool call fails until [a lone `pwd`](#the-sessions-own-working-folder) moves the shell ([#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)).
 - **Do:** to read the default branch without switching, run `git fetch origin main`, then read the ref: `git grep <pattern> origin/main -- <path>` or `git show origin/main:<path>` ([lds#3026](https://github.com/Morrison-Lab/lds/issues/3026), 2026-11-28, where a `git checkout --detach origin/main` was denied).
 - **Do:** leave a checkout on its branch while a background job or subagent you started is still reading it.
 - **Don't:** run `git switch` or a branch-changing `git checkout` in the main worktree of a repository that has linked worktrees.

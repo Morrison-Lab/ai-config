@@ -566,6 +566,7 @@ presence of a submodule, not by uncommitted state. Confirm clean with
 inside the worktree being tidied, `git checkout main` is blocked (worktrees are
 locked to their branch).
 Removing the folder the session stands in makes every later tool call fail
+until [a lone `pwd`](../../shared/workflow/shared-git-state.md#the-sessions-own-working-folder) moves the shell
 ([#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)),
 and `hooks/no-remove-working-folder.py` refuses it.
 Read both paths, then leave in a call of its own, then remove:

@@ -426,7 +426,8 @@ git worktree prune -v               # clears any record left by the removals
 ## Safety rules
 
 - **Never remove the main working tree** (`git worktree remove` refuses anyway).
-- **Never remove the folder this session stands in**, or one that holds it: every later tool call is then refused.
+- **Never remove the folder this session stands in**, or one that holds it: every later tool call is then refused,
+  until [a lone `pwd`](../../shared/workflow/shared-git-state.md#the-sessions-own-working-folder) moves the shell.
   Run `cd` to another folder in a call of its own first (`hooks/no-remove-working-folder.py`).
   Leave the folder the session started in where it is, even after a `cd`.
 - **Never remove the current worktree** — the one you're running in

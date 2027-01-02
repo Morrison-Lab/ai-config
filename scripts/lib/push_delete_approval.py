@@ -132,16 +132,20 @@ RX_REASON = re.compile(r"\bReason:")
 LIFTED_RULE = "git.push-delete"
 
 
-def sole_push_delete_deny(said: str) -> bool:
-    """Whether CC Safety Net's output names git.push-delete and no other rule.
+def sole_rule_deny(said: str, rule: str) -> bool:
+    """Whether CC Safety Net's output names `rule` and no other rule.
 
     A decision can carry more than one reason. Lifting it because one of
-    them is git.push-delete would drop the others too, so the lift needs
-    exactly one `Rule:` line, naming git.push-delete, and at most one
-    `Reason:` line.
+    them is `rule` would drop the others too, so the lift needs exactly one
+    `Rule:` line, naming `rule`, and at most one `Reason:` line.
     """
-    return (RX_RULE.findall(said) == [LIFTED_RULE]
+    return (RX_RULE.findall(said) == [rule]
             and len(RX_REASON.findall(said)) <= 1)
+
+
+def sole_push_delete_deny(said: str) -> bool:
+    """Whether CC Safety Net's output names git.push-delete and no other rule."""
+    return sole_rule_deny(said, LIFTED_RULE)
 
 
 def approval_key(command: str) -> str:

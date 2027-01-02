@@ -46,11 +46,21 @@ hook off. It must be set where the agent starts, since a variable set on a
 command line never reaches the hook. `AI_CONFIG_CC_SAFETY_NET_CACHE`
 overrides the cache directory (the self-test uses it).
 
-ONE DENY CAN BE LIFTED, BY THE USER'S TYPED WORDS ONLY (ai-config#6117):
-a sole `git.push-delete` deny of a lease-pinned delete push to a full
+TWO DENIES CAN BE LIFTED. The first, by the user's typed words only
+(ai-config#6117), is a sole `git.push-delete` deny of a lease-pinned delete push to a full
 `https://github.com` URL, after the user types `approve-push-delete <key>`
 on a line of its own. The deny names the key, and
 `scripts/lib/push_delete_approval.py` has the rules.
+
+The second is a sole `cwd.session-unusable` deny of a Bash call that is
+exactly `pwd` (ai-config#7643). CC Safety Net refuses every call once the
+session's working folder is gone, which also stops Claude Code's own
+recovery: given a Bash call in a missing folder, Claude Code does not run
+it, and moves the shell to a folder that exists. Measured on 2.1.358 with
+the real CLI. A subagent isolated in a worktree that is gone is not moved:
+Claude Code tells it to report instead. Only Claude Code was measured, and
+`pwd` changes nothing where an agent does run it. Every other call stays
+refused, with a hint that names `pwd`.
 
 The child runs with `CC_SAFETY_NET_NO_UPDATE_CHECK=1`. CC Safety Net keeps
 its own audit log of each decision, with secrets redacted, in
@@ -386,6 +396,35 @@ def push_delete_override(data: dict, proc: subprocess.CompletedProcess):
         "approval yourself or change the command.")
 
 
+LOST_FOLDER_RULE = "cwd.session-unusable"
+LOST_FOLDER_COMMAND = "pwd"
+LOST_FOLDER_ALLOWED = (
+    "run-cc-safety-net: this session's working folder is gone, so only `pwd` "
+    "is let through (ai-config#7643). Read the answer: if it says the shell "
+    "moved to another folder, go on from there; if not, report it.")
+LOST_FOLDER_HINT = (
+    "One call is allowed (ai-config#7643): a Bash call whose whole command is "
+    "`pwd`. In the main session of Claude Code it moves the shell to a folder "
+    "that exists, and later calls are checked as usual. If you gave this call "
+    "a folder of its own, correct that folder instead. If the deny comes back "
+    "after `pwd`, report it to the user, or to the agent that started you.")
+
+
+def lost_folder_recovery(data: dict, proc: subprocess.CompletedProcess):
+    """`(allow, text)` for a deny made only because the working folder is gone.
+
+    Returns None for any other answer. `allow` is True for the one command
+    `LOST_FOLDER_COMMAND`; otherwise `text` is the hint to add to the deny.
+    """
+    if not _is_deny(proc):
+        return None
+    if not _approval_module().sole_rule_deny(_deny_text(proc), LOST_FOLDER_RULE):
+        return None
+    if _bash_command(data).strip() == LOST_FOLDER_COMMAND:
+        return True, LOST_FOLDER_ALLOWED
+    return False, LOST_FOLDER_HINT
+
+
 def main() -> int:
     payload = sys.stdin.buffer.read()
     if os.environ.get(OFF_VAR, "").lower() == "off":
@@ -406,13 +445,13 @@ def main() -> int:
         return 0
     # Every byte is composed before any is written, and any error while
     # composing passes CC Safety Net's own answer through unchanged, so the
-    # typed-approval path can never turn a deny into a crash (exit 1 does
+    # paths that lift a deny can never turn a deny into a crash (exit 1 does
     # not block) or a half-written reply.
     try:
         stdout, stderr, code = answer(payload, proc)
     except Exception as exc:
         stdout, stderr, code = proc.stdout, proc.stderr + (
-            f"{os.linesep}run-cc-safety-net: typed-approval check failed ({exc}); "
+            f"{os.linesep}run-cc-safety-net: the check for a deny to lift failed ({exc}); "
             f"CC Safety Net's answer stands{os.linesep}").encode("utf-8"), proc.returncode
     sys.stdout.buffer.write(stdout)
     sys.stderr.buffer.write(stderr)
@@ -425,7 +464,9 @@ def answer(payload: bytes, proc: subprocess.CompletedProcess):
         data = json.loads(payload or b"{}")
     except ValueError:
         data = None
-    verdict = push_delete_override(data, proc) if isinstance(data, dict) else None
+    verdict = None
+    if isinstance(data, dict):
+        verdict = push_delete_override(data, proc) or lost_folder_recovery(data, proc)
     if verdict and verdict[0]:
         out = json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "additionalContext": verdict[1]}})

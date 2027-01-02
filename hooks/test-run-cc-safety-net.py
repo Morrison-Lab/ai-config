@@ -47,6 +47,11 @@ if (cwd === '') {
   process.stdout.write(JSON.stringify({hookSpecificOutput: {
     hookEventName: 'PreToolUse', permissionDecision: 'deny',
     permissionDecisionReason: 'empty cwd'}}));
+} else if (d.includes('LOSTFOLDER')) {
+  process.stdout.write(JSON.stringify({hookSpecificOutput: {
+    hookEventName: 'PreToolUse', permissionDecision: 'deny',
+    permissionDecisionReason: 'Reason: no working directory.\\n\\nRule: cwd.session-unusable'
+      + (d.includes('EXTRARULE') ? '\\n\\nRule: rm.home' : '')}}));
 } else if (d.includes('OTHERDENY')) {
   process.stdout.write(JSON.stringify({hookSpecificOutput: {
     hookEventName: 'PreToolUse', permissionDecision: 'deny',
@@ -163,9 +168,9 @@ class Sandbox:
                 "FAKE_NPM_LOG": str(self.log), "FAKE_TGZ": str(self.tgz),
                 "AI_CONFIG_CC_SAFETY_NET_CACHE": str(self.cache)}
 
-    def run(self, command="echo ok", session="s1", cwd=None, **env):
+    def run(self, command="echo ok", session="s1", cwd=None, tool="Bash", **env):
         payload = {"session_id": session, "hook_event_name": "PreToolUse",
-                   "tool_name": "Bash", "tool_input": {"command": command},
+                   "tool_name": tool, "tool_input": {"command": command},
                    "cwd": str(self.root) if cwd is None else cwd}
         if session is None:
             del payload["session_id"]
@@ -735,6 +740,54 @@ class TypedApprovalLiftsOnePushDelete(unittest.TestCase):
         self.assertNotIn("approve-push-delete", proc.stdout)
 
 
+@unittest.skipUnless(shutil.which("node"), "the fake package needs node")
+class AMissingWorkingFolder(unittest.TestCase):
+    """Only a lone `pwd` passes when the working folder is gone (ai-config#7643)."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.box.add_fake_npm()
+        (self.box.root / "scripts").symlink_to(HOOK.parent.parent / "scripts")
+
+    def tearDown(self):
+        self.box.cleanup()
+
+    def answer(self, command, cwd="/LOSTFOLDER", tool="Bash"):
+        proc = self.box.run(command, cwd=cwd, tool=tool)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return json.loads(proc.stdout)["hookSpecificOutput"]
+
+    def test_a_lone_pwd_is_allowed(self):
+        for command in ("pwd", " pwd\n"):
+            with self.subTest(command=command):
+                out = self.answer(command)
+                self.assertNotIn("permissionDecision", out)
+                self.assertIn("only `pwd` is let through", out["additionalContext"])
+
+    def test_any_other_call_stays_denied_and_names_the_way_out(self):
+        for command in ("pwd; ls", "pwd && git push", "pwd\nls", "pwd > f", "$(pwd)",
+                        "mkdir -p /LOSTFOLDER", "cd /tmp", "echo pwd"):
+            with self.subTest(command=command):
+                out = self.answer(command)
+                self.assertEqual(out["permissionDecision"], "deny")
+                self.assertIn("whole command is `pwd`", out["permissionDecisionReason"])
+
+    def test_another_tool_stays_denied(self):
+        out = self.answer("pwd", tool="PowerShell")
+        self.assertEqual(out["permissionDecision"], "deny")
+        self.assertIn("whole command is `pwd`", out["permissionDecisionReason"])
+
+    def test_a_second_rule_keeps_the_deny_as_it_is(self):
+        out = self.answer("pwd", cwd="/LOSTFOLDER-EXTRARULE")
+        self.assertEqual(out["permissionDecision"], "deny")
+        self.assertNotIn("whole command", out["permissionDecisionReason"])
+
+    def test_pwd_is_not_lifted_from_another_deny(self):
+        out = self.answer("pwd", cwd="/OTHERDENY")
+        self.assertEqual(out["permissionDecision"], "deny")
+        self.assertEqual(out["permissionDecisionReason"], "fake deny")
+
+
 class MissingTools(unittest.TestCase):
     def test_no_npm(self):
         box = Sandbox()
@@ -820,6 +873,12 @@ class LivePinnedRelease(unittest.TestCase):
         # The Cursor adapter sends "cwd": "" when Cursor names no project.
         self.assertEqual(self.decide("git status", cwd=""), "allow")
         self.assertEqual(self.decide("git reset --hard HEAD~3", cwd=""), "deny")
+
+    def test_a_missing_working_folder_lets_only_pwd_through(self):
+        gone = str(self.root / "gone")
+        self.assertEqual(self.decide("pwd", cwd=gone), "allow")
+        self.assertEqual(self.decide("pwd; ls", cwd=gone), "deny")
+        self.assertEqual(self.decide("git status", cwd=gone), "deny")
 
     def test_a_repository_policy_cannot_turn_the_denies_off(self):
         loose = self.root / "loose"

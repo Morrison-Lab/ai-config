@@ -1333,6 +1333,9 @@ BLOCK += [(cmd, f"ai-config#4404: {cmd!r}") for cmd in (
     'echo "$(case a in a) echo esac-x;; x) timeout 5 gh pr merge 411;; esac)"',
     'echo "$(echo a#b $(id); timeout 5 gh pr merge 411)"',
     'echo "$(echo "$(echo "$(echo "$(id) $(echo $(id); timeout 5 gh pr merge 411)")")")"',
+    'echo "$(cat <<EOF\nhi (a\nEOF\n)"; echo "$(case x in x) timeout 5 gh pr merge 411;; esac)"',
+    'git commit -m "$(cat <<\'EOF\'\nit\'s (a) b) c\nEOF\n)" && echo "$(case x in x) timeout 5 gh pr merge 411;; esac)"',
+    'echo "$((1<<a))" "$(case x in x) timeout 5 gh pr merge 411;; esac)"',
 )]
 ALLOW += [(cmd, f"ai-config#4404: {cmd!r}") for cmd in (
     'git commit -m "$(cat <<\'EOF\'\nSteps: 1) build\ngh pr merge 411\n2) test\nEOF\n)"',

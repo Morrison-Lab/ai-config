@@ -68,6 +68,16 @@ check("'ums' in the user's own wake message reminds", "BOTH" in run(ups(wake("ru
 check("'ums' in a user message that a relay cites reminds",
       "BOTH" in run(ups('<coordinator-relay><relay from="thread" session="s"><cited author="user">ums</cited>'
                         "<note>see above</note></relay></coordinator-relay>")))
+check("a grant in the user's own wake message reminds, quoting only the grant (ai-config#8044)",
+      "grant ('daytb')" in run(ups(wake("daytb"))))
+check("a grant typed beside a system reminder reminds",
+      "grant ('daytb')" in run(ups("daytb\n<system-reminder>context</system-reminder>")))
+check("a grant in another session's wake message is silent",
+      run(ups(wake("daytb", 'from="human" trust="peer"'))) == "")
+check("a grant inside a sentence in a wake is silent", run(ups(wake("do it in R and render the page"))) == "")
+check("a grant that a relay cites is silent",
+      run(ups('<coordinator-relay><relay from="thread" session="s"><cited author="user">daytb</cited>'
+              "<note>the user answered</note></relay></coordinator-relay>")) == "")
 check("coordinator note names both places", "ai-config and/or" in run(ups(relay("", "Fix X."))))
 check("plain prompt is silent", run(ups("fix the failing test")) == "")
 check("compaction reminds", "compacted" in run({"hook_event_name": "SessionStart", "source": "compact", "session_id": "a"}))

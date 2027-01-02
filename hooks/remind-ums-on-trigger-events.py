@@ -13,7 +13,9 @@ decidable signature; the rest (below) stay rules in run-ums-proactively.md.
                      status, such as a merge (ai-config#8030).
   needless-question  UserPromptSubmit: the user's whole message is a grant
                      ("daytb", "yes, do it", "your call", "rec?"). The thread
-                     asked something it could have decided.
+                     asked something it could have decided. Read from what the
+                     user typed, so a grant in a project thread counts, but one
+                     that a relay cites does not (ai-config#8044).
   ums-word           UserPromptSubmit: the user wrote the word "ums" (ai-config#5162).
                      A message another session wrote does not count (ai-config#8041).
                      The reminder is inject-only because no deny can decide
@@ -472,9 +474,13 @@ def main() -> int:
         note = coordinator_note(prompt)
         if note and first_time("coordinator-note", note):
             print(MESSAGES["coordinator-note"])
-        elif GRANT.match(prompt) and first_time("needless-question", prompt + str(payload.get("transcript_path"))):
-            print(MESSAGES["needless-question"].format(quote=prompt.strip()))
-        elif UMS_WORD.search(user_text(prompt)) and first_time("ums-word", prompt):
+            return 0
+        words = user_text(prompt)
+        # A grant that a relay cites may answer another session's question (ai-config#8044).
+        granted = GRANT.match(words) and not RELAY.search(prompt)
+        if granted and first_time("needless-question", prompt + str(payload.get("transcript_path"))):
+            print(MESSAGES["needless-question"].format(quote=words.strip()))
+        elif UMS_WORD.search(words) and first_time("ums-word", prompt):
             print(MESSAGES["ums-word"])
     except Exception:
         return 0

@@ -80,6 +80,19 @@ CASES = [
     ("nor a macro named in words", POST,
      {"text": "`check-fform-paren` passed; I left it raw because the pinned macros copy lacks the macro."},
      True, {}),
+    ("a CI checkout of the submodule passes (#8032)", "Bash",
+     {"command": "gh pr comment 4549 --body '#4551 merged, so the push run of Check lab pages on `main` now checks "
+                 "out `latex-macros`.\nIt will run `RealStubsHaveNoVecf` once this PR merges, so the description'\\''s "
+                 "note that the push job skips the test is out of date.'"}, False, {}),
+    *[(f"a CI note passes: {words!r}", POST,
+       {"text": f"The macros submodule is missing from that checkout, so {words}."}, False, {})
+      for words in ("CI skips the lint step", "the workflow is skipping", "the job skips",
+                    "the test is skipped", "the run skipped", "the workflow skips")],
+    *[(f"an excuse that mentions CI or a step denies: {words!r}", POST,
+       {"text": f"{words}, since latex-macros lacks it."}, True, {})
+      for words in ("I kept the transpose as is so the CI job passes", "I skipped the transpose so CI passes",
+                    "The job skips the test and I left the transpose raw", "I skipped that step", "I skipped the test",
+                    "The transpose step was skipped", "It is raw log(x)")],
     ("an unrelated tool passes", "Read", {"file_path": "x"}, False, {}),
     ("an unrelated Bash passes", "Bash", {"command": "echo hi"}, False, {}),
     ("the override passes", POST, {"text": EXCUSE}, False, {"env": {"ALLOW_STALE_PIN_MACRO": "1"}}),

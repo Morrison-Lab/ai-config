@@ -16,9 +16,11 @@ submodule, latex-macros, the macros copy, vendored macros), say it lacks
 something (lacks, missing, predates, stale, out of date, does not have/define,
 is not in/available/defined) and say the macro was kept out (kept, used, wrote,
 left, skipped, stays, raw, until, for now, spelled out; "kept the macro" does
-not count). A window that moves the pin (bumped, advanced, synced, updated the
-submodule, stacked) with no negation or deferral (not, n't, never, will, 'll,
-later) passes, as does a quote of the rule ("no excuse", "never skip").
+not count, and neither do the phrases in CI_SKIP, such as "the job skips" and
+"the test is skipped"). A window that moves the pin (bumped, advanced, synced,
+updated the submodule, stacked) with no negation or deferral (not, n't, never,
+will, 'll, later) passes, as does a quote of the rule ("no excuse", "never
+skip").
 Reuses strings(), bash_text() and TOOL from hooks/no-notes-blob-link.py,
 commit_messages() from hooks/flag-positional-figure-in-commit-message.py and
 bodies_of() from hooks/warn-github-math-macro.py.
@@ -50,6 +52,15 @@ SKIPPED = re.compile(
     r"\b(?:kept|keep(?:s|ing)?|used?|using|wrote|left|leav(?:e|es|ing)|skip(?:s|ped|ping)?"
     r"|stay(?:s|ed)?)\b(?!\s+the\s+macros?\b)"
     r"|\b(?:raw|fallback|fall\s+back|until|for\s+now|spelled\s+out|written\s+out)\b", re.I)
+# "The push job skips the test" says that CI left a test out, not that the author left a macro
+# out (ai-config#8032). These phrases are removed before SKIPPED reads the window, so any other
+# sign of a skipped macro in the same window still counts. CI or a test must be the subject,
+# since "I skipped that step" can be the author's own excuse.
+CI_SKIP = re.compile(r"""
+    \b(?:CI|jobs?|runs?|workflows?|tests?)\s+  # the job
+    (?:(?:is|are|was|were)\s+)?                # is
+    skip(?:s|ped|ping)?\b                      # skipping
+    """, re.I | re.VERBOSE)
 # An affirmative pin move (no negation or deferral in the window), or a quote of the rule.
 MOVED = re.compile(
     r"\bbump(?:s|ed|ing)?\b|\badvanc(?:es|ed|ing)\b|\bsync(?:s|ed|ing)?\b|\bmoved\s+(?:it|the\s+pin)\s+forward\b"
@@ -92,7 +103,7 @@ def excuse(text):
             if RULE_QUOTE.search(window) or (MOVED.search(window) and not DEFERRED.search(window)):
                 continue
             if names_macro(window) and PIN.search(window) and LACKS.search(window) \
-                    and SKIPPED.search(window):
+                    and SKIPPED.search(CI_SKIP.sub(" ", window)):
                 return window
     return None
 

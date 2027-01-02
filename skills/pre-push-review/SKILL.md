@@ -62,8 +62,9 @@ Review via Claude model through Antigravity CLI:
 python3 "$REVIEW_SCRIPT" --engine agy-claude
 ```
 
-Antigravity takes the whole prompt as one argument, so the script skips it when the diff and `AGENTS.md` together pass about 100 KB.
-Use another engine for a diff that large.
+Antigravity takes the whole prompt as one argument, so the script skips it, and says so, when the diff and the base branch's `AGENTS.md` together pass about 100 KB.
+On Windows the limit is about 30 KB, because Windows caps the whole command line.
+Use another engine past the limit.
 
 Explicitly choose AI engine ('claude', 'cursor', 'codex', 'opencode', or 'antigravity'):
 ```bash

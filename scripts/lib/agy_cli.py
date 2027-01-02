@@ -5,10 +5,12 @@ They did once: the review script sent the prompt on stdin after `--print -`,
 and `agy` read the `-` as the whole prompt (ai-config#6504).
 """
 
+import sys
 from typing import List
 
-# The prompt is one argv entry, and Linux caps an entry at 128 KiB.
-MAX_PROMPT_BYTES = 100_000
+# The prompt is one argv entry.
+# Linux caps an entry at 128 KiB, and Windows caps the whole command line at 32,767 characters.
+MAX_PROMPT_BYTES = 30_000 if sys.platform == "win32" else 100_000
 
 # What `agy` prints, with exit status 0, when headless mode denies a tool.
 DENIED_TOOL = "jetski: no output produced"
@@ -26,7 +28,8 @@ def build_command(prompt: str, timeout: str, model: str = "", executable: str = 
 
 def failure_reason(returncode: int, stdout: str, stderr: str) -> str:
     """Return why the run failed, or "" when it produced a reply."""
-    output = f"{stdout.strip()}\n{stderr.strip()}".strip()
+    # stderr comes first, so a long partial reply cannot push the error past the cut.
+    output = f"{stderr.strip()}\n{stdout.strip()}".strip()
     # A review may quote the denial inside a sentence, so only a line that opens with it counts.
     denied = any(line.startswith(DENIED_TOOL) for line in output.splitlines())
     if returncode != 0 or denied:

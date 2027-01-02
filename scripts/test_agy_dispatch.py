@@ -47,6 +47,10 @@ class DispatchTest(unittest.TestCase):
         reply = "The script looks for `jetski: no output produced` in the output."
         self.assertEqual(self.dispatch(done(reply)), reply)
 
+    def test_long_partial_reply_does_not_hide_the_error(self):
+        with self.assertRaisesRegex(SystemExit, "over quota"):
+            self.dispatch(done("x" * 600, "Error: over quota", code=1))
+
     def test_empty_output_fails(self):
         with self.assertRaises(SystemExit):
             self.dispatch(done("  \n"))

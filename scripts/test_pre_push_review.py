@@ -1334,11 +1334,14 @@ class TestPrePushReview(unittest.TestCase):
         mock_which.return_value = "/usr/local/bin/agy"
         mock_isfile.return_value = True
         mock_run.return_value = subprocess.CompletedProcess([], 0, "valid output", "")
-        reviewer.run_antigravity_review("my_prompt", expected_commit_sha="abc")
+        reviewer.run_antigravity_review("my_prompt", model="some-model", expected_commit_sha="abc")
 
         called_args = mock_run.call_args[0][0]
         self.assertEqual(called_args[0], "/usr/local/bin/agy")
+        self.assertEqual(called_args[called_args.index("--model") + 1], "some-model")
         self.assertEqual(called_args[called_args.index("--mode") + 1], "plan")
+        self.assertEqual(called_args[called_args.index("--print-timeout") + 1], "6m")
+        self.assertEqual(mock_run.call_args[1]["stdin"], subprocess.DEVNULL)
         # agy reads a `-` after --print as the whole prompt, so the prompt itself must be bound to it (#6504).
         self.assertTrue(called_args[-1].startswith("--print=Do not run any tools"))
         self.assertTrue(called_args[-1].endswith("my_prompt"))
@@ -1352,6 +1355,14 @@ class TestPrePushReview(unittest.TestCase):
         with patch("sys.stderr", new_callable=io.StringIO) as err:
             self.assertIsNone(reviewer.run_antigravity_review("my_prompt"))
         self.assertIn("jetski: no output produced", err.getvalue())
+
+    @patch.object(reviewer, "resolve_engine_executable", return_value="/usr/local/bin/agy")
+    @patch.object(reviewer, "_keep_rejected_report")
+    @patch("subprocess.run")
+    def test_antigravity_saves_the_output_of_a_failed_run(self, mock_run, mock_keep, _resolve):
+        mock_run.return_value = subprocess.CompletedProcess([], 1, "half a review", "Error: over quota")
+        self.assertIsNone(reviewer.run_antigravity_review("my_prompt"))
+        mock_keep.assert_called_once_with("half a review")
 
     @patch.object(reviewer, "resolve_engine_executable", return_value="C:/npm/agy.CMD")
     @patch("subprocess.run")

@@ -803,6 +803,7 @@ def run_antigravity_review(prompt: str, model: str = "", expected_commit_sha: st
     reason = agy_cli.failure_reason(res.returncode, res.stdout, res.stderr)
     if reason:
         print(f"Notice: {reason}", file=sys.stderr)
+        _keep_rejected_report(res.stdout)
         return None
     out = res.stdout.strip()
     return out if validate_review_output(out, expected_commit_sha=expected_commit_sha) else None

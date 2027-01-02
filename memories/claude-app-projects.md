@@ -261,6 +261,7 @@ The steps were:
 
 - **Do:** when a content PR's merge grant arrives as a card tap or a typed "mwr" in a project thread, tell Ezra in one line that the guard cannot read thread grants, and ask him to press Merge on the PR.
 - **Do:** merge a link-only or id-only PR from a thread through the steps above, after reading the diff to confirm that it changes only links or ids.
+  A pull request that changes a page of the psw book is the exception: ask Ezra for that merge ([policy](../shared/workflow/strict-merge-policy.md)).
 - **Don't:** retry the guarded merge, or route around it with `enable-mwc`, once the guard has refused a thread grant.
 
 Correction, 2026-11-28: the guard refused [lds#3346](https://github.com/Morrison-Lab/lds/pull/3346), which only adds `#def-bart` links, and it needed Ezra's typed merge line.

@@ -21,6 +21,9 @@ Do file work with Read, Grep, Glob, Edit and Write, not `cat`, `grep`, `sed` or 
 Run each step as its own short command, not one chain of edits, commits and checks.
 Make this choice before the first attempt.
 
+- **Do:** edit with the Edit tool, then commit and run checks as separate commands.
+- **Don't:** chain `sed -i` edits, `git commit` and check scripts into one Bash command that raises a prompt the separate steps would not.
+
 A command that only passes delete or removal commands to a program as test data can raise a prompt too.
 A thread stopped on one while probing a guard hook with such strings (2026-12-27).
 

@@ -1,0 +1,67 @@
+# Test a push-only workflow before it merges
+
+A workflow that runs only on a push to `main` never runs on the pull request that changes it,
+so its first real run comes after the merge.
+You can run it earlier, on the runners that `main` uses, by letting your branch trigger it for one push.
+
+This works because a `push` event uses the workflow file in the pushed commit,
+[whether or not that file is on the default branch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#push).
+
+## Before you start: read what the workflow does
+
+The test is a real run with the workflow's real permissions and secrets.
+
+- **The workflow deploys, publishes, tags, pushes, or comments:** do not use this test unless each of those steps is limited to `main` by its own `if:`.
+  Otherwise your branch's version goes live.
+- **A job has `if: github.ref == 'refs/heads/main'` or similar:** the job is skipped on your branch, and the run still looks green.
+  The test says nothing about that job.
+- **`concurrency:` names a fixed group:** your run can cancel a run on `main`, or replace one that waits.
+  Wait until no run on `main` is active.
+- **The workflow already has `workflow_dispatch` on the default branch:** run `gh workflow run <file>.yml --ref <branch>` instead, and skip the steps below.
+  The run uses your branch's file.
+  Use the steps below only when a step depends on the event being `push`.
+
+## Steps
+
+1. Add your branch to the workflow's `on.push.branches`, by its exact name, in the commit that changes the workflow:
+
+   ```yaml
+   on:
+     push:
+       branches:
+         - main
+         - claude/my-branch  # temporary: remove before merge
+   ```
+
+2. If the trigger has a `paths:` filter, check that the push changes a file it lists.
+   The workflow file counts only if the filter lists it.
+3. Push, and find the run:
+
+   ```bash
+   gh api "repos/<owner>/<repo>/actions/runs?branch=<branch>&event=push" \
+     --jq '.workflow_runs[] | "\(.path) \(.head_sha) \(.conclusion) \(.html_url)"'
+   ```
+
+4. Read the log, not only the conclusion.
+   Compare it with the last run on `main`, and confirm that the step you changed ran and did what you intended.
+5. Remove the branch line in the next commit, and push.
+   That push starts no run, because its own file no longer names the branch.
+6. Check that `git diff origin/main...HEAD -- .github/workflows/` shows no temporary line.
+7. Link the run in the pull request's description, and say that the trigger was temporary.
+
+If you change the workflow again after step 5, the run no longer covers what will merge, so repeat the test.
+
+The test does not replace the check after the merge:
+[read the runs on the merge commit](verify-merge-commit-ci.md) too.
+
+- **Do:** test on the branch, link the run, and remove the trigger before you ask for a merge.
+- **Don't:** add a trigger for every branch, such as `claude/**`, or leave the line in for later.
+- **Don't:** write that a push-only workflow cannot be tested before the merge.
+
+## Example
+
+[lds#4551](https://github.com/Morrison-Lab/lds/pull/4551) made the push run of `check-lab-pages.yml` check out a submodule that its tests need (2027-01-01).
+Its first commit made the change and added the branch.
+[That run](https://github.com/Morrison-Lab/lds/actions/runs/53233017160) ran 38 tests and skipped none,
+while the [last run on `main`](https://github.com/Morrison-Lab/lds/actions/runs/53196693584) had skipped one of the same 38.
+The second commit removed the branch, and no later push to the branch started the workflow.

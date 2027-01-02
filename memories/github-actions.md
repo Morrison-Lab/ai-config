@@ -760,9 +760,13 @@ you are adding or removing, and the asymmetry is easy to state backwards.
 - **`pull_request` runs from the PR's own head ref.**
   So *removing* a `pull_request` trigger takes effect on that branch
   immediately: the workflow simply stops running on the PR that removes it.
-- **`issue_comment`, `push` on the default branch, `schedule`, and
-  `workflow_dispatch` run from the default branch.**
+- **`issue_comment` and `schedule` run from the default branch.**
   So *adding* one of those is inert until merge, however correct the file is.
+- **`workflow_dispatch` runs from the ref you name, but only once the workflow file is on the default branch.**
+  So a new workflow that has only this trigger cannot start before merge.
+- **`push` runs from the pushed commit.**
+  So a workflow limited to `main` stays idle on your branch until the branch's own file names the branch,
+  which is how to [test a push-only workflow before it merges](../shared/workflow/test-push-only-workflow.md).
 
 A PR that swaps one for the other therefore half-works while it is open, and
 saying which half is a claim worth testing rather than reasoning about.

@@ -368,6 +368,8 @@ This includes:
   a shared CI library (e.g., HACtions) or a GitHub Action, file an issue (or open a PR) upstream using
   the `sup` skill, then either pin a working version or apply a local
   workaround until the upstream fix lands.
+- **A changed workflow that runs only on a push to `main`** --- no check on the PR covers it, so test it from the branch first
+  ([`test-push-only-workflow`](../../shared/workflow/test-push-only-workflow.md)).
 - **Flaky / infra failures** --- retry once; if it persists, investigate root
   cause.
 

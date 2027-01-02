@@ -16,10 +16,11 @@ submodule, latex-macros, the macros copy, vendored macros), say it lacks
 something (lacks, missing, predates, stale, out of date, does not have/define,
 is not in/available/defined) and say the macro was kept out (kept, used, wrote,
 left, skipped, stays, raw, until, for now, spelled out; "kept the macro" does
-not count). The submodule's own name counts as naming a macro only beside "raw",
-"spelled out" or "written out", so a note about a CI checkout passes. A window that moves the pin (bumped, advanced, synced, updated the
-submodule, stacked) with no negation or deferral (not, n't, never, will, 'll,
-later) passes, as does a quote of the rule ("no excuse", "never skip").
+not count). The submodule's own name does not count as naming a macro in a window
+about a check, a checkout or a CI job. A window that moves the pin (bumped,
+advanced, synced, updated the submodule, stacked) with no negation or deferral
+(not, n't, never, will, 'll, later) passes, as does a quote of the rule ("no
+excuse", "never skip").
 Reuses strings(), bash_text() and TOOL from hooks/no-notes-blob-link.py,
 commit_messages() from hooks/flag-positional-figure-in-commit-message.py and
 bodies_of() from hooks/warn-github-math-macro.py.
@@ -61,13 +62,13 @@ RULE_QUOTE = re.compile(
     r"|\b(?:never|don'?t|do\s+not)\s+skip\b", re.I)
 # "check-macro-expansions skipped, since the clone has no macros submodule" reports a check
 # that did not run, not a macro left out (ai-config#6078), and "the push job now checks out
-# latex-macros" reports a CI checkout (ai-config#8032). So neither a check's name nor the
-# submodule's counts as naming a macro. Where no check is named, the submodule's name still
-# counts beside a word for an unexpanded expression: "kept the transpose raw, since
-# latex-macros lacks it" is an excuse.
+# latex-macros" reports a CI checkout (ai-config#8032). In a sentence naming such a check, a
+# checkout or a CI job, neither the check's name nor the submodule's counts as naming a macro.
 CHECK_NAME = re.compile(r"\bcheck-[\w-]+")
-SUBMODULE_NAME = re.compile(r"\b(?:latex-)?macros\s+(?:submodule|copy|pin|checkout|clone)\b|\blatex-macros\b", re.I)
-RAW_FORM = re.compile(r"\braw\b|\b(?:spelled|written)\s+out\b", re.I)
+SUBMODULE_NAME = re.compile(
+    r"\b(?:latex-)?macros\s+(?:submodule|copy|pin|checkout|clone)\b"
+    r"|\blatex-macros\b(?:/[\w./-]+)?", re.I)
+CI_RUN = re.compile(r"\bchecks?\s+out\b|\bcheckouts?\b|\bCI\b|\bjobs?\b|\bpush\s+runs?\b|\bworkflows?\b")
 
 REASON = (
     "[hook: no-stale-pin-macro-excuse] \"{sentence}\" keeps a raw expression because a repo's "
@@ -84,9 +85,11 @@ def load_hook(name):
 
 
 def names_macro(window):
-    if MACRO.search(SUBMODULE_NAME.sub(" ", CHECK_NAME.sub(" ", window))):
-        return True
-    return bool(not CHECK_NAME.search(window) and SUBMODULE_NAME.search(window) and RAW_FORM.search(window))
+    bare = SUBMODULE_NAME.sub(" ", CHECK_NAME.sub(" ", window))
+    # CI_RUN reads the stripped text, since "macros checkout" is a name for the submodule.
+    if CHECK_NAME.search(window) or CI_RUN.search(bare):
+        window = bare
+    return MACRO.search(window)
 
 
 def excuse(text):

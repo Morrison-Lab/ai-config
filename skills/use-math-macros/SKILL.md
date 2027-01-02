@@ -256,6 +256,7 @@ If the macro is still in an open macros PR, stack the change on it.
 Unlike the rule above, this excuse names the pin, so it has a lexical shape a hook can catch in its common wordings.
 `hooks/no-stale-pin-macro-excuse.py` is that backstop, not a proof: it denies a reply, a forge post, a PR body or a commit message where one sentence or two adjacent ones name a macro and the pin, say the pin lacks it, and say the macro was kept out;
 a sentence that moves the pin with no "not", "later" or "will", or one that quotes the rule, passes.
+So does a note about a CI checkout: the submodule's own name counts as naming a macro only beside "raw", "spelled out" or "written out".
 
 **A pin bump changes pages the PR does not edit, so list what prints differently.**
 Before merging a PR that bumps a `latex-macros` pin, or posting a merge line for it,

@@ -80,6 +80,16 @@ CASES = [
     ("nor a macro named in words", POST,
      {"text": "`check-fform-paren` passed; I left it raw because the pinned macros copy lacks the macro."},
      True, {}),
+    ("a CI checkout of the submodule passes (#8032)", "Bash",
+     {"command": "gh pr comment 4549 --body '#4551 merged, so the push run of Check lab pages on `main` now checks "
+                 "out `latex-macros`.\nIt will run `RealStubsHaveNoVecf` once this PR merges, so the description'\\''s "
+                 "note that the push job skips the test is out of date.'"}, False, {}),
+    ("a job that skips without the submodule passes", POST,
+     {"text": "The macros submodule is missing from that checkout, so the job skips the test."}, False, {}),
+    ("raw notation blamed on the submodule by name alone denies", POST,
+     {"text": "I kept the transpose raw, since latex-macros lacks it."}, True, {}),
+    ("so does notation spelled out", POST,
+     {"text": "The transpose is spelled out because the macros submodule predates it."}, True, {}),
     ("an unrelated tool passes", "Read", {"file_path": "x"}, False, {}),
     ("an unrelated Bash passes", "Bash", {"command": "echo hi"}, False, {}),
     ("the override passes", POST, {"text": EXCUSE}, False, {"env": {"ALLOW_STALE_PIN_MACRO": "1"}}),

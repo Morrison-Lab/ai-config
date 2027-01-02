@@ -16,7 +16,8 @@ submodule, latex-macros, the macros copy, vendored macros), say it lacks
 something (lacks, missing, predates, stale, out of date, does not have/define,
 is not in/available/defined) and say the macro was kept out (kept, used, wrote,
 left, skipped, stays, raw, until, for now, spelled out; "kept the macro" does
-not count). A window that moves the pin (bumped, advanced, synced, updated the
+not count). The submodule's own name counts as naming a macro only beside "raw",
+"spelled out" or "written out", so a note about a CI checkout passes. A window that moves the pin (bumped, advanced, synced, updated the
 submodule, stacked) with no negation or deferral (not, n't, never, will, 'll,
 later) passes, as does a quote of the rule ("no excuse", "never skip").
 Reuses strings(), bash_text() and TOOL from hooks/no-notes-blob-link.py,
@@ -59,10 +60,14 @@ RULE_QUOTE = re.compile(
     r"\b(?:no|not\s+an?|never\s+an?)\s+(?:valid\s+)?(?:excuse|reason)\b"
     r"|\b(?:never|don'?t|do\s+not)\s+skip\b", re.I)
 # "check-macro-expansions skipped, since the clone has no macros submodule" reports a check
-# that did not run, not a macro left out (ai-config#6078). In a sentence naming such a
-# check, neither the check's name nor the submodule's counts as naming a macro.
+# that did not run, not a macro left out (ai-config#6078), and "the push job now checks out
+# latex-macros" reports a CI checkout (ai-config#8032). So neither a check's name nor the
+# submodule's counts as naming a macro. Where no check is named, the submodule's name still
+# counts beside a word for an unexpanded expression: "kept the transpose raw, since
+# latex-macros lacks it" is an excuse.
 CHECK_NAME = re.compile(r"\bcheck-[\w-]+")
 SUBMODULE_NAME = re.compile(r"\b(?:latex-)?macros\s+(?:submodule|copy|pin|checkout|clone)\b|\blatex-macros\b", re.I)
+RAW_FORM = re.compile(r"\braw\b|\b(?:spelled|written)\s+out\b", re.I)
 
 REASON = (
     "[hook: no-stale-pin-macro-excuse] \"{sentence}\" keeps a raw expression because a repo's "
@@ -79,9 +84,9 @@ def load_hook(name):
 
 
 def names_macro(window):
-    if CHECK_NAME.search(window):
-        window = SUBMODULE_NAME.sub(" ", CHECK_NAME.sub(" ", window))
-    return MACRO.search(window)
+    if MACRO.search(SUBMODULE_NAME.sub(" ", CHECK_NAME.sub(" ", window))):
+        return True
+    return bool(not CHECK_NAME.search(window) and SUBMODULE_NAME.search(window) and RAW_FORM.search(window))
 
 
 def excuse(text):

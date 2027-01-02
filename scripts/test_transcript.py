@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest import mock
 
 LIB = Path(__file__).resolve().parent / "lib"
 sys.path.insert(0, str(LIB))
@@ -42,10 +43,11 @@ class TranscriptRecords(unittest.TestCase):
             self.assertEqual(self.read(line + "\n"), [{"n": 1}])
 
     def test_strict_raises_at_a_line_nested_too_deeply(self):
-        nested = '{"uuid": "a", "x": ' + "[" * 100000 + '\n'
-        self.assertEqual(self.read(nested), [])
-        with self.assertRaises(RecursionError):
-            self.read(nested, strict=True)
+        # The depth at which Python gives up differs by version, so the parser is a stand-in.
+        with mock.patch("json.loads", side_effect=RecursionError):
+            self.assertEqual(self.read('{"uuid": "a"}\n'), [])
+            with self.assertRaises(RecursionError):
+                self.read('{"uuid": "a"}\n', strict=True)
 
     def test_a_message_that_is_no_object_is_left_out(self):
         for message in ("API error", ["a"], 3, None):

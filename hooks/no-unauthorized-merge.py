@@ -8530,33 +8530,17 @@ _LITERAL_TEXT_COMMAND = re.compile(
 # What matters to finding the `)` that closes a `$( )`. A `case` pattern's `)`
 # closes nothing, so a `case` is open until its `esac`.
 _SUBSTITUTION_PART = re.compile(
-    r"\\.|\$\(|[()\"'`]|(?<![^\s;&|()`])(?:#|case(?=\s)|esac(?![\w-]))", re.DOTALL)
+    r"""\\.|\$\(|\$'|\(\(|[()"'`\n]|<<<|<<(?P<dash>-?)[ \t]*(?P<quote>['"]?)\\?(?P<word>[^\s;&|<>()'"`$\\]+)(?P=quote)
+    (?=[\s;&|<>()]|$)|(?<![^\s;&|(])\#|(?<![^\s;&|()])(?:case(?=\s)|esac(?![\w-]))""", re.DOTALL | re.VERBOSE)
+# What may stand before a `case` that opens a construct, not `echo case`.
+_BEFORE_CASE = re.compile(
+    r"(?:^|[\n;&|(){}!]|(?<![\w-])(?:if|then|elif|else|while|until|do|time))[ \t]*$")
+HEREDOC_TEXT = "<<"
+_ANSI_C_END = re.compile(r"(?:\\.|[^'\\])*'", re.DOTALL)
 SUBSTITUTION_DEPTH = 4
-# `cat` must start the command, so a `<<<` or the shift in `$((1<<a))` is not one.
-_CAT_HEREDOC = re.compile(r"""(?:^|[(;&|])\s*cat\b[^"'`<;&|()]*<<-?[ \t]*['"\\]?([\w.-]+)""")
 
 
-def drop_cat_heredocs(text: str) -> str:
-    """`text` without the lines of each heredoc given to `cat`, quoted or not.
-
-    Only for `misread_substitutions`: `git commit -m "$(cat <<'EOF'` holds a
-    message, whose quotes and parentheses would mislead the scan. Any other
-    `<<` keeps its lines, since dropping a line that runs would hide it.
-    """
-    lines = text.split("\n")
-    last_line = {line.strip(): n for n, line in enumerate(lines)}
-    out, i = [], 0
-    while i < len(lines):
-        out.append(lines[i])
-        m = _CAT_HEREDOC.search(lines[i])
-        i += 1
-        if m and last_line.get(m[1], 0) >= i:
-            while lines[i].strip() != m[1]:
-                i += 1
-    return "\n".join(out)
-
-
-def misread_substitutions(text: str) -> list:
+def misread_substitutions(text: str, heredoc: bool = False) -> list:
     """The body of each outermost `$( )` in `text` that holds a `)`.
 
     The masks above read a `$( )` as ending at its first `)`, and blank what
@@ -8564,8 +8548,18 @@ def misread_substitutions(text: str) -> list:
     runs (ai-config#4404). `offending` reads each body again as a command of
     its own, so a misreading here can only miss a merge, never excuse one that
     the masks left visible. The scan stops at a `$( )` that never closes.
+
+    The lines of a heredoc are not commands. With a quoted delimiter they are
+    skipped; else they are read as `heredoc` text, where only a `$( )` or a
+    backtick runs. Only a `<<` outside quotes, comments and `(( ))` opens one,
+    and one with no closing line runs to the end.
     """
-    bodies, stack, start, i = [], [], 0, 0
+    closers, end = {}, -1  # where each line that could close a heredoc ends
+    for line in text.split("\n"):
+        end += len(line) + 1
+        closers.setdefault(("", line), []).append(end)
+        closers.setdefault(("-", line.lstrip("\t")), []).append(end)
+    bodies, stack, heredocs, start, i = [], [HEREDOC_TEXT] if heredoc else [], [], 0, 0
     while m := _SUBSTITUTION_PART.search(text, i):
         part, i = m.group(), m.end()
         top = stack[-1] if stack else ""
@@ -8573,20 +8567,44 @@ def misread_substitutions(text: str) -> list:
             if "$(" not in stack:
                 start = i
             stack.append(part)
-        elif part in "'`" and top != '"':
+        elif part == '"' and top != HEREDOC_TEXT:
+            stack.pop() if top == '"' else stack.append(part)
+        elif top in ('"', HEREDOC_TEXT):
+            i = m.start() + 1 if part == "$'" else i
+        elif part == "\n":
+            for dash, word, quoted in heredocs:
+                ends = closers.get((dash, word), [])
+                n = bisect.bisect_left(ends, i + len(word))
+                closed = n < len(ends)
+                end = ends[n] if closed else len(text)
+                if not (quoted and closed) and "$(" not in stack:
+                    bodies += misread_substitutions(text[i:end], heredoc=True)
+                i = end
+            heredocs = []
+        elif part in "'`":
             i = text.find(part, i) + 1
             if not i:
                 break
-        elif part == "#" and top != '"':
-            i = text.find("\n", i) + 1
-            if not i:
+        elif part == "$'":
+            end = _ANSI_C_END.match(text, i)
+            if not end:
                 break
-        elif part == '"':
-            stack.pop() if top == '"' else stack.append(part)
-        elif top in ("", '"'):
+            i = end.end()
+        elif part == "#":
+            i = text.find("\n", i)
+            if i < 0:
+                break
+        elif m["word"]:
+            if "((" not in stack:
+                heredocs.append((m["dash"], m["word"], bool(m["quote"])))
+        elif part == "((":
+            stack += [part, part]
+        elif not top:
+            continue
+        elif part == "case" and not _BEFORE_CASE.search(text[max(0, i - 80):i - 4]):
             continue
         elif part in ("(", "case"):
-            stack.append(part)
+            stack.append("((" if text.endswith("$((", 0, i) else part)
         elif (part == ")" and top != "case") or (part == "esac" and top == "case"):
             stack.pop()
             if "$(" not in stack and ")" in text[start:i - 1]:
@@ -8599,7 +8617,7 @@ def offending(command: str, payload: dict | None = None, depth: int = 0):
     hit = offending_as_masked(command, payload)
     if hit is not None or depth == SUBSTITUTION_DEPTH:
         return hit
-    text = drop_cat_heredocs(re.sub(r"\\\n", "", command))
+    text = re.sub(r"\\\n", "", command)
     hits = (offending(body, payload, depth + 1) for body in misread_substitutions(text))
     return next((hit for hit in hits if hit is not None), None)
 

@@ -58,7 +58,7 @@ session's working folder is gone, which also stops Claude Code's own
 recovery: given a Bash call in a missing folder, Claude Code does not run
 it, and moves the shell to a folder that exists. Measured on 2.1.358 with
 the real CLI. A subagent isolated in a worktree that is gone is not moved:
-Claude Code tells it to report instead. No other agent was measured, and
+Claude Code tells it to report instead. Only Claude Code was measured, and
 `pwd` changes nothing where an agent does run it. Every other call stays
 refused, with a hint that names `pwd`.
 

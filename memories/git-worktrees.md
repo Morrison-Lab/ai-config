@@ -42,7 +42,7 @@ there.
   When that worktree is the session's primary working directory, every later call fails closed
   with rule `cwd.session-unusable`, except a Bash call that is exactly `pwd`.
   In the main session, Claude Code answers that one by moving the shell to a folder that exists, and the session works again;
-  a subagent isolated in the deleted worktree stays locked
+  a subagent isolated in the deleted worktree stays locked while the folder is missing
   (measured 2027-01-02 on Claude Code 2.1.358, [#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)).
   Safety Net also denies `git branch -D` (`git.branch-force-delete`),
   `find ... -exec rm -rf` (`find.exec-rm-recursive-force`),

@@ -53,6 +53,7 @@ A cloud session locked itself out this way after a lone `cd` into a temporary wo
   `hooks/run-cc-safety-net.py` lets only that call through,
   and in the main session Claude Code answers it by moving the shell to a folder that exists.
   A subagent isolated in the deleted worktree is not moved, so it reports to the agent that started it.
+  Creating the folder again from outside unlocked one such subagent (2027-01-02, in a folder that was not a git worktree).
 - **Don't:** `cd` into a temporary worktree, or any folder you will remove later, outside a subshell.
 - **Don't:** ask the user to restart the session, or try another command, before that `pwd`.
 

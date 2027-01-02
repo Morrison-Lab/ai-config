@@ -193,7 +193,7 @@ The psw book is the exception to this and to every kind of content-file change t
 a pull request that changes a page of it needs Ezra's merge word, whatever the change.
 Ezra chose that for links on 2027-01-01, tapping "Yes, psw needs my word" on a card about psw chapter pull requests that only add links,
 and his psw project's instructions say that "PRs that change psw book content always need Ezra's go-ahead".
-`hooks/no-unauthorized-merge.py` (`book_needs_word`) refuses such a pull request by its paths: any file under `chapters/` and any `.qmd` file in psw except `references.qmd`.
+`hooks/no-unauthorized-merge.py` (`book_needs_word`) refuses such a pull request by its paths: any file under `chapters/` and any `.qmd` file in psw, except a file that is infrastructure by its path, such as `references.qmd`.
 Do not clear that refusal with `ALLOW_MERGE=1` or `allow_merge`; ask Ezra for the merge.
 A psw pull request that changes only other files follows the same rules as in any repo.
 Fixing a cross-reference is infrastructure too (Ezra, 2026-11-28: "fixing hyperlinks and/or crossrefs counts as infra").

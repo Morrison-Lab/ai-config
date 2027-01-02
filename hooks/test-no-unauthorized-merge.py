@@ -360,6 +360,10 @@ BLOCK = [
     # `_paren_matches` is quote-STATEFUL, unlike every other scanner here, so
     # one apostrophe in a comment used to set `in_single` for the rest of the
     # string and silently suppress every later `<(`.
+    # ai-config#7314: a `#` in an unquoted `${...}` starts no comment.
+    ("x=${line%% #*}; gh pr merge 1", "a hash in an expansion"),
+    ("x=${a%% ${b} #*}; gh pr merge 1", "a hash after a nested expansion"),
+    ("x=${a%% #'}'*}; gh pr merge 1", "a hash in an expansion with a quoted brace"),
     ("echo hi # don't\nbash <(echo \"gh pr merge 411\")", "an apostrophe in a comment does not desync the paren scan"),
     ('echo hi # ok\nbash <(echo "gh pr merge 411")', "the same line with no apostrophe"),
     # `source`/`.` execute their input, so a heredoc fed to one is a script.
@@ -940,6 +944,7 @@ ALLOW = [
     ('x=$(# gh pr merge 1\nls)', 'a merge in a comment that opens a substitution'),
     ('x=`# gh pr merge 1`', 'a merge in a comment that opens a backtick'),
     ('git commit -m x # then gh pr merge 1', 'a merge in a trailing comment'),
+    ("x=${line%% #*} # gh pr merge 1\nls", 'a merge in a comment after an expansion'),
     ("echo hi # don't gh pr merge 1\nls", 'a merge in a comment with an apostrophe'),
     ('(echo a) # gh pr merge 1', 'a merge in a comment after a subshell'),
     ('echo ${x#a} ${#x} $# # gh pr merge 1', 'a merge in a comment after # expansions'),

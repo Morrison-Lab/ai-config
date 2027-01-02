@@ -520,6 +520,9 @@ def mask_trailing_comments(text: str) -> str:
     whole-text reading can be turned inside out by one stray apostrophe, such as
     one in heredoc text that no earlier step blanked.
 
+    A `#` in an unquoted `${...}`, as in `${line%% #*}`, starts no comment. Only
+    the per-line reading knows that (ai-config#7314), which is enough.
+
     Quotes nested in `"$(...)"` are not followed by either reading.
     """
     whole = _QUOTE_OR_COMMENT.sub(
@@ -533,6 +536,7 @@ def _mask_comments_by_line(text: str) -> str:
     masked_lines = []
     for line in text.split("\n"):
         in_single = in_double = escaped = False
+        braces = 0  # how many unquoted `${` are open
         for i, c in enumerate(line):
             if escaped:
                 escaped = False
@@ -542,7 +546,13 @@ def _mask_comments_by_line(text: str) -> str:
                 in_single = not in_single
             elif c == '"' and not in_single:
                 in_double = not in_double
-            elif (c == "#" and not in_single and not in_double
+            elif in_single or in_double:
+                pass
+            elif line.startswith("${", i):
+                braces += 1
+            elif c == "}" and braces:
+                braces -= 1
+            elif (c == "#" and not braces
                     and (i == 0 or line[i - 1] in " \t;&|`()")):
                 line = line[:i] + " " * (len(line) - i)
                 break

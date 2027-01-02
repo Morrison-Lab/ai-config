@@ -27,6 +27,8 @@ CASES = [
     ("after an earlier body with a lone apostrophe",
      f"cat <<'A'\ndon't\nA\ncat <<B\n{SPAN}\nB", True, True),
     ("after a comment with an apostrophe", f"# don't\ncat <<B\n{SPAN}\nB", True, True),
+    ("after a hash in an expansion", f"y=${{x%% #*}}; cat <<B\n{SPAN}\nB", True, True),
+    ("after a comment that follows an expansion", f"y=${{x%% #*}} # don't\ncat <<B\n{SPAN}\nB", True, True),
     ("two backslashes leave the backtick live", "cat <<EOF\na \\\\`zz-none` zz\nEOF", True, False),
     ("a quoted delimiter", f"cat <<'EOF'\n{SPAN}\nEOF", False, True),
     ("a double-quoted delimiter", f'cat <<"EOF"\n{SPAN}\nEOF', False, True),

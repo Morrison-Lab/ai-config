@@ -697,12 +697,19 @@ def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
     A `case` pattern's `)` inside `$(...)` is read as closing it, so a `#`
     right after that substitution is still taken as a comment.
 
+    A `#` in an unquoted `${...}` is part of a pattern or a value, even after a
+    blank: `${line%% #*}` cuts a comment off a line. Reading it as a comment hid
+    every command after it on that line (ai-config#7314). A substitution inside
+    the braces runs commands again, so a `#` in there can start a comment.
+
     A comment inside backticks ends at the closing backtick, not at the end of
     the line, because the shell cuts the substitution's text out first. Reading
     on to the newline hid every command after it (ai-config#6334).
     """
     single = double = tick = False
-    parens = []  # one entry per open unquoted `(`: True when it is `$(`
+    # One entry per open unquoted `(` or `${`. For a `(`, True when it is `$(`; for
+    # a `${`, the pair of `"{"` and whether it opened inside backticks.
+    parens = []
     word_end = True  # whether a token may start at the next character
     out = []
     start = 0  # where in `out` the current simple command starts
@@ -783,6 +790,11 @@ def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
                 continue
             tick = not tick
             word_end = tick
+        elif command.startswith("${", i):
+            parens.append(("{", tick))
+        elif parens and parens[-1] == ("{", tick) and not (ch == "(" and command[i - 1] in "$<>"):
+            if ch == "}":
+                parens.pop()
         elif ch == "(":
             parens.append(i > 0 and command[i - 1] in "$<>=")
             word_end = True

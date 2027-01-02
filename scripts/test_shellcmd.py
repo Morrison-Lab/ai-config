@@ -476,6 +476,20 @@ check("a `#` inside a word that holds backticks is no comment",
 check("a comment outside the backticks still runs to the newline",
       subs("echo `x` # a `b`; git push\nls"), [])
 
+# A `#` in an unquoted `${...}` starts no comment (ai-config#7314).
+for _text in ("x=${y%% #*}", "echo ${y// #/}", "echo ${y:- # }", "x=${a%% ${b} #*}", "echo ${y%%)} ${y%% #*}",
+              "echo ${y%%(} ${y%% #*}", "echo ${y:-$(echo a)} ${y%% #*}", "echo ${y:-$(echo a) #}",
+              "echo ${y:-`echo a` #}", "echo `echo ${y%% #*}`", "echo $(echo ${y%% #*})", "echo ${y%% #'}'*}",
+              "echo ${#y} ${y#a}"):
+    check(f"a push after {_text!r} is seen", subs(_text + "; git push"), ["push"])
+    check(f"a comment after {_text!r} is one", subs(_text + " # a; git push\nls"), [])
+check("a comment in a substitution in an expansion is one",
+      subs("echo ${y:-$(echo a # it's\n)}; git push"), ["push"])
+check("and so is one in backticks there",
+      subs("echo ${y:-`echo a # it's`}; git push"), ["push"])
+check("a `}` that closes no expansion changes nothing",
+      subs("{ ls; } # a; git push\nls"), [])
+
 check("shell_tokens drops a comment",
       shellcmd.shell_tokens("git status # git push\nls"),
       ["git", "status", ";", "ls"])

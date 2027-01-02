@@ -55,11 +55,16 @@ def inside_quotes(text):
             stack.pop() if top == '"' else stack.append('"')
         elif top == '"':
             pass
+        elif text.startswith("${", i):
+            stack.append("{")
+            i += 1
+        elif char == "}" and top == "{":
+            stack.pop()
         elif char in "'(":
             stack.append(char)
         elif char == ")" and top == "(":
             stack.pop()
-        elif char == "#" and (i == 0 or text[i - 1] in " \t\n;&|("):
+        elif char == "#" and top != "{" and (i == 0 or text[i - 1] in " \t\n;&|("):
             end = text.find("\n", i)
             if end == -1:
                 return True

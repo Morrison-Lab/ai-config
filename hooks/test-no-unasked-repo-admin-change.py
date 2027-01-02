@@ -104,6 +104,10 @@ class Denies(unittest.TestCase):
             ("x=`gh api -X DELETE repos/o/r`", "deletes a repository"),
             ("x=$(gh repo delete o/r)", "deletes a repository"),
             ('echo "$(gh repo delete o/r)"', "deletes a repository"),
+            # ai-config#7314: a `#` in an unquoted `${...}` starts no comment.
+            ("x=${line%% #*}; gh repo delete o/r", "deletes a repository"),
+            ('x=${a%% ${b} #*}; echo "$(gh repo delete o/r)"', "deletes a repository"),
+            ('x=${line%% #*} # it\'s\ny="$(gh repo delete o/r)"', "deletes a repository"),
             # ai-config#7982: the apostrophe is in a comment, so it opens no quote.
             # The two after it were refused before that fix, and must stay so.
             ('x="$(date # it\'s now\ngh repo delete o/r)"; echo "$x"', "deletes a repository"),

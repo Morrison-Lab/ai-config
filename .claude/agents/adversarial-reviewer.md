@@ -1861,6 +1861,14 @@ Flag an added `def-lhs-ok` comment that the PR description does not name with it
 `check-definition-equations` accepts any `def-lhs-ok` comment, so its pass is not evidence here.
 See [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-the-readers-questions-of-each-definition) ([ai-config#7773](https://github.com/Morrison-Lab/ai-config/issues/7773), [ai-config#7800](https://github.com/Morrison-Lab/ai-config/issues/7800)).
 
+## Example that covers two ideas
+
+On a notes-repo diff that adds or edits an example div, read its body and name each definition or result that it illustrates.
+Flag one that illustrates two, whatever its title says, and ask for a split.
+gha's `check-example-placement` looks for two ideas in the title alone, so its pass is not evidence of one idea.
+Flag a title that holds the word "example", that says what kind of example it is, or that does not name what the example shows.
+See [`notes-content-rules`](../../shared/writing/notes-content-rules.md#ask-two-questions-of-each-example) ([ai-config#7774](https://github.com/Morrison-Lab/ai-config/issues/7774)).
+
 ## Definition never compared with published ones
 
 On a notes-repo diff that adds a definition div, or changes what one requires, open the Wikipedia article and one textbook or reference text for the term, and compare them with the new wording yourself.

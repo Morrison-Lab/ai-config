@@ -146,3 +146,23 @@ The author had settled the first with a `def-lhs-ok` comment and never reported 
 Tracked in [ai-config#7773](https://github.com/Morrison-Lab/ai-config/issues/7773).
 
 The fourth question comes from 2026-12-30: an agent asked about a definition confirmed the rule on prose and a display equation, and missed that the equation was a derived form ([ai-config#7800](https://github.com/Morrison-Lab/ai-config/issues/7800#issuecomment-8234644554)).
+
+## Ask two questions of each example
+
+Before you open the pull request, ask these of each example you added or edited:
+
+1. Does it illustrate one definition or result only ([psw](https://morrison-lab.github.io/psw/chapters/teaching-illustrations.html#show-each-idea-applied-and-in-a-figure))?
+   When it covers two, split it, and put each half right after what it illustrates.
+2. Does its title name what the example shows, without the word "example" or the kind of example it is ([psw](https://morrison-lab.github.io/psw/chapters/organizing-a-document.html#write-a-descriptive-heading))?
+   The page already prints "Example 2" in front of the title.
+
+- **Do:** title it "Checking the Pythagorean theorem on a 3-4-5 triangle".
+- **Don't:** copy a neighboring example's "Numerical example:" prefix, which no rule supports ([`ad-hoc-choices-are-not-conventions`](../workflow/ad-hoc-choices-are-not-conventions.md)).
+
+Two of gha's checks catch part of this ([gha#3232](https://github.com/Morrison-Lab/gha/pull/3232)).
+`check-heading-titles` reads how the title opens.
+`check-example-placement` reports an example that follows a definition and whose title joins its name with another definition's, when either of the two has no example of its own.
+An example that covers two ideas under a title that names one passes both, so read its body.
+
+On [sds#820](https://github.com/Morrison-Lab/sds/pull/820), one example covered the frequency and the relative frequency, under a title that began "Numerical example:".
+CI and both automated reviews passed it, and Ezra asked "why wasn't that flagged?" and "why was 'numerical example' allowed in the title" (2026-12-30, [ai-config#7774](https://github.com/Morrison-Lab/ai-config/issues/7774)).

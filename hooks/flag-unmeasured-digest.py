@@ -128,7 +128,7 @@ only have read it. In #3781 a pull request draft linked `issuecomment-5838853452
 typed from memory, for the real `issuecomment-5830617973`. In #5641 one thread
 linked a comment in the same step that posted it, before its id existed, at
 least six times. That thread's messages are not a GitHub post, so this hook
-does not see them.
+does not see them: `no-dead-record-link.py` asks GitHub about their links.
 
 `RX_RECORD_LINK` reads the id out of a GitHub link (`issuecomment-<id>`,
 `issues/comments/<id>`, `pullrequestreview-<id>`, `actions/runs/<id>`,

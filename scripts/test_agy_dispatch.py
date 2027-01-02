@@ -39,6 +39,18 @@ class DispatchTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.dispatch(denied)
 
+    def test_denial_after_partial_output_fails(self):
+        with self.assertRaises(SystemExit):
+            self.dispatch(done("I will read the file.", "jetski: no output produced --- a tool required"))
+
+    def test_reply_that_quotes_the_denial_is_kept(self):
+        reply = "The script looks for `jetski: no output produced` in the output."
+        self.assertEqual(self.dispatch(done(reply)), reply)
+
+    def test_long_partial_reply_does_not_hide_the_error(self):
+        with self.assertRaisesRegex(SystemExit, "over quota"):
+            self.dispatch(done("x" * 600, "Error: over quota", code=1))
+
     def test_empty_output_fails(self):
         with self.assertRaises(SystemExit):
             self.dispatch(done("  \n"))
@@ -61,8 +73,14 @@ class DispatchTest(unittest.TestCase):
             agy.dispatch("brief", "m", "1m", ".")
 
     def test_oversized_brief_fails(self):
-        with self.assertRaises(SystemExit):
-            agy.dispatch("x" * (agy.MAX_BRIEF_BYTES + 1), "m", "1m", ".")
+        with self.assertRaisesRegex(SystemExit, "too long"):
+            agy.dispatch("x" * 100_001, "m", "1m", ".")
+
+    def test_windows_limit_counts_escaped_quotation_marks(self):
+        cases = [("x" * 30_000, False), ("x" * 33_000, True), ('"' * 17_000, True)]
+        for brief, expected in cases:
+            with self.subTest(brief=brief[:1], size=len(brief)), mock.patch("sys.platform", "win32"):
+                self.assertEqual(agy.too_long(agy.build_command(brief, "1m")), expected)
 
 
 class ReviewTest(unittest.TestCase):

@@ -255,8 +255,9 @@ Learned on [ai-config#6373](https://github.com/Morrison-Lab/ai-config/pull/6373)
   "Extra Usage" is pay-as-you-go, so never turn it on.
 - **Do:** probe both endpoints with a one-line "Say OK." curl before spending a review run.
   When both are over quota, run agy through Remote Control on cf463-02 (`pre-push-review.py --engine agy --post`).
-- That agy engine is broken on main: `scripts/pre-push-review.py` calls `agy --print -` with the prompt on stdin, and agy reads `-` as the prompt itself, so both runs failed with "Missing required section: Summary Verdict".
-  The review on ai-config#6373 ran from a patched scratchpad copy that sends the prompt as stream-json with `--mode plan` and a no-tools preamble.
+- **Do:** send agy its prompt as one argument, `--print=<prompt>`, through `scripts/lib/agy_cli.py`, which `scripts/pre-push-review.py` and `scripts/agy-dispatch.py` share.
+- **Don't:** pipe the prompt to `agy --print -`.
+  agy reads the `-` as the whole prompt, so the review script's agy runs failed with "Missing required section: Summary Verdict" until [#6504](https://github.com/Morrison-Lab/ai-config/issues/6504) was fixed.
 - To give a running Remote Control session another task, call `start_remote_control` again with new `instructions`.
   It delivers them to the running session.
   `send_message` to that session's id is refused, because a Remote Control session takes only its owner's messages.

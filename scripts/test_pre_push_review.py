@@ -13,6 +13,7 @@ Tests:
 import importlib.util
 import io
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -1332,15 +1333,49 @@ class TestPrePushReview(unittest.TestCase):
     def test_antigravity_command_contract(self, mock_run, mock_isfile, mock_which):
         mock_which.return_value = "/usr/local/bin/agy"
         mock_isfile.return_value = True
-        mock_run.return_value.stdout = "valid output"
-        reviewer.run_antigravity_review("my_prompt", expected_commit_sha="abc")
+        mock_run.return_value = subprocess.CompletedProcess([], 0, "valid output", "")
+        reviewer.run_antigravity_review("my_prompt", model="some-model", expected_commit_sha="abc")
 
         called_args = mock_run.call_args[0][0]
         self.assertEqual(called_args[0], "/usr/local/bin/agy")
-        self.assertIn("--print", called_args)
-        # Check that '-' immediately follows --print
-        print_idx = called_args.index("--print")
-        self.assertEqual(called_args[print_idx + 1], "-")
+        self.assertEqual(called_args[called_args.index("--model") + 1], "some-model")
+        self.assertEqual(called_args[called_args.index("--mode") + 1], "plan")
+        self.assertEqual(called_args[called_args.index("--print-timeout") + 1], "6m")
+        self.assertEqual(mock_run.call_args[1]["stdin"], subprocess.DEVNULL)
+        # agy reads a `-` after --print as the whole prompt, so the prompt itself must be bound to it (#6504).
+        self.assertTrue(called_args[-1].startswith("--print=Do not run any tools"))
+        self.assertTrue(called_args[-1].endswith("my_prompt"))
+        self.assertNotIn("-", called_args)
+        self.assertNotIn("input", mock_run.call_args[1])
+
+    @patch.object(reviewer, "resolve_engine_executable", return_value="/usr/local/bin/agy")
+    @patch("subprocess.run")
+    def test_antigravity_reports_a_denied_tool_that_exits_zero(self, mock_run, _resolve):
+        mock_run.return_value = subprocess.CompletedProcess([], 0, "", "jetski: no output produced --- a tool required")
+        with patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertIsNone(reviewer.run_antigravity_review("my_prompt"))
+        self.assertIn("jetski: no output produced", err.getvalue())
+
+    @patch.object(reviewer, "resolve_engine_executable", return_value="/usr/local/bin/agy")
+    @patch.object(reviewer, "_keep_rejected_report")
+    @patch("subprocess.run")
+    def test_antigravity_saves_the_output_of_a_failed_run(self, mock_run, mock_keep, _resolve):
+        mock_run.return_value = subprocess.CompletedProcess([], 1, "half a review", "Error: over quota")
+        self.assertIsNone(reviewer.run_antigravity_review("my_prompt"))
+        mock_keep.assert_called_once_with("half a review\nError: over quota")
+
+    @patch.object(reviewer, "resolve_engine_executable", return_value="C:/npm/agy.CMD")
+    @patch("subprocess.run")
+    def test_antigravity_never_passes_a_diff_through_cmd_exe(self, mock_run, _resolve):
+        self.assertIsNone(reviewer.run_antigravity_review("my_prompt"))
+        mock_run.assert_not_called()
+
+    @patch.object(reviewer, "resolve_engine_executable", return_value="/usr/local/bin/agy")
+    @patch("subprocess.run")
+    def test_antigravity_skips_a_prompt_over_one_argument(self, mock_run, _resolve):
+        # Each emoji is four bytes, so this is under the limit in characters and over it in bytes.
+        self.assertIsNone(reviewer.run_antigravity_review(chr(0x1F525) * 30_000))
+        mock_run.assert_not_called()
 
 
     @patch.object(reviewer, "verify_working_state", return_value=(True, "clean"))

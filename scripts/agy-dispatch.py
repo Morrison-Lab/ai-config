@@ -21,9 +21,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from scripts.lib.agy_cli import build_command, failure_reason, too_long
+
 DEFAULT_MODEL = "gemini-4-argon-high"
 FOOTER = "_Posted by Antigravity (AI agent) --- not written by a human._"
-MAX_BRIEF_BYTES = 100_000  # one argv entry; Linux caps it near 128 KiB
 
 REVIEW_PREAMBLE = """You are Argon, a read-only adversarial reviewer. Use no tools.
 Review the pull request diff below against the stated rules of the repository.
@@ -47,18 +49,14 @@ def run(cmd, **kw):
 
 
 def dispatch(brief: str, model: str, timeout: str, cwd: str) -> str:
-    if len(brief.encode()) > MAX_BRIEF_BYTES:
-        sys.exit(f"brief is over {MAX_BRIEF_BYTES} bytes; split the job")
-    p = run(
-        ["agy", "--model", model, "--mode", "plan", "--print-timeout", timeout,
-         f"--print={brief}"],
-        stdin=subprocess.DEVNULL, cwd=cwd,
-    )
+    command = build_command(brief, timeout, model=model)
+    if too_long(command):
+        sys.exit("brief is too long for one command; split the job")
+    p = run(command, stdin=subprocess.DEVNULL, cwd=cwd)
+    reason = failure_reason(p.returncode, p.stdout, p.stderr)
+    if reason:
+        sys.exit(reason)
     out = p.stdout.strip()
-    if p.returncode != 0 or "jetski: no output produced" in (out + p.stderr):
-        sys.exit(f"agy failed (exit {p.returncode}): {(out + p.stderr)[:500]}")
-    if not out:
-        sys.exit("agy returned empty output; treat as failure, not clean")
     status = run(["git", "status", "--porcelain"], cwd=cwd)
     if status.returncode != 0:
         sys.exit(f"git status failed in {cwd}: {status.stderr.strip()}")

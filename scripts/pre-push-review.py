@@ -23,6 +23,7 @@ from scripts.lib.ai_cli import (
     find_executable,
     is_gh_available,
 )
+from scripts.lib import agy_cli
 from scripts.lib.codex_scope import OVERRIDE_ENV as CODEX_OVERRIDE_ENV, codex_allowed
 from scripts.lib.fences import count_unbalanced_fences, strip_fences
 from scripts.lib.pr_view import gh_pr_view
@@ -775,28 +776,33 @@ def run_antigravity_review(prompt: str, model: str = "", expected_commit_sha: st
     agy_path = resolve_engine_executable("agy")
     if not agy_path:
         return None
-    if len(prompt.encode("utf-8")) > 800000:
-        print("Notice: Prompt size exceeds ARG_MAX safe limit for Antigravity, skipping...", file=sys.stderr)
+    if agy_path.lower().endswith((".cmd", ".bat")):
+        # The prompt is an argument here, and cmd.exe would run shell syntax in an untrusted diff.
+        print(f"Notice: {agy_path} is a batch script, which cannot take the diff safely, skipping...", file=sys.stderr)
         return None
-
-    cmd = [agy_path, "--print", "-"]
-    if model:
-        cmd.extend(["--model", model])
+    # Without this line, agy may try a command, which headless mode denies (ai-config#5028).
+    prompt = f"Do not run any tools, the full diff is below.\n\n{prompt}"
+    cmd = agy_cli.build_command(prompt, "6m", model=model, executable=agy_path)
+    if agy_cli.too_long(cmd):
+        print("Notice: Prompt is too long for one Antigravity command, skipping...", file=sys.stderr)
+        return None
 
     label_suffix = f" (model: {model})" if model else ""
     print(f"Running local adversarial review via Google Antigravity (plan mode){label_suffix}...")
     try:
-        res = subprocess.run(_prepare_subprocess_cmd(cmd), input=prompt, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=360)
+        # A little longer than agy's own limit, so that agy can report its timeout itself.
+        res = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=390)
     except subprocess.TimeoutExpired:
-        print("Notice: Antigravity review timed out after 360s.", file=sys.stderr)
+        print("Notice: Antigravity review timed out after 390s.", file=sys.stderr)
         return None
     except Exception as e:
         print(f"Notice: Antigravity execution failed: {e}", file=sys.stderr)
         return None
 
-    if res.returncode != 0:
-        err = res.stderr.strip() or res.stdout.strip()
-        print(f"Notice: Antigravity review returned nonzero ({err})", file=sys.stderr)
+    reason = agy_cli.failure_reason(res.returncode, res.stdout, res.stderr)
+    if reason:
+        print(f"Notice: {reason}", file=sys.stderr)
+        _keep_rejected_report(f"{res.stdout}\n{res.stderr}")
         return None
     out = res.stdout.strip()
     return out if validate_review_output(out, expected_commit_sha=expected_commit_sha) else None

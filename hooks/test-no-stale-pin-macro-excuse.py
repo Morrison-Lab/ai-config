@@ -84,27 +84,15 @@ CASES = [
      {"command": "gh pr comment 4549 --body '#4551 merged, so the push run of Check lab pages on `main` now checks "
                  "out `latex-macros`.\nIt will run `RealStubsHaveNoVecf` once this PR merges, so the description'\\''s "
                  "note that the push job skips the test is out of date.'"}, False, {}),
-    ("a job that skips without the submodule passes", POST,
-     {"text": "The macros submodule is missing from that checkout, so the job skips the test."}, False, {}),
-    ("a path inside the submodule passes in a CI note", POST,
-     {"text": "The push job now checks out `latex-macros/macros.qmd`, so the note that it skips the test is out of date."},
-     False, {}),
-    ("a raw log in a CI note passes", POST,
-     {"text": "The raw log shows latex-macros is missing, so the workflow skips the test."}, False, {}),
-    *[(f"{words!r} marks a CI note", POST,
-       {"text": f"latex-macros is missing {words}, so the test is skipped."}, False, {})
-      for words in ("in this job", "from the checkout", "in CI", "in the push run", "until the build checks out the rest")],
-    ("an excuse that names only the submodule denies", POST,
-     {"text": "I kept the transpose as is, since latex-macros lacks it."}, True, {}),
-    ("so does one that calls the submodule a checkout", POST,
-     {"text": "The transpose stays as is, since the latex-macros checkout lacks it."}, True, {}),
-    ("a CI job does not excuse a macro in the same sentence", POST,
-     {"text": f"The CI job passes, and I kept it raw since latex-macros lacks {BS}ccprod."}, True, {}),
-    *[(f"a CI job does not excuse notation {words!r}", POST,
-       {"text": f"The transpose was {words} so the CI job passes, since latex-macros lacks it for now."}, True, {})
-      for words in ("kept", "left", "done by hand", "spelled out", "written out", "raw")],
-    ("nor notation the author wrote", POST,
-     {"text": "latex-macros predates the transpose. I wrote it so the workflow passes."}, True, {}),
+    *[(f"a CI note passes: {words!r}", POST,
+       {"text": f"The macros submodule is missing from that checkout, so {words}."}, False, {})
+      for words in ("CI skips the test", "it skipped that check", "we see it skipping steps", "the job skips",
+                    "the test is skipped", "both checks were skipped", "the run skipped", "the workflow skips",
+                    "the raw log is short")],
+    *[(f"an excuse that mentions CI denies: {words!r}", POST,
+       {"text": f"{words}, since latex-macros lacks it."}, True, {})
+      for words in ("I kept the transpose as is so the CI job passes", "I skipped the transpose so CI passes",
+                    "Keep the transpose so the job skips nothing", "The job skips the test and I left the transpose raw")],
     ("an unrelated tool passes", "Read", {"file_path": "x"}, False, {}),
     ("an unrelated Bash passes", "Bash", {"command": "echo hi"}, False, {}),
     ("the override passes", POST, {"text": EXCUSE}, False, {"env": {"ALLOW_STALE_PIN_MACRO": "1"}}),

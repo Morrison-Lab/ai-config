@@ -17,8 +17,10 @@ These checks apply to both ways of starting it, a temporary trigger and a manual
 - **Another workflow starts when this one finishes:** search `.github/workflows/` for `workflow_run` triggers that name this workflow.
   Such a workflow [can read secrets and write to the repository](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run),
   and it always runs on the default branch, so an `if:` on `github.ref` does not stop it.
-  If it has any of the effects in the first check, do not run the test
-  unless its `branches:` filter, or an `if:` on `github.event.workflow_run.head_branch`, leaves your branch out.
+  If it, or any workflow that its own run starts in turn, has an effect named in the first check, do not run the test
+  unless the `branches:` filter of the first of these workflows, or an `if:` on `github.event.workflow_run.head_branch` in it, leaves your branch out.
+  Only the first one sees your branch's name;
+  the later ones see the default branch.
 - **A job has `if: github.ref == 'refs/heads/main'` or similar:** the job is skipped on your branch, and the run still looks green.
   The test says nothing about that job.
 - **`concurrency:` names a fixed group:** your run can cancel another run in that group, or replace one that waits.

@@ -17,8 +17,9 @@ These checks apply to both ways of starting it, a temporary trigger and a manual
 - **Another workflow names this one in a `workflow_run` trigger:** do not run the test
   unless that trigger's `branches:` filter, already merged to `main`, leaves your branch out,
   or neither that workflow nor any workflow that follows it has an effect named in the first check.
-  An `if:` in that workflow is not enough.
-  The workflow [runs on the default branch, with access to secrets](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run),
+  A filter on a later workflow in the chain does not count, because that workflow sees the default branch as the one that started it.
+  An `if:` in the first one is not enough either.
+  That workflow [runs on the default branch, with access to secrets](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run),
   and it can start the next one even when its own jobs are skipped.
 - **A job has `if: github.ref == 'refs/heads/main'` or similar:** the job is skipped on your branch, and the run still looks green.
   The test says nothing about that job.

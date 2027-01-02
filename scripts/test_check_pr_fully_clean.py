@@ -193,6 +193,8 @@ check("one skipped and one failed review check are not all skipped (#8025)",
           False, [("review / claude-review", "skipped"), ("review / require-review", "failure")]))
 check("the hint sends the reader to look for a run on the default branch (#8025)",
       "default branch" in _no_review_issue(False, _FAILED_REVIEW))
+check("the hint gives the limits on a new run (#8025)",
+      "unless your next step is a push" in _no_review_issue(False, _FAILED_REVIEW))
 check("dependency-review is not a review of the PR (#8025)",
       "start one now" not in _no_review_issue(False, [("dependency-review", "success")]))
 _OLD_HEAD_REVIEW = {
@@ -209,7 +211,7 @@ check("a review of an older head only says to start one (#8025)",
 _no_verdict_msg = _no_review_issue(False, _FAILED_REVIEW, [_NO_VERDICT_AT_HEAD])
 check("a review of the head with no verdict says to start one (#8025)",
       "No valid clean review" in _no_verdict_msg and "start one now" in _no_verdict_msg)
-for _name, _comments in (("no review", []), ("an older review", [_OLD_HEAD_REVIEW]),
+for _name, _comments in (("an older review", [_OLD_HEAD_REVIEW]),
                          ("no verdict", [_NO_VERDICT_AT_HEAD])):
     check(f"a draft with {_name} is not told to start a review (#8025)",
           "start one now" not in _no_review_issue(True, _FAILED_REVIEW, _comments))

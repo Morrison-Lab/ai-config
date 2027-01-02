@@ -6779,7 +6779,7 @@ def _start_a_review_hint(pr) -> str:
     That is when the head has review checks and every one of them has finished:
     skipped (ai-config#3658), or ended with no verdict (ai-config#8025). Returns
     "" while one is unfinished, when there are none to read, and on a draft,
-    where the review workflow does not run.
+    where no review starts by itself.
 
     It does not claim that no review is coming: a run dispatched without --ref
     records its checks on the default branch, and a job that waits for an
@@ -6799,7 +6799,8 @@ def _start_a_review_hint(pr) -> str:
     return (f", and every review check on its head {how}. "
             "Read why they gave no usable review, and look for an unfinished review run of this PR "
             "in the Actions tab, since a run started without --ref shows on the default "
-            "branch. If there is none, start one now, also when another check blocks the PR "
+            "branch. If there is none, start one now, also when another check blocks the PR, "
+            "unless your next step is a push or you already made the one extra try "
             "(red-main.md, \"Get a missing review while you wait\").")
 
 

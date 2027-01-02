@@ -40,12 +40,15 @@ If the review of the current head gave no verdict, start a new one now, not at t
 Then only the outside blocker is left, and you find out early about anything the review flags.
 
 - **Do:** read why the last review gave no verdict, as [`self-review-fallback`](self-review-fallback.md) describes, and check that no review run of this pull request is unfinished.
-  Look on the default branch too, where a run dispatched without `--ref` records its checks, since a second start cancels the first run.
+  Look on the default branch too, where a run dispatched without `--ref` records its checks, since a second start repeats the first run's work or cancels it.
 - **Do:** start the review with a trigger that needs no push, and read the repository's `.github/workflows/` for which one it has ([`automated-review-before-human`](automated-review-before-human.md#the-gate)).
   A session that acts as `claude[bot]` posts a `/review` comment where a job answers it, because its dispatch can fail.
   A session with a user's login can run `gh workflow run <review-workflow>.yml -R <owner>/<repo> --ref <PR-branch> -f pr_number=<N>`.
-- **Do:** when a usage limit or a bad credential stopped the review, skip the new run until that is fixed, and post a fresh `adversarial-reviewer` report.
-- **Do:** after two runs with no verdict, post a fresh `adversarial-reviewer` report and ask another vendor's reviewer.
+  Leave out `--ref` when the pull request comes from a fork or edits a file in `.github/workflows/`.
+- **Do:** post a fresh `adversarial-reviewer` report after the first run with no verdict, before you start the next one.
+- **Do:** when a bad credential stopped the review, skip the new run until the secret is repaired.
+  When a usage limit stopped it, ask for a token switch, and try again after a short delay.
+- **Do:** after two runs with no verdict, ask another vendor's reviewer.
   Then try the failed review once more while you wait, and stop there.
 - **Don't:** write "the review will run with the next update" while a run could start now.
 - **Don't:** start a review when your next step is a push, such as a merge of `main` that carries the fix.

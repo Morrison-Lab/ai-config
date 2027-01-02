@@ -763,10 +763,12 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 try:
-    from tool_names import standard_lines  # ai-config#7004, #4390
-except ImportError as _exc:  # broken install: a repeated line counts twice
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path, strict=False):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 try:
     from sibling import load_sibling
@@ -2560,26 +2562,16 @@ def _last_subagent_handback_message(subagent_transcript_path: str) -> str | None
     """
     last: str | None = None
     try:
-        with open(subagent_transcript_path, "r", encoding="utf-8", errors="ignore") as f:
-            for line in standard_lines(f):
-                line = line.strip()
-                if not line:
+        for record in transcript_records(subagent_transcript_path, strict=True):
+            for b in _iter_blocks(record):
+                if b.get("type") != "tool_use":
                     continue
-                try:
-                    record = json.loads(line)
-                except Exception:
+                if str(b.get("name") or "").lower() != "subagenthandback":
                     continue
-                if not isinstance(record, dict):
-                    continue
-                for b in _iter_blocks(record):
-                    if b.get("type") != "tool_use":
-                        continue
-                    if str(b.get("name") or "").lower() != "subagenthandback":
-                        continue
-                    inp = b.get("input") or {}
-                    msg = inp.get("message") if isinstance(inp, dict) else None
-                    if isinstance(msg, str) and msg:
-                        last = msg
+                inp = b.get("input") or {}
+                msg = inp.get("message") if isinstance(inp, dict) else None
+                if isinstance(msg, str) and msg:
+                    last = msg
     except OSError:
         return None
     return last
@@ -2813,226 +2805,216 @@ def read_latest_review_with_unparsed(
             unparsed_later_shas = cand_shas
         return False
 
-    with open(transcript_path, "r", encoding="utf-8", errors="ignore") as f:
-        for line in standard_lines(f):
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                record = json.loads(line)
-            except Exception:
-                continue
-            if not isinstance(record, dict):
-                continue
+    for record in transcript_records(transcript_path, strict=True):
 
-            r_type = record.get("type")
-            omo_tool_name = record.get("tool_name")
-            if r_type in ("tool_use", "tool_result") and isinstance(omo_tool_name, str):
-                # OMO's flat record shapes (see docstring). Record-level
-                # tool_use/tool_result with a `tool_name` key is never a
-                # Claude-native shape -- there the block sits inside
-                # `message.content` -- so this branch is unambiguous.
-                name = omo_tool_name.lower()
-                if r_type == "tool_use":
-                    _OMO_SEQ[0] += 1
-                    call_id = f"omo-{_OMO_SEQ[0]}"
-                    pending_omo_uses.setdefault(name, []).append(call_id)
-                    inp = record.get("tool_input")
-                    if (name in AGENT_TOOLS and name not in TASK_OUTPUT_TOOLS
-                            and isinstance(inp, dict)):
-                        if _is_reviewer_dispatch(inp):
-                            saw_reviewer_call = True
+        r_type = record.get("type")
+        omo_tool_name = record.get("tool_name")
+        if r_type in ("tool_use", "tool_result") and isinstance(omo_tool_name, str):
+            # OMO's flat record shapes (see docstring). Record-level
+            # tool_use/tool_result with a `tool_name` key is never a
+            # Claude-native shape -- there the block sits inside
+            # `message.content` -- so this branch is unambiguous.
+            name = omo_tool_name.lower()
+            if r_type == "tool_use":
+                _OMO_SEQ[0] += 1
+                call_id = f"omo-{_OMO_SEQ[0]}"
+                pending_omo_uses.setdefault(name, []).append(call_id)
+                inp = record.get("tool_input")
+                if (name in AGENT_TOOLS and name not in TASK_OUTPUT_TOOLS
+                        and isinstance(inp, dict)):
+                    if _is_reviewer_dispatch(inp):
+                        saw_reviewer_call = True
+                        reviewer_call_ids.add(call_id)
+            else:
+                queue = pending_omo_uses.get(name) or []
+                # An authorization decision must FAIL CLOSED under
+                # ambiguity. OMO's records carry no call ids, so the only
+                # thing linking a result to a use is order -- and order is
+                # a guess the moment two dispatches of the SAME tool name
+                # are outstanding at once, since nothing requires results
+                # to arrive in dispatch order.
+                #
+                # Popping FIFO there is exploitable rather than merely
+                # imprecise. Measured against this hook: dispatch the real
+                # reviewer, dispatch any other `task`, and let only the
+                # SECOND return, carrying verdict-shaped text naming the
+                # pushed commit. FIFO pops the reviewer's id, so
+                # `parse_report` reads the unrelated output and the push is
+                # authorized with no review having completed. Any dispatch
+                # whose output embeds a rendered example of this guard's own
+                # report format reaches that state with nobody intending an
+                # attack -- this file and its test carry such strings, and
+                # so does anything documenting the report contract.
+                #
+                # So a name whose queue is ever ambiguous is poisoned for
+                # the REST of the transcript: its pending uses are dropped
+                # and no later result of that name authorizes anything. The
+                # cost is a false refusal in a genuinely interleaved
+                # session, whose remedy is one more review round. The cost
+                # of the other direction is an unreviewed push.
+                #
+                # The Claude-native path is unaffected: `tool_use_id` is a
+                # real per-call identifier, not an order-derived guess.
+                if len(queue) > 1 or name in ambiguous_omo_names:
+                    ambiguous_omo_names.add(name)
+                    pending_omo_uses[name] = []
+                    continue
+                call_id = queue.pop(0) if queue else None
+                if call_id is not None and call_id in reviewer_call_ids:
+                    # `is_error` is INERT here, and deliberately kept.
+                    # OMO's records carry no error flag at all --
+                    # `docs/opencode-hook-mapping.md` lists `is_error`
+                    # among what its shape omits -- so this condition is
+                    # always true on this path today. It is retained so
+                    # the two paths read alike and so the guard tightens
+                    # on its own if OMO ever adds the field, NOT because
+                    # it currently excludes anything.
+                    #
+                    # What actually carries the weight on this path is the
+                    # fingerprint: `parse_report` must find a verdict line
+                    # AND a `Reviewed-Commit:` naming a commit this push
+                    # ships. A dispatch that errored partway rarely has
+                    # both, and one that does emitted a complete report
+                    # before failing, which is a report.
+                    #
+                    # That is weaker than the native path's tested
+                    # exclusion, and saying so is the point: an errored
+                    # OMO dispatch whose output happens to carry a
+                    # complete, correctly-fingerprinted report WILL
+                    # authorize. No signal available here distinguishes it.
+                    if not record.get("is_error"):
+                        _record_candidate(
+                            _result_text({"content": record.get("tool_output")})
+                        )
+            continue
+
+        is_assistant = _is_assistant_record(record)
+
+        record_is_reviewer = _is_reviewer_record(record)
+        if record_is_reviewer:
+            saw_reviewer_call = True
+            content_text = _result_text(
+                record.get("message") if isinstance(record.get("message"), dict) else record
+            )
+            if content_text:
+                _record_candidate(content_text)
+
+        # Handback delivery as direct transcript messages from subagent
+        # A hand-back counts only when a HARNESS-WRITTEN field names its
+        # sender and that sender is one of our own reviewer dispatches.
+        # Matching marker text instead (`[Subagent hand-back]` and its
+        # siblings) admitted any record quoting a report -- a Read of a
+        # file, a pasted message -- measured on a real web-thread
+        # transcript (ai-config#3045). The queue-operation enqueue is
+        # written BEFORE the dispatch result that carries the agent id, so
+        # an unmatched candidate triggers one more pass with the final id
+        # set rather than being dropped.
+        if saw_reviewer_call and not is_assistant:
+            tracked_ids = reviewer_task_ids | known_task_ids
+            for sender_ids, text in _handback_candidates(record):
+                if not text:
+                    continue
+                if any(_id_is_tracked(s, tracked_ids) for s in sender_ids):
+                    _record_candidate(text)
+                elif _known_task_ids is None:
+                    unresolved_handback = True
+
+        for b in _iter_blocks(record):
+            b_type = b.get("type")
+
+            if b_type == "tool_use":
+                tool_name = (b.get("name") or "").lower()
+                call_id = b.get("id")
+                inp = b.get("input") or {}
+
+                # Task-output tools are tested FIRST so a persona label on
+                # one can never short-circuit the task-id gate below, which
+                # is their only sound provenance (see TASK_OUTPUT_TOOLS).
+                if tool_name in TASK_OUTPUT_TOOLS:
+                    # Since the reorder above, this gate is the ONLY
+                    # provenance a retrieval tool has -- the persona path it
+                    # used to fall back on is exactly the bypass that was
+                    # closed -- so a spelling missing from either end of the
+                    # chain is no longer a near-miss that something else
+                    # catches. It denies a review that genuinely ran, with
+                    # #3707's own misleading message.
+                    #
+                    # Both ends now read `TASK_ID_KEYS`, which is why this
+                    # site no longer carries a key list of its own. An
+                    # earlier revision of this comment INSTRUCTED the two to
+                    # agree, and they did not agree at the moment it said so:
+                    # the consumer read `TaskId` and the producer did not,
+                    # the producer read `conversationId` and the consumer did
+                    # not. A comment cannot hold an invariant that a shared
+                    # constant can (ai-config#3737 round 6).
+                    if any(t in reviewer_task_ids
+                           for t in _task_ids(inp)):
+                        if isinstance(call_id, str) and call_id:
                             reviewer_call_ids.add(call_id)
-                else:
-                    queue = pending_omo_uses.get(name) or []
-                    # An authorization decision must FAIL CLOSED under
-                    # ambiguity. OMO's records carry no call ids, so the only
-                    # thing linking a result to a use is order -- and order is
-                    # a guess the moment two dispatches of the SAME tool name
-                    # are outstanding at once, since nothing requires results
-                    # to arrive in dispatch order.
-                    #
-                    # Popping FIFO there is exploitable rather than merely
-                    # imprecise. Measured against this hook: dispatch the real
-                    # reviewer, dispatch any other `task`, and let only the
-                    # SECOND return, carrying verdict-shaped text naming the
-                    # pushed commit. FIFO pops the reviewer's id, so
-                    # `parse_report` reads the unrelated output and the push is
-                    # authorized with no review having completed. Any dispatch
-                    # whose output embeds a rendered example of this guard's own
-                    # report format reaches that state with nobody intending an
-                    # attack -- this file and its test carry such strings, and
-                    # so does anything documenting the report contract.
-                    #
-                    # So a name whose queue is ever ambiguous is poisoned for
-                    # the REST of the transcript: its pending uses are dropped
-                    # and no later result of that name authorizes anything. The
-                    # cost is a false refusal in a genuinely interleaved
-                    # session, whose remedy is one more review round. The cost
-                    # of the other direction is an unreviewed push.
-                    #
-                    # The Claude-native path is unaffected: `tool_use_id` is a
-                    # real per-call identifier, not an order-derived guess.
-                    if len(queue) > 1 or name in ambiguous_omo_names:
-                        ambiguous_omo_names.add(name)
-                        pending_omo_uses[name] = []
-                        continue
-                    call_id = queue.pop(0) if queue else None
-                    if call_id is not None and call_id in reviewer_call_ids:
-                        # `is_error` is INERT here, and deliberately kept.
-                        # OMO's records carry no error flag at all --
-                        # `docs/opencode-hook-mapping.md` lists `is_error`
-                        # among what its shape omits -- so this condition is
-                        # always true on this path today. It is retained so
-                        # the two paths read alike and so the guard tightens
-                        # on its own if OMO ever adds the field, NOT because
-                        # it currently excludes anything.
-                        #
-                        # What actually carries the weight on this path is the
-                        # fingerprint: `parse_report` must find a verdict line
-                        # AND a `Reviewed-Commit:` naming a commit this push
-                        # ships. A dispatch that errored partway rarely has
-                        # both, and one that does emitted a complete report
-                        # before failing, which is a report.
-                        #
-                        # That is weaker than the native path's tested
-                        # exclusion, and saying so is the point: an errored
-                        # OMO dispatch whose output happens to carry a
-                        # complete, correctly-fingerprinted report WILL
-                        # authorize. No signal available here distinguishes it.
-                        if not record.get("is_error"):
-                            _record_candidate(
-                                _result_text({"content": record.get("tool_output")})
-                            )
-                continue
-
-            is_assistant = _is_assistant_record(record)
-
-            record_is_reviewer = _is_reviewer_record(record)
-            if record_is_reviewer:
-                saw_reviewer_call = True
-                content_text = _result_text(
-                    record.get("message") if isinstance(record.get("message"), dict) else record
-                )
-                if content_text:
-                    _record_candidate(content_text)
-
-            # Handback delivery as direct transcript messages from subagent
-            # A hand-back counts only when a HARNESS-WRITTEN field names its
-            # sender and that sender is one of our own reviewer dispatches.
-            # Matching marker text instead (`[Subagent hand-back]` and its
-            # siblings) admitted any record quoting a report -- a Read of a
-            # file, a pasted message -- measured on a real web-thread
-            # transcript (ai-config#3045). The queue-operation enqueue is
-            # written BEFORE the dispatch result that carries the agent id, so
-            # an unmatched candidate triggers one more pass with the final id
-            # set rather than being dropped.
-            if saw_reviewer_call and not is_assistant:
-                tracked_ids = reviewer_task_ids | known_task_ids
-                for sender_ids, text in _handback_candidates(record):
-                    if not text:
-                        continue
-                    if any(_id_is_tracked(s, tracked_ids) for s in sender_ids):
-                        _record_candidate(text)
-                    elif _known_task_ids is None:
-                        unresolved_handback = True
-
-            for b in _iter_blocks(record):
-                b_type = b.get("type")
-
-                if b_type == "tool_use":
-                    tool_name = (b.get("name") or "").lower()
-                    call_id = b.get("id")
-                    inp = b.get("input") or {}
-
-                    # Task-output tools are tested FIRST so a persona label on
-                    # one can never short-circuit the task-id gate below, which
-                    # is their only sound provenance (see TASK_OUTPUT_TOOLS).
-                    if tool_name in TASK_OUTPUT_TOOLS:
-                        # Since the reorder above, this gate is the ONLY
-                        # provenance a retrieval tool has -- the persona path it
-                        # used to fall back on is exactly the bypass that was
-                        # closed -- so a spelling missing from either end of the
-                        # chain is no longer a near-miss that something else
-                        # catches. It denies a review that genuinely ran, with
-                        # #3707's own misleading message.
-                        #
-                        # Both ends now read `TASK_ID_KEYS`, which is why this
-                        # site no longer carries a key list of its own. An
-                        # earlier revision of this comment INSTRUCTED the two to
-                        # agree, and they did not agree at the moment it said so:
-                        # the consumer read `TaskId` and the producer did not,
-                        # the producer read `conversationId` and the consumer did
-                        # not. A comment cannot hold an invariant that a shared
-                        # constant can (ai-config#3737 round 6).
-                        if any(t in reviewer_task_ids
-                               for t in _task_ids(inp)):
-                            if isinstance(call_id, str) and call_id:
-                                reviewer_call_ids.add(call_id)
-                    elif tool_name in AGENT_TOOLS:
-                        if _is_reviewer_dispatch(inp):
-                            saw_reviewer_call = True
-                            if isinstance(call_id, str) and call_id:
-                                reviewer_call_ids.add(call_id)
-                    elif tool_name == "bash" and external_reviewer_command(
-                            str(inp.get("command") or "")):
+                elif tool_name in AGENT_TOOLS:
+                    if _is_reviewer_dispatch(inp):
                         saw_reviewer_call = True
                         if isinstance(call_id, str) and call_id:
                             reviewer_call_ids.add(call_id)
-                    elif tool_name == "send_message" and record_is_reviewer:
-                        msg_text = str(inp.get("Message") or inp.get("message") or "")
-                        if msg_text:
-                            _record_candidate(msg_text)
+                elif tool_name == "bash" and external_reviewer_command(
+                        str(inp.get("command") or "")):
+                    saw_reviewer_call = True
+                    if isinstance(call_id, str) and call_id:
+                        reviewer_call_ids.add(call_id)
+                elif tool_name == "send_message" and record_is_reviewer:
+                    msg_text = str(inp.get("Message") or inp.get("message") or "")
+                    if msg_text:
+                        _record_candidate(msg_text)
 
-                elif b_type == "tool_result":
-                    call_id = b.get("tool_use_id")
-                    if call_id in reviewer_call_ids:
-                        # Check if this result launched a background task with an ID
-                        res_text = _result_text(b)
-                        try:
-                            res_data = json.loads(res_text)
-                            if isinstance(res_data, dict):
-                                for tid in _registrable_task_ids(res_data):
-                                    reviewer_task_ids.add(tid)
-                        except Exception:
-                            pass
-                        tid_match = re.search(r"\b(?:task[-_ ]?id|conversationId|agent[-_ ]?id)[:=]\s*[`\"']?([\w-]+)", res_text, re.I) or AGENT_ID_FROM_PROSE.search(res_text)
-                        if tid_match:
-                            reviewer_task_ids.add(tid_match.group(1))
-                            reviewer_task_ids.add(f"agent-{tid_match.group(1)}")
+            elif b_type == "tool_result":
+                call_id = b.get("tool_use_id")
+                if call_id in reviewer_call_ids:
+                    # Check if this result launched a background task with an ID
+                    res_text = _result_text(b)
+                    try:
+                        res_data = json.loads(res_text)
+                        if isinstance(res_data, dict):
+                            for tid in _registrable_task_ids(res_data):
+                                reviewer_task_ids.add(tid)
+                    except Exception:
+                        pass
+                    tid_match = re.search(r"\b(?:task[-_ ]?id|conversationId|agent[-_ ]?id)[:=]\s*[`\"']?([\w-]+)", res_text, re.I) or AGENT_ID_FROM_PROSE.search(res_text)
+                    if tid_match:
+                        reviewer_task_ids.add(tid_match.group(1))
+                        reviewer_task_ids.add(f"agent-{tid_match.group(1)}")
 
-                        if not b.get("is_error"):
-                            if _record_candidate(res_text):
-                                saw_reviewer_call = True
-                            else:
-                                # The result itself carries no report -- the
-                                # hand-back shape this dispatch's OWN result
-                                # points at, if any (ai-config#3945). Tried
-                                # only here, and only after the direct read
-                                # found nothing: a report already present in
-                                # the result is read from the result, exactly
-                                # as before.
-                                handback_text = _handback_report_text(
-                                    transcript_path, call_id, res_text)
-                                if handback_text and _record_candidate(handback_text):
-                                    saw_reviewer_call = True
-
-                # Genuine task notifications from tracked background reviewer dispatches
-                origin = record.get("origin")
-                is_task_notification = (
-                    isinstance(origin, dict)
-                    and origin.get("kind") in ("task-notification", "task_notification")
-                )
-                if is_task_notification and not is_assistant and not b.get("is_error"):
-                    origin_ids = _task_ids(origin, TASK_ID_KEYS_ORIGIN)
-                    sender_id = str(record.get("sender") or "")
-                    if (
-                        any(t in reviewer_task_ids for t in origin_ids)
-                        or (sender_id and sender_id in reviewer_task_ids)
-                    ):
-                        text = str(b.get("text") or b.get("content") or "")
-                        if _record_candidate(text):
+                    if not b.get("is_error"):
+                        if _record_candidate(res_text):
                             saw_reviewer_call = True
+                        else:
+                            # The result itself carries no report -- the
+                            # hand-back shape this dispatch's OWN result
+                            # points at, if any (ai-config#3945). Tried
+                            # only here, and only after the direct read
+                            # found nothing: a report already present in
+                            # the result is read from the result, exactly
+                            # as before.
+                            handback_text = _handback_report_text(
+                                transcript_path, call_id, res_text)
+                            if handback_text and _record_candidate(handback_text):
+                                saw_reviewer_call = True
+
+            # Genuine task notifications from tracked background reviewer dispatches
+            origin = record.get("origin")
+            is_task_notification = (
+                isinstance(origin, dict)
+                and origin.get("kind") in ("task-notification", "task_notification")
+            )
+            if is_task_notification and not is_assistant and not b.get("is_error"):
+                origin_ids = _task_ids(origin, TASK_ID_KEYS_ORIGIN)
+                sender_id = str(record.get("sender") or "")
+                if (
+                    any(t in reviewer_task_ids for t in origin_ids)
+                    or (sender_id and sender_id in reviewer_task_ids)
+                ):
+                    text = str(b.get("text") or b.get("content") or "")
+                    if _record_candidate(text):
+                        saw_reviewer_call = True
 
     if unresolved_handback:
         if history is not None:

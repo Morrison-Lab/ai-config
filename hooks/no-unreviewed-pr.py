@@ -101,13 +101,20 @@ except Exception as _exc:  # broken install: degrade, never block
     SHELLCMD_ERROR = f"cannot load scripts/lib/shellcmd.py ({_exc})"
 
 try:
-    from tool_names import posted_text, standard_lines  # ai-config#5075, #7004
-except ImportError as _exc:  # broken install: miss a renamed server's calls only
+    from tool_names import posted_text  # ai-config#5075
+except ImportError as _exc:  # broken install: miss posted replies
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
 
     def posted_text(_block):
         return None
+
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"no-unreviewed-pr: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 try:
     from pr_view import gh_pr_view
@@ -2086,493 +2093,486 @@ def scan(path):
     # plain text is narration nobody sees (ai-config#5075).
     posts = False
     # A compacted session's transcript can carry its history twice (measured on
-    # ai-config#2996: 4000 of 5135 `uuid`s repeated). `standard_lines` drops the
+    # ai-config#2996: 4000 of 5135 `uuid`s repeated). `transcript_records` drops the
     # repeats: counted, each `gh pr create` would arm two obligations while one
     # request clears only one, and the guard would re-fire on a discharged PR.
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in standard_lines(fh):
-            try:
-                m = json.loads(line)
-            except Exception:
+    for m in transcript_records(path):
+        blocks = (m.get("message") or {}).get("content") or m.get("content") or []
+        if isinstance(blocks, str):
+            blocks = [{"type": "text", "text": blocks}]
+        elif not isinstance(blocks, list):
+            blocks = []
+        else:
+            blocks = list(blocks)
+
+        if "tool_calls" in m and isinstance(m["tool_calls"], list):
+            for tc in m["tool_calls"]:
+                if isinstance(tc, dict):
+                    tname = tc.get("name") or (tc.get("function") or {}).get("name") or ""
+                    targs = tc.get("args") or tc.get("input") or (tc.get("function") or {}).get("arguments") or {}
+                    if isinstance(targs, str):
+                        try:
+                            targs = json.loads(targs)
+                        except Exception:
+                            targs = {"command": targs}
+                    tid = tc.get("id") or str(id(tc))
+                    blocks.append({
+                        "type": "tool_use",
+                        "id": tid,
+                        "name": tname,
+                        "input": targs if isinstance(targs, dict) else {},
+                    })
+        for b in blocks:
+            if not isinstance(b, dict):
                 continue
-            if not isinstance(m, dict):
-                continue
-            blocks = (m.get("message") or {}).get("content") or m.get("content") or []
-            if isinstance(blocks, str):
-                blocks = [{"type": "text", "text": blocks}]
-            elif not isinstance(blocks, list):
-                blocks = []
-            else:
-                blocks = list(blocks)
+            kind = b.get("type")
 
-            if "tool_calls" in m and isinstance(m["tool_calls"], list):
-                for tc in m["tool_calls"]:
-                    if isinstance(tc, dict):
-                        tname = tc.get("name") or (tc.get("function") or {}).get("name") or ""
-                        targs = tc.get("args") or tc.get("input") or (tc.get("function") or {}).get("arguments") or {}
-                        if isinstance(targs, str):
-                            try:
-                                targs = json.loads(targs)
-                            except Exception:
-                                targs = {"command": targs}
-                        tid = tc.get("id") or str(id(tc))
-                        blocks.append({
-                            "type": "tool_use",
-                            "id": tid,
-                            "name": tname,
-                            "input": targs if isinstance(targs, dict) else {},
-                        })
-            for b in blocks:
-                if not isinstance(b, dict):
-                    continue
-                kind = b.get("type")
+            if kind == "tool_result":
+                rid = b.get("tool_use_id")
+                body = json.dumps(b.get("content") or "")
+                err = bool(b.get("is_error"))
+                failed = err or bool(RX_FAILED.search(body))
+                r_idents = result_idents(body)
+                rnum, rrepo = r_idents[0] if r_idents else (None, None)
+                # Resolve the opens that produced this result.
+                matched = [ob for ob in obligations if ob["tid"] == rid and not ob.get("res")]
+                paired = [None] * len(matched)
+                used_idents = set()
 
-                if kind == "tool_result":
-                    rid = b.get("tool_use_id")
-                    body = json.dumps(b.get("content") or "")
-                    err = bool(b.get("is_error"))
-                    failed = err or bool(RX_FAILED.search(body))
-                    r_idents = result_idents(body)
-                    rnum, rrepo = r_idents[0] if r_idents else (None, None)
-                    # Resolve the opens that produced this result.
-                    matched = [ob for ob in obligations if ob["tid"] == rid and not ob.get("res")]
-                    paired = [None] * len(matched)
-                    used_idents = set()
-
-                    # Pass 1: exact PR number match (e.g. from `gh pr ready <N>`)
-                    for i, ob in enumerate(matched):
-                        if ob.get("num") is not None:
-                            for j, (num_j, repo_j) in enumerate(r_idents):
-                                if j not in used_idents and num_j == ob["num"] \
-                                        and _repo_ok(ob.get("repo"), repo_j):
-                                    paired[i] = (num_j, repo_j)
-                                    used_idents.add(j)
-                                    break
-
-                    # Pass 2: exact repo match with create-index preference
-                    for i, ob in enumerate(matched):
-                        if paired[i] is None and ob.get("repo"):
-                            cidx = ob.get("cidx")
-                            if cidx is not None and cidx < len(r_idents) \
-                                    and cidx not in used_idents \
-                                    and r_idents[cidx][1] == ob["repo"]:
-                                paired[i] = r_idents[cidx]
-                                used_idents.add(cidx)
-                                continue
-                            for j, (num_j, repo_j) in enumerate(r_idents):
-                                if j not in used_idents and repo_j and ob["repo"] == repo_j:
-                                    paired[i] = (num_j, repo_j)
-                                    used_idents.add(j)
-                                    break
-
-                    # Pass 3: by create-index (`cidx`)
-                    for i, ob in enumerate(matched):
-                        if paired[i] is None and ob.get("cidx") is not None:
-                            cidx = ob["cidx"]
-                            if cidx < len(r_idents) and cidx not in used_idents:
-                                paired[i] = r_idents[cidx]
-                                used_idents.add(cidx)
-
-                    # Pass 4: remaining in-order fallback
-                    j = 0
-                    for i, ob in enumerate(matched):
-                        if paired[i] is None:
-                            while j < len(r_idents) and j in used_idents:
-                                j += 1
-                            if j < len(r_idents):
-                                paired[i] = r_idents[j]
+                # Pass 1: exact PR number match (e.g. from `gh pr ready <N>`)
+                for i, ob in enumerate(matched):
+                    if ob.get("num") is not None:
+                        for j, (num_j, repo_j) in enumerate(r_idents):
+                            if j not in used_idents and num_j == ob["num"] \
+                                    and _repo_ok(ob.get("repo"), repo_j):
+                                paired[i] = (num_j, repo_j)
                                 used_idents.add(j)
-                                j += 1
+                                break
 
-                    keep = []
-                    resolved_any = False
-                    for ob in obligations:
-                        if ob["tid"] != rid or ob.get("res"):
-                            keep.append(ob)
+                # Pass 2: exact repo match with create-index preference
+                for i, ob in enumerate(matched):
+                    if paired[i] is None and ob.get("repo"):
+                        cidx = ob.get("cidx")
+                        if cidx is not None and cidx < len(r_idents) \
+                                and cidx not in used_idents \
+                                and r_idents[cidx][1] == ob["repo"]:
+                            paired[i] = r_idents[cidx]
+                            used_idents.add(cidx)
                             continue
-                        ob["res"] = True
-                        # A mark-ready that failed before the PR left draft
-                        # (is_error AND a pre-mutation message): the PR is
-                        # still a draft, so there is nothing to review yet.
-                        if ob.get("ready") and err \
-                                and RX_READY_NOT_APPLIED.search(body):
-                            continue
-                        idx = matched.index(ob)
-                        res_pair = paired[idx]
-                        onum_i, orepo_i = res_pair if res_pair else (None, None)
-                        # Failure handling:
-                        # * failed, NOT a self create+reviewers obligation, AND
-                        #   the PR's identity is STILL unknown (never in the
-                        #   input, not in this result) -> the open itself is what
-                        #   failed, no PR exists to track, so drop it.
-                        # * failed AND self (a create+reviewers) -> keep outstanding
-                        #   as safe over-warn.
-                        if onum_i is None and ob["num"] is None \
-                                and (not failed or not ob["self"]):
-                            continue
-                        if ob["num"] is None and onum_i:
-                            ob["num"] = onum_i
-                            resolved_any = True
-                        if ob["repo"] is None and orepo_i:
-                            ob["repo"] = orepo_i
-                        _note_live(live, ob["num"])
-                        if ob["self"]:
-                            same_pr = (ob["srnum"] is None
-                                       or ob["srnum"] == ob["num"])
-                            if ob["slast"] and not failed and same_pr:
-                                continue
-                            keep.append(ob)
+                        for j, (num_j, repo_j) in enumerate(r_idents):
+                            if j not in used_idents and repo_j and ob["repo"] == repo_j:
+                                paired[i] = (num_j, repo_j)
+                                used_idents.add(j)
+                                break
+
+                # Pass 3: by create-index (`cidx`)
+                for i, ob in enumerate(matched):
+                    if paired[i] is None and ob.get("cidx") is not None:
+                        cidx = ob["cidx"]
+                        if cidx < len(r_idents) and cidx not in used_idents:
+                            paired[i] = r_idents[cidx]
+                            used_idents.add(cidx)
+
+                # Pass 4: remaining in-order fallback
+                j = 0
+                for i, ob in enumerate(matched):
+                    if paired[i] is None:
+                        while j < len(r_idents) and j in used_idents:
+                            j += 1
+                        if j < len(r_idents):
+                            paired[i] = r_idents[j]
+                            used_idents.add(j)
+                            j += 1
+
+                keep = []
+                resolved_any = False
+                for ob in obligations:
+                    if ob["tid"] != rid or ob.get("res"):
+                        keep.append(ob)
+                        continue
+                    ob["res"] = True
+                    # A mark-ready that failed before the PR left draft
+                    # (is_error AND a pre-mutation message): the PR is
+                    # still a draft, so there is nothing to review yet.
+                    if ob.get("ready") and err \
+                            and RX_READY_NOT_APPLIED.search(body):
+                        continue
+                    idx = matched.index(ob)
+                    res_pair = paired[idx]
+                    onum_i, orepo_i = res_pair if res_pair else (None, None)
+                    # Failure handling:
+                    # * failed, NOT a self create+reviewers obligation, AND
+                    #   the PR's identity is STILL unknown (never in the
+                    #   input, not in this result) -> the open itself is what
+                    #   failed, no PR exists to track, so drop it.
+                    # * failed AND self (a create+reviewers) -> keep outstanding
+                    #   as safe over-warn.
+                    if onum_i is None and ob["num"] is None \
+                            and (not failed or not ob["self"]):
+                        continue
+                    if ob["num"] is None and onum_i:
+                        ob["num"] = onum_i
+                        resolved_any = True
+                    if ob["repo"] is None and orepo_i:
+                        ob["repo"] = orepo_i
+                    _note_live(live, ob["num"])
+                    if ob["self"]:
+                        same_pr = (ob["srnum"] is None
+                                   or ob["srnum"] == ob["num"])
+                        if ob["slast"] and not failed and same_pr:
                             continue
                         keep.append(ob)
+                        continue
+                    keep.append(ob)
 
-                    opened_tid = any(ob["tid"] == rid for ob in matched)
-                    if opened_tid and (resolved_any or not failed):
-                        keep[:] = [o for o in keep if o["num"] is not None or (failed and o.get("self"))]
-                    obligations[:] = keep
-                    # Discharge the reviewer request that produced this result.
-                    # A discharge is the DANGEROUS action -- it asserts the PR
-                    # got its reviewer -- so it fires only on POSITIVE evidence
-                    # the request itself succeeded, never merely on the absence
-                    # of failure text.
-                    #
-                    # The one reliable success signal is the harness `is_error`
-                    # exit status, but it is the exit status of the WHOLE Bash
-                    # call -- its LAST simple command -- so it is authoritative
-                    # for the request ONLY when the request is that last command
-                    # (`last`), or when the call is a single structured tool
-                    # (atomic, recorded with last=True). A request chained AHEAD
-                    # of anything else shares its is_error with that command,
-                    # and no other signal recovers the request's own
-                    # outcome from the one combined result blob -- RX_REQ_FAILED
-                    # catches a 4xx body but not a network error, a timeout, a
-                    # 5xx, or a GraphQL/auth failure. Such a call is therefore
-                    # AMBIGUOUS, and the guard fails toward NOT discharging (it
-                    # keeps blocking -- the safe over-warn direction) rather than
-                    # risk silently clearing a genuinely-failed request.
-                    #
-                    # So discharge only a last/atomic request whose own result
-                    # neither errored nor carries a 4xx failure body.
-                    if rid in pending:
-                        rnum2, rrepo2, last2 = pending.pop(rid)
-                        req_failed = (not last2) or err \
-                            or bool(RX_REQ_FAILED.search(body))
-                        if not req_failed:
-                            _clear(obligations, rnum2 or rnum, rrepo2 or rrepo)
-                    # A deferred draft transition clears its PR only on POSITIVE
-                    # evidence the transition itself succeeded -- a clear is the
-                    # DANGEROUS action (it asserts the PR is now a draft and
-                    # needs no reviewer), so it obeys the same fail-safe rule the
-                    # reviewer-request discharge above does.
-                    #
-                    # `is_error`/`failed` is the WHOLE call's exit status, so it
-                    # is authoritative for the transition ONLY when the draft
-                    # action is the last simple command (`clast`) or an atomic
-                    # structured tool. A `gh pr ready --undo` that genuinely
-                    # fails but is chained AHEAD of a succeeding command (e.g.
-                    # `... --undo; echo done`, or `... --undo || true`) shares
-                    # its is_error with that command -- so such a call
-                    # is AMBIGUOUS and must NOT discharge (keep the PR tracked --
-                    # the safe over-warn direction), never silently clear a
-                    # still-ready, unreviewed PR.
-                    #
-                    # For the last/atomic case the BROAD `failed` (not the
-                    # narrower RX_REQ_FAILED the request side uses) is
-                    # deliberate: for a clear, over-warning is the SAFE direction,
-                    # so a broader failure signal is strictly safer here -- per
-                    # shared/principles/fail-fast.md, prefer keeping the over-warn
-                    # rather than narrowing it to cut nags.
-                    if rid in pending_clear:
-                        cnum, crepo, clast = pending_clear.pop(rid)
-                        if clast and not failed:
-                            _clear(obligations, cnum, crepo)
-                            _note_drafted(live, cnum)
-                    # A PR that MERGED or CLOSED is past the point where a
-                    # reviewer request does anything: the POST this guard
-                    # prescribes returns HTTP 200 on a merged PR and adds
-                    # nobody, so the obligation cannot be discharged by
-                    # complying with it (ai-config#1279, defect 3). Same
-                    # fail-safe rule as the draft clear above -- the terminal
-                    # action must be last/atomic and non-failed -- so a merge
-                    # that failed, or one chained ahead of another command whose
-                    # exit status is what `failed` really reflects, keeps the PR
-                    # tracked. A bare `gh pr merge` names no number, so identity
-                    # falls back to the result's own, exactly as the request
-                    # discharge above does.
-                    if rid in pending_close:
-                        xnum, xrepo, xlast = pending_close.pop(rid)
-                        if xlast and not failed:
-                            xnum, xrepo = xnum or rnum, xrepo or rrepo
-                            _clear_all(obligations, xnum, xrepo)
-                            live.discard(xnum)
-                            if not live:
-                                obligations[:] = [o for o in obligations
-                                                  if o["num"] is not None]
-                    # A PR merged OUTSIDE this session (by a human, or by the
-                    # merge queue) leaves no action in the transcript -- only an
-                    # observation. Discharged on POSITIVE evidence only: the
-                    # probe named one PR, the read did not fail, and the body
-                    # actually reports a terminal state.
-                    if rid in pending_probe:
-                        pnum, prepo, plast = pending_probe.pop(rid)
-                        if plast and not failed and RX_TERMINAL_STATE.search(body):
-                            _clear_all(obligations, pnum, prepo)
-                            live.discard(pnum)
-                            if not live:
-                                obligations[:] = [o for o in obligations
-                                                  if o["num"] is not None]
-                    # A `no-ai-review` label exempts a redaction PR from the
-                    # reviewer request, but only once the label has actually
-                    # landed: a repo with no such label fails the add outright
-                    # (`gh: label not found`), and a discharge on the ATTEMPT
-                    # would clear the obligation while the PR carries no
-                    # exemption at all. Same fail-safe shape as the draft and
-                    # terminal discharges above, with the broad `failed` for the
-                    # same reason -- over-warning is the safe direction here.
-                    if rid in pending_exempt:
-                        enum2, erepo2, elast2 = pending_exempt.pop(rid)
-                        if elast2 and not failed:
-                            _exempt(obligations, live, enum2 or rnum,
-                                    erepo2 or rrepo)
-                    continue
+                opened_tid = any(ob["tid"] == rid for ob in matched)
+                if opened_tid and (resolved_any or not failed):
+                    keep[:] = [o for o in keep if o["num"] is not None or (failed and o.get("self"))]
+                obligations[:] = keep
+                # Discharge the reviewer request that produced this result.
+                # A discharge is the DANGEROUS action -- it asserts the PR
+                # got its reviewer -- so it fires only on POSITIVE evidence
+                # the request itself succeeded, never merely on the absence
+                # of failure text.
+                #
+                # The one reliable success signal is the harness `is_error`
+                # exit status, but it is the exit status of the WHOLE Bash
+                # call -- its LAST simple command -- so it is authoritative
+                # for the request ONLY when the request is that last command
+                # (`last`), or when the call is a single structured tool
+                # (atomic, recorded with last=True). A request chained AHEAD
+                # of anything else shares its is_error with that command,
+                # and no other signal recovers the request's own
+                # outcome from the one combined result blob -- RX_REQ_FAILED
+                # catches a 4xx body but not a network error, a timeout, a
+                # 5xx, or a GraphQL/auth failure. Such a call is therefore
+                # AMBIGUOUS, and the guard fails toward NOT discharging (it
+                # keeps blocking -- the safe over-warn direction) rather than
+                # risk silently clearing a genuinely-failed request.
+                #
+                # So discharge only a last/atomic request whose own result
+                # neither errored nor carries a 4xx failure body.
+                if rid in pending:
+                    rnum2, rrepo2, last2 = pending.pop(rid)
+                    req_failed = (not last2) or err \
+                        or bool(RX_REQ_FAILED.search(body))
+                    if not req_failed:
+                        _clear(obligations, rnum2 or rnum, rrepo2 or rrepo)
+                # A deferred draft transition clears its PR only on POSITIVE
+                # evidence the transition itself succeeded -- a clear is the
+                # DANGEROUS action (it asserts the PR is now a draft and
+                # needs no reviewer), so it obeys the same fail-safe rule the
+                # reviewer-request discharge above does.
+                #
+                # `is_error`/`failed` is the WHOLE call's exit status, so it
+                # is authoritative for the transition ONLY when the draft
+                # action is the last simple command (`clast`) or an atomic
+                # structured tool. A `gh pr ready --undo` that genuinely
+                # fails but is chained AHEAD of a succeeding command (e.g.
+                # `... --undo; echo done`, or `... --undo || true`) shares
+                # its is_error with that command -- so such a call
+                # is AMBIGUOUS and must NOT discharge (keep the PR tracked --
+                # the safe over-warn direction), never silently clear a
+                # still-ready, unreviewed PR.
+                #
+                # For the last/atomic case the BROAD `failed` (not the
+                # narrower RX_REQ_FAILED the request side uses) is
+                # deliberate: for a clear, over-warning is the SAFE direction,
+                # so a broader failure signal is strictly safer here -- per
+                # shared/principles/fail-fast.md, prefer keeping the over-warn
+                # rather than narrowing it to cut nags.
+                if rid in pending_clear:
+                    cnum, crepo, clast = pending_clear.pop(rid)
+                    if clast and not failed:
+                        _clear(obligations, cnum, crepo)
+                        _note_drafted(live, cnum)
+                # A PR that MERGED or CLOSED is past the point where a
+                # reviewer request does anything: the POST this guard
+                # prescribes returns HTTP 200 on a merged PR and adds
+                # nobody, so the obligation cannot be discharged by
+                # complying with it (ai-config#1279, defect 3). Same
+                # fail-safe rule as the draft clear above -- the terminal
+                # action must be last/atomic and non-failed -- so a merge
+                # that failed, or one chained ahead of another command whose
+                # exit status is what `failed` really reflects, keeps the PR
+                # tracked. A bare `gh pr merge` names no number, so identity
+                # falls back to the result's own, exactly as the request
+                # discharge above does.
+                if rid in pending_close:
+                    xnum, xrepo, xlast = pending_close.pop(rid)
+                    if xlast and not failed:
+                        xnum, xrepo = xnum or rnum, xrepo or rrepo
+                        _clear_all(obligations, xnum, xrepo)
+                        live.discard(xnum)
+                        if not live:
+                            obligations[:] = [o for o in obligations
+                                              if o["num"] is not None]
+                # A PR merged OUTSIDE this session (by a human, or by the
+                # merge queue) leaves no action in the transcript -- only an
+                # observation. Discharged on POSITIVE evidence only: the
+                # probe named one PR, the read did not fail, and the body
+                # actually reports a terminal state.
+                if rid in pending_probe:
+                    pnum, prepo, plast = pending_probe.pop(rid)
+                    if plast and not failed and RX_TERMINAL_STATE.search(body):
+                        _clear_all(obligations, pnum, prepo)
+                        live.discard(pnum)
+                        if not live:
+                            obligations[:] = [o for o in obligations
+                                              if o["num"] is not None]
+                # A `no-ai-review` label exempts a redaction PR from the
+                # reviewer request, but only once the label has actually
+                # landed: a repo with no such label fails the add outright
+                # (`gh: label not found`), and a discharge on the ATTEMPT
+                # would clear the obligation while the PR carries no
+                # exemption at all. Same fail-safe shape as the draft and
+                # terminal discharges above, with the broad `failed` for the
+                # same reason -- over-warning is the safe direction here.
+                if rid in pending_exempt:
+                    enum2, erepo2, elast2 = pending_exempt.pop(rid)
+                    if elast2 and not failed:
+                        _exempt(obligations, live, enum2 or rnum,
+                                erepo2 or rrepo)
+                continue
 
-                posted = posted_text(b) if m.get("type") == "assistant" else None
-                if posted is not None:
-                    if posted.strip() or not posts:  # an empty post hides nothing
-                        text = posted
-                    posts = True
-                    continue
+            posted = posted_text(b) if m.get("type") == "assistant" else None
+            if posted is not None:
+                if posted.strip() or not posts:  # an empty post hides nothing
+                    text = posted
+                posts = True
+                continue
 
-                if kind != "tool_use":
-                    if kind == "text" and m.get("type") == "assistant" and not posts:
-                        if b.get("text", "").strip():
-                            text = b["text"]
-                    continue
+            if kind != "tool_use":
+                if kind == "text" and m.get("type") == "assistant" and not posts:
+                    if b.get("text", "").strip():
+                        text = b["text"]
+                continue
 
-                name = b.get("name") or ""
-                tid = b.get("id")
-                inp = b.get("input")
-                if not isinstance(inp, dict):
-                    inp = {}
+            name = b.get("name") or ""
+            tid = b.get("id")
+            inp = b.get("input")
+            if not isinstance(inp, dict):
+                inp = {}
 
-                if name in OPEN_TOOLS:
-                    if not inp.get("draft"):
-                        num, repo = input_ident(inp)
-                        # Structured tool: atomic (slast=True), and its reviewers
-                        # field targets this PR's own number.
-                        obligations.append(_new_obl(
-                            num, repo, tid, bool(inp.get("reviewers")),
-                            True, num, repo))
-                        _note_live(live, num)
-                    continue
-                if name in EDIT_TOOLS:
+            if name in OPEN_TOOLS:
+                if not inp.get("draft"):
                     num, repo = input_ident(inp)
-                    if str(inp.get("state") or "").lower() == "closed":
-                        # Closing is terminal for review purposes, same as a
-                        # merge. Atomic tool, so is_error reflects THIS change.
-                        pending_close[tid] = (num, repo, True)
-                        continue
-                    if inp.get("draft") is False:
-                        _note_live(live, num)
-                    if inp.get("draft") is True:
-                        # Converting a ready PR back to draft defers review, but
-                        # only if it SUCCEEDS. Clearing at tool_use time would
-                        # forget a still-ready PR when the transition fails, so
-                        # defer the clear to this call's own non-failed result.
-                        # A structured tool is atomic -- one tool_use, one result
-                        # -- so is_error reflects THIS transition: last=True.
-                        pending_clear[tid] = (num, repo, True)
-                    elif inp.get("draft") is False:
-                        # Structured, atomic: slast=True, reviewers target num.
-                        # Appended NOW, not deferred, so a successful mark-ready
-                        # can never lose its obligation; the result loop drops
-                        # it only on positive evidence the PR is still a draft
-                        # (`ready`, RX_READY_NOT_APPLIED). With reviewers in
-                        # the same call the reviewer-add runs AFTER the
-                        # mutation, and its failure message ("failed to
-                        # request reviewers") is not in that list, so such a
-                        # failure still keeps the PR tracked.
-                        obl = _new_obl(
-                            num, repo, tid, bool(inp.get("reviewers")),
-                            True, num, repo)
-                        obl["ready"] = True
-                        obligations.append(obl)
-                    if inp.get("reviewers") and inp.get("draft") is not False:
-                        # A structured tool call is atomic -- one tool_use, one
-                        # result -- so is_error reflects THIS request, with no
-                        # chained command to poison it: last=True -> trust err.
-                        #
-                        # But NOT when draft is False: that branch already
-                        # appended a `self` obligation, whose discharge/keep is
-                        # decided in the obligations loop by the BROAD `failed`
-                        # (success -> discharge via the `self and not failed`
-                        # drop; failure -> keep). Also registering `pending[tid]`
-                        # here would add a SECOND discharge path for the same
-                        # tid, keyed on the NARROWER RX_REQ_FAILED, that runs
-                        # AFTER the obligations loop and `_clear()`s the very
-                        # obligation the broad check just kept -- so a
-                        # reviewer-add failing with plain-language text
-                        # ("failed"/"error"/"not found") and no 4xx/HTTP shape,
-                        # with is_error unset, would silently discharge a
-                        # genuinely-unreviewed PR. The self-obligation path is
-                        # sufficient and fail-safe on its own; the pending path
-                        # is reserved for a reviewer-add with NO draft:false
-                        # transition (a request against an already-ready PR).
-                        pending[tid] = (num, repo, True)
-                    continue
-                if name in REQ_TOOLS:
-                    rn, rr = input_ident(inp)
-                    pending[tid] = (rn, rr, True)  # atomic; is_error is trusted
-                    continue
-                if name in CLOSE_TOOLS:
-                    # Structured tool: atomic, so is_error reflects THIS merge.
-                    cn, cr = input_ident(inp)
-                    pending_close[tid] = (cn, cr, True)
-                    continue
-                if name in PROBE_TOOLS:
-                    # A read, not an action: it discharges nothing by itself.
-                    # The RESULT must still report a terminal state and must
-                    # not have failed. Atomic, so `last` is True.
-                    #
-                    # Only the state-reading METHOD registers, mirroring the
-                    # shell arm's restriction to `gh pr view`/`gh pr checks`
-                    # (see PROBE_TOOL_METHODS): every other method returns a
-                    # diff or a comment thread, over which a terminal-state
-                    # match says nothing about this PR.
-                    if str(inp.get("method") or "") not in PROBE_TOOL_METHODS:
-                        continue
-                    qn, qr = input_ident(inp)
-                    pending_probe[tid] = (qn, qr, True)
-                    continue
-                if name not in SHELL_TOOLS:
-                    continue  # never text-match a non-shell tool
-
-                cmd_raw = inp.get("command") or inp.get("CommandLine") or inp.get("cmd") or inp.get("script") or ""
-                # DETECTION (is this an open/draft?) blanks EVERY quote, since
-                # `gh pr create`/`ready` is always a leading command word and a
-                # quoted example must not forge an obligation. IDENTITY (which
-                # PR) is resolved STRUCTURALLY from the specific simple command
-                # by _opens_in/draft_ident/request_ident -- never a whole-string
-                # scan, which matched a decoy PR number chained ahead
-                # (`gh pr view 42 && gh pr ready`) and mislabeled the obligation.
-                cmd_open = _scrub_all(cmd_raw)
-                draft = bool(RX_DRAFT.search(cmd_open))
-                _dok, dnum, drepo, dlast = draft_ident(cmd_raw)
-                opens_found, split_open = _opens_in(cmd_raw)
-                reqs_parsed = _requests_in(cmd_raw)
-                reqs_found, _split_reqs = reqs_parsed
-                requested, rnum, rrepo, rlast = request_ident(cmd_raw, _reqs=reqs_parsed)
-                # Draft is checked: `gh pr ready --undo` matches RX_OPEN too,
-                # and it is the draft action that decides for that PR. The clear is
-                # deferred to the command's own non-failed result.
-                if _dok:
-                    pending_clear[tid] = (dnum, drepo, dlast)
-                elif draft:
-                    pending_clear[tid] = (dnum, drepo, dlast)
-                if len(opens_found) == 1:
-                    _i, onum, orepo, cidx = opens_found[0]
+                    # Structured tool: atomic (slast=True), and its reviewers
+                    # field targets this PR's own number.
                     obligations.append(_new_obl(
-                        onum, orepo, tid, requested, rlast, rnum, rrepo, cidx=cidx))
-                    if requested and not rlast and rnum is None and onum is None \
-                            and _repo_ok(orepo, rrepo):
+                        num, repo, tid, bool(inp.get("reviewers")),
+                        True, num, repo))
+                    _note_live(live, num)
+                continue
+            if name in EDIT_TOOLS:
+                num, repo = input_ident(inp)
+                if str(inp.get("state") or "").lower() == "closed":
+                    # Closing is terminal for review purposes, same as a
+                    # merge. Atomic tool, so is_error reflects THIS change.
+                    pending_close[tid] = (num, repo, True)
+                    continue
+                if inp.get("draft") is False:
+                    _note_live(live, num)
+                if inp.get("draft") is True:
+                    # Converting a ready PR back to draft defers review, but
+                    # only if it SUCCEEDS. Clearing at tool_use time would
+                    # forget a still-ready PR when the transition fails, so
+                    # defer the clear to this call's own non-failed result.
+                    # A structured tool is atomic -- one tool_use, one result
+                    # -- so is_error reflects THIS transition: last=True.
+                    pending_clear[tid] = (num, repo, True)
+                elif inp.get("draft") is False:
+                    # Structured, atomic: slast=True, reviewers target num.
+                    # Appended NOW, not deferred, so a successful mark-ready
+                    # can never lose its obligation; the result loop drops
+                    # it only on positive evidence the PR is still a draft
+                    # (`ready`, RX_READY_NOT_APPLIED). With reviewers in
+                    # the same call the reviewer-add runs AFTER the
+                    # mutation, and its failure message ("failed to
+                    # request reviewers") is not in that list, so such a
+                    # failure still keeps the PR tracked.
+                    obl = _new_obl(
+                        num, repo, tid, bool(inp.get("reviewers")),
+                        True, num, repo)
+                    obl["ready"] = True
+                    obligations.append(obl)
+                if inp.get("reviewers") and inp.get("draft") is not False:
+                    # A structured tool call is atomic -- one tool_use, one
+                    # result -- so is_error reflects THIS request, with no
+                    # chained command to poison it: last=True -> trust err.
+                    #
+                    # But NOT when draft is False: that branch already
+                    # appended a `self` obligation, whose discharge/keep is
+                    # decided in the obligations loop by the BROAD `failed`
+                    # (success -> discharge via the `self and not failed`
+                    # drop; failure -> keep). Also registering `pending[tid]`
+                    # here would add a SECOND discharge path for the same
+                    # tid, keyed on the NARROWER RX_REQ_FAILED, that runs
+                    # AFTER the obligations loop and `_clear()`s the very
+                    # obligation the broad check just kept -- so a
+                    # reviewer-add failing with plain-language text
+                    # ("failed"/"error"/"not found") and no 4xx/HTTP shape,
+                    # with is_error unset, would silently discharge a
+                    # genuinely-unreviewed PR. The self-obligation path is
+                    # sufficient and fail-safe on its own; the pending path
+                    # is reserved for a reviewer-add with NO draft:false
+                    # transition (a request against an already-ready PR).
+                    pending[tid] = (num, repo, True)
+                continue
+            if name in REQ_TOOLS:
+                rn, rr = input_ident(inp)
+                pending[tid] = (rn, rr, True)  # atomic; is_error is trusted
+                continue
+            if name in CLOSE_TOOLS:
+                # Structured tool: atomic, so is_error reflects THIS merge.
+                cn, cr = input_ident(inp)
+                pending_close[tid] = (cn, cr, True)
+                continue
+            if name in PROBE_TOOLS:
+                # A read, not an action: it discharges nothing by itself.
+                # The RESULT must still report a terminal state and must
+                # not have failed. Atomic, so `last` is True.
+                #
+                # Only the state-reading METHOD registers, mirroring the
+                # shell arm's restriction to `gh pr view`/`gh pr checks`
+                # (see PROBE_TOOL_METHODS): every other method returns a
+                # diff or a comment thread, over which a terminal-state
+                # match says nothing about this PR.
+                if str(inp.get("method") or "") not in PROBE_TOOL_METHODS:
+                    continue
+                qn, qr = input_ident(inp)
+                pending_probe[tid] = (qn, qr, True)
+                continue
+            if name not in SHELL_TOOLS:
+                continue  # never text-match a non-shell tool
+
+            cmd_raw = inp.get("command") or inp.get("CommandLine") or inp.get("cmd") or inp.get("script") or ""
+            # DETECTION (is this an open/draft?) blanks EVERY quote, since
+            # `gh pr create`/`ready` is always a leading command word and a
+            # quoted example must not forge an obligation. IDENTITY (which
+            # PR) is resolved STRUCTURALLY from the specific simple command
+            # by _opens_in/draft_ident/request_ident -- never a whole-string
+            # scan, which matched a decoy PR number chained ahead
+            # (`gh pr view 42 && gh pr ready`) and mislabeled the obligation.
+            cmd_open = _scrub_all(cmd_raw)
+            draft = bool(RX_DRAFT.search(cmd_open))
+            _dok, dnum, drepo, dlast = draft_ident(cmd_raw)
+            opens_found, split_open = _opens_in(cmd_raw)
+            reqs_parsed = _requests_in(cmd_raw)
+            reqs_found, _split_reqs = reqs_parsed
+            requested, rnum, rrepo, rlast = request_ident(cmd_raw, _reqs=reqs_parsed)
+            # Draft is checked: `gh pr ready --undo` matches RX_OPEN too,
+            # and it is the draft action that decides for that PR. The clear is
+            # deferred to the command's own non-failed result.
+            if _dok:
+                pending_clear[tid] = (dnum, drepo, dlast)
+            elif draft:
+                pending_clear[tid] = (dnum, drepo, dlast)
+            if len(opens_found) == 1:
+                _i, onum, orepo, cidx = opens_found[0]
+                obligations.append(_new_obl(
+                    onum, orepo, tid, requested, rlast, rnum, rrepo, cidx=cidx))
+                if requested and not rlast and rnum is None and onum is None \
+                        and _repo_ok(orepo, rrepo):
+                    obligations[-1]["nonlast"] = True
+                _note_live(live, onum)
+            elif len(opens_found) > 1:
+                for idx_cmd, onum, orepo, cidx in opens_found:
+                    self_k, rnum_k, rrepo_k = False, None, None
+                    slast_k = False
+                    if split_open and idx_cmd < len(split_open):
+                        is_req, _rn, _rr = _argv_request(split_open[idx_cmd][1])
+                        if is_req:
+                            self_k = True
+                            slast_k = _status_owned(split_open, idx_cmd)
+                            rnum_k = onum
+                            rrepo_k = orepo
+                    if not self_k:
+                        for j, req_num, req_repo in reqs_found:
+                            if j != idx_cmd and req_num is not None:
+                                if onum and onum == req_num:
+                                    self_k = True
+                                    slast_k = _status_owned(split_open, j)
+                                    rnum_k = req_num
+                                    rrepo_k = req_repo
+                                    break
+                    obligations.append(_new_obl(
+                        onum, orepo, tid, self_k, slast_k, rnum_k, rrepo_k, cidx=cidx))
+                    if self_k and not slast_k and rnum_k is None and onum is None \
+                            and _repo_ok(orepo, rrepo_k):
                         obligations[-1]["nonlast"] = True
                     _note_live(live, onum)
-                elif len(opens_found) > 1:
-                    for idx_cmd, onum, orepo, cidx in opens_found:
-                        self_k, rnum_k, rrepo_k = False, None, None
-                        slast_k = False
-                        if split_open and idx_cmd < len(split_open):
-                            is_req, _rn, _rr = _argv_request(split_open[idx_cmd][1])
-                            if is_req:
-                                self_k = True
-                                slast_k = _status_owned(split_open, idx_cmd)
-                                rnum_k = onum
-                                rrepo_k = orepo
-                        if not self_k:
-                            for j, req_num, req_repo in reqs_found:
-                                if j != idx_cmd and req_num is not None:
-                                    if onum and onum == req_num:
-                                        self_k = True
-                                        slast_k = _status_owned(split_open, j)
-                                        rnum_k = req_num
-                                        rrepo_k = req_repo
-                                        break
-                        obligations.append(_new_obl(
-                            onum, orepo, tid, self_k, slast_k, rnum_k, rrepo_k, cidx=cidx))
-                        if self_k and not slast_k and rnum_k is None and onum is None \
-                                and _repo_ok(orepo, rrepo_k):
-                            obligations[-1]["nonlast"] = True
-                        _note_live(live, onum)
-                opened = bool(opens_found)
-                # A create --reviewer both opens and requests; its `self` flag
-                # discharges it on the create's own result, so it is not also a
-                # separate pending request here.
-                if requested and not opened:
-                    pending[tid] = (rnum, rrepo, rlast)
-                for _rn, _rr in undischargeable_requests(cmd_raw, _reqs=reqs_parsed):
-                    # EVERY request in the chain that will not discharge,
-                    # not just the first: `request_ident` returns one match,
-                    # so a call requesting reviewers for two PRs named only
-                    # one of them (Copilot on ai-config#3024).
-                    #
-                    # Each is undischargeable for one of three reasons. It is
-                    # followed by another simple command, so the status the
-                    # discharge reads is that chain's combined status and
-                    # cannot be attributed to the request -- and whether it ran
-                    # at all is unknown here, since an earlier failure in a
-                    # `&&` chain short-circuits it away. Or it sits last but is
-                    # not the request `pending` was keyed on, because an
-                    # earlier request in the same chain took that slot, so
-                    # nothing offers it a status to be judged by. Or it is
-                    # last and owns the slot, but sits after `||`, where a
-                    # succeeding left operand skips it while the call still
-                    # exits 0 (ai-config#3139), so the status says nothing
-                    # about whether it ran. That
-                    # is indistinguishable, from inside the turn, from a request
-                    # that failed -- the POST returns 200, the reviewer may even
-                    # review -- and the block message otherwise names only
-                    # failure as the cause, so the reader re-issues the same
-                    # shape and the guard re-fires unchanged. Record it so
-                    # the message can say that a request was made at all,
-                    # rather than naming failure as the only possibility
-                    # -- it deliberately does NOT claim which of chaining and
-                    # failure occurred, since the transcript cannot tell them
-                    # apart, and neither does it distinguish the three reasons
-                    # above, which differ in nothing the reader would act on
-                    # (ai-config#3017).
-                    #
-                    # DEFERRED to after the loop rather than applied here: the
-                    # obligation this request speaks about may not know its
-                    # number yet (a bare `gh pr create`/`ready` backfills it
-                    # from the RESULT, which arrives in a later block). Only a
-                    # sweep at the end sees every obligation in its final
-                    # state (Copilot on ai-config#3024).
-                    nonlast_reqs.append((_rn, _rr, _OBL_SEQ, tid))
-                # Terminal actions and status reads are registered regardless of
-                # the branches above: `gh pr merge` is neither an open nor a
-                # draft transition, and a `gh pr view` chained after a create
-                # must still be able to report that PR merged later.
-                cok, cnum, crepo, clast2 = close_ident(cmd_raw)
-                if cok:
-                    pending_close[tid] = (cnum, crepo, clast2)
-                pok, pnum, prepo, plast = probe_ident(cmd_raw)
-                if pok:
-                    pending_probe[tid] = (pnum, prepo, plast)
-                # A redaction PR must not reach an automated reviewer at all.
-                # The env form takes effect immediately, since it depends on no
-                # API outcome.
+            opened = bool(opens_found)
+            # A create --reviewer both opens and requests; its `self` flag
+            # discharges it on the create's own result, so it is not also a
+            # separate pending request here.
+            if requested and not opened:
+                pending[tid] = (rnum, rrepo, rlast)
+            for _rn, _rr in undischargeable_requests(cmd_raw, _reqs=reqs_parsed):
+                # EVERY request in the chain that will not discharge,
+                # not just the first: `request_ident` returns one match,
+                # so a call requesting reviewers for two PRs named only
+                # one of them (Copilot on ai-config#3024).
                 #
-                # The label form waits for its own result, and that result can
-                # only be attributed when the label add is the chain's LAST
-                # simple command. Run the label add on its own, as
-                # shared/workflow/pr-on-claim.md requires of the
-                # reviewer-request POST for the same reason. Dropping the `last`
-                # requirement would read a later command's exit status as the
-                # label add's own.
-                ekind, enum, erepo, elast = exempt_ident(cmd_raw)
-                if ekind == "env":
-                    _exempt(obligations, live, enum, erepo)
-                elif ekind == "label":
-                    pending_exempt[tid] = (enum, erepo, elast)
+                # Each is undischargeable for one of three reasons. It is
+                # followed by another simple command, so the status the
+                # discharge reads is that chain's combined status and
+                # cannot be attributed to the request -- and whether it ran
+                # at all is unknown here, since an earlier failure in a
+                # `&&` chain short-circuits it away. Or it sits last but is
+                # not the request `pending` was keyed on, because an
+                # earlier request in the same chain took that slot, so
+                # nothing offers it a status to be judged by. Or it is
+                # last and owns the slot, but sits after `||`, where a
+                # succeeding left operand skips it while the call still
+                # exits 0 (ai-config#3139), so the status says nothing
+                # about whether it ran. That
+                # is indistinguishable, from inside the turn, from a request
+                # that failed -- the POST returns 200, the reviewer may even
+                # review -- and the block message otherwise names only
+                # failure as the cause, so the reader re-issues the same
+                # shape and the guard re-fires unchanged. Record it so
+                # the message can say that a request was made at all,
+                # rather than naming failure as the only possibility
+                # -- it deliberately does NOT claim which of chaining and
+                # failure occurred, since the transcript cannot tell them
+                # apart, and neither does it distinguish the three reasons
+                # above, which differ in nothing the reader would act on
+                # (ai-config#3017).
+                #
+                # DEFERRED to after the loop rather than applied here: the
+                # obligation this request speaks about may not know its
+                # number yet (a bare `gh pr create`/`ready` backfills it
+                # from the RESULT, which arrives in a later block). Only a
+                # sweep at the end sees every obligation in its final
+                # state (Copilot on ai-config#3024).
+                nonlast_reqs.append((_rn, _rr, _OBL_SEQ, tid))
+            # Terminal actions and status reads are registered regardless of
+            # the branches above: `gh pr merge` is neither an open nor a
+            # draft transition, and a `gh pr view` chained after a create
+            # must still be able to report that PR merged later.
+            cok, cnum, crepo, clast2 = close_ident(cmd_raw)
+            if cok:
+                pending_close[tid] = (cnum, crepo, clast2)
+            pok, pnum, prepo, plast = probe_ident(cmd_raw)
+            if pok:
+                pending_probe[tid] = (pnum, prepo, plast)
+            # A redaction PR must not reach an automated reviewer at all.
+            # The env form takes effect immediately, since it depends on no
+            # API outcome.
+            #
+            # The label form waits for its own result, and that result can
+            # only be attributed when the label add is the chain's LAST
+            # simple command. Run the label add on its own, as
+            # shared/workflow/pr-on-claim.md requires of the
+            # reviewer-request POST for the same reason. Dropping the `last`
+            # requirement would read a later command's exit status as the
+            # label add's own.
+            ekind, enum, erepo, elast = exempt_ident(cmd_raw)
+            if ekind == "env":
+                _exempt(obligations, live, enum, erepo)
+            elif ekind == "label":
+                pending_exempt[tid] = (enum, erepo, elast)
     # One sweep, after every obligation exists and every number is backfilled.
     for _rn, _rr, _rs, _rt in nonlast_reqs:
         _mark_nonlast(obligations, _rn, _rr, _rs, _rt)

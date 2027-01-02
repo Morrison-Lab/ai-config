@@ -32,3 +32,32 @@ Another pull request can carry the same fix first.
 - **Don't:** watch only the pull request you expect to fix it.
   On 2026-12-22, [ai-config#6994](https://github.com/Morrison-Lab/ai-config/pull/6994) sat blocked for about four hours after [ai-config#7005](https://github.com/Morrison-Lab/ai-config/pull/7005) had fixed `main`,
   because its session watched only [ai-config#6992](https://github.com/Morrison-Lab/ai-config/pull/6992).
+
+## Get a missing review while you wait
+
+A check that is red on `main` too, or any other blocker outside your pull request, does not excuse a missing review.
+If the review of the current head gave no verdict, start a new one now, not at the next branch update.
+Then only the outside blocker is left, and you find out early about anything the review flags.
+
+- **Do:** read why the last review gave no verdict, as [`self-review-fallback`](self-review-fallback.md) describes, and check that no review run of this pull request is unfinished.
+  Look on the default branch too, where a run dispatched without `--ref` records its checks, since a second start repeats the first run's work or cancels it.
+- **Do:** start the review with a trigger that needs no push, and read the repository's `.github/workflows/` for which one it has ([`automated-review-before-human`](automated-review-before-human.md#the-gate)).
+  A session that acts as `claude[bot]` posts a `/review` comment where a job answers it, because its dispatch can fail.
+  A session with a user's login can run `gh workflow run <review-workflow>.yml -R <owner>/<repo> --ref <PR-branch> -f pr_number=<N>`.
+  Leave out `--ref` when the pull request comes from a fork or edits a file in `.github/workflows/`.
+- **Do:** post a fresh `adversarial-reviewer` report after the first run with no verdict, before you start the next one.
+- **Do:** when a bad credential stopped the review, skip the new run until the secret is repaired.
+  When a usage limit stopped it, ask for a token switch, and try again after a short delay.
+- **Do:** after two runs with no verdict, ask another vendor's reviewer.
+  Then try the failed review once more while you wait, and stop there.
+- **Don't:** write "the review will run with the next update" while a run could start now.
+- **Don't:** start a review when your next step is a push, such as a merge of `main` that carries the fix.
+  A review of the old head does not count, so the review belongs after the push.
+  Start it then yourself where the push does not, as in a repository that only takes a dispatch.
+
+On 2027-01-01, lds#4543 waited on a check that was red on `main` too, and its Claude review had twice given no verdict.
+Its agent put the review off until the next branch update.
+Another session asked for it at once, and the run it started came back clean ([ai-config#8025](https://github.com/Morrison-Lab/ai-config/issues/8025)).
+
+`scripts/check-pr-fully-clean.py` says when every review check on the head has finished and no usable review came of it.
+**Reviewer instruction:** flag a status report that names an outside blocker as the only one while the current head has no review verdict.

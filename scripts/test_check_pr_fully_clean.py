@@ -144,8 +144,8 @@ checker.check_ci_runs = wrapped_check_ci_runs
 checker.check_review_comments = wrapped_check_review_comments
 
 
-def _no_review_issue(is_draft, runs=()):
-    """`check_review_comments`' message when a PR has NO automated review.
+def _no_review_issue(is_draft, runs=(), comments=()):
+    """`check_review_comments`' message when a PR has no usable automated review.
 
     Built directly rather than through the wrapper above, which does not carry
     `isDraft`. The two states produce the same absence and need opposite
@@ -155,7 +155,7 @@ def _no_review_issue(is_draft, runs=()):
     pr.pr_num, pr.repo = "3635", TEST_REPO
     pr._fetcher = checker.run_cmd
     pr._data = {"headRefOid": "sha123", "reviewDecision": "",
-                "headRefName": "b", "comments": [], "reviews": [],
+                "headRefName": "b", "comments": list(comments), "reviews": [],
                 "isDraft": is_draft}
     pr._check_runs = [CheckRun({"name": n, "status": "completed" if c else "queued",
                                         "conclusion": c}) for n, c in runs]
@@ -180,6 +180,41 @@ check("one queued review check among skipped ones may still deliver",
       "SKIPPED" not in _no_review_issue(False, _SKIPPED + [("OpenCode / review", None)]))
 check("a skipped check that is not a review says nothing about the review",
       "SKIPPED" not in _no_review_issue(False, [("hook-tests", "skipped")]))
+_FAILED_REVIEW = [("review / claude-review", "success"), ("review / require-review", "failure")]
+check("review checks that all finished with no review say to start one (#8025)",
+      "has finished" in _no_review_issue(False, _FAILED_REVIEW)
+      and "start one now" in _no_review_issue(False, _FAILED_REVIEW))
+check("an unfinished review check among finished ones may still deliver (#8025)",
+      "start one" not in _no_review_issue(False, _FAILED_REVIEW + [("OpenCode / review", None)]))
+check("an unfinished check that is not a review does not hide the message (#8025)",
+      "start one now" in _no_review_issue(False, _FAILED_REVIEW + [("hook-tests", None)]))
+check("one skipped and one failed review check are not all skipped (#8025)",
+      "has finished" in _no_review_issue(
+          False, [("review / claude-review", "skipped"), ("review / require-review", "failure")]))
+check("the hint sends the reader to look for a run on the default branch (#8025)",
+      "default branch" in _no_review_issue(False, _FAILED_REVIEW))
+check("the hint gives the limits on a new run (#8025)",
+      "unless your next step is a push" in _no_review_issue(False, _FAILED_REVIEW))
+check("dependency-review is not a review of the PR (#8025)",
+      "start one now" not in _no_review_issue(False, [("dependency-review", "success")]))
+_OLD_HEAD_REVIEW = {
+    "body": "**Claude finished review**\n\n### Findings\nNone.\n\n### Verdict\n\n"
+            f"**Ready for merge**\n\nReviewed commit: {'b' * 40}",
+    "author": {"login": "github-actions[bot]"}, "createdAt": "2027-01-01T00:00:00Z",
+    "authorAssociation": "NONE"}
+_NO_VERDICT_AT_HEAD = dict(
+    _OLD_HEAD_REVIEW, body="**Claude finished review**\n\nI read the diff at sha123.",
+    createdAt="2027-01-01T01:00:00Z")
+_old_head_msg = _no_review_issue(False, _FAILED_REVIEW, [_OLD_HEAD_REVIEW])
+check("a review of an older head only says to start one (#8025)",
+      "No review comment has been posted" in _old_head_msg and "start one now" in _old_head_msg)
+_no_verdict_msg = _no_review_issue(False, _FAILED_REVIEW, [_NO_VERDICT_AT_HEAD])
+check("a review of the head with no verdict says to start one (#8025)",
+      "No valid clean review" in _no_verdict_msg and "start one now" in _no_verdict_msg)
+for _name, _comments in (("an older review", [_OLD_HEAD_REVIEW]),
+                         ("no verdict", [_NO_VERDICT_AT_HEAD])):
+    check(f"a draft with {_name} is not told to start a review (#8025)",
+          "start one now" not in _no_review_issue(True, _FAILED_REVIEW, _comments))
 check("a ready PR with no review check at all is not called skipped",
       "SKIPPED" not in _ready_msg)
 

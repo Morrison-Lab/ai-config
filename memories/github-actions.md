@@ -768,8 +768,6 @@ you are adding or removing, and the asymmetry is easy to state backwards.
   So a workflow limited to `main` stays idle on your branch until the branch's own file names the branch,
   which is how to [test a push-only workflow before it merges](../shared/workflow/test-push-only-workflow.md).
 
-A `paths` filter decides whether any of these start a run, so it should [list every file the steps read](../shared/workflow/list-files-in-paths-filter.md).
-
 A PR that swaps one for the other therefore half-works while it is open, and
 saying which half is a claim worth testing rather than reasoning about.
 `list_workflow_runs` filtered to the branch settles it: a run list that stops
@@ -807,6 +805,9 @@ worth knowing in both directions.
 (`Morrison-Lab/ai-config#998`, 2026-07-31: the PR repointing `claude-review`
 from the frozen `@v1` to `@v2` showed `@v2`'s step shape on its own run before
 merging.)
+
+Whichever ref supplies the file, a `paths` filter also decides whether a `push` or a `pull_request` starts a run,
+so it should [list every file the steps read](../shared/workflow/list-files-in-paths-filter.md).
 
 ## A caller with no `concurrency:` block can still have its runs cancelled
 

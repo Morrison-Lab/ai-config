@@ -1252,6 +1252,94 @@ def check(ok):
     wrong += not ok
 
 
+# A `$( )` was read as ending at its first `)`, so the rest of its commands were
+# masked as prose (ai-config#4404). The last BLOCK rows are ones that an earlier
+# fix, which changed the masks themselves, let through.
+BLOCK += [(cmd, f"ai-config#4404: {cmd!r}") for cmd in (
+    'eval "$(cat <<\'EOF\'\n; gh pr merge 411\nEOF\n)"',
+    'bash -c "$(cat <<\'EOF\'\n; gh pr merge 411\nEOF\n)"',
+    'echo "$(cat <<\'EOF\'\n; gh pr merge 411\nEOF\n)" | bash',
+    'eval git commit -m "$(cat <<\'EOF\'\n; gh pr merge 411\nEOF\n)"',
+    'eval "\ngit commit -m "$(cat <<\'EOF\'\n; gh pr merge 411\nEOF\n)',
+    'eval "; git commit -m "$(cat <<\'EOF\'\n; gh pr merge 411\nEOF\n)',
+    'x="$(cat <<\'EOF\'\n; gh pr merge 411\nEOF\n)"; eval "$x"',
+    'git commit -m "$(bash <<\'EOF\'\ngh pr merge 411\nEOF\n)"',
+    'git commit -m "$(cat <<\'EOF\'\nhi\nEOF\n)"; timeout 5 gh pr merge 411',
+    'git commit -m "$(cat <<\'EOF\'\nhi\nEOF\ntimeout 5 gh pr merge 411)"',
+    'git commit -m "$(cat <<EOF\n$(timeout 5 gh pr merge 411)\nEOF\n)"',
+    'git commit -m "$(cat <<\'EOF\' | bash\ngh pr merge 411\nEOF\n)"',
+    'git -c "$(cat <<\'EOF\'\ngh pr merge 411\nEOF\n)"',
+    'echo "$(echo $(id); gh pr merge 411)"',
+    'echo "$(echo $(id); sudo -u x gh pr merge 411)"',
+    'echo "$(echo $(id); timeout 5 gh pr merge 411)"',
+    'echo "$(echo \')\'; timeout 5 gh pr merge 411)"',
+    'echo "$(case x in x) gh pr merge 411;; esac)"',
+    'echo "$(case x in (x) gh pr merge 411;; esac)"',
+    'echo "${x:-$(case x in x) gh pr merge 411;; esac)}"',
+    'gh pr comment 5 --body "$(case x in x) gh pr merge 411;; esac)"',
+    'gh pr comment 5 --body "$(echo $(id); timeout 5 gh pr merge 411)"',
+    'gh pr comment 5 --body $(case x in x) gh pr merge 411;; esac)',
+    'git commit -m "$(echo \\); timeout 5 gh pr merge 411)"',
+    'echo "it\'s $(case x in x) gh pr merge 411;; esac) it\'s"',
+    'echo "$(case x in x) :;; esac; timeout 5 gh pr merge 411)"',
+    'echo "$(ca\\\nse x in x) gh pr merge 411;; esac)"',
+    '# don\'t\neval "# x\'\ngit commit -m "$(cat <<\'EOF\'\n; gh pr merge 411\nEOF\n)',
+    'cat <<EOF\nuse \\` to quote\n`gh pr merge 411`\nEOF',
+    'gh api repos/a/b/issues/5/comments -f body="$(cat <<\'EOF\'\n; gh pr merge 411\nEOF\n)" --jq .body | bash',
+    'echo "$(echo a # )\ntimeout 5 gh pr merge 411)"',
+    'echo "$( (true); timeout 5 gh pr merge 411)"',
+    'echo "$(echo `echo ")"`; timeout 5 gh pr merge 411)"',
+    'echo "$(echo "a ) b"; timeout 5 gh pr merge 411)"',
+    'echo "$(echo "it\'s )"; timeout 5 gh pr merge 411)"',
+    'echo "$(echo "$(echo ")")"; timeout 5 gh pr merge 411)"',
+    'echo "a" "$(case x in x) timeout 5 gh pr merge 411;; esac)"',
+    'echo "$(x=`echo; timeout 5 gh pr merge 411)"',
+    'git commit -m "fix $(date +"%F") (closes #12)" && gh pr merge 411',
+    'git commit -m "$(basename "$PWD") #1" && gh pr merge 411',
+    'gh pr create --title "x $(git log -1 --format="%s") (#3)" --body y && gh pr merge 411',
+    'git commit -m "$(echo "") #"; gh pr merge 411',
+    'echo "$(echo ")\'")"; timeout 5 gh pr merge 411; echo \'`\'',
+    'echo "$(echo $(echo $(echo a)); timeout 5 gh pr merge 411)"',
+    'echo "$(echo "$(case x in x) timeout 5 gh pr merge 411;; esac)")"',
+)]
+ALLOW += [(cmd, f"ai-config#4404: {cmd!r}") for cmd in (
+    'cat > n.md <<EOF\nAt $(date), do not run gh pr merge 411 (ever).\nEOF',
+    'gh pr comment 5 --body "$(cat <<\'EOF\'\nIn case we (or you) run gh pr merge 411, see (a).\nEOF\n)"',
+    'git commit -m "$(cat <<\'EOF\'\nfix (x): gh pr merge 411 is denied\n\nin case x in y) gh pr merge 411\nEOF\n)"',
+    'gh pr comment 5 --body "$(date) then gh pr merge 411 (later)"',
+    'gh pr comment 5 --body "$(git log -1 --format=%h) in case x in gh pr merge 411"',
+    'x=$(case a in a) echo 1;; esac); echo "$x" done',
+    'x="$(case a in a) echo 1;; esac)"; gh pr comment 5 --body "do not run gh pr merge 411"',
+    'x="$(basename "$(pwd)")"; gh pr comment 5 --body "do not run gh pr merge 411"',
+    'echo "$(basename $(pwd)): do not run gh pr merge 411"',
+    'gh pr comment 5 --body "$(basename $(pwd)): do not run gh pr merge 411"',
+    'grep -n "case x in" f; echo "gh pr merge 411 is denied"',
+    'echo "$(echo "${#a}")"; echo "${#a} $(echo lowercase x) do not run gh pr merge 411"',
+    'cd "$(git rev-parse --show-toplevel)" && git commit -m "$(cat <<\'EOF\'\nfix (x)\n\n# In case you ask\n\ngh pr merge 411 is refused\nEOF\n)"',
+    'git commit -m "$(cat <<\'EOF\'\nfix (x)\n\ngh pr merge 411\nEOF\n)"\ngh pr create --body "$(cat <<\'EOF\'\nfix (y)\n\ngh pr merge 411\nEOF\n)"',
+    'echo "$(wc -l < f) lines" # gh pr merge 411',
+    'gh pr comment 5 --body "run \\$(date (utc; gh pr merge 411 is refused"',
+    'cat > n.md <<EOF\nprice \\$( is odd\nnote: do not gh pr merge 411\nEOF',
+    'echo "$(wc -l (a)) # a" \'$(case x in x) timeout 5 gh pr merge 411;; esac)\'',
+    'x="$(git log --grep "(x) do not gh pr merge 411" | head)"',
+)]
+# What the scan for the closing `)` must read past, and what it must leave alone.
+BLOCK += [(cmd, f"ai-config#4404: {cmd!r}") for cmd in (
+    'echo "PR #12 $(case x in x) timeout 5 gh pr merge 411;; esac)"',
+    'gh pr comment 5 --body "fixes #12: $(echo $(id); timeout 5 gh pr merge 411)"',
+    'echo "${#HOME} $(case x in x) timeout 5 gh pr merge 411;; esac)"',
+    'echo "$(echo ${#HOME}; echo $(id); timeout 5 gh pr merge 411)"',
+    'echo hi # $( (\necho "$(case x in x) timeout 5 gh pr merge 411;; esac)"',
+    'echo "$(case a in a) echo esac-x;; x) timeout 5 gh pr merge 411;; esac)"',
+    'echo "$(echo a#b $(id); timeout 5 gh pr merge 411)"',
+    'echo "$(echo "$(echo "$(echo "$(id) $(echo $(id); timeout 5 gh pr merge 411)")")")"',
+)]
+ALLOW += [(cmd, f"ai-config#4404: {cmd!r}") for cmd in (
+    'git commit -m "$(cat <<\'EOF\'\nSteps: 1) build\ngh pr merge 411\n2) test\nEOF\n)"',
+    'cat > n.md <<\'EOF\'\necho "$(echo $(id); timeout 5 gh pr merge 411)"\nEOF',
+    'git commit -m "$(cat <<\'EOF\'\nSteps (all):\ngh pr merge 411\n2) test\nEOF\n)"',
+)]
+
 print("should BLOCK:")
 for cmd, desc in BLOCK:
     v = verdict(cmd)

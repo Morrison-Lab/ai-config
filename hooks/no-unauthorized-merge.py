@@ -8527,7 +8527,65 @@ _LITERAL_TEXT_COMMAND = re.compile(
     + r"(?:[ ]*(?:;|&&)[ ]*" + _LITERAL_TEXT_STATEMENT + r")*\s*")
 
 
-def offending(command: str, payload: dict | None = None):
+# What matters to finding the `)` that closes a `$( )`. A `case` pattern's `)`
+# closes nothing, so a `case` is open until its `esac`.
+_SUBSTITUTION_PART = re.compile(
+    r"\\.|\$\(|[()\"'`]|<<|(?<![^\s;&|()`])(?:#|case(?=\s)|esac(?![\w-]))", re.DOTALL)
+SUBSTITUTION_DEPTH = 4
+
+
+def misread_substitutions(text: str) -> list:
+    """The body of each outermost `$( )` in `text` that holds a `)`.
+
+    The masks above read a `$( )` as ending at its first `)`, and blank what
+    follows as prose: `echo "$(case x in x) <merge>;; esac)"` hid a merge that
+    runs (ai-config#4404). `offending` reads each body again as a command of
+    its own, so a misreading here can only miss a merge, never excuse one that
+    the masks left visible. The scan stops, for good, at a `$( )` that holds
+    a `<<`, whose body is mostly a message, or that never closes.
+    """
+    bodies, stack, start, i = [], [], 0, 0
+    while m := _SUBSTITUTION_PART.search(text, i):
+        part, i = m.group(), m.end()
+        top = stack[-1] if stack else ""
+        if part == "$(":
+            if "$(" not in stack:
+                start = i
+            stack.append(part)
+        elif part in "'`" and top != '"':
+            i = text.find(part, i) + 1
+            if not i:
+                break
+        elif part == "#" and top != '"':
+            i = text.find("\n", i) + 1
+            if not i:
+                break
+        elif part == '"':
+            stack.pop() if top == '"' else stack.append(part)
+        elif top in ("", '"'):
+            continue
+        elif part == "<<":
+            break
+        elif part in ("(", "case"):
+            stack.append(part)
+        elif (part == ")" and top != "case") or (part == "esac" and top == "case"):
+            stack.pop()
+            if "$(" not in stack and ")" in text[start:i - 1]:
+                bodies.append(text[start:i - 1])
+    return bodies
+
+
+def offending(command: str, payload: dict | None = None, depth: int = 0):
+    """The first unauthorized merge in `command`, or None."""
+    hit = offending_as_masked(command, payload)
+    if hit is not None or depth == SUBSTITUTION_DEPTH:
+        return hit
+    text = mask_heredocs(re.sub(r"\\\n", "", command))
+    hits = (offending(body, payload, depth + 1) for body in misread_substitutions(text))
+    return next((hit for hit in hits if hit is not None), None)
+
+
+def offending_as_masked(command: str, payload: dict | None = None):
     if _LITERAL_TEXT_COMMAND.fullmatch(command):
         return None
     # 1. Normalize bash backslash-newline line continuations (matching bash semantics: remove backslash and newline without inserting a space)

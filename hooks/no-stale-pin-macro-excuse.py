@@ -16,8 +16,8 @@ submodule, latex-macros, the macros copy, vendored macros), say it lacks
 something (lacks, missing, predates, stale, out of date, does not have/define,
 is not in/available/defined) and say the macro was kept out (kept, used, wrote,
 left, skipped, stays, raw, until, for now, spelled out; "kept the macro" does
-not count, and neither does a test, CI, a job, a run or a workflow that skips).
-A window that moves the pin (bumped, advanced, synced, updated the submodule,
+not count, and neither do the phrases in CI_SKIP, such as "the job skips" and
+"skips the test"). A window that moves the pin (bumped, advanced, synced, updated the submodule,
 stacked) with no negation or deferral (not, n't, never, will, 'll, later) passes,
 as does a quote of the rule ("no excuse", "never skip").
 Reuses strings(), bash_text() and TOOL from hooks/no-notes-blob-link.py,

@@ -533,6 +533,7 @@ cookieconsent.run({
 <li><strong>Flaky / infra failures</strong> — retry once; if it persists, investigate root cause.</li>
 </ul>
 <p>The goal is green CI + clean review, not just clean review.</p>
+<p>Green CI says nothing about a workflow that runs only on a push to <code>main</code>. When the PR changes one, read the safety checks in <a href="../../shared/workflow/test-push-only-workflow.md"><code>test-push-only-workflow</code></a>, and test the workflow from the branch if they allow it.</p>
 </section>
 <section id="delegating-sidecar-work" class="level2">
 <h2 class="anchored" data-anchor-id="delegating-sidecar-work">Delegating sidecar work</h2>

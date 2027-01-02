@@ -167,6 +167,8 @@ If the PR’s CI checks are failing (not just the review), investigate and fix t
 
 The goal is green CI + clean review, not just clean review.
 
+Green CI says nothing about a workflow that runs only on a push to `main`. When the PR changes one, read the safety checks in [`test-push-only-workflow`](../../shared/workflow/test-push-only-workflow.md), and test the workflow from the branch if they allow it.
+
 ## Delegating sidecar work
 
 Some steps benefit from a subagent rather than blocking the round on the main thread — investigating a CI failure whose cause isn’t obvious (see above), verifying a reviewer’s factual claim before Addressing/Rebutting it, or checking a sibling PR for a merge conflict during the opportunistic sweep. Delegate that via the `Agent` tool and keep driving the round itself (ARD, push, post summary, re-request review) on the main thread.
